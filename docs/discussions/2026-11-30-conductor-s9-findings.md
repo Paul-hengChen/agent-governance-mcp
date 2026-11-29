@@ -54,3 +54,4 @@ E470 併入 E469（Q5）；E467 併入 E466（Q1）。E472 依賴 E466 是因為
 
 | date | decided by | content | source |
 |---|---|---|---|
+| 2026-11-30 | human | 裁定 Q1–Q10（照建議，人類確認為自己的裁定）；票檔 E466（Added during build S10–S12）、E468、E469（含 E470）、E471、E472、E473、E474、E475、E476、E477 與上方波次表；含 spec-workshop 自定的六點（E472 再拒即停、E473 只警告、E476 拒讀工作樹、E469 goldens 佔位路徑、E466 與 E477 的 `depends on` 不改／留空，依賴只記在波次表） | 本 session |
