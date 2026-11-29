@@ -1,0 +1,7 @@
+# e469-ticket-bookkeeping (E471) — red until T-E471-02 (checkLane: own ticket file's four parts in bounds + check.ticketBookkeeping line)
+test/e471-ticket-bookkeeping.test.mjs | S1 — status and verification lines of the own ticket file are in bounds
+test/e471-ticket-bookkeeping.test.mjs | S2 — an added ## Open question and scenarios appended under ## Added during build are in bounds
+# check half of S5 is red until T-E471-02; the waves half is already green (no tools/fanout-waves.ts change needed)
+test/e471-ticket-bookkeeping.test.mjs | S5 — a manifest whose 擁有 cells list no ticket file passes both waves and check on a status-only change
+# red until T-E471-03 (docs/lane-protocol.md §3 bullet lp.ownTicketFile)
+test/e471-ticket-bookkeeping.test.mjs | S6 — docs/lane-protocol.md §3 lists the own ticket file as lane bookkeeping and names the four parts
