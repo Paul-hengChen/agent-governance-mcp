@@ -135,7 +135,7 @@ Semantics:
 
 ### `laneProtocolAddendum` — repo lane-protocol addendum for `fanout.mjs render` (optional)
 
-`node scripts/fanout.mjs render` writes the dispatch prompt for one fan-out lane. By default that prompt tells the lane to read `docs/lane-protocol.md` and nothing else. A repo that adds its own lane rules on top of agc's generic ones names its addendum file here, and `render` then points the lane at both:
+`node scripts/fanout.mjs render` writes the dispatch prompt for one fan-out lane. By default that prompt tells the lane to read agc's own `docs/lane-protocol.md`, named by its absolute path inside the agc install `render` runs from, and nothing else. A repo that adds its own lane rules on top of agc's generic ones names its addendum file here, and `render` then points the lane at both:
 
 ```json
 {
@@ -145,14 +145,14 @@ Semantics:
 
 | Value | What the rendered prompt tells the lane to read first |
 |---|---|
-| absent (or not a non-empty string) | `docs/lane-protocol.md` only — the prompt before this key existed. |
-| set | agc's generic lane rules, then the configured addendum. |
+| absent (or not a non-empty string) | `<agc install>/docs/lane-protocol.md` only, as an absolute path. Rendered even when the install holds no such file. |
+| set | `<agc install>/docs/lane-protocol.md` (agc's generic lane rules) as an absolute path, then the configured addendum as written. |
 
 Semantics:
 
 - **Optional.** A path relative to the repo root that names a file. Keep it a tracked file, so it exists in every lane worktree; the path goes into the prompt byte-verbatim and resolves the same in primary and in the worktree.
 - **Where it is read.** By `render`, from the primary checkout's `<repo root>/.current/.config.json` (through `loadConfig`), once primary is known. With no primary, `PRIMARY_NOT_FOUND` stays the only report.
-- **Where the generic rules come from (key set).** When `render` runs from the agc install that is the primary checkout itself (the two resolve to the same real path), the prompt names the relative `docs/lane-protocol.md`. Otherwise it names the absolute path of `docs/lane-protocol.md` inside the agc install. That absolute path appears only in the rendered prompt, never in a tracked file. Run `render` from primary: run from a lane worktree's own build output, the agc install is that worktree, so the prompt would name an absolute path into the worktree.
+- **Where the generic rules come from (key set).** The prompt names the absolute path of `docs/lane-protocol.md` inside the agc install, also when that install is the primary checkout itself; the key-unset pointer names the same path, since a relative `docs/lane-protocol.md` would resolve only in agc's own checkout. That absolute path appears only in the rendered prompt, never in a tracked file. Run `render` from primary: run from a lane worktree's own build output, the agc install is that worktree, so the prompt would name an absolute path into the worktree.
 - **Errors (key set only, exit 2, no prompt printed).** Each is reported together with any other missing source:
   - `ADDENDUM_INVALID` — the value is absolute, starts with `~`, or normalizes to `.` or to a path whose first segment is `..` (a name such as `..foo` is accepted). The message does not echo the value.
   - `ADDENDUM_ABSENT` — the value names no regular file under primary (missing, or a directory).
