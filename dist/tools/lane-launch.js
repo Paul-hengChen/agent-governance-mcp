@@ -21,7 +21,11 @@ export const LAUNCH_LOCK_FILE = "agc-lane-launch.lock";
 export const LAUNCH_STATE_VERSION = 1;
 export const LAUNCH_STATUSES = ["running", "paused-weekly", "paused-stopped", "finished", "window-gone", "start-failed"];
 export const POLL_INTERVAL_MS = 15_000;
-export const SLASH_LINE = "/mcp__agent-governance-mcp__teamwork";
+/** Old slash form of an agc prompt (`/mcp__agent-governance-mcp__<prompt>`), sent first. */
+export const oldSlashLine = (promptName) => `/mcp__agent-governance-mcp__${promptName}`;
+/** New slash form (`/agent-governance-mcp:<prompt>`), sent on every resend after an `Unknown command`. */
+export const newSlashLine = (promptName) => `/agent-governance-mcp:${promptName}`;
+export const SLASH_LINE = oldSlashLine("teamwork");
 export const SEND_GAP_MS = 500;
 export const READY_MARKER = "permissions on";
 export const RESEND_BOUND = 3;
@@ -682,8 +686,11 @@ export async function sendEnter(driver, windowId) {
     await driver.writeText(windowId, "", true);
     return before;
 }
-/** Ready wait, settle, slash line (resent on a new `Unknown command`, at most RESEND_BOUND times), then the prompt in one send. */
-export async function startSession(driver, clock, windowId, prompt) {
+/**
+ * Ready wait, settle, the old slash line for `promptName`, then on each new `Unknown command` the new slash line
+ * (at most RESEND_BOUND resends), then the prompt in one send.
+ */
+export async function startSession(driver, clock, windowId, prompt, promptName = "teamwork") {
     const deadline = clock.now() + READY_TIMEOUT_MS;
     const read = () => driver.contents(windowId).catch(() => "");
     while (!(await read()).includes(READY_MARKER)) {
@@ -692,7 +699,7 @@ export async function startSession(driver, clock, windowId, prompt) {
         await clock.sleep(READY_POLL_MS);
     }
     await clock.sleep(READY_SETTLE_MS);
-    let baseline = await sendText(driver, clock, windowId, SLASH_LINE);
+    let baseline = await sendText(driver, clock, windowId, oldSlashLine(promptName));
     for (let resends = 0;; resends++) {
         await clock.sleep(UNKNOWN_CHECK_MS);
         if (!newSignals(await read(), baseline).unknown)
@@ -700,7 +707,7 @@ export async function startSession(driver, clock, windowId, prompt) {
         if (resends === RESEND_BOUND)
             return { ok: false, why: `Unknown command after ${RESEND_BOUND} resends` };
         await clock.sleep(RESEND_GAP_MS - UNKNOWN_CHECK_MS);
-        baseline = await sendText(driver, clock, windowId, SLASH_LINE);
+        baseline = await sendText(driver, clock, windowId, newSlashLine(promptName));
     }
     return { ok: true, signals: await sendText(driver, clock, windowId, prompt) };
 }

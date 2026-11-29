@@ -8,7 +8,11 @@ export declare const LAUNCH_STATE_VERSION = 1;
 export declare const LAUNCH_STATUSES: readonly ["running", "paused-weekly", "paused-stopped", "finished", "window-gone", "start-failed"];
 export type LaunchStatus = (typeof LAUNCH_STATUSES)[number];
 export declare const POLL_INTERVAL_MS = 15000;
-export declare const SLASH_LINE = "/mcp__agent-governance-mcp__teamwork";
+/** Old slash form of an agc prompt (`/mcp__agent-governance-mcp__<prompt>`), sent first. */
+export declare const oldSlashLine: (promptName: string) => string;
+/** New slash form (`/agent-governance-mcp:<prompt>`), sent on every resend after an `Unknown command`. */
+export declare const newSlashLine: (promptName: string) => string;
+export declare const SLASH_LINE: string;
 export declare const SEND_GAP_MS = 500;
 export declare const READY_MARKER = "permissions on";
 export declare const RESEND_BOUND = 3;
@@ -272,8 +276,11 @@ export type StartOutcome = {
     ok: false;
     why: string;
 };
-/** Ready wait, settle, slash line (resent on a new `Unknown command`, at most RESEND_BOUND times), then the prompt in one send. */
-export declare function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string): Promise<StartOutcome>;
+/**
+ * Ready wait, settle, the old slash line for `promptName`, then on each new `Unknown command` the new slash line
+ * (at most RESEND_BOUND resends), then the prompt in one send.
+ */
+export declare function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string, promptName?: string): Promise<StartOutcome>;
 /**
  * The shared close routine (launcher and conductor): `/exit`, `1` when a new background-work prompt shows,
  * a bounded wait for the window to disappear, then a forced close and a re-check. Only a definite "window gone"
