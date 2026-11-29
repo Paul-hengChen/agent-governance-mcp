@@ -28,6 +28,9 @@
 | Q10 | 2026-11-30 | 是否另開「彈窗吃按鍵」票 | 不另開；留在 E474 當可能原因。S9 重跑仍出現 *Declined* 再開新票。 | — |
 | Q11 | 2026-11-30 | E469 allowed paths 缺會被改紅的測試檔（integrator fan-out 預檢發現） | 補進 9 個測試檔：e423、e425、e428、e434、e437、e445（字面釘 `<agc install>`）與 `test/e289-*`、`test/e290-lane-protocol-generic`、`test/e443a-batch-render`（釘相對 lane-protocol 指向）。 | — |
 | Q12 | 2026-11-30 | 第 1 波 owned set 重疊（integrator fan-out 預檢發現） | E469 與 E471 合為同一 lane（E469 先、E471 後，共用 `tools/fanout-manifest.ts`）；`docs/config.md` 從 E468 的 allowed paths 移除，只留 E469（`docs/config.md` 未記載 `--close-finished`）。 | Q5、Q9 的波次表分組 |
+| Q13 | 2026-11-30 | E468 停票：e465 的 S6 測試靠一個不會消失的替身視窗（lane 開放問題） | E468 allowed paths 加 `test/fixtures/e443b/harness.mjs`：替身視窗在 `/exit` 後消失並有 close 動作；`test/e465-window.test.mjs` 不改；其他使用該 harness 的測試須維持綠。 | — |
+| Q14 | 2026-11-30 | E477 停票：`test/e443b-window.test.mjs` A2-17 釘「重送舊寫法」（lane 開放問題） | E477 allowed paths 加 `test/e443b-window.test.mjs` 與 `test/fixtures/e443b/harness.mjs`：A2-17 改寫為改送新寫法、失敗上限照舊，替身視窗對新寫法也能回 `Unknown command`。 | — |
+| Q15 | 2026-11-30 | E469 停票：`test/e235b-relative-worktree.test.mjs` R3 AC2 逐行比 golden 的相對指向（lane 開放問題） | E469 allowed paths 加 `test/e235b-relative-worktree.test.mjs`：只在測試內把指向那一行的安裝路徑換成固定佔位字串再比；golden 檔不改。 | — |
 
 ## 待決問題
 
@@ -58,3 +61,4 @@ E477 與 E468 同一 lane（Q8）；E471 與 E469 同一 lane、排在 E469 之�
 |---|---|---|---|
 | 2026-11-30 | human | 裁定 Q1–Q10（照建議，人類確認為自己的裁定）；票檔 E466（Added during build S10–S12）、E468、E469（含 E470）、E471、E472、E473、E474、E475、E476、E477 與上方波次表；含 spec-workshop 自定的六點（E472 再拒即停、E473 只警告、E476 拒讀工作樹、E469 goldens 佔位路徑、E466 與 E477 的 `depends on` 不改／留空，依賴只記在波次表） | 本 session |
 | 2026-11-30 | human | 裁定 Q11、Q12：E469 allowed paths 補 9 個測試檔；E469＋E471 同一 lane；E468 移除 `docs/config.md` | 本 session |
+| 2026-11-30 | human | 裁定 Q13–Q15：E468、E477、E469 各補 allowed paths（見 Rulings） | 本 session |
