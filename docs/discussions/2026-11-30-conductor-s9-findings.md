@@ -26,6 +26,8 @@
 | Q8 | 2026-11-30 | 新寫法 slash 指令 | 另開小票（E477，P3）：啟動器與調節器遇到 `Unknown command` 時改送新寫法 `/agent-governance-mcp:<prompt>`；與 E468 同一 lane。 | — |
 | Q9 | 2026-11-30 | 共用關視窗 helper 由哪張票寫 | E468 在 `tools/lane-launch.ts` 寫 helper（第 1 波），用它修 `--close-finished`；E477 同一 lane。E466 排第 2 波、依賴 E468：E468 合併後 integrator 把 `main` 合進 `feat/e466-conductor`，E466 用該 helper 關 integrator 視窗，再重跑 S9。 | — |
 | Q10 | 2026-11-30 | 是否另開「彈窗吃按鍵」票 | 不另開；留在 E474 當可能原因。S9 重跑仍出現 *Declined* 再開新票。 | — |
+| Q11 | 2026-11-30 | E469 allowed paths 缺會被改紅的測試檔（integrator fan-out 預檢發現） | 補進 9 個測試檔：e423、e425、e428、e434、e437、e445（字面釘 `<agc install>`）與 `test/e289-*`、`test/e290-lane-protocol-generic`、`test/e443a-batch-render`（釘相對 lane-protocol 指向）。 | — |
+| Q12 | 2026-11-30 | 第 1 波 owned set 重疊（integrator fan-out 預檢發現） | E469 與 E471 合為同一 lane（E469 先、E471 後，共用 `tools/fanout-manifest.ts`）；`docs/config.md` 從 E468 的 allowed paths 移除，只留 E469（`docs/config.md` 未記載 `--close-finished`）。 | Q5、Q9 的波次表分組 |
 
 ## 待決問題
 
@@ -40,7 +42,7 @@
 | 1 | E468 | — |
 | 1 | E477 | —（與 E468 同一 lane） |
 | 1 | E469 | — |
-| 1 | E471 | — |
+| 1 | E471 | —（與 E469 同一 lane，排在 E469 之後） |
 | 1 | E475 | — |
 | 2 | E466 | E468, E477 |
 | 3 | E472 | E466 |
@@ -55,3 +57,4 @@ E470 併入 E469（Q5）；E467 併入 E466（Q1）。E472 依賴 E466 是因為
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-11-30 | human | 裁定 Q1–Q10（照建議，人類確認為自己的裁定）；票檔 E466（Added during build S10–S12）、E468、E469（含 E470）、E471、E472、E473、E474、E475、E476、E477 與上方波次表；含 spec-workshop 自定的六點（E472 再拒即停、E473 只警告、E476 拒讀工作樹、E469 goldens 佔位路徑、E466 與 E477 的 `depends on` 不改／留空，依賴只記在波次表） | 本 session |
+| 2026-11-30 | human | 裁定 Q11、Q12：E469 allowed paths 補 9 個測試檔；E469＋E471 同一 lane；E468 移除 `docs/config.md` | 本 session |
