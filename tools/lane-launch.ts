@@ -38,6 +38,15 @@ export const READY_SETTLE_MS = 6_000;
 export const UNKNOWN_CHECK_MS = 5_000;
 export const RESEND_GAP_MS = 10_000;
 export const EXIT_LINE = "/exit";
+/** Line Claude Code shows when `/exit` meets running background work; option 1 is *Exit and stop tasks*. */
+export const BACKGROUND_MARKER = "Background work is running";
+export const BACKGROUND_ANSWER = "1";
+/** The bound a close waits after `/exit` for the window to disappear before forcing it closed. */
+export const CLOSE_WAIT_MS = 20_000;
+/** Sleep between window checks while closing; never POLL_INTERVAL_MS (a close-only run does not poll lanes). */
+export const CLOSE_POLL_MS = 1_000;
+/** Checks after the forced close before a window is reported not closed. */
+export const CLOSE_RECHECKS = 3;
 export const WAKE_LINE = "額度已恢復：先 tw_get_state，照 Crash-Resume 流程核對後從中斷處接續。";
 /** The one table of host line prefixes the launcher matches in a window. */
 export const HOST_SIGNALS = {
@@ -90,6 +99,7 @@ export const OUT = {
   depNoTip: (dep: string, branch: string, startRef: string) =>
     `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
   closed: (lane: string, id: string) => `closed ${lane} — window ${id}`,
+  notClosed: (lane: string, id: string) => `not closed ${lane} — window ${id}`,
 };
 
 export interface LaneLaunchRecord {
@@ -107,7 +117,7 @@ export interface LaneLaunchRecord {
   reason?: string;
   /** Tip of the lane's branch last seen while the branch existed (the `pr-open` dependency check once it is gone). */
   tip?: string;
-  /** True once a close-finished run sent `/exit` into the window. */
+  /** True once a close-finished run saw the window gone (the shared close routine reported it closed). */
   windowClosed?: boolean;
   updatedAt: string;
 }
@@ -126,6 +136,8 @@ export interface WindowDriver {
   contents(windowId: string): Promise<string>;
   writeText(windowId: string, text: string, newline: boolean): Promise<void>;
   exists(windowId: string): Promise<boolean>;
+  /** Forced close of the window (iTerm2 `close`). */
+  close(windowId: string): Promise<void>;
 }
 export interface HostPaths { claudeJson: string; userSettings: string; managedSettings: string; managedDropInDir: string }
 export interface FeatureStartRequest { primary: string; slug: string; base: string; worktree: string }
@@ -375,6 +387,10 @@ export function shellQuote(s: string): string {
 export function launchCommand(worktree: string, lane: string): string {
   return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions -n ${lane}`;
 }
+/** What the iTerm2 driver types into a new session: `command`, then the shell ends, so the window closes with the session. */
+export function sessionOpenCommand(command: string): string {
+  return `${command}; exit`;
+}
 const zeroSignals = (): SignalCounts => ({ weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 });
 
 class LaunchRun {
@@ -554,14 +570,16 @@ class LaunchRun {
     }
   }
 
-  /** A finished lane with no `stopped — …` ticket (none when its worktree is gone) gets `/exit` once. */
+  /** A finished lane with no `stopped — …` ticket (none when its worktree is gone) goes through closeWindow until it reports closed. */
   private async close(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
     if (rec?.status !== "finished" || rec.windowClosed === true) return;
     const wt = resolveWorktree(lane.worktree, this.ctx.primary);
     const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ticketIds(lane.ticket)));
     if (stopped) return;
-    try { await sendText(this.deps.driver, this.deps.clock, rec.windowId, EXIT_LINE); } catch { return; }
+    if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") {
+      return this.deps.out(OUT.notClosed(lane.lane, rec.windowId));
+    }
     this.update(lane.lane, { windowClosed: true });
     this.deps.out(OUT.closed(lane.lane, rec.windowId));
   }
@@ -701,6 +719,42 @@ export async function startSession(driver: WindowDriver, clock: Clock, windowId:
   return { ok: true, signals: await sendText(driver, clock, windowId, prompt) };
 }
 
+const backgroundCount = (contents: string): number => signalLines(contents).filter((l) => l.startsWith(BACKGROUND_MARKER)).length;
+
+/**
+ * The shared close routine (launcher and conductor): `/exit`, `1` when a new background-work prompt shows,
+ * a bounded wait for the window to disappear, then a forced close and a re-check. Only a definite "window gone"
+ * from the driver counts as closed; a failed probe is not. Never throws.
+ */
+export async function closeWindow(driver: WindowDriver, clock: Clock, windowId: string): Promise<"closed" | "not closed"> {
+  const gone = async (): Promise<boolean> => !(await driver.exists(windowId).catch(() => true));
+  const read = (): Promise<string | undefined> => driver.contents(windowId).catch(() => undefined);
+  const send = async (text: string): Promise<void> => {
+    try { await sendText(driver, clock, windowId, text); } catch { /* the window may have ended mid-send; exists decides */ }
+  };
+  if (await gone()) return "closed";
+  let baseline = backgroundCount((await read()) ?? "");
+  await send(EXIT_LINE);
+  const deadline = clock.now() + CLOSE_WAIT_MS;
+  for (;;) {
+    if (await gone()) return "closed";
+    const contents = await read();
+    if (contents !== undefined && backgroundCount(contents) > baseline) {
+      baseline = backgroundCount(contents);
+      await send(BACKGROUND_ANSWER);
+      continue;
+    }
+    if (clock.now() >= deadline) break;
+    await clock.sleep(CLOSE_POLL_MS);
+  }
+  await driver.close(windowId).catch(() => undefined);
+  for (let i = 0; ; i++) {
+    if (await gone()) return "closed";
+    if (i === CLOSE_RECHECKS) return "not closed";
+    await clock.sleep(CLOSE_POLL_MS);
+  }
+}
+
 /** Argv for the real `agc feature start` runner, spawned with process.execPath from primary. */
 export function featureStartArgv(installRoot: string, req: FeatureStartRequest): string[] {
   return [path.join(installRoot, "bin", "agc-init.mjs"), "feature", "start", req.slug, "--base", req.base, "--path", req.worktree];
@@ -771,6 +825,7 @@ const OSA_WRITE = [
   "end tell", "end tell", "end run",
 ];
 const OSA_EXISTS = ["on run argv", `tell application "iTerm" to return (exists ${WINDOW_BY_ID}) as text`, "end run"];
+const OSA_CLOSE = ["on run argv", `tell application "iTerm" to close ${WINDOW_BY_ID}`, "end run"];
 
 /** iTerm2 window ids are integers; anything else never reaches osascript. */
 function windowArg(windowId: string): string {
@@ -781,10 +836,11 @@ function windowArg(windowId: string): string {
 /** The iTerm2 session opener over osascript argv. */
 export function createItermDriver(run: OsascriptRunner = runOsascript): WindowDriver {
   return {
-    open: async (command) => windowArg(run(OSA_OPEN, [command]).trim()),
+    open: async (command) => windowArg(run(OSA_OPEN, [sessionOpenCommand(command)]).trim()),
     contents: async (windowId) => run(OSA_CONTENTS, [windowArg(windowId)]).replace(/\n$/, ""),
     writeText: async (windowId, text, newline) => { run(OSA_WRITE, [windowArg(windowId), text, newline ? "1" : "0"]); },
     exists: async (windowId) => run(OSA_EXISTS, [windowArg(windowId)]).trim() === "true",
+    close: async (windowId) => { run(OSA_CLOSE, [windowArg(windowId)]); },
   };
 }
 
