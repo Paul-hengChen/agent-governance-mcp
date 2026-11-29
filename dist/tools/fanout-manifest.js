@@ -1783,11 +1783,14 @@ export function checkLane(m, laneId, opts = {}) {
             ],
         };
     }
+    const ownTickets = ownTicketFiles(lane, repo);
     const out = [];
     for (const p of changed) {
         if (lane.ownedTokens.some((t) => matchesGlob(p, t)))
             continue;
         if (isImplicitBookkeeping(p, lane.lane))
+            continue;
+        if (ownTickets.includes(p) && ticketChangeIsBookkeeping(p, base, lane.branch, repo))
             continue;
         out.push({ path: p, forbidden: lane.forbiddenTokens.find((t) => matchesGlob(p, t)) });
     }
@@ -1808,6 +1811,7 @@ export function checkLane(m, laneId, opts = {}) {
     const lines = [
         ownedLine(lane),
         implicitBookkeepingLine(lane),
+        ...(ownTickets.length > 0 ? [ticketBookkeepingLine(ownTickets)] : []),
         ...out.map((o) => `OUT  ${o.path}${o.forbidden ? `  (禁止: ${o.forbidden})` : ""}`),
         `fanout check: ${lane.lane} — ${changed.length} file(s) changed, ${out.length} out of bounds`,
         E158_NOTE(base, lane.branch),
@@ -1839,6 +1843,105 @@ function ownedLine(lane) {
 }
 function implicitBookkeepingLine(lane) {
     return `implicit lane bookkeeping: .current/${lane.lane}/**, specs/${lane.lane}-*.md, qa_reports|review_reports/*${lane.lane}* (case-insensitive)`;
+}
+function ticketBookkeepingLine(files) {
+    return `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Added during build)`;
+}
+/**
+ * The lane's own ticket files: for each id in its `票` cell, the ticket file
+ * lookupTicketFiles matches in the repo's ticket directory, as repo-relative
+ * paths in cell order. An id with no usable match adds nothing and is never an
+ * error, so repos without a ticket directory check exactly as before.
+ */
+function ownTicketFiles(lane, repo) {
+    let top;
+    try {
+        top = gitOut(["rev-parse", "--show-toplevel"], repo).trim();
+    }
+    catch {
+        return [];
+    }
+    const files = [];
+    for (const id of ticketIds(lane.ticket)) {
+        let found;
+        try {
+            found = lookupTicketFiles(top, [id]);
+        }
+        catch {
+            continue;
+        }
+        if (found.ok && !files.includes(found.tickets[0].file))
+            files.push(found.tickets[0].file);
+    }
+    return files;
+}
+/** `git show <rev>:<file>`, or undefined when the file is absent at rev. */
+function fileAt(rev, file, repo) {
+    try {
+        return gitOut(["show", `${rev}:${file}`], repo);
+    }
+    catch {
+        return undefined;
+    }
+}
+/**
+ * A ticket file with its four lane-writable parts removed: the field block's
+ * `status:` line, every `Verification:` line, the `## Open question` section
+ * (to the next `## ` heading) and the `## Added during build` section (to end
+ * of file). Runs of blank lines count as one and trailing blank lines are
+ * dropped, so adding or removing a section is not read as a change around it.
+ */
+function ticketWithoutBookkeeping(text) {
+    const lines = text.split(/\r?\n/);
+    const kept = [];
+    let inFields = lines[0]?.trim() === "---";
+    let inOpenQuestion = false;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const heading = line.trimEnd();
+        if (inFields && i > 0 && line.trim() === "---")
+            inFields = false;
+        else if (inFields && /^status\s*:/.test(line))
+            continue;
+        if (heading === "## Added during build")
+            break;
+        if (heading === "## Open question") {
+            inOpenQuestion = true;
+            continue;
+        }
+        if (inOpenQuestion) {
+            if (!line.startsWith("## "))
+                continue;
+            inOpenQuestion = false;
+        }
+        if (/^\s*(-\s+)?Verification:/.test(line))
+            continue;
+        if (line.trim() === "" && kept.length > 0 && kept[kept.length - 1].trim() === "")
+            continue;
+        kept.push(line);
+    }
+    while (kept.length > 0 && kept[kept.length - 1].trim() === "")
+        kept.pop();
+    return kept.join("\n");
+}
+/**
+ * True when the lane's change to its own ticket file lies only in the four
+ * lane-writable parts (compared at the merge base, as the diff is). A file
+ * added or deleted on the branch is never bookkeeping.
+ */
+function ticketChangeIsBookkeeping(file, base, branch, repo) {
+    let from = base;
+    try {
+        from = gitOut(["merge-base", base, branch], repo).trim();
+    }
+    catch {
+        // keep base: the diff itself already resolved both refs
+    }
+    const before = fileAt(from, file, repo);
+    const after = fileAt(branch, file, repo);
+    if (before === undefined || after === undefined)
+        return false;
+    return ticketWithoutBookkeeping(before) === ticketWithoutBookkeeping(after);
 }
 function cutErr(code, message) {
     return { code, scope: "cut", message };
