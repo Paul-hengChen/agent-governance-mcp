@@ -64,6 +64,7 @@ No served role-prompt wording changes: S1 only substitutes the path into text `c
 | `test/fixtures/compose-golden/build-full-*.txt` | recaptured, install root as stand-in (only if the chosen stand-in differs from the literal placeholder) |
 | `test/compose-equivalence.test.mjs`, `test/context-budget.test.mjs` | normalise install root before comparing / measuring composed prompt text |
 | `test/e423-spec-workshop.test.mjs`, `test/e425-stop-ticket-batch.test.mjs`, `test/e428-tracker-mirror.test.mjs`, `test/e434-reviewer-visual.test.mjs`, `test/e437-repo-only-paths.test.mjs`, `test/e445-spec-workshop-questioning.test.mjs`, `test/e289-*.test.mjs`, `test/e290-lane-protocol-generic.test.mjs`, `test/e443a-batch-render.test.mjs`, `test/e177a-manifest.test.mjs` | re-pin only the assertions the change moves (ruling Q11 list) |
+| `test/e235b-relative-worktree.test.mjs` | `R3 AC2 golden`: compare the pointer line with the install path replaced by the fixed stand-in; every other line as before (ruling Q15). `test/fixtures/e177a/render-e177a.golden.txt` stays unchanged |
 | `test/e469-*.test.mjs` (new, qa names) | S1–S5 |
 
 ## Test Plan (scenario → test)
@@ -90,7 +91,8 @@ No served role-prompt wording changes: S1 only substitutes the path into text `c
 - **S2 subject:** the conductor prompt (`prompts/conductor.ts`, `content/skill-conductor.md`) lands in wave 2 (lane e466) and is not on this base. Substitution is generic in `buildPromptForRole`, so the conductor prompt inherits it when e466 merges; S2 is tested here on the integrator prompt, which names `<agc install>/scripts/…` the same way. Recorded as a planner decision (batch lane), not a scenario change.
 - **Key unset, install without `docs/lane-protocol.md`:** render still succeeds and names the absolute path; `LANE_PROTOCOL_ABSENT` stays key-set-only (no error-code change; `docs/config.md` keeps "Never raised while the key is unset").
 - **Stand-in:** qa-engineer chooses the fixed stand-in token (recommended: a token distinct from `<agc install>`, so a missed substitution cannot pass a golden compare) and records it in its report.
-- **Pinned tests / goldens / caps that move**: see *Probe*. All are in owned paths except `test/e235b-relative-worktree.test.mjs`, which is why the ticket is stopped.
+- **Pinned tests / goldens / caps that move**: see *Probe*. All are in owned paths; `test/e235b-relative-worktree.test.mjs` was added to `allowed paths` and the e469 owned set by ruling Q15 (2026-11-30), which resolved the stop.
+- **Ruling Q15 (human, 2026-11-30):** `test/e235b-relative-worktree.test.mjs` is allowed. Its `R3 AC2 golden` compares the pointer line with the install path replaced by the fixed stand-in; the fixture `test/fixtures/e177a/render-e177a.golden.txt` is not edited.
 - External refs: none (no URL, design or tracker reference in the ticket).
 
 ## Lane Tasks
@@ -119,11 +121,15 @@ suite was run with `node --test`, and the patch was reverted (`git checkout`). T
      absolute path.
 
 **Result: batch-lane stop** (`docs/lane-protocol.md` §3, case 2: the work needs a file outside `allowed paths`).
-The ticket's `status` and `## Open question` record it. The cut, tasks and test plan above stand as drafted, so
-the lane can continue once `test/e235b-relative-worktree.test.mjs` is allowed.
+The ticket's `## Open question` records it.
+
+**Stop resolved (2026-11-30):** ruling Q15 added `test/e235b-relative-worktree.test.mjs` to the ticket's
+`allowed paths` and the e469 owned set (`specs/fanout-conductor-s9.md`, merged as `fbaddc82`). The test author
+re-pins its `R3 AC2 golden` pointer line with the install path replaced by the fixed stand-in; the fixture file
+stays unchanged. The ticket status is back to `not started` and the lane continues with T-E469-01.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 | ---|---|---|---|---|--- |
-| E469 | Served prompts and lane prompts name agc's real install path (S1–S5): `<agc install>` replaced by the serving install root in composed prompts; `render` names absolute `<install>/docs/lane-protocol.md` with or without `laneProtocolAddendum`; goldens and tests compare with a fixed stand-in | none | ~20 | `prompts/build.ts`, `tools/fanout-manifest.ts`, `dist/prompts/build.*`, `dist/tools/fanout-manifest.*`, `docs/config.md`, `test/fixtures/compose-golden/**`, `test/context-budget.test.mjs`, `test/compose-equivalence.test.mjs`, `test/e177a-manifest.test.mjs`, `test/e289-*.test.mjs`, `test/e290-lane-protocol-generic.test.mjs`, `test/e443a-batch-render.test.mjs`, `test/e469-*.test.mjs`, `specs/e469-*.md` | — |
+| E469 | Served prompts and lane prompts name agc's real install path (S1–S5): `<agc install>` replaced by the serving install root in composed prompts; `render` names absolute `<install>/docs/lane-protocol.md` with or without `laneProtocolAddendum`; goldens and tests compare with a fixed stand-in | none | ~20 | `prompts/build.ts`, `tools/fanout-manifest.ts`, `dist/prompts/build.*`, `dist/tools/fanout-manifest.*`, `docs/config.md`, `test/fixtures/compose-golden/**`, `test/context-budget.test.mjs`, `test/compose-equivalence.test.mjs`, `test/e177a-manifest.test.mjs`, `test/e289-*.test.mjs`, `test/e290-lane-protocol-generic.test.mjs`, `test/e443a-batch-render.test.mjs`, `test/e235b-relative-worktree.test.mjs`, `test/e469-*.test.mjs`, `specs/e469-*.md` | — |
