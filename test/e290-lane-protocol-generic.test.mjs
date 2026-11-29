@@ -71,10 +71,18 @@ function renderHere() {
   return r.prompt;
 }
 
+// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S4); the prompt is
+// compared with the install root (this checkout, either spelling) replaced by one fixed stand-in.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+
 test("AC-E290-7: this repo's render carries the two-layer pointer, not the key-unset one", () => {
-  const prompt = renderHere();
-  assert.ok(prompt.split("\n").includes(TWO_LAYER), "two-layer pointer line present");
-  assert.ok(!prompt.includes(UNSET_POINTER), "key-unset pointer absent");
+  const prompt = standInInstall(renderHere());
+  const twoLayer = TWO_LAYER.replace("先完整讀 docs/lane-protocol.md", `先完整讀 ${AGC_INSTALL_STAND_IN}/docs/lane-protocol.md`);
+  assert.ok(prompt.split("\n").includes(twoLayer), "two-layer pointer line present, generic rules by absolute install path");
+  assert.ok(!prompt.includes(UNSET_POINTER), "key-unset pointer absent (relative form)");
+  assert.ok(!prompt.includes(UNSET_POINTER.replace("docs/lane-protocol.md", `${AGC_INSTALL_STAND_IN}/docs/lane-protocol.md`)), "key-unset pointer absent (absolute form)");
 });
 
 const longLines = (text) => text.split("\n").map((l) => l.trim()).filter((l) => l.length > 20);

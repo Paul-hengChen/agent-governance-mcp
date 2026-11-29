@@ -188,6 +188,12 @@ function baseOf(rel) {
 // Served text (the composed prompts an agent receives)
 // ---------------------------------------------------------------------------
 
+// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+const standInPlaceholder = (text) => text.split("<agc install>").join(AGC_INSTALL_STAND_IN);
+
 function served(skillFile, description) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e428-bundle-"));
   made.push(ws);
@@ -246,8 +252,10 @@ test("AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unch
   assert.equal(h2Section(sop, "## Tracker mirror"), C_SW2 + "\n", "section body is exactly C-SW2");
   assert.ok(C_SW2.includes(SW2.create) && C_SW2.includes(SW2.record), "sanity: create + record sentences are in the block");
   baseOf(SW_FILE);
-  const text = servedSW();
-  assert.ok(text.includes(C_SW2), "served spec-workshop prompt carries C-SW2 verbatim");
+  // E469: served text names the serving install root where the SOP says `<agc install>`; compared through the
+  // one fixed stand-in.
+  const text = standInInstall(servedSW());
+  assert.ok(text.includes(standInPlaceholder(C_SW2)), "served spec-workshop prompt carries C-SW2 verbatim");
 });
 
 // ---------------------------------------------------------------------------

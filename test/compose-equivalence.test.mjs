@@ -21,6 +21,16 @@ const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts", "constitution-manifest.js"));
 
+// E469: buildPromptForRole replaces `<agc install>` with the serving install root (this checkout). Goldens
+// stay machine-independent: the composed text is compared with every spelling of the install root replaced by
+// the fixed stand-in below, and the recaptured goldens hold that stand-in, never an absolute local path.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+function standInInstallRoot(text) {
+  for (const r of INSTALL_ROOTS) text = text.split(r).join(AGC_INSTALL_STAND_IN);
+  return text;
+}
+
 function readGolden(file) {
   return fs.readFileSync(path.join(GOLDEN_DIR, file), "utf-8");
 }
@@ -72,11 +82,12 @@ for (const [file, skillFile, design, fullDetail] of BUILD_MODES) {
     const ws = await makeWorkspace({ design });
     try {
       const text = buildPromptForRole(skillFile, "equiv-check", ws, fullDetail).messages[0].content.text;
-      const actual = constitutionOf(text);
+      const actual = standInInstallRoot(constitutionOf(text));
       const golden = readGolden(file);
-      // Strict equality — no normalization. Option R (architecture DR-1) guarantees the
-      // composed+stripOriginTags(+stripRationale) result is LITERALLY identical to what the
-      // pre-refactor strip pipeline produced, markers-and-all.
+      // Strict equality after the one E469 normalization (install root -> stand-in). Option R
+      // (architecture DR-1) guarantees the composed+stripOriginTags(+stripRationale) result is
+      // LITERALLY identical to what the pre-refactor strip pipeline produced, markers-and-all.
+      assert.ok(!golden.includes("<agc install>"), `${file} holds the install-root stand-in, not the raw <agc install> placeholder (E469 S1)`);
       assert.equal(actual, golden, `current composeConstitution pipeline output must be byte-identical to ${file}`);
     } finally {
       fs.rmSync(ws, { recursive: true, force: true });

@@ -27,6 +27,17 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const F177A = path.join(ROOT, "test", "fixtures", "e177a");
+
+// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S3). The frozen
+// golden keeps its relative pointer line; both sides are compared with the install path as one fixed stand-in.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+const RELATIVE_POINTER = "先完整讀 docs/lane-protocol.md（";
+const goldenWithStandIn = (golden) => {
+  assert.equal(golden.split(RELATIVE_POINTER).length - 1, 1, "the frozen golden holds the relative pointer once");
+  return golden.replace(RELATIVE_POINTER, `先完整讀 ${AGC_INSTALL_STAND_IN}/docs/lane-protocol.md（`);
+};
 const E177A_BRANCH = "feat/e177a-fanout-manifest";
 
 // ---------------------------------------------------------------------------
@@ -124,7 +135,8 @@ test("R2 absolute passes through byte-verbatim", () => {
 // ---------------------------------------------------------------------------
 
 test("R3 AC2 golden", () => {
-  const golden = fs.readFileSync(path.join(F177A, "render-e177a.golden.txt"), "utf8");
+  // E469 (ruling Q15): the pointer line is compared with the install path replaced by the fixed stand-in.
+  const golden = goldenWithStandIn(fs.readFileSync(path.join(F177A, "render-e177a.golden.txt"), "utf8"));
   const relativeText = fs.readFileSync(path.join(F177A, "fanout-wave7.md"), "utf8");
   const absoluteText = relativeText.replace(
     "| e177a | E177a | feat/e177a-fanout-manifest | ../agm-lanes/e177a |",
@@ -137,7 +149,7 @@ test("R3 AC2 golden", () => {
   assert.equal(r.ok, true);
 
   const goldenLines = golden.split("\n");
-  const promptLines = r.prompt.split("\n");
+  const promptLines = standInInstall(r.prompt).split("\n");
   assert.equal(promptLines.length, goldenLines.length);
   for (let i = 0; i < goldenLines.length; i++) {
     if (goldenLines[i].includes("/agm-lanes/e177a")) {
