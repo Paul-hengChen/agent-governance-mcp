@@ -8,6 +8,6 @@
 - [x] T-E469-03 [P1] sr-engineer: docs/config.md laneProtocolAddendum section — Value table and the Where-the-generic-rules-come-from bullet describe the absolute install pointer for both key states, keeping the e342-pinned ADDENDUM_INVALID bullet and the bullet's start/end copy verbatim | depends_on: T-E469-02
 
 ## Active
-- [ ] T-E471-01 [P0] qa-engineer: write ticket E471 S1–S6 as red tests in test/e471-*.test.mjs (fixtures test/fixtures/e471/**) per specs/e469-ticket-bookkeeping.md Test Plan; fill the ticket's Verification lines | depends_on: none
-- [ ] T-E471-02 [P0] sr-engineer: checkLane own-ticket-file bookkeeping (four parts, base vs branch) + conditional `implicit ticket-file bookkeeping:` line in tools/fanout-manifest.ts; rebuild dist/tools/fanout-manifest.*; fanout-waves.ts only if S5 test red | depends_on: T-E471-01
-- [ ] T-E471-03 [P1] sr-engineer: docs/lane-protocol.md §3 bullet lp.ownTicketFile directly after the task-id bullet (no pinned passage altered) | depends_on: T-E471-01
+- [x] T-E471-01 [P0] qa-engineer: write ticket E471 S1–S6 as red tests in test/e471-*.test.mjs (fixtures test/fixtures/e471/**) per specs/e469-ticket-bookkeeping.md Test Plan; fill the ticket's Verification lines | depends_on: none
+- [x] T-E471-02 [P0] sr-engineer: checkLane own-ticket-file bookkeeping (four parts, base vs branch) + conditional `implicit ticket-file bookkeeping:` line in tools/fanout-manifest.ts; rebuild dist/tools/fanout-manifest.*; fanout-waves.ts only if S5 test red | depends_on: T-E471-01
+- [x] T-E471-03 [P1] sr-engineer: docs/lane-protocol.md §3 bullet lp.ownTicketFile directly after the task-id bullet (no pinned passage altered) | depends_on: T-E471-01
