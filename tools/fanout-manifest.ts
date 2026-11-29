@@ -185,6 +185,13 @@ function batchTemplate(template: string, errors: FanoutError[]): string {
  */
 const LANE_PROTOCOL_POINTER_TWO_LAYER = "先完整讀 <generic>（agc 通用規則，包括信箱與回報格式）和 <addendum>（本 repo 的補充規則），";
 
+/**
+ * Replacement for LANE_PROTOCOL_POINTER while laneProtocolAddendum is unset:
+ * the same sentence with `<generic>` naming the absolute path inside the agc
+ * install, because the relative path exists only in agc's own checkout.
+ */
+const LANE_PROTOCOL_POINTER_INSTALL = "先完整讀 <generic>（共同規則，包括信箱與回報格式），";
+
 /** agc's generic lane rules, relative to an agc checkout or install root. */
 const GENERIC_LANE_PROTOCOL = "docs/lane-protocol.md";
 
@@ -1681,12 +1688,10 @@ function resolveLanePointer(
     ok = false;
   }
   if (!ok) return undefined;
-  // Same checkout: the relative pointer also resolves inside a lane worktree
-  // of this repo. Otherwise the absolute path inside the agc install, which
-  // only ever lands in the rendered prompt, never in a tracked file.
-  const generic =
-    realOrResolved(installRoot) === realOrResolved(primary) ? GENERIC_LANE_PROTOCOL : path.join(installRoot, GENERIC_LANE_PROTOCOL);
-  return { generic, addendum };
+  // Always the absolute path inside the agc install, even when install and
+  // primary are the same checkout; it lands only in the rendered prompt,
+  // never in a tracked file.
+  return { generic: path.join(installRoot, GENERIC_LANE_PROTOCOL), addendum };
 }
 
 /**
@@ -1805,9 +1810,10 @@ export function renderPrompt(m: Manifest, laneId: string, opts: RenderOptions): 
   // Lane-rules pointer: primary's config is read only once primary is known,
   // under the same skip as the worktree and mailbox resolution above.
   const warnings: string[] = [];
+  const installRoot = opts.installRoot ?? DEFAULT_INSTALL_ROOT;
   let pointer: LanePointer | undefined;
   if (primary !== undefined) {
-    pointer = resolveLanePointer(primary, opts.installRoot ?? DEFAULT_INSTALL_ROOT, errors, warnings);
+    pointer = resolveLanePointer(primary, installRoot, errors, warnings);
   }
   let template = opts.template ?? PROMPT_TEMPLATE_3B;
   if (opts.batch) {
@@ -1828,6 +1834,10 @@ export function renderPrompt(m: Manifest, laneId: string, opts: RenderOptions): 
     } else {
       template = replaced;
     }
+  } else {
+    // Key unset: a template without exactly one pointer renders unchanged
+    // and raises no guard, so the guard stays key-set-only.
+    template = replaceLanePointer(template, LANE_PROTOCOL_POINTER_INSTALL) ?? template;
   }
 
   if (errors.length > 0) return { ok: false, errors };
@@ -1854,10 +1864,8 @@ export function renderPrompt(m: Manifest, laneId: string, opts: RenderOptions): 
     "<禁止>": lane.forbidden,
     "<票>": lane.ticket,
   };
-  if (pointer !== undefined) {
-    values["<generic>"] = pointer.generic;
-    values["<addendum>"] = pointer.addendum;
-  }
+  values["<generic>"] = pointer?.generic ?? path.join(installRoot, GENERIC_LANE_PROTOCOL);
+  if (pointer !== undefined) values["<addendum>"] = pointer.addendum;
   // Single pass so substituted cell text is never re-scanned for placeholders.
   const keys = Object.keys(values).sort((a, b) => b.length - a.length);
   const re = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
