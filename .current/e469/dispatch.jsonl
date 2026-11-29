@@ -7,3 +7,6 @@
 {"ts":"2026-11-29T17:54:03.837Z","feature":"e469-install-path","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-29T17:56:48.313Z","feature":"e469-install-path","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-29T18:01:24.162Z","feature":"e469-install-path","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-29T18:02:04.954Z","feature":"e469-install-path","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-29T18:02:29.179Z","feature":"e469-install-path","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-29T18:05:36.896Z","feature":"e469-install-path","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
