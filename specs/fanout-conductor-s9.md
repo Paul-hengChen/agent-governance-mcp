@@ -3,7 +3,7 @@
 base: ab2e994    integration branch: integ/conductor-s9
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：已核准（2026-11-30），第 1 波待派工（等 weekly 用量重置後以 lane launcher 開）。** 本次只開第 1 波；第 2、3 波等第 1 波的 PR 合進 `main`、本機 `main` pull 之後，用 `node scripts/lane-launch.mjs specs/fanout-conductor-s9.md` 開（已核准清單的較後 `波次`，不是下一波）。
+**狀態：已核准（2026-11-30），第 1 波待派工（以 lane launcher 立即開）。** 本次只開第 1 波；第 2、3 波等第 1 波的 PR 合進 `main`、本機 `main` pull 之後，用 `node scripts/lane-launch.mjs specs/fanout-conductor-s9.md` 開（已核准清單的較後 `波次`，不是下一波）。
 
 範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-s9-findings.md；只開第 1 波（E468＋E477 同一 lane、E469、E471、E475）；第 2、3 波等第 1 波合併後再用 lane launcher 開」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q12 與票檔 `docs/tickets/E466.md`、`E468.md`、`E469.md`、`E471.md`、`E472.md`、`E473.md`、`E474.md`、`E475.md`、`E476.md`、`E477.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，PR #219、#220）。每個波次各以一個 PR 合進 `main`（`integ/conductor-s9` 每波合併、刪除後，下一波自當時的 `main` 重開同名分支）。本清單不發版。
 
@@ -87,4 +87,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-11-30 | 人類 | 波次表（第 1 波 E468、E477、E469、E471、E475；第 2 波 E466；第 3 波 E472、E473、E474、E476）、票檔與裁定 Q1–Q12（Q12：E469＋E471 同一 lane、E468 移除 `docs/config.md`） | `docs/discussions/2026-11-30-conductor-s9-findings.md`（*Approval* 兩列），commit `ab2e994` |
 | 2026-11-30 | 整合者 | Stage 1：五條 lane、三個波次——第 1 波 e468（E468、E477）、e469（E469、E471）、e475（E475）；第 2 波 e466（移入本清單，沿用現有 branch／worktree）；第 3 波 e472 一條 lane 四張票（共用生成物與 `content/skill-integrator.md`、`tools/conductor.ts` 重疊）。grep 核對讀者測試：`test/e443b-window`、`test/e343`、`test/e177a-check-cli`、`test/e178b` 列禁止、寫法可避開 | 本檔 |
-| 2026-11-30 | 人類 | 核准本清單：五條 lane、三個波次（第 1 波 e468（E468、E477）、e469（E469、E471）、e475（E475）；第 2 波 e466；第 3 波 e472（E472、E473、E474、E476））；e466 移入本清單、`specs/fanout-conductor.md` 以移交結案；第 3 波四張票同一條 lane；五條 lane `approval` 留空走 manifest tier；pins 全 opus；lane launcher 等 weekly 用量重置後再開第 1 波。`fanout.mjs waves` 因討論紀錄波次表 depends on 欄含備註（第 43、45 行）判格式錯，所以 Stage 2 不自動核准，由人類在本 session 核准 | 整合者 session |
+| 2026-11-30 | 人類 | 核准本清單：五條 lane、三個波次（第 1 波 e468（E468、E477）、e469（E469、E471）、e475（E475）；第 2 波 e466；第 3 波 e472（E472、E473、E474、E476））；e466 移入本清單、`specs/fanout-conductor.md` 以移交結案；第 3 波四張票同一條 lane；五條 lane `approval` 留空走 manifest tier；pins 全 opus；第 1 波立即以 lane launcher 開，撞到週上限是預期的——人類順便驗 E465 的週上限暫停與 `--wake-weekly` 叫醒（更正同日先前「等 weekly 重置後再開」的說法）。`fanout.mjs waves` 因討論紀錄波次表 depends on 欄含備註（第 43、45 行）判格式錯，所以 Stage 2 不自動核准，由人類在本 session 核准 | 整合者 session |
