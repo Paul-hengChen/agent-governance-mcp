@@ -34,6 +34,17 @@ export const SIG = {
   enter: "  Press enter to continue",
   unknown: "  ⎿ Unknown command: /mcp__agent-governance-mcp__teamwork",
 };
+// E468: Claude Code's answer to `/exit` while background work runs (docs/discussions/2026-11-30-conductor-s9-findings.md,
+// recordings b_00210, b_00930): a three-option prompt; option 1 is "Exit and stop tasks".
+export const EXIT_LINE = "/exit";
+export const BACKGROUND_MARKER = "Background work is running";
+export const BACKGROUND_ANSWER = "1";
+export const BACKGROUND_PROMPT = [
+  `╭─ ${BACKGROUND_MARKER}`,
+  "│ ❯ 1. Exit and stop tasks",
+  "│   2. Exit and keep tasks running",
+  "│   3. Cancel",
+].join("\n");
 
 /** The module under test, imported lazily so a missing build fails each test on its own. */
 export const loadLaunch = () => import(path.join(ROOT, "dist", "tools", "lane-launch.js"));
@@ -190,16 +201,28 @@ export function writeJson(file, value) {
 
 // --- stand-ins ----------------------------------------------------------------------------------------------
 
-/** Scripted session opener: each window starts showing the ready marker; tests edit `text` / `exists`. */
+/**
+ * Scripted session opener: each window starts showing the ready marker; tests edit `text` / `exists`.
+ * E468: a submitted line (text written with newline NO, then a write with newline YES) of `/exit` ends the
+ * session, so the window stops existing — what a real lane window does once its shell ends with Claude Code.
+ * Per-lane switches (Sets of lane names): `backgroundOnExit` — `/exit` shows the background-work prompt
+ * instead, and a submitted `1` then ends it; `stayAfterExit` — the window still exists after `/exit` (and after
+ * `1`); `stayAfterClose` — the window still exists after the forced `close(id)`. `close(id)` is recorded in
+ * `closes` and the timeline.
+ */
 export class FakeDriver {
   constructor(timeline = []) {
     this.timeline = timeline;
     this.windows = new Map();
     this.opens = [];
     this.writes = [];
+    this.closes = [];
     this.nextId = 100;
     this.unknownOnSlash = new Map(); // lane -> how many slash sends get "Unknown command" (Infinity = all)
     this.ready = true;
+    this.backgroundOnExit = new Set();
+    this.stayAfterExit = new Set();
+    this.stayAfterClose = new Set();
   }
   async open(command) {
     const id = String(this.nextId++);
@@ -227,9 +250,32 @@ export class FakeDriver {
       const budget = this.unknownOnSlash.get(w.lane) ?? 0;
       if (w.slashes <= budget) w.text += `${SIG.unknown}\n`;
     }
+    // E468: track the submitted line; only `/exit` (and `1` on the background prompt) change the window.
+    if (!newline) {
+      w.pending = (w.pending ?? "") + text;
+      return;
+    }
+    const line = (w.pending ?? "") + text;
+    w.pending = undefined;
+    if (line === EXIT_LINE) {
+      if (this.backgroundOnExit.has(w.lane)) {
+        w.text += `${BACKGROUND_PROMPT}\n`;
+        w.backgroundShown = true;
+      } else if (!this.stayAfterExit.has(w.lane)) w.exists = false;
+    } else if (line === BACKGROUND_ANSWER && w.backgroundShown) {
+      w.backgroundShown = false;
+      if (!this.stayAfterExit.has(w.lane)) w.exists = false;
+    }
   }
   async exists(id) {
     return this.windows.get(id)?.exists === true;
+  }
+  /** The forced close (iTerm2 `close`): recorded; the window is gone unless its lane is in `stayAfterClose`. */
+  async close(id) {
+    this.closes.push(id);
+    this.timeline.push({ kind: "close", id });
+    const w = this.windows.get(id);
+    if (w && !this.stayAfterClose.has(w.lane)) w.exists = false;
   }
   /** Windows opened for `lane`, in open order. */
   of(lane) {
