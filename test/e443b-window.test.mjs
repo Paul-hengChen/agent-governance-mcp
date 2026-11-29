@@ -289,26 +289,30 @@ test("A2-16: the CLI starts with no prompt; the slash line, then the render --ba
 
 test("A2-17: Unknown command after the slash line is resent at most 3 times, then the lane is start-failed and frees its slot", async (t) => {
   // WHY: right after start the MCP server may not be connected yet; a bounded retry covers that without
-  // holding a slot forever.
+  // holding a slot forever. Re-pinned by E477 (ruling Q14, docs/tickets/E477.md): the first slash line is the
+  // old form; every resend after a new Unknown command is the new form `/agent-governance-mcp:teamwork`
+  // (a Claude Code that no longer knows the old form still starts); bound and failure text unchanged.
   const L = await loadLaunch();
   const lanes = [lane("t1", "T1"), lane("t2", "T2")];
+  const SLASH_NEW = "/agent-governance-mcp:teamwork";
 
   await t.test("always Unknown command: start-failed after the third resend; the queued lane starts", async () => {
     const env = makeEnv({ lanes, config: { laneLaunchLimit: 1 } });
     const h = makeDeps(env, { onPoll: () => h.driver.of("t2").length > 0 && laneReport(env, "t2") });
     h.driver.unknownOnSlash.set("t1", Infinity);
+    h.driver.unknownOnNewSlash.set("t1", Infinity);
     const r = await runCore(L, env, h.deps);
     assert.equal(r.code, 0);
     const win = h.driver.of("t1")[0];
-    const slashes = win.writes.filter((w) => w[0] === SLASH).length;
-    assert.equal(slashes, 4, "the slash line plus 3 resends");
+    const slashLines = win.writes.filter((w) => w[0] === SLASH || w[0] === SLASH_NEW).map((w) => w[0]);
+    assert.deepEqual(slashLines, [SLASH, SLASH_NEW, SLASH_NEW, SLASH_NEW], "one old-form slash line, then 3 new-form resends");
     assert.ok(!win.writes.some((w) => w[0].startsWith("開始做")), "the prompt is never sent");
     assert.equal(laneStatus(env, "t1"), "start-failed");
     assert.equal(laneRecord(env, "t1").reason, "Unknown command after 3 resends");
     assert.ok(h.out.includes("start failed t1 — Unknown command after 3 resends"), h.out.join("\n"));
     assert.equal(h.driver.of("t2").length, 1, "the freed slot starts the queued lane");
     // resends 10 s apart
-    const idx = h.timeline.map((e, i) => (e.kind === "write" && e.text === SLASH && e.id === win.id ? i : -1)).filter((i) => i >= 0);
+    const idx = h.timeline.map((e, i) => (e.kind === "write" && (e.text === SLASH || e.text === SLASH_NEW) && e.id === win.id ? i : -1)).filter((i) => i >= 0);
     for (let k = 1; k < idx.length; k++) {
       const gap = h.timeline.slice(idx[k - 1], idx[k]).filter((e) => e.kind === "sleep").reduce((s, e) => s + e.ms, 0);
       assert.ok(gap >= 10_000, `resend ${k} came ${gap} ms after the previous send`);
@@ -322,7 +326,7 @@ test("A2-17: Unknown command after the slash line is resent at most 3 times, the
     const r = await runCore(L, env, h.deps);
     assert.equal(r.code, 0);
     const prompt = await batchPrompt(env, "t1", env.baseSha);
-    assert.deepEqual(h.driver.of("t1")[0].writes, [[SLASH, false], ["", true], ...START_SENDS(prompt)]);
+    assert.deepEqual(h.driver.of("t1")[0].writes, [[SLASH, false], ["", true], [SLASH_NEW, false], ["", true], [prompt, false], ["", true]]);
     assert.equal(laneStatus(env, "t1"), "finished");
   });
 

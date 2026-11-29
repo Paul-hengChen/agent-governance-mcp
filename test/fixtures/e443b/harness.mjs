@@ -23,6 +23,12 @@ export const MANIFEST_REL = "specs/fanout-e443b-fixture.md";
 export const STATE_FILE = "agc-lane-launch.json";
 export const LOCK_FILE = "agc-lane-launch.lock";
 export const SLASH = "/mcp__agent-governance-mcp__teamwork";
+// E477: Claude Code's newer slash-command form (ruling Q8, docs/discussions/2026-11-30-conductor-s9-findings.md).
+export const OLD_SLASH_PREFIX = "/mcp__agent-governance-mcp__";
+export const NEW_SLASH_PREFIX = "/agent-governance-mcp:";
+export const oldSlash = (prompt) => `${OLD_SLASH_PREFIX}${prompt}`;
+export const newSlash = (prompt) => `${NEW_SLASH_PREFIX}${prompt}`;
+export const SLASH_NEW = newSlash("teamwork");
 export const WAKE = "額度已恢復：先 tw_get_state，照 Crash-Resume 流程核對後從中斷處接續。";
 export const POLL_MS = 15_000;
 export const READY_LINE = "  ⏵⏵ bypass permissions on (shift+tab to cycle)";
@@ -209,6 +215,10 @@ export function writeJson(file, value) {
  * instead, and a submitted `1` then ends it; `stayAfterExit` — the window still exists after `/exit` (and after
  * `1`); `stayAfterClose` — the window still exists after the forced `close(id)`. `close(id)` is recorded in
  * `closes` and the timeline.
+ * E477: `unknownOnSlash` budgets the old form `/mcp__agent-governance-mcp__<prompt>` (any prompt name; for
+ * `teamwork` the answer line is exactly `SIG.unknown`); `unknownOnNewSlash` (lane -> budget, default 0 = always
+ * accepted) budgets the new form `/agent-governance-mcp:<prompt>` with its own count. A budgeted send shows
+ * `  ⎿ Unknown command: <slash line>`.
  */
 export class FakeDriver {
   constructor(timeline = []) {
@@ -219,6 +229,7 @@ export class FakeDriver {
     this.closes = [];
     this.nextId = 100;
     this.unknownOnSlash = new Map(); // lane -> how many slash sends get "Unknown command" (Infinity = all)
+    this.unknownOnNewSlash = new Map(); // E477: lane -> how many new-form slash sends get "Unknown command"
     this.ready = true;
     this.backgroundOnExit = new Set();
     this.stayAfterExit = new Set();
@@ -227,7 +238,7 @@ export class FakeDriver {
   async open(command) {
     const id = String(this.nextId++);
     const m = / -n (\S+)$/.exec(command);
-    const w = { id, command, lane: m ? m[1] : undefined, text: `$ ${command}\n`, exists: true, writes: [], slashes: 0 };
+    const w = { id, command, lane: m ? m[1] : undefined, text: `$ ${command}\n`, exists: true, writes: [], slashes: 0, newSlashes: 0 };
     if (this.ready) w.text += `${READY_LINE}\n`;
     this.windows.set(id, w);
     this.opens.push({ id, command, lane: w.lane });
@@ -245,10 +256,14 @@ export class FakeDriver {
     w.writes.push([text, newline]);
     this.writes.push({ id, text, newline });
     this.timeline.push({ kind: "write", id, text, newline });
-    if (text === SLASH) {
+    if (text.startsWith(OLD_SLASH_PREFIX) && !/\s/.test(text)) {
       w.slashes++;
       const budget = this.unknownOnSlash.get(w.lane) ?? 0;
-      if (w.slashes <= budget) w.text += `${SIG.unknown}\n`;
+      if (w.slashes <= budget) w.text += `  ⎿ Unknown command: ${text}\n`;
+    } else if (text.startsWith(NEW_SLASH_PREFIX) && !/\s/.test(text)) {
+      w.newSlashes++;
+      const budget = this.unknownOnNewSlash.get(w.lane) ?? 0;
+      if (w.newSlashes <= budget) w.text += `  ⎿ Unknown command: ${text}\n`;
     }
     // E468: track the submitted line; only `/exit` (and `1` on the background prompt) change the window.
     if (!newline) {
