@@ -2,7 +2,7 @@
 base: 26c07934    integration branch: integ/e480
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：規劃中 2026-11-30。** 一條 lane e480，三張票依序做（E480 → E481 → E482），第 1 波。
+**狀態：已結案 2026-11-30。第 1 波 e480（E480、E481、E482）合進 `integ/e480`（merge `c152485`），以本波 PR 合進 `main`。不發版。** 每張票 code-reviewer PASS、review_round 0；merge-invariants PASS、`npm run build` 無多餘 `dist/` 差異、`npm audit --audit-level=high` exit 0、`npm run check:bookkeeping` exit 0；lane 層 CI 唯一的紅（E466 票檔引用舊測試名）在記帳 commit 修正，見 Decisions。
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-11-30-spec-workshop-ticket-review.md」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q23 與票檔 `docs/tickets/E480.md`、`E481.md`、`E482.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 四列，PR #242 merge `26c07934`）。本清單一個 PR 合進 `main`，不發版。
 
@@ -66,3 +66,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-11-30 | 整合者 | *Mid-wave base fix*：派工 base `26c07934` 不含本清單，manifest tier 第 2 項不成立；五個條件都成立（`cd502576` 在 `origin/main`、`owners` exit 0、lane ack HEAD `b057fe7` 且工作樹乾淨、`merge-tree` exit 0），把 `origin/main` merge 進 lane，merge `4a10e56`；merge-invariants PASS、build 無差異、audit exit 0 | e480 信箱 to-lane#1、to-integrator#1、to-lane#2 |
 | 2026-11-30 | 整合者 | e480 的 E481 cut 預審 `close`（to-lane#4）：`test/e480-spec-workshop-sourcing.test.mjs`（E480 寫、不在 E481 allowed paths）逐位元組釘住 `## Short form` 與 step 5 末三句，PM 把 S6 四句放在 step 5 Figma 句之前、短式段落不動，由派遣句寫明「完整與短式流程都一樣」涵蓋短式。整合者判定符合 S6（When 是 done condition 與 short form 一起讀；行為要求不變，只是位置），不改 E480 測試、不停票。`check --cut` exit 0（27 token、0 越界） | e480 信箱 to-integrator#6、to-lane#4 |
 | 2026-11-30 | 整合者 | e480 收工回報（to-integrator#10）核對通過並 `close`：`feat/e480-ticket-review` @ `19e06b0`（16 commit），工作樹乾淨；`fanout check --base origin/main` 69 檔、0 越界；證據 `review_reports/review_T-E480-01.md`、`review_T-E481-01.md`、`review_T-E482-01.md` APPROVED（covers 全部 task）；無 pending-tickets。lane 層 CI run 46409415377：test (22) 的 Test 步驟（全套）綠，唯一紅是 Check ticket scenario tests——E481 把 `test/e466-prompt.test.mjs` 的 S1 測試改名，`docs/tickets/E466.md:34` 仍引用舊名。該行在 lane 禁止欄內，lane 依信箱規則拒絕越界（to-integrator#11）；整合者接受為機械性跨票記帳，於 `integ/e480` 記帳 commit 只改那一行的測試名，以整合層 CI 全綠為準 | e480 信箱 to-integrator#10、#11、to-lane#6、#7 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 1cfd062
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e480 @ f8ee3d9）
+- lane-status：primary（main ← integ/e480 @ f8ee3d9）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：e480（E480、E481、E482）已合進 `integ/e480`（merge `c152485`），以本波 PR 合進 `main`；lane 紀錄在 `.current/history/2026-11/e480/`。沒有新發現，沒有未配號的發現。本清單唯一的波次結案。
+### 待人類決定
+- 要不要發 v5.x：E465、E466、E468、E469、E471–E479 之外，本波 E480、E481、E482 也已合併未發版。
+- 裁判與 lane 列出、未開票的 optional 項，要不要開票：spec-workshop 的短式段落沒有指回 step 5 的派審票者句；`test/e481-ticket-reviewer.test.mjs:468` 斷言自己的常數、永不失敗；`agc check` 註解 advisory（三個新測試檔頭註解超過 7 行、`test/e428-tracker-mirror.test.mjs` re-pin 歷史區塊 12 行）。
+- 整合者建議（需人類裁定）：lane 層的 `npm test` 不跑 CI 的票檔情境測試檢查（`scripts/check-scenario-tests.mjs`），改名別張票引用的測試時，lane 與裁判都看不到紅；可考慮讓 lane 收工前也跑它，或在切票時把被改名測試所屬票檔列入 allowed paths。
+- 要不要再開新的 fan-out：由人類決定。
+### 進行中的背景工作
+無
