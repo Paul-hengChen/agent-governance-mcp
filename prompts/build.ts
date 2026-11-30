@@ -30,6 +30,7 @@ import { expandPartials } from "./partials-manifest.js";
 import { applyTextTransforms } from "./text-transforms.js";
 import { resolveCurrentLanePaths, resolveFlatLanePaths } from "../tools/lane-paths.js";
 import { renderDataBlock } from "../lib/render-boundary.js";
+import { fillInstallRoot } from "./install-root.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,16 +39,6 @@ const PROJECT_ROOT = path.resolve(__dirname, "..");
 const CONTENT_DIR = fs.existsSync(path.join(PROJECT_ROOT, "content"))
   ? path.join(PROJECT_ROOT, "content")
   : path.join(PROJECT_ROOT, "..", "content");
-
-// The install this module is served from: the directory holding content/,
-// docs/ and scripts/ (the parent of the compiled dist/, not dist/ itself).
-// A server running from a lane worktree names that worktree.
-const INSTALL_ROOT = path.dirname(CONTENT_DIR);
-const INSTALL_PLACEHOLDER = "<agc install>";
-
-function fillInstallRoot(text: string): string {
-  return text.split(INSTALL_PLACEHOLDER).join(INSTALL_ROOT);
-}
 
 function loadContent(filename: string, workspacePath?: string): string {
   if (workspacePath) {
