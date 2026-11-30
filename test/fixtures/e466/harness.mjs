@@ -106,6 +106,13 @@ export function makeEnv({ config = {}, waves = 2 } = {}) {
   fs.copyFileSync(path.join(FIX, "discussion-record.md"), record);
   gitOk(["add", "-A"], primary);
   gitOk(["commit", "-q", "-m", "manifest + record"], primary);
+  // E476 (specs/e472-origin-main-reads.md, The e466 harness): the conductor reads the manifest and
+  // `.current/.config.json` from `origin/main` after a fetch, so the primary gets a local bare `origin` whose
+  // `main` holds exactly the committed manifest, record and config.
+  const origin = path.join(dir, "origin.git");
+  gitOk(["init", "-q", "--bare", origin], dir);
+  gitOk(["remote", "add", "origin", origin], primary);
+  gitOk(["push", "-q", "origin", "main"], primary);
   const gitCommonDir = fs.realpathSync(path.resolve(primary, gitOk(["rev-parse", "--git-common-dir"], primary)));
   const mailbox = path.join(gitCommonDir, MAILBOX_DIR);
   return {
