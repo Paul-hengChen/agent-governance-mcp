@@ -2,7 +2,7 @@
 
 - 來源：一個採用 agc 的 repo（以下稱「採用者 repo」）2026-11-30 第一次用 conductor 跑一個波次（兩條 lane）的實際紀錄，以及之後在 spec-workshop 的檢討。
 - 採用者 repo 的特徵：remote 是 Azure DevOps（`gh` 不能用）；主幹是 `dev`，remote 上沒有 `main`；`.current/.config.json` 設 `artifacts: local`、`knowledge: local`；每張票各開一個 PR，用 squash merge。
-- 狀態：**not ready to cut**。Q4 提前處理（R2），其餘延後（R1）。本紀錄目前沒有票、沒有波次表、沒有核准表。
+- 狀態：**not ready to cut**。Q4 要開 bug 票（R2），但細節題等 E481（ticket-reviewer）實作完成後再問（R3）；其餘延後（R1）。本紀錄目前沒有票、沒有波次表、沒有核准表。
 
 ## 事件經過
 
@@ -63,14 +63,14 @@
 
 ## Open questions
 
-每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 依 R2 先問，其餘恢復處理時依序提問。
+每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。
 
 | # | 題目 | 建議 | 裁決寫在 |
 |---|---|---|---|
 | Q1 | conductor 開 integrator 前，是否先跑 launcher 的 config（`cutApprovalAutoTier.manifest`）和 host（`hostRefusals`）拒絕條件，不過就拒絕開並印出原因？ | 是 | 本紀錄 |
 | Q2 | 在 conductor 底下，launcher 被拒時，integrator 是否改成停下來回報原因和修法，不推薦、也不自行改走手動？只有人類明說才走手動，並在 Decisions 記一列人類。不在 conductor 底下時，規則不變。 | 是（e480 lane 合併後再動 `content/skill-integrator.md`） | 本紀錄 |
 | Q3 | 沒有 `gh` 的 repo，或 PR 的 checks 一直沒開始（#235）時，wave-done 是否改回報「PR 狀態無法查證」交給人類確認？每張票一個 PR 時，報告格式怎麼寫多個 PR？ | 是，只做「交給人類確認」的最小修法；確認的方式另外問；#235 併進同一張票。沒有 `gh` 的部分是否併進 Q4，在 Q4 的細節題裡問 | 本紀錄 |
-| Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
+| Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2），細節題等 E481（R3）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
 | Q5 | E480 S2 和 E482 S1 是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是（E480、E482 已經實作的話，改成另開一張票）；#239 由 E482 涵蓋，E482 上線後關掉 | `2026-11-30-spec-workshop-ticket-review.md`（接在當時最後一題之後） |
 
 ## Rulings
@@ -79,6 +79,7 @@
 |---|---|---|---|---|
 | R1 | 2026-11-30 | 何時處理問題 1–6 | 延後到 E480、E481 實作結束之後再處理；這次只記錄，不開票 | |
 | R2 | 2026-11-30 | E476 已上線、採用者 repo 第 1 波實際被擋之後，Q4 是否還要等 | Q4 提前處理，不等 E480–E482；其餘照 R1 延後 | R1（只限 Q4） |
+| R3 | 2026-11-30 | Q4 的細節題何時問 | 等 E481（ticket-reviewer）實作完成後再問，切出的票交給審票者審；沒有獨立審票者時，spec-workshop 的細節題容易有缺漏 | R2（只限提問時間；開 bug 票的決定不變） |
 
 ## 延後的風險（已成真）
 
@@ -90,11 +91,11 @@ E476 已隨第 3 波 PR #234 合進 `main`，問題 5 已經是上線的行為�
 | remote 上有 `main`，但 manifest 不 commit | 第 2 波以後的 `open` 被拒絕：`<manifest> is not on origin/main` | `tools/conductor.ts:307-311` |
 | config 不 commit | `waveDoneAt` 一律當成 `merged`，本機設的 `pr-open` 不會生效 | `tools/conductor.ts:193` |
 
-R2 把 Q4 提前，用一張 bug 票修，不回頭改 E476 的票檔。在那之前，採用者 repo 遇到 wave-done 被拒時，由人類對照 conductor 列出的事實裁定波次完成並自己關 integrator 視窗；要跑多個波次的話，不要經過 conductor，直接開 integrator（`fan-out <討論紀錄>`），每個波次結束時手動重跑 launcher。
+R2 決定用一張 bug 票修，不回頭改 E476 的票檔；R3 讓這張票等 E481 實作完成後才切。在那之前，採用者 repo 遇到 wave-done 被拒時，由人類對照 conductor 列出的事實裁定波次完成並自己關 integrator 視窗；要跑多個波次的話，不要經過 conductor，直接開 integrator（`fan-out <討論紀錄>`），每個波次結束時手動重跑 launcher。
 
 ## 恢復時先做
 
 1. 在當時的 `main` 上重跑上面的現況查證，行號和票的狀態可能已經改變。
 2. 確認 E480、E481、E482 實作後的 SOP 文字：問題 6 如果已經被涵蓋，Q5 就撤掉。
 3. 查 GitHub issue #235、#239 的狀態：已經開票或關掉的，從 Q3、Q5 移除。
-4. 讓 E481 的審票者審本紀錄切出來的票（用來驗證 E481 上線後的第一次實際切票）。Q4 的票若在 E481 上線前切出，照現行流程審，不適用這一步。
+4. 讓 E481 的審票者審本紀錄切出來的票（用來驗證 E481 上線後的第一次實際切票），Q4 的票也包含在內（R3）。
