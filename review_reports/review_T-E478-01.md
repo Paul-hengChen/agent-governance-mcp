@@ -46,3 +46,37 @@ No findings. One `existsSync` when the module loads; `fillInstallRoot` is linear
 
 ## Verdict
 CHANGES_REQUESTED — the implementation and tests are approvable as written, but the branch's invalid `status: in progress` in the ticket breaks the ticket parser, `fanout check` and the server's PASS gate, so it must be set to a valid status first.
+
+## Round 2 — APPROVED — by code-reviewer
+
+Base: `git diff origin/main...HEAD`, HEAD `428b8545`. Resumed via `resume_of: code-reviewer` after the round-1 fix.
+
+## Summary
+- Since round 1 (`5af72e3e`) the only change outside lane bookkeeping is `docs/tickets/E478.md:8` `status: in progress` → `status: not started` (ad640324). No code, test or dist file changed.
+- `node scripts/check-tickets.mjs docs/tickets/E478.md` exits 0 (3 scenarios, 0 problems). `node scripts/fanout.mjs check specs/fanout-conductor-s9.md e478 --base origin/main` exits 0: 27 files, 0 out of bounds; the ticket edits are now recognized as ticket-file bookkeeping.
+- Round 1's code and test findings stand unchanged. Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — tools/role.ts:109; test S1 green
+- S2 — implemented — prompts/install-root.ts:12-19; test S2 green
+- S3 — implemented — prompts/build.ts:33; compose goldens, test/context-budget.test.mjs, test/e469-install-path.test.mjs unedited and green
+
+## Correctness
+- Round-1 required finding (invalid ticket status) — resolved by ad640324; verified with check-tickets and fanout check as above.
+- Targeted re-run on HEAD: `node --test test/e478-switch-role-install.test.mjs test/skill-manifest.test.mjs test/e392-subagent-templates.test.mjs test/e469-install-path.test.mjs test/context-budget.test.mjs` — 103/103 pass. Full suite from round 1 (5042/5045, 0 fail, 3 pre-existing skips) still applies: no code or test changed since.
+- No new findings.
+
+## Quality
+Unchanged from round 1 (one optional finding on the duplicated PROJECT_ROOT/CONTENT_DIR derivation; two `agc check — comments` warnings kept with reasons).
+
+## Architecture
+Unchanged from round 1. Follows ruling Q2; every changed path is owned or lane/ticket bookkeeping (fanout check 0 out of bounds).
+
+## Security
+No findings; the round-2 change is one ticket-metadata line.
+
+## Performance
+No findings; no code changed.
+
+## Verdict
+APPROVED — the single round-1 blocker is fixed and verified, and the implementation and tests were already approvable.
