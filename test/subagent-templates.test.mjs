@@ -43,6 +43,8 @@ const EXPECTED_ROLES = [
   "release-engineer",
   "lite",
   "teamwork",
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13.
+  "ticket-reviewer",
 ];
 
 // Map subagent name -> corresponding content/skill-*.md. reviewer-visual's subagent
@@ -64,6 +66,8 @@ const ROLE_TO_SKILL = {
   "release-engineer": "skill-release-engineer.md",
   "lite": "skill-coordinator-lite.md",
   "teamwork": "skill-coordinator.md",
+  // Re-pinned by E481: ticket-reviewer loads its SOP through tw_switch_role("ticket-reviewer").
+  "ticket-reviewer": "skill-ticket-reviewer.md",
 };
 
 // Templates that delegate by file path instead of tw_switch_role: `lite` is
@@ -86,7 +90,7 @@ function readTemplateRaw(role) {
 // Templates exist with the expected file names (AC1, v3.20.0; AC1/AC2, v3.21.0)
 // ---------------------------------------------------------------------------
 
-test("AC1: templates/claude-code-agents/ contains the expected 12 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 13 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {

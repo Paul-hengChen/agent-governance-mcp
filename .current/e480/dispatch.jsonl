@@ -11,3 +11,6 @@
 {"ts":"2026-11-30T10:38:20.692Z","feature":"e480-spec-workshop-sourcing","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T10:38:54.328Z","feature":"e480-e481-ticket-reviewer","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T10:51:05.914Z","feature":"e480-e481-ticket-reviewer","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:52:25.152Z","feature":"e480-e481-ticket-reviewer","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:52:45.799Z","feature":"e480-e481-ticket-reviewer","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:59:00.158Z","feature":"e480-e481-ticket-reviewer","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

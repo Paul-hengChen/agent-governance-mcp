@@ -104,11 +104,13 @@ const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVe
 // S1 — the conductor is a registered prompt-only role
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S1: the prompt list holds fourteen prompts with conductor appended last, and tw_switch_role rejects conductor as a role", async () => {
+test("S1: the prompt list holds fifteen prompts with conductor appended fourteenth, and tw_switch_role rejects conductor as a role", async () => {
   const { PROMPT_REGISTRY, TOOL_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 
   // Registry: an append, the first thirteen untouched in order.
-  assert.equal(PROMPT_REGISTRY.length, 14, "fourteen prompts");
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): ticket-reviewer is appended after conductor, so conductor is no longer last.
+  assert.equal(PROMPT_REGISTRY.length, 15, "fifteen prompts");
+  assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "ticket-reviewer follows conductor");
   assert.deepEqual(PROMPT_REGISTRY.slice(0, 13).map((e) => e.name), [...FIRST_12, "spec-workshop"], "the first thirteen untouched, in order");
   assert.deepEqual(PROMPT_REGISTRY[13], {
     name: "conductor",
@@ -121,7 +123,7 @@ test("S1: the prompt list holds fourteen prompts with conductor appended last, a
   // The prompt list a client requests over stdio.
   const list = await spawnAndAwait([INIT, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "prompts/list" }], 2);
   assert.ok(list && list.result, `received prompts/list response: ${JSON.stringify(list).slice(0, 200)}`);
-  assert.equal(list.result.prompts.length, 14, "prompts/list returns fourteen prompts");
+  assert.equal(list.result.prompts.length, 15, "prompts/list returns fifteen prompts");
   const entry = list.result.prompts.find((x) => x.name === "conductor");
   assert.ok(entry, "conductor listed");
   assert.equal(entry.description, DESCRIPTION);
