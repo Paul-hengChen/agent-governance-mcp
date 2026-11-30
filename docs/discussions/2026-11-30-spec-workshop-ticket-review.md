@@ -46,6 +46,9 @@
 | Q15 | 2026-11-30 | 哪些質疑擋核准 | 只有三種擋：會讓 lane 中途停票、會讓 lane 做錯東西、會讓某個情境無法驗證。措辭、格式等列為建議，不擋核准、不占輪數。 | — |
 | Q16 | 2026-11-30 | E481 是否設人工驗收情境 | 不設。E481 的情境全部以自動測試驗證（SOP 文字、註冊、列舉、文件數量）；「workshop 真的派審票者、審票者真的質疑」這類模型行為，以上線後第一次實際切票為驗收（見 *觀察*）。 | — |
 | Q17 | 2026-11-30 | 票是對著尚未存在的樹切的 | 第 2、3 波合併後、E480 的 lane 開工前，spec-workshop 在當時的 `main` 上照 Q5 對 E480、E481 重跑測試影響。與 allowed paths 一致就直接開工；有差異就改票、派審票者再審一輪，人類核准修改並在核准表多一列。 | — |
+| Q18 | 2026-11-30 | E481 S7 改寫絕對數字 | 是。S7 與 Context 改寫成 prompt 數 15（等於 `PROMPT_REGISTRY.length`）、範本數 13、skill 檔數 15，並點名 `CONTRIBUTING.md:92`、`:97`、`:138`、`CLAUDE.md:132`、`README.md:93`；不寫「比基底樹多一」。 | — |
+| Q19 | 2026-11-30 | `CLAUDE.md:42` 的寫法 | 是。ticket-reviewer 不加進「prompt-only — not `tw_switch_role` roles」那句；另寫一句它經 `tw_switch_role` 載入、不是 `agent_id` 角色；`CLAUDE.md` 維持 250 行。 | — |
+| Q20 | 2026-11-30 | 範本數再補兩行 | 是。`docs/architecture.md:232`、`README.md:136` 的範本數也改 13，加進 E481 S7（審票者第 1 輪建議 2）。 | Q18（範本數的行清單） |
 
 ## 觀察
 
@@ -61,12 +64,21 @@
 
 開工前：依 Q17，在第 2、3 波合併後的 `main` 上重跑測試影響，再交給整合者。
 
+## Q17 重跑（2026-11-30，`origin/main` `b17da215`）
+
+- 做法：`git archive origin/main` 的暫存複本，依序加入代表性修改，各跑一次完整 `npm test`（`pretest` 會 build）。
+- 結果：baseline 5069 通過、0 失敗、11 略過；加 E480 後 7 項失敗（`context-budget:505`、`e428:253`、`:557`、`e445:167`、`:216`、`:256`、`e462:700`）；再加 E481 後 16 項失敗（另加 `e178a:163`、`:210`、`e392:113`、`e423:55`、`e434:389`、`e453:514`、`e466-prompt:107`、`skill-frontmatter:97`、`subagent-templates:89`）；再改 `CLAUDE.md:132`、`CONTRIBUTING.md:92`、`:97` 後失敗清單不變。全部失敗檔都在兩張票的 allowed paths 內，測試影響一致。
+- 審票者另行實跑：改 `CLAUDE.md:120` 的 prompts 列會讓 `test/e443b-served-text.test.mjs:121`（A2-25）變紅，該檔已在 E481 allowed paths。
+- 內容差異（不在測試影響內）：`CONTRIBUTING.md:138` 在 `main` 寫 13 prompts（實際 14，`test/e466-prompt.test.mjs:111`），E481 S7「多一」寫法會寫錯；範本數（`CLAUDE.md:132`、`CONTRIBUTING.md:97`；Q20 另補 `docs/architecture.md:232`、`README.md:136`）與 skill 檔數（`README.md:93`、`CONTRIBUTING.md:92`）沒有任何測試釘住，也不在 S7；`CLAUDE.md:42` 的 prompt-only 句。依 Q18、Q19 改票；E481 S7 驗證方式由 `command npm test` 改為自動測試（依 Q16；現有測試抓不到這些數字）；E480 Context 刪掉 e445 re-pin 的不成立條件（`e445:256` 在改 short form 時必紅）。
+
 ## 審票
 
 - 審票：2026-11-30，subagent（乾淨 context，opus），兩輪。第 1 輪 1 項擋核准、0 項質疑裁定、4 項建議：擋核准的是 E481 照今天的 `main` 數 prompt，但第 2 波 E466 會先加入 `conductor`，已改正（改成相對寫法，allowed paths 加 `test/e466-*`、`test/e478-*`），並由人類新增裁定 Q17；4 項建議全部改正（引用行號、補 E466 事實、S4 加「絕不核准」、backlog 索引列）。第 2 輪 5 項全部由審票者確認結案，另 1 項建議（紀錄裡兩處「第 14 個」）已改正；結果 `close`。
+- 審票（Q17 改票）：2026-11-30，subagent（乾淨 context，opus），兩輪。第 1 輪 0 項擋核准、5 項建議（審票者另以完整 `npm test` 實跑，與本紀錄 *Q17 重跑* 的 16 項一致，並實跑 `e443b:121`）：E481 Context「多一」殘句、`e443b` 行號、S7 補行號三項已改正；範本數另兩行（`docs/architecture.md:232`、`README.md:136`）轉成問題 Q20，人類裁定是；核准列與審票行留待本輪後。第 2 輪 5 項全部由審票者確認結案，另 1 項建議（*Q17 重跑* 補註 Q20）已改正；結果 `close`。
 
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-11-30 | human | 核准 Q1–Q17 裁定、票檔 `docs/tickets/E480.md`、`docs/tickets/E481.md`、波次表（E480 依賴 conductor-s9 第 2、3 波；E481 依賴 E480，同一條 lane）、開工前依 Q17 重跑測試影響、backlog 兩列索引；審票結果 `close`（見 *審票*） | 本 session 對話 |
+| 2026-11-30 | human | 核准 Q17 重跑結果（測試影響與 allowed paths 一致）與因此改票：裁定 Q18–Q20（人類確認為自己的裁定）；E481 Context（第 15 個 prompt、Q18、Q19 兩條限制）與 S7（prompt 15、範本 13、skill 檔 15，點名各行；驗證改為自動測試，依 Q16）；E480 Context 刪去 e445 re-pin 的不成立條件；審票結果 `close`（見 *審票*） | 本 session 對話 |
