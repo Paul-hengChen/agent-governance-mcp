@@ -48,6 +48,14 @@ Scenarios: S1, S2, S3 (no `## Added during build` scenarios at the cut).
    also passes through the fill). The `instruction` string and `recommended_model` are untouched.
 4. **Tests** — new `test/e478-*.test.mjs` (qa-engineer names it): compare the install path through the fixed stand-in
    `<AGC_INSTALL_ROOT>`, as `test/e469-install-path.test.mjs` does; no absolute local path in tests or fixtures.
+5. **Existing switchRole parity tests (ruling Q5 = (a))** — `test/skill-manifest.test.mjs`
+   ("t-e51-switchRole-uses-the-shared-pass") and `test/e392-subagent-templates.test.mjs` ("AC3: switchRole(\"coordinator\")
+   parity", claude-code and no-config, both through `expectedSop(host)`) compare the SOP byte for byte with the
+   unfilled pipeline, which S1 contradicts. qa-engineer changes only their expected values: apply `fillInstallRoot`
+   (imported from `dist/prompts/install-root.js`) to the shared-pipeline expectation
+   (`applyTextTransforms(...)` output), so each test still asserts the SOP goes through the shared text-transform
+   pass, now followed by the install-path fill. No other change to those two files (no renamed test, no dropped or
+   loosened assertion). The other five files that call `switchRole(` stay forbidden and must stay green.
 
 ## Files Touched
 | file | change |
@@ -59,12 +67,15 @@ Scenarios: S1, S2, S3 (no `## Added during build` scenarios at the cut).
 | `dist/prompts/build.js`, `dist/prompts/build.d.ts` | rebuilt |
 | `dist/tools/role.js`, `dist/tools/role.d.ts` | rebuilt |
 | `test/e478-*.test.mjs` (new) | S1–S3 |
+| `test/skill-manifest.test.mjs` | t-e51-switchRole-uses-the-shared-pass: expected value gets `fillInstallRoot` (Q5) |
+| `test/e392-subagent-templates.test.mjs` | AC3 coordinator parity (claude-code, no-config): expected value gets `fillInstallRoot` (Q5) |
 
 ## Test Plan (scenario → test)
 | scenario | test |
 |---|---|
 | S1 | For every role in `tw_switch_role`'s enum (pm, researcher, design-auditor, sr-engineer, code-reviewer, qa-engineer, architect, doc-writer, release-engineer, coordinator), with a temp workspace both without config and with `host: "claude-code"` (so `coord-02` is served): `switchRole(role, ws).sop` holds zero `<agc install>`; the install-root count in the SOP is at least the placeholder count in the same SOP composed without the fill (raw `composeSkill` → `expandPartials` → `applyTextTransforms`); after replacing the install root with `<AGC_INSTALL_ROOT>`, the SOP equals that raw text with `<agc install>` replaced by `<AGC_INSTALL_ROOT>`. At least one role (pm) must carry ≥ 1 placeholder in source so the test cannot pass vacuously. |
 | S2 | Copy the build (`dist/`, `content/`, plus `package.json` / `node_modules` linkage as needed) into a temp directory standing in for a lane worktree; in a child process import `switchRole` from that copy and load pm (and coordinator under `host: "claude-code"`); every substituted path names the temp copy, none names this checkout, zero placeholders remain. |
+| Q5 | `test/skill-manifest.test.mjs` t-e51-switchRole-uses-the-shared-pass and `test/e392-subagent-templates.test.mjs` AC3 coordinator parity (both host variants) pass with expected = `fillInstallRoot(applyTextTransforms(...))`; their test names and every other assertion unchanged. |
 | S3 | `npm test`: the existing compose goldens, `test/context-budget.test.mjs` and `test/e469-install-path.test.mjs` pass unchanged (none of them is edited). Optionally a direct check that `prompts/build.ts` no longer defines its own `fillInstallRoot` and imports the shared one. |
 
 ## Out of Scope
@@ -77,7 +88,8 @@ Scenarios: S1, S2, S3 (no `## Added during build` scenarios at the cut).
 ## Dependencies / Prerequisites
 - E469 merged (base contains `fillInstallRoot` in `prompts/build.ts` and `test/e469-install-path.test.mjs`) — verified on this base.
 - Rulings Q0–Q3 of `docs/discussions/2026-11-30-e478-e479.md` (human-approved 2026-11-30): P2; hook out of scope; shared module seam; test convention (`<AGC_INSTALL_ROOT>`, temp build copy for S2, no absolute local path).
-- Fan-out lane row `e478` of `specs/fanout-conductor-s9.md`: the seven existing tests that call `switchRole(` are forbidden and expected to stay green (none asserts the SOP holds `<agc install>`); turning one red is a writing problem and stops the ticket.
+- Fan-out lane row `e478` of `specs/fanout-conductor-s9.md`: of the seven existing tests that call `switchRole(`, `test/skill-manifest.test.mjs` and `test/e392-subagent-templates.test.mjs` are owned by e478 since ruling Q5 (their byte-for-byte parity with the unfilled pipeline contradicts S1; T-E478-03 updates the expected values only). The other five stay forbidden and expected to stay green; turning one red is a writing problem and stops the ticket.
+- Ruling Q5 = (a) (`docs/discussions/2026-11-30-e478-e479.md`, human, 2026-11-30; `docs/tickets/E478.md` ## Open question): the two files above joined the ticket's allowed paths and the lane's owned set (merged into this lane at `f2810736`). T-E478-02 was already built before the stop; sr-engineer re-confirms it (full `npm test`) after T-E478-03.
 - No architect hop: one new 2-export module and two import sites, no data model, no cross-cutting API.
 
 ## Cut
@@ -86,3 +98,4 @@ Scenarios: S1, S2, S3 (no `## Added during build` scenarios at the cut).
 |---|---|---|---|---|---|
 | T-E478-01 | qa-engineer: write S1–S3 as tests (`<AGC_INSTALL_ROOT>` stand-in; S2 via temp build copy) | none | 1 | `test/e478-*.test.mjs` | — |
 | T-E478-02 | sr-engineer: add `prompts/install-root.ts`; `prompts/build.ts` and `tools/role.ts` import it; `switchRole` fills the SOP; rebuild `dist/` | T-E478-01 | 3 src + dist | `prompts/install-root.ts`, `prompts/build.ts`, `tools/role.ts`, `dist/prompts/install-root.*`, `dist/prompts/build.*`, `dist/tools/role.*` | — |
+| T-E478-03 | qa-engineer: ruling Q5 — in the two switchRole parity tests, apply `fillInstallRoot` (from `dist/prompts/install-root.js`) to the shared-pipeline expected value; still assert the shared text-transform pass; no other change | T-E478-02 | 2 | `test/skill-manifest.test.mjs`, `test/e392-subagent-templates.test.mjs` | — |
