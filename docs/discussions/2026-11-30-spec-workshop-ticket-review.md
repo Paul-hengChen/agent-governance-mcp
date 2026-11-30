@@ -59,8 +59,11 @@
 
 | wave | ticket | depends on |
 |---|---|---|
-| 1 | E480 | E466、E472、E473、E474、E476、E478、E479（Q10：`specs/fanout-conductor-s9.md` 第 2、3 波全部完成） |
-| 1 | E481 | E480（Q11：同一條 lane，E480 先做） |
+| 1 | E480 | — |
+| 1 | E481 | E480 |
+
+- E480：依 Q10 等 `specs/fanout-conductor-s9.md` 第 2、3 波（E466、E472、E473、E474、E476、E478、E479）全部完成，已於 2026-11-30 合併（PR #234），所以本表不列；票檔的 `depends on` 照舊記錄這些票。
+- E481：依 Q11 與 E480 同一條 lane，E480 先做。
 
 開工前：依 Q17，在第 2、3 波合併後的 `main` 上重跑測試影響，再交給整合者。
 
@@ -82,3 +85,4 @@
 |---|---|---|---|
 | 2026-11-30 | human | 核准 Q1–Q17 裁定、票檔 `docs/tickets/E480.md`、`docs/tickets/E481.md`、波次表（E480 依賴 conductor-s9 第 2、3 波；E481 依賴 E480，同一條 lane）、開工前依 Q17 重跑測試影響、backlog 兩列索引；審票結果 `close`（見 *審票*） | 本 session 對話 |
 | 2026-11-30 | human | 核准 Q17 重跑結果（測試影響與 allowed paths 一致）與因此改票：裁定 Q18–Q20（人類確認為自己的裁定）；E481 Context（第 15 個 prompt、Q18、Q19 兩條限制）與 S7（prompt 15、範本 13、skill 檔 15，點名各行；驗證改為自動測試，依 Q16）；E480 Context 刪去 e445 re-pin 的不成立條件；審票結果 `close`（見 *審票*） | 本 session 對話 |
+| 2026-11-30 | human | 波次表 depends on 欄改為只寫本表票號（E480 `—`、E481 `E480`），備註與已合併的 conductor-s9 相依移到表下，裁定不變；修正後 `fanout.mjs waves specs/fanout-e480.md <本紀錄>` exit 0 | 本 session 對話 |
