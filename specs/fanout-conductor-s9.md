@@ -5,7 +5,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 **狀態：第 1 波已合併進 `integ/conductor-s9`（2026-11-30），以本波 PR 合進 `main`；第 2 波待開始。** e469、e468、e475 依序以 `--no-ff` 合進（零衝突），每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、`npm run check:bookkeeping` exit 0。E468 S6 人類實機驗收通過（Decisions 2026-11-30）。 本次只開第 1 波；第 2、3 波等第 1 波的 PR 合進 `main`、本機 `main` pull 之後，用 `node scripts/lane-launch.mjs specs/fanout-conductor-s9.md` 開（已核准清單的較後 `波次`，不是下一波）。
 
-範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-s9-findings.md；只開第 1 波（E468＋E477 同一 lane、E469、E471、E475）；第 2、3 波等第 1 波合併後再用 lane launcher 開」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q12 與票檔 `docs/tickets/E466.md`、`E468.md`、`E469.md`、`E471.md`、`E472.md`、`E473.md`、`E474.md`、`E475.md`、`E476.md`、`E477.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，PR #219、#220）。每個波次各以一個 PR 合進 `main`（`integ/conductor-s9` 每波合併、刪除後，下一波自當時的 `main` 重開同名分支）。本清單不發版。
+範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-s9-findings.md；只開第 1 波（E468＋E477 同一 lane、E469、E471、E475）；第 2、3 波等第 1 波合併後再用 lane launcher 開」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q12（E478、E479：`docs/discussions/2026-11-30-e478-e479.md` 的 Q0–Q4 與波次表，PR #226 merge `339cde7`）與票檔 `docs/tickets/E466.md`、`E468.md`、`E469.md`、`E471.md`、`E472.md`、`E473.md`、`E474.md`、`E475.md`、`E476.md`、`E477.md`、`E478.md`、`E479.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，PR #219、#220）。每個波次各以一個 PR 合進 `main`（`integ/conductor-s9` 每波合併、刪除後，下一波自當時的 `main` 重開同名分支）。本清單不發版。
 
 ## 派工前核對（整合者，2026-11-30，規劃時；派工時在派工 base 重做一次）
 - `main` = `origin/main` = `ab2e994`（PR #220）。`git worktree list`：primary、`../agent-governance-mcp-lanes/e466`（`feat/e466-conductor` @ `9574b8c`，屬 `specs/fanout-conductor.md`，停在 S9 人工驗收）。primary 工作樹只有 `specs/fanout-conductor.md` 的停止監看交接（未 commit，照 SOP 保留）。`_mailbox/` 只有 `e466/`。
@@ -21,6 +21,10 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | `test/e343-render-pointer-guard.test.mjs` | 模板只含 `LANE_PROTOCOL_POINTER` 一次、`replaceLanePointer` 行為、設 key 時的兩層指向 | **e469 禁止**。寫法避開：保留常數與替換 seam，E469 只改替換後的內容 |
 | `test/e443b-served-text.test.mjs`、`test/e425-stop-ticket-batch.test.mjs` 等讀 `docs/lane-protocol.md` 的測試（約 20 檔） | lane-protocol 的既有段落逐字（例如 `### 批次 lane` 整塊、`什麼是批次 lane` 項結尾） | e425 在 e469 擁有欄；其餘 e469 禁止。寫法避開：E471 的新句子另起，不改既有被釘段落 |
 | 約 45 個讀 `bin/agc-init.mjs` 的測試 | init 的鷹架內容 | e475 禁止；E475 只讓 init 寫出 server 第一次讀取時會寫的同樣內容，不改其他鷹架 |
+| `test/e469-install-path.test.mjs`、compose goldens、`test/context-budget.test.mjs`（第 903–913 行） | prompt 路徑送出的文字（佔位換成固定 stand-in 後逐字） | **e478 禁止**（goldens、budget 第 2 波在 e466）。寫法避開：只搬移 `INSTALL_ROOT`／`fillInstallRoot`，prompt 輸出位元組不變（E478 S3） |
+| 呼叫 `switchRole(` 的 7 檔（`test/context-budget`、`e392-subagent-templates`、`e446-doc-writer-close`、`skill-evolution-v3.11`、`render-structure`、`skill-manifest`、`skill-frontmatter`） | SOP 開頭、step-1 行、glue、host 無關、無 origin／rationale 標記；grep 核對無一斷言 SOP 含 `<agc install>`（e446 比對的 doc-writer SOP 無佔位） | e478 禁止；預期不變紅，變紅就是寫法問題、停票 |
+| `test/e471-ticket-bookkeeping.test.mjs`（第 40、271 行） | `check` 印出的 `implicit ticket-file bookkeeping` 行列四個部分、「新增 `## Decisions made during the work` → 越界」 | e479 擁有，依 Q4 改寫，不另開測試檔 |
+| 讀 `docs/lane-protocol.md` 的既有測試 | §3「lane 自己的票檔也是 lane bookkeeping」那一條只有 `test/e471-ticket-bookkeeping.test.mjs` 釘；其他段落（例如 `### 批次 lane` 整塊）另有測試逐字釘 | e479 禁止（e471 除外）。寫法避開：只改 §3 那一條 |
 
 ## Lanes
 | lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 | approval |
@@ -30,11 +34,15 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | e475 | E475 | feat/e475-init-clean | ../agent-governance-mcp-lanes/e475 | `bin/agc-init.mjs`、`test/e475-*.test.mjs`（新，qa 定名）、`specs/e475-*.md`、`.current/e475/**`、`qa_reports/`、`review_reports/` | 其他 `test/**`（含讀 `bin/agc-init.mjs` 的既有測試）；`content/**`；所有 `.ts` 原始碼與 `dist/**`；`bin/**` 除上列；`scripts/**`；`CLAUDE.md`、`README.md`、`docs/**`（`docs/tickets/E475.md` 的 `status:`／`Verification:` 行除外）；`specs/fanout-*.md`；`templates/**`；`.github/**`；`AGENTS.md`、`.antigravityrules`、`CHANGELOG.md`、`package.json`、`package-lock.json` | 做：E475 S1–S2——`agc init` 寫出 server 第一次 `tw_get_state` 期待的版面與檔案內容，讓剛 init 並 commit 的 repo 在第一次讀取後 `git status --porcelain` 為空；對已 init 過的 workspace 再跑一次 init，`tasks.md` 與 `.current/` 位元組不變。不做：改 server 讀取時寫什麼（票面 Out of scope） | 無 | 1 | — |
 | e466 | E466 | feat/e466-conductor | ../agent-governance-mcp-lanes/e466 | `content/skill-conductor.md`、`prompts/conductor.ts`、`tools/registry.ts`、`tools/conductor.ts`、`scripts/conductor.mjs`、`dist/prompts/conductor.*`、`dist/tools/registry.*`、`dist/tools/conductor.*`、`content/skill-integrator.md`、`docs/lane-protocol.md`、`docs/config.md`、`CLAUDE.md`、`README.md`、`docs/install.md`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`、`test/e178a-integrator-role.test.mjs`、`test/e423-spec-workshop.test.mjs`、`test/e428-tracker-mirror.test.mjs`、`test/skill-frontmatter.test.mjs`、`test/e443b-*.test.mjs`、`test/e466-*.test.mjs`、`test/fixtures/e466/**`、`specs/e466-*.md`、`.current/e466/**`、`qa_reports/`、`review_reports/` | 照 `specs/fanout-conductor.md` 的 e466 禁止欄；另加 `tools/lane-launch.ts`、`dist/tools/lane-launch.*`（只 import E468／E477 匯出的 routine，不改） | 做：E466 已到 PASS 的 S1–S9 不重做；Q9 的 *Mid-wave base fix* 把含 E468／E477 的 `main` 合進本 branch 之後，做 `## Added during build` 的 S10–S12（用共用關視窗 routine 關 integrator 視窗、關不掉就停止輪替、開 integrator 時 session 結束視窗隨之關閉），起 integrator 改用 E477 的啟動 routine；之後重跑 S9（Q1、Q2、Q7、Q9）。S9 是 `device-or-person`：PASS 後停在 `stopped — awaiting manual verification`，人類驗收後才合併。不做：改 `tools/lane-launch.ts`；S7 週上限叫醒（Q7，上線後觀察）；E472–E476 | e468 | 2 | — |
 | e472 | E472、E473、E474、E476 | feat/e472-conductor-followups | ../agent-governance-mcp-lanes/e472 | `content/skill-integrator.md`、`content/skill-conductor.md`、`tools/conductor.ts`、`scripts/conductor.mjs`、`dist/tools/conductor.*`、`bin/agc-init.mjs`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`、`test/e178a-integrator-role.test.mjs`、`test/e443a-integrator-sop.test.mjs`、`test/e466-*.test.mjs`、`test/e472-*.test.mjs`（新）、`test/e473-*.test.mjs`（新）、`test/e474-*.test.mjs`（新）、`test/fixtures/e474/**`（新）、`test/e476-*.test.mjs`（新）、`test/fixtures/e476/**`（新）、`specs/e472-*.md`、`.current/e472/**`、`qa_reports/`、`review_reports/` | `tools/lane-launch.ts`、`dist/tools/lane-launch.*`、`scripts/lane-launch.mjs`；`content/**` 除上列（含 `content/const-*.md`、`content/coord-*.md`）；其他 `.ts` 原始碼（`tools/**` 除上列、`gates/**`、`schema/**`、`guards/**`、`prompts/**`、`lib/**`、`transport/**`、`index.ts`）；`bin/**` 除 `bin/agc-init.mjs`；其他 `dist/**`；`scripts/**` 除 `scripts/conductor.mjs`；其他 `test/**`（含 `test/e465-*`、`test/e468-*`、`test/e477-*`、`test/e443b-*`）；`CLAUDE.md`、`README.md`、`docs/**`（自己票檔的隱含 bookkeeping 除外，E471）；`specs/fanout-*.md`；`templates/**`；`.github/**`；`AGENTS.md`、`.antigravityrules`、`CHANGELOG.md`、`package.json`、`package-lock.json`。第 3 波 launcher 重跑前，整合者依當時的 `main` 再核對一次 | 做：依序 E472（Q4）、E473、E474（Q6、Q10）、E476 的全部情境。四張票都改 compose goldens 與 `test/context-budget.test.mjs`（同一波只能一條 lane 擁有），E472／E473／E474 都改 `content/skill-integrator.md`，E474／E476 都改 `tools/conductor.ts`，所以同一條 lane。不做：E466 已做的調節器功能 | e466, e468 | 3 | — |
+| e478 | E478 | feat/e478-switch-role-install | ../agent-governance-mcp-lanes/e478 | `prompts/install-root.ts`（新）、`prompts/build.ts`、`tools/role.ts`、`dist/prompts/install-root.*`（新）、`dist/prompts/build.*`、`dist/tools/role.*`、`test/e478-*.test.mjs`（新，qa 定名）、`specs/e478-*.md`、`.current/e478/**`、`qa_reports/`、`review_reports/` | `test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`、`test/e469-*.test.mjs`、其他 `test/**`（含呼叫 `switchRole` 的既有測試）；`content/**`；`bin/**`（含 `bin/agent-governance-context.mjs`，Q1）；`prompts/**` 除上列（含 `prompts/text-transforms.ts`、`prompts/conductor.ts`）；`tools/**` 除上列（含 `tools/registry.ts`、`tools/conductor.ts`、`tools/lane-launch.ts`、`tools/fanout-*.ts`）、其他 `.ts` 原始碼（`gates/**`、`schema/**`、`guards/**`、`lib/**`、`transport/**`、`index.ts`）；其他 `dist/**`；`scripts/**`；`CLAUDE.md`、`README.md`、`docs/**`（自己票檔的隱含 bookkeeping 除外，E471）；`specs/fanout-*.md`；`templates/**`；`.github/**`；`AGENTS.md`、`.antigravityrules`、`CHANGELOG.md`、`package.json`、`package-lock.json` | 做：E478 S1–S3（Q2、Q3）——`INSTALL_ROOT` 與 `fillInstallRoot` 從 `prompts/build.ts` 移到新模組 `prompts/install-root.ts`，`prompts/build.ts` 與 `tools/role.ts` 都匯入它，不併進 `applyTextTransforms`；`tw_switch_role` 回傳的每個角色 SOP 把 `<agc install>` 換成 server 所在目錄（lane worktree 跑就是 lane worktree）。新測試以固定佔位 `<AGC_INSTALL_ROOT>` 比對；S2 以暫存 build 副本代表 lane worktree；測試與 fixture 不得有絕對本機路徑。寫法照上方讀者測試表：prompt 路徑輸出位元組不變，compose goldens、`test/context-budget.test.mjs`、`test/e469-install-path.test.mjs` 不改且照樣綠（S3）。不做：SessionStart hook（Q1，選用功能，不另開票）；served 文字、goldens、budget 上限變動；任何 server 寫入、gate、錯誤碼變動 | 無 | 2 | — |
+| e479 | E479 | feat/e479-ticket-decisions | ../agent-governance-mcp-lanes/e479 | `tools/fanout-manifest.ts`、`dist/tools/fanout-manifest.*`、`docs/lane-protocol.md`、`test/e471-*.test.mjs`、`specs/e479-*.md`、`.current/e479/**`、`qa_reports/`、`review_reports/` | `tools/fanout-waves.ts`、`dist/tools/fanout-waves.*`、`scripts/**`；`test/**` 除上列（含讀 `docs/lane-protocol.md` 的既有測試、`test/e177a-check-cli.test.mjs`、`test/e178b-fanout-unmatched.test.mjs`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`）；`content/**`；`docs/**` 除上列（含 `docs/ticket-format.md`；自己票檔的隱含 bookkeeping 除外）；`tools/**` 除上列、其他 `.ts` 原始碼（`gates/**`、`schema/**`、`guards/**`、`prompts/**`、`lib/**`、`transport/**`、`index.ts`）；其他 `dist/**`；`bin/**`；`CLAUDE.md`、`README.md`；`specs/fanout-*.md`；`templates/**`；`.github/**`；`AGENTS.md`、`.antigravityrules`、`CHANGELOG.md`、`package.json`、`package-lock.json`。第 3 波 launcher 重跑前，整合者依當時的 `main` 再核對一次 | 做：E479 S1–S4（Q4）——lane 自己票檔的 `## Decisions made during the work` 比照 `## Open question`（標題到下一個 `## ` 標題）列為第五個隱含 bookkeeping 部分，只改 `check`（`tools/fanout-manifest.ts`）；其他行仍越界；`check` 印出的 `implicit ticket-file bookkeeping` 行與 `docs/lane-protocol.md` §3 那一條都寫五個部分；改寫 `test/e471-ticket-bookkeeping.test.mjs`，不另開測試檔。寫法照上方讀者測試表：lane-protocol 只改 §3 那一條；不改 `check` 印出的 `implicit lane bookkeeping:` 那一行；served 文字不得有裸票號或只在本 repo 存在的路徑。不做：`fanout.mjs waves`（只比對路徑，Q4）；`docs/ticket-format.md` | e466 | 3 | — |
 
 ## 所有權重劃（相對於 lane-protocol 預設與補充規則）
 - **同 lane 多票（Q12 與本清單）**：e468 = E468 → E477（Q8、Q9：都改 `tools/lane-launch.ts`）；e469 = E469 → E471（Q12：都改 `tools/fanout-manifest.ts`）；e472 = E472 → E473 → E474 → E476（整合者：共用生成物與 `content/skill-integrator.md`、`tools/conductor.ts` 重疊，見 e472 範圍切線）。
 - **E466 移入本清單**：e466 lane 沿用 `feat/e466-conductor` 與現有 worktree、信箱 `_mailbox/e466/`；`specs/fanout-conductor.md` 以「e466 移交 `specs/fanout-conductor-s9.md`」結案（第 1 波記帳 commit）。第 2 波開工前整合者先照 *Mid-wave base fix* 五個條件把 `origin/main` 合進 e466。e466 的票停在 `stopped — awaiting manual verification`，啟動器會把它當成已收工而不開始：第 2 波由整合者 render prompt 手動開。
 - **跨波共有**：`docs/lane-protocol.md`、`docs/config.md`、compose goldens、`test/context-budget.test.mjs`、`test/e423-*`、`test/e428-*` 在 e469（第 1 波）與 e466（第 2 波）；`content/skill-integrator.md`、`tools/conductor.ts`、`scripts/conductor.mjs`、`content/skill-conductor.md`、compose goldens、`test/context-budget.test.mjs`、`test/e178a-*`、`test/e466-*` 在 e466（第 2 波）與 e472（第 3 波）；`bin/agc-init.mjs` 在 e475（第 1 波）與 e472（第 3 波）；`tools/lane-launch.ts` 在 e468（第 1 波）。不同 `波次`，時間上不重疊。
+- **E478、E479 加入（2026-11-30，討論紀錄 `docs/discussions/2026-11-30-e478-e479.md` Q0–Q4 與波次表）**：e478 第 2 波與 e466 並行，擁有欄兩兩不交（e466 的禁止欄已含 `prompts/**` 除 conductor、`tools/**` 除其擁有者）；第 2 波共用生成物（compose goldens、`test/context-budget.test.mjs`）只在 e466，E478 照 S3 不動它們。e479 第 3 波與 e472 並行，擁有欄兩兩不交（e472 禁止 `tools/**` 除 conductor、`docs/**`、其他 `test/**`）；第 3 波共用生成物只在 e472。e479 相依 e466：`docs/lane-protocol.md` 第 2 波在 e466。兩張票的 allowed paths 就是擁有欄的程式／測試部分。
+- **跨波共有（E478、E479）**：`prompts/build.ts`、`dist/prompts/build.*` 在 e469（第 1 波）與 e478（第 2 波）；`tools/fanout-manifest.ts`、`dist/tools/fanout-manifest.*`、`test/e471-*` 在 e469（第 1 波）與 e479（第 3 波）；`docs/lane-protocol.md` 在 e469（第 1 波）、e466（第 2 波）、e479（第 3 波）。不同 `波次`，時間上不重疊。
 - **收窄**：`docs/config.md` 不在 e468（Q12）。
 - **共用生成物**：compose goldens 與 `test/context-budget.test.mjs` 第 1 波只在 e469。
 - **票檔行（E471 合併前的過渡）**：E471 合進 `main` 前，lane 改自己票檔的 `status:` 行、`Verification:` 行與批次停票要寫的 `## Open question`（qa 照 `docs/ticket-format.md` 填測試名、批次 lane 寫停票狀態）由整合者當機械性越界接受，比照 `specs/fanout-conductor.md` 2026-11-28 那列；其他行仍越界。
@@ -60,6 +68,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 剛 init 的 repo 第一次讀取後保持乾淨（E475 S1–S2） | e475（E475） | ✓（第 1 波） |
 | 調節器用共用 routine 關 integrator 視窗、關不掉停止輪替、S9 重跑通過（E466 S10–S12、S9；含 E467） | e466（E466） | 第 2 波 |
 | PR 無法 auto-merge 的 repo、關視窗先於 finish、integrator 問題送達人類、從 `origin/main` 讀清單（E472、E473、E474、E476） | e472 | 第 3 波 |
+| `tw_switch_role` 送出的 SOP 指向 agc 實際安裝路徑、lane worktree 跑就指向該 worktree、prompt 路徑輸出不變（E478 S1–S3） | e478（E478） | 第 2 波 |
+| lane 自己票檔的 `## Decisions made during the work` 為第五個隱含 bookkeeping，`check` 輸出與 lane-protocol §3 寫五個部分（E479 S1–S4） | e479（E479） | 第 3 波 |
 | 每波合併後 `npm run build` 無多餘 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、全套 CI 綠 | 整合者（5b） | ✓ |
 | 每張票 done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | ✓ |
 | 本清單結案時寫 `## 接手步驟`，狀態行以「已結案」開頭 | 整合者（6） | 第 3 波 |
@@ -67,13 +77,13 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 整合後（整合者自己的 commit／接線）
 - 每波 merge 後 `node scripts/merge-invariants.mjs`；`npm run build` 確認 `dist/` 只有該 lane 擁有的輸出；改了 `.ts` 就重啟 primary 的 MCP server。
 - 第 1 波記帳 commit：`specs/fanout-conductor.md` 以 e466 移交本清單結案；補齊 e472 的禁止欄。
-- 第 1 波 PR 合併、本機 `main` pull 之後：*Mid-wave base fix* 把 `origin/main` 合進 e466，再手動開第 2 波（見所有權重劃）。第 2 波合併後重跑啟動器開第 3 波。
+- 第 1 波 PR 合併、本機 `main` pull 之後：*Mid-wave base fix* 把 `origin/main` 合進 e466，再手動開第 2 波（見所有權重劃）；e478 以 lane launcher 開。第 2 波合併後重跑啟動器開第 3 波（e472、e479）。
 - 沒有接線票。不發版。
 
 ## 合併順序
 1. 第 1 波：`integ/conductor-s9` 自當時的 `main` 開 ← `--no-ff` e469（共用生成物的 lane 先）→ e468 → e475，每次之後 merge-invariants → build、audit、`check:bookkeeping`、記帳 commit → 逐條 `finish`（`--shipped --base integ/conductor-s9`）→ push、CI、`gh pr create`、`gh pr merge --auto --merge` → merged 後 `git switch main`、`git -c pull.rebase=false pull --ff-only`、`git branch -d integ/conductor-s9`。e468 若停在 S6 人工驗收，照 5b-3 不合併、保留 worktree；e466（第 2 波）依賴它，第 2 波等它驗收合併後才開。
-2. 第 2 波：e466 S9 驗收後，同上。
-3. 第 3 波：e472，同上 → `fanout.mjs handoff --closing`、結案。
+2. 第 2 波：e466（共用生成物的 lane 先）→ e478，同上；e466 S9 人類驗收前照 5b-3 不合併，e478 收工後先等（第 2 波一個 PR）。
+3. 第 3 波：e472（共用生成物的 lane 先）→ e479，同上 → `fanout.mjs handoff --closing`、結案。
 
 ## Dispatch pins
 - e468：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30）。
@@ -81,6 +91,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e475：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30）。
 - e466：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30）。
 - e472：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30）。
+- e478：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30，照整合者提案）。
+- e479：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（人類 2026-11-30，照整合者提案）。
 
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -110,3 +122,23 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-11-30 | 人類 | 合併順序 2B：e469、e468、e475 三條同一個第 1 波 PR；`## Decisions made during the work` 一節 3A：開後續小票，讓 lane 可編輯自己票檔的這一節（同 E471 的隱含 bookkeeping） | 本 session 對話 |
 | 2026-11-30 | 整合者 | 5b：`integ/conductor-s9` 自 `main` @ `1590fa3` 開，`--no-ff` 依序合進 e469 @ `67aec3a`（merge `a60dc82`）、e468 @ `bfde3dc`（merge `c9736f7`）、e475 @ `8c2f8d0`（merge `2577156`），零衝突、沒有需審的解衝突，每次 merge-invariants PASS；build 無 `dist/` 差異、audit exit 0（只有 moderate）、`agc check` exit 0。5c：E468 `status:` 改 done（S6 驗收通過）；E468、E469、E471、E475、E477 done-mark（not yet released）；`specs/fanout-conductor.md` 以 e466 移交結案；補齊 e472 禁止欄；改正「一條 lane 一個 feature、一次 cut」的 PM 指示（to-lane#3 那列） | 本檔 |
 | 2026-11-30 | 整合者 | Stage 6：依序 `agc feature finish e469／e468／e475 --shipped --base integ/conductor-s9`，worktree、branch（含 remote）與預設位置信箱都已拆；e469 的 E469-NEW-1 配號 E478（`tw_switch_role` 送出的 SOP 仍是 `<agc install>` 佔位），e468、e475 沒有新發現。依人類 3A 開 E479（lane 自己票檔的 `## Decisions made during the work` 列入隱含 bookkeeping，P3，依賴 E471，待 spec-workshop 切票檔）。Roll-up：e468 2 張票 hop 4 review 退回 0；e469 2 張票 hop 4 review 退回 0；e475 1 張票 hop 4 review 退回 0（hop 只計各 lane 最後一個 feature；`--rollup` 的 EVIDENCE MISMATCH 是因為 e468、e469 各有兩個 feature，handoff 只記第二個，證據檔都在） | 本檔 |
+| 2026-11-30 | 整合者 | Stage 1（E478、E479 加入）：e478（E478）第 2 波、相依無，與 e466 並行；e479（E479）第 3 波、相依 e466，與 e472 並行。擁有欄取自票的 allowed paths 加 lane bookkeeping；同波擁有欄兩兩不交，共用生成物第 2 波只在 e466、第 3 波只在 e472。grep 核對讀者測試：呼叫 `switchRole(` 的 7 檔無一斷言 SOP 含 `<agc install>`；lane-protocol §3 那一條只有 `test/e471-ticket-bookkeeping.test.mjs` 釘（e479 擁有，Q4 改寫） | 本檔 |
+| 2026-11-30 | 人類 | 核准 E478、E479 加入本清單：e478（E478）第 2 波、相依無，與 e466 並行；e479（E479）第 3 波、相依 e466，與 e472 並行；兩條 `approval` 留空走 manifest tier；pins 全 opus。`fanout.mjs waves` 只收一份波次表，E479 依賴的 E466 在另一份討論紀錄，故由人類在本 session 親自核准（合併兩表的暫存檢查 exit 0：12 張票、8 條相依保留、擁有檔都在允許路徑內） | 整合者 session；`docs/discussions/2026-11-30-e478-e479.md`（PR #226 merge `339cde7`） |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ e555512
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main）；../agent-governance-mcp-lanes/e466（feat/e466-conductor）
+- lane-status：primary（main）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e466（feat/e466-conductor）e466-conductor／PASS／code-reviewer，hop 9，commits 20，clean
+### 已結案
+- 第 1 波：e469（E469、E471）、e468（E468、E477）、e475（E475）已合進 `main`（PR #225，merge `e555512`）；lane 紀錄在 `.current/history/2026-11/e469/`、`e468/`、`e475/`。E469-NEW-1 已配號 E478；依人類 3A 開 E479。沒有未配號的新發現。
+### 待人類決定
+- 第 2 波 e466：先以 *Mid-wave base fix* 把 `origin/main`（含 E468／E477）合進 `feat/e466-conductor`，再手動開（launcher 視它為已收工）；做 S10–S12 後重跑 S9，需人類實機驗收。
+- E478（P2）、E479（P3，待 spec-workshop 切票檔）不在本清單，要不要排入之後的波次。
+- 要不要發 v5.x：E465、E468、E469、E471、E475、E477 已合併未發版；整合者建議等第 2 波 E466 合併後一起決定。
+### 進行中的背景工作
+- 信箱：e466 to-integrator 7／to-lane 7
+- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e466/to-integrator.md --baseline 7
