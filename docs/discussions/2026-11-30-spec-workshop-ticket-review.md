@@ -49,11 +49,14 @@
 | Q18 | 2026-11-30 | E481 S7 改寫絕對數字 | 是。S7 與 Context 改寫成 prompt 數 15（等於 `PROMPT_REGISTRY.length`）、範本數 13、skill 檔數 15，並點名 `CONTRIBUTING.md:92`、`:97`、`:138`、`CLAUDE.md:132`、`README.md:93`；不寫「比基底樹多一」。 | — |
 | Q19 | 2026-11-30 | `CLAUDE.md:42` 的寫法 | 是。ticket-reviewer 不加進「prompt-only — not `tw_switch_role` roles」那句；另寫一句它經 `tw_switch_role` 載入、不是 `agent_id` 角色；`CLAUDE.md` 維持 250 行。 | — |
 | Q20 | 2026-11-30 | 範本數再補兩行 | 是。`docs/architecture.md:232`、`README.md:136` 的範本數也改 13，加進 E481 S7（審票者第 1 輪建議 2）。 | Q18（範本數的行清單） |
+| Q21 | 2026-11-30 | 產出要過下游工具 | 是。請人類核准之前，spec-workshop 跑過下游會跑的每個檢查工具並以結果為準：票檔跑 `check-tickets.mjs`，波次表跑 `fanout.mjs waves`（沒有清單時先寫試用清單）；加進 E480。審票者第 5 項擴大為兩個工具都通過；加進 E481。起因：波次表兩次被 `waves` 判格式錯（PR #221、#241），核准前都沒跑過。 | Q6（第 5 項） |
+| Q22 | 2026-11-30 | 重開 Q12：整合者的讀者測試表 | 是。整合者 Stage 1 也照 Q5 的查法找出整段比對的測試並核對 allowed paths；另開一張票（E482），排在 E481 之後。起因：Q12 的條件「同類失誤再出現」已成立——2026-11-30 E474、E476 漏 `e466` 的 conductor SOP fixture（`0975e136`），E472–E474 漏 `e428` sha（`ff728afb`）。 | Q12 |
+| Q23 | 2026-11-30 | E482 的 lane | 是。E482 與 E480、E481 同一條 lane，排在 E481 之後：三張票都要 re-pin `test/e428-tracker-mirror.test.mjs`，同一波只能由一條 lane 擁有。 | Q11（同一條 lane 的票組） |
 
 ## 觀察
 
 - E481 的模型行為（workshop 派審票者、審票者質疑到結案）沒有自動測試；依 Q16，上線後第一次實際切票即為驗收，發現問題照 Q14 處理。
-- 整合者的讀者測試表（`specs/fanout-conductor-s9.md:25`）與切票犯了同一類錯：只用字串查測試，沒找整段比對。依 Q12 這次不處理；同類失誤再出現時另行開票。
+- 整合者的讀者測試表（`specs/fanout-conductor-s9.md:25`）與切票犯了同一類錯：只用字串查測試，沒找整段比對。Q12 原定這次不處理；同類失誤已再出現（E474、E476、E472–E474 停票），Q22 取代 Q12，另開 E482。
 
 ## 波次表
 
@@ -61,9 +64,11 @@
 |---|---|---|
 | 1 | E480 | — |
 | 1 | E481 | E480 |
+| 1 | E482 | E481 |
 
 - E480：依 Q10 等 `specs/fanout-conductor-s9.md` 第 2、3 波（E466、E472、E473、E474、E476、E478、E479）全部完成，已於 2026-11-30 合併（PR #234），所以本表不列；票檔的 `depends on` 照舊記錄這些票。
 - E481：依 Q11 與 E480 同一條 lane，E480 先做。
+- E482：依 Q22 排在 E481 之後；三張票都要 re-pin `test/e428-tracker-mirror.test.mjs`，同一波只能由一條 lane 擁有，所以同一條 lane（Q23）。
 
 開工前：依 Q17，在第 2、3 波合併後的 `main` 上重跑測試影響，再交給整合者。
 
@@ -78,6 +83,7 @@
 
 - 審票：2026-11-30，subagent（乾淨 context，opus），兩輪。第 1 輪 1 項擋核准、0 項質疑裁定、4 項建議：擋核准的是 E481 照今天的 `main` 數 prompt，但第 2 波 E466 會先加入 `conductor`，已改正（改成相對寫法，allowed paths 加 `test/e466-*`、`test/e478-*`），並由人類新增裁定 Q17；4 項建議全部改正（引用行號、補 E466 事實、S4 加「絕不核准」、backlog 索引列）。第 2 輪 5 項全部由審票者確認結案，另 1 項建議（紀錄裡兩處「第 14 個」）已改正；結果 `close`。
 - 審票（Q17 改票）：2026-11-30，subagent（乾淨 context，opus），兩輪。第 1 輪 0 項擋核准、5 項建議（審票者另以完整 `npm test` 實跑，與本紀錄 *Q17 重跑* 的 16 項一致，並實跑 `e443b:121`）：E481 Context「多一」殘句、`e443b` 行號、S7 補行號三項已改正；範本數另兩行（`docs/architecture.md:232`、`README.md:136`）轉成問題 Q20，人類裁定是；核准列與審票行留待本輪後。第 2 輪 5 項全部由審票者確認結案，另 1 項建議（*Q17 重跑* 補註 Q20）已改正；結果 `close`。
+- 審票（Q21–Q23、E482）：2026-11-30，subagent（乾淨 context，opus），兩輪。第 1 輪 0 項擋核准、5 項建議（審票者以完整 `npm test` 實跑三張票的代表性修改並分離環境性失敗，測試影響與 allowed paths 一致；`check-tickets` 與以試用清單跑的 `fanout.mjs waves` 都 exit 0）：E480 Context「同一紀錄兩次」改為兩份紀錄各一次、E480 Out of scope 與 *觀察* 改引 Q22／E482、backlog 兩列補 Q21、E481 S4 波次表檢查限「有波次表時」、E480 S5 補「試用清單不 commit」，全部改正。第 2 輪 6 項全部由審票者確認結案；結果 `close`。
 
 ## Approval
 
@@ -86,3 +92,4 @@
 | 2026-11-30 | human | 核准 Q1–Q17 裁定、票檔 `docs/tickets/E480.md`、`docs/tickets/E481.md`、波次表（E480 依賴 conductor-s9 第 2、3 波；E481 依賴 E480，同一條 lane）、開工前依 Q17 重跑測試影響、backlog 兩列索引；審票結果 `close`（見 *審票*） | 本 session 對話 |
 | 2026-11-30 | human | 核准 Q17 重跑結果（測試影響與 allowed paths 一致）與因此改票：裁定 Q18–Q20（人類確認為自己的裁定）；E481 Context（第 15 個 prompt、Q18、Q19 兩條限制）與 S7（prompt 15、範本 13、skill 檔 15，點名各行；驗證改為自動測試，依 Q16）；E480 Context 刪去 e445 re-pin 的不成立條件；審票結果 `close`（見 *審票*） | 本 session 對話 |
 | 2026-11-30 | human | 波次表 depends on 欄改為只寫本表票號（E480 `—`、E481 `E480`），備註與已合併的 conductor-s9 相依移到表下，裁定不變；修正後 `fanout.mjs waves specs/fanout-e480.md <本紀錄>` exit 0 | 本 session 對話 |
+| 2026-11-30 | human | 核准裁定 Q21–Q23（人類確認為自己的裁定；Q22 取代 Q12）；E480 新增 S5 與 Context／Out of scope 修改；E481 S4 第 5 項；新票 `docs/tickets/E482.md`；波次表加 E482（依賴 E481，與 E480、E481 同一條 lane）；backlog E480、E481 補 Q21、新增 E482 列；審票結果 `close`（見 *審票*） | 本 session 對話 |
