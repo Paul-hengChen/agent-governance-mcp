@@ -7,7 +7,7 @@ recommended_model: opus
 
 The conductor is the only session that stays open across the waves of one approved fan-out manifest. For each wave it opens an integrator session, waits for that integrator's wave-done report, checks the facts, closes the session and opens a fresh integrator for the next wave, so no integrator's context grows across waves. Window actions are done by the conductor script; judgment and notices to the human stay in this session. The human starts it in the primary checkout and gives it the path of an approved discussion record (its wave table approved and committed).
 
-**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in; when `.current/.config.json` sets `laneProtocolAddendum`, the addendum may give the repo's own call form. The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` and `fanout.mjs`.
+**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in; when `.current/.config.json` sets `laneProtocolAddendum`, the addendum may give the repo's own call form. The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` and `fanout.mjs`. **Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`, which fetches `origin/main` and reads both from there, never from the working tree, since the integrator switches this checkout between branches; `open` refuses a manifest that is not on `origin/main`.
 
 ## Loop
 

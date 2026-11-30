@@ -5,6 +5,7 @@
 // Why: specs/e466-conductor-architecture.md
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveWaveDoneAt } from "./config.js";
@@ -43,6 +44,8 @@ export const CONDUCTOR_OUT = {
     refusedStart: (id, why) => `integrator window ${id}: ${why}`,
     refusedStep: (step) => `wave-done needs step integrator-open or wave-closed, not ${step}`,
     refusedNotRepo: (dir) => `${dir} is not inside a git repository`,
+    refusedNotOnMain: (key) => `${key} is not on origin/main`,
+    refusedFetch: (why) => `git fetch origin main failed: ${why}`,
 };
 export function stateLine(state, paths) {
     const s = state;
@@ -119,6 +122,42 @@ const readText = (file) => { try {
 catch {
     return "";
 } };
+// --- §B2 origin/main reads --------------------------------------------------------
+// The integrator switches the shared primary checkout between branches, so the manifest and the workspace config
+// are read from origin/main after a fetch, never from the working tree.
+export const MAIN_REF = "origin/main";
+const CONFIG_KEY = ".current/.config.json";
+/** `git fetch -q origin main` in primary; the refusal reason when it fails. */
+export function fetchOriginMain(primary, git) {
+    const r = git(["fetch", "-q", "origin", "main"], primary);
+    if (r.status === 0)
+        return { ok: true };
+    const line = r.stderr.split("\n")[0] ?? "";
+    return { ok: false, why: line.trim() === "" ? `exit ${r.status}` : line };
+}
+const isInsideKey = (key) => key !== "" && !key.startsWith("..") && !path.isAbsolute(key);
+/** Text of a primary-relative key on origin/main; undefined when the key is outside primary or absent there. */
+export function readOnMain(primary, git, key) {
+    if (!isInsideKey(key))
+        return undefined;
+    const r = git(["show", `${MAIN_REF}:${key}`], primary);
+    return r.status === 0 ? r.stdout : undefined;
+}
+/** `resolveWaveDoneAt` over origin/main's config text, in a temporary workspace; no config there → the default. */
+export function resolveWaveDoneAtOnMain(primary, git) {
+    const text = readOnMain(primary, git, CONFIG_KEY);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agc-conductor-config-"));
+    try {
+        if (text !== undefined) {
+            fs.mkdirSync(path.join(tmp, ".current"), { recursive: true });
+            fs.writeFileSync(path.join(tmp, CONFIG_KEY), text);
+        }
+        return resolveWaveDoneAt(tmp);
+    }
+    finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+}
 // --- §C report parser and fact decision -------------------------------------------
 const FIRST_ITEM_PREFIX = "- 做了什麼：";
 const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+)\s*$/;
@@ -194,6 +233,18 @@ function save(paths, deps, state) {
 }
 const isOpenStep = (step) => step === "opening" || step === "integrator-open";
 export async function conductorOpen(ctx, deps, target) {
+    if ("manifest" in target) {
+        const fetched = fetchOriginMain(ctx.primary, deps.git);
+        if (!fetched.ok) {
+            deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(fetched.why)));
+            return 1;
+        }
+        const key = toPrimaryKey(ctx.primary, target.manifest);
+        if (readOnMain(ctx.primary, deps.git, key) === undefined) {
+            deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedNotOnMain(key)));
+            return 1;
+        }
+    }
     const l = load(ctx, deps);
     if (!l.ok)
         return 1;
@@ -265,19 +316,12 @@ export function conductorState(ctx, deps) {
     deps.out(stateLine(l.state, l.paths));
     return 0;
 }
-/** Key of a report's manifest when it names a readable file inside primary. */
-function manifestKeyIn(primary, named) {
+/** Key of a report's manifest when it names a file inside primary that exists on origin/main. */
+function manifestKeyIn(primary, git, named) {
     if (path.isAbsolute(named))
         return undefined;
     const key = toPrimaryKey(primary, path.resolve(primary, named));
-    if (key === "" || key.startsWith("..") || path.isAbsolute(key))
-        return undefined;
-    try {
-        return fs.statSync(path.join(primary, key)).isFile() ? key : undefined;
-    }
-    catch {
-        return undefined;
-    }
+    return readOnMain(primary, git, key) === undefined ? undefined : key;
 }
 export async function conductorWaveDone(ctx, deps) {
     const l = load(ctx, deps);
@@ -287,6 +331,11 @@ export async function conductorWaveDone(ctx, deps) {
     const state = l.state;
     if (state === undefined || !(isOpenStep(state.step) || state.step === "wave-closed")) {
         deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStep(state?.step ?? "none")));
+        return 1;
+    }
+    const fetched = fetchOriginMain(ctx.primary, deps.git);
+    if (!fetched.ok) {
+        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(fetched.why)));
         return 1;
     }
     const n = state.wave;
@@ -305,12 +354,12 @@ export async function conductorWaveDone(ctx, deps) {
         const reportFact = CONDUCTOR_OUT.factReport(n, manifest ?? "<manifest>", "<number>");
         if (parsed === undefined)
             return unmet([reportFact]);
-        const parsedKey = manifestKeyIn(ctx.primary, parsed.manifest);
+        const parsedKey = manifestKeyIn(ctx.primary, deps.git, parsed.manifest);
         if (parsed.wave !== n || parsedKey === undefined || (manifest !== null && parsedKey !== manifest))
             return unmet([reportFact]);
         manifest = parsedKey;
         const manifestAbs = path.join(ctx.primary, manifest);
-        const resolved = resolveWaveDoneAt(ctx.primary);
+        const resolved = resolveWaveDoneAtOnMain(ctx.primary, deps.git);
         if (resolved.rejected !== undefined)
             deps.err(LAUNCH_OUT.waveDoneInvalid(resolved.rejected));
         const facts = [];
@@ -340,7 +389,7 @@ export async function conductorWaveDone(ctx, deps) {
     }
     const manifestAbs = path.join(ctx.primary, manifest);
     await deps.closeFinished(manifestAbs);
-    const k = nextWave(readText(manifestAbs), n);
+    const k = nextWave(readOnMain(ctx.primary, deps.git, manifest) ?? "", n);
     if (k !== undefined)
         return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: k });
     const after = readConductorState(paths.state);
