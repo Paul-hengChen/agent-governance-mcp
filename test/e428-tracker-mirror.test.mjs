@@ -166,7 +166,8 @@ function swapBack(text, now, was, label) {
   return text.replace(now, () => was);
 }
 const BASE = {
-  [SW_FILE]: { sha: "e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
+  // Re-pinned by E480 (specs/e480-spec-workshop-sourcing.md): the base now includes that ticket's step 2, step 4, step 5 and short-form sentences; was e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9.
+  [SW_FILE]: { sha: "918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   // Re-pinned by E443a (specs/e443a-manifest-waves.md): the base now includes that ticket's two integrator
   // strings (Stage 1 step 6, Stage 2 exception); was bebdd0e874912302b06f2ae81812aa924b1089f21a3a1b0767e2b078f6f58d06.
   // Re-pinned by E443b (specs/e443b-lane-launcher.md): the base now includes that ticket's four edited integrator
