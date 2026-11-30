@@ -1,0 +1,1 @@
+{"version":3,"file":"ticket-reviewer.js","sourceRoot":"","sources":["../../prompts/ticket-reviewer.ts"],"names":[],"mappings":"AAAA,wBAAwB;AACxB,+EAA+E;AAC/E,2CAA2C;AAC3C,OAAO,EAAE,kBAAkB,EAAqB,MAAM,YAAY,CAAC;AAEnE,MAAM,UAAU,yBAAyB,CAAC,aAAqB;IAC7D,OAAO,kBAAkB,CACvB,0BAA0B,EAC1B,sMAAsM,EACtM,aAAa,CACd,CAAC;AACJ,CAAC"}

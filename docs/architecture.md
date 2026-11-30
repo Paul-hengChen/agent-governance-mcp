@@ -15,11 +15,11 @@ How the three layers fit together, what gates a state write, and how the routing
 │  + .current/<lane>/handoff.md state                        │
 │  (Fragment selection per dispatch mode via manifest)       │
 │                                                            │
-│  14 registered prompts (tools/registry.ts):                │
+│  15 registered prompts (tools/registry.ts):                │
 │    teamwork, teamwork-lite, pm, architect, researcher,     │
 │    design-auditor, sr-engineer, code-reviewer, qa-engineer,│
 │    doc-writer, release-engineer, integrator, spec-workshop │
-│    and conductor                                           │
+│    conductor and ticket-reviewer                           │
 ├── Layer 2: Tools (12 tw_* MCP tools) ──────────────────────┤
 │  tw_get_state           tw_update_state                    │
 │  tw_get_next_task       tw_add_task                        │
@@ -229,7 +229,7 @@ mkdir -p ~/.claude/agents
 cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
 ```
 
-12 templates ship pre-pinned (v3.20.0+). After install:
+13 templates ship pre-pinned (v3.20.0+). After install:
 
 - **`@teamwork <task>`** — Sonnet coordinator in a fresh context; dispatches each downstream role at its own tier.
 - **`@lite <task>`** — Haiku solo-doer for single-file / doc / Q&A work.
