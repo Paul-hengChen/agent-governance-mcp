@@ -61,13 +61,18 @@ test("S3: open --manifest <m> --wave 2 opens one window, sends the integrator pr
   assert.equal(st.manifest, env.manifestKey);
   assert.equal(st.step, "integrator-open");
 
-  // close: /exit with sendText to the recorded window only.
+  // close: /exit with sendText to the recorded window only. Re-pinned for the amendment (S10): close goes through the
+  // launcher's shared close routine, so `closed integrator` is printed only once the driver says the window is gone;
+  // this window ends with its session on /exit (the stand-in's default), so no forced close is needed.
   const before = win.writes.length;
   const hc = makeDeps({ driver: h.driver });
   const cc = await cli(C, env, ["close"], hc);
   assert.equal(cc, 0, dump(hc));
   assert.deepEqual(win.writes.slice(before), sent(EXIT), "/exit via sendText into the recorded window");
+  assert.equal(win.exists, false, "the integrator window is gone");
+  assert.deepEqual(h.driver.closes, [], "no forced close needed when the window ends on /exit");
   assert.deepEqual(h.driver.win(decoy).writes, [], "the other window got nothing");
+  assert.equal(h.driver.win(decoy).exists, true, "the other window is still open");
   assert.equal(hc.driver.opens.length, opensBefore + 1, "close opens no window");
   assert.ok(hc.out.includes(OUT.closed(opened.id)), dump(hc));
   assert.equal(hc.calls.closeFinished.length + hc.calls.prState.length + hc.calls.handoffCheck.length, 0, "close touches no other seam");
@@ -94,6 +99,7 @@ test("S3: open --manifest <m> --wave 2 opens one window, sends the integrator pr
     assert.equal(h.driver.windows.size, windowsBefore, "no window opened on bad argv");
   }
   assert.deepEqual(h.driver.win(decoy).writes, [], "the other window still got nothing");
+  assert.ok(!h.driver.closes.includes(decoy), "the other window was never force-closed");
 });
 
 // ---------------------------------------------------------------------------------------------------------------

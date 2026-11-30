@@ -26,6 +26,7 @@ export const RECORD_REL = "docs/discussions/2026-11-27-e466-fixture.md";
 export const STATE_FILE = "agc-conductor.json";
 export const MAILBOX_DIR = "agc-conductor";
 export const INTEGRATOR_SLASH = "/mcp__agent-governance-mcp__integrator";
+export const INTEGRATOR_SLASH_NEW = "/agent-governance-mcp:integrator";
 export const EXIT = "/exit";
 export const WAKE = "額度已恢復：先 tw_get_state，照 Crash-Resume 流程核對後從中斷處接續。";
 export const READY_LINE = "  ⏵⏵ bypass permissions on (shift+tab to cycle)";
@@ -34,6 +35,9 @@ export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n
 export const OUT = {
   opened: (n, id) => `opened integrator — wave ${n}, window ${id}`,
   closed: (id) => `closed integrator — window ${id}`,
+  notClosed: (id) => `not closed integrator — window ${id}`,
+  refused: (reason) => `conductor: refused — ${reason}`,
+  refusedStart: (id, why) => `integrator window ${id}: ${why}`,
   woken: (id) => `woken integrator — window ${id}`,
   unmet: (n, fact) => `wave ${n} not done — ${fact}; integrator kept open`,
   factPr: (num, state, value, needs) => `pull request #${num} is ${state}, waveDoneAt ${value} needs ${needs}`,
@@ -155,17 +159,36 @@ export function messages(file) {
 
 // --- stand-ins ----------------------------------------------------------------------------------------------
 
-/** Scripted window driver: each window shows the ready marker at once; tests flip `exists`. */
+/**
+ * Scripted window driver: each window shows the ready marker at once; tests flip `exists`.
+ * T-E466-13 (S10–S12): the launcher's WindowDriver now has a forced `close` action, and the conductor closes and
+ * starts integrators with the launcher's shared routines (`closeWindow`, `startSession`), which read the window
+ * between writes. So each window models what a real Claude Code session in an iTerm2 window does with the lines
+ * submitted to it (text writes are buffered until the empty write with a newline submits them):
+ *   - `onExit`: what `/exit` does — "vanish" (default: the session ends and, opened with the launcher's session
+ *     command `<command>; exit`, the shell and the window end with it), "stay" (the window stays until a forced
+ *     close), or "background" (a *Background work is running* prompt appears; answering `1` ends the window).
+ *   - `stuck`: the forced close does nothing either (a window that will not close).
+ *   - `ready: false`: the ready marker never shows.
+ *   - `slashUnknown`: true → the old slash form `/mcp__agent-governance-mcp__…` prints `Unknown command` (the new
+ *     form `/agent-governance-mcp:…` works); "always" → every slash line prints it.
+ * `driver.windowDefaults` applies these knobs to every window opened after it is set.
+ */
+export const BACKGROUND_PROMPT = "  Background work is running. Exit anyway?";
 export class FakeDriver {
   constructor(timeline) {
     this.timeline = timeline;
     this.windows = new Map();
     this.opens = [];
+    this.closes = [];
+    this.windowDefaults = {};
     this.nextId = 100;
   }
   async open(command) {
     const id = String(this.nextId++);
-    const w = { id, command, text: `$ ${command}\n${READY_LINE}\n`, exists: true, writes: [] };
+    const knobs = { onExit: "vanish", stuck: false, ready: true, slashUnknown: false, ...this.windowDefaults };
+    const text = knobs.ready ? `$ ${command}\n${READY_LINE}\n` : `$ ${command}\n`;
+    const w = { id, command, text, exists: true, writes: [], pending: "", ...knobs };
     this.windows.set(id, w);
     this.opens.push({ id, command });
     this.timeline.push({ kind: "open", id, command });
@@ -181,9 +204,41 @@ export class FakeDriver {
     if (!w || !w.exists) throw new Error(`fake driver: window ${id} is gone`);
     w.writes.push([text, newline]);
     this.timeline.push({ kind: "write", id, text, newline });
+    w.pending += text;
+    if (newline) {
+      const line = w.pending;
+      w.pending = "";
+      this.#submit(w, line);
+    }
+  }
+  #submit(w, line) {
+    if (line === EXIT) {
+      if (w.onExit === "vanish") this.#vanish(w);
+      else if (w.onExit === "background") w.text += `${BACKGROUND_PROMPT}\n`;
+      return;
+    }
+    if (line === "1" && w.onExit === "background" && w.text.includes(BACKGROUND_PROMPT)) {
+      this.#vanish(w);
+      return;
+    }
+    const oldForm = line.startsWith("/mcp__agent-governance-mcp__");
+    const slash = oldForm || line.startsWith("/agent-governance-mcp:");
+    if (slash && (w.slashUnknown === "always" || (w.slashUnknown === true && oldForm))) w.text += `  ⎿  Unknown command: ${line}\n`;
+  }
+  #vanish(w) {
+    w.exists = false;
+    this.timeline.push({ kind: "gone", id: w.id });
   }
   async exists(id) {
-    return this.windows.get(id)?.exists === true;
+    const r = this.windows.get(id)?.exists === true;
+    this.timeline.push({ kind: "exists", id, result: r });
+    return r;
+  }
+  async close(id) {
+    this.closes.push(id);
+    this.timeline.push({ kind: "close", id });
+    const w = this.windows.get(id);
+    if (w && w.exists && !w.stuck) this.#vanish(w);
   }
   win(id) {
     return this.windows.get(id);
@@ -236,8 +291,14 @@ export function makeDeps({ driver, answers = {} } = {}) {
       timeline.push({ kind: "closeFinished", manifestAbs });
       return a.closeFinished;
     },
-    out: (line) => out.push(line),
-    err: (line) => err.push(line),
+    out: (line) => {
+      out.push(line);
+      timeline.push({ kind: "out", line });
+    },
+    err: (line) => {
+      err.push(line);
+      timeline.push({ kind: "err", line });
+    },
     now: () => new Date("2026-11-28T10:30:00.000Z"),
   };
   return { deps, driver: drv, out, err, calls, timeline, answers: a };

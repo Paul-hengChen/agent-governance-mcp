@@ -27,8 +27,8 @@ iTerm2, after code-reviewer PASS, and records the result in the lane's stop reco
        `to-lane.md`, first item `- 做了什麼：wave 1 of <manifest>, pull request #<n>`.
 6. [ ] The conductor runs `conductor.mjs wave-done`. If a fact is unmet: integrator 1 stays open, a reply appears in
        `to-integrator.md` naming the fact; after the fix and a new report, run again.
-7. [ ] **Integrator 1 closed after wave 1**: its window receives `/exit` and the session ends
-       (`closed integrator — window <id>` printed).
+7. [ ] **Integrator 1 closed after wave 1**: its window receives `/exit` and the session ends, the window disappears,
+       and only then is `closed integrator — window <id>` printed.
 8. [ ] **Finished lane windows closed**: each wave-1 lane window whose lane finished receives `/exit` and closes; a
        lane whose ticket reads `stopped — …` keeps its window.
 9. [ ] **Integrator 2 takes over wave 2**: a new window receives `/mcp__agent-governance-mcp__integrator` then
@@ -38,6 +38,26 @@ iTerm2, after code-reviewer PASS, and records the result in the lane's stop reco
 11. [ ] On the last wave, `wave-done` prints `all waves done — <manifest>`; the conductor notifies the human and
         stops; no further integrator window opens and no other manifest is started.
 12. [ ] `node scripts/conductor.mjs state` prints `step done`; `git status` in the primary shows no conductor file.
+
+## Amendment checks (S10–S12, re-run 2026-11-30)
+
+Watch these during the same run (steps 2, 7, 9 and 10 above):
+
+- [ ] **S12 — window ends with its session**: each integrator window is opened with the launcher's session command
+      (the iTerm2 session shows `cd '<primary>' && claude --permission-mode bypassPermissions -n integrator; exit`);
+      when that Claude Code session ends, the window closes too — no window is left at a shell prompt.
+- [ ] **S12 — slash fallback**: if the integrator window shows `Unknown command` for
+      `/mcp__agent-governance-mcp__integrator`, it then receives `/agent-governance-mcp:integrator` and the
+      take-over / fan-out line; the integrator prompt loads.
+- [ ] **S10 — closed means gone**: at each wave-done with every fact met, the integrator window disappears from the
+      screen **before** `closed integrator — window <id>` is printed (if Claude Code asks *Background work is
+      running*, the window receives `1`); the window id printed matches the one recorded at open.
+- [ ] **S10 — order**: the next wave's integrator window opens only **after** the `closed integrator` line
+      (never two integrator windows for the manifest at once).
+- [ ] **S11 (optional) — not closed stops the rotation**: if a window will not close, `wave-done` prints
+      `not closed integrator — window <id>` (exit 1), no next integrator opens and no lane window is closed; the
+      conductor tells the human which window to close and runs `wave-done` again only after the human says it is
+      closed, which then continues (closed line, close-finished, next integrator).
 
 ## Optional checks
 

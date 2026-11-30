@@ -100,3 +100,50 @@ Decision: confirm the PM decision, no new or updated test for T-E466-12 (`instal
 - `test/e457-doc-numbers.test.mjs` and `test/e433-test-first-rules.test.mjs` keep guarding the other docs/architecture.md
   numbers (17 steps, 33 gates); T-E466-12 must leave them green.
 - `qa_reports/expected-red_e466-conductor.txt` unchanged (no new red).
+
+## Round 3 — amendment 2026-11-30 (T-E466-13, S10–S12)
+
+Placement branch: the dispatch brief's `Test-file placement` line (test/e466-*.test.mjs, test/fixtures/e466/**,
+creation pre-authorized) — one new file `test/e466-rotation.test.mjs` for S10–S12; re-pins inside the existing files.
+
+### Scenario → Test Map (this round)
+
+| scenario | test file | exact test name |
+|---|---|---|
+| S10 | test/e466-rotation.test.mjs | S10: with every fact met, wave-done closes the integrator with the launcher's shared close routine — answers the Background work prompt with 1, prints closed integrator — window <id> only after the driver says the window is gone, and opens the next integrator only after that line |
+| S11 | test/e466-rotation.test.mjs | S11: when the integrator window still exists after the shared close routine's forced close, wave-done prints no closed line, runs no close-finished, opens no next integrator, reports not closed integrator — window <id>, and keeps the state at its step |
+| S12 | test/e466-rotation.test.mjs | S12: open uses the launcher's command (the iTerm2 driver wraps it in the session command, so the window ends with Claude Code) and starts the integrator with the launcher's start routine for prompt integrator — an Unknown command on the old slash form falls back to the new one |
+| S2 (re-pin) | test/e466-prompt.test.mjs | S2: … (fixture `test/fixtures/e466/skill-conductor.expected.md` = amended `sop.conductor` block; served text compared with `<agc install>` filled with the install dir) |
+| S7 (re-pin) | test/e466-prompt.test.mjs | S7: … (served Usage-limits text compared install-path-filled) |
+| S3 (re-pin) | test/e466-window-state.test.mjs | S3: … (close: window gone, no forced close needed, decoy never force-closed) |
+| S5 (c) (re-pin) | test/e466-wave-done.test.mjs | S5: … (closed line after the window is gone, before close-finished and the next open) |
+| S9 | — (device-or-person) | checklist `qa_reports/manual-verification_e466-conductor.md` gained *Amendment checks (S10–S12)* |
+
+### Stand-in driver (test/fixtures/e466/harness.mjs)
+
+`FakeDriver` gained the WindowDriver `close` action (recorded in `driver.closes`) and per-window behaviour knobs
+(`onExit`: `vanish` default / `stay` / `background`; `stuck`; `ready`; `slashUnknown`: true / `"always"`), set per
+window or via `driver.windowDefaults`. Text writes are buffered until the empty newline write submits them, as in a
+real terminal. `exists` calls, window disappearance (`gone`), forced closes and every out/err line are put on the
+timeline so tests assert order. The model was checked against the launcher's own `closeWindow` / `startSession`
+(closed / not closed / `1` answer / resend bound / not-ready reason) before writing the tests.
+
+### Open Interface Details (this round)
+
+- `close` on a not-closed window: stderr `not closed integrator — window <id>`, exit 1, state file byte-identical
+  (Build contract S10 states this; asserted in S11's test).
+- S11 state check is byte-for-byte on `agc-conductor.json` (the contract says "not rewritten").
+- S12 "host driver is the launcher's iTerm2 driver": compared by `String(createConductorHostDeps().driver.open) ===
+  String(createItermDriver().open)` — no osascript is run.
+- S12 refused.start asserted as `conductor: refused — integrator window <id>: <why>` with `<why>` from the launcher's
+  constants (`RESEND_BOUND`, `READY_TIMEOUT_MS`).
+
+### Red Reasons (this round)
+
+- S2 — fixture holds the amended `sop.conductor.close` bullets; `content/skill-conductor.md` not amended yet (T-E466-15).
+- S10 — wave-done sends its own `/exit` and prints `closed` without `closeWindow`: no `1` on the Background prompt,
+  window still exists at the closed line.
+- S11 — a window that survives the forced close is still reported closed and the next integrator opens (exit 0).
+- S12 — the conductor's own start loop resends the old slash form on `Unknown command`; refused instead of falling
+  back to `/agent-governance-mcp:integrator`.
+- S3, S5, S7 re-pins: green before the build (behaviour-compatible / install-path fill already merged).

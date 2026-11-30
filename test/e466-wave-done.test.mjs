@@ -95,6 +95,13 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   assert.ok(kinds.indexOf("exit") < kinds.indexOf("closeFinished") && kinds.indexOf("closeFinished") < kinds.indexOf("open"), `order /exit → close-finished → open: ${kinds.join(",")}`);
   assert.ok(hc.out.includes(OUT.closed(id1)), dump(hc));
   assert.ok(hc.out.includes(OUT.opened(2, id2)), dump(hc));
+  // Re-pinned for the amendment (S10): the integrator is closed with the launcher's shared close routine, so
+  // `closed integrator` comes once its window is gone, and before close-finished and the next integrator's window.
+  assert.equal(win1.exists, false, "the wave-1 integrator window is gone");
+  const at = (pred) => hc.timeline.findIndex(pred);
+  const closedAt = at((e) => e.kind === "out" && e.line === OUT.closed(id1));
+  assert.ok(at((e) => e.kind === "gone" && e.id === id1) < closedAt, "closed printed after the window is gone");
+  assert.ok(closedAt < at((e) => e.kind === "closeFinished") && closedAt < at((e) => e.kind === "open"), "closed printed before close-finished and the next open");
   let st = readState(env);
   assert.deepEqual([st.wave, st.windowId, st.step, st.manifest], [2, id2, "integrator-open", env.manifestKey]);
   assert.equal(messages(env.toIntegrator).length, 2, "no reply when every fact holds");

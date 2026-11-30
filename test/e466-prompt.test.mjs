@@ -51,6 +51,13 @@ async function composedConductor() {
   return buildPromptForRole("skill-conductor.md", DESCRIPTION, mkWs()).messages[0].content.text;
 }
 
+// The server fills the SOP placeholder `<agc install>` with the directory agc is served from (the parent of the
+// compiled dist/, i.e. this checkout) before serving any role prompt (install-path change merged into this lane;
+// specs/e466-conductor.md, Probe — amendment 2026-11-30). The SOP file keeps the placeholder; the composed prompt
+// is compared against the SOP text filled the same way, never against the placeholder.
+const PLACEHOLDER = "<agc install>";
+const served = (s) => s.split(PLACEHOLDER).join(ROOT);
+
 /** The SOP file, read only when it exists so a missing file fails with a clear message. */
 function sopFile() {
   const p = path.join(ROOT, "content", "skill-conductor.md");
@@ -155,8 +162,11 @@ test("S2: the composed conductor prompt states the loop (fan-out <record> first,
   assert.ok(text.includes("# Skill: conductor"), "the composed prompt carries the SOP body");
   const body = sop.replace(/^---\n[\s\S]*?\n---\n/, "");
   for (const para of body.split("\n\n").map((p) => p.trim()).filter(Boolean)) {
-    assert.ok(text.includes(para), `composed prompt carries the SOP paragraph: ${para.slice(0, 80)}`);
+    assert.ok(text.includes(served(para)), `composed prompt carries the SOP paragraph (install path filled): ${para.slice(0, 80)}`);
   }
+  assert.ok(sop.includes(PLACEHOLDER), "the SOP file itself keeps the <agc install> placeholder");
+  assert.ok(!text.includes(PLACEHOLDER), "the served prompt carries no unfilled <agc install>");
+  assert.ok(text.includes(`node ${ROOT}/scripts/conductor.mjs <command>`), "the served Tool calls line names this install's conductor script");
 
   // Start from an approved discussion record; the first integrator gets `fan-out <record>`.
   assert.ok(text.includes("gives it the path of an approved discussion record"), "starts from an approved discussion record");
@@ -198,6 +208,7 @@ test("S7: the conductor SOP wakes the paused integrator and paused-stopped lanes
   assert.ok(section.includes("After the human says the weekly limit has reset, also wake `paused-weekly` lanes with the launcher's weekly-wake option (`lane-launch.mjs <manifest> --wake-weekly`)"), "paused-weekly lanes woken with --wake-weekly after the human's word");
   // Order: the session-limit wake comes first, the weekly wake after it.
   assert.ok(section.indexOf("paused-stopped") < section.indexOf("paused-weekly"), "session-limit wake stated before the weekly wake");
-  assert.ok(text.includes(section.split("\n").slice(2).join("\n").trim()), "the composed prompt serves the Usage limits text");
+  assert.ok(text.includes(served(section.split("\n").slice(2).join("\n").trim())), "the composed prompt serves the Usage limits text (install path filled)");
+  assert.ok(text.includes(`re-run the launcher (\`node ${ROOT}/scripts/lane-launch.mjs <manifest>\`) to wake \`paused-stopped\` lanes`), "served: the launcher re-run names this install's script");
   assert.ok(!BARE_TICKET_RE.test(section), "no bare ticket id in the served section");
 });
