@@ -66,7 +66,7 @@ The rest of `## Short form` (`The short form writes no wave table. Anything uncl
 - No `design/e480-spec-workshop-sourcing.md` (mode = no-design; Visual Structural Assertions omitted).
 - Resource Audit: the ticket's references are in-repo (the discussion record, rulings Q3/Q4/Q5/Q21, the conductor-s9 record) — no URL, no Figma, no tracker link. `external_refs` omitted (zero external hits).
 - Question Batch: zero clarifications; every rule is fixed by the ticket and the rulings.
-- Fan-out manifest `specs/fanout-e480.md` is on branch `origin/docs/2026-11-30-fanout-e480`, not this lane branch; the `check --cut` run below used a copy in a scratch directory.
+- Fan-out manifest `specs/fanout-e480.md` is on the lane branch (merged from `main` at 4a10e56); the `check --cut` run on it exits 0.
 
 ### Test pins, goldens and budget caps this cut moves
 All four are manifest-listed readers (fan-out manifest *讀者測試* row E480, from the discussion record *Q17 重跑*). Re-pins are qa-engineer's (T-E480-02); each leaves one history comment line (E445 / E428 precedent).
