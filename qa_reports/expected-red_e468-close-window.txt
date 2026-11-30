@@ -1,0 +1,15 @@
+# e468-close-window — red tests written by qa-engineer before sr-engineer builds (T-E468-01).
+# Red file: test/e468-close-window.test.mjs (imports fine; red on assertions). S6 is device-or-person: no test.
+# test/fixtures/e443b/harness.mjs changed (window gone after /exit + Enter; switches; close(id)); every
+# test/e443b-*.test.mjs and test/e465-*.test.mjs test stays green unedited.
+
+# S1, S3, S4, S5: tools/lane-launch.ts does not export closeWindow yet (typeof undefined); S3 also needs
+# CLOSE_WAIT_MS / CLOSE_POLL_MS and createItermDriver().close; S4 needs the not-closed line and no windowClosed.
+test/e468-close-window.test.mjs | S1: the close routine answers the background-work prompt with 1 in that window only
+test/e468-close-window.test.mjs | S3: a window still there after the bounded wait is force-closed through the driver, re-checked, then reported closed
+test/e468-close-window.test.mjs | S4: a window still there after the forced close is reported not closed, left unrecorded, and retried on the next run
+test/e468-close-window.test.mjs | S5: --close-finished records and prints closed only after the driver reports the window gone; closeWindow is exported
+
+# S2: tools/lane-launch.ts does not export sessionOpenCommand yet, and createItermDriver().open writes the bare
+# launch command (the shell survives Claude Code).
+test/e468-close-window.test.mjs | S2: the command the iTerm2 driver writes into a new session leaves no shell after Claude Code exits

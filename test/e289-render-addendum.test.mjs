@@ -25,7 +25,8 @@ after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 const ENTER_LINE =
   "`feature start` 建好 worktree 之後，呼叫 `EnterWorktree`（path = <worktree>）把這個 session 切進去；這個工具不能用時，每個 Bash 指令照舊自帶 `cd <worktree> &&`。";
-const UNSET_POINTER = "先完整讀 docs/lane-protocol.md（共同規則，包括信箱與回報格式），再讀 R1 + R2。";
+// E469 S3: the key-unset pointer names agc's generic rules by absolute path under the install root.
+const unsetPointer = (generic) => `先完整讀 ${generic}（共同規則，包括信箱與回報格式），再讀 R1 + R2。`;
 const two = (generic, addendum) =>
   `先完整讀 ${generic}（agc 通用規則，包括信箱與回報格式）和 ${addendum}（本 repo 的補充規則），再讀 R1 + R2。`;
 const WARN_RE = /^WARN {2}CONFIG_UNREADABLE: laneProtocolAddendum could not be read \(.+\) — the prompt points only at docs\/lane-protocol\.md$/;
@@ -112,26 +113,34 @@ test("AC-E289-7 key set, install is not primary: absolute generic path + verbati
   got.forEach((l, i) => {
     if (l !== base[i]) {
       changed++;
-      assert.equal(base[i], UNSET_POINTER);
+      assert.equal(base[i], unsetPointer(path.join(install, "docs", "lane-protocol.md")));
       assert.equal(l, two(path.join(install, "docs", "lane-protocol.md"), addendum));
     }
   });
   assert.equal(changed, 1, "exactly the 先完整讀 line differs from the key-unset render");
 });
 
-test("AC-E289-8 key set, install IS primary (same path or a symlink to it): generic stays relative", () => {
-  // WHY: a relative pointer stays valid inside the lane worktree of the same repo; an absolute one would not.
+test("AC-E289-8 key set, install IS primary (same path or a symlink to it): generic is still the absolute install path (E469 S4)", () => {
+  // WHY (E469, ruling Q5): the generic rules always come from agc's install by absolute path — the same-checkout
+  // relative shortcut is gone, so a lane is never sent to a path that only resolves in one checkout.
   const addendum = "docs/add.md";
   const primary = primaryWith({ laneProtocolAddendum: addendum }, { [addendum]: "x", "docs/lane-protocol.md": "# generic\n" });
   const same = render(primary, { installRoot: primary });
   assert.equal(same.ok, true);
-  assert.ok(same.prompt.split("\n").includes(two("docs/lane-protocol.md", addendum)));
+  assert.ok(same.prompt.split("\n").includes(two(path.join(primary, "docs", "lane-protocol.md"), addendum)));
+  assert.ok(!same.prompt.split("\n").includes(two("docs/lane-protocol.md", addendum)), "the relative form is never emitted");
 
   const link = path.join(fresh("link"), "install-link");
   fs.symlinkSync(primary, link, "dir");
   const viaLink = render(primary, { installRoot: link });
   assert.equal(viaLink.ok, true);
-  assert.equal(viaLink.prompt, same.prompt, "equal realpath => same relative form");
+  const lines = viaLink.prompt.split("\n");
+  // The install root as given or its realpath — either is an absolute path that resolves; never the relative form.
+  assert.ok(
+    lines.includes(two(path.join(link, "docs", "lane-protocol.md"), addendum)) || lines.includes(two(path.join(primary, "docs", "lane-protocol.md"), addendum)),
+    "a symlinked install root also gets the absolute generic path",
+  );
+  assert.ok(!lines.includes(two("docs/lane-protocol.md", addendum)), "the relative form is never emitted");
 });
 
 test("AC-E289-6 the rendered prompt (key unset and key set) leaks no lane-protocol.md line", () => {

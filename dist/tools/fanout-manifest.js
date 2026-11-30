@@ -153,6 +153,12 @@ function batchTemplate(template, errors) {
  * pass as every other placeholder.
  */
 const LANE_PROTOCOL_POINTER_TWO_LAYER = "先完整讀 <generic>（agc 通用規則，包括信箱與回報格式）和 <addendum>（本 repo 的補充規則），";
+/**
+ * Replacement for LANE_PROTOCOL_POINTER while laneProtocolAddendum is unset:
+ * the same sentence with `<generic>` naming the absolute path inside the agc
+ * install, because the relative path exists only in agc's own checkout.
+ */
+const LANE_PROTOCOL_POINTER_INSTALL = "先完整讀 <generic>（共同規則，包括信箱與回報格式），";
 /** agc's generic lane rules, relative to an agc checkout or install root. */
 const GENERIC_LANE_PROTOCOL = "docs/lane-protocol.md";
 /**
@@ -1398,11 +1404,10 @@ function resolveLanePointer(primary, installRoot, errors, warnings) {
     }
     if (!ok)
         return undefined;
-    // Same checkout: the relative pointer also resolves inside a lane worktree
-    // of this repo. Otherwise the absolute path inside the agc install, which
-    // only ever lands in the rendered prompt, never in a tracked file.
-    const generic = realOrResolved(installRoot) === realOrResolved(primary) ? GENERIC_LANE_PROTOCOL : path.join(installRoot, GENERIC_LANE_PROTOCOL);
-    return { generic, addendum };
+    // Always the absolute path inside the agc install, even when install and
+    // primary are the same checkout; it lands only in the rendered prompt,
+    // never in a tracked file.
+    return { generic: path.join(installRoot, GENERIC_LANE_PROTOCOL), addendum };
 }
 /**
  * The batch `<一句話>` (ticket titles joined by `；`) and reading entries
@@ -1519,9 +1524,10 @@ export function renderPrompt(m, laneId, opts) {
     // Lane-rules pointer: primary's config is read only once primary is known,
     // under the same skip as the worktree and mailbox resolution above.
     const warnings = [];
+    const installRoot = opts.installRoot ?? DEFAULT_INSTALL_ROOT;
     let pointer;
     if (primary !== undefined) {
-        pointer = resolveLanePointer(primary, opts.installRoot ?? DEFAULT_INSTALL_ROOT, errors, warnings);
+        pointer = resolveLanePointer(primary, installRoot, errors, warnings);
     }
     let template = opts.template ?? PROMPT_TEMPLATE_3B;
     if (opts.batch) {
@@ -1538,6 +1544,11 @@ export function renderPrompt(m, laneId, opts) {
         else {
             template = replaced;
         }
+    }
+    else {
+        // Key unset: a template without exactly one pointer renders unchanged
+        // and raises no guard, so the guard stays key-set-only.
+        template = replaceLanePointer(template, LANE_PROTOCOL_POINTER_INSTALL) ?? template;
     }
     if (errors.length > 0)
         return { ok: false, errors };
@@ -1563,10 +1574,9 @@ export function renderPrompt(m, laneId, opts) {
         "<禁止>": lane.forbidden,
         "<票>": lane.ticket,
     };
-    if (pointer !== undefined) {
-        values["<generic>"] = pointer.generic;
+    values["<generic>"] = pointer?.generic ?? path.join(installRoot, GENERIC_LANE_PROTOCOL);
+    if (pointer !== undefined)
         values["<addendum>"] = pointer.addendum;
-    }
     // Single pass so substituted cell text is never re-scanned for placeholders.
     const keys = Object.keys(values).sort((a, b) => b.length - a.length);
     const re = new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -1773,11 +1783,14 @@ export function checkLane(m, laneId, opts = {}) {
             ],
         };
     }
+    const ownTickets = ownTicketFiles(lane, repo);
     const out = [];
     for (const p of changed) {
         if (lane.ownedTokens.some((t) => matchesGlob(p, t)))
             continue;
         if (isImplicitBookkeeping(p, lane.lane))
+            continue;
+        if (ownTickets.includes(p) && ticketChangeIsBookkeeping(p, base, lane.branch, repo))
             continue;
         out.push({ path: p, forbidden: lane.forbiddenTokens.find((t) => matchesGlob(p, t)) });
     }
@@ -1798,6 +1811,7 @@ export function checkLane(m, laneId, opts = {}) {
     const lines = [
         ownedLine(lane),
         implicitBookkeepingLine(lane),
+        ...(ownTickets.length > 0 ? [ticketBookkeepingLine(ownTickets)] : []),
         ...out.map((o) => `OUT  ${o.path}${o.forbidden ? `  (禁止: ${o.forbidden})` : ""}`),
         `fanout check: ${lane.lane} — ${changed.length} file(s) changed, ${out.length} out of bounds`,
         E158_NOTE(base, lane.branch),
@@ -1829,6 +1843,105 @@ function ownedLine(lane) {
 }
 function implicitBookkeepingLine(lane) {
     return `implicit lane bookkeeping: .current/${lane.lane}/**, specs/${lane.lane}-*.md, qa_reports|review_reports/*${lane.lane}* (case-insensitive)`;
+}
+function ticketBookkeepingLine(files) {
+    return `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Added during build)`;
+}
+/**
+ * The lane's own ticket files: for each id in its `票` cell, the ticket file
+ * lookupTicketFiles matches in the repo's ticket directory, as repo-relative
+ * paths in cell order. An id with no usable match adds nothing and is never an
+ * error, so repos without a ticket directory check exactly as before.
+ */
+function ownTicketFiles(lane, repo) {
+    let top;
+    try {
+        top = gitOut(["rev-parse", "--show-toplevel"], repo).trim();
+    }
+    catch {
+        return [];
+    }
+    const files = [];
+    for (const id of ticketIds(lane.ticket)) {
+        let found;
+        try {
+            found = lookupTicketFiles(top, [id]);
+        }
+        catch {
+            continue;
+        }
+        if (found.ok && !files.includes(found.tickets[0].file))
+            files.push(found.tickets[0].file);
+    }
+    return files;
+}
+/** `git show <rev>:<file>`, or undefined when the file is absent at rev. */
+function fileAt(rev, file, repo) {
+    try {
+        return gitOut(["show", `${rev}:${file}`], repo);
+    }
+    catch {
+        return undefined;
+    }
+}
+/**
+ * A ticket file with its four lane-writable parts removed: the field block's
+ * `status:` line, every `Verification:` line, the `## Open question` section
+ * (to the next `## ` heading) and the `## Added during build` section (to end
+ * of file). Runs of blank lines count as one and trailing blank lines are
+ * dropped, so adding or removing a section is not read as a change around it.
+ */
+function ticketWithoutBookkeeping(text) {
+    const lines = text.split(/\r?\n/);
+    const kept = [];
+    let inFields = lines[0]?.trim() === "---";
+    let inOpenQuestion = false;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const heading = line.trimEnd();
+        if (inFields && i > 0 && line.trim() === "---")
+            inFields = false;
+        else if (inFields && /^status\s*:/.test(line))
+            continue;
+        if (heading === "## Added during build")
+            break;
+        if (heading === "## Open question") {
+            inOpenQuestion = true;
+            continue;
+        }
+        if (inOpenQuestion) {
+            if (!line.startsWith("## "))
+                continue;
+            inOpenQuestion = false;
+        }
+        if (/^\s*(-\s+)?Verification:/.test(line))
+            continue;
+        if (line.trim() === "" && kept.length > 0 && kept[kept.length - 1].trim() === "")
+            continue;
+        kept.push(line);
+    }
+    while (kept.length > 0 && kept[kept.length - 1].trim() === "")
+        kept.pop();
+    return kept.join("\n");
+}
+/**
+ * True when the lane's change to its own ticket file lies only in the four
+ * lane-writable parts (compared at the merge base, as the diff is). A file
+ * added or deleted on the branch is never bookkeeping.
+ */
+function ticketChangeIsBookkeeping(file, base, branch, repo) {
+    let from = base;
+    try {
+        from = gitOut(["merge-base", base, branch], repo).trim();
+    }
+    catch {
+        // keep base: the diff itself already resolved both refs
+    }
+    const before = fileAt(from, file, repo);
+    const after = fileAt(branch, file, repo);
+    if (before === undefined || after === undefined)
+        return false;
+    return ticketWithoutBookkeeping(before) === ticketWithoutBookkeeping(after);
 }
 function cutErr(code, message) {
     return { code, scope: "cut", message };

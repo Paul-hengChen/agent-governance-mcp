@@ -285,6 +285,11 @@ const composed = (role, ws) => buildPromptForRole(COMPOSED_ROLES[role], role, ws
 // Captured now, in memory: the temp dirs are never re-read by an assertion.
 const DESIGN_BUNDLE = Object.fromEntries(Object.keys(COMPOSED_ROLES).map((r) => [r, composed(r, DESIGN_WS)]));
 const CR_NON_DESIGN = composed("code-reviewer", NON_DESIGN_WS);
+// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+const standInPlaceholder = (text) => text.split("<agc install>").join(AGC_INSTALL_STAND_IN);
 
 // ------------------------------------------------------------------ server harness (real tool entries)
 
@@ -441,7 +446,9 @@ test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP 
   assert.equal(dl, `- **No accept-policy injection.** ${COPY.coord05Dispatch}`, "coord05.dispatch verbatim");
 
   // Non-design composed code-reviewer prompt: carries step 6a once (no fence strips it) ...
-  assert.equal(count(CR_NON_DESIGN, COPY.crVisualStep), 1, "the composed non-design code-reviewer prompt carries step 6a once");
+  // E469: the composed prompt names the serving install root where the SOP says `<agc install>`; compared
+  // through the one fixed stand-in.
+  assert.equal(count(standInInstall(CR_NON_DESIGN), standInPlaceholder(COPY.crVisualStep)), 1, "the composed non-design code-reviewer prompt carries step 6a once");
   // ... and the SOP it composes is the base SOP plus that one line: removing it gives back the base blob.
   const skip = endShaSkipReason();
   if (skip) return t.skip(skip);

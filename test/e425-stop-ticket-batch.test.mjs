@@ -91,6 +91,11 @@ async function makeWorkspace({ design }) {
   }
   return ws;
 }
+// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+const standInPlaceholder = (text) => text.split("<agc install>").join(AGC_INSTALL_STAND_IN);
 const built = (skillFile, ws) => buildPromptForRole(skillFile, "e425", ws, false).messages[0].content.text;
 const constitutionOf = (t) => {
   const i = t.indexOf(BUILD_SEP);
@@ -224,13 +229,15 @@ test("AC1: lane protocol holds C-LP1, C-LP2 and C-LP3 at their places; skeleton 
 test("AC2: C-C08 is served once, directly after the Manifest-tier line, on both arms; lite does not carry it", async () => {
   for (const design of [true, false]) {
     const ws = await makeWorkspace({ design });
-    const cons = constitutionOf(built("skill-sr-engineer.md", ws));
+    // E469: the served constitution names the serving install root where the source says `<agc install>`;
+    // served text and frozen literals are compared through the one fixed stand-in.
+    const cons = standInInstall(constitutionOf(built("skill-sr-engineer.md", ws)));
     const ls = cons.split("\n");
-    assert.equal(count(cons, C["C-C08"]), 1, `C-C08 appears exactly once (design=${design})`);
-    assert.equal(ls.filter((l) => l === FROZEN.CUT_LINE).length, 1, `Cut-Approval Gate line byte-unchanged (design=${design})`);
-    const m = ls.indexOf(FROZEN.MANIFEST_LINE);
+    assert.equal(count(cons, standInPlaceholder(C["C-C08"])), 1, `C-C08 appears exactly once (design=${design})`);
+    assert.equal(ls.filter((l) => l === standInPlaceholder(FROZEN.CUT_LINE)).length, 1, `Cut-Approval Gate line byte-unchanged (design=${design})`);
+    const m = ls.indexOf(standInPlaceholder(FROZEN.MANIFEST_LINE));
     assert.ok(m >= 0, `Manifest-tier line byte-unchanged (design=${design})`);
-    assert.equal(ls[m + 1], C["C-C08"], `C-C08 is the line directly after the Manifest-tier line (design=${design})`);
+    assert.equal(ls[m + 1], standInPlaceholder(C["C-C08"]), `C-C08 is the line directly after the Manifest-tier line (design=${design})`);
   }
   const ws = await makeWorkspace({ design: false });
   const lite = built("skill-coordinator-lite.md", ws);
