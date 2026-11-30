@@ -2,7 +2,7 @@
 base: b90c7e9    integration branch: integ/conductor
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波已合併（2026-11-28），第 2 波待開始。** e465 以 `--no-ff` 合進 `integ/conductor`（merge `9d2e940`，零衝突），merge-invariants PASS；派工 base `b90c7e9`（清單 PR #215，範圍切線修正 PR #216）；merge 後 `npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0。lane 層 CI：e465 run 46038044739 @ `c7a4cd9` 綠。Roll-up 第 1 波：e465 7 個 task、hop 4/14、review 退回 0 次、證據 7/7。E465 done-mark（not yet released）。
+**狀態：已結案 2026-11-30（e466 移交 `specs/fanout-conductor-s9.md`）。** 第 1 波 e465 已合進 `main`（PR #217）；第 2 波 e466 不在本清單合併，改列 `specs/fanout-conductor-s9.md` 的第 2 波（人類 2026-11-30 核准），在那份清單繼續、合併與結案。本清單不再派工。第 1 波紀錄：e465 以 `--no-ff` 合進 `integ/conductor`（merge `9d2e940`，零衝突），merge-invariants PASS；派工 base `b90c7e9`（清單 PR #215，範圍切線修正 PR #216）；merge 後 `npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0。lane 層 CI：e465 run 46038044739 @ `c7a4cd9` 綠。Roll-up 第 1 波：e465 7 個 task、hop 4/14、review 退回 0 次、證據 7/7。E465 done-mark（not yet released）。
 
 範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-27-integrator-session-rotation.md」，2026-11-28）。票面以討論紀錄的裁定 R1–R18 與票檔 `docs/tickets/E465.md`、`docs/tickets/E466.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，2026-11-27）。兩個 `波次`，各一條 lane：第 1 波 e465（E465），第 2 波 e466（E466，依賴 e465）。每個波次各以一個 PR 合進 `main`（`integ/conductor` 在第 1 波合併、刪除後，第 2 波自當時的 `main` 重開同名分支）。本清單不發版。
 
@@ -87,19 +87,20 @@ E465：照下表寫法，0 個既有測試紅（另有 `test/e326-empty-branch-r
 | 2026-11-28 | 整合者 | 接受機械性越界：qa 照 qa SOP 與 `docs/ticket-format.md`（*Filling in the test name later*）把 `docs/tickets/E465.md` 7 行 `Verification: automated test` 改成具名測試（@ `45ba4e0c`），只限原地改那 7 行；第 2 波 e466 同樣適用於 `docs/tickets/E466.md` 的 Verification 行 | e465 信箱 to-integrator#4、to-lane#3 |
 | 2026-11-28 | 整合者 | e465 收工回報（to-integrator#5）核對通過並 `close`（to-lane#4）：`feat/e465-launcher-wave-done` @ `c7a4cd9`（5 commit）；`fanout check --base main` 31 檔、唯一越界為上一列接受的票檔 Verification 行；證據 `review_reports/review_T-E465-01.md` APPROVED（covers T-E465-01..07），`qa_reports/review_T-E465-01..07.md` 最新皆 PASS；worktree 乾淨；無 pending-tickets；lane 層 CI run 46038044739 @ `c7a4cd9` 綠。裁判 optional 三項（送 `/exit` 失敗時無提示；選項重複給是用法錯誤；branch tip 只在 finished 轉換與相依檢查時記錄，fail-safe 且已寫進 `docs/config.md`）列在結案報告，不開票 | e465 信箱 to-integrator#5、to-lane#4；`review_reports/review_T-E465-01.md` |
 | 2026-11-28 | 整合者 | 5b：`integ/conductor` 自 `main` @ `812f63e` 開，`--no-ff` 合進 e465（merge `9d2e940`，零衝突、沒有需審的解衝突），merge-invariants PASS；build 無 `dist/` 差異、audit exit 0、`agc check` exit 0；5c：E465 done-mark（`docs/backlog.md` E465 列） | 本檔 |
+| 2026-11-30 | 整合者 | 結案：e466 移交 `specs/fanout-conductor-s9.md`（人類 2026-11-30 核准該清單時一併核准）。E466 的 S9 未通過（2026-11-29），發現的問題開成 E467–E477；e466 在新清單第 2 波以 *Mid-wave base fix* 合進含 E468／E477 的 `main` 後續做 S10–S12、重跑 S9。本清單的 e466 信箱與監看由新清單接手 | `specs/fanout-conductor-s9.md` Decisions |
 
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 812f63e
+- 目標分支：main @ e3a5f63
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/conductor @ f6b31e7）
-- lane-status：primary（main ← integ/conductor @ f6b31e7）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main）；../agent-governance-mcp-lanes/e466（feat/e466-conductor）
+- lane-status：primary（main）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e466（feat/e466-conductor）e466-conductor／PASS／code-reviewer，hop 9，commits 20，clean
 ### 已結案
-- 第 1 波：e465（E465）PASS，merge `9d2e940`；以本波 PR 合進 `main`。lane 紀錄在 `.current/history/2026-11/e465/`；沒有未配號的新發現。裁判 optional 三項記在 Decisions 表，不開票。
-- 第 2 波 e466（E466）尚未開始：本波 PR 合併、本機 `main` pull 之後，由整合者建 `_mailbox/e466/`、開監看，再重跑 `node scripts/lane-launch.mjs specs/fanout-conductor.md`（已核准清單的較後 `波次`，不是下一波）。e466 跑到 PASS 後停在 S9 人工驗收，人類驗收完才合併。
+- 第 1 波：e465（E465）已合進 `main`（PR #217，merge `e3a5f63`），lane 紀錄在 `.current/history/2026-11/e465/`。
+- 第 2 波：e466（E466）移交 `specs/fanout-conductor-s9.md` 第 2 波，branch `feat/e466-conductor` 與 worktree 保留，由該清單合併。
 ### 待人類決定
-- 要不要發 v5.x：E465 合併後尚未發版；整合者建議等第 2 波 E466 合併後再一起決定。
+- 無（e466 的 S9 驗收與要不要發 v5.x 改在 `specs/fanout-conductor-s9.md` 決定）。
 ### 進行中的背景工作
 無
