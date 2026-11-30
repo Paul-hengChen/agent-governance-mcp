@@ -31,6 +31,7 @@ export declare const CONDUCTOR_OUT: {
     allDone: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;
     ok: (n: number, id: string) => string;
+    waiting: (id: string, seq: string, question: string) => string;
     factPr: (pr: number, state: string, waveDoneAt: WaveDoneAt) => string;
     factHandoff: (manifest: string, code: number) => string;
     factReport: (n: number | string, manifest: string, pr: number | string) => string;
@@ -43,6 +44,8 @@ export declare const CONDUCTOR_OUT: {
     refusedStart: (id: string, why: string) => string;
     refusedStep: (step: string) => string;
     refusedNotRepo: (dir: string) => string;
+    refusedNotOnMain: (key: string) => string;
+    refusedFetch: (why: string) => string;
 };
 export declare function stateLine(state: ConductorState | undefined, paths: ConductorPaths): string;
 export type PrStateResult = {
@@ -93,6 +96,21 @@ export declare function writeConductorState(file: string, state: ConductorState)
 export declare function ensureConductorMailbox(paths: ConductorPaths): void;
 /** Primary-relative, `/`-separated key of `p` (realpath on both sides). */
 export declare function toPrimaryKey(primary: string, p: string): string;
+export declare const MAIN_REF = "origin/main";
+/** `git fetch -q origin main` in primary; the refusal reason when it fails. */
+export declare function fetchOriginMain(primary: string, git: GitRunner): {
+    ok: true;
+} | {
+    ok: false;
+    why: string;
+};
+/** Text of a primary-relative key on origin/main; undefined when the key is outside primary or absent there. */
+export declare function readOnMain(primary: string, git: GitRunner, key: string): string | undefined;
+/** `resolveWaveDoneAt` over origin/main's config text, in a temporary workspace; no config there → the default. */
+export declare function resolveWaveDoneAtOnMain(primary: string, git: GitRunner): {
+    waveDoneAt: WaveDoneAt;
+    rejected?: unknown;
+};
 export interface WaveDoneReport {
     index: number;
     seq: string | undefined;
@@ -110,6 +128,11 @@ export declare function findWaveDoneReport(messages: MailboxMessage[], floor: nu
     index: number;
     msg: MailboxMessage;
 } | undefined;
+/** Every `type: question` message at index >= floor, in file order, as the waiting-line fields. */
+export declare function findQuestions(messages: MailboxMessage[], floor: number): {
+    seq: string;
+    question: string;
+}[];
 export declare function hasWaveDoneReport(messages: MailboxMessage[], floor: number): boolean;
 export declare function prFactMet(state: string, waveDoneAt: WaveDoneAt): boolean;
 /** Smallest 波次 above `wave` among the manifest's dispatchable lanes. */

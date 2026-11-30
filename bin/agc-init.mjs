@@ -2654,6 +2654,37 @@ function warnPrimaryNewPaths({ repoRoot, lanePath, ticketId }) {
   );
 }
 
+// Warn-only, like warnPrimaryNewPaths: names each window the lane launcher's
+// record (<git-common-dir>/agc-lane-launch.json, its LaunchState shape) holds
+// for this lane under any manifest key and does not record as closed or gone.
+// A missing, unreadable or malformed record, or a failing git, prints nothing.
+function warnOpenLaneWindows(repoRoot, lane) {
+  let state;
+  try {
+    const common = git(repoRoot, ["rev-parse", "--git-common-dir"]).trim();
+    state = JSON.parse(fs.readFileSync(path.join(path.resolve(repoRoot, common), "agc-lane-launch.json"), "utf-8"));
+  } catch {
+    return;
+  }
+  const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!isObject(state) || state.version !== 1 || !isObject(state.manifests)) return;
+  const windowIds = new Set();
+  for (const manifest of Object.values(state.manifests)) {
+    if (!isObject(manifest) || !isObject(manifest.lanes) || !Object.hasOwn(manifest.lanes, lane)) continue;
+    const rec = manifest.lanes[lane];
+    if (!isObject(rec) || typeof rec.windowId !== "string" || rec.windowId === "") continue;
+    if (rec.windowClosed === true || rec.status === "window-gone") continue;
+    windowIds.add(rec.windowId);
+  }
+  for (const windowId of windowIds) {
+    // Copy / Strings e473.finish-window-warning.
+    process.stderr.write(
+      `agc feature finish — warning: the lane launcher's record does not say lane ${lane}'s window ${windowId} ` +
+        `is closed — close that window before the worktree is removed (lane-launch --close-finished, or by hand)\n`
+    );
+  }
+}
+
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -4361,6 +4392,7 @@ async function runFeatureFinish(cwd, argv) {
   // Before every check and mutation: it never sees finish's own writes, and
   // it prints even when finish later refuses.
   warnPrimaryNewPaths({ repoRoot, lanePath, ticketId });
+  warnOpenLaneWindows(repoRoot, ticketId);
   // E447: "knowledge": "local" (read raw from primary) — record-filtered
   // knowledge copy-back and worktree numbering; mode off changes nothing.
   const knowledge = readKnowledgeMode(repoRoot);

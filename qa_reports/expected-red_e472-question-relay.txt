@@ -1,0 +1,12 @@
+# e472-question-relay — red tests written by qa-engineer (T-E474-01). Feature-scoped: append, never overwrite.
+# S1: content/skill-integrator.md's Output bullet does not yet carry sop.output.question after "- Everything else follows Constitution §1 brevity." (cleared by T-E474-02).
+test/e474-question-relay.test.mjs | S1 — The integrator also sends its question to the conductor: the Output rule sends every question for the human to the conductor's mailbox as type: question holding the question text, and restates an unanswered one in plain text before stopping
+# S2: conductorCheck's alive branch prints only the alive line; CONDUCTOR_OUT.waiting / the e474.check-waiting line is not built (cleared by T-E474-03).
+test/e474-question-relay.test.mjs | S2 — The conductor script names the waiting window: with integrator window 42 open and one type: question message in the conductor's mailbox, check prints that window 42 is waiting for an answer, with the question text
+# S3: content/skill-conductor.md Loop step 2 does not yet carry sop.watch.question after "then re-arm from the printed baseline." (cleared by T-E474-04).
+test/e474-question-relay.test.mjs | S3 — The conductor SOP notifies the human: on a waiting-for-answer line the conductor notifies the human with the window id and the question, and does not answer the question itself
+# e428 re-pin (human ruling): BASE[IN_FILE].sha now pins content/skill-integrator.md AFTER the sop.output.question insert (5e573e60…); the current file (insert absent) reverts to the old base 9cb24fd6…, so the hash check fails. Cleared by T-E474-02.
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+# e466 fixture re-pin (human ruling 2026-11-30): test/fixtures/e466/skill-conductor.expected.md now holds the conductor SOP with sop.watch.question applied; the current SOP (insert absent) differs byte-wise. Cleared by T-E474-04.
+test/e466-prompt.test.mjs | S2: the composed conductor prompt states the loop (fan-out <record> first, 接手 <manifest> + wave later, notify and stop after the last wave, never another manifest) and the SOP has no tw_update_state

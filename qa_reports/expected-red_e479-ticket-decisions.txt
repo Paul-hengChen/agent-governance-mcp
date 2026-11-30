@@ -1,0 +1,27 @@
+# e479-ticket-decisions — expected-red manifest (qa-engineer, SOP step 6)
+# Format: <relative test file path> | <exact test name/description string>
+# State recorded at the qa-engineer hand-off, commit 9885c999 (T-E479-01).
+# All entries are runtime assertion failures; no compile/load errors anywhere.
+# sr-engineer has since built (370afb0b, e578f56f) and these tests now pass;
+# this file records the reds at hand-off, for the judge's Expected-Red Diff.
+
+# E471 tests updated to the E479 behaviour: the check's printed ticket-file
+# bookkeeping line (TICKET_LINE) now names five parts, including
+# "## Decisions made during the work"; red until check prints the new line.
+test/e471-ticket-bookkeeping.test.mjs | S1 — status and verification lines of the own ticket file are in bounds
+test/e471-ticket-bookkeeping.test.mjs | S2 — an added ## Open question and scenarios appended under ## Added during build are in bounds
+test/e471-ticket-bookkeeping.test.mjs | S5 — a manifest whose 擁有 cells list no ticket file passes both waves and check on a status-only change
+
+# E479 S1: not built — an edit to the own ticket file's
+# "## Decisions made during the work" section is reported out of bounds today
+# (all 5 subtests red).
+test/e471-ticket-bookkeeping.test.mjs | E479 S1 — the Decisions section of the own ticket file is in bounds
+
+# E479 S3: not built — check does not yet print the five-part bookkeeping line.
+test/e471-ticket-bookkeeping.test.mjs | E479 S3 — check prints the ticket-file bookkeeping line naming ## Decisions made during the work with the other four parts
+
+# E479 S4: not built — docs/lane-protocol.md §3 own-ticket-file bullet still
+# names four parts, not byte-equal to lp.ownTicketFile.
+test/e471-ticket-bookkeeping.test.mjs | E479 S4 — docs/lane-protocol.md §3 own-ticket-file bullet names five parts incl. ## Decisions made during the work and keeps 越界
+
+# Green at hand-off (not expected red): E479 S2 (regression guard), E471 S3/S4/S6.

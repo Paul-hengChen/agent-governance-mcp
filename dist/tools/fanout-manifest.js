@@ -1845,7 +1845,7 @@ function implicitBookkeepingLine(lane) {
     return `implicit lane bookkeeping: .current/${lane.lane}/**, specs/${lane.lane}-*.md, qa_reports|review_reports/*${lane.lane}* (case-insensitive)`;
 }
 function ticketBookkeepingLine(files) {
-    return `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Added during build)`;
+    return `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Decisions made during the work, ## Added during build)`;
 }
 /**
  * The lane's own ticket files: for each id in its `票` cell, the ticket file
@@ -1885,17 +1885,17 @@ function fileAt(rev, file, repo) {
     }
 }
 /**
- * A ticket file with its four lane-writable parts removed: the field block's
- * `status:` line, every `Verification:` line, the `## Open question` section
- * (to the next `## ` heading) and the `## Added during build` section (to end
- * of file). Runs of blank lines count as one and trailing blank lines are
+ * A ticket file with its five lane-writable parts removed: the field block's
+ * `status:` line, every `Verification:` line, the `## Open question` and
+ * `## Decisions made during the work` sections (each to the next `## ` heading
+ * or end of file) and the `## Added during build` section (to end of file). Runs of blank lines count as one and trailing blank lines are
  * dropped, so adding or removing a section is not read as a change around it.
  */
 function ticketWithoutBookkeeping(text) {
     const lines = text.split(/\r?\n/);
     const kept = [];
     let inFields = lines[0]?.trim() === "---";
-    let inOpenQuestion = false;
+    let inWritableSection = false;
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const heading = line.trimEnd();
@@ -1905,14 +1905,14 @@ function ticketWithoutBookkeeping(text) {
             continue;
         if (heading === "## Added during build")
             break;
-        if (heading === "## Open question") {
-            inOpenQuestion = true;
+        if (heading === "## Open question" || heading === "## Decisions made during the work") {
+            inWritableSection = true;
             continue;
         }
-        if (inOpenQuestion) {
+        if (inWritableSection) {
             if (!line.startsWith("## "))
                 continue;
-            inOpenQuestion = false;
+            inWritableSection = false;
         }
         if (/^\s*(-\s+)?Verification:/.test(line))
             continue;
@@ -1925,7 +1925,7 @@ function ticketWithoutBookkeeping(text) {
     return kept.join("\n");
 }
 /**
- * True when the lane's change to its own ticket file lies only in the four
+ * True when the lane's change to its own ticket file lies only in the five
  * lane-writable parts (compared at the merge base, as the diff is). A file
  * added or deleted on the branch is never bookkeeping.
  */

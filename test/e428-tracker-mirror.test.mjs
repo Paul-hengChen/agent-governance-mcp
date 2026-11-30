@@ -173,7 +173,12 @@ const BASE = {
   // lines (Work overview, Lifecycle, Stage 3 Render, Stage 6 step 7); was 81ea9cf3dbc3c706285b8e54105d0745aa81eae56f3a69ba2407eb0c205ff840.
   // Re-pinned by E466 (specs/e466-conductor.md integrator.relaunch): the base now includes the Stage 3 Lane launcher
   // sentence that ticket replaces in place; was 908fa6a0938ed5bb4eb38ea4b74285b1a5306a996f6d1e450be05f199a5d917f.
-  [IN_FILE]: { sha: "89bc41fcc8d90df22279a7ffcb9571ef4f89c014caed1126c716bbd753bb2a50", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
+  // Re-pinned by E472 (specs/e472-integrator-merge.md): the base now includes that ticket's Stage 6 step 3 line
+  // (merge step gated on waveDoneAt); was 89bc41fcc8d90df22279a7ffcb9571ef4f89c014caed1126c716bbd753bb2a50.
+  // Re-pinned by E473 (specs/e472-close-before-finish.md): the base now includes that ticket's Stage 6 step 1
+  // close-before-finish sentence pair (sop.s6-step1.close); was fa3ce3bdda6e429d37f907f44679d55bfc98e91674961022146dc1b8ae6e8279.
+  // Re-pinned by E474 (specs/e472-question-relay.md): the base now includes that ticket's Output line; was 9cb24fd611878c4f65b4c9ab95e4352c12e46409b53b3d83498b437efe07982c.
+  [IN_FILE]: { sha: "5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
