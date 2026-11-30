@@ -900,13 +900,17 @@ test("AC4: every surviving (non-gated) rule on the non-design arm is byte-identi
   // EXACTLY stripDesignOnly(stripRationale(source)) — no surviving rule reworded. We pin
   // this by reconstructing the expected arm output from the source and the two strippers,
   // then asserting the emitted constitution prefix matches it byte-for-byte.
-  const text = await buildOnFixture({ mode: null });
+  // E469: the served text names the serving install root where the source says `<agc install>`; both sides
+  // are compared through the one fixed stand-in so the pin stays machine-independent.
+  const STAND_IN = "<AGC_INSTALL_ROOT>";
+  let text = await buildOnFixture({ mode: null });
+  for (const r of [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length)) text = text.split(r).join(STAND_IN);
   // compose-not-strip (ticket A9, T-CNSO-07): stripDesignOnly is deleted — the
   // non-design arm's expected constitution is now reconstructed by composing
   // WITHOUT the design axis (design:false excludes both `design` and `chain-design`
   // fragments, the exact set the old stripDesignOnly regex removed — see architecture
   // Composition Contract) instead of stripping the design-armed composed text.
-  const expectedConstitution = stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false })));
+  const expectedConstitution = stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))).split("<agc install>").join(STAND_IN);
   assert.ok(
     text.startsWith(expectedConstitution),
     "non-design dispatch constitution must be byte-identical to stripRationale∘stripOriginTags∘composeConstitution({chain:true,design:false})",

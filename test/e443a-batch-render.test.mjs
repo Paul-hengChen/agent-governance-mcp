@@ -110,7 +110,10 @@ test("A1-10: render --batch takes the summary and reading list from the lane's t
     assert.equal(lines[0], "開始做 e443a batch-render fixture，你只負責 lx lane 的 TX1、TX2（First batch title；Second batch title）。");
     // file paths are relative to primary with `/`; ids in file order, `## Added during build` ones included;
     // matched by the id field (file names differ), ReadMe.md and the subdirectory file are never read.
-    assert.equal(lines[2], `先完整讀 docs/lane-protocol.md（共同規則，包括信箱與回報格式），再讀 ${READING.join(" + ")}。`);
+    // E469 S3: the generic rules are named by absolute path under the install (this checkout, which holds
+    // scripts/fanout.mjs), compared through the fixed stand-in so no local path is pinned.
+    const standIn = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length).reduce((t, r) => t.split(r).join("<AGC_INSTALL_ROOT>"), lines[2]);
+    assert.equal(standIn, `先完整讀 <AGC_INSTALL_ROOT>/docs/lane-protocol.md（共同規則，包括信箱與回報格式），再讀 ${READING.join(" + ")}。`);
     assert.ok(!r.stdout.includes(TMP + "/docs/tickets"), "ticket file paths are never absolute");
   });
   await t.test("a lane ticket with no ticket file exits 2 with TICKET_FILE_ABSENT naming it", () => {

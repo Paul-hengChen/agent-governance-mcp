@@ -27,6 +27,17 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const F = path.join(ROOT, "test", "fixtures", "e177a");
 
+// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S3). The frozen
+// golden keeps its relative pointer line; both sides are compared with the install path as one fixed stand-in.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
+const RELATIVE_POINTER = "先完整讀 docs/lane-protocol.md（";
+const goldenWithStandIn = (golden) => {
+  assert.equal(golden.split(RELATIVE_POINTER).length - 1, 1, "the frozen golden holds the relative pointer once");
+  return golden.replace(RELATIVE_POINTER, `先完整讀 ${AGC_INSTALL_STAND_IN}/docs/lane-protocol.md（`);
+};
+
 function fixture(name) {
   return fs.readFileSync(path.join(F, name), "utf8");
 }
@@ -253,8 +264,8 @@ test("AC6 render e177a", () => {
   const m = parseManifest(fixture("fanout-wave7.md"));
   const r = renderPrompt(m, "e177a", { summary: "S", reading: ["R1", "R2"], mailboxRoot: "/m", primary: "/p" });
   assert.equal(r.ok, true);
-  const golden = fixture("render-e177a.golden.txt");
-  assert.equal(r.prompt, golden);
+  const golden = goldenWithStandIn(fixture("render-e177a.golden.txt"));
+  assert.equal(standInInstall(r.prompt), golden);
 
   // The AC's own field-by-field spot checks, redundant with the golden but
   // pinned individually so a future golden edit that silently drops a field

@@ -8,7 +8,11 @@ export declare const LAUNCH_STATE_VERSION = 1;
 export declare const LAUNCH_STATUSES: readonly ["running", "paused-weekly", "paused-stopped", "finished", "window-gone", "start-failed"];
 export type LaunchStatus = (typeof LAUNCH_STATUSES)[number];
 export declare const POLL_INTERVAL_MS = 15000;
-export declare const SLASH_LINE = "/mcp__agent-governance-mcp__teamwork";
+/** Old slash form of an agc prompt (`/mcp__agent-governance-mcp__<prompt>`), sent first. */
+export declare const oldSlashLine: (promptName: string) => string;
+/** New slash form (`/agent-governance-mcp:<prompt>`), sent on every resend after an `Unknown command`. */
+export declare const newSlashLine: (promptName: string) => string;
+export declare const SLASH_LINE: string;
 export declare const SEND_GAP_MS = 500;
 export declare const READY_MARKER = "permissions on";
 export declare const RESEND_BOUND = 3;
@@ -18,6 +22,15 @@ export declare const READY_SETTLE_MS = 6000;
 export declare const UNKNOWN_CHECK_MS = 5000;
 export declare const RESEND_GAP_MS = 10000;
 export declare const EXIT_LINE = "/exit";
+/** Line Claude Code shows when `/exit` meets running background work; option 1 is *Exit and stop tasks*. */
+export declare const BACKGROUND_MARKER = "Background work is running";
+export declare const BACKGROUND_ANSWER = "1";
+/** The bound a close waits after `/exit` for the window to disappear before forcing it closed. */
+export declare const CLOSE_WAIT_MS = 20000;
+/** Sleep between window checks while closing; never POLL_INTERVAL_MS (a close-only run does not poll lanes). */
+export declare const CLOSE_POLL_MS = 1000;
+/** Checks after the forced close before a window is reported not closed. */
+export declare const CLOSE_RECHECKS = 3;
 export declare const WAKE_LINE = "\u984D\u5EA6\u5DF2\u6062\u5FA9\uFF1A\u5148 tw_get_state\uFF0C\u7167 Crash-Resume \u6D41\u7A0B\u6838\u5C0D\u5F8C\u5F9E\u4E2D\u65B7\u8655\u63A5\u7E8C\u3002";
 /** The one table of host line prefixes the launcher matches in a window. */
 export declare const HOST_SIGNALS: {
@@ -64,6 +77,7 @@ export declare const OUT: {
     depNotMerged: (dep: string, startRef: string) => string;
     depNoTip: (dep: string, branch: string, startRef: string) => string;
     closed: (lane: string, id: string) => string;
+    notClosed: (lane: string, id: string) => string;
 };
 export interface LaneLaunchRecord {
     status: LaunchStatus;
@@ -80,7 +94,7 @@ export interface LaneLaunchRecord {
     reason?: string;
     /** Tip of the lane's branch last seen while the branch existed (the `pr-open` dependency check once it is gone). */
     tip?: string;
-    /** True once a close-finished run sent `/exit` into the window. */
+    /** True once a close-finished run saw the window gone (the shared close routine reported it closed). */
     windowClosed?: boolean;
     updatedAt: string;
 }
@@ -98,6 +112,8 @@ export interface WindowDriver {
     contents(windowId: string): Promise<string>;
     writeText(windowId: string, text: string, newline: boolean): Promise<void>;
     exists(windowId: string): Promise<boolean>;
+    /** Forced close of the window (iTerm2 `close`). */
+    close(windowId: string): Promise<void>;
 }
 export interface HostPaths {
     claudeJson: string;
@@ -234,6 +250,8 @@ export declare function dependencyMet(input: {
 export declare function startRefFor(m: Manifest, wave: number): string;
 export declare function shellQuote(s: string): string;
 export declare function launchCommand(worktree: string, lane: string): string;
+/** What the iTerm2 driver types into a new session: `command`, then the shell ends, so the window closes with the session. */
+export declare function sessionOpenCommand(command: string): string;
 /** Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a clock error propagates. */
 export declare function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts?: LaunchOptions): Promise<number>;
 /** Lines of a window's text, leading whitespace and UI glyphs (box drawing, bullets) stripped. */
@@ -258,8 +276,17 @@ export type StartOutcome = {
     ok: false;
     why: string;
 };
-/** Ready wait, settle, slash line (resent on a new `Unknown command`, at most RESEND_BOUND times), then the prompt in one send. */
-export declare function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string): Promise<StartOutcome>;
+/**
+ * Ready wait, settle, the old slash line for `promptName`, then on each new `Unknown command` the new slash line
+ * (at most RESEND_BOUND resends), then the prompt in one send.
+ */
+export declare function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string, promptName?: string): Promise<StartOutcome>;
+/**
+ * The shared close routine (launcher and conductor): `/exit`, `1` when a new background-work prompt shows,
+ * a bounded wait for the window to disappear, then a forced close and a re-check. Only a definite "window gone"
+ * from the driver counts as closed; a failed probe is not. Never throws.
+ */
+export declare function closeWindow(driver: WindowDriver, clock: Clock, windowId: string): Promise<"closed" | "not closed">;
 /** Argv for the real `agc feature start` runner, spawned with process.execPath from primary. */
 export declare function featureStartArgv(installRoot: string, req: FeatureStartRequest): string[];
 /** Host-phase refusal reasons, in order: iTerm2, trust, each autoContinue file, each fallbackModel file. */

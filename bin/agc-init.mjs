@@ -730,8 +730,13 @@ function runInit(cwd, argv = []) {
     }
   }
 
-  // Remaining scaffolding (preserved verbatim; skip-if-exists).
-  const files = [{ rel: "tasks.md", content: tasksTemplate }];
+  // Remaining scaffolding (preserved verbatim; skip-if-exists). A fresh
+  // workspace whose `_primary` ledger path is not git-ignored gets the layout
+  // the server's E125a forward migration would write on its first task read,
+  // so that read leaves the tree clean (E475).
+  const files = primaryLayoutWanted(cwd)
+    ? primaryLayoutFiles(tasksTemplate)
+    : [{ rel: "tasks.md", content: tasksTemplate }];
   for (const { rel, content } of files) {
     const abs = path.join(cwd, rel);
     if (fs.existsSync(abs)) {
@@ -807,6 +812,52 @@ function runInit(cwd, argv = []) {
   ) {
     process.stdout.write("All files already exist — nothing to do.\n");
   }
+}
+
+// --- post-migration `_primary` task layout (E475) ---------------------------
+// Byte copies of the server's E125a `_primary` forward migration
+// (tools/tasks-lane-migrate.ts migratePrimaryForward). TASKS_SENTINEL tracks
+// CURRENT_VERSIONS.tasks; test/e475-init-clean.test.mjs fails if they diverge.
+const TASKS_SENTINEL = "<!-- schema_version: 2 -->\n";
+const TASKS_INDEX_NOTICE =
+  "<!-- tasks_role: index — the tw_* ledger for lane _primary is .current/_primary/tasks.md (E125a); tw_* never writes this file -->";
+const PRIMARY_TASKS_REL = path.join(".current", "_primary", "tasks.md");
+const TASKS_RECEIPT_REL = path.join(".current", "tasks-index-receipt.json");
+
+// The server's isLanePathIgnored predicate: exit 0 only is ignored; any other
+// exit, no repo or no git binary counts as not ignored.
+function primaryLedgerIgnored(cwd) {
+  try {
+    execFileSync("git", ["check-ignore", "-q", "--", PRIMARY_TASKS_REL], {
+      cwd,
+      stdio: "ignore",
+      timeout: 5_000,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Only a fresh scaffold (none of the three files present) whose ledger path
+// the server would migrate; anything else keeps the plain skip-if-exists file.
+function primaryLayoutWanted(cwd) {
+  const present = ["tasks.md", PRIMARY_TASKS_REL, TASKS_RECEIPT_REL].some((rel) =>
+    fs.existsSync(path.join(cwd, rel))
+  );
+  return !present && !primaryLedgerIgnored(cwd);
+}
+
+// The template body is canonical (no Closed Lanes, no tasks_moved markers,
+// one trailing newline), so the server's normalizeIndexBody leaves it as is
+// and the ledger copy is the body verbatim.
+function primaryLayoutFiles(body) {
+  const bodySha256 = crypto.createHash("sha256").update(body).digest("hex");
+  return [
+    { rel: "tasks.md", content: `${TASKS_SENTINEL}${TASKS_INDEX_NOTICE}\n${body}` },
+    { rel: PRIMARY_TASKS_REL, content: TASKS_SENTINEL + body },
+    { rel: TASKS_RECEIPT_REL, content: `${JSON.stringify({ bodySha256 })}\n` },
+  ];
 }
 
 // --- research/ binary-residue advisory (E104 prevention (c)) ---------------

@@ -1,0 +1,34 @@
+# e469-install-path — red tests left by qa-engineer (T-E469-01) for sr-engineer (T-E469-02).
+# All compile and run; each is red only because the behaviour is not built yet. No compile/type error anywhere.
+# Install-root stand-in for every compare: "<AGC_INSTALL_ROOT>".
+
+# S1/S2 — buildPromptForRole does not yet replace <agc install> with the serving install root.
+test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
+test/e469-install-path.test.mjs | S2: a server running from another checkout (temp copy standing in for a lane worktree) names that copy, never this checkout
+
+# S3/S4 — render still emits the relative docs/lane-protocol.md (key unset) and the same-checkout relative shortcut (key set).
+test/e469-install-path.test.mjs | S3: with no laneProtocolAddendum, render names <install>/docs/lane-protocol.md by absolute path, never relative to the workspace
+test/e469-install-path.test.mjs | S4: with laneProtocolAddendum set, render names the absolute <install>/docs/lane-protocol.md and still names the addendum
+
+# Re-pinned compose tests: they compare served text with the install root -> stand-in and the source/frozen
+# literals with <agc install> -> stand-in; red until the substitution lands (green after T-E469-02 build).
+test/context-budget.test.mjs | AC4: every surviving (non-gated) rule on the non-design arm is byte-identical to source
+test/e425-stop-ticket-batch.test.mjs | AC2: C-C08 is served once, directly after the Manifest-tier line, on both arms; lite does not carry it
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it
+test/e434-reviewer-visual.test.mjs | AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP loads no visual sub-skill and gives no visual verdict; coord-05 picks reviewer-visual; non-design code-reviewer prompt changes only by step 6a
+
+# Re-pinned compose goldens: the build-full-* goldens still hold the raw <agc install> (const-08). Red now AND after
+# the build until sr-engineer recaptures them with the install root replaced by "<AGC_INSTALL_ROOT>" (spec Files Touched).
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-full-design-fd.txt
+
+# Re-pinned render tests: the pointer now names <install>/docs/lane-protocol.md by absolute path (stand-in compare
+# for this checkout; the temp install path where the RenderOptions.installRoot seam is used).
+test/e177a-manifest.test.mjs | AC6 render e177a
+test/e235b-relative-worktree.test.mjs | R3 AC2 golden
+test/e289-render-addendum.test.mjs | AC-E289-7 key set, install is not primary: absolute generic path + verbatim addendum, other lines unchanged
+test/e289-render-addendum.test.mjs | AC-E289-8 key set, install IS primary (same path or a symlink to it): generic is still the absolute install path (E469 S4)
+test/e290-lane-protocol-generic.test.mjs | AC-E290-7: this repo's render carries the two-layer pointer, not the key-unset one
+test/e443a-batch-render.test.mjs | A1-10: render --batch takes the summary and reading list from the lane's ticket files
