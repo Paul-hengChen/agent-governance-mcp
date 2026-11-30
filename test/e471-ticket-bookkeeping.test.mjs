@@ -1,12 +1,16 @@
 // Coded by @qa-engineer
-// Tests (T-E471-01) for docs/tickets/E471.md S1-S6 (specs/e469-ticket-bookkeeping.md): a lane's own ticket file
-// is implicit lane bookkeeping, limited to four parts — the `status:` line, every `Verification:` line, the
-// `## Open question` section and the `## Added during build` section (ruling Q3).
-// WHY: a batch lane must write its ticket's status and the test author must fill its verification lines, so
-// those edits may not be reported out of bounds (S1, S2) or force the manifest to list the ticket file, which
-// `waves` would then reject as outside the ticket's allowed paths (S5). But the scenarios are the contract: any
-// other line of the ticket file, and any other lane's ticket file, must stay out of bounds so the contract cannot
-// be changed silently (S3, S4). The lane protocol must say where the boundary is before a lane edits (S6).
+// Tests (T-E471-01) for docs/tickets/E471.md S1-S6 (specs/e469-ticket-bookkeeping.md) and (T-E479-01) for
+// docs/tickets/E479.md S1-S4 (specs/e479-ticket-decisions.md): a lane's own ticket file is implicit lane
+// bookkeeping, limited to five parts — the `status:` line, every `Verification:` line, the `## Open question`
+// section, the `## Decisions made during the work` section and the `## Added during build` section (ruling Q3,
+// extended by ruling Q4 with the Decisions section).
+// WHY: a batch lane must write its ticket's status and decisions, and the test author must fill its verification
+// lines, so those edits may not be reported out of bounds (E471 S1, S2; E479 S1) or force the manifest to list
+// the ticket file, which `waves` would then reject as outside the ticket's allowed paths (E471 S5). But the
+// scenarios are the contract: any other line of the ticket file, also next to a Decisions edit, and any other
+// lane's ticket file, must stay out of bounds so the contract cannot be changed silently (E471 S3, S4; E479 S2).
+// `check` output and the lane protocol must name the boundary before a lane edits (E471 S6; E479 S3, S4).
+// The E471 top-level test titles are kept byte-identical: docs/tickets/E471.md's Verification lines name them.
 // Public interface only: `node scripts/fanout.mjs check <manifest> <lane> --base <ref> --repo <dir>` and
 // `node scripts/fanout.mjs waves <manifest> <wave-table> --primary <dir>`, run against throwaway git repos under
 // os.tmpdir() (committed refs only, built with commit-tree). Fixtures: test/fixtures/e471/ (manifest.md,
@@ -35,9 +39,10 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e471-tb-")));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
 
-// Copy / Strings check.ticketBookkeeping (spec): one line after the implicit lane bookkeeping line.
+// Copy / Strings check.ticketBookkeeping (specs/e479-ticket-decisions.md): one line after the implicit lane
+// bookkeeping line; five parts, in the order the sections appear in a ticket file.
 const TICKET_LINE = (files) =>
-  `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Added during build)`;
+  `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Decisions made during the work, ## Added during build)`;
 // The pinned line that must stay byte-identical (test/e177a-check-cli.test.mjs shape).
 const IMPLICIT_LA = "implicit lane bookkeeping: .current/la/**, specs/la-*.md, qa_reports|review_reports/*la* (case-insensitive)";
 
@@ -223,10 +228,6 @@ test("S3 — any other line of the own ticket file is out of bounds", async (t) 
     const branchTL = fillVerification(edit(edit(TL, "status: not started", "status: done"), "- Then A works", "- Then A mostly works"));
     assertOut(check(laneRepo({ [TL_PATH]: branchTL })), TL_PATH, "mixed");
   });
-  await t.test("## Decisions made during the work added → OUT (ruling Q3 names four parts only)", () => {
-    const branchTL = edit(TL, "## Scenarios\n", "## Decisions made during the work\n\n- the builder, 2026-11-30: kept A quiet — S2\n\n## Scenarios\n");
-    assertOut(check(laneRepo({ [TL_PATH]: branchTL })), TL_PATH, "decisions section");
-  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -272,4 +273,102 @@ test("S6 — docs/lane-protocol.md §3 lists the own ticket file as lane bookkee
     assert.ok(bullet.includes(part), `bullet names ${part}`);
   }
   assert.ok(bullet.includes("越界"), "bullet says any other line / other lane's ticket is still out of bounds");
+});
+
+// ===============================================================================================================
+// E479 (docs/tickets/E479.md, ruling Q4): `## Decisions made during the work` is the fifth part
+// ===============================================================================================================
+
+const DECISIONS = "## Decisions made during the work\n\n- the builder, 2026-11-30: kept A quiet on a second run — S2\n\n";
+const DECISIONS_EDITED =
+  "## Decisions made during the work\n\n- the builder, 2026-11-30: kept A quiet on a second run, also on retry — S2\n- the builder, 2026-11-30: no retry on vendor errors — S1\n\n";
+/** TL with the Decisions section between ## Context and ## Scenarios (the ticket-format section order). */
+const TL_WITH_DECISIONS = edit(TL, "## Scenarios\n", `${DECISIONS}## Scenarios\n`);
+
+/** A repo whose `main` holds BASE_FILES with TL = `baseTL` and whose lane-la branch holds TL = `branchTL`. */
+function laneRepoFromBase(baseTL, branchTL) {
+  const root = mkRepo();
+  const base = commitTree(root, { ...BASE_FILES, [TL_PATH]: baseTL }, [], "base");
+  git(["update-ref", "refs/heads/main", base], root);
+  const tip = commitTree(root, { ...BASE_FILES, "src/a.ts": "a changed\n", [TL_PATH]: branchTL }, [base], "branch");
+  git(["update-ref", `refs/heads/${LA_BRANCH}`, tip], root);
+  return root;
+}
+
+test("E479 S1 — the Decisions section of the own ticket file is in bounds", async (t) => {
+  // WHY: the ticket format (Batch summary) asks the lane to record its decisions in this section; an edit there
+  // reported out of bounds made the integrator accept a false alarm by hand (lanes e468, e469).
+  await t.test("branch adds a ## Decisions made during the work section before ## Scenarios → exit 0, no OUT", () => {
+    const r = check(laneRepo({ [TL_PATH]: TL_WITH_DECISIONS }));
+    assertInBounds(r, "decisions added");
+    assert.equal(outFor(r, TL_PATH).length, 0, `ticket file not reported${show(r)}`);
+  });
+  await t.test("base already has the section, branch edits an item and adds another → exit 0, no OUT", () => {
+    const branchTL = edit(TL_WITH_DECISIONS, DECISIONS, DECISIONS_EDITED);
+    assertInBounds(check(laneRepoFromBase(TL_WITH_DECISIONS, branchTL)), "decisions edited");
+  });
+  await t.test("base has the section, branch removes it → exit 0, no OUT", () => {
+    assertInBounds(check(laneRepoFromBase(TL_WITH_DECISIONS, TL)), "decisions removed");
+  });
+  await t.test("section added at the end of the file (no next ## heading) → exit 0, no OUT", () => {
+    assertInBounds(check(laneRepo({ [TL_PATH]: `${TL}\n${DECISIONS}` })), "decisions at end of file");
+  });
+  await t.test("Decisions section added together with the other four parts → exit 0, no OUT", () => {
+    let branchTL = fillVerification(edit(TL_WITH_DECISIONS, "status: not started", "status: done"));
+    branchTL = edit(branchTL, DECISIONS, `${OPEN_QUESTION}${DECISIONS}`);
+    branchTL = `${branchTL}\n## Added during build\n\n${ADDED_SCENARIO}`;
+    assertInBounds(check(laneRepo({ [TL_PATH]: branchTL })), "all five parts");
+  });
+});
+
+test("E479 S2 — a Decisions edit plus any other line of the own ticket file is out of bounds", async (t) => {
+  // WHY: the Decisions section must not become cover for changing the scenario contract; the section ends at the
+  // next `## ` heading, so a line after it is ordinary ticket content again.
+  await t.test("Decisions edit plus one ## Context line → exit 1, ticket file OUT", () => {
+    const branchTL = edit(
+      edit(TL_WITH_DECISIONS, DECISIONS, DECISIONS_EDITED),
+      "Synthetic ticket for test/e471-ticket-bookkeeping.test.mjs.",
+      "Synthetic ticket (edited) for test/e471-ticket-bookkeeping.test.mjs.",
+    );
+    assertOut(check(laneRepoFromBase(TL_WITH_DECISIONS, branchTL)), TL_PATH, "decisions + context");
+  });
+  await t.test("Decisions section added plus a Then line in the ## Scenarios section right after it → exit 1, OUT", () => {
+    const branchTL = edit(TL_WITH_DECISIONS, "- Then A works", "- Then A mostly works");
+    assertOut(check(laneRepo({ [TL_PATH]: branchTL })), TL_PATH, "decisions + then line");
+  });
+});
+
+test("E479 S3 — check prints the ticket-file bookkeeping line naming ## Decisions made during the work with the other four parts", () => {
+  // WHY: a lane reads `check` output to learn what it may touch; the printed boundary must match the enforced one.
+  const r = check(laneRepo({ [TL_PATH]: TL_WITH_DECISIONS }));
+  const i = r.lines.indexOf(IMPLICIT_LA);
+  assert.ok(i >= 0, `implicit lane bookkeeping line byte-identical${show(r)}`);
+  assert.equal(
+    r.lines[i + 1],
+    "implicit ticket-file bookkeeping: docs/tickets/TL.md (only the status: line, Verification: lines, ## Open question, ## Decisions made during the work, ## Added during build)",
+    `Copy / Strings check.ticketBookkeeping directly after it${show(r)}`,
+  );
+  assert.equal(r.lines.filter((l) => l.startsWith("implicit ticket-file bookkeeping:")).length, 1, "printed once");
+});
+
+test("E479 S4 — docs/lane-protocol.md §3 own-ticket-file bullet names five parts incl. ## Decisions made during the work and keeps 越界", () => {
+  // WHY: the protocol is where a lane learns the boundary before it edits; it must name the same five parts that
+  // `check` enforces and still say every other line is out of bounds.
+  const text = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
+  const s3 = text.split(/^## 3\. /m)[1]?.split(/^## 4\. /m)[0];
+  assert.ok(s3, "lane-protocol has §3");
+  const bullets = s3.split("\n").filter((l) => l.startsWith("- **lane 自己的票檔也是 lane bookkeeping**"));
+  assert.equal(bullets.length, 1, "§3 has exactly one own-ticket-file bookkeeping bullet");
+  const bullet = bullets[0];
+  for (const part of ["`status:`", "`Verification:`", "`## Open question`", "`## Decisions made during the work`", "`## Added during build`"]) {
+    assert.ok(bullet.includes(part), `bullet names ${part}`);
+  }
+  assert.ok(bullet.includes("五個部分") && !bullet.includes("四個部分"), "bullet counts five parts, not four");
+  assert.ok(bullet.includes("改到這個票檔的其他任何一行，或改到別條 lane 的票檔，仍算越界。"), "every other line still out of bounds");
+  // Copy / Strings lp.ownTicketFile, byte for byte.
+  assert.equal(
+    bullet,
+    "- **lane 自己的票檔也是 lane bookkeeping**：派工清單裡這條 lane 的票，在票檔目錄（`ticketDir`，預設 `docs/tickets/`）裡的票檔，lane 可以改，但只限五個部分：`status:` 行、`Verification:` 行、`## Open question` 一節、`## Decisions made during the work` 一節、`## Added during build` 一節（`fanout.mjs check` 與 `fanout.mjs waves` 都照這條，清單的擁有欄不必列票檔）。改到這個票檔的其他任何一行，或改到別條 lane 的票檔，仍算越界。",
+    "Copy / Strings lp.ownTicketFile",
+  );
 });
