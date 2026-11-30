@@ -3,7 +3,7 @@
 base: 437661a    integration branch: integ/conductor-s9
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波已合併進 `integ/conductor-s9`（2026-11-30），以本波 PR 合進 `main`；第 2 波待開始。** e469、e468、e475 依序以 `--no-ff` 合進（零衝突），每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、`npm run check:bookkeeping` exit 0。E468 S6 人類實機驗收通過（Decisions 2026-11-30）。 本次只開第 1 波；第 2、3 波等第 1 波的 PR 合進 `main`、本機 `main` pull 之後，用 `node scripts/lane-launch.mjs specs/fanout-conductor-s9.md` 開（已核准清單的較後 `波次`，不是下一波）。
+**狀態：第 2 波已合併進 `integ/conductor-s9`（2026-11-30），以本波 PR 合進 `main`；第 3 波（e472、e479）待 conductor 開。** 第 1 波（e469、e468、e475）以 PR #225 合進 `main`。第 2 波 e466、e478 依序以 `--no-ff` 合進（零衝突），每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、`npm run check:bookkeeping` exit 0。E466 S9 人類實機驗收通過（Decisions 2026-11-30）。
 
 範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-s9-findings.md；只開第 1 波（E468＋E477 同一 lane、E469、E471、E475）；第 2、3 波等第 1 波合併後再用 lane launcher 開」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q12（E478、E479：`docs/discussions/2026-11-30-e478-e479.md` 的 Q0–Q4 與波次表，PR #226 merge `339cde7`）與票檔 `docs/tickets/E466.md`、`E468.md`、`E469.md`、`E471.md`、`E472.md`、`E473.md`、`E474.md`、`E475.md`、`E476.md`、`E477.md`、`E478.md`、`E479.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，PR #219、#220）。每個波次各以一個 PR 合進 `main`（`integ/conductor-s9` 每波合併、刪除後，下一波自當時的 `main` 重開同名分支）。本清單不發版。
 
@@ -131,21 +131,27 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-11-30 | 整合者 | e478 批次停票（sr 階段）：回報 to-integrator#2 核對通過並 `close`（to-lane#2），`feat/e478-switch-role-install` @ `1c1b179f`、工作樹乾淨。原因：`test/skill-manifest.test.mjs`（t-e51-switchRole-uses-the-shared-pass）與 `test/e392-subagent-templates.test.mjs`（AC3 coordinator parity 兩項）逐 byte 斷言 `switchRole` 的 SOP 等於未填路徑的 pipeline，與 S1 衝突；兩檔都在 e478 禁止欄、不在 allowed paths。整合者規劃時只 grep「斷言含 `<agc install>`」，漏判逐 byte 比對 | e478 信箱 to-integrator#2、to-lane#2 |
 | 2026-11-30 | 人類 | 裁定 Q5 =（a）：E478 allowed paths 加 `test/skill-manifest.test.mjs`、`test/e392-subagent-templates.test.mjs`，qa 把三個期望值改成先套用填安裝路徑再比對。照此把兩檔加進 e478 擁有欄、從禁止欄排除，再把 `main` 合進 e478、叫醒 | `docs/discussions/2026-11-30-e478-e479.md` Q5，PR #228 merge `1e2f896`；e478 lane session（lane commit `75e1b43d`）與整合者 session |
 | 2026-11-30 | 整合者 | 依 Q5 改 e478 擁有欄、禁止欄與讀者測試表 | 本檔 |
+| 2026-11-30 | 整合者 | e466 收工回報（to-integrator#10）核對通過並 `close`（to-lane#10）：`feat/e466-conductor` @ `3ae00080`（base-fix merge 後 5 commit），工作樹乾淨；`fanout check --base origin/main` 63 檔，越界只有 `docs/architecture.md`（先前接受）；證據 `review_reports/review_T-E466-13.md` APPROVED（covers T-E466-13..15）；無新發現；lane 層 CI run 46350004676 綠。E466 停在 S9 人工驗收，照 5b-3 不合併、保留 worktree | e466 信箱 to-integrator#10、to-lane#10 |
+| 2026-11-30 | 整合者 | Mid-wave base fix e478：(1) Q5 與清單改動（PR #228、#229）在 `origin/main` `5a02aa9`；(2) `owners --range` exit 0（3 路徑、0 hit）；(3) lane ack（to-integrator#3：期間不寫入）、worktree 乾淨、HEAD `75e1b43d`；(4) `merge-tree` exit 0；(5) `merge --no-ff origin/main` → `f2810736`（票檔自動合併），merge-invariants PASS，build 無差異，audit exit 0。恢復通知 to-lane#3（close）；lane session（視窗 4751）仍在，以啟動器的 `sendText` 送一行提醒讀信箱 | e478 信箱 to-integrator#3、to-lane#3 |
+| 2026-11-30 | 整合者 | e478 的 Q5 修訂 cut 預審 `close`（to-lane#4）：spec @ `9a6c8c6b`，`check --cut` exit 0（9 token、0 越界）；新增 T-E478-03（qa）只改兩檔期望值為 `fillInstallRoot` 套在共用 pipeline 輸出上，其餘 5 個呼叫 `switchRole` 的檔仍禁止 | e478 信箱 to-integrator#4、to-lane#4 |
+| 2026-11-30 | 整合者 | e478 code-reviewer 第 1 輪 CHANGES_REQUESTED（`review_reports/review_T-E478-01.md`）：程式與測試可核准，唯一問題是票檔 `status: in progress` 不是合法值（合法值 `not started`／`done`／`stopped — <理由>`），使 `check-tickets`、`fanout check` 與 PASS gate 失敗。起因是整合者恢復通知 to-lane#3 要 lane「把票檔 status 改回進行中」——整合者的錯。lane 經 PM 改回合法值後以 `resume_of: code-reviewer` 交回裁判 | e478 信箱 to-lane#3；e478 lane |
+| 2026-11-30 | 整合者 | e478 收工回報（to-integrator#5）核對通過並 `close`（to-lane#5）：`feat/e478-switch-role-install` @ `514a85a6`，工作樹乾淨；`fanout check --base origin/main` 27 檔、0 越界；票檔 `status: done`、`check-tickets` exit 0；證據 `review_reports/review_T-E478-01.md` 第 2 輪 APPROVED（covers T-E478-01..03）；無新發現；lane 層 CI run 46352197200 綠。裁判 optional（測試檔頭註解長、`tools/role.ts` 註解比例、PROJECT_ROOT／CONTENT_DIR 判斷兩處重複）列結案報告，不開票 | e478 信箱 to-integrator#5、to-lane#5 |
+| 2026-11-30 | 人類 | E466 S9 實機驗收通過（含 S10、S12 檢查；S11 與 S12 備援未觸發，由自動測試涵蓋）：調節器以 `3ae00080` build 跑真兩波，integrator 1 收 `/exit` 後視窗消失才開 integrator 2，lane 視窗都關，沒有視窗停在 shell。只影響 e466，結果寫在 lane branch 的驗收檔。e466 解除 5b-3 保留，可以合併 | e466 lane session；`qa_reports/manual-verification_e466-conductor.md` 的 Result 段，commit `1a6f398b`；e466 信箱 to-integrator#11 |
+| 2026-11-30 | 整合者 | 5b（第 2 波）：`integ/conductor-s9` 自 `main` @ `3d6df30` 開，`--no-ff` 依序合進 e466 @ `1a6f398`（merge `7ba6228`）、e478 @ `514a85a`（merge `e9f6b92`），零衝突、沒有需審的解衝突，每次 merge-invariants PASS；build 無 `dist/` 差異、audit exit 0、`agc check` exit 0。5c：E466 `status:` 改 done（S9 驗收通過）；E466、E478 done-mark（not yet released） | 本檔 |
 
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e555512
+- 目標分支：main @ 5a02aa9
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main）；../agent-governance-mcp-lanes/e466（feat/e466-conductor）
-- lane-status：primary（main）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e466（feat/e466-conductor）e466-conductor／PASS／code-reviewer，hop 9，commits 20，clean
+- worktree：primary（main）；../agent-governance-mcp-lanes/e466（feat/e466-conductor）；../agent-governance-mcp-lanes/e478（feat/e478-switch-role-install）
+- lane-status：primary（main）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e466（feat/e466-conductor）e466-conductor／PASS／code-reviewer，hop 13，commits 26，clean；e478（feat/e478-switch-role-install）e478-switch-role-install／PASS／code-reviewer，hop 9，commits 13，clean
 ### 已結案
-- 第 1 波：e469（E469、E471）、e468（E468、E477）、e475（E475）已合進 `main`（PR #225，merge `e555512`）；lane 紀錄在 `.current/history/2026-11/e469/`、`e468/`、`e475/`。E469-NEW-1 已配號 E478；依人類 3A 開 E479。沒有未配號的新發現。
+- 第 2 波尚未合併（監看閒置兩小時停止，非結案）：e478（E478）收工回報核對通過、lane 層 CI run 46352197200 綠（`514a85a6`）；e466（E466 S10–S12）收工回報核對通過、lane 層 CI run 46350004676 綠（`3ae00080`），票停在 `stopped — awaiting manual verification`。兩條 lane 都沒有新發現。本 session 的 Decisions 列在本檔未 commit，隨第 2 波記帳 commit。
 ### 待人類決定
-- 第 2 波 e466：先以 *Mid-wave base fix* 把 `origin/main`（含 E468／E477）合進 `feat/e466-conductor`，再手動開（launcher 視它為已收工）；做 S10–S12 後重跑 S9，需人類實機驗收。
-- E478（P2）、E479（P3，待 spec-workshop 切票檔）不在本清單，要不要排入之後的波次。
-- 要不要發 v5.x：E465、E468、E469、E471、E475、E477 已合併未發版；整合者建議等第 2 波 E466 合併後一起決定。
+- e466 S9 實機驗收：人類照 e466 worktree 的 `qa_reports/manual-verification_e466-conductor.md`（含 S10–S12 檢查）跑一次真兩波；通過後整合者開 `integ/conductor-s9`，依序 `--no-ff` 合 e466 → e478，記帳、finish、PR 合進 `main`。
+- 第 3 波（e472、e479）由 conductor 開，本 session 不開。
 ### 進行中的背景工作
-- 信箱：e466 to-integrator 7／to-lane 7
-- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e466/to-integrator.md --baseline 7
+- 信箱：e466 to-integrator 10／to-lane 10；e478 to-integrator 5／to-lane 5
+- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e466/to-integrator.md ../agent-governance-mcp-lanes/_mailbox/e478/to-integrator.md --baseline e466=10,e478=5
