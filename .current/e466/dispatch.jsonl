@@ -23,3 +23,5 @@
 {"ts":"2026-11-30T03:39:51.762Z","feature":"e466-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T03:43:52.245Z","feature":"e466-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T03:46:16.635Z","feature":"e466-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T03:47:38.422Z","feature":"e466-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T03:49:57.472Z","feature":"e466-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
