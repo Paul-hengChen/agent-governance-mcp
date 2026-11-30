@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { parseSkillFile, type ModelTier } from "./skill-frontmatter.js";
 import { expandPartials } from "../prompts/partials-manifest.js";
 import { applyTextTransforms } from "../prompts/text-transforms.js";
+import { fillInstallRoot } from "../prompts/install-root.js";
 import {
   composeSkill,
   hostCapabilitiesFor,
@@ -103,8 +104,9 @@ export function switchRole(role: RoleName, workspacePath: string): string {
   // applyTextTransforms, every SOP delivered via tw_switch_role would leak raw
   // origin/rationale markers to the acting agent. fullDetail: false because
   // tw_switch_role IS a dispatch; body only, since recommended_model is read
-  // from the frontmatter parsed off above. (E51)
-  const body = applyTextTransforms(taggedBody, { fullDetail: false });
+  // from the frontmatter parsed off above. (E51) The install-root fill runs
+  // after the transforms, as on the prompt path. (E478)
+  const body = fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail: false }));
 
   let instruction =
     `Context-loading only: the server is returning the "${role}" SOP for you to follow. ` +
