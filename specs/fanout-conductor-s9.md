@@ -3,7 +3,7 @@
 base: 437661a    integration branch: integ/conductor-s9
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 2 波已合併進 `integ/conductor-s9`（2026-11-30），以本波 PR 合進 `main`；第 3 波（e472、e479）待 conductor 開。** 第 1 波（e469、e468、e475）以 PR #225 合進 `main`。第 2 波 e466、e478 依序以 `--no-ff` 合進（零衝突），每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、`npm run check:bookkeeping` exit 0。E466 S9 人類實機驗收通過（Decisions 2026-11-30）。
+**狀態：已結案 2026-11-30。三個波次都已合併：第 1 波（e469、e468、e475）以 PR #225、第 2 波（e466、e478）以 PR #231 合進 `main`；第 3 波（e472、e479）合進 `integ/conductor-s9`，以本波 PR 合進 `main`。不發版。** 第 3 波 e472、e479 依序以 `--no-ff` 合進（零衝突），每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、`npm run check:bookkeeping` exit 0。本波兩次批次停票（e428 的 integrator SOP 雜湊值、e466 的 conductor SOP fixture）都由人類裁定後以 *Mid-wave base fix* 恢復（Decisions 2026-11-30）。
 
 範圍由人類指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-s9-findings.md；只開第 1 波（E468＋E477 同一 lane、E469、E471、E475）；第 2、3 波等第 1 波合併後再用 lane launcher 開」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q12（E478、E479：`docs/discussions/2026-11-30-e478-e479.md` 的 Q0–Q4 與波次表，PR #226 merge `339cde7`）與票檔 `docs/tickets/E466.md`、`E468.md`、`E469.md`、`E471.md`、`E472.md`、`E473.md`、`E474.md`、`E475.md`、`E476.md`、`E477.md`、`E478.md`、`E479.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 兩列，PR #219、#220）。每個波次各以一個 PR 合進 `main`（`integ/conductor-s9` 每波合併、刪除後，下一波自當時的 `main` 重開同名分支）。本清單不發版。
 
@@ -159,16 +159,18 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 3d6df30
+- 目標分支：main @ e7185e4
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/conductor-s9 @ 36f503f）
-- lane-status：primary（main ← integ/conductor-s9 @ 36f503f）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/conductor-s9 @ 31edc64）
+- lane-status：primary（main ← integ/conductor-s9 @ 31edc64）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 2 波：e466（E466）、e478（E478）已合進 `integ/conductor-s9`（merge `7ba6228`、`e9f6b92`），以第 2 波 PR 合進 `main`；lane 紀錄在 `.current/history/2026-11/e466/`、`e478/`。兩條 lane 都沒有新發現。
-- 第 1 波：e469、e468、e475 已以 PR #225 合進 `main`。
+- 第 3 波：e472（E472、E473、E474、E476）、e479（E479）已合進 `integ/conductor-s9`（merge `887bdf8`、`a97ea7e`），以第 3 波 PR 合進 `main`；lane 紀錄在 `.current/history/2026-11/e472/`、`e479/`。兩條 lane 都沒有新發現，沒有未配號的發現。
+- 第 2 波：e466、e478 已以 PR #231 合進 `main`。第 1 波：e469、e468、e475 已以 PR #225 合進 `main`。本清單三個波次全部結案。
 ### 待人類決定
-- 第 3 波 e472（E472、E473、E474、E476）、e479（E479）：照清單由 conductor 開；開前整合者依當時 `main` 再核對 e472、e479 禁止欄。
-- 要不要發 v5.x：E465、E466、E468、E469、E471、E475、E477、E478 已合併未發版。
+- 要不要發 v5.x：E465、E466、E468、E469、E471、E472、E473、E474、E475、E476、E477、E478、E479 已合併未發版。
+- 裁判與整合者列出、未開票的 optional 項，要不要開票：等待 PR checks 開始沒有時間上限（沒有任何 check 的 repo 在預設 `merged` 下會一直等）；`pr-open` 下 Stage 6 step 4 讀起來仍像無條件等待合併；integrator 送問題的 `--body` 遇到 `"` 或 `$` 需要 shell 跳脫；finish 對同名 lane 會看所有清單的視窗紀錄。
+- 整合者建議（需人類裁定）：Stage 1 的讀者測試核對除了 grep 字串，也要找以雜湊值或 fixture 整檔比對 SOP 的測試；本波兩次停票都是漏了這一類。
+- 要不要再開新的 fan-out：由人類決定。
 ### 進行中的背景工作
 無
