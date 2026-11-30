@@ -502,7 +502,7 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5196 cap", () => {
   assert.ok(toks <= 5196, `skill-pm stripped body (${toks} ~tok) must be ≤ 5196 (AC9, E426 re-baseline, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 1663 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2122 cap", () => {
   // WHY: the spec-workshop prompt is prompt-only and human-started, but its SOP body still loads in full
   // on every invocation; a cap stops it growing unnoticed. Same measurement as the pm cap: the body is
   // measured as production composes it, stripRationale(stripOriginTags(expandSkill(body))), frontmatter
@@ -516,7 +516,9 @@ test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 1
   // E423 baseline: new SOP, measured 1092 ~tok, zero headroom.
   // E445 re-baseline: spec-workshop questioning rules in steps 2–5, +323 ~tok (measured 1415); was 1092, zero headroom.
   // E428 re-baseline: C-SW1 + C-SW2, the tracker-mirror input and ticket-file rules, +248 ~tok (measured 1663); was 1415, zero headroom.
-  assert.ok(toks <= 1663, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 1663 (AC21, E428 re-baseline, zero headroom)`);
+  // E480 re-baseline: sourced facts (step 4), whole-output test impact (step 2, short form), downstream checkers (step 5), +283 ~tok (measured 1946); was 1663, zero headroom.
+  // E481 re-baseline: ticket-reviewer dispatch, findings, close rule and review record line (step 5), +176 ~tok (measured 2122); was 1946, zero headroom.
+  assert.ok(toks <= 2122, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2122 (AC21, E481 re-baseline, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {

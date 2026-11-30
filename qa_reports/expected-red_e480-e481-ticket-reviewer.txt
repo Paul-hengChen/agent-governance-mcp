@@ -1,0 +1,55 @@
+# Expected-red manifest — feature e480-e481-ticket-reviewer (ticket E481), written by qa-engineer 2026-11-30.
+# Format: <relative test file path> | <exact test name>. Every entry turns green when sr-engineer builds T-E481-05..09.
+# test/context-budget.test.mjs AC21 is re-pinned (cap 1946 -> 2122) but stays green: a raised cap holds the current SOP.
+
+# new E481 scenario tests S1-S7: prompt, tw_switch_role role, SOP, template, spec-workshop step 5 sentences and doc counts not built yet
+test/e481-ticket-reviewer.test.mjs | S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP
+test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role("ticket-reviewer") returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+test/e481-ticket-reviewer.test.mjs | S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role("ticket-reviewer")
+test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks six things, writes nothing, never approves, and asks for a fresh session
+test/e481-ticket-reviewer.test.mjs | S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open
+test/e481-ticket-reviewer.test.mjs | S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line
+test/e481-ticket-reviewer.test.mjs | S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer
+
+# re-pin (E481): PROMPT_REGISTRY has 14 entries (no ticket-reviewer tail) and CLAUDE.md still says 14 / Fourteen / the other twelve
+test/e178a-integrator-role.test.mjs | AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th is spec-workshop, e423; 14th is conductor, e466; 15th is ticket-reviewer, e481); prompts/integrator.ts matches the pm.ts pattern
+test/e178a-integrator-role.test.mjs | AC5: prompt count synced 14 -> 15 in CLAUDE.md; integrator, spec-workshop, conductor and ticket-reviewer listed; AGENTS.md carries no prompt count
+
+# re-pin (E481): tw_switch_role enum still has 10 values (no ticket-reviewer)
+test/e392-subagent-templates.test.mjs | AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 11-value set
+
+# re-pin (E481): PROMPT_REGISTRY has 14 entries, no ticket-reviewer at [14]
+test/e423-spec-workshop.test.mjs | AC1: PROMPT_REGISTRY has 15 entries, spec-workshop thirteenth (conductor then ticket-reviewer appended after it), the first 12 untouched in order
+
+# re-pin (E481): BASE[SW_FILE].sha now c5692955... (SOP with the four step 5 sentences); current SOP still hashes to 918c33cb...
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `\#\# Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `\#\# Governance state`; served text carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# re-pin (E481): 12 templates on disk, ticket-reviewer template not written yet
+test/e434-reviewer-visual.test.mjs | AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 13 templates; template model = SOP recommended_model
+
+# re-pin (E481): BASE_TOOL_SHAPE tw_switch_role enum ends with ticket-reviewer; registry enum does not yet
+test/e453-served-text-v5.test.mjs | AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base (descriptions are the only registry change)
+
+# re-pin (E481): FROZEN_SW_SOP step 5 holds the four S6 sentences; content/skill-spec-workshop.md does not yet
+test/e462-stale-comments-wording.test.mjs | AC6 no other line of the SOP changes and no backtick-quoted error code is gained or lost
+
+# re-pin (E481): fifteen prompts with ticket-reviewer after conductor; registry and prompts/list have fourteen
+test/e466-prompt.test.mjs | S1: the prompt list holds fifteen prompts with conductor appended fourteenth, and tw_switch_role rejects conductor as a role
+
+# optional ROLES entry (E481): switchRole("ticket-reviewer") not accepted yet (no ROLE_SKILL_MAP entry, no SOP)
+test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
+
+# re-pin (E481): 15 skill files expected; content/skill-ticket-reviewer.md not written yet
+test/skill-frontmatter.test.mjs | every content/skill-*.md carries a valid recommended_model frontmatter
+
+# re-pin (E481): EXPECTED_ROLES / ROLE_TO_SKILL include ticket-reviewer; template and SOP not written yet
+test/subagent-templates.test.mjs | AC1: templates/claude-code-agents/ contains the expected 13 subagent files
+test/subagent-templates.test.mjs | AC1: every template carries name / model / description frontmatter (S01-S03)
+test/subagent-templates.test.mjs | AC1: every template body delegates to tw_get_state + tw_switch_role (S04 contract)
+test/subagent-templates.test.mjs | AC1 contract: each template tier mirrors content/skill-*.md recommended_model
+test/subagent-templates.test.mjs | v3.21.1 AC1: every template body contains the watermark reminder, tier-agnostic (v3.58.0, C5a)
+test/subagent-templates.test.mjs | v3.21.1 AC3: adding watermark line did not mutate any template frontmatter
+test/subagent-templates.test.mjs | v3.21.2 AC1: every template body's FIRST non-blank line is the CRITICAL: watermark reminder, tier-agnostic (v3.58.0, C5a)
+test/subagent-templates.test.mjs | v3.21.2 AC2: non-haiku templates do NOT contain an example reply suffix line
+test/subagent-templates.test.mjs | E435: no subagent template makes qa-engineer the closing role; code-reviewer's template writes PASS

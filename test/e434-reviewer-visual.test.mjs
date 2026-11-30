@@ -386,7 +386,7 @@ async function designJudgeWs(prefix, { visual, seedOpts = {} } = {}) {
 
 // ================================================================== AC1
 
-test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 12 templates; template model = SOP recommended_model", () => {
+test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 13 templates; template model = SOP recommended_model", () => {
   assert.ok(exists(RV), `${RV} exists`);
   assert.ok(!exists("content/skill-qa-visual.md"), "content/skill-qa-visual.md is gone");
   const rv = read(RV);
@@ -411,7 +411,8 @@ test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visu
 
   const tplDir = path.join(ROOT, "templates", "claude-code-agents");
   const files = fs.readdirSync(tplDir).filter((f) => f.endsWith(".md"));
-  assert.equal(files.length, 12, `still 12 templates: ${files.join(", ")}`);
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13 (was 12).
+  assert.equal(files.length, 13, `13 templates: ${files.join(", ")}`);
   assert.equal(frontmatter(read(RV_TPL)).model, frontmatter(rv).recommended_model, "reviewer-visual template model = SOP recommended_model");
 });
 

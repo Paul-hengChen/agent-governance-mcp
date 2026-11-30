@@ -512,7 +512,7 @@ const AddTaskArgs = z
 });
 const SwitchRoleArgs = z.object({
     workspace_path: absoluteWorkspacePath,
-    role: z.enum(["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator"]),
+    role: z.enum(["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"]),
 });
 // Model name allowlist regex: HuggingFace-style "namespace/model-name" with
 // alphanumerics, dot, underscore, dash, slash. Bounds user-supplied input
@@ -926,7 +926,7 @@ export const TOOL_REGISTRY = [
                 },
                 role: {
                     type: "string",
-                    enum: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator"],
+                    enum: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"],
                     description: "Target role to switch into",
                 },
             },
@@ -1081,6 +1081,12 @@ export const PROMPT_REGISTRY = [
         description: "Conductor — open a fresh integrator session for each wave of an approved fan-out manifest, check its wave-done report, close it. Human-started; writes no handoff state.",
         arguments: [PROMPT_WORKSPACE_ARG],
         skillFile: "skill-conductor.md",
+    },
+    {
+        name: "ticket-reviewer",
+        description: "Ticket reviewer — challenge a spec-workshop run's ticket files and discussion record until each challenge is closed, before the human approves. Never approves; writes no file and no handoff state.",
+        arguments: [PROMPT_WORKSPACE_ARG],
+        skillFile: "skill-ticket-reviewer.md",
     },
 ];
 //# sourceMappingURL=registry.js.map

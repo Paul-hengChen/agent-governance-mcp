@@ -183,7 +183,8 @@ const BASE_TOOL_SHAPE = [
   { name: "tw_void_task", keys: ["workspace_path", "task_id", "reason"] },
   { name: "tw_detect_drift", keys: ["workspace_path"] },
   { name: "tw_sync", keys: ["workspace_path"] },
-  { name: "tw_switch_role", keys: ["workspace_path", "role"], enums: { role: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator"] } },
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): the tw_switch_role role enum gains "ticket-reviewer" last.
+  { name: "tw_switch_role", keys: ["workspace_path", "role"], enums: { role: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"] } },
   { name: "tw_index_prd", keys: ["workspace_path", "prd_path", "embedding_model"] },
   { name: "tw_clear_prd_chunks", keys: ["workspace_path"] },
   { name: "tw_gate_stats", keys: ["workspace_path"] },
