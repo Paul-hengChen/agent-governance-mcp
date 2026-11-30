@@ -6,3 +6,4 @@
 {"ts":"2026-11-30T03:35:53.391Z","feature":"e478-switch-role-install","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T03:36:41.914Z","feature":"e478-switch-role-install","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T03:40:31.886Z","feature":"e478-switch-role-install","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T03:41:08.087Z","feature":"e478-switch-role-install","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
