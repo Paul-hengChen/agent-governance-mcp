@@ -4,3 +4,8 @@
 {"ts":"2026-11-30T10:26:58.001Z","feature":"e480-spec-workshop-sourcing","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T10:28:47.857Z","feature":"e480-spec-workshop-sourcing","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T10:31:45.596Z","feature":"e480-spec-workshop-sourcing","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:32:40.669Z","feature":"e480-spec-workshop-sourcing","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:35:00.823Z","feature":"e480-spec-workshop-sourcing","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:35:27.362Z","feature":"e480-spec-workshop-sourcing","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:35:52.962Z","feature":"e480-spec-workshop-sourcing","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T10:38:20.692Z","feature":"e480-spec-workshop-sourcing","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
