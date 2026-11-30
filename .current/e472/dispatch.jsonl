@@ -26,3 +26,5 @@
 {"ts":"2026-11-30T07:56:34.930Z","feature":"e472-close-before-finish","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T07:57:15.692Z","feature":"e472-close-before-finish","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T08:00:01.961Z","feature":"e472-close-before-finish","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T08:00:25.254Z","feature":"e472-question-relay","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T08:05:18.640Z","feature":"e472-question-relay","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
