@@ -1,0 +1,7 @@
+{"ts":"2026-11-30T07:03:36.979Z","feature":"e472-integrator-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:08:24.301Z","feature":"e472-integrator-merge","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:09:39.315Z","feature":"e472-integrator-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:09:54.937Z","feature":"e472-integrator-merge","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:10:55.277Z","feature":"e472-integrator-merge","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:14:43.009Z","feature":"e472-integrator-merge","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T07:15:27.124Z","feature":"e472-integrator-merge","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
