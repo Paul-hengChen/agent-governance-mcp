@@ -62,6 +62,10 @@ const WARNING_FRAGMENT = "the lane launcher's record does not say lane";
 
 const { PROMPT_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
+// Composition fills every `<agc install>` with the serving install root (prompts/install-root.ts), so the composed
+// prompt is compared against the spec text after that same fill; the raw SOP keeps the placeholder verbatim.
+const { INSTALL_ROOT, fillInstallRoot } = await import(path.join(ROOT, "dist", "prompts", "install-root.js"));
+const CLOSE_SERVED = fillInstallRoot(CLOSE);
 
 /** The composed integrator prompt text, built the way the registered `integrator` prompt builds it. */
 function composedIntegrator() {
@@ -78,6 +82,9 @@ test("S1 — The integrator SOP closes windows before finishing: Stage 6 step 1 
   // repository. The SOP must close the windows first, and hold a lane whose window did not close for the human.
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
   assert.equal(raw.split("\n").length - 1, SOP_LINES, "the insert is in place on one line: the SOP keeps its line count");
+  // The raw SOP carries sop.s6-step1.close verbatim, placeholder included, in place between anchor and tail.
+  assert.equal(count(raw, ANCHOR + " " + CLOSE + TAIL), 1, "the raw SOP carries the close-before-finish sentence pair verbatim, in place");
+  assert.ok(CLOSE_SERVED !== CLOSE && !CLOSE_SERVED.includes("<agc install>"), "the install-root fill applies to the sentence pair");
 
   const text = composedIntegrator();
   const lines = text.split("\n");
@@ -90,15 +97,16 @@ test("S1 — The integrator SOP closes windows before finishing: Stage 6 step 1 
   const line = step1[0];
 
   // The insert sits between the mailbox-watch anchor and the mailbox-removal tail, one space each side.
-  assert.equal(count(line, ANCHOR + " " + CLOSE + TAIL), 1, "step 1 carries the close-before-finish sentence pair in place, after the anchor and before the mailbox tail");
-  assert.equal(count(text, CLOSE), 1, "the sentence pair is served exactly once");
+  assert.equal(count(line, ANCHOR + " " + CLOSE_SERVED + TAIL), 1, "step 1 carries the close-before-finish sentence pair (install root filled) in place, after the anchor and before the mailbox tail");
+  assert.equal(count(text, CLOSE_SERVED), 1, "the sentence pair is served exactly once");
+  assert.ok(!line.includes("<agc install>"), "the served step 1 line holds no unfilled <agc install>");
 
   // Scenario mapping: the close-only run for the manifest, before finish, and the not-closed hold.
   assert.ok(CLOSE.startsWith("Also before finish,"), "the close step is ordered before finish");
-  assert.ok(line.includes("`node <agc install>/scripts/lane-launch.mjs <manifest> --close-finished` (its close-only run)"), "names the launcher's close-only run for the manifest");
+  assert.ok(line.includes("`node " + INSTALL_ROOT + "/scripts/lane-launch.mjs <manifest> --close-finished` (its close-only run)"), "names the launcher's close-only run for the manifest, at this install's path");
   assert.ok(line.includes("finish a lane it reports `not closed` only after the human has closed that window"), "a lane reported not closed is finished only after the human closes it");
   // The close step is in step 1 ahead of the finish teardown text that removes the mailbox.
-  assert.ok(line.indexOf(CLOSE) < line.indexOf(TAIL), "close comes before the teardown description");
+  assert.ok(line.indexOf(CLOSE_SERVED) < line.indexOf(TAIL), "close comes before the teardown description");
 
   // Served-text rules: the inserted text ships to every adopter.
   assert.ok(!BARE_TICKET_RE.test(CLOSE), "the inserted text carries no bare ticket id");

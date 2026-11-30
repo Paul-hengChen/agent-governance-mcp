@@ -38,3 +38,10 @@ S2 covers: (a) `--abandoned`, open window → exact warning once on stderr, exit
 ## CI Runnability
 
 Headless; no human interaction; fixtures under `os.tmpdir()`, removed in `after`.
+
+## sr-engineer return #1 (S1 fix)
+
+sr-engineer's reason verified: `buildPromptForRole` fills every `<agc install>` with the serving install root (`prompts/build.ts` → `fillInstallRoot`, `prompts/install-root.ts`, shipped by E469), so the composed prompt can never contain the literal `node <agc install>/scripts/lane-launch.mjs`. Test defect, not a build defect. Fix (S1 only, title unchanged, manifest entry unchanged):
+- the raw `content/skill-integrator.md` must carry `anchor + " " + sop.s6-step1.close + tail` verbatim (placeholder included), once;
+- the composed step 1 line must carry the same with `sop.s6-step1.close` passed through `fillInstallRoot` (imported from `dist/prompts/install-root.js`), once; served exactly once in the whole prompt; no unfilled `<agc install>` on the line; the close-only run named as `node <INSTALL_ROOT>/scripts/lane-launch.mjs <manifest> --close-finished`; the not-closed hold sentence; close before the tail; no bare ticket id. Line-count and other assertions untouched.
+Result: S1–S4 green against a02e0cda.
