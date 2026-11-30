@@ -19,3 +19,9 @@ Manifest qa_reports/expected-red_e472-close-before-finish.txt (4 entries) vs act
 - S4 — test test/e473-close-before-finish.test.mjs — S4 — No warning when the launcher's record says the window is gone, or the record cannot be read: finish otherwise runs as it does without a record — ok (suite #3298) — pass
 - Full suite — node scripts/test-lock.mjs -- npm test — exit 0; tests 5063, pass 5060, fail 0, skipped 3 — pass
 - Negative controls — scratch copy outside the worktree: call removed → S2 red; `window-gone` skip removed → S2, S4 red — pass
+## 2026-11-30T08:00:01.934Z — PASS — by code-reviewer
+
+suite-result: 5060/5063 passed (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- npm test)
+
+E473 S1-S4 implemented byte-exact to spec Copy: content/skill-integrator.md Stage 6 step 1 sop.s6-step1.close in place (269 lines, no bare ticket id, install-form path only); bin/agc-init.mjs warnOpenLaneWindows read-only, after warnPrimaryNewPaths and before every check/mutation, silent on closed / window-gone / no entry / no or unreadable record. Tests tight (negative controls: call removed -> S2 red; window-gone skip removed -> S2, S4 red). e428 re-pin limited to BASE[IN_FILE].sha. Scope inside allowed paths + bookkeeping; tools/ untouched. Expected-red: all 4 manifest entries green, no off-manifest reds. Review: review_reports/review_T-E473-01.md (covers T-E473-01..04).
+
