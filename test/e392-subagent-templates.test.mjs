@@ -19,6 +19,7 @@ const CONTENT_DIR = path.join(ROOT, "content");
 const { switchRole } = await import(path.join(ROOT, "dist", "tools", "role.js"));
 const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist", "prompts", "skill-manifest.js"));
 const { applyTextTransforms } = await import(path.join(ROOT, "dist", "prompts", "text-transforms.js"));
+const { fillInstallRoot } = await import(path.join(ROOT, "dist", "prompts", "install-root.js"));
 const { parseSkillFile } = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
 const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "partials-manifest.js"));
 const { TOOL_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
@@ -47,7 +48,7 @@ function count(haystack, needle) {
 function expectedSop(host) {
   const load = (f) => readContent(f);
   const raw = composeSkill("skill-coordinator.md", hostCapabilitiesFor(host), load);
-  return applyTextTransforms(parseSkillFile(expandPartials(raw, load)).body, { fullDetail: false });
+  return fillInstallRoot(applyTextTransforms(parseSkillFile(expandPartials(raw, load)).body, { fullDetail: false }));
 }
 
 const coord01Model = parseSkillFile(readContent("coord-01-core-head.md")).frontmatter.recommended_model;

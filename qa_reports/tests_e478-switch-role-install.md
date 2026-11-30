@@ -61,3 +61,28 @@ byte-for-byte for every role and host, and a simulated fill makes the stand-in c
 
 `npm test` (prebuild + full suite): 5045 tests, 5039 pass, 3 fail — exactly the three tests above; every other test
 as before (the 7 existing `switchRole(` callers, compose goldens, context-budget, e469 all green). Runs headlessly.
+
+## T-E478-03 (ruling Q5)
+
+Placement branch: the dispatch brief's `Test-file placement` line — only `test/skill-manifest.test.mjs` and
+`test/e392-subagent-templates.test.mjs` (added to the allowed paths by ruling Q5); existing tests updated, no new file.
+
+| spec Scope 5 target | file | change |
+|---|---|---|
+| "t-e51-switchRole-uses-the-shared-pass" | `test/skill-manifest.test.mjs` | `expected = fillInstallRoot(applyTextTransforms(body, { fullDetail: false }))` |
+| "AC3: switchRole(\"coordinator\") parity" — claude-code, no-config | `test/e392-subagent-templates.test.mjs` | helper `expectedSop(host)` returns `fillInstallRoot(applyTextTransforms(...))` |
+
+- `fillInstallRoot` is imported from `dist/prompts/install-root.js` in both files (one added import line each).
+- The expected value is still computed through the shared `applyTextTransforms` pass, now followed by the
+  install-path fill — the order `switchRole` applies (spec Scope 3). The parity WHY comment ("asserts equality against
+  the SHARED pass") still holds, so no comment changed. Test names, messages and every other assertion are unchanged.
+- `expectedSop` is also read by AC9 [E418 re-pin] and both AC12 tests; their assertions are substring checks (haiku
+  pairing, the tier rule, the `Task(...)` alias count) that the fill does not touch — all green.
+- No absolute local path added. The other five files that call `switchRole(` were not touched.
+
+### Regression run (T-E478-03)
+
+`node scripts/test-lock.mjs -- npm test` (prebuild + full suite, headless): 5045 tests, 5042 pass, 0 fail, 3 skipped
+(the two history-dependent e130 skips and the E417 F6 git-version skip, all pre-existing). Green: the three parity
+tests, E478 S1–S3, `test/e469-install-path.test.mjs`, the compose-equivalence goldens, `test/context-budget.test.mjs`.
+No red tests remain, so the expected-red manifest gets no new entry.
