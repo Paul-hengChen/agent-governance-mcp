@@ -56,6 +56,7 @@ export const CONDUCTOR_OUT = {
   allDone: (manifest: string) => `all waves done — ${manifest}`,
   gone: (n: number, what: string, id: string) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
   ok: (n: number, id: string) => `integrator alive — wave ${n}, window ${id}`,
+  waiting: (id: string, seq: string, question: string) => `integrator waiting for an answer — window ${id}, to-lane#${seq}: ${question}`,
   factPr: (pr: number, state: string, waveDoneAt: WaveDoneAt) =>
     `pull request #${pr} is ${state}, waveDoneAt ${waveDoneAt} needs ${waveDoneAt === "pr-open" ? "OPEN/MERGED" : "MERGED"}`,
   factHandoff: (manifest: string, code: number) => `fanout.mjs handoff --check ${manifest} exited ${code}`,
@@ -187,6 +188,18 @@ export function findWaveDoneReport(messages: MailboxMessage[], floor: number): {
     if (isWaveDone(messages[i])) return { index: i, msg: messages[i] };
   }
   return undefined;
+}
+
+/** Every `type: question` message at index >= floor, in file order, as the waiting-line fields. */
+export function findQuestions(messages: MailboxMessage[], floor: number): { seq: string; question: string }[] {
+  const out: { seq: string; question: string }[] = [];
+  for (let i = Math.max(0, floor); i < messages.length; i++) {
+    const msg = messages[i];
+    if (msg.headers.type?.trim() !== "question") continue;
+    const question = msg.body.replace(/\s+/g, " ").trim();
+    out.push({ seq: msg.headers.seq?.trim() ?? String(i + 1), question: question === "" ? DASH : question });
+  }
+  return out;
 }
 
 export function hasWaveDoneReport(messages: MailboxMessage[], floor: number): boolean {
@@ -395,6 +408,9 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
   }
   if (await deps.driver.exists(state.windowId)) {
     deps.out(CONDUCTOR_OUT.ok(state.wave, state.windowId));
+    for (const q of findQuestions(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
+      deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));
+    }
     return 0;
   }
   if (hasWaveDoneReport(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {

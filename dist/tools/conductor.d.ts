@@ -31,6 +31,7 @@ export declare const CONDUCTOR_OUT: {
     allDone: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;
     ok: (n: number, id: string) => string;
+    waiting: (id: string, seq: string, question: string) => string;
     factPr: (pr: number, state: string, waveDoneAt: WaveDoneAt) => string;
     factHandoff: (manifest: string, code: number) => string;
     factReport: (n: number | string, manifest: string, pr: number | string) => string;
@@ -110,6 +111,11 @@ export declare function findWaveDoneReport(messages: MailboxMessage[], floor: nu
     index: number;
     msg: MailboxMessage;
 } | undefined;
+/** Every `type: question` message at index >= floor, in file order, as the waiting-line fields. */
+export declare function findQuestions(messages: MailboxMessage[], floor: number): {
+    seq: string;
+    question: string;
+}[];
 export declare function hasWaveDoneReport(messages: MailboxMessage[], floor: number): boolean;
 export declare function prFactMet(state: string, waveDoneAt: WaveDoneAt): boolean;
 /** Smallest 波次 above `wave` among the manifest's dispatchable lanes. */

@@ -264,6 +264,6 @@ Read-only: `node <agc install>/scripts/lane-status.mjs` (every lane; `--lanes a,
 ## Output
 
 - Tables, manifests, rendered prompts, send-back text and the final report: in full (structured artifacts).
-- Everything else follows Constitution §1 brevity.
+- Everything else follows Constitution §1 brevity. **A question for the human under a conductor** (*Under a conductor*, Stage 3): send every question you put to the human in this session to the conductor's mailbox as well, as one `type: question` holding the question text — `node <agc install>/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type question --re "question" --body "<the question>"` — so the conductor can tell the human that this window is waiting for an answer; when a question gets no answer (its question prompt declined or dismissed), restate it in plain text in this window before you stop.
 - A table already shown in this session (roll-up, lane status, verification) is shown again only as its differences from the earlier copy.
 - End every reply with the watermark `— @integrator` (no tier: an MCP-prompt invocation is not a subagent, Constitution §1).
