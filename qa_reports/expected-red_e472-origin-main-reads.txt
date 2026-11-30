@@ -1,0 +1,11 @@
+# T-E476-01 (qa-engineer). Feature-scoped: append, never overwrite.
+# S1 red: wave-done reads waveDoneAt (and the wave list) from the working tree, so an open pull request is unmet under the branch's merged config (T-E476-03 builds it)
+test/e476-origin-main-reads.test.mjs | S1: on a checked-out branch whose manifest and .current/.config.json differ from origin/main, wave-done takes the wave list and waveDoneAt from origin/main and opens the next wave's integrator
+# S2 red: open --manifest reads the working-tree manifest and opens a window; no fetch, no origin/main check, no refusedNotOnMain / refusedFetch (T-E476-02 builds it)
+test/e476-origin-main-reads.test.mjs | S2: open --manifest of a manifest that exists in the working tree but not on origin/main is refused naming the path, and no window opens
+# S3 red: content/skill-conductor.md line 10 lacks sop.reads (T-E476-04 inserts it)
+test/e476-origin-main-reads.test.mjs | S3: the composed conductor prompt and the SOP file say the manifest and .current/.config.json are read only through conductor.mjs, from origin/main, never from the working tree
+# S4 red: wave-done takes waveDoneAt pr-open from the working-tree config instead of the default when origin/main has none (T-E476-03 builds it)
+test/e476-origin-main-reads.test.mjs | S4: with waveDoneAt pr-open in the working tree and no .current/.config.json on origin/main, wave-done uses the default merged, reports the open pull request unmet and keeps the integrator open
+# Updated pin (re-pinned fixture, test unchanged): test/fixtures/e466/skill-conductor.expected.md now carries sop.reads; content/skill-conductor.md does not until T-E476-04
+test/e466-prompt.test.mjs | S2: the composed conductor prompt states the loop (fan-out <record> first, 接手 <manifest> + wave later, notify and stop after the last wave, never another manifest) and the SOP has no tw_update_state
