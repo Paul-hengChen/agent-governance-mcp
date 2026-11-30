@@ -33,3 +33,12 @@ S1 and S2 read the composed prompt: `buildPromptForRole(entry.skillFile, entry.d
 ## CI Runnability
 
 `node --test test/e472-integrator-merge.test.mjs` is headless; it reads `dist/` (built by `npm test`'s prebuild).
+
+## E428 base-hash re-pin (resume after batch-lane stop)
+
+Human ruling (fan-out manifest Decisions, merged at 763e4f2a) allows `test/e428-tracker-mirror.test.mjs` for one edit only: re-pin `BASE[IN_FILE].sha`, the cut-base hash of `content/skill-integrator.md`. E472 changes Stage 6 step 3 in place, so the e428 AC6/AC12 whole-file pin (base = current file with C-IN1 removed) moved.
+
+- Recomputed from the current HEAD (includes the main merge) through the test's own revert path: `89bc41fcc8d90df22279a7ffcb9571ef4f89c014caed1126c716bbd753bb2a50` → `fa3ce3bdda6e429d37f907f44679d55bfc98e91674961022146dc1b8ae6e8279` (matches the value sr-engineer reported).
+- `git diff origin/main -- content/skill-integrator.md`: one line changed, Stage 6 step 3, so the move comes only from this ticket's edit.
+- Edit follows the existing re-pin comment pattern (E443a/E443b/E466): a two-line `Re-pinned by E472` comment naming the old hash. No other assertion was touched.
+- `node --test test/e428-tracker-mirror.test.mjs`: 13 pass / 0 fail (before the re-pin: 11 pass / 2 fail, both the IN_FILE hash pin).
