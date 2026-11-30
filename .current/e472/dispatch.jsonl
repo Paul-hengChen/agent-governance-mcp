@@ -36,3 +36,6 @@
 {"ts":"2026-11-30T08:24:26.684Z","feature":"e472-question-relay","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T08:25:36.791Z","feature":"e472-question-relay","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-11-30T08:27:55.553Z","feature":"e472-question-relay","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T08:28:24.177Z","feature":"e472-question-relay","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T08:29:09.823Z","feature":"e472-question-relay","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-11-30T08:31:55.494Z","feature":"e472-question-relay","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
