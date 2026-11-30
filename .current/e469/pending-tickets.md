@@ -1,5 +1,7 @@
 # Pending tickets — lane e469
 
+## Applied
+
 ```pending-ticket
 lane_local_id: E469-NEW-1
 title: tw_switch_role serves role SOPs with the literal <agc install> placeholder
@@ -14,5 +16,3 @@ body: |
   wrong checkout (the failure E469 fixes for prompts). The SessionStart hook
   (bin/agent-governance-context.mjs) is excluded from E469 by the integrator's cut.
 ```
-
-## Applied
