@@ -30,6 +30,7 @@ const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "d
 // The shared strip pass, plus the two stages switchRole runs it
 // after (E51, T-E51-03) — needed to prove parity rather than re-implement the pipeline here.
 const { applyTextTransforms } = await import(path.join(ROOT, "dist", "prompts", "text-transforms.js"));
+const { fillInstallRoot } = await import(path.join(ROOT, "dist", "prompts", "install-root.js"));
 const { parseSkillFile } = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
 const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "partials-manifest.js"));
 
@@ -408,7 +409,7 @@ test("t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextT
     const loadFile = (f) => readContent(f);
     const composed = composeSkill(skillFile, hostCapabilitiesFor(undefined), loadFile, () => false);
     const { body } = parseSkillFile(expandPartials(composed, loadFile));
-    const expected = applyTextTransforms(body, { fullDetail: false });
+    const expected = fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
     const { sop } = JSON.parse(switchRole(role, ws));
     assert.equal(sop, expected, `switchRole("${role}") must render through the shared text-transform pass, byte-for-byte`);
   }
