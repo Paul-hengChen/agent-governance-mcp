@@ -23,6 +23,14 @@ const PROJECT_ROOT = path.resolve(__dirname, "..");
 const CONTENT_DIR = fs.existsSync(path.join(PROJECT_ROOT, "content"))
     ? path.join(PROJECT_ROOT, "content")
     : path.join(PROJECT_ROOT, "..", "content");
+// The install this module is served from: the directory holding content/,
+// docs/ and scripts/ (the parent of the compiled dist/, not dist/ itself).
+// A server running from a lane worktree names that worktree.
+const INSTALL_ROOT = path.dirname(CONTENT_DIR);
+const INSTALL_PLACEHOLDER = "<agc install>";
+function fillInstallRoot(text) {
+    return text.split(INSTALL_PLACEHOLDER).join(INSTALL_ROOT);
+}
 function loadContent(filename, workspacePath) {
     if (workspacePath) {
         const override = path.join(workspacePath, ".current", filename);
@@ -367,7 +375,7 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     }
     else {
         const assembled = composeConstitution({ chain: !isLite, design: isDesignFeature }, workspacePath);
-        constitution = applyTextTransforms(assembled, { fullDetail });
+        constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
     }
     // Compose the skill from its fragment registry, filtered by the workspace's
     // declared host capabilities. Unsplit skills pass through whole; a whole-file
@@ -390,7 +398,9 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     // full teamwork coordinator — lossless because the fences hold no rule text
     // (no-marker passthrough on un-fenced files). tools/role.ts switchRole() is the
     // mirror call site (E51), passing fullDetail: false.
-    const skill = applyTextTransforms(taggedBody, { fullDetail });
+    // Placeholder filled after the transforms; the state block below is
+    // reported data and is never substituted.
+    const skill = fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail }));
     // Fail-loud footer, one rendering per situation:
     //   state parsed non-null -> JSON state block
     //   parse threw           -> S02 (path + error text; NOT a fresh project)
