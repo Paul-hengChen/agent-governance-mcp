@@ -88,16 +88,16 @@ Served-text rules (both SOP files ship to every adopter): the inserted text carr
 - E466 merged into `main` (it is; this lane branches from it). E472 and E473 are PASS on this lane.
 - No `design/e472-question-relay.md` (mode = no-design; Visual Structural Assertions omitted).
 - Resource Audit: the ticket's only external reference is the conductor's real run it describes and the discussion record's rulings Q6, Q10 (in-repo) — no URL, no Figma, no tracker link. `external_refs` omitted (zero external hits).
-- Question Batch: zero clarifications on behaviour. One allowed-path ruling is needed (below).
+- Question Batch: zero clarifications on behaviour. The one allowed-path ruling is recorded below.
 
-### STOP — needs human ruling (allowed paths)
-S3 must change `content/skill-conductor.md`, and `test/e466-prompt.test.mjs` S2 asserts `assert.equal(sop, SOP_EXPECTED)` — the whole file byte-equal to `test/fixtures/e466/skill-conductor.expected.md`. Any S3 text in the conductor SOP turns that test red; no phrasing avoids it (the composed `conductor` prompt is constitution + this SOP + state, and `prompts/**`, `content/const-*.md` and the partials are forbidden). The fixture is in neither E474's allowed paths nor the e472 Lanes row's 擁有 cell; `test/e466-prompt.test.mjs` is in the 擁有 cell but not in E474's allowed paths.
+### Human ruling (allowed paths, 2026-11-30)
+S3 changes `content/skill-conductor.md`, and `test/e466-prompt.test.mjs` S2 byte-compares that file with `test/fixtures/e466/skill-conductor.expected.md`. Ruling 2026-11-30 (fan-out manifest `specs/fanout-conductor-s9.md` Decisions, PR #233): `test/fixtures/e466/**` joins E474's allowed paths and the e472 擁有 cell; qa-engineer may update fixtures under `test/fixtures/e466/` only to follow the new SOP or output; the assertions in `test/e466-*.test.mjs` stay unchanged.
 
-**Recommendation (needs human ruling)**: add `test/fixtures/e466/skill-conductor.expected.md` to E474's allowed paths and to the e472 擁有 cell, permitted only to be re-pinned to `content/skill-conductor.md` with `sop.watch.question` applied (by qa-engineer in T-E474-01, the same shape as the `test/e428-tracker-mirror.test.mjs` ruling of 2026-11-30); `test/e466-prompt.test.mjs` itself unchanged.
+Fixtures under `test/fixtures/e466/` that this cut moves: only `skill-conductor.expected.md` (re-pinned to `content/skill-conductor.md` with `sop.watch.question` applied). Checked and not moved: `harness.mjs` (its `OUT` table pins the existing `check` lines, which S2 keeps; S2 adds a line only when a question exists, and the usage line is unchanged), `integrator-relaunch.expected.md` (the integrator Stage 3 Render line, which S1 does not touch), `wave-done-report.md`, `discussion-record.md` (inputs, no conductor or SOP output).
 
 ### Test pins, goldens and budget caps this cut moves
 - **`test/e428-tracker-mirror.test.mjs`**: `BASE[IN_FILE].sha` hashes `content/skill-integrator.md` with C-IN1 removed — goes red on the insert. Re-pinned by qa-engineer in T-E474-01 (human ruling 2026-11-30, base hash only), with a comment line `Re-pinned by E474 (specs/e472-question-relay.md): the base now includes that ticket's Output line; was 9cb24fd611878c4f65b4c9ab95e4352c12e46409b53b3d83498b437efe07982c.`, the new value computed from this spec's Copy applied to the current file.
-- **`test/fixtures/e466/skill-conductor.expected.md`**: re-pinned only if the ruling above grants it (see STOP).
+- **`test/fixtures/e466/skill-conductor.expected.md`**: re-pinned by qa-engineer in T-E474-01 to `content/skill-conductor.md` with `sop.watch.question` applied (human ruling 2026-11-30, above); `test/e466-prompt.test.mjs` itself unchanged.
 - **Line counts**: `test/e466-integrator-sop.test.mjs`, `test/e472-integrator-merge.test.mjs` pin `SOP_LINES = 269` — held (in-place append on one line). The conductor SOP keeps 41 lines.
 - **Pins that must stay green and are not edited**: `test/e443b-served-text.test.mjs` A2-19 (Render line unchanged), `test/e466-integrator-sop.test.mjs` S8 (Render line, 269 lines, no `scripts/conductor.mjs`, no conductor heading), `test/e285-integrator-session-handoff.test.mjs` AC-E285-5 (Output: `differences` bullet above the watermark bullet; file still ends with the watermark bullet), `test/e466-wave-done.test.mjs` S6 (`check` alive output `[OUT.ok(1, id)]` with no question), `test/e466-prompt.test.mjs` S7 (Usage limits section unchanged), `test/e469-install-path.test.mjs` (composed conductor names this install's scripts), `test/e410*` (no alias word), every other test reading either SOP.
 - **Compose goldens** (`test/fixtures/compose-golden/**`): none contains the integrator or conductor SOP — no regeneration.
@@ -105,16 +105,16 @@ S3 must change `content/skill-conductor.md`, and `test/e466-prompt.test.mjs` S2 
 - **New**: `test/e474-*.test.mjs` (qa-engineer names it); `test/fixtures/e474/**` only if qa-engineer needs a frozen fixture.
 
 ### PM probe
-Lane HEAD `269f4b03`, before any change: `node scripts/test-lock.mjs -- npm test` → exit 0; `# tests 5063`, `# pass 5060`, `# fail 0`, `# skipped 3`. Red test files: none. Expected red after the build: `test/e428-tracker-mirror.test.mjs` AC6/AC12 between the qa re-pin and the integrator SOP insert (a reader-table file, cleared by T-E474-02); `test/e466-prompt.test.mjs` S2 between the conductor SOP insert and the fixture re-pin (newly found reader, not in the reader table; cleared only by the ruling); plus the new `test/e474-*` tests until their task lands; nothing else.
+Lane HEAD `269f4b03`, before any change: `node scripts/test-lock.mjs -- npm test` → exit 0; `# tests 5063`, `# pass 5060`, `# fail 0`, `# skipped 3`. Red test files: none. Expected red after the build: `test/e428-tracker-mirror.test.mjs` AC6/AC12 between the qa re-pin and the integrator SOP insert (a reader-table file, cleared by T-E474-02); `test/e466-prompt.test.mjs` S2 between the conductor SOP insert and the fixture re-pin (cleared by the T-E474-01 fixture re-pin); plus the new `test/e474-*` tests until their task lands; nothing else.
 
 ## Allowed files
-`content/skill-integrator.md`, `content/skill-conductor.md`, `tools/conductor.ts`, `dist/tools/conductor.*` (rebuilt by `npm run build`), `test/e474-*.test.mjs` (new), `test/fixtures/e474/**` (new, optional), `test/e428-tracker-mirror.test.mjs` (only `BASE[IN_FILE].sha` and its re-pin comment), and — only after the ruling above — `test/fixtures/e466/skill-conductor.expected.md`. `scripts/conductor.mjs` needs no change (its usage line is unchanged). Bookkeeping: `specs/e472-*.md`, `.current/e472/**`, `qa_reports/`, `review_reports/`, and `docs/tickets/E474.md` implicit lane bookkeeping (`status:`, `Verification:`, `## Open question`, `## Added during build`, `## Decisions made during the work`).
+`content/skill-integrator.md`, `content/skill-conductor.md`, `tools/conductor.ts`, `dist/tools/conductor.*` (rebuilt by `npm run build`), `test/e474-*.test.mjs` (new), `test/fixtures/e474/**` (new, optional), `test/e428-tracker-mirror.test.mjs` (only `BASE[IN_FILE].sha` and its re-pin comment), `test/fixtures/e466/skill-conductor.expected.md` (re-pin only, per the ruling above). `scripts/conductor.mjs` needs no change (its usage line is unchanged). Bookkeeping: `specs/e472-*.md`, `.current/e472/**`, `qa_reports/`, `review_reports/`, and `docs/tickets/E474.md` implicit lane bookkeeping (`status:`, `Verification:`, `## Open question`, `## Added during build`, `## Decisions made during the work`).
 
 ## Gate Summary
 
-Visual State-Count Split, Geometric-Density Split — not triggered (no design). Parallel-Lane Cut — not applicable (one ticket of a batch lane). Scope Decision — single-feature. Resource Audit — zero external refs. Question Batch — zero behaviour questions. Ambiguity — none. Cut-Approval — not manifest tier: one needs-human-ruling item (allowed path `test/fixtures/e466/skill-conductor.expected.md`, see STOP); the coordinator stops the ticket per the batch-lane rule.
+Visual State-Count Split, Geometric-Density Split — not triggered (no design). Parallel-Lane Cut — not applicable (one ticket of a batch lane). Scope Decision — single-feature. Resource Audit — zero external refs. Question Batch — zero behaviour questions. Ambiguity — none. Cut-Approval — the allowed-path ruling is recorded (2026-11-30); no open needs-human-ruling item.
 
-manifest-tier: not eligible — needs human ruling: test/fixtures/e466/skill-conductor.expected.md is outside E474's allowed paths and the lane's 擁有 cell, and S3 cannot keep test/e466-prompt.test.mjs S2 green without it
+manifest-tier: no option choice, no needs-human-ruling item
 
 ## Cut
 
@@ -124,7 +124,7 @@ manifest-tier: not eligible — needs human ruling: test/fixtures/e466/skill-con
 
 ## Tasks
 
-- `T-E474-01` qa-engineer — S1–S3 tests in `test/e474-*.test.mjs` (+ `test/fixtures/e474/**` if needed) + `qa_reports/expected-red_e472-question-relay.txt`; re-pin `test/e428-tracker-mirror.test.mjs` `BASE[IN_FILE].sha` only; re-pin `test/fixtures/e466/skill-conductor.expected.md` only after the ruling.
+- `T-E474-01` qa-engineer — S1–S3 tests in `test/e474-*.test.mjs` (+ `test/fixtures/e474/**` if needed) + `qa_reports/expected-red_e472-question-relay.txt`; re-pin `test/e428-tracker-mirror.test.mjs` `BASE[IN_FILE].sha` only; re-pin `test/fixtures/e466/skill-conductor.expected.md` to the conductor SOP with `sop.watch.question` applied.
 - `T-E474-02` sr-engineer — S1: append `sop.output.question` to the integrator SOP's Output line in place.
 - `T-E474-03` sr-engineer — S2: `CONDUCTOR_OUT.waiting` and the question lines on `conductorCheck`'s alive branch; `npm run build` (`dist/tools/conductor.*`).
 - `T-E474-04` sr-engineer — S3: append `sop.watch.question` to the conductor SOP's Loop step 2 in place; full suite; nothing outside the allowed files.
