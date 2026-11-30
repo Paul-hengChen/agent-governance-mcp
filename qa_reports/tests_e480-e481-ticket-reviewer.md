@@ -110,4 +110,6 @@ suite is plain `.mjs`. CI runnability: headless, no human interaction (stdio ser
 
 ## Full suite
 
-See the line below, added after the commit run.
+Run after commit `00dbcfc0`, clean tree, no untracked files: `node scripts/test-lock.mjs -- npm test` → exit 1;
+`# tests 5093`, `# pass 5062`, `# fail 28`, `# skipped 3`. The 28 failing test names equal the 28 manifest entries
+exactly (sorted diff empty); no other test went red. `test/e480-*.test.mjs` untouched and green.
