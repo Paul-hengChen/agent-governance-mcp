@@ -50,4 +50,7 @@ Headless; `node --test`, no human interaction.
 
 ## Full suite
 
-suite-result: (recorded below after the commit)
+`node scripts/test-lock.mjs -- npm test` on commit `b181a86f` with a clean tree (no untracked files): exit 1;
+`# tests 5094`, `# pass 5088`, `# fail 3`, `# skipped 3`. The three failures are exactly the manifest entries (e428 AC6,
+e428 AC12, e482 S1); every other test is as before (PM probe on the base: 5093 tests, 2 failing = the same e428 AC6 /
+AC12 with the Copy applied; +1 test = the new S1).
