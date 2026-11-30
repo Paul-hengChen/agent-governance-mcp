@@ -3,7 +3,7 @@ import { type Clock, type GitRunner, type MailboxMessage, type WindowDriver } fr
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
-export declare const INTEGRATOR_SLASH_LINE = "/mcp__agent-governance-mcp__integrator";
+export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
@@ -25,6 +25,7 @@ export interface ConductorState {
 export declare const CONDUCTOR_OUT: {
     opened: (n: number, id: string) => string;
     closed: (id: string) => string;
+    notClosed: (id: string) => string;
     woken: (id: string) => string;
     unmet: (n: number, fact: string) => string;
     allDone: (manifest: string) => string;
@@ -39,8 +40,7 @@ export declare const CONDUCTOR_OUT: {
     refusedOpen: (id: string) => string;
     refusedNoWindow: string;
     refusedWindowGone: (id: string) => string;
-    refusedNotReady: (id: string, s: number) => string;
-    refusedUnknown: (id: string, n: number) => string;
+    refusedStart: (id: string, why: string) => string;
     refusedStep: (step: string) => string;
     refusedNotRepo: (dir: string) => string;
 };

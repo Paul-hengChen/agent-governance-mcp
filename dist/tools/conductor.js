@@ -9,12 +9,12 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveWaveDoneAt } from "./config.js";
 import { parseManifest } from "./fanout-manifest.js";
-import { EXIT_LINE, OUT as LAUNCH_OUT, READY_MARKER, READY_POLL_MS, READY_SETTLE_MS, READY_TIMEOUT_MS, RESEND_BOUND, RESEND_GAP_MS, UNKNOWN_CHECK_MS, WAKE_LINE, createHostDeps, createItermDriver, launchCommand, newSignals, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, } from "./lane-launch.js";
+import { OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, launchCommand, oldSlashLine, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
 // --- §A constants, output lines, state shape -----------------------------------
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
-export const INTEGRATOR_SLASH_LINE = "/mcp__agent-governance-mcp__integrator";
+export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
@@ -24,6 +24,7 @@ const orDash = (v) => v ?? DASH;
 export const CONDUCTOR_OUT = {
     opened: (n, id) => `opened integrator — wave ${n}, window ${id}`,
     closed: (id) => `closed integrator — window ${id}`,
+    notClosed: (id) => `not closed integrator — window ${id}`,
     woken: (id) => `woken integrator — window ${id}`,
     unmet: (n, fact) => `wave ${n} not done — ${fact}; integrator kept open`,
     allDone: (manifest) => `all waves done — ${manifest}`,
@@ -38,8 +39,7 @@ export const CONDUCTOR_OUT = {
     refusedOpen: (id) => `an integrator is already open — window ${id}; close it first`,
     refusedNoWindow: "no integrator window is recorded",
     refusedWindowGone: (id) => `integrator window ${id} does not exist`,
-    refusedNotReady: (id, s) => `integrator window ${id} not ready after ${s} s`,
-    refusedUnknown: (id, n) => `integrator window ${id}: Unknown command after ${n} resends`,
+    refusedStart: (id, why) => `integrator window ${id}: ${why}`,
     refusedStep: (step) => `wave-done needs step integrator-open or wave-closed, not ${step}`,
     refusedNotRepo: (dir) => `${dir} is not inside a git repository`,
 };
@@ -180,30 +180,6 @@ function save(paths, deps, state) {
     return full;
 }
 const isOpenStep = (step) => step === "opening" || step === "integrator-open";
-/** Ready wait, settle, integrator slash line (resent on a new `Unknown command`), as the launcher's startSession. */
-async function startIntegrator(deps, id, line) {
-    const { driver, clock } = deps;
-    const deadline = clock.now() + READY_TIMEOUT_MS;
-    const read = () => driver.contents(id).catch(() => "");
-    while (!(await read()).includes(READY_MARKER)) {
-        if (clock.now() >= deadline)
-            return CONDUCTOR_OUT.refusedNotReady(id, READY_TIMEOUT_MS / 1000);
-        await clock.sleep(READY_POLL_MS);
-    }
-    await clock.sleep(READY_SETTLE_MS);
-    let baseline = await sendText(driver, clock, id, INTEGRATOR_SLASH_LINE);
-    for (let resends = 0;; resends++) {
-        await clock.sleep(UNKNOWN_CHECK_MS);
-        if (!newSignals(await read(), baseline).unknown)
-            break;
-        if (resends === RESEND_BOUND)
-            return CONDUCTOR_OUT.refusedUnknown(id, RESEND_BOUND);
-        await clock.sleep(RESEND_GAP_MS - UNKNOWN_CHECK_MS);
-        baseline = await sendText(driver, clock, id, INTEGRATOR_SLASH_LINE);
-    }
-    await sendText(driver, clock, id, line);
-    return undefined;
-}
 export async function conductorOpen(ctx, deps, target) {
     const l = load(ctx, deps);
     if (!l.ok)
@@ -223,9 +199,9 @@ export async function conductorOpen(ctx, deps, target) {
     const base = { record, manifest, wave, windowId: id, reportFloor };
     save(paths, deps, { ...base, step: "opening" });
     const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
-    const refusal = await startIntegrator(deps, id, line);
-    if (refusal !== undefined) {
-        deps.err(CONDUCTOR_OUT.refused(refusal));
+    const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
+    if (!started.ok) {
+        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStart(id, started.why)));
         return 1;
     }
     save(paths, deps, { ...base, step: "integrator-open" });
@@ -252,7 +228,10 @@ export async function conductorClose(ctx, deps) {
     const w = await liveWindow(ctx, deps);
     if (w === undefined)
         return 1;
-    await sendText(deps.driver, deps.clock, w.id, EXIT_LINE);
+    if ((await closeWindow(deps.driver, deps.clock, w.id)) !== "closed") {
+        deps.err(CONDUCTOR_OUT.notClosed(w.id));
+        return 1;
+    }
     const { version: _v, updatedAt: _u, ...rest } = w.state;
     save(w.paths, deps, rest);
     deps.out(CONDUCTOR_OUT.closed(w.id));
@@ -332,8 +311,11 @@ export async function conductorWaveDone(ctx, deps) {
             facts.push(CONDUCTOR_OUT.factHandoff(manifest, code));
         if (facts.length > 0)
             return unmet(facts);
-        if (state.windowId !== null && (await deps.driver.exists(state.windowId))) {
-            await sendText(deps.driver, deps.clock, state.windowId, EXIT_LINE);
+        if (state.windowId !== null) {
+            if ((await closeWindow(deps.driver, deps.clock, state.windowId)) !== "closed") {
+                deps.err(CONDUCTOR_OUT.notClosed(state.windowId));
+                return 1;
+            }
             deps.out(CONDUCTOR_OUT.closed(state.windowId));
         }
         const { version: _v, updatedAt: _u, ...rest } = state;
