@@ -140,7 +140,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q2 | 在 conductor 底下，launcher 被拒時，integrator 是否改成停下來回報原因和修法，不推薦、也不自行改走手動？只有人類明說才走手動，並在 Decisions 記一列人類。不在 conductor 底下時，規則不變。 | 是（e480 lane 合併後再動 `content/skill-integrator.md`） | 本紀錄 |
 | Q3 | 沒有 `gh` 的 repo，或 PR 的 checks 一直沒開始（#235）時，wave-done 是否改回報「PR 狀態無法查證」交給人類確認？每張票一個 PR 時，報告格式怎麼寫多個 PR？ | 是，只做「交給人類確認」的最小修法；確認的方式另外問；#235 併進同一張票。沒有 `gh` 的部分是否併進 Q4，在 Q4 的細節題裡問 | 本紀錄 |
 | Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2），細節題等 E481（R3）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
-| Q4d | Q4 的票怎麼切、範圍邊界（integrator SOP Stage 6 在 `azure-devops`、`none` 下的流程是否排除；`fanout.mjs check`、`handoff` 的預設目標改讀 manifest 的 `target:`） | 2026-12-01 提問 | 本紀錄 |
+| Q4d | Q4 的票怎麼切、範圍邊界 | 已裁定（R13） | 本紀錄 |
+| Q4k | integrator 怎麼知道平台 | 已裁定（R14） | 本紀錄 |
 | Q4e | `prHost: none` 時 conductor 怎麼做 | R7，之後由 R8 延後 | 本紀錄 |
 | Q4e' | 延後期間 conductor 遇到 `prHost: none` 怎麼做 | 已裁定（R9） | 本紀錄 |
 | Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 已裁定（R10） | 本紀錄 |
@@ -164,6 +165,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R10 | 2026-12-01 | Q4c' Azure DevOps 的 PR 狀態 | `prHost: azure-devops` 時，conductor 用 `az repos pr show --id <n> --detect true --query status` 自動查（`completed` → MERGED、`active` → OPEN、`abandoned` → CLOSED），完全不呼叫 `gh`；`az` 沒裝、沒登入或查詢失敗時，才走 R6 的人類確認（`--pr-confirmed`）。平台由 `prHost` 決定，不是 `gh` 失敗後改試 `az`；`github` 查不到時交給人類，不改試 `az`。驗收要在採用者 repo 實跑（`needs device or person: yes`） | R6（只限 `azure-devops` 的 PR 狀態查法） |
 | R11 | 2026-12-01 | Q4j 沒有 `prHost` key 時怎麼判斷平台 | conductor 和 integrator 在執行當下讀 `git remote get-url origin`，用和 `agc init` 相同的規則判斷：`github.com` → `github`；`dev.azure.com`、`ssh.dev.azure.com`、`*.visualstudio.com` → `azure-devops`；沒有 remote → `none`（照 R9 拒絕）；其他 host → 交給人類確認。每次印一行提示（`prHost not set — detected <值> from origin (<host>); run agc init --pr-host=<值> to record it`），不停下來。有 key 時一律以 key 為準 | R6 裡「沒有這個 key 時當成 `github`」這一部分 |
 | R12 | 2026-12-01 | Q4i integrator 在 Azure DevOps 上的 Stage 6 | 平台為 `azure-devops`（有 key，或照 R11 從 remote 判斷）時：step 3 用 `az repos pr create --source-branch integ/<feature> --target-branch <目標分支> --auto-complete true …`，不加 `--squash`；step 4 輪詢 `az repos pr show --id <n> --query status` 到 `completed`，`abandoned` 就停下回報；§6 授權清單加這兩條 `az` 指令；`az` 不能用時停下請人類處理。驗收要在採用者 repo 實跑（`needs device or person: yes`）。每張票一個 PR、squash 的取捨留在 Q3 | |
+| R13 | 2026-12-01 | Q4d Q4 怎麼切票 | 切成 6 張（票號暫定）：E487 manifest `target:`（解析器、launcher 後續波次、`check`／`handoff` 預設目標）；E488 conductor 目標分支與讀取位置（依賴 E487）；E489 平台判斷（`prHost`、共用判斷函式、`agc init --pr-host`、R14 的指令）；E490 conductor 依平台判斷 wave-done、`--pr-confirmed`、`none` 拒絕（依賴 E488、E489）；E491 integrator SOP 目標分支（依賴 E487）；E492 integrator 的 Azure DevOps 流程和憲法 §6 `az` 授權（依賴 E489、E491，`needs device or person: yes`）。E485 改成依賴 E488。lane 初步：conductor lane E487 → E488 → E485 → E490；E489 平行；integrator SOP lane E491 → E492，和 E486、Q2、Q5 的先後在 Q2 決定 | |
+| R14 | 2026-12-01 | Q4k integrator 怎麼知道平台 | 新增唯讀指令 `agc pr-host`，印出判斷結果和來源（例如 `azure-devops (detected from origin dev.azure.com; prHost not set)`），和 conductor 用同一個判斷函式；integrator SOP Stage 6 先跑它再決定用 `gh` 或 `az`；放在 E489 | |
 
 ## 延後的風險（已成真）
 
