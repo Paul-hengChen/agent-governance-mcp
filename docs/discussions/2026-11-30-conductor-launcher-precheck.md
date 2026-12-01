@@ -2,7 +2,7 @@
 
 - 來源：一個採用 agc 的 repo（以下稱「採用者 repo」）2026-11-30 第一次用 conductor 跑一個波次（兩條 lane）的實際紀錄，以及之後在 spec-workshop 的檢討。
 - 採用者 repo 的特徵：remote 是 Azure DevOps（`gh` 不能用）；主幹是 `dev`，remote 上沒有 `main`；`.current/.config.json` 設 `artifacts: local`、`knowledge: local`；每張票各開一個 PR，用 squash merge。
-- 狀態：**not ready to cut**。Q4 要開 bug 票（R2），但細節題等 E481（ticket-reviewer）實作完成後再問（R3）；其餘延後（R1）。本紀錄目前沒有票、沒有波次表、沒有核准表。
+- 狀態：**not ready to cut**。2026-12-01 恢復處理：E480、E481、E482 已隨 PR #246 合進 `main`（未發版），R3 的前提已滿足，Q4 細節題開始提問。本紀錄目前沒有票、沒有波次表、沒有核准表。
 
 ## 事件經過
 
@@ -16,7 +16,51 @@
 | lane 執行中 | 下拉選單標題那張票在 PM cut 停票。採用者 repo 有一支既有測試，用 `readFileSync` 從磁碟讀樣式表的原始文字，鎖住票要改的字級和 padding。這支測試不在票的 allowed paths 裡，lane 只能停下來，請人類把它加進去。 |
 | 18:47 | 第 1 波結束（採用者 repo 用的 agc 已含 PR #234）。integrator 回報 wave-done，`conductor.mjs wave-done` 在 `git fetch origin main` 這一步就拒絕（remote 上沒有 `main`），integrator 視窗沒關，conductor 請人類裁定。conductor 自己查到的事實其實都成立：兩個 PR 都已合併進主幹、`fanout.mjs handoff --check` exit 0、manifest 只有 1 波。 |
 
-## 現況查證（agc `main` @ `cd502576`，第 3 波合併後重查）
+## 現況查證（2026-12-01 重查，agc `main` @ `4f1e7e77`）
+
+下表是 2026-12-01 在 `4f1e7e77` 上重跑的結果。和 `cd502576` 那次相比，`tools/conductor.ts` 的行號沒變；`startRefFor` 移到 `tools/lane-launch.ts:381-384`；E480、E481、E482 已完成；新增 E485、E486 兩張未開工的票。
+
+| 項目 | 查證結果 | 依據 |
+|---|---|---|
+| launcher 缺 tier 就整個拒絕 | 不變 | `tools/lane-launch.ts:266` |
+| launcher 的 host 拒絕條件 | 不變 | `tools/lane-launch.ts:800`（`hostRefusals`），`:634` 呼叫 |
+| conductor 不檢查這些條件 | 不變 | `grep -c cutApprovalAutoTier tools/conductor.ts content/skill-conductor.md` 兩個都是 0 |
+| integrator SOP 允許直接降級 | 不變，句子仍在段尾 | `content/skill-integrator.md:107`「A wave it refuses stays hand-started」 |
+| 寫死 `origin/main` | 不變：`MAIN_REF`、fetch、open 時檢查 manifest、報告的 manifest、config | `tools/conductor.ts:173`、`:177-178`、`:302-312`、`:385-389`、`:193-194`、`:401-405` |
+| wave-done 的 handoff 檢查讀工作目錄 | `handoff --check` 讀的是 primary 工作目錄裡的 manifest，不是 `origin/main` 上的 | `tools/conductor.ts:423`、`:430` |
+| wave-done 依賴 `gh` | 不變：`gh pr view` 失敗時記成 `unknown`，回覆 integrator 叫它修 | `tools/conductor.ts:563`、`:429` |
+| 沒有讓人類確認事實的指令 | `conductor.mjs` 只有 `state`、`open`、`close`、`wake`、`wave-done`、`check` | `scripts/conductor.mjs:4` |
+| 報告只能寫一個 PR | 不變 | `tools/conductor.ts:211`（`FIRST_ITEM_RE`）、`:215`；`content/skill-integrator.md:107` |
+| launcher 第 2 波起點寫死 `main` | 最低波次用 manifest 的 `base:`，之後一律 `main` | `tools/lane-launch.ts:381-384` |
+| launcher 從 primary 工作目錄讀 finish record | 不看 `origin/main` | `tools/lane-launch.ts:320-325`（`hasFinishRecord`） |
+| `docs/config.md` 和程式碼不一致 | 文件說 conductor 從 primary checkout 讀 `waveDoneAt`；程式碼從 `origin/main` 讀 | `docs/config.md:292`；`tools/conductor.ts:193-194` |
+| `agc init` 不互動 | 只認 `--artifacts`、`--adapter`、`--knowledge` 三個旗標 | `bin/agc-init.mjs:396-400` |
+| agc 不判斷平台 | 沒有任何地方讀 remote URL | `grep -rn -e "remote get-url" -e "github\.com" -e "dev\.azure" tools bin scripts`（沒有結果） |
+| launcher 不碰 remote | 不呼叫 `gh`、不 fetch、不讀 `origin/` | `grep -n '"gh"\|origin/\|"fetch"' tools/lane-launch.ts`（沒有結果） |
+| 新增 config key 的先例 | 可省略的 key 不升 config `schema_version` | `docs/config.md:286`；`tools/config.ts:368`、`:375`、`:387` |
+| manifest 解析器忽略不認得的 header 行 | header 只認 title、`base:`、mailbox，其他行不報錯 | `tools/fanout-manifest.ts:633-656` |
+| 從 primary 工作目錄讀 config 的先例 | `knowledge` 這個 key 由 `agc init`、`agc feature *`、`check --cut` 從 primary checkout 的 config 直接讀 | `docs/config.md:231` |
+| agc 沒有主幹名稱設定 | `docs/config.md`、`tools/config.ts` 都沒有 trunk 類的 key；`fanout.mjs check`、`handoff` 用 manifest 的 `目標分支`，沒有時用 `main`；`lane-status` 預設 `main` | `grep -n "trunk\|mainBranch\|defaultBranch\|主幹" docs/config.md tools/config.ts`（沒有結果）；`tools/fanout-manifest.ts:2039`、`:2870-2871`、`:2071`；`tools/fanout-handoff.ts:247`；`tools/lane-status.ts:537` |
+| integrator SOP Stage 6 也寫死 `main` 和 `gh` | `pull --ff-only` 在 `main`、`gh pr create --base main`、`gh pr merge --auto`、等合併用 `gh pr view`；§6 的授權清單也列 `gh` | `content/skill-integrator.md:181`、`:211-213`、`:231` |
+| E472 的等待沒有上限 | 「wait until the pull request's checks have started」沒有時間上限，沒有任何 check 的 repo 等不到 | `content/skill-integrator.md:211` |
+| E476 | `status: done`，隨 PR #234 合併，未發版 | `docs/tickets/E476.md:8` |
+| E480、E481、E482 | 都是 `status: done`，隨 PR #246 合併，未發版 | `docs/tickets/E480.md:8`、`E481.md:8`、`E482.md:8` |
+| #235 | OPEN，沒有票 | `gh issue view 235` |
+| #239 | CLOSED，由 E482 修好 | `gh issue view 239`；`content/skill-integrator.md:89` |
+| E485 和 Q4 重疊 | E485（not started，PR #247）在 wave-done 後新增兩處從 `origin/main` 讀取：manifest 的結案狀態、lane 的 finish record。S4 寫「Only origin/main counts」。allowed paths 含 `test/e476-origin-main-reads.test.mjs`。它的 finish record 讀法和 launcher 不同（launcher 讀工作目錄） | `docs/tickets/E485.md` Context、S4、frontmatter |
+| E486 和 Q2 同檔 | E486（not started，PR #248）只改 `content/skill-integrator.md`（Mid-wave base fix 第一行、Stage 6 step 1），並重新釘住 `test/e428-tracker-mirror.test.mjs` 的整檔 sha256 | `docs/tickets/E486.md` |
+
+### 問題 6 是否已被涵蓋（恢復時先做 2）
+
+沒有。三份 SOP 實作後的文字都只標出「比對整個輸出」的測試：
+
+- spec-workshop：只在「改了函式的回傳或 serve 的輸出」時觸發，標出 equality、deep equality、golden、parity。改樣式表這類檔案不會觸發。（`content/skill-spec-workshop.md:18`）
+- integrator：會找「讀這個檔，或呼叫輸出它的函式」的測試，但只標出 equality、deep equality、golden、parity、frozen hash，也只檢查被標出的測試有沒有在 allowed paths 裡。用 regex 比對部分值的測試不會被標出。（`content/skill-integrator.md:89`）
+- ticket-reviewer：重跑 spec-workshop 的檢查，範圍相同。（`content/skill-ticket-reviewer.md:20`）
+
+採用者 repo 那支測試（讀樣式表原始文字、用 regex 鎖住字級和 padding）在三份 SOP 下都不會被列進 allowed paths。E480、E482 已經實作，所以 Q5 照原建議改成另開一張票，不撤掉。
+
+## 現況查證（agc `main` @ `cd502576`，第 3 波合併後重查；2026-12-01 已被上表取代，保留作歷史）
 
 | 項目 | 查證結果 | 依據 |
 |---|---|---|
@@ -41,6 +85,26 @@
 | E481 的審票者沿用 E480 的定義 | 審票者重跑的是「spec-workshop SOP 定義的測試影響檢查」，E480 沒涵蓋的類型它也不會查；它會不會真的質疑，要等上線後第一次實際切票才知道 | `docs/tickets/E481.md` S4、Context（Q16） |
 | E480 的 lane 不受 E476 影響 | agc repo 的 remote 有 `main`，`specs/fanout-e480.md` 和 `.current/.config.json`（`artifacts: repo`）都已 commit，`fanout-e480` 只有一個波次 | `git ls-remote --heads origin main`；`git ls-files .current/.config.json specs/fanout-e480.md` |
 
+## 測試影響初查（2026-12-01，切票前會依裁定再核一次）
+
+用呼叫者、原始檔讀取和整檔比對三條路找，不只 grep 字串。
+
+| 改動 | 會紅的測試 | 種類 |
+|---|---|---|
+| conductor 拒絕訊息改字（fetch、not on origin/main） | `test/e476-origin-main-reads.test.mjs:37-38` 定義的字串，`:134`、`:144`、`:160`、`:171` deepEqual 整個 stderr 陣列；`:167` 用字面 argv 跑 `git fetch -q origin main` 產生預期值 | 整段比對 |
+| conductor 回覆字串（`factPr`、`replyUnmet`） | 測試 harness 自己複製一份字串（`test/fixtures/e466/harness.mjs:35-49`）；`test/e466-wave-done.test.mjs:57-58`、`:68`、`:133`，`e476:220`、`:227` 用相等比對 | 整段比對 |
+| `prState` 失敗的新路徑 | 目前沒有測試讓 `prState` 回 `ok:false` | 無覆蓋 |
+| `startRefFor` 預設仍為 `main` | `test/e443b-scheduling.test.mjs:138`、`:140`、`:179`、`:201`、`:203`；`test/e465-dependency.test.mjs:65`、`:80`、`:93`、`:117`、`:131`、`:140`、`:175` 斷言字面 `"main"`，預設不變就不會紅 | 部分值 |
+| `loadConfig` 若替新 key 注入預設值 | `test/config-cache.test.mjs:141`、`:147`；`test/config-versioning.test.mjs:84`、`:96` deepEqual `{}` | 整段比對（不注入預設值就不受影響） |
+| `content/skill-conductor.md:10` | `test/e466-prompt.test.mjs:160` 整檔等於 `test/fixtures/e466/skill-conductor.expected.md`；`e476:184` 第 10 行逐字（`:40-43`）、`:185`、`:197-198`；行數 41（`e476:45`、`:183`，`e474:58`、`:201`） | 整檔、逐行 |
+| `docs/config.md` 新增 key 段落 | 插入位置受 `e443b-config-ancestry:122-135`、`e465-config:148-166`、`e292-config-sister-repos:113-124`、`e447-served-text:132-142` 限制；安全位置是 waveDoneAt 段結尾的 `---`（`docs/config.md:288`）之後 | 部分值（位置） |
+| Q5：`content/skill-spec-workshop.md` step 2 | `test/e462-stale-comments-wording.test.mjs:702-712` 逐行比對 `FROZEN_SW_SOP`（step 2 在 `:168`）；`test/e428-tracker-mirror.test.mjs:171`、`:190-194` 整檔 sha256；`test/context-budget.test.mjs:505-521` 上限 2122，沒有餘裕；`test/e480-spec-workshop-sourcing.test.mjs:130` 要求 step 2 以 S2 的三句結尾 | 整檔、逐行、預算 |
+| Q5：`content/skill-integrator.md:89` | `test/e482-integrator-test-impact.test.mjs:104`、`:112` 逐字比對 `STEP1_LINE`（`:35-47`）；`e428:184` 整檔 sha256；行數 269 多處釘住 | 整檔、逐行 |
+| Q5：`content/skill-ticket-reviewer.md` step 3 | `test/e481-ticket-reviewer.test.mjs:416` 整檔等於 `SOP_COPY`（step 3 在 `:94`）；`:425` deepEqual `S4.checks`（`:141`） | 整檔 |
+| 掃描全部 `content/**` 的文字檢查 | `e453-served-text-v5:49`、`:478`，`e385:79`，`render-structure:250`，`e178a:450-469`，`e476:186-187`，`e481:432`：新文字不可含裸票號、只存在本 repo 的路徑、`Task` 字樣或反引號包住的 gate code | 部分值 |
+
+Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/skill-integrator.md` 的整檔 sha256；Q2 也會。三張票不能同一波平行跑。
+
 ## 問題
 
 1. **conductor 不檢查 launcher 前提。** 新的採用者 repo 第一次用 conductor，因為 `agc init` 預設不設 tier，一定會走到 launcher 被拒絕，而且要到派工時才會發現。
@@ -63,7 +127,7 @@
 
 ## Open questions
 
-每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。
+每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。2026-12-01：#239 已關（E482），從 Q5 移除；#235 仍 OPEN、沒有票，留在 Q3。
 
 | # | 題目 | 建議 | 裁決寫在 |
 |---|---|---|---|
@@ -71,7 +135,9 @@
 | Q2 | 在 conductor 底下，launcher 被拒時，integrator 是否改成停下來回報原因和修法，不推薦、也不自行改走手動？只有人類明說才走手動，並在 Decisions 記一列人類。不在 conductor 底下時，規則不變。 | 是（e480 lane 合併後再動 `content/skill-integrator.md`） | 本紀錄 |
 | Q3 | 沒有 `gh` 的 repo，或 PR 的 checks 一直沒開始（#235）時，wave-done 是否改回報「PR 狀態無法查證」交給人類確認？每張票一個 PR 時，報告格式怎麼寫多個 PR？ | 是，只做「交給人類確認」的最小修法；確認的方式另外問；#235 併進同一張票。沒有 `gh` 的部分是否併進 Q4，在 Q4 的細節題裡問 | 本紀錄 |
 | Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2），細節題等 E481（R3）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
-| Q5 | E480 S2 和 E482 S1 是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是（E480、E482 已經實作的話，改成另開一張票）；#239 由 E482 涵蓋，E482 上線後關掉 | `2026-11-30-spec-workshop-ticket-review.md`（接在當時最後一題之後） |
+| Q4d | Q4 的票怎麼切、範圍邊界（integrator SOP Stage 6 在 `azure-devops`、`none` 下的流程是否排除；`fanout.mjs check`、`handoff` 的預設目標改讀 manifest 的 `target:`） | 2026-12-01 提問 | 本紀錄 |
+| Q4e | `prHost: none` 時 conductor 怎麼做 | 2026-12-01 提問 | 本紀錄 |
+| Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 
 ## Rulings
 
@@ -80,6 +146,9 @@
 | R1 | 2026-11-30 | 何時處理問題 1–6 | 延後到 E480、E481 實作結束之後再處理；這次只記錄，不開票 | |
 | R2 | 2026-11-30 | E476 已上線、採用者 repo 第 1 波實際被擋之後，Q4 是否還要等 | Q4 提前處理，不等 E480–E482；其餘照 R1 延後 | R1（只限 Q4） |
 | R3 | 2026-11-30 | Q4 的細節題何時問 | 等 E481（ticket-reviewer）實作完成後再問，切出的票交給審票者審；沒有獨立審票者時，spec-workshop 的細節題容易有缺漏 | R2（只限提問時間；開 bug 票的決定不變） |
+| R4 | 2026-12-01 | Q4a 目標分支從哪裡來 | 每次 fan-out 記一次，不加 repo 層級的 key（人類否決了 repo 層級的 `trunkBranch` 建議：從特定分支切出、再合回該分支的 fan-out，會被 repo 層級的值帶到錯的分支）。(1) manifest 加一行 `target: <branch>`，沒有這行就是 `main`；integrator Stage 1 寫 manifest 時填入。(2) conductor 第 1 波 `open --record <record> --target <branch>`，存進 `agc-conductor.json`；開視窗前先 `git fetch origin <branch>`，失敗就拒絕；之後的 fetch 和讀取都用這個值；wave-done 時 manifest 的 `target:` 和它不同，列為未滿足的事實。(3) launcher 第 2 波以後從 manifest 的 `target:` 開 | |
+| R5 | 2026-12-01 | Q4b 讀取位置、和 E485 的先後 | Q4 票在 `tools/conductor.ts` 加一個共用讀取 helper：manifest 在 `knowledge: local` 時、`.current/**`（config、finish record）在 `artifacts: local` 時，從 primary 工作目錄讀；其他情況從 `origin/<目標分支>` 讀。E485 改成依賴 Q4 票，兩處讀取走這個 helper，S4 改成「repo 模式只認 `origin/<目標分支>`」並加一個 local 模式的情境；兩張票同一條 lane，Q4 先做 | `2026-12-01-conductor-skip-done-waves.md` 的 Q1 裡「都讀 `origin/main`」這一部分 |
+| R6 | 2026-12-01 | Q4c 沒有 `gh` 的部分 | 新增 repo 層級的 config key `prHost`：`github`、`azure-devops`、`none`（不推上任何平台）。`agc init --pr-host=<值>` 寫入；沒帶旗標時讀 `git remote get-url origin`，印出偵測結果和要執行的指令，不寫入（重跑帶旗標的指令就是確認）；偵測：`github.com` → `github`，`dev.azure.com`、`ssh.dev.azure.com`、`*.visualstudio.com` → `azure-devops`，沒有 remote → `none`，其他 host 只印「無法判斷，請用旗標指定」。wave-done：`github` 照舊用 `gh pr view`，查詢失敗才停下交給人類；`azure-devops` 不呼叫 `gh`，直接請人類確認 PR #n；確認後 conductor 跑 `wave-done --pr-confirmed`，只跳過 PR 這一項，`handoff --check` 照查。沒有這個 key 時當成 `github`。`none` 的行為另題（Q4e）。#235 和多個 PR 的報告格式仍在 Q3 | |
 
 ## 延後的風險（已成真）
 
