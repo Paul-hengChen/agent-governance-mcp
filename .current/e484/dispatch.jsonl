@@ -1,1 +1,4 @@
 {"ts":"2026-12-01T05:56:37.888Z","feature":"e484-cross-spawn","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-01T05:57:43.656Z","feature":"e484-cross-spawn","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-01T05:58:07.014Z","feature":"e484-cross-spawn","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-01T05:58:18.877Z","feature":"e484-cross-spawn","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
