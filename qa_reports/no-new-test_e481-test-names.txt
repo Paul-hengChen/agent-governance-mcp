@@ -1,0 +1,3 @@
+# e481-test-names: no new test and no red test. Two existing test names were renamed (double quotes dropped, per specs/e481-test-names.md Copy / Strings); bodies and assertions are unchanged, so neither can go red.
+S2 | test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+S3 | test/e481-ticket-reviewer.test.mjs | S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(ticket-reviewer)

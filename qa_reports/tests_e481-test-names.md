@@ -17,7 +17,7 @@ Test-file placement: I edited the existing file named in the dispatch brief. No 
 None. The spec's Copy / Strings section gives the exact names.
 
 ## Red Reasons
-None. This is a rename only, with no new behaviour, so no test is expected to be red. No expected-red manifest was written: nothing red is expected after the rename, and both renamed tests pass, as they did before.
+None. This is a rename only, with no new behaviour, so no test is expected to be red. No expected-red manifest was written: nothing red is expected after the rename, and both renamed tests pass, as they did before. The no-new-test record is `qa_reports/no-new-test_e481-test-names.txt`.
 
 ## AC-done result (clean tree after 44b553f5)
 ```
