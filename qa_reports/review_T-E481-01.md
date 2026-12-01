@@ -41,3 +41,9 @@ Suite command: `node scripts/test-lock.mjs -- npm test` (exit 0; 5094 tests / 50
 - S5 — test test/e481-ticket-reviewer.test.mjs — S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open — ok — pass
 - S6 — test test/e481-ticket-reviewer.test.mjs — S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line — ok — pass
 - S7 — test test/e481-ticket-reviewer.test.mjs — S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer — ok — pass
+## 2026-12-01T04:55:12.701Z — PASS — by code-reviewer
+
+suite-result: 5091/5094 passed (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- npm test)
+
+e481-test-names APPROVED. Diff ca0cefeb...HEAD: S2/S3 test names lose only the double quotes (test/e481-ticket-reviewer.test.mjs:350,:388), bodies unchanged; docs/tickets/E481.md Verification lines :65,:73 byte-equal to the new names; nothing else outside lane bookkeeping (fanout check 0 out of bounds). AC-done with the CI reporter on the clean tree: suite=0, check-scenario-tests ok — 64 named test(s) in 15 done ticket(s) passed, check=0. No expected-red manifest (no-new-test record present). Evidence files free of absolute local paths. review_report: review_reports/review_T-E481-01.md
+
