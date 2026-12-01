@@ -347,7 +347,7 @@ test("S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt
 // S2 — tw_switch_role serves the reviewer SOP
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S2: tw_switch_role(\"ticket-reviewer\") returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain", async () => {
+test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain", async () => {
   // WHY: the subagent template loads its SOP through tw_switch_role like every other template (ruling Q9); the
   // enum grows by one without dropping or reordering a role, and the reviewer gets no agent_id or transition.
   const res = await switchRoleTool("ticket-reviewer");
@@ -385,7 +385,7 @@ test("S2: tw_switch_role(\"ticket-reviewer\") returns the ticket-reviewer SOP wi
 // S3 — The subagent template
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(\"ticket-reviewer\")", () => {
+test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(ticket-reviewer)", () => {
   // WHY: spec-workshop dispatches the reviewer in a clean context on opus (ruling Q2); the template is how a
   // Claude Code host gets that context, and it must load the SOP the server serves, not a copy.
   const rel = path.join("templates", "claude-code-agents", "ticket-reviewer.md");
