@@ -34,6 +34,8 @@
 | launcher 第 2 波起點寫死 `main` | 最低波次用 manifest 的 `base:`，之後一律 `main` | `tools/lane-launch.ts:381-384` |
 | launcher 從 primary 工作目錄讀 finish record | 不看 `origin/main` | `tools/lane-launch.ts:320-325`（`hasFinishRecord`） |
 | `docs/config.md` 和程式碼不一致 | 文件說 conductor 從 primary checkout 讀 `waveDoneAt`；程式碼從 `origin/main` 讀 | `docs/config.md:292`；`tools/conductor.ts:193-194` |
+| integrator SOP 處處假設有 remote | lane 驗證要 push lane 分支再看 CI；整合分支要 push 再看 CI；Stage 6 開 PR、等合併、pull；Mid-wave base fix 用 `origin/<target>`；CI fallback 只在「`gh` 不能用或 Actions 掛了」時觸發 | `content/skill-integrator.md:131-135`、`:159`、`:165`、`:190`、`:210-213` |
+| 憲法 §6：受保護的預設分支只能經 PR 合併 | 「A protected default branch moves only by pull request merge — no role pushes it.」integrator 的授權清單沒有「在本機把整合分支合進目標分支」 | `content/const-15-core-tail.md:14`；`content/skill-integrator.md:231` |
 | `agc init` 不互動 | 只認 `--artifacts`、`--adapter`、`--knowledge` 三個旗標 | `bin/agc-init.mjs:396-400` |
 | agc 不判斷平台 | 沒有任何地方讀 remote URL | `grep -rn -e "remote get-url" -e "github\.com" -e "dev\.azure" tools bin scripts`（沒有結果） |
 | launcher 不碰 remote | 不呼叫 `gh`、不 fetch、不讀 `origin/` | `grep -n '"gh"\|origin/\|"fetch"' tools/lane-launch.ts`（沒有結果） |
@@ -136,7 +138,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q3 | 沒有 `gh` 的 repo，或 PR 的 checks 一直沒開始（#235）時，wave-done 是否改回報「PR 狀態無法查證」交給人類確認？每張票一個 PR 時，報告格式怎麼寫多個 PR？ | 是，只做「交給人類確認」的最小修法；確認的方式另外問；#235 併進同一張票。沒有 `gh` 的部分是否併進 Q4，在 Q4 的細節題裡問 | 本紀錄 |
 | Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2），細節題等 E481（R3）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
 | Q4d | Q4 的票怎麼切、範圍邊界（integrator SOP Stage 6 在 `azure-devops`、`none` 下的流程是否排除；`fanout.mjs check`、`handoff` 的預設目標改讀 manifest 的 `target:`） | 2026-12-01 提問 | 本紀錄 |
-| Q4e | `prHost: none` 時 conductor 怎麼做 | 2026-12-01 提問 | 本紀錄 |
+| Q4e | `prHost: none` 時 conductor 怎麼做 | 已裁定（R7） | 本紀錄 |
 | Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 
 ## Rulings
@@ -149,6 +151,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R4 | 2026-12-01 | Q4a 目標分支從哪裡來 | 每次 fan-out 記一次，不加 repo 層級的 key（人類否決了 repo 層級的 `trunkBranch` 建議：從特定分支切出、再合回該分支的 fan-out，會被 repo 層級的值帶到錯的分支）。(1) manifest 加一行 `target: <branch>`，沒有這行就是 `main`；integrator Stage 1 寫 manifest 時填入。(2) conductor 第 1 波 `open --record <record> --target <branch>`，存進 `agc-conductor.json`；開視窗前先 `git fetch origin <branch>`，失敗就拒絕；之後的 fetch 和讀取都用這個值；wave-done 時 manifest 的 `target:` 和它不同，列為未滿足的事實。(3) launcher 第 2 波以後從 manifest 的 `target:` 開 | |
 | R5 | 2026-12-01 | Q4b 讀取位置、和 E485 的先後 | Q4 票在 `tools/conductor.ts` 加一個共用讀取 helper：manifest 在 `knowledge: local` 時、`.current/**`（config、finish record）在 `artifacts: local` 時，從 primary 工作目錄讀；其他情況從 `origin/<目標分支>` 讀。E485 改成依賴 Q4 票，兩處讀取走這個 helper，S4 改成「repo 模式只認 `origin/<目標分支>`」並加一個 local 模式的情境；兩張票同一條 lane，Q4 先做 | `2026-12-01-conductor-skip-done-waves.md` 的 Q1 裡「都讀 `origin/main`」這一部分 |
 | R6 | 2026-12-01 | Q4c 沒有 `gh` 的部分 | 新增 repo 層級的 config key `prHost`：`github`、`azure-devops`、`none`（不推上任何平台）。`agc init --pr-host=<值>` 寫入；沒帶旗標時讀 `git remote get-url origin`，印出偵測結果和要執行的指令，不寫入（重跑帶旗標的指令就是確認）；偵測：`github.com` → `github`，`dev.azure.com`、`ssh.dev.azure.com`、`*.visualstudio.com` → `azure-devops`，沒有 remote → `none`，其他 host 只印「無法判斷，請用旗標指定」。wave-done：`github` 照舊用 `gh pr view`，查詢失敗才停下交給人類；`azure-devops` 不呼叫 `gh`，直接請人類確認 PR #n；確認後 conductor 跑 `wave-done --pr-confirmed`，只跳過 PR 這一項，`handoff --check` 照查。沒有這個 key 時當成 `github`。`none` 的行為另題（Q4e）。#235 和多個 PR 的報告格式仍在 Q3 | |
+| R7 | 2026-12-01 | Q4e `prHost: none` 時 conductor 怎麼做 | 完整支援，不在 `open` 時拒絕（人類否決了「先拒絕、等實際案例再做」的建議；理由：初衷是減少人類介入，要讓流程能走完，並透過修 SOP 讓自動化順利）。範圍：conductor 不 fetch、讀本機目標分支、用祖先關係判斷合併、報告不寫 PR 號碼；integrator SOP 加上沒有 remote 時的流程。細節另題（Q4f 起） | |
 
 ## 延後的風險（已成真）
 
