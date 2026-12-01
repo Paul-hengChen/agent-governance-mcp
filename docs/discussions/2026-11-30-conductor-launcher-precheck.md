@@ -143,7 +143,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4e | `prHost: none` 時 conductor 怎麼做 | R7，之後由 R8 延後 | 本紀錄 |
 | Q4e' | 延後期間 conductor 遇到 `prHost: none` 怎麼做 | 已裁定（R9） | 本紀錄 |
 | Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 已裁定（R10） | 本紀錄 |
-| Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 2026-12-01 提問 | 本紀錄 |
+| Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 已裁定（R12） | 本紀錄 |
 | Q4j | 沒有 `prHost` key 時，是否在執行當下看 remote URL 判斷平台 | 已裁定（R11） | 本紀錄 |
 | Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 
@@ -162,6 +162,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R9 | 2026-12-01 | Q4e' 延後期間 conductor 遇到 `prHost: none` | (a)：`open` 時拒絕，並把人類引導到不經 conductor 的流程：開新 session 載入 integrator prompt、輸入 `fan-out <討論紀錄>`，integrator 用 lane launcher 自動開 lane、跑完每個波次（launcher 不碰 remote），只有波次結束的整合和合併由人類處理。之後討論沒有 remote 的情況時再拿掉這個拒絕。不採 (b)「conductor 開好 integrator 就把 state 標成 `done` 退場」 | |
 | R10 | 2026-12-01 | Q4c' Azure DevOps 的 PR 狀態 | `prHost: azure-devops` 時，conductor 用 `az repos pr show --id <n> --detect true --query status` 自動查（`completed` → MERGED、`active` → OPEN、`abandoned` → CLOSED），完全不呼叫 `gh`；`az` 沒裝、沒登入或查詢失敗時，才走 R6 的人類確認（`--pr-confirmed`）。平台由 `prHost` 決定，不是 `gh` 失敗後改試 `az`；`github` 查不到時交給人類，不改試 `az`。驗收要在採用者 repo 實跑（`needs device or person: yes`） | R6（只限 `azure-devops` 的 PR 狀態查法） |
 | R11 | 2026-12-01 | Q4j 沒有 `prHost` key 時怎麼判斷平台 | conductor 和 integrator 在執行當下讀 `git remote get-url origin`，用和 `agc init` 相同的規則判斷：`github.com` → `github`；`dev.azure.com`、`ssh.dev.azure.com`、`*.visualstudio.com` → `azure-devops`；沒有 remote → `none`（照 R9 拒絕）；其他 host → 交給人類確認。每次印一行提示（`prHost not set — detected <值> from origin (<host>); run agc init --pr-host=<值> to record it`），不停下來。有 key 時一律以 key 為準 | R6 裡「沒有這個 key 時當成 `github`」這一部分 |
+| R12 | 2026-12-01 | Q4i integrator 在 Azure DevOps 上的 Stage 6 | 平台為 `azure-devops`（有 key，或照 R11 從 remote 判斷）時：step 3 用 `az repos pr create --source-branch integ/<feature> --target-branch <目標分支> --auto-complete true …`，不加 `--squash`；step 4 輪詢 `az repos pr show --id <n> --query status` 到 `completed`，`abandoned` 就停下回報；§6 授權清單加這兩條 `az` 指令；`az` 不能用時停下請人類處理。驗收要在採用者 repo 實跑（`needs device or person: yes`）。每張票一個 PR、squash 的取捨留在 Q3 | |
 
 ## 延後的風險（已成真）
 
