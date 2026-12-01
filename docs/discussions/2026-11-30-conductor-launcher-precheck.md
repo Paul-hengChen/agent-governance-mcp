@@ -142,7 +142,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4d | Q4 的票怎麼切、範圍邊界（integrator SOP Stage 6 在 `azure-devops`、`none` 下的流程是否排除；`fanout.mjs check`、`handoff` 的預設目標改讀 manifest 的 `target:`） | 2026-12-01 提問 | 本紀錄 |
 | Q4e | `prHost: none` 時 conductor 怎麼做 | R7，之後由 R8 延後 | 本紀錄 |
 | Q4e' | 延後期間 conductor 遇到 `prHost: none` 怎麼做 | 已裁定（R9） | 本紀錄 |
-| Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 2026-12-01 提問 | 本紀錄 |
+| Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 已裁定（R10） | 本紀錄 |
 | Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 2026-12-01 提問 | 本紀錄 |
 | Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 
@@ -159,6 +159,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R7 | 2026-12-01 | Q4e `prHost: none` 時 conductor 怎麼做 | 完整支援，不在 `open` 時拒絕（人類否決了「先拒絕、等實際案例再做」的建議；理由：初衷是減少人類介入，要讓流程能走完，並透過修 SOP 讓自動化順利）。範圍：conductor 不 fetch、讀本機目標分支、用祖先關係判斷合併、報告不寫 PR 號碼；integrator SOP 加上沒有 remote 時的流程。細節另題（Q4f 起） | |
 | R8 | 2026-12-01 | 討論範圍 | 先限縮在「有 remote URL」的 repo，確保這條流程正常；沒有 remote（`prHost: none`）的完整支援延後到另一次討論。Q4f、Q4g、Q4h（沒有 remote 時的合併、驗證、wave-done）一併延後；延後期間 conductor 遇到 `none` 怎麼做，另題（Q4e'） | R7（完整支援的時程；R7 的方向保留給之後的討論） |
 | R9 | 2026-12-01 | Q4e' 延後期間 conductor 遇到 `prHost: none` | (a)：`open` 時拒絕，並把人類引導到不經 conductor 的流程：開新 session 載入 integrator prompt、輸入 `fan-out <討論紀錄>`，integrator 用 lane launcher 自動開 lane、跑完每個波次（launcher 不碰 remote），只有波次結束的整合和合併由人類處理。之後討論沒有 remote 的情況時再拿掉這個拒絕。不採 (b)「conductor 開好 integrator 就把 state 標成 `done` 退場」 | |
+| R10 | 2026-12-01 | Q4c' Azure DevOps 的 PR 狀態 | `prHost: azure-devops` 時，conductor 用 `az repos pr show --id <n> --detect true --query status` 自動查（`completed` → MERGED、`active` → OPEN、`abandoned` → CLOSED），完全不呼叫 `gh`；`az` 沒裝、沒登入或查詢失敗時，才走 R6 的人類確認（`--pr-confirmed`）。平台由 `prHost` 決定，不是 `gh` 失敗後改試 `az`；`github` 查不到時交給人類，不改試 `az`。驗收要在採用者 repo 實跑（`needs device or person: yes`） | R6（只限 `azure-devops` 的 PR 狀態查法） |
 
 ## 延後的風險（已成真）
 
