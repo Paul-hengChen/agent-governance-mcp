@@ -189,6 +189,35 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 
 檢查（2026-12-01，`adb56fe2` 之上）：`node scripts/check-tickets.mjs` 12 個票檔 0 problem；以上述分組寫的試算 manifest（scratch，不 commit）`fanout.mjs validate` exit 0、`fanout.mjs waves` exit 0（13 張票、9 條相依都保留、每條 lane 的擁有檔都在票的 allowed paths 內）。
 
+## 審票
+
+### 第 1 輪（2026-12-01，ticket-reviewer subagent，票檔 commit `e069a0aa`）
+
+9 個阻擋、9 個建議。審票者在 scratch 複本上試改了 E489、E491、E492、E494–E497 並跑完整測試；conductor 的票（E485、E487、E488、E490、E493）只讀過。
+
+| # | 票 | 質疑 | 處理 |
+|---|---|---|---|
+| B1 | E489 | `CLAUDE.md` 多一列 Layout 後，e432 AC14、e481 S7、e443b A2-25 的 250 行釘死會紅，這三個檔不在 allowed paths；e443b 還要求 lane-launch 那列緊接 `tools/config.ts` | 事實錯誤，已修：三個檔加進 allowed paths；新列放在 `tools/conductor.ts` 那列之後；寫明 250 → 251 |
+| B2 | E490 | harness 的 origin 是本機 bare repo，依主機表判成 `unknown`，e476、e466-rotation 的 wave-done 會全變成「無法查證」；也沒寫 `resolvePrHost` 讀哪份 config | 已修：conductor 的 deps 加 `prHost` seam，共用 harness 固定回 `github`；config 依 E488 的位置規則（R5）讀 |
+| B3 | E488、E485 | `readConductorFile` 只回檔案文字，finish record 是目錄，要列出 bucket | 已修：E488 另加 `listConductorDir`（primary 用目錄列表，`origin/<target>` 用 `git ls-tree --name-only`），加 S12；E485 改成兩個 helper 都用 |
+| B4 | E491 | `:182` 從 `main` 切整合分支、`:156` `--base main`、`:155`、`:168`、`:262` 的 `main..<branch>` 沒列進去；`:168` 被 e178a:360 釘住 | 事實遺漏，已修（R4、R22 已涵蓋「合進目標分支」）：清單補上這些行和 `:30`、`:64`、`:204`、`:212`；e178a 加進 allowed paths；`## Stage 6` 標題和 `6. Bookkeeping, main, teardown` 被 e425、e297、e178a 當成定位用的名字，保留不改；加 S3 |
+| B5 | E492 | `waveDoneAt: pr-open` 時 `sop.ado` 仍設 auto-complete | 挑戰裁定（R12 沒談 `pr-open`）→ Q9 |
+| B6 | E492 | Azure DevOps 上「同樣等 checks 開始」沒有觸發點也沒有指令 | 挑戰裁定（R16 的 Azure 部分）→ Q10 |
+| B7 | E497 | `sop.sw` 插在 `Keep this survey short` 之後，和 R20「插在三句之前」不符，S1 自相矛盾 | 事實錯誤，已修：改插在 `Keep this survey short` 之前，拿掉 "also" |
+| B8 | E487 | S5 說沒有 `target:` 時 generate 讀 `目標分支`，實際上 generate 只用 `main`（e386 AC-E386-6） | 事實錯誤，已修：S5 分開寫 `--check` 和 generate |
+| B9 | E493 | R15 要印「原因和修法」，`out.refused-launcher` 只印原因 | 已修：五項原因裡三項的 launcher 原文已有修法；tier 和 iTerm2 兩項由 conductor 補 `; fix: …`，S1、S2 驗修法 |
+| A1 | E488 | `ls-remote` 成功但沒有 HEAD 行 | 已修：印 `origin names no HEAD` |
+| A2 | E488 | 沒有 state 時 `open --manifest --wave n` 的目標分支 | 已補：讀 manifest 的 `target:`（沒有就是 `main`），印 `target <分支> (manifest)`；有 state 時用 state 的；加 S11 |
+| A3 | — | `docs/config.md:281`「later wave 從 `main`」在 E487 後過時，沒有票負責 | 已補進 E490（第 2 波，已改 `docs/config.md`），`docs.later-wave` |
+| A4 | E489 | 本機路徑或 `file://` 的 origin、`init.*` 印到哪、已有 key 時不帶旗標印什麼 | 已補：判成 `unknown`（origin host 印 `local path`）；stdout；已有 key 時不印 `init.*`、不改 key |
+| A5 | E490 | 無法查證又有其他事實未滿足時要不要回覆；`open` 裡三項檢查的順序 | 已補：只回覆其他未滿足的事實；順序為沒有 remote → launcher 前置檢查 → 目標分支 fetch |
+| A6 | E491 | `const.pull` 寫 "a fan-out's"，R23 寫 "the fan-out's"；`:30`、`:64`、`:204` 仍寫 `main` | 已修（見 B4） |
+| A7 | E492 | Azure DevOps 上 BEHIND 的處理（`:212`）和 `pr-open` 的等待（`:107`）仍只用 `gh` | 牽涉 R12 範圍 → Q11 |
+| A8 | E485 | Context 第一句仍寫 `origin/main` | 已修 |
+| A9 | E492 | 「先跑 `agc pr-host`」放在 `gh pr create` 那句之後 | 等 Q9–Q11 裁定後和 `sop.ado` 一起改 |
+
+補完後 `node scripts/check-tickets.mjs` 13 個檔、80 個情境、0 problem。
+
 ## Open questions
 
 每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。2026-12-01：#239 已關（E482），從 Q5 移除；#235 仍 OPEN、沒有票，留在 Q3。
@@ -207,6 +236,9 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 已裁定（R12） | 本紀錄 |
 | Q4j | 沒有 `prHost` key 時，是否在執行當下看 remote URL 判斷平台 | 已裁定（R11） | 本紀錄 |
 | Q5（已裁定 R20） | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
+| Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 是 | 本紀錄 |
+| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是 | 本紀錄 |
+| Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 是 | 本紀錄 |
 
 ## Rulings
 
