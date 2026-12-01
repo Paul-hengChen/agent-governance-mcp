@@ -188,6 +188,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R19 | 2026-12-01 | Q2 conductor 底下 launcher 被拒 | integrator 一律停下，用 `type: question` 回報原因和修法（conductor 轉給人類），不推薦、也不自行改成手動；只有人類明說才走手動，Decisions 記一列 `human`。不自行修改人類在 Stage 2 核准過的波次。不在 conductor 底下時規則不變 | |
 | R20 | 2026-12-01 | Q5 測試影響檢查補上「讀原始檔文字、比對其中一部分」 | 是：spec-workshop step 2（插在 E480 S2 三句之前，觸發條件擴大到「改了任何檔案」）、integrator Stage 1 step 1（`content/skill-integrator.md:89` 原行內）、ticket-reviewer step 3 各加一句：對票要改的每個檔案，找出讀它原始文字、再比對其中一部分（regex、子字串、某一行）的測試，比對的部分正是這張票要改的，就列進 allowed paths；只列這種，不列所有讀這個檔的測試。另開一張票（E480、E482 已實作） | |
 | R21 | 2026-12-01 | Q6 改 `content/skill-integrator.md` 的票怎麼排 | 全部同一條 lane，依序：E486 → Q2 的票（R19）→ Q2b 的票（R18）→ E491 → Q5 的票（R20）→ E492（需要人實測，排最後）。這條 lane 排第 2 波，等 conductor lane 的 E487 合併（Q2b 和 E487 都改 `tools/fanout-manifest.ts`）。E485、E486 也列進本紀錄的波次表 | |
+| R22 | 2026-12-01 | Q7 目標分支的值從哪裡來 | 依序：(1) 人類指定（conductor 底下是 `open --target`，不經 conductor 時是人類在 integrator session 裡說的分支）；(2) 沒有指定時，用 `git ls-remote --symref origin HEAD` 回傳的 remote 預設分支（問伺服器，不用本機快取）；conductor 在 `open --record` 解析一次存進 state，integrator 在 conductor 底下從 state 讀，不經 conductor 時自己跑同一條指令；(3) 查不到時用 `main`。不採用目前所在的 branch。conductor 開窗時印出 `target <分支> (<來源>)`，Stage 2 呈給人類的 manifest 也寫出這個值。採用者 repo 在 Azure DevOps 的預設分支是不是 `dev` 尚未確認 | R4 (1)「沒有這行就是 `main`」的來源部分（manifest 沒有 `target:` 行時仍讀成 `main`，不變） |
+| R23 | 2026-12-01 | Q8 憲法 §6 的 `pull --ff-only` 範圍 | `content/const-15-core-tail.md:14` 的「`git -c pull.rebase=false pull --ff-only` on `main`」改成「on `main` or the fan-out's target branch」，放進 E491 | |
 
 ## 延後的風險（已成真）
 
