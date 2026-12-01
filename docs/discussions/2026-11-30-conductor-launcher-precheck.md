@@ -2,7 +2,7 @@
 
 - 來源：一個採用 agc 的 repo（以下稱「採用者 repo」）2026-11-30 第一次用 conductor 跑一個波次（兩條 lane）的實際紀錄，以及之後在 spec-workshop 的檢討。
 - 採用者 repo 的特徵：remote 是 Azure DevOps（`gh` 不能用）；主幹是 `dev`，remote 上沒有 `main`；`.current/.config.json` 設 `artifacts: local`、`knowledge: local`；每張票各開一個 PR，用 squash merge。
-- 狀態：**not ready to cut**。2026-12-01 恢復處理：E480、E481、E482 已隨 PR #246 合進 `main`（未發版），R3 的前提已滿足，Q4 細節題開始提問。本紀錄目前沒有票、沒有波次表、沒有核准表。
+- 狀態：**切票完成，待審票與核准**（2026-12-01）。11 張新票 E487–E497，修改 E485（R5）；Q3b（R17）不開票；沒有 remote 的完整支援延後（R8）。
 
 ## 事件經過
 
@@ -143,6 +143,51 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | 4. 沒有 `gh` 時 wave-done 一直來回 | — | — | — | 無 |
 | 5. E476 寫死 `origin/main` | — | — | — | 無。E481 的審票者檢查「每個情境都對得上出處或裁定」，而 E476 的情境都對得上 E466 的實際紀錄，缺的是一個沒人想到的 repo 前提，所以就算 E481 先上線，也不一定擋得下來 |
 | 6. allowed paths 漏列讀原始檔文字的測試 | S2：找出整段比對函式輸出的測試 | S4：重跑 S2 的檢查 | S1：找出讀這個檔的測試，標出整檔比對的那些 | 部分：比對部分值（regex）的測試仍不會被標出。兩張票都寫了「有 diff 時實際跑一次測試」，但切票時通常還沒有 diff |
+
+## 票
+
+| 票 | 標題 | 裁定 |
+|---|---|---|
+| E487 | manifest 的 `target:` 行；launcher、`check`、`handoff` 從它開始 | R4、R22 |
+| E488 | conductor 的目標分支與讀取位置 | R4、R5、R22 |
+| E489 | `prHost`、`agc init --pr-host`、`agc pr-host` | R6、R11、R14 |
+| E490 | conductor 依 host 讀 PR、`--pr-confirmed`、沒有 remote 時拒絕；`docs/config.md:292` | R6、R9、R10、R11 |
+| E491 | integrator SOP 寫 `target:`、合進目標分支；憲法 §6 的 pull | R4、R22、R23 |
+| E492 | integrator 在 Azure DevOps 用 `az`；憲法 §6 的 `az` 授權 | R12、R14、R16 |
+| E493 | conductor 開 integrator 前跑 launcher 的 config 與 host 檢查 | R15 |
+| E494 | conductor 底下 launcher 被拒時 integrator 停下問人類 | R19 |
+| E495 | 同波相依：SOP 與 `validate` 都不允許 | R18 |
+| E496 | 等 checks 開始最多 10 分鐘（#235） | R16 |
+| E497 | 測試影響檢查加上「讀原始檔、比對部分值」 | R20 |
+| E485（修改） | 依賴 E488，兩處讀取走共用 helper；S4 改寫、加 S6；Copy 拿掉「on origin/main」 | R5 |
+
+切票時補上的細節（未另行提問，交審票者檢查）：
+- E488 把 `docs/config.md:292` 的修正移到 E490，因為 E489 也改 `docs/config.md`，兩者同在第 1 波會搶同一個檔。
+- E496（R16）在 R21 的順序之外補進 integrator SOP lane，排在 E491 之後、E497 之前。
+- E493 的檢查讀 primary checkout 的 config，和 launcher 一致；conductor 多一個檢查的 seam，共用 harness 讓它通過。
+- E490 對查不到狀態的 PR 不回覆 integrator（R6「integrator 保持開著」），只印出原因。
+
+## 波次表
+
+| wave | ticket | depends on |
+|---|---|---|
+| 1 | E487 | — |
+| 1 | E488 | E487 |
+| 1 | E485 | E488 |
+| 1 | E493 | — |
+| 1 | E489 | — |
+| 2 | E490 | E488, E489 |
+| 2 | E486 | — |
+| 2 | E494 | — |
+| 2 | E495 | E487 |
+| 2 | E491 | E487 |
+| 2 | E496 | — |
+| 2 | E497 | — |
+| 2 | E492 | E489, E491, E496 |
+
+建議的 lane 分組（由 integrator 在 Stage 1 定）：第 1 波 conductor lane（E487 → E488 → E485 → E493）、平台 lane（E489）；第 2 波 wave-done lane（E490）、integrator SOP lane（E486 → E494 → E495 → E491 → E496 → E497 → E492）。E495 依賴 E487 只是因為兩者都改 `tools/fanout-manifest.ts`。
+
+檢查（2026-12-01，`adb56fe2` 之上）：`node scripts/check-tickets.mjs` 12 個票檔 0 problem；以上述分組寫的試算 manifest（scratch，不 commit）`fanout.mjs validate` exit 0、`fanout.mjs waves` exit 0（13 張票、9 條相依都保留、每條 lane 的擁有檔都在票的 allowed paths 內）。
 
 ## Open questions
 
