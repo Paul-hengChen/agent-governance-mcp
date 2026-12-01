@@ -108,6 +108,20 @@
 | Q5：`content/skill-ticket-reviewer.md` step 3 | `test/e481-ticket-reviewer.test.mjs:416` 整檔等於 `SOP_COPY`（step 3 在 `:94`）；`:425` deepEqual `S4.checks`（`:141`） | 整檔 |
 | 掃描全部 `content/**` 的文字檢查 | `e453-served-text-v5:49`、`:478`，`e385:79`，`render-structure:250`，`e178a:450-469`，`e476:186-187`，`e481:432`：新文字不可含裸票號、只存在本 repo 的路徑、`Task` 字樣或反引號包住的 gate code | 部分值 |
 
+### 第 2 輪（2026-12-01，切票用）
+
+| 票 | 會紅的測試 | 種類 |
+|---|---|---|
+| manifest `target:`（E487） | 不會：沒有測試 deepEqual 整個解析結果，fixture 都沒有 `target:` 行。`fanout.mjs check` 預設 base 的訊息若改字，`test/e390-check-recorded-base.test.mjs:44`、`:163`、`:172` 整段比對 stderr；`handoff` 的預設若移進 `collectFacts`，`test/e386-handoff-recorded-target.test.mjs:213-222`（generate 不讀 recorded target）會紅 | 整段比對（改字才紅） |
+| 同波相依（E495） | `test/fixtures/e443a/manifest-compare.md:13`（lb 相依 la，同在第 1 波）讓 `test/e443a-wave-compare.test.mjs` 多數測試紅；`test/fixtures/e443a/manifest-waves.md:15`（ld 相依 lc，同在第 2 波）讓 `test/e443a-wave-columns.test.mjs:123-127`、`:141`、`:160-163`、`:196-199` 紅；`test/e443b-scheduling.test.mjs:357-372`（A2-22）斷言同波相依是合法格式 | 整段比對、依裁定改 |
+| `prHost`（E489） | 只要 `loadConfig` 不替它補預設值、`agc init` 沒帶旗標時不寫它，就不紅（`e31-config-nonfatal`、`config-versioning`、`config-cache`、`token-budget-config`、`e5-intake-tiering`、`e465-config` 都 deepEqual `{}`）；`test/e447-init-knowledge.test.mjs:252` 逐字比對 usage 的 `init [...]` 那一行（含換行），加 `--pr-host` 要改 | 整段比對 |
+| `content/skill-integrator.md` 任何修改 | `test/e428-tracker-mirror.test.mjs:183`、`:193` 整檔 sha256；行數 269（`e472:37`、`e466-integrator-sop:32`、`e482:53`、`e473:51`、`e474:57`、`e430:155`、`e410:87`）；`e410:61-69` 行號 | 整檔 |
+| `:94` | `test/e443a-integrator-sop.test.mjs:21-22`、`:61`、`:63`、`:78`；`test/e292-integrator-sop.test.mjs:98-99` | 部分值，比對的正是要改的字 |
+| `:107` 段尾 | `test/e443b-served-text.test.mjs:29`、`:63-64`；`test/e466-integrator-sop.test.mjs:30`、`:53`；`test/fixtures/e466/integrator-relaunch.expected.md`（`e466-integrator-sop:48-68`） | 部分值、fixture 整段 |
+| Stage 6（`:181`、`:211-213`、`:231`） | `test/e472-integrator-merge.test.mjs:35`、`:74`、`:94`、`:118-120` 整行比對 step 3；`e297:35-37`、`:135`；`e295:103`；`e296:173-179`、`e226:96-103` 用「5. `git switch main`」切段；`e336:38`（`pull --ff-only` 恰好 4 處）、`:71`；`e416:46-48`；`e286:105-110`；`e428:407` 釘住 Stage 6 標題 | 整行、部分值 |
+| 憲法 `content/const-15-core-tail.md:15` | `test/e178a-integrator-role.test.mjs:243-271` 逐字比對授權句；`test/fixtures/compose-golden/` 的 11 個 golden 整檔比對（`test/compose-equivalence.test.mjs:91`、`:127`、`:132`、`:142`）；`test/context-budget.test.mjs:207`、`:614`、`:653`、`:990` 四個上限都沒有餘裕 | 整檔、預算 |
+| `content/skill-conductor.md` | 除了已知的 `e466-prompt:160` 整檔 fixture、行數 41、`e476:184` 第 10 行，還有 `e474:203`（Loop step 2 結尾）、`e466-prompt:174`（Start step 1）、`:176`（Loop step 3 開下一波那句） | 整檔、部分值 |
+
 Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/skill-integrator.md` 的整檔 sha256；Q2 也會。三張票不能同一波平行跑。
 
 ## 問題
@@ -170,7 +184,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R15 | 2026-12-01 | Q1 conductor 開 integrator 前檢查 launcher 前提 | 是：開視窗前先跑 config 類（`cutApprovalAutoTier.manifest`）和 host 類（`hostRefusals`）檢查，任一項不過就不開，印出每一項原因和修法；conductor 只檢查、不改設定 | |
 | R16 | 2026-12-01 | Q3a 等 PR checks 開始沒有上限（#235） | 是：最多等 10 分鐘，checks 還沒開始就停下來告訴人類；GitHub（`content/skill-integrator.md:211`）和 R12 的 Azure DevOps 輪詢用同一條規則 | |
 | R17 | 2026-12-01 | Q3b 每張票一個 PR、squash 的 repo 習慣 | 不支援：integrator 一律每波開一個整合 PR、只用 merge，報告維持一個 PR 號碼；採用者 repo 2026-11-30 的每票一個 PR 是 Stage 6 走不下去時的臨時做法，R12 後不再需要 | |
-| R18 | 2026-12-01 | Q2b 同一波內的相依 | 從源頭禁止：`content/skill-integrator.md:94` 的 `相依` 改成只能寫較早波次的 lane（同一 lane 內票的相依照舊在 `票` 欄排序）；`fanout.mjs validate` 新增錯誤碼（暫名 `DEPS_SAME_WAVE`）拒絕同波相依。launcher 的拒絕（`tools/lane-launch.ts:268`）不改，留作最後防線。起因：SOP 和 validate 允許、launcher 拒絕，三處矛盾（人類指出相依的 lane 本來就不該同波） | |
+| R18 | 2026-12-01 | Q2b 同一波內的相依 | 從源頭禁止：`content/skill-integrator.md:94` 的 `相依` 改成只能寫較早波次的 lane（同一 lane 內票的相依照舊在 `票` 欄排序）；`fanout.mjs validate` 新增錯誤碼（暫名 `DEPS_SAME_WAVE`）拒絕同波相依。launcher 的拒絕（`tools/lane-launch.ts:268`）不改，留作最後防線。起因：SOP 和 validate 允許、launcher 拒絕，三處矛盾（人類指出相依的 lane 本來就不該同波） | `specs/fanout-post-v5-w8.md:96` G1 (b) 裡「`validate` 照舊允許同波相依、只由啟動器拒絕」這一部分（G1 (b) 本身就要整合者在 Stage 1 移到較後的波，R18 把這條規則提前到 SOP 和 `validate`；`test/e443b-scheduling.test.mjs:370` 斷言同波相依是合法格式，要隨 R18 改） |
 | R19 | 2026-12-01 | Q2 conductor 底下 launcher 被拒 | integrator 一律停下，用 `type: question` 回報原因和修法（conductor 轉給人類），不推薦、也不自行改成手動；只有人類明說才走手動，Decisions 記一列 `human`。不自行修改人類在 Stage 2 核准過的波次。不在 conductor 底下時規則不變 | |
 | R20 | 2026-12-01 | Q5 測試影響檢查補上「讀原始檔文字、比對其中一部分」 | 是：spec-workshop step 2（插在 E480 S2 三句之前，觸發條件擴大到「改了任何檔案」）、integrator Stage 1 step 1（`content/skill-integrator.md:89` 原行內）、ticket-reviewer step 3 各加一句：對票要改的每個檔案，找出讀它原始文字、再比對其中一部分（regex、子字串、某一行）的測試，比對的部分正是這張票要改的，就列進 allowed paths；只列這種，不列所有讀這個檔的測試。另開一張票（E480、E482 已實作） | |
 | R21 | 2026-12-01 | Q6 改 `content/skill-integrator.md` 的票怎麼排 | 全部同一條 lane，依序：E486 → Q2 的票（R19）→ Q2b 的票（R18）→ E491 → Q5 的票（R20）→ E492（需要人實測，排最後）。這條 lane 排第 2 波，等 conductor lane 的 E487 合併（Q2b 和 E487 都改 `tools/fanout-manifest.ts`）。E485、E486 也列進本紀錄的波次表 | |
