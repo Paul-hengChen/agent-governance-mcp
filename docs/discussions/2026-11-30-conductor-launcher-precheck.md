@@ -147,7 +147,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 已裁定（R10） | 本紀錄 |
 | Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 已裁定（R12） | 本紀錄 |
 | Q4j | 沒有 `prHost` key 時，是否在執行當下看 remote URL 判斷平台 | 已裁定（R11） | 本紀錄 |
-| Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
+| Q5（已裁定 R20） | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 
 ## Rulings
 
@@ -172,6 +172,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R17 | 2026-12-01 | Q3b 每張票一個 PR、squash 的 repo 習慣 | 不支援：integrator 一律每波開一個整合 PR、只用 merge，報告維持一個 PR 號碼；採用者 repo 2026-11-30 的每票一個 PR 是 Stage 6 走不下去時的臨時做法，R12 後不再需要 | |
 | R18 | 2026-12-01 | Q2b 同一波內的相依 | 從源頭禁止：`content/skill-integrator.md:94` 的 `相依` 改成只能寫較早波次的 lane（同一 lane 內票的相依照舊在 `票` 欄排序）；`fanout.mjs validate` 新增錯誤碼（暫名 `DEPS_SAME_WAVE`）拒絕同波相依。launcher 的拒絕（`tools/lane-launch.ts:268`）不改，留作最後防線。起因：SOP 和 validate 允許、launcher 拒絕，三處矛盾（人類指出相依的 lane 本來就不該同波） | |
 | R19 | 2026-12-01 | Q2 conductor 底下 launcher 被拒 | integrator 一律停下，用 `type: question` 回報原因和修法（conductor 轉給人類），不推薦、也不自行改成手動；只有人類明說才走手動，Decisions 記一列 `human`。不自行修改人類在 Stage 2 核准過的波次。不在 conductor 底下時規則不變 | |
+| R20 | 2026-12-01 | Q5 測試影響檢查補上「讀原始檔文字、比對其中一部分」 | 是：spec-workshop step 2（插在 E480 S2 三句之前，觸發條件擴大到「改了任何檔案」）、integrator Stage 1 step 1（`content/skill-integrator.md:89` 原行內）、ticket-reviewer step 3 各加一句：對票要改的每個檔案，找出讀它原始文字、再比對其中一部分（regex、子字串、某一行）的測試，比對的部分正是這張票要改的，就列進 allowed paths；只列這種，不列所有讀這個檔的測試。另開一張票（E480、E482 已實作） | |
+| R21 | 2026-12-01 | Q6 改 `content/skill-integrator.md` 的票怎麼排 | 全部同一條 lane，依序：E486 → Q2 的票（R19）→ Q2b 的票（R18）→ E491 → Q5 的票（R20）→ E492（需要人實測，排最後）。這條 lane 排第 2 波，等 conductor lane 的 E487 合併（Q2b 和 E487 都改 `tools/fanout-manifest.ts`）。E485、E486 也列進本紀錄的波次表 | |
 
 ## 延後的風險（已成真）
 
