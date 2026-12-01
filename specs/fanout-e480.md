@@ -2,7 +2,7 @@
 base: 26c07934    integration branch: integ/e480
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 3 波進行中 2026-12-01。第 1 波 e480（E480、E481、E482）與第 2 波 e481（E481 兩個測試名）已合進 `integ/e480`（merge `c152485`、`43ef4d9`）；合併後依賴稽核擋住：新公布的 CRITICAL GHSA-ghv9-86vm-4v8m（cross-spawn 7.0.6），人類裁定開第 3 波插入 lane e484 升級並寫處置紀錄。** PR 在第 3 波合回、稽核 exit 0、整合層 CI 全綠後才開。
+**狀態：已結案 2026-12-01。三個波次都已合進 `integ/e480`，以本清單的 PR 合進 `main`：第 1 波 e480（E480、E481、E482，merge `c152485`）、第 2 波 e481（E481 兩個測試名，merge `43ef4d9`）、第 3 波 e484（E484 cross-spawn 升級，merge `5f986d8`）。不發版。** 每張票 code-reviewer PASS、review_round 0；每次合併後 merge-invariants PASS、`npm run build` 無多餘 `dist/` 差異；最後 `npm audit --audit-level=high` exit 0、`npm run check:bookkeeping` exit 0。
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-11-30-spec-workshop-ticket-review.md」，2026-11-30）。票面以討論紀錄的裁定 Q1–Q23 與票檔 `docs/tickets/E480.md`、`E481.md`、`E482.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *Approval* 四列，PR #242 merge `26c07934`）。本清單一個 PR 合進 `main`，不發版。
 
@@ -76,3 +76,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-01 | 整合者 | e481 收工回報（to-integrator#2）核對通過並 `close`：`feat/e481-test-names` @ `f02274d`（8 commit），工作樹乾淨，`fanout check --base ca0cefeb` 11 檔 0 越界，`review_reports/review_T-E481-01.md` 第 2 輪 APPROVED，無新發現；lane 層 CI run 46579272971 綠（含 Check ticket scenario tests）。合進 `integ/e480`（merge `43ef4d9`），merge-invariants PASS、build 無差異；`npm audit --audit-level=high` exit 1：新公布的 CRITICAL GHSA-ghv9-86vm-4v8m（cross-spawn 7.0.6，經 `@modelcontextprotocol/sdk` 帶入；本波未改 package 檔），`docs/dependency-advisories.md` 無處置，照憲法 §6 停下送人類 | e481 信箱 to-integrator#2、to-lane#2 |
 | 2026-12-01 | 人類 | 裁定：開第 3 波插入 lane e484（E484，P1），基於 `integ/e480` 只動 lockfile 升級 cross-spawn 並在 `docs/dependency-advisories.md` 寫處置紀錄，合回後與本波一起開 PR；approval 留空走 manifest tier、pins 全 opus | 整合者 session |
 | 2026-12-01 | 整合者 | e484 收工回報（to-integrator#5）核對通過並 `close`：`feat/e484-cross-spawn` @ `c511196`（6 commit），工作樹乾淨，`fanout check --base c2e720a4` 12 檔 0 越界，`package.json` 未動、lockfile 只動 cross-spawn 一個 entry（7.0.6→7.1.2），`review_reports/review_T-E484-01.md` APPROVED（covers T-E484-01..03），無新發現；lane 層 CI run 46588210458 綠。合進 `integ/e480`（merge `5f986d8`），merge-invariants PASS、build 無差異、`npm audit --audit-level=high` exit 0 | e484 信箱 to-integrator#5、to-lane#2 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 1cfd062
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e480 @ ae27096）
+- lane-status：primary（main ← integ/e480 @ ae27096）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 三個波次的 lane e480、e481、e484 都已合進 `integ/e480` 並 finish，以本清單的 PR 合進 `main`；lane 紀錄在 `.current/history/2026-11/e480/`、`.current/history/2026-12/e481/`、`.current/history/2026-12/e484/`。三條 lane 都沒有新發現，沒有未配號的發現。本波另開 E483（P2，CI 情境檢查解不開測試名裡的雙引號）待做。
+### 待人類決定
+- 要不要發 v5.x：E465、E466、E468、E469、E471–E479 之外，本清單的 E480、E481、E482、E484 也已合併未發版。
+- E483（CI 情境檢查的解碼 bug）何時做：已寫進 backlog，排在本清單之後；票檔由 spec-workshop 切。
+- 裁判與 lane 列出、未開票的 optional 項，要不要開票：spec-workshop 的短式段落沒有指回 step 5 的派審票者句；`test/e481-ticket-reviewer.test.mjs` 有一行斷言自己的常數、永不失敗；`agc check` 註解 advisory（新測試檔頭註解超過 7 行等）。
+- 整合者建議（需人類裁定）：lane 的 `npm test` 不跑 CI 的票檔情境檢查，改名別張票引用的測試時 lane 與裁判都看不到紅；可讓 lane 收工前用 CI 的 reporter 跑 `scripts/check-scenario-tests.mjs`，或切票時把被改名測試所屬票檔列入 allowed paths。
+- 要不要再開新的 fan-out：由人類決定。
+### 進行中的背景工作
+無
