@@ -166,7 +166,9 @@ function swapBack(text, now, was, label) {
   return text.replace(now, () => was);
 }
 const BASE = {
-  [SW_FILE]: { sha: "e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
+  // Re-pinned by E480 (specs/e480-spec-workshop-sourcing.md): the base now includes that ticket's step 2, step 4, step 5 and short-form sentences; was e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9.
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md): the base now includes that ticket's four step 5 sentences; was 918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600.
+  [SW_FILE]: { sha: "c56929550497864bd43d2ba789585e0307dab06405a29bce4ec0b19d2114d2d8", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   // Re-pinned by E443a (specs/e443a-manifest-waves.md): the base now includes that ticket's two integrator
   // strings (Stage 1 step 6, Stage 2 exception); was bebdd0e874912302b06f2ae81812aa924b1089f21a3a1b0767e2b078f6f58d06.
   // Re-pinned by E443b (specs/e443b-lane-launcher.md): the base now includes that ticket's four edited integrator
@@ -178,7 +180,8 @@ const BASE = {
   // Re-pinned by E473 (specs/e472-close-before-finish.md): the base now includes that ticket's Stage 6 step 1
   // close-before-finish sentence pair (sop.s6-step1.close); was fa3ce3bdda6e429d37f907f44679d55bfc98e91674961022146dc1b8ae6e8279.
   // Re-pinned by E474 (specs/e472-question-relay.md): the base now includes that ticket's Output line; was 9cb24fd611878c4f65b4c9ab95e4352c12e46409b53b3d83498b437efe07982c.
-  [IN_FILE]: { sha: "5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
+  // Re-pinned by E482 (specs/e480-e482-integrator-test-impact.md): the base now includes that ticket's Stage 1 step 1 test-impact sentences; was 5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0.
+  [IN_FILE]: { sha: "5b43f2d9e32ebdcd5a27f36c13b122c94f8f193dadec8b4b4e2757ff9e15c9bd", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };

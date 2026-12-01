@@ -179,6 +179,7 @@ declare const SwitchRoleArgs: z.ZodObject<{
         "release-engineer": "release-engineer";
         "doc-writer": "doc-writer";
         coordinator: "coordinator";
+        "ticket-reviewer": "ticket-reviewer";
     }>;
 }, z.core.$strip>;
 declare const IndexPrdArgs: z.ZodObject<{

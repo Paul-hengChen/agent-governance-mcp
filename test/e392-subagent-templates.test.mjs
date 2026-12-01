@@ -110,13 +110,15 @@ for (const [label, config, host] of [
 // AC4 — both enums accept `coordinator`
 // ---------------------------------------------------------------------------
 
-test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 10-value set", async () => {
+test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 11-value set", async () => {
+  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): ticket-reviewer joins the role enum (was a 10-value set).
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
   assert.ok(enumVals.includes("coordinator"), "inputSchema enum must contain coordinator");
-  assert.equal(enumVals.length, 10, "9 existing roles + coordinator");
-  assert.equal(new Set(enumVals).size, 10, "no duplicates");
+  assert.ok(enumVals.includes("ticket-reviewer"), "inputSchema enum must contain ticket-reviewer");
+  assert.equal(enumVals.length, 11, "9 existing roles + coordinator + ticket-reviewer");
+  assert.equal(new Set(enumVals).size, 11, "no duplicates");
 
   // Registry entries expose inputSchema + run (not zodSchema): zod acceptance is
   // observed through run(). Every inputSchema value must pass zod; an outsider must not.

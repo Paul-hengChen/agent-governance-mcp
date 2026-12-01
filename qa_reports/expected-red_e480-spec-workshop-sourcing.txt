@@ -1,0 +1,23 @@
+# Expected-red manifest for e480-spec-workshop-sourcing (qa-engineer, 2026-11-30).
+# Full suite at hand-off: node scripts/test-lock.mjs -- npm test -> tests 5086, pass 5072, fail 11, skipped 3.
+# Every entry turns green once sr-engineer applies the spec's Copy / Strings to content/skill-spec-workshop.md
+# (verified: with the Copy applied temporarily, all 11 are green and the file was restored byte for byte).
+
+# New scenario tests: the E480 sentences are not in content/skill-spec-workshop.md yet (T-E480-03/04/05 build them).
+test/e480-spec-workshop-sourcing.test.mjs | S1: served step 4 requires a `file:line` or a run command for every current-state fact, looks up unsourced facts, and rechecks a widened scope
+test/e480-spec-workshop-sourcing.test.mjs | S2: served step 2 requires finding the tests that compare a changed output whole, listing them in allowed paths, and a real test run on a ready diff
+test/e480-spec-workshop-sourcing.test.mjs | S3: served short form also requires finding the tests that compare a changed output, as step 2 does
+test/e480-spec-workshop-sourcing.test.mjs | S5: served step 5 runs the ticket checker and the fan-out wave checker (trial manifest, never committed) before asking for approval
+test/e480-spec-workshop-sourcing.test.mjs | E480 structure: the SOP keeps exactly six numbered steps, served in order, and the raw file carries every new sentence once
+test/e480-spec-workshop-sourcing.test.mjs | E480 served-text scan: the new sentences, as served, name no repository-only path, no bare ticket id and no URL
+
+# S4 re-pin: BASE[SW_FILE].sha now pins the base with the E480 Copy applied (918c33cb...f600); the current file still lacks it.
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S4 re-pin: BASE_SOP's short-form line is now sw.short; the current short form still has the old first sentence.
+test/e445-spec-workshop-questioning.test.mjs | AC1: six step headings in the composed prompt, exactly six numbered steps, short form byte-identical to base
+test/e445-spec-workshop-questioning.test.mjs | AC10 (unchanged sections): frontmatter, Purpose, step 1, step 6, Short form, Outputs, Governance state are byte-identical to base
+
+# S4 re-pin: FROZEN_SW_SOP's step 2, 4, 5 and short-form lines now carry the E480 Copy; the current SOP lines do not.
+test/e462-stale-comments-wording.test.mjs | AC6 no other line of the SOP changes and no backtick-quoted error code is gained or lost

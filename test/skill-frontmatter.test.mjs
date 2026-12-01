@@ -104,7 +104,8 @@ test("every content/skill-*.md carries a valid recommended_model frontmatter", (
   // content/skill-integrator.md and the spec-workshop role added
   // content/skill-spec-workshop.md and the conductor role added
   // content/skill-conductor.md, so the count went 12 -> 11 -> 12 -> 13 -> 14.
-  assert.equal(files.length, 14, "expected 14 skill files in content/ (skill-coordinator.md retired — see coord-NN-*.md fragments; skill-integrator.md added — e178a; skill-spec-workshop.md added — e423; skill-conductor.md added — e466)");
+  // Re-pinned by E481: the ticket-reviewer role added content/skill-ticket-reviewer.md, 14 -> 15.
+  assert.equal(files.length, 15, "expected 15 skill files in content/ (skill-coordinator.md retired — see coord-NN-*.md fragments; skill-integrator.md added — e178a; skill-spec-workshop.md added — e423; skill-conductor.md added — e466; skill-ticket-reviewer.md added — e481)");
 
   const tiers = new Set(MODEL_TIERS);
   for (const f of files) {

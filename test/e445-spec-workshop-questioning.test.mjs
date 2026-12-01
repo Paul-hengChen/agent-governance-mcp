@@ -51,7 +51,8 @@ const BASE_SOP = [
   "",
   "## Short form",
   "",
-  "For a small, clear tracker item: read it, check the code, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, or an item that needs a split, goes back to the full steps.",
+  // E480 re-pin: the short form also finds the tests that compare a changed output whole (its first sentence).
+  "For a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, or an item that needs a split, goes back to the full steps.",
   "",
   "## Outputs",
   "",

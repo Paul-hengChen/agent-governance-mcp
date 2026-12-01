@@ -90,7 +90,7 @@ Every `tw_update_state` runs pre-flight → file lock → freshness check → a 
 
 ## Per-Role Model Routing
 
-Every role SOP declares a `recommended_model` in its YAML frontmatter — in `content/skill-<role>.md` for the fourteen single-file roles, and in `content/coord-01-core-head.md` for the coordinator (whose SOP is composed from `content/coord-01..07-*.md` per `prompts/skill-manifest.ts`). The recommendation is **advisory** — the MCP server does not control client-side inference. Honor it via Claude Code's `~/.claude/agents/*.md` (per-subagent model pinning) or manual `/model` switches; old clients that ignore the field keep working.
+Every role SOP declares a `recommended_model` in its YAML frontmatter — in `content/skill-<role>.md` for the fifteen single-file roles, and in `content/coord-01-core-head.md` for the coordinator (whose SOP is composed from `content/coord-01..07-*.md` per `prompts/skill-manifest.ts`). The recommendation is **advisory** — the MCP server does not control client-side inference. Honor it via Claude Code's `~/.claude/agents/*.md` (per-subagent model pinning) or manual `/model` switches; old clients that ignore the field keep working.
 
 | Role             | Tier   | Recommended model | Rationale                                                            |
 | ---------------- | ------ | ----------------- | -------------------------------------------------------------------- |
@@ -102,6 +102,7 @@ Every role SOP declares a `recommended_model` in its YAML frontmatter — in `co
 | integrator       | high   | `opus`            | Cross-lane fan-out and fan-in; prompt-only.                          |
 | spec-workshop    | high   | `opus`            | Rounds of rulings with the human; prompt-only.                       |
 | conductor        | high   | `opus`            | Opens a fresh integrator per wave; prompt-only.                      |
+| ticket-reviewer  | high   | `opus`            | Challenges spec-workshop's tickets before approval; never approves.  |
 | coordinator      | medium | `sonnet`          | Triage + routing; structured decisions but not deep reasoning.       |
 | pm               | medium | `sonnet`          | Spec drafting; structured output, bounded scope per call.            |
 | qa-engineer      | high   | `opus`            | Writes every scenario test first; sr-engineer cannot edit them.      |
@@ -133,7 +134,7 @@ v3.20.0+ ships pre-pinned Claude Code subagent templates under `templates/claude
 
 ```bash
 # After installing agc via npx (e.g. ~/.npm/_npx/<hash>/node_modules/agent-governance-mcp/...)
-# or a local clone, copy the 12 templates into your Claude Code agents dir:
+# or a local clone, copy the 13 templates into your Claude Code agents dir:
 mkdir -p ~/.claude/agents
 cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
 ```

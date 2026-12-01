@@ -47,6 +47,8 @@ const ROLES = {
   "doc-writer": "skill-doc-writer.md",
   "release-engineer": "skill-release-engineer.md",
   "coordinator": "skill-coordinator.md",
+  // Added by E481 (specs/e480-e481-ticket-reviewer.md S2): the ticket-reviewer role joins tw_switch_role.
+  "ticket-reviewer": "skill-ticket-reviewer.md",
 };
 // Roles whose shipped source holds the placeholder (the coordinator's via coord-02/coord-03).
 const PLACEHOLDER_ROLES = ["pm", "code-reviewer", "coordinator"];

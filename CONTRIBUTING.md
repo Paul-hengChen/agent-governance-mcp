@@ -82,19 +82,19 @@ prompts/                  # shared build.ts + role-specific files
   coordinator.ts          #   prompt id "teamwork"
   coordinator-lite.ts     #   prompt id "teamwork-lite"
   {pm,architect,researcher,design-auditor,sr-engineer,
-   code-reviewer,qa-engineer,doc-writer,release-engineer}.ts
+   code-reviewer,qa-engineer,doc-writer,release-engineer,integrator,spec-workshop,conductor,ticket-reviewer}.ts
 content/
   const-01..15-*.md       #   the constitution — 15 ordered fragments,
                           #     composed per dispatch mode (no single
                           #     constitution.md exists)
   constitution-rationale.md #  non-normative "why" companion
   coord-01..07-*.md       #   coordinator SOP fragments
-  skill-*.md              #   per-role SOPs (11 single-file roles)
+  skill-*.md              #   per-role SOPs (15 single-file roles)
 bin/                      # agc-init.mjs (agc init/check), SessionStart hook
                           #   helper, PostToolUse usage hook
 templates/
   agent-adapters/         #   CLAUDE.md / AGENTS.md / .antigravityrules stubs
-  claude-code-agents/     #   12 model-pinned Claude Code subagent templates
+  claude-code-agents/     #   13 model-pinned Claude Code subagent templates
 test/                     # node --test suites + eval/ harness
 dist/                     # compiled JS (committed for npx remote usage)
 specs/                    # design docs (qa-flow, rag-lifecycle, schema-versioning, …)
@@ -135,7 +135,7 @@ second.** Flipping the repo to private *before* removing the files is what kept 
 
 ## Three layers, where each lives
 
-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`) + the role SOP + live handoff state, then applies text-transform passes for size. 13 prompts registered.
+1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`) + the role SOP + live handoff state, then applies text-transform passes for size. 15 prompts registered.
 2. **Tools** — twelve `tw_*` tools declared in `tools/registry.ts` that read/write `.current/handoff.md`, `tasks.md`, and (HTTP/SQLite mode) PRD-derived RAG chunks.
 3. **Guards + gates** — `guards/session.ts` (pre-flight check) and `guards/file-lock.ts` (O_EXCL lock + mtime freshness), then the 17-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`.
 

@@ -44,6 +44,8 @@ const ROLE_SKILL_MAP = {
   "release-engineer": "skill-release-engineer.md",
   // Coordinator SOP, composed from the coord-*.md fragments under this logical key; loadable here, not a chain role.
   "coordinator": "skill-coordinator.md",
+  // Ticket reviewer: loadable here for its subagent template; not a chain role (no agent_id, no transition).
+  "ticket-reviewer": "skill-ticket-reviewer.md",
 } as const satisfies Record<string, string>;
 
 export type RoleName = keyof typeof ROLE_SKILL_MAP;
