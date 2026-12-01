@@ -25,3 +25,19 @@ suite-result: 5090/5093 passed (server-recorded from qa_suite_result; command: n
 
 E481 APPROVED. S1-S7 each covered by one test in test/e481-ticket-reviewer.test.mjs, titles match the ticket Verification lines; all 7 fail on base a8b5c3ac (negative control outside the worktree) and pass at HEAD. Full suite green. All 28 expected-red entries green, no red off the manifest. Changed files all within E481 allowed paths or lane bookkeeping; AGENTS.md, .antigravityrules, test/e480-* untouched; ticket edits only Verification lines. ticket-reviewer is not an agent_id role (no transition, next_role or dispatch_pins entry); tools/role.ts has no spec-workshop/integrator. SOP and S6 sentences byte-equal to the spec Copy and pass the content-wide scan. Counts fixed at 15/13/15; CLAUDE.md 250 lines. S6 short form judged met by the served step 5 sentence (scope decision accepted at cut). Two optional findings only. review_report: review_reports/review_T-E481-01.md
 
+
+## Round 2 — APPROVED — by code-reviewer (feature e481-test-names)
+
+## Expected-Red Diff
+Expected-Red Diff: skipped (no manifest). No `qa_reports/expected-red_e481-test-names.txt`; rename only, recorded in `qa_reports/no-new-test_e481-test-names.txt`. Actual reds in the full suite: none (0 fail).
+
+## AC Execution Log
+Suite command: `node scripts/test-lock.mjs -- npm test` (exit 0; 5094 tests / 5091 pass / 0 fail / 3 skipped). CI-reporter run: `node --test --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=$T test/*.test.mjs` exit 0, then `node scripts/check-scenario-tests.mjs --results $T` printed `check-scenario-tests: ok — 64 named test(s) in 15 done ticket(s) passed`, exit 0.
+- AC-done — CI reporter + scripts/check-scenario-tests.mjs on the clean tree — suite=0, 64 named test(s) in 15 done ticket(s) passed, check=0 — pass
+- S1 — test test/e481-ticket-reviewer.test.mjs — S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP — ok — pass
+- S2 — test test/e481-ticket-reviewer.test.mjs — S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain — ok — pass
+- S3 — test test/e481-ticket-reviewer.test.mjs — S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(ticket-reviewer) — ok — pass
+- S4 — test test/e481-ticket-reviewer.test.mjs — S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks six things, writes nothing, never approves, and asks for a fresh session — ok — pass
+- S5 — test test/e481-ticket-reviewer.test.mjs — S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open — ok — pass
+- S6 — test test/e481-ticket-reviewer.test.mjs — S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line — ok — pass
+- S7 — test test/e481-ticket-reviewer.test.mjs — S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer — ok — pass

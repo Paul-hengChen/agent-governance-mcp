@@ -47,3 +47,31 @@ No findings. One more registry entry and one more static map key; served SOP gro
 
 ## Verdict
 APPROVED — every scenario S1–S7 is implemented and covered by a test that fails on base and passes here, the full suite is green, and every changed file is within the ticket's allowed paths or lane bookkeeping.
+
+## Round 2 — APPROVED — by code-reviewer (feature e481-test-names)
+
+## Summary
+- Renames the E481 S2 and S3 test names in test/e481-ticket-reviewer.test.mjs (drops the two `\"` escapes each) and syncs the two matching `Verification:` lines of docs/tickets/E481.md.
+- Scope: `git diff ca0cefeb...HEAD` touches only that test file, the two ticket Verification lines, and lane bookkeeping (.current/e481/**, specs/e481-test-names.md, qa_reports/*e481-test-names*); `node scripts/fanout.mjs check --base ca0cefeb specs/fanout-e480.md e481` reports 0 out of bounds.
+- Verdict: APPROVED.
+
+## AC Completeness
+AC-done — implemented — CI-reporter run on the clean tree: suite=0, `check-scenario-tests: ok — 64 named test(s) in 15 done ticket(s) passed`, check=0.
+
+## Correctness
+No findings. Each test name differs from the old one only by the removed quotes (test/e481-ticket-reviewer.test.mjs:350, :388); bodies and assertions are byte-identical (diff is two one-line hunks). Ticket Verification titles (docs/tickets/E481.md:65, :73) equal the new names byte for byte, matching spec Copy / Strings test.S2.new / test.S3.new. No other test name changed; the remaining `tw_switch_role(\"ticket-reviewer\")` strings at :129, :280, :402-403 are assertion data/messages, not names, and are correctly untouched. Scenario Given/When/Then text unchanged.
+
+## Quality
+No findings. No comments added.
+
+## Architecture
+No architecture spec; no source or dist change.
+
+## Security
+No findings. Evidence files (qa_reports/tests_e481-test-names.md, qa_reports/no-new-test_e481-test-names.txt, specs/e481-test-names.md, .current/e481/handoff.md, tasks.md) contain no absolute local paths.
+
+## Performance
+No findings. Test-name change only.
+
+## Verdict
+APPROVED — both renamed tests now round-trip through the CI reporter and the scenario check passes; scope and hygiene are clean.
