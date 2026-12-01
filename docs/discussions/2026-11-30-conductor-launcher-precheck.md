@@ -141,7 +141,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4 | 開一張 bug 票修 E476 已上線的行為，讓 conductor 改成：fetch 和讀取都用 repo 的主幹，不寫死 `main`；`knowledge: local` 或 `artifacts: local` 時，從 primary 的工作目錄讀（這些檔案不被 git 追蹤，integrator 切分支不會改到它們）；只有檔案確實會被 commit 時，才從 `origin/<主幹>` 讀。細節待問：主幹名稱從哪裡來、範圍是否包含沒有 `gh` 時交給人類（Q3 的一部分）、是否包含 launcher 第 2 波起點寫死 `main` | 開票（R2），細節題等 E481（R3）；範圍建議包含沒有 `gh` 的部分，否則採用者 repo 修完前兩層仍會卡在第三層 | 本紀錄 |
 | Q4d | Q4 的票怎麼切、範圍邊界（integrator SOP Stage 6 在 `azure-devops`、`none` 下的流程是否排除；`fanout.mjs check`、`handoff` 的預設目標改讀 manifest 的 `target:`） | 2026-12-01 提問 | 本紀錄 |
 | Q4e | `prHost: none` 時 conductor 怎麼做 | R7，之後由 R8 延後 | 本紀錄 |
-| Q4e' | 延後期間 conductor 遇到 `prHost: none` 怎麼做 | 2026-12-01 提問 | 本紀錄 |
+| Q4e' | 延後期間 conductor 遇到 `prHost: none` 怎麼做 | 已裁定（R9） | 本紀錄 |
 | Q4c' | 重開 R6 的 Azure DevOps 部分：conductor 是否用 `az` 自動查 PR 狀態 | 2026-12-01 提問 | 本紀錄 |
 | Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 2026-12-01 提問 | 本紀錄 |
 | Q5 | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
@@ -158,6 +158,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R6 | 2026-12-01 | Q4c 沒有 `gh` 的部分 | 新增 repo 層級的 config key `prHost`：`github`、`azure-devops`、`none`（不推上任何平台）。`agc init --pr-host=<值>` 寫入；沒帶旗標時讀 `git remote get-url origin`，印出偵測結果和要執行的指令，不寫入（重跑帶旗標的指令就是確認）；偵測：`github.com` → `github`，`dev.azure.com`、`ssh.dev.azure.com`、`*.visualstudio.com` → `azure-devops`，沒有 remote → `none`，其他 host 只印「無法判斷，請用旗標指定」。wave-done：`github` 照舊用 `gh pr view`，查詢失敗才停下交給人類；`azure-devops` 不呼叫 `gh`，直接請人類確認 PR #n；確認後 conductor 跑 `wave-done --pr-confirmed`，只跳過 PR 這一項，`handoff --check` 照查。沒有這個 key 時當成 `github`。`none` 的行為另題（Q4e）。#235 和多個 PR 的報告格式仍在 Q3 | |
 | R7 | 2026-12-01 | Q4e `prHost: none` 時 conductor 怎麼做 | 完整支援，不在 `open` 時拒絕（人類否決了「先拒絕、等實際案例再做」的建議；理由：初衷是減少人類介入，要讓流程能走完，並透過修 SOP 讓自動化順利）。範圍：conductor 不 fetch、讀本機目標分支、用祖先關係判斷合併、報告不寫 PR 號碼；integrator SOP 加上沒有 remote 時的流程。細節另題（Q4f 起） | |
 | R8 | 2026-12-01 | 討論範圍 | 先限縮在「有 remote URL」的 repo，確保這條流程正常；沒有 remote（`prHost: none`）的完整支援延後到另一次討論。Q4f、Q4g、Q4h（沒有 remote 時的合併、驗證、wave-done）一併延後；延後期間 conductor 遇到 `none` 怎麼做，另題（Q4e'） | R7（完整支援的時程；R7 的方向保留給之後的討論） |
+| R9 | 2026-12-01 | Q4e' 延後期間 conductor 遇到 `prHost: none` | (a)：`open` 時拒絕，並把人類引導到不經 conductor 的流程：開新 session 載入 integrator prompt、輸入 `fan-out <討論紀錄>`，integrator 用 lane launcher 自動開 lane、跑完每個波次（launcher 不碰 remote），只有波次結束的整合和合併由人類處理。之後討論沒有 remote 的情況時再拿掉這個拒絕。不採 (b)「conductor 開好 integrator 就把 state 標成 `done` 退場」 | |
 
 ## 延後的風險（已成真）
 
