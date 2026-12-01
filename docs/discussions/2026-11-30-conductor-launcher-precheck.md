@@ -167,6 +167,9 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R12 | 2026-12-01 | Q4i integrator 在 Azure DevOps 上的 Stage 6 | 平台為 `azure-devops`（有 key，或照 R11 從 remote 判斷）時：step 3 用 `az repos pr create --source-branch integ/<feature> --target-branch <目標分支> --auto-complete true …`，不加 `--squash`；step 4 輪詢 `az repos pr show --id <n> --query status` 到 `completed`，`abandoned` 就停下回報；§6 授權清單加這兩條 `az` 指令；`az` 不能用時停下請人類處理。驗收要在採用者 repo 實跑（`needs device or person: yes`）。每張票一個 PR、squash 的取捨留在 Q3 | |
 | R13 | 2026-12-01 | Q4d Q4 怎麼切票 | 切成 6 張（票號暫定）：E487 manifest `target:`（解析器、launcher 後續波次、`check`／`handoff` 預設目標）；E488 conductor 目標分支與讀取位置（依賴 E487）；E489 平台判斷（`prHost`、共用判斷函式、`agc init --pr-host`、R14 的指令）；E490 conductor 依平台判斷 wave-done、`--pr-confirmed`、`none` 拒絕（依賴 E488、E489）；E491 integrator SOP 目標分支（依賴 E487）；E492 integrator 的 Azure DevOps 流程和憲法 §6 `az` 授權（依賴 E489、E491，`needs device or person: yes`）。E485 改成依賴 E488。lane 初步：conductor lane E487 → E488 → E485 → E490；E489 平行；integrator SOP lane E491 → E492，和 E486、Q2、Q5 的先後在 Q2 決定 | |
 | R14 | 2026-12-01 | Q4k integrator 怎麼知道平台 | 新增唯讀指令 `agc pr-host`，印出判斷結果和來源（例如 `azure-devops (detected from origin dev.azure.com; prHost not set)`），和 conductor 用同一個判斷函式；integrator SOP Stage 6 先跑它再決定用 `gh` 或 `az`；放在 E489 | |
+| R15 | 2026-12-01 | Q1 conductor 開 integrator 前檢查 launcher 前提 | 是：開視窗前先跑 config 類（`cutApprovalAutoTier.manifest`）和 host 類（`hostRefusals`）檢查，任一項不過就不開，印出每一項原因和修法；conductor 只檢查、不改設定 | |
+| R16 | 2026-12-01 | Q3a 等 PR checks 開始沒有上限（#235） | 是：最多等 10 分鐘，checks 還沒開始就停下來告訴人類；GitHub（`content/skill-integrator.md:211`）和 R12 的 Azure DevOps 輪詢用同一條規則 | |
+| R17 | 2026-12-01 | Q3b 每張票一個 PR、squash 的 repo 習慣 | 不支援：integrator 一律每波開一個整合 PR、只用 merge，報告維持一個 PR 號碼；採用者 repo 2026-11-30 的每票一個 PR 是 Stage 6 走不下去時的臨時做法，R12 後不再需要 | |
 
 ## 延後的風險（已成真）
 
