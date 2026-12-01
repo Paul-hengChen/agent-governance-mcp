@@ -170,6 +170,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R15 | 2026-12-01 | Q1 conductor 開 integrator 前檢查 launcher 前提 | 是：開視窗前先跑 config 類（`cutApprovalAutoTier.manifest`）和 host 類（`hostRefusals`）檢查，任一項不過就不開，印出每一項原因和修法；conductor 只檢查、不改設定 | |
 | R16 | 2026-12-01 | Q3a 等 PR checks 開始沒有上限（#235） | 是：最多等 10 分鐘，checks 還沒開始就停下來告訴人類；GitHub（`content/skill-integrator.md:211`）和 R12 的 Azure DevOps 輪詢用同一條規則 | |
 | R17 | 2026-12-01 | Q3b 每張票一個 PR、squash 的 repo 習慣 | 不支援：integrator 一律每波開一個整合 PR、只用 merge，報告維持一個 PR 號碼；採用者 repo 2026-11-30 的每票一個 PR 是 Stage 6 走不下去時的臨時做法，R12 後不再需要 | |
+| R18 | 2026-12-01 | Q2b 同一波內的相依 | 從源頭禁止：`content/skill-integrator.md:94` 的 `相依` 改成只能寫較早波次的 lane（同一 lane 內票的相依照舊在 `票` 欄排序）；`fanout.mjs validate` 新增錯誤碼（暫名 `DEPS_SAME_WAVE`）拒絕同波相依。launcher 的拒絕（`tools/lane-launch.ts:268`）不改，留作最後防線。起因：SOP 和 validate 允許、launcher 拒絕，三處矛盾（人類指出相依的 lane 本來就不該同波） | |
+| R19 | 2026-12-01 | Q2 conductor 底下 launcher 被拒 | integrator 一律停下，用 `type: question` 回報原因和修法（conductor 轉給人類），不推薦、也不自行改成手動；只有人類明說才走手動，Decisions 記一列 `human`。不自行修改人類在 Stage 2 核准過的波次。不在 conductor 底下時規則不變 | |
 
 ## 延後的風險（已成真）
 
