@@ -38,6 +38,7 @@
 | 憲法 §6：受保護的預設分支只能經 PR 合併 | 「A protected default branch moves only by pull request merge — no role pushes it.」integrator 的授權清單沒有「在本機把整合分支合進目標分支」 | `content/const-15-core-tail.md:14`；`content/skill-integrator.md:231` |
 | 有 remote、但不是 GitHub 時的 lane 驗證 | CI fallback 的觸發條件是「`gh` 不能用或 Actions 掛了」，所以在 Azure DevOps repo 會自動改跑本機 full suite，每條 lane 記一列 Decisions；流程走得下去 | `content/skill-integrator.md:165` |
 | `az` 的 PR 指令 | `az repos pr create` 有 `--auto-complete`、`--source-branch`、`--target-branch`、`--squash`、`--delete-source-branch`；`az repos pr list --status` 的值是 `abandoned`、`active`、`all`、`completed` | `az repos pr create --help`、`az repos pr list --help`（`azure-devops` 擴充 1.0.3） |
+| integrator 的 `gh` 授權在憲法裡 | §6 的 Integrator-only grant 列 `gh pr create`、`gh pr merge --auto --merge`；R12 要加的 `az` 指令得改憲法，`test/context-budget.test.mjs` 有多個沒有餘裕的上限（例如 `:206`、`:612`、`:977`）會跟著動 | `content/const-15-core-tail.md:15`；`test/context-budget.test.mjs:201-206`、`:610-648`、`:977-988` |
 | `agc init` 不互動 | 只認 `--artifacts`、`--adapter`、`--knowledge` 三個旗標 | `bin/agc-init.mjs:396-400` |
 | agc 不判斷平台 | 沒有任何地方讀 remote URL | `grep -rn -e "remote get-url" -e "github\.com" -e "dev\.azure" tools bin scripts`（沒有結果） |
 | launcher 不碰 remote | 不呼叫 `gh`、不 fetch、不讀 `origin/` | `grep -n '"gh"\|origin/\|"fetch"' tools/lane-launch.ts`（沒有結果） |
