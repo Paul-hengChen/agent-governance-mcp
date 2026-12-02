@@ -246,7 +246,7 @@ export declare function dependencyMet(input: {
     waveDoneAt?: WaveDoneAt;
     recordedTip?: string;
 }): DepCheck;
-/** The manifest's `base:` for the lowest 波次, `main` for any later one. */
+/** The manifest's `base:` for the lowest 波次; its `target:` branch (default `main`) for any later one. */
 export declare function startRefFor(m: Manifest, wave: number): string;
 export declare function shellQuote(s: string): string;
 export declare function launchCommand(worktree: string, lane: string): string;

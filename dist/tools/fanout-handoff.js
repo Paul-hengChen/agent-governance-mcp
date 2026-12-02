@@ -164,6 +164,19 @@ export function integrationBranchOf(text) {
     const baseLine = text.split(/\r?\n/).find((l) => BASE_RE.test(l));
     return baseLine === undefined ? undefined : /integration branch:\s*(\S+)/.exec(baseLine)?.[1];
 }
+/** REF_NOT_FOUND message for the handoff target, worded by where the target came from. */
+function targetNotFoundMessage(target, source) {
+    if (source === "target-line") {
+        return `target branch "${target}" named by the manifest's target: line does not resolve to a commit (git rev-parse --verify) — pass --target <branch> to use another branch`;
+    }
+    if (source === "manifest") {
+        return `target branch "${target}" recorded in the manifest (目標分支 under ### 核對 primary) does not resolve to a commit (git rev-parse --verify) — pass --target <branch> to check against another branch`;
+    }
+    if (source === "default") {
+        return `default target "main" does not resolve to a commit (git rev-parse --verify) and the manifest records no target branch (目標分支 under ### 核對 primary) — pass --target <branch>`;
+    }
+    return `--target "${target}" does not resolve to a commit (git rev-parse --verify)`;
+}
 /**
  * Collect every fact of the D2 table for `m`. Throws HandoffFailure on an
  * input error (repo, target, mailbox header) or a failed git call for a
@@ -185,11 +198,7 @@ export function collectFacts(m, manifestText, opts) {
     const primary = resolvePrimary(repo) ?? fail("REPO_NOT_GIT", `--repo "${opts.repo}" has no main worktree (git worktree list failed)`);
     const primaryReal = realOrResolved(primary);
     const targetSha = (target !== "" && !target.startsWith("-") && !/\s/.test(target) ? resolveCommit(target, primary) : undefined) ??
-        fail("REF_NOT_FOUND", targetSource === "manifest"
-            ? `target branch "${target}" recorded in the manifest (目標分支 under ### 核對 primary) does not resolve to a commit (git rev-parse --verify) — pass --target <branch> to check against another branch`
-            : targetSource === "default"
-                ? `default target "main" does not resolve to a commit (git rev-parse --verify) and the manifest records no target branch (目標分支 under ### 核對 primary) — pass --target <branch>`
-                : `--target "${target}" does not resolve to a commit (git rev-parse --verify)`);
+        fail("REF_NOT_FOUND", targetNotFoundMessage(target, targetSource));
     const notes = [];
     let mailboxRoot;
     if (opts.mailboxRoot !== undefined && opts.mailboxRoot.trim() !== "") {
@@ -648,11 +657,13 @@ export function runHandoff(args) {
             return fail(r.errors);
         written = r.facts;
     }
-    // --check without --target compares against the branch the section recorded;
+    // Without --target the manifest's target: line decides in every mode; failing
+    // that, --check compares against the branch the section recorded, and
     // generate and --closing keep the `main` default.
-    const recordedTarget = a.target === undefined ? TARGET_FACT_RE.exec(written?.get("目標分支") ?? "")?.[1] : undefined;
-    const target = a.target ?? recordedTarget;
-    const targetSource = a.target !== undefined ? "flag" : recordedTarget !== undefined ? "manifest" : "default";
+    const fromLine = a.target === undefined ? m.target : undefined;
+    const recordedTarget = a.target === undefined && fromLine === undefined ? TARGET_FACT_RE.exec(written?.get("目標分支") ?? "")?.[1] : undefined;
+    const target = a.target ?? fromLine ?? recordedTarget;
+    const targetSource = a.target !== undefined ? "flag" : fromLine !== undefined ? "target-line" : recordedTarget !== undefined ? "manifest" : "default";
     try {
         const collected = collectFacts(m, text, {
             target,

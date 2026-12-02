@@ -377,10 +377,10 @@ export function dependencyMet(input: {
   return { met: false, why: prOpen ? OUT.depNotMerged(dep.lane, startRef) : `branch ${dep.branch} is not an ancestor of ${startRef}` };
 }
 
-/** The manifest's `base:` for the lowest 波次, `main` for any later one. */
+/** The manifest's `base:` for the lowest 波次; its `target:` branch (default `main`) for any later one. */
 export function startRefFor(m: Manifest, wave: number): string {
   const lowest = Math.min(...m.dispatchable.map((l) => l.wave ?? Infinity));
-  return wave === lowest && m.base !== undefined ? m.base : "main";
+  return wave === lowest && m.base !== undefined ? m.base : m.target ?? "main";
 }
 
 // --- §F the run ---------------------------------------------------------------
