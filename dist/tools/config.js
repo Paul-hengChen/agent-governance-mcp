@@ -23,6 +23,7 @@ export const CUT_APPROVAL_AUTO_TIER_DEFAULTS = {
 };
 export const DEFAULT_WAVE_DONE_AT = "merged";
 const isWaveDoneAt = (v) => v === "merged" || v === "pr-open";
+const isPrHostSetting = (v) => v === "github" || v === "azure-devops" || v === "none";
 // Same character class as bin/agc-init.mjs GITIGNORE_UNSAFE_SEGMENT_RE: each
 // location becomes a `/<loc>/node_modules` exclude rule.
 const NODE_MODULES_LINK_UNSAFE_RE = /[*?[\]\\\x00-\x1f\x7f]/;
@@ -350,6 +351,12 @@ function loadConfigEntry(workspacePath) {
     const laneLaunchLimit = migration.payload.laneLaunchLimit;
     if (typeof laneLaunchLimit === "number" && Number.isInteger(laneLaunchLimit) && laneLaunchLimit > 0) {
         result.laneLaunchLimit = laneLaunchLimit;
+    }
+    // Additive-optional field (no schema_version bump). Non-fatal filter: any
+    // other value is treated as absent, never an error.
+    const prHost = migration.payload.prHost;
+    if (isPrHostSetting(prHost)) {
+        result.prHost = prHost;
     }
     const payload = migration.payload;
     let waveDoneAtRejected;

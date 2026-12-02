@@ -106,6 +106,10 @@ export interface WorkspaceConfig {
   // exactly "merged" or "pr-open"; no default here — resolveWaveDoneAt
   // applies "merged" and reports an unusable value.
   waveDoneAt?: WaveDoneAt;
+  // Pull-request host (tools/pr-host.ts). Surfaced only when exactly
+  // "github", "azure-devops" or "none"; no default — an absent or unusable
+  // value leaves the host to the origin remote.
+  prHost?: PrHostSetting;
 }
 
 // One sisterRepos entry. `path` is relative to the repo root; `backlog` and
@@ -125,6 +129,9 @@ export type WorkspaceKnowledgeMode = "local" | "repo";
 export type WaveDoneAt = "merged" | "pr-open";
 export const DEFAULT_WAVE_DONE_AT: WaveDoneAt = "merged";
 const isWaveDoneAt = (v: unknown): v is WaveDoneAt => v === "merged" || v === "pr-open";
+
+export type PrHostSetting = "github" | "azure-devops" | "none";
+const isPrHostSetting = (v: unknown): v is PrHostSetting => v === "github" || v === "azure-devops" || v === "none";
 
 // Result of parseNodeModulesLinks for an array value: the valid entries,
 // normalized and deduplicated in list order, plus every rejected raw entry.
@@ -477,6 +484,12 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   const laneLaunchLimit = migration.payload.laneLaunchLimit;
   if (typeof laneLaunchLimit === "number" && Number.isInteger(laneLaunchLimit) && laneLaunchLimit > 0) {
     result.laneLaunchLimit = laneLaunchLimit;
+  }
+  // Additive-optional field (no schema_version bump). Non-fatal filter: any
+  // other value is treated as absent, never an error.
+  const prHost = migration.payload.prHost;
+  if (isPrHostSetting(prHost)) {
+    result.prHost = prHost;
   }
   const payload = migration.payload;
   let waveDoneAtRejected: { value: unknown } | undefined;
