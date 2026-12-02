@@ -239,8 +239,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 已裁定（R24） | 本紀錄 |
 | Q9b | `waveDoneAt: merged` 時，Azure DevOps 是否照 R12 保留 `--auto-complete`，同事審查交給目標分支的 required reviewers policy（auto-complete 會等所有 policy 通過）？ | 已裁定（R25，未採建議） | 本紀錄 |
 | Q12 | 自動合併的決定記成 repo 層級 key `prAutoMerge`（`true`／`false`），GitHub 和 Azure DevOps 共用，只在 `waveDoneAt: merged` 時有作用；沒有 key 時連 GitHub 也問？ | 是 | 本紀錄 |
-| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 是 | 本紀錄 |
-| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是（等 Q9b 裁定後再問） | 本紀錄 |
+| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 是（等 Q12 裁定後再問） | 本紀錄 |
+| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是（只在 R25 決定自動合併時適用） | 本紀錄 |
 | Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 是 | 本紀錄 |
 
 ## Rulings
