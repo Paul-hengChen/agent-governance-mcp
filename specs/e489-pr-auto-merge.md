@@ -1,0 +1,93 @@
+# e489-pr-auto-merge
+
+Ticket E498, lane e489 (second and last feature of the batch lane), wave 1 of `specs/fanout-conductor-precheck.md`. Scope and acceptance: the ticket file (S1–S6) and the manifest's e489 row (擁有 / 禁止 / 範圍切線). Rulings R25, R28, R29 and R30 of the discussion record and the manifest's Decisions are not reopened here. Builds on E489 (feature `e489-pr-host`, code-reviewer PASS on this branch).
+
+**Status at the cut: batch-lane stop condition (2).** Building E498 as its Copy / Strings and S5 require turns two assertions in `test/e489-pr-host.test.mjs` red; that file is outside E498's allowed paths. See *Dependencies / Prerequisites* → *Stop*. The cut below is the cut that applies once the human rules.
+
+## Problem Statement
+
+The integrator arms auto-merge on every wave's pull request under `waveDoneAt` `merged`, but whether a pull request may merge without a person is a property of the repository, not of its host: some repositories land a wave as soon as its checks pass, others have colleagues review and a person merge every pull request. agc has no setting for this. E498 adds a repository-level `prAutoMerge` boolean key, surfaced by `loadConfig` only when it is a JSON boolean, written only by `agc init --pr-auto-merge=<true|false>`, and documented in `docs/config.md`; what the integrator does with it is E492.
+
+## User Stories
+
+- As a repo owner whose colleagues review every pull request, I want to record `prAutoMerge: false` once, so that the integrator stops asking at each wave and never arms auto-merge.
+- As a repo owner whose waves may land on green checks, I want to record `prAutoMerge: true`, so that the integrator arms auto-merge without asking.
+- As an adopter, I want `agc init` without the flag to leave the key alone and say nothing about it, so that agc never decides this on its own.
+
+## Acceptance Criteria
+
+Ticket: docs/tickets/E498.md
+
+Scenarios: S1, S2, S3, S4, S5, S6. Nothing appended under `## Added during build` at the cut.
+
+## Copy / Strings
+
+Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; the ticket is the contract and the spec does not restate the text. Rows marked `authored-here` are text the ticket requires to exist without fixing its wording.
+
+| string id | exact text (quote verbatim) | source |
+|---|---|---|
+| loadConfig filter | `WorkspaceConfig.prAutoMerge` surfaced verbatim only when a JSON boolean; `schema_version` stays 2 | docs/tickets/E498.md Copy / Strings, bullet 1 |
+| init.auto-merge-recorded | as in the ticket | docs/tickets/E498.md Copy / Strings |
+| init.auto-merge-bad-value | as in the ticket (usage error, exit 2, nothing written) | docs/tickets/E498.md Copy / Strings |
+| usage.init | the `  init […] [--pr-host=github\|azure-devops\|none] [--pr-auto-merge=true\|false]` usage line | docs/tickets/E498.md Copy / Strings |
+| docs.pr-auto-merge heading | ``### `prAutoMerge` — whether the integrator arms auto-merge (optional)`` | docs/tickets/E498.md Copy / Strings |
+| docs.pr-auto-merge body | prose holding the facts the ticket lists: the two values; acts only under `waveDoneAt` `"merged"`; with no key the integrator asks the human at the wave's pull request and prints the `agc init` command to keep the answer; read from the primary checkout's `.current/.config.json`; no schema version change | authored-here — the ticket names the required facts, not the wording |
+
+## Visual Tokens
+
+| token id | property | value (quote verbatim) | source |
+|---|---|---|---|
+| N/A | — | — | feature has no visual literals |
+
+## Visual Widgets
+
+| widget id | description | source-node |
+|---|---|---|
+| N/A | — | feature has no non-primitive widgets |
+
+## Out of Scope
+
+- What the integrator does with the key, its question at the wave's pull request and the SOP text (E492, wave 2 lane e486). No `content/**` change.
+- `prHost` (E489, done).
+- Any server, gate, `GATE_REGISTRY`, pipeline, MCP tool or error-code change; any config `schema_version` bump or migration.
+- `docs/install.md`, `CLAUDE.md`, README / AGENTS.md / .antigravityrules / CHANGELOG, templates, package files (not in E498's allowed paths). Release bookkeeping (version, CHANGELOG, backlog done-mark) belongs to the integrator / release-engineer after PASS.
+
+## Dependencies / Prerequisites
+
+- Depends on E489 (`e489-pr-host`, code-reviewer PASS, `review_reports/review_T-E489-01.md`): `tools/config.ts` has the `prHost` filter, `bin/agc-init.mjs` has `--pr-host` and the `upsertArtifactsKey(abs, value, key)` upsert, `docs/config.md` has the `prHost` section with its own closing `---`.
+- Chain: qa-engineer writes the scenario tests and `qa_reports/expected-red_e489-pr-auto-merge.txt` first; sr-engineer builds to them without editing them; code-reviewer judges. **No architect hop**: one additive boolean filter in `loadConfig`, one flag in one CLI file, one docs section; no data model, no cross-cutting API.
+- **Interface details left to qa-engineer** (record them in the qa report; sr-engineer conforms): the bare-flag form (`--pr-auto-merge` with no `=value`, mirroring `--pr-host`'s `--name value` handling); whether a re-run with the value already recorded still prints `init.auto-merge-recorded` (E489's `--pr-host` prints its line either way); the warning on a malformed config (mirror the `prHost` one).
+- Build contract (decided by the ticket, the manifest row and the forbidden column, not reopened):
+  - `loadConfig` surfaces `prAutoMerge` only when `typeof value === "boolean"`; it fills no default and adds no other key (forbidden `test/config-cache.test.mjs`, `test/config-versioning.test.mjs`, `test/e31-config-nonfatal.test.mjs` deepEqual `{}`). `CURRENT_VERSIONS.config` stays 2. `dist/tools/config.*` rebuilt with `npm run build`.
+  - `agc init` without `--pr-auto-merge` never writes or reads out `prAutoMerge` and prints nothing about it. With the flag, `parseInitArgs` validates the value (`"true"` / `"false"` only) before any write; a bad value exits 2 through the existing usage-error path. A new config gets the JSON boolean in its template; an existing config gets it upserted with `upsertArtifactsKey(configAbs, <boolean>, "prAutoMerge")`. The template and the notice must test `!== undefined`, not truthiness: `false` is a value to write. The recorded line goes to standard output through `notices`.
+  - The usage line for init is replaced in place with the ticket's line; no other usage sentence is added (the ticket's Copy lists none), so the `--knowledge` and `--pr-host` sentences keep their order (owned `test/e447-init-knowledge.test.mjs`, whose usage-line pin qa re-pins). The default-case usage keeps `Usage: agc <command>`, `init`, `check` (forbidden `test/agc-adapters.test.mjs`, `test/p0-onboarding-lite-default.test.mjs`). The script's header comment names the new flag.
+  - `docs/config.md`: the `prAutoMerge` section sits right after the `---` that closes the `prHost` section, followed by a blank line, and ends with its own `---` before `### Conductor — what it reads`. Forbidden `test/e443b-config-ancestry.test.mjs`, `test/e465-config.test.mjs`, `test/e292-config-sister-repos.test.mjs`, `test/e447-served-text.test.mjs` constrain sections earlier in the file and are unaffected by this position. No phrase of the form `<n> entries`, `<n> gates` or `<n>-step` (forbidden `test/e457-doc-numbers.test.mjs`).
+  - No new upper-case gate-code token in `tools/config.ts` (forbidden `test/error-code-contract.test.mjs`). No absolute local path and no full Azure DevOps `https://` URL in any tracked file (`test/e234-hygiene-scan.test.mjs`).
+- **Stop** (batch-lane stop condition (2): the work needs a file outside the ticket's allowed paths). Planning grep of `test/` against the E498 Copy and S5 finds two assertions in `test/e489-pr-host.test.mjs` (lane-owned per the manifest's `test/e489-*.test.mjs`, but not in E498's `allowed paths`) that E498 necessarily turns red:
+  1. Test `Copy usage.init / usage.pr-host` (line 375) asserts `r.stderr.includes(COPY.usageInit)`, where `COPY.usageInit` (line 136) ends `[--pr-host=github|azure-devops|none]\n`. E498's usage line continues ` [--pr-auto-merge=true|false]` after `none]`, so that substring with its newline no longer occurs.
+  2. Test `S9: docs/config.md has a prHost section …` (lines 395–398) asserts the first non-empty line after the `prHost` section's closing `---` starts with `### Conductor — what it reads`. E498 S5 puts the `### \`prAutoMerge\`` heading there.
+  No other test outside E498's allowed paths was found likely red (checked: tests pinning `Usage: agc`, the init usage line, `bin/agc-init.mjs` source text, `loadConfig` output shape, `docs/config.md` section order, `test/e457-doc-numbers.test.mjs`, `test/error-code-contract.test.mjs`).
+  **Question for the human**: may E498 also edit `test/e489-pr-host.test.mjs`, limited to re-pinning those two assertions (the `usage.init` constant to E498's usage line; the S9 follower check to the `prAutoMerge` heading, or to "Conductor follows after the next section")? Recommended: yes — the file is already in the lane's 擁有 column, the edit is a re-pin forced by the ticket's own Copy and S5, and no other choice keeps both tickets' text. The alternative (change E498's usage line or doc position) would modify the ticket's Copy / S5, which batch rules forbid after the start.
+
+## Cut
+
+| id | desc | depends_on | est. files | touches | design-link |
+|---|---|---|---|---|---|
+| E498 | `prAutoMerge` key (`loadConfig` surfaces only a JSON boolean, no default, schema 2); `agc init --pr-auto-merge=true\|false` (writes or overwrites; bad value exit 2, nothing written; without the flag silent and untouched); usage line; `docs/config.md` section after the `prHost` section's `---`; e447 usage re-pin (S1–S6) | E489 | 6 | `tools/config.ts`, `dist/tools/config.*`, `bin/agc-init.mjs`, `docs/config.md`, `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` | — |
+
+## Tasks
+
+| id | role | scenarios | files |
+|---|---|---|---|
+| T-E498-01 | qa-engineer | S1–S5, S6 re-pin | `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` (usage line), `qa_reports/expected-red_e489-pr-auto-merge.txt` |
+| T-E498-02 | sr-engineer | S1–S4 | `tools/config.ts` + `dist/tools/config.*`, `bin/agc-init.mjs` |
+| T-E498-03 | sr-engineer | S5, S6 | `docs/config.md`; full suite green |
+
+## Gate Summary (this cut)
+
+- Visual State-Count / Geometric-Density Split: not triggered (no design file, no visual surface).
+- Parallel-Lane Cut: not triggered — one ticket in one worktree, serial after E489 on the same files.
+- Scope Decision: `single-feature` (one ticket: one config filter, one CLI flag, one docs section).
+- Resource Audit: zero external references to fetch.
+- Question Batch / Ambiguity: the scenarios themselves are consistent; one question needs a human ruling (*Stop* above): the work needs `test/e489-pr-host.test.mjs`, outside E498's allowed paths.
+- Cut-Approval: batch lane, manifest tier **not eligible** — the cut carries a `needs human ruling` item. Not set by PM (Task-dispatched).

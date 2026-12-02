@@ -9,3 +9,5 @@
 {"ts":"2026-12-02T08:19:06.870Z","feature":"e489-pr-host","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T08:21:04.827Z","feature":"e489-pr-host","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T08:43:56.827Z","feature":"e489-pr-host","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T08:44:34.056Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T08:47:21.121Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
