@@ -308,6 +308,7 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 | R30 | 2026-12-02 | Q13 沒有 `prAutoMerge` 時誰問、誰寫入 | integrator 在 Stage 6 開完 PR、設定自動合併之前停下來問人類：這次要不要自動合併、以後是否都這樣（conductor 底下用 `type: question`，由 conductor 轉給人類）；Decisions 記一列 `human`。「以後都這樣」→ integrator 印出 `agc init --pr-auto-merge=<true\|false>` 由人類執行（config 被追蹤時由人類 commit），integrator 不改 config；「只有這次」→ 不記錄，下次 fan-out 再問。`agc init` 新增旗標 `--pr-auto-merge=true\|false` | |
 | R31 | 2026-12-02 | Q14 PR 開好後才決定自動合併，非 `gh` 平台怎麼啟用 | 憲法 §6 integrator 授權加 `az repos pr update --id <n> --auto-complete true`（對應 `gh pr merge --auto`）；R30「開 PR → 問 → 設定」的順序在每個平台相同，不改成開 PR 前先問 | R12 的 `az` 授權清單（加一條） |
 | R32 | 2026-12-02 | Q15 E485 的 import 讓 `test/lane-paths.test.mjs` 的 importer 名單（CALLERS2，整份 `deepEqual`）變紅，該檔不在 allowed paths | E485 的 allowed paths 加 `test/lane-paths.test.mjs`，lane 的 qa 在名單加一行 `tools/conductor.ts`、其他項不變；Context 加一句、加 S7。不改成 conductor 自寫 lane 名稱 regex（同一規則出現兩處），也不把 E485 移出本批。來源：第 1 波 integrator 在 `67655cc4` 上重跑測試影響時發現（conductor 的票審票時只讀過、沒試套） | |
+| R33 | 2026-12-02 | Q16 E498 的用法那行與 S5 讓 `test/e489-pr-host.test.mjs` 兩個斷言變紅（lane 執行中停票，提問見 E498 `## Open question`） | E498 的 allowed paths 加 `test/e489-pr-host.test.mjs`，只限那兩個斷言：init 用法那行改成 E498 的版本；`prHost` 一節後的標題改成 `prAutoMerge`。票檔修改直接 commit 在 lane branch（`a8c34879`），隨 lane 合併進 main | |
 
 ## 延後的風險（已成真）
 
@@ -334,3 +335,4 @@ R2 決定用一張 bug 票修，不回頭改 E476 的票檔；R3 讓這張票等
 |---|---|---|---|
 | 2026-12-02 | human | 核准 R1–R31、票 E487–E498 與 E485 的修改、本紀錄的波次表（第 1 波 E487、E488、E485、E493、E489、E498；第 2 波 E490、E486、E494、E495、E491、E496、E497、E492） | 本 session，人類回覆「核准」；審票紀錄見「審票」一節 |
 | 2026-12-02 | human | 核准 R32 與 E485 的修改（allowed paths 加 `test/lane-paths.test.mjs`、Context 一句、S7） | 本 session，人類回覆「核准」；審票紀錄見「審票」一節 *R32 修改審票* |
+| 2026-12-02 | human | 核准 R33 與 E498 的修改（allowed paths 加 `test/e489-pr-host.test.mjs`，限兩個斷言） | 本 session，人類回覆「Q-E498 准許」；lane 已讀測試核對兩處，未另派審票（理由：lane 的 Open question 已逐行點名，修改只加一條路徑） |
