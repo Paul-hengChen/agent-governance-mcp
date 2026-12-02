@@ -308,6 +308,9 @@ export function makeDeps({ driver, answers = {} } = {}) {
       timeline.push({ kind: "err", line });
     },
     now: () => new Date("2026-11-28T10:30:00.000Z"),
+    // E493 (docs/tickets/E493.md Copy / Strings): the lane launcher's config and host checks that `open` runs
+    // before any window; the stand-in passes (no reason), so tests that do not exercise the checks are unchanged.
+    launcherChecks: () => [],
   };
   return { deps, driver: drv, out, err, calls, timeline, answers: a };
 }
