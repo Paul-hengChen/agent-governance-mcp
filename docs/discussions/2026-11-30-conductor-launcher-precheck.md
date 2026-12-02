@@ -2,7 +2,7 @@
 
 - 來源：一個採用 agc 的 repo（以下稱「採用者 repo」）2026-11-30 第一次用 conductor 跑一個波次（兩條 lane）的實際紀錄，以及之後在 spec-workshop 的檢討。
 - 採用者 repo 的特徵：remote 是 Azure DevOps（`gh` 不能用）；主幹是 `dev`，remote 上沒有 `main`；`.current/.config.json` 設 `artifacts: local`、`knowledge: local`；每張票各開一個 PR，用 squash merge。
-- 狀態：**已核准**（2026-12-02）。12 張新票 E487–E498，修改 E485（R5）；Q3b（R17）不開票；沒有 remote 的完整支援延後（R8）。採用者 repo 的預設分支是否為 `dev` 尚未確認（不影響規則，只影響 E490、E492 實測的設定）。
+- 狀態：**已核准**（2026-12-02）。12 張新票 E487–E498，修改 E485（R5，派工前再依 R32 補一條 allowed path）；Q3b（R17）不開票；沒有 remote 的完整支援延後（R8）。採用者 repo 的預設分支是否為 `dev` 尚未確認（不影響規則，只影響 E490、E492 實測的設定）。
 
 ## 事件經過
 
@@ -244,6 +244,8 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 
 **審票紀錄**：2026-12-02，ticket-reviewer subagent，共兩輪加一次收尾確認。第 1 輪 9 個阻擋、9 個建議（B1–B4、B7–B9 共 7 個事實錯誤自修；B5、B6 和建議 A7 由人類裁定為 R24–R30；其餘建議自修）；第 2 輪 3 個阻擋、6 個建議（2 個事實錯誤自修；R2-B3 由人類裁定為 R31；建議全部自修）；收尾確認 `close`，0 個阻擋。
 
+**R32 修改審票**：2026-12-02，ticket-reviewer subagent，在 scratch 複本試套 E485 的 import 與名單一行並跑完整測試（5092 pass、0 fail），只有 CALLERS2 會紅、加一行後轉綠；0 個阻擋、4 個建議：A1（e487 擁有欄要加 `test/lane-paths.test.mjs`，`:18` 的註記改指 R32）交給 integrator 改 manifest；A2（R32 的問題編號）已改成 Q15；A3（R32 的核准列）於人類核准後補；A4（請 qa 在名單那行附註出處）不改票，交 lane 自行決定。結果 `close`。
+
 ## Open questions
 
 每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。2026-12-01：#239 已關（E482），從 Q5 移除；#235 仍 OPEN、沒有票，留在 Q3。
@@ -305,6 +307,7 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 | R29 | 2026-12-02 | 討論原則：平台中立 | 規則和 SOP 一律通用，不綁定特定平台或特定使用方式；人類提到的 GitHub、Azure DevOps 是他自己的例子，不代表每個採用者都這樣。平台差異只出現在「同一件事在各平台用哪條指令」；行為（要不要自動合併、誰合併、何時停下）由 repo 的設定或人類決定，不由平台推定。本次和之後的討論都適用 | |
 | R30 | 2026-12-02 | Q13 沒有 `prAutoMerge` 時誰問、誰寫入 | integrator 在 Stage 6 開完 PR、設定自動合併之前停下來問人類：這次要不要自動合併、以後是否都這樣（conductor 底下用 `type: question`，由 conductor 轉給人類）；Decisions 記一列 `human`。「以後都這樣」→ integrator 印出 `agc init --pr-auto-merge=<true\|false>` 由人類執行（config 被追蹤時由人類 commit），integrator 不改 config；「只有這次」→ 不記錄，下次 fan-out 再問。`agc init` 新增旗標 `--pr-auto-merge=true\|false` | |
 | R31 | 2026-12-02 | Q14 PR 開好後才決定自動合併，非 `gh` 平台怎麼啟用 | 憲法 §6 integrator 授權加 `az repos pr update --id <n> --auto-complete true`（對應 `gh pr merge --auto`）；R30「開 PR → 問 → 設定」的順序在每個平台相同，不改成開 PR 前先問 | R12 的 `az` 授權清單（加一條） |
+| R32 | 2026-12-02 | Q15 E485 的 import 讓 `test/lane-paths.test.mjs` 的 importer 名單（CALLERS2，整份 `deepEqual`）變紅，該檔不在 allowed paths | E485 的 allowed paths 加 `test/lane-paths.test.mjs`，lane 的 qa 在名單加一行 `tools/conductor.ts`、其他項不變；Context 加一句、加 S7。不改成 conductor 自寫 lane 名稱 regex（同一規則出現兩處），也不把 E485 移出本批。來源：第 1 波 integrator 在 `67655cc4` 上重跑測試影響時發現（conductor 的票審票時只讀過、沒試套） | |
 
 ## 延後的風險（已成真）
 
@@ -330,3 +333,4 @@ R2 決定用一張 bug 票修，不回頭改 E476 的票檔；R3 讓這張票等
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-02 | human | 核准 R1–R31、票 E487–E498 與 E485 的修改、本紀錄的波次表（第 1 波 E487、E488、E485、E493、E489、E498；第 2 波 E490、E486、E494、E495、E491、E496、E497、E492） | 本 session，人類回覆「核准」；審票紀錄見「審票」一節 |
+| 2026-12-02 | human | 核准 R32 與 E485 的修改（allowed paths 加 `test/lane-paths.test.mjs`、Context 一句、S7） | 本 session，人類回覆「核准」；審票紀錄見「審票」一節 *R32 修改審票* |
