@@ -1,4 +1,5 @@
 import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
+import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
@@ -31,6 +32,8 @@ export declare const CONDUCTOR_OUT: {
     woken: (id: string) => string;
     unmet: (n: number, fact: string) => string;
     allDone: (manifest: string) => string;
+    skipped: (n: number) => string;
+    closedManifest: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;
     ok: (n: number, id: string) => string;
     waiting: (id: string, seq: string, question: string) => string;
@@ -165,6 +168,13 @@ export declare function hasWaveDoneReport(messages: MailboxMessage[], floor: num
 export declare function prFactMet(state: string, waveDoneAt: WaveDoneAt): boolean;
 /** Smallest 波次 above `wave` among the manifest's dispatchable lanes. */
 export declare function nextWave(manifestText: string, wave: number): number | undefined;
+/** 波次 above `wave` among the manifest's dispatchable lanes, ascending, each with its lanes. */
+export declare function laterWaves(manifestText: string, wave: number): {
+    wave: number;
+    lanes: DispatchableLane[];
+}[];
+/** Entry names across the run's `.current/history/<YYYY-MM>/` buckets, read on the side the run reads them. */
+export declare function finishRecordNames(primary: string, git: GitRunner, run: ConductorRun): Set<string>;
 /** Same block format as `mailbox-watch.mjs --send`, with `from: conductor`, `type: reply`, `hop: —`. */
 export declare function appendConductorReply(file: string, input: {
     re: string;

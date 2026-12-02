@@ -12,12 +12,13 @@ import { fileURLToPath } from "node:url";
 import {
   loadConfig, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode,
 } from "./config.js";
-import { parseManifest } from "./fanout-manifest.js";
+import { isManifestClosed, parseManifest, type DispatchableLane } from "./fanout-manifest.js";
 import {
   OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, launchCommand, oldSlashLine,
   parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner,
   type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
+import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 
 // --- §A constants, output lines, state shape -----------------------------------
 
@@ -59,6 +60,8 @@ export const CONDUCTOR_OUT = {
   woken: (id: string) => `woken integrator — window ${id}`,
   unmet: (n: number, fact: string) => `wave ${n} not done — ${fact}; integrator kept open`,
   allDone: (manifest: string) => `all waves done — ${manifest}`,
+  skipped: (n: number) => `wave ${n} skipped — every lane has a finish record`,
+  closedManifest: (manifest: string) => `manifest closed — ${manifest}; no later wave opened`,
   gone: (n: number, what: string, id: string) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
   ok: (n: number, id: string) => `integrator alive — wave ${n}, window ${id}`,
   waiting: (id: string, seq: string, question: string) => `integrator waiting for an answer — window ${id}, to-lane#${seq}: ${question}`,
@@ -333,6 +336,28 @@ export function nextWave(manifestText: string, wave: number): number | undefined
   return later.length === 0 ? undefined : Math.min(...later);
 }
 
+/** 波次 above `wave` among the manifest's dispatchable lanes, ascending, each with its lanes. */
+export function laterWaves(manifestText: string, wave: number): { wave: number; lanes: DispatchableLane[] }[] {
+  const byWave = new Map<number, DispatchableLane[]>();
+  for (const l of parseManifest(manifestText).dispatchable) {
+    if (l.wave === undefined || l.wave <= wave) continue;
+    byWave.set(l.wave, [...(byWave.get(l.wave) ?? []), l]);
+  }
+  return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
+}
+
+/** The lane id and the name `agc feature finish` derives from the branch slug, as the lane launcher names records. */
+const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
+
+/** Entry names across the run's `.current/history/<YYYY-MM>/` buckets, read on the side the run reads them. */
+export function finishRecordNames(primary: string, git: GitRunner, run: ConductorRun): Set<string> {
+  const names = new Set<string>();
+  for (const bucket of listConductorDir(primary, ".current/history", git, run).filter((b) => HISTORY_BUCKET_RE.test(b))) {
+    for (const n of listConductorDir(primary, `.current/history/${bucket}`, git, run)) names.add(n);
+  }
+  return names;
+}
+
 const formatUtcSecond = (d: Date): string => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** Same block format as `mailbox-watch.mjs --send`, with `from: conductor`, `type: reply`, `hop: —`. */
@@ -547,8 +572,18 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   }
   const manifestAbs = path.join(ctx.primary, manifest);
   await deps.closeFinished(manifestAbs);
-  const k = nextWave(readConductorFile(ctx.primary, manifest, deps.git, run) ?? "", n);
-  if (k !== undefined) return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: k });
+  const text = readConductorFile(ctx.primary, manifest, deps.git, run) ?? "";
+  const later = laterWaves(text, n);
+  if (later.length > 0 && isManifestClosed(text)) {
+    deps.out(CONDUCTOR_OUT.closedManifest(manifest));
+  } else if (later.length > 0) {
+    const recorded = finishRecordNames(ctx.primary, deps.git, run);
+    for (const w of later) {
+      const finished = w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r)));
+      if (!finished) return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: w.wave });
+      deps.out(CONDUCTOR_OUT.skipped(w.wave));
+    }
+  }
   const after = readConductorState(paths.state);
   const cur = after.ok && after.state ? after.state : state;
   const { version: _v, updatedAt: _u, ...rest } = cur;
