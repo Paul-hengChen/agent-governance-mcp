@@ -239,7 +239,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 已裁定（R24） | 本紀錄 |
 | Q9b | `waveDoneAt: merged` 時，Azure DevOps 是否照 R12 保留 `--auto-complete`，同事審查交給目標分支的 required reviewers policy（auto-complete 會等所有 policy 通過）？ | 已裁定（R25，未採建議） | 本紀錄 |
 | Q12 | 自動合併的決定記成 repo 層級 key `prAutoMerge`（`true`／`false`），GitHub 和 Azure DevOps 共用，只在 `waveDoneAt: merged` 時有作用；沒有 key 時連 GitHub 也問？ | 已裁定（R28） | 本紀錄 |
-| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 是 | 本紀錄 |
+| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 已裁定（R30） | 本紀錄 |
 | Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 已裁定（R26） | 本紀錄 |
 | Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 已裁定（R27） | 本紀錄 |
 
@@ -276,6 +276,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R27 | 2026-12-02 | Q11 Azure DevOps 上的 BEHIND 處理和 `pr-open` 等待 | `:212` 在 Azure DevOps 改看 `az repos pr show --query mergeStatus`，`conflicts` 時照同樣做法把 `<target>` 合進 `integ/<feature>` 再推；`:107` 的 `pr-open` 等待改用 `az repos pr show --query status`，`completed` 算已合併。只用 R12 已授權的 `az repos pr show` | |
 | R28 | 2026-12-02 | Q12 自動合併的決定記在哪裡 | 新增 repo 層級 key `prAutoMerge`（`true`／`false`），在 `.current/.config.json`，GitHub 和 Azure DevOps 共用。`true`：GitHub `gh pr merge --auto --merge`、Azure DevOps `--auto-complete true`；`false`：只開 PR、不設自動合併，告訴人類 PR 由他們合併，輪詢到合併後才回報 wave-done。只在 `waveDoneAt: merged` 時有作用（`pr-open` 依 R24 一律不自動合併）。沒有 key 時連 GitHub 也問（agc 自己和現有 GitHub 使用者會多停一次） | |
 | R29 | 2026-12-02 | 討論原則：平台中立 | 規則和 SOP 一律通用，不綁定特定平台或特定使用方式；人類提到的 GitHub、Azure DevOps 是他自己的例子，不代表每個採用者都這樣。平台差異只出現在「同一件事在各平台用哪條指令」；行為（要不要自動合併、誰合併、何時停下）由 repo 的設定或人類決定，不由平台推定。本次和之後的討論都適用 | |
+| R30 | 2026-12-02 | Q13 沒有 `prAutoMerge` 時誰問、誰寫入 | integrator 在 Stage 6 開完 PR、設定自動合併之前停下來問人類：這次要不要自動合併、以後是否都這樣（conductor 底下用 `type: question`，由 conductor 轉給人類）；Decisions 記一列 `human`。「以後都這樣」→ integrator 印出 `agc init --pr-auto-merge=<true\|false>` 由人類執行（config 被追蹤時由人類 commit），integrator 不改 config；「只有這次」→ 不記錄，下次 fan-out 再問。`agc init` 新增旗標 `--pr-auto-merge=true\|false` | |
 
 ## 延後的風險（已成真）
 
