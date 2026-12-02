@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // `agc` — agent-governance-mcp workspace CLI (details: specs/e260c-bin-scripts.md).
 //   agc init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo]
-//     [--pr-host=github|azure-devops|none]  scaffold .current/.config.json, tasks.md, adapters;
-//     without --pr-host, only reports the pull-request host detected from origin.
+//     [--pr-host=github|azure-devops|none] [--pr-auto-merge=true|false]  scaffold
+//     .current/.config.json, tasks.md, adapters; without --pr-host, only reports the
+//     pull-request host detected from origin; without --pr-auto-merge, leaves that key alone.
 //     Never writes .current/<lane>/handoff.md: any seeded prev tuple dead-ends the
 //     ALLOWED_TRANSITIONS lookup, so the first pm:In_Progress write creates it (E34).
 //   agc check  exit 1 on a stale adapter stamp; every other check is advisory.
@@ -37,7 +38,7 @@ const ADAPTERS = [
 
 const STR_USAGE =
   "Usage: agc <command>\n" +
-  "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none]\n" +
+  "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none] [--pr-auto-merge=true|false]\n" +
   "          Scaffold .current/.config.json, tasks.md, and per-agent entry\n" +
   "          adapters (CLAUDE.md, AGENTS.md, .antigravityrules) in the current\n" +
   "          directory. Existing files are left as-is, except CLAUDE.md's agc\n" +
@@ -441,17 +442,18 @@ function knowledgeTicketDir(value) {
 }
 
 // --- subcommand: init ------------------------------------------------------
-// Parse `agc init`'s arguments. Only --artifacts, --adapter, --knowledge and
-// --pr-host are recognised (`--name value` or `--name=value`); any other
+// Parse `agc init`'s arguments. Only --artifacts, --adapter, --knowledge,
+// --pr-host and --pr-auto-merge are recognised (`--name value` or `--name=value`); any other
 // argument is ignored, as before the flags existed. An invalid value throws a
 // usage error BEFORE anything is written, so a typo never leaves a partial
-// scaffold behind. Returns { artifacts, adapter, knowledge, prHost } — each
-// undefined when omitted.
+// scaffold behind. Returns { artifacts, adapter, knowledge, prHost,
+// prAutoMerge } — each undefined when omitted; prAutoMerge is a boolean.
 function parseInitArgs(argv) {
   let artifacts;
   let adapter;
   let knowledge;
   let prHost;
+  let prAutoMerge;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--artifacts") {
@@ -470,6 +472,10 @@ function parseInitArgs(argv) {
       prHost = i + 1 < argv.length ? argv[++i] : "";
     } else if (a.startsWith("--pr-host=")) {
       prHost = a.slice("--pr-host=".length);
+    } else if (a === "--pr-auto-merge") {
+      prAutoMerge = i + 1 < argv.length ? argv[++i] : "";
+    } else if (a.startsWith("--pr-auto-merge=")) {
+      prAutoMerge = a.slice("--pr-auto-merge=".length);
     }
   }
   if (artifacts !== undefined && !isArtifactsMode(artifacts)) {
@@ -486,7 +492,16 @@ function parseInitArgs(argv) {
   if (prHost !== undefined && !isPrHostSetting(prHost)) {
     throw usageError(`agc init: --pr-host must be "github", "azure-devops" or "none" (got ${JSON.stringify(prHost)})`);
   }
-  return { artifacts, adapter, knowledge, prHost };
+  if (prAutoMerge !== undefined && prAutoMerge !== "true" && prAutoMerge !== "false") {
+    throw usageError(`agc init: --pr-auto-merge must be "true" or "false" (got ${JSON.stringify(prAutoMerge)})`);
+  }
+  return {
+    artifacts,
+    adapter,
+    knowledge,
+    prHost,
+    prAutoMerge: prAutoMerge === undefined ? undefined : prAutoMerge === "true",
+  };
 }
 
 // The init.* line for a workspace with no usable "prHost": what the origin
@@ -518,6 +533,7 @@ async function runInit(cwd, argv = []) {
     adapter: requestedAdapter,
     knowledge: requestedKnowledge,
     prHost: requestedPrHost,
+    prAutoMerge: requestedPrAutoMerge,
   } = parseInitArgs(argv);
   const repoRoot = resolveRepoRootOrNull(cwd); // null = not inside a git repo
   // Rules and pathspecs are anchored at the workspace, not at the repo root:
@@ -642,6 +658,7 @@ async function runInit(cwd, argv = []) {
     (keyValue ? `,\n  "artifacts": ${JSON.stringify(keyValue)}` : "") +
     (requestedKnowledge ? `,\n  "knowledge": ${JSON.stringify(requestedKnowledge)}` : "") +
     (requestedPrHost ? `,\n  "prHost": ${JSON.stringify(requestedPrHost)}` : "") +
+    (requestedPrAutoMerge !== undefined ? `,\n  "prAutoMerge": ${JSON.stringify(requestedPrAutoMerge)}` : "") +
     `
 }
 `;
@@ -679,6 +696,7 @@ async function runInit(cwd, argv = []) {
       created.push(configRel);
       artifactsRecorded = Boolean(keyValue);
       if (requestedPrHost) notices.push(`agc init — prHost ${requestedPrHost} recorded`);
+      if (requestedPrAutoMerge !== undefined) notices.push(`agc init — prAutoMerge ${requestedPrAutoMerge} recorded`);
     } else {
       const hostResult = upsertHostKey(configAbs);
       const artifactsResult = keyValue ? upsertArtifactsKey(configAbs, keyValue) : "has-artifacts";
@@ -689,7 +707,11 @@ async function runInit(cwd, argv = []) {
       const prHostResult = requestedPrHost
         ? upsertArtifactsKey(configAbs, requestedPrHost, "prHost")
         : "has-artifacts";
-      const results = [hostResult, artifactsResult, knowledgeResult, prHostResult];
+      const prAutoMergeResult =
+        requestedPrAutoMerge !== undefined
+          ? upsertArtifactsKey(configAbs, requestedPrAutoMerge, "prAutoMerge")
+          : "has-artifacts";
+      const results = [hostResult, artifactsResult, knowledgeResult, prHostResult, prAutoMergeResult];
       if (hostResult === "malformed") {
         warnings.push(
           `${configRel}: could not add "host" — left untouched (not valid JSON, ` +
@@ -715,6 +737,14 @@ async function runInit(cwd, argv = []) {
         );
       } else if (requestedPrHost) {
         notices.push(`agc init — prHost ${requestedPrHost} recorded`);
+      }
+      if (prAutoMergeResult === "malformed") {
+        warnings.push(
+          `${configRel}: could not add "prAutoMerge" — left untouched (not valid JSON, ` +
+            `or the "prAutoMerge" key could not be rewritten unambiguously)`
+        );
+      } else if (requestedPrAutoMerge !== undefined) {
+        notices.push(`agc init — prAutoMerge ${requestedPrAutoMerge} recorded`);
       }
       if (results.includes("updated")) {
         updated.push(configRel);

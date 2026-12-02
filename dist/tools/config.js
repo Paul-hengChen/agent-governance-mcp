@@ -358,6 +358,10 @@ function loadConfigEntry(workspacePath) {
     if (isPrHostSetting(prHost)) {
         result.prHost = prHost;
     }
+    const prAutoMerge = migration.payload.prAutoMerge;
+    if (typeof prAutoMerge === "boolean") {
+        result.prAutoMerge = prAutoMerge;
+    }
     const payload = migration.payload;
     let waveDoneAtRejected;
     if (Object.hasOwn(payload, "waveDoneAt")) {

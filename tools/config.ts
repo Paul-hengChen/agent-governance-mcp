@@ -110,6 +110,9 @@ export interface WorkspaceConfig {
   // "github", "azure-devops" or "none"; no default — an absent or unusable
   // value leaves the host to the origin remote.
   prHost?: PrHostSetting;
+  // Whether the integrator arms auto-merge under waveDoneAt "merged".
+  // Surfaced only when a JSON boolean; no default.
+  prAutoMerge?: boolean;
 }
 
 // One sisterRepos entry. `path` is relative to the repo root; `backlog` and
@@ -490,6 +493,10 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   const prHost = migration.payload.prHost;
   if (isPrHostSetting(prHost)) {
     result.prHost = prHost;
+  }
+  const prAutoMerge = migration.payload.prAutoMerge;
+  if (typeof prAutoMerge === "boolean") {
+    result.prAutoMerge = prAutoMerge;
   }
   const payload = migration.payload;
   let waveDoneAtRejected: { value: unknown } | undefined;

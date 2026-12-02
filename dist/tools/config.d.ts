@@ -24,6 +24,7 @@ export interface WorkspaceConfig {
     laneLaunchLimit?: number;
     waveDoneAt?: WaveDoneAt;
     prHost?: PrHostSetting;
+    prAutoMerge?: boolean;
 }
 export interface SisterRepo {
     name: string;
