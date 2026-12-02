@@ -76,6 +76,7 @@ Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
 | E498 | `prAutoMerge` key (`loadConfig` surfaces only a JSON boolean, no default, schema 2); `agc init --pr-auto-merge=true\|false` (writes or overwrites; bad value exit 2, nothing written; without the flag silent and untouched); usage line; `docs/config.md` section after the `prHost` section's `---`; e447 usage re-pin; two e489-pr-host re-pins only (usage.init, heading after the `prHost` section; R33) (S1–S6) | E489 | 7 | `tools/config.ts`, `dist/tools/config.*`, `bin/agc-init.mjs`, `docs/config.md`, `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs`, `test/e489-pr-host.test.mjs` | — |
+| T-E498-04 | amendment after PASS (see *Amendment 1*): rename the E498 S1 test title so it carries no double quote and sync the S1 `Verification:` line of the ticket byte for byte; no assertion or logic change; sr-engineer confirms nothing to build | E498 | 1 (+ own ticket Verification line) | `test/e498-pr-auto-merge.test.mjs` | — |
 
 ## Tasks
 
@@ -84,6 +85,7 @@ Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; 
 | T-E498-01 | qa-engineer | S1–S5, S6 re-pins | `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` (usage line), `test/e489-pr-host.test.mjs` (two assertions only: `COPY.usageInit`, S9 heading after the `prHost` section; R33), `qa_reports/expected-red_e489-pr-auto-merge.txt` |
 | T-E498-02 | sr-engineer | S1–S4 | `tools/config.ts` + `dist/tools/config.*`, `bin/agc-init.mjs` |
 | T-E498-03 | sr-engineer | S5, S6 | `docs/config.md`; full suite green |
+| T-E498-04 | qa-engineer | S1 (Verification title only) | `test/e498-pr-auto-merge.test.mjs` (S1 title), `docs/tickets/E498.md` (S1 `Verification:` line only); sr-engineer confirms nothing to build |
 
 ## Gate Summary (this cut)
 
@@ -93,3 +95,20 @@ Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; 
 - Resource Audit: zero external references to fetch.
 - Question Batch / Ambiguity: none open. The one question (the work needed `test/e489-pr-host.test.mjs`, then outside E498's allowed paths) was ruled by R33; see *Ruling R33* above.
 - Cut-Approval: batch lane; after R33 the cut has no option for the human to choose and no `needs human ruling` item. Not set by PM (Task-dispatched); the coordinator attests approval.
+
+## Amendment 1 — E498 S1 test title survives the CI named-tests check (2026-12-02)
+
+**Cause.** The S1 test title in `test/e498-pr-auto-merge.test.mjs` (line 114) contains two double quotes (`drops the string "false"`). CI's *Check ticket scenario tests* step (`.github/workflows/ci.yml`) runs `scripts/check-scenario-tests.mjs` on the junit file written by `scripts/scenario-results-node.mjs`. Node's reporter writes `"` in a title as `&amp;quot;`, and `scripts/scenario-results-node.mjs` decodes entities once, so the result title holds `&quot;` and never equals the ticket's `Verification:` title. Once E498's status is `done`, the check reports `E498 S1: test not found`. Reproduced on this tree (two test files, scratch copies of `docs/tickets/E489.md` and `docs/tickets/E498.md` with E498 set to `done`): `1 problem(s) in 15 named test(s) from 2 done ticket(s)`, E498 S1 only; E489 is clean. The decoder itself is E483 and out of scope.
+
+**Precedent.** E481 S2/S3 (commit 44b553f5, `specs/e481-test-names.md`): the test titles were renamed without double quotes and the ticket `Verification:` lines synced byte for byte.
+
+**Fix (T-E498-04, qa-engineer).**
+- Rename the S1 title by removing only the two `"` characters (the two `\"` escapes in the source). New title, exact:
+  `S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent; config schema_version stays 2`
+- Replace the S1 `Verification:` line of `docs/tickets/E498.md` with `- Verification: test test/e498-pr-auto-merge.test.mjs — <new title>`, byte for byte. That line only: the scenario text, front matter (status included) and the other scenarios are unchanged. The ticket's `Verification:` lines are a lane-editable section of the lane's own ticket (own-ticket lane bookkeeping, as in E481's cut), so `docs/tickets/E498.md` is not in the Cut row's `touches` cell: `fanout.mjs check --cut` reads only the manifest's 擁有 cell, where the own-ticket exception of the 禁止 cell (`docs/**` 除上列與本 lane 自己的票檔) is prose.
+- No assertion, test body, source, docs or `dist/` change. sr-engineer confirms nothing to build.
+- Other E498 titles named in `Verification:` lines (S2–S5) were checked for characters that do not survive the round trip: none holds `"` or `&`; S5's `'` comes back unescaped, and the reproduction above finds them. Test titles not named in any `Verification:` line (for example `Copy loadConfig filter: …` and `Interface: a malformed config warns …`, which contain `"`) are not read by the check and stay unchanged.
+- Historical evidence quoting the old title (`qa_reports/expected-red_e489-pr-auto-merge.txt`, `qa_reports/tests_e489-pr-auto-merge.md`, `qa_reports/review_T-E498-01.md`) records what the build ran; left unchanged, as in E481.
+
+**Verification.** With `S` a scratch directory holding copies of `docs/tickets/E489.md` and the edited `docs/tickets/E498.md`, E498's copy set to `status: done`:
+`node --test --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=$S/r.xml test/e489-pr-host.test.mjs test/e498-pr-auto-merge.test.mjs; echo "suite=$?"; node scripts/check-scenario-tests.mjs --results $S/r.xml --tickets $S/tickets; echo "check=$?"` prints `suite=0`, an `ok` line for the named tests of the two done tickets, and `check=0`. The full suite (`npm test`, S6) still exits 0.
