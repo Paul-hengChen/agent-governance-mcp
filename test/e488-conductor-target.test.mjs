@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests (T-E488-01) for docs/tickets/E488.md S1, S2, S3, S11 (specs/e487-conductor-target.md; Copy / Strings
+// Tests (T-E488-01; S13 added in review round 1) for docs/tickets/E488.md S1, S2, S3, S11, S13 (specs/e487-conductor-target.md; Copy / Strings
 // usage, out.target, out.target-manifest, out.refused-fetch, state.target).
 // WHY: a fan-out merges into one target branch, and that branch is not always `main` (a `dev` trunk). Rulings
 // R4 / R5 give the conductor run exactly one target branch, chosen once when the run starts: the human's
@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
-  loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, gitOk, git,
+  loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, gitOk, git, sendWaveDone,
   INTEGRATOR_SLASH, OUT, USAGE, fanoutLine, takeoverLine, MANIFEST_REL, RECORD_REL,
 } from "./fixtures/e466/harness.mjs";
 
@@ -278,4 +278,74 @@ test("E488 S11: with no state, open --manifest <manifest> --wave 2 of a manifest
   assert.ok(hm.out.includes(targetManifest("main")), `out.target-manifest main\n${dump(hm)}`);
   assert.equal(hm.out.filter(isTargetLine).length, 1);
   assert.equal(readState(envM).target, "main");
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// S13 — a target branch that looks like an option is never passed to git as one (added in review round 1)
+// ---------------------------------------------------------------------------------------------------------------
+// WHY: the argv boundary keeps `--target -x` off the command line, but a target also comes from a manifest's
+// `target:` line (open --manifest with no recorded run, then saved in the state and fetched again at wave-done) and
+// from the branch the origin server names as HEAD. git reads an argument starting with `-` as an option wherever it
+// stands, and `--upload-pack=<cmd>` makes a fetch over a local or file:// remote run <cmd> through a shell on this
+// machine. So no target value, from any source, may reach git as an option. The payload below only creates a marker
+// file inside the test's temporary directory; `${IFS}` stands for the space a `target:` token cannot hold.
+
+/** `--upload-pack` payload whose command creates `marker` (an absolute path built at run time) when git runs it. */
+const optionPayload = (marker) => `--upload-pack=touch\${IFS}${marker};git-upload-pack`;
+const refusedFetchPrefix = (b) => OUT.refused(`git fetch origin ${b} failed: `);
+
+test("E488 S13: a target branch that looks like an option is never passed to git as one — a manifest target: line holding --upload-pack=<cmd> with no recorded run is refused with git fetch origin <branch> failed, runs nothing, opens no window, writes no state and exits 1; the same holds for such a target in a recorded run's state at wave-done and for a server-named HEAD", async () => {
+  const C = await loadConductor();
+
+  // --- manifest target: line, no recorded run (the scenario) ---
+  const env = makeEnv();
+  assert.ok(!/\s/.test(env.dir), "precondition: the temp path holds no whitespace, so the payload is one target: token");
+  const marker = path.join(env.dir, "marker-manifest");
+  const payload = optionPayload(marker);
+  fs.writeFileSync(env.manifest, withTarget(fs.readFileSync(env.manifest, "utf8"), payload));
+  assert.equal(fs.existsSync(env.statePath), false, "precondition: no run recorded");
+
+  const h = makeDeps();
+  const code = await cli(C, env, ["open", "--manifest", env.manifest, "--wave", "2"], h);
+  assert.equal(fs.existsSync(marker), false, `the --upload-pack command ran: the target reached git fetch as an option\n${dump(h)}`);
+  assert.equal(code, 1, dump(h));
+  assert.equal(h.err.length, 1, `exactly one refusal line\n${dump(h)}`);
+  assert.ok(h.err[0].startsWith(refusedFetchPrefix(payload)), `out.refused-fetch for the option-like branch\n${dump(h)}`);
+  assert.ok(h.err[0].length > refusedFetchPrefix(payload).length, "git's reason follows the prefix");
+  assert.equal(h.driver.opens.length, 0, "no window opened");
+  assert.equal(fs.existsSync(env.statePath), false, "no state file written");
+
+  // --- a recorded run whose state target starts with `-`, at wave-done ---
+  const envS = makeEnv();
+  const h0 = makeDeps();
+  assert.equal(await cli(C, envS, ["open", "--manifest", envS.manifest, "--wave", "1"], h0), 0, dump(h0));
+  const driver = h0.driver;
+  const win1 = driver.win(driver.opens.at(-1).id);
+  const openWrites = win1.writes.length;
+  const markerS = path.join(envS.dir, "marker-state");
+  const payloadS = optionPayload(markerS);
+  const st = readState(envS);
+  fs.writeFileSync(envS.statePath, `${JSON.stringify({ ...st, target: payloadS }, null, 2)}\n`);
+  sendWaveDone(envS, { wave: 1, pr: 42 });
+  const hw = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
+  const codeW = await cli(C, envS, ["wave-done"], hw);
+  assert.equal(fs.existsSync(markerS), false, `wave-done passed the state's target to git fetch as an option\n${dump(hw)}`);
+  assert.equal(codeW, 1, dump(hw));
+  assert.ok(hw.err.some((l) => l.startsWith(refusedFetchPrefix(payloadS))), `out.refused-fetch at wave-done\n${dump(hw)}`);
+  assert.deepEqual(win1.writes.slice(openWrites), [], "the integrator is not closed");
+  assert.equal(driver.opens.length, 1, "no next-wave window");
+  assert.deepEqual([readState(envS).step, readState(envS).wave], ["integrator-open", 1], "the run stays where it was");
+
+  // --- the origin server names an option-like branch as HEAD (open --record without --target) ---
+  // Only the security property is asserted here: the server-supplied name is never run as a git option.
+  const envH = makeEnv();
+  const markerH = path.join(envH.dir, "marker-head");
+  const payloadH = optionPayload(markerH);
+  gitOk(["--git-dir", originOf(envH), "update-ref", `refs/heads/${payloadH}`, "refs/heads/main"], envH.dir);
+  gitOk(["--git-dir", originOf(envH), "symbolic-ref", "HEAD", `refs/heads/${payloadH}`], envH.dir);
+  const probe = git(["ls-remote", "--symref", "origin", "HEAD"], envH.primary);
+  assert.ok(probe.stdout.includes(`ref: refs/heads/${payloadH}\tHEAD`), `precondition: the server names the payload as HEAD\n${probe.stdout}`);
+  const hh = makeDeps();
+  await cli(C, envH, ["open", "--record", envH.record], hh);
+  assert.equal(fs.existsSync(markerH), false, `the server-named HEAD reached git fetch as an option\n${dump(hh)}`);
 });

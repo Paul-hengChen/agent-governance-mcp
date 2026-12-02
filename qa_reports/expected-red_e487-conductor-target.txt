@@ -40,3 +40,9 @@ test/e466-prompt.test.mjs | S2: the composed conductor prompt states the loop (f
 # the harness USAGE is re-pinned to the ticket usage (T-E488-01) while CONDUCTOR_USAGE is unchanged, so the bad-argv
 # usage check fails. The test file is forbidden and unedited. Cleared by T-E488-05.
 test/e466-window-state.test.mjs | S3: open --manifest <m> --wave 2 opens one window, sends the integrator prompt line then 接手 <manifest>，開始第 2 波次 with the launcher's send method and records the window id; close sends /exit to that window only
+
+# Review round 1 (code-reviewer finding, review_reports/review_T-E488-07.md) — S13, added during build: an
+# option-shaped target (manifest target: line / recorded state target / server-named HEAD) reaches git fetch as an
+# option, so the --upload-pack payload runs and creates the marker file. Cleared by the sr fix in fetchOriginTarget
+# (`--` before the positionals).
+test/e488-conductor-target.test.mjs | E488 S13: a target branch that looks like an option is never passed to git as one — a manifest target: line holding --upload-pack=<cmd> with no recorded run is refused with git fetch origin <branch> failed, runs nothing, opens no window, writes no state and exits 1; the same holds for such a target in a recorded run's state at wave-done and for a server-named HEAD

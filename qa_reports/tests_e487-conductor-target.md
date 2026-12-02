@@ -113,3 +113,53 @@ e466-prompt S2, e466-window-state S3); every other test is as on the base (base:
 
 Headless: every case uses temp dirs under the system temp dir (cleaned in `after`), a local bare origin, fake window
 driver and clock; no network, no iTerm2, no prompt.
+
+## Review round 1 (code-reviewer CHANGES_REQUESTED, `review_reports/review_T-E488-07.md`)
+
+Finding: an option-shaped target (manifest `target:` line with no recorded run, then saved in the state and fetched
+at wave-done; or the branch the origin server names as HEAD) reached `git fetch` as an option; the reviewer ran a
+command through `--upload-pack=...`. The behaviour is already decided (S3's argv boundary: a target never reaches
+`git fetch` as an option; refusal copy `out.refused-fetch`), so the case is appended, not escalated (SOP step 4h).
+
+- Ticket: `### S13 — A target branch that looks like an option is never passed to git as one` appended under
+  `## Added during build` with its `Verification:` and `Added:` lines. No other ticket line edited.
+- Scenario → Test Map row:
+
+| scenario | verification | test file | exact test name |
+|---|---|---|---|
+| S13 | automated test | `test/e488-conductor-target.test.mjs` | `E488 S13: a target branch that looks like an option is never passed to git as one — a manifest target: line holding --upload-pack=<cmd> with no recorded run is refused with git fetch origin <branch> failed, runs nothing, opens no window, writes no state and exits 1; the same holds for such a target in a recorded run's state at wave-done and for a server-named HEAD` |
+
+- What it drives: payload `--upload-pack=touch${IFS}<marker>;git-upload-pack`, `<marker>` a file inside the test's
+  temp dir built at run time (no absolute path in the test text; precondition: the temp path holds no whitespace).
+  1. Manifest path (the scenario): no state, the manifest's `target:` line = payload, `open --manifest <m> --wave 2`
+     → no marker, exit 1, err exactly one line starting with `conductor: refused — git fetch origin <payload> failed: `
+     followed by git's reason, no window, no state.
+  2. State path: a run opened by `open --manifest <m> --wave 1`, state `target` rewritten to the payload, wave-done
+     report for wave 1 (PR MERGED) → no marker, exit 1, an `out.refused-fetch` line for the payload, no `/exit` sent,
+     no next window, state still `integrator-open` wave 1.
+  3. Server-HEAD path: origin gets a real ref named `refs/heads/<payload>` and HEAD pointed at it (precondition: the
+     `ls-remote --symref` line names it); `open --record <r>` without `--target` → no marker. Only the security
+     property is asserted: that ref exists on the server, so after the fix the fetch may succeed; whether the run then
+     opens is not decided by this scenario and not pinned.
+
+### Open Interface Details (round 1)
+
+- The refusal reason after `failed: ` is matched by prefix, not pinned exactly: git's message depends on how option
+  parsing is ended (`git fetch -q -- origin <b>` and `git fetch -q origin -- <b>` both answer "couldn't find remote
+  ref"), and the test must not run the unsafe form itself to learn it.
+- Wave-done refusal on a failed fetch exits 1 and leaves the integrator open, like every other conductor refusal.
+
+### Red Reasons (round 1)
+
+- S13 — `fetchOriginTarget` passes the branch after `origin` with no `--`, so git parses `--upload-pack=...` as an
+  option and runs the command: the marker file is created (first assertion), and the open is refused later by
+  `... is not on origin/--upload-pack=...` instead of `out.refused-fetch`. Cleared by the sr fix (`--` before the
+  positionals in the fetch).
+
+Green-ability check: with a one-line local edit of `dist/tools/conductor.js` adding `--` to the fetch argv (reverted
+with `git checkout`, never committed), `node --test test/e488-*.test.mjs` → 12/12 pass, so S13 turns green with the
+agreed fix and nothing else.
+
+### Runs (round 1)
+
+`node --test test/e488-*.test.mjs` on the committed code → 12 tests, 11 pass, 1 fail (S13, the manifest entry).
