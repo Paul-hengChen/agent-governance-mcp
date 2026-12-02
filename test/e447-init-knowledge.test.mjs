@@ -249,7 +249,7 @@ test("AC2 (f): a subdirectory workspace sub/ gets /sub/specs/ etc.", () => {
 test("Copy e447.usage-init / e447.usage-feature: usage names --knowledge, the start snapshot and feature reseed", () => {
   const r = spawnSync(process.execPath, [AGC_INIT], { encoding: "utf-8" });
   const u = r.stderr;
-  assert.ok(u.includes("  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none]\n"), u);
+  assert.ok(u.includes("  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none] [--pr-auto-merge=true|false]\n"), u);
   const knowledgeSentences =
     "          --knowledge=local (opt-in, needs local artifacts) also keeps specs/,\n" +
     "          design/, research/, the ticket directory and docs/backlog.md out\n" +

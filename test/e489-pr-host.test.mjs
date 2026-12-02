@@ -133,7 +133,7 @@ const COPY = {
     `agc init — cannot tell the pull-request host from origin (${originHost}); run agc init --pr-host=github|azure-devops|none to record it`,
   initRecorded: (value) => `agc init — prHost ${value} recorded`,
   initBadValue: (value) => `agc init: --pr-host must be "github", "azure-devops" or "none" (got "${value}")`,
-  usageInit: "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none]\n",
+  usageInit: "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none] [--pr-auto-merge=true|false]\n",
   usagePrHost: "  pr-host          print the pull-request host this workspace resolves to\n",
   prHostConfig: (host) => `${host} (from .current/.config.json)`,
   prHostOrigin: (host, originHost) => `${host} (detected from origin ${originHost}; prHost not set)`,
@@ -394,8 +394,8 @@ test("S9: docs/config.md has a prHost section right after the waveDoneAt closing
   const end = doc.findIndex((l, i) => i > start && l === "---");
   assert.ok(end > start, "the prHost section closes with its own ---");
   assert.ok(
-    doc.slice(end + 1).find((l) => l !== "").startsWith("### Conductor — what it reads"),
-    "the Conductor section follows the prHost section"
+    doc.slice(end + 1).find((l) => l !== "").startsWith("### `prAutoMerge` — whether the integrator arms auto-merge (optional)"),
+    "the prAutoMerge section follows the prHost section"
   );
   const body = doc.slice(start, end).join("\n");
   for (const needle of [
