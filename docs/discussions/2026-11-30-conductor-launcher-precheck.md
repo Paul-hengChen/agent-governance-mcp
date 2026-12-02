@@ -238,6 +238,12 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 | A5 | E492 | host 清單沒有 `none` | 已修：`unknown` 或 `none` 都停下問人類 |
 | A6 | E488 | `git ls-tree --name-only` 印出含目錄的路徑，S12 期待單純名稱 | 已修：寫明 helper 去掉 `<dir>/` |
 
+### 收尾確認（2026-12-02，ticket-reviewer subagent，票檔 commit `5dc40cfd`）
+
+只讀、不跑測試：第 2 輪的修正逐項確認已解決，R31 在 E492 的 host 清單、`sop.grant`、`const.grant`、S7 一致，e178a／e297／e407 的比對範圍確認，R29 中立。結果 `close`。三個建議已照改（E492 `sop.merged-armed` 加 "or the human's yes below"、`az repos pr update` 子句限定、S2 和 S7 的措辭）。
+
+**審票紀錄**：2026-12-02，ticket-reviewer subagent，共兩輪加一次收尾確認。第 1 輪 9 個阻擋（6 個事實錯誤自修；B5、B6 和建議 A7 由人類裁定為 R24–R30）；第 2 輪 3 個阻擋（2 個事實錯誤自修；R2-B3 由人類裁定為 R31）；收尾確認 `close`，0 個阻擋。
+
 ## Open questions
 
 每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。2026-12-01：#239 已關（E482），從 Q5 移除；#235 仍 OPEN、沒有票，留在 Q3。
