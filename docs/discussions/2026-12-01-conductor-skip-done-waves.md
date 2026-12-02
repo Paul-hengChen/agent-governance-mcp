@@ -31,6 +31,7 @@
 | Q3 | 2026-12-01 | 測試放哪 | 新檔 `test/e485-*.test.mjs`，沿用 `test/fixtures/e466/harness.mjs`，在新檔內改寫 temp primary 的清單與 finish 紀錄並 push 到 harness 的 bare `origin`；不改共用 fixture（`test/fixtures/e466/**`、`test/fixtures/e443b/**`）。`test/e466-wave-done.test.mjs`、`test/e476-origin-main-reads.test.mjs` 列入 allowed paths（鎖住「開下一波」行為的讀者）。 | — |
 | Q4 | 2026-12-01 | 本票範圍 | 只修調節器（Q1–Q3）。「插入 lane 在當前波次的整合者 session 內執行、波次號卻標成較後波次」另開一次討論，不在本票定。 | — |
 | Q5 | 2026-12-01 | 結案行何時印 | `out.closed-manifest` 只在清單還有比回報波次更晚的波次時印；回報的已是最後一波時只印 `all waves done`，同今日。 | — |
+| R-ext | 2026-12-01 | Q1 的讀取位置（由 `2026-11-30-conductor-launcher-precheck.md` R5 改寫） | 兩處讀取改走 conductor 的共用讀取 helper：`knowledge: local` 時從 primary 工作目錄讀 manifest，`artifacts: local` 時從工作目錄讀 finish record，其他情況從 `origin/<目標分支>` 讀。E485 改成依賴那張票，同一條 lane、那張票先做；S4 已改寫，另加 S6（local 模式），Copy 的 `out.skipped`、`out.closed-manifest` 拿掉「on origin/main」；`depends on: [E488]` | Q1 裡「都讀 `origin/main`」這一部分 |
 
 Q1–Q4 皆照建議接受、未改動；人類 2026-12-01 在本 session 確認裁定是自己的。
 
