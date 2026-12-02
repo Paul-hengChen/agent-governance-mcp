@@ -222,6 +222,22 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 
 Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新開 E498（`prAutoMerge`），E498 排在平台 lane 的 E489 之後。重跑檢查（2026-12-02）：`check-tickets` 14 個檔、87 個情境、0 problem；試算 manifest `fanout.mjs validate` exit 0、`fanout.mjs waves` exit 0（14 張票、11 條相依都保留）；`check:bookkeeping` OK。
 
+### 第 2 輪（2026-12-02，ticket-reviewer subagent，票檔 commit `26bb475c`）
+
+第 1 輪的 B1–B4、B7–B9、A1–A9 確認已解決；B5、B6、A7 由 R24–R30 裁定。審票者在 scratch 複本上試套了 E491（擴大後）、E496、E496+E492、E489 近似版、E489+E498，跑相關測試。3 個阻擋、6 個建議。
+
+| # | 票 | 質疑 | 處理 |
+|---|---|---|---|
+| R2-B1 | E490 | 第 1 輪 A3 補的 `docs.later-wave` 改到 `waveDoneAt` 那一節，`test/e465-config.test.mjs` S7 逐字比對整節，不在 allowed paths | 事實錯誤，已修：加進 allowed paths 和 S9 |
+| R2-B2 | E492 | `sop.watch-host` 改 `:107` 的 launcher 段落，`test/e443b-served-text.test.mjs` A2-19 和 `test/e466-integrator-sop.test.mjs`（讀 `test/fixtures/e466/integrator-relaunch.expected.md`）逐字比對，不在 allowed paths | 事實錯誤，已修：三個檔加進 allowed paths 和 S5（同屬 s1 lane，無跨 lane 重疊） |
+| R2-B3 | E492 | R30「開完 PR 才問」和 R12 的 `az` 授權衝突：人類答「自動合併」時，Azure DevOps 要事後設 auto-complete 得用 `az repos pr update`，不在授權內 | 挑戰裁定 → Q14 |
+| A1 | E492 | 「沒有 key 就問」沒限定 `merged`，可能在 `pr-open` 也問 | 已修：改成 "Under `merged` with no `prAutoMerge` key" |
+| A2 | E492 | step 4「auto-merge is already armed」和 `:30` 的 auto-merge 在 `prAutoMerge: false` 時不成立 | 已修：`sop.armed-trigger`、`sop.overview` |
+| A3 | E496 | Context 寫「E492 對 Azure DevOps 用同樣上限」，和 R26 矛盾 | 已修 |
+| A4 | E496 | 插入後讀成「run no merge command, then run the same … once more」 | 已修：改成括號，括號後接原句 |
+| A5 | E492 | host 清單沒有 `none` | 已修：`unknown` 或 `none` 都停下問人類 |
+| A6 | E488 | `git ls-tree --name-only` 印出含目錄的路徑，S12 期待單純名稱 | 已修：寫明 helper 去掉 `<dir>/` |
+
 ## Open questions
 
 每題的裁決要寫進哪一份紀錄，標在題目後面。Q4 在 E481 實作完成後先問（R3），其餘恢復處理時依序提問。2026-12-01：#239 已關（E482），從 Q5 移除；#235 仍 OPEN、沒有票，留在 Q3。
@@ -244,6 +260,7 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 | Q9b | `waveDoneAt: merged` 時，Azure DevOps 是否照 R12 保留 `--auto-complete`，同事審查交給目標分支的 required reviewers policy（auto-complete 會等所有 policy 通過）？ | 已裁定（R25，未採建議） | 本紀錄 |
 | Q12 | 自動合併的決定記成 repo 層級 key `prAutoMerge`（`true`／`false`），GitHub 和 Azure DevOps 共用，只在 `waveDoneAt: merged` 時有作用；沒有 key 時連 GitHub 也問？ | 已裁定（R28） | 本紀錄 |
 | Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 已裁定（R30） | 本紀錄 |
+| Q14 | 人類答「自動合併」時，在已開好的 PR 上事後啟用自動合併：憲法 §6 integrator 授權加 `az repos pr update --id <n> --auto-complete true`（對應 GitHub 的 `gh pr merge --auto`），R30「開完 PR 才問」的順序在每個平台都不變？ | 是 | 本紀錄 |
 | Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 已裁定（R26） | 本紀錄 |
 | Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 已裁定（R27） | 本紀錄 |
 
