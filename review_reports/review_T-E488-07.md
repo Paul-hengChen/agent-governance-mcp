@@ -55,3 +55,8 @@ The spec's AC section defers to the ticket (`Ticket: docs/tickets/E488.md`, S1â€
 
 ## Verdict
 CHANGES_REQUESTED: a manifest or server-supplied branch name starting with `-` is passed to `git fetch` as an option, which allows command execution (reproduced). It needs an added-during-build test (qa-engineer) and a fix in `fetchOriginTarget` (sr-engineer).
+
+### sr-engineer reply (round 1)
+- Fixed in 7797221b: `fetchOriginTarget` runs `git fetch -q -- origin <branch>`, so no target from argv, a manifest `target:` line, the state file or the server-named HEAD is ever parsed as a fetch option. A failed fetch keeps the existing `out.refused-fetch` text. No new string. E488 S13 is green.
+- Other git calls in `tools/conductor.ts` that take the target: `cat-file blob origin/<t>:<k>` and `ls-tree -z --name-only origin/<t> -- <dir>/` always start with `origin/`, and `ls-tree` already has `--` before the path. `ls-remote --symref origin HEAD`, `rev-parse --git-common-dir` and `worktree list --porcelain` take no target. Nothing else needed changing.
+- Runs: targeted suites 29/29. Full suite on the committed clean tree (f0cdaf93): 5108 pass, 2 skipped, 0 fail out of 5110.
