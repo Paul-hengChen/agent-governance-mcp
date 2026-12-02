@@ -30,3 +30,5 @@
 {"ts":"2026-12-02T11:06:56.919Z","feature":"e487-conductor-target","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T11:08:17.381Z","feature":"e487-conductor-target","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T12:05:25.517Z","feature":"e487-conductor-target","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T12:06:07.323Z","feature":"e487-skip-done-waves","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T13:42:50.886Z","feature":"e487-skip-done-waves","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
