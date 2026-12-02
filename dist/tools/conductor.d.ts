@@ -1,10 +1,10 @@
-import { type WaveDoneAt } from "./config.js";
+import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
 import { type Clock, type GitRunner, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const CONDUCTOR_STEPS: readonly ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
@@ -20,6 +20,8 @@ export interface ConductorState {
     step: ConductorStep;
     /** `to-lane.md` message count when the current integrator opened; older messages never count as its report. */
     reportFloor: number;
+    /** The run's target branch; a state file written before this field existed reads as `main`. */
+    target: string;
     updatedAt: string;
 }
 export declare const CONDUCTOR_OUT: {
@@ -44,8 +46,14 @@ export declare const CONDUCTOR_OUT: {
     refusedStart: (id: string, why: string) => string;
     refusedStep: (step: string) => string;
     refusedNotRepo: (dir: string) => string;
-    refusedNotOnMain: (key: string) => string;
-    refusedFetch: (why: string) => string;
+    refusedNotOnTarget: (key: string, branch: string) => string;
+    refusedNotInPrimary: (key: string) => string;
+    refusedFetch: (branch: string, why: string) => string;
+    targetGiven: (branch: string) => string;
+    targetOriginDefault: (branch: string) => string;
+    targetFallback: (why: string) => string;
+    targetManifest: (branch: string) => string;
+    factTarget: (manifestTarget: string, runTarget: string) => string;
 };
 export declare function stateLine(state: ConductorState | undefined, paths: ConductorPaths): string;
 export type PrStateResult = {
@@ -96,18 +104,38 @@ export declare function writeConductorState(file: string, state: ConductorState)
 export declare function ensureConductorMailbox(paths: ConductorPaths): void;
 /** Primary-relative, `/`-separated key of `p` (realpath on both sides). */
 export declare function toPrimaryKey(primary: string, p: string): string;
-export declare const MAIN_REF = "origin/main";
-/** `git fetch -q origin main` in primary; the refusal reason when it fails. */
-export declare function fetchOriginMain(primary: string, git: GitRunner): {
+export declare const DEFAULT_TARGET = "main";
+/** The run a read belongs to: its target branch and the primary checkout's working-tree config. */
+export interface ConductorRun {
+    target: string;
+    config: {
+        artifacts?: WorkspaceArtifactsMode;
+        knowledge?: WorkspaceKnowledgeMode;
+    };
+}
+export type ConductorReadSide = "primary" | "target";
+/** The run for `target`, with the config read the way the lane launcher reads it. */
+export declare function conductorRun(primary: string, target: string): ConductorRun;
+/** `git fetch -q origin <branch>` in primary; the refusal reason when it fails. */
+export declare function fetchOriginTarget(primary: string, git: GitRunner, branch: string): {
     ok: true;
 } | {
     ok: false;
     why: string;
 };
-/** Text of a primary-relative key on origin/main; undefined when the key is outside primary or absent there. */
-export declare function readOnMain(primary: string, git: GitRunner, key: string): string | undefined;
-/** `resolveWaveDoneAt` over origin/main's config text, in a temporary workspace; no config there → the default. */
-export declare function resolveWaveDoneAtOnMain(primary: string, git: GitRunner): {
+/** The branch `git ls-remote --symref origin HEAD` names, asked of the server; `main` with the reason otherwise. */
+export declare function resolveOriginDefault(primary: string, git: GitRunner): {
+    branch: string;
+    line: string;
+};
+/** Where a key is read: the primary checkout when git does not track it under the run's config, else the target. */
+export declare function conductorReadSide(key: string, run: ConductorRun): ConductorReadSide;
+/** Text of a primary-relative file on its side; undefined when absent there, a directory, or outside the primary. */
+export declare function readConductorFile(primary: string, key: string, git: GitRunner, run: ConductorRun): string | undefined;
+/** Sorted entry names (files and directories) of a primary-relative directory on its side; [] when absent. */
+export declare function listConductorDir(primary: string, dir: string, git: GitRunner, run: ConductorRun): string[];
+/** `resolveWaveDoneAt` over the run's config text, in a temporary workspace; no config there → the default. */
+export declare function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): {
     waveDoneAt: WaveDoneAt;
     rejected?: unknown;
 };
@@ -143,8 +171,10 @@ export declare function appendConductorReply(file: string, input: {
     body: string;
     time: Date;
 }): void;
+/** `branch` is the `--target` the human gave; absent → the origin's default branch, else `main`. */
 export type OpenTarget = {
     record: string;
+    branch?: string;
 } | {
     manifest: string;
     wave: number;
