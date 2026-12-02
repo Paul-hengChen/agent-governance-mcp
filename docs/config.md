@@ -287,6 +287,42 @@ Semantics:
 
 ---
 
+### `prHost` — pull-request host (optional)
+
+Says where this repository opens and merges pull requests, so the conductor and the integrator use the right tool. It is written only by `agc init --pr-host=<value>`; without the flag, `agc init` prints the host it detected from the origin remote and the command to record it, and writes nothing.
+
+```json
+{
+  "prHost": "azure-devops"
+}
+```
+
+| Value | Pull requests live on |
+|---|---|
+| `"github"` | GitHub |
+| `"azure-devops"` | Azure DevOps |
+| `"none"` | nowhere: the repository has no remote |
+
+With no key (or a value that is not usable), the host is resolved at run time from the host part of `git remote get-url origin` (https, ssh and scp-like forms such as `git@host:path`):
+
+| Origin host | Resolves to |
+|---|---|
+| `github.com` | `github` |
+| `dev.azure.com`, `ssh.dev.azure.com`, or any host ending `.visualstudio.com` | `azure-devops` |
+| no `origin` remote | `none` |
+| any other host, or a local path or `file://` URL (shown as `local path`) | `unknown` |
+
+Semantics:
+
+- **Optional.** `"github"`, `"azure-devops"` or `"none"`. Any other value is dropped silently and the host comes from origin; it is never an error.
+- **The key always wins.** When the key is set, the origin remote is not read. With no key, the conductor and the integrator resolve the host from origin by the table above, through the same function, so the two always agree.
+- **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Re-running `agc init` without the flag keeps a key already set and prints no host line.
+- **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
+- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.prHost` only when it is `"github"`, `"azure-devops"` or `"none"`; it fills no default.
+- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
+
+---
+
 ### Conductor — what it reads (no key of its own)
 
 The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` from the primary checkout's `.current/.config.json` with the same resolver as the lane launcher: before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key and no schema version change.
