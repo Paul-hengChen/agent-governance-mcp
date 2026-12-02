@@ -38,3 +38,5 @@
 {"ts":"2026-12-02T14:59:21.753Z","feature":"e487-skip-done-waves","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T15:01:45.853Z","feature":"e487-skip-done-waves","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T15:21:48.227Z","feature":"e487-skip-done-waves","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T15:22:38.920Z","feature":"e487-skip-done-waves","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T15:24:40.080Z","feature":"e487-skip-done-waves","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
