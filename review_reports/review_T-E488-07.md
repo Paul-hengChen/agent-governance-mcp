@@ -60,3 +60,49 @@ CHANGES_REQUESTED: a manifest or server-supplied branch name starting with `-` i
 - Fixed in 7797221b: `fetchOriginTarget` runs `git fetch -q -- origin <branch>`, so no target from argv, a manifest `target:` line, the state file or the server-named HEAD is ever parsed as a fetch option. A failed fetch keeps the existing `out.refused-fetch` text. No new string. E488 S13 is green.
 - Other git calls in `tools/conductor.ts` that take the target: `cat-file blob origin/<t>:<k>` and `ls-tree -z --name-only origin/<t> -- <dir>/` always start with `origin/`, and `ls-tree` already has `--` before the path. `ls-remote --symref origin HEAD`, `rev-parse --git-common-dir` and `worktree list --porcelain` take no target. Nothing else needed changing.
 - Runs: targeted suites 29/29. Full suite on the committed clean tree (f0cdaf93): 5108 pass, 2 skipped, 0 fail out of 5110.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E488-01, T-E488-02, T-E488-03, T-E488-04, T-E488-05, T-E488-06, T-E488-07
+
+## Summary
+- Changes since round 1 (`57f99395..HEAD`): qa appended S13 under `## Added during build` and added test `E488 S13` (0ee43d36). sr changed `fetchOriginTarget` to `git fetch -q -- origin <branch>` in `tools/conductor.ts` and `dist/tools/conductor.{js,d.ts}` (7797221b). The rest is lane bookkeeping (state, expected-red manifest entry, tests notes).
+- The round-1 `required` security finding is fixed. I re-ran my round-1 reproduction against the built `dist/`: nothing runs.
+- Negative control on a copy outside the worktree, with only the `--` removed from `dist/tools/conductor.js`: the reproduction creates the marker file again, and `E488 S13` fails. Each of its three paths (manifest `target:` line, state `target` at wave-done, server-named HEAD) also fails on its own when the other paths are cut out of the test.
+- No regression in the feature diff `4fc96817..HEAD`. Everything approved in round 1 still holds.
+- Verdict: APPROVED.
+
+## AC Completeness
+Same as round 1, plus S13:
+- S1–S12 — implemented — unchanged since round 1 (see the Round 1 AC list). The only source change since then is the fetch argv.
+- S13 — implemented — tools/conductor.ts `fetchOriginTarget`, `git(["fetch", "-q", "--", "origin", branch], primary)`. Every target source goes through this one call: argv, the manifest `target:` line, the state `target` at wave-done, and the server-named HEAD.
+
+## Correctness
+- Round-1 finding: **resolved**. Reproduction over the e466 harness against the committed `dist/`: a manifest line `target: --upload-pack=touch${IFS}<dir>/PWNED;git-upload-pack`, no state file, then `open --manifest <m> --wave 2`. Result: exit 1, no marker file, no window, no state file. Output: `target <payload> (manifest)`, then one err line, `conductor: refused — git fetch origin <payload> failed: fatal: couldn't find remote ref <payload>`. This is the existing `out.refused-fetch` copy.
+- Test S13 (test/e488-conductor-target.test.mjs): one test on the public CLI. Each path asserts that the marker is absent. The manifest path also checks exit 1, exactly one err line with the `out.refused-fetch` prefix plus a reason, no window and no state. The state path checks exit 1, the `out.refused-fetch` line, no `/exit` written, no next window, and the state left at `integrator-open` wave 1. The server-HEAD path asserts only the security property, which is all the scenario decides. It fails without the fix, on every path.
+- Batch rules: since round 1, the ticket changed only by appending S13 under `## Added during build`, with its Given/When/Then, a `Verification:` line and an `Added:` line. The Verification title matches the test title in the file exactly. The ticket's diff over the whole feature touches only the Verification lines and that section. The new expected-red entry is cleared (see the judge report).
+- The sr audit of the other git calls holds. `cat-file blob origin/<t>:<k>` and `ls-tree -z --name-only origin/<t> -- <dir>/` take arguments that always start with `origin/`. `ls-remote --symref origin HEAD`, `rev-parse --git-common-dir` and `worktree list --porcelain` take no target.
+- No other findings.
+
+## Quality
+- No findings. The added comment (`` `--` ends option parsing: ... ``) says why in one line. The JSDoc matches the new argv. The `out.refused-fetch` copy is unchanged: it still prints `git fetch origin <branch>`, the user-facing string from the ticket, not the literal argv. That is correct.
+- Comment check (5d): the comments added since round 1 are short and contain no absolute paths. The test payload builds its marker path at run time.
+
+## Architecture
+- No change. The fix is inside the one fetch helper, and nothing outside it changed.
+
+## Security
+- The round-1 `required` finding is resolved (see Correctness).
+- **Integrator consistency check (E487 lane-launch, report only, not an E488 finding):** the E487 reviewer found that `tools/lane-launch.ts` does not refuse a `target:` (or `base:`) value starting with `-`. That value reaches `git rev-parse --verify --quiet <ref>^{commit}` (lane-launch.ts:531) and, through `checkLaneAncestry`, `git merge-base --is-ancestor <branch> <ref>` (tools/join-precondition.ts:37), neither with `--`. My view: E487's "not exploitable" judgement **still holds**, for these reasons:
+  1. Neither subcommand has an option that runs a command or names a program. git 2.50.1 probe: `rev-parse --verify --quiet "<v>^{commit}"` exits 1 with empty output for `--all`, `--since=yesterday`, `--upload-pack=...`, `--git-dir=...`, `--show-toplevel` and `--prefix=docs/`. The `^{commit}` suffix means the value never matches an option exactly, and with `--verify` an unmatched value is refused. So `baseSha` falls back to the raw string, which feeds only into prompt text and `--base` (refused by agc-init for a leading `-`).
+  2. `merge-base --is-ancestor HEAD <v>` exits 129 for `--octopus`, `--independent`, `--all`, `--fork-point` and `-a`. The mode options conflict with `--is-ancestor`, or the positional count is wrong. Exit 129 is mapped to `{isAncestor: false, error}`, so a dependency reads as not met (fails closed), never falsely met.
+  3. A real branch name cannot start with `-` (`git check-ref-format --branch -x` exits 128). So refusing such a value costs no legitimate use.
+  4. The conductor adds no new path into lane-launch: since this fix, the conductor's `open` and `wave-done` fetch the target first and refuse a `-`-leading value with `out.refused-fetch` before any window, integrator or lane launcher starts.
+  
+  Recommended (integrator's call; not part of this round): for defence in depth and consistency with E488, add `--end-of-options` to those two argvs, or refuse a leading `-` when the manifest is parsed. This does not make any E488 scenario fail.
+
+## Performance
+- No findings. The argv gains one element, with no other change.
+
+## Verdict
+APPROVED — the round-1 security defect is fixed in the single fetch helper and proven by S13 (red without the fix, green with it); S1–S13 pass, the full suite is green, and no regression appears in the feature diff.
