@@ -323,6 +323,33 @@ Semantics:
 
 ---
 
+### `prAutoMerge` — whether the integrator arms auto-merge (optional)
+
+Says whether a wave's pull request may merge without a person. It is a property of the repository, not of its host, so the key is the same whatever `prHost` resolves to. It is written only by `agc init --pr-auto-merge=<true|false>`; agc never writes it on its own.
+
+```json
+{
+  "prAutoMerge": false
+}
+```
+
+| Value | At a wave's pull request, the integrator |
+|---|---|
+| `true` | arms auto-merge |
+| `false` | does not arm auto-merge |
+| absent (or not usable) | asks the human, and prints the `agc init --pr-auto-merge=<true\|false>` command that keeps the answer |
+
+Semantics:
+
+- **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
+- **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says.
+- **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Re-running `agc init` without the flag keeps the key as it is and prints nothing about it.
+- **Who reads it.** The integrator, from the primary checkout's `.current/.config.json`.
+- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.prAutoMerge` only when it is a JSON boolean; it fills no default.
+- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
+
+---
+
 ### Conductor — what it reads (no key of its own)
 
 The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` from the primary checkout's `.current/.config.json` with the same resolver as the lane launcher: before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key and no schema version change.
