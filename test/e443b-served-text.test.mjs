@@ -109,11 +109,11 @@ test("A2-21: docs/lane-protocol.md §1 step 1 exempts a launcher-started lane (c
   for (const l of [COPY.lpStep1, COPY.lpS3]) assert.ok(!BARE_TICKET_RE.test(l));
 });
 
-test("A2-25: CLAUDE.md keeps 250 lines with the lane-launch Layout row after tools/config.ts and a one-line prompts row; the addendum §5 tool line ends with lane-launch", () => {
+test("A2-25: CLAUDE.md keeps 251 lines with the lane-launch Layout row after tools/config.ts and a one-line prompts row; the addendum §5 tool line ends with lane-launch", () => {
   const md = read("CLAUDE.md");
   const lines = md.split("\n");
   const n = md.endsWith("\n") ? lines.length - 1 : lines.length;
-  assert.equal(n, 250, "CLAUDE.md has 250 lines");
+  assert.equal(n, 251, "CLAUDE.md has 251 lines");
   const cfg = lines.findIndex((l) => l.startsWith("tools/config.ts "));
   assert.ok(cfg >= 0, "tools/config.ts row present");
   assert.equal(lines[cfg + 1], COPY.claudeRow, "claude.row directly after the tools/config.ts row");
