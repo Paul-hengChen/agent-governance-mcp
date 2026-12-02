@@ -2,8 +2,8 @@
 schema_version: 17
 active_feature: "e489-pr-host"
 status: "In_Progress"
-last_updated: "2026-12-02T07:52:29.304Z"
-last_agent: "qa-engineer"
+last_updated: "2026-12-02T08:18:25.702Z"
+last_agent: "sr-engineer"
 scope_decision: "single-feature"
 scope_decision_why: "One ticket (E489): new tools/pr-host.ts, a one-key filter in tools/config.ts, CLI wiring in bin/agc-init.mjs, three docs; no architect hop (signature fixed by the ticket, no data model or cross-cutting API)."
 cut_approved: true
@@ -14,13 +14,13 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 3
-next_role: "sr-engineer"
-dispatched_at: "2026-12-02T07:52:29.304Z"
+next_role: "code-reviewer"
+dispatched_at: "2026-12-02T08:18:25.702Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
 visual_round: 0
-hop_count: 2
+hop_count: 3
 review_rounds_total: 0
 visual_rounds_total: 0
 ---
@@ -30,11 +30,11 @@ visual_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- qa-engineer: e489-pr-host tests ready — 19 red; report qa_reports/tests_e489-pr-host.md; manifest qa_reports/expected-red_e489-pr-host.txt; commit 54d8b536.
-- Tests: test/e489-pr-host.test.mjs (14 tests: S1-S9, S11 + Copy host table, Copy hint.not-set, Copy usage, Interface missing-module); re-pins e447 usage line, e436 AC1 (cl[220]/cl[221]/cl[195]), e432 AC14 / e481 S7 / e443b A2-25 250->251. e395 not edited (green now; green once tools/pr-host.ts lands with its Layout row). S10 = command npm test (judge).
-- Base suite (clean tree at 5f3b2855, under the shared lock): 5092/5094 passed, 0 failed, 2 skipped, exit 0. After tests: 5087/5108 passed, 19 failed, 2 skipped; the 19 failing titles equal the manifest exactly.
-- Interface decisions (sr conforms): git seam = existing GitRunner (args, cwd) => {status, stdout, stderr} from tools/lane-launch.ts; resolver calls git(["remote","get-url","origin"], primary) once, trims stdout, non-zero status -> none. config = loadConfig's WorkspaceConfig. originHost = URL host without user-info; 'local path' for a local path or file:// URL. Exports from tools/pr-host.ts: resolvePrHost, prHostFromOriginUrl(url) -> exactly {host, originHost}, prHostNotSetHint(host, originHost) -> hint.not-set string.
-- CLI decisions: agc pr-host prints exactly one pr-host.* line + newline on stdout, exit 0, writes nothing, git error text never on stderr; when dist/tools/pr-host.js cannot be loaded: exit 1, empty stdout, stderr starts 'agc pr-host: ' and names dist/tools/pr-host.js (sandbox has no dist/ at all, so load pr-host.js before any other dist module or read the config raw). init.bad-value on stderr via the usage-error path, exit 2, before/after tree snapshot identical. Ticket Verification lines filled (check-tickets: 0 problems).
+- sr-engineer: T-E489-04, T-E489-05, T-E489-06 ready for code review. Commits: 919e676f (tools/pr-host.ts new + tools/config.ts prHost filter + dist/tools/pr-host.* + dist/tools/config.*), 39e9becd (bin/agc-init.mjs: --pr-host, init.* lines, agc pr-host subcommand, usage), b7f87c40 (docs/config.md prHost section, docs/install.md --pr-host subsection, CLAUDE.md Layout row -> 251 lines).
+- Full suite on committed source tree (only .current/e489 lane state dirty from the checkpoint write), under the shared lock: node scripts/test-lock.mjs -- npm test -> 5106/5108 passed, 0 failed, 2 skipped, 0 cancelled, exit 0. All 19 entries of qa_reports/expected-red_e489-pr-host.txt green; nothing else red. npm run build added no dist diff outside dist/tools/pr-host.* and dist/tools/config.*. npx tsc --noEmit: 0 errors.
+- npm audit --audit-level=high: exit 0 (7 vulns: 1 low, 6 moderate; no HIGH/CRITICAL).
+- Interface conformance: resolvePrHost(primary, config, git) with git = GitRunner via import type (dist/tools/pr-host.js has no runtime import); prHostFromOriginUrl(url) -> exactly {host, originHost}; prHostNotSetHint(host, originHost). PrHostSetting type + isPrHostSetting filter live in tools/config.ts (type-only import into pr-host.ts). agc pr-host loads pr-host.js before anything else and reads the config raw (no loadConfig, no heal-write); missing module -> exit 1, empty stdout, stderr 'agc pr-host: cannot load dist/tools/pr-host.js ...'. Origin probe uses gitTry (stderr captured), spawn failure -> status 1 -> none.
+- Judgement calls for the reviewer: (1) runInit is now async (dispatch uses .catch with the same FeatureError/usage handling) so init can dynamic-import pr-host.js; (2) if pr-host.js fails to load on the init path, init skips the detection line silently rather than failing or printing an uncatalogued string; (3) a config prHost outside the three values counts as not set for init (detection line printed), matching loadConfig; (4) init.* lines go through notices, so a re-run that only prints a detection line no longer prints 'All files already exist — nothing to do.' (no test pins it); (5) the init usage block gained two description lines for --pr-host after the --knowledge sentences; (6) init.bad-value uses JSON.stringify for <value>, as the sibling flags do; (7) originHost control characters are replaced with '?'.
 
 ---
 > System Note: Auto-generated by agent-governance-mcp. Do NOT edit manually.
