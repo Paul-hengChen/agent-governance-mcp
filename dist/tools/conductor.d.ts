@@ -116,7 +116,7 @@ export interface ConductorRun {
 export type ConductorReadSide = "primary" | "target";
 /** The run for `target`, with the config read the way the lane launcher reads it. */
 export declare function conductorRun(primary: string, target: string): ConductorRun;
-/** `git fetch -q origin <branch>` in primary; the refusal reason when it fails. */
+/** `git fetch -q -- origin <branch>` in primary; the refusal reason when it fails. */
 export declare function fetchOriginTarget(primary: string, git: GitRunner, branch: string): {
     ok: true;
 } | {

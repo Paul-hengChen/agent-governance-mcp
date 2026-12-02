@@ -144,9 +144,10 @@ const gitWhy = (stderr, status) => {
     const line = stderr.split("\n")[0] ?? "";
     return line.trim() === "" ? `exit ${status}` : line;
 };
-/** `git fetch -q origin <branch>` in primary; the refusal reason when it fails. */
+/** `git fetch -q -- origin <branch>` in primary; the refusal reason when it fails. */
 export function fetchOriginTarget(primary, git, branch) {
-    const r = git(["fetch", "-q", "origin", branch], primary);
+    // `--` ends option parsing: a branch from a manifest, the state or the server may start with `-`.
+    const r = git(["fetch", "-q", "--", "origin", branch], primary);
     if (r.status === 0)
         return { ok: true };
     return { ok: false, why: gitWhy(r.stderr, r.status) };
