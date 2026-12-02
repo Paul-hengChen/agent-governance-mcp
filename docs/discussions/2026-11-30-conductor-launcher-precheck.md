@@ -153,12 +153,13 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | E489 | `prHost`、`agc init --pr-host`、`agc pr-host` | R6、R11、R14 |
 | E490 | conductor 依 host 讀 PR、`--pr-confirmed`、沒有 remote 時拒絕；`docs/config.md:292` | R6、R9、R10、R11 |
 | E491 | integrator SOP 寫 `target:`、合進目標分支；憲法 §6 的 pull | R4、R22、R23 |
-| E492 | integrator 在 Azure DevOps 用 `az`；憲法 §6 的 `az` 授權 | R12、R14、R16 |
+| E492 | integrator Stage 6 不綁平台：先跑 `agc pr-host`、各平台指令列在同一處；只在 `merged` 且 `prAutoMerge` 為 `true` 時自動合併，沒有 key 時問人類；憲法 §6 的 `az` 授權 | R12、R14、R24–R30 |
 | E493 | conductor 開 integrator 前跑 launcher 的 config 與 host 檢查 | R15 |
 | E494 | conductor 底下 launcher 被拒時 integrator 停下問人類 | R19 |
 | E495 | 同波相依：SOP 與 `validate` 都不允許 | R18 |
 | E496 | 等 checks 開始最多 10 分鐘（#235） | R16 |
 | E497 | 測試影響檢查加上「讀原始檔、比對部分值」 | R20 |
+| E498 | `prAutoMerge` key、`agc init --pr-auto-merge` | R25、R28、R30 |
 | E485（修改） | 依賴 E488，兩處讀取走共用 helper；S4 改寫、加 S6；Copy 拿掉「on origin/main」 | R5 |
 
 切票時補上的細節（未另行提問，交審票者檢查）：
@@ -176,6 +177,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | 1 | E485 | E488 |
 | 1 | E493 | — |
 | 1 | E489 | — |
+| 1 | E498 | E489 |
 | 2 | E490 | E488, E489 |
 | 2 | E486 | — |
 | 2 | E494 | — |
@@ -183,9 +185,9 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | 2 | E491 | E487 |
 | 2 | E496 | — |
 | 2 | E497 | — |
-| 2 | E492 | E489, E491, E496 |
+| 2 | E492 | E489, E491, E496, E498 |
 
-建議的 lane 分組（由 integrator 在 Stage 1 定）：第 1 波 conductor lane（E487 → E488 → E485 → E493）、平台 lane（E489）；第 2 波 wave-done lane（E490）、integrator SOP lane（E486 → E494 → E495 → E491 → E496 → E497 → E492）。E495 依賴 E487 只是因為兩者都改 `tools/fanout-manifest.ts`。
+建議的 lane 分組（由 integrator 在 Stage 1 定）：第 1 波 conductor lane（E487 → E488 → E485 → E493）、平台 lane（E489 → E498）；第 2 波 wave-done lane（E490）、integrator SOP lane（E486 → E494 → E495 → E491 → E496 → E497 → E492）。E495 依賴 E487 只是因為兩者都改 `tools/fanout-manifest.ts`。
 
 檢查（2026-12-01，`adb56fe2` 之上）：`node scripts/check-tickets.mjs` 12 個票檔 0 problem；以上述分組寫的試算 manifest（scratch，不 commit）`fanout.mjs validate` exit 0、`fanout.mjs waves` exit 0（13 張票、9 條相依都保留、每條 lane 的擁有檔都在票的 allowed paths 內）。
 
@@ -201,8 +203,8 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | B2 | E490 | harness 的 origin 是本機 bare repo，依主機表判成 `unknown`，e476、e466-rotation 的 wave-done 會全變成「無法查證」；也沒寫 `resolvePrHost` 讀哪份 config | 已修：conductor 的 deps 加 `prHost` seam，共用 harness 固定回 `github`；config 依 E488 的位置規則（R5）讀 |
 | B3 | E488、E485 | `readConductorFile` 只回檔案文字，finish record 是目錄，要列出 bucket | 已修：E488 另加 `listConductorDir`（primary 用目錄列表，`origin/<target>` 用 `git ls-tree --name-only`），加 S12；E485 改成兩個 helper 都用 |
 | B4 | E491 | `:182` 從 `main` 切整合分支、`:156` `--base main`、`:155`、`:168`、`:262` 的 `main..<branch>` 沒列進去；`:168` 被 e178a:360 釘住 | 事實遺漏，已修（R4、R22 已涵蓋「合進目標分支」）：清單補上這些行和 `:30`、`:64`、`:204`、`:212`；e178a 加進 allowed paths；`## Stage 6` 標題和 `6. Bookkeeping, main, teardown` 被 e425、e297、e178a 當成定位用的名字，保留不改；加 S3 |
-| B5 | E492 | `waveDoneAt: pr-open` 時 `sop.ado` 仍設 auto-complete | 挑戰裁定（R12 沒談 `pr-open`）→ Q9 |
-| B6 | E492 | Azure DevOps 上「同樣等 checks 開始」沒有觸發點也沒有指令 | 挑戰裁定（R16 的 Azure 部分）→ Q10 |
+| B5 | E492 | `waveDoneAt: pr-open` 時 `sop.ado` 仍設 auto-complete | 挑戰裁定（R12 沒談 `pr-open`）→ Q9、Q9b、Q12、Q13 → R24、R25、R28、R30；E492 改寫，新開 E498 |
+| B6 | E492 | Azure DevOps 上「同樣等 checks 開始」沒有觸發點也沒有指令 | 挑戰裁定（R16 的 Azure 部分）→ Q10 → R26；E492 的 host 清單寫明 clean-status 等待只限 `github` |
 | B7 | E497 | `sop.sw` 插在 `Keep this survey short` 之後，和 R20「插在三句之前」不符，S1 自相矛盾 | 事實錯誤，已修：改插在 `Keep this survey short` 之前，拿掉 "also" |
 | B8 | E487 | S5 說沒有 `target:` 時 generate 讀 `目標分支`，實際上 generate 只用 `main`（e386 AC-E386-6） | 事實錯誤，已修：S5 分開寫 `--check` 和 generate |
 | B9 | E493 | R15 要印「原因和修法」，`out.refused-launcher` 只印原因 | 已修：五項原因裡三項的 launcher 原文已有修法；tier 和 iTerm2 兩項由 conductor 補 `; fix: …`，S1、S2 驗修法 |
@@ -212,11 +214,13 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | A4 | E489 | 本機路徑或 `file://` 的 origin、`init.*` 印到哪、已有 key 時不帶旗標印什麼 | 已補：判成 `unknown`（origin host 印 `local path`）；stdout；已有 key 時不印 `init.*`、不改 key |
 | A5 | E490 | 無法查證又有其他事實未滿足時要不要回覆；`open` 裡三項檢查的順序 | 已補：只回覆其他未滿足的事實；順序為沒有 remote → launcher 前置檢查 → 目標分支 fetch |
 | A6 | E491 | `const.pull` 寫 "a fan-out's"，R23 寫 "the fan-out's"；`:30`、`:64`、`:204` 仍寫 `main` | 已修（見 B4） |
-| A7 | E492 | Azure DevOps 上 BEHIND 的處理（`:212`）和 `pr-open` 的等待（`:107`）仍只用 `gh` | 牽涉 R12 範圍 → Q11 |
+| A7 | E492 | Azure DevOps 上 BEHIND 的處理（`:212`）和 `pr-open` 的等待（`:107`）仍只用 `gh` | 牽涉 R12 範圍 → Q11 → R27；E492 的 `sop.hosts`、`sop.watch-host` |
 | A8 | E485 | Context 第一句仍寫 `origin/main` | 已修 |
-| A9 | E492 | 「先跑 `agc pr-host`」放在 `gh pr create` 那句之後 | 等 Q9–Q11 裁定後和 `sop.ado` 一起改 |
+| A9 | E492 | 「先跑 `agc pr-host`」放在 `gh pr create` 那句之後 | 已修：E492 的 step 3 以 `sop.host-first` 開頭 |
 
 補完後 `node scripts/check-tickets.mjs` 13 個檔、80 個情境、0 problem。
+
+Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新開 E498（`prAutoMerge`），E498 排在平台 lane 的 E489 之後。重跑檢查（2026-12-02）：`check-tickets` 14 個檔、87 個情境、0 problem；試算 manifest `fanout.mjs validate` exit 0、`fanout.mjs waves` exit 0（14 張票、11 條相依都保留）；`check:bookkeeping` OK。
 
 ## Open questions
 
