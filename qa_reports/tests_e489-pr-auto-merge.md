@@ -107,3 +107,55 @@ filter) + 3 re-pinned tests now red). Build gate: `npm run build` (prebuild) suc
   `docs/tickets/E498.md` now names its test (`node scripts/check-tickets.mjs docs/tickets/E498.md`: 0 problems).
 - Touched files alone (`node --test` on the new file, `test/e489-pr-host.test.mjs` and `test/e447-init-knowledge.test.mjs`):
   34 tests, 23 pass, 11 fail — exactly the 11 manifest entries.
+
+## Amendment 1 — T-E498-04 (S1 test title without double quotes)
+
+Branch acted on: `Test-file placement` line of the dispatch brief — `test/e498-pr-auto-merge.test.mjs` only (S1 title
+rename), plus the S1 `Verification:` line of `docs/tickets/E498.md`.
+
+### Change
+
+- `test/e498-pr-auto-merge.test.mjs`: S1 title loses its two `\"` escapes; no assertion, body or other title changed.
+  New title, exact:
+  `S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent; config schema_version stays 2`
+- `docs/tickets/E498.md`: the S1 `Verification:` line now reads
+  `- Verification: test test/e498-pr-auto-merge.test.mjs — <title above>`, byte for byte. Status (`not started`),
+  front matter and every other line unchanged.
+
+### Scenario → Test Map (delta)
+
+| scenario | test file | exact test name |
+|---|---|---|
+| E498 S1 | `test/e498-pr-auto-merge.test.mjs` | `S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent; config schema_version stays 2` |
+
+### Red Reasons
+
+None. The rename does not change behaviour: the S1 test is green before and after, so this amendment adds no
+entry to `qa_reports/expected-red_e489-pr-auto-merge.txt` and sr-engineer has nothing to build.
+
+### CI named-tests check reproduction (scratch tickets only)
+
+`<S>` = a fresh `mktemp -d` directory under `$TMPDIR`; `<S>/tickets` holds copies of `docs/tickets/E489.md` and the
+edited `docs/tickets/E498.md`, with only the E498 copy's front-matter line changed to `status: done`
+(`diff` of repo vs copy: line 8 `status: not started` → `status: done`, nothing else). The repo ticket is not changed.
+Node v22.22.3.
+
+```
+node --test --test-reporter=dot --test-reporter-destination=/dev/null \
+  --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=<S>/res.xml \
+  test/e489-pr-host.test.mjs test/e498-pr-auto-merge.test.mjs; echo "suite=$?"
+suite=0
+
+node scripts/check-scenario-tests.mjs --results <S>/res.xml --tickets <S>/tickets; echo "check=$?"
+check-scenario-tests: ok — 15 named test(s) in 2 done ticket(s) passed
+check=0
+
+node scripts/check-tickets.mjs docs/tickets/E498.md
+check-tickets: ok docs/tickets/E498.md (6 scenarios)
+check-tickets: 1 file(s), 6 scenario(s), 0 problem(s)
+```
+
+Before the rename the same check reported `1 problem(s) in 15 named test(s) from 2 done ticket(s)` (E498 S1:
+test not found; recorded in `specs/e489-pr-auto-merge.md` *Amendment 1*). After it: 0 problems.
+
+Full suite not run by qa-engineer for this amendment (title-only change; the judge runs it).

@@ -111,7 +111,7 @@ async function loadConfigFor(extra) {
 // any other value reads as "not recorded" (ask the human), never as a guess and never an error.
 // ============================================================================
 
-test("S1: loadConfig surfaces prAutoMerge false and true, drops the string \"false\" and adds no key when absent; config schema_version stays 2", async () => {
+test("S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent; config schema_version stays 2", async () => {
   const { CURRENT_VERSIONS } = await import(pathToFileURL(VERSIONS_JS).href);
   const no = await loadConfigFor({ prAutoMerge: false });
   assert.ok(Object.hasOwn(no, "prAutoMerge"), "false is a recorded answer, not an absence");
