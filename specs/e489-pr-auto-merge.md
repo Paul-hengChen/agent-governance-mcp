@@ -2,7 +2,7 @@
 
 Ticket E498, lane e489 (second and last feature of the batch lane), wave 1 of `specs/fanout-conductor-precheck.md`. Scope and acceptance: the ticket file (S1–S6) and the manifest's e489 row (擁有 / 禁止 / 範圍切線). Rulings R25, R28, R29 and R30 of the discussion record and the manifest's Decisions are not reopened here. Builds on E489 (feature `e489-pr-host`, code-reviewer PASS on this branch).
 
-**Status at the cut: batch-lane stop condition (2).** Building E498 as its Copy / Strings and S5 require turns two assertions in `test/e489-pr-host.test.mjs` red; that file is outside E498's allowed paths. See *Dependencies / Prerequisites* → *Stop*. The cut below is the cut that applies once the human rules.
+**Status at the cut (amended after ruling R33, 2026-12-02).** The earlier batch-lane stop (condition (2): two assertions in `test/e489-pr-host.test.mjs`, outside E498's allowed paths, turn red) is resolved: human ruling R33 adds that file to E498's allowed paths, limited to re-pinning exactly those two assertions (`docs/tickets/E498.md` front matter line 6 and Context lines 26–29). See *Dependencies / Prerequisites* → *Ruling R33*. The cut below includes the two re-pins.
 
 ## Problem Statement
 
@@ -63,23 +63,25 @@ Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; 
   - The usage line for init is replaced in place with the ticket's line; no other usage sentence is added (the ticket's Copy lists none), so the `--knowledge` and `--pr-host` sentences keep their order (owned `test/e447-init-knowledge.test.mjs`, whose usage-line pin qa re-pins). The default-case usage keeps `Usage: agc <command>`, `init`, `check` (forbidden `test/agc-adapters.test.mjs`, `test/p0-onboarding-lite-default.test.mjs`). The script's header comment names the new flag.
   - `docs/config.md`: the `prAutoMerge` section sits right after the `---` that closes the `prHost` section, followed by a blank line, and ends with its own `---` before `### Conductor — what it reads`. Forbidden `test/e443b-config-ancestry.test.mjs`, `test/e465-config.test.mjs`, `test/e292-config-sister-repos.test.mjs`, `test/e447-served-text.test.mjs` constrain sections earlier in the file and are unaffected by this position. No phrase of the form `<n> entries`, `<n> gates` or `<n>-step` (forbidden `test/e457-doc-numbers.test.mjs`).
   - No new upper-case gate-code token in `tools/config.ts` (forbidden `test/error-code-contract.test.mjs`). No absolute local path and no full Azure DevOps `https://` URL in any tracked file (`test/e234-hygiene-scan.test.mjs`).
-- **Stop** (batch-lane stop condition (2): the work needs a file outside the ticket's allowed paths). Planning grep of `test/` against the E498 Copy and S5 finds two assertions in `test/e489-pr-host.test.mjs` (lane-owned per the manifest's `test/e489-*.test.mjs`, but not in E498's `allowed paths`) that E498 necessarily turns red:
-  1. Test `Copy usage.init / usage.pr-host` (line 375) asserts `r.stderr.includes(COPY.usageInit)`, where `COPY.usageInit` (line 136) ends `[--pr-host=github|azure-devops|none]\n`. E498's usage line continues ` [--pr-auto-merge=true|false]` after `none]`, so that substring with its newline no longer occurs.
-  2. Test `S9: docs/config.md has a prHost section …` (lines 395–398) asserts the first non-empty line after the `prHost` section's closing `---` starts with `### Conductor — what it reads`. E498 S5 puts the `### \`prAutoMerge\`` heading there.
-  No other test outside E498's allowed paths was found likely red (checked: tests pinning `Usage: agc`, the init usage line, `bin/agc-init.mjs` source text, `loadConfig` output shape, `docs/config.md` section order, `test/e457-doc-numbers.test.mjs`, `test/error-code-contract.test.mjs`).
-  **Question for the human**: may E498 also edit `test/e489-pr-host.test.mjs`, limited to re-pinning those two assertions (the `usage.init` constant to E498's usage line; the S9 follower check to the `prAutoMerge` heading, or to "Conductor follows after the next section")? Recommended: yes — the file is already in the lane's 擁有 column, the edit is a re-pin forced by the ticket's own Copy and S5, and no other choice keeps both tickets' text. The alternative (change E498's usage line or doc position) would modify the ticket's Copy / S5, which batch rules forbid after the start.
+- **Ruling R33 (resolved stop)**. The cut first stopped on batch-lane stop condition (2): building E498 as its Copy / Strings and S5 require turns two assertions in `test/e489-pr-host.test.mjs` red, and that file was outside E498's allowed paths. Human ruling R33 (2026-12-02) resolved it: `docs/tickets/E498.md` now lists `test/e489-pr-host.test.mjs` in its `allowed paths` (front matter, line 6), and its Context (lines 26–29) limits the change to two assertions, citing R33 in `docs/discussions/2026-11-30-conductor-launcher-precheck.md`. The ticket's scenarios and Copy are unchanged; status is back to `not started` and the Open question is removed (ticket commit a8c34879).
+- **Test impact** (planning grep of `test/` against E498's Copy, S5 and the build contract; re-confirmed after R33). Re-pins E498 owns, all by qa-engineer in T-E498-01:
+  1. `test/e447-init-knowledge.test.mjs` line 252: the init usage line pin becomes E498's usage line (S6).
+  2. `test/e489-pr-host.test.mjs`, test `Copy usage.init / usage.pr-host` (line 375): `COPY.usageInit` (line 136, ending `[--pr-host=github|azure-devops|none]\n`) becomes E498's usage line, since E498 continues ` [--pr-auto-merge=true|false]` after `none]` (R33).
+  3. `test/e489-pr-host.test.mjs`, test `S9: docs/config.md has a prHost section …` (lines 395–398): the first non-empty line after the `prHost` section's closing `---` is expected to start with the `prAutoMerge` heading (``### `prAutoMerge` ``) instead of `### Conductor — what it reads` (R33).
+  **Limit**: no other assertion in `test/e489-pr-host.test.mjs` changes (R33). The other assertions there stay green unchanged: the pr-host init-line filter (`PR_HOST_INIT_PREFIXES`, line 146) is prefix-scoped and does not match `agc init — prAutoMerge …`; S11 and the `--pr-host` write tests check individual keys, not the whole config; `usage.pr-host` (line 137) is untouched by E498.
+  No other test outside E498's allowed paths was found likely red (checked: tests pinning `Usage: agc`, the init usage line, `bin/agc-init.mjs` source text, `loadConfig` output shape, `docs/config.md` section order and the `Conductor — what it reads` heading, `test/e457-doc-numbers.test.mjs`, `test/error-code-contract.test.mjs`).
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| E498 | `prAutoMerge` key (`loadConfig` surfaces only a JSON boolean, no default, schema 2); `agc init --pr-auto-merge=true\|false` (writes or overwrites; bad value exit 2, nothing written; without the flag silent and untouched); usage line; `docs/config.md` section after the `prHost` section's `---`; e447 usage re-pin (S1–S6) | E489 | 6 | `tools/config.ts`, `dist/tools/config.*`, `bin/agc-init.mjs`, `docs/config.md`, `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` | — |
+| E498 | `prAutoMerge` key (`loadConfig` surfaces only a JSON boolean, no default, schema 2); `agc init --pr-auto-merge=true\|false` (writes or overwrites; bad value exit 2, nothing written; without the flag silent and untouched); usage line; `docs/config.md` section after the `prHost` section's `---`; e447 usage re-pin; two e489-pr-host re-pins only (usage.init, heading after the `prHost` section; R33) (S1–S6) | E489 | 7 | `tools/config.ts`, `dist/tools/config.*`, `bin/agc-init.mjs`, `docs/config.md`, `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs`, `test/e489-pr-host.test.mjs` | — |
 
 ## Tasks
 
 | id | role | scenarios | files |
 |---|---|---|---|
-| T-E498-01 | qa-engineer | S1–S5, S6 re-pin | `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` (usage line), `qa_reports/expected-red_e489-pr-auto-merge.txt` |
+| T-E498-01 | qa-engineer | S1–S5, S6 re-pins | `test/e498-*.test.mjs`, `test/e447-init-knowledge.test.mjs` (usage line), `test/e489-pr-host.test.mjs` (two assertions only: `COPY.usageInit`, S9 heading after the `prHost` section; R33), `qa_reports/expected-red_e489-pr-auto-merge.txt` |
 | T-E498-02 | sr-engineer | S1–S4 | `tools/config.ts` + `dist/tools/config.*`, `bin/agc-init.mjs` |
 | T-E498-03 | sr-engineer | S5, S6 | `docs/config.md`; full suite green |
 
@@ -89,5 +91,5 @@ Every string below is quoted verbatim in the ticket file's `## Copy / Strings`; 
 - Parallel-Lane Cut: not triggered — one ticket in one worktree, serial after E489 on the same files.
 - Scope Decision: `single-feature` (one ticket: one config filter, one CLI flag, one docs section).
 - Resource Audit: zero external references to fetch.
-- Question Batch / Ambiguity: the scenarios themselves are consistent; one question needs a human ruling (*Stop* above): the work needs `test/e489-pr-host.test.mjs`, outside E498's allowed paths.
-- Cut-Approval: batch lane, manifest tier **not eligible** — the cut carries a `needs human ruling` item. Not set by PM (Task-dispatched).
+- Question Batch / Ambiguity: none open. The one question (the work needed `test/e489-pr-host.test.mjs`, then outside E498's allowed paths) was ruled by R33; see *Ruling R33* above.
+- Cut-Approval: batch lane; after R33 the cut has no option for the human to choose and no `needs human ruling` item. Not set by PM (Task-dispatched); the coordinator attests approval.

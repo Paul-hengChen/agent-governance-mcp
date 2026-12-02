@@ -12,3 +12,5 @@
 {"ts":"2026-12-02T08:44:34.056Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T08:47:21.121Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-02T08:48:12.669Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T08:55:31.813Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-02T08:56:36.078Z","feature":"e489-pr-auto-merge","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
