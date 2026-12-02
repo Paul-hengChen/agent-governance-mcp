@@ -17,3 +17,7 @@ test/e487-manifest-target.test.mjs | E487 S5: handoff --closing without --target
 # S2: startRefFor (tools/lane-launch.ts) returns the literal main for every later wave, so in a dev-only primary
 # the wave-2 dependency check fails ("Not a valid object name main") and the render gets base "main" — T-E487-04.
 test/e487-launcher-target.test.mjs | E487 S2: with target: dev in a dev-only primary and wave 1 finished, each wave-2 lane starts from dev with dev's sha as its dispatch base; the lowest wave still starts from base:
+
+# sr-return round 1 (2026-12-02): sr-engineer built T-E487-03..06 at f04d7376; with the E487 S1 assertion fixed
+# (errors compared modulo the one-line shift the target: line causes), node --test test/e487-*.test.mjs is 4/4
+# green. NO red test remains: every entry above is now green and is kept only as history. Expected reds: none.

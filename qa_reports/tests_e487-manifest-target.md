@@ -21,8 +21,10 @@ What each test asserts (public interface only: `validateManifest` export, `scrip
 `runLaneLaunch` via the e443b harness seams):
 
 - S1: `target: release/2.3` below `base:` → `manifest.target === "release/2.3"`, `errors` `[]`; no line → no `target`
-  key; an invalid fixture's error codes are frozen (`LANE_ID_INVALID`, `PINS_LANE_UNKNOWN`) and unchanged by adding
-  the line; `manifest.target-line` regex: first match anywhere wins, a late line is read, surrounding whitespace
+  key; an invalid fixture's error codes are frozen (`LANE_ID_INVALID`, `PINS_LANE_UNKNOWN`); adding the line below
+  `base:` yields the same errors with each `line N` reported as `line N+1` (the inserted line moves later lines down;
+  codes, scopes, lanes and text otherwise identical), and adding it below every error-bearing line (above
+  `## Decisions`) yields byte-identical errors; `manifest.target-line` regex: first match anywhere wins, a late line is read, surrounding whitespace
   trimmed; boundary inputs (`target:`, `target:   `, `target: a b`, indented, `Target:`) set no key and add no error.
 - S4: temp repo with `main`, `dev` (one commit ahead), lane branch `feat/a`; manifest `target: dev` plus a pasted
   section recording `目標分支：main @ …`. `check <M> a` → exit 0, diff range `dev...feat/a`; `--base main` →
@@ -50,6 +52,9 @@ What each test asserts (public interface only: `validateManifest` export, `scrip
   applies to all three modes through one resolution and that `--target` comes first. No new interface decided.
 - S1 boundary inputs (`target: a b`, indented, `Target:`) follow directly from the Copy regex
   `^target:\s*(\S+)\s*$` (case-sensitive, anchored); a no-value line adds no error (spec: "No new error code").
+- S1 "adds no error" compares errors modulo the one-line shift (sr-return round 1): error messages carry real
+  source line numbers (`section "## Lanes" line 8`, `Dispatch pins line 11`), an existing interface the ticket did
+  not change, so exact equality with the below-`base:` insertion was impossible for a correct parser.
 - CLI runs use the temp primary as cwd (not this checkout), so no fallback can read the real repository.
 
 ## Red Reasons
@@ -63,6 +68,16 @@ What each test asserts (public interface only: `validateManifest` export, `scrip
 Probes on the base (temporary copies, deleted): the parts of S4 (`--base main`) and S5 (no `target:` line) that
 encode unchanged behaviour pass today, and so does the S2 lowest-wave part; each test is red only at its new
 target-line assertion.
+
+## sr-return round 1 (2026-12-02)
+
+sr-engineer returned E487 S1 at `f04d7376`: `assert.deepEqual(invalidWithLine.errors, invalid.errors)` compared
+messages holding source line numbers that the inserted `target:` line shifts by one (line 8 → 9, line 11 → 12).
+Real test defect, fixed in the test only: the below-`base:` case now compares against the no-line errors with every
+`line N` shifted by +1 (still exact on codes, scopes, lanes and message text), and a second case puts the line below
+every error-bearing line and asserts byte-identical errors. The scenario is not weakened: any added, removed or
+reworded error still fails. `node --test test/e487-*.test.mjs` against `f04d7376`: 4 tests, 4 pass, 0 fail. No red
+test remains; the expected-red manifest lists none.
 
 ## Command scenarios (recorded on the base, before any sr change)
 

@@ -155,9 +155,18 @@ test("E487 S1: a target: release/2.3 line below base: parses as target release/2
   const invalid = validateManifest(laneManifest({ lane: "a b" }));
   assert.deepEqual(invalid.errors.map((e) => e.code), ["LANE_ID_INVALID", "PINS_LANE_UNKNOWN"]);
   assert.equal("target" in invalid.manifest, false);
+  // the target: line adds no error. Error messages carry real source line numbers, so a line inserted below base:
+  // moves every later line down by one: the errors must be the same ones with each `line N` reported as `line N+1`
+  // (same codes, scopes, lanes and text), and nothing else.
+  const shiftLines = (errors, by) =>
+    errors.map((e) => ({ ...e, message: e.message.replace(/\bline (\d+)\b/g, (_, d) => `line ${Number(d) + by}`) }));
   const invalidWithLine = validateManifest(laneManifest({ lane: "a b", target: "release/2.3" }));
-  assert.deepEqual(invalidWithLine.errors, invalid.errors, "the target: line adds no error");
+  assert.deepEqual(invalidWithLine.errors, shiftLines(invalid.errors, 1), "the target: line below base: adds no error");
   assert.equal(invalidWithLine.manifest.target, "release/2.3");
+  // and placed below every error-bearing line (no line number moves), the errors are byte-identical
+  const invalidLateLine = validateManifest(laneManifest({ lane: "a b" }).replace("## Decisions", "target: release/2.3\n\n## Decisions"));
+  assert.deepEqual(invalidLateLine.errors, invalid.errors, "a target: line below every error-bearing line adds no error");
+  assert.equal(invalidLateLine.manifest.target, "release/2.3");
 
   // manifest.target-line: `^target:\s*(\S+)\s*$`, first match anywhere in the file wins (like base:)
   const twice = laneManifest({ target: "dev" }).replace("## Decisions", "target: other\n\n## Decisions");
