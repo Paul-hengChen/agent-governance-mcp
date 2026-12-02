@@ -238,10 +238,10 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q5（已裁定 R20） | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
 | Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 已裁定（R24） | 本紀錄 |
 | Q9b | `waveDoneAt: merged` 時，Azure DevOps 是否照 R12 保留 `--auto-complete`，同事審查交給目標分支的 required reviewers policy（auto-complete 會等所有 policy 通過）？ | 已裁定（R25，未採建議） | 本紀錄 |
-| Q12 | 自動合併的決定記成 repo 層級 key `prAutoMerge`（`true`／`false`），GitHub 和 Azure DevOps 共用，只在 `waveDoneAt: merged` 時有作用；沒有 key 時連 GitHub 也問？ | 是 | 本紀錄 |
-| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 是（等 Q12 裁定後再問） | 本紀錄 |
-| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是（只在 R25 決定自動合併時適用） | 本紀錄 |
-| Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 是 | 本紀錄 |
+| Q12 | 自動合併的決定記成 repo 層級 key `prAutoMerge`（`true`／`false`），GitHub 和 Azure DevOps 共用，只在 `waveDoneAt: merged` 時有作用；沒有 key 時連 GitHub 也問？ | 已裁定（R28） | 本紀錄 |
+| Q13 | 沒有 key 時由 integrator 在 Stage 6 step 3 停下來問人類兩件事（這次要不要自動合併、以後是否都這樣），Decisions 記一列 `human`；要沿用時印出 `agc init --pr-auto-merge=<值>` 讓人類執行，integrator 不寫 config？ | 是 | 本紀錄 |
+| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 已裁定（R26） | 本紀錄 |
+| Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 已裁定（R27） | 本紀錄 |
 
 ## Rulings
 
@@ -272,6 +272,9 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R23 | 2026-12-01 | Q8 憲法 §6 的 `pull --ff-only` 範圍 | `content/const-15-core-tail.md:14` 的「`git -c pull.rebase=false pull --ff-only` on `main`」改成「on `main` or the fan-out's target branch」，放進 E491 | |
 | R24 | 2026-12-02 | Q9 `pr-open` 時 Azure DevOps 的 PR 要不要設 auto-complete | 不設：`waveDoneAt: pr-open` 時 `az repos pr create` 不加 `--auto-complete`，PR 留給人類合併，和 GitHub 不跑 `gh pr merge --auto` 一致。人類的理由：同事還是會想看 PR。這個理由是否也適用 `merged`，另題（Q9b） | R12 裡「一律 `--auto-complete true`」的 `pr-open` 部分 |
 | R25 | 2026-12-02 | Q9b `merged` 時要不要自動合併 | 不綁死某個值：要不要自動合併（GitHub auto-merge、Azure DevOps auto-complete）是每個 repo 由人類決定，第一次開 PR 時問人類，並確認以後是否都照這個決定。人類的理由：私人 repo（GitHub）可以自動合併，公司平台（Azure DevOps）有同事要看 PR，最後的合併要交給人類；平台本身不決定這件事。記在哪裡、誰問、誰寫入、和 GitHub 現行行為的關係，另題（Q12、Q13） | R12 裡「一律 `--auto-complete true`」的 `merged` 部分；不採 Q9b 的建議（保留 auto-complete、靠 reviewer policy） |
+| R26 | 2026-12-02 | Q10 Azure DevOps 開自動合併時的「等 checks 開始」 | 不設：`--auto-complete true` 在建 PR 時就設好，不會因 checks 還沒開始而被拒，integrator 直接進 step 4 輪詢 `az repos pr show` 到 `completed`。R16 的 10 分鐘上限只用在 GitHub 被 *clean status* 拒絕後的等待（`content/skill-integrator.md:211`） | R16 裡「R12 的 Azure DevOps 輪詢用同一條規則」這一部分 |
+| R27 | 2026-12-02 | Q11 Azure DevOps 上的 BEHIND 處理和 `pr-open` 等待 | `:212` 在 Azure DevOps 改看 `az repos pr show --query mergeStatus`，`conflicts` 時照同樣做法把 `<target>` 合進 `integ/<feature>` 再推；`:107` 的 `pr-open` 等待改用 `az repos pr show --query status`，`completed` 算已合併。只用 R12 已授權的 `az repos pr show` | |
+| R28 | 2026-12-02 | Q12 自動合併的決定記在哪裡 | 新增 repo 層級 key `prAutoMerge`（`true`／`false`），在 `.current/.config.json`，GitHub 和 Azure DevOps 共用。`true`：GitHub `gh pr merge --auto --merge`、Azure DevOps `--auto-complete true`；`false`：只開 PR、不設自動合併，告訴人類 PR 由他們合併，輪詢到合併後才回報 wave-done。只在 `waveDoneAt: merged` 時有作用（`pr-open` 依 R24 一律不自動合併）。沒有 key 時連 GitHub 也問（agc 自己和現有 GitHub 使用者會多停一次） | |
 
 ## 延後的風險（已成真）
 
