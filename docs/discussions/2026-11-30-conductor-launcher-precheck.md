@@ -242,7 +242,7 @@ Q9–Q13 裁定（R24–R30）後：E492 改寫成不綁平台的 Stage 6，新�
 
 只讀、不跑測試：第 2 輪的修正逐項確認已解決，R31 在 E492 的 host 清單、`sop.grant`、`const.grant`、S7 一致，e178a／e297／e407 的比對範圍確認，R29 中立。結果 `close`。三個建議已照改（E492 `sop.merged-armed` 加 "or the human's yes below"、`az repos pr update` 子句限定、S2 和 S7 的措辭）。
 
-**審票紀錄**：2026-12-02，ticket-reviewer subagent，共兩輪加一次收尾確認。第 1 輪 9 個阻擋（6 個事實錯誤自修；B5、B6 和建議 A7 由人類裁定為 R24–R30）；第 2 輪 3 個阻擋（2 個事實錯誤自修；R2-B3 由人類裁定為 R31）；收尾確認 `close`，0 個阻擋。
+**審票紀錄**：2026-12-02，ticket-reviewer subagent，共兩輪加一次收尾確認。第 1 輪 9 個阻擋、9 個建議（B1–B4、B7–B9 共 7 個事實錯誤自修；B5、B6 和建議 A7 由人類裁定為 R24–R30；其餘建議自修）；第 2 輪 3 個阻擋、6 個建議（2 個事實錯誤自修；R2-B3 由人類裁定為 R31；建議全部自修）；收尾確認 `close`，0 個阻擋。
 
 ## Open questions
 
