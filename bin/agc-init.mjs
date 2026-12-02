@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // `agc` — agent-governance-mcp workspace CLI (details: specs/e260c-bin-scripts.md).
-//   agc init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo]  scaffold
-//     .current/.config.json, tasks.md, adapters.
+//   agc init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo]
+//     [--pr-host=github|azure-devops|none]  scaffold .current/.config.json, tasks.md, adapters;
+//     without --pr-host, only reports the pull-request host detected from origin.
 //     Never writes .current/<lane>/handoff.md: any seeded prev tuple dead-ends the
 //     ALLOWED_TRANSITIONS lookup, so the first pm:In_Progress write creates it (E34).
 //   agc check  exit 1 on a stale adapter stamp; every other check is advisory.
 //   agc feature start|finish|reseed  lane branch + linked worktree lifecycle (E73).
 //   agc eject [--yes] [--purge-knowledge]  print or apply the removal plan.
+//   agc pr-host  print the resolved pull-request host and where it came from (read-only).
 
 import * as fs from "fs";
 import * as path from "path";
@@ -35,7 +37,7 @@ const ADAPTERS = [
 
 const STR_USAGE =
   "Usage: agc <command>\n" +
-  "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo]\n" +
+  "  init [--artifacts=local|repo] [--adapter=shared|local] [--knowledge=local|repo] [--pr-host=github|azure-devops|none]\n" +
   "          Scaffold .current/.config.json, tasks.md, and per-agent entry\n" +
   "          adapters (CLAUDE.md, AGENTS.md, .antigravityrules) in the current\n" +
   "          directory. Existing files are left as-is, except CLAUDE.md's agc\n" +
@@ -51,8 +53,11 @@ const STR_USAGE =
   "          --knowledge=local (opt-in, needs local artifacts) also keeps specs/,\n" +
   "          design/, research/, the ticket directory and docs/backlog.md out\n" +
   "          of git; agc feature start then seeds each lane with them.\n" +
+  "          --pr-host records the pull-request host in .config.json; without\n" +
+  "          it, init only prints the host it detected from origin.\n" +
   "  check   Warn if any generated adapter files are stale vs the installed\n" +
-  "          agent-governance-mcp version.\n";
+  "          agent-governance-mcp version.\n" +
+  "  pr-host          print the pull-request host this workspace resolves to\n";
 
 // --- version / template helpers --------------------------------------------
 
@@ -362,6 +367,48 @@ function readDeclaredArtifacts(abs) {
   return undefined;
 }
 
+// The values the "prHost" key may hold. Mirrors the filter in tools/config.ts.
+function isPrHostSetting(v) {
+  return v === "github" || v === "azure-devops" || v === "none";
+}
+
+// The usable "prHost" value of the config at `abs`, or undefined. Read raw,
+// never through loadConfig, which may heal-write.
+function readDeclaredPrHost(abs) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(abs, "utf-8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && isPrHostSetting(parsed.prHost)) {
+      return parsed.prHost;
+    }
+  } catch {
+    // absent / unreadable / unparseable — not set
+  }
+  return undefined;
+}
+
+// The pull-request host resolver (dist/tools/pr-host.js), loaded only by the
+// init and pr-host paths. Throws a FeatureError naming the file when missing.
+async function loadPrHost(command) {
+  try {
+    return await import(new URL("../dist/tools/pr-host.js", import.meta.url).href);
+  } catch (err) {
+    throw new FeatureError(
+      `${command}: cannot load dist/tools/pr-host.js from the agc install ` +
+        `(${err && err.message ? err.message : String(err)}) — run \`npm run build\``
+    );
+  }
+}
+
+// The resolver's git seam: git's own output is captured, never printed, and
+// any failure (git missing included) is a non-zero status.
+function prHostGit(args, cwd) {
+  try {
+    return gitTry(cwd, args);
+  } catch {
+    return { status: 1, stdout: "", stderr: "" };
+  }
+}
+
 // The already-declared "knowledge" value ("local" | "repo"), or undefined, and
 // the configured ticket directory (raw value, or undefined), from an existing
 // config. Read raw like readDeclaredArtifacts: never through loadConfig.
@@ -394,15 +441,17 @@ function knowledgeTicketDir(value) {
 }
 
 // --- subcommand: init ------------------------------------------------------
-// Parse `agc init`'s arguments. Only --artifacts, --adapter and --knowledge are
-// recognised (`--name value` or `--name=value`); any other argument is
-// ignored, as before the flags existed. An invalid value throws a usage error
-// BEFORE anything is written, so a typo never leaves a partial scaffold
-// behind. Returns { artifacts, adapter, knowledge } — each undefined when omitted.
+// Parse `agc init`'s arguments. Only --artifacts, --adapter, --knowledge and
+// --pr-host are recognised (`--name value` or `--name=value`); any other
+// argument is ignored, as before the flags existed. An invalid value throws a
+// usage error BEFORE anything is written, so a typo never leaves a partial
+// scaffold behind. Returns { artifacts, adapter, knowledge, prHost } — each
+// undefined when omitted.
 function parseInitArgs(argv) {
   let artifacts;
   let adapter;
   let knowledge;
+  let prHost;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--artifacts") {
@@ -417,6 +466,10 @@ function parseInitArgs(argv) {
       knowledge = i + 1 < argv.length ? argv[++i] : "";
     } else if (a.startsWith("--knowledge=")) {
       knowledge = a.slice("--knowledge=".length);
+    } else if (a === "--pr-host") {
+      prHost = i + 1 < argv.length ? argv[++i] : "";
+    } else if (a.startsWith("--pr-host=")) {
+      prHost = a.slice("--pr-host=".length);
     }
   }
   if (artifacts !== undefined && !isArtifactsMode(artifacts)) {
@@ -430,10 +483,27 @@ function parseInitArgs(argv) {
   if (knowledge !== undefined && !isArtifactsMode(knowledge)) {
     throw usageError(`agc init: --knowledge must be "local" or "repo" (got ${JSON.stringify(knowledge)})`);
   }
-  return { artifacts, adapter, knowledge };
+  if (prHost !== undefined && !isPrHostSetting(prHost)) {
+    throw usageError(`agc init: --pr-host must be "github", "azure-devops" or "none" (got ${JSON.stringify(prHost)})`);
+  }
+  return { artifacts, adapter, knowledge, prHost };
 }
 
-function runInit(cwd, argv = []) {
+// The init.* line for a workspace with no usable "prHost": what the origin
+// remote says, and the command that records it. Writes nothing.
+function prHostDetectedLine(resolution) {
+  const { host, originHost } = resolution;
+  if (host === "none") return "agc init — no origin remote: detected none; run agc init --pr-host=none to record it";
+  if (host === "unknown") {
+    return (
+      `agc init — cannot tell the pull-request host from origin (${originHost}); ` +
+      `run agc init --pr-host=github|azure-devops|none to record it`
+    );
+  }
+  return `agc init — detected ${host} from origin (${originHost}); run agc init --pr-host=${host} to record it`;
+}
+
+async function runInit(cwd, argv = []) {
   // NOTE (E34): no .current/<lane>/handoff.md is scaffolded here. The transition
   // matrix's only fresh-workspace key is null:null — "handoff.md absent" —
   // so ANY seeded (last_agent, status) tuple (the old pm:Not_Started
@@ -443,7 +513,12 @@ function runInit(cwd, argv = []) {
 
   // Everything that can fail on bad input or an unusable git setup runs
   // before the first write, so a failure leaves the directory untouched.
-  const { artifacts: requested, adapter: requestedAdapter, knowledge: requestedKnowledge } = parseInitArgs(argv);
+  const {
+    artifacts: requested,
+    adapter: requestedAdapter,
+    knowledge: requestedKnowledge,
+    prHost: requestedPrHost,
+  } = parseInitArgs(argv);
   const repoRoot = resolveRepoRootOrNull(cwd); // null = not inside a git repo
   // Rules and pathspecs are anchored at the workspace, not at the repo root:
   // run from a subdirectory, the scaffold lands there and so must the rules.
@@ -453,6 +528,17 @@ function runInit(cwd, argv = []) {
   const configRel = ".current/.config.json";
   const configAbs = path.join(cwd, configRel);
   const declared = readDeclaredArtifacts(configAbs);
+
+  // Pull-request host: without the flag and with no usable key, only report
+  // what origin says. The probe is read-only and never fails init: a missing
+  // dist/tools/pr-host.js skips the line.
+  let prHostLine = null;
+  if (requestedPrHost === undefined && readDeclaredPrHost(configAbs) === undefined) {
+    const prHostModule = await loadPrHost("agc init").catch(() => null);
+    if (prHostModule !== null) {
+      prHostLine = prHostDetectedLine(prHostModule.resolvePrHost(cwd, {}, prHostGit));
+    }
+  }
 
   // Effective mode: an explicit flag wins; otherwise keep what is already
   // declared; otherwise default to "local" — but only on a tree where no
@@ -555,6 +641,7 @@ function runInit(cwd, argv = []) {
   "host": "claude-code"` +
     (keyValue ? `,\n  "artifacts": ${JSON.stringify(keyValue)}` : "") +
     (requestedKnowledge ? `,\n  "knowledge": ${JSON.stringify(requestedKnowledge)}` : "") +
+    (requestedPrHost ? `,\n  "prHost": ${JSON.stringify(requestedPrHost)}` : "") +
     `
 }
 `;
@@ -576,6 +663,7 @@ function runInit(cwd, argv = []) {
   const notices = []; // extra stdout lines
   const errBlocks = []; // multi-line stderr messages, printed verbatim
   let artifactsRecorded = false;
+  if (prHostLine !== null) notices.push(prHostLine);
 
   // .current/.config.json — special-cased (E100): a brand-new workspace
   // gets the full template (already carries "host", and "artifacts" when a
@@ -590,6 +678,7 @@ function runInit(cwd, argv = []) {
       fs.writeFileSync(configAbs, configTemplate);
       created.push(configRel);
       artifactsRecorded = Boolean(keyValue);
+      if (requestedPrHost) notices.push(`agc init — prHost ${requestedPrHost} recorded`);
     } else {
       const hostResult = upsertHostKey(configAbs);
       const artifactsResult = keyValue ? upsertArtifactsKey(configAbs, keyValue) : "has-artifacts";
@@ -597,7 +686,10 @@ function runInit(cwd, argv = []) {
       const knowledgeResult = requestedKnowledge
         ? upsertArtifactsKey(configAbs, requestedKnowledge, "knowledge")
         : "has-artifacts";
-      const results = [hostResult, artifactsResult, knowledgeResult];
+      const prHostResult = requestedPrHost
+        ? upsertArtifactsKey(configAbs, requestedPrHost, "prHost")
+        : "has-artifacts";
+      const results = [hostResult, artifactsResult, knowledgeResult, prHostResult];
       if (hostResult === "malformed") {
         warnings.push(
           `${configRel}: could not add "host" — left untouched (not valid JSON, ` +
@@ -615,6 +707,14 @@ function runInit(cwd, argv = []) {
           `${configRel}: could not add "knowledge" — left untouched (not valid JSON, ` +
             `or the "knowledge" key could not be rewritten unambiguously)`
         );
+      }
+      if (prHostResult === "malformed") {
+        warnings.push(
+          `${configRel}: could not add "prHost" — left untouched (not valid JSON, ` +
+            `or the "prHost" key could not be rewritten unambiguously)`
+        );
+      } else if (requestedPrHost) {
+        notices.push(`agc init — prHost ${requestedPrHost} recorded`);
       }
       if (results.includes("updated")) {
         updated.push(configRel);
@@ -5034,13 +5134,27 @@ function runEject(cwd, argv) {
   process.stdout.write(ejectCannotDoBlock(indexFlags));
 }
 
+// --- subcommand: pr-host ---------------------------------------------------
+// Read-only: print the pull-request host this workspace resolves to and where
+// it came from — the same resolver the conductor calls. pr-host.js is loaded
+// before anything else, so a missing build names that file.
+async function runPrHost(cwd) {
+  const { resolvePrHost } = await loadPrHost("agc pr-host");
+  const prHost = readDeclaredPrHost(path.join(cwd, ".current", ".config.json"));
+  const r = resolvePrHost(cwd, prHost === undefined ? {} : { prHost }, prHostGit);
+  let line;
+  if (r.source === "config") line = `${r.host} (from .current/.config.json)`;
+  else if (r.host === "none") line = "none (no origin remote; prHost not set)";
+  else if (r.host === "unknown") line = `unknown (origin ${r.originHost}; prHost not set)`;
+  else line = `${r.host} (detected from origin ${r.originHost}; prHost not set)`;
+  process.stdout.write(`${line}\n`);
+}
+
 // --- dispatch --------------------------------------------------------------
 const sub = process.argv[2];
 switch (sub) {
   case "init":
-    try {
-      runInit(process.cwd(), process.argv.slice(3));
-    } catch (err) {
+    runInit(process.cwd(), process.argv.slice(3)).catch((err) => {
       if (err instanceof FeatureError) {
         process.stderr.write(`${err.message}\n`);
         if (err.usage) process.stderr.write(STR_USAGE);
@@ -5048,7 +5162,14 @@ switch (sub) {
       }
       process.stderr.write(`agc init: ${err && err.message ? err.message : String(err)}\n`);
       process.exit(1);
-    }
+    });
+    break;
+  case "pr-host":
+    runPrHost(process.cwd()).catch((err) => {
+      const msg = err && err.message ? err.message : String(err);
+      process.stderr.write(err instanceof FeatureError ? `${msg}\n` : `agc pr-host: ${msg}\n`);
+      process.exit(err instanceof FeatureError ? err.exitCode : 1);
+    });
     break;
   case "check":
     // runCheck calls process.exit itself; the catch is unreachable for
