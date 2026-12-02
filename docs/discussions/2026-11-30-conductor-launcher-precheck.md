@@ -236,8 +236,9 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | Q4i | integrator 在 Azure DevOps 上怎麼開 PR、怎麼自動完成 | 已裁定（R12） | 本紀錄 |
 | Q4j | 沒有 `prHost` key 時，是否在執行當下看 remote URL 判斷平台 | 已裁定（R11） | 本紀錄 |
 | Q5（已裁定 R20） | spec-workshop、integrator Stage 1、ticket-reviewer 的測試影響檢查是否加一條：也要找出用 `readFile` 讀被改檔案原始文字、再用 regex 比對其中部分值的測試，一起列進 allowed paths？ | 是；E480、E482 已實作，另開一張票（2026-12-01 查證，見「問題 6 是否已被涵蓋」） | 本紀錄（2026-12-01 起；原定寫在 `2026-11-30-spec-workshop-ticket-review.md`） |
-| Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 是 | 本紀錄 |
-| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是 | 本紀錄 |
+| Q9 | `waveDoneAt: pr-open` 時，Azure DevOps 的 PR 是否不設 auto-complete（和 GitHub 不跑 `gh pr merge --auto` 一致）？ | 已裁定（R24） | 本紀錄 |
+| Q9b | `waveDoneAt: merged` 時，Azure DevOps 是否照 R12 保留 `--auto-complete`，同事審查交給目標分支的 required reviewers policy（auto-complete 會等所有 policy 通過）？ | 是 | 本紀錄 |
+| Q10 | Azure DevOps 上不設「等 checks 開始」的 10 分鐘等待（`--auto-complete` 在建立時就設好，不會遇到 GitHub 的 clean status 拒絕）；R16 只適用 GitHub？ | 是（等 Q9b 裁定後再問） | 本紀錄 |
 | Q11 | Azure DevOps 上 `:212` 的 BEHIND 處理改看 `mergeStatus` 是否為 `conflicts`，`:107` 的 `pr-open` 等待改用 `az repos pr show`？ | 是 | 本紀錄 |
 
 ## Rulings
@@ -267,6 +268,7 @@ Q5 和 E486 都會重新釘住 `test/e428-tracker-mirror.test.mjs` 對 `content/
 | R21 | 2026-12-01 | Q6 改 `content/skill-integrator.md` 的票怎麼排 | 全部同一條 lane，依序：E486 → Q2 的票（R19）→ Q2b 的票（R18）→ E491 → Q5 的票（R20）→ E492（需要人實測，排最後）。這條 lane 排第 2 波，等 conductor lane 的 E487 合併（Q2b 和 E487 都改 `tools/fanout-manifest.ts`）。E485、E486 也列進本紀錄的波次表 | |
 | R22 | 2026-12-01 | Q7 目標分支的值從哪裡來 | 依序：(1) 人類指定（conductor 底下是 `open --target`，不經 conductor 時是人類在 integrator session 裡說的分支）；(2) 沒有指定時，用 `git ls-remote --symref origin HEAD` 回傳的 remote 預設分支（問伺服器，不用本機快取）；conductor 在 `open --record` 解析一次存進 state，integrator 在 conductor 底下從 state 讀，不經 conductor 時自己跑同一條指令；(3) 查不到時用 `main`。不採用目前所在的 branch。conductor 開窗時印出 `target <分支> (<來源>)`，Stage 2 呈給人類的 manifest 也寫出這個值。採用者 repo 在 Azure DevOps 的預設分支是不是 `dev` 尚未確認 | R4 (1)「沒有這行就是 `main`」的來源部分（manifest 沒有 `target:` 行時仍讀成 `main`，不變） |
 | R23 | 2026-12-01 | Q8 憲法 §6 的 `pull --ff-only` 範圍 | `content/const-15-core-tail.md:14` 的「`git -c pull.rebase=false pull --ff-only` on `main`」改成「on `main` or the fan-out's target branch」，放進 E491 | |
+| R24 | 2026-12-02 | Q9 `pr-open` 時 Azure DevOps 的 PR 要不要設 auto-complete | 不設：`waveDoneAt: pr-open` 時 `az repos pr create` 不加 `--auto-complete`，PR 留給人類合併，和 GitHub 不跑 `gh pr merge --auto` 一致。人類的理由：同事還是會想看 PR。這個理由是否也適用 `merged`，另題（Q9b） | R12 裡「一律 `--auto-complete true`」的 `pr-open` 部分 |
 
 ## 延後的風險（已成真）
 
