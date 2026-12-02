@@ -1,6 +1,6 @@
 import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
-import { type Clock, type GitRunner, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
+import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
@@ -52,6 +52,7 @@ export declare const CONDUCTOR_OUT: {
     refusedNotOnTarget: (key: string, branch: string) => string;
     refusedNotInPrimary: (key: string) => string;
     refusedFetch: (branch: string, why: string) => string;
+    refusedLauncher: (reason: string) => string;
     targetGiven: (branch: string) => string;
     targetOriginDefault: (branch: string) => string;
     targetFallback: (why: string) => string;
@@ -76,6 +77,8 @@ export interface ConductorDeps {
     handoffCheck: (manifestAbs: string, primary: string) => number;
     /** The launcher's close-finished run for the manifest; its exit code. */
     closeFinished: (manifestAbs: string) => Promise<number>;
+    /** The lane launcher's config and host refusal reasons for `primary`, in its order and text; [] when all pass. */
+    launcherChecks: (primary: string) => string[];
     out: (line: string) => void;
     err: (line: string) => void;
     now: () => Date;
@@ -119,6 +122,11 @@ export interface ConductorRun {
 export type ConductorReadSide = "primary" | "target";
 /** The run for `target`, with the config read the way the lane launcher reads it. */
 export declare function conductorRun(primary: string, target: string): ConductorRun;
+/**
+ * The reasons the lane launcher would refuse a run from `primary` before reading any manifest: the tier, then the
+ * host checks for the primary checkout alone. Reads only; it never changes a setting.
+ */
+export declare function launcherRefusals(primary: string, host: Pick<LaunchDeps, "itermInstalled" | "host">): string[];
 /** `git fetch -q -- origin <branch>` in primary; the refusal reason when it fails. */
 export declare function fetchOriginTarget(primary: string, git: GitRunner, branch: string): {
     ok: true;
@@ -212,6 +220,6 @@ export type ConductorCommand = {
 export declare function parseConductorArgv(argv: string[]): ConductorCommand | undefined;
 /** argv → exit code 0 / 1 / 2; exit-1 lines go to `deps.err`. */
 export declare function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number>;
-/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher. */
+/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher and its checks. */
 export declare function createConductorHostDeps(): ConductorDeps;
 //# sourceMappingURL=conductor.d.ts.map

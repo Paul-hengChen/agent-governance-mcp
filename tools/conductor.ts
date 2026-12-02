@@ -14,9 +14,9 @@ import {
 } from "./config.js";
 import { isManifestClosed, parseManifest, type DispatchableLane } from "./fanout-manifest.js";
 import {
-  OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, launchCommand, oldSlashLine,
-  parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner,
-  type MailboxMessage, type WindowDriver,
+  OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, hostRefusals, launchCommand,
+  oldSlashLine, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock,
+  type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 
@@ -51,6 +51,12 @@ export interface ConductorState {
 }
 
 const DASH = "—";
+
+/** Fixes for the two launcher reasons whose text names none; the other reasons already end with their own. */
+const LAUNCHER_FIX: ReadonlyMap<string, string> = new Map([
+  [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
+  [LAUNCH_OUT.refusedIterm, "; fix: install iTerm2 — the launcher opens lane windows only there"],
+]);
 const orDash = (v: string | null | undefined): string => v ?? DASH;
 
 export const CONDUCTOR_OUT = {
@@ -82,6 +88,7 @@ export const CONDUCTOR_OUT = {
   refusedNotOnTarget: (key: string, branch: string) => `${key} is not on origin/${branch}`,
   refusedNotInPrimary: (key: string) => `${key} is not in the primary checkout`,
   refusedFetch: (branch: string, why: string) => `git fetch origin ${branch} failed: ${why}`,
+  refusedLauncher: (reason: string) => `the lane launcher would refuse: ${reason}${LAUNCHER_FIX.get(reason) ?? ""}`,
   targetGiven: (branch: string) => `target ${branch} (given)`,
   targetOriginDefault: (branch: string) => `target ${branch} (origin default branch)`,
   targetFallback: (why: string) => `target main (default ${DASH} origin default branch not found: ${why})`,
@@ -110,6 +117,8 @@ export interface ConductorDeps {
   handoffCheck: (manifestAbs: string, primary: string) => number;
   /** The launcher's close-finished run for the manifest; its exit code. */
   closeFinished: (manifestAbs: string) => Promise<number>;
+  /** The lane launcher's config and host refusal reasons for `primary`, in its order and text; [] when all pass. */
+  launcherChecks: (primary: string) => string[];
   out: (line: string) => void;
   err: (line: string) => void;
   now: () => Date;
@@ -204,6 +213,17 @@ export type ConductorReadSide = "primary" | "target";
 /** The run for `target`, with the config read the way the lane launcher reads it. */
 export function conductorRun(primary: string, target: string): ConductorRun {
   return { target, config: loadConfig(primary) };
+}
+
+/**
+ * The reasons the lane launcher would refuse a run from `primary` before reading any manifest: the tier, then the
+ * host checks for the primary checkout alone. Reads only; it never changes a setting.
+ */
+export function launcherRefusals(primary: string, host: Pick<LaunchDeps, "itermInstalled" | "host">): string[] {
+  // The launcher exports its tier text but not the predicate alone (that sits with the manifest checks), so the
+  // one-line predicate is restated here over the same working-tree config read.
+  const tier = loadConfig(primary).cutApprovalAutoTier?.manifest !== true ? [LAUNCH_OUT.refusedTier] : [];
+  return [...tier, ...hostRefusals({ primary, laneWorktrees: [] }, host)];
 }
 
 const gitWhy = (stderr: string, status: number): string => {
@@ -423,6 +443,12 @@ export async function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, 
   const { paths, state } = l;
   if (state && isOpenStep(state.step) && state.windowId !== null && (await deps.driver.exists(state.windowId))) {
     deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedOpen(state.windowId)));
+    return 1;
+  }
+  // Before the target, fetch, mailbox, window or state write: a run the launcher would refuse opens nothing.
+  const launcherReasons = deps.launcherChecks(ctx.primary);
+  if (launcherReasons.length > 0) {
+    for (const reason of launcherReasons) deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedLauncher(reason)));
     return 1;
   }
   const branch = openTargetBranch(ctx, deps, target, state);
@@ -696,7 +722,7 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
 
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher. */
+/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher and its checks. */
 export function createConductorHostDeps(): ConductorDeps {
   const err = (line: string): void => { process.stderr.write(`${line}\n`); };
   return {
@@ -729,6 +755,7 @@ export function createConductorHostDeps(): ConductorDeps {
       }
       return runLaneLaunch(ctx, launch, { closeFinished: true });
     },
+    launcherChecks: (primary) => launcherRefusals(primary, createHostDeps()),
     out: (line) => { process.stdout.write(`${line}\n`); },
     err,
     now: () => new Date(),
