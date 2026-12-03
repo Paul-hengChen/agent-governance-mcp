@@ -1,0 +1,23 @@
+# e487-manifest-target — red tests left by qa-engineer (T-E487-01, T-E487-02), docs/tickets/E487.md.
+# Every entry is red because the interface it calls is not built yet; each turns green with the sr task named.
+# No compile/type error anywhere: both files are plain .mjs and import only existing dist/ exports and the
+# read-only e443b harness.
+
+# S1: parseManifest / validateManifest do not read a `target:` header line yet (no Manifest.target) — T-E487-03.
+test/e487-manifest-target.test.mjs | E487 S1: a target: release/2.3 line below base: parses as target release/2.3 with no error; without the line there is no target key and the errors are unchanged
+
+# S4: `fanout.mjs check` without --base does not take its base from the target: line yet (uses the recorded
+# 目標分支, then main) and has no check.base-target message — T-E487-05.
+test/e487-manifest-target.test.mjs | E487 S4: check without --base uses the target: line (dev) over a recorded 目標分支 of main; --base main wins; an unresolvable dev fails with check.base-target
+
+# S5: `fanout.mjs handoff` without --target does not take its target from the target: line yet (generate and
+# --closing use main; --check uses the recorded 目標分支) and has no handoff.target-line message — T-E487-06.
+test/e487-manifest-target.test.mjs | E487 S5: handoff --closing without --target prints 目標分支 dev @ <short sha>, --check compares against dev; without a target: line both behave as today
+
+# S2: startRefFor (tools/lane-launch.ts) returns the literal main for every later wave, so in a dev-only primary
+# the wave-2 dependency check fails ("Not a valid object name main") and the render gets base "main" — T-E487-04.
+test/e487-launcher-target.test.mjs | E487 S2: with target: dev in a dev-only primary and wave 1 finished, each wave-2 lane starts from dev with dev's sha as its dispatch base; the lowest wave still starts from base:
+
+# sr-return round 1 (2026-12-02): sr-engineer built T-E487-03..06 at f04d7376; with the E487 S1 assertion fixed
+# (errors compared modulo the one-line shift the target: line causes), node --test test/e487-*.test.mjs is 4/4
+# green. NO red test remains: every entry above is now green and is kept only as history. Expected reds: none.

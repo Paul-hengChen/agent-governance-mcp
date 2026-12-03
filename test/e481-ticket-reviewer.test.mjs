@@ -527,7 +527,7 @@ test("S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRI
   assert.ok(CLAUDE.includes("the other thirteen"), "CLAUDE.md: the per-role sentence counts thirteen");
   assert.ok(CLAUDE.includes("(`integrator`, `spec-workshop` and `conductor` are prompt-only — not `tw_switch_role` / `agent_id` roles). `ticket-reviewer` is loaded through `tw_switch_role` but is not an `agent_id` role."), "CLAUDE.md: a separate sentence for ticket-reviewer (ruling Q19)");
   assert.ok(CLAUDE.includes("ticket-reviewer role (also loaded by tw_switch_role; not an agent_id role)"), "CLAUDE.md Layout names prompts/ticket-reviewer.ts");
-  assert.equal(CLAUDE.split("\n").length - 1, 250, "CLAUDE.md stays 250 lines");
+  assert.equal(CLAUDE.split("\n").length - 1, 251, "CLAUDE.md stays 251 lines");
   const archBox = between(ARCH, "registered prompts (tools/registry.ts):", "├── Layer 2", "docs/architecture.md prompt box");
   assert.ok(/\bticket-reviewer\b/.test(archBox), "docs/architecture.md prompt box lists ticket-reviewer");
   const installList = between(INSTALL, "registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):", "Want shorter aliases", "docs/install.md prompt list");

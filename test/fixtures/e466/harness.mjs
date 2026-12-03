@@ -48,7 +48,8 @@ export const OUT = {
     `conductor: manifest ${manifest} record ${record} wave ${wave} window ${window} step ${step} mailbox ${mailbox}`,
   replyUnmet: (n, facts) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
 };
-export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+// E488 (docs/tickets/E488.md Copy / Strings usage): `open --record` takes an optional `--target <branch>`.
+export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
 
 /** The module under test, imported lazily so a missing build fails each test on its own. */
 export const loadConductor = () => import(path.join(ROOT, "dist", "tools", "conductor.js"));
@@ -307,6 +308,9 @@ export function makeDeps({ driver, answers = {} } = {}) {
       timeline.push({ kind: "err", line });
     },
     now: () => new Date("2026-11-28T10:30:00.000Z"),
+    // E493 (docs/tickets/E493.md Copy / Strings): the lane launcher's config and host checks that `open` runs
+    // before any window; the stand-in passes (no reason), so tests that do not exercise the checks are unchanged.
+    launcherChecks: () => [],
   };
   return { deps, driver: drv, out, err, calls, timeline, answers: a };
 }

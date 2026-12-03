@@ -32,17 +32,20 @@ export declare function formatWatchCommand(entries: {
 }[]): string;
 /** `integration branch: <name>` on the manifest's base line, if any. */
 export declare function integrationBranchOf(text: string): string | undefined;
+/** `manifest` = the recorded 目標分支 fact; `target-line` = the manifest's `target:` header line. */
+export type HandoffTargetSource = "flag" | "target-line" | "manifest" | "default";
 export interface HandoffOptions {
     /**
-     * Default `main`. `handoff --check` without `--target` passes the branch
-     * recorded in the section's 目標分支 fact instead, when it parses.
+     * Default `main`. Without `--target`, `handoff` passes the manifest's
+     * `target:` line when present; else `--check` passes the branch recorded in
+     * the section's 目標分支 fact, when it parses.
      */
     target?: string;
     /**
      * Where `target` came from, which picks the REF_NOT_FOUND message. Absent:
      * "flag" when `target` is set, else "default".
      */
-    targetSource?: "flag" | "manifest" | "default";
+    targetSource?: HandoffTargetSource;
     /** Directory inside the repo; primary = its main worktree. */
     repo: string;
     /** Overrides the manifest's `mailbox:` header; resolved against cwd. */

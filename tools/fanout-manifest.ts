@@ -86,6 +86,8 @@ const UNQUOTED_SPLIT_RE = /[\s,、，；;（）()]+/;
 const TITLE_RE = /^# Fan-out: (.+)$/;
 export const BASE_RE = /^base:\s*([0-9a-f]{7,40})\b/;
 const MAILBOX_RE = /^mailbox:\s*(\S+)/;
+/** The branch the fan-out merges into; a manifest without the line means `main`. */
+const TARGET_RE = /^target:\s*(\S+)\s*$/;
 const SHA_RE = /^[0-9a-f]{7,40}$/;
 const PIN_SPAN_RE = /^([a-z-]+)=(\S+)$/;
 
@@ -415,6 +417,8 @@ export interface Manifest {
   mailbox?: string;
   /** 1-based line of the `mailbox:` header match that won (first match). */
   mailboxLine?: number;
+  /** Set only when a `target: <branch>` header line is present. */
+  target?: string;
   dispatchable: DispatchableLane[];
   provisional: ProvisionalLane[];
   pins: { present: boolean; bullets: PinBullet[] };
@@ -646,6 +650,10 @@ export function parseManifest(text: string): Manifest {
         m.mailbox = mb[1];
         m.mailboxLine = i + 1;
       }
+    }
+    if (m.target === undefined) {
+      const tg = TARGET_RE.exec(l);
+      if (tg) m.target = tg[1];
     }
   }
   if (m.title === undefined) {
@@ -1933,13 +1941,16 @@ export function isImplicitBookkeeping(filePath: string, lane: string): boolean {
   return false;
 }
 
+/** `manifest` = the recorded 目標分支 fact; `target-line` = the `target:` header line. */
+export type CheckBaseSource = "flag" | "target-line" | "manifest" | "default";
+
 export interface CheckOptions {
   base?: string;
   /**
    * Where `base` came from, which picks the REF_NOT_FOUND wording. Default:
    * `flag` when `base` is given, else `default` (base `main`). (E390)
    */
-  baseSource?: "flag" | "manifest" | "default";
+  baseSource?: CheckBaseSource;
   /** Directory inside the target repo. Library default: cwd; the CLI defaults to the manifest's directory. */
   repo?: string;
 }
@@ -2016,7 +2027,10 @@ function diffNames(a: string, b: string, repo: string): { raw: string } | { erro
 }
 
 /** REF_NOT_FOUND message for check's base, worded by where the base came from. (E390) */
-function baseNotFoundMessage(base: string, source: "flag" | "manifest" | "default", repo: string): string {
+function baseNotFoundMessage(base: string, source: CheckBaseSource, repo: string): string {
+  if (source === "target-line") {
+    return `base "${base}" is the target branch named by the manifest's target: line and does not resolve (git rev-parse --verify) in ${repo} — pass --base <ref> to check against another ref`;
+  }
   if (source === "manifest") {
     return `base "${base}" is the target branch recorded in the manifest (目標分支 under ### 核對 primary) and does not resolve (git rev-parse --verify) in ${repo} — pass --base <ref> to check against another ref`;
   }
@@ -2866,12 +2880,15 @@ export function runCheck(args: string[]): CliResult {
   const [file, lane] = p.positional;
   const r = readManifest(file);
   if ("error" in r) return fail([r.error]);
-  // Without --base, the target branch the manifest records is the base, as for handoff --check (E390).
-  const recorded = base === undefined ? recordedTargetBranch(r.text) : undefined;
-  const baseSource = base !== undefined ? "flag" : recorded !== undefined ? "manifest" : "default";
+  // Without --base: the manifest's target: line, then the recorded target branch, as for handoff --check (E390).
+  const m = parseManifest(r.text);
+  const fromLine = base === undefined ? m.target : undefined;
+  const recorded = base === undefined && fromLine === undefined ? recordedTargetBranch(r.text) : undefined;
+  const baseSource: CheckBaseSource =
+    base !== undefined ? "flag" : fromLine !== undefined ? "target-line" : recorded !== undefined ? "manifest" : "default";
   // Same default as render: the git repo that holds the manifest, not cwd.
-  const res = checkLane(parseManifest(r.text), lane, {
-    base: base ?? recorded,
+  const res = checkLane(m, lane, {
+    base: base ?? fromLine ?? recorded,
     baseSource,
     repo: repo ?? path.dirname(path.resolve(file)),
   });

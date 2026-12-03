@@ -195,6 +195,19 @@ agc init --knowledge=repo                      # back to tracking the knowledge 
 - **`repo`** writes only the config key and leaves any rules an earlier `local` run added. **Re-running** without the flag keeps the declared value. An invalid value (`--knowledge=foo`) exits 2 with a usage error and writes nothing.
 - **Lanes.** `agc feature start`, `agc feature reseed` and `agc feature finish` (below) keep the lane flow working in this mode: a lane gets a snapshot of the knowledge files, and finish brings back what the lane created or changed.
 
+### Recording the pull-request host: `agc init --pr-host=github|azure-devops|none`
+
+The conductor and the integrator need to know where this repository opens pull requests. Without the flag, `agc init` reads `git remote get-url origin`, prints the host it detected (`github` for `github.com`, `azure-devops` for an Azure DevOps host, `none` with no origin remote) and the command that records it, and writes nothing: re-running with the flag is the confirmation. The value is stored as `"prHost"` in `.current/.config.json` ([docs/config.md](config.md#prhost--pull-request-host-optional)).
+
+```bash
+agc init --pr-host=azure-devops   # record the host
+agc pr-host                       # print the resolved host and where it came from
+```
+
+- **An invalid value** (`--pr-host=bitbucket`) exits 2 with a usage error and writes nothing.
+- **No key set.** Tools resolve the host from origin at run time by the same table; the key always wins when set.
+- **`agc pr-host`** is read-only: it prints one line naming the host and whether it came from the config or from origin.
+
 ---
 
 ## Feature lanes: `agc feature start` / `agc feature finish`

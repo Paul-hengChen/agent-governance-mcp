@@ -23,6 +23,8 @@ export interface WorkspaceConfig {
     ticketDir?: string;
     laneLaunchLimit?: number;
     waveDoneAt?: WaveDoneAt;
+    prHost?: PrHostSetting;
+    prAutoMerge?: boolean;
 }
 export interface SisterRepo {
     name: string;
@@ -35,6 +37,7 @@ export type WorkspaceArtifactsMode = "local" | "repo";
 export type WorkspaceKnowledgeMode = "local" | "repo";
 export type WaveDoneAt = "merged" | "pr-open";
 export declare const DEFAULT_WAVE_DONE_AT: WaveDoneAt;
+export type PrHostSetting = "github" | "azure-devops" | "none";
 export interface NodeModulesLinksParse {
     links: string[];
     rejected: unknown[];
