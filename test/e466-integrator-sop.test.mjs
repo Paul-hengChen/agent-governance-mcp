@@ -27,7 +27,8 @@ const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.
 // The sentence it replaces (as served before this ticket) and the text around it on the Lane launcher line.
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
 const BEFORE = "or is paused. ";
-const AFTER = " A wave it refuses stays hand-started: render and hand out the prompts as above.";
+// Re-pinned by E494 (specs/e486-e494-launcher-refusal.md sop.refusal): was " A wave it refuses stays hand-started: render and hand out the prompts as above.".
+const AFTER = " Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.";
 // FROZEN: content/skill-integrator.md line count at this lane's base (unowned tests pin it and rows within it).
 const SOP_LINES = 269;
 
