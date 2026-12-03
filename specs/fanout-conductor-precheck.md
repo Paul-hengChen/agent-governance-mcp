@@ -1,8 +1,8 @@
 # Fan-out: conductor 啟動前提、目標分支與 PR 平台（E485、E487–E498，兩個波次）
-base: 67655cc4    integration branch: integ/conductor-precheck
+base: 81468290    integration branch: integ/conductor-precheck
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波派工中。**
+**狀態：第 1 波已合併（2026-12-03，e487、e489 合進 `integ/conductor-precheck`，經 wave PR 進 `main`）；第 2 波（e490、e486）待調節器開下一個整合者。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-launcher-precheck.md」，2026-12-02）。票面以討論紀錄的裁定 R1–R31 與票檔 `docs/tickets/E485.md`、`E486.md`–`E498.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #249 merge `67655cc4`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -81,3 +81,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-02 | 整合者 | Stage 1：四條 lane、兩個波次——第 1 波 e487（E487、E488、E485、E493）、e489（E489、E498）；第 2 波 e490（E490）、e486（E486、E494、E495、E491、E496、E497、E492），照討論紀錄的建議分組；擁有欄 = 各票 allowed paths 聯集加 lane bookkeeping；`content/**` 以檔案為單位劃分；共用生成物只在第 2 波 e486；第 2 波派工前重查 E490 對第 1 波新測試的影響 | 本檔 |
 | 2026-12-02 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（14 張票），核准的 11 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `67655cc4` 之上） | 本檔 |
 | 2026-12-02 | 人類 | 核准 E485 照選項 A：allowed paths 加 `test/lane-paths.test.mjs`（CALLERS2 importer 名單加 `tools/conductor.ts` 一行）、Context 加一句、新增 S7；e487 擁有欄跟著加；審票試套後全套 0 fail | `docs/discussions/2026-11-30-conductor-launcher-precheck.md`（R32 與 *核准* 列），commit `7c67e3ec` |
+| 2026-12-02 | 整合者 | 清單 PR #250 合進 `main`（merge `81468290`），派工 base = `81468290`（`base:` 行隨之更新，記帳 commit 時一起 commit）；派工前核對在該 sha 重做通過（`agc check` exit 0、worktree 只有 primary、`feat/e487-*`、`feat/e489-*` 與 `integ/conductor-precheck` 都不存在、擁有欄點名的既有路徑都在、新檔路徑都還不存在、`cutApprovalAutoTier.manifest` 為 true、`validate`、`waves` exit 0）；建 `_mailbox/e487/`、`_mailbox/e489/`，開信箱監看（baseline e487=0、e489=0）與 lane-status 監看，以 lane launcher 開第 1 波 | 本檔 |
+| 2026-12-02 | 人類 | E498 停票裁定准許：allowed paths 加 `test/e489-pr-host.test.mjs`，只限重釘兩個斷言（init 用法那行改成 E498 的版本；`prHost` 一節之後的標題改成 `prAutoMerge`）；spec-workshop 直接在 lane branch 改 E498 票檔；lane 恢復時把 E498 的 status 改回 `not started`、清掉 `## Open question`；合併前 `fanout check` 把 `docs/tickets/E498.md` 的 allowed paths 行列為越界時，照機械性且必要記錄、不退回 | `docs/discussions/2026-11-30-conductor-launcher-precheck.md`（R33 與核准列，待 docs PR 進 `main`）；`feat/e489-pr-host` commit `a8c34879` |
+| 2026-12-03 | 人類 | 裁定 A：`test/e177b-test-lock.test.mjs` AC12 在 e487 head `f662aefb` 的 CI run 46956333538 只在 Node 20 紅、同一 commit Node 22 綠；e487 沒改 test-lock 也沒改這支測試，最近 200 次 CI 第一次紅，判定為負載造成的偶發失敗。該測試不在負載敏感清單上，破例准許 `gh run rerun --failed 46956333538` 一次；重跑再紅就當真的紅燈，第 1 波停下回報。不另開票。重跑通過後照常合併 e487、e489，`integ/conductor-precheck` 從 `ccc5287c` 開 | 本視窗 |
+| 2026-12-03 | 整合者 | e487 的 E487 裁判記下 lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕）；lane 核對後確認兩處 git 呼叫都不執行指令（一處 git 直接報錯、一處回報依賴未滿足），E487 維持原樣、不改程式、不開票，列入 wave-done 回報的非阻擋事項 | 本檔；`_mailbox/e487` |
+| 2026-12-03 | 整合者 | 第 1 波合併：`integ/conductor-precheck` 自 `ccc5287c`（PR #251 之後的 `main`）開，`--no-ff` e487（merge `4541349`）→ e489（merge `ab54d7d`），皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0。`fanout check` e487 0 越界；e489 1 越界 `docs/tickets/E498.md`（allowed paths 行，spec-workshop 照 R33 在 lane branch 改的），照 R33 記為機械性且必要、不退回 | 本檔 |
