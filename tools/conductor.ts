@@ -10,7 +10,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  loadConfig, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode,
+  loadConfig, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceConfig,
+  type WorkspaceKnowledgeMode,
 } from "./config.js";
 import { isManifestClosed, parseManifest, type DispatchableLane } from "./fanout-manifest.js";
 import {
@@ -19,6 +20,7 @@ import {
   type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
+import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
 
 // --- §A constants, output lines, state shape -----------------------------------
 
@@ -27,7 +29,7 @@ export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_USAGE =
-  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 export const fanoutLine = (record: string): string => `fan-out ${record}`;
 export const takeoverLine = (manifest: string, n: number): string => `接手 ${manifest}，開始第 ${n} 波次`;
 
@@ -95,6 +97,13 @@ export const CONDUCTOR_OUT = {
   targetManifest: (branch: string) => `target ${branch} (manifest)`,
   factTarget: (manifestTarget: string, runTarget: string) =>
     `manifest target ${manifestTarget} differs from the run's target ${runTarget}`,
+  prUnverifiable: (pr: number, why: string) =>
+    `pull request #${pr} state cannot be verified (${why}) ${DASH} ask the human; once they confirm it, run conductor.mjs wave-done --pr-confirmed`,
+  prHostUnknown: (originHost: string) => `pull-request host unknown (origin ${originHost})`,
+  prHostNone: "prHost none",
+  prConfirmed: (pr: number) => `pull request #${pr} taken as confirmed by the human (--pr-confirmed)`,
+  refusedNoRemote: (record: string) =>
+    `no origin remote (prHost none): the conductor does not support this workspace yet; open a session with the integrator prompt and type fan-out ${record} ${DASH} the integrator runs the lane launcher itself`,
 };
 
 export function stateLine(state: ConductorState | undefined, paths: ConductorPaths): string {
@@ -107,12 +116,17 @@ export function stateLine(state: ConductorState | undefined, paths: ConductorPat
 
 export type PrStateResult = { ok: true; state: string } | { ok: false; why: string };
 
+/** A pull-request host the conductor has a tool for. */
+export type PrToolHost = "github" | "azure-devops";
+
 export interface ConductorDeps {
   driver: WindowDriver;
   clock: Clock;
   git: GitRunner;
-  /** `gh pr view <pr> --json state` in `cwd`. */
-  prState: (pr: number, cwd: string) => PrStateResult;
+  /** The PR state in `cwd`, read with the host's tool (gh or az). */
+  prState: (pr: number, cwd: string, host: PrToolHost) => PrStateResult;
+  /** `resolvePrHost` over the run's config and the primary's origin. */
+  prHost: (primary: string, run: ConductorRun) => PrHostResolution;
   /** `fanout.mjs handoff --check <manifestAbs>` in `primary`; its exit code. */
   handoffCheck: (manifestAbs: string, primary: string) => number;
   /** The launcher's close-finished run for the manifest; its exit code. */
@@ -288,8 +302,8 @@ export function listConductorDir(primary: string, dir: string, git: GitRunner, r
     .filter((n) => n !== "" && !n.includes("/")).sort();
 }
 
-/** `resolveWaveDoneAt` over the run's config text, in a temporary workspace; no config there → the default. */
-export function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): { waveDoneAt: WaveDoneAt; rejected?: unknown } {
+/** `read` over a temp workspace holding the run's config text, if any. */
+function withRunConfig<T>(primary: string, git: GitRunner, run: ConductorRun, read: (workspace: string) => T): T {
   const text = readConductorFile(primary, CONFIG_KEY, git, run);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agc-conductor-config-"));
   try {
@@ -297,10 +311,21 @@ export function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run:
       fs.mkdirSync(path.join(tmp, ".current"), { recursive: true });
       fs.writeFileSync(path.join(tmp, CONFIG_KEY), text);
     }
-    return resolveWaveDoneAt(tmp);
+    return read(tmp);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+/** `resolveWaveDoneAt` over the run's config; none there → the default. */
+export function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): { waveDoneAt: WaveDoneAt; rejected?: unknown } {
+  return withRunConfig(primary, git, run, resolveWaveDoneAt);
+}
+
+/** `resolvePrHost` over the run's config; none there → origin decides. */
+export function resolveConductorPrHost(primary: string, git: GitRunner, run: ConductorRun): PrHostResolution {
+  const config: WorkspaceConfig = withRunConfig(primary, git, run, loadConfig);
+  return resolvePrHost(primary, config, git);
 }
 
 // --- §C report parser and fact decision -------------------------------------------
@@ -419,6 +444,33 @@ function save(paths: ConductorPaths, deps: ConductorDeps, state: Omit<ConductorS
 
 const isOpenStep = (step: ConductorStep): boolean => step === "opening" || step === "integrator-open";
 
+/** One CLI command's host resolver over `deps.prHost`. */
+type HostLookup = (run: ConductorRun) => PrHostResolution;
+
+/** A HostLookup that prints hint.not-set at most once per command. */
+function hostLookup(ctx: ConductorContext, deps: ConductorDeps): HostLookup {
+  let hinted = false;
+  return (run) => {
+    const r = deps.prHost(ctx.primary, run);
+    if (!hinted && r.source === "origin" && r.originHost !== undefined) {
+      hinted = true;
+      deps.err(prHostNotSetHint(r.host, r.originHost));
+    }
+    return r;
+  };
+}
+
+/**
+ * The target `open` knows before any fetch, for the host check.
+ * The recorded run's, else the given `--target`, else the manifest's
+ * `target:` line, else `main`.
+ */
+function preFetchTarget(target: OpenTarget, state: ConductorState | undefined): string {
+  if (state !== undefined) return state.target;
+  if ("record" in target) return target.branch ?? DEFAULT_TARGET;
+  return parseManifest(readText(target.manifest)).target ?? DEFAULT_TARGET;
+}
+
 /**
  * The run's target branch for `open`: `open --record` chooses it (printed); `open --manifest` keeps a recorded
  * run's target silently, else takes the manifest's `target:` line, `main` without it (printed).
@@ -438,11 +490,25 @@ function openTargetBranch(ctx: ConductorContext, deps: ConductorDeps, target: Op
 }
 
 export async function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget): Promise<number> {
+  return openWith(ctx, deps, target, hostLookup(ctx, deps));
+}
+
+/**
+ * `open` with the command's host lookup.
+ * Host none is refused before the launcher pre-check and any fetch: R8
+ * defers a workspace with no remote to the integrator route.
+ */
+async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, lookup: HostLookup): Promise<number> {
   const l = load(ctx, deps);
   if (!l.ok) return 1;
   const { paths, state } = l;
   if (state && isOpenStep(state.step) && state.windowId !== null && (await deps.driver.exists(state.windowId))) {
     deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedOpen(state.windowId)));
+    return 1;
+  }
+  if (lookup(conductorRun(ctx.primary, preFetchTarget(target, state))).host === "none") {
+    const record = "record" in target ? toPrimaryKey(ctx.primary, target.record) : state?.record ?? "<record>";
+    deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedNoRemote(record)));
     return 1;
   }
   // Before the target, fetch, mailbox, window or state write: a run the launcher would refuse opens nothing.
@@ -538,7 +604,28 @@ function manifestIn(primary: string, git: GitRunner, run: ConductorRun, named: s
   return text === undefined ? undefined : { key, text };
 }
 
-export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
+/** `--pr-confirmed`: the human confirmed the PR in this session. */
+export interface WaveDoneOptions { prConfirmed?: boolean }
+
+/** The PR fact: met, unmet (its fact line), or unverifiable (why). */
+type PrFact = { met: true } | { met: false; fact: string } | { unverifiable: string };
+
+function judgePr(ctx: ConductorContext, deps: ConductorDeps, lookup: HostLookup, run: ConductorRun, pr: number, waveDoneAt: WaveDoneAt): PrFact {
+  const host = lookup(run);
+  if (host.host === "none") return { unverifiable: CONDUCTOR_OUT.prHostNone };
+  if (host.host === "unknown") return { unverifiable: CONDUCTOR_OUT.prHostUnknown(orDash(host.originHost)) };
+  const r = deps.prState(pr, ctx.primary, host.host);
+  if (!r.ok) return { unverifiable: r.why };
+  return prFactMet(r.state, waveDoneAt) ? { met: true } : { met: false, fact: CONDUCTOR_OUT.factPr(pr, r.state, waveDoneAt) };
+}
+
+/**
+ * Checks the wave-done report; closes the integrator when every fact holds.
+ * A PR state it cannot read goes to the human, never to the integrator,
+ * which cannot fix it: no reply for it, the integrator stays open.
+ */
+export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps, options: WaveDoneOptions = {}): Promise<number> {
+  const lookup = hostLookup(ctx, deps);
   const l = load(ctx, deps);
   if (!l.ok) return 1;
   const { paths } = l;
@@ -576,12 +663,22 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     const facts: string[] = [];
     const manifestTarget = parseManifest(named.text).target ?? DEFAULT_TARGET;
     if (manifestTarget !== state.target) facts.push(CONDUCTOR_OUT.factTarget(manifestTarget, state.target));
-    const pr = deps.prState(parsed.pr, ctx.primary);
-    if (!pr.ok) deps.err(pr.why);
-    if (!pr.ok || !prFactMet(pr.state, resolved.waveDoneAt)) facts.push(CONDUCTOR_OUT.factPr(parsed.pr, pr.ok ? pr.state : "unknown", resolved.waveDoneAt));
+    let unverifiable = false;
+    if (options.prConfirmed === true) {
+      deps.out(CONDUCTOR_OUT.prConfirmed(parsed.pr));
+    } else {
+      const pr = judgePr(ctx, deps, lookup, run, parsed.pr, resolved.waveDoneAt);
+      if ("unverifiable" in pr) {
+        unverifiable = true;
+        deps.err(CONDUCTOR_OUT.prUnverifiable(parsed.pr, pr.unverifiable));
+      } else if (!pr.met) {
+        facts.push(pr.fact);
+      }
+    }
     const code = deps.handoffCheck(manifestAbs, ctx.primary);
     if (code !== 0) facts.push(CONDUCTOR_OUT.factHandoff(manifest, code));
     if (facts.length > 0) return unmet(facts);
+    if (unverifiable) return 1;
     if (state.windowId !== null) {
       if ((await closeWindow(deps.driver, deps.clock, state.windowId)) !== "closed") {
         deps.err(CONDUCTOR_OUT.notClosed(state.windowId));
@@ -606,7 +703,7 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     const recorded = finishRecordNames(ctx.primary, deps.git, run);
     for (const w of later) {
       const finished = w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r)));
-      if (!finished) return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: w.wave });
+      if (!finished) return openWith(ctx, deps, { manifest: manifestAbs, wave: w.wave }, lookup);
       deps.out(CONDUCTOR_OUT.skipped(w.wave));
     }
   }
@@ -646,7 +743,7 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
 // --- §E CLI -------------------------------------------------------------------------
 
 export type ConductorCommand =
-  | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done" } | { cmd: "check" }
+  | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done"; prConfirmed?: true } | { cmd: "check" }
   | { cmd: "open"; target: OpenTarget };
 
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
@@ -657,6 +754,7 @@ const OPEN_FLAGS = new Set(["--record", "--target", "--manifest", "--wave"]);
 export function parseConductorArgv(argv: string[]): ConductorCommand | undefined {
   const [cmd, ...rest] = argv;
   if (cmd === undefined) return undefined;
+  if (cmd === "wave-done" && rest.length === 1 && rest[0] === "--pr-confirmed") return { cmd, prConfirmed: true };
   if (BARE.has(cmd)) return rest.length === 0 ? ({ cmd } as ConductorCommand) : undefined;
   if (cmd !== "open" || rest.length === 0 || rest.length % 2 !== 0) return undefined;
   const flags = new Map<string, string>();
@@ -713,7 +811,7 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
     case "open": return conductorOpen(ctx, deps, command.target);
     case "close": return conductorClose(ctx, deps);
     case "wake": return conductorWake(ctx, deps);
-    case "wave-done": return conductorWaveDone(ctx, deps);
+    case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
     case "check": return conductorCheck(ctx, deps);
   }
 }
@@ -722,26 +820,51 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
 
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher and its checks. */
+/** `az repos pr show` statuses as the `gh` states `waveDoneAt` is judged by. */
+const AZ_STATE: ReadonlyMap<string, string> = new Map([["completed", "MERGED"], ["active", "OPEN"], ["abandoned", "CLOSED"]]);
+
+type Spawned = ReturnType<typeof spawnSync>;
+const toolWhy = (r: Spawned): string =>
+  firstLine(String(r.stderr ?? "") || String(r.stdout ?? "") || String(r.error ?? `exit ${r.status}`));
+
+/** `gh pr view <pr> --json state`; a failure → its first error line. */
+function ghPrState(pr: number, cwd: string): PrStateResult {
+  const r = spawnSync("gh", ["pr", "view", String(pr), "--json", "state"], { cwd, encoding: "utf8" });
+  if (r.status === 0) {
+    try {
+      const state = (JSON.parse(r.stdout) as { state?: unknown }).state;
+      if (typeof state === "string") return { ok: true, state };
+    } catch { /* falls through to the failure below */ }
+  }
+  return { ok: false, why: toolWhy(r) };
+}
+
+/**
+ * `az repos pr show --id <pr> ... --output tsv`, mapped to a `gh` state.
+ * Any other output is a state that cannot be read.
+ */
+function azPrState(pr: number, cwd: string): PrStateResult {
+  const args = ["repos", "pr", "show", "--id", String(pr), "--detect", "true", "--query", "status", "--output", "tsv"];
+  const r = spawnSync("az", args, { cwd, encoding: "utf8" });
+  if (r.status !== 0) return { ok: false, why: toolWhy(r) };
+  const status = firstLine(r.stdout);
+  const state = AZ_STATE.get(status);
+  return state !== undefined ? { ok: true, state } : { ok: false, why: status === "" ? "exit 0" : status };
+}
+
+/** Real seams: iTerm2, gh / az, fanout.mjs, the real launcher and checks. */
 export function createConductorHostDeps(): ConductorDeps {
   const err = (line: string): void => { process.stderr.write(`${line}\n`); };
+  const git: GitRunner = (args, cwd) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+    return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  };
   return {
     driver: createItermDriver(),
     clock: { now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
-    git: (args, cwd) => {
-      const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-      return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
-    },
-    prState: (pr, cwd) => {
-      const r = spawnSync("gh", ["pr", "view", String(pr), "--json", "state"], { cwd, encoding: "utf8" });
-      if (r.status === 0) {
-        try {
-          const state = (JSON.parse(r.stdout) as { state?: unknown }).state;
-          if (typeof state === "string") return { ok: true, state };
-        } catch { /* falls through to the failure below */ }
-      }
-      return { ok: false, why: firstLine(r.stderr || r.stdout || String(r.error ?? `exit ${r.status}`)) };
-    },
+    git,
+    prState: (pr, cwd, host) => (host === "azure-devops" ? azPrState(pr, cwd) : ghPrState(pr, cwd)),
+    prHost: (primary, run) => resolveConductorPrHost(primary, git, run),
     handoffCheck: (manifestAbs, primary) =>
       spawnSync(process.execPath, [path.join(INSTALL_ROOT, "scripts", "fanout.mjs"), "handoff", "--check", manifestAbs], {
         cwd: primary, stdio: ["ignore", "inherit", "inherit"],

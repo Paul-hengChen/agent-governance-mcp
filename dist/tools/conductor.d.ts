@@ -1,11 +1,12 @@
 import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
+import { type PrHostResolution } from "./pr-host.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const CONDUCTOR_STEPS: readonly ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
@@ -58,6 +59,11 @@ export declare const CONDUCTOR_OUT: {
     targetFallback: (why: string) => string;
     targetManifest: (branch: string) => string;
     factTarget: (manifestTarget: string, runTarget: string) => string;
+    prUnverifiable: (pr: number, why: string) => string;
+    prHostUnknown: (originHost: string) => string;
+    prHostNone: string;
+    prConfirmed: (pr: number) => string;
+    refusedNoRemote: (record: string) => string;
 };
 export declare function stateLine(state: ConductorState | undefined, paths: ConductorPaths): string;
 export type PrStateResult = {
@@ -67,12 +73,16 @@ export type PrStateResult = {
     ok: false;
     why: string;
 };
+/** A pull-request host the conductor has a tool for. */
+export type PrToolHost = "github" | "azure-devops";
 export interface ConductorDeps {
     driver: WindowDriver;
     clock: Clock;
     git: GitRunner;
-    /** `gh pr view <pr> --json state` in `cwd`. */
-    prState: (pr: number, cwd: string) => PrStateResult;
+    /** The PR state in `cwd`, read with the host's tool (gh or az). */
+    prState: (pr: number, cwd: string, host: PrToolHost) => PrStateResult;
+    /** `resolvePrHost` over the run's config and the primary's origin. */
+    prHost: (primary: string, run: ConductorRun) => PrHostResolution;
     /** `fanout.mjs handoff --check <manifestAbs>` in `primary`; its exit code. */
     handoffCheck: (manifestAbs: string, primary: string) => number;
     /** The launcher's close-finished run for the manifest; its exit code. */
@@ -145,11 +155,13 @@ export declare function conductorReadSide(key: string, run: ConductorRun): Condu
 export declare function readConductorFile(primary: string, key: string, git: GitRunner, run: ConductorRun): string | undefined;
 /** Sorted entry names (files and directories) of a primary-relative directory on its side; [] when absent. */
 export declare function listConductorDir(primary: string, dir: string, git: GitRunner, run: ConductorRun): string[];
-/** `resolveWaveDoneAt` over the run's config text, in a temporary workspace; no config there → the default. */
+/** `resolveWaveDoneAt` over the run's config; none there → the default. */
 export declare function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): {
     waveDoneAt: WaveDoneAt;
     rejected?: unknown;
 };
+/** `resolvePrHost` over the run's config; none there → origin decides. */
+export declare function resolveConductorPrHost(primary: string, git: GitRunner, run: ConductorRun): PrHostResolution;
 export interface WaveDoneReport {
     index: number;
     seq: string | undefined;
@@ -201,7 +213,16 @@ export declare function conductorOpen(ctx: ConductorContext, deps: ConductorDeps
 export declare function conductorClose(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorWake(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorState(ctx: ConductorContext, deps: ConductorDeps): number;
-export declare function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
+/** `--pr-confirmed`: the human confirmed the PR in this session. */
+export interface WaveDoneOptions {
+    prConfirmed?: boolean;
+}
+/**
+ * Checks the wave-done report; closes the integrator when every fact holds.
+ * A PR state it cannot read goes to the human, never to the integrator,
+ * which cannot fix it: no reply for it, the integrator stays open.
+ */
+export declare function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps, options?: WaveDoneOptions): Promise<number>;
 export declare function conductorCheck(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export type ConductorCommand = {
     cmd: "state";
@@ -211,6 +232,7 @@ export type ConductorCommand = {
     cmd: "wake";
 } | {
     cmd: "wave-done";
+    prConfirmed?: true;
 } | {
     cmd: "check";
 } | {
@@ -220,6 +242,6 @@ export type ConductorCommand = {
 export declare function parseConductorArgv(argv: string[]): ConductorCommand | undefined;
 /** argv → exit code 0 / 1 / 2; exit-1 lines go to `deps.err`. */
 export declare function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number>;
-/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher and its checks. */
+/** Real seams: iTerm2, gh / az, fanout.mjs, the real launcher and checks. */
 export declare function createConductorHostDeps(): ConductorDeps;
 //# sourceMappingURL=conductor.d.ts.map
