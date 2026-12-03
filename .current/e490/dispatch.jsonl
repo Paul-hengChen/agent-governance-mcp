@@ -6,3 +6,5 @@
 {"ts":"2026-12-03T03:01:28.972Z","feature":"e490-wave-done-host","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:08:52.816Z","feature":"e490-wave-done-host","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:24:40.910Z","feature":"e490-wave-done-host","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:25:33.764Z","feature":"e490-wave-done-host","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:26:49.155Z","feature":"e490-wave-done-host","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
