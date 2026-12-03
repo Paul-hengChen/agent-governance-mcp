@@ -20,3 +20,5 @@
 {"ts":"2026-12-03T04:21:41.312Z","feature":"e486-e494-launcher-refusal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T04:22:17.975Z","feature":"e486-e494-launcher-refusal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T04:46:38.095Z","feature":"e486-e494-launcher-refusal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T04:47:02.841Z","feature":"e486-e495-same-wave-deps","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T05:09:42.855Z","feature":"e486-e495-same-wave-deps","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
