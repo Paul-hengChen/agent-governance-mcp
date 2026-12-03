@@ -86,3 +86,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-03 | 人類 | 裁定 A：`test/e177b-test-lock.test.mjs` AC12 在 e487 head `f662aefb` 的 CI run 46956333538 只在 Node 20 紅、同一 commit Node 22 綠；e487 沒改 test-lock 也沒改這支測試，最近 200 次 CI 第一次紅，判定為負載造成的偶發失敗。該測試不在負載敏感清單上，破例准許 `gh run rerun --failed 46956333538` 一次；重跑再紅就當真的紅燈，第 1 波停下回報。不另開票。重跑通過後照常合併 e487、e489，`integ/conductor-precheck` 從 `ccc5287c` 開 | 本視窗 |
 | 2026-12-03 | 整合者 | e487 的 E487 裁判記下 lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕）；lane 核對後確認兩處 git 呼叫都不執行指令（一處 git 直接報錯、一處回報依賴未滿足），E487 維持原樣、不改程式、不開票，列入 wave-done 回報的非阻擋事項 | 本檔；`_mailbox/e487` |
 | 2026-12-03 | 整合者 | 第 1 波合併：`integ/conductor-precheck` 自 `ccc5287c`（PR #251 之後的 `main`）開，`--no-ff` e487（merge `4541349`）→ e489（merge `ab54d7d`），皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0。`fanout check` e487 0 越界；e489 1 越界 `docs/tickets/E498.md`（allowed paths 行，spec-workshop 照 R33 在 lane branch 改的），照 R33 記為機械性且必要、不退回 | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ ccc5287
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/conductor-precheck @ ca9c390）
+- lane-status：primary（main ← integ/conductor-precheck @ ca9c390）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波的 lane e487（E487、E488、E485、E493）與 e489（E489、E498）都已合進 `integ/conductor-precheck` 並 finish，以本波的 PR 合進 `main`；lane 紀錄在 `.current/history/2026-12/e487/`、`.current/history/2026-12/e489/`。兩條 lane 都沒有新發現，沒有未配號的發現。e487 head 的 CI 在 Node 20 有一次 `test/e177b-test-lock.test.mjs` AC12 偶發紅，人類裁定重跑一次（2026-12-03），重跑綠，不另開票。第 2 波 e490、e486 尚未派工，由調節器照本清單開下一個整合者。
+### 待人類決定
+- 要不要發 v5.x：本波 E487、E488、E485、E493、E489、E498 已合併未發版。
+- lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕；整合者判定不可利用、維持原樣）：要不要補拒絕或改用 `--end-of-options`。
+- 裁判列出、未開票的 optional 項，要不要開票：E493 沒有測試釘住「launcher 檢查先於 target 行與 fetch」，`tools/conductor.ts` 真實 host 接線未測；E485 留下未用的 `nextWave()`；`agc check` 註解 advisory（新測試檔頭註解過長）。
+- 高負載下逾時或偶發紅、不在負載敏感清單上的測試（`test/e394-release-script.test.mjs`、`test/e108-eject.test.mjs` AC15、`test/e177b-test-lock.test.mjs` AC11、`test/e487-manifest-target.test.mjs` S5、`test/e132-lane-registry.test.mjs` gap-4）：要不要處理。
+### 進行中的背景工作
+無
