@@ -71,3 +71,44 @@ CHANGES_REQUESTED — the unknown-host hint tells the user to run a command `agc
 Recommended / optional notes (report-only):
 - optional — share the manifest read between `preFetchTarget` and `openTargetBranch`.
 - optional — pm may record the "detected host only" rule in spec Design constraint 7 once the fix lands.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Round-1 delta (`git diff 5ae313a6..HEAD`): qa-engineer b08ee6c8 adds S11 under the ticket's `## Added during build`, the test `E490 S11: …` and an expected-red entry; sr-engineer d0661932 limits `hostLookup` in tools/conductor.ts to a detected host (`github` / `azure-devops`), rebuilds `dist/tools/conductor.*`, and adds one sentence to spec Design constraint 7.
+- The round-1 required finding is resolved: for an origin read as `unknown`, neither `open` nor `wave-done` (nor the open chained by `wave-done --pr-confirmed`) prints `hint.not-set`; `out.pr-unverifiable` still names the host.
+- File boundary clean: code changes stay in `tools/conductor.ts`, `dist/tools/conductor.*` and `test/e490-wave-done-host.test.mjs` (all in `allowed paths`); the ticket changes only below `## Added during build`, and the ticket `status:` line is untouched.
+- S1–S9 and S11 pass; S10 stays device-or-person for the human.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1–S9 — implemented — unchanged from round 1 and still green (tests re-run on HEAD; S9 command 23/23)
+- S11 — implemented — tools/conductor.ts `hostLookup` (`const detected = r.host === "github" || r.host === "azure-devops"`, line ~458); test E490 S11
+- S10 — device-or-person — not automatable; left for the human
+
+## Correctness
+No findings. The round-1 required finding is fixed:
+- The fix is one condition in `hostLookup`, and it keeps the existing requirements (`source: "origin"`, an `originHost`, once per command). It touches no other branch. S7 (detected `azure-devops`, hint once even when wave-done chains `open`) is still green.
+- `none` cannot reach the hint either way: an origin resolution to `none` carries no `originHost`. The new condition also excludes it explicitly, which matches the added spec sentence ("never for unknown or none").
+- S11 test (step 4): drives `runConductorCli` through the public `open`, `wave-done` and `wave-done --pr-confirmed` commands, with the resolution scripted through the harness `prHost` stand-in, as S5 does. It asserts no line holds `prHost not set` or `--pr-host=unknown` on all three commands, the exact `out.pr-unverifiable` line with `pull-request host unknown (origin gitlab.example.com)`, the kept-open integrator and exit 1, the close and next-wave open with exit 0 after `--pr-confirmed`, and that neither `gh` nor `az` ran. Every assertion would fail on a wrong outcome.
+- Negative control: in a detached worktree outside this one at b08ee6c8 (S11 test, pre-fix build), `E490 S11` fails and prints `prHost not set — detected unknown from origin (gitlab.example.com); run agc init --pr-host=unknown to record it`, while S7 passes. On HEAD it passes. The worktree was removed afterwards.
+- Step 4a: the S11 `Verification:` line names `test/e490-wave-done-host.test.mjs — E490 S11: …`; a test with that exact title exists and checks that scenario. The title has no double quote.
+- Ticket shape: S11 carries Given/When/Then/And, a `Verification: test …` line and an `Added:` line; `node scripts/check-tickets.mjs docs/tickets/E490.md` reports 11 scenarios, 0 problems.
+
+## Quality
+No findings. The JSDoc on `hostLookup` gives the reason in one generic sentence (5d: no ticket chatter, no sensitive detail). `qa_reports/tests_e490-wave-done-host.md` records the S11 interface choice and its round-1 red reason. The round-1 optional note (sharing the manifest read between `preFetchTarget` and `openTargetBranch`) still stands as optional.
+
+## Architecture
+No architecture spec. The spec's Design constraint 7 now records the detected-host rule, which matches the code. `tools/pr-host.ts` is still imported unchanged.
+
+## Security
+No findings. No new input or spawn. The diff adds no full Azure DevOps `https://` URL and no absolute local path (grepped). `node --test test/e234-hygiene-scan.test.mjs` passes 20/20.
+
+## Performance
+No findings. One extra string comparison per host resolution.
+
+## Verdict
+APPROVED — the one round-1 required finding is fixed with a minimal condition, proven by S11 (red before the fix, green after), and every scenario S1–S9 and S11 holds.
+
+Recommended / optional notes (report-only):
+- optional — share the manifest read between `preFetchTarget` and `openTargetBranch` (carried from round 1).
