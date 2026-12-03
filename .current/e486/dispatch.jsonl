@@ -11,3 +11,6 @@
 {"ts":"2026-12-03T03:35:05.548Z","feature":"e486-e486-insertion-lane","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:35:41.304Z","feature":"e486-e494-launcher-refusal","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:53:45.359Z","feature":"e486-e494-launcher-refusal","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:54:55.275Z","feature":"e486-e494-launcher-refusal","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:55:21.066Z","feature":"e486-e494-launcher-refusal","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:57:35.254Z","feature":"e486-e494-launcher-refusal","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
