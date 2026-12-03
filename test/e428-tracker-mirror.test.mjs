@@ -183,7 +183,8 @@ const BASE = {
   // Re-pinned by E482 (specs/e480-e482-integrator-test-impact.md): the base now includes that ticket's Stage 1 step 1 test-impact sentences; was 5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0.
   // Re-pinned by E486 (specs/e486-e486-insertion-lane.md): the base now includes that ticket's Mid-wave base fix sentences and Stage 6 step 1 close condition; was 5b43f2d9e32ebdcd5a27f36c13b122c94f8f193dadec8b4b4e2757ff9e15c9bd.
   // Re-pinned by E494 (specs/e486-e494-launcher-refusal.md): the base now includes that ticket's Stage 3 launcher refusal sentence; was 4b9d28b8defa06c2ed16911306253a3546759ca59783c2eff50ed23da8dc4ecd.
-  [IN_FILE]: { sha: "65beb859a1d622fe637ba462fa383bfef09822eda537a76e37201c7cf2660733", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
+  // Re-pinned by E495 (specs/e486-e495-same-wave-deps.md): the base now includes that ticket's Stage 1 step 6 earlier-wave dependency phrase; was 65beb859a1d622fe637ba462fa383bfef09822eda537a76e37201c7cf2660733.
+  [IN_FILE]: { sha: "652d0bb186a05e1db7d7bd12e249c6798c580c46020eb08148c85918e1466bd0", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
