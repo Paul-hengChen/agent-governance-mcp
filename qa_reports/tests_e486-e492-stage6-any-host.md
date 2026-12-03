@@ -44,7 +44,9 @@ No test title contains `"` or `&`. The ticket's S1–S4 and S7 `Verification:` l
 - `test/e496-checks-wait.test.mjs` S1: `BEFORE_STEP3` and the locator carry the step-3 Copy.
 - `test/context-budget.test.mjs`: not red, because the caps only rise.
 
-Manifest: `qa_reports/expected-red_e486-e492-stage6-any-host.txt` (28 entries).
+- `test/check-md-tables.test.mjs` AC7, CQ-9: not E492's. These have been red since the cut commit; see *Pre-existing red found*.
+
+Manifest: `qa_reports/expected-red_e486-e492-stage6-any-host.txt` has 30 entries: 28 E492 reds, plus the 2 pre-existing `check-md-tables` reds.
 
 ## Re-pinned literals (old → new)
 
@@ -81,7 +83,11 @@ No `test/e486-*`, `test/e495-*` or `test/e497-*` file changed.
 
 ## Pre-hand-off probe (scratch clone, Copy applied)
 
-I applied E492's nine Copy edits in the scratch clone (`git diff --numstat`: `5 5` for `content/skill-integrator.md`, which stays 269 lines; `1 1` for `content/const-15-core-tail.md`, 56 lines) and committed them together with these tests. The five new tests pass there. Full-suite result: see the hand-off note.
+I applied E492's nine Copy edits in the scratch clone (`git diff --numstat`: `5 5` for `content/skill-integrator.md`, which stays 269 lines; `1 1` for `content/const-15-core-tail.md`, 56 lines) and committed them together with these tests, leaving a clean tree. Then I ran `node scripts/test-lock.mjs -- npm test` there: 5168 tests, 5164 pass, 2 fail, 2 skipped. Both reds are the pre-existing `check-md-tables` ones below. Every E492 test and every re-pin passes with the Copy applied. `test/compose-equivalence.test.mjs` and `test/e469-install-path.test.mjs` pass.
+
+## Pre-existing red found (not this task's)
+
+`test/check-md-tables.test.mjs` AC7 and CQ-9 have been red since the cut commit `7bccaf69`. Line 34 of `specs/e486-e492-stage6-any-host.md` (the `sop.auto-merge` row of the Copy table) holds `<true|false>` with an unescaped pipe, so the scanner counts 4 cells against a 3-column header. The fix is outside qa's artifacts: the spec author escapes the pipe as `<true\|false>` (the spec is not a byte source; the ticket is). These two tests are listed in the manifest's last group. T-E492-02 does not turn them green.
 
 ## CI Runnability
 

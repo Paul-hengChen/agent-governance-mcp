@@ -1,5 +1,5 @@
 # Expected-red manifest for e486-e492-stage6-any-host (T-E492-01, qa-engineer).
-# Format: <relative test file path> | <exact test name>. Every entry turns green when T-E492-02 applies E492's Copy.
+# Format: <relative test file path> | <exact test name>. Every entry except the last group turns green when T-E492-02 applies E492's Copy.
 # test/context-budget.test.mjs (re-pin 2) is not listed: the caps only rise, so it passes before the edit.
 
 # New S1-S4, S7 tests: content/skill-integrator.md and content/const-15-core-tail.md line 15 do not carry E492's Copy yet (T-E492-02 applies the nine in-line edits).
@@ -49,3 +49,9 @@ test/e494-launcher-refusal.test.mjs | S1: the integrator prompt serves sop.refus
 
 # R37 re-pin 11: BEFORE_STEP3 and the S1 step-3 locator carry sop.host-first, sop.merged-armed, sop.auto-merge, sop.hosts; the SOP step 3 does not yet (T-E492-02).
 test/e496-checks-wait.test.mjs | S1: Stage 6 step 3 holds sop.wait-limit right after the wait clause, the rest of the step is byte-identical to before, and the SOP keeps 269 lines
+
+# NOT from E492's tests and NOT turned green by T-E492-02: red since the cut commit 7bccaf69. specs/e486-e492-stage6-any-host.md line 34
+# (the sop.auto-merge Copy row) has an unescaped pipe in `<true|false>`, so check-md-tables counts 4 cells against a 3-column header.
+# Owner: the spec author (pm / coordinator), who escapes it as `<true\|false>`. qa-engineer does not edit the spec.
+test/check-md-tables.test.mjs | AC7 (real corpus, informational count NOT pinned here): `node scripts/check-md-tables.mjs` against this actual repository's docs/backlog.md still exits 0 — the E88 advisory must never turn a pre-existing row fatal
+test/check-md-tables.test.mjs | CQ-9 (real corpus, rewritten by E299 AC12): the real docs/backlog.md exits 0 with zero done-mark violations — the E39/E40/E58/E59 rows were fixed in the E299 cut, so none is reported — and the E145 row (which only cites E59's mark inside a *"…"* span) stays silent; rows are identified by TICKET ID via a live line-number lookup, never a hardcoded line number or a fixed count (docs/backlog.md is edited by concurrent lanes)
