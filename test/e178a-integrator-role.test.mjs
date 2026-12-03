@@ -357,7 +357,8 @@ test("AC13: SOP verification stage — E192 generic read-only verifier (D10), st
   assert.ok(SOP.includes("you MAY dispatch a fresh-context **generic read-only** subagent (no dedicated template)"));
   // structured result items
   for (const item of [
-    "branch sha + the `main..<branch>` commit list",
+    // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the commit list is `<target>..<branch>`; was `main..<branch>`.
+    "branch sha + the `<target>..<branch>` commit list",
     "`diff --stat` against the manifest's owned list, out-of-bounds files named (`fanout check`)",
     "each cited evidence file's verdict line + task id",
     "the worktree's `status --porcelain` taken **after** a local run of the repo's build command (the addendum names it) — non-empty is itself a finding (tracked build output not rebuilt at commit)",

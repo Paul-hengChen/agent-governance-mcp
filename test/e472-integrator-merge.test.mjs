@@ -31,8 +31,9 @@ const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "
 const OLD_STEP3 =
   "3. `gh pr create` with base `main`, head `integ/<feature>`, a title carrying the feature id, and a body free of absolute paths and internal links; then, on that pull request, `gh pr merge --auto --merge` (never `--squash`, `--rebase`, `--admin`). The required checks run on the pull request; auto-merge lands it the moment they are green.";
 // sop.s6-step3.new — the replacement line.
+// Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the pull request's base is `<target>`; was "base `main`".
 const NEW_STEP3 =
-  "3. `gh pr create` with base `main`, head `integ/<feature>`, a title carrying the feature id, and a body free of absolute paths and internal links. Under `waveDoneAt` `merged` (`.current/.config.json`; the default), then, on that pull request, `gh pr merge --auto --merge` (never `--squash`, `--rebase`, `--admin`). The required checks run on the pull request; auto-merge lands it the moment they are green. When GitHub refuses that command with *Pull request is in clean status* (the base branch requires no check, or the checks have not started yet), wait until the pull request's checks have started (`gh pr view <n> --json statusCheckRollup` lists at least one check), then run the same `gh pr merge --auto --merge` once more; refused again → stop and tell the human, and run no other merge command. Under `waveDoneAt` `pr-open`, do not run `gh pr merge --auto`: tell the human the pull request is theirs to merge, and report wave-done once the pull request is open (**Under a conductor**, Stage 3).";
+  "3. `gh pr create` with base `<target>`, head `integ/<feature>`, a title carrying the feature id, and a body free of absolute paths and internal links. Under `waveDoneAt` `merged` (`.current/.config.json`; the default), then, on that pull request, `gh pr merge --auto --merge` (never `--squash`, `--rebase`, `--admin`). The required checks run on the pull request; auto-merge lands it the moment they are green. When GitHub refuses that command with *Pull request is in clean status* (the base branch requires no check, or the checks have not started yet), wait until the pull request's checks have started (`gh pr view <n> --json statusCheckRollup` lists at least one check), then run the same `gh pr merge --auto --merge` once more; refused again → stop and tell the human, and run no other merge command. Under `waveDoneAt` `pr-open`, do not run `gh pr merge --auto`: tell the human the pull request is theirs to merge, and report wave-done once the pull request is open (**Under a conductor**, Stage 3).";
 // FROZEN: content/skill-integrator.md line count at this lane's base (test/e466-integrator-sop.test.mjs pins it too).
 const SOP_LINES = 269;
 
@@ -75,7 +76,8 @@ test("S1: under waveDoneAt pr-open the composed integrator prompt opens the pull
   assert.equal(count(text, NEW_STEP3), 1, "sop.s6-step3.new occurs exactly once in the composed prompt");
 
   // Then: open the pull request (unchanged head of the line).
-  assert.ok(line.startsWith("3. `gh pr create` with base `main`, head `integ/<feature>`"), "opens the pull request");
+  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): was "base `main`".
+  assert.ok(line.startsWith("3. `gh pr create` with base `<target>`, head `integ/<feature>`"), "opens the pull request");
   // Auto-merge is armed only under `merged`, never unconditionally.
   assert.ok(line.includes("Under `waveDoneAt` `merged` (`.current/.config.json`; the default), then, on that pull request, `gh pr merge --auto --merge`"), "auto-merge is scoped to waveDoneAt merged (the default)");
   assert.ok(!line.includes("internal links; then, on that pull request, `gh pr merge --auto --merge`"), "auto-merge no longer follows gh pr create unconditionally");

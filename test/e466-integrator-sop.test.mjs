@@ -23,6 +23,7 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
 // Copy / Strings integrator.relaunch, frozen verbatim from the cut into a fixture (one line).
+// Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the fixture's re-run waits for local `<target>` to be pulled; was "local `main` is pulled".
 const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.md").replace(/\n$/, "");
 // The sentence it replaces (as served before this ticket) and the text around it on the Lane launcher line.
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
