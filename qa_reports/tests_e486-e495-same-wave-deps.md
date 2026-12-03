@@ -72,5 +72,14 @@ S6 changes (cut items 1–6), each re-pinned literal with a one-line history com
 - e443a A1-8 — re-pinned `SOP_STAGE1_WAVES` carries sop.deps; the unchanged line does not.
 - e443b A2-22 — flipped assertion expects a `DEPS_SAME_WAVE` validation refusal line; none is raised yet.
 
+## Suite run (qa hop, committed tree f4dfb1dd)
+
+`node scripts/test-lock.mjs -- npm test`: 5153 tests, 5143 pass, 8 fail, 2 skipped, exit 1. Seven fails are
+exactly the seven manifest entries. One fail is off the manifest and not E495's: `test/e234-hygiene-scan.test.mjs`
+AC16 (isolated copy of committed HEAD lists zero hits) reports one `home-path` hit in
+`specs/e486-e491-target-branch.md` line 89 — a file committed by 5fc2ae7e (the E491 cut stop), before this hop, and
+outside E495's allowed paths. Not listed in the manifest (sr-engineer cannot turn it green inside E495's paths);
+it needs a fix to that spec file by whoever owns the E491 cut before the lane's full suite can exit 0.
+
 Already green (behaviour exists): S2 (earlier-wave dependency validates) and S3 (no 波次 column, no wave check) —
 kept as regression guards for the new check. e443a A1-1 is green: its expected waves moved together with the fixture.

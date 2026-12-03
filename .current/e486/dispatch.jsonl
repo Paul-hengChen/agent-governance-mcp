@@ -28,3 +28,8 @@
 {"ts":"2026-12-03T05:13:13.350Z","feature":"e486-e495-same-wave-deps","agent_id":"qa-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T05:43:40.097Z","feature":"e486-e491-target-branch","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T05:58:40.718Z","feature":"e486-e491-target-branch","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T06:29:13.358Z","feature":"e486-e495-same-wave-deps","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T06:29:18.009Z","feature":"e486-e495-same-wave-deps","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T06:29:41.714Z","feature":"e486-e495-same-wave-deps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T06:33:30.573Z","feature":"e486-e495-same-wave-deps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T06:43:51.773Z","feature":"e486-e495-same-wave-deps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
