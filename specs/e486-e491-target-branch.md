@@ -6,7 +6,7 @@ Base: HEAD `0b1e1dcd` (the E495 tree: E495 PASS at `81de75cd`, `review_reports/r
 
 **History.** First cut (base `e2cf84fa`, commit `5fc2ae7e`): stopped because `test/e494-launcher-refusal.test.mjs` freezes the `:107` prefix. **Resolved by R35** (option (a): the file joins the allowed paths, only to re-pin `BEFORE_PREFIX` with a one-line history comment, no assertion change). Its task rows T-E491-01 and T-E491-02 are **voided** (`tw_void_task`, ids not reused).
 
-**Status at this cut: STOPPED again.** The PM probe on the E495 tree finds one red test outside the ticket's allowed paths, `test/e495-same-wave-deps.test.mjs` S5 (see *PM probe*, finding 2, and *Stop*). Under the batch-lane rule (agc's generic `docs/lane-protocol.md` §3 *批次 lane*: a need outside the ticket's allowed paths stops the ticket) the chain does not start; no fresh task rows are added (adding them would block the next ticket's PASS in the lane ledger, as T-E491-01/02 blocked E495's); the cut below is the plan to resume from once the human rules.
+**Status at this cut: resumed.** The second stop (finding 2: `test/e495-same-wave-deps.test.mjs` S5 freezes Stage 1 step 6 as `BEFORE_STEP6`) is **resolved by R36/R37** (ticket edit `05a00acf`): the allowed paths gain this lane's other tickets' test files, only to re-pin a frozen before-change literal by this ticket's own Copy change, one history comment, no assertion change, no other literal, no new test. Re-pin 10 below is that re-pin. Fresh rows T-E491-03 / T-E491-04 are added to the ledger with this cut.
 
 ## Problem Statement
 
@@ -106,6 +106,8 @@ Adopter portability (content/** ships to every adopter): `sop.target-line`, the 
   7. `test/e296-manifest-tier.test.mjs` and `test/e226-integrator-sop-portable.test.mjs`: the step-4 range end `5. `git switch main`` → `5. `git switch <target>``; e296's `cannot reach `main`` literal → `<target>`.
   8. `test/e178a-integrator-role.test.mjs`: AC13's `branch sha + the `main..<branch>` commit list` → `<target>..<branch>`.
   9. **`test/e494-launcher-refusal.test.mjs` (R35)**: `BEFORE_PREFIX` — `local `main` is pulled` → `local `<target>` is pulled`, one-line history comment naming R35, no assertion change.
+  10. **`test/e495-same-wave-deps.test.mjs` (R36/R37)**: `BEFORE_STEP6` — the frozen pre-E495 Stage 1 step 6 line gains exactly `sop.target-line` (one space, then the Copy text) right after the branch-naming sentence, nothing else; one-line history comment naming R36/R37, no assertion change. Probe run 3 showed the suite at 0 fail with this re-pin.
+  **R37 re-pins in this cut** (each listed again in the qa report; code-reviewer checks each diff equals exactly this ticket's Copy change): re-pin 9 (`BEFORE_PREFIX`, e494) and re-pin 10 (`BEFORE_STEP6`, e495).
   The other allowed paths (`test/e336-portable-pull.test.mjs`, `test/e286-integrator-trust-and-git.test.mjs`) stay green and need no change.
 - **Test titles**: when qa replaces S1–S6's `Verification: automated test` with `Verification: test <file> — <title>`, the title must not contain `"` or `&`. S7 keeps `Verification: command npm test`.
 - **Interface details left to qa-engineer**: the new test file name(s) under `test/e491-*.test.mjs`; how S1 reads "the SOP served by the `integrator` prompt"; how S1 freezes the "wave and dependency sentences it ended with before" (from the E495 tree, which already carries `sop.deps`).
@@ -133,18 +135,15 @@ Scratch clone of the lane branch at HEAD `0b1e1dcd` in the system temp directory
 - **Run 3, worked example for option (a) only (scratch, not part of this cut)**: run 2 plus `BEFORE_STEP6` in `test/e495-same-wave-deps.test.mjs` re-pinned (`sop.target-line` inserted after the branch-naming sentence, one history line): 5153 tests, 5151 pass, 0 fail, 2 skipped, exit 0 (`node --test test/e495-same-wave-deps.test.mjs` alone: 5 pass, 0 fail).
 - **Finding 2 (stop)**: E495's S5 test (written in this lane after E491's ticket and after R35) freezes the whole pre-E495 Stage 1 step 6 line as `BEFORE_STEP6` and asserts the current line equals it with only `sop.deps` swapped in. `sop.target-line` (S1) is inserted in that same line, so the equality fails. The file is in the lane's 擁有 cell (`test/e495-*.test.mjs`) but not in E491's `allowed paths`; S7 (suite exits 0) cannot hold without editing it.
 
-## Stop
+## Stop (resolved)
 
-Ticket file changes (lane bookkeeping, the two sections a lane may write):
-- `docs/tickets/E491.md` `status: stopped — test/e495-same-wave-deps.test.mjs (outside allowed paths) freezes the Stage 1 step 6 line that sop.target-line changes`.
-- `## Open question` (written in the ticket file): whether E491's allowed paths gain `test/e495-same-wave-deps.test.mjs` to re-pin its frozen `BEFORE_STEP6` literal, with the worked example and options; PM recommends (a), the same shape as R35.
-- E492 (`depends on: [E489, E491, E496, E498]`) → `status: stopped — waiting on E491`. E496 and E497 do not depend on E491 and run.
+Stopped twice at the cut (5fc2ae7e, 3fa7776a); resolved by R35 and R36/R37. Ticket statuses: E491 and E492 back to `not started`.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| E491 | Integrator SOP: Stage 1 step 6 writes the manifest's `target:` line (`sop.target-line`, in-line, before E495's wave and dependency sentences); Stage 5b, Stage 6, the launcher re-run, the lane checks, the git grant, the read-only commands and the Work overview / Lifecycle Stage 6 rows name `<target>` / "the target branch" (`sop.target-rule`, 14 lines in place, 269 lines kept, `pull --ff-only` count 4); constitution §6 base list pulls the fan-out's target branch (`const.pull`); new S1–S6 tests; goldens regenerated with the `<AGC_INSTALL_ROOT>` stand-in; four budget caps re-baselined; eleven test files re-pinned incl. e494 `BEFORE_PREFIX` (R35) (S1–S7) | E495 | 16 | `content/skill-integrator.md`, `content/const-15-core-tail.md`, `test/e491-*.test.mjs`, `test/e428-tracker-mirror.test.mjs`, `test/e472-integrator-merge.test.mjs`, `test/e297-main-protected-sop.test.mjs`, `test/e295-hop-cap-and-sop-halves.test.mjs`, `test/e296-manifest-tier.test.mjs`, `test/e226-integrator-sop-portable.test.mjs`, `test/e443b-served-text.test.mjs`, `test/e178a-integrator-role.test.mjs`, `test/e466-integrator-sop.test.mjs`, `test/fixtures/e466/integrator-relaunch.expected.md`, `test/fixtures/compose-golden/*`, `test/context-budget.test.mjs`, `test/e494-launcher-refusal.test.mjs` | — |
+| E491 | Integrator SOP: Stage 1 step 6 writes the manifest's `target:` line (`sop.target-line`, in-line, before E495's wave and dependency sentences); Stage 5b, Stage 6, the launcher re-run, the lane checks, the git grant, the read-only commands and the Work overview / Lifecycle Stage 6 rows name `<target>` / "the target branch" (`sop.target-rule`, 14 lines in place, 269 lines kept, `pull --ff-only` count 4); constitution §6 base list pulls the fan-out's target branch (`const.pull`); new S1–S6 tests; goldens regenerated with the `<AGC_INSTALL_ROOT>` stand-in; four budget caps re-baselined; eleven test files re-pinned incl. e494 `BEFORE_PREFIX` (R35) and e495 `BEFORE_STEP6` (R36/R37) (S1–S7) | E495 | 17 | `content/skill-integrator.md`, `content/const-15-core-tail.md`, `test/e491-*.test.mjs`, `test/e428-tracker-mirror.test.mjs`, `test/e472-integrator-merge.test.mjs`, `test/e297-main-protected-sop.test.mjs`, `test/e295-hop-cap-and-sop-halves.test.mjs`, `test/e296-manifest-tier.test.mjs`, `test/e226-integrator-sop-portable.test.mjs`, `test/e443b-served-text.test.mjs`, `test/e178a-integrator-role.test.mjs`, `test/e466-integrator-sop.test.mjs`, `test/fixtures/e466/integrator-relaunch.expected.md`, `test/fixtures/compose-golden/*`, `test/context-budget.test.mjs`, `test/e494-launcher-refusal.test.mjs`, `test/e495-same-wave-deps.test.mjs` | — |
 
 ## Tasks
 
@@ -152,10 +151,10 @@ Ticket file changes (lane bookkeeping, the two sections a lane may write):
 |---|---|---|---|---|
 | T-E491-01 | qa-engineer | — | — | **voided** (row of the first, stopped cut; written before R35) |
 | T-E491-02 | sr-engineer | — | — | **voided** (same) |
-| T-E491-03 | qa-engineer | S1–S6 tests; S7 re-pins, goldens, caps | `test/e491-*.test.mjs` (new), re-pins 1–9 above (incl. `test/e494-launcher-refusal.test.mjs` `BEFORE_PREFIX`), `test/fixtures/compose-golden/*` (the 11 goldens the probe moved, each with `const.pull` on its one line; red until T-E491-04), `test/context-budget.test.mjs` (four caps + history lines), `qa_reports/expected-red_e486-e491-target-branch.txt`, ticket `Verification:` lines S1–S6 | planned — added with `tw_add_task` on resume, not before (finding 2) |
-| T-E491-04 | sr-engineer | S1–S7 | `content/skill-integrator.md` (15 in-place edits, 269 lines, `pull --ff-only` count 4), `content/const-15-core-tail.md` line 14; then regenerate the goldens with the stand-in (command above) and confirm `git diff test/fixtures/compose-golden/` is empty against qa's; full suite exits 0 | planned — same |
+| T-E491-03 | qa-engineer | S1–S6 tests; S7 re-pins, goldens, caps | `test/e491-*.test.mjs` (new), re-pins 1–10 above (incl. `test/e494-launcher-refusal.test.mjs` `BEFORE_PREFIX` and `test/e495-same-wave-deps.test.mjs` `BEFORE_STEP6`), `test/fixtures/compose-golden/*` (the 11 goldens the probe moved, each with `const.pull` on its one line; red until T-E491-04), `test/context-budget.test.mjs` (four caps + history lines), `qa_reports/expected-red_e486-e491-target-branch.txt`, ticket `Verification:` lines S1–S6 | open (added on resume) |
+| T-E491-04 | sr-engineer | S1–S7 | `content/skill-integrator.md` (15 in-place edits, 269 lines, `pull --ff-only` count 4), `content/const-15-core-tail.md` line 14; then regenerate the goldens with the stand-in (command above) and confirm `git diff test/fixtures/compose-golden/` is empty against qa's; full suite exits 0 | open (added on resume) |
 
-Scenario coverage: S1–S6 → T-E491-03 (tests) and T-E491-04 (implementation); S7 → T-E491-03 (re-pins, goldens, caps) and T-E491-04 (suite exits 0). If the ruling adds a re-pin of `test/e495-same-wave-deps.test.mjs` `BEFORE_STEP6`, it joins T-E491-03's re-pin list and the Cut's `touches`.
+Scenario coverage: S1–S6 → T-E491-03 (tests) and T-E491-04 (implementation); S7 → T-E491-03 (re-pins, goldens, caps) and T-E491-04 (suite exits 0).
 
 ## Gate Summary (this cut)
 
@@ -163,6 +162,6 @@ Scenario coverage: S1–S6 → T-E491-03 (tests) and T-E491-04 (implementation);
 - Parallel-Lane Cut: not triggered — one ticket, serial fourth in the lane.
 - Scope Decision: `single-feature` (in-line edits to two content files and their pins).
 - Resource Audit: zero external references to fetch.
-- Question Batch / Ambiguity: the Copy, placement, re-pins, goldens and caps are fixed by the ticket; the one open item is the stop (finding 2), a need outside the allowed paths, not a choice this cut can make.
-- Cut-Approval: batch lane; not set by PM (Task-dispatched). The ticket is stopped, so no manifest-tier approval applies.
-manifest-tier: not eligible — the ticket is stopped: test/e495-same-wave-deps.test.mjs, outside E491's allowed paths, turns red and needs a human ruling
+- Question Batch / Ambiguity: the Copy, placement, re-pins, goldens and caps are fixed by the ticket; both stops are resolved by human rulings (R35, R36/R37) recorded in the ticket and the manifest Decisions.
+- Cut-Approval: batch lane; not set by PM. Manifest tier after the integrator's pre-review `close` on this cut.
+manifest-tier: no option choice, no needs-human-ruling item
