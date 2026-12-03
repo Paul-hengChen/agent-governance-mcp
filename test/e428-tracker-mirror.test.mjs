@@ -181,7 +181,8 @@ const BASE = {
   // close-before-finish sentence pair (sop.s6-step1.close); was fa3ce3bdda6e429d37f907f44679d55bfc98e91674961022146dc1b8ae6e8279.
   // Re-pinned by E474 (specs/e472-question-relay.md): the base now includes that ticket's Output line; was 9cb24fd611878c4f65b4c9ab95e4352c12e46409b53b3d83498b437efe07982c.
   // Re-pinned by E482 (specs/e480-e482-integrator-test-impact.md): the base now includes that ticket's Stage 1 step 1 test-impact sentences; was 5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0.
-  [IN_FILE]: { sha: "5b43f2d9e32ebdcd5a27f36c13b122c94f8f193dadec8b4b4e2757ff9e15c9bd", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
+  // Re-pinned by E486 (specs/e486-e486-insertion-lane.md): the base now includes that ticket's Mid-wave base fix sentences and Stage 6 step 1 close condition; was 5b43f2d9e32ebdcd5a27f36c13b122c94f8f193dadec8b4b4e2757ff9e15c9bd.
+  [IN_FILE]: { sha: "4b9d28b8defa06c2ed16911306253a3546759ca59783c2eff50ed23da8dc4ecd", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
