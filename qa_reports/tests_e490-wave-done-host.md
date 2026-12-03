@@ -25,6 +25,7 @@ All in `test/e490-wave-done-host.test.mjs`:
 | S6 | E490 S6: with host none, open --record and open --manifest --wave 2 each exit 1 with the no-remote refusal, open no window, fetch nothing and write no state |
 | S7 | E490 S7: with no prHost key and an origin on dev.azure.com, wave-done prints hint.not-set once, even when it opens the next wave |
 | S8 | E490 S8: the conductor SOP ends line 14 with sop.no-remote and line 17 with sop.unverifiable in 41 lines, and docs/config.md holds docs.conductor and docs.later-wave |
+| S11 (Added during build, review round 1) | E490 S11: with no prHost key and an origin host gitlab.example.com read as unknown, open and wave-done never print hint.not-set, and wave-done still prints the unverifiable line naming that host |
 | S9 | command scenario, no test: `node --test test/e466-wave-done.test.mjs test/e466-rotation.test.mjs test/e466-window-state.test.mjs test/e466-prompt.test.mjs test/e474-question-relay.test.mjs test/e476-origin-main-reads.test.mjs test/e465-config.test.mjs` (the judge runs it) |
 | S10 | device-or-person, no test: one wave-done against a merged pull request on the adopting Azure DevOps repository |
 
@@ -53,6 +54,10 @@ resolution with `source: "origin"` exercises the hint). Azure DevOps appears by 
   accepts a third `host` argument and records it.
 - **Harness `prHost` stand-in.** Default `{ host: "github", source: "config" }`, scriptable as `answers.prHost`;
   records in `calls.prHost` only (no timeline entry, no output), per constraint 2.
+- **Hint only for a detected host** (review round 1, S11). `hint.not-set` prints only when the origin resolution names
+  `github` or `azure-devops`; for `unknown` no line holds `prHost not set` or `--pr-host=unknown`, on `open`, on
+  `wave-done` and on the open chained by `wave-done --pr-confirmed`. The unknown host reaches the human through
+  `out.pr-unverifiable` only. S11 scripts the resolution through the harness `prHost` stand-in, as S5 does.
 - **Hint count.** S7 asserts exactly one hint line per CLI command: once for `open`, once for a `wave-done` that also
   opens the next wave. No hint when the resolution has no `originHost` (no text `undefined`).
 
@@ -65,6 +70,8 @@ resolution with `source: "origin"` exercises the hint). Azure DevOps appears by 
 - S5 — `prState` runs `gh` regardless of host, so the `az` failure is never seen (exit 0).
 - S6 — `open` has no host check (real `prHost` not built).
 - S7 — no `hint.not-set` line printed.
+- S11 — `open` (and `wave-done`) print `hint.not-set` for host `unknown`, naming `agc init --pr-host=unknown`; the hint is
+  not limited to a detected host yet. The test's other assertions pass on the current build.
 - S8 — `content/skill-conductor.md` lines 14/17 and `docs/config.md` not edited (T-E490-03).
 - `test/e466-prompt.test.mjs` S2 — re-pinned SOP fixture lines 14/17; the SOP file not edited yet.
 - `test/e465-config.test.mjs` S7 (docs/config.md waveDoneAt section) — re-pinned `docs.later-wave`; the doc not edited yet.

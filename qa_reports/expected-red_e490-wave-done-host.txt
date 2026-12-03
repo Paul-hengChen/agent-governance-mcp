@@ -26,3 +26,8 @@ test/e465-config.test.mjs | S7: docs/config.md documents waveDoneAt with both va
 # (T-E490-02). With the old USAGE string and the new prHost stub in place both suites are fully green.
 test/e466-window-state.test.mjs | S3: open --manifest <m> --wave 2 opens one window, sends the integrator prompt line then 接手 <manifest>，開始第 2 波次 with the launcher's send method and records the window id; close sends /exit to that window only
 test/e488-conductor-target.test.mjs | E488 S3: open --record <record> --target nope on a remote without nope is refused with git fetch origin nope failed, opens no window, writes no state and exits 1; bad --target argv is a usage error
+
+# Review round 1 (Added during build S11): hostLookup prints hint.not-set for host unknown, naming
+# agc init --pr-host=unknown, which agc init rejects; the hint is not yet limited to a detected host (github /
+# azure-devops). Every other assertion of the test passes on the current build (checked with the hint check off).
+test/e490-wave-done-host.test.mjs | E490 S11: with no prHost key and an origin host gitlab.example.com read as unknown, open and wave-done never print hint.not-set, and wave-done still prints the unverifiable line naming that host

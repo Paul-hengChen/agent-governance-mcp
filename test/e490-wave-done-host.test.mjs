@@ -489,6 +489,50 @@ test("E490 S7: with no prHost key and an origin on dev.azure.com, wave-done prin
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// S11 (Added during build) — no hint for an unknown origin host
+// WHY: hint.not-set is E489's detected-host line ("detected <host> … run agc init --pr-host=<host>"); agc init
+// accepts only github, azure-devops and none, so for host unknown the hint would send the human into a usage error.
+// The unknown host is already handed to the human by out.pr-unverifiable, which names the origin host.
+// ---------------------------------------------------------------------------------------------------------------
+
+test("E490 S11: with no prHost key and an origin host gitlab.example.com read as unknown, open and wave-done never print hint.not-set, and wave-done still prints the unverifiable line naming that host", async () => {
+  const C = await loadConductor();
+  const unknown = { host: "unknown", source: "origin", originHost: "gitlab.example.com" };
+  const noHint = (h, label) =>
+    assert.ok(
+      !allLines(h).some((l) => l.includes("prHost not set") || l.includes("--pr-host=unknown")),
+      `${label}: no hint.not-set for host unknown\n${dump(h)}`,
+    );
+
+  const env = makeEnv();
+  const stubs = makeStubs(env);
+  const { h: h0, id: id1 } = await openWave(C, env, { answers: { prHost: unknown } });
+  assert.ok(h0.calls.prHost.length >= 1, "open resolved the host from the origin");
+  noHint(h0, "open");
+  const driver = h0.driver;
+  const at1 = driver.win(id1).writes.length;
+  sendWaveDone(env, { wave: 1, pr: 9 });
+
+  // wave-done: the state cannot be read, so the human gets out.pr-unverifiable naming the origin host; no hint.
+  const hw = makeDeps({ driver, answers: { handoff: 0, prHost: unknown } });
+  useRealSeams(C, hw);
+  assert.equal(await withStubPath(stubs, () => cli(C, env, ["wave-done"], hw)), 1, dump(hw));
+  assert.ok(hw.calls.prHost.length >= 1, "wave-done resolved the host from the origin");
+  assert.ok(hw.err.includes(PR_UNVERIFIABLE(9, UNKNOWN_HOST_WHY("gitlab.example.com"))), dump(hw));
+  noHint(hw, "wave-done");
+  assertKeptOpen(hw, driver, id1, at1, 1, "host unknown");
+
+  // wave-done --pr-confirmed: the integrator closes and the chained open resolves the host again; still no hint.
+  const hc = makeDeps({ driver, answers: { handoff: 0, prHost: unknown } });
+  useRealSeams(C, hc);
+  assert.equal(await withStubPath(stubs, () => cli(C, env, ["wave-done", "--pr-confirmed"], hc)), 0, dump(hc));
+  assert.ok(hc.out.includes(OUT.closed(id1)), dump(hc));
+  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  noHint(hc, "wave-done --pr-confirmed");
+  assert.deepEqual(stubs.calls(), [], "neither gh nor az ran for the unknown host");
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // S8 — the SOP and the config doc
 // ---------------------------------------------------------------------------------------------------------------
 
