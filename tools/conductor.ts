@@ -447,12 +447,16 @@ const isOpenStep = (step: ConductorStep): boolean => step === "opening" || step 
 /** One CLI command's host resolver over `deps.prHost`. */
 type HostLookup = (run: ConductorRun) => PrHostResolution;
 
-/** A HostLookup that prints hint.not-set at most once per command. */
+/**
+ * A HostLookup that prints hint.not-set at most once per command, and only
+ * for a detected host: `agc init --pr-host` cannot record `unknown`.
+ */
 function hostLookup(ctx: ConductorContext, deps: ConductorDeps): HostLookup {
   let hinted = false;
   return (run) => {
     const r = deps.prHost(ctx.primary, run);
-    if (!hinted && r.source === "origin" && r.originHost !== undefined) {
+    const detected = r.host === "github" || r.host === "azure-devops";
+    if (!hinted && detected && r.source === "origin" && r.originHost !== undefined) {
       hinted = true;
       deps.err(prHostNotSetHint(r.host, r.originHost));
     }
