@@ -2,7 +2,7 @@
 base: 81468290    integration branch: integ/conductor-precheck
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波已合併（2026-12-03，e487、e489 合進 `integ/conductor-precheck`，經 wave PR 進 `main`）；第 2 波（e490、e486）待調節器開下一個整合者。**
+**狀態：第 1 波已合併（2026-12-03，e487、e489，經 wave PR 進 `main`）；第 2 波 e490 已合進 `integ/conductor-precheck`、以第一個 PR 進 `main`，e486 等 E492 的人工驗證（S6）後以第二個 PR 合併。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-launcher-precheck.md」，2026-12-02）。票面以討論紀錄的裁定 R1–R31 與票檔 `docs/tickets/E485.md`、`E486.md`–`E498.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #249 merge `67655cc4`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -86,21 +86,39 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-03 | 人類 | 裁定 A：`test/e177b-test-lock.test.mjs` AC12 在 e487 head `f662aefb` 的 CI run 46956333538 只在 Node 20 紅、同一 commit Node 22 綠；e487 沒改 test-lock 也沒改這支測試，最近 200 次 CI 第一次紅，判定為負載造成的偶發失敗。該測試不在負載敏感清單上，破例准許 `gh run rerun --failed 46956333538` 一次；重跑再紅就當真的紅燈，第 1 波停下回報。不另開票。重跑通過後照常合併 e487、e489，`integ/conductor-precheck` 從 `ccc5287c` 開 | 本視窗 |
 | 2026-12-03 | 整合者 | e487 的 E487 裁判記下 lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕）；lane 核對後確認兩處 git 呼叫都不執行指令（一處 git 直接報錯、一處回報依賴未滿足），E487 維持原樣、不改程式、不開票，列入 wave-done 回報的非阻擋事項 | 本檔；`_mailbox/e487` |
 | 2026-12-03 | 整合者 | 第 1 波合併：`integ/conductor-precheck` 自 `ccc5287c`（PR #251 之後的 `main`）開，`--no-ff` e487（merge `4541349`）→ e489（merge `ab54d7d`），皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0。`fanout check` e487 0 越界；e489 1 越界 `docs/tickets/E498.md`（allowed paths 行，spec-workshop 照 R33 在 lane branch 改的），照 R33 記為機械性且必要、不退回 | 本檔 |
+| 2026-12-03 | 整合者 | 第 2 波接手與派工：`fanout.mjs handoff --check` exit 0（3 個 MOVED，0 DIFF）；第 2 波開工前重查在 `main` = `origin/main` = `a8863f8f` 上通過——`test/e485-*`、`test/e488-*`、`test/e493-*`、`test/e476-origin-main-reads.test.mjs`、`test/e466-rotation.test.mjs` 對 conductor 的呼叫都經共用 harness（`test/fixtures/e466/harness.mjs` 的 `makeDeps`，在 E490 allowed paths 內，`prHost` seam 由它固定回 `github`）；讀 `content/skill-conductor.md` 的釘子只釘第 10 行（e476 S3、e488 S9）或第 14 行開頭（e493 S5），E490 追加在第 14、17 行行尾、維持 41 行；e489、e498 對 `docs/config.md` 只釘節的順序，`WAVEDONE_SECTION` 在 `test/e465-config.test.mjs`（E490 allowed）。派工前核對在 `a8863f8f` 通過（`validate`、`waves`、`agc check` exit 0；worktree 只有 primary；`feat/e490-*`、`feat/e486-*`、`integ/conductor-precheck` 本地與 origin 都不存在——`origin/integ/conductor-precheck` 的過期追蹤 ref 以 `git fetch --prune` 清掉；擁有欄點名的既有路徑都在、新檔路徑都還不存在；`content/skill-integrator.md` 269 行、`content/skill-conductor.md` 41 行）；建 `_mailbox/e490/`、`_mailbox/e486/`，開信箱監看（baseline e490=0、e486=0）與 lane-status 監看，以 lane launcher 開第 2 波 | 本檔 |
+| 2026-12-03 | 人類 | E495 停票裁定選 (a)：S1 的 Then 從 `validate` 結束碼 1 改成結束碼 2（沿用 `validate` 對任何清單錯誤回 2 的既有規則；不另開結束碼路徑、不動 `scripts/fanout.mjs`）。票檔修改由 spec-workshop 照 R33 前例在 lane branch 上做（S1 一行，並記入討論紀錄）；lane 只改自己 spec 裡同樣寫「exits 1」的 S4 限制句，再恢復 E495 | 本視窗；`docs/tickets/E495.md` `## Open question`（`feat/e486-integrator-sop` commit `e2cf84fa`）；票檔修改 `616f88e5`（只改 S1 Then 一行，討論紀錄 R34） |
+| 2026-12-03 | 人類 | E491 停票裁定選 (a)：E491 的 allowed paths 加 `test/e494-launcher-refusal.test.mjs`，只限把 `BEFORE_PREFIX` 的 `local `main` is pulled` 改成 `local `<target>` is pulled`、加一行歷史註解、不改任何斷言；Context 加一段說明。e486 擁有欄已有 `test/e494-*.test.mjs`，清單不改。票檔修改由 spec-workshop 在 lane branch 上做 | spec-workshop session 的 Q18 回覆「是」（討論紀錄 R35）；`docs/tickets/E491.md` `## Open question`（`feat/e486-integrator-sop` commit `5fc2ae7e`）；票檔修改 `46fa86c9`（allowed paths 一行加 Context 一段） |
+| 2026-12-03 | 人類 | E491 第二次停票裁定選 (a)：E491 的 allowed paths 加 `test/e495-same-wave-deps.test.mjs`，只限重釘 `BEFORE_STEP6`（在命名 branch 那句後插入 `sop.target-line`）、加一行歷史註解、不改任何斷言 | 整合者 session 回覆 Q19「是」（討論紀錄 R36）；`docs/tickets/E491.md` `## Open question`（`feat/e486-integrator-sop` commit `3fa7776a`） |
+| 2026-12-03 | 人類 | 通用裁定：e486 剩下的 E491、E496、E497、E492，各自可以重釘本 lane 其他票的測試檔（`test/e486-*`、`e494-*`、`e495-*`、`e491-*`、`e496-*`、`e497-*`）裡凍結的改動前常數，只限本票的 Copy 改到的字面值、加一行歷史註解、不改任何斷言；四張票的 allowed paths 各加這些樣式並各加一段 Context，由 spec-workshop 在 lane branch 上改。e486 擁有欄已涵蓋，清單不改 | 整合者 session 回覆 Q20「是」（討論紀錄 R37） |
+| 2026-12-03 | 整合者 | lane 外 session `e490-verify`：在採用者的 Azure DevOps repo 實跑 E490 S10（device-or-person），信箱 `_mailbox/e490-verify/`，已加入信箱監看；它回報結果，人類驗收後由 e490 lane 把 E490 改回 done | 本檔 |
+| 2026-12-03 | 人類 | e486 lane 換新 session 以重置 context：在 E496 切票邊界（HEAD `56d7112b`、工作目錄乾淨、無 hop 在跑）關掉舊視窗 19182，整合者重跑 lane-launch，以同一份 prompt 在新視窗 21618 恢復；切票 close 寄 to-lane#11。lane-launch 執行中不會恢復執行途中變成 window gone 的 lane，要重跑才會恢復 | 本檔 |
+| 2026-12-03 | 人類 | E490 S10（device-or-person）以步驟 A 驗收：在採用者的 Azure DevOps repo 對一個已合併的 PR，真的 `az repos pr show --detect true` 從 git config 找到組織並回 `completed`，E490 build 的真實 host seam（`prHost` + `prState`）回 `azure-devops`／`MERGED`；未實跑的關窗與開下一波與平台無關，由 e466 測試涵蓋。lane 曾回報人類選步驟 B（e490 to-integrator#8），之後人類在 lane session 改為接受 A（#9），本視窗打字確認。由 e490 lane 把 E490 改 done、在票檔 `## Decisions made during the work` 記人類驗收；lane 外 session `e490-verify` 未用到，信箱刪除並移出監看 | 本視窗；e490 to-integrator#7、#9 |
+| 2026-12-03 | 整合者 | E492 切票預審（`feat/e486-integrator-sop` `7bccaf69`）適用 R37 的解讀：`test/e496-checks-wait.test.mjs` S1 找 Stage 6 step 3 那一行的定位字串（篩選用，不是斷言），與 `test/e491-target-branch.test.mjs` S2 的 `startsWith` 預期前綴，都算 R37 所說凍結的改動前字面值——只准在 `3. ` 後面多出 `sop.host-first`、加一行歷史註解；斷言呼叫、訊息與其他字面值不動。code-reviewer 逐一核對每個重釘差異只是 E492 的 Copy | 本檔；e486 to-integrator#43、to-lane 回覆 |
+| 2026-12-03 | 整合者 | e490 lane 層核對 `f7d9d617`：CI run 47080271375 綠（Node 20、22），`fanout check` 0 越界，審查 APPROVED（第 2 輪），無新發現，工作目錄乾淨；lane report（to-integrator#6）close。e486 lane 層核對 `f6b51ee8`：CI run 47121732334 綠（Node 20、22），7 張票審查皆 APPROVED，無新發現，工作目錄乾淨；`fanout check` 5 越界 `docs/tickets/E491.md`、`E492.md`、`E495.md`、`E496.md`、`E497.md`——除 lane 可改的 status／Verification 行外，只有 spec-workshop 照 R34–R37 在 lane branch 改的 allowed paths、Context 段與 E495 S1 Then，以及記人類裁定的 `## Decisions made during the work`，照 R33 前例記為機械性且必要、不退回。E492 停在 `stopped — awaiting manual verification`（S6），e486 lane report（to-integrator#47）待 S6 後 close | 本檔 |
+| 2026-12-03 | 人類 | E492 S6 選 B：e490 先單獨合進 `integ/conductor-precheck`、以一個 PR 進 `main`；e486 保留 worktree、不合併，等 S6（在採用者的 Azure DevOps repo 實跑一次 Stage 6）通過後再以第二個 PR 合併；兩個 PR 都合併後第 2 波才回報 wave-done。整合者建議 B 再 A，未選 C（部分驗證） | 本視窗 |
 
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ ccc5287
+- 目標分支：main @ 23419c3
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/conductor-precheck @ ca9c390）
-- lane-status：primary（main ← integ/conductor-precheck @ ca9c390）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/conductor-precheck @ e2c0e45）；../agent-governance-mcp-lanes/e486（feat/e486-integrator-sop）
+- lane-status：primary（main ← integ/conductor-precheck @ e2c0e45）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e486（feat/e486-integrator-sop）e486-e492-stage6-any-host／PASS／code-reviewer，hop 4，commits 68，clean
 ### 已結案
-- 第 1 波的 lane e487（E487、E488、E485、E493）與 e489（E489、E498）都已合進 `integ/conductor-precheck` 並 finish，以本波的 PR 合進 `main`；lane 紀錄在 `.current/history/2026-12/e487/`、`.current/history/2026-12/e489/`。兩條 lane 都沒有新發現，沒有未配號的發現。e487 head 的 CI 在 Node 20 有一次 `test/e177b-test-lock.test.mjs` AC12 偶發紅，人類裁定重跑一次（2026-12-03），重跑綠，不另開票。第 2 波 e490、e486 尚未派工，由調節器照本清單開下一個整合者。
+- 第 2 波尚未結案，分兩個 PR 進 `main`（人類 2026-12-03 選 B，見 Decisions）。第一個 PR 只有 e490：E490 合進 `integ/conductor-precheck`（merge `8e22dd8`，無衝突，merge-invariants PASS，build 無 `dist/` 差異）並 finish，lane 紀錄在 `.current/history/2026-12/e490/`；S10 由人類以步驟 A 驗收。
+- e486（E486、E494、E495、E491、E496、E497、E492）：前六張 done；E492 code-reviewer PASS 後停在 `stopped — awaiting manual verification`（S6：在採用者的 Azure DevOps repo 實跑一次 Stage 6，`agc pr-host` 印 `azure-devops`、無 `prAutoMerge` key、人類答不自動合併並保留）。branch `feat/e486-integrator-sop` @ `f6b51ee8` 已 push，CI run 47121732334 綠，lane 層核對已過（5 個票檔越界記為機械性且必要）；lane report（e486 to-integrator#47）**尚未 close**——S6 通過且人類確認後：核對證據、回 close、請 lane 把 E492 改 done 並記人類驗收；之後自更新後的 `main` 重開 `integ/conductor-precheck`、合 e486、記帳、finish、第二個 PR；兩個 PR 都合併後才向調節器回報 wave-done（`wave-done 2`）。
+- 不要重新派工、不必重跑 lane launcher（沒有執行中的 lane；e490 視窗已關，e486 視窗留著等 S6）。
+- 新發現：兩條 lane 都沒有；整合者開了 E502（`agc init --help` 會真的執行 init），排在本 milestone 之後。
 ### 待人類決定
-- 要不要發 v5.x：本波 E487、E488、E485、E493、E489、E498 已合併未發版。
+- E492 S6 怎麼跑：採用者 repo 要載入 e486 lane 的 integrator SOP（E492 未發版）走到 Stage 6；跑完、人類確認後整合者才合 e486。
+- 要不要發 v5.x：第 1 波 E487、E488、E485、E493、E489、E498 與第 2 波 E490 已合併未發版（e486 合併後一併決定）。
 - lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕；整合者判定不可利用、維持原樣）：要不要補拒絕或改用 `--end-of-options`。
-- 裁判列出、未開票的 optional 項，要不要開票：E493 沒有測試釘住「launcher 檢查先於 target 行與 fetch」，`tools/conductor.ts` 真實 host 接線未測；E485 留下未用的 `nextWave()`；`agc check` 註解 advisory（新測試檔頭註解過長）。
+- 裁判列出、未開票的 optional 項，要不要開票：E493 沒有測試釘住「launcher 檢查先於 target 行與 fetch」，`tools/conductor.ts` 真實 host 接線未測；E485 留下未用的 `nextWave()`；`agc check` 註解 advisory（新測試檔頭註解過長，含 `test/e490-wave-done-host.test.mjs` 頭註解 26 行，及 e486 各票測試檔的註解比例）；E490 `open --manifest` 讀 manifest 兩次；e428 重釘歷史註解每次多一行；E491 S4 只以名稱核對第 231 行四段 target 中的兩段。
 - 高負載下逾時或偶發紅、不在負載敏感清單上的測試（`test/e394-release-script.test.mjs`、`test/e108-eject.test.mjs` AC15、`test/e177b-test-lock.test.mjs` AC11、`test/e487-manifest-target.test.mjs` S5、`test/e132-lane-registry.test.mjs` gap-4）：要不要處理。
+- 第 2 波觀察到、要不要開票（整合者建議記入波次報告，由人類決定）：(1) lane-launch 執行中，lane 視窗在途中關掉只記 window gone 就結束，不會恢復，要重跑才恢復；(2) 多票 lane 的 session context 會一路累積，沒有內建的票界換 session；(3) 波次中途換整合者 session 不在調節器 SOP 裡（本次以 `close` + `open --manifest --wave` 完成）；(4) 子代理過早或捏造回報測試結果，本波三次（含 E492 sr 的一次，code-reviewer 自跑全套取代）；(5) 停下的 feature 的 lease 擋住同 lane 下一張票（約 30 分鐘）；(6) 多票 lane 的 lane-status `cut_prereview` 顯示前一張票的 cut；(7) 停下的票的 task 列擋住下一個 PASS（e486 以 void 處理）；(8) lane 在 hop 交界停住、要人類叫醒，E492 兩次（qa 中途、qa→sr 交棒後）；(9) 一個 lane 有票停在人工驗證時，波次要拆成兩個 PR，調節器的 wave-done 只看單一 PR。
 ### 進行中的背景工作
-無
+- 信箱：e486 to-integrator 47／to-lane 15
+- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e486/to-integrator.md --baseline 47
+- 監看：e486/to-integrator.md
