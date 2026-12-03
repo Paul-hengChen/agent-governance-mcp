@@ -58,8 +58,9 @@ const BEFORE_STEP6 =
 // The wave and dependency sentences step 6 ended with before (a tail of BEFORE_STEP6, origin-fence free).
 const WAVE_TAIL = BEFORE_STEP6.slice(BEFORE_STEP6.indexOf("**Wave and dependency columns**"));
 // FROZEN: the Work overview and Lifecycle rows for Stage 6 before this ticket (lane base 0b1e1dcd), byte for byte.
+// Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.overview): "auto-merge" became "auto-merge when the repository allows it".
 const BEFORE_OVERVIEW6 =
-  "| 6. Bookkeeping, main, teardown | Allocate and queue new tickets, done-marks, roll-up; `agc feature finish <lane> --shipped --base integ/<feature>` per lane on the integration branch; push it, open the pull request, auto-merge, wait for the merge; pull `main`, prune; final report — releasing is the human's call |";
+  "| 6. Bookkeeping, main, teardown | Allocate and queue new tickets, done-marks, roll-up; `agc feature finish <lane> --shipped --base integ/<feature>` per lane on the integration branch; push it, open the pull request, auto-merge when the repository allows it, wait for the merge; pull `main`, prune; final report — releasing is the human's call |";
 const BEFORE_LIFECYCLE6 = "| 6 | integrator | integration branch landed on `main` by pull request; lanes torn down; tickets allocated; roll-up |";
 // FROZEN: content/const-15-core-tail.md line 14 before this ticket (lane base 0b1e1dcd), byte for byte.
 const BEFORE_CONST_LINE14 =
@@ -133,7 +134,8 @@ test("S2: Stage 5b step 1 and Stage 6 steps 3, 4 and 5 merge into the target and
   const s5b = section(lines, "### 5b. Merge");
   const s6 = section(lines, "## Stage 6");
   assert.ok(step(s5b, 1, "Stage 5b").startsWith(S5B_STEP1_START), "Stage 5b step 1 starts as sop.target-rule says");
-  assert.ok(step(s6, 3, "Stage 6").startsWith("3. `gh pr create` with base `<target>`, head `integ/<feature>`"), "step 3 opens the pull request with base <target>");
+  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.host-first): sop.host-first sits after "3. "; was "3. `gh pr create` with base …".
+  assert.ok(step(s6, 3, "Stage 6").startsWith("3. Run `agc pr-host` first: the commands in steps 3–4 are its `github` ones, and the host list at the end of this step gives the others. `gh pr create` with base `<target>`, head `integ/<feature>`"), "step 3 opens the pull request with base <target>");
   assert.ok(step(s6, 4, "Stage 6").includes("`git fetch` until `origin/<target>` contains the pull request head"), "step 4 waits for origin/<target>");
   assert.ok(step(s6, 5, "Stage 6").startsWith("5. `git switch <target>`, then `" + PULL_CMD + "`."), "step 5 switches to <target>, then pulls");
 

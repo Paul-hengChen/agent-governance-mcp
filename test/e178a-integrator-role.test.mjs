@@ -240,9 +240,10 @@ test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN ent
   }
 
   // integrator-only grant: exact clause, all six ops + exclusions, scope statement, SOP pointer
+  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md const.grant): the clause also names `az repos pr create`, `az repos pr update --id <n> --auto-complete true` and `az repos pr show`; was "… (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says.".
   assert.ok(
     CONST15.includes(
-      "**Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says.",
+      "**Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), `az repos pr create` (never `--squash`), `az repos pr update --id <n> --auto-complete true` and `az repos pr show`, when `skill-integrator` says.",
     ),
     "const-15 must carry the exact integrator-only grant clause",
   );

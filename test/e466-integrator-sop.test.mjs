@@ -24,6 +24,7 @@ const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
 // Copy / Strings integrator.relaunch, frozen verbatim from the cut into a fixture (one line).
 // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the fixture's re-run waits for local `<target>` to be pulled; was "local `main` is pulled".
+// Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.watch-host): the pr-open watch names the other host's state command (" — on another host, the state command in Stage 6 step 3's host list" after the `gh pr view <number> --json state` parenthesis); was the same text without it. Also in the S8 watch literal below.
 const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.md").replace(/\n$/, "");
 // The sentence it replaces (as served before this ticket) and the text around it on the Lane launcher line.
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
@@ -67,7 +68,7 @@ test("S8: the integrator SOP reports wave-done to the conductor's mailbox at the
 
   // Then 2: under pr-open, watch the earlier wave's pull request, re-run the launcher when it merges, and the
   // integrator's own wave is not done until the waiting lanes finish.
-  assert.ok(RELAUNCH.includes("Under `pr-open`, when your launcher run lists lanes waiting on the earlier wave's pull request, watch that pull request (`gh pr view <number> --json state`); when it merges, run Stage 6 steps 5–6 for it and re-run the launcher"), "pr-open: watch the earlier PR, re-run the launcher on merge");
+  assert.ok(RELAUNCH.includes("Under `pr-open`, when your launcher run lists lanes waiting on the earlier wave's pull request, watch that pull request (`gh pr view <number> --json state`) — on another host, the state command in Stage 6 step 3's host list; when it merges, run Stage 6 steps 5–6 for it and re-run the launcher"), "pr-open: watch the earlier PR, re-run the launcher on merge");
   assert.ok(RELAUNCH.includes("your own wave is not done until those waiting lanes finish"), "pr-open: own wave not done until the waiting lanes finish");
 
   // Then 3: "after a usage limit resets" is no longer a launcher moment anywhere in the SOP.

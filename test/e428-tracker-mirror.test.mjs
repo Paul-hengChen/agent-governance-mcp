@@ -188,7 +188,8 @@ const BASE = {
   // Re-pinned by E491 (specs/e486-e491-target-branch.md): the base now includes that ticket's target-branch edits (Stage 1 step 6 target line, Stage 5b/6, lane checks, git grant); was 652d0bb186a05e1db7d7bd12e249c6798c580c46020eb08148c85918e1466bd0.
   // Re-pinned by E496 (specs/e486-e496-checks-wait.md): the base now includes that ticket's Stage 6 step 3 wait limit (sop.wait-limit); was 156a45c9e91297c409aa061961f6be658489a4708f4b718ef8540e2730310b40.
   // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's Stage 1 step 1 raw-text test-impact sentence (sop.int); was 9ec20c5c6789f26a3e140e55abd7a1a13da39054a5969b771d2943a655e3d45d.
-  [IN_FILE]: { sha: "8b3964eb5b998f5e94c55169017cc92b928616d82541ee2da1c0cf61aefd6af1", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
+  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md): the base now includes that ticket's Stage 6 any-host edits (Work overview row, launcher watch, step 3, step 4, git grant); was 8b3964eb5b998f5e94c55169017cc92b928616d82541ee2da1c0cf61aefd6af1.
+  [IN_FILE]: { sha: "12e751ce97583d1053528ec18363c44122eff932e5699670e2321baed3dcd067", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };

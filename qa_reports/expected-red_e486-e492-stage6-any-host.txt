@@ -1,0 +1,51 @@
+# Expected-red manifest for e486-e492-stage6-any-host (T-E492-01, qa-engineer).
+# Format: <relative test file path> | <exact test name>. Every entry turns green when T-E492-02 applies E492's Copy.
+# test/context-budget.test.mjs (re-pin 2) is not listed: the caps only rise, so it passes before the edit.
+
+# New S1-S4, S7 tests: content/skill-integrator.md and content/const-15-core-tail.md line 15 do not carry E492's Copy yet (T-E492-02 applies the nine in-line edits).
+test/e492-stage6-any-host.test.mjs | S1: Stage 6 step 3 of the served integrator SOP starts with sop.host-first, holds sop.merged-armed, ends with sop.auto-merge then sop.hosts, the rest is byte-identical to before, and the SOP keeps 269 lines
+test/e492-stage6-any-host.test.mjs | S2: no gh pr merge --auto and no --auto-complete is named as a command to run under pr-open or prAutoMerge false, and sop.hosts adds --auto-complete true only by reference to the rules that arm auto-merge
+test/e492-stage6-any-host.test.mjs | S3: the pr-open watch holds sop.watch-host, the Git operations grant holds sop.grant, step 4 holds sop.armed-trigger and the Work overview row holds sop.overview, each line otherwise byte-identical to before
+test/e492-stage6-any-host.test.mjs | S4: const-15 line 15 holds const.grant as its integrator clause and the two-namespace sentence is byte-identical to before
+test/e492-stage6-any-host.test.mjs | S7: the command each host uses to arm auto-merge on an open pull request is gh pr merge --auto --merge for github and az repos pr update --auto-complete true for azure-devops, and the integrator grant names each
+
+# S5 re-pin 1: the 11 regenerated compose goldens carry const.grant; content/const-15-core-tail.md line 15 does not yet (T-E492-02).
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-lite-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-lite-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-lite-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-lite-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (lite/default env) is byte-identical to pre-refactor golden hook-lite.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt
+test/compose-equivalence.test.mjs | compose-equivalence: cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith (DR-1 Option R invariant)
+
+# S5 re-pin 4: the AC6 integrator-grant literal is const.grant; const-15 line 15 does not carry it yet (T-E492-02).
+test/e178a-integrator-role.test.mjs | AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN entries unchanged
+
+# S5 re-pin 3: BASE[IN_FILE].sha is the post-E492 integrator SOP with C-IN1 taken out (12e751ce...d067); the SOP still hashes to the E497 value (T-E492-02).
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S5 re-pin 5: COPY.launcher carries sop.watch-host; the SOP launcher paragraph does not yet (T-E492-02).
+test/e443b-served-text.test.mjs | A2-19: content/skill-integrator.md names the launcher's re-run moment after the merge (the usage-limit moment moved to the conductor); Work overview, Lifecycle and Stage 3 say it replaces hand-opened sessions and a refused wave stays hand-started
+
+# S5 re-pin 6: the integrator-relaunch fixture and the S8 watch literal carry sop.watch-host; the SOP does not yet (T-E492-02).
+test/e466-integrator-sop.test.mjs | S8: the integrator SOP reports wave-done to the conductor's mailbox at the waveDoneAt moment, carries pr-open waiting lanes itself, and no longer re-runs the launcher after a usage limit resets
+
+# S5 re-pin 7: NEW_STEP3, the step-3 locator and the S1 startsWith / includes literals carry sop.host-first, sop.merged-armed, sop.auto-merge, sop.hosts; the SOP step 3 does not yet (T-E492-02).
+test/e472-integrator-merge.test.mjs | S1: under waveDoneAt pr-open the composed integrator prompt opens the pull request, runs no gh pr merge --auto, hands the merge to the human, and reports wave-done once the pull request is open
+test/e472-integrator-merge.test.mjs | S2: a 'Pull request is in clean status' refusal of gh pr merge --auto --merge is retried once after the checks start; a second refusal stops and tells the human with no other merge command
+test/e472-integrator-merge.test.mjs | S1, S2 in-place: content/skill-integrator.md replaces the old step 3 on the same line, keeps 269 lines, and the new line carries no bare ticket id
+
+# R37 re-pins 8, 9: the S2 step-3 startsWith prefix carries sop.host-first and BEFORE_OVERVIEW6 carries sop.overview; the SOP does not yet (T-E492-02).
+test/e491-target-branch.test.mjs | S2: Stage 5b step 1 and Stage 6 steps 3, 4 and 5 merge into the target and name main only as the no-target default
+test/e491-target-branch.test.mjs | S3: Stage 5b step 2, the lane checks, the lane report, the read-only commands and the Stage 6 intro start from the target, and the Stage 6 names are unchanged
+
+# R37 re-pin 10: BEFORE_PREFIX carries sop.watch-host; the SOP launcher paragraph does not yet (T-E492-02).
+test/e494-launcher-refusal.test.mjs | S1: the integrator prompt serves sop.refusal at the end of the Stage 3 launcher paragraph, the text before it is byte-identical to before the change, and the SOP keeps 269 lines
+
+# R37 re-pin 11: BEFORE_STEP3 and the S1 step-3 locator carry sop.host-first, sop.merged-armed, sop.auto-merge, sop.hosts; the SOP step 3 does not yet (T-E492-02).
+test/e496-checks-wait.test.mjs | S1: Stage 6 step 3 holds sop.wait-limit right after the wait clause, the rest of the step is byte-identical to before, and the SOP keeps 269 lines
