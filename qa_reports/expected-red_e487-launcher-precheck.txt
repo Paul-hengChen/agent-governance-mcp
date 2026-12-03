@@ -1,0 +1,11 @@
+# E493 S1-S4: tools/conductor.ts does not export launcherRefusals yet and open runs no launcher check (T-E493-03)
+test/e493-launcher-precheck.test.mjs | E493 S1: open --record on a primary whose config has no cutApprovalAutoTier prints exactly the tier refusal line with its fix, opens no window, writes no state file and exits 1
+test/e493-launcher-precheck.test.mjs | E493 S2: with a passing tier and a stand-in user settings file setting fallbackModel, open --record prints one out.refused-launcher line naming that file and ending with the launcher's own fix, and opens no window
+test/e493-launcher-precheck.test.mjs | E493 S3: open --manifest <manifest> --wave 2 with a config without the tier refuses with out.refused-launcher and opens no window
+test/e493-launcher-precheck.test.mjs | E493 S4: with a passing tier and no host refusal, launcherRefusals returns no reason and open --record opens the integrator window as before
+
+# E493 S5: content/skill-conductor.md line 14 does not carry sop.precheck yet (T-E493-04)
+test/e493-launcher-precheck.test.mjs | E493 S5: content/skill-conductor.md line 14 holds sop.precheck once, right after the text it held before this change, and the file still has 41 lines
+
+# E493 S6 re-pin: fixture line 14 re-pinned (T-E493-02), SOP line 14 not appended until T-E493-04, so the byte compare differs
+test/e466-prompt.test.mjs | S2: the composed conductor prompt states the loop (fan-out <record> first, 接手 <manifest> + wave later, notify and stop after the last wave, never another manifest) and the SOP has no tw_update_state

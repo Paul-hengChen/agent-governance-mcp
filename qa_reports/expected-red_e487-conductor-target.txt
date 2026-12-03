@@ -1,0 +1,48 @@
+# e487-conductor-target — red tests left by qa-engineer (T-E488-01..04), docs/tickets/E488.md.
+# Each entry is red now because the behaviour or text it checks is not built yet; it turns green with the sr task named.
+# No compile/type error anywhere: the four new files are plain .mjs importing existing dist/ exports and the harnesses.
+
+# S1, S2, S3, S11: parseConductorArgv rejects --target (exit 2, usage), open --record neither resolves nor prints a
+# target nor fetches it, open --manifest prints no target (manifest) line, and the state file has no target field;
+# S2 also: no git ls-remote --symref resolution. Cleared by T-E488-05.
+test/e488-conductor-target.test.mjs | E488 S1: open --record <record> --target dev on a remote with dev and no main prints target dev (given) before the window opens, fetches origin/dev, opens the integrator and records target dev
+test/e488-conductor-target.test.mjs | E488 S2: without --target, open --record takes the branch the origin server names as HEAD (dev), not the checked-out branch or the local origin/HEAD cache, and records it; without a usable server HEAD it prints the main fallback with its reason
+test/e488-conductor-target.test.mjs | E488 S3: open --record <record> --target nope on a remote without nope is refused with git fetch origin nope failed, opens no window, writes no state and exits 1; bad --target argv is a usage error
+test/e488-conductor-target.test.mjs | E488 S11: with no state, open --manifest <manifest> --wave 2 of a manifest whose target: line reads dev prints target dev (manifest), fetches origin/dev and records dev; without the line it prints target main (manifest); with a run recorded it prints nothing
+
+# S4, S7: a run with target dev cannot be started (--target rejected); wave-done fetches origin main and reads only
+# origin/main, and has no fact.target. S6: open --manifest records no target (the state has no target field yet),
+# and wave-done reads waveDoneAt only from origin/main. Cleared by T-E488-05 (state target) and T-E488-06 (reads).
+test/e488-wave-done-target.test.mjs | E488 S4: in a run with target dev, wave-done accepts a reported manifest and applies waveDoneAt pr-open that exist only on origin/dev, then opens the next wave without printing a target
+test/e488-wave-done-target.test.mjs | E488 S6: with artifacts local and waveDoneAt pr-open only in the primary checkout's .current/.config.json and no config on origin/<target>, a wave-done report that passes its other checks is judged by pr-open
+test/e488-wave-done-target.test.mjs | E488 S7: in a run with target dev, a reported manifest whose target: line reads release/2.3 is the unmet fact fact.target — the integrator stays open, the reply names it with every other unmet fact, and wave-done exits 1
+
+# S8: state and wave-done already behave as before; red only on the last assertion — the next save does not
+# write target main yet. Cleared by T-E488-05.
+test/e488-wave-done-target.test.mjs | E488 S8: a state file without a target field at step integrator-open runs state and wave-done as before this change, on main
+
+# S5: --target rejected; then readConductorFile / the primary-side read and out.refused-not-in-primary do not exist,
+# and the CLI still exits 2 on an unreadable --manifest path. S12: listConductorDir / readConductorFile not exported.
+# Cleared by T-E488-06 (S5 also needs T-E488-05).
+test/e488-read-location.test.mjs | E488 S5: with artifacts and knowledge local, a manifest present only (untracked) in the primary checkout is accepted by open --manifest and by a wave-done report in a run with target dev; once removed, open --manifest refuses with is not in the primary checkout
+test/e488-read-location.test.mjs | E488 S12: listConductorDir lists .current/history/2026-11 from origin/dev under artifacts repo ([a, b]) and from the primary checkout under artifacts local ([c]), [] for a directory absent on that side; readConductorFile follows the same rule
+
+# S9: content/skill-conductor.md line 10 still has the origin/main wording. Cleared by T-E488-07.
+test/e488-sop-reads.test.mjs | E488 S9: content/skill-conductor.md line 10 reads sop.where-it-reads from **Where it reads**: to its end, the text before it is unchanged, and the file still has 41 lines
+
+# Re-pinned owned tests (T-E488-04): the SOP line 10 pins now hold sop.where-it-reads; red until the SOP changes.
+# Cleared by T-E488-07.
+test/e476-origin-main-reads.test.mjs | S3: the composed conductor prompt and the SOP file say the manifest and .current/.config.json are read only through conductor.mjs, from origin/main, never from the working tree
+# test/fixtures/e466/skill-conductor.expected.md line 10 re-pinned; the test file itself is unedited.
+test/e466-prompt.test.mjs | S2: the composed conductor prompt states the loop (fan-out <record> first, 接手 <manifest> + wave later, notify and stop after the last wave, never another manifest) and the SOP has no tw_update_state
+
+# Interim only (integrator condition: red between the qa and sr hops, never at the sr -> code-reviewer hand-off):
+# the harness USAGE is re-pinned to the ticket usage (T-E488-01) while CONDUCTOR_USAGE is unchanged, so the bad-argv
+# usage check fails. The test file is forbidden and unedited. Cleared by T-E488-05.
+test/e466-window-state.test.mjs | S3: open --manifest <m> --wave 2 opens one window, sends the integrator prompt line then 接手 <manifest>，開始第 2 波次 with the launcher's send method and records the window id; close sends /exit to that window only
+
+# Review round 1 (code-reviewer finding, review_reports/review_T-E488-07.md) — S13, added during build: an
+# option-shaped target (manifest target: line / recorded state target / server-named HEAD) reaches git fetch as an
+# option, so the --upload-pack payload runs and creates the marker file. Cleared by the sr fix in fetchOriginTarget
+# (`--` before the positionals).
+test/e488-conductor-target.test.mjs | E488 S13: a target branch that looks like an option is never passed to git as one — a manifest target: line holding --upload-pack=<cmd> with no recorded run is refused with git fetch origin <branch> failed, runs nothing, opens no window, writes no state and exits 1; the same holds for such a target in a recorded run's state at wave-done and for a server-named HEAD

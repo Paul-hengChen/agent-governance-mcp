@@ -202,6 +202,8 @@ export interface Manifest {
     mailbox?: string;
     /** 1-based line of the `mailbox:` header match that won (first match). */
     mailboxLine?: number;
+    /** Set only when a `target: <branch>` header line is present. */
+    target?: string;
     dispatchable: DispatchableLane[];
     provisional: ProvisionalLane[];
     pins: {
@@ -471,13 +473,15 @@ export declare function globToRegExps(token: string): RegExp[];
 export declare function matchesGlob(filePath: string, token: string): boolean;
 /** Implicit lane bookkeeping — always in bounds for `check`. */
 export declare function isImplicitBookkeeping(filePath: string, lane: string): boolean;
+/** `manifest` = the recorded 目標分支 fact; `target-line` = the `target:` header line. */
+export type CheckBaseSource = "flag" | "target-line" | "manifest" | "default";
 export interface CheckOptions {
     base?: string;
     /**
      * Where `base` came from, which picks the REF_NOT_FOUND wording. Default:
      * `flag` when `base` is given, else `default` (base `main`). (E390)
      */
-    baseSource?: "flag" | "manifest" | "default";
+    baseSource?: CheckBaseSource;
     /** Directory inside the target repo. Library default: cwd; the CLI defaults to the manifest's directory. */
     repo?: string;
 }

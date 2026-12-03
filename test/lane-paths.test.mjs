@@ -353,6 +353,7 @@ test("CALLERS2 (allow-list): grep -rln \"lane-paths\" tools/ gates/ guards/ prom
     "tools/lane-status.ts",
     // tools/lane-launch.ts imports HISTORY_BUCKET_RE/resolveLaneName read-only instead of restating them. (e443b)
     "tools/lane-launch.ts",
+    "tools/conductor.ts",
   ].sort();
   let output;
   try {

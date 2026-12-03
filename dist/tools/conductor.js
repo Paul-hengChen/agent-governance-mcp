@@ -8,19 +8,25 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveWaveDoneAt } from "./config.js";
-import { parseManifest } from "./fanout-manifest.js";
-import { OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, launchCommand, oldSlashLine, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
+import { loadConfig, resolveWaveDoneAt, } from "./config.js";
+import { isManifestClosed, parseManifest } from "./fanout-manifest.js";
+import { OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, hostRefusals, launchCommand, oldSlashLine, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
+import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 // --- §A constants, output lines, state shape -----------------------------------
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
-export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 const DASH = "—";
+/** Fixes for the two launcher reasons whose text names none; the other reasons already end with their own. */
+const LAUNCHER_FIX = new Map([
+    [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
+    [LAUNCH_OUT.refusedIterm, "; fix: install iTerm2 — the launcher opens lane windows only there"],
+]);
 const orDash = (v) => v ?? DASH;
 export const CONDUCTOR_OUT = {
     opened: (n, id) => `opened integrator — wave ${n}, window ${id}`,
@@ -29,6 +35,8 @@ export const CONDUCTOR_OUT = {
     woken: (id) => `woken integrator — window ${id}`,
     unmet: (n, fact) => `wave ${n} not done — ${fact}; integrator kept open`,
     allDone: (manifest) => `all waves done — ${manifest}`,
+    skipped: (n) => `wave ${n} skipped — every lane has a finish record`,
+    closedManifest: (manifest) => `manifest closed — ${manifest}; no later wave opened`,
     gone: (n, what, id) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
     ok: (n, id) => `integrator alive — wave ${n}, window ${id}`,
     waiting: (id, seq, question) => `integrator waiting for an answer — window ${id}, to-lane#${seq}: ${question}`,
@@ -44,8 +52,15 @@ export const CONDUCTOR_OUT = {
     refusedStart: (id, why) => `integrator window ${id}: ${why}`,
     refusedStep: (step) => `wave-done needs step integrator-open or wave-closed, not ${step}`,
     refusedNotRepo: (dir) => `${dir} is not inside a git repository`,
-    refusedNotOnMain: (key) => `${key} is not on origin/main`,
-    refusedFetch: (why) => `git fetch origin main failed: ${why}`,
+    refusedNotOnTarget: (key, branch) => `${key} is not on origin/${branch}`,
+    refusedNotInPrimary: (key) => `${key} is not in the primary checkout`,
+    refusedFetch: (branch, why) => `git fetch origin ${branch} failed: ${why}`,
+    refusedLauncher: (reason) => `the lane launcher would refuse: ${reason}${LAUNCHER_FIX.get(reason) ?? ""}`,
+    targetGiven: (branch) => `target ${branch} (given)`,
+    targetOriginDefault: (branch) => `target ${branch} (origin default branch)`,
+    targetFallback: (why) => `target main (default ${DASH} origin default branch not found: ${why})`,
+    targetManifest: (branch) => `target ${branch} (manifest)`,
+    factTarget: (manifestTarget, runTarget) => `manifest target ${manifestTarget} differs from the run's target ${runTarget}`,
 };
 export function stateLine(state, paths) {
     const s = state;
@@ -83,10 +98,11 @@ export function conductorPaths(gitCommonDir) {
         toIntegrator: path.join(mailboxDir, "to-integrator.md"),
     };
 }
-function isState(v) {
+function isStoredState(v) {
     return isObj(v) && v.version === CONDUCTOR_STATE_VERSION && strOrNull(v.record) && strOrNull(v.manifest) &&
         Number.isInteger(v.wave) && strOrNull(v.windowId) && CONDUCTOR_STEPS.includes(v.step) &&
-        Number.isInteger(v.reportFloor) && typeof v.updatedAt === "string";
+        Number.isInteger(v.reportFloor) && typeof v.updatedAt === "string" &&
+        (v.target === undefined || (typeof v.target === "string" && v.target !== ""));
 }
 /** Absent file → no run recorded; anything unreadable is refused, never overwritten. */
 export function readConductorState(file) {
@@ -100,7 +116,7 @@ export function readConductorState(file) {
     catch {
         return bad;
     }
-    return isState(raw) ? { ok: true, state: raw } : bad;
+    return isStoredState(raw) ? { ok: true, state: { ...raw, target: raw.target ?? DEFAULT_TARGET } } : bad;
 }
 export function writeConductorState(file, state) {
     const tmp = `${file}.${process.pid}.tmp`;
@@ -122,30 +138,101 @@ const readText = (file) => { try {
 catch {
     return "";
 } };
-// --- §B2 origin/main reads --------------------------------------------------------
-// The integrator switches the shared primary checkout between branches, so the manifest and the workspace config
-// are read from origin/main after a fetch, never from the working tree.
-export const MAIN_REF = "origin/main";
+// --- §B2 target-branch and primary-checkout reads ----------------------------------
+// The integrator switches the shared primary checkout between branches, so a tracked file is read from
+// origin/<target> after a fetch, never from the working tree. A file git does not track in this workspace (the
+// manifest under `"knowledge": "local"`, a file under `.current/` under `"artifacts": "local"`) exists only in the
+// primary checkout, where branch switches never change it, so it is read there. Neither side falls back to the other.
+export const DEFAULT_TARGET = "main";
 const CONFIG_KEY = ".current/.config.json";
-/** `git fetch -q origin main` in primary; the refusal reason when it fails. */
-export function fetchOriginMain(primary, git) {
-    const r = git(["fetch", "-q", "origin", "main"], primary);
+/** The run for `target`, with the config read the way the lane launcher reads it. */
+export function conductorRun(primary, target) {
+    return { target, config: loadConfig(primary) };
+}
+/**
+ * The reasons the lane launcher would refuse a run from `primary` before reading any manifest: the tier, then the
+ * host checks for the primary checkout alone. Reads only; it never changes a setting.
+ */
+export function launcherRefusals(primary, host) {
+    // The launcher exports its tier text but not the predicate alone (that sits with the manifest checks), so the
+    // one-line predicate is restated here over the same working-tree config read.
+    const tier = loadConfig(primary).cutApprovalAutoTier?.manifest !== true ? [LAUNCH_OUT.refusedTier] : [];
+    return [...tier, ...hostRefusals({ primary, laneWorktrees: [] }, host)];
+}
+const gitWhy = (stderr, status) => {
+    const line = stderr.split("\n")[0] ?? "";
+    return line.trim() === "" ? `exit ${status}` : line;
+};
+/** `git fetch -q -- origin <branch>` in primary; the refusal reason when it fails. */
+export function fetchOriginTarget(primary, git, branch) {
+    // `--` ends option parsing: a branch from a manifest, the state or the server may start with `-`.
+    const r = git(["fetch", "-q", "--", "origin", branch], primary);
     if (r.status === 0)
         return { ok: true };
-    const line = r.stderr.split("\n")[0] ?? "";
-    return { ok: false, why: line.trim() === "" ? `exit ${r.status}` : line };
+    return { ok: false, why: gitWhy(r.stderr, r.status) };
 }
-const isInsideKey = (key) => key !== "" && !key.startsWith("..") && !path.isAbsolute(key);
-/** Text of a primary-relative key on origin/main; undefined when the key is outside primary or absent there. */
-export function readOnMain(primary, git, key) {
-    if (!isInsideKey(key))
+/** The branch `git ls-remote --symref origin HEAD` names, asked of the server; `main` with the reason otherwise. */
+export function resolveOriginDefault(primary, git) {
+    const r = git(["ls-remote", "--symref", "origin", "HEAD"], primary);
+    if (r.status !== 0)
+        return { branch: DEFAULT_TARGET, line: CONDUCTOR_OUT.targetFallback(gitWhy(r.stderr, r.status)) };
+    const m = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(r.stdout);
+    return m ? { branch: m[1], line: CONDUCTOR_OUT.targetOriginDefault(m[1]) } : { branch: DEFAULT_TARGET, line: CONDUCTOR_OUT.targetFallback("origin names no HEAD") };
+}
+/** Normalised primary-relative key, or undefined when it is empty or leaves the primary. */
+function insideKey(key) {
+    if (key === "" || path.isAbsolute(key) || path.posix.isAbsolute(key))
         return undefined;
-    const r = git(["show", `${MAIN_REF}:${key}`], primary);
+    const k = path.posix.normalize(key).replace(/\/+$/, "");
+    return k === "" || k === "." || k === ".." || k.startsWith("../") ? undefined : k;
+}
+/** Where a key is read: the primary checkout when git does not track it under the run's config, else the target. */
+export function conductorReadSide(key, run) {
+    const underCurrent = key === ".current" || key.startsWith(".current/");
+    const local = underCurrent ? run.config.artifacts === "local" : run.config.knowledge === "local";
+    return local ? "primary" : "target";
+}
+/** Text of a primary-relative file on its side; undefined when absent there, a directory, or outside the primary. */
+export function readConductorFile(primary, key, git, run) {
+    const k = insideKey(key);
+    if (k === undefined)
+        return undefined;
+    if (conductorReadSide(k, run) === "primary") {
+        const abs = path.join(primary, k);
+        try {
+            return fs.statSync(abs).isFile() ? fs.readFileSync(abs, "utf8") : undefined;
+        }
+        catch {
+            return undefined;
+        }
+    }
+    // `cat-file blob` fails on a tree, so a directory reads as absent.
+    const r = git(["cat-file", "blob", `origin/${run.target}:${k}`], primary);
     return r.status === 0 ? r.stdout : undefined;
 }
-/** `resolveWaveDoneAt` over origin/main's config text, in a temporary workspace; no config there → the default. */
-export function resolveWaveDoneAtOnMain(primary, git) {
-    const text = readOnMain(primary, git, CONFIG_KEY);
+/** Sorted entry names (files and directories) of a primary-relative directory on its side; [] when absent. */
+export function listConductorDir(primary, dir, git, run) {
+    const k = insideKey(dir);
+    if (k === undefined)
+        return [];
+    if (conductorReadSide(k, run) === "primary") {
+        try {
+            return fs.readdirSync(path.join(primary, k)).sort();
+        }
+        catch {
+            return [];
+        }
+    }
+    const prefix = `${k}/`;
+    const r = git(["ls-tree", "-z", "--name-only", `origin/${run.target}`, "--", prefix], primary);
+    if (r.status !== 0)
+        return [];
+    return r.stdout.split("\0").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length))
+        .filter((n) => n !== "" && !n.includes("/")).sort();
+}
+/** `resolveWaveDoneAt` over the run's config text, in a temporary workspace; no config there → the default. */
+export function resolveConductorWaveDoneAt(primary, git, run) {
+    const text = readConductorFile(primary, CONFIG_KEY, git, run);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agc-conductor-config-"));
     try {
         if (text !== undefined) {
@@ -202,6 +289,27 @@ export function nextWave(manifestText, wave) {
     const later = parseManifest(manifestText).dispatchable.map((l) => l.wave).filter((w) => w !== undefined && w > wave);
     return later.length === 0 ? undefined : Math.min(...later);
 }
+/** 波次 above `wave` among the manifest's dispatchable lanes, ascending, each with its lanes. */
+export function laterWaves(manifestText, wave) {
+    const byWave = new Map();
+    for (const l of parseManifest(manifestText).dispatchable) {
+        if (l.wave === undefined || l.wave <= wave)
+            continue;
+        byWave.set(l.wave, [...(byWave.get(l.wave) ?? []), l]);
+    }
+    return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
+}
+/** The lane id and the name `agc feature finish` derives from the branch slug, as the lane launcher names records. */
+const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
+/** Entry names across the run's `.current/history/<YYYY-MM>/` buckets, read on the side the run reads them. */
+export function finishRecordNames(primary, git, run) {
+    const names = new Set();
+    for (const bucket of listConductorDir(primary, ".current/history", git, run).filter((b) => HISTORY_BUCKET_RE.test(b))) {
+        for (const n of listConductorDir(primary, `.current/history/${bucket}`, git, run))
+            names.add(n);
+    }
+    return names;
+}
 const formatUtcSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 /** Same block format as `mailbox-watch.mjs --send`, with `from: conductor`, `type: reply`, `hop: —`. */
 export function appendConductorReply(file, input) {
@@ -232,19 +340,25 @@ function save(paths, deps, state) {
     return full;
 }
 const isOpenStep = (step) => step === "opening" || step === "integrator-open";
-export async function conductorOpen(ctx, deps, target) {
-    if ("manifest" in target) {
-        const fetched = fetchOriginMain(ctx.primary, deps.git);
-        if (!fetched.ok) {
-            deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(fetched.why)));
-            return 1;
-        }
-        const key = toPrimaryKey(ctx.primary, target.manifest);
-        if (readOnMain(ctx.primary, deps.git, key) === undefined) {
-            deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedNotOnMain(key)));
-            return 1;
-        }
+/**
+ * The run's target branch for `open`: `open --record` chooses it (printed); `open --manifest` keeps a recorded
+ * run's target silently, else takes the manifest's `target:` line, `main` without it (printed).
+ */
+function openTargetBranch(ctx, deps, target, state) {
+    if ("record" in target) {
+        const chosen = target.branch !== undefined
+            ? { branch: target.branch, line: CONDUCTOR_OUT.targetGiven(target.branch) }
+            : resolveOriginDefault(ctx.primary, deps.git);
+        deps.out(chosen.line);
+        return chosen.branch;
     }
+    if (state !== undefined)
+        return state.target;
+    const branch = parseManifest(readText(target.manifest)).target ?? DEFAULT_TARGET;
+    deps.out(CONDUCTOR_OUT.targetManifest(branch));
+    return branch;
+}
+export async function conductorOpen(ctx, deps, target) {
     const l = load(ctx, deps);
     if (!l.ok)
         return 1;
@@ -253,6 +367,28 @@ export async function conductorOpen(ctx, deps, target) {
         deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedOpen(state.windowId)));
         return 1;
     }
+    // Before the target, fetch, mailbox, window or state write: a run the launcher would refuse opens nothing.
+    const launcherReasons = deps.launcherChecks(ctx.primary);
+    if (launcherReasons.length > 0) {
+        for (const reason of launcherReasons)
+            deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedLauncher(reason)));
+        return 1;
+    }
+    const branch = openTargetBranch(ctx, deps, target, state);
+    const fetched = fetchOriginTarget(ctx.primary, deps.git, branch);
+    if (!fetched.ok) {
+        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(branch, fetched.why)));
+        return 1;
+    }
+    if ("manifest" in target) {
+        const run = conductorRun(ctx.primary, branch);
+        const key = toPrimaryKey(ctx.primary, target.manifest);
+        if (readConductorFile(ctx.primary, key, deps.git, run) === undefined) {
+            const why = conductorReadSide(key, run) === "primary" ? CONDUCTOR_OUT.refusedNotInPrimary(key) : CONDUCTOR_OUT.refusedNotOnTarget(key, branch);
+            deps.err(CONDUCTOR_OUT.refused(why));
+            return 1;
+        }
+    }
     ensureConductorMailbox(paths);
     const reportFloor = parseMailboxMessages(readText(paths.toLane)).length;
     const isRecord = "record" in target;
@@ -260,7 +396,7 @@ export async function conductorOpen(ctx, deps, target) {
     const manifest = isRecord ? null : toPrimaryKey(ctx.primary, target.manifest);
     const wave = isRecord ? 1 : target.wave;
     const id = await deps.driver.open(launchCommand(ctx.primary, "integrator"));
-    const base = { record, manifest, wave, windowId: id, reportFloor };
+    const base = { record, manifest, wave, windowId: id, reportFloor, target: branch };
     save(paths, deps, { ...base, step: "opening" });
     const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
     const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
@@ -316,12 +452,13 @@ export function conductorState(ctx, deps) {
     deps.out(stateLine(l.state, l.paths));
     return 0;
 }
-/** Key of a report's manifest when it names a file inside primary that exists on origin/main. */
-function manifestKeyIn(primary, git, named) {
+/** Key and text of a report's manifest when it names a file inside primary that the run can read. */
+function manifestIn(primary, git, run, named) {
     if (path.isAbsolute(named))
         return undefined;
     const key = toPrimaryKey(primary, path.resolve(primary, named));
-    return readOnMain(primary, git, key) === undefined ? undefined : key;
+    const text = readConductorFile(primary, key, git, run);
+    return text === undefined ? undefined : { key, text };
 }
 export async function conductorWaveDone(ctx, deps) {
     const l = load(ctx, deps);
@@ -333,11 +470,12 @@ export async function conductorWaveDone(ctx, deps) {
         deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStep(state?.step ?? "none")));
         return 1;
     }
-    const fetched = fetchOriginMain(ctx.primary, deps.git);
+    const fetched = fetchOriginTarget(ctx.primary, deps.git, state.target);
     if (!fetched.ok) {
-        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(fetched.why)));
+        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(state.target, fetched.why)));
         return 1;
     }
+    const run = conductorRun(ctx.primary, state.target);
     const n = state.wave;
     let manifest = state.manifest;
     if (state.step !== "wave-closed") {
@@ -354,15 +492,18 @@ export async function conductorWaveDone(ctx, deps) {
         const reportFact = CONDUCTOR_OUT.factReport(n, manifest ?? "<manifest>", "<number>");
         if (parsed === undefined)
             return unmet([reportFact]);
-        const parsedKey = manifestKeyIn(ctx.primary, deps.git, parsed.manifest);
-        if (parsed.wave !== n || parsedKey === undefined || (manifest !== null && parsedKey !== manifest))
+        const named = manifestIn(ctx.primary, deps.git, run, parsed.manifest);
+        if (parsed.wave !== n || named === undefined || (manifest !== null && named.key !== manifest))
             return unmet([reportFact]);
-        manifest = parsedKey;
+        manifest = named.key;
         const manifestAbs = path.join(ctx.primary, manifest);
-        const resolved = resolveWaveDoneAtOnMain(ctx.primary, deps.git);
+        const resolved = resolveConductorWaveDoneAt(ctx.primary, deps.git, run);
         if (resolved.rejected !== undefined)
             deps.err(LAUNCH_OUT.waveDoneInvalid(resolved.rejected));
         const facts = [];
+        const manifestTarget = parseManifest(named.text).target ?? DEFAULT_TARGET;
+        if (manifestTarget !== state.target)
+            facts.push(CONDUCTOR_OUT.factTarget(manifestTarget, state.target));
         const pr = deps.prState(parsed.pr, ctx.primary);
         if (!pr.ok)
             deps.err(pr.why);
@@ -389,9 +530,20 @@ export async function conductorWaveDone(ctx, deps) {
     }
     const manifestAbs = path.join(ctx.primary, manifest);
     await deps.closeFinished(manifestAbs);
-    const k = nextWave(readOnMain(ctx.primary, deps.git, manifest) ?? "", n);
-    if (k !== undefined)
-        return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: k });
+    const text = readConductorFile(ctx.primary, manifest, deps.git, run) ?? "";
+    const later = laterWaves(text, n);
+    if (later.length > 0 && isManifestClosed(text)) {
+        deps.out(CONDUCTOR_OUT.closedManifest(manifest));
+    }
+    else if (later.length > 0) {
+        const recorded = finishRecordNames(ctx.primary, deps.git, run);
+        for (const w of later) {
+            const finished = w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r)));
+            if (!finished)
+                return conductorOpen(ctx, deps, { manifest: manifestAbs, wave: w.wave });
+            deps.out(CONDUCTOR_OUT.skipped(w.wave));
+        }
+    }
     const after = readConductorState(paths.state);
     const cur = after.ok && after.state ? after.state : state;
     const { version: _v, updatedAt: _u, ...rest } = cur;
@@ -426,27 +578,32 @@ export async function conductorCheck(ctx, deps) {
 }
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
+const OPEN_FLAGS = new Set(["--record", "--target", "--manifest", "--wave"]);
 export function parseConductorArgv(argv) {
     const [cmd, ...rest] = argv;
     if (cmd === undefined)
         return undefined;
     if (BARE.has(cmd))
         return rest.length === 0 ? { cmd } : undefined;
-    if (cmd !== "open")
-        return undefined;
-    if (rest.length === 2 && rest[0] === "--record" && rest[1] !== "")
-        return { cmd: "open", target: { record: rest[1] } };
-    if (rest.length !== 4)
+    if (cmd !== "open" || rest.length === 0 || rest.length % 2 !== 0)
         return undefined;
     const flags = new Map();
-    for (let i = 0; i < 4; i += 2) {
-        if ((rest[i] !== "--manifest" && rest[i] !== "--wave") || flags.has(rest[i]))
+    for (let i = 0; i < rest.length; i += 2) {
+        if (!OPEN_FLAGS.has(rest[i]) || flags.has(rest[i]))
             return undefined;
         flags.set(rest[i], rest[i + 1]);
     }
+    const record = flags.get("--record");
+    if (record !== undefined) {
+        const branch = flags.get("--target");
+        // A target starting with `-` would reach `git fetch` as an option.
+        if (flags.size !== (branch === undefined ? 1 : 2) || record === "" || branch === "" || branch?.startsWith("-"))
+            return undefined;
+        return { cmd: "open", target: branch === undefined ? { record } : { record, branch } };
+    }
     const manifest = flags.get("--manifest");
     const wave = flags.get("--wave");
-    if (manifest === undefined || manifest === "" || wave === undefined || !WAVE_RE.test(wave))
+    if (flags.size !== 2 || manifest === undefined || manifest === "" || wave === undefined || !WAVE_RE.test(wave))
         return undefined;
     const n = Number(wave);
     return Number.isSafeInteger(n) ? { cmd: "open", target: { manifest, wave: n } } : undefined;
@@ -461,17 +618,22 @@ export async function runConductorCli(argv, deps, cwd) {
     let command = parsed;
     if (command.cmd === "open") {
         const t = command.target;
-        const given = "record" in t ? t.record : t.manifest;
-        const abs = path.resolve(cwd, given);
-        try {
-            fs.readFileSync(abs);
+        if ("record" in t) {
+            const abs = path.resolve(cwd, t.record);
+            try {
+                fs.readFileSync(abs);
+            }
+            catch (e) {
+                deps.err(`conductor: cannot read ${t.record}: ${firstLine(e.message)}`);
+                deps.err(CONDUCTOR_USAGE);
+                return 2;
+            }
+            command = { cmd: "open", target: { ...t, record: abs } };
         }
-        catch (e) {
-            deps.err(`conductor: cannot read ${given}: ${firstLine(e.message)}`);
-            deps.err(CONDUCTOR_USAGE);
-            return 2;
+        else {
+            // No pre-read: a missing manifest is refused by conductorOpen naming the side it was looked for on.
+            command = { cmd: "open", target: { manifest: path.resolve(cwd, t.manifest), wave: t.wave } };
         }
-        command = { cmd: "open", target: "record" in t ? { record: abs } : { manifest: abs, wave: t.wave } };
     }
     const ctx = resolveConductorContext(cwd, deps.git);
     if ("error" in ctx) {
@@ -489,7 +651,7 @@ export async function runConductorCli(argv, deps, cwd) {
 }
 // --- §F host deps ---------------------------------------------------------------------
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher. */
+/** Real seams: iTerm2 driver (used only by commands that act on a window), gh, fanout.mjs, the real launcher and its checks. */
 export function createConductorHostDeps() {
     const err = (line) => { process.stderr.write(`${line}\n`); };
     return {
@@ -523,6 +685,7 @@ export function createConductorHostDeps() {
             }
             return runLaneLaunch(ctx, launch, { closeFinished: true });
         },
+        launcherChecks: (primary) => launcherRefusals(primary, createHostDeps()),
         out: (line) => { process.stdout.write(`${line}\n`); },
         err,
         now: () => new Date(),

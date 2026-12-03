@@ -37,8 +37,10 @@ const CONFIG_REL = ".current/.config.json";
 const refusedNotOnMain = (key) => `conductor: refused — ${key} is not on origin/main`;
 const refusedFetchPrefix = "conductor: refused — git fetch origin main failed: ";
 const SOP_ANCHOR = "The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` and `fanout.mjs`.";
+// Re-pinned by E488 (docs/tickets/E488.md Copy / Strings sop.where-it-reads): reads follow the run's target branch
+// and files git does not track come from the primary checkout.
 const SOP_READS =
-  "**Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`, which fetches `origin/main` and reads both from there, never from the working tree, since the integrator switches this checkout between branches; `open` refuses a manifest that is not on `origin/main`.";
+  "**Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`. A file git does not track in this workspace — the manifest under `\"knowledge\": \"local\"`, `.current/.config.json` under `\"artifacts\": \"local\"` — is read from the primary checkout; any other is read from `origin/<target>` after a fetch, never from the working tree, since the integrator switches this checkout between branches. `<target>` is the run's target branch: `open --record <record> --target <branch>` when the human names one, else the origin's default branch, else `main`; `open` prints it and refuses when the fetch fails or the manifest is not there.";
 const SOP_LINE_10 =
   "**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in; when `.current/.config.json` sets `laneProtocolAddendum`, the addendum may give the repo's own call form. " +
   SOP_ANCHOR + " " + SOP_READS;
