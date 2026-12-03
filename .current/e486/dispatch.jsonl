@@ -9,3 +9,5 @@
 {"ts":"2026-12-03T03:15:13.623Z","feature":"e486-e486-insertion-lane","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:16:03.349Z","feature":"e486-e486-insertion-lane","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-03T03:35:05.548Z","feature":"e486-e486-insertion-lane","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:35:41.304Z","feature":"e486-e494-launcher-refusal","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-03T03:53:45.359Z","feature":"e486-e494-launcher-refusal","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
