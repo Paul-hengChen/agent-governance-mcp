@@ -235,12 +235,14 @@ export const FANOUT_CODES = {
   // Optional `approval` Lanes column holds a value outside APPROVAL_VALUES.
   approvalValueUnknown: "APPROVAL_VALUE_UNKNOWN",
   // Row errors of a Lanes table with the `波次` column: the wave cell, then
-  // the 相依 cell (format, self edge, unknown lane, edge into a later wave).
+  // the 相依 cell (format, self edge, unknown lane, edge into a later wave,
+  // edge into the same wave).
   waveNotInteger: "WAVE_NOT_INTEGER",
   depsNotLaneList: "DEPS_NOT_LANE_LIST",
   depsSelf: "DEPS_SELF",
   depsLaneUnknown: "DEPS_LANE_UNKNOWN",
   depsLaterWave: "DEPS_LATER_WAVE",
+  depsSameWave: "DEPS_SAME_WAVE",
   // Ticket-file lookup input errors (render --batch, waves; exit 2).
   ticketFileAbsent: "TICKET_FILE_ABSENT",
   ticketFileDuplicate: "TICKET_FILE_DUPLICATE",
@@ -777,7 +779,10 @@ function parseLanes(sections: Section[], m: Manifest): Set<string> {
       if (shape.wave !== undefined) {
         const problems = waveRowErrors(id, r.cells[shape.wave], deps, waveLanes);
         for (const [code, message] of problems) rowErr(code, message);
-        if (problems.length > 0) ok = false;
+        // A same-wave edge still fails validate, but the row stays dispatchable
+        // with its wave and deps so the lane launcher can name each pair.
+        const sameWaveOnly = problems.every(([code]) => code === FANOUT_CODES.depsSameWave);
+        if (!sameWaveOnly) ok = false;
         else waveFields = { wave: Number(r.cells[shape.wave]), depLanes: depsList(deps) };
       }
       if (!ok) continue;
@@ -876,8 +881,8 @@ function depsList(cell: string): string[] {
 /**
  * Row errors of the `波次` and `相依` cells of lane `id`, as [code, message]
  * pairs in report order: the wave cell, then the 相依 format, self edge,
- * unknown lanes and edges into a later wave. The later-wave check is skipped
- * when either wave is itself in error.
+ * unknown lanes, edges into a later wave, then edges into the same wave. The
+ * later-wave and same-wave checks are skipped when either wave is itself in error.
  */
 function waveRowErrors(id: string, waveCell: string, deps: string, waveLanes: Map<string, number | undefined>): [string, string][] {
   const out: [string, string][] = [];
@@ -898,6 +903,11 @@ function waveRowErrors(id: string, waveCell: string, deps: string, waveLanes: Ma
     const theirs = waveLanes.get(e);
     if (own !== undefined && theirs !== undefined && theirs > own) {
       out.push([FANOUT_CODES.depsLaterWave, `相依 cell names "${e}", which is in a later wave (${theirs} > ${own})`]);
+    }
+  }
+  for (const e of others) {
+    if (own !== undefined && waveLanes.get(e) === own) {
+      out.push([FANOUT_CODES.depsSameWave, `相依 cell names "${e}", which is in the same wave (${own})`]);
     }
   }
   return out;
