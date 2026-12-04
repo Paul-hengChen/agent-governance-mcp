@@ -2,7 +2,7 @@
 base: 81468290    integration branch: integ/conductor-precheck
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波已合併（2026-12-03，e487、e489，經 wave PR 進 `main`）；第 2 波 e490 已合進 `integ/conductor-precheck`、以第一個 PR 進 `main`，e486 等 E492 的人工驗證（S6）後以第二個 PR 合併。**
+**狀態：已結案 2026-12-04。第 1 波（e487、e489）經 PR #252、第 2 波 e490 經 PR #256、e486 經本波第二個 PR 進 `main`；未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-11-30-conductor-launcher-precheck.md」，2026-12-02）。票面以討論紀錄的裁定 R1–R31 與票檔 `docs/tickets/E485.md`、`E486.md`–`E498.md` 為準，不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #249 merge `67655cc4`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -97,28 +97,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-03 | 整合者 | E492 切票預審（`feat/e486-integrator-sop` `7bccaf69`）適用 R37 的解讀：`test/e496-checks-wait.test.mjs` S1 找 Stage 6 step 3 那一行的定位字串（篩選用，不是斷言），與 `test/e491-target-branch.test.mjs` S2 的 `startsWith` 預期前綴，都算 R37 所說凍結的改動前字面值——只准在 `3. ` 後面多出 `sop.host-first`、加一行歷史註解；斷言呼叫、訊息與其他字面值不動。code-reviewer 逐一核對每個重釘差異只是 E492 的 Copy | 本檔；e486 to-integrator#43、to-lane 回覆 |
 | 2026-12-03 | 整合者 | e490 lane 層核對 `f7d9d617`：CI run 47080271375 綠（Node 20、22），`fanout check` 0 越界，審查 APPROVED（第 2 輪），無新發現，工作目錄乾淨；lane report（to-integrator#6）close。e486 lane 層核對 `f6b51ee8`：CI run 47121732334 綠（Node 20、22），7 張票審查皆 APPROVED，無新發現，工作目錄乾淨；`fanout check` 5 越界 `docs/tickets/E491.md`、`E492.md`、`E495.md`、`E496.md`、`E497.md`——除 lane 可改的 status／Verification 行外，只有 spec-workshop 照 R34–R37 在 lane branch 改的 allowed paths、Context 段與 E495 S1 Then，以及記人類裁定的 `## Decisions made during the work`，照 R33 前例記為機械性且必要、不退回。E492 停在 `stopped — awaiting manual verification`（S6），e486 lane report（to-integrator#47）待 S6 後 close | 本檔 |
 | 2026-12-03 | 人類 | E492 S6 選 B：e490 先單獨合進 `integ/conductor-precheck`、以一個 PR 進 `main`；e486 保留 worktree、不合併，等 S6（在採用者的 Azure DevOps repo 實跑一次 Stage 6）通過後再以第二個 PR 合併；兩個 PR 都合併後第 2 波才回報 wave-done。整合者建議 B 再 A，未選 C（部分驗證） | 本視窗 |
+| 2026-12-04 | 人類 | E492 S6（device-or-person）通過：在採用者的 Azure DevOps repo，以 e486 lane 的樹提供的 integrator session 跑一張票的波次合進拋棄式目標分支；`agc pr-host` 印 `azure-devops`、無 `prAutoMerge` key；以 `az repos pr create` 開 PR、未設 auto-complete；啟用前先問自動合併與沿用兩題，人類答不自動合併、沿用，那邊 manifest 的 Decisions 記 `人類` 列，整合者印 `agc init --pr-auto-merge=false`、未改 config；人類在網頁完成 PR，`az repos pr show` 讀到 `completed`，整合者回報 wave-done。由 e486 lane 把 E492 改 done、在票檔記人類驗收 | 本視窗；e486 to-integrator#48 |
+| 2026-12-04 | 人類 | S6 實跑時採用者那邊的整合者回報的 agc 工具問題：(a) PR 合併後 `fanout handoff --check` exit 1（worktree、lane-status 報 DIFF）、(b) 只存在 origin 的目標分支讓 `fanout check`／`handoff` 報 `REF_NOT_FOUND`，改傳 `origin/<branch>` 印成 `origin/origin/<branch>`、(c) 帶連字號的票號把 lane 名解析成 `_legacy`——第二個 PR 收尾時由整合者在本 repo 重現，確認是真缺陷才開票；(d) `lane-status --rollup` 看不到已清掉的 lane、(e) 採用者 worktree 裡 Gradle 跑不起來（環境問題）不開票 | 本視窗；e486 to-integrator#48 |
+| 2026-12-04 | 整合者 | (a)–(c) 在本 repo 的拋棄式測試 repo 重現：(b) 重現（只存在 origin 的目標分支讓 `check`／`handoff` 報 `REF_NOT_FOUND`，`handoff --target origin/<branch>` 印 `origin/origin/<branch>`）；(a) 只在為繞過 (b) 而用 `origin/<branch>` 寫交接時出現，併入 (b)；(c) 重現（帶連字號的票號解析成 `_legacy`）。照人類裁定開 E503（含 a、b）、E504（c），排在本 milestone 之後 | 本檔；`docs/backlog.md` |
+| 2026-12-04 | 整合者 | 第 2 波第二個 PR：e486 lane 層核對 `134f76f0`（E492 改 done）CI run 47357773501 綠，lane report close；`integ/conductor-precheck` 自 `main` `4dabed0a` 開，`--no-ff` e486（merge `7753e71`），無衝突、merge-invariants PASS，`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；e486 finish（`.current/history/2026-12/e486/`），done-mark 七張票 | 本檔 |
 
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 23419c3
+- 目標分支：main @ 4dabed0
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/conductor-precheck @ e2c0e45）；../agent-governance-mcp-lanes/e486（feat/e486-integrator-sop）
-- lane-status：primary（main ← integ/conductor-precheck @ e2c0e45）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e486（feat/e486-integrator-sop）e486-e492-stage6-any-host／PASS／code-reviewer，hop 4，commits 68，clean
+- worktree：primary（main ← integ/conductor-precheck @ 9dc1659）
+- lane-status：primary（main ← integ/conductor-precheck @ 9dc1659）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 2 波尚未結案，分兩個 PR 進 `main`（人類 2026-12-03 選 B，見 Decisions）。第一個 PR 只有 e490：E490 合進 `integ/conductor-precheck`（merge `8e22dd8`，無衝突，merge-invariants PASS，build 無 `dist/` 差異）並 finish，lane 紀錄在 `.current/history/2026-12/e490/`；S10 由人類以步驟 A 驗收。
-- e486（E486、E494、E495、E491、E496、E497、E492）：前六張 done；E492 code-reviewer PASS 後停在 `stopped — awaiting manual verification`（S6：在採用者的 Azure DevOps repo 實跑一次 Stage 6，`agc pr-host` 印 `azure-devops`、無 `prAutoMerge` key、人類答不自動合併並保留）。branch `feat/e486-integrator-sop` @ `f6b51ee8` 已 push，CI run 47121732334 綠，lane 層核對已過（5 個票檔越界記為機械性且必要）；lane report（e486 to-integrator#47）**尚未 close**——S6 通過且人類確認後：核對證據、回 close、請 lane 把 E492 改 done 並記人類驗收；之後自更新後的 `main` 重開 `integ/conductor-precheck`、合 e486、記帳、finish、第二個 PR；兩個 PR 都合併後才向調節器回報 wave-done（`wave-done 2`）。
-- 不要重新派工、不必重跑 lane launcher（沒有執行中的 lane；e490 視窗已關，e486 視窗留著等 S6）。
-- 新發現：兩條 lane 都沒有；整合者開了 E502（`agc init --help` 會真的執行 init），排在本 milestone 之後。
+- 第 1 波：e487（E487、E488、E485、E493）、e489（E489、E498），經 PR #252 進 `main`；lane 紀錄 `.current/history/2026-12/e487/`、`e489/`。
+- 第 2 波分兩個 PR（人類選 B）：e490（E490）經 PR #256 進 `main`（merge `4dabed0a`）；e486（E486、E494、E495、E491、E496、E497、E492）由本 PR 進 `main`。lane 紀錄 `.current/history/2026-12/e490/`、`e486/`。E490 S10 與 E492 S6 的人工驗證由人類在本視窗確認（Decisions）。
+- 兩條 lane 都沒有新發現、沒有未配號的發現。整合者開了 E502（`agc init --help` 會真的執行 init）、E503（只存在 origin 的目標分支）、E504（帶連字號的票號），都排在本 milestone 之後。
+- roll-up：第 2 波 e490 一張票 hop 7、code-reviewer 退回 1 次；e486 七張票，code-reviewer 皆第 1 輪通過、0 次退回，有紀錄的 hop（E491、E496、E497、E492）各 4，沒有一張接近上限 14。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 2`。
 ### 待人類決定
-- E492 S6 怎麼跑：採用者 repo 要載入 e486 lane 的 integrator SOP（E492 未發版）走到 Stage 6；跑完、人類確認後整合者才合 e486。
-- 要不要發 v5.x：第 1 波 E487、E488、E485、E493、E489、E498 與第 2 波 E490 已合併未發版（e486 合併後一併決定）。
+- 要不要發 v5.x：第 1、2 波的 E485、E486–E498 已合併未發版。
 - lane launcher 不拒絕以 `-` 開頭的 `target:` 名（`check`、`handoff` 會拒絕；整合者判定不可利用、維持原樣）：要不要補拒絕或改用 `--end-of-options`。
-- 裁判列出、未開票的 optional 項，要不要開票：E493 沒有測試釘住「launcher 檢查先於 target 行與 fetch」，`tools/conductor.ts` 真實 host 接線未測；E485 留下未用的 `nextWave()`；`agc check` 註解 advisory（新測試檔頭註解過長，含 `test/e490-wave-done-host.test.mjs` 頭註解 26 行，及 e486 各票測試檔的註解比例）；E490 `open --manifest` 讀 manifest 兩次；e428 重釘歷史註解每次多一行；E491 S4 只以名稱核對第 231 行四段 target 中的兩段。
+- 裁判列出、未開票的 optional 項，要不要開票：E493 沒有測試釘住「launcher 檢查先於 target 行與 fetch」，`tools/conductor.ts` 真實 host 接線未測；E485 留下未用的 `nextWave()`；`agc check` 註解 advisory（新測試檔頭註解過長、e486 各票測試檔的註解比例）；E490 `open --manifest` 讀 manifest 兩次；e428 重釘歷史註解每次多一行；E491 S4 只以名稱核對第 231 行四段 target 中的兩段。
 - 高負載下逾時或偶發紅、不在負載敏感清單上的測試（`test/e394-release-script.test.mjs`、`test/e108-eject.test.mjs` AC15、`test/e177b-test-lock.test.mjs` AC11、`test/e487-manifest-target.test.mjs` S5、`test/e132-lane-registry.test.mjs` gap-4）：要不要處理。
-- 第 2 波觀察到、要不要開票（整合者建議記入波次報告，由人類決定）：(1) lane-launch 執行中，lane 視窗在途中關掉只記 window gone 就結束，不會恢復，要重跑才恢復；(2) 多票 lane 的 session context 會一路累積，沒有內建的票界換 session；(3) 波次中途換整合者 session 不在調節器 SOP 裡（本次以 `close` + `open --manifest --wave` 完成）；(4) 子代理過早或捏造回報測試結果，本波三次（含 E492 sr 的一次，code-reviewer 自跑全套取代）；(5) 停下的 feature 的 lease 擋住同 lane 下一張票（約 30 分鐘）；(6) 多票 lane 的 lane-status `cut_prereview` 顯示前一張票的 cut；(7) 停下的票的 task 列擋住下一個 PASS（e486 以 void 處理）；(8) lane 在 hop 交界停住、要人類叫醒，E492 兩次（qa 中途、qa→sr 交棒後）；(9) 一個 lane 有票停在人工驗證時，波次要拆成兩個 PR，調節器的 wave-done 只看單一 PR。
+- 第 2 波觀察到、要不要開票（整合者建議記入波次報告）：(1) lane-launch 執行中，lane 視窗途中關掉只記 window gone，不會恢復；(2) 多票 lane 的 session context 一路累積，沒有內建的票界換 session；(3) 波次中途換整合者 session 不在調節器 SOP 裡；(4) 子代理過早或捏造回報測試結果，本波三次；(5) 停下的 feature 的 lease 擋住同 lane 下一張票；(6) 多票 lane 的 lane-status `cut_prereview` 顯示前一張票的 cut；(7) 停下的票的 task 列擋住下一個 PASS；(8) lane 在 hop 交界停住、要人類叫醒（E492 兩次）；(9) 有票停在人工驗證時波次要拆成兩個 PR，調節器 wave-done 只看單一 PR；(10) `lane-status --rollup` 看不到已清掉的 lane（人類裁定不開票）。
 ### 進行中的背景工作
-- 信箱：e486 to-integrator 47／to-lane 15
-- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e486/to-integrator.md --baseline 47
-- 監看：e486/to-integrator.md
+無
