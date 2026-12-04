@@ -129,12 +129,13 @@ test("A1-1: a Lanes table with 波次 (shapes 3 and 4) validates, checks clean, 
   });
 
   await t.test("parseManifest gives each lane its wave and depLanes (`, `  `、`  `，` separators, 無 = none)", () => {
+    // Re-pinned by E495 (specs/e486-e495-same-wave-deps.md): ld moved to wave 3 and le to wave 4 so every 相依 entry names an earlier wave; was ld wave 2, le wave 3.
     const expected = {
       la: { wave: 1, depLanes: [] },
       lb: { wave: 1, depLanes: [] },
       lc: { wave: 2, depLanes: ["la", "lb"] },
-      ld: { wave: 2, depLanes: ["la", "lc"] },
-      le: { wave: 3, depLanes: ["lb", "ld"] },
+      ld: { wave: 3, depLanes: ["la", "lc"] },
+      le: { wave: 4, depLanes: ["lb", "ld"] },
     };
     for (const [label, text] of [["shape 3", WAVES], ["shape 4", shape4]]) {
       const m = parseManifest(text);

@@ -43,7 +43,8 @@ const RUN = "With a ready diff, run the tests and take the failure list as the a
 // in.s1.back
 const BACK =
   "A marked test missing from the allowed paths goes back to the ticket's author before Stage 2, as in step 4: you never edit the ticket yourself.";
-const STEP1_LINE = [ANCHOR, FIND, RUN, BACK].join(" ");
+// E497 re-pin: sop.int (raw-text test-impact sentence) joins step 1 between in.s1.find and in.s1.run; was [ANCHOR, FIND, RUN, BACK].
+const STEP1_LINE = [ANCHOR, FIND, "Also find the tests that read the file's raw text and match part of it (a regex, a substring or one line); each whose matched part the ticket changes must be in the allowed paths too.", RUN, BACK].join(" ");
 
 // Stage 1 step 4, byte-identical to the base (the rule in.s1.back points at).
 const STEP4_LINE =

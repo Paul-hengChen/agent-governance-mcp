@@ -10,8 +10,8 @@ reaches la through 相依. Every 擁有 token is inside its ticket's allowed pat
 | lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 |
 |---|---|---|---|---|---|---|---|---|
 | la | TA | feat/la-fixture | ../lanes/la | `src/a.ts`、`src/a/**`、`src/a/x.ts`、`.current/la/**`、`qa_reports/`、`tasks.md` | `src/b.ts` | 做：a　不做：b | 無 | 1 |
-| lb | TB | feat/lb-fixture | ../lanes/lb | `src/b.ts`、`review_reports/` | `src/a.ts` | 做：b　不做：a | la | 1 |
-| lc | TC | feat/lc-fixture | ../lanes/lc | `src/c.ts`、`test/c-*.test.mjs`、`specs/lc-*.md` | `src/a.ts` | 做：c　不做：a | la | 2 |
+| lb | TB | feat/lb-fixture | ../lanes/lb | `src/b.ts`、`review_reports/` | `src/a.ts` | 做：b　不做：a | la | 2 |
+| lc | TC | feat/lc-fixture | ../lanes/lc | `src/c.ts`、`test/c-*.test.mjs`、`specs/lc-*.md` | `src/a.ts` | 做：c　不做：a | la | 3 |
 
 ## Dispatch pins
 - la、lb、lc：無 pin。

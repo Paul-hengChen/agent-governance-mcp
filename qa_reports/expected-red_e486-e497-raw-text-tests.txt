@@ -1,0 +1,25 @@
+# e486-e497-raw-text-tests — intentional reds left by qa-engineer (T-E497-01).
+# Every entry is red because the E497 content edits are not applied yet: sop.sw is not in spec-workshop step 2,
+# sop.int is not in integrator Stage 1 step 1, sop.tr is not at the end of ticket-reviewer check 3.
+# sr-engineer turns them green in T-E497-02 without editing the tests.
+
+# S1-S3 (new tests): the served step lines do not yet carry their Copy sentence.
+test/e497-raw-text-tests.test.mjs | S1 — spec-workshop step 2 holds sop.sw once, right before the survey sentence, and still ends with its three prior sentences
+test/e497-raw-text-tests.test.mjs | S2 — integrator Stage 1 step 1 holds sop.int once, right after the grep sentence, and the SOP keeps 269 lines
+test/e497-raw-text-tests.test.mjs | S3 — ticket-reviewer check 3 ends with sop.tr
+
+# S4 re-pin 2: BASE[SW_FILE].sha now pins the post-E497 spec-workshop file with C-SW2/C-SW1 reverted; the pre-E497 file hashes to the old value.
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it
+# S4 re-pin 3: BASE[IN_FILE].sha now pins the post-E497 integrator file with C-IN1 removed; the pre-E497 file hashes to the old value.
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+# S4 re-pins 2 and 3: AC12 calls baseOf on both files.
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S4 re-pin 4: FROZEN_SW_SOP step 2 now carries sop.sw; the SOP file does not yet.
+test/e462-stale-comments-wording.test.mjs | AC6 no other line of the SOP changes and no backtick-quoted error code is gained or lost
+
+# S4 re-pins 5 and 6: SOP_COPY and S4.checks[2] check 3 now end with sop.tr; the SOP file and served text do not yet.
+test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks six things, writes nothing, never approves, and asks for a fresh session
+
+# S4 re-pin 7: STEP1_LINE now carries sop.int between in.s1.find and in.s1.run; the raw and served step 1 lines do not yet.
+test/e482-integrator-test-impact.test.mjs | S1 — Stage 1 finds the tests that compare a changed output whole: step 1 finds the tests that read each changed file or call the function that serves it, marks whole-output comparers, checks each is in the allowed paths, says a string grep alone does not complete the check, takes a real test run's failure list with a ready diff, and sends a missing path back to the ticket's author before Stage 2

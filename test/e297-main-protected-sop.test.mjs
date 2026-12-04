@@ -100,7 +100,8 @@ test("AC5 [E394 re-pin AC-S8/AC-P4]: close-out lands bookkeeping by pull request
 test("AC7: Constitution section 6 — grant names gh pr create/merge, namespaces, pinned sentence and FORBIDDEN list unchanged", () => {
   assert.ok(CONST15.includes("gh pr create"));
   assert.ok(CONST15.includes("gh pr merge --auto --merge"));
-  assert.ok(CONST15.includes("`git -c pull.rebase=false pull --ff-only` on `main` is on the base list as read-plus-ff"));
+  // Re-pinned by E491 (specs/e486-e491-target-branch.md const.pull): the base list also pulls the fan-out's target branch; was "on `main` is on the base list".
+  assert.ok(CONST15.includes("`git -c pull.rebase=false pull --ff-only` on `main` or the fan-out's target branch is on the base list as read-plus-ff"));
   assert.ok(CONST15.includes("`release-engineer` limited to `release/*`"), "release-engineer namespace");
   assert.ok(CONST15.includes("the coordinator limited to `docs/*`"), "coordinator namespace");
   // Pinned first sentence — byte-identical, so the base list cannot widen by accident.
@@ -132,5 +133,6 @@ test("AC9: fable is a valid tier and the integrator SOP recommends it", async ()
 });
 
 test("AC10: Stage 6 tells the integrator it cannot reach main, inside ## Stage 6", () => {
-  assert.ok(section(INTEGRATOR, "## Stage 6").includes("cannot reach `main`"));
+  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): Stage 6 step 4 names `<target>`; was "cannot reach `main`".
+  assert.ok(section(INTEGRATOR, "## Stage 6").includes("cannot reach `<target>`"));
 });
