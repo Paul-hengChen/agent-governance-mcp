@@ -23,11 +23,14 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
 // Copy / Strings integrator.relaunch, frozen verbatim from the cut into a fixture (one line).
+// Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the fixture's re-run waits for local `<target>` to be pulled; was "local `main` is pulled".
+// Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.watch-host): the pr-open watch names the other host's state command (" — on another host, the state command in Stage 6 step 3's host list" after the `gh pr view <number> --json state` parenthesis); was the same text without it. Also in the S8 watch literal below.
 const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.md").replace(/\n$/, "");
 // The sentence it replaces (as served before this ticket) and the text around it on the Lane launcher line.
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
 const BEFORE = "or is paused. ";
-const AFTER = " A wave it refuses stays hand-started: render and hand out the prompts as above.";
+// Re-pinned by E494 (specs/e486-e494-launcher-refusal.md sop.refusal): was " A wave it refuses stays hand-started: render and hand out the prompts as above.".
+const AFTER = " Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.";
 // FROZEN: content/skill-integrator.md line count at this lane's base (unowned tests pin it and rows within it).
 const SOP_LINES = 269;
 
@@ -65,7 +68,7 @@ test("S8: the integrator SOP reports wave-done to the conductor's mailbox at the
 
   // Then 2: under pr-open, watch the earlier wave's pull request, re-run the launcher when it merges, and the
   // integrator's own wave is not done until the waiting lanes finish.
-  assert.ok(RELAUNCH.includes("Under `pr-open`, when your launcher run lists lanes waiting on the earlier wave's pull request, watch that pull request (`gh pr view <number> --json state`); when it merges, run Stage 6 steps 5–6 for it and re-run the launcher"), "pr-open: watch the earlier PR, re-run the launcher on merge");
+  assert.ok(RELAUNCH.includes("Under `pr-open`, when your launcher run lists lanes waiting on the earlier wave's pull request, watch that pull request (`gh pr view <number> --json state`) — on another host, the state command in Stage 6 step 3's host list; when it merges, run Stage 6 steps 5–6 for it and re-run the launcher"), "pr-open: watch the earlier PR, re-run the launcher on merge");
   assert.ok(RELAUNCH.includes("your own wave is not done until those waiting lanes finish"), "pr-open: own wave not done until the waiting lanes finish");
 
   // Then 3: "after a usage limit resets" is no longer a launcher moment anywhere in the SOP.

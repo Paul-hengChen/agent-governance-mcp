@@ -49,7 +49,8 @@ export const OUT = {
   replyUnmet: (n, facts) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
 };
 // E488 (docs/tickets/E488.md Copy / Strings usage): `open --record` takes an optional `--target <branch>`.
-export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done | check";
+// E490 (docs/tickets/E490.md Copy / Strings usage): `wave-done` takes an optional `--pr-confirmed`.
+export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 
 /** The module under test, imported lazily so a missing build fails each test on its own. */
 export const loadConductor = () => import(path.join(ROOT, "dist", "tools", "conductor.js"));
@@ -269,7 +270,11 @@ export class FakeClock {
 
 /**
  * A full stand-in ConductorDeps. `answers` scripts the seams: `pr` = the `gh pr view` state string (or
- * `{ ok: false, why }`), `handoff` = the `handoff --check` exit code, `closeFinished` = its exit code.
+ * `{ ok: false, why }`), `handoff` = the `handoff --check` exit code, `closeFinished` = its exit code,
+ * `prHost` = the pull-request host resolution (E490 `deps.prHost`; default `{ host: "github", source: "config" }`,
+ * so a harness origin, a local bare repository the host table reads as `unknown`, never changes a test that does
+ * not exercise the host). The `prHost` stand-in records its calls in `calls.prHost` only: no timeline entry, no
+ * output line, so suites that compare timelines or count seams are unchanged.
  * `driver` reuses a driver across calls (one conductor session, or a fresh one reading the same windows).
  */
 export function makeDeps({ driver, answers = {} } = {}) {
@@ -278,14 +283,14 @@ export function makeDeps({ driver, answers = {} } = {}) {
   if (driver) drv.timeline = timeline;
   const out = [];
   const err = [];
-  const calls = { prState: [], handoffCheck: [], closeFinished: [] };
-  const a = { pr: "MERGED", handoff: 0, closeFinished: 0, ...answers };
+  const calls = { prState: [], handoffCheck: [], closeFinished: [], prHost: [] };
+  const a = { pr: "MERGED", handoff: 0, closeFinished: 0, prHost: { host: "github", source: "config" }, ...answers };
   const deps = {
     driver: drv,
     clock: new FakeClock(),
     git: (args, cwd) => git(args, cwd),
-    prState: (pr, cwd) => {
-      calls.prState.push({ pr, cwd });
+    prState: (pr, cwd, host) => {
+      calls.prState.push({ pr, cwd, host });
       timeline.push({ kind: "prState", pr });
       return typeof a.pr === "string" ? { ok: true, state: a.pr } : a.pr;
     },
@@ -311,6 +316,10 @@ export function makeDeps({ driver, answers = {} } = {}) {
     // E493 (docs/tickets/E493.md Copy / Strings): the lane launcher's config and host checks that `open` runs
     // before any window; the stand-in passes (no reason), so tests that do not exercise the checks are unchanged.
     launcherChecks: () => [],
+    prHost: (primary, run) => {
+      calls.prHost.push({ primary, run });
+      return { ...a.prHost };
+    },
   };
   return { deps, driver: drv, out, err, calls, timeline, answers: a };
 }

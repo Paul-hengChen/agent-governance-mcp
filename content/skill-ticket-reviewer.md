@@ -17,7 +17,7 @@ Ask of every ticket why it is cut this way: its split, its paths and its verific
 
 1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.
 2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.
-3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths.
+3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.
 4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.
 5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.
 6. No internal URL or codename.

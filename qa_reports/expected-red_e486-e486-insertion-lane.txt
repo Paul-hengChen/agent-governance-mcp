@@ -1,0 +1,17 @@
+# e486-e486-insertion-lane — intentional reds left by qa-engineer (T-E486-01).
+# Every entry is red because content/skill-integrator.md does not carry the two Copy edits yet
+# (sop.insertion-lane, sop.close-manifest); sr-engineer turns them green in T-E486-02 without editing the tests.
+
+# S1: the Mid-wave base fix first line does not hold sop.insertion-lane yet.
+test/e486-insertion-lane.test.mjs | S1: the integrator prompt serves sop.insertion-lane on the first line of Mid-wave base fix, right after the human-decision sentence, and the SOP keeps 269 lines
+
+# S3: the Stage 6 step 1 close sub-bullet still opens with the unconditional close head.
+test/e486-insertion-lane.test.mjs | S3: Stage 6 step 1 Close the manifest starts with sop.close-manifest after its three-space indent, and the rest of the line after its status line reads is unchanged
+
+# S4 re-pin: BASE[IN_FILE].sha is now the post-E486 base (4b9d28b8…); the unchanged file still hashes to the old base (5b43f2d9…).
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S4 re-pin: STAGE6_CLOSE is now the post-E486 line; the unchanged file still carries the old close line.
+test/e329-integrator-sop-followups.test.mjs | AC-E329-1: Stage 6 carries the close literal; status-line wording, headings, exit-0 rule
+test/e329-integrator-sop-followups.test.mjs | AC-E334-3: Stage 6 findings sub-bullet; e246-pinned fragments and §5 sentence intact
