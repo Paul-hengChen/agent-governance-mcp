@@ -101,7 +101,8 @@ test("AC6: integrator 5a lane layer pushes then reads CI; test-lock stays for th
 
 test("AC7: integration layer and Stage 6 use push + --ci-check; `cannot reach `main`` kept", () => {
   assert.ok(count(INTEGRATOR, "the repo's CI check on") >= 3);
-  assert.equal(count(INTEGRATOR, "cannot reach `main`"), 1);
+  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): Stage 6 step 4 names `<target>`; was "cannot reach `main`".
+  assert.equal(count(INTEGRATOR, "cannot reach `<target>`"), 1);
 });
 
 test("AC8: verifier brief returns CI run id + verdict, never suite output; porcelain after a local build; five constraints kept", () => {

@@ -240,9 +240,10 @@ test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN ent
   }
 
   // integrator-only grant: exact clause, all six ops + exclusions, scope statement, SOP pointer
+  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md const.grant): the clause also names `az repos pr create`, `az repos pr update --id <n> --auto-complete true` and `az repos pr show`; was "… (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says.".
   assert.ok(
     CONST15.includes(
-      "**Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says.",
+      "**Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), `az repos pr create` (never `--squash`), `az repos pr update --id <n> --auto-complete true` and `az repos pr show`, when `skill-integrator` says.",
     ),
     "const-15 must carry the exact integrator-only grant clause",
   );
@@ -357,7 +358,8 @@ test("AC13: SOP verification stage — E192 generic read-only verifier (D10), st
   assert.ok(SOP.includes("you MAY dispatch a fresh-context **generic read-only** subagent (no dedicated template)"));
   // structured result items
   for (const item of [
-    "branch sha + the `main..<branch>` commit list",
+    // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the commit list is `<target>..<branch>`; was `main..<branch>`.
+    "branch sha + the `<target>..<branch>` commit list",
     "`diff --stat` against the manifest's owned list, out-of-bounds files named (`fanout check`)",
     "each cited evidence file's verdict line + task id",
     "the worktree's `status --porcelain` taken **after** a local run of the repo's build command (the addendum names it) — non-empty is itself a finding (tracked build output not rebuilt at commit)",

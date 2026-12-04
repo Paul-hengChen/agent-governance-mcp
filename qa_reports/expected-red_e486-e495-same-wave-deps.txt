@@ -1,0 +1,23 @@
+# e486-e495-same-wave-deps — intentional reds left by qa-engineer (T-E495-01).
+# Every entry is red because neither the DEPS_SAME_WAVE row check (tools/fanout-manifest.ts, dist/tools/fanout-manifest.*)
+# nor the sop.deps edit (content/skill-integrator.md Stage 1 step 6) is built yet; sr-engineer turns them green in
+# T-E495-02 without editing the tests. The S6 fixture moves alone leave the suite green (A1-1 updated with them).
+
+# S1: validate still exits 0 on a same-wave 相依 entry (no DEPS_SAME_WAVE check yet).
+test/e495-same-wave-deps.test.mjs | S1: validate exits 2 and reports DEPS_SAME_WAVE with the message for lane b when b lists a lane of its own wave
+
+# S4: validation passes, so the launcher prints only its own same-wave pair lines, no DEPS_SAME_WAVE validation line.
+test/e495-same-wave-deps.test.mjs | S4: the launcher refuses the same-wave manifest, names the DEPS_SAME_WAVE validation error before each same-wave pair, and starts nothing
+
+# S5: Stage 1 step 6 still reads "each in the same or an earlier wave", not sop.deps.
+test/e495-same-wave-deps.test.mjs | S5: Stage 1 step 6 of the integrator SOP holds sop.deps in place of the same-or-earlier phrase, and the file keeps 269 lines
+
+# S6 re-pin: BASE[IN_FILE].sha is now the post-E495 base (652d0bb1…); the unchanged file still hashes to the old base (65beb859…).
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S6 re-pin: SOP_STAGE1_WAVES now carries sop.deps; the unchanged step 6 still has the same-or-earlier phrase.
+test/e443a-integrator-sop.test.mjs | A1-8: integrator SOP carries SOP_STAGE1_WAVES on Stage 1 step 6 and SOP_STAGE2_WAVES in place of the old Stage 2 exception
+
+# S6 flip (S4): A2-22 now expects a DEPS_SAME_WAVE validation refusal line; validate does not raise it yet.
+test/e443b-scheduling.test.mjs | A2-22: a 相依 cell naming a lane of the same 波次 refuses the run, naming both lanes and the wave

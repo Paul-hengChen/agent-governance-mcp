@@ -93,7 +93,8 @@ test("AC-E226-5: no verify-release; six CI-verdict sites say the repo's CI check
   const step6 = line("6. All merged:");
   const stage6 = SOP.slice(SOP.indexOf("## Stage 6"));
   const s6step2 = stage6.split("\n").find((l) => l.startsWith("2. `git push -u origin integ/<feature>`"));
-  const step4 = between("\n4. Wait for the merge", "\n5. `git switch main`");
+  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): step 5 reads `git switch <target>`; was `git switch main`.
+  const step4 = between("\n4. Wait for the merge", "\n5. `git switch <target>`");
   const own = line("**Your own commits**");
   for (const [name, text] of [["test claim row", testClaim], ["verifier CI-verdict bullet", verifier], ["5b step 6", step6], ["Stage 6 step 2", s6step2], ["Stage 6 step 4", step4], ["Your own commits", own]]) {
     assert.ok(text && text.includes(CI), `${name} carries ${CI}`);

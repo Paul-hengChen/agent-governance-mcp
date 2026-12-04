@@ -367,7 +367,9 @@ test("A2-22: a 相依 cell naming a lane of the same 波次 refuses the run, nam
   assert.equal(r.code, 1);
   assert.ok(h.err.includes(REFUSED("lane t2 depends on t1 in the same wave 1; move t2 to a later wave")), h.err.join("\n"));
   assert.ok(h.err.includes(REFUSED("lane t4 depends on t3 in the same wave 2; move t4 to a later wave")), "one line per pair, any wave");
-  assert.ok(!h.err.some((l) => l.includes("does not validate")), "same-wave dependencies are valid manifest format");
+  // Flipped by E495 (specs/e486-e495-same-wave-deps.md, ruling R18): validate now refuses a same-wave 相依 entry with
+  // DEPS_SAME_WAVE, so the launcher also names that validation error; was the assertion that no line says does not validate.
+  assert.ok(h.err.some((l) => l.startsWith(REFUSED("the manifest does not validate: DEPS_SAME_WAVE "))), "the refusal names the DEPS_SAME_WAVE validation error");
   assertNothingStarted(env, h);
 });
 

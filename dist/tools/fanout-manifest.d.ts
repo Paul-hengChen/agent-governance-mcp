@@ -77,6 +77,7 @@ export declare const FANOUT_CODES: {
     readonly depsSelf: "DEPS_SELF";
     readonly depsLaneUnknown: "DEPS_LANE_UNKNOWN";
     readonly depsLaterWave: "DEPS_LATER_WAVE";
+    readonly depsSameWave: "DEPS_SAME_WAVE";
     readonly ticketFileAbsent: "TICKET_FILE_ABSENT";
     readonly ticketFileDuplicate: "TICKET_FILE_DUPLICATE";
     readonly ticketFileInvalid: "TICKET_FILE_INVALID";
