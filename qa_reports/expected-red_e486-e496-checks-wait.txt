@@ -1,0 +1,16 @@
+# e486-e496-checks-wait — intentional reds left by qa-engineer (T-E496-01).
+# Every entry is red because the E496 content edit is not applied yet: sop.wait-limit is not yet inserted after
+# the wait clause of Stage 6 step 3 in content/skill-integrator.md. sr-engineer turns them green in T-E496-02
+# without editing the tests.
+
+# S1 (new test): Stage 6 step 3 does not yet hold sop.wait-limit after the wait clause.
+test/e496-checks-wait.test.mjs | S1: Stage 6 step 3 holds sop.wait-limit right after the wait clause, the rest of the step is byte-identical to before, and the SOP keeps 269 lines
+
+# S2 re-pin 1: BASE[IN_FILE].sha now pins the post-E496 file with C-IN1 removed; the pre-E496 file hashes to the old value.
+test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# S2 re-pin 2: NEW_STEP3 now carries sop.wait-limit; the served step 3 line does not yet.
+test/e472-integrator-merge.test.mjs | S1: under waveDoneAt pr-open the composed integrator prompt opens the pull request, runs no gh pr merge --auto, hands the merge to the human, and reports wave-done once the pull request is open
+test/e472-integrator-merge.test.mjs | S2: a 'Pull request is in clean status' refusal of gh pr merge --auto --merge is retried once after the checks start; a second refusal stops and tells the human with no other merge command
+test/e472-integrator-merge.test.mjs | S1, S2 in-place: content/skill-integrator.md replaces the old step 3 on the same line, keeps 269 lines, and the new line carries no bare ticket id
