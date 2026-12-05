@@ -48,4 +48,8 @@ None: test-only ticket; the three rewritten tests are green on the base tree (26
 
 ## Run results
 
-(filled after commit — see below)
+On commit b58ff94a, clean tree:
+- S1 command (ticket verification line, verbatim): 26 tests, 26 pass, 0 fail.
+- The three test files on the repo tree: 26/26 pass.
+- `node scripts/test-lock.mjs -- npm test`: exit 0; tests 5177, pass 5174, fail 0, skipped 3.
+- CI runnability: headless, no interaction.
