@@ -48,7 +48,7 @@ No findings. One fewer sha256 over the integrator file.
 ## Reverse check
 Each row: assertion, the rule sentence deleted (or swapped) in a scratch copy of `content/skill-integrator.md` made
 with `git archive HEAD` in `$TMPDIR`, and the test that then failed (run with `--test-name-pattern`). Harness:
-`/private/tmp/claude-501/s/496411798063/scratchpad/rev/run.mjs` (outside the worktree).
+a scratch script outside the worktree.
 
 | assertion | sentence deleted | failing test |
 |---|---|---|
