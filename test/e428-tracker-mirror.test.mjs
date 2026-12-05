@@ -140,8 +140,9 @@ const OLD_SW_SENTENCE =
   "One ticket file maps to at most one tracker item; `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository.";
 const BASE_SW_TICKET_FILES =
   "- **Ticket files** — written only by this role, in the ticket format: `<agc install>/docs/ticket-format.md` and `<agc install>/templates/ticket.md` (`<agc install>` = agc's install directory, not the workspace). They go in the ticket directory (`ticketDir` in `.current/.config.json`, default `docs/tickets/`). One ticket file maps to at most one tracker item; `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository. Describe internal URLs, codenames and people by class, never by name. When the project keeps a backlog, add one index line per ticket.";
+// Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the last Outputs bullet is sop.sw-outputs-last.
 const BASE_SW_OUTPUTS_LAST =
-  "- After the approval row is written, commit the record and the ticket files together per the repository's commit rules (branch and pull request where the main branch is protected), so the commit can be cited.";
+  "- After the approval row is written, commit the record and the ticket files together per the repository's commit rules, so the commit can be cited. Where the main branch is protected, do it without asking again — the approval is the human's consent — but only from `main` brought up to date with `git -c pull.rebase=false pull --ff-only`; on any other branch, ask the human. Then `git switch -c docs/<YYYY-MM-DD>-<topic>`, named after the record's file, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL), run `gh pr create` and `gh pr merge --auto --merge`; on any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request. Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.";
 const BASE_CO_NO_TICKET =
   "A tracker number (an issue or work-item id) with no ticket file → reply only with \"No ticket file for <tracker id> — start the `spec-workshop` prompt first.\" and stop (no chain); never write the ticket's scenarios yourself.";
 const BASE_TF_SOURCE_ROW =
@@ -170,7 +171,8 @@ const BASE = {
   // Re-pinned by E480 (specs/e480-spec-workshop-sourcing.md): the base now includes that ticket's step 2, step 4, step 5 and short-form sentences; was e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9.
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md): the base now includes that ticket's four step 5 sentences; was 918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600.
   // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's step 2 raw-text test-impact sentence (sop.sw); was c56929550497864bd43d2ba789585e0307dab06405a29bce4ec0b19d2114d2d8.
-  [SW_FILE]: { sha: "731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
+  // Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the base now includes that ticket's last Outputs bullet (sop.sw-outputs-last); was 731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d.
+  [SW_FILE]: { sha: "24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
