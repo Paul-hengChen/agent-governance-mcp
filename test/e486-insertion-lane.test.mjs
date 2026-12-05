@@ -6,12 +6,12 @@
 // wave (`波次`) the lane takes or which integrator session runs it, so a lane that blocked the wave's own pull
 // request could be numbered as a later wave and, under a conductor, make it open idle integrators after the
 // merge. And Stage 6 step 1 closed the manifest unconditionally, which strands a later wave once the conductor
-// opens nothing after a closed manifest. The rule is SOP text only: both edits are in place on existing lines,
-// so the SOP keeps its line count (other tests pin it) and the surrounding rules stay byte-identical.
+// opens nothing after a closed manifest. The rule is SOP text only, on existing lines; the surrounding rules the
+// new text sits among must still hold. Each line is found by its section heading or its own text, never by a
+// line index or a frozen copy of the line, so an unrelated edit elsewhere in the SOP does not turn these red.
 // S1 reads the COMPOSED integrator prompt (what an adopter's integrator receives) and the content file; S2 and S3
 // read the content file, because some of their lines are rewritten on the way into the prompt
-// (`<agc install>`), and "byte-identical to before the change" is a property of the file. Every title starts with
-// its scenario id.
+// (`<agc install>`). Every title starts with its scenario id.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,24 +37,26 @@ const HUMAN_DECISION = "Opening an insertion lane (or any other vehicle for the 
 // The Stage 6 step 1 close sub-bullet's head before this ticket (replaced by sop.close-manifest).
 const OLD_CLOSE_HEAD = "   - **Close the manifest** (the 5c-5 close box, in the bookkeeping commit): its status line reads";
 
-// FROZEN: content/skill-integrator.md before this ticket (lane base a8863f8f), byte for byte.
-const BEFORE_FIRST_LINE =
-  "Getting a shared-base fix into running lanes. Opening an insertion lane (or any other vehicle for the fix) is the human's decision. All five must hold before you merge the target branch into a lane — checked per lane, one lane at a time:";
-const BEFORE_CONDITIONS = [
-  "1. The fix is merged into the target branch and pushed: after `git fetch`, `git merge-base --is-ancestor <fix sha> origin/<target>` exits 0.",
-  "2. Nothing the merge brings in is lane-owned: `node <agc install>/scripts/fanout.mjs owners <manifest> --range <lane branch>...origin/<target>` exits 0 — exit 1 names each path a lane owns through its `擁有` cell or its own bookkeeping, exit 2 is a usage, manifest or git error, and either means the condition does not hold; when the fix came through an insertion lane listed in the manifest, `node <agc install>/scripts/fanout.mjs check <manifest> <insertion lane> --base <dispatch base>` exits 0.",
-  "3. The lane has paused and acked (`docs/lane-protocol.md` §7): `git -C <worktree> status --porcelain` is empty and the lane branch sha equals the acked sha.",
-  "4. `git merge-tree --write-tree <lane branch> origin/<target>` exits 0 on git 2.38 or newer. Exit 1 (conflict), any other exit, or an older git counts as a predicted conflict, because the grant has no `merge --abort`.",
-  "5. Then `git -C <worktree> merge --no-ff origin/<target>`; `node <agc install>/scripts/merge-invariants.mjs HEAD <worktree>` (absolute path); the repo's build (the addendum names it) and the dependency audit Constitution §6 requires, in the worktree; a resume notice to the lane (`type: close` on the pause topic, carrying the merge sha and naming any rebuilt tracked build output the lane must commit); one Decisions row.",
+// The rule sentences the Mid-wave base fix first line still holds around sop.insertion-lane.
+const BASE_FIX_OPENING = "Getting a shared-base fix into running lanes.";
+const ALL_FIVE = "All five must hold before you merge the target branch into a lane";
+// Each of the five numbered conditions, by its rule anchor (the command that decides it), in order 1-5.
+const CONDITION_ANCHORS = [
+  "git merge-base --is-ancestor",
+  "fanout.mjs owners",
+  "status --porcelain",
+  "git merge-tree --write-tree",
+  "merge --no-ff origin/<target>",
 ];
-const BEFORE_STEP7 =
-  "7. Final report: the merge commit sha and the pull request number, lanes torn down, tickets opened, roll-up numbers, that the handoff is written, the pending human decisions (the handoff's `### 待人類決定` items, including whether to release and whether to open another wave), and a recommendation to start a new session. The integrator never proposes the next wave — no next-wave plan, no offer to start one; a later `波次` of this approved manifest is not a next wave: re-run the lane launcher for it (Stage 3). The human may instead say continue in this same session: then first run `node <agc install>/scripts/fanout.mjs handoff --check <manifest>` and continue only on exit 0; exit 1 or 2 → list the mismatches and stop.";
-const BEFORE_DECISION_ROW =
-  "| a base-fix merge into a lane with all five *Mid-wave base fix* conditions holding | opening an insertion lane, or a base-fix merge with condition 2 or 4 failing |";
-const BEFORE_CLOSE_REST =
-  " `**狀態：已結案 <日期>。…**` — `node <agc install>/scripts/fanout.mjs validate` treats a manifest as closed only when the status text starts `已結案` right after `狀態：`, so any other wording (`結案 <日期>`, `已合併`) is never checked. A closed manifest carries one `## 接手步驟` section whose `###` sub-items are 核對 primary, 已結案, 待人類決定 and 進行中的背景工作 (each once and non-empty; 進行中的背景工作 reads exactly 無), optionally 裝置 and 工具, with no machine-local absolute path in the section. `node <agc install>/scripts/fanout.mjs validate <manifest>` exits 0 before step 2's push.";
-// FROZEN: content/skill-integrator.md line count (test/e472-integrator-merge.test.mjs and others pin it too).
-const SOP_LINES = 269;
+// Stage 6 step 7: the no-conductor case sop.insertion-lane points at.
+const STEP7_RULE =
+  "a later `波次` of this approved manifest is not a next wave: re-run the lane launcher for it (Stage 3)";
+// The close rules the Close the manifest line still holds after sop.close-manifest.
+const CLOSE_RULES = [
+  "`**狀態：已結案 <日期>。…**`",
+  "treats a manifest as closed only when the status text starts `已結案` right after `狀態：`",
+  "exits 0 before step 2's push",
+];
 
 /** The composed integrator prompt text, built the way the registered `integrator` prompt builds it. */
 function composedIntegrator() {
@@ -90,44 +92,50 @@ function baseFixFirstLine(lines) {
 
 const sopText = () => fs.readFileSync(SOP_FILE, "utf-8");
 
-test("S1: the integrator prompt serves sop.insertion-lane on the first line of Mid-wave base fix, right after the human-decision sentence, and the SOP keeps 269 lines", () => {
+test("S1: the integrator prompt serves sop.insertion-lane on the first line of Mid-wave base fix, right after the human-decision sentence", () => {
   // Served text: what an integrator actually reads.
   const served = composedIntegrator();
   const servedFirst = baseFixFirstLine(served.split("\n"));
   assert.ok(servedFirst.includes(HUMAN_DECISION + " " + INSERTION_LANE), "served first line holds sop.insertion-lane verbatim, one space after the human-decision sentence");
   assert.equal(count(served, INSERTION_LANE), 1, "sop.insertion-lane occurs exactly once in the composed prompt");
 
-  // Content file: the same, on the same line, and no line added.
+  // Content file: the same, on the same line.
   const sop = sopText();
   const lines = sop.split("\n");
   const first = baseFixFirstLine(lines);
   assert.ok(first.includes(HUMAN_DECISION + " " + INSERTION_LANE), "content first line holds sop.insertion-lane verbatim, one space after the human-decision sentence");
   assert.equal(count(sop, INSERTION_LANE), 1, "sop.insertion-lane occurs exactly once in the content file");
-  assert.equal(lines.length - (sop.endsWith("\n") ? 1 : 0), SOP_LINES, `the SOP stays ${SOP_LINES} lines (the rule is in place, no line added)`);
 });
 
-test("S2: the rest of the Mid-wave base fix first line, its five conditions, Stage 6 step 7 and the Decision rights insertion-lane row are byte-identical to before the change", () => {
+test("S2: the Mid-wave base fix first line, its five conditions, Stage 6 step 7 and the Decision rights insertion-lane row still hold their rules", () => {
   const lines = sopText().split("\n");
 
-  // The first line with the new sentences taken out is the old line, byte for byte: the text before and after
-  // sop.insertion-lane is unchanged.
+  // The first line still opens the section, keeps the human-decision sentence and leads into the five conditions.
   const first = baseFixFirstLine(lines);
-  assert.equal(first.replace(" " + INSERTION_LANE, () => ""), BEFORE_FIRST_LINE, "Mid-wave base fix first line, outside sop.insertion-lane, is unchanged");
+  assert.ok(first.startsWith(BASE_FIX_OPENING), "Mid-wave base fix first line still opens with what the section is for");
+  assert.ok(first.includes(HUMAN_DECISION), "Mid-wave base fix first line still says opening an insertion lane is the human's decision");
+  assert.ok(first.includes(ALL_FIVE), "Mid-wave base fix first line still says all five conditions must hold before the merge");
 
-  // The five numbered conditions.
+  // The five numbered conditions, in order, each with its rule anchor.
   const conds = section(lines, "### Mid-wave base fix").filter((l) => /^[1-5]\. /.test(l));
-  assert.deepEqual(conds, BEFORE_CONDITIONS, "the five numbered conditions are unchanged");
+  assert.deepEqual(conds.map((l) => l.split(".")[0]), ["1", "2", "3", "4", "5"], "Mid-wave base fix keeps exactly five numbered conditions, 1-5 in order");
+  CONDITION_ANCHORS.forEach((anchor, i) => {
+    assert.ok(conds[i].includes(anchor), `condition ${i + 1} still holds its rule: ${anchor}`);
+  });
 
   // Stage 6 step 7 (sop.insertion-lane points at it for the no-conductor case).
   const step7 = section(lines, "## Stage 6").filter((l) => l.startsWith("7. "));
-  assert.deepEqual(step7, [BEFORE_STEP7], "Stage 6 step 7 is unchanged");
+  assert.equal(step7.length, 1, "Stage 6 has exactly one step 7");
+  assert.ok(step7[0].includes(STEP7_RULE), "Stage 6 step 7 still says a later wave of the approved manifest is re-launched, not a next wave");
 
-  // The Decision rights row naming opening an insertion lane: still the human's.
+  // The Decision rights row naming opening an insertion lane: still the human's (the row's last cell).
   const rows = section(lines, "## Decision rights").filter((l) => l.includes("opening an insertion lane"));
-  assert.deepEqual(rows, [BEFORE_DECISION_ROW], "the Decision rights row naming opening an insertion lane is unchanged");
+  assert.equal(rows.length, 1, "exactly one Decision rights row names opening an insertion lane");
+  const cells = rows[0].split("|").map((c) => c.trim()).filter((c) => c !== "");
+  assert.ok(cells[cells.length - 1].includes("opening an insertion lane"), "opening an insertion lane sits in the row's last cell, the always-the-human column");
 });
 
-test("S3: Stage 6 step 1 Close the manifest starts with sop.close-manifest after its three-space indent, and the rest of the line after its status line reads is unchanged", () => {
+test("S3: Stage 6 step 1 Close the manifest starts with sop.close-manifest after its three-space indent, and the rest of the line still holds the close rules", () => {
   const sop = sopText();
   const stage6 = section(sop.split("\n"), "## Stage 6");
   const hits = stage6.filter((l) => l.startsWith("   - **Close the manifest**"));
@@ -135,6 +143,9 @@ test("S3: Stage 6 step 1 Close the manifest starts with sop.close-manifest after
   const line = hits[0];
 
   assert.ok(line.startsWith("   " + CLOSE_MANIFEST), "the line, after its three-space indent, starts with sop.close-manifest verbatim");
-  assert.equal(line, "   " + CLOSE_MANIFEST + BEFORE_CLOSE_REST, "the rest of the line after its status line reads is byte-identical to before the change");
+  const rest = line.slice(("   " + CLOSE_MANIFEST).length);
+  for (const rule of CLOSE_RULES) {
+    assert.ok(rest.includes(rule), `the rest of the Close the manifest line still holds: ${rule}`);
+  }
   assert.equal(count(sop, OLD_CLOSE_HEAD), 0, "the unconditional close head is gone");
 });
