@@ -1,4 +1,5 @@
 {
+  "prAutoMerge": true,
   "prHost": "github",
   "artifacts": "repo",
   "host": "claude-code",
