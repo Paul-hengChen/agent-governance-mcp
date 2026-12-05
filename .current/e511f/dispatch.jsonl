@@ -6,3 +6,5 @@
 {"ts":"2026-12-05T16:28:43.704Z","feature":"e511f-last-line-pins","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:29:25.592Z","feature":"e511f-last-line-pins","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:37:02.226Z","feature":"e511f-last-line-pins","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:37:35.123Z","feature":"e511f-last-line-pins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:46:56.209Z","feature":"e511f-last-line-pins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
