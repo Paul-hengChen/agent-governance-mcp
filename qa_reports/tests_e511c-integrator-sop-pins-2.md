@@ -110,3 +110,55 @@ Kept per spec (R1, constitution pin): `BEFORE_CONST_LINE14`, `lines[13]` and e49
 ### Red Reasons
 
 None: the rewritten tests are green on the current tree; nothing for sr-engineer to build.
+
+## T-E511C-04 — e492
+
+Test-file placement: brief line `Test-file placement` (existing file `test/e492-stage6-any-host.test.mjs`, modified in place; no new test file).
+
+### Scenario → Test Map
+
+| scenario | covered by |
+|---|---|
+| S1 (trial edit) | command — the ticket's full S1 command (all five test files); no test of its own |
+| S2 (reverse check) | command — the judge's `## Reverse check` in `review_reports/review_T-E511C-04.md` |
+| S3 (suite + named-test check) | command — the ticket's full S3 command (whole suite + `scripts/check-scenario-tests.mjs`) |
+
+Renamed tests and their done-ticket lines:
+
+| test file | old title (tail) | new title |
+|---|---|---|
+| `test/e492-stage6-any-host.test.mjs` | S1 "…, the rest is byte-identical to before, and the SOP keeps 269 lines" | `S1: Stage 6 step 3 of the served integrator SOP starts with sop.host-first, holds sop.merged-armed, ends with sop.auto-merge then sop.hosts, and still holds the clean-status wait and the pr-open rule` |
+| `test/e492-stage6-any-host.test.mjs` | S3 "…, each line otherwise byte-identical to before" | `S3: the pr-open watch holds sop.watch-host, the Git operations grant holds sop.grant, step 4 holds sop.armed-trigger and the Work overview row holds sop.overview, each in place of the text it replaced` |
+
+`docs/tickets/E492.md`: only the S1 and S3 `Verification: test` lines changed. Every `Verification: test` line in the ticket matched against the test file with `grep -F 'test("<title>"'`: 5/5 found. No test was deleted.
+
+### What changed per pin
+
+| pin | change |
+|---|---|
+| 492-a | `SOP_LINES = 269` and the S1 line-count assert deleted. |
+| 492-b | `BEFORE_STEP3` and `expectedStep3()` deleted, with both whole-line equalities. On the composed step 3 and on the content file's step 3 (both found by `step3Of`): starts with `"3. " + HOST_FIRST + "\`gh pr create\` with base "`, ends with `" " + AUTO_MERGE + " " + HOSTS`, no `MERGED_OLD`, each of the four strings once in the line and once in the whole text, and the line holds `CLEAN_STATUS_WAIT` (`When GitHub refuses that command with *Pull request is in clean status*`) and `PR_OPEN_RULE` (`` Under `waveDoneAt` `pr-open`, do not run `gh pr merge --auto` ``) once each. |
+| 492-c | `BEFORE_LAUNCHER` deleted. The Stage 3 `**Render**: ` line holds `WATCH_ANCHOR + WATCH_HOST` once. |
+| 492-d | `BEFORE_GITOPS` deleted. The Git operations paragraph holds `GRANT_ANCHOR + SOP_GRANT` once. |
+| 492-e | `BEFORE_STEP4` deleted. Stage 6 step 4 holds `ARMED_TRIGGER` once and no `ARMED_OLD`. |
+| 492-f | `BEFORE_OVERVIEW6` deleted. Work overview row 6 holds `OVERVIEW_NEW` once and no `OVERVIEW_OLD`. |
+| 492-g | Header comment reworded (no line count, no byte-identity; notes S4 still pins the constitution line). The `FROZEN … skill-integrator.md lines before this ticket` block comment went with its constants. |
+
+Kept per spec (R1, constitution pin): `BEFORE_CONST15`, `const15Line`, `CONST_OLD`, and the S4 and S7 tests unchanged. The composed-prompt `count(composed, …) === 1` checks in S1 and S3 stay (counts of the rule strings, not of lines).
+
+### Results
+
+- `node --test test/e492-stage6-any-host.test.mjs`: 5/5 pass.
+- Full S1 trial edit (the ticket's node edit on all three served files; the five test files run; tracked working tree copied to a temp dir instead of `git archive HEAD` since T-E511C-04 is not committed yet): 16/16 pass. Same trial with the HEAD version of e492: 4 pass, 1 fail (e492 S1), as the spec's base measurement says.
+- Self reverse check (each rule text deleted from a scratch copy of `content/skill-integrator.md`, e492 run): clean-status wait → S1; pr-open rule → S1 (and S2); sop.host-first → S1; the `prAutoMerge` condition of sop.merged-armed → S1 (and S7); sop.auto-merge's first sentence → S1 (and S2); sop.hosts' `az repos pr create` clause → S1 (and S2, S7); sop.watch-host → S3; sop.grant → S3; sop.armed-trigger → S3; sop.overview's `when the repository allows it` → S3. The judge's own `## Reverse check` (S2) still runs independently.
+- Not run here: the full S3 command (whole suite + named-test check); it is the judge's, on the committed tree.
+
+### Open Interface Details
+
+- e492 S1 runs every step-3 check on both the composed prompt and the content file (the old test compared both against one expected line; now both carry the same rule checks), so the content file alone dropping a rule still fails.
+- The two kept rules are named constants `CLEAN_STATUS_WAIT` and `PR_OPEN_RULE`, quoted from the spec's 492-b row; each asserted with `count === 1` on step 3.
+- Final titles are the spec's proposed wording, unchanged.
+
+### Red Reasons
+
+None: the rewritten tests are green on the current tree; nothing for sr-engineer to build.
