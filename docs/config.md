@@ -356,6 +356,31 @@ The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `wa
 
 ---
 
+### `host` — the agent host role guides are composed for (optional)
+
+Names the agent host the workspace runs under, so the server knows which role-guide segments to serve. `agc init` writes it.
+
+```json
+{
+  "host": "claude-code"
+}
+```
+
+| Value | The served role guides |
+|---|---|
+| `"claude-code"` | include the segments marked for Claude Code (subagent dispatch, subagent reply watermark checks, subagent token observability) |
+| absent, or any other value | leave those segments out |
+
+Semantics:
+
+- **Written by `agc init`.** A new `.current/.config.json` is created with `"host": "claude-code"`, whatever `--adapter` is chosen. On an existing file, `agc init` adds the key when it is absent or does not hold a non-empty string, and never overwrites a key that already holds a non-empty string.
+- **Only `claude-code` is recognised.** Only the exact value `claude-code` loads the role-guide segments marked for Claude Code. An absent key, an empty string or any other value leaves them out; it is never an error.
+- **Who reads it.** Every role prompt, where it is composed, and `tw_switch_role`, both through `loadConfig`.
+- **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see that section below) is served as written, without this filtering.
+- **No schema version change.** Config `schema_version` stays 2.
+
+---
+
 ## `.current/const-*.md` — constitution override
 
 > ⚠️ **Changed in v3.44.0.** There is no longer a single `content/constitution.md`, so **`.current/constitution.md` is not read by anything** — dropping that file has no effect and produces no error. If you set one up before v3.44.0, migrate it to per-fragment overrides as below.
