@@ -1,0 +1,21 @@
+# Red-test manifest for e502-init-help (ticket E502). Written by qa-engineer, T-E502-01.
+# S4 (test/e502-init-help.test.mjs | S4: agc init --artifacts=local --pr-host none still scaffolds and exits 0) is green on the base tree and is not listed.
+
+# S1 red: base agc init ignores --help, scaffolds the workspace and prints no usage (stdout lacks STR_USAGE; tree changed).
+test/e502-init-help.test.mjs | S1: agc init --help prints the usage on stdout, exits 0, and creates or changes nothing
+
+# S2 red: base agc init ignores -h and re-runs init (stdout lacks STR_USAGE).
+test/e502-init-help.test.mjs | S2: agc init --artifacts=local -h in an initialised repo prints usage, exits 0, CLAUDE.md and .current/ unchanged
+
+# S2b red: base parses option values before any help scan, so --artifacts=bogus and --pr-host --help (value taken as "--help") exit 2 with a value error instead of printing help.
+test/e502-init-help.test.mjs | S2b: help wins over a bad value and is never taken as an option value
+test/e502-init-help.test.mjs | S2b: agc init --artifacts=bogus --help
+test/e502-init-help.test.mjs | S2b: agc init --pr-host --help
+
+# S3 red: base silently ignores unrecognised arguments and scaffolds with exit 0 instead of the exit-2 unknown-option usage error.
+test/e502-init-help.test.mjs | S3: an unknown argument is a usage error (exit 2) before anything is written
+test/e502-init-help.test.mjs | S3: agc init --bogus
+test/e502-init-help.test.mjs | S3: agc init -x
+test/e502-init-help.test.mjs | S3: agc init .
+test/e502-init-help.test.mjs | S3: agc init --
+test/e502-init-help.test.mjs | S3: agc init -
