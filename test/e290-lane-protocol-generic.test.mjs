@@ -21,9 +21,10 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const GENERIC = read("docs/lane-protocol.md");
 const ADDENDUM = read("docs/lane-protocol-addendum.md");
 
-test("AC-E290-2: generic file keeps exactly the eight base ## headings, §7 last", () => {
+test("AC-E290-2: generic file keeps the eight base ## headings in order", () => {
+  // E511f (R13): the eight headings must appear in this order; other ## sections may sit between and after them.
   const heads = GENERIC.split("\n").filter((l) => l.startsWith("## "));
-  assert.deepEqual(heads, [
+  const want = [
     "## 1. 開工",
     "## 2. 檔案邊界",
     "## 3. 執行與驗證",
@@ -32,7 +33,13 @@ test("AC-E290-2: generic file keeps exactly the eight base ## headings, §7 last
     "## 6. 收工回報格式",
     "## Lane report: <lane> / <票>",
     "## 7. 中途修 base（整合者把目標分支 merge 進 lane）",
-  ]);
+  ];
+  let at = -1;
+  for (const h of want) {
+    const j = heads.indexOf(h, at + 1);
+    assert.ok(j > at, `heading missing or out of order: ${h}`);
+    at = j;
+  }
 });
 
 test("AC-E290-3: repo-only strings are absent from the generic file and present in the addendum", () => {

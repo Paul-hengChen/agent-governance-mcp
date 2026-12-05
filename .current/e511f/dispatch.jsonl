@@ -1,2 +1,4 @@
 {"ts":"2026-12-05T16:20:57.188Z","feature":"e511f-last-line-pins","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:22:27.630Z","feature":"e511f-last-line-pins","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:23:26.657Z","feature":"e511f-last-line-pins","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:23:57.233Z","feature":"e511f-last-line-pins","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
