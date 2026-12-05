@@ -1,9 +1,9 @@
 # Fan-out: 20 張未開工票的合併波次（E483、E499–E510、E511a–f、E512，五個波次）
-base: cfe73efd    integration branch: integ/merged-waves
+base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波派工中。第 2–5 波各由調節器在前一波 PR 合併後開新的整合者。**
+**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）已合進 `integ/merged-waves`，經本波 PR 進 `main`；下一個要開的是第 2 波（E500、E505、E509），由調節器開新的整合者。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -119,3 +119,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-05 | 人類 | 合併波次表（第 1 波 E511a–f、E483、E502、E503、E504、E512；第 2 波 E500、E505、E509；第 3 波 E499、E507、E510；第 4 波 E506；第 5 波 E508、E501）、裁定 R1–R6，以及依 R5、R6 對 E499 的修改 | `docs/discussions/2026-12-05-merged-waves.md`（*核准* 一列），commit `27cb3f4e` |
 | 2026-12-05 | 整合者 | Stage 1：20 條 lane、五個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；`content/**` 以檔案為單位劃分；共用生成物只在第 3 波 e499；後續各波派工前重做測試影響檢查 | 本檔 |
 | 2026-12-05 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（20 張票），核准的 15 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `cfe73efd` 之上） | 本檔 |
+| 2026-12-05 | 整合者 | 中途修 base：lane launcher 第一次執行照 manifest 當時的 `base: cfe73efd` 開出 e511a、e511b、e511c，三條 lane branch 沒有本清單（PR #269 merge `501035a5`），manifest tier 條件 (2) 不成立。停 launcher、把 primary 的 `base:` 改成 `501035a5`（記帳 commit 時一起 commit）後重跑，其餘八條從 `501035a5` 開；三條已開的 lane 照 Stage 4 *Mid-wave base fix* 暫停、ack 後 `merge --no-ff origin/main`：e511a `7ba50cf8`、e511c `a36f81e0`、e511b `f28b0641`，五個條件都成立（`owners --range` exit 0、`merge-tree` exit 0、ack sha 等於 HEAD 且工作目錄乾淨、merge-invariants PASS、build 無 `dist/` 差異、audit exit 0） | 本檔；e511a、e511b、e511c to-lane 議題 `base-fix main@501035a5` |
+| 2026-12-05 | 整合者 | 第 1 波 lane 層核對：11 條 lane 的 lane report 都對過 branch（sha、乾淨工作目錄、`fanout check` 0 越界、審查證據 APPROVED、無新發現），CI 綠——e511b `cc989e07` run 47541161048、e511a `fae141ad` 47541330971、e511c `c08dabf3` 47541354325、e511e `a4f8a722` 47543927387、e511f `06a2fb7a` 47544073087、e511d `8b795f7e` 47545112267、e483 `7270a8e9` 47545513499、e502 `8251c23f` 47547121324、e503 `df62ab7d` 47547380688、e504 `39b52e8b` 47548755266、e512 `30da8c86` 47548941494。e511d 第一次回報的 `ce1a314e` CI 紅（run 47544049662：三份審查報告含絕對暫存路徑，hygiene 測試擋下），送回後 lane 以後續 commit 改成類別描述再送 | 本檔；各 lane to-integrator |
+| 2026-12-05 | 整合者 | cut 預審：e511a（T-E511A-01 估 10 檔）、e511c（T-E511C-01 估 9 檔）超過 `task_size`，送回拆分後 close；e503 的 T-E503-02 估 7 檔，其中只有兩個手寫原始檔、其餘是重建的 `dist/`，照此接受；e503 照票檔保留 S8（清單範圍切線寫 S1–S7 是簡寫） | 本檔；e511a、e511c、e503 to-lane |
+| 2026-12-06 | 整合者 | 第 1 波合併：`integ/merged-waves` 自 `main` `13c45203`（PR #270 之後）開，`--no-ff` e503 → e504 → e502 → e483 → e512 → e511a → e511b → e511c → e511d → e511e → e511f，皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark 11 張票、票檔 status 改 done，`check:bookkeeping` OK | 本檔 |
