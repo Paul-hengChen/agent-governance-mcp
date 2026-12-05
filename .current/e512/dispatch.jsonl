@@ -1,2 +1,6 @@
 {"ts":"2026-12-05T17:19:40.685Z","feature":"e512-config-key-cleanup","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T17:21:32.535Z","feature":"e512-config-key-cleanup","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:22:22.950Z","feature":"e512-config-key-cleanup","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:22:40.601Z","feature":"e512-config-key-cleanup","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:23:25.441Z","feature":"e512-config-key-cleanup","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:26:34.092Z","feature":"e512-config-key-cleanup","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
