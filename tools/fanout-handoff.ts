@@ -31,6 +31,7 @@ import {
   readsNone,
   resolveMailboxHeader,
   resolvePrimary,
+  resolveTargetRef,
 } from "./fanout-manifest.js";
 import type { CliResult, FanoutError, Manifest } from "./fanout-manifest.js";
 import { LANE_TO_INTEGRATOR_FILE, computeLaneStatus, parseMailboxHeaders } from "./lane-status.js";
@@ -60,6 +61,12 @@ export const HANDOFF_CHECK_SUMMARY = (checked: number, differ: number, moved: nu
 
 /** Primary's branch at closure: the target it will land on, the integration branch and primary's HEAD. */
 export const closingAnnotation = (target: string, integ: string, sha7: string): string => `${target} ← ${integ} @ ${sha7}`;
+
+/** 目標分支對 origin when there is no local `<b>` and the commit came from `origin/<b>`. (E503) */
+export const ORIGIN_ONLY_FACT = (b: string): string => `本機無 ${b}，以 origin/${b} 為準`;
+
+/** handoff --check reason when a recorded ORIGIN_ONLY_FACT meets a local `<b>`. (E503) */
+export const LOCAL_CREATED_REASON = (b: string): string => `（本機已建 ${b}）`;
 
 /** CLI codes of this command, named outside the gate-suffix vocabulary like FANOUT_CODES. */
 export const HANDOFF_CLI_CODES = {
@@ -262,7 +269,7 @@ function targetNotFoundMessage(target: string, source: HandoffTargetSource): str
  * required fact.
  */
 export function collectFacts(m: Manifest, manifestText: string, opts: HandoffOptions): CollectedFacts {
-  const target = opts.target ?? "main";
+  const writtenTarget = opts.target ?? "main";
   const targetSource: HandoffTargetSource = opts.targetSource ?? (opts.target !== undefined ? "flag" : "default");
   const fail = (code: string, message: string): never => {
     throw new HandoffFailure([inputErr(code, message)]);
@@ -275,9 +282,12 @@ export function collectFacts(m: Manifest, manifestText: string, opts: HandoffOpt
   }
   const primary = resolvePrimary(repo) ?? fail("REPO_NOT_GIT", `--repo "${opts.repo}" has no main worktree (git worktree list failed)`);
   const primaryReal = realOrResolved(primary);
-  const targetSha =
-    (target !== "" && !target.startsWith("-") && !/\s/.test(target) ? resolveCommit(target, primary) : undefined) ??
-    fail("REF_NOT_FOUND", targetNotFoundMessage(target, targetSource));
+  const resolved =
+    (writtenTarget !== "" && !writtenTarget.startsWith("-") && !/\s/.test(writtenTarget) ? resolveTargetRef(writtenTarget, primary) : undefined) ??
+    fail("REF_NOT_FOUND", targetNotFoundMessage(writtenTarget, targetSource));
+  // Every fact names the bare branch; the commit may be origin's. (E503)
+  const target = resolved.name;
+  const targetSha = resolved.sha;
 
   const notes: string[] = [];
   let mailboxRoot: string | undefined;
@@ -307,11 +317,16 @@ export function collectFacts(m: Manifest, manifestText: string, opts: HandoffOpt
   const facts = new Map<HandoffFactKey, string>();
   facts.set("目標分支", `${target} @ ${targetSha.slice(0, 7)}`);
 
+  // With the commit taken from origin, the relation is the local branch's, or
+  // ORIGIN_ONLY_FACT when there is none.
   const originSha = resolveCommit(`refs/remotes/origin/${target}`, primary);
-  if (originSha === undefined) {
+  const localSha = resolved.viaOrigin ? localBranch(target) : targetSha;
+  if (localSha === undefined) {
+    facts.set("目標分支對 origin", ORIGIN_ONLY_FACT(target));
+  } else if (originSha === undefined) {
     facts.set("目標分支對 origin", `origin/${target} 不存在`);
   } else {
-    const [ahead, behind] = gitFact("目標分支對 origin", ["rev-list", "--left-right", "--count", `${targetSha}...${originSha}`], primary)
+    const [ahead, behind] = gitFact("目標分支對 origin", ["rev-list", "--left-right", "--count", `${localSha}...${originSha}`], primary)
       .trim()
       .split(/\s+/)
       .map(Number);
@@ -347,7 +362,7 @@ export function collectFacts(m: Manifest, manifestText: string, opts: HandoffOpt
       .join("；"),
   );
 
-  const report = computeLaneStatus({ repoRoot: primary, baseRef: target });
+  const report = computeLaneStatus({ repoRoot: primary, baseRef: resolved.viaOrigin ? targetSha : target });
   const rows: string[] = [];
   for (const r of report.lanes) {
     const isPrimary = realOrResolved(r.workspacePath) === primaryReal;
@@ -521,12 +536,14 @@ const CLOSING_RE = /primary（([^（）]+?) ← ([^（）]+?) @ ([0-9a-f]{7,40})
  * - the target branch moved forward from the recorded sha;
  * - a closure annotation on primary whose integration-branch sha has merged
  *   into the target, with primary now on the target and the rest of the line
- *   unchanged.
+ *   unchanged;
+ * - a recorded "no local branch" origin relation, now that a local branch exists.
+ * A recorded branch written `origin/<b>` names `<b>`. (E503)
  */
 function movedReason(key: HandoffFactKey, written: string, now: string, c: CollectedFacts): string | undefined {
   if (key === "目標分支") {
     const t = TARGET_FACT_RE.exec(written);
-    if (!t || t[1] !== c.target) return undefined;
+    if (!t || bareBranch(t[1]) !== bareBranch(c.target)) return undefined;
     const sha = resolveCommit(t[2], c.primary);
     if (sha === undefined || sha === c.targetSha || !isAncestor(sha, c.targetSha, c.primary)) return undefined;
     const n = gitFact(key, ["rev-list", "--count", `${sha}..${c.targetSha}`], c.primary).trim();
@@ -534,14 +551,21 @@ function movedReason(key: HandoffFactKey, written: string, now: string, c: Colle
   }
   if (key === "worktree" || key === "lane-status") {
     const a = CLOSING_RE.exec(written);
-    if (!a || a[1] !== c.target || c.primaryBranch !== c.target) return undefined;
+    if (!a || bareBranch(a[1]) !== bareBranch(c.target) || c.primaryBranch !== c.target) return undefined;
     const sha = resolveCommit(a[3], c.primary);
     if (sha === undefined || !isAncestor(sha, c.targetSha, c.primary)) return undefined;
     if (written.replace(a[0], `primary（${c.target}）`) !== now) return undefined;
     return `（${a[2]} @ ${a[3]} 已合併進 ${c.target}）`;
   }
+  if (key === "目標分支對 origin") {
+    if (written !== ORIGIN_ONLY_FACT(c.target) || resolveCommit(`refs/heads/${c.target}`, c.primary) === undefined) return undefined;
+    return LOCAL_CREATED_REASON(c.target);
+  }
   return undefined;
 }
+
+/** `b` without one leading `origin/`. */
+const bareBranch = (b: string): string => (b.startsWith("origin/") ? b.slice("origin/".length) : b);
 
 export interface HandoffCheckReport {
   checked: number;

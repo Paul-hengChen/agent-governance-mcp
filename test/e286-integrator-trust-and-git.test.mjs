@@ -110,11 +110,10 @@ test("AC3: Git operations names the base-fix merge and rules merge-tree read-onl
   need(g, ["unreferenced objects", "no grant entry"], "git operations");
 });
 
-test("AC5: lane-protocol section 7 is the last section and carries the pause / ack / resume rule", () => {
+test("AC5: lane-protocol section 7 occurs exactly once and carries the pause / ack / resume rule", () => {
+  // E511f (R13): section 7 must exist once; it need not be the last ## section, so a later section may follow it.
   const h = "## 7. 中途修 base（整合者把目標分支 merge 進 lane）";
-  const heads = LANE.split("\n").filter((l) => /^## /.test(l));
-  assert.equal(heads[heads.length - 1], h, "section 7 is the last ## section");
-  assert.equal(LANE.split("\n").filter((l) => l.startsWith(h)).length, 1);
+  assert.equal(LANE.split("\n").filter((l) => l.startsWith(h)).length, 1, "the section 7 heading occurs exactly once");
   const s7 = sec("## 7. 中途修 base", LANE);
   need(s7, [
     "type: proposal", "base-fix", "type: ack", "HEAD sha", "type: close", "git stash",

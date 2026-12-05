@@ -12,7 +12,8 @@
 // S1..S3 run the real `node scripts/fanout.mjs validate` on manifests written to a temp dir; S4 drives the
 // launcher core through the stand-in seams of test/fixtures/e443b/harness.mjs (read-only: no window, no
 // worktree, nothing started); S5 reads the COMPOSED integrator prompt (what an adopter's integrator receives)
-// and the content file. Every title starts with its scenario id.
+// and the content file, finding Stage 1 step 6 by its section and number (E511d: no line count, no frozen
+// before-text). Every title starts with its scenario id.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -49,12 +50,13 @@ const message = (lane, n) => `相依 cell names "${lane}", which is in the same 
 const SOP_DEPS = "each in an earlier wave — a lane never depends on a lane of its own wave";
 // The phrase sop.deps replaces.
 const OLD_DEPS = "each in the same or an earlier wave";
-// FROZEN: Stage 1 step 6 of content/skill-integrator.md before this ticket (lane base c100abdd), byte for byte.
-// Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-line, rulings R36/R37): only sop.target-line inserted, after one space, right after the branch-naming sentence.
-const BEFORE_STEP6 =
-  "6. **Write the manifest** at `specs/fanout-<feature>.md` (tracked — the fan-out plan is anchored in a versioned spec, never derived from lane `handoff.md` files). Format: the one `node <agc install>/scripts/fanout.mjs validate <manifest>` accepts<!-- origin:start --> (E177a)<!-- origin:end --> — start from the latest `specs/fanout-*.md`; do not hand-invent a layout. Branch naming `feat/<ticket-id>-<slug>`; the lane name resolves from the branch. Add a `target: <branch>` line under `base:`, naming the branch the wave merges into (`<target>` below): under a conductor, the `target` in `agc-conductor.json`; otherwise the branch the human names in this session, else the branch `git ls-remote --symref origin HEAD` names, else `main` — never the checked-out branch; show it with the manifest at Stage 2. When the wave depends on work in a repo declared in `sisterRepos`, add the optional `## 外部依賴` table (`repo | 票 | branch | sha | 協定出處`, `repo` = the `sisterRepos` name): `validate` checks its format, and `handoff --check` compares each recorded sha with that branch now. **Wave and dependency columns**: when the tickets come with an approved wave table (`| wave | ticket | depends on |`), add the optional `波次` column to the Lanes table, right after `相依`, and fill both columns from that table. `波次` is the lane's wave, a positive integer; a lane holding tickets of several waves takes the latest of them. `相依` is `無` or the comma-separated names of the lanes whose tickets this lane's tickets depend on, each in the same or an earlier wave; a dependency between two tickets of one lane is kept by listing the depended-on ticket first in the `票` cell. Notes go in `範圍切線`, never in `相依`: while the `波次` column is present, `validate` refuses any other `相依` value.";
-// FROZEN: content/skill-integrator.md line count (test/e410-task-alias-content-tail.test.mjs and others pin it too).
-const SOP_LINES = 269;
+// Rule anchors of Stage 1 step 6 (E511d, R3): the step is found by its own number in `## Stage 1` and must still
+// carry these sentences of its rule, so removing one of them turns S5 red while an unrelated edit elsewhere does not.
+const STEP6_ANCHORS = [
+  "**Write the manifest**",
+  "**Wave and dependency columns**",
+  "Notes go in `範圍切線`, never in `相依`",
+];
 
 // --- validate (S1..S3) -----------------------------------------------------------------------------------------
 
@@ -192,21 +194,21 @@ function stage1Step6(text) {
   return hits[0];
 }
 
-test("S5: Stage 1 step 6 of the integrator SOP holds sop.deps in place of the same-or-earlier phrase, and the file keeps 269 lines", () => {
+test("S5: Stage 1 step 6 of the integrator SOP holds sop.deps in place of the same-or-earlier phrase", () => {
   // Served text: what an integrator actually reads.
   const served = composedIntegrator();
   const servedStep6 = stage1Step6(served);
   assert.equal(count(servedStep6, SOP_DEPS), 1, "served Stage 1 step 6 holds sop.deps verbatim");
   assert.equal(count(servedStep6, OLD_DEPS), 0, "served Stage 1 step 6 no longer allows a same-wave dependency");
 
-  // Content file: the phrase is swapped in place, the rest of the line is unchanged, no line is added, and the
+  // Content file: step 6 holds sop.deps once and not the old phrase, still carries the rest of its rule, and the
   // code is not quoted in the SOP (it ships to every adopter; the rule is prose).
   const sop = fs.readFileSync(SOP_FILE, "utf8");
   const step6 = stage1Step6(sop);
-  assert.equal(step6, BEFORE_STEP6.replace(OLD_DEPS, () => SOP_DEPS), "step 6 is the old line with only sop.deps swapped in");
+  assert.equal(count(step6, SOP_DEPS), 1, "content Stage 1 step 6 holds sop.deps once");
+  assert.equal(count(step6, OLD_DEPS), 0, "content Stage 1 step 6 no longer holds the same-or-earlier phrase");
+  for (const anchor of STEP6_ANCHORS) assert.ok(step6.includes(anchor), `Stage 1 step 6 still holds: ${anchor}`);
   assert.equal(count(sop, SOP_DEPS), 1, "sop.deps occurs exactly once in the content file");
   assert.equal(count(sop, OLD_DEPS), 0, "the same-or-earlier phrase is gone from the content file");
   assert.equal(count(sop, CODE), 0, "the SOP does not quote the error code");
-  const lines = sop.split("\n");
-  assert.equal(lines.length - (sop.endsWith("\n") ? 1 : 0), SOP_LINES, `the SOP stays ${SOP_LINES} lines (in-line edit)`);
 });

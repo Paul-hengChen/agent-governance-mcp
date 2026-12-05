@@ -1,0 +1,8 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [x] T-E511D-01 [P1] E511d group 1 (docs/tickets/E511d.md S1-S3; spec specs/e511d-integrator-sop-pins-3.md Pin inventory 495-a..d, 496-a..e): qa-engineer rewrites pins in test/e495-same-wave-deps.test.mjs and test/e496-checks-wait.test.mjs (drop 269-line counts, frozen BEFORE_STEP6/BEFORE_STEP3 -> rule-sentence checks); renames e495 S5 and e496 S1 and updates exactly docs/tickets/E495.md :75 and docs/tickets/E496.md :48; sr-engineer nothing to build; code-reviewer S1 trial on these two files, S2 Reverse check in review_reports/review_T-E511D-01.md, S3 on these files | depends_on: none
+- [x] T-E511D-02 [P1] E511d group 2 (spec Pin inventory 497-a..e, 430-a..i): qa-engineer rewrites pins in test/e497-raw-text-tests.test.mjs (KEEP the whole-line comparison at :127, R5) and test/e430-mailbox-outside-lane.test.mjs (line count, BASE_* frozen lines, C-LP1 whole-block, ## heading list -> ordered); renames e497 S2 and updates exactly docs/tickets/E497.md :66; renames e430 AC1/AC2/AC3/AC8; sr-engineer nothing to build; code-reviewer S1 trial on these two files, S2 Reverse check in review_reports/review_T-E511D-02.md, S3 on these files | depends_on: none
+- [x] T-E511D-03 [P1] E511d group 3 (spec Pin inventory 428-a..f): qa-engineer rewrites pins in test/e428-tracker-mirror.test.mjs (delete the [IN_FILE] whole-file hash entry and baseOf(IN_FILE); AC6 drops frozen BASE_IN_OWN_COMMITS for a rule check; AC12 scans C_IN1 lines for the integrator); renames AC6; sr-engineer nothing to build; code-reviewer S2 Reverse check in review_reports/review_T-E511D-03.md, then the full ticket S1 command (all five files, committed tree) and full S3 command | depends_on: T-E511D-01, T-E511D-02

@@ -53,12 +53,17 @@ const FACT_HANDOFF = (key, code) => `fanout.mjs handoff --check ${key} exited ${
 const SOP_NO_REMOTE = "`open` refuses a workspace with no origin remote; tell the human what it printed and stop.";
 const SOP_UNVERIFIABLE =
   "When the script prints that a pull request's state cannot be verified, it sends no reply: tell the human which pull request to check, and run `conductor.mjs wave-done --pr-confirmed` only after the human confirms it in this session.";
-// Lines 14 and 17 of content/skill-conductor.md as they stood before this change (base a8863f8f).
-const LINE14_BEFORE =
-  "1. **Start**: `conductor.mjs state`. No run recorded → `conductor.mjs open --record <discussion record>`: it opens the first integrator window and sends the integrator prompt line followed by `fan-out <record>`. A run recorded → continue from its step (*Resume*). Before any window opens, `open` runs the lane launcher's config and host checks and refuses with each reason; pass them on to the human and stop.";
-const LINE17_BEFORE =
-  "   - A fact unmet: the integrator stays open and the script replies to it naming the unmet fact; keep watching.";
-const SOP_LINES = 41;
+// The two conductor SOP lines that carry these rules, found by their own opening text inside the `## Loop` section.
+const START_STEP_HEAD = "1. **Start**: `conductor.mjs state`.";
+const FACT_UNMET_HEAD = "   - A fact unmet: the integrator stays open and the script replies to it naming the unmet fact; keep watching.";
+/** The lines of the `## <title>` section of a markdown file, up to the next `## ` heading. */
+const h2Section = (raw, title) => {
+  const lines = raw.split("\n");
+  const at = lines.indexOf(`## ${title}`);
+  assert.ok(at >= 0, `the file has a ## ${title} section`);
+  const end = lines.findIndex((l, i) => i > at && l.startsWith("## "));
+  return lines.slice(at + 1, end < 0 ? lines.length : end);
+};
 const DOCS_LATER_WAVE =
   "(the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it)";
 const DOCS_LATER_WAVE_BEFORE = "(the manifest's `base:` for the first wave, `main` for a later one)";
@@ -536,12 +541,15 @@ test("E490 S11: with no prHost key and an origin host gitlab.example.com read as
 // S8 — the SOP and the config doc
 // ---------------------------------------------------------------------------------------------------------------
 
-test("E490 S8: the conductor SOP ends line 14 with sop.no-remote and line 17 with sop.unverifiable in 41 lines, and docs/config.md holds docs.conductor and docs.later-wave", () => {
+test("E490 S8: the conductor SOP's Loop Start step holds sop.no-remote and its fact-unmet bullet holds sop.unverifiable, and docs/config.md holds docs.conductor and docs.later-wave", () => {
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-conductor.md"), "utf8");
-  const lines = raw.split("\n");
-  assert.equal(lines.length - 1, SOP_LINES, "the SOP keeps its 41 lines");
-  assert.equal(lines[13], `${LINE14_BEFORE} ${SOP_NO_REMOTE}`, "line 14 is its old text, one space, then sop.no-remote");
-  assert.equal(lines[16], `${LINE17_BEFORE} ${SOP_UNVERIFIABLE}`, "line 17 is its old text, one space, then sop.unverifiable");
+  const loop = h2Section(raw, "Loop");
+  const start = loop.filter((l) => l.startsWith(START_STEP_HEAD));
+  assert.equal(start.length, 1, "the Loop section has one Start step");
+  assert.ok(start[0].includes(SOP_NO_REMOTE), "the Start step holds sop.no-remote");
+  const unmet = loop.filter((l) => l.startsWith(FACT_UNMET_HEAD));
+  assert.equal(unmet.length, 1, "the Loop section has one fact-unmet bullet");
+  assert.ok(unmet[0].includes(FACT_UNMET_HEAD + " " + SOP_UNVERIFIABLE), "the fact-unmet bullet holds sop.unverifiable, after its opening sentence and one space");
   assert.equal(raw.split(SOP_NO_REMOTE).length - 1, 1, "sop.no-remote appears once");
   assert.equal(raw.split(SOP_UNVERIFIABLE).length - 1, 1, "sop.unverifiable appears once");
   for (const s of [SOP_NO_REMOTE, SOP_UNVERIFIABLE]) assert.doesNotMatch(s, /\bE\d{2,4}[a-z]?\b/, "served text carries no bare ticket id");

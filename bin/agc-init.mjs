@@ -442,13 +442,17 @@ function knowledgeTicketDir(value) {
 }
 
 // --- subcommand: init ------------------------------------------------------
-// Parse `agc init`'s arguments. Only --artifacts, --adapter, --knowledge,
-// --pr-host and --pr-auto-merge are recognised (`--name value` or `--name=value`); any other
-// argument is ignored, as before the flags existed. An invalid value throws a
-// usage error BEFORE anything is written, so a typo never leaves a partial
-// scaffold behind. Returns { artifacts, adapter, knowledge, prHost,
+// Parse `agc init`'s arguments. `--help` / `-h` anywhere wins: every argument
+// is scanned for them before any is parsed, so a bad value elsewhere (or
+// `--pr-host --help`) still yields help, and the result is { help: true }.
+// Otherwise only --artifacts, --adapter, --knowledge, --pr-host and
+// --pr-auto-merge are recognised (`--name value` or `--name=value`); any other
+// argument (unknown option, positional, lone `--` or `-`) and any invalid value
+// throws a usage error BEFORE anything is written, so a typo never leaves a
+// partial scaffold behind. Returns { artifacts, adapter, knowledge, prHost,
 // prAutoMerge } — each undefined when omitted; prAutoMerge is a boolean.
 function parseInitArgs(argv) {
+  if (argv.some((a) => a === "--help" || a === "-h")) return { help: true };
   let artifacts;
   let adapter;
   let knowledge;
@@ -476,6 +480,8 @@ function parseInitArgs(argv) {
       prAutoMerge = i + 1 < argv.length ? argv[++i] : "";
     } else if (a.startsWith("--pr-auto-merge=")) {
       prAutoMerge = a.slice("--pr-auto-merge=".length);
+    } else {
+      throw usageError(`agc init: unknown option ${a}`);
     }
   }
   if (artifacts !== undefined && !isArtifactsMode(artifacts)) {
@@ -528,13 +534,18 @@ async function runInit(cwd, argv = []) {
 
   // Everything that can fail on bad input or an unusable git setup runs
   // before the first write, so a failure leaves the directory untouched.
+  const parsed = parseInitArgs(argv);
+  if (parsed.help) {
+    process.stdout.write(STR_USAGE);
+    return;
+  }
   const {
     artifacts: requested,
     adapter: requestedAdapter,
     knowledge: requestedKnowledge,
     prHost: requestedPrHost,
     prAutoMerge: requestedPrAutoMerge,
-  } = parseInitArgs(argv);
+  } = parsed;
   const repoRoot = resolveRepoRootOrNull(cwd); // null = not inside a git repo
   // Rules and pathspecs are anchored at the workspace, not at the repo root:
   // run from a subdirectory, the scaffold lands there and so must the rules.

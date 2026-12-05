@@ -1,0 +1,4 @@
+# readResults returns the once-decoded name holding &quot; (not ") for testcase and testsuite names; R1 fix not built yet (T-E483-02)
+test/e483-quoted-test-names.test.mjs | S1 a name with a double quote reads back as written: calls tw_switch_role("ticket-reviewer"), suite "q", suite "q" > inner "y"
+# check-scenario-tests reports the quoted test not found (exit 1) because readResults reads its title holding &quot;; same root cause
+test/e483-quoted-test-names.test.mjs | S3 the CI check finds a done ticket's quoted test name calls tw_switch_role("ticket-reviewer") passed and exits 0

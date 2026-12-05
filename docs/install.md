@@ -221,7 +221,7 @@ agc feature start e73-agc-feature-lifecycle            # forks from main
 agc feature start e73-agc-feature-lifecycle --base develop --path ~/lanes/e73
 ```
 
-- `<ticket-slug>` must start with a ticket id (`e73-…` → lane `e73`); a slug without one is rejected before git runs. It creates branch `feat/<ticket-slug>` from `--base` (default `main`) and a linked worktree at `--path`.
+- `<ticket-slug>` must start with a ticket id (`e73-…` → lane `e73`, `ABC-123-…` → lane `abc-123`); a slug without one is rejected before git runs. It creates branch `feat/<ticket-slug>` from `--base` (default `main`) and a linked worktree at `--path`.
 - Default `--path`: `<parent-of-repo>/<repo-name>-lanes/<ticket-id>` — e.g. a repo at `/x/agent-governance-mcp` gets `/x/agent-governance-mcp-lanes/e73`. Missing parent directories are created. If the branch or the path already exists, the command fails and creates nothing.
 - The lane id is printed as the last stdout line (`lane: <id>`). It is derived from the branch name by the same function the MCP server uses to find the lane's `.current/<lane>/` state. It is never written to a tracked file.
 - Env bootstrap:

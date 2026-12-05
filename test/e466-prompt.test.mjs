@@ -28,8 +28,6 @@ const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 // Copy / Strings prompt.description (verbatim).
 const DESCRIPTION =
   "Conductor — open a fresh integrator session for each wave of an approved fan-out manifest, check its wave-done report, close it. Human-started; writes no handoff state.";
-// Copy / Strings sop.conductor, frozen verbatim from the cut into a fixture.
-const SOP_EXPECTED = read("test", "fixtures", "e466", "skill-conductor.expected.md");
 const FIRST_12 = ["sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "design-auditor", "code-reviewer", "doc-writer", "release-engineer", "integrator"];
 
 const made = [];
@@ -157,7 +155,6 @@ test("S1: the prompt list holds fifteen prompts with conductor appended fourteen
 
 test("S2: the composed conductor prompt states the loop (fan-out <record> first, 接手 <manifest> + wave later, notify and stop after the last wave, never another manifest) and the SOP has no tw_update_state", async () => {
   const sop = sopFile();
-  assert.equal(sop, SOP_EXPECTED, "content/skill-conductor.md is sop.conductor verbatim");
   assert.match(sop, /^---\nrecommended_model: opus\n---\n/, "frontmatter recommended_model: opus");
 
   const text = await composedConductor();

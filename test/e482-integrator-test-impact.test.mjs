@@ -10,7 +10,8 @@
 // failure list as the answer once a diff is ready, and send a missing path back to the ticket's author before
 // Stage 2 rather than editing the ticket itself (the step 4 rule).
 // S1 reads the COMPOSED `integrator` prompt (what an adopter's session receives) plus the raw SOP file for the
-// line-count and placement contract. S2 (existing guarantees) is the full suite run, not a test in this file: see
+// placement contract (step 1's sentences on one line). Each step is found by its own text, never by a line index,
+// so an unrelated edit elsewhere in the SOP does not turn this test red. S2 (existing guarantees) is the full suite run, not a test in this file: see
 // qa_reports/tests_e480-e482-integrator-test-impact.md.
 
 import { test, after } from "node:test";
@@ -46,12 +47,11 @@ const BACK =
 // E497 re-pin: sop.int (raw-text test-impact sentence) joins step 1 between in.s1.find and in.s1.run; was [ANCHOR, FIND, RUN, BACK].
 const STEP1_LINE = [ANCHOR, FIND, "Also find the tests that read the file's raw text and match part of it (a regex, a substring or one line); each whose matched part the ticket changes must be in the allowed paths too.", RUN, BACK].join(" ");
 
-// Stage 1 step 4, byte-identical to the base (the rule in.s1.back points at).
-const STEP4_LINE =
-  "4. **On conflict**: re-assign a file between lanes and write it in the manifest; anything that changes a ticket (split, scope) goes back to PM or to the human — you never edit a ticket yourself; split-off wiring goes to the manifest's after-integration section.";
-
-// FROZEN line count: the three sentences go on step 1's own line, so no line is added or removed.
-const INTEGRATOR_SOP_LINES = 269;
+// Stage 1 step 1 and step 4 are found by their own text (the numbered-step prefix and bold label).
+const STEP1_PREFIX = "1. **Full file surface per ticket**";
+const STEP4_PREFIX = "4. **On conflict**";
+// The rule in.s1.back points at: Stage 1 step 4 sends a ticket change back and never lets the integrator edit it.
+const STEP4_RULES = ["goes back to PM or to the human", "you never edit a ticket yourself"];
 
 // Served-text rules (the new sentences ship to every adopter). Same repo-only patterns as the spec-workshop
 // served-text scan, plus a bare ticket id and a URL.
@@ -99,9 +99,8 @@ function stage1Lines(text) {
 }
 
 test("S1 — Stage 1 finds the tests that compare a changed output whole: step 1 finds the tests that read each changed file or call the function that serves it, marks whole-output comparers, checks each is in the allowed paths, says a string grep alone does not complete the check, takes a real test run's failure list with a ready diff, and sends a missing path back to the ticket's author before Stage 2", () => {
-  // Placement contract on the raw file: in place on step 1's own line, no line added or removed.
+  // Placement contract on the raw file: the three sentences sit on step 1's own line.
   const raw = rawSop();
-  assert.equal(raw.split("\n").length - 1, INTEGRATOR_SOP_LINES, "the inserts are in place on one line: the integrator SOP keeps its 269 lines");
   assert.equal(count(raw, "\n" + STEP1_LINE + "\n"), 1, "the raw SOP's Stage 1 step 1 line is in.s1.anchor + find + run + back, one space apart, ending the line");
 
   // The composed prompt (what an adopter receives).
@@ -109,13 +108,19 @@ test("S1 — Stage 1 finds the tests that compare a changed output whole: step 1
   const stage1 = stage1Lines(text);
   const steps = stage1.filter((l) => /^\d+\. /.test(l));
   assert.deepEqual(steps.map((l) => l.split(".")[0]), ["1", "2", "3", "4", "5", "6"], "Stage 1 keeps exactly six numbered steps");
+  const step1 = steps.filter((l) => l.startsWith(STEP1_PREFIX));
+  assert.equal(step1.length, 1, "Stage 1 has exactly one step 1 Full file surface per ticket");
   const servedLine = fillInstallRoot(STEP1_LINE);
-  assert.equal(steps[0], servedLine, "served Stage 1 step 1 is the anchor, then in.s1.find, in.s1.run, in.s1.back, joined by one space");
-  assert.equal(steps[3], STEP4_LINE, "Stage 1 step 4 (the never-edit-a-ticket rule in.s1.back points at) is unchanged");
+  assert.equal(step1[0], servedLine, "served Stage 1 step 1 is the anchor, then in.s1.find, in.s1.run, in.s1.back, joined by one space");
+  const step4 = steps.filter((l) => l.startsWith(STEP4_PREFIX));
+  assert.equal(step4.length, 1, "Stage 1 has exactly one step 4 On conflict");
+  for (const rule of STEP4_RULES) {
+    assert.ok(step4[0].includes(rule), `Stage 1 step 4 (the rule in.s1.back points at) still holds: ${rule}`);
+  }
   for (const [id, s] of [["in.s1.find", FIND], ["in.s1.run", RUN], ["in.s1.back", BACK]]) {
     assert.equal(count(text, s), 1, `${id} is served exactly once`);
   }
-  const line = steps[0];
+  const line = step1[0];
   assert.ok(line.indexOf(ANCHOR) === 0 && line.indexOf(FIND) > ANCHOR.length && line.indexOf(RUN) > line.indexOf(FIND) && line.indexOf(BACK) > line.indexOf(RUN), "order: anchor, find, run, back");
 
   // Scenario mapping, one assertion per S1 bullet.

@@ -83,11 +83,16 @@ test("AC1: content/skill-integrator.md — frontmatter, purpose, work-overview, 
   // E393: builder != judge moved from §3.2 to §3; skill-integrator cites "§3 builder ≠ judge".
   assert.ok(SOP.includes("§3 builder ≠ judge"), "the any-lane's-session item must cite §3 builder ≠ judge");
 
-  // (f) ends with the watermark rule, no tier
-  const tail = SOP.trimEnd();
+  // (f) the no-tier watermark rule sits in the `## Output` section (E511e R13: a section, not the file's last line)
+  const sopLines = SOP.split("\n");
+  const out = sopLines.indexOf("## Output");
+  assert.ok(out >= 0, "SOP has a ## Output section");
+  let outEnd = sopLines.findIndex((l, i) => i > out && l.startsWith("## "));
+  if (outEnd < 0) outEnd = sopLines.length;
   assert.ok(
-    tail.endsWith("(no tier: an MCP-prompt invocation is not a subagent, Constitution §1)."),
-    "SOP must end with the no-tier watermark rule",
+    sopLines.slice(out + 1, outEnd).some((l) =>
+      l.includes("`— @integrator`") && l.includes("(no tier: an MCP-prompt invocation is not a subagent, Constitution §1).")),
+    "the ## Output section holds the no-tier watermark rule",
   );
   assert.match(SOP, /— @integrator/);
   assert.ok(!/— @integrator \([a-z]+\)/.test(SOP), "watermark must carry NO tier suffix (D11: not Task-spawned)");
@@ -394,9 +399,13 @@ test("AC14: docs/lane-protocol.md §3 — ticket-prefixed task ids T-<ticket>-NN
 });
 
 test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's provenance comment names it, cites the E177a golden, and no longer cites .claude/commands/integrator.md", () => {
+  // E511e: "near the top" = before the first `## ` heading, not a fixed character window.
+  const lpLines = LANE_PROTOCOL.split("\n");
+  const firstH2 = lpLines.findIndex((l) => l.startsWith("## "));
+  assert.ok(firstH2 >= 0, "docs/lane-protocol.md has a ## heading");
   assert.ok(
-    LANE_PROTOCOL.slice(0, 400).includes("content/skill-integrator.md"),
-    "docs/lane-protocol.md must name content/skill-integrator.md as the integrator's SOP near the top of the file",
+    lpLines.slice(0, firstH2).join("\n").includes("content/skill-integrator.md"),
+    "docs/lane-protocol.md must name content/skill-integrator.md as the integrator's SOP before its first ## heading",
   );
   assert.ok(!/commands\/integrator/.test(LANE_PROTOCOL), "docs/lane-protocol.md must no longer cite .claude/commands/integrator.md");
   assert.ok(!/commands\/integrator/.test(FANOUT_MANIFEST_TS), "tools/fanout-manifest.ts must no longer cite .claude/commands/integrator.md");

@@ -4,7 +4,7 @@
 // WHY: the SOP is the only place an integrator learns to fill `波次` / `相依` from the approved wave table and that a
 // passing `fanout.mjs waves` comparison — and only a passing one — lets Stage 2 dispatch without the human stop.
 // The file ships to every adopter, so the added text may name no repo-only path, no bare ticket id and no new
-// backtick-quoted error code; other tests pin the file's line numbers, so both strings sit on existing lines.
+// backtick-quoted error code.
 // Section-scoped content assertions against the spec's verbatim Copy blocks; no sha, no fixed line number.
 
 import { test } from "node:test";
@@ -85,7 +85,4 @@ test("A1-8: integrator SOP carries SOP_STAGE1_WAVES on Stage 1 step 6 and SOP_ST
     assert.doesNotMatch(text, /\b[A-Z]{1,4}-?\d{2,}(?:-\d+)?\b/, `${id}: no bare ticket id`);
     assert.ok(!text.includes("\n"), `${id}: a single line`);
   }
-
-  // Line count unchanged: both strings sit on existing lines, so taking them out leaves the same number of lines.
-  assert.equal(SOP.split("\n").length, reverted().split("\n").length, "the file's line count is unchanged");
 });

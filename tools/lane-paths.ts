@@ -102,11 +102,14 @@ export const LEGACY_LANE = "_legacy";
 export const PRIMARY_LANE = "_primary";
 
 // Leading ticket-id token ("e163-ci-gate-ordering" -> "e163", "e123b0" ->
-// "e123b0"), the single owner of the pattern; the capture is [a-z0-9] only,
-// so the result is a safe path segment. Exactly ONE mandatory digit: two
-// adjacent digit-claiming quantifiers would backtrack quadratically on a long
-// unterminated digit run, and the accepted language is identical. (E123)
-const TICKET_ID_RE = /^([a-z]+\d[a-z0-9]*)(?:-|$)/i;
+// "e123b0", "ABC-123-fix" -> "ABC-123"), the single owner of the pattern; the
+// capture is [a-z0-9-] only, so the result is a safe path segment. The first
+// alternative is tried first, so every id it accepted resolves unchanged; the
+// second adds letters-hyphen-digits tracker ids (E504). Exactly ONE mandatory
+// digit in the first: two adjacent digit-claiming quantifiers would backtrack
+// quadratically on a long unterminated digit run, and the accepted language
+// is identical. (E123)
+const TICKET_ID_RE = /^([a-z]+\d[a-z0-9]*|[a-z]+-\d+)(?:-|$)/i;
 
 /**
  * Derive a lane name from a handoff's active_feature: the lowercased leading
