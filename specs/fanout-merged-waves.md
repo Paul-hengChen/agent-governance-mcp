@@ -129,20 +129,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 13c4520
+- 目標分支：main @ e6918d5
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ 064c8f2）
-- lane-status：primary（main ← integ/merged-waves @ 064c8f2）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ 9877b3c）
+- lane-status：primary（main ← integ/merged-waves @ 9877b3c）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：e503（E503）、e504（E504）、e502（E502）、e483（E483）、e512（E512）、e511a–e511f（E511a–f），11 條 lane 經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/<lane>/`。
-- 11 條 lane 都沒有新發現、沒有未配號的發現。
-- roll-up：11 條 lane、30 個 task，每條 hop 4（上限 14）、code-reviewer 退回 0 次；e511d 因證據檔含絕對路徑被 CI 擋下一次、送回修正。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 1`。
+- 第 2 波：e516（E516）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e516/`。
+- 沒有新發現、沒有未配號的發現。
+- roll-up：1 條 lane、5 個 task（T-E516-02 在 cut 預審拆成 02a、02b 後作廢），hop 4（上限 14）、code-reviewer 退回 0 次。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 2`。
 ### 待人類決定
-- 要不要發 v5.x：第 1 波 11 張票已合併未發版。
-- 裁判列出、未開票的 recommended／optional 項，要不要開票：`test/e428-tracker-mirror.test.mjs` AC12 只掃 integrator SOP 的 C-IN1 列（SOP 其他地方新增的禁用詞不再被抓）；`test/e490-wave-done-host.test.mjs` 以整句規則句定位，只改寫該句會讓 E490 S8 紅；`test/e410-task-alias-content-tail.test.mjs` 全檔搜尋在一段文字出現兩次時刪掉一次仍綠；`test/e443a-integrator-sop.test.mjs` 的 `STAGE2_PREFIX` 仍整行比對 Stage 2；e512 的 S4 事實測試只要清單項中一句陳述該事實就算過；`agc check` 註解 advisory（多個測試檔頭註解超過 7 行、`tools/lane-paths.ts:104`、`tools/fanout-handoff.ts:533`、`bin/agc-init.mjs:444`）。
-- 整合者的流程缺口（建議記入波次報告，不另開票）：lane launcher 照 manifest 的 `base:` 行開第 1 波，`base:` 沒在 manifest PR 合併後改成合併 sha，前三條 lane 缺 manifest，以中途修 base 補上（Decisions 2026-12-05）。
+- 要不要發 v5.x：第 1、2 波 12 張票已合併未發版。
+- 裁判列出、未開票的 recommended／optional 項，要不要開票：`test/e516-spec-workshop-git-grant.test.mjs` 的 S2 只查新子句在、舊結尾不在，沒查只差這一個子句（裁判以 diff 確認過）；`agc check` 註解 advisory：該測試檔頭註解 10 行（上限 7）。
+- 第 1 波留下的待決項（recommended／optional 測試項、lane launcher 的 `base:` 行流程缺口）仍待決，見上一版交接與 Decisions 2026-12-05。
 ### 進行中的背景工作
 無
 
