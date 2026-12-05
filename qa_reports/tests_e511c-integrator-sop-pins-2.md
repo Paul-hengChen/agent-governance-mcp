@@ -57,3 +57,56 @@ No test was left without an assertion, so none was deleted.
 ### Red Reasons
 
 None: E511c rewrites pins in tests of closed tickets; there is nothing for sr-engineer to build and every rewritten test is green on the current tree.
+
+## T-E511C-03 — e491 and e494
+
+Test-file placement: brief line `Test-file placement` (existing files `test/e491-target-branch.test.mjs`, `test/e494-launcher-refusal.test.mjs`, modified in place; no new test file).
+
+### Scenario → Test Map
+
+| scenario | covered by |
+|---|---|
+| S1 (trial edit) | command — the ticket's S1 command restricted to `test/e491-target-branch.test.mjs` and `test/e494-launcher-refusal.test.mjs`; no test of its own |
+| S2 (reverse check) | command — the judge's `## Reverse check` in `review_reports/review_T-E511C-03.md` |
+| S3 (suite + named-test check) | command — run of the changed files (the whole suite in T-E511C-04) |
+
+Renamed tests and their done-ticket lines:
+
+| test file | old title (tail) | new title |
+|---|---|---|
+| `test/e491-target-branch.test.mjs` | S1 "…, and still ends with its wave and dependency sentences" | `S1: Stage 1 step 6 holds sop.target-line once, right after the branch-naming sentence and before its wave and dependency sentences` |
+| `test/e491-target-branch.test.mjs` | S6 "the SOP still has 269 lines and …" | `S6: the Stage 6 heading is unchanged` |
+| `test/e494-launcher-refusal.test.mjs` | S1 "…, the text before it is byte-identical to before the change, and the SOP keeps 269 lines" | `S1: the integrator prompt serves sop.refusal at the end of the Stage 3 launcher paragraph, right after the pr-open watch sentence, in place of the old unconditional sentence` |
+
+`docs/tickets/E491.md` (S1, S6) and `docs/tickets/E494.md` (S1): only those `Verification: test` lines changed. Every `Verification: test` line in both tickets matched against the test files with `grep -F 'test("<title>"'`: 7/7 found. No test was deleted (e491 S6 keeps its heading `deepEqual`), so no Verification line names a missing test.
+
+### What changed per pin
+
+| pin | change |
+|---|---|
+| 491-a | `SOP_LINES = 269` and the S6 line-count assert deleted. |
+| 491-b | S6 renamed; its Stage 6 heading `deepEqual` stays. |
+| 491-c | `BEFORE_STEP6`, `WAVE_TAIL` and the `count(BEFORE_STEP6, BRANCH_NAMING)` sanity deleted. Served and content step 6 (found by `step(section(…, "## Stage 1"), 6, …)`): `includes(BRANCH_NAMING + " " + TARGET_LINE)`, holds `**Wave and dependency columns**` and `a lane never depends on a lane of its own wave`, and `TARGET_LINE` sits before that anchor; `count(TARGET_LINE) === 1` on served step and content file kept. The `endsWith(WAVE_TAIL)` and whole-line equality are gone. |
+| 491-d | `BEFORE_OVERVIEW6`, `BEFORE_LIFECYCLE6` deleted. Work overview row 6 (`\| 6. `): starts with `\| 6. Bookkeeping, main, teardown \|`, holds `pull the target branch, prune`, holds no `` pull `main` ``. Lifecycle row 6 (`\| 6 \|`): holds `landed on the target branch by pull request`, holds no `` landed on `main` ``. |
+| 491-e | Header comment reworded (no line count, no byte-identity; notes S5 still pins the constitution line). |
+| 494-a | `SOP_LINES = 269` and its assert deleted. |
+| 494-b | `BEFORE_PREFIX`, its sanity, the prefix equality and the whole-line equality deleted. Content line (found by `launcherLine`): ends with `" " + REFUSAL` (kept), ends with `those waiting lanes finish. ` + `REFUSAL`, holds `**Lane launcher**:`; `count(sop, REFUSAL) === 1` and `count(sop, OLD_SENTENCE) === 0` kept. S1 renamed. |
+| 494-c | Header comment reworded. |
+
+Kept per spec (R1, constitution pin): `BEFORE_CONST_LINE14`, `lines[13]` and e491 S5 unchanged; `STAGE6_HEADING` equality and `PULL_COUNT` unchanged.
+
+### Results
+
+- `node --test test/e491-target-branch.test.mjs test/e494-launcher-refusal.test.mjs`: 7/7 pass.
+- S1 trial edit (ticket's S1 node edit on the three served files, working tree copied to a temp dir instead of `git archive HEAD` since nothing is committed yet; only these two files run): 7/7 pass. Same trial with the HEAD versions of the two test files: 5 pass, 2 fail (e491 S6, e494 S1), as the spec's base measurement says.
+- Self reverse check (each rule text deleted from a scratch copy of `content/skill-integrator.md`, both files run): `Add a \`target:` no longer right after the branch-naming sentence → e491 S1; `**Wave and dependency columns**` → e491 S1; `a lane never depends on a lane of its own wave` → e491 S1; `| 6. Bookkeeping, main, teardown |` → e491 S3; `pull the target branch, prune` → e491 S3; `landed on the target branch by pull request` → e491 S3; `those waiting lanes finish. ` → e494 S1; `**Lane launcher**:` → e494 S1 (and e491 S4). The judge's own `## Reverse check` (S2) still runs independently.
+
+### Open Interface Details
+
+- e491 S1 "before its wave and dependency sentences" is checked against the lead-in `**Wave and dependency columns**`, plus the rule `a lane never depends on a lane of its own wave` so that deleting the rule (not only the lead-in) fails the test.
+- e494 S1 places sop.refusal with `line.endsWith(WATCH_TAIL + REFUSAL)` (`those waiting lanes finish. `), i.e. immediately after the pr-open watch sentence, one space.
+- Final titles are the spec's proposed wording, unchanged.
+
+### Red Reasons
+
+None: the rewritten tests are green on the current tree; nothing for sr-engineer to build.
