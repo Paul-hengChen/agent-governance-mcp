@@ -89,6 +89,11 @@ function parseXml(text) {
 
 const RANK = { passed: 0, skipped: 1, failed: 2 };
 
+// Node's JUnit reporter escapes a `"` in a test name twice, so a once-decoded name holds `&quot;`.
+function testName(element) {
+  return (element.attrs.name ?? "").replaceAll("&quot;", '"');
+}
+
 /** Collects entries under `element`; returns the summary of its test cases. */
 function collect(element, titles, entries) {
   let status = "passed";
@@ -99,12 +104,12 @@ function collect(element, titles, entries) {
       const names = new Set(child.children.map((c) => c.name));
       const own = names.has("failure") ? "failed" : names.has("skipped") ? "skipped" : "passed";
       const ownFile = child.attrs.classname ?? null;
-      entries.push({ file: ownFile, title: [...titles, child.attrs.name ?? ""].join(" > "), status: own });
+      entries.push({ file: ownFile, title: [...titles, testName(child)].join(" > "), status: own });
       if (RANK[own] > RANK[status]) status = own;
       if (cases === 0) file = ownFile;
       cases += 1;
     } else if (child.name === "testsuite") {
-      const title = [...titles, child.attrs.name ?? ""];
+      const title = [...titles, testName(child)];
       const at = entries.length;
       const sub = collect(child, title, entries);
       entries.splice(at, 0, { file: sub.file, title: title.join(" > "), status: sub.status });
