@@ -20,9 +20,18 @@ Ticket: docs/tickets/E511c.md
 
 Scenarios: S1, S2, S3. (Each carries its own `Verification:` line in the ticket file; the ticket is the contract.)
 
-Note for S1: its command runs on `git archive HEAD`, so the coordinator commits the change before the S1 command is
-run for review. Note for S2: the review report is `review_reports/review_T-E511C-01.md` and carries the
-`## Reverse check` section (R10).
+Scenario mapping across the three tasks (T-E511C-01 was voided: split for the task_size budget):
+
+| scenario | T-E511C-02 (e482, e486) | T-E511C-03 (e491, e494) | T-E511C-04 (e492, then the whole ticket) |
+|---|---|---|---|
+| S1 | the S1 trial edit run on this task's two test files only (self-check and review) | same, on its two test files | the full S1 command as written in the ticket (all five files), on the committed tree |
+| S2 | `## Reverse check` in `review_reports/review_T-E511C-02.md`, one row per assertion this task rewrote | same, in `review_reports/review_T-E511C-03.md` | same, in `review_reports/review_T-E511C-04.md` |
+| S3 | `npm test` on the files this task changed | same | the full S3 command (whole suite + named-test check) |
+
+S2 is satisfied by one review report per task, each with its own `## Reverse check` section (no `covers:`
+manifest); the ticket's S2 command `grep -l '^## Reverse check' review_reports/review_T-E511C-*.md` lists all
+three. T-E511C-04 depends on T-E511C-02 and T-E511C-03 so its review runs S1 and S3 on the complete change.
+S1's command runs on `git archive HEAD`, so the coordinator commits before each review that runs it.
 
 ### Pin inventory (read from the files at base `cfe73efd`; what each becomes)
 
@@ -138,7 +147,7 @@ pass 16/16 on the tree; the S1 trial edit fails 5 (e482 S1, e486 S1, e491 S6, e4
 
 ## Gate Summary
 - Visual State-Count / Geometric-Density split: not triggered (no design).
-- Parallel-Lane Cut: not triggered (one lane, five files that one session rewrites).
+- Parallel-Lane Cut: not triggered (one lane). Split into three tasks for the task_size budget (≤5 files), by test-file group.
 - Scope Decision: `single-feature`.
 - Resource Audit: zero external references.
 - Question Batch / Ambiguity: none — every pin is in the ticket table or classified above by R1–R3, R11, R13, R14;
@@ -149,4 +158,6 @@ pass 16/16 on the tree; the S1 trial edit fails 5 (e482 S1, e486 S1, e491 S6, e4
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E511C-01 | qa-engineer: rewrite the pins in the five test files per the Pin inventory (delete the 269-line counts; fixed step indexes → lookup by the line's own text; frozen `BEFORE_*` / whole-line equalities → rule-sentence checks found by heading/prefix); rename the tests whose titles name a removed assertion and update exactly those `Verification: test` lines in E486/E491/E492/E494 (E482 only if renamed); then a self-check (no commit): the five files green on the tree, and green under the S1 trial edit run on a scratch copy of the working tree. sr-engineer: nothing to build (test-only), confirms the suite green. code-reviewer: S1 command on the committed tree, S2 `## Reverse check` in `review_reports/review_T-E511C-01.md`, S3 command (~-120/+80 lines) | none | 9 | `test/e482-integrator-test-impact.test.mjs`, `test/e486-insertion-lane.test.mjs`, `test/e491-target-branch.test.mjs`, `test/e492-stage6-any-host.test.mjs`, `test/e494-launcher-refusal.test.mjs`, `docs/tickets/E482.md`, `docs/tickets/E486.md`, `docs/tickets/E491.md`, `docs/tickets/E492.md`, `docs/tickets/E494.md` | — |
+| T-E511C-02 | qa-engineer: rewrite the pins in e482 and e486 per Pin inventory 482-a..d, 486-a..g; rename e486 S1/S2/S3 and update E486.md :66/:73/:80 (E482.md only if the e482 test is renamed); self-check: both files green, and green under the S1 trial edit on a scratch copy. sr-engineer: nothing to build. code-reviewer: S1 on these two files, S2 Reverse check in `review_reports/review_T-E511C-02.md`, S3 on these files (~-50/+40 lines) | none | 3 | `test/e482-integrator-test-impact.test.mjs`, `test/e486-insertion-lane.test.mjs`, `docs/tickets/E486.md`, `docs/tickets/E482.md` | — |
+| T-E511C-03 | qa-engineer: rewrite the pins in e491 and e494 per Pin inventory 491-a..e, 494-a..c; rename e491 S1/S6 and e494 S1 and update E491.md :80/:118 and E494.md :43; self-check as T-E511C-02. sr-engineer: nothing to build. code-reviewer: S1 on these two files, S2 Reverse check in `review_reports/review_T-E511C-03.md`, S3 on these files (~-40/+35 lines) | none | 4 | `test/e491-target-branch.test.mjs`, `docs/tickets/E491.md`, `test/e494-launcher-refusal.test.mjs`, `docs/tickets/E494.md` | — |
+| T-E511C-04 | qa-engineer: rewrite the pins in e492 per Pin inventory 492-a..g; rename e492 S1/S3 and update E492.md :90/:106; self-check as T-E511C-02. sr-engineer: nothing to build. code-reviewer: S2 Reverse check in `review_reports/review_T-E511C-04.md`; then, with T-E511C-02/03 landed, the full S1 command (all five files, committed tree) and the full S3 command (~-30/+25 lines) | T-E511C-02, T-E511C-03 | 2 | `test/e492-stage6-any-host.test.mjs`, `docs/tickets/E492.md` | — |
