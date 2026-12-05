@@ -1,0 +1,4 @@
+# Test-only ticket (docs/tickets/E511e.md): no new test file; four existing test files were rewritten and pass on the base tree, so nothing is expected red. Details: qa_reports/tests_e511e-lane-protocol-pins.md
+S1 — command scenario, no test; code-reviewer runs the four rewritten test files on git archive HEAD with the trial edit
+S2 — command scenario, no test; code-reviewer's ## Reverse check deletes each rule sentence and expects its rewritten test to fail
+S3 — command scenario, no test; code-reviewer runs the full suite with the scenario-results reporter plus check-scenario-tests.mjs
