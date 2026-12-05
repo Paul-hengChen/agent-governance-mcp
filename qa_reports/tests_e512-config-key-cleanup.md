@@ -38,3 +38,5 @@ S4 is split in two tests: placement/uniqueness, and the stated facts.
 ## Expected-red manifest
 
 Not written: there are no compile/type errors (plain .mjs, reads a doc file), per the dispatch brief. The two red tests are listed above.
+
+Late manifest (2026-12-06): the omission above skipped SOP step 6, which requires `qa_reports/expected-red_e512-config-key-cleanup.txt` on every file-mode qa→sr hand-off (the server rejected sr-engineer's hand-off with `REPRO_MANIFEST_MISSING`). The manifest was written after sr-engineer's build (d7894f6b) and lists the two S4 tests that were red at this hop's hand-off (c14404af); they are green at d7894f6b.

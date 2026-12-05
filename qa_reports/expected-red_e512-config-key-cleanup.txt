@@ -1,0 +1,5 @@
+# Red at qa-engineer hand-off (c14404af). Manifest written late (after sr-engineer's build d7894f6b), see qa_reports/tests_e512-config-key-cleanup.md.
+# S4 placement/uniqueness: docs/config.md had no heading starting with ### `host` before T-E512-03 (host section absent).
+test/e512-config-key-cleanup.test.mjs | S4: docs/config.md holds exactly one `host` section, after the Conductor section's closing --- and before the const-*.md heading
+# S4 facts: the host section was absent from docs/config.md before T-E512-03, so none of its facts were stated.
+test/e512-config-key-cleanup.test.mjs | S4: the host section states each fact of the key
