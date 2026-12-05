@@ -3,3 +3,5 @@
 {"ts":"2026-12-05T16:02:35.052Z","feature":"e511b-integrator-sop-pins-1","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:02:53.833Z","feature":"e511b-integrator-sop-pins-1","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:04:26.720Z","feature":"e511b-integrator-sop-pins-1","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:04:59.574Z","feature":"e511b-integrator-sop-pins-1","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:08:33.141Z","feature":"e511b-integrator-sop-pins-1","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
