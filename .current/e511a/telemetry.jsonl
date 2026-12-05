@@ -1,0 +1,2 @@
+{"ts":"2026-12-05T16:09:10.165Z","gate":"orchestrator","error_code":"REPRO_MANIFEST_MISSING","agent_id":"sr-engineer","feature":"e511a-conductor-sop-pins"}
+{"ts":"2026-12-05T16:09:32.831Z","gate":"validateTransition","error_code":"TRANSITION_REJECTED","agent_id":"sr-engineer","feature":"e511a-conductor-sop-pins"}
