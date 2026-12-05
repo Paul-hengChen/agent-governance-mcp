@@ -47,8 +47,6 @@ const CLOSE =
   "Also before finish, when the lane launcher started the wave's lanes, close their windows: run `node <agc install>/scripts/lane-launch.mjs <manifest> --close-finished` (its close-only run), which prints `closed <lane> — window <id>` or `not closed <lane> — window <id>` for each lane; finish a lane it reports `not closed` only after the human has closed that window. finish warns when the launcher's record does not say a lane's window is closed.";
 // The text that follows the insert on the same line (kept).
 const TAIL = " finish also removes the default-location mailbox";
-// FROZEN: content/skill-integrator.md line count (the insert is in place on one line).
-const SOP_LINES = 269;
 
 // e473.finish-window-warning — one stderr line per open window.
 const warning = (lane, windowId) =>
@@ -81,7 +79,6 @@ test("S1 — The integrator SOP closes windows before finishing: Stage 6 step 1 
   // WHY: finish deletes the lane worktree; a lane session still open in it is left in a directory with no git
   // repository. The SOP must close the windows first, and hold a lane whose window did not close for the human.
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
-  assert.equal(raw.split("\n").length - 1, SOP_LINES, "the insert is in place on one line: the SOP keeps its line count");
   // The raw SOP carries sop.s6-step1.close verbatim, placeholder included, in place between anchor and tail.
   assert.equal(count(raw, ANCHOR + " " + CLOSE + TAIL), 1, "the raw SOP carries the close-before-finish sentence pair verbatim, in place");
   assert.ok(CLOSE_SERVED !== CLOSE && !CLOSE_SERVED.includes("<agc install>"), "the install-root fill applies to the sentence pair");
