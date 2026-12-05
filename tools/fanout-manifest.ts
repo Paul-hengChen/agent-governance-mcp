@@ -2081,6 +2081,45 @@ function refOk(ref: string, cwd: string): boolean {
   }
 }
 
+/** A written target branch resolved by {@link resolveTargetRef}. */
+export interface ResolvedTarget {
+  /** Branch name, without a leading `origin/`. */
+  name: string;
+  /** Full commit sha. */
+  sha: string;
+  /** Ref to pass to git: as written, or `origin/<name>` when only origin has it. */
+  ref: string;
+  /** True when the commit is `refs/remotes/origin/<name>`. */
+  viaOrigin: boolean;
+}
+
+function commitOf(ref: string, cwd: string): string | undefined {
+  try {
+    return gitOut(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolve a written target branch for handoff and check. `origin/<b>` names
+ * branch `<b>` at the remote-tracking commit, even when a local `<b>`
+ * exists. Anything else resolves as written first, so a local branch, sha or
+ * tag wins, then falls back to `origin/<w>`. Undefined when neither resolves.
+ * (E503)
+ */
+export function resolveTargetRef(written: string, cwd: string): ResolvedTarget | undefined {
+  if (written.startsWith("origin/")) {
+    const name = written.slice("origin/".length);
+    const sha = name === "" ? undefined : commitOf(`refs/remotes/origin/${name}`, cwd);
+    return sha === undefined ? undefined : { name, sha, ref: written, viaOrigin: true };
+  }
+  const direct = commitOf(written, cwd);
+  if (direct !== undefined) return { name: written, sha: direct, ref: written, viaOrigin: false };
+  const remote = commitOf(`refs/remotes/origin/${written}`, cwd);
+  return remote === undefined ? undefined : { name: written, sha: remote, ref: `origin/${written}`, viaOrigin: true };
+}
+
 /**
  * Fan-in ownership check: every file the lane branch changed vs `<base>`
  * (committed changes only, so uncommitted work never counts) that is
@@ -2092,7 +2131,7 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
   const found = lookupLane(m, laneId);
   if (!found.ok) return { ok: false, errors: found.errors };
   const lane = found.lane;
-  const base = opts.base ?? "main";
+  const writtenBase = opts.base ?? "main";
   const baseSource = opts.baseSource ?? (opts.base !== undefined ? "flag" : "default");
   const repo = opts.repo ?? process.cwd();
   const errors: FanoutError[] = [];
@@ -2102,14 +2141,20 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
   } catch {
     return { ok: false, errors: [inputErr("REPO_NOT_GIT", `--repo "${repo}" is not inside a git repository`)] };
   }
+  // The base may resolve only through origin/<base>; the diff then runs against that ref. (E503)
+  let base = writtenBase;
   for (const [what, ref] of [
-    ["base", base],
+    ["base", writtenBase],
     ["branch", lane.branch],
   ] as const) {
     if (ref.startsWith("-") || /\s/.test(ref)) {
       errors.push(inputErr("REF_INVALID", `${what} ref "${ref}" is not a valid git ref`));
+    } else if (what === "base") {
+      const resolved = resolveTargetRef(ref, repo);
+      if (resolved === undefined) errors.push(inputErr("REF_NOT_FOUND", baseNotFoundMessage(ref, baseSource, repo)));
+      else base = resolved.ref;
     } else if (!refOk(ref, repo)) {
-      errors.push(inputErr("REF_NOT_FOUND", what === "base" ? baseNotFoundMessage(ref, baseSource, repo) : `${what} ref "${ref}" does not resolve (git rev-parse --verify) in ${repo}`));
+      errors.push(inputErr("REF_NOT_FOUND", `${what} ref "${ref}" does not resolve (git rev-parse --verify) in ${repo}`));
     }
   }
   if (errors.length > 0) return { ok: false, errors };

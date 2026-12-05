@@ -17,6 +17,10 @@ export declare const FACT_ABSENT = "\uFF08\u7F3A\uFF09";
 export declare const HANDOFF_CHECK_SUMMARY: (checked: number, differ: number, moved: number) => string;
 /** Primary's branch at closure: the target it will land on, the integration branch and primary's HEAD. */
 export declare const closingAnnotation: (target: string, integ: string, sha7: string) => string;
+/** 目標分支對 origin when there is no local `<b>` and the commit came from `origin/<b>`. (E503) */
+export declare const ORIGIN_ONLY_FACT: (b: string) => string;
+/** handoff --check reason when a recorded ORIGIN_ONLY_FACT meets a local `<b>`. (E503) */
+export declare const LOCAL_CREATED_REASON: (b: string) => string;
 /** CLI codes of this command, named outside the gate-suffix vocabulary like FANOUT_CODES. */
 export declare const HANDOFF_CLI_CODES: {
     readonly factDuplicate: "HANDOFF_FACT_DUPLICATE";
