@@ -9,10 +9,12 @@
 // fan-out targets another branch (say `release/2.3`) had to stop at Stage 6 step 5. Now Stage 1 writes the
 // `target:` line, every step that names the branch the wave merges into (or the branch a lane is compared
 // against) says `<target>`, and the base list may pull the fan-out's target branch. The section names that other
-// tests find sections by keep `main`, and every edit stays on its own line, so the SOP keeps its line count.
-// Positive checks read the COMPOSED integrator prompt (what an adopter's integrator receives). Byte-identity,
-// line-count and no-`main` checks read the content files: "unchanged" is a property of the file, and the
-// composed prompt expands `<agc install>` to this checkout's path, which could itself contain the word `main`.
+// tests find sections by keep `main`.
+// Each SOP line is found by its own text or its section heading, never by a line index or a frozen copy of the
+// line, so an unrelated edit to the SOP does not turn these tests red; they fail when a rule they check is removed.
+// Positive checks read the COMPOSED integrator prompt (what an adopter's integrator receives). No-`main` checks
+// read the content files: the composed prompt expands `<agc install>` to this checkout's path, which could itself
+// contain the word `main`. The constitution check (S5) still pins its line against the frozen before-text.
 // Every title starts with its scenario id.
 
 import { test } from "node:test";
@@ -51,24 +53,16 @@ const CONST_PULL_OLD = "`git -c pull.rebase=false pull --ff-only` on `main` is o
 const CONST_PULL_NEW = "`git -c pull.rebase=false pull --ff-only` on `main` or the fan-out's target branch is on the base list";
 const PULL_CMD = "git -c pull.rebase=false pull --ff-only";
 
-// FROZEN: Stage 1 step 6 of content/skill-integrator.md before this ticket (lane base 0b1e1dcd, the E495 tree),
-// byte for byte. It already ends with the wave and dependency sentences, earlier-wave phrase included.
-const BEFORE_STEP6 =
-  "6. **Write the manifest** at `specs/fanout-<feature>.md` (tracked — the fan-out plan is anchored in a versioned spec, never derived from lane `handoff.md` files). Format: the one `node <agc install>/scripts/fanout.mjs validate <manifest>` accepts<!-- origin:start --> (E177a)<!-- origin:end --> — start from the latest `specs/fanout-*.md`; do not hand-invent a layout. Branch naming `feat/<ticket-id>-<slug>`; the lane name resolves from the branch. When the wave depends on work in a repo declared in `sisterRepos`, add the optional `## 外部依賴` table (`repo | 票 | branch | sha | 協定出處`, `repo` = the `sisterRepos` name): `validate` checks its format, and `handoff --check` compares each recorded sha with that branch now. **Wave and dependency columns**: when the tickets come with an approved wave table (`| wave | ticket | depends on |`), add the optional `波次` column to the Lanes table, right after `相依`, and fill both columns from that table. `波次` is the lane's wave, a positive integer; a lane holding tickets of several waves takes the latest of them. `相依` is `無` or the comma-separated names of the lanes whose tickets this lane's tickets depend on, each in an earlier wave — a lane never depends on a lane of its own wave; a dependency between two tickets of one lane is kept by listing the depended-on ticket first in the `票` cell. Notes go in `範圍切線`, never in `相依`: while the `波次` column is present, `validate` refuses any other `相依` value.";
-// The wave and dependency sentences step 6 ended with before (a tail of BEFORE_STEP6, origin-fence free).
-const WAVE_TAIL = BEFORE_STEP6.slice(BEFORE_STEP6.indexOf("**Wave and dependency columns**"));
-// FROZEN: the Work overview and Lifecycle rows for Stage 6 before this ticket (lane base 0b1e1dcd), byte for byte.
-// Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.overview): "auto-merge" became "auto-merge when the repository allows it".
-const BEFORE_OVERVIEW6 =
-  "| 6. Bookkeeping, main, teardown | Allocate and queue new tickets, done-marks, roll-up; `agc feature finish <lane> --shipped --base integ/<feature>` per lane on the integration branch; push it, open the pull request, auto-merge when the repository allows it, wait for the merge; pull `main`, prune; final report — releasing is the human's call |";
-const BEFORE_LIFECYCLE6 = "| 6 | integrator | integration branch landed on `main` by pull request; lanes torn down; tickets allocated; roll-up |";
+// Stage 1 step 6's wave and dependency sentences: their lead-in and the rule sop.target-line must sit before.
+const WAVE_ANCHOR = "**Wave and dependency columns**";
+const WAVE_RULE = "a lane never depends on a lane of its own wave";
+// The Work overview row 6 label (other tests find the row by it).
+const OVERVIEW6_LABEL = "| 6. Bookkeeping, main, teardown |";
 // FROZEN: content/const-15-core-tail.md line 14 before this ticket (lane base 0b1e1dcd), byte for byte.
 const BEFORE_CONST_LINE14 =
   "  - `git -c pull.rebase=false pull --ff-only` on `main` is on the base list as read-plus-ff: a `fetch` plus a fast-forward of the tracking branch, never a merge commit. A protected default branch moves only by pull request merge — no role pushes it.";
-// FROZEN: the Stage 6 heading (other tests find the section by it) and the SOP line count
-// (test/e410-task-alias-content-tail.test.mjs and others pin it too).
+// FROZEN: the Stage 6 heading (other tests find the section by it).
 const STAGE6_HEADING = "## Stage 6 — `main` and teardown";
-const SOP_LINES = 269;
 // Pull commands the SOP runs: Stage 5b step 1, Stage 6 steps 4 and 5, and the Git operations paragraph.
 const PULL_COUNT = 4;
 
@@ -108,23 +102,24 @@ function only(lines, prefix, what) {
 }
 const step = (lines, n, where) => only(lines, `${n}. `, `${where} step ${n}`);
 
-test("S1: Stage 1 step 6 holds sop.target-line once, right after the branch-naming sentence, and still ends with its wave and dependency sentences", () => {
-  // Sanity on the frozen literals: the Copy is adopter-portable (content/** ships to every adopter).
+test("S1: Stage 1 step 6 holds sop.target-line once, right after the branch-naming sentence and before its wave and dependency sentences", () => {
+  // Sanity on the frozen literal: the Copy is adopter-portable (content/** ships to every adopter).
   assert.ok(!BARE_TICKET_RE.test(TARGET_LINE), "sop.target-line carries no bare ticket id");
-  assert.equal(count(BEFORE_STEP6, BRANCH_NAMING), 1, "sanity: the branch-naming sentence occurs once in the frozen step 6");
 
   // Served text: what an integrator actually reads.
   const served = section(composedIntegrator().split("\n"), "## Stage 1");
   const servedStep6 = step(served, 6, "Stage 1");
   assert.equal(count(servedStep6, TARGET_LINE), 1, "served Stage 1 step 6 holds sop.target-line exactly once");
   assert.ok(servedStep6.includes(BRANCH_NAMING + " " + TARGET_LINE), "sop.target-line follows the branch-naming sentence after one space");
-  assert.ok(servedStep6.endsWith(WAVE_TAIL), "served step 6 still ends with the wave and dependency sentences it ended with before");
-  assert.ok(servedStep6.indexOf(TARGET_LINE) < servedStep6.indexOf(WAVE_TAIL), "sop.target-line sits before the wave and dependency sentences");
+  assert.ok(servedStep6.includes(WAVE_ANCHOR) && servedStep6.includes(WAVE_RULE), "served step 6 still holds the wave and dependency sentences and their own-wave rule");
+  assert.ok(servedStep6.indexOf(TARGET_LINE) < servedStep6.indexOf(WAVE_ANCHOR), "sop.target-line sits before the wave and dependency sentences");
 
-  // Content file: the line is the old step 6 with only sop.target-line inserted, in place.
+  // Content file: the same placement on step 6, found by its section heading and step number.
   const sop = readSop();
   const step6 = step(section(sop.split("\n"), "## Stage 1"), 6, "Stage 1");
-  assert.equal(step6, BEFORE_STEP6.replace(BRANCH_NAMING, () => BRANCH_NAMING + " " + TARGET_LINE), "step 6 is the old line with only sop.target-line inserted");
+  assert.ok(step6.includes(BRANCH_NAMING + " " + TARGET_LINE), "content step 6 holds sop.target-line right after the branch-naming sentence");
+  assert.ok(step6.includes(WAVE_ANCHOR) && step6.includes(WAVE_RULE), "content step 6 still holds the wave and dependency sentences and their own-wave rule");
+  assert.ok(step6.indexOf(TARGET_LINE) < step6.indexOf(WAVE_ANCHOR), "content sop.target-line sits before the wave and dependency sentences");
   assert.equal(count(sop, TARGET_LINE), 1, "sop.target-line occurs exactly once in the content file");
 });
 
@@ -175,11 +170,16 @@ test("S3: Stage 5b step 2, the lane checks, the lane report, the read-only comma
   const intro = s6.slice(1).find((l) => l.trim() !== "");
   assert.ok(intro.startsWith(S6_INTRO + " Everything below runs on"), "the Stage 6 intro names <target>, then continues unchanged");
 
-  // Work overview and Lifecycle rows for Stage 6 say "the target branch" and change nothing else; the row label
-  // and the Stage 6 heading keep `main` (other tests find sections by them).
+  // Work overview and Lifecycle rows for Stage 6 say "the target branch"; the row label and the Stage 6 heading
+  // keep `main` (other tests find sections by them).
   const file = readSop().split("\n");
-  assert.equal(only(section(file, "## Work overview"), "| 6. ", "Work overview row 6"), BEFORE_OVERVIEW6.replace("pull `main`, prune", () => "pull the target branch, prune"), "Work overview row 6 pulls the target branch, label unchanged");
-  assert.equal(only(section(file, "## Lifecycle"), "| 6 |", "Lifecycle row 6"), BEFORE_LIFECYCLE6.replace("landed on `main` by", () => "landed on the target branch by"), "Lifecycle row 6 lands on the target branch");
+  const overview6 = only(section(file, "## Work overview"), "| 6. ", "Work overview row 6");
+  assert.ok(overview6.startsWith(OVERVIEW6_LABEL), "Work overview row 6 keeps its label");
+  assert.ok(overview6.includes("pull the target branch, prune"), "Work overview row 6 pulls the target branch");
+  assert.ok(!overview6.includes("pull `main`"), "Work overview row 6 no longer pulls main");
+  const lifecycle6 = only(section(file, "## Lifecycle"), "| 6 |", "Lifecycle row 6");
+  assert.ok(lifecycle6.includes("landed on the target branch by pull request"), "Lifecycle row 6 lands on the target branch by pull request");
+  assert.ok(!lifecycle6.includes("landed on `main`"), "Lifecycle row 6 no longer lands on main");
   assert.equal(only(file, "## Stage 6", "Stage 6 heading"), STAGE6_HEADING, "the Stage 6 heading is unchanged");
   assert.equal(lines.filter((l) => l === STAGE6_HEADING).length, 1, "the served Stage 6 heading is unchanged");
 });
@@ -207,9 +207,7 @@ test("S5: constitution line 14 holds const.pull and the rest of the line is byte
   assert.equal(line14, BEFORE_CONST_LINE14.replace(CONST_PULL_OLD, () => CONST_PULL_NEW), "line 14 is the old line with only const.pull swapped in");
 });
 
-test("S6: the SOP still has 269 lines and the Stage 6 heading is unchanged", () => {
-  const sop = readSop();
-  const lines = sop.split("\n");
-  assert.equal(lines.length - (sop.endsWith("\n") ? 1 : 0), SOP_LINES, `the SOP stays ${SOP_LINES} lines (every edit in place)`);
+test("S6: the Stage 6 heading is unchanged", () => {
+  const lines = readSop().split("\n");
   assert.deepEqual(lines.filter((l) => l.startsWith("## Stage 6")), [STAGE6_HEADING], "the Stage 6 heading is unchanged");
 });
