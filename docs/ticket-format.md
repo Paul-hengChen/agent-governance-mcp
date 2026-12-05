@@ -117,6 +117,11 @@ A verification line says how the scenario will be checked. Each scenario has exa
 | `Verification: command <command>` | A command anyone can run from the repository root; it passes when it exits with status 0. |
 | `Verification: device-or-person` | A real device or a person must check it. Add what to check after a colon: `Verification: device-or-person: <what to check>`. |
 
+A command verification never contains `rm` or `rmdir`: the agent's host may stop and ask before a shell
+removal, and the checker reports such a command as a problem. For a check on an edited scratch copy of the
+committed tree, use `agc trial`: it makes the copy, edits the named files, runs the command in it and removes
+the copy itself.
+
 ### Filling in the test name later
 
 Whoever writes the ticket may write `Verification: automated test` before the test exists. Once the test

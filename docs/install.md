@@ -208,6 +208,23 @@ agc pr-host                       # print the resolved host and where it came fr
 - **No key set.** Tools resolve the host from origin at run time by the same table; the key always wins when set.
 - **`agc pr-host`** is read-only: it prints one line naming the host and whether it came from the config or from origin.
 
+### Checking an edited scratch copy: `agc trial`
+
+`agc trial` copies a commit into a scratch directory, edits the named files there, runs a command in the copy and removes the copy itself, so a check on an edited copy of the committed tree needs no shell `rm`.
+
+```bash
+agc trial --file docs/guide.md --insert-after-h1 "trial line" --append '## Trial section\n\ntrial text' -- node --test test/guide.test.mjs
+```
+
+- **`--file <path>`** names one repository-relative file in the copied commit; repeat it for more files. Every edit applies to every named file, in this order: `--delete-line`, then `--insert-after-h1`, then `--append`.
+- **`--delete-line <text>`** removes every line that contains the text; it must remove at least one line in each named file.
+- **`--insert-after-h1 <text>`** inserts the text as new lines right after the first line that starts with `# `.
+- **`--append <text>`** writes a newline, the text and a newline after the file's content. In this text and in `--insert-after-h1`, a backslash followed by `n` stands for a newline.
+- **`--ref <ref>`** names the commit to copy; without it the copy is `HEAD`. Only committed content is copied (`git archive`), never uncommitted changes. When the repository root has a `node_modules` directory, the copy gets a symbolic link to it.
+- **`--`** ends the options: everything after it is the command and its arguments, run in the copy as its working directory, without a shell.
+- **Exit status.** `agc trial` exits with the command's own status. It exits 2 without running the command when the command line is malformed (no `--file`, no `--`, nothing after `--`; it prints its usage line), when a named file is not in the copied commit, or when an edit matches nothing; it exits 127 when the command cannot start.
+- **The copy is removed in every case**, whether the command passes, fails or never runs.
+
 ---
 
 ## Feature lanes: `agc feature start` / `agc feature finish`
