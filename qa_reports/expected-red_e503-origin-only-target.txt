@@ -1,0 +1,18 @@
+# e503-origin-only-target — red tests written by qa-engineer (T-E503-01) before the build.
+# Tests run against dist/; each goes green once T-E503-02 implements constraints 1-6 of
+# specs/e503-origin-only-target.md and rebuilds dist/tools/fanout-handoff.* and dist/tools/fanout-manifest.*.
+# S4 and S7 pin unchanged behaviour and are green today, so they are not listed.
+
+# S1: handoff resolves the target with rev-parse alone; an origin-only trunk exits 2 with REF_NOT_FOUND.
+test/e503-origin-only-target.test.mjs | S1 handoff resolves an origin-only target: exit 0, 目標分支 trunk @ origin/trunk, 本機無 trunk, lane commits vs origin/trunk
+# S2: check resolves the default base (target: line) with rev-parse alone; exits 2 with REF_NOT_FOUND.
+test/e503-origin-only-target.test.mjs | S2 check resolves an origin-only target: diffs origin/trunk...feat/a instead of exiting 2 with REF_NOT_FOUND
+# S3: --target origin/trunk prints 目標分支 origin/trunk @ ... and 目標分支對 origin origin/origin/trunk 不存在.
+test/e503-origin-only-target.test.mjs | S3 a target written origin/trunk names branch trunk and no line contains origin/origin/
+# S5: generating the --closing section against an origin-only trunk exits 2 with REF_NOT_FOUND (fixture step).
+test/e503-origin-only-target.test.mjs | S5 handoff --check after the merge: 目標分支, worktree, lane-status MOVED; 目標分支對 origin MOVED （本機已建 trunk）; exit 0
+# S6: movedReason compares the recorded origin/trunk with the current target letter for letter; worktree and
+# lane-status read DIFF; and the legacy origin/origin/trunk value still matches today's now-fact, so it is not DIFF.
+test/e503-origin-only-target.test.mjs | S6 a section recorded as origin/trunk is the same branch: 目標分支, worktree, lane-status MOVED; origin/origin/ value DIFF; exit 1
+# S8: --target origin/trunk with a local trunk prints 目標分支 origin/trunk @ ... and origin/origin/trunk 不存在.
+test/e503-origin-only-target.test.mjs | S8 origin/trunk with a local trunk present: 目標分支 trunk @ origin/trunk, 目標分支對 origin 本機落後 1
