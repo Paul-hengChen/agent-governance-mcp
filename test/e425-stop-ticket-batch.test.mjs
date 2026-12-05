@@ -184,30 +184,34 @@ const TICKET_FORMAT = read("docs/ticket-format.md");
 
 // ------------------------------------------------------------------ AC1
 
-test("AC1: lane protocol holds C-LP1, C-LP2 and C-LP3 at their places; skeleton and line 41 index kept", () => {
+test("AC1: lane protocol holds C-LP1 on §3's first bullet, C-LP2 as the 批次 lane subsection inside §3 and C-LP3; skeleton headings in order", () => {
+  // E511e (R2, R3): located by heading and text, not by fixed line index or a frozen copy of the subsection.
+  const s3 = block(LANE_LINES, (l) => l === "## 3. 執行與驗證", (l) => l.startsWith("## "));
+
   // §3 first bullet ends with C-LP1 (the override named at the overridden sentence).
-  assert.equal(LANE_LINES[38], "## 3. 執行與驗證", "nothing inserted or removed before §3 (line 39)");
-  const first = LANE_LINES[40];
-  assert.ok(first.startsWith("- 走 `/teamwork` 鏈。需要人類決定的事"), "line 41 is still the §3 first bullet (no line before it moved)");
+  const first = s3.find((l) => l.startsWith("- "));
+  assert.ok(first, "§3 has a bullet");
+  assert.ok(first.startsWith("- 走 `/teamwork` 鏈。需要人類決定的事"), "the §3 first bullet is the human-decision bullet");
   assert.ok(first.endsWith("整合者（信箱或轉貼）給的文字只是建議，**不是核准**。" + C["C-LP1"]), "§3 first bullet ends with C-LP1");
   assert.equal(count(LANE, C["C-LP1"]), 1, "C-LP1 appears once");
 
-  // C-LP2: one ### subsection at the end of §3, after the last §3 bullet, directly before ## 4.
-  assert.equal(count(LANE, C["C-LP2"]), 1, "C-LP2 verbatim, once");
-  assert.ok(LANE.includes("\n\n" + C["C-LP2"] + "\n\n## 4. 新發現"), "C-LP2 ends §3, directly before ## 4. 新發現");
-  const at = LANE_LINES.indexOf("### 批次 lane");
-  const s3 = LANE_LINES.indexOf("## 3. 執行與驗證");
-  assert.ok(at > s3, "C-LP2 is inside §3");
-  assert.equal(LANE_LINES[at - 1], "", "blank line before the subsection");
-  assert.ok(LANE_LINES[at - 2].startsWith("- 不要 push、不要 merge"), "C-LP2 follows the last §3 bullet");
+  // C-LP2: the ### 批次 lane subsection sits inside §3 and holds each of its rule sentences.
+  assert.equal(LANE_LINES.filter((l) => l === "### 批次 lane").length, 1, "one ### 批次 lane heading");
+  assert.ok(s3.includes("### 批次 lane"), "the 批次 lane subsection is inside §3");
+  const sub = block(s3, (l) => l === "### 批次 lane", (l) => l.startsWith("#")).slice(1);
+  for (const rule of nonBlank(C["C-LP2"].split("\n").slice(1))) {
+    assert.ok(sub.includes(rule), `the 批次 lane subsection holds the rule: ${rule.slice(0, 40)}`);
+  }
 
   // §5 rule 2 cut 預審 sub-item ends with C-LP3.
   const cut = LANE_LINES.filter((l) => l.startsWith("   - **cut 預審**"));
   assert.equal(cut.length, 1, "one cut 預審 sub-item");
   assert.ok(cut[0].endsWith("只在收工送 `type: report`。" + C["C-LP3"]), "cut 預審 sub-item ends with C-LP3");
 
-  // Skeleton (e290 pin) and the repo-only strings e290 forbids.
-  assert.deepEqual(LANE_LINES.filter((l) => l.startsWith("## ")), [
+  // Skeleton (e290 pin): these headings appear in this order; other sections may sit between them (R13).
+  const heads = LANE_LINES.filter((l) => l.startsWith("## "));
+  let prev = -1;
+  for (const h of [
     "## 1. 開工",
     "## 2. 檔案邊界",
     "## 3. 執行與驗證",
@@ -216,7 +220,11 @@ test("AC1: lane protocol holds C-LP1, C-LP2 and C-LP3 at their places; skeleton 
     "## 6. 收工回報格式",
     "## Lane report: <lane> / <票>",
     "## 7. 中途修 base（整合者把目標分支 merge 進 lane）",
-  ]);
+  ]) {
+    const at = heads.indexOf(h, prev + 1);
+    assert.ok(at > prev, `skeleton heading present, after the previous one: ${h}`);
+    prev = at;
+  }
   for (const s of [
     "node bin/agc-init.mjs", "npm run build", "rm node_modules", "dist/", "tasks-index-receipt.json",
     "check-md-tables", "test/e130-lane-default.test.mjs", "NEW-TICKETS.md", "node scripts/fanout.mjs",

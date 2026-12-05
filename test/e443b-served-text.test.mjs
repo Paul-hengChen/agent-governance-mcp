@@ -4,8 +4,9 @@
 // place the cut names.
 // WHY: the integrator must know the two moments to re-run the launcher and that a refused wave stays
 // hand-started (A2-19); a coordinator hit by a usage limit must neither take the tw_switch_role fallback nor
-// switch the model (A2-20); a launcher-started lane must skip worktree creation and only confirm its location,
-// without §1 growing (A2-21); the repo's own Layout and addendum tool list must name the new files (A2-25).
+// switch the model (A2-20); a launcher-started lane must skip worktree creation and only confirm its location
+// (A2-21; E511e dropped the §1 line count); the repo's own Layout and addendum tool list must name the new
+// files (A2-25).
 // Served strings (content/**, docs/lane-protocol.md) carry no bare ticket id. Each title starts with its AC id.
 
 import { test } from "node:test";
@@ -39,8 +40,6 @@ const COPY = {
 };
 // The Stage 6 step 7 sentence sop.next-wave replaces (followed by the next sentence, as served before this lane).
 const OLD_NEXT_WAVE = "The integrator never proposes the next wave — no next-wave plan, no offer to start one. The human";
-// FROZEN: docs/lane-protocol.md §1 (`## 1. 開工` up to `## 2.`) line count at this lane's base 79dcd4c.
-const LP_S1_LINES = 21;
 
 /** Lines of the `## <name>` section of `lines` (heading included), up to the next `## ` heading. */
 function section(lines, name) {
@@ -97,11 +96,10 @@ test("A2-20: the composed coordinator SOP opens the Crash-Resume Protocol with t
   assert.ok(!BARE_TICKET_RE.test(COPY.coord03));
 });
 
-test("A2-21: docs/lane-protocol.md §1 step 1 exempts a launcher-started lane (confirm location only), §1 keeps its line count, §3 批次 lane names the launcher", () => {
+test("A2-21: docs/lane-protocol.md §1 step 1 exempts a launcher-started lane (confirm location only), §3 批次 lane names the launcher", () => {
   const lp = read("docs/lane-protocol.md");
   const lines = lp.split("\n");
   const s1 = section(lines, "1. 開工");
-  assert.equal(s1.length, LP_S1_LINES, "§1 has the same line count as before");
   assert.deepEqual(s1.filter((l) => l.startsWith("1. **建 worktree")), [COPY.lpStep1], "§1 step 1 is lp.s1-step1");
 
   const s3 = section(lines, "3. 執行與驗證");

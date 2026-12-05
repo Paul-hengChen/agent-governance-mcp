@@ -1,0 +1,10 @@
+{"ts":"2026-12-05T16:20:15.281Z","feature":"e511e-lane-protocol-pins","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:22:00.609Z","feature":"e511e-lane-protocol-pins","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:22:45.963Z","feature":"e511e-lane-protocol-pins","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:23:07.189Z","feature":"e511e-lane-protocol-pins","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:25:55.922Z","feature":"e511e-lane-protocol-pins","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:33:10.792Z","feature":"e511e-lane-protocol-pins","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:34:44.461Z","feature":"e511e-lane-protocol-pins","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:35:12.755Z","feature":"e511e-lane-protocol-pins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:35:29.246Z","feature":"e511e-lane-protocol-pins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T16:45:18.371Z","feature":"e511e-lane-protocol-pins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
