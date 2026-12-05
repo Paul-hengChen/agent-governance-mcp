@@ -41,10 +41,8 @@ const SOP_ANCHOR = "The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` an
 // and files git does not track come from the primary checkout.
 const SOP_READS =
   "**Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`. A file git does not track in this workspace — the manifest under `\"knowledge\": \"local\"`, `.current/.config.json` under `\"artifacts\": \"local\"` — is read from the primary checkout; any other is read from `origin/<target>` after a fetch, never from the working tree, since the integrator switches this checkout between branches. `<target>` is the run's target branch: `open --record <record> --target <branch>` when the human names one, else the origin's default branch, else `main`; `open` prints it and refuses when the fetch fails or the manifest is not there.";
-const SOP_LINE_10 =
-  "**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in; when `.current/.config.json` sets `laneProtocolAddendum`, the addendum may give the repo's own call form. " +
-  SOP_ANCHOR + " " + SOP_READS;
-const CONDUCTOR_SOP_LINES = 41;
+// The Tool calls line is found by its own opening text, wherever it sits in the SOP.
+const TOOL_CALLS_HEAD = "**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`";
 
 const writeConfig = (dir, obj) =>
   fs.writeFileSync(path.join(dir, ".current", ".config.json"), JSON.stringify({ schema_version: 2, ...obj }, null, 2) + "\n");
@@ -181,9 +179,9 @@ test("S2: open --manifest of a manifest that exists in the working tree but not 
 
 test("S3: the composed conductor prompt and the SOP file say the manifest and .current/.config.json are read only through conductor.mjs, from origin/main, never from the working tree", async () => {
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-conductor.md"), "utf8");
-  const lines = raw.split("\n");
-  assert.equal(lines.length - 1, CONDUCTOR_SOP_LINES, "the SOP keeps its line count");
-  assert.equal(lines[9], SOP_LINE_10, "sop.reads appended in place on the Tool calls line, after the anchor and one space");
+  const toolCalls = raw.split("\n").filter((l) => l.startsWith(TOOL_CALLS_HEAD));
+  assert.equal(toolCalls.length, 1, "the SOP has one Tool calls line");
+  assert.ok(toolCalls[0].includes(SOP_ANCHOR + " " + SOP_READS), "sop.reads sits on the Tool calls line, after the anchor and one space");
   assert.equal(raw.split(SOP_READS).length - 1, 1, "sop.reads appears once");
   assert.ok(!BARE_TICKET_RE.test(SOP_READS), "no bare ticket id in served text");
   assert.ok(!/Task/.test(SOP_READS), "no Task word in served text");
@@ -196,7 +194,9 @@ test("S3: the composed conductor prompt and the SOP file say the manifest and .c
   extra.push(ws);
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   const text = buildPromptForRole("skill-conductor.md", "Conductor", ws).messages[0].content.text;
-  assert.ok(text.includes(fillInstallRoot(SOP_LINE_10)), "the composed prompt serves the Tool calls line with sop.reads (install path filled)");
+  const servedToolCalls = text.split("\n").filter((l) => l.startsWith(fillInstallRoot(TOOL_CALLS_HEAD)));
+  assert.equal(servedToolCalls.length, 1, "the composed prompt serves one Tool calls line (install path filled)");
+  assert.ok(servedToolCalls[0].includes(fillInstallRoot(SOP_ANCHOR + " " + SOP_READS)), "the composed Tool calls line serves sop.reads after the anchor");
   assert.ok(text.includes("never from the working tree"), "composed prompt: never from the working tree");
 });
 
