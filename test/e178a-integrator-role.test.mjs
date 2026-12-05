@@ -254,9 +254,10 @@ test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN ent
   );
   assert.ok(
     CONST15.includes(
-      "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; every other role stays on the base list.",
+      "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.",
     ),
-    "const-15 must carry the exact second grant sentence (release-engineer release/* and coordinator docs/* namespaces)",
+    // E516 re-pin: the sentence ends with const.sw-namespace (spec-workshop shares the docs/* namespace).
+    "const-15 must carry the exact second grant sentence (release-engineer release/* and coordinator docs/* namespaces, spec-workshop sharing docs/*)",
   );
 });
 
