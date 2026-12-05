@@ -2,8 +2,10 @@
 // Tests for specs/e428-tracker-mirror.md AC1-AC12 (ticket E428): an opt-in, one-way issue-tracker mirror
 // written as SOP and format text only. Each title starts with its AC id. C_* constants are the spec's Copy /
 // Strings blocks verbatim; text is checked on the raw source AND on the served text of the two composed roles
-// (spec-workshop, teamwork coordinator). Base text: each touched file's pre-edit sha256 is frozen below and
-// the base is rebuilt by removing the Copy, so "nothing else changed" is exact without a history read.
+// (spec-workshop, teamwork coordinator). Base text: the pre-edit sha256 of the spec-workshop SOP, the coordinator
+// and the ticket format is frozen below and the base is rebuilt by removing the Copy, so "nothing else changed" is
+// exact without a history read. The integrator SOP has no hash base (E511d, R2): its checks find C-IN1 and the
+// paragraph before it by their own text, and AC12 scans C-IN1's own lines for it.
 // AC13 (full suite, goldens, caps) has no dedicated test here: see qa_reports/tests_e428-tracker-mirror.md.
 // Amended after review round 1 (finding F1, T-E428-06): C-IN1 also counts an item the ticket file's `source`
 // field lists (private repository), and C-TF1 bullet 2 names which source item a child item goes under.
@@ -140,8 +142,6 @@ const BASE_SW_TICKET_FILES =
   "- **Ticket files** — written only by this role, in the ticket format: `<agc install>/docs/ticket-format.md` and `<agc install>/templates/ticket.md` (`<agc install>` = agc's install directory, not the workspace). They go in the ticket directory (`ticketDir` in `.current/.config.json`, default `docs/tickets/`). One ticket file maps to at most one tracker item; `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository. Describe internal URLs, codenames and people by class, never by name. When the project keeps a backlog, add one index line per ticket.";
 const BASE_SW_OUTPUTS_LAST =
   "- After the approval row is written, commit the record and the ticket files together per the repository's commit rules (branch and pull request where the main branch is protected), so the commit can be cited.";
-const BASE_IN_OWN_COMMITS =
-  "**Your own commits** (bookkeeping, plans, backlog, docs) ride the open wave's `integ/<feature>` branch or, when no wave is open, a `docs/<date>-<slug>` branch landed by pull request the same way (steps 3–6 above) — never local `main`. They are verified the same way — CI on the pushed branch (the repo's CI check on `<HEAD>` after the push), the local full suite only under the *CI fallback* (5a) — the same bar as a lane. \"Docs only\" is not an exemption. A local full suite for them — under the *CI fallback* or as a pre-push run — MUST run inside the 5a verifier, never in your own context.";
 const BASE_CO_NO_TICKET =
   "A tracker number (an issue or work-item id) with no ticket file → reply only with \"No ticket file for <tracker id> — start the `spec-workshop` prompt first.\" and stop (no chain); never write the ticket's scenarios yourself.";
 const BASE_TF_SOURCE_ROW =
@@ -155,7 +155,8 @@ const BASE_TF_WHERE = [
 ].join("\n");
 const BASE_TF_H2 = ["## Field block", "## Scenarios", "## Where ticket files are listed", "## Named tests checked in CI", "## Batch summary", "## Example ticket", "## Context", "## Scenarios", "## Added during build", "## Checking with this repository's tooling"];
 
-// sha256 of each file at the cut base, and how to take the Copy back out of the current text.
+// sha256 of each file at the cut base (the integrator SOP has none, E511d), and how to take the Copy back out of the
+// current text.
 const count = (hay, needle) => hay.split(needle).length - 1;
 function removeInsert(text, block, label) {
   assert.equal(count(text, "\n\n" + block), 1, `${label}: the Copy block must occur exactly once, after one blank line`);
@@ -170,26 +171,6 @@ const BASE = {
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md): the base now includes that ticket's four step 5 sentences; was 918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600.
   // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's step 2 raw-text test-impact sentence (sop.sw); was c56929550497864bd43d2ba789585e0307dab06405a29bce4ec0b19d2114d2d8.
   [SW_FILE]: { sha: "731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
-  // Re-pinned by E443a (specs/e443a-manifest-waves.md): the base now includes that ticket's two integrator
-  // strings (Stage 1 step 6, Stage 2 exception); was bebdd0e874912302b06f2ae81812aa924b1089f21a3a1b0767e2b078f6f58d06.
-  // Re-pinned by E443b (specs/e443b-lane-launcher.md): the base now includes that ticket's four edited integrator
-  // lines (Work overview, Lifecycle, Stage 3 Render, Stage 6 step 7); was 81ea9cf3dbc3c706285b8e54105d0745aa81eae56f3a69ba2407eb0c205ff840.
-  // Re-pinned by E466 (specs/e466-conductor.md integrator.relaunch): the base now includes the Stage 3 Lane launcher
-  // sentence that ticket replaces in place; was 908fa6a0938ed5bb4eb38ea4b74285b1a5306a996f6d1e450be05f199a5d917f.
-  // Re-pinned by E472 (specs/e472-integrator-merge.md): the base now includes that ticket's Stage 6 step 3 line
-  // (merge step gated on waveDoneAt); was 89bc41fcc8d90df22279a7ffcb9571ef4f89c014caed1126c716bbd753bb2a50.
-  // Re-pinned by E473 (specs/e472-close-before-finish.md): the base now includes that ticket's Stage 6 step 1
-  // close-before-finish sentence pair (sop.s6-step1.close); was fa3ce3bdda6e429d37f907f44679d55bfc98e91674961022146dc1b8ae6e8279.
-  // Re-pinned by E474 (specs/e472-question-relay.md): the base now includes that ticket's Output line; was 9cb24fd611878c4f65b4c9ab95e4352c12e46409b53b3d83498b437efe07982c.
-  // Re-pinned by E482 (specs/e480-e482-integrator-test-impact.md): the base now includes that ticket's Stage 1 step 1 test-impact sentences; was 5e573e60cb83e0934d3d06060ddfcf9fbbc577f96c857cec6d543a9e176386b0.
-  // Re-pinned by E486 (specs/e486-e486-insertion-lane.md): the base now includes that ticket's Mid-wave base fix sentences and Stage 6 step 1 close condition; was 5b43f2d9e32ebdcd5a27f36c13b122c94f8f193dadec8b4b4e2757ff9e15c9bd.
-  // Re-pinned by E494 (specs/e486-e494-launcher-refusal.md): the base now includes that ticket's Stage 3 launcher refusal sentence; was 4b9d28b8defa06c2ed16911306253a3546759ca59783c2eff50ed23da8dc4ecd.
-  // Re-pinned by E495 (specs/e486-e495-same-wave-deps.md): the base now includes that ticket's Stage 1 step 6 earlier-wave dependency phrase; was 65beb859a1d622fe637ba462fa383bfef09822eda537a76e37201c7cf2660733.
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md): the base now includes that ticket's target-branch edits (Stage 1 step 6 target line, Stage 5b/6, lane checks, git grant); was 652d0bb186a05e1db7d7bd12e249c6798c580c46020eb08148c85918e1466bd0.
-  // Re-pinned by E496 (specs/e486-e496-checks-wait.md): the base now includes that ticket's Stage 6 step 3 wait limit (sop.wait-limit); was 156a45c9e91297c409aa061961f6be658489a4708f4b718ef8540e2730310b40.
-  // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's Stage 1 step 1 raw-text test-impact sentence (sop.int); was 9ec20c5c6789f26a3e140e55abd7a1a13da39054a5969b771d2943a655e3d45d.
-  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md): the base now includes that ticket's Stage 6 any-host edits (Work overview row, launcher watch, step 3, step 4, git grant); was 8b3964eb5b998f5e94c55169017cc92b928616d82541ee2da1c0cf61aefd6af1.
-  [IN_FILE]: { sha: "12e751ce97583d1053528ec18363c44122eff932e5699670e2321baed3dcd067", revert: (t) => removeInsert(t, C_IN1, "C-IN1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
@@ -403,20 +384,23 @@ test("AC5 (behaviour): a map written into `git rev-parse --git-common-dir` is un
 // AC6 — integrator keeps mirrored items current
 // ---------------------------------------------------------------------------
 
-test("AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves", () => {
-  // WHY: the updates span stages 3-6, so the section follows Stage 6; inserting it there keeps the line-numbered
-  // pins above it and the `### Sessions outside a lane` → `## Stage 5` adjacency in place.
+test("AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`", () => {
+  // WHY: the updates span stages 3-6, so the section follows Stage 6, after its *Your own commits* rule; the
+  // `### Sessions outside a lane` → `## Stage 5` adjacency stays in place.
   const integ = read(IN_FILE);
-  assert.equal(count(integ, BASE_IN_OWN_COMMITS + "\n\n" + C_IN1 + "\n\n## Git operations\n"), 1, "C-IN1 sits between the unchanged *Your own commits* paragraph and ## Git operations");
+  assert.equal(count(integ, C_IN1 + "\n\n## Git operations\n"), 1, "C-IN1 occurs once, directly before ## Git operations after one blank line");
   assert.ok(IN_B[0].includes("in progress at dispatch") && IN_B[0].includes("the reason after `stopped — `") && IN_B[0].includes("the pull request's number once it is open") && IN_B[0].includes("done at merge"), "sanity: bullet 1 names all four moments");
   const ls = linesOf(integ);
   const ti = ls.indexOf("## Tracker items");
+  // The paragraph right before the section (its previous non-blank line) is Stage 6's *Your own commits* rule.
+  const prevPara = ls.slice(0, ti).filter((l) => l.trim() !== "").pop();
+  assert.ok(prevPara.startsWith("**Your own commits**"), "the line before ## Tracker items is the *Your own commits* paragraph");
+  assert.ok(prevPara.includes("never local `main`"), "the *Your own commits* paragraph still says: never local `main`");
   const prevH2 = ls.slice(0, ti).filter((l) => l.startsWith("## ")).pop();
   assert.equal(prevH2, "## Stage 6 — `main` and teardown", "the section follows Stage 6");
   const so = ls.indexOf("### Sessions outside a lane");
   assert.ok(so >= 0, "### Sessions outside a lane present");
   assert.equal(ls.slice(so + 1).find((l) => l.startsWith("#")), "## Stage 5 — Verify and integrate", "### Sessions outside a lane is still followed directly by ## Stage 5");
-  baseOf(IN_FILE);
 });
 
 // ---------------------------------------------------------------------------
@@ -570,12 +554,19 @@ test("AC12: every added or changed line in the four files holds no URL, repo-onl
   // one product, and tracker actions must be named by capability so any host's own tools fit.
   let scanned = 0;
   for (const rel of [SW_FILE, IN_FILE, CO_FILE, TF_FILE]) {
-    const base = linesOf(baseOf(rel));
-    const cur = linesOf(read(rel));
-    const baseLines = new Set(base);
-    const curLines = new Set(cur);
-    const removed = base.filter((l) => !curLines.has(l));
-    const added = cur.filter((l) => l.trim() !== "" && !baseLines.has(l)).map((l) => newPart(l, removed));
+    let added;
+    if (rel === IN_FILE) {
+      // The integrator SOP has no hash base (E511d): scan the lines of its Copy, C-IN1, which AC6 finds in the file.
+      assert.equal(count(read(IN_FILE), C_IN1), 1, `${IN_FILE}: carries C-IN1 once (the lines scanned are the file's)`);
+      added = linesOf(C_IN1).filter((l) => l.trim() !== "");
+    } else {
+      const base = linesOf(baseOf(rel));
+      const cur = linesOf(read(rel));
+      const baseLines = new Set(base);
+      const curLines = new Set(cur);
+      const removed = base.filter((l) => !curLines.has(l));
+      added = cur.filter((l) => l.trim() !== "" && !baseLines.has(l)).map((l) => newPart(l, removed));
+    }
     assert.ok(added.length > 0, `${rel}: the scan sees added lines (or it would pass vacuously)`);
     for (const l of added) {
       scanned++;
