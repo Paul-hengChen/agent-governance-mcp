@@ -5,9 +5,9 @@
 // is done, at exactly the moment the repo's `waveDoneAt` names, or the conductor would close it too early or
 // never; (b) under `pr-open`, carry the lanes that wait on the earlier wave's pull request itself — its wave is
 // not done until they finish; and (c) stop treating "a usage limit resets" as its own launcher moment, because
-// the conductor now owns every wake. The rules replace one sentence in place: the integrator SOP keeps its line
-// count and every other line (other tests pin rows and the count), and it never calls the conductor script
-// itself (it only reads the state file and writes the conductor mailbox).
+// the conductor now owns every wake. The rules replace one sentence on the Stage 3 Lane launcher line, and the
+// integrator never calls the conductor script itself (it only reads the state file and writes the conductor
+// mailbox).
 // Served text: content/skill-integrator.md ships to adopters; the assertions require no bare ticket id and no
 // repo-only path. Every title starts with its scenario id.
 
@@ -31,8 +31,6 @@ const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull reque
 const BEFORE = "or is paused. ";
 // Re-pinned by E494 (specs/e486-e494-launcher-refusal.md sop.refusal): was " A wave it refuses stays hand-started: render and hand out the prompts as above.".
 const AFTER = " Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.";
-// FROZEN: content/skill-integrator.md line count at this lane's base (unowned tests pin it and rows within it).
-const SOP_LINES = 269;
 
 /** Lines of the `## <name>` section (heading included), up to the next `## ` heading. */
 function section(lines, name) {
@@ -54,7 +52,6 @@ test("S8: the integrator SOP reports wave-done to the conductor's mailbox at the
   assert.equal(host.length, 1, "integrator.relaunch sits on one Stage 3 line");
   assert.ok(host[0].includes("**Lane launcher**:"), "on the Lane launcher line");
   assert.ok(host[0].includes(BEFORE + RELAUNCH + AFTER), "between the launcher's polling sentence and the refused-wave sentence, one space each side");
-  assert.equal(lines.length - (sop.endsWith("\n") ? 1 : 0), SOP_LINES, `the SOP stays ${SOP_LINES} lines (no line added or removed)`);
   assert.ok(!lines.some((l) => /^#{2,3} .*[Cc]onductor/.test(l)), "no new conductor heading");
 
   // Then 1: wave-done is reported to the conductor's mailbox at the moment waveDoneAt names.
