@@ -60,8 +60,8 @@ All strings come from the ticket's `## Copy / Strings` section, quoted verbatim.
      branch still wins, S4; a sha or tag still works).
    - otherwise, `refs/remotes/origin/<w>` resolves → name = `w`, commit = that remote-tracking commit (R1, S1, S2).
    - otherwise → `REF_NOT_FOUND` with today's message, naming `w` as written (S7).
-2. `handoff`: `目標分支` prints `<name> @ <sha7>`; `目標分支對 origin` compares the target commit with
-   `refs/remotes/origin/<name>` as today, except that it prints `本機無 <name>，以 origin/<name> 為準` when there is no
+2. `handoff`: `目標分支` prints `<name> @ <sha7>`; `目標分支對 origin` compares the local `<name>` (or the target
+   commit when it was not resolved through origin) with `refs/remotes/origin/<name>` as today, except that it prints `本機無 <name>，以 origin/<name> 為準` when there is no
    `refs/heads/<name>` and the commit came from `origin/<name>` (R5, R11). The lane-status fact counts commits against
    the resolved commit (or `origin/<name>`), not the bare name (S1). The closing annotation and the `未 push 的 commit`
    candidates use `<name>`.
