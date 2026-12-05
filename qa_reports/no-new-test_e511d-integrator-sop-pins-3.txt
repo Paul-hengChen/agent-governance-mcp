@@ -1,0 +1,4 @@
+# e511d-integrator-sop-pins-3: no new red test. Test-only ticket; every scenario is a command the judge runs.
+S1 | command (ticket S1, five test files under the trial edit on git archive HEAD); qa-engineer run on 36ae0198: exit 0, 27/27
+S2 | command (grep for `## Reverse check` in review_reports/review_T-E511D-*.md); judge evidence
+S3 | command (whole suite with scenario-results reporter + scripts/check-scenario-tests.mjs); judge runs it

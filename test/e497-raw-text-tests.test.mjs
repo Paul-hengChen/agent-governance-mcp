@@ -6,9 +6,11 @@
 // with a regex, a substring or one line slipped past all three, and a lane stopped at its cut on such a red test
 // outside the ticket's allowed paths. Each check now also finds those raw-text readers and lists the ones whose
 // matched part the ticket changes (not every test that reads the file).
-// Each test reads the SOP as its registered prompt serves it (what an adopter's session receives). The pre-change
-// line of each check is frozen below as it stood at the cut base; the served line must equal it with only the
-// Copy sentence inserted at its anchor, one space on each side, so no other word of the line can move unnoticed.
+// Each test reads the SOP as its registered prompt serves it (what an adopter's session receives). For the
+// spec-workshop and ticket-reviewer SOPs, the pre-change line is frozen below as it stood at the cut base; the served
+// line must equal it with only the Copy sentence inserted at its anchor. The integrator line is held by its head and
+// tail around sop.int (E511d dropped its frozen before-line and the integrator line count; the whole-line comparison
+// itself stays, ruling R5).
 // S4 (the suite stays green with the re-pins) is the full-suite command, not a test in this file.
 
 import { test, after } from "node:test";
@@ -42,7 +44,8 @@ const SOP_TR =
   "For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.";
 
 // ---------------------------------------------------------------------------
-// FROZEN pre-change lines (cut base), split at the insertion anchor.
+// FROZEN pre-change lines (cut base) of the spec-workshop and ticket-reviewer SOPs, and the integrator head/tail,
+// split at the insertion anchor.
 // ---------------------------------------------------------------------------
 
 // spec-workshop step 2: everything up to the anchor, then the three sentences the step ended with before
@@ -64,11 +67,6 @@ const IN_HEAD =
 const IN_GREP_SENTENCE_END = "a grep for the changed string alone does not complete this check.";
 const IN_TAIL =
   "With a ready diff, run the tests and take the failure list as the answer. A marked test missing from the allowed paths goes back to the ticket's author before Stage 2, as in step 4: you never edit the ticket yourself.";
-const IN_STEP1_BEFORE =
-  '1. **Full file surface per ticket**: read the ticket, grep the paths it names, read import relations when unsure. "Looks unrelated" does not count (§7 read before write). For each file a ticket changes, find the tests that read it or call the function that serves it, mark the ones that compare the whole output (equality, deep equality, golden file, parity or a frozen hash), and check that each marked test is in the ticket\'s allowed paths; a grep for the changed string alone does not complete this check. With a ready diff, run the tests and take the failure list as the answer. A marked test missing from the allowed paths goes back to the ticket\'s author before Stage 2, as in step 4: you never edit the ticket yourself.';
-
-// FROZEN line count: the sentence goes on step 1's own line, so no line is added or removed.
-const INTEGRATOR_SOP_LINES = 269;
 
 // ticket-reviewer check 3: the whole pre-change line; sop.tr is appended after one space.
 const TR_CHECK3_BEFORE =
@@ -116,12 +114,9 @@ test("S1 — spec-workshop step 2 holds sop.sw once, right before the survey sen
 // S2 — integrator Stage 1 step 1
 // ---------------------------------------------------------------------------
 
-test("S2 — integrator Stage 1 step 1 holds sop.int once, right after the grep sentence, and the SOP keeps 269 lines", () => {
+test("S2 — integrator Stage 1 step 1 holds sop.int once, right after the grep sentence", () => {
   // WHY: Stage 1 is the integrator's last check before lanes start; it must catch the raw-text readers too.
-  assert.equal(IN_STEP1_BEFORE, [IN_HEAD, IN_TAIL].join(" "), "frozen guard: the base line splits after the grep sentence");
   assert.ok(IN_HEAD.endsWith(IN_GREP_SENTENCE_END), "frozen guard: the head ends with the grep sentence");
-  const raw = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
-  assert.equal(raw.split("\n").length - 1, INTEGRATOR_SOP_LINES, "the sentence is in place on one line: the integrator SOP keeps its 269 lines");
   const text = served("integrator", "skill-integrator.md");
   const step1 = lineStarting(text, "1. **Full file surface per ticket**", "integrator Stage 1 step 1");
   assert.equal(step1, [IN_HEAD, SOP_INT, IN_TAIL].join(" "), "step 1 is the base line with only sop.int inserted after the grep sentence, one space on each side");
