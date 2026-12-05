@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { getConfigError, loadConfig } from "./config.js";
-import { BASE_RE, EXTERNAL_DEPS_SECTION, HANDOFF_BACKGROUND, HANDOFF_CODES, HANDOFF_SECTION, HANDOFF_SUBITEMS, HANDOFF_NONE, HANDOFF_USAGE, findHandoffSections, formatError, gitErrorLine, isNamedHeading, parseManifest, readExternalDeps, readsNone, resolveMailboxHeader, resolvePrimary, } from "./fanout-manifest.js";
+import { BASE_RE, EXTERNAL_DEPS_SECTION, HANDOFF_BACKGROUND, HANDOFF_CODES, HANDOFF_SECTION, HANDOFF_SUBITEMS, HANDOFF_NONE, HANDOFF_USAGE, findHandoffSections, formatError, gitErrorLine, isNamedHeading, parseManifest, readExternalDeps, readsNone, resolveMailboxHeader, resolvePrimary, resolveTargetRef, } from "./fanout-manifest.js";
 import { LANE_TO_INTEGRATOR_FILE, computeLaneStatus, parseMailboxHeaders } from "./lane-status.js";
 // --- section text ------------------------------------------------------------
 /** Fact keys, in section order: four primary checks, then the background ones. */
@@ -32,6 +32,10 @@ export const FACT_ABSENT = "（缺）";
 export const HANDOFF_CHECK_SUMMARY = (checked, differ, moved) => `fanout handoff --check: ${checked} fact(s) checked, ${differ} differ, ${moved} moved`;
 /** Primary's branch at closure: the target it will land on, the integration branch and primary's HEAD. */
 export const closingAnnotation = (target, integ, sha7) => `${target} ← ${integ} @ ${sha7}`;
+/** 目標分支對 origin when there is no local `<b>` and the commit came from `origin/<b>`. (E503) */
+export const ORIGIN_ONLY_FACT = (b) => `本機無 ${b}，以 origin/${b} 為準`;
+/** handoff --check reason when a recorded ORIGIN_ONLY_FACT meets a local `<b>`. (E503) */
+export const LOCAL_CREATED_REASON = (b) => `（本機已建 ${b}）`;
 /** CLI codes of this command, named outside the gate-suffix vocabulary like FANOUT_CODES. */
 export const HANDOFF_CLI_CODES = {
     factDuplicate: "HANDOFF_FACT_DUPLICATE",
@@ -183,7 +187,7 @@ function targetNotFoundMessage(target, source) {
  * required fact.
  */
 export function collectFacts(m, manifestText, opts) {
-    const target = opts.target ?? "main";
+    const writtenTarget = opts.target ?? "main";
     const targetSource = opts.targetSource ?? (opts.target !== undefined ? "flag" : "default");
     const fail = (code, message) => {
         throw new HandoffFailure([inputErr(code, message)]);
@@ -197,8 +201,11 @@ export function collectFacts(m, manifestText, opts) {
     }
     const primary = resolvePrimary(repo) ?? fail("REPO_NOT_GIT", `--repo "${opts.repo}" has no main worktree (git worktree list failed)`);
     const primaryReal = realOrResolved(primary);
-    const targetSha = (target !== "" && !target.startsWith("-") && !/\s/.test(target) ? resolveCommit(target, primary) : undefined) ??
-        fail("REF_NOT_FOUND", targetNotFoundMessage(target, targetSource));
+    const resolved = (writtenTarget !== "" && !writtenTarget.startsWith("-") && !/\s/.test(writtenTarget) ? resolveTargetRef(writtenTarget, primary) : undefined) ??
+        fail("REF_NOT_FOUND", targetNotFoundMessage(writtenTarget, targetSource));
+    // Every fact names the bare branch; the commit may be origin's. (E503)
+    const target = resolved.name;
+    const targetSha = resolved.sha;
     const notes = [];
     let mailboxRoot;
     if (opts.mailboxRoot !== undefined && opts.mailboxRoot.trim() !== "") {
@@ -228,12 +235,18 @@ export function collectFacts(m, manifestText, opts) {
         : undefined;
     const facts = new Map();
     facts.set("目標分支", `${target} @ ${targetSha.slice(0, 7)}`);
+    // With the commit taken from origin, the relation is the local branch's, or
+    // ORIGIN_ONLY_FACT when there is none.
     const originSha = resolveCommit(`refs/remotes/origin/${target}`, primary);
-    if (originSha === undefined) {
+    const localSha = resolved.viaOrigin ? localBranch(target) : targetSha;
+    if (localSha === undefined) {
+        facts.set("目標分支對 origin", ORIGIN_ONLY_FACT(target));
+    }
+    else if (originSha === undefined) {
         facts.set("目標分支對 origin", `origin/${target} 不存在`);
     }
     else {
-        const [ahead, behind] = gitFact("目標分支對 origin", ["rev-list", "--left-right", "--count", `${targetSha}...${originSha}`], primary)
+        const [ahead, behind] = gitFact("目標分支對 origin", ["rev-list", "--left-right", "--count", `${localSha}...${originSha}`], primary)
             .trim()
             .split(/\s+/)
             .map(Number);
@@ -261,7 +274,7 @@ export function collectFacts(m, manifestText, opts) {
         return `${relToPrimary(primaryReal, w.path)}（${branchLabel(w)}）${foreign ? FOREIGN_WORKTREE_SUFFIX : ""}`;
     })
         .join("；"));
-    const report = computeLaneStatus({ repoRoot: primary, baseRef: target });
+    const report = computeLaneStatus({ repoRoot: primary, baseRef: resolved.viaOrigin ? targetSha : target });
     const rows = [];
     for (const r of report.lanes) {
         const isPrimary = realOrResolved(r.workspacePath) === primaryReal;
@@ -432,12 +445,14 @@ const CLOSING_RE = /primary（([^（）]+?) ← ([^（）]+?) @ ([0-9a-f]{7,40})
  * - the target branch moved forward from the recorded sha;
  * - a closure annotation on primary whose integration-branch sha has merged
  *   into the target, with primary now on the target and the rest of the line
- *   unchanged.
+ *   unchanged;
+ * - a recorded "no local branch" origin relation, now that a local branch exists.
+ * A recorded branch written `origin/<b>` names `<b>`. (E503)
  */
 function movedReason(key, written, now, c) {
     if (key === "目標分支") {
         const t = TARGET_FACT_RE.exec(written);
-        if (!t || t[1] !== c.target)
+        if (!t || bareBranch(t[1]) !== bareBranch(c.target))
             return undefined;
         const sha = resolveCommit(t[2], c.primary);
         if (sha === undefined || sha === c.targetSha || !isAncestor(sha, c.targetSha, c.primary))
@@ -447,7 +462,7 @@ function movedReason(key, written, now, c) {
     }
     if (key === "worktree" || key === "lane-status") {
         const a = CLOSING_RE.exec(written);
-        if (!a || a[1] !== c.target || c.primaryBranch !== c.target)
+        if (!a || bareBranch(a[1]) !== bareBranch(c.target) || c.primaryBranch !== c.target)
             return undefined;
         const sha = resolveCommit(a[3], c.primary);
         if (sha === undefined || !isAncestor(sha, c.targetSha, c.primary))
@@ -456,8 +471,15 @@ function movedReason(key, written, now, c) {
             return undefined;
         return `（${a[2]} @ ${a[3]} 已合併進 ${c.target}）`;
     }
+    if (key === "目標分支對 origin") {
+        if (written !== ORIGIN_ONLY_FACT(c.target) || resolveCommit(`refs/heads/${c.target}`, c.primary) === undefined)
+            return undefined;
+        return LOCAL_CREATED_REASON(c.target);
+    }
     return undefined;
 }
+/** `b` without one leading `origin/`. */
+const bareBranch = (b) => (b.startsWith("origin/") ? b.slice("origin/".length) : b);
 // --- sister-repo shas (`## 外部依賴`, handoff --check only) -----------------------
 /** CLI codes of the sister-repo comparison, named outside the gate-suffix vocabulary. */
 export const SISTER_REPO_CODES = {

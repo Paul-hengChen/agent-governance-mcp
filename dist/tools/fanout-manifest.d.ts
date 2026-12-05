@@ -526,6 +526,25 @@ export declare function isGlobToken(token: string): boolean;
 export declare function unmatchedOwnedTokens(ownedTokens: string[], basePaths: string[], addedPaths: string[]): string[];
 /** First non-blank stderr line of a failed git call, else the first line of its message. */
 export declare function gitErrorLine(err: unknown): string;
+/** A written target branch resolved by {@link resolveTargetRef}. */
+export interface ResolvedTarget {
+    /** Branch name, without a leading `origin/`. */
+    name: string;
+    /** Full commit sha. */
+    sha: string;
+    /** Ref to pass to git: as written, or `origin/<name>` when only origin has it. */
+    ref: string;
+    /** True when the commit is `refs/remotes/origin/<name>`. */
+    viaOrigin: boolean;
+}
+/**
+ * Resolve a written target branch for handoff and check. `origin/<b>` names
+ * branch `<b>` at the remote-tracking commit, even when a local `<b>`
+ * exists. Anything else resolves as written first, so a local branch, sha or
+ * tag wins, then falls back to `origin/<w>`. Undefined when neither resolves.
+ * (E503)
+ */
+export declare function resolveTargetRef(written: string, cwd: string): ResolvedTarget | undefined;
 /**
  * Fan-in ownership check: every file the lane branch changed vs `<base>`
  * (committed changes only, so uncommitted work never counts) that is
