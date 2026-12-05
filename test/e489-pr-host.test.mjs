@@ -382,7 +382,7 @@ test("Copy usage.init / usage.pr-host: the usage text names --pr-host and the pr
 // every key is documented, and CLAUDE.md's Layout lists every tools/ module (E395).
 // ============================================================================
 
-test("S9: docs/config.md has a prHost section right after the waveDoneAt closing ---; CLAUDE.md lists tools/pr-host.ts after tools/conductor.ts and has 251 lines", () => {
+test("S9: docs/config.md has a prHost section right after the waveDoneAt closing ---; CLAUDE.md lists tools/pr-host.ts after tools/conductor.ts and has 252 lines", () => {
   const doc = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf-8").split("\n");
   const wave = doc.findIndex((l) => l.startsWith("### `waveDoneAt`"));
   assert.ok(wave >= 0, "waveDoneAt section present");
@@ -416,7 +416,7 @@ test("S9: docs/config.md has a prHost section right after the waveDoneAt closing
   const claude = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf-8");
   const lines = claude.split("\n");
   const n = claude.endsWith("\n") ? lines.length - 1 : lines.length;
-  assert.equal(n, 251, "CLAUDE.md has 251 lines");
+  assert.equal(n, 252, "CLAUDE.md has 252 lines");
   const cond = lines.findIndex((l) => l.startsWith("tools/conductor.ts "));
   assert.ok(cond >= 0, "tools/conductor.ts row present");
   assert.equal(
