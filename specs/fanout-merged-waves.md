@@ -3,7 +3,8 @@ base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）已合進 `integ/merged-waves`，經本波 PR 進 `main`；第 2 波只有 E516（E513 移到第 3 波，Decisions 2026-12-06 最後一列），由已開的第 2 波整合者在本清單這一版進 `origin/main` 後派工。未發版。**
+**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）與第 2 波（E516）已合進 `main`（第 2 波經本波 PR）；下一個要開的是第 3 波（E513），由調節器開新的整合者。未發版。**
+
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -128,20 +129,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 13c4520
+- 目標分支：main @ e6918d5
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ 064c8f2）
-- lane-status：primary（main ← integ/merged-waves @ 064c8f2）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ 9877b3c）
+- lane-status：primary（main ← integ/merged-waves @ 9877b3c）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：e503（E503）、e504（E504）、e502（E502）、e483（E483）、e512（E512）、e511a–e511f（E511a–f），11 條 lane 經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/<lane>/`。
-- 11 條 lane 都沒有新發現、沒有未配號的發現。
-- roll-up：11 條 lane、30 個 task，每條 hop 4（上限 14）、code-reviewer 退回 0 次；e511d 因證據檔含絕對路徑被 CI 擋下一次、送回修正。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 1`。
+- 第 2 波：e516（E516）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e516/`。
+- 沒有新發現、沒有未配號的發現。
+- roll-up：1 條 lane、5 個 task（T-E516-02 在 cut 預審拆成 02a、02b 後作廢），hop 4（上限 14）、code-reviewer 退回 0 次。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 2`。
 ### 待人類決定
-- 要不要發 v5.x：第 1 波 11 張票已合併未發版。
-- 裁判列出、未開票的 recommended／optional 項，要不要開票：`test/e428-tracker-mirror.test.mjs` AC12 只掃 integrator SOP 的 C-IN1 列（SOP 其他地方新增的禁用詞不再被抓）；`test/e490-wave-done-host.test.mjs` 以整句規則句定位，只改寫該句會讓 E490 S8 紅；`test/e410-task-alias-content-tail.test.mjs` 全檔搜尋在一段文字出現兩次時刪掉一次仍綠；`test/e443a-integrator-sop.test.mjs` 的 `STAGE2_PREFIX` 仍整行比對 Stage 2；e512 的 S4 事實測試只要清單項中一句陳述該事實就算過；`agc check` 註解 advisory（多個測試檔頭註解超過 7 行、`tools/lane-paths.ts:104`、`tools/fanout-handoff.ts:533`、`bin/agc-init.mjs:444`）。
-- 整合者的流程缺口（建議記入波次報告，不另開票）：lane launcher 照 manifest 的 `base:` 行開第 1 波，`base:` 沒在 manifest PR 合併後改成合併 sha，前三條 lane 缺 manifest，以中途修 base 補上（Decisions 2026-12-05）。
+- 要不要發 v5.x：第 1、2 波 12 張票已合併未發版。
+- 裁判列出、未開票的 recommended／optional 項，要不要開票：`test/e516-spec-workshop-git-grant.test.mjs` 的 S2 只查新子句在、舊結尾不在，沒查只差這一個子句（裁判以 diff 確認過）；`agc check` 註解 advisory：該測試檔頭註解 10 行（上限 7）。
+- 第 1 波留下的待決項（recommended／optional 測試項、lane launcher 的 `base:` 行流程缺口）仍待決，見上一版交接與 Decisions 2026-12-05。
 ### 進行中的背景工作
 無
 
@@ -158,3 +159,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-06 | 人類 | 加入 E513–E516、波次由五波改為七波（第 1 波 E511a–f、E483、E502、E503、E504、E512；第 2 波 E513、E516；第 3 波 E500、E505、E509、E514；第 4 波 E499、E507、E510；第 5 波 E506；第 6 波 E508、E501；第 7 波 E515）、裁定 R1–R5，以及依 R1–R5 對 E499、E513、E514、E515、E516 的修改；e499、e514、e515 的相依照該波次表 | `docs/discussions/2026-12-06-merged-waves-insert.md`（*Approval* 一列，spec-workshop 核准），commit `9bdb459b`，PR #274 merge `d47f923f` |
 | 2026-12-06 | 人類 | Lanes 表 e511d、e500、e505、e509、e499、e507、e510 七列的做／不做欄，把七波改版前的舊波次編號改成現行波次（E499 第 4 波、E500 第 3 波、E506 第 5 波、E507 第 4 波、E509 第 3 波、E510 第 4 波）；只改說明文字，波次欄、相依、擁有欄不變 | 本檔，spec-workshop 對話中核准 |
 | 2026-12-06 | 人類 | E513 的 allowed paths 加 `test/e428-tracker-mirror.test.mjs`、相依加 E516，單獨成為第 3 波；原第 3–7 波各往後移一波，共八波（第 2 波 E516；第 3 波 E513；第 4 波 E500、E505、E509、E514；第 5 波 E499、E507、E510；第 6 波 E506；第 7 波 E508、E501；第 8 波 E515）。起因：第 2 波整合者派工前的測試影響檢查發現 E513 改 `docs/ticket-format.md` 會讓 `test/e428-tracker-mirror.test.mjs` 的 hash 比對紅，而該檔在同波屬於 e516 | `docs/discussions/2026-12-06-merged-waves-insert.md` R6 與 *Approval* 第二列 |
+| 2026-12-06 | 整合者 | 第 2 波派工前測試影響檢查（唯讀查證子代理，在 `4ce64c8d`，scratch 複本套近似改動跑全套；base 5228 測試 0 fail）：E516 會紅的 11 個測試都在其擁有欄；E513 改 `docs/ticket-format.md` 會讓 `test/e428-tracker-mirror.test.mjs`（釘該檔 sha256）紅，該檔不在 E513 allowed paths 且屬同波 e516——送人類裁定、不派工（裁定見上一列人類列）。PR #277 後在 `e6918d5b` 重做：`validate`、`waves`、`handoff --check` 皆 exit 0，PR #277 未動 `content/`、`test/`、`tools/`，E516 結論不變；lane launcher 從 `e6918d5b` 開 e516 | 本檔 |
+| 2026-12-06 | 整合者 | cut 預審：e516 的 T-E516-02 估 17 檔（6 個手改測試檔加 11 個重產的 golden）超過 `task_size`，送回拆成 T-E516-02a（五個讀者測試）與 T-E516-02b（11 個 golden 加 `test/context-budget.test.mjs`）後在 `ca7ebcc8` close | 本檔；e516 to-lane |
+| 2026-12-06 | 整合者 | 第 2 波 lane 層核對與合併：e516 lane report 對過 branch（`51dacf87`、乾淨工作目錄、`fanout check` 29 檔 0 越界、審查證據 APPROVED 涵蓋五個 task、無新發現），CI 綠 run 47569235565；`integ/merged-waves` 自 `main` `e6918d5b`（PR #277 之後）開，`--no-ff` e516 → `b7fe777c`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E516、票檔 status 改 done | 本檔 |
