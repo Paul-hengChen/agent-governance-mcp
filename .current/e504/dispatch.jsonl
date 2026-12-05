@@ -4,3 +4,6 @@
 {"ts":"2026-12-05T17:08:18.320Z","feature":"e504-hyphen-ticket-id","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T17:22:53.801Z","feature":"e504-hyphen-ticket-id","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T17:29:04.135Z","feature":"e504-hyphen-ticket-id","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:29:41.432Z","feature":"e504-hyphen-ticket-id","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:30:24.287Z","feature":"e504-hyphen-ticket-id","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:34:44.959Z","feature":"e504-hyphen-ticket-id","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
