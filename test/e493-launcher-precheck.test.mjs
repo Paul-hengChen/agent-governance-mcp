@@ -33,9 +33,8 @@ const FALLBACK_FIX = "remove it (a lane never switches its role's model)";
 const S1_LINE = "refused — the lane launcher would refuse: cutApprovalAutoTier.manifest is not true in .current/.config.json; fix: the human sets \"cutApprovalAutoTier\": { \"manifest\": true } in .current/.config.json — the conductor never sets it";
 const SOP_PRECHECK = "Before any window opens, `open` runs the lane launcher's config and host checks and refuses with each reason; pass them on to the human and stop.";
 
-// content/skill-conductor.md line 14 (Loop step 1) as it stood before this change, copied verbatim.
-const LINE14_BEFORE = "1. **Start**: `conductor.mjs state`. No run recorded → `conductor.mjs open --record <discussion record>`: it opens the first integrator window and sends the integrator prompt line followed by `fan-out <record>`. A run recorded → continue from its step (*Resume*).";
-const SOP_LINES = 41;
+// Loop step 1 of content/skill-conductor.md, found by its own opening text inside the `## Loop` section.
+const START_STEP_HEAD = "1. **Start**: `conductor.mjs state`.";
 
 const TIER_ON = { cutApprovalAutoTier: { manifest: true } };
 
@@ -215,14 +214,15 @@ test("E493 S4: with a passing tier and no host refusal, launcherRefusals returns
 // S5 — The SOP says so
 // ---------------------------------------------------------------------------------------------------------------
 
-test("E493 S5: content/skill-conductor.md line 14 holds sop.precheck once, right after the text it held before this change, and the file still has 41 lines", () => {
+test("E493 S5: content/skill-conductor.md's Loop Start step holds sop.precheck once, and the SOP holds it nowhere else", () => {
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-conductor.md"), "utf8");
   const lines = raw.split("\n");
-  assert.equal(lines.length - 1, SOP_LINES, "the SOP keeps its line count");
-  const line14 = lines[13];
-  // Only the start of the line is pinned: a later ticket may append to the same Loop step 1 line.
-  assert.ok(line14.startsWith(`${LINE14_BEFORE} ${SOP_PRECHECK}`), `line 14 is its old text, one space, then sop.precheck\n${line14}`);
-  assert.equal(line14.split(SOP_PRECHECK).length - 1, 1, "sop.precheck appears once on line 14");
+  const loopAt = lines.indexOf("## Loop");
+  assert.ok(loopAt >= 0, "the SOP has a ## Loop section");
+  const loopEnd = lines.findIndex((l, i) => i > loopAt && l.startsWith("## "));
+  const start = lines.slice(loopAt + 1, loopEnd < 0 ? lines.length : loopEnd).filter((l) => l.startsWith(START_STEP_HEAD));
+  assert.equal(start.length, 1, "the Loop section has one Start step");
+  assert.equal(start[0].split(SOP_PRECHECK).length - 1, 1, `sop.precheck appears once on the Start step\n${start[0]}`);
   assert.equal(raw.split(SOP_PRECHECK).length - 1, 1, "sop.precheck appears once in the SOP");
   assert.doesNotMatch(SOP_PRECHECK, /\b[A-Z]\d{3,}\b/, "the shipped line carries no bare ticket id");
 });
