@@ -3,3 +3,5 @@
 {"ts":"2026-12-05T16:50:23.905Z","feature":"e502-init-help","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:51:11.346Z","feature":"e502-init-help","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-05T16:54:57.534Z","feature":"e502-init-help","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:06:58.214Z","feature":"e502-init-help","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-05T17:07:27.204Z","feature":"e502-init-help","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
