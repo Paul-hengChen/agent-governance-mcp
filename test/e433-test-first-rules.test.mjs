@@ -605,9 +605,12 @@ test("AC13: lane-protocol test-ownership lines name the bug-ticket exception; ev
   // Live content checks.
   const lp = read("docs/lane-protocol.md");
   const lpa = read("docs/lane-protocol-addendum.md");
-  const l37 = lp.split("\n")[36];
+  // E511e (R2): the lane-protocol line is found by its own text, not by a fixed line index.
+  const owners = lp.split("\n").filter((l) => l.startsWith("- 測試檔歸 qa-engineer"));
+  assert.equal(owners.length, 1, "docs/lane-protocol.md has one test-ownership bullet");
+  const lpOwner = owners[0];
   const l15 = lpa.split("\n")[14];
-  for (const [name, line] of [["docs/lane-protocol.md:37", l37], ["docs/lane-protocol-addendum.md:15", l15]]) {
+  for (const [name, line] of [["docs/lane-protocol.md test-ownership bullet", lpOwner], ["docs/lane-protocol-addendum.md:15", l15]]) {
     assert.ok(line.includes("qa-engineer") && line.includes("sr-engineer") && line.includes("重現測試"), `${name} names the reproduction-test exception`);
     assert.ok(line.includes("qa-engineer 沒記下新測試"), `${name}: only when qa-engineer recorded no new test`);
     assert.ok(!line.includes("無例外"), `${name}: no 'no exceptions' wording`);
