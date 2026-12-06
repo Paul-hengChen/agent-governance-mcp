@@ -247,6 +247,20 @@ On the human's column you give only a recommendation, marked **"needs human ruli
 
 In the manifest's Decisions table, `裁決者` records who decided, never who executed: exactly `人類` or `整合者` (`node <agc install>/scripts/fanout.mjs validate` rejects any other value); the executor, if worth naming, goes in `內容`.
 
+## Rotation (under a conductor)
+
+Under a conductor (Stage 3) only: when your context has grown too long to carry the wave on, ask the conductor to replace you, in this order:
+
+1. Write the handoff: `node <agc install>/scripts/fanout.mjs handoff <manifest>`, and write the printed section into the manifest as Stage 4's *Two-hour idle stop* does.
+2. Run `node <agc install>/scripts/fanout.mjs handoff --check <manifest>`; continue only on exit 0.
+3. Send one `type: report` to the conductor's mailbox: `node <agc install>/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type report --re "rotate <n>" --body …`, `<n>` the current wave.
+
+In wave 1, send no `rotate`: the new integrator could not be opened before the wave's pull request merges, since the conductor opens it from the manifest on `origin/<target>`.
+
+Still open at your next watch expiry after sending `rotate`: re-run `handoff --check <manifest>`; on a non-zero exit, rewrite the handoff and send `rotate <n>` again. After two rotate reports that did not replace you, drop the rotation and finish the wave yourself.
+
+Your lane launcher run ends with this window. The new integrator, opened with `接手 <manifest>，開始第 <n> 波次`, re-runs the launcher after *Take-over* only to take over polling: a lane that already has a launch record is not started again, so no lane is dispatched again.
+
 ## Take-over (`接手 <manifest>`)
 
 A fresh session takes over a wave from its handoff, in this order:

@@ -53,7 +53,7 @@ test("S8: the integrator SOP reports wave-done to the conductor's mailbox at the
   assert.equal(host.length, 1, "integrator.relaunch sits on one Stage 3 line");
   assert.ok(host[0].includes("**Lane launcher**:"), "on the Lane launcher line");
   assert.ok(host[0].includes(BEFORE + RELAUNCH + AFTER), "between the launcher's polling sentence and the refused-wave sentence, one space each side");
-  assert.ok(!lines.some((l) => /^#{2,3} .*[Cc]onductor/.test(l)), "no new conductor heading");
+  assert.deepEqual(lines.filter((l) => /^#{2,3} .*[Cc]onductor/.test(l)), ["## Rotation (under a conductor)"], "the only conductor heading is the rotation section's (re-pinned by E506 S8; was: no conductor heading)");
 
   // Then 1: wave-done is reported to the conductor's mailbox at the moment waveDoneAt names.
   assert.ok(RELAUNCH.includes("At the moment `waveDoneAt` (`.current/.config.json`) names"), "the moment is the one waveDoneAt names");
