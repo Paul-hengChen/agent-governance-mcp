@@ -57,6 +57,7 @@ Green now (guards that must stay green after the build): S2–S5 in both modes, 
 
 No compile errors: every red test is a runtime assertion failure, so
 `qa_reports/expected-red_e509-batch-stop-lease.txt` is not written (per the dispatch brief).
+Update: the manifest was added later (the qa → sr hand-off requires it regardless) — `qa_reports/expected-red_e509-batch-stop-lease.txt` lists the 4 tests red at 013adaf9.
 
 ## CI Runnability
 
