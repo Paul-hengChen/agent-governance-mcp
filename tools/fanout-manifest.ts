@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getConfigError, loadConfig, resolveTicketDir } from "./config.js";
+import { DEFAULT_TICKET_DIR, getConfigError, loadConfig, resolveTicketDir } from "./config.js";
 import { parseTicketFile, type TicketParseResult } from "./ticket-file.js";
 
 // --- constants ---------------------------------------------------------------
@@ -1473,10 +1473,11 @@ function ticketDirFiles(dir: string): string[] {
  * Look up each ticket id in primary's ticket directory (`ticketDir`, default
  * docs/tickets): the top-level ticket files whose `id` field is byte-equal to
  * it. Every absent, duplicated or unparsable ticket is reported, with paths
- * relative to primary. Read-only.
+ * relative to primary. Read-only. `ticketDir` (absolute) replaces the
+ * configured directory, so a caller that must not load the config can pass it.
  */
-export function lookupTicketFiles(primary: string, ids: string[]): TicketLookup {
-  const dir = resolveTicketDir(primary);
+export function lookupTicketFiles(primary: string, ids: string[], ticketDir?: string): TicketLookup {
+  const dir = ticketDir ?? resolveTicketDir(primary);
   const shownDir = relToPrimary(primary, dir);
   const parsed: { file: string; result: TicketParseResult }[] = [];
   for (const name of ticketDirFiles(dir)) {
@@ -1963,6 +1964,8 @@ export interface CheckOptions {
   baseSource?: CheckBaseSource;
   /** Directory inside the target repo. Library default: cwd; the CLI defaults to the manifest's directory. */
   repo?: string;
+  /** The manifest file being checked; never a re-baseline when it lies inside the repo. (E500) */
+  manifestFile?: string;
 }
 
 export interface CheckReport {
@@ -1971,6 +1974,8 @@ export interface CheckReport {
   base: string;
   changed: string[];
   out: { path: string; forbidden?: string }[];
+  /** Changed paths let through as re-baselines (out.rebaseline); present only when non-empty. (E500) */
+  rebaseline?: string[];
   /** Exact 擁有 tokens matching no path at base and no file added on the branch. Warning only. (E208) */
   unmatchedOwned: string[];
   /** Set when the owned-token existence check could not run (the git ls-tree read failed). (E208) */
@@ -2176,10 +2181,17 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
 
   const ownTickets = ownTicketFiles(lane, repo);
   const out: { path: string; forbidden?: string }[] = [];
+  const rebaseline: string[] = [];
+  let rebaselineCtx: RebaselineContext | undefined;
   for (const p of changed) {
     if (lane.ownedTokens.some((t) => matchesGlob(p, t))) continue;
     if (isImplicitBookkeeping(p, lane.lane)) continue;
     if (ownTickets.includes(p) && ticketChangeIsBookkeeping(p, base, lane.branch, repo)) continue;
+    rebaselineCtx ??= branchRebaselineContext(ownTickets, lane.branch, repo, opts.manifestFile);
+    if (isRebaseline(p, m, lane, rebaselineCtx)) {
+      rebaseline.push(p);
+      continue;
+    }
     out.push({ path: p, forbidden: lane.forbiddenTokens.find((t) => matchesGlob(p, t)) });
   }
 
@@ -2203,6 +2215,7 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
     ownedLine(lane),
     implicitBookkeepingLine(lane),
     ...(ownTickets.length > 0 ? [ticketBookkeepingLine(ownTickets)] : []),
+    ...rebaseline.map(rebaselineLine),
     ...out.map((o) => `OUT  ${o.path}${o.forbidden ? `  (禁止: ${o.forbidden})` : ""}`),
     `fanout check: ${lane.lane} — ${changed.length} file(s) changed, ${out.length} out of bounds`,
     E158_NOTE(base, lane.branch),
@@ -2221,6 +2234,7 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
       base,
       changed,
       out,
+      ...(rebaseline.length > 0 && { rebaseline }),
       unmatchedOwned,
       ...(unmatchedCheckError !== undefined && { unmatchedCheckError }),
       output: lines.join("\n") + "\n",
@@ -2329,6 +2343,175 @@ function ticketChangeIsBookkeeping(file: string, base: string, branch: string, r
   return ticketWithoutBookkeeping(before) === ticketWithoutBookkeeping(after);
 }
 
+// --- re-baseline (E500) -------------------------------------------------------
+
+/** Copy / Strings out.rebaseline: one line per path, never counted as out of bounds. */
+function rebaselineLine(p: string): string {
+  return `re-baseline (named by an added scenario): ${p}`;
+}
+
+/**
+ * What the re-baseline rule reads besides the manifest: the readable lines of
+ * this lane's own `## Added during build` scenarios, the repo-relative ticket
+ * directory and the repo-relative manifest being checked (when inside the repo).
+ */
+export interface RebaselineContext {
+  /** One entry per added scenario: its heading and its Given/When/Then/And, Added: and Verification: lines. */
+  scenarios: string[][];
+  /** `/`-separated, no trailing `/`; undefined when unknown. */
+  ticketDir?: string;
+  manifest?: string;
+}
+
+const NO_REBASELINE: RebaselineContext = { scenarios: [] };
+const ADDED_DURING_BUILD = "## Added during build";
+const ADDED_SCENARIO_LINE_RE = /^(?:(?:Given|When|Then|And)(?:\s|$)|Added:|Verification:)/;
+
+/**
+ * The added scenarios of one ticket text, each as its heading line plus its
+ * scenario lines, read as tools/ticket-file.ts collects them: fence lines and
+ * fenced lines skipped, list markers stripped, only `###` headings under the
+ * `## Added during build` section. Only the lines rule R15 names are kept.
+ */
+function addedScenarioLines(text: string): string[][] {
+  const out: string[][] = [];
+  let inAdded = false;
+  let inFence = false;
+  let current: string[] | undefined;
+  for (const original of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = original.trim();
+    const fence = /^(```|~~~)/.test(line);
+    if (fence) inFence = !inFence;
+    if (fence || inFence) continue;
+    if (/^##\s/.test(line)) {
+      current = undefined;
+      inAdded = line === ADDED_DURING_BUILD;
+    } else if (/^###\s/.test(line) && inAdded) {
+      current = [line.replace(/^###\s+/, "")];
+      out.push(current);
+    } else if (/^#{1,3}\s/.test(line)) {
+      current = undefined;
+    } else if (current !== undefined && line.length > 0) {
+      const body = line.replace(/^[-*]\s+/, "");
+      if (ADDED_SCENARIO_LINE_RE.test(body)) current.push(body);
+    }
+  }
+  return out;
+}
+
+/**
+ * R15: a line names `p` when one of its backtick-quoted spans equals it, or
+ * one of its whitespace-separated words does once surrounding backticks are
+ * removed. A substring never counts.
+ */
+function lineNames(line: string, p: string): boolean {
+  if (backtickSpans(line).includes(p)) return true;
+  return line.split(/\s+/).some((w) => w.replace(/^`+/, "").replace(/`+$/, "") === p);
+}
+
+/** `abs` relative to `root`, `/`-separated, or undefined when outside it. */
+function relInside(root: string, abs: string): string | undefined {
+  const rel = path.relative(root, abs);
+  if (rel === "" || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) return undefined;
+  return rel.split(path.sep).join("/");
+}
+
+/**
+ * The ticket directory of `root`, read raw from `.current/.config.json` (no
+ * loadConfig, which may rewrite the file): the `ticketDir` value when it is a
+ * usable relative path, else the default. `/`-separated, no trailing `/`.
+ */
+function rawTicketDir(root: string): string {
+  let value: unknown;
+  try {
+    value = (JSON.parse(fs.readFileSync(path.join(root, ".current", ".config.json"), "utf8")) as { ticketDir?: unknown })?.ticketDir;
+  } catch {
+    value = undefined;
+  }
+  if (typeof value === "string" && value.trim() !== "" && !value.startsWith("~") && !path.isAbsolute(value)) {
+    const normalized = path.posix.normalize(value.replace(/\\/g, "/")).replace(/\/$/, "");
+    if (normalized !== "." && normalized.split("/")[0] !== ".." && !path.posix.isAbsolute(normalized)) return normalized;
+  }
+  return DEFAULT_TICKET_DIR;
+}
+
+/**
+ * The re-baseline context for `check`: the lane's own ticket files as they are
+ * on the lane branch (a file absent there or not parsing adds no scenario).
+ */
+function branchRebaselineContext(ownTickets: string[], branch: string, repo: string, manifestFile?: string): RebaselineContext {
+  let top: string;
+  try {
+    top = gitOut(["rev-parse", "--show-toplevel"], repo).trim();
+  } catch {
+    return NO_REBASELINE;
+  }
+  const scenarios: string[][] = [];
+  for (const file of ownTickets) {
+    const text = fileAt(branch, file, repo);
+    if (text === undefined || parseTicketFile(text).problems.length > 0) continue;
+    scenarios.push(...addedScenarioLines(text));
+  }
+  const ticketDir = relInside(top, resolveTicketDir(top));
+  const manifest = manifestFile === undefined ? undefined : relInside(realOrResolved(top), realOrResolved(path.resolve(manifestFile)));
+  return { scenarios, ...(ticketDir !== undefined && { ticketDir }), ...(manifest !== undefined && { manifest }) };
+}
+
+/**
+ * The re-baseline context for `check --cut`: the lane's ticket files in the
+ * working tree holding the spec (nearest ancestor with a `.git` entry, found
+ * by stats only) and the ticket directory read raw from its config. No git.
+ * No `.git` entry, or a lookup that fails for an id, adds no scenario.
+ */
+function workingTreeRebaselineContext(m: Manifest, laneId: string, specFile: string, manifestFile: string): RebaselineContext {
+  const lane = m.dispatchable.find((l) => l.lane === laneId);
+  if (lane === undefined) return NO_REBASELINE;
+  const entry = findGitEntry(path.dirname(path.resolve(specFile)));
+  if (entry === undefined) return NO_REBASELINE;
+  const ticketDir = rawTicketDir(entry.root);
+  const scenarios: string[][] = [];
+  for (const id of ticketIds(lane.ticket)) {
+    let found: TicketLookup;
+    try {
+      found = lookupTicketFiles(entry.root, [id], path.join(entry.root, ticketDir));
+    } catch {
+      continue;
+    }
+    if (!found.ok) continue;
+    let text: string;
+    try {
+      text = fs.readFileSync(path.join(entry.root, found.tickets[0].file), "utf8");
+    } catch {
+      continue;
+    }
+    scenarios.push(...addedScenarioLines(text));
+  }
+  const manifest = relInside(realOrResolved(entry.root), realOrResolved(path.resolve(manifestFile)));
+  return { scenarios, ticketDir, ...(manifest !== undefined && { manifest }) };
+}
+
+/**
+ * Whether an unowned, non-bookkeeping path `p` is a re-baseline (R5, R11,
+ * R15, R3): not a ticket-directory file, not the manifest being checked or any
+ * `specs/fanout-*.md`; named by one of this lane's added scenarios; owned by no
+ * other lane of the same 波次 (a lane without a 波次 value always counts); and
+ * equal to no token of this lane's 禁止 cell.
+ */
+function isRebaseline(p: string, m: Manifest, lane: DispatchableLane, ctx: RebaselineContext): boolean {
+  if (ctx.scenarios.length === 0) return false;
+  if (ctx.ticketDir !== undefined && p.startsWith(`${ctx.ticketDir}/`)) return false;
+  if (p === ctx.manifest || matchesGlob(p, "specs/fanout-*.md")) return false;
+  if (!ctx.scenarios.some((lines) => lines.some((l) => lineNames(l, p)))) return false;
+  const otherOwner = m.dispatchable.some(
+    (o) =>
+      o.lane !== lane.lane &&
+      (o.wave === undefined || lane.wave === undefined || o.wave === lane.wave) &&
+      o.ownedTokens.some((t) => matchesGlob(p, t)),
+  );
+  if (otherOwner) return false;
+  return !lane.forbiddenTokens.includes(p);
+}
+
 // --- check --cut -------------------------------------------------------------
 
 export interface CutTicket {
@@ -2355,6 +2538,8 @@ export interface CutCheckReport {
   /** Sum over tickets of their (row-de-duplicated) touches tokens. */
   tokens: number;
   out: CutOut[];
+  /** Exact touches tokens let through as re-baselines (out.rebaseline); present only when non-empty. (E500) */
+  rebaseline?: string[];
   approval: "human" | undefined;
   humanDecisions: { count: number; latest?: string };
   /** APPROVAL_HUMAN / DECISIONS_HUMAN_ROW_ABSENT, in that order, only when failing, then any caller-supplied failure (MANIFEST_CHANGED). */
@@ -2610,9 +2795,16 @@ export function isCutTokenInBounds(token: string, lane: DispatchableLane): boole
 /**
  * Pre-commit containment check of a lane spec's `## Cut` against its manifest
  * row, plus the two manifest-side facts the manifest tier needs (`approval`
- * not human, at least one 人類 Decisions row). Pure: no fs, no git.
+ * not human, at least one 人類 Decisions row). Pure: no fs, no git. `rebaselineCtx`
+ * (read by the caller) lets an exact token through as a re-baseline. (E500)
  */
-export function checkCut(m: Manifest, laneId: string, specText: string, extraFailures: FanoutError[] = []): CutCheckResult {
+export function checkCut(
+  m: Manifest,
+  laneId: string,
+  specText: string,
+  extraFailures: FanoutError[] = [],
+  rebaselineCtx: RebaselineContext = NO_REBASELINE,
+): CutCheckResult {
   const found = lookupLane(m, laneId);
   if (!found.ok) return { ok: false, errors: found.errors };
   const lane = found.lane;
@@ -2624,11 +2816,16 @@ export function checkCut(m: Manifest, laneId: string, specText: string, extraFai
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
 
   const out: CutOut[] = [];
+  const rebaseline: string[] = [];
   let tokens = 0;
   for (const t of parsed.tickets) {
     tokens += t.touches.length;
     for (const token of t.touches) {
       if (isCutTokenInBounds(token, lane)) continue;
+      if (!isGlobToken(token) && isRebaseline(token, m, lane, rebaselineCtx)) {
+        if (!rebaseline.includes(token)) rebaseline.push(token);
+        continue;
+      }
       const forbidden = isGlobToken(token)
         ? lane.forbiddenTokens.find((f) => f === token)
         : lane.forbiddenTokens.find((f) => matchesGlob(token, f));
@@ -2667,6 +2864,7 @@ export function checkCut(m: Manifest, laneId: string, specText: string, extraFai
     `fanout check --cut: ${lane.lane} — ${parsed.tickets.length} ticket(s), ${tokens} token(s), ${out.length} out of bounds`,
     CUT_GLOB_NOTE,
     PROSE_NOTE,
+    ...rebaseline.map(rebaselineLine),
   ];
   return {
     ok: true,
@@ -2675,6 +2873,7 @@ export function checkCut(m: Manifest, laneId: string, specText: string, extraFai
       tickets: parsed.tickets.length,
       tokens,
       out,
+      ...(rebaseline.length > 0 && { rebaseline }),
       approval: lane.approval,
       humanDecisions: { count: human.length, ...(latest !== undefined && { latest }) },
       failures,
@@ -2946,6 +3145,7 @@ export function runCheck(args: string[]): CliResult {
     base: base ?? fromLine ?? recorded,
     baseSource,
     repo: repo ?? path.dirname(path.resolve(file)),
+    manifestFile: file,
   });
   if (!res.ok) return fail(res.errors);
   return { stdout: res.report.output, stderr: "", exitCode: res.report.exitCode };
@@ -3069,8 +3269,10 @@ export function manifestChangedFailure(manifestFile: string, cwd: string = proce
 
 /**
  * `check --cut <manifest> <lane> <spec>`: no writes. Outside a linked
- * worktree it reads only the two files and runs no git; inside one it may
- * add the MANIFEST_CHANGED comparison (manifestChangedFailure).
+ * worktree it runs no git; it reads the two files, then the lane's ticket
+ * files and the raw config in the working tree holding the spec, for the
+ * re-baseline rule (workingTreeRebaselineContext). Inside a linked worktree
+ * it may add the MANIFEST_CHANGED comparison (manifestChangedFailure).
  */
 export function runCheckCut(args: string[]): CliResult {
   const p = parseArgs(args, []);
@@ -3082,7 +3284,8 @@ export function runCheckCut(args: string[]): CliResult {
   const spec = readSpec(specFile);
   if ("error" in spec) return fail([spec.error]);
   const changed = manifestChangedFailure(file);
-  const res = checkCut(parseManifest(r.text), lane, spec.text, changed ? [changed] : []);
+  const m = parseManifest(r.text);
+  const res = checkCut(m, lane, spec.text, changed ? [changed] : [], workingTreeRebaselineContext(m, lane, specFile, file));
   if (!res.ok) return fail(res.errors);
   return { stdout: res.report.output, stderr: "", exitCode: res.report.exitCode };
 }

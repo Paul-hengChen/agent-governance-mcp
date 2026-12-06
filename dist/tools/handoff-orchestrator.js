@@ -221,7 +221,8 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         run: (ctx) => {
             const { parsed, storage, prevState, prevTuple, nextTuple } = ctx;
             // Feature-lease gate: reject a write with a different active_feature while
-            // the incumbent feature is unfinished (status != PASS; Blocked still holds)
+            // the incumbent feature is unfinished (status != PASS; Blocked still holds,
+            // except a batch stop: blocking_reason starting "stopped — ")
             // and fresh (last_updated within LEASE_TTL_MIN), so a workspace holds at
             // most one unfinished feature. Runs before the build-entry attestation
             // gates. pending_notes is passed only in file mode, on purpose.
@@ -237,6 +238,8 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     pending_notes: storage instanceof FileHandoffStorage
                         ? prevState.pending_notes
                         : undefined,
+                    // Every storage mode: the batch-stop release reads it.
+                    blocking_reason: prevState.blocking_reason,
                 }
                 : null;
             if (leaseFields && isFeatureLeaseHeld(leaseFields, parsed.active_feature, Date.now(), LEASE_TTL_MIN)) {

@@ -374,9 +374,10 @@ export type TicketLookup = {
  * Look up each ticket id in primary's ticket directory (`ticketDir`, default
  * docs/tickets): the top-level ticket files whose `id` field is byte-equal to
  * it. Every absent, duplicated or unparsable ticket is reported, with paths
- * relative to primary. Read-only.
+ * relative to primary. Read-only. `ticketDir` (absolute) replaces the
+ * configured directory, so a caller that must not load the config can pass it.
  */
-export declare function lookupTicketFiles(primary: string, ids: string[]): TicketLookup;
+export declare function lookupTicketFiles(primary: string, ids: string[], ticketDir?: string): TicketLookup;
 export interface RenderOptions {
     summary?: string;
     reading?: string[];
@@ -485,6 +486,8 @@ export interface CheckOptions {
     baseSource?: CheckBaseSource;
     /** Directory inside the target repo. Library default: cwd; the CLI defaults to the manifest's directory. */
     repo?: string;
+    /** The manifest file being checked; never a re-baseline when it lies inside the repo. (E500) */
+    manifestFile?: string;
 }
 export interface CheckReport {
     lane: string;
@@ -495,6 +498,8 @@ export interface CheckReport {
         path: string;
         forbidden?: string;
     }[];
+    /** Changed paths let through as re-baselines (out.rebaseline); present only when non-empty. (E500) */
+    rebaseline?: string[];
     /** Exact 擁有 tokens matching no path at base and no file added on the branch. Warning only. (E208) */
     unmatchedOwned: string[];
     /** Set when the owned-token existence check could not run (the git ls-tree read failed). (E208) */
@@ -553,6 +558,18 @@ export declare function resolveTargetRef(written: string, cwd: string): Resolved
  * error, never a vacuous pass. (E158)
  */
 export declare function checkLane(m: Manifest, laneId: string, opts?: CheckOptions): CheckResult;
+/**
+ * What the re-baseline rule reads besides the manifest: the readable lines of
+ * this lane's own `## Added during build` scenarios, the repo-relative ticket
+ * directory and the repo-relative manifest being checked (when inside the repo).
+ */
+export interface RebaselineContext {
+    /** One entry per added scenario: its heading and its Given/When/Then/And, Added: and Verification: lines. */
+    scenarios: string[][];
+    /** `/`-separated, no trailing `/`; undefined when unknown. */
+    ticketDir?: string;
+    manifest?: string;
+}
 export interface CutTicket {
     /** `id` cell, trimmed. */
     id: string;
@@ -580,6 +597,8 @@ export interface CutCheckReport {
     /** Sum over tickets of their (row-de-duplicated) touches tokens. */
     tokens: number;
     out: CutOut[];
+    /** Exact touches tokens let through as re-baselines (out.rebaseline); present only when non-empty. (E500) */
+    rebaseline?: string[];
     approval: "human" | undefined;
     humanDecisions: {
         count: number;
@@ -635,9 +654,10 @@ export declare function isCutTokenInBounds(token: string, lane: DispatchableLane
 /**
  * Pre-commit containment check of a lane spec's `## Cut` against its manifest
  * row, plus the two manifest-side facts the manifest tier needs (`approval`
- * not human, at least one 人類 Decisions row). Pure: no fs, no git.
+ * not human, at least one 人類 Decisions row). Pure: no fs, no git. `rebaselineCtx`
+ * (read by the caller) lets an exact token through as a re-baseline. (E500)
  */
-export declare function checkCut(m: Manifest, laneId: string, specText: string, extraFailures?: FanoutError[]): CutCheckResult;
+export declare function checkCut(m: Manifest, laneId: string, specText: string, extraFailures?: FanoutError[], rebaselineCtx?: RebaselineContext): CutCheckResult;
 export interface OwnersHit {
     path: string;
     /** Owning lanes in table order; `token` undefined = implicit bookkeeping. */
@@ -715,8 +735,10 @@ export declare function runOwners(args: string[]): CliResult;
 export declare function manifestChangedFailure(manifestFile: string, cwd?: string): FanoutError | undefined;
 /**
  * `check --cut <manifest> <lane> <spec>`: no writes. Outside a linked
- * worktree it reads only the two files and runs no git; inside one it may
- * add the MANIFEST_CHANGED comparison (manifestChangedFailure).
+ * worktree it runs no git; it reads the two files, then the lane's ticket
+ * files and the raw config in the working tree holding the spec, for the
+ * re-baseline rule (workingTreeRebaselineContext). Inside a linked worktree
+ * it may add the MANIFEST_CHANGED comparison (manifestChangedFailure).
  */
 export declare function runCheckCut(args: string[]): CliResult;
 //# sourceMappingURL=fanout-manifest.d.ts.map

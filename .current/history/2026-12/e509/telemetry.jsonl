@@ -1,0 +1,2 @@
+{"ts":"2026-12-06T04:00:10.798Z","gate":"orchestrator","error_code":"REPRO_MANIFEST_MISSING","agent_id":"sr-engineer","feature":"e509-batch-stop-lease"}
+{"ts":"2026-12-06T04:04:11.723Z","gate":"validateTransition","error_code":"TRANSITION_REJECTED","agent_id":"sr-engineer","feature":"e509-batch-stop-lease"}
