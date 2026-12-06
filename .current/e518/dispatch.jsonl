@@ -3,3 +3,5 @@
 {"ts":"2026-12-06T15:29:41.093Z","feature":"e518-close-stopped-lane","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-06T15:31:54.972Z","feature":"e518-close-stopped-lane","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-06T15:40:00.139Z","feature":"e518-close-stopped-lane","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:45:14.582Z","feature":"e518-close-stopped-lane","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:45:50.762Z","feature":"e518-close-stopped-lane","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
