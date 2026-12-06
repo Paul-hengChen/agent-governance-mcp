@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveTicketDir, resolveWaveDoneAt } from "./config.js";
 import { FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, } from "./fanout-manifest.js";
+import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry } from "./join-precondition.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { parseTicketFile } from "./ticket-file.js";
@@ -92,6 +93,7 @@ export const OUT = {
     depNoTip: (dep, branch, startRef) => `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
     closed: (lane, id) => `closed ${lane} — window ${id}`,
     notClosed: (lane, id) => `not closed ${lane} — window ${id}`,
+    kept: (lane) => `kept ${lane} — ticket stopped`,
     nextTicket: (lane, id, ticket, how) => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`,
 };
 export function launchLimit(config) {
@@ -273,6 +275,46 @@ export function ticketsSettled(statuses) {
     const all = [...statuses.values()];
     return all.length > 0 && all.every((s) => s === "done" || isStopped(s)) && all.some(isStopped);
 }
+/**
+ * Statuses of `ids` in the ticket directory at commit `ref`.
+ * Matched by `id`, not file name; an unreadable file is skipped.
+ */
+export function refTicketStatuses(primary, ref, ticketDirRel, ids, git) {
+    const found = new Map();
+    const dir = ticketDirRel.split(path.sep).join("/").replace(/\/+$/, "");
+    const list = git(["ls-tree", "--full-name", "--name-only", ref, "--", `${dir}/`], primary);
+    const files = list.status !== 0 ? [] : list.stdout.split("\n").filter((f) => {
+        const name = f.slice(f.lastIndexOf("/") + 1);
+        return name.endsWith(".md") && name.toLowerCase() !== "readme.md";
+    });
+    for (const file of files) {
+        const blob = git(["cat-file", "blob", `${ref}:${file}`], primary);
+        if (blob.status !== 0)
+            continue;
+        let fields;
+        try {
+            fields = parseTicketFile(blob.stdout).fields;
+        }
+        catch {
+            continue;
+        }
+        if (typeof fields.id === "string" && typeof fields.status === "string")
+            found.set(fields.id, fields.status);
+    }
+    return new Map(ids.map((id) => [id, found.get(id)]));
+}
+/**
+ * The commit of local `branch`, else of `origin/<branch>`; no fetch.
+ * `origin` is read only when no local branch exists.
+ */
+export function integrationRef(primary, branch, git) {
+    const local = branchTip(primary, branch, git);
+    if (local !== undefined)
+        return local;
+    const r = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`], primary);
+    const sha = r.stdout.trim();
+    return r.status === 0 && sha !== "" ? sha : undefined;
+}
 export function anyTicketStopped(statuses) {
     return [...statuses.values()].some(isStopped);
 }
@@ -380,11 +422,12 @@ class LaunchRun {
     stateFile;
     waveDoneAt;
     opts;
+    integrationBranch;
     records;
     limit;
     ticketDirRel;
     mailboxRoot;
-    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts) {
+    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch) {
         this.ctx = ctx;
         this.deps = deps;
         this.config = config;
@@ -393,6 +436,7 @@ class LaunchRun {
         this.stateFile = stateFile;
         this.waveDoneAt = waveDoneAt;
         this.opts = opts;
+        this.integrationBranch = integrationBranch;
         this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
         this.limit = launchLimit(config);
         this.ticketDirRel = path.relative(ctx.primary, resolveTicketDir(ctx.primary));
@@ -616,15 +660,40 @@ class LaunchRun {
                 await this.resume(lane, rec);
         }
     }
-    /** A finished lane with no `stopped — …` ticket (none when its worktree is gone) goes through closeWindow until it reports closed. */
+    /**
+     * Whether every id reads `done` on the integration branch.
+     * Under `knowledge: local` the primary checkout is read instead; an unnamed or unreadable branch is false.
+     */
+    doneElsewhere(ids) {
+        let statuses;
+        if (this.config.knowledge === "local") {
+            statuses = laneTicketStatuses(this.ctx.primary, this.ticketDirRel, ids);
+        }
+        else {
+            if (this.integrationBranch === undefined)
+                return false;
+            const ref = integrationRef(this.ctx.primary, this.integrationBranch, this.deps.git);
+            if (ref === undefined)
+                return false;
+            statuses = refTicketStatuses(this.ctx.primary, ref, this.ticketDirRel, ids, this.deps.git);
+        }
+        const all = [...statuses.values()];
+        return all.length > 0 && all.every((s) => s === "done");
+    }
+    /**
+     * A finished lane goes through closeWindow until it reports closed.
+     * One with a `stopped — …` worktree ticket closes only when doneElsewhere holds, else prints `kept`; a gone
+     * worktree counts as no stopped ticket.
+     */
     async close(lane) {
         const rec = this.records[lane.lane];
         if (rec?.status !== "finished" || rec.windowClosed === true)
             return;
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
-        const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ticketIds(lane.ticket)));
-        if (stopped)
-            return;
+        const ids = ticketIds(lane.ticket);
+        const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ids));
+        if (stopped && !this.doneElsewhere(ids))
+            return this.deps.out(OUT.kept(lane.lane));
         if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") {
             return this.deps.out(OUT.notClosed(lane.lane, rec.windowId));
         }
@@ -701,7 +770,7 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
             deps.err(OUT.refused(read.error));
             return 1;
         }
-        return await new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts).run();
+        return await new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text)).run();
     }
     finally {
         lock.release();

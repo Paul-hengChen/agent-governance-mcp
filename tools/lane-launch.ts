@@ -15,6 +15,7 @@ import {
   FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree,
   ticketIds, validateManifest, type DispatchableLane, type Manifest,
 } from "./fanout-manifest.js";
+import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry, type LaneAncestryResult } from "./join-precondition.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { parseTicketFile } from "./ticket-file.js";
@@ -104,6 +105,7 @@ export const OUT = {
     `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
   closed: (lane: string, id: string) => `closed ${lane} — window ${id}`,
   notClosed: (lane: string, id: string) => `not closed ${lane} — window ${id}`,
+  kept: (lane: string) => `kept ${lane} — ticket stopped`,
   nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`,
 };
 
@@ -319,6 +321,42 @@ export function ticketsSettled(statuses: Map<string, string | undefined>): boole
   return all.length > 0 && all.every((s) => s === "done" || isStopped(s)) && all.some(isStopped);
 }
 
+/**
+ * Statuses of `ids` in the ticket directory at commit `ref`.
+ * Matched by `id`, not file name; an unreadable file is skipped.
+ */
+export function refTicketStatuses(
+  primary: string, ref: string, ticketDirRel: string, ids: string[], git: GitRunner,
+): Map<string, string | undefined> {
+  const found = new Map<string, string>();
+  const dir = ticketDirRel.split(path.sep).join("/").replace(/\/+$/, "");
+  const list = git(["ls-tree", "--full-name", "--name-only", ref, "--", `${dir}/`], primary);
+  const files = list.status !== 0 ? [] : list.stdout.split("\n").filter((f) => {
+    const name = f.slice(f.lastIndexOf("/") + 1);
+    return name.endsWith(".md") && name.toLowerCase() !== "readme.md";
+  });
+  for (const file of files) {
+    const blob = git(["cat-file", "blob", `${ref}:${file}`], primary);
+    if (blob.status !== 0) continue;
+    let fields: Record<string, string | string[]>;
+    try { fields = parseTicketFile(blob.stdout).fields; } catch { continue; }
+    if (typeof fields.id === "string" && typeof fields.status === "string") found.set(fields.id, fields.status);
+  }
+  return new Map(ids.map((id) => [id, found.get(id)]));
+}
+
+/**
+ * The commit of local `branch`, else of `origin/<branch>`; no fetch.
+ * `origin` is read only when no local branch exists.
+ */
+export function integrationRef(primary: string, branch: string, git: GitRunner): string | undefined {
+  const local = branchTip(primary, branch, git);
+  if (local !== undefined) return local;
+  const r = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`], primary);
+  const sha = r.stdout.trim();
+  return r.status === 0 && sha !== "" ? sha : undefined;
+}
+
 export function anyTicketStopped(statuses: Map<string, string | undefined>): boolean {
   return [...statuses.values()].some(isStopped);
 }
@@ -434,6 +472,7 @@ class LaunchRun {
     private readonly ctx: LaunchContext, private readonly deps: LaunchDeps, private readonly config: WorkspaceConfig,
     private readonly m: Manifest, private readonly state: LaunchState, private readonly stateFile: string,
     private readonly waveDoneAt: WaveDoneAt, private readonly opts: LaunchOptions,
+    private readonly integrationBranch: string | undefined,
   ) {
     this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
     this.limit = launchLimit(config);
@@ -647,13 +686,36 @@ class LaunchRun {
     }
   }
 
-  /** A finished lane with no `stopped — …` ticket (none when its worktree is gone) goes through closeWindow until it reports closed. */
+  /**
+   * Whether every id reads `done` on the integration branch.
+   * Under `knowledge: local` the primary checkout is read instead; an unnamed or unreadable branch is false.
+   */
+  private doneElsewhere(ids: string[]): boolean {
+    let statuses: Map<string, string | undefined>;
+    if (this.config.knowledge === "local") {
+      statuses = laneTicketStatuses(this.ctx.primary, this.ticketDirRel, ids);
+    } else {
+      if (this.integrationBranch === undefined) return false;
+      const ref = integrationRef(this.ctx.primary, this.integrationBranch, this.deps.git);
+      if (ref === undefined) return false;
+      statuses = refTicketStatuses(this.ctx.primary, ref, this.ticketDirRel, ids, this.deps.git);
+    }
+    const all = [...statuses.values()];
+    return all.length > 0 && all.every((s) => s === "done");
+  }
+
+  /**
+   * A finished lane goes through closeWindow until it reports closed.
+   * One with a `stopped — …` worktree ticket closes only when doneElsewhere holds, else prints `kept`; a gone
+   * worktree counts as no stopped ticket.
+   */
   private async close(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
     if (rec?.status !== "finished" || rec.windowClosed === true) return;
     const wt = resolveWorktree(lane.worktree, this.ctx.primary);
-    const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ticketIds(lane.ticket)));
-    if (stopped) return;
+    const ids = ticketIds(lane.ticket);
+    const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ids));
+    if (stopped && !this.doneElsewhere(ids)) return this.deps.out(OUT.kept(lane.lane));
     if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") {
       return this.deps.out(OUT.notClosed(lane.lane, rec.windowId));
     }
@@ -722,7 +784,7 @@ export async function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts: 
       deps.err(OUT.refused(read.error));
       return 1;
     }
-    return await new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts).run();
+    return await new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text)).run();
   } finally {
     lock.release();
   }

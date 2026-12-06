@@ -1,14 +1,14 @@
 # Fan-out: 第 8 波後的三項待辦（E517、E518、E519，一個波次）
-base: 6c067be6    integration branch: integ/wave8-followups
+base: 21999284    integration branch: integ/wave8-followups
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波派工中。**
+**狀態：已結案 2026-12-07。三張票（E517、E518、E519）一個波次，都已合進 `integ/wave8-followups`、經 wave PR 合進 `main`。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-06-wave8-followups.md」，2026-12-06）。票面以 `docs/tickets/<id>.md` 與討論紀錄的裁定 R1–R10 為準、不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #291 merge `6c067be6`）。一個波次一個 PR 合進 `main`，不發版。
 
 ## 派工前核對（整合者，2026-12-06）
-- `main` = `origin/main` = `6c067be6`（PR #291）。`git worktree list`：只有 primary；`git status` 乾淨；`../agent-governance-mcp-lanes/` 下沒有 worktree，`_mailbox/` 是空的。
+- `main` = `origin/main` = `6c067be6`（PR #291）；本清單經 PR #292 合進 `main`（merge `21999284`），lane 由 `21999284` 開，`base:` 改為該 sha（記帳 commit 時一起 commit）。`git worktree list`：只有 primary；`git status` 乾淨；`../agent-governance-mcp-lanes/` 下沒有 worktree，`_mailbox/` 是空的。
 - primary handoff 停在 `release-cd-v5.0.0-r2`（v5.0.0 已發版）；drift 無偏差（舊 feature 的 evidence-backed 標記，照訊息不 sync）。`.current/.config.json`：`cutApprovalAutoTier` = `{ "manifest": true }`、`prAutoMerge` = `true`、`prHost` = `github`、`laneProtocolAddendum` = `docs/lane-protocol-addendum.md`；沒有 `knowledge`、`laneLaunchLimit`（預設 3）、`waveDoneAt`（預設 `merged`）。
 - 調節器：`agc-conductor.json` 的 `record` 為本討論紀錄、`manifest` 為 null、`step` = `integrator-open`、第 1 波、`target` = `main`。
 
@@ -59,9 +59,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e518：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
 - e519：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。）
+### 核對 primary
+- 目標分支：main @ 2199928
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/wave8-followups @ ee75921）
+- lane-status：primary（main ← integ/wave8-followups @ ee75921）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波（唯一一波）：e517、e518、e519 三條 lane 都經 code-reviewer APPROVED、lane 層 CI 綠，`--no-ff` 合進 `integ/wave8-followups` 無衝突；三條都已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e517/`、`e518/`、`e519/`。沒有新發現、沒有未配號的項目。
+- roll-up（取自各 lane report，上限按 lane 算）：e517 3 task、hop 6、review_round 0（一次 sr 退回 qa）；e518 4 task、hop 4、review_round 0；e519 2 task、hop 4、review_round 0。
+- 審查的建議項（列出、不開票）：E518 的 `refTicketStatuses` 用不帶 `-z` 的 `git ls-tree`，非 ASCII 檔名的票會被略過（結果是保留視窗，安全側）；三條 lane 新測試檔的檔頭註解超過 `agc check` 的行數建議（advisory）。
+### 待人類決定
+- 要不要發版：E517–E519 已在 `main`、未發版（ships in a v5.x release）。
+- 要不要再開下一批票：本清單沒有後續波次。
+### 進行中的背景工作
+無
+
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-06 | 人類 | 票 E517（S1–S3）、E518（S1–S8）、E519（S1–S3），裁定 R1–R10，波次表（第 1 波 E517、E518、E519，互不依賴） | `docs/discussions/2026-12-06-wave8-followups.md`（*核准* 一列，spec-workshop 核准），commit `a329a93b`，PR #291 merge `6c067be6` |
 | 2026-12-06 | 整合者 | Stage 1：3 條 lane、一個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物只在 e517；無重劃、無拆票 | 本檔 |
 | 2026-12-06 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `6c067be6` 之上） | 本檔 |
+| 2026-12-06 | 整合者 | cut 預審：e517（`ea7ec227`）、e518（`f3bf0815`）、e519（`d1bd588a`）都以 `close` 收；每個情境都有實作 task、`check --cut` exit 0；三條 lane 照 manifest tier 自動核准 | 本檔；各 lane to-lane |
+| 2026-12-07 | 整合者 | lane 層核對：三條 lane 的 lane report 都對過 branch（sha、乾淨工作目錄、`fanout check` 0 越界、審查證據 APPROVED、無新發現），CI 綠——e518 `ac6bc8b8` run 47669771556、e519 `207aa7a7` 47669989611、e517 `64c2da52` 47670773514。e517 有一次 sr 退回 qa（S1 測試的選取也比對到 coord-07 第 4 步），qa 在 `8a5f3a95` 修正 | 本檔；各 lane to-integrator |
+| 2026-12-07 | 整合者 | 合併：`integ/wave8-followups` 自 `main` `21999284`（PR #292 之後）開，`--no-ff` e517 → e518 → e519，皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark 三張票（票檔 status 已由 lane 改 done），`check:bookkeeping` OK | 本檔 |
