@@ -20,3 +20,6 @@ test/e506-integrator-rotation.test.mjs | S5: every line this ticket adds or chan
 
 # Red: re-baselined (spec decision 4) — the heading assertion now expects exactly ["## Rotation (under a conductor)"]; the integrator SOP has no conductor heading yet.
 test/e466-integrator-sop.test.mjs | S8: the integrator SOP reports wave-done to the conductor's mailbox at the waveDoneAt moment, carries pr-open waiting lanes itself, and no longer re-runs the launcher after a usage limit resets
+
+# Red (constraint C2, file not edited): S12 runs `agc trial` on the committed tree, which runs test/e466-integrator-sop.test.mjs; that file's re-baselined S8 is red until the integrator SOP's rotation section is committed. Green again once T-E506-02 is committed.
+test/e513-ticket-rules.test.mjs | S12: the twelve E511 lines carry no shell rm and check the same thing — each S1 line is the agc trial rewrite with the same files and tests, each full-suite line is --run, check-tickets reports no problem in the six files, and each rewritten S1 command exits 0 from the repository root
