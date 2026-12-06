@@ -1,0 +1,13 @@
+# e507-iterm-timeout — red-test manifest (qa-engineer, T-E507-01, 2026-12-06)
+# Format: <relative test file path> | <exact test name>
+
+# S1: dist/tools/lane-launch.js exports no OSASCRIPT_TIMEOUT_MS yet (undefined !== 30000), and runOsascript passes no timeout option
+test/e507-iterm-timeout.test.mjs | S1: the lane launcher exports the window-call timeout OSASCRIPT_TIMEOUT_MS = 30000 and the default osascript runner of createItermDriver passes it as the timeout option
+
+# S2: conductorCheck has no ETIMEDOUT branch yet — the exists probe's timeout error propagates out of check (test rejects with 'spawnSync osascript ETIMEDOUT')
+test/e507-iterm-timeout.test.mjs | S2: check with an exists probe that throws ETIMEDOUT prints the integrator window unknown line, exits 0, prints no integrator gone and leaves step integrator-open
+
+# S6: content/skill-conductor.md's The integrator gone paragraph does not yet end with the keep-watching sentence
+test/e507-iterm-timeout.test.mjs | S6: the served conductor SOP's The integrator gone paragraph ends with the keep-watching sentence
+
+# S7 (added review round 1, 2026-12-06): green characterization (non-timeout probe error propagates as today) — not a red entry
