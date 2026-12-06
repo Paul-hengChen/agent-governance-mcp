@@ -37,6 +37,7 @@ export declare const CONDUCTOR_OUT: {
     closedManifest: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;
     ok: (n: number, id: string) => string;
+    unknown: (n: number, id: string) => string;
     waiting: (id: string, seq: string, question: string) => string;
     factPr: (pr: number, state: string, waveDoneAt: WaveDoneAt) => string;
     factHandoff: (manifest: string, code: number) => string;

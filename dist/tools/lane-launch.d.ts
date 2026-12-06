@@ -296,6 +296,8 @@ export declare function hostRefusals(ctx: {
 }, deps: Pick<LaunchDeps, "itermInstalled" | "host">): string[];
 /** Runs one AppleScript program given as lines; `args` reach its `on run argv` handler. Returns stdout. */
 export type OsascriptRunner = (scriptLines: string[], args: string[]) => string;
+/** Upper bound of one iTerm window call, in ms: a hung iTerm makes the call throw (`code` `ETIMEDOUT`) instead of blocking. */
+export declare const OSASCRIPT_TIMEOUT_MS = 30000;
 export declare const runOsascript: OsascriptRunner;
 /** The iTerm2 session opener over osascript argv. */
 export declare function createItermDriver(run?: OsascriptRunner): WindowDriver;

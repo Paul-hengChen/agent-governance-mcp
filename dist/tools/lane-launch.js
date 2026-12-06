@@ -810,7 +810,9 @@ export function hostRefusals(ctx, deps) {
             out.push(OUT.refusedFallback(file));
     return out;
 }
-export const runOsascript = (scriptLines, args) => execFileSync("osascript", [...scriptLines.flatMap((l) => ["-e", l]), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+/** Upper bound of one iTerm window call, in ms: a hung iTerm makes the call throw (`code` `ETIMEDOUT`) instead of blocking. */
+export const OSASCRIPT_TIMEOUT_MS = 30000;
+export const runOsascript = (scriptLines, args) => execFileSync("osascript", [...scriptLines.flatMap((l) => ["-e", l]), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: OSASCRIPT_TIMEOUT_MS });
 // Fixed programs: every text arrives through argv, never through a script line.
 const WINDOW_BY_ID = "(first window whose id is ((item 1 of argv) as integer))";
 const OSA_OPEN = [

@@ -816,8 +816,10 @@ export function hostRefusals(ctx: { primary: string; laneWorktrees: string[] }, 
 
 /** Runs one AppleScript program given as lines; `args` reach its `on run argv` handler. Returns stdout. */
 export type OsascriptRunner = (scriptLines: string[], args: string[]) => string;
+/** Upper bound of one iTerm window call, in ms: a hung iTerm makes the call throw (`code` `ETIMEDOUT`) instead of blocking. */
+export const OSASCRIPT_TIMEOUT_MS = 30000;
 export const runOsascript: OsascriptRunner = (scriptLines, args) =>
-  execFileSync("osascript", [...scriptLines.flatMap((l) => ["-e", l]), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  execFileSync("osascript", [...scriptLines.flatMap((l) => ["-e", l]), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: OSASCRIPT_TIMEOUT_MS });
 
 // Fixed programs: every text arrives through argv, never through a script line.
 const WINDOW_BY_ID = "(first window whose id is ((item 1 of argv) as integer))";

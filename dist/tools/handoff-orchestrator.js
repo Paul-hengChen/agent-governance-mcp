@@ -714,8 +714,9 @@ export const UPDATE_STATE_GATE_PIPELINE = [
             // PASS-time open-task gate: a PASS is terminal, so every open row of the
             // feature's own lane ledger must be in the completed set (this write's
             // ids plus the on-disk ids of the same feature), ticked, or voided.
-            // Post-PASS role rows are exempt. A ledger parse error propagates.
-            // File mode only. Spec: specs/e247-qa-pass-unticked-gate.md.
+            // Post-PASS role rows are exempt, and so are sibling-ticket
+            // `T-<ticket>-NN` rows (specs/e510-open-task-sibling.md). A ledger parse
+            // error propagates. File mode only. Spec: specs/e247-qa-pass-unticked-gate.md.
             if (storage instanceof FileHandoffStorage && parsed.status === "PASS") {
                 const ledger = featureLaneLedger(parsed.workspace_path, parsed.active_feature);
                 const tasks = ledger.armed ? storage.listTasks(parsed.workspace_path) : null;
@@ -725,7 +726,7 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                         for (const id of prevState?.completed_tasks ?? [])
                             completedIds.add(id);
                     }
-                    const open = listOpenFeatureTasks(tasks, completedIds);
+                    const open = listOpenFeatureTasks(tasks, completedIds, parsed.active_feature);
                     if (open.length > 0) {
                         return {
                             content: [{
