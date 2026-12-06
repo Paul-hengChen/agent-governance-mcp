@@ -3,7 +3,7 @@ base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）、第 3 波（E513）、第 4 波（E500、E505、E509、E514）已合進 `main`；第 5 波（E499、E507、E510）經本波 PR 合進 `main`；下一個要開的是第 6 波（E506），由調節器開新的整合者。未發版。**
+**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）、第 3 波（E513）、第 4 波（E500、E505、E509、E514）、第 5 波（E499、E507、E510）已合進 `main`；第 6 波（E506）經本波 PR 合進 `main`；下一個要開的是第 7 波（E508、E501），由調節器開新的整合者。未發版。**
 
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
@@ -93,60 +93,23 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | conductor 在每個波次邊界換新的 conductor session（E515 情境） | e515 | ✓（第 8 波） |
 | 每波合併後 `npm run build` 無多餘 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0、全套 CI 綠 | 整合者（5b） | ✓ |
 | 每張票 done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | ✓ |
-| 每波收尾寫 `## 接手步驟`；第 8 波結案時狀態行以「已結案」開頭 | 整合者（6） | ✓ |
-
-## 整合後（整合者自己的 commit／接線）
-- merge 後 `node scripts/merge-invariants.mjs`；`npm run build` 確認 `dist/` 只有該 lane 擁有的輸出；改了 `.ts` 就重啟 primary 的 MCP server。
-- 第 1 波合併後：整合層用 E483 的新 reporter（審票 A5）；E512 改的是 primary 的 `.current/.config.json`，合併後重讀。
-- 後續每一波的整合者在派工前，於含前幾波的 `main` 上重做該波的測試影響檢查（整檔比對與部分值比對兩類）；會紅且不在 allowed paths 就送回票檔作者，不派工。
-
-## 合併順序
-1. 第 1 波：`integ/merged-waves` 自當時的 `main` 開 ← `--no-ff` e503 → e504 → e502 → e483 → e512 → e511a → e511b → e511c → e511d → e511e → e511f，每次之後 merge-invariants → build、audit、`check:bookkeeping`、記帳 commit → 逐條 `finish`（`--shipped --base integ/merged-waves`）→ `fanout.mjs handoff --closing` 寫交接 → push、CI、`gh pr create`、`gh pr merge --auto --merge` → merged 後 `git switch main`、`git -c pull.rebase=false pull --ff-only`、`git branch -d integ/merged-waves` → 回報調節器 wave-done 1。
-2. 第 2–8 波（各由接手的整合者）：同上；`integ/merged-waves` 自當時的 `main` 重開；有共用生成物的 lane 先合（第 2 波 e516、第 4 波 e514、第 5 波 e499）。
-
-## Dispatch pins
-- e511a：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e511b：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e511c：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e511d：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e511e：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e511f：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e483：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e502：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e503：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e504：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e512：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e500：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e505：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e509：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e499：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e507：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e510：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e506：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e508：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e501：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e513：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e516：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e514：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-- e515：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
-
-## 接手步驟
+| 每波收尾寫 `## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 2a6431a
+- 目標分支：main @ b4fa27e
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ d82942e）
-- lane-status：primary（main ← integ/merged-waves @ d82942e）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ f66aa6c）
+- lane-status：primary（main ← integ/merged-waves @ f66aa6c）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 5 波：e499（E499）、e507（E507）、e510（E510）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e499/`、`e507/`、`e510/`。
-- 新發現：無（三條 lane 都沒有 `pending-tickets.md`）；沒有未配號的發現。
-- roll-up：3 條 lane、9 個 task（e499 的 T-E499-01a、T-E499-02 在 cut 預審拆成 01a1／01a2、02a／02b 後作廢），hop e499 4、e507 7、e510 6（上限 14），code-reviewer 退回 e507 1 次（測試缺漏，第 2 輪 APPROVED）；e510 有一次 sr → qa 退回（S1／S2 讀 handoff 未 JSON.parse）。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 5`。
+- 第 6 波：e506（E506）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e506/`。
+- 新發現：無（lane 沒有 `pending-tickets.md`）；沒有未配號的發現。
+- roll-up：1 條 lane、2 個 task，hop 4（上限 14），code-reviewer 0 次退回、sr → qa 0 次退回。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 6`。
 ### 待人類決定
-- 要不要發 v5.x：第 1–5 波 20 張票已合併未發版。
-- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：e510 `gates/open-tasks.ts` 的 `T-` 前綴比對不分大小寫（spec 寫字面 `T-`，lane id 不會出現小寫）；`agc check` 對 `test/e510-open-task-sibling.test.mjs`、`test/e499-batch-rebaseline.test.mjs`、`test/context-budget.test.mjs`、`test/e425-stop-ticket-batch.test.mjs`、`test/e497-raw-text-tests.test.mjs` 的註解長度提出 advisory；`test/session.test.mjs` 的 cleanupStaleSessions 測試在 e507 qa 全套負載下紅過一次（單跑與 code-reviewer 全套皆綠，不在負載敏感清單上）。
-- 第 1–4 波留下的待決項（recommended／optional 測試項、lane launcher 不重開已停票 lane、`base:` 行流程缺口、`docs/config.md` 調節器一段的單數 pull request）仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
+- 要不要發 v5.x：第 1–6 波 21 張票已合併未發版。
+- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：e506 的 `test/e506-integrator-rotation.test.mjs` 開頭註解 12 行，`agc check` 提出註解長度 advisory（上限 7），code-reviewer 刻意保留。
+- 第 1–5 波留下的待決項仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
 ### 進行中的背景工作
 無
 
@@ -177,3 +140,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-06 | 整合者 | 第 5 波 cut 預審：e510（`ab61785e`）、e507（`80171237`）一次 close；e499 在 `6fa1e1a3` 的 T-E499-01a 與 T-E499-02 各 6 檔超過 `task_size`，照第 4 波 e514 的先例送回，拆成 T-E499-01a1／01a2（測試與重釘）與 T-E499-02a／02b（文字），T-E499-01b（六個 golden 加四個上限，一次腳本重產）照第 2 波 e516、第 4 波 e514 先例保留，在 `c4962bfe` close | 本檔；各 lane to-lane |
 | 2026-12-06 | 整合者 | 第 5 波 lane 層核對與合併：e510 `48b9513f`（20 檔 0 越界、審查證據 APPROVED 涵蓋 T-E510-01、T-E510-02，一次 sr → qa 退回，CI 綠 run 47614159076）；e507 `f060e54a`（22 檔 0 越界，票檔只動 bookkeeping 段：status 與 `## Added during build` 的 S7，code-reviewer 第 1 輪以測試缺漏退回、第 2 輪 APPROVED，CI 綠 run 47614766879）；e499 `4fad6b80`（33 檔 0 越界，本波共用生成物唯一擁有者，四個上限等於實測值，CI 綠 run 47615003484）；三條 lane 工作目錄乾淨、無新發現。`integ/merged-waves` 自 `main` `2a6431aa` 開，`--no-ff` e499 → `b5faca5`、e507 → `0d0a74e`、e510 → `af85b76`，無衝突、每次 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E499、E507、E510，E510 票檔 status 改 done | 本檔 |
 | 2026-12-06 | 整合者 | 第 6 波接手與派工前核對：`handoff --check` exit 0（0 differ、3 moved）；`validate` exit 0；`waves` 對核准的波次表 `docs/discussions/2026-12-06-merged-waves-insert.md` exit 0（24 張票、33 條相依）；第 6 波的相依 e499、e505、e507 都已合進 `main`；擁有欄除 `test/fixtures/e466/skill-conductor.expected.md`（第 1 波 E511a 刪除、無讀者，留在 e506 擁有欄無害、不重建）外皆已追蹤；測試影響檢查見 *讀者測試* 第 6 波；lane launcher 從 `b4fa27e7` 開 e506 | 本檔 |
+| 2026-12-06 | 整合者 | 第 6 波 lane 層核對與合併：e506 `37b94f3c`（15 檔 0 越界，票檔只動 bookkeeping 段：status 與 `## Added during build` 的 S8，審查證據 APPROVED 涵蓋 T-E506-01、T-E506-02，無新發現，CI 綠 run 47618969798）；cut 預審在 `cd020ba4` 一次 close（PM 在 hop 1 的 SOP 試改用來找會紅的測試，commit 前已還原）。`integ/merged-waves` 自 `main` `b4fa27e7` 開，`--no-ff` e506 → `bbefdb1`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E506（票檔 status 已由 lane 改 done）、`check:bookkeeping` OK | 本檔 |
