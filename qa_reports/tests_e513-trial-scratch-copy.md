@@ -96,3 +96,14 @@ No other pin or cap tripped: grep found no command verification with a shell `rm
 `node --test test/*.test.mjs`: 5245 tests, 5222 pass, 20 fail — exactly the 20 entries of
 qa_reports/expected-red_e513-trial-scratch-copy.txt; no other test changed state. Runs headlessly (CI-runnable).
 S12 runs six `agc trial` copies of the committed tree with their E511 test files; it has a 900 s timeout.
+
+## T-E513-10 (PM cut amendment dcec635c) — no test change
+
+- T-E513-10 changes one ticket-file line only: the S9 `Verification: test` line of `docs/tickets/E489.md`,
+  test title `… and has 251 lines` → `… and has 252 lines` (human ruling 2026-12-06). It is not a test.
+- The e489 S9 test was already re-pinned in 3681cb2d: `test/e489-pr-host.test.mjs` titles it
+  `S9: … CLAUDE.md lists tools/pr-host.ts after tools/conductor.ts and has 252 lines`, so after the edit the
+  ticket line names an existing test.
+- S13 (`Verification: command node scripts/check-scenario-tests.mjs --run`) is a command scenario: no test, run
+  by the judge (and by sr-engineer before hand-off). S1–S12 stay covered by test/e513-trial.test.mjs and
+  test/e513-ticket-rules.test.mjs; no file under `test/` changes, and the red-test manifest is unchanged.
