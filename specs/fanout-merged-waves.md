@@ -134,11 +134,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 369fbf5
+- 目標分支：main @ 90d2dc2
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（docs/2026-12-06-wave8-hold）；../agent-governance-mcp-lanes/e515（feat/e515-conductor-refresh）
-- lane-status：primary（docs/2026-12-06-wave8-hold）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e515（feat/e515-conductor-refresh）e515-conductor-refresh／PASS／code-reviewer，hop 6，commits 8，clean
+- worktree：primary（integ/merged-waves）；../agent-governance-mcp-lanes/e515（feat/e515-conductor-refresh）
+- lane-status：primary（integ/merged-waves）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e515（feat/e515-conductor-refresh）e515-conductor-refresh／PASS／code-reviewer，hop 6，commits 8，clean
 ### 已結案
 - 第 1–7 波（E511a–f、E483、E502、E503、E504、E512、E516、E513、E500、E505、E509、E514、E499、E507、E510、E506、E508、E501）已合進 `main`，lane 紀錄在 `.current/history/2026-12/`。
 - 第 8 波 E515：lane 層核對通過（`e1e88d25`，CI 綠 run 47636495834，code-reviewer APPROVED），票停在 `stopped — awaiting manual verification`；依人類裁定未合併，worktree `../agent-governance-mcp-lanes/e515` 與 branch 保留、未跑 `agc feature finish`。無未配號的新發現。
@@ -150,7 +150,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ### 進行中的背景工作
 - 信箱：e515 to-integrator 2／to-lane 2
 - watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e515/to-integrator.md --baseline 2
-
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
