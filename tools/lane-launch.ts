@@ -104,6 +104,7 @@ export const OUT = {
     `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
   closed: (lane: string, id: string) => `closed ${lane} — window ${id}`,
   notClosed: (lane: string, id: string) => `not closed ${lane} — window ${id}`,
+  nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`,
 };
 
 export interface LaneLaunchRecord {
@@ -123,6 +124,8 @@ export interface LaneLaunchRecord {
   tip?: string;
   /** True once a close-finished run saw the window gone (the shared close routine reported it closed). */
   windowClosed?: boolean;
+  /** Tickets the current session's prompt lists, in 票 order; absent means every ticket of the lane. */
+  sessionTickets?: string[];
   updatedAt: string;
 }
 export interface ManifestLaunchState { lanes: Record<string, LaneLaunchRecord> }
@@ -202,6 +205,7 @@ function isRecord(v: unknown): v is LaneLaunchRecord {
     typeof v.baseSha === "string" && typeof v.reportFloor === "number" && typeof v.updatedAt === "string" &&
     (v.reason === undefined || typeof v.reason === "string") && (v.tip === undefined || typeof v.tip === "string") &&
     (v.windowClosed === undefined || typeof v.windowClosed === "boolean") &&
+    (v.sessionTickets === undefined || (Array.isArray(v.sessionTickets) && v.sessionTickets.every((t) => typeof t === "string"))) &&
     (Object.keys(HOST_SIGNALS) as HostSignal[]).every((k) => typeof signals[k] === "number");
 }
 
@@ -307,6 +311,8 @@ export function laneTicketStatuses(worktree: string, ticketDirRel: string, ids: 
 }
 
 const isStopped = (s: string | undefined): boolean => s !== undefined && /^stopped\s+—\s+\S/.test(s);
+/** `done` or `stopped — …`. */
+const isSettled = (s: string | undefined): boolean => s === "done" || isStopped(s);
 
 export function ticketsSettled(statuses: Map<string, string | undefined>): boolean {
   const all = [...statuses.values()];
@@ -327,19 +333,40 @@ export function hasFinishRecord(primary: string, names: string[]): boolean {
 /** The lane id and the name `agc feature finish` derives from the branch slug. */
 const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 
-export interface FinishedProbe { finished: FinishedHow | undefined; reportCount: number; settled: boolean }
+/**
+ * `raiseFloor`: the report floor is raised at this observation. `statuses`: set only for a multi-ticket lane whose
+ * worktree resolves (one session per ticket); each ticket's status there, in 票 order.
+ */
+export interface FinishedProbe {
+  finished: FinishedHow | undefined; reportCount: number; raiseFloor: boolean; statuses?: Map<string, string | undefined>;
+}
+/**
+ * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
+ * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
+ * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule.
+ */
 export function probeFinished(input: {
   primary: string; lane: DispatchableLane; worktree: string; mailboxFile: string | undefined; ticketDirRel: string; reportFloor: number;
+  sessionTickets?: string[];
 }): FinishedProbe {
   let text = "";
   try { if (input.mailboxFile !== undefined) text = fs.readFileSync(input.mailboxFile, "utf8"); } catch { /* no messages yet */ }
   const reports = parseMailboxMessages(text).filter(isReport);
-  const settled = input.worktree !== "" && ticketsSettled(laneTicketStatuses(input.worktree, input.ticketDirRel, ticketIds(input.lane.ticket)));
+  const ids = ticketIds(input.lane.ticket);
+  const above = reports.length > input.reportFloor;
   let finished: FinishedHow | undefined;
+  if (ids.length > 1 && input.worktree !== "" && isDir(input.worktree)) {
+    const statuses = laneTicketStatuses(input.worktree, input.ticketDirRel, ids);
+    const settled = (id: string): boolean => isSettled(statuses.get(id));
+    if (ids.every(settled) && above) finished = reports.slice(input.reportFloor).some(isLaneReport) ? "lane report" : "batch stop";
+    else if (hasFinishRecord(input.primary, recordNames(input.lane))) finished = "finish record";
+    return { finished, reportCount: reports.length, raiseFloor: !(input.sessionTickets ?? ids).some(settled), statuses };
+  }
+  const settled = input.worktree !== "" && ticketsSettled(laneTicketStatuses(input.worktree, input.ticketDirRel, ids));
   if (reports.some(isLaneReport)) finished = "lane report";
-  else if (settled && reports.length > input.reportFloor) finished = "batch stop";
+  else if (settled && above) finished = "batch stop";
   else if (hasFinishRecord(input.primary, recordNames(input.lane))) finished = "finish record";
-  return { finished, reportCount: reports.length, settled };
+  return { finished, reportCount: reports.length, raiseFloor: !settled };
 }
 
 // --- §E dependencies and waves ------------------------------------------------
@@ -433,7 +460,7 @@ class LaunchRun {
     return probeFinished({
       primary: this.ctx.primary, lane, worktree: wt.ok ? wt.path : "", ticketDirRel: this.ticketDirRel,
       mailboxFile: this.mailboxRoot && path.join(this.mailboxRoot, lane.lane, "to-integrator.md"),
-      reportFloor: this.records[lane.lane]?.reportFloor ?? 0,
+      reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
     });
   }
 
@@ -442,8 +469,9 @@ class LaunchRun {
   }
 
   /**
-   * One look at a recorded lane: finished frees it; unsettled tickets raise the report floor; a slot holder
-   * whose window is gone becomes window-gone; a running lane's new signals pause it or get an Enter.
+   * One look at a recorded lane: finished frees it; unsettled tickets raise the report floor; a slot holder of a
+   * multi-ticket lane whose session settled a ticket and reported gets its next session; a slot holder whose window
+   * is gone becomes window-gone; a running lane's new signals pause it or get an Enter.
    */
   private async observe(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
@@ -454,8 +482,17 @@ class LaunchRun {
       this.recordTip(lane);
       return this.deps.out(OUT.finished(lane.lane, p.finished));
     }
-    if (!p.settled && p.reportCount > rec.reportFloor) this.update(lane.lane, { reportFloor: p.reportCount });
+    if (p.raiseFloor && p.reportCount > rec.reportFloor) this.update(lane.lane, { reportFloor: p.reportCount });
     if (!SLOT_STATUSES.has(rec.status)) return;
+    if (p.statuses !== undefined && p.reportCount > rec.reportFloor) {
+      const statuses = p.statuses;
+      const after = (rec.sessionTickets ?? ticketIds(lane.ticket)).find((id) => isSettled(statuses.get(id)));
+      const remaining = [...statuses.keys()].filter((id) => !isSettled(statuses.get(id)));
+      if (after !== undefined && remaining.length > 0) {
+        const how = statuses.get(after) === "done" ? "done" : "stopped";
+        return this.nextTicket(lane, rec, statuses, (l, id) => OUT.nextTicket(l, id, after, how));
+      }
+    }
     // A failed probe is not a closed window: only a definite false marks it gone.
     if (!(await this.deps.driver.exists(rec.windowId).catch(() => true))) {
       this.update(lane.lane, { status: "window-gone" });
@@ -540,20 +577,56 @@ class LaunchRun {
     await this.session(lane, wave, baseSha, wt.path, r.prompt, OUT.started);
   }
 
-  /** A window-gone or start-failed lane in a new window: the recorded baseSha renders the same prompt; no feature start. */
+  /**
+   * A window-gone or start-failed lane in a new window with the recorded baseSha; no feature start. The worktree's
+   * settled tickets are left out of the prompt while at least one ticket is left; with none left it lists every ticket.
+   */
   private async resume(lane: DispatchableLane, rec: LaneLaunchRecord): Promise<void> {
-    const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
     const wt = resolveWorktree(lane.worktree, this.ctx.primary);
+    const ids = ticketIds(lane.ticket);
+    const statuses = wt.ok && isDir(wt.path) ? laneTicketStatuses(wt.path, this.ticketDirRel, ids) : new Map<string, string | undefined>();
+    const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
+    const filtered = remaining.length > 0 && remaining.length < ids.length;
+    const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
+    const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
     if (!r.ok || !wt.ok) return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-    await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, OUT.resumed);
+    await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, OUT.resumed, filtered ? remaining : undefined);
+  }
+
+  /**
+   * The next ticket's session of a multi-ticket lane: the shared close routine first (not closed → retried at the
+   * next poll, so two sessions never share the worktree), then a new window in the same worktree whose prompt,
+   * rendered with the recorded baseSha, leaves out the settled tickets.
+   */
+  private async nextTicket(
+    lane: DispatchableLane, rec: LaneLaunchRecord, statuses: Map<string, string | undefined>, line: (lane: string, id: string) => string,
+  ): Promise<void> {
+    if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") {
+      return this.deps.out(OUT.notClosed(lane.lane, rec.windowId));
+    }
+    const ids = [...statuses.keys()];
+    const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
+    const skipTickets = ids.filter((id) => isSettled(statuses.get(id)));
+    const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+    const wt = resolveWorktree(lane.worktree, this.ctx.primary);
+    if (!r.ok || !wt.ok) {
+      const why = `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`;
+      this.update(lane.lane, { status: "start-failed", reason: why });
+      return this.deps.out(OUT.startFailed(lane.lane, why));
+    }
+    await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
   }
 
   /** Opens the window, records `running` at once, then startSession; a failure records start-failed and frees the slot. */
   private async session(
     lane: DispatchableLane, wave: number, baseSha: string, worktree: string, prompt: string, line: (lane: string, id: string) => string,
+    sessionTickets?: string[],
   ): Promise<void> {
     const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
-    this.records[lane.lane] = { status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount, updatedAt: "" };
+    this.records[lane.lane] = {
+      status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
+      ...(sessionTickets !== undefined ? { sessionTickets } : {}), updatedAt: "",
+    };
     this.update(lane.lane, {});
     const s = await startSession(this.deps.driver, this.deps.clock, windowId, prompt);
     if (!s.ok) {

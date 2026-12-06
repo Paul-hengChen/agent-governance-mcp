@@ -62,7 +62,8 @@
 - **不等打字核准**：批次 lane 從不等人類打字。cut 只能由憲法 §3.1 manifest tier 自動核准；manifest tier 的條件不成立，就停票（見下），不呈給人類、不等，也不寫 `cut_approved`。政策裁決、lease override、hop 或輪數上限用完也一樣：凡是要人類決定的事，一律停票。
 - **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。例外：只因本票改動而紅、修正只是更新比對基準的測試或它比對的 fixture／golden 檔（三個條件見票檔格式的 *Batch summary*），不算 (2)，不停票：誰先發現，誰就在票檔 `## Added during build` 加一條情境，用反引號裡的完整路徑指名該檔（cut 階段發現的由 PM 在跑 `check --cut` 之前加），測試由 qa-engineer 更新。同一波別條 lane 擁有該檔（清單沒有 `波次` 欄時是任何別條 lane）、本 lane 禁止欄有一個 token 正好是它，或它是共享生成物（§2 共享生成物那條照舊）時，仍停。fan-out 清單工具的 `check` 與 `check --cut` 把這類檔另列為基準更新，不算越界。
 - **情境只能追加**：開工後情境只能照票檔格式追加在 `## Added during build`，不能修改或刪除。
-- **怎麼停**：遇到停票情況的角色 (a) 把票檔的 `status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑；(b) 在票檔的 `## Open question` 寫下要人類裁定的問題；(c) 同一條 lane 裡直接或間接相依這張票的票，`status` 改成 `stopped — waiting on <id>`，`<id>` 是這張停下的票；(d) commit，server 接受時寫 `tw_update_state(status=Blocked)`，`blocking_reason` 就是那行 status（hop 或輪數上限用完時 server 只接受 `pm:In_Progress`，那就不寫，票檔就是紀錄）；(e) 寫信箱 `type: report` 告訴整合者哪張票停了、問題是什麼，然後結束 session，不等。與這張票無關的票照跑。cut 未通過 manifest tier 時，由 coordinator 以當下 handoff 的 `agent_id` 做 (a)–(e)。
+- **一張票一個 session**：多張票的批次 lane，一張票開一個 session。session 只做 prompt 列出的第一張票；那張票 `done` 或停下之後，送出只點名這張票的回報（§6 的 `## Lane report: <lane> / <票>`，或下一條的停票回報）就結束 session，不等 `close`。啟動器看到回報數增加、且有票變成 `done` 或 `stopped — …`，就關掉這個視窗，在同一個 worktree 用記錄的 base 開下一個 session，prompt 只列還不是 `done` 也不是 `stopped — …` 的票；每張票都是 `done` 或 `stopped — …`、且最後一張之後有回報送到，lane 才算結束。只有一張票的 lane 照舊。
+- **怎麼停**：遇到停票情況的角色 (a) 把票檔的 `status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑；(b) 在票檔的 `## Open question` 寫下要人類裁定的問題；(c) 同一條 lane 裡直接或間接相依這張票的票，`status` 改成 `stopped — waiting on <id>`，`<id>` 是這張停下的票；(d) commit，server 接受時寫 `tw_update_state(status=Blocked)`，`blocking_reason` 就是那行 status（hop 或輪數上限用完時 server 只接受 `pm:In_Progress`，那就不寫，票檔就是紀錄）；(e) 寫信箱 `type: report` 告訴整合者哪張票停了、問題是什麼，然後結束 session，不等；與這張票無關的票，由啟動器開下一個 session 接著跑（見 *一張票一個 session*）。cut 未通過 manifest tier 時，由 coordinator 以當下 handoff 的 `agent_id` 做 (a)–(e)。
 - **待人工驗收**：票上有任何 `device-or-person` 情境時，照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`、commit，在收工回報寫明；整合者不 merge 這條 lane，等人驗收。
 - **整合者那一側**：停下的 lane（任何 `stopped — …`，含待人工驗收）不 merge，worktree 保留；別條 lane 裡直接或間接相依它的票，由整合者在整合 branch 的票檔寫 `stopped — waiting on <id>`，不派工；無關的 lane 照常 merge。批次結束時，整合者跑 agc 的批次摘要（`node <agc 安裝位置>/scripts/batch-summary.mjs <這個批次的票檔>`）印出一頁摘要，這是人類對這個批次唯一的介入點。
 
@@ -116,7 +117,7 @@ hop: <lane 寫：目前 hop_count/上限，例如 7/14；integrator 寫 —>
    - **有 architect hop 的票，預審兩次**，照這個順序：(1) PM 的 cut 送信箱預審、談定後呈給人類核准 —— 核准記錄之前，server 拒絕 pm → architect 的 hop；(2) architect 執行；(3) architect 的 Open Questions（`specs/<feature>-architecture.md`）出來後，**再送信箱預審一次**，談定後才呈給人類裁決，sr-engineer 也在這之後才開始。manifest tier 下，(1) 的核准就是上一條的自動核准；(3) 的第二次預審也要 `close` 且沒有留下 `needs human ruling` 項，才派 sr-engineer；否則把 Open Questions 呈給人類。
    - **知識檔也留本機的 repo**：fan-out 清單不在 lane branch 上，manifest tier 改看 `feature start` 複製進來的那份；`check --cut` 另外逐 byte 比對它和 primary 當下的清單，不同就 exit 非 0 並印 `manifest changed since lane start — re-seed`，這時先跑 `agc feature reseed specs/fanout-<id>.md` 再重跑 `check --cut`。
 3. **從開工到收工全程監看 `to-lane.md`，不照議題停**。`close` 只結束**那一個議題**，不代表整合者不會再寫；
-   唯一可以停止監看的時機，是整合者對你的收工回報（§6）回 `close`。**每一次等人類核准的停頓，等待都要保持掛著** —— cut 核准、政策裁決、lease override 都一樣，不是只在 role hop 之間。用 Bash `run_in_background` 掛等待指令，然後結束這一輪：
+   唯一可以停止監看的時機，是整合者對你的收工回報（§6）回 `close`。批次 lane 的 session 例外：送出這個 session 那張票的回報（§6，或 §3 *批次 lane* 的停票回報）就停止監看、結束 session，不等 `close`。**每一次等人類核准的停頓，等待都要保持掛著** —— cut 核准、政策裁決、lease override 都一樣，不是只在 role hop 之間。用 Bash `run_in_background` 掛等待指令，然後結束這一輪：
    ```bash
    f=<mailbox>/<lane>/to-lane.md; until n=$(grep -c '^--- msg' "$f" 2>/dev/null); [ "${n:-0}" -gt <你上次看到的則數> ]; do sleep 15; done
    ```
@@ -162,7 +163,7 @@ hop: <lane 寫：目前 hop_count/上限，例如 7/14；integrator 寫 —>
 - 未解決或有疑慮的地方
 ```
 
-送出後照 §5 規則 3 繼續掛著等，直到整合者回 `close`（驗證通過）或要求修正。
+送出後照 §5 規則 3 繼續掛著等，直到整合者回 `close`（驗證通過）或要求修正。批次 lane 的 session 不等：送出回報就結束 session（§5 規則 3）。
 
 ## 7. 中途修 base（整合者把目標分支 merge 進 lane）
 

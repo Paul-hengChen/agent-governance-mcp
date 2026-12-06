@@ -1549,6 +1549,13 @@ export interface RenderOptions {
    * line and closing sentence are replaced by the batch lines.
    */
   batch?: boolean;
+  /**
+   * Batch prompt only: ticket ids left out of the `<一句話>` and the reading
+   * list (the lane launcher passes the lane worktree's settled tickets). Absent
+   * or empty, or naming every ticket of the lane, every ticket is listed. The
+   * CLI never sets it.
+   */
+  skipTickets?: string[];
 }
 
 /** `warnings`: non-fatal lines for stderr (render still succeeds); present only when non-empty. */
@@ -1723,6 +1730,7 @@ function batchSummaryAndReading(
   lane: DispatchableLane,
   primary: string | undefined,
   errors: FanoutError[],
+  skip: readonly string[] = [],
 ): { summary: string; reading: string[] } | undefined {
   const ids = ticketIds(lane.ticket);
   if (ids.length === 0) {
@@ -1730,7 +1738,8 @@ function batchSummaryAndReading(
     return undefined;
   }
   if (primary === undefined) return undefined;
-  const found = lookupTicketFiles(primary, ids);
+  const kept = ids.filter((id) => !skip.includes(id));
+  const found = lookupTicketFiles(primary, kept.length > 0 ? kept : ids);
   if (!found.ok) {
     errors.push(...found.errors);
     return undefined;
@@ -1837,7 +1846,7 @@ export function renderPrompt(m: Manifest, laneId: string, opts: RenderOptions): 
   let template = opts.template ?? PROMPT_TEMPLATE_3B;
   if (opts.batch) {
     template = batchTemplate(template, errors);
-    const fromTickets = batchSummaryAndReading(lane, primary, errors);
+    const fromTickets = batchSummaryAndReading(lane, primary, errors, opts.skipTickets);
     summary = fromTickets?.summary;
     reading = fromTickets?.reading ?? [];
   }

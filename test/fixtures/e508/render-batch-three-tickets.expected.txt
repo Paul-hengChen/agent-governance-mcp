@@ -1,0 +1,17 @@
+開始做 e443b launcher fixture，你只負責 t1 lane 的 E901、E902、E903（Fresh-session fixture ticket E901；Fresh-session fixture ticket E902；Fresh-session fixture ticket E903）。
+
+先完整讀 <ROOT>/docs/lane-protocol.md（共同規則，包括信箱與回報格式），再讀 docs/tickets/e901.md的 ## Scenarios（E901-1） + docs/tickets/e902.md的 ## Scenarios（E902-1） + docs/tickets/e903.md的 ## Scenarios（E903-1）。
+worktree 已建好，這個 session 就開在裡面；先用兩次各自獨立的 Bash 呼叫跑 `pwd` 與 `git branch --show-current`，確認前者是 <TMP>/wt/t1、後者是 feat/t1-fx，不符就停下來回報。
+你只負責這張票走到裁判（code-reviewer）PASS；波次層級的核取項屬於整合者。
+
+【你的欄位】
+- primary: <TMP>/primary    base: <BASE>    ticket-slug: t1-fx
+- branch: feat/t1-fx    worktree: <TMP>/wt/t1    lane: t1
+- 信箱: <TMP>/mailbox/t1/（你寫 to-integrator.md，讀 to-lane.md）
+- dispatch pins: 無
+
+【你擁有的檔案】`src/t1.ts`，加上這張票新建的檔案與它自己的測試檔
+【不准碰】`src/forbidden.ts`
+【範圍切線（整合者已決定）】做：t1　不做：其他
+
+需要跟整合者討論的事一律走信箱，不要請我轉貼。需要人類裁定的事一律停票：照 lane 規則的「批次 lane」把問題寫進票檔的 `## Open question`、回報整合者，不等打字核准。
