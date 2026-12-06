@@ -3,7 +3,7 @@ base: 087c1a32    integration branch: integ/s9-scratch
 target: s9-scratch
 mailbox: ../agc-s9-lanes/_mailbox
 
-**狀態：第 1 波派工中（e9901）；第 2 波（e9902）等第 1 波的 PR 合進 `s9-scratch` 後由下一個整合者開。**
+**狀態：第 1 波（e9901）已合進 `integ/s9-scratch`（merge `c6370020`），PR 進 `s9-scratch` 待人類合併；下一個要開的是第 2 波（e9902），等第 1 波的 PR 合進 `s9-scratch` 後由下一個整合者開。**
 
 範圍：討論紀錄 `docs/discussions/2026-12-06-s9-scratch.md`（裁定 R1–R3、波次表、*Approval* 一列，commit `6b07a10b`）與票檔 `docs/tickets/E9901.md`、`docs/tickets/E9902.md`。目標分支 `s9-scratch`，永不合進 `main`。本清單不發版。
 
@@ -40,3 +40,5 @@ mailbox: ../agc-s9-lanes/_mailbox
 | 2026-12-06 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內 | `node scripts/fanout.mjs waves specs/fanout-s9-scratch.md docs/discussions/2026-12-06-s9-scratch.md` exit 0 |
 | 2026-12-06 | 整合者 | Stage 1：`test/release-staging.test.mjs` 的 Partition 測試會因新的 tracked 頂層目錄 `scratch-s9/` 變紅；修法只是清單多一筆（重定基準），不送回票作者、不進 e9901 擁有欄，寫進 e9901 範圍切線的「需要更新基準」 | 本檔 |
 | 2026-12-06 | 整合者 | 清單 commit 在 `integ/s9-scratch`（自 `s9-scratch` `6b07a10b` 開），派工 base 為該 commit，讓 lane branch 帶著清單（manifest tier 條件 2）；`s9-scratch` 只經 PR 移動 | 本檔 |
+| 2026-12-06 | 整合者 | e9901 cut 預審原樣通過（`c6e64017`，`check --cut` exit 0）；lane 回報驗證通過：`c66ba4c4`、`fanout check` 0 越界、review 證據 APPROVED、工作樹乾淨、無新發現；lane 層 CI run 47656293242 綠（test 20、test 22）。lane 本機全套的 79 個紅都是 worktree 的 better-sqlite3 原生模組未建置，不採計 | 信箱 e9901 to-integrator#1／#2 |
+| 2026-12-06 | 整合者 | e9901 以 `--no-ff` 合進 `integ/s9-scratch`（`c6370020`，零衝突，merge-invariants PASS）；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0；`finish --shipped` 無新票、lane 拆除（`bf3b4155`）。roll-up：1 票、hop 4／14、review_round 0／4 | 本檔 |
