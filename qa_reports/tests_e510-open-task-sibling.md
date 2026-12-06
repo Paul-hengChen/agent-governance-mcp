@@ -54,3 +54,15 @@ Green today (behaviour already holds, kept as guards): S4, both E510 context che
 
 - Ticket `Verification:` lines were not rewritten: `docs/tickets/E510.md` is outside the ticket's allowed paths in this
   batch lane. The map above names the test for each scenario.
+
+## sr-engineer return 1 (2026-12-06)
+
+- Reason (sr-engineer): `readHandoffState` (`tools/handoff-parse.ts`) returns a JSON string, so `st.status` in S1 and
+  S2 was always `undefined`: S1's `assert.equal(st.status, "PASS")` could never pass and S2's
+  `assert.notEqual(st.status, "PASS")` was vacuous.
+- Verified independently: the signature is `readHandoffState(workspacePath: string): string`, and
+  `test/dispatch-mechanism.test.mjs` reads it with `JSON.parse(readHandoffState(ws))`. A real test defect.
+- Fix: S1 and S2 now read `JSON.parse(readHandoffState(ws))`. These were the only two `readHandoffState` uses in the
+  file. Scenario meaning unchanged.
+- Manifest: nothing is expected red after the T-E510-02 build; the former entries are kept as `#` comments.
+- Run after the fix: `node --test test/e510-open-task-sibling.test.mjs` 7/7 pass.

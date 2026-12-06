@@ -103,7 +103,7 @@ test("S1 — a stopped sibling's rows do not block the PASS", async () => {
   await seed(ws);
   const r = await pass(ws, ["T-E902-01"]);
   assert.ok(!r.isError, `the sibling's open row T-E901-01 must not block the e900-e902-fix PASS: ${r.text}`);
-  const st = await readHandoffState(ws);
+  const st = JSON.parse(readHandoffState(ws)); // readHandoffState returns a JSON string
   assert.equal(st.status, "PASS", "the PASS is written");
 });
 
@@ -121,7 +121,7 @@ test("S2 — the passed ticket's own open row still blocks", async () => {
   assert.match(r.text, /\. Lane ledger \S+ has open task\(s\) not in completed_tasks\. /, r.text);
   assert.ok(r.text.includes(LEDGER_REL), "message names the lane ledger");
   assert.ok(r.text.endsWith(PINNED_HINT), "the rejection ends with the pinned hint, byte for byte");
-  const st = await readHandoffState(ws);
+  const st = JSON.parse(readHandoffState(ws)); // readHandoffState returns a JSON string
   assert.notEqual(st.status, "PASS", "handoff must not be written on rejection");
 });
 
