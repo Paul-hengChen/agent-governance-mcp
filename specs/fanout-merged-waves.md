@@ -137,8 +137,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 目標分支：main @ 90d2dc2
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（integ/merged-waves）；../agent-governance-mcp-lanes/e515（feat/e515-conductor-refresh）
-- lane-status：primary（integ/merged-waves）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e515（feat/e515-conductor-refresh）e515-conductor-refresh／PASS／code-reviewer，hop 6，commits 8，clean
+- worktree：primary（main ← integ/merged-waves @ f48a6a2）；../agent-governance-mcp-lanes/e515（feat/e515-conductor-refresh）
+- lane-status：primary（main ← integ/merged-waves @ f48a6a2）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e515（feat/e515-conductor-refresh）e515-conductor-refresh／PASS／code-reviewer，hop 6，commits 8，clean
 ### 已結案
 - 第 1–7 波（E511a–f、E483、E502、E503、E504、E512、E516、E513、E500、E505、E509、E514、E499、E507、E510、E506、E508、E501）已合進 `main`，lane 紀錄在 `.current/history/2026-12/`。
 - 第 8 波 E515：lane 層核對通過（`e1e88d25`，CI 綠 run 47636495834，code-reviewer APPROVED），票停在 `stopped — awaiting manual verification`；依人類裁定未合併，worktree `../agent-governance-mcp-lanes/e515` 與 branch 保留、未跑 `agc feature finish`。無未配號的新發現。
