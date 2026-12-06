@@ -77,6 +77,7 @@ tools/config.ts           .current/.config.json loader (taskPattern, taskPaths)
 tools/lane-launch.ts      lane launcher core: waves, parallel limit, iTerm2 windows, usage-limit pauses (scripts/lane-launch.mjs)
 tools/conductor.ts        conductor window script core (scripts/conductor.mjs): opens / closes integrator windows, state file and mailbox in the git common dir, wave-done check
 tools/pr-host.ts          pull-request host resolver: the prHost key, else the origin URL (agc pr-host)
+tools/trial.ts            agc trial core: git archive scratch copy, file edits, runs the command, removes the copy (agc trial)
 tools/ticket-file.ts      ticket-file parser + checker core (scripts/check-tickets.mjs)
 tools/transitions.ts      ALLOWED_TRANSITIONS + round caps (REVIEW_ROUND_CAP=4, VISUAL_ROUND_CAP=6, SR_RETURN_CAP=2)
 tools/exemptions.ts       per-gate exemption resolution (E24)

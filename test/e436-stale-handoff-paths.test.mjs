@@ -18,13 +18,13 @@ test("AC1: CLAUDE.md has no flat .current/handoff.md path", () => {
   assert.ok(!CLAUDE.includes(".current/handoff.md"), "flat legacy path must not appear");
 });
 
-test("AC1: CLAUDE.md lines 13/221 name the primary path, lines 44/64/196 the lane path", () => {
+test("AC1: CLAUDE.md lines 13/222 name the primary path, lines 44/64/197 the lane path", () => {
   assert.ok(cl[12].includes("`.current/_primary/handoff.md` and `tasks.md` exist), so the"), cl[12]);
-  assert.ok(cl[220].includes("`.current/_primary/handoff.md` and"), cl[220]);
-  assert.ok(cl[221].startsWith("`tasks.md` exist, so this is a managed workspace like any other."), cl[221]);
+  assert.ok(cl[221].includes("`.current/_primary/handoff.md` and"), cl[221]);
+  assert.ok(cl[222].startsWith("`tasks.md` exist, so this is a managed workspace like any other."), cl[222]);
   assert.ok(cl[43].includes("read/write `.current/<lane>/handoff.md`, `tasks.md`"), cl[43]);
   assert.ok(cl[63].includes("read/write .current/<lane>/handoff.md (uses js-yaml)"), cl[63]);
-  assert.ok(cl[195].includes("stopped from editing `.current/<lane>/handoff.md` directly."), cl[195]);
+  assert.ok(cl[196].includes("stopped from editing `.current/<lane>/handoff.md` directly."), cl[196]);
 });
 
 test("AC1: the agc-version stamp line is still present", () => {

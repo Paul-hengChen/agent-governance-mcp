@@ -3,7 +3,7 @@ base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）與第 2 波（E516）已合進 `main`（第 2 波經本波 PR）；下一個要開的是第 3 波（E513），由調節器開新的整合者。未發版。**
+**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）與第 3 波（E513）已合進 `main`（第 3 波經本波 PR）；下一個要開的是第 4 波（E500、E505、E509、E514），由調節器開新的整合者。未發版。**
 
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
@@ -130,20 +130,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e6918d5
+- 目標分支：main @ 6d197e0
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ 9877b3c）
-- lane-status：primary（main ← integ/merged-waves @ 9877b3c）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ cc7eef6）
+- lane-status：primary（main ← integ/merged-waves @ cc7eef6）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 2 波：e516（E516）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e516/`。
+- 第 3 波：e513（E513）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e513/`。
 - 沒有新發現、沒有未配號的發現。
-- roll-up：1 條 lane、5 個 task（T-E516-02 在 cut 預審拆成 02a、02b 後作廢），hop 4（上限 14）、code-reviewer 退回 0 次。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 2`。
+- roll-up：1 條 lane、10 個 task（T-E513-10 為停票裁定後追加），hop 7（上限 14）、code-reviewer 退回 0 次；停票一次（S13：已完成票 E489 以舊標題點名被重釘的測試），人類裁定後續跑。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 3`。
 ### 待人類決定
-- 要不要發 v5.x：第 1、2 波 12 張票已合併未發版。
-- 裁判列出、未開票的 recommended／optional 項，要不要開票：`test/e516-spec-workshop-git-grant.test.mjs` 的 S2 只查新子句在、舊結尾不在，沒查只差這一個子句（裁判以 diff 確認過）；`agc check` 註解 advisory：該測試檔頭註解 10 行（上限 7）。
-- 第 1 波留下的待決項（recommended／optional 測試項、lane launcher 的 `base:` 行流程缺口）仍待決，見上一版交接與 Decisions 2026-12-05。
+- 要不要發 v5.x：第 1–3 波 13 張票已合併未發版。
+- 裁判列出、未開票的 recommended 項，要不要開票：`check-scenario-tests --run` 只看票點名的測試決定結束碼，未被點名的測試失敗只在 stderr 提示，E511 改寫後的全套驗證行比原本 `&&` 串接弱；`tools/trial.ts` 判斷 `--file` 是否在複本內只做字串比對，已追蹤的符號連結目錄可能讓編輯寫到複本外（風險低）。optional：`agc check` 對 `bin/agc-init.mjs`、`scripts/check-scenario-tests.mjs`、`test/e513-*` 的長檔頭註解提出 advisory；`docs/install.md` 沒寫重複的選項會被拒絕。
+- lane launcher 不會重開已停票的 lane（記為 finished），本波由人類手動開續跑 session；要不要開票讓 launcher 支援停票後續跑。
+- 第 1、2 波留下的待決項（recommended／optional 測試項、lane launcher 的 `base:` 行流程缺口）仍待決，見前兩版交接與 Decisions 2026-12-05、2026-12-06。
 ### 進行中的背景工作
 無
 
@@ -165,3 +166,5 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-06 | 整合者 | 第 2 波 lane 層核對與合併：e516 lane report 對過 branch（`51dacf87`、乾淨工作目錄、`fanout check` 29 檔 0 越界、審查證據 APPROVED 涵蓋五個 task、無新發現），CI 綠 run 47569235565；`integ/merged-waves` 自 `main` `e6918d5b`（PR #277 之後）開，`--no-ff` e516 → `b7fe777c`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E516、票檔 status 改 done | 本檔 |
 | 2026-12-06 | 整合者 | 第 3 波接手與派工前核對：`handoff --check` exit 0（0 differ、3 moved）；`validate`、`waves` exit 0；E513 擁有欄除新檔 `tools/trial.ts` 外皆已追蹤；測試影響檢查（見 *讀者測試* 第 3 波）無 allowed paths 以外會紅的測試；lane launcher 從 `0d09f613` 開 e513 | 本檔 |
 | 2026-12-06 | 人類 | e513 停票（S13：`E489 S9: test not found`，lane 在 `91186c0b`）的裁定：E513 allowed paths 與本清單 e513 擁有欄加 `docs/tickets/E489.md`，只把其 S9 `Verification: test` 行的舊測試標題 251 lines 改成 252 lines，由 lane 續跑；不採保留舊標題的做法。本清單改動經 docs PR 進 `main`，再照 Stage 4 *Mid-wave base fix* 合進 lane | 整合者 session 中人類回答（2026-12-06）；e513 to-integrator 議題 `stop e513` |
+| 2026-12-06 | 整合者 | 中途修 base（e513）：PR #279（本清單 e513 擁有欄加 `docs/tickets/E489.md` 與上一列人類列）merge `6d197e09` 進 `main` 後，照 Stage 4 *Mid-wave base fix* 在 lane `merge --no-ff origin/main` → `5643a75a`。五個條件：fix 是 `origin/main` 的祖先；`owners --range` exit 0；lane 以停票回報結束 session，回報 sha `91186c0b` 等於 branch、工作目錄乾淨；`merge-tree` exit 0；merge-invariants PASS、build 無 `dist/` 差異、audit exit 0。lane launcher 把停票的 lane 記為 finished、不會再開，續跑的 session 依人類在本 session 的裁定（「由 lane 續跑」）由人類手動開，貼 `render --batch` 加續跑說明 | 本檔；e513 to-lane #4 |
+| 2026-12-06 | 整合者 | 第 3 波 lane 層核對與合併：e513 lane report 對過 branch（`fa3f3562`、乾淨工作目錄、審查證據 APPROVED 涵蓋 T-E513-01 到 T-E513-10、無新發現、未動共用生成物），CI 綠 run 47602676075；`fanout check` 唯一越界是 `docs/tickets/E513.md` 的 allowed paths 行（加 `docs/tickets/E489.md`），是人類裁定要求的機械改動，照此接受；`integ/merged-waves` 自 `main` `6d197e09`（PR #279 之後）開，`--no-ff` e513 → `572a415`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E513（票檔 status 已由 lane 改 done）、`check:bookkeeping` OK | 本檔 |

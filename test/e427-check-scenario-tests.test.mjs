@@ -24,7 +24,7 @@ after(() => fs.rmSync(BASE_TMP, { recursive: true, force: true }));
 
 const P = "check-scenario-tests:";
 const RENAME_HINT = "(if it was renamed, update this ticket's Verification line in the same change)";
-const USAGE = `${P} usage: node scripts/check-scenario-tests.mjs --results <file> [--tickets <dir>] [--adapter <module>]`;
+const USAGE = `${P} usage: node scripts/check-scenario-tests.mjs (--results <file> [--adapter <module>] | --run) [--tickets <dir>]`;
 const NONE = `${P} no named test in a done ticket; results not read`;
 
 const notFound = (t, s, f, ti) => `${P} ${t} ${s}: test not found: ${f} — ${ti} ${RENAME_HINT}`;
