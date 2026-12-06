@@ -41,8 +41,9 @@ All scenarios are automatable; no command or device-or-person scenario.
   renders as its key. Boundary forms added under S6 (security smoke): `#256,#257`, `#256, #`, `#256, `, `#, #257`,
   `#256, #99999999999999999999` (beyond `Number.isSafeInteger`, Design decision 1), `#256, #$(rm -rf ~)`.
 - S5: the confirmed lines are checked in report order and exactly once each; the wave then closes (handoff fact met).
-- S7 reads only the integrator `## Stage 3` and conductor `## Loop` sections plus whole-file counts of the exact
-  strings; the conductor `## Limits` section is never read or frozen (C5).
+- S7 reads only the integrator `## Stage 3 — Dispatch` and conductor `## Loop` sections plus whole-file counts of
+  the exact strings; the conductor `## Limits` section is never read or frozen (C5). Headings are matched exactly,
+  full text (sr-engineer return 2026-12-06: the first pass looked up `## Stage 3`, which is not the heading).
 
 ## Red Reasons
 

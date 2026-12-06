@@ -261,7 +261,8 @@ test("S7: the integrator SOP shows the first item as a list of pull requests, an
   const integrator = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8");
   assert.equal(count(integrator, INTEGRATOR_FIRST_ITEM), 1, "the report-format sentence shows the list form once");
   assert.equal(count(integrator, INTEGRATOR_FIRST_ITEM_OLD), 0, "the single-number form is replaced, not kept beside it");
-  const stage3 = h2Section(integrator, "Stage 3");
+  // The full pre-existing heading (`## Stage 3 — Dispatch`), matched exactly: E505 leaves every SOP heading unchanged.
+  const stage3 = h2Section(integrator, "Stage 3 — Dispatch");
   assert.equal(stage3.filter((l) => l.includes(INTEGRATOR_FIRST_ITEM)).length, 1, "on one Stage 3 line");
 
   const conductor = fs.readFileSync(path.join(ROOT, "content", "skill-conductor.md"), "utf8");
