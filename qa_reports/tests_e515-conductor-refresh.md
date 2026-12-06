@@ -97,3 +97,15 @@ hand-over against firing there.
 - Ticket `Verification:` lines in `docs/tickets/E515.md` were NOT rewritten: that file is outside this lane's
   allowed paths for qa-engineer (brief: any other file is a stop). The map above stands in; whoever may edit the
   ticket can copy it.
+
+## sr-engineer return 1 (2026-12-06)
+
+- Reason stated: `test/e488-read-location.test.mjs` E488 S5 passed `env` to `handOver(..., { wave: 2 })`, whose
+  hand-over-line assertion is built from `env.manifestKey` (the harness default `specs/fanout-e466-fixture.md`),
+  but that run's manifest is the untracked `specs/fanout-e488-local.md`.
+- Verdict: test defect, confirmed. The state records `st.manifest === key` before the call, and this report's
+  Open Interface Details fix `<manifest>` in `接手調節 <manifest>，第 <n> 波次已關閉` as the run's primary-relative
+  manifest key — so the line correctly names `key`. The code is right.
+- Fix: the call now passes `{ ...env, manifestKey: key }`; every other assertion (wave-2 integrator closed, wave 3
+  opened from the primary's copy, removal refused by name) is unchanged, so the E488 S5 intent holds. The
+  expected-red manifest entry stays (it was red before the build and is green after it).

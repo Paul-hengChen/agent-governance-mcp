@@ -106,8 +106,10 @@ test("E488 S5: with artifacts and knowledge local, a manifest present only (untr
   sendWaveDone(env, { wave: 2, manifest: key, pr: 42 });
   // Re-baselined for E515 S1: the met call hands over (its conductor window gets the hand-over line naming the
   // primary's manifest); the fresh conductor's wave-done at wave-closed opens wave 3 from the primary's copy.
+  // The hand-over line names THIS run's manifest key (the untracked `key`), not the harness default, so the
+  // helper gets an env whose manifestKey is `key` (every other field unchanged).
   const h2 = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
-  const { conductorId } = await handOver(C, env, h2, { wave: 2 });
+  const { conductorId } = await handOver(C, { ...env, manifestKey: key }, h2, { wave: 2 });
   assert.ok(!h2.err.some((l) => l.includes("not done")), `report accepted\n${dump(h2)}`);
   assert.deepEqual(win2.writes.slice(openWrites), sent(EXIT), "wave-2 integrator closed");
   const id3 = driver.opens.at(-1).id;
