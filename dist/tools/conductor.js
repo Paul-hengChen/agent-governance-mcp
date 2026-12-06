@@ -574,6 +574,7 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
     const run = conductorRun(ctx.primary, state.target);
     const n = state.wave;
     let manifest = state.manifest;
+    let firstPlan;
     if (state.step !== "wave-closed") {
         const messages = parseMailboxMessages(readText(paths.toLane));
         const found = findWaveDoneReport(messages, state.reportFloor);
@@ -632,8 +633,8 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
         const { version: _v, updatedAt: _u, ...rest } = state;
         const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
         // Only this move from integrator-open to wave-closed hands over, and only when an integrator would open after it.
-        const plan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
-        if (plan.open !== undefined)
+        firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
+        if (firstPlan.open !== undefined)
             return handOver(ctx, deps, paths, closed, manifest, n);
     }
     else {
@@ -645,7 +646,7 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
     }
     const manifestAbs = path.join(ctx.primary, manifest);
     await deps.closeFinished(manifestAbs);
-    const plan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
+    const plan = firstPlan ?? planAfterWave(ctx.primary, deps.git, run, manifest, n);
     if (plan.closedManifest)
         deps.out(CONDUCTOR_OUT.closedManifest(manifest));
     for (const w of plan.skipped)
