@@ -20,7 +20,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages, ROOT,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, handOver,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -83,25 +83,27 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   assert.match(replies[1].body.trim(), /^Wave 1 is not done yet: fanout\.mjs handoff --check .+ exited 3\. Fix it and send the wave-done report again\.$/);
 
   // (c) every fact met → /exit to the integrator, then close-finished, then the next wave's integrator, in order.
+  // Re-baselined for E515 S1: the met call closes the integrator and hands over to a fresh conductor (no
+  // close-finished, no integrator in that call); the fresh conductor's wave-done at wave-closed runs close-finished
+  // and opens the next wave's integrator.
   const hc = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
-  assert.equal(await cli(C, env, ["wave-done"], hc), 0, dump(hc));
+  const opensBefore = driver.opens.length;
+  const { s: hs, conductorId } = await handOver(C, env, hc, { wave: 1 });
   assert.deepEqual(win1.writes.slice(openWrites), sent(EXIT), "/exit via sendText to the integrator's window");
-  assert.equal(hc.calls.closeFinished.length, 1, "one launcher close-finished run");
-  assert.equal(real(hc.calls.closeFinished[0].manifestAbs), real(env.manifest), "close-finished for this manifest");
-  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  assert.equal(hs.calls.closeFinished.length, 1, "one launcher close-finished run");
+  assert.equal(real(hs.calls.closeFinished[0].manifestAbs), real(env.manifest), "close-finished for this manifest");
+  assert.equal(driver.opens.length, opensBefore + 2, "the conductor window, then the next wave's integrator");
   const id2 = driver.opens.at(-1).id;
+  assert.notEqual(id2, conductorId);
   assert.deepEqual(driver.win(id2).writes, sent(INTEGRATOR_SLASH, takeoverLine(env.manifestKey, 2)), "wave 2 integrator gets the take-over line");
-  const kinds = hc.timeline.map((e) => (e.kind === "write" && e.text === EXIT ? "exit" : e.kind));
-  assert.ok(kinds.indexOf("exit") < kinds.indexOf("closeFinished") && kinds.indexOf("closeFinished") < kinds.indexOf("open"), `order /exit → close-finished → open: ${kinds.join(",")}`);
+  const kinds = hs.timeline.map((e) => e.kind);
+  assert.ok(kinds.indexOf("closeFinished") < kinds.indexOf("open"), `order close-finished → open: ${kinds.join(",")}`);
   assert.ok(hc.out.includes(OUT.closed(id1)), dump(hc));
-  assert.ok(hc.out.includes(OUT.opened(2, id2)), dump(hc));
+  assert.ok(hs.out.includes(OUT.opened(2, id2)), dump(hs));
   // Re-pinned for the amendment (S10): the integrator is closed with the launcher's shared close routine, so
   // `closed integrator` comes once its window is gone, and before close-finished and the next integrator's window.
   assert.equal(win1.exists, false, "the wave-1 integrator window is gone");
-  const at = (pred) => hc.timeline.findIndex(pred);
-  const closedAt = at((e) => e.kind === "out" && e.line === OUT.closed(id1));
-  assert.ok(at((e) => e.kind === "gone" && e.id === id1) < closedAt, "closed printed after the window is gone");
-  assert.ok(closedAt < at((e) => e.kind === "closeFinished") && closedAt < at((e) => e.kind === "open"), "closed printed before close-finished and the next open");
+  assert.ok(driver.opens.findIndex((o) => o.id === conductorId) < driver.opens.findIndex((o) => o.id === id2), "the conductor window opened before the next integrator's");
   let st = readState(env);
   assert.deepEqual([st.wave, st.windowId, st.step, st.manifest], [2, id2, "integrator-open", env.manifestKey]);
   assert.equal(messages(env.toIntegrator).length, 2, "no reply when every fact holds");
@@ -115,7 +117,7 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   assert.deepEqual(hd.calls.prState.map((c) => c.pr), [43], "the wave-2 report's pull request");
   assert.deepEqual(win2.writes.slice(at2), sent(EXIT));
   assert.equal(hd.calls.closeFinished.length, 1);
-  assert.equal(driver.opens.length, 2, "no window after the last wave");
+  assert.equal(driver.opens.length, 3, "no window after the last wave (E515: the third is the wave-1 hand-over conductor)");
   assert.ok(hd.out.includes(OUT.allDone(env.manifestKey)), dump(hd));
   st = readState(env);
   assert.equal(st.step, "done");
@@ -135,11 +137,12 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   assert.equal(pe.calls.closeFinished.length, 0);
 
   // An open pull request is enough under pr-open.
+  // Re-baselined for E515 S1: hand-over, then the fresh conductor opens wave 2.
   const pf = makeDeps({ driver: p0.driver, answers: { pr: "OPEN", handoff: 0 } });
-  assert.equal(await cli(C, envP, ["wave-done"], pf), 0, dump(pf));
+  const { s: pfs } = await handOver(C, envP, pf);
   assert.deepEqual(pwin.writes.slice(pAt), sent(EXIT), "integrator closed with the pull request open");
-  assert.equal(pf.calls.closeFinished.length, 1);
-  assert.equal(p0.driver.opens.length, 2, "wave 2 integrator opened");
+  assert.equal(pfs.calls.closeFinished.length, 1);
+  assert.equal(p0.driver.opens.length, 3, "the conductor window, then the wave 2 integrator");
   assert.deepEqual(p0.driver.win(p0.driver.opens.at(-1).id).writes, sent(INTEGRATOR_SLASH, takeoverLine(envP.manifestKey, 2)));
 
   // Boundary (security smoke): a report whose first item does not parse is an unmet fact, never a guess.

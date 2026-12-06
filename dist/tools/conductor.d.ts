@@ -6,9 +6,12 @@ export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
+export declare const CONDUCTOR_SLASH_LINE: string;
 export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
+/** Sent to a fresh conductor session after the `conductor` slash line; `n` is the wave just closed. */
+export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
 export declare const CONDUCTOR_STEPS: readonly ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 export type ConductorStep = (typeof CONDUCTOR_STEPS)[number];
 export interface ConductorState {
@@ -24,8 +27,16 @@ export interface ConductorState {
     reportFloor: number;
     /** The run's target branch; a state file written before this field existed reads as `main`. */
     target: string;
+    /** The conductor window the script opened most recently; null when the script did not open the current conductor. */
+    conductorWindowId: string | null;
+    /** The conductor window the next wave-done run at `wave-closed` closes; null when none. */
+    previousConductorWindowId: string | null;
+    /** True only while a reminder to close a conductor window the script did not open is still owed to the human. */
+    conductorReminderDue: boolean;
     updatedAt: string;
 }
+/** The three conductor-window fields; a state file written before them reads as null, null, false. */
+export type ConductorWindowFields = Pick<ConductorState, "conductorWindowId" | "previousConductorWindowId" | "conductorReminderDue">;
 export declare const CONDUCTOR_OUT: {
     opened: (n: number, id: string) => string;
     closed: (id: string) => string;
@@ -33,6 +44,11 @@ export declare const CONDUCTOR_OUT: {
     woken: (id: string) => string;
     unmet: (n: number, fact: string) => string;
     allDone: (manifest: string) => string;
+    conductorOpened: (id: string) => string;
+    conductorClosed: (id: string) => string;
+    conductorNotClosed: (id: string) => string;
+    conductorReminder: string;
+    conductorNotOpened: (why: string) => string;
     skipped: (n: number) => string;
     closedManifest: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;

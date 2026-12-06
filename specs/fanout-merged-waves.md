@@ -3,7 +3,8 @@ base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）、第 3 波（E513）、第 4 波（E500、E505、E509、E514）、第 5 波（E499、E507、E510）、第 6 波（E506）已合進 `main`；第 7 波（E508、E501）經本波 PR 合進 `main`；下一個要開的是第 8 波（E515），由調節器開新的整合者。未發版。**
+**狀態：已結案 2026-12-06。八個波次 24 張票（E511a–f、E483、E502、E503、E504、E512、E516、E513、E500、E505、E509、E514、E499、E507、E510、E506、E508、E501、E515）都已合進 `main`；第 8 波 E515 經人工驗收 S9 後合併。未發版。**
+
 
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
@@ -134,22 +135,24 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 90d2dc2
+- 目標分支：main @ b8f6051
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ f48a6a2）；../agent-governance-mcp-lanes/e515（feat/e515-conductor-refresh）
-- lane-status：primary（main ← integ/merged-waves @ f48a6a2）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e515（feat/e515-conductor-refresh）e515-conductor-refresh／PASS／code-reviewer，hop 6，commits 8，clean
+- worktree：primary（main ← integ/merged-waves @ c8db546）
+- lane-status：primary（main ← integ/merged-waves @ c8db546）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1–7 波（E511a–f、E483、E502、E503、E504、E512、E516、E513、E500、E505、E509、E514、E499、E507、E510、E506、E508、E501）已合進 `main`，lane 紀錄在 `.current/history/2026-12/`。
-- 第 8 波 E515：lane 層核對通過（`e1e88d25`，CI 綠 run 47636495834，code-reviewer APPROVED），票停在 `stopped — awaiting manual verification`；依人類裁定未合併，worktree `../agent-governance-mcp-lanes/e515` 與 branch 保留、未跑 `agc feature finish`。無未配號的新發現。
+- 第 8 波：e515（E515）經本波 PR 進 `main`；S9 由人類在獨立 clone 的 scratch branch 試跑兩波驗收通過（scratch PR #288、#289，未進 `main`）。lane 紀錄 `.current/history/2026-12/e515/`。
+- 新發現：E518（close-finished 不關人工驗收後已解除停票的 lane 視窗），已寫進 `docs/backlog.md`；沒有未配號的發現。
+- roll-up：1 條 lane、7 個 task，hop 6／14，code-reviewer 0 次退回、sr → qa 1 次退回。
+- 第 1–8 波全部合併，本清單結案。
 ### 待人類決定
-- E515 S9 人工驗收：在另一個 clone（自己的 git common dir 與 conductor 狀態）以 `conductor.mjs open --record <record> --target <scratch branch>` 驗波次邊界交給新的 conductor session，PR 不進 `main`。通過後由整合者合併 e515、記帳、開 PR、`finish` 收尾；不通過則交回 lane。
-- 是否發版：第 1–7 波 23 張票已合併未發版。
+- 要不要發 v5.x：第 1–8 波 24 張票已合併未發版。
+- 要不要做 E518（P3），以及 e515 lane 的 recommended：沒有下一波時 `planAfterWave` 跑兩次（重複的 git 讀取），未開票。
 - 第 1–7 波留下、未開票的 recommended／optional 項仍待決，見前幾版交接（git 歷史中本節）與 Decisions。
-- lane 回報的 recommended（不開票、列在此）：`tools/conductor.ts` 在沒有下一波時 `planAfterWave` 跑兩次（重複的 git 讀取）。
+- 清理 S9 試跑環境：獨立 clone、其 local MCP 設定與遠端 `s9-scratch` branch 由人類刪除。
 ### 進行中的背景工作
-- 信箱：e515 to-integrator 2／to-lane 2
-- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e515/to-integrator.md --baseline 2
+無
+
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
@@ -186,3 +189,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-06 | 整合者 | 第 8 波 cut 預審：e515 在 `8f4901ff` 一次 close（`check --cut` 7 張 task、0 越界，每個 task 不超過 `task_size`，S1–S8 各有實作 task，人類裁定照做） | 本檔；e515 to-lane#1 |
 | 2026-12-06 | 整合者 | 第 8 波 lane 層核對：e515 `e1e88d25`（35 檔，唯一越界是 `docs/tickets/E515.md` 的 allowed paths 行（人類裁定）與 status、Verification 行，照機械改動接受；審查證據 APPROVED 涵蓋 T-E515-01..07，一次 sr → qa 退回，無新發現，工作目錄乾淨，CI 綠 run 47636495834）。票 status 為 `stopped — awaiting manual verification`（S9 需人在另一個 clone 驗），照 5b-3 不合併、保留 worktree | 本檔；e515 to-lane#2 |
 | 2026-12-06 | 人類 | 第 8 波先收尾、不合併 e515：lane 保留，S9 待人工驗收後再合併 | 整合者 session 中人類回答（2026-12-06）；調節器 to-lane#22 |
+| 2026-12-06 | 人類 | E515 S9 人工驗收通過：在獨立 clone 以 scratch branch `s9-scratch` 試跑兩波（E9901、E9902），PR #288、#289 只合進 `s9-scratch`；四個驗收點都符合——第 1 波 wave-done 後開出新的 conductor（視窗 8819）、舊 conductor 停止；新 conductor 提醒人類手動關閉人類開的前一個視窗；開出第 2 波整合者；第 2 波後印出 all waves done、不再開 conductor | 整合者 session 中人類提供的視窗畫面與 clone 的 conductor 狀態（2026-12-06） |
+| 2026-12-06 | 整合者 | 第 8 波合併：`integ/merged-waves` 自 `main` `b8f60519` 開，`--no-ff` e515 → `4390c72`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E515、票檔 status 由 `stopped — awaiting manual verification` 改 done | 本檔 |
+| 2026-12-06 | 人類 | e515 lane 視窗（8261）由人類手動關閉後才跑 `agc feature finish e515`：`lane-launch --close-finished` 讀 lane worktree 的票檔，那裡仍是 `stopped — awaiting manual verification`，所以不關這個視窗；此工具缺口開票 E518 | 整合者 session 中人類回答（2026-12-06）；調節器 to-lane#24 |

@@ -20,7 +20,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
   ROOT, loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages, gitOk, git,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL, handOver,
 } from "./fixtures/e466/harness.mjs";
 import { manifestText } from "./fixtures/e443b/harness.mjs";
 
@@ -94,20 +94,22 @@ test("S1: on a checked-out branch whose manifest and .current/.config.json diffe
   const wtConfig = fs.readFileSync(path.join(env.primary, CONFIG_REL), "utf8");
 
   sendWaveDone(env, { wave: 1, pr: 42 });
+  // Re-baselined for E515 S1: the met call hands over to a fresh conductor, whose wave-done at wave-closed runs
+  // close-finished and opens wave 2 (both calls read origin/main).
   const h = makeDeps({ driver, answers: { pr: "OPEN", handoff: 0 } });
-  assert.equal(await cli(C, env, ["wave-done"], h), 0, `origin/main's pr-open makes an open pull request enough\n${dump(h)}`);
+  const { s } = await handOver(C, env, h);
 
   // waveDoneAt from origin/main (pr-open): no pull-request fact reported unmet, no reply to the integrator.
   assert.ok(!h.err.some((l) => l.includes("pull request #42 is")), `no unmet pull-request fact\n${dump(h)}`);
   assert.equal(messages(env.toIntegrator).length, 0, "no reply.unmet to the integrator");
   // The wave list from origin/main (two waves): wave 1 closed, wave 2 opened — not "all waves done".
   assert.deepEqual(win1.writes.slice(openWrites), sent(EXIT), "the wave-1 integrator is closed");
-  assert.equal(h.calls.closeFinished.length, 1, "one launcher close-finished run");
-  assert.equal(driver.opens.length, 2, "the wave-2 integrator is opened (origin/main has two waves)");
+  assert.equal(s.calls.closeFinished.length, 1, "one launcher close-finished run");
+  assert.equal(driver.opens.length, 3, "the conductor window, then the wave-2 integrator (origin/main has two waves)");
   const id2 = driver.opens.at(-1).id;
   assert.deepEqual(driver.win(id2).writes, sent(INTEGRATOR_SLASH, takeoverLine(MANIFEST_REL, 2)), "wave 2 take-over line");
-  assert.ok(h.out.includes(OUT.opened(2, id2)), dump(h));
-  assert.ok(!h.out.includes(OUT.allDone(MANIFEST_REL)), "not all waves done: the working tree's one-wave list is not read");
+  assert.ok(s.out.includes(OUT.opened(2, id2)), dump(s));
+  assert.ok(!h.out.includes(OUT.allDone(MANIFEST_REL)) && !s.out.includes(OUT.allDone(MANIFEST_REL)), "not all waves done: the working tree's one-wave list is not read");
   const st = readState(env);
   assert.deepEqual([st.wave, st.windowId, st.step, st.manifest], [2, id2, "integrator-open", MANIFEST_REL]);
 

@@ -1,0 +1,15 @@
+{"ts":"2026-12-06T09:28:45.047Z","feature":"e515-conductor-refresh","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:31:40.000Z","feature":"e515-conductor-refresh","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:32:41.137Z","feature":"e515-conductor-refresh","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:33:01.969Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:43:20.076Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:49:40.200Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:52:36.431Z","feature":"e515-conductor-refresh","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:55:15.943Z","feature":"e515-conductor-refresh","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:55:47.382Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:56:14.778Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:59:01.351Z","feature":"e515-conductor-refresh","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T09:59:40.446Z","feature":"e515-conductor-refresh","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T10:00:08.260Z","feature":"e515-conductor-refresh","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T10:00:21.674Z","feature":"e515-conductor-refresh","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T10:03:35.967Z","feature":"e515-conductor-refresh","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
