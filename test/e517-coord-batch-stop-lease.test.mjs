@@ -6,16 +6,15 @@
 // test/skill-manifest.test.mjs (t-golden-byte-identity), whose golden this ticket re-captures.
 //
 // Resident-test hygiene: later lanes edit coord-03, the goldens and the caps. Nothing here pins a line number, a
-// whole-golden hash or a cap value: the cap is read from test/context-budget.test.mjs and re-measured here, and
-// the "no other cap changed" check runs over a closed historical range (the commit that added this ticket's
-// history line, against its parent), guarded and skipped loudly when that commit or the cut base is absent.
+// whole-golden hash or a cap value: the cap is read from test/context-budget.test.mjs and re-measured here. No
+// test here reads repository history (test/render-structure.test.mjs T-E77-02 forbids it), so S3's "no other cap
+// and no other golden changed" half is the judge's diff command, listed in qa_reports/tests_<feature>.md.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,9 +84,6 @@ test("E517 S1: the served coordinator SOP names the batch-stop exception — the
 const BUDGET = path.join("test", "context-budget.test.mjs");
 const TEAMWORK_TITLE = /^test\("AC8\/AC-P2-7: teamwork coordinator bundle/m;
 const E517_HISTORY = /^\s*\/\/ E517 re-baseline: /;
-// The cut base (specs/e517-coord-batch-stop-lease.md, `Line numbers verified on this base`).
-const CUT_BASE = "2199928434746a8a2d2cb45ae748fc6fb6d2b8fe";
-
 const approxTokens = (t) => Math.ceil(t.length / 4);
 const SEP = "\n\n---\n\n";
 const stripFrontmatter = (s) => (s.startsWith("---") ? s.slice(s.indexOf("---", 3) + 3).trimStart() : s);
@@ -98,36 +94,9 @@ function measureTeamwork() {
   return approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body)));
 }
 
-/** Every top-level test block of a context-budget source: title line -> body. */
-function blocks(src) {
-  const out = new Map();
-  const starts = [...src.matchAll(/^test\(/gm)].map((m) => m.index);
-  starts.forEach((s, i) => {
-    const body = src.slice(s, i + 1 < starts.length ? starts[i + 1] : src.length);
-    out.set(body.split("\n")[0], body);
-  });
-  return out;
-}
-
-/** The caps a block names: every number after `<=` or `≤`, in order. */
-const capsIn = (body) => [...body.matchAll(/(?:<=|≤)\s*(\d+)/g)].map((m) => m[1]).join(",");
-
-function git(args) {
-  return execFileSync("git", args, { cwd: ROOT, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
-}
-function hasCommit(sha) {
-  try {
-    git(["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-test("E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line, and the E517 commit changed no other cap and no other golden", (t) => {
+test("E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line", () => {
   // WHY: a cap with headroom lets the next coordinator growth through unnoticed, and a cap below the measure fails
-  // every run. The history line keeps the re-baseline auditable; touching any other cap or golden would hide an
-  // unrelated size or text change inside this ticket.
+  // every run. The history line keeps the re-baseline auditable.
   const src = read(BUDGET);
   const m = TEAMWORK_TITLE.exec(src);
   assert.ok(m, "the teamwork bundle test is in test/context-budget.test.mjs");
@@ -143,32 +112,4 @@ test("E517 S3: the coordinator bundle cap moves by the measured amount only — 
   assert.ok(!/\/(?:Users|home|private|tmp|var\/folders)\//.test(history[0]), "the history line holds no absolute home or temp path");
   const measured = measureTeamwork();
   assert.equal(asserted[0], measured, `the cap is the re-measured size (${measured} ~tok), zero headroom`);
-
-  // Closed historical range: the commit that added the E517 history line, against its parent.
-  if (!hasCommit(CUT_BASE)) {
-    t.skip(`[skip] E517 S3 scope check: cut base ${CUT_BASE} is not in this clone`);
-    console.log(`[skip] E517 S3 scope check: cut base ${CUT_BASE} is not in this clone`);
-    return;
-  }
-  const adds = git(["log", "--format=%H", "-S", "// E517 re-baseline:", "--", BUDGET]).trim().split("\n").filter(Boolean);
-  if (adds.length === 0) {
-    t.skip("[skip] E517 S3 scope check: no commit adds the E517 history line yet (uncommitted tree)");
-    console.log("[skip] E517 S3 scope check: no commit adds the E517 history line yet (uncommitted tree)");
-    return;
-  }
-  const commit = adds[adds.length - 1]; // the oldest: the one that added it
-  const before = blocks(git(["show", `${commit}^:${BUDGET}`]));
-  const afterB = blocks(git(["show", `${commit}:${BUDGET}`]));
-  const changed = [];
-  for (const [title, b] of afterB) {
-    const key = title.replace(/(?:<=|≤)\s*\d+/g, "≤ N");
-    const prior = [...before].find(([pt]) => pt.replace(/(?:<=|≤)\s*\d+/g, "≤ N") === key);
-    assert.ok(prior, `the E517 commit adds or renames no context-budget test: ${title.slice(0, 100)}`);
-    if (capsIn(prior[1]) !== capsIn(b)) changed.push(title);
-  }
-  assert.equal(before.size, afterB.size, "the E517 commit removes no context-budget test");
-  assert.equal(changed.length, 1, `the E517 commit changes exactly one test's caps (changed: ${changed.map((c) => c.slice(0, 80)).join(" | ")})`);
-  assert.ok(TEAMWORK_TITLE.test(changed[0]), "the one cap the E517 commit changes is the teamwork coordinator bundle");
-  const goldens = git(["diff", "--name-only", `${commit}^`, commit, "--", "test/fixtures/compose-golden/"]).trim().split("\n").filter(Boolean);
-  assert.ok(goldens.every((g) => g === "test/fixtures/compose-golden/skill-coordinator-monolith.txt"), `the E517 commit changes no golden but the coordinator monolith (changed: ${goldens.join(", ")})`);
 });

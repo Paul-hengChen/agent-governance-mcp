@@ -5,7 +5,7 @@
 test/e517-coord-batch-stop-lease.test.mjs | E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once and the old parenthesis nowhere
 
 # S3: the teamwork bundle cap is moved to the measured post-edit size 20177; the unedited content measures 20161, so cap != measure.
-test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line, and the E517 commit changed no other cap and no other golden
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
 
 # S2: the coordinator monolith golden is re-captured with the new sentence; the unedited composed skill differs by that one line.
 test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
