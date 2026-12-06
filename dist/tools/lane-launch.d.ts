@@ -78,6 +78,7 @@ export declare const OUT: {
     depNoTip: (dep: string, branch: string, startRef: string) => string;
     closed: (lane: string, id: string) => string;
     notClosed: (lane: string, id: string) => string;
+    kept: (lane: string) => string;
     nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => string;
 };
 export interface LaneLaunchRecord {
@@ -212,6 +213,16 @@ export declare function parseMailboxMessages(text: string): MailboxMessage[];
 export declare function isLaneReport(msg: MailboxMessage): boolean;
 export declare function laneTicketStatuses(worktree: string, ticketDirRel: string, ids: string[]): Map<string, string | undefined>;
 export declare function ticketsSettled(statuses: Map<string, string | undefined>): boolean;
+/**
+ * Statuses of `ids` in the ticket directory at commit `ref`.
+ * Matched by `id`, not file name; an unreadable file is skipped.
+ */
+export declare function refTicketStatuses(primary: string, ref: string, ticketDirRel: string, ids: string[], git: GitRunner): Map<string, string | undefined>;
+/**
+ * The commit of local `branch`, else of `origin/<branch>`; no fetch.
+ * `origin` is read only when no local branch exists.
+ */
+export declare function integrationRef(primary: string, branch: string, git: GitRunner): string | undefined;
 export declare function anyTicketStopped(statuses: Map<string, string | undefined>): boolean;
 export declare function hasFinishRecord(primary: string, names: string[]): boolean;
 /**
