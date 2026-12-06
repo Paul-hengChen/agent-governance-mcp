@@ -11,7 +11,9 @@ export interface FeatureLaneLedger {
 export declare function featureLaneLedger(workspacePath: string, activeFeature: string): FeatureLaneLedger;
 /**
  * Lists the ids of open rows not in `completedIds`, once each, in ledger order,
- * skipping post-sign-off role rows. Pure.
+ * skipping post-sign-off role rows. With `activeFeature`, also skips a
+ * `T-<ticket>-NN` row whose ticket is not a whole hyphen part of the feature
+ * (a sibling ticket of the lane). Pure.
  */
-export declare function listOpenFeatureTasks(tasks: readonly TaskRecord[], completedIds: ReadonlySet<string>): string[];
+export declare function listOpenFeatureTasks(tasks: readonly TaskRecord[], completedIds: ReadonlySet<string>, activeFeature?: string): string[];
 //# sourceMappingURL=open-tasks.d.ts.map

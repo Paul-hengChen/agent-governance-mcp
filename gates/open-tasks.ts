@@ -16,6 +16,9 @@ export interface FeatureLaneLedger {
 // their work cannot exist yet. Anchored role prefix after an optional [Pn] tag.
 const POST_PASS_ROW_RE = /^(?:\[P\d\]\s+)?(?:release-engineer|doc-writer)(?=[\s:(]|$)/;
 
+// A `T-<ticket>-NN` row id: letters, a digit, then letters or digits.
+const TICKET_ROW_ID_RE = /^T-([a-z]+\d[a-z\d]*)-\d+$/i;
+
 const DORMANT: FeatureLaneLedger = { armed: false, ledgerPath: null };
 
 /**
@@ -38,19 +41,29 @@ export function featureLaneLedger(workspacePath: string, activeFeature: string):
 
 /**
  * Lists the ids of open rows not in `completedIds`, once each, in ledger order,
- * skipping post-sign-off role rows. Pure.
+ * skipping post-sign-off role rows. With `activeFeature`, also skips a
+ * `T-<ticket>-NN` row whose ticket is not a whole hyphen part of the feature
+ * (a sibling ticket of the lane). Pure.
  */
 export function listOpenFeatureTasks(
   tasks: readonly TaskRecord[],
   completedIds: ReadonlySet<string>,
+  activeFeature?: string,
 ): string[] {
+  const featureParts = activeFeature === undefined ? null : new Set(activeFeature.toLowerCase().split("-"));
   const open: string[] = [];
   const seen = new Set<string>();
   for (const t of tasks) {
     if (t.completed || completedIds.has(t.id) || seen.has(t.id)) continue;
     if (POST_PASS_ROW_RE.test(t.description)) continue;
+    if (featureParts && isSiblingTicketRow(t.id, featureParts)) continue;
     seen.add(t.id);
     open.push(t.id);
   }
   return open;
+}
+
+function isSiblingTicketRow(id: string, featureParts: ReadonlySet<string>): boolean {
+  const m = TICKET_ROW_ID_RE.exec(id);
+  return m !== null && !featureParts.has(m[1].toLowerCase());
 }
