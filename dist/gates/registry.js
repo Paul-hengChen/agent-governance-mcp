@@ -173,9 +173,9 @@ export const GATE_REGISTRY = [
         errorCode: "FEATURE_LEASE_HELD",
         producer: "orchestrator",
         envelope: "orchestrator-json",
-        triggerEdge: "any write whose active_feature differs from the prev state's (feature_changed) while the incumbent feature is non-terminal (status != PASS; Blocked counts as held) and fresh (last_updated within LEASE_TTL_MIN = 30 min)",
+        triggerEdge: "any write whose active_feature differs from the prev state's (feature_changed) while the incumbent feature is non-terminal (status != PASS; Blocked counts as held, except a batch stop: a Blocked handoff whose blocking_reason starts with \"stopped — \" holds no lease) and fresh (last_updated within LEASE_TTL_MIN = 30 min)",
         armCondition: "isFeatureLeaseHeld(prevState, incoming active_feature, now, LEASE_TTL_MIN)",
-        clearingArtifact: "incumbent feature reaches terminal PASS, or its lease goes stale (last_updated older than LEASE_TTL_MIN), or the new feature runs in a separate git worktree (distinct workspace_path)",
+        clearingArtifact: "incumbent feature reaches terminal PASS, or its lease goes stale (last_updated older than LEASE_TTL_MIN), or the incumbent's handoff is a batch stop (status Blocked, blocking_reason starting \"stopped — \"), or the new feature runs in a separate git worktree (distinct workspace_path)",
         hintStatic: "A second feature cannot take the workspace slot while the incumbent feature's lease is live " +
             "(per-workspace mutual exclusion: at most one non-terminal feature per workspace_path). " +
             "Wait for the incumbent to reach PASS or for its lease to expire, or run the new feature " +

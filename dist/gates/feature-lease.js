@@ -2,9 +2,12 @@
 // Feature lease: while one feature's recent in-flight state owns the workspace,
 // a write for a different feature is refused. Derived, not stored: a pure,
 // import-free predicate over active_feature, status and last_updated. Blocked
-// counts as held; PASS, the release-engineer closing write, an unparseable or
-// future-dated stamp, or an age past the TTL releases it.
+// counts as held, except a batch stop (Blocked with a blocking_reason that starts
+// "stopped — "); that stop, PASS, the release-engineer closing write, an
+// unparseable or future-dated stamp, or an age past the TTL releases it.
 // Specs: specs/e1-feature-scoped-state-design.md, specs/e13-terminal-marker-advisory.md.
+// The status-line prefix a batch-lane ticket stop writes into blocking_reason.
+const BATCH_STOP_PREFIX = "stopped — ";
 // True for the release-engineer closing write: the feature has shipped and the
 // chain is handed back to pm. The single owner of this test — the lease below
 // and the stale-dispatch advisory in tools/handoff-parse.ts both call it.
@@ -29,6 +32,10 @@ export function isFeatureLeaseHeld(prevState, incomingFeature, nowMs, ttlMin) {
         return false; // incumbent terminal — lease released
     if (isReleaseClosingWrite(prevState)) {
         return false; // incumbent shipped — lease released
+    }
+    if (prevState.status === "Blocked" &&
+        (prevState.blocking_reason ?? "").startsWith(BATCH_STOP_PREFIX)) {
+        return false; // batch-lane ticket stopped — lease released
     }
     const ageMs = nowMs - Date.parse(prevState.last_updated);
     // NaN (unparseable stamp) or a negative age (future-dated stamp) cannot
