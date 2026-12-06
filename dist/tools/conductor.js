@@ -262,15 +262,18 @@ export function resolveConductorPrHost(primary, git, run) {
 }
 // --- §C report parser and fact decision -------------------------------------------
 const FIRST_ITEM_PREFIX = "- 做了什麼：";
-const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+)\s*$/;
+const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+(?:, #\d+)*)\s*$/;
+/** The first item's wave, manifest and pull requests: report order, a repeated number kept once. */
 export function parseWaveDoneFirstItem(body) {
     const line = body.split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith(FIRST_ITEM_PREFIX));
     const m = line === undefined ? null : FIRST_ITEM_RE.exec(line);
     if (!m)
         return undefined;
     const wave = Number(m[1]);
-    const pr = Number(m[3]);
-    return Number.isSafeInteger(wave) && Number.isSafeInteger(pr) ? { wave, manifest: m[2], pr } : undefined;
+    const listed = m[3].split(", #").map(Number);
+    if (!Number.isSafeInteger(wave) || !listed.every((pr) => Number.isSafeInteger(pr)))
+        return undefined;
+    return { wave, manifest: m[2], prs: [...new Set(listed)] };
 }
 const isWaveDone = (msg) => msg.headers.type?.trim() === "report" && (msg.headers.re ?? "").trim().startsWith("wave-done");
 /** The newest wave-done report at index >= floor. */
@@ -578,14 +581,15 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
         if (manifestTarget !== state.target)
             facts.push(CONDUCTOR_OUT.factTarget(manifestTarget, state.target));
         let unverifiable = false;
-        if (options.prConfirmed === true) {
-            deps.out(CONDUCTOR_OUT.prConfirmed(parsed.pr));
-        }
-        else {
-            const pr = judgePr(ctx, deps, lookup, run, parsed.pr, resolved.waveDoneAt);
+        for (const number of parsed.prs) {
+            if (options.prConfirmed === true) {
+                deps.out(CONDUCTOR_OUT.prConfirmed(number));
+                continue;
+            }
+            const pr = judgePr(ctx, deps, lookup, run, number, resolved.waveDoneAt);
             if ("unverifiable" in pr) {
                 unverifiable = true;
-                deps.err(CONDUCTOR_OUT.prUnverifiable(parsed.pr, pr.unverifiable));
+                deps.err(CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable));
             }
             else if (!pr.met) {
                 facts.push(pr.fact);
