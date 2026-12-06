@@ -1,5 +1,7 @@
 # Pending tickets — lane e509
 
+## Applied
+
 ```pending-ticket
 lane_local_id: E509-NEW-1
 title: Coordinator SOP still says a Blocked feature always holds the feature lease
@@ -15,5 +17,3 @@ body: |
   batch-stop exception. Shared generated output (compose goldens, context budget) moves
   with it.
 ```
-
-## Applied
