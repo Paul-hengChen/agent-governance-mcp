@@ -7,6 +7,8 @@ import { findTasksFile } from "../tools/config.js";
 // Rows of roles that act after the sign-off (release, docs) never count as open:
 // their work cannot exist yet. Anchored role prefix after an optional [Pn] tag.
 const POST_PASS_ROW_RE = /^(?:\[P\d\]\s+)?(?:release-engineer|doc-writer)(?=[\s:(]|$)/;
+// A `T-<ticket>-NN` row id: letters, a digit, then letters or digits.
+const TICKET_ROW_ID_RE = /^T-([a-z]+\d[a-z\d]*)-\d+$/i;
 const DORMANT = { armed: false, ledgerPath: null };
 /**
  * Resolves the feature's own lane ledger. Armed only when it sits directly in
@@ -31,9 +33,12 @@ export function featureLaneLedger(workspacePath, activeFeature) {
 }
 /**
  * Lists the ids of open rows not in `completedIds`, once each, in ledger order,
- * skipping post-sign-off role rows. Pure.
+ * skipping post-sign-off role rows. With `activeFeature`, also skips a
+ * `T-<ticket>-NN` row whose ticket is not a whole hyphen part of the feature
+ * (a sibling ticket of the lane). Pure.
  */
-export function listOpenFeatureTasks(tasks, completedIds) {
+export function listOpenFeatureTasks(tasks, completedIds, activeFeature) {
+    const featureParts = activeFeature === undefined ? null : new Set(activeFeature.toLowerCase().split("-"));
     const open = [];
     const seen = new Set();
     for (const t of tasks) {
@@ -41,9 +46,15 @@ export function listOpenFeatureTasks(tasks, completedIds) {
             continue;
         if (POST_PASS_ROW_RE.test(t.description))
             continue;
+        if (featureParts && isSiblingTicketRow(t.id, featureParts))
+            continue;
         seen.add(t.id);
         open.push(t.id);
     }
     return open;
+}
+function isSiblingTicketRow(id, featureParts) {
+    const m = TICKET_ROW_ID_RE.exec(id);
+    return m !== null && !featureParts.has(m[1].toLowerCase());
 }
 //# sourceMappingURL=open-tasks.js.map
