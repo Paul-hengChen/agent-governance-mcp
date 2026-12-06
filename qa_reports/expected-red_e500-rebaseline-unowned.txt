@@ -1,0 +1,8 @@
+# e500-rebaseline-unowned: red until `check` lets a path named by the lane's own added scenario through as a
+# re-baseline (today it prints OUT for it and exits 1, with no out.rebaseline line).
+test/e500-check-rebaseline.test.mjs | S1 — check lets a named, unowned test through
+test/e500-check-rebaseline.test.mjs | S2 — check lets a fixture named in a Then line through too
+# red until `check --cut` reads the lane's ticket from the working tree holding the spec (no git) and applies the
+# same rule (today it prints OUT for test/x.test.mjs and exits 1, with no out.rebaseline line).
+test/e500-cut-rebaseline.test.mjs | S8 — check --cut lets a named, unowned test through outside a linked worktree and runs no git
+test/e500-cut-rebaseline.test.mjs | S9 — check --cut inside a lane's linked worktree lets the named test through as outside a worktree
