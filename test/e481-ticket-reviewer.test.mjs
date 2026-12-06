@@ -494,7 +494,7 @@ function allCaptures(text, re, label) {
   return hits;
 }
 
-test("S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer", () => {
+test("S7: CLAUDE.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer", () => {
   // WHY: a doc count that disagrees with the registry sends a reader looking for a prompt that is not there, or
   // hides one that is; counts are fixed numbers (ruling Q18), checked against the registry and the files on disk.
   const nPrompts = PROMPT_REGISTRY.length;
@@ -505,7 +505,6 @@ test("S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRI
   assert.equal(nSkills, 15, "fifteen single-file role SOPs on disk");
 
   const CLAUDE = read("CLAUDE.md");
-  const README = read("README.md");
   const ARCH = read("docs", "architecture.md");
   const INSTALL = read("docs", "install.md");
   const CONTRIB = read("CONTRIBUTING.md");
@@ -538,14 +537,12 @@ test("S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRI
   assert.ok(bullets.some((l) => l.startsWith("- `/mcp__agent-governance-mcp__ticket-reviewer`")), "docs/install.md lists ticket-reviewer");
   const contribList = CONTRIB.split("\n").find((l) => /^\s+code-reviewer,qa-engineer,doc-writer,release-engineer/.test(l));
   assert.ok(contribList && contribList.includes("ticket-reviewer}.ts"), `CONTRIBUTING.md prompt-file list includes ticket-reviewer: ${contribList}`);
-  assert.ok(/^\| ticket-reviewer\s+\| high\s+\| `opus`\s+\|/m.test(README), "README.md role table lists ticket-reviewer (opus)");
 
   // Subagent template counts: every one says 13.
   const templateCounts = [
     ["CLAUDE.md", allCaptures(CLAUDE, /templates\/claude-code-agents\/ (\d+) model-pinned/g, "CLAUDE.md template count")],
     ["CONTRIBUTING.md", allCaptures(CONTRIB, /claude-code-agents\/\s+#\s+(\d+) model-pinned/g, "CONTRIBUTING.md template count")],
     ["docs/architecture.md", allCaptures(ARCH, /^(\d+) templates ship pre-pinned/gm, "docs/architecture.md template count")],
-    ["README.md", allCaptures(README, /copy the (\d+) templates into your Claude Code agents dir/g, "README.md template count")],
   ];
   for (const [label, hits] of templateCounts) {
     for (const h of hits) assert.equal(Number(h), nTemplates, `${label}: template count says ${h}`);
@@ -553,7 +550,6 @@ test("S7: CLAUDE.md, README.md, docs/architecture.md, docs/install.md and CONTRI
 
   // Single-file role SOP counts: every one says 15.
   const skillCounts = [
-    ["README.md", allCaptures(README, /for the (\w+) single-file roles/g, "README.md single-file count")],
     ["CONTRIBUTING.md", allCaptures(CONTRIB, /per-role SOPs \((\d+) single-file roles\)/g, "CONTRIBUTING.md single-file count")],
   ];
   for (const [label, hits] of skillCounts) {

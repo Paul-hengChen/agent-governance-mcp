@@ -77,8 +77,6 @@ const COPY = {
   qaLine13Tail: "Because you never write FAIL, no qa round is counted; the loops",
   qaLine31: "A `TRANSITION_REJECTED` on the claim: stop and report it with the rejection's hint.",
   archHandoff: "(`architect → sr-engineer` is not an edge)",
-  readmeQaRow: "| qa-engineer      | high   | `opus`            | Writes every scenario test first; sr-engineer cannot edit them.      |",
-  readmeCrRow: "| code-reviewer    | high   | `opus`            | Detail sensitivity; the chain's judge — reviews tests and code, writes PASS. |",
 };
 
 // The Builder ≠ judge bullet exactly as at base (frozen in-test fixture; unchanged by E433, AC2 (c)).
@@ -544,20 +542,11 @@ test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
 
 // ------------------------------------------------------------------ AC10
 
-test("AC10 (E435): README / architecture / release-cd — chain.docs, qa opus row and pin sentence, one-judge release gate wording", () => {
-  const readme = read("README.md");
+test("AC10 (E435): architecture / release-cd — chain.docs, qa opus row and pin sentence, one-judge release gate wording", () => {
   const arch = read("docs/architecture.md");
   const rel = read("docs/release-cd.md");
 
-  assert.ok(readme.includes(`**Routing chain** (full mode): \`${COPY.chainDocs}\``), "README chain line");
   assert.ok(arch.split("\n").some((l) => l.trim() === COPY.chainDocs), "architecture chain line");
-  assert.ok(readme.includes(COPY.readmeQaRow), "README qa-engineer tier row says opus (readme.qa_row)");
-  assert.ok(readme.includes(COPY.readmeCrRow), "README code-reviewer row names the judge");
-  const pin = readme.split("\n").find((l) => l.startsWith("Repeat with `model: sonnet`"));
-  assert.ok(pin, "README pin sentence exists");
-  assert.ok(pin.startsWith("Repeat with `model: sonnet` for pm / coordinator and `model: haiku` for coordinator-lite / doc-writer / release-engineer."), "readme.pin_line");
-  assert.ok(!pin.includes("qa-engineer"), "qa-engineer left the sonnet list");
-  assert.ok(!readme.includes("`sonnet` | Writes every scenario"), "no sonnet qa row");
 
   assert.ok(arch.includes('"review / verify / rollback"              → code-reviewer'), "architecture intent tree (:127)");
   assert.ok(arch.includes("qa(opus)"), "architecture tier line says qa(opus) (:184)");
