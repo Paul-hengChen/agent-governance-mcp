@@ -78,6 +78,7 @@ export declare const OUT: {
     depNoTip: (dep: string, branch: string, startRef: string) => string;
     closed: (lane: string, id: string) => string;
     notClosed: (lane: string, id: string) => string;
+    nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => string;
 };
 export interface LaneLaunchRecord {
     status: LaunchStatus;
@@ -96,6 +97,8 @@ export interface LaneLaunchRecord {
     tip?: string;
     /** True once a close-finished run saw the window gone (the shared close routine reported it closed). */
     windowClosed?: boolean;
+    /** Tickets the current session's prompt lists, in 票 order; absent means every ticket of the lane. */
+    sessionTickets?: string[];
     updatedAt: string;
 }
 export interface ManifestLaunchState {
@@ -211,11 +214,21 @@ export declare function laneTicketStatuses(worktree: string, ticketDirRel: strin
 export declare function ticketsSettled(statuses: Map<string, string | undefined>): boolean;
 export declare function anyTicketStopped(statuses: Map<string, string | undefined>): boolean;
 export declare function hasFinishRecord(primary: string, names: string[]): boolean;
+/**
+ * `raiseFloor`: the report floor is raised at this observation. `statuses`: set only for a multi-ticket lane whose
+ * worktree resolves (one session per ticket); each ticket's status there, in 票 order.
+ */
 export interface FinishedProbe {
     finished: FinishedHow | undefined;
     reportCount: number;
-    settled: boolean;
+    raiseFloor: boolean;
+    statuses?: Map<string, string | undefined>;
 }
+/**
+ * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
+ * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
+ * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule.
+ */
 export declare function probeFinished(input: {
     primary: string;
     lane: DispatchableLane;
@@ -223,6 +236,7 @@ export declare function probeFinished(input: {
     mailboxFile: string | undefined;
     ticketDirRel: string;
     reportFloor: number;
+    sessionTickets?: string[];
 }): FinishedProbe;
 export type DepCheck = {
     met: true;

@@ -403,6 +403,13 @@ export interface RenderOptions {
      * line and closing sentence are replaced by the batch lines.
      */
     batch?: boolean;
+    /**
+     * Batch prompt only: ticket ids left out of the `<一句話>` and the reading
+     * list (the lane launcher passes the lane worktree's settled tickets). Absent
+     * or empty, or naming every ticket of the lane, every ticket is listed. The
+     * CLI never sets it.
+     */
+    skipTickets?: string[];
 }
 /** `warnings`: non-fatal lines for stderr (render still succeeds); present only when non-empty. */
 export type RenderResult = {

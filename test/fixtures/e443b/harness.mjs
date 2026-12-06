@@ -146,8 +146,10 @@ export function manifestText({ base, lanes, wave = true, approval = false, human
  * (`cutApprovalAutoTier.manifest` true unless `tier: false`, plus `config`), committed (= the manifest's
  * `base:`), then the manifest committed on top. Host paths are temp files; the trust entry is written for the
  * primary unless `trust: false`.
+ * E508: `tickets` (optional) names another fixture ticket directory to copy instead of this harness's own
+ * `tickets/`; absent, behaviour is unchanged.
  */
-export function makeEnv({ lanes, config = {}, tier = true, trust = true, ...manifestOpts }) {
+export function makeEnv({ lanes, config = {}, tier = true, trust = true, tickets, ...manifestOpts }) {
   const dir = fs.mkdtempSync(path.join(TMP, "e443b-"));
   made.push(dir);
   const primary = path.join(dir, "primary");
@@ -156,7 +158,7 @@ export function makeEnv({ lanes, config = {}, tier = true, trust = true, ...mani
   gitOk(["config", "user.email", "qa@example.invalid"], primary);
   gitOk(["config", "user.name", "qa"], primary);
   gitOk(["config", "commit.gpgsign", "false"], primary);
-  copyDir(path.join(FIX, "tickets"), path.join(primary, "docs", "tickets"));
+  copyDir(tickets ?? path.join(FIX, "tickets"), path.join(primary, "docs", "tickets"));
   fs.mkdirSync(path.join(primary, "src"), { recursive: true });
   fs.writeFileSync(path.join(primary, "src", "keep.ts"), "export {};\n");
   writeConfig(primary, { cutApprovalAutoTier: { manifest: tier }, ...config });

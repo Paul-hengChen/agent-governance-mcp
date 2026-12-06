@@ -448,8 +448,13 @@ test("A2-27: a lane report, or a report while every ticket is done or stopped (o
     let h;
     h = makeDeps(env, {
       onPoll: (n) => {
-        if (n === 1) laneReport(env, "t1");
-        else if (h.driver.of("t2").length > 0) laneReport(env, "t2");
+        // E508 re-baseline (docs/tickets/E508.md S14): a multi-ticket lane finishes on a lane report only once every
+        // ticket has settled, so both of t1's tickets are marked done before its lane report.
+        if (n === 1) {
+          setTicketStatus(env, "t1", "T1", "done");
+          setTicketStatus(env, "t1", "T1B", "done");
+          laneReport(env, "t1");
+        } else if (h.driver.of("t2").length > 0) laneReport(env, "t2");
       },
     });
     const r = await runCore(L, env, h.deps);

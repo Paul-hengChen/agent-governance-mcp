@@ -1433,7 +1433,7 @@ function resolveLanePointer(primary, installRoot, errors, warnings) {
  * files, or undefined with the problems pushed to `errors`. With no primary,
  * PRIMARY_NOT_FOUND is already reported and no lookup runs.
  */
-function batchSummaryAndReading(lane, primary, errors) {
+function batchSummaryAndReading(lane, primary, errors, skip = []) {
     const ids = ticketIds(lane.ticket);
     if (ids.length === 0) {
         errors.push(inputErr(FANOUT_CODES.ticketCellEmpty, `lane ${lane.lane}: 票 cell names no ticket`));
@@ -1441,7 +1441,8 @@ function batchSummaryAndReading(lane, primary, errors) {
     }
     if (primary === undefined)
         return undefined;
-    const found = lookupTicketFiles(primary, ids);
+    const kept = ids.filter((id) => !skip.includes(id));
+    const found = lookupTicketFiles(primary, kept.length > 0 ? kept : ids);
     if (!found.ok) {
         errors.push(...found.errors);
         return undefined;
@@ -1550,7 +1551,7 @@ export function renderPrompt(m, laneId, opts) {
     let template = opts.template ?? PROMPT_TEMPLATE_3B;
     if (opts.batch) {
         template = batchTemplate(template, errors);
-        const fromTickets = batchSummaryAndReading(lane, primary, errors);
+        const fromTickets = batchSummaryAndReading(lane, primary, errors, opts.skipTickets);
         summary = fromTickets?.summary;
         reading = fromTickets?.reading ?? [];
     }
