@@ -56,11 +56,11 @@
 
 ### 批次 lane
 
-本小節是批次 lane 的唯一規則來源。它指名覆寫四處，只對批次 lane 生效，其餘 lane 照舊：本節第一條的「一律等人類在你這個 session 親手打字」、§5 規則 2 *cut 預審* 的「只有條件不成立……才把 cut 呈給人類」、憲法 §3.1 Cut-Approval Gate 的「人類在對話中核准 cut 之後」，以及 §3.1 Manifest tier 的「HALT exactly as today」。
+本小節是批次 lane 的唯一規則來源。它指名覆寫五處，只對批次 lane 生效，其餘 lane 照舊：§2 第一條的「只改派工 prompt『你擁有的檔案』」（只對本節停票規則的更新比對基準例外）、本節第一條的「一律等人類在你這個 session 親手打字」、§5 規則 2 *cut 預審* 的「只有條件不成立……才把 cut 呈給人類」、憲法 §3.1 Cut-Approval Gate 的「人類在對話中核准 cut 之後」，以及 §3.1 Manifest tier 的「HALT exactly as today」。
 
 - **什麼是批次 lane**：三項都成立——(a) lane 從已核准的波次表（fan-out 清單）啟動：清單的 Decisions 表有 `人類` 列、Lanes 表有這條 lane；(b) 這條 lane 的每張票都是票檔（格式見 agc 的 `docs/ticket-format.md`）；(c) 這條 lane 在 Lanes 表的 `approval` 欄不是 `human`。批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次照舊由人類開。
 - **不等打字核准**：批次 lane 從不等人類打字。cut 只能由憲法 §3.1 manifest tier 自動核准；manifest tier 的條件不成立，就停票（見下），不呈給人類、不等，也不寫 `cut_approved`。政策裁決、lease override、hop 或輪數上限用完也一樣：凡是要人類決定的事，一律停票。
-- **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。
+- **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。例外：只因本票改動而紅、修正只是更新比對基準的測試或它比對的 fixture／golden 檔（三個條件見票檔格式的 *Batch summary*），不算 (2)，不停票：誰先發現，誰就在票檔 `## Added during build` 加一條情境，用反引號裡的完整路徑指名該檔（cut 階段發現的由 PM 在跑 `check --cut` 之前加），測試由 qa-engineer 更新。同一波別條 lane 擁有該檔（清單沒有 `波次` 欄時是任何別條 lane）、本 lane 禁止欄有一個 token 正好是它，或它是共享生成物（§2 共享生成物那條照舊）時，仍停。fan-out 清單工具的 `check` 與 `check --cut` 把這類檔另列為基準更新，不算越界。
 - **情境只能追加**：開工後情境只能照票檔格式追加在 `## Added during build`，不能修改或刪除。
 - **怎麼停**：遇到停票情況的角色 (a) 把票檔的 `status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑；(b) 在票檔的 `## Open question` 寫下要人類裁定的問題；(c) 同一條 lane 裡直接或間接相依這張票的票，`status` 改成 `stopped — waiting on <id>`，`<id>` 是這張停下的票；(d) commit，server 接受時寫 `tw_update_state(status=Blocked)`，`blocking_reason` 就是那行 status（hop 或輪數上限用完時 server 只接受 `pm:In_Progress`，那就不寫，票檔就是紀錄）；(e) 寫信箱 `type: report` 告訴整合者哪張票停了、問題是什麼，然後結束 session，不等。與這張票無關的票照跑。cut 未通過 manifest tier 時，由 coordinator 以當下 handoff 的 `agent_id` 做 (a)–(e)。
 - **待人工驗收**：票上有任何 `device-or-person` 情境時，照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`、commit，在收工回報寫明；整合者不 merge 這條 lane，等人驗收。
