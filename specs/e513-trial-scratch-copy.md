@@ -108,6 +108,13 @@ or `test/e424-per-scenario-acceptance.test.mjs` whose command verification would
 it in `qa_reports/expected-red_e513-trial-scratch-copy.txt` if red before the build. A pin outside the owned
 paths is a scenario defect: stop the ticket per lane protocol §3.
 
+Cut amendment (2026-12-06, human ruling after the S13 stop): the e489 S9 test title re-pinned above is also
+named, by its old title, in the S9 `Verification: test` line of the done ticket `docs/tickets/E489.md`, so S13
+reported `E489 S9: test not found`. The human added `docs/tickets/E489.md` to E513's allowed paths and to the e513
+owned column of `specs/fanout-merged-waves.md` (Decisions, human row dated 2026-12-06; PR #279 `6d197e09`, merged
+into this lane at `5643a75a`). Task T-E513-10 changes only that line's test title, `… and has 251 lines` to
+`… and has 252 lines`; no other line of E489.md changes, S9's Then line included.
+
 S12 rewrite shape (each E511 file): the S1 line becomes
 `- Verification: command node bin/agc-init.mjs trial --file content/skill-integrator.md --file content/skill-conductor.md --file docs/lane-protocol.md --insert-after-h1 "trial line" --append '## Trial section\n\ntrial text' -- node --test <the same test files, same order>`
 and the full-suite line becomes `- Verification: command node scripts/check-scenario-tests.mjs --run`.
@@ -126,3 +133,4 @@ Only those two lines change in each file.
 | T-E513-07 | sr-engineer: install.md `agc trial` section (S8), ticket-format paragraph (S11), CLAUDE.md Layout row | T-E513-03, T-E513-04, T-E513-05 | 3 | `docs/install.md`, `docs/ticket-format.md`, `CLAUDE.md` | — |
 | T-E513-08 | sr-engineer: rewrite the S1 and full-suite lines of E511a–E511c (S12) | T-E513-05, T-E513-06 | 3 | `docs/tickets/E511a.md`, `docs/tickets/E511b.md`, `docs/tickets/E511c.md` | — |
 | T-E513-09 | sr-engineer: rewrite the S1 and full-suite lines of E511d–E511f (S12); run `node scripts/check-scenario-tests.mjs --run` green (S13) | T-E513-07, T-E513-08 | 3 | `docs/tickets/E511d.md`, `docs/tickets/E511e.md`, `docs/tickets/E511f.md` | — |
+| T-E513-10 | sr-engineer: in `docs/tickets/E489.md` change only the S9 `Verification: test` line's test title 251 lines → 252 lines (human ruling 2026-12-06); then run `node scripts/check-scenario-tests.mjs --run` green (S13) and the full suite | T-E513-09 | 1 | `docs/tickets/E489.md` | — |
