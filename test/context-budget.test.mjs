@@ -630,7 +630,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20161 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20177 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -667,7 +667,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E516 re-baseline: const.sw-namespace, const-15 section 6 names spec-workshop in the docs/* namespace (no coord-* change), +16 ~tok (measured 20058); was 20042, zero headroom.
   // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 20153); was 20058, zero headroom.
   // E499 re-baseline: const.cut, the const-08 Manifest tier condition (3) names a re-baseline report (no coord-* change), +8 ~tok (measured 20161); was 20153, zero headroom.
-  assert.ok(bundle <= 20161, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20161 (AC8 design-arm floor, E499 re-baseline, zero headroom)`);
+  // E517 re-baseline: coord.lease-batch-stop, the coord-03 Feature-Scope Gate names the batch-stop exception (no constitution change), +16 ~tok (measured 20177); was 20161, zero headroom.
+  assert.ok(bundle <= 20177, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20177 (AC8 design-arm floor, E517 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {

@@ -1,0 +1,14 @@
+{"ts":"2026-12-06T15:21:29.233Z","feature":"e517-coord-batch-stop-lease","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:27:57.593Z","feature":"e517-coord-batch-stop-lease","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:28:47.968Z","feature":"e517-coord-batch-stop-lease","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:29:12.738Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:31:10.172Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:43:11.183Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:50:38.839Z","feature":"e517-coord-batch-stop-lease","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:51:06.421Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:51:21.649Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:58:45.646Z","feature":"e517-coord-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:59:03.246Z","feature":"e517-coord-batch-stop-lease","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:59:24.231Z","feature":"e517-coord-batch-stop-lease","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T15:59:45.586Z","feature":"e517-coord-batch-stop-lease","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T16:03:16.203Z","feature":"e517-coord-batch-stop-lease","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
