@@ -16,7 +16,7 @@ mailbox: ../agc-s9-lanes/_mailbox
 ## Lanes
 | lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 |
 |---|---|---|---|---|---|---|---|---|
-| e9901 | E9901 | feat/e9901-scratch-wave1 | ../agc-s9-lanes/e9901 | `scratch-s9/e9901.md`、`test/e9901-scratch.test.mjs` | `dist/**`、`content/**`、`tools/**`、`bin/**`、`scripts/**`、`package.json`、`docs/backlog.md`、`specs/fanout-*.md`、e9902 的檔案 | 做：E9901 S1。需要更新基準：`test/release-staging.test.mjs`（`scratch-s9/` 加進 `NON_SOURCE_DIRS` 一筆，Partition 測試才不紅）。不做：E9902、允許路徑外的任何檔案 | 無 | 1 |
+| e9901 | E9901 | feat/e9901-scratch-wave1 | ../agc-s9-lanes/e9901 | `scratch-s9/e9901.md`、`test/e9901-scratch.test.mjs` | `dist/**`、`content/**`、`tools/**`、`bin/**`、`scripts/**`、`package.json`、`docs/backlog.md`、`specs/fanout-*.md`、e9902 的檔案 | 做：E9901 S1。需要更新基準：`test/release-staging.test.mjs`（`scratch-s9/` 加進 `NON_SOURCE_DIRS` 一筆，Partition 測試才不紅）。不做：E9902、允許路徑與上列需要更新基準以外的任何檔案 | 無 | 1 |
 | e9902 | E9902 | feat/e9902-scratch-wave2 | ../agc-s9-lanes/e9902 | `scratch-s9/e9902.md`、`test/e9902-scratch.test.mjs` | `dist/**`、`content/**`、`tools/**`、`bin/**`、`scripts/**`、`package.json`、`docs/backlog.md`、`specs/fanout-*.md`、e9901 的檔案 | 做：E9902 S1。不做：E9901、允許路徑外的任何檔案 | e9901 | 2 |
 
 ## 完成定義 → 票
