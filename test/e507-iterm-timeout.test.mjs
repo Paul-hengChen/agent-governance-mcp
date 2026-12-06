@@ -1,15 +1,8 @@
 // Coded by @qa-engineer
-// Tests (T-E507-01) for docs/tickets/E507.md S1–S6 (specs/e507-iterm-timeout.md, Design decisions 1–6; ruling R5 in
-// docs/discussions/2026-12-05-e505-e510.md).
-// WHY: every iTerm window call of the lane launcher and the conductor goes through one `osascript` runner. With no
-// timeout a hung iTerm blocks `conductor.mjs check` (and with it the conductor's watch loop) for minutes. R5 decides:
-// each `osascript` call times out after 30 s; a timed-out window probe in `check` is *unknown*, never *gone* (a gone
-// integrator makes the conductor notify the human about a window that may still be running); the launcher keeps
-// treating a failed probe as a window still there; the conductor SOP tells the session to keep watching.
-// S3, S4 and S5 pin the unchanged paths (definite false = gone, true = alive, launcher keeps the lane running) so the
-// new timeout branch cannot swallow them. Driven through the CLI entry the real scripts call, over the e466 / e443b
-// stand-ins (no iTerm2); the e466 harness is imported, never edited — `exists` is overridden on this file's own
-// driver instance. Every title starts with its scenario id.
+// Tests (T-E507-01) for docs/tickets/E507.md S1-S7 (spec: specs/e507-iterm-timeout.md).
+// WHY: a hung iTerm must not block `conductor.mjs check`; a timed-out probe reads unknown, never gone,
+// while every other probe outcome (false, true, a non-timeout error, the launcher path) behaves as before.
+// Driven through the CLI entry over the e466 / e443b stand-ins (no iTerm2); the harnesses are not edited.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -221,4 +214,32 @@ test("S6: the served conductor SOP's The integrator gone paragraph ends with the
   assert.ok(paragraph.startsWith("`conductor.mjs check` prints `integrator gone`"), `sanity: the paragraph found\n${paragraph}`);
   assert.ok(paragraph.endsWith(` ${SOP_SENTENCE}`), `The integrator gone paragraph ends with the keep-watching sentence\n${paragraph}`);
   assert.equal(paragraph.split(SOP_SENTENCE).length - 1, 1, "the sentence appears once in the paragraph");
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// S7 — a non-timeout probe error behaves as today (characterization)
+// ---------------------------------------------------------------------------------------------------------------
+
+test("S7: check with an exists probe that throws a non-timeout error lets the error propagate, prints no integrator window unknown line and leaves the state file unchanged", async () => {
+  // WHY: only ETIMEDOUT means "the probe could not answer in time"; any other failure (permission, a missing
+  // osascript, a code-less error) must surface as it does today instead of being swallowed as unknown.
+  const C = await loadConductor();
+  for (const [label, makeError] of [
+    ["EACCES", () => Object.assign(new Error("spawnSync osascript EACCES"), { code: "EACCES" })],
+    ["no code", () => new Error("osascript failed")],
+  ]) {
+    const env = makeEnv();
+    const driver = await openWave(C, env, { wave: 2, windowId: "42" });
+    const stateBefore = fs.readFileSync(env.statePath, "utf8");
+    const thrown = makeError();
+    driver.exists = async () => {
+      throw thrown;
+    };
+
+    const h = makeDeps({ driver });
+    await assert.rejects(cli(C, env, ["check"], h), (e) => e === thrown, `${label}: the probe's own error propagates out of check\n${dump(h)}`);
+    assert.ok(![...h.out, ...h.err].some((l) => l.startsWith("integrator window unknown")), `${label}: no unknown line\n${dump(h)}`);
+    assert.equal(readState(env).step, "integrator-open", `${label}: recorded step unchanged`);
+    assert.equal(fs.readFileSync(env.statePath, "utf8"), stateBefore, `${label}: no step saved`);
+  }
 });

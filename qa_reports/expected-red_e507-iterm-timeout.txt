@@ -9,3 +9,5 @@ test/e507-iterm-timeout.test.mjs | S2: check with an exists probe that throws ET
 
 # S6: content/skill-conductor.md's The integrator gone paragraph does not yet end with the keep-watching sentence
 test/e507-iterm-timeout.test.mjs | S6: the served conductor SOP's The integrator gone paragraph ends with the keep-watching sentence
+
+# S7 (added review round 1, 2026-12-06): green characterization (non-timeout probe error propagates as today) — not a red entry

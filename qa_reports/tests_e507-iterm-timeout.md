@@ -1,6 +1,6 @@
 # Tests — e507-iterm-timeout (T-E507-01)
 
-Ticket: docs/tickets/E507.md (S1–S6). Spec: specs/e507-iterm-timeout.md (Design decisions 1–6 followed as binding).
+Ticket: docs/tickets/E507.md (S1–S6; S7 added during build, review round 1). Spec: specs/e507-iterm-timeout.md (Design decisions 1–6 followed as binding).
 Test file: `test/e507-iterm-timeout.test.mjs` (new; placement per the dispatch brief's `Test-file placement` line —
 no existing test file covered the timeout scope). No fixtures added (`test/fixtures/e507/` not needed).
 Run: `npm run build && node --test test/e507-iterm-timeout.test.mjs` — headless, no iTerm2, no human interaction.
@@ -15,6 +15,7 @@ Run: `npm run build && node --test test/e507-iterm-timeout.test.mjs` — headles
 | S4 | test/e507-iterm-timeout.test.mjs | S4: check with an exists probe that returns true prints exactly the integrator alive line and the waiting-question lines | green (characterization) |
 | S5 | test/e507-iterm-timeout.test.mjs | S5: a launcher poll whose exists probe throws ETIMEDOUT keeps the lane running and prints no window gone line | green (characterization) |
 | S6 | test/e507-iterm-timeout.test.mjs | S6: the served conductor SOP's The integrator gone paragraph ends with the keep-watching sentence | red |
+| S7 | test/e507-iterm-timeout.test.mjs | S7: check with an exists probe that throws a non-timeout error lets the error propagate, prints no integrator window unknown line and leaves the state file unchanged | green (characterization) |
 
 S3, S4 and S5 are green before the build, as the spec's Expected-red set says: they pin behaviour that already
 exists (definite false → gone, true → alive, launcher reads a failed probe as a window still there).
@@ -49,6 +50,12 @@ exists (definite false → gone, true → alive, launcher reads a failed probe a
   section is read — *Limits* is not frozen (ticket review A2); `test/fixtures/e466/skill-conductor.expected.md` is
   not recreated (spec C1).
 
+- **S7 (added during build, review round 1)**: appended to `docs/tickets/E507.md` `## Added during build` (coordinator
+  decision; test author appends per `docs/ticket-format.md`). Two probe errors in one test: `code` `EACCES` and an
+  error with no `code`. "As today" = `check` rejects with the very error object the probe threw (identity check via
+  `assert.rejects`), no `integrator window unknown` line on either stream, state file byte-identical. Green before
+  and after the build: it pins the existing propagate path against a catch-all (the reviewer's negative control).
+
 ## Red Reasons
 
 - S1: `OSASCRIPT_TIMEOUT_MS` is not exported from `dist/tools/lane-launch.js` yet (`undefined !== 30000`); the
@@ -65,6 +72,8 @@ branch, one SOP sentence). The boundary that matters — only `ETIMEDOUT` reads 
 reads gone — is pinned by S2 vs S3.
 
 ## Notes
+
+- Round 1 fix: the test file header was trimmed to 5 lines (`agc check` comment-length limit 7).
 
 - Ticket verification field (SOP step 6): `docs/tickets/E507.md` is outside this hop's owned paths, so its
   `Verification: automated test` lines were NOT rewritten; the map above names each test.
