@@ -40,3 +40,6 @@ test/e505-wave-done-prs.test.mjs | S3: under waveDoneAt pr-open, a report listin
 test/e505-wave-done-prs.test.mjs | S4: a report naming one pull request #42 asks the host about #42 only, with today's outcome merged and open
 test/e505-wave-done-prs.test.mjs | S5: wave-done --pr-confirmed on a two-number report prints the confirmed line for #256 and for #257 and never queries the host
 test/e505-wave-done-prs.test.mjs | S9: a report listing #256, #256, merged, asks the host about #256 once and counts the wave as done
+
+# Transitive, not owned and not edited: e513 S12 runs the E511 trial commands, one of which runs test/e490-wave-done-host.test.mjs and expects exit 0; that file holds re-baselined reds above (the trial stops at E490 S11). Green once T-E515-06 turns e490 green.
+test/e513-ticket-rules.test.mjs | S12: the twelve E511 lines carry no shell rm and check the same thing — each S1 line is the agc trial rewrite with the same files and tests, each full-suite line is --run, check-tickets reports no problem in the six files, and each rewritten S1 command exits 0 from the repository root

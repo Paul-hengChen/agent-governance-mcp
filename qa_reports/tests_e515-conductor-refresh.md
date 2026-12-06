@@ -83,6 +83,10 @@ files were extended where they already drive multi-wave `wave-done`.
   S5, e490 S1/S3/S4/S7/S11 — re-baselined: the met call must hand over; today it opens the next integrator itself.
 - e505 S1/S3/S4/S5/S9 — `assertWaveDone` now expects the hand-over call (no close-finished); today close-finished runs.
 
+- test/e513-ticket-rules.test.mjs S12 (not owned, not edited) — transitive: it runs the E511 trial command that runs
+  `test/e490-wave-done-host.test.mjs` and expects exit 0; e490 holds re-baselined reds until T-E515-06. The spec's
+  test-impact check expected no red outside the owned set; this one is red only through e490 and needs no change.
+
 Already green (behaviour exists, kept): **S4** (`test/e515-handover.test.mjs`) — with no later integrator, today's
 output and state are already what S4 asks (no conductor window, `all waves done`, step `done`); it guards the
 hand-over against firing there.
