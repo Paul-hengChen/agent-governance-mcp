@@ -72,6 +72,8 @@ export const CONDUCTOR_OUT = {
   closedManifest: (manifest: string) => `manifest closed — ${manifest}; no later wave opened`,
   gone: (n: number, what: string, id: string) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
   ok: (n: number, id: string) => `integrator alive — wave ${n}, window ${id}`,
+  unknown: (n: number, id: string) =>
+    `integrator window unknown — wave ${n}, window ${id}; the window check timed out, checking again at the next watch`,
   waiting: (id: string, seq: string, question: string) => `integrator waiting for an answer — window ${id}, to-lane#${seq}: ${question}`,
   factPr: (pr: number, state: string, waveDoneAt: WaveDoneAt) =>
     `pull request #${pr} is ${state}, waveDoneAt ${waveDoneAt} needs ${waveDoneAt === "pr-open" ? "OPEN/MERGED" : "MERGED"}`,
@@ -723,6 +725,16 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   return 0;
 }
 
+/** The window probe of `check`: a timed-out call (`code` `ETIMEDOUT`) says nothing about the window, so it reads unknown; any other error propagates. */
+async function probeWindow(deps: ConductorDeps, id: string): Promise<boolean | "unknown"> {
+  try {
+    return await deps.driver.exists(id);
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code === "ETIMEDOUT") return "unknown";
+    throw e;
+  }
+}
+
 export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
   const l = load(ctx, deps);
   if (!l.ok) return 1;
@@ -731,7 +743,12 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
     deps.out(stateLine(state, paths));
     return 0;
   }
-  if (await deps.driver.exists(state.windowId)) {
+  const alive = await probeWindow(deps, state.windowId);
+  if (alive === "unknown") {
+    deps.out(CONDUCTOR_OUT.unknown(state.wave, state.windowId));
+    return 0;
+  }
+  if (alive) {
     deps.out(CONDUCTOR_OUT.ok(state.wave, state.windowId));
     for (const q of findQuestions(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
       deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));

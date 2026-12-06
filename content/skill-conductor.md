@@ -22,7 +22,7 @@ The conductor is the only session that stays open across the waves of one approv
 
 ## The integrator gone
 
-`conductor.mjs check` prints `integrator gone` when the integrator's window no longer exists and no wave-done report has arrived. Notify the human that the integrator is gone and which wave it held, and open no new integrator window. Only a person closing the window, a crashed host or a restarted computer does this; lane recovery stays with the lane launcher. Continue only when the human says so.
+`conductor.mjs check` prints `integrator gone` when the integrator's window no longer exists and no wave-done report has arrived. Notify the human that the integrator is gone and which wave it held, and open no new integrator window. Only a person closing the window, a crashed host or a restarted computer does this; lane recovery stays with the lane launcher. Continue only when the human says so. An integrator window unknown line is not a gone integrator: keep watching; the next watch expiry runs check again.
 
 ## Usage limits
 
