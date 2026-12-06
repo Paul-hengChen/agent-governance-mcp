@@ -19,10 +19,10 @@ Scenarios: S1, S2, S3, S4. The ticket file is the contract; no scenario is added
 
 | scenario | task(s) | proof |
 |---|---|---|
-| S1 — section 6 carries the rule | T-E514-01 (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
-| S2 — the rule ships on every dispatch arm | T-E514-01 (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
-| S3 — the rule is written once | T-E514-01 (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
-| S4 — full suite passes, done tickets' named tests found | T-E514-01 (goldens + caps), T-E514-02 | `node scripts/check-scenario-tests.mjs --run` (the ticket's own verification line) |
+| S1 — section 6 carries the rule | T-E514-01a (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
+| S2 — the rule ships on every dispatch arm | T-E514-01a (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
+| S3 — the rule is written once | T-E514-01a (test), T-E514-02 (bullet) | `node --test test/e514-*.test.mjs` |
+| S4 — full suite passes, done tickets' named tests found | T-E514-01b (goldens + caps), T-E514-02 | `node scripts/check-scenario-tests.mjs --run` (the ticket's own verification line) |
 
 ## Copy / Strings
 | string id | exact text (quote verbatim) | source |
@@ -55,12 +55,15 @@ Scenarios: S1, S2, S3, S4. The ticket file is the contract; no scenario is added
   4. The bullet goes after the `**Tool-internal ops**` sub-bullet and directly before `- **Information hygiene**` (pinned by `test/e231-info-hygiene-rule.test.mjs`); `**Generic citation**` stays directly before `**Comment discipline**` with nothing between that and section 7 (`test/e258a-comment-rule.test.mjs`). Find pins by assertion text, not line number; `test/e492-stage6-any-host.test.mjs` pins a section 6 line — check it still holds.
   5. Keep context-budget titles in sync with caps (`test/e269-budget-title-sync`).
   6. No absolute paths or full host URLs in new text; `content/**` ships to every adopter, so the bullet cites no repo-only path.
-- Expected-red: T-E514-01's S1–S3 tests and the regenerated goldens / raised caps are red until T-E514-02 lands the bullet; qa-engineer lists them in `qa_reports/expected-red_e514-no-shell-rm-rule.txt`. qa-engineer computes the goldens and caps from the ticket's verbatim bullet text (e.g. on a scratch copy through `agc trial`) without writing `content/const-15-core-tail.md`.
+- Expected-red: T-E514-01a's S1–S3 tests and T-E514-01b's regenerated goldens / raised caps are red until T-E514-02 lands the bullet; qa-engineer lists them in `qa_reports/expected-red_e514-no-shell-rm-rule.txt`. qa-engineer computes the goldens and caps from the ticket's verbatim bullet text (e.g. on a scratch copy through `agc trial`) without writing `content/const-15-core-tail.md`.
 - Stop conditions (batch lane, no human ruling): any test outside the owned paths needs editing to stay green → `status: Blocked` with the test name; S1 text cannot be placed without breaking a pin in note 4 → `status: Blocked`.
+
+- Cut amendment: amended at integrator cut pre-review: the original T-E514-01 (13 files, over the `task_size` budget) is voided and split into T-E514-01a (tests) and T-E514-01b (goldens and caps), following the wave 2 e516 precedent. T-E514-01b stays over the file count because the eleven goldens are one mechanical regeneration from a single script run, with no hand-written logic.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E514-01 | qa-engineer: write S1–S3 as tests in `test/e514-*.test.mjs` (expected-red), regenerate the eleven compose goldens for the new bullet and re-measure the four context-budget caps (title == assertion == measured) | none | 13 | `test/e514-*.test.mjs`、`test/fixtures/compose-golden/build-full-design-fd.txt`、`test/fixtures/compose-golden/build-full-design.txt`、`test/fixtures/compose-golden/build-full-nondesign-fd.txt`、`test/fixtures/compose-golden/build-full-nondesign.txt`、`test/fixtures/compose-golden/build-lite-design-fd.txt`、`test/fixtures/compose-golden/build-lite-design.txt`、`test/fixtures/compose-golden/build-lite-nondesign-fd.txt`、`test/fixtures/compose-golden/build-lite-nondesign.txt`、`test/fixtures/compose-golden/constitution-monolith.txt`、`test/fixtures/compose-golden/hook-full.txt`、`test/fixtures/compose-golden/hook-lite.txt`、`test/context-budget.test.mjs` | — |
-| T-E514-02 | sr-engineer: add the `**Computed-path rm**` top-level bullet to section 6 of `content/const-15-core-tail.md`, after `**Tool-internal ops**`, before `**Information hygiene**`, text verbatim from S1 | T-E514-01 | 1 | `content/const-15-core-tail.md` | — |
+| T-E514-01a | qa-engineer: write S1–S3 as tests in `test/e514-*.test.mjs` (expected-red) and list them in the expected-red manifest | none | 1 | `test/e514-*.test.mjs` | — |
+| T-E514-01b | qa-engineer: regenerate the eleven compose goldens for the new bullet (`<AGC_INSTALL_ROOT>` placeholder) and re-measure the four context-budget caps (title == assertion == measured, bump history); add them to the expected-red manifest | T-E514-01a | 12 | `test/fixtures/compose-golden/build-full-design-fd.txt`、`test/fixtures/compose-golden/build-full-design.txt`、`test/fixtures/compose-golden/build-full-nondesign-fd.txt`、`test/fixtures/compose-golden/build-full-nondesign.txt`、`test/fixtures/compose-golden/build-lite-design-fd.txt`、`test/fixtures/compose-golden/build-lite-design.txt`、`test/fixtures/compose-golden/build-lite-nondesign-fd.txt`、`test/fixtures/compose-golden/build-lite-nondesign.txt`、`test/fixtures/compose-golden/constitution-monolith.txt`、`test/fixtures/compose-golden/hook-full.txt`、`test/fixtures/compose-golden/hook-lite.txt`、`test/context-budget.test.mjs` | — |
+| T-E514-02 | sr-engineer: add the `**Computed-path rm**` top-level bullet to section 6 of `content/const-15-core-tail.md`, after `**Tool-internal ops**`, before `**Information hygiene**`, text verbatim from S1 | T-E514-01a, T-E514-01b | 1 | `content/const-15-core-tail.md` | — |
