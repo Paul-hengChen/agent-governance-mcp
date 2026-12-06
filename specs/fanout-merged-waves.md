@@ -3,7 +3,7 @@ base: 501035a5    integration branch: integ/merged-waves
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）、第 3 波（E513）、第 4 波（E500、E505、E509、E514）、第 5 波（E499、E507、E510）已合進 `main`；第 6 波（E506）經本波 PR 合進 `main`；下一個要開的是第 7 波（E508、E501），由調節器開新的整合者。未發版。**
+**狀態：第 1 波（E511a–f、E483、E502、E503、E504、E512）、第 2 波（E516）、第 3 波（E513）、第 4 波（E500、E505、E509、E514）、第 5 波（E499、E507、E510）、第 6 波（E506）已合進 `main`；第 7 波（E508、E501）經本波 PR 合進 `main`；下一個要開的是第 8 波（E515），由調節器開新的整合者。未發版。**
 
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-05-merged-waves.md」，2026-12-05）。票面以 `docs/tickets/<id>.md` 與六份來源討論紀錄的裁定為準、不重開；合併波次表與 R1–R6 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `27cb3f4e`，PR #268 merge `cfe73efd`）。每個波次一個 PR 合進 `main`，不發版。
@@ -134,20 +134,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ b4fa27e
+- 目標分支：main @ a4a9c17
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ f66aa6c）
-- lane-status：primary（main ← integ/merged-waves @ f66aa6c）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ 98906ea）
+- lane-status：primary（main ← integ/merged-waves @ 98906ea）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 6 波：e506（E506）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e506/`。
-- 新發現：無（lane 沒有 `pending-tickets.md`）；沒有未配號的發現。
-- roll-up：1 條 lane、2 個 task，hop 4（上限 14），code-reviewer 0 次退回、sr → qa 0 次退回。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 6`。
+- 第 7 波：e508（E508）、e501（E501）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e508/`、`.current/history/2026-12/e501/`。
+- 新發現：無（兩條 lane 都沒有 `pending-tickets.md`）；沒有未配號的發現。
+- roll-up：2 條 lane、6 個 task（e508 5 個、e501 1 個），hop 4／4（上限 14），code-reviewer 0 次退回、sr → qa 0 次退回。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 7`。
 ### 待人類決定
-- 要不要發 v5.x：第 1–6 波 21 張票已合併未發版。
-- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：e506 的 `test/e506-integrator-rotation.test.mjs` 開頭註解 12 行，`agc check` 提出註解長度 advisory（上限 7），code-reviewer 刻意保留。
-- 第 1–5 波留下的待決項仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
+- 要不要發 v5.x：第 1–7 波 23 張票已合併未發版。
+- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：e508 的 recommended——launcher 關窗失敗（`not closed`）後重試、不在同一 worktree 開兩個 session 的那段沒有測試；e508 的 optional——新 session 的 launch record 不帶 `tip`（branch 還在時由 `recordTip` 補寫）、worktree 目錄不見的多票 lane 回到舊的結束規則；多票 relaunch 迴圈只在 harness 測過、還沒在真的波次跑過；`agc check` 註解長度 advisory：`test/e501-no-supplement.test.mjs`、`test/e508-fresh-session.test.mjs`、`test/e425-stop-ticket-batch.test.mjs` 開頭註解超過 7 行。
+- 第 1–6 波留下的待決項仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
 ### 進行中的背景工作
 無
 
