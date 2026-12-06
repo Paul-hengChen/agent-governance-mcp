@@ -1,2 +1,10 @@
 {"ts":"2026-12-06T04:16:20.139Z","feature":"e514-no-shell-rm-rule","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-06T04:17:37.110Z","feature":"e514-no-shell-rm-rule","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:19:28.383Z","feature":"e514-no-shell-rm-rule","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:19:54.319Z","feature":"e514-no-shell-rm-rule","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:22:49.054Z","feature":"e514-no-shell-rm-rule","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:26:16.685Z","feature":"e514-no-shell-rm-rule","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:27:27.417Z","feature":"e514-no-shell-rm-rule","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:30:25.538Z","feature":"e514-no-shell-rm-rule","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:30:55.019Z","feature":"e514-no-shell-rm-rule","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:37:22.722Z","feature":"e514-no-shell-rm-rule","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
