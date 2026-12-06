@@ -34,3 +34,9 @@ T-E514-01b (no scenario of its own; it feeds S4):
 ## CI Runnability
 
 All new tests run headlessly under `node --test`; no network, no human interaction. Temp workspaces are removed with `fs.rmSync`.
+
+## Regression Run
+
+`node scripts/test-lock.mjs -- npm test` on commit with no untracked files: 5248 tests, 5229 pass, 16 fail, 3 skipped. 15 failures are exactly the expected-red manifest. The 16th, `test/e132-lane-registry.test.mjs` "gap-4 (sharpest): getLaneRegistrySummary skips the lane-history scan entirely …", is a timing ratio assertion (213ms vs 597ms under full-suite load); it passes alone (22/22) and in the scratch full run, and nothing in this change touches the lane registry — load flake, not listed.
+
+Scratch copy with the bullet (not a git repo): every manifest entry passes; the 9 failures there are all git-/repo-shape checks (tracked-file, committed-HEAD, backlog, top-level directory partition) that cannot hold on a `git archive` extract, and all pass in the worktree run.
