@@ -1,5 +1,5 @@
 # Fan-out: S9 scratch trial (E9901, E9902; two waves)
-base: 6b07a10b    integration branch: integ/s9-scratch
+base: d0783409    integration branch: integ/s9-scratch
 target: s9-scratch
 mailbox: ../agc-s9-lanes/_mailbox
 
