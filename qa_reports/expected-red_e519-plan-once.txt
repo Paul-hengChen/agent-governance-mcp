@@ -1,0 +1,12 @@
+# e519-plan-once — red-test manifest (qa-engineer, T-E519-01, 2026-12-06)
+# Blank and '#' lines are comments.
+
+# S1: red now — conductorWaveDone computes planAfterWave twice on the integrator-open path (once for the hand-over
+# decision, again after closeFinished), so the target-branch manifest is read 3 times (manifestIn + 2 plans);
+# the test requires exactly 2. Output assertions already pass (byte-identical behaviour).
+test/e519-plan-once.test.mjs | S1: the last wave computes the plan once — a met wave-done at integrator-open with no later wave reads the manifest from the target branch exactly twice; output is closed integrator then all waves done
+
+# S3: red now — the second planAfterWave call lists the finish-record root again: `git ls-tree ... origin/main --
+# .current/history/` runs 2 times; the test requires exactly 1 (and 2 manifest reads, currently 3).
+# Output assertions already pass.
+test/e519-plan-once.test.mjs | S3: every later wave skipped lists the finish records once — a met wave-done at integrator-open whose later wave is fully finish-recorded lists .current/history/ on the target once and reads the manifest twice; output is closed integrator, wave 2 skipped, all waves done
