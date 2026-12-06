@@ -123,7 +123,8 @@ hold on today's code).
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E508-01 | qa-engineer: write S1–S11 as tests (red except S8, S11), capture the S8 plain-render baseline before any code change, re-baseline S12–S14; expected-red list | none | 6 | `test/e508-fresh-session.test.mjs`、`test/fixtures/e508/**`、`test/fixtures/e443b/**`、`test/e425-stop-ticket-batch.test.mjs`、`test/e443b-served-text.test.mjs`、`test/e443b-scheduling.test.mjs` | — |
-| T-E508-02 | sr-engineer: render skip list in the batch render (Build contract 1) and rebuild its dist | T-E508-01 | 3 | `tools/fanout-manifest.ts`、`dist/tools/fanout-manifest.*` | — |
+| T-E508-01a | qa-engineer: write S1–S11 as tests (red except S8, S11) with the backwards-compatible harness extension, capturing the S8 plain-render baseline before any code change; expected-red list | none | 3 | `test/e508-fresh-session.test.mjs`、`test/fixtures/e508/**`、`test/fixtures/e443b/**` | — |
+| T-E508-01b | qa-engineer: re-baseline S12–S14 (e425 AC1, e443b-served-text A2-19, e443b-scheduling A2-27; titles unchanged) | none | 3 | `test/e425-stop-ticket-batch.test.mjs`、`test/e443b-served-text.test.mjs`、`test/e443b-scheduling.test.mjs` | — |
+| T-E508-02 | sr-engineer: render skip list in the batch render (Build contract 1) and rebuild its dist | T-E508-01a, T-E508-01b | 3 | `tools/fanout-manifest.ts`、`dist/tools/fanout-manifest.*` | — |
 | T-E508-03 | sr-engineer: launcher per-ticket sessions — optional session list, report floor, next-ticket transition, finished rule, filtered resume (Build contract 2–6) and rebuild its dist | T-E508-02 | 3 | `tools/lane-launch.ts`、`dist/tools/lane-launch.*` | — |
-| T-E508-04 | sr-engineer: lane protocol §3 / *怎麼停* / §5 rule 3 / §6 and integrator SOP Lifecycle row 4 / launcher sentence / 5a per Copy / Strings | T-E508-01 | 2 | `docs/lane-protocol.md`、`content/skill-integrator.md` | — |
+| T-E508-04 | sr-engineer: lane protocol §3 / *怎麼停* / §5 rule 3 / §6 and integrator SOP Lifecycle row 4 / launcher sentence / 5a per Copy / Strings | T-E508-01a, T-E508-01b | 2 | `docs/lane-protocol.md`、`content/skill-integrator.md` | — |
