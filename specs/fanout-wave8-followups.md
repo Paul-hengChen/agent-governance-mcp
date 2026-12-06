@@ -3,7 +3,7 @@ base: 21999284    integration branch: integ/wave8-followups
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波派工中。**
+**狀態：已結案 2026-12-07。三張票（E517、E518、E519）一個波次，都已合進 `integ/wave8-followups`、經 wave PR 合進 `main`。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-06-wave8-followups.md」，2026-12-06）。票面以 `docs/tickets/<id>.md` 與討論紀錄的裁定 R1–R10 為準、不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #291 merge `6c067be6`）。一個波次一個 PR 合進 `main`，不發版。
 
@@ -58,6 +58,24 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e517：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
 - e518：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
 - e519：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`（整合者提案，沿用前幾波人類的選擇）。
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。）
+### 核對 primary
+- 目標分支：main @ 2199928
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/wave8-followups @ ee75921）
+- lane-status：primary（main ← integ/wave8-followups @ ee75921）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波（唯一一波）：e517、e518、e519 三條 lane 都經 code-reviewer APPROVED、lane 層 CI 綠，`--no-ff` 合進 `integ/wave8-followups` 無衝突；三條都已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e517/`、`e518/`、`e519/`。沒有新發現、沒有未配號的項目。
+- roll-up（取自各 lane report，上限按 lane 算）：e517 3 task、hop 6、review_round 0（一次 sr 退回 qa）；e518 4 task、hop 4、review_round 0；e519 2 task、hop 4、review_round 0。
+- 審查的建議項（列出、不開票）：E518 的 `refTicketStatuses` 用不帶 `-z` 的 `git ls-tree`，非 ASCII 檔名的票會被略過（結果是保留視窗，安全側）；三條 lane 新測試檔的檔頭註解超過 `agc check` 的行數建議（advisory）。
+### 待人類決定
+- 要不要發版：E517–E519 已在 `main`、未發版（ships in a v5.x release）。
+- 要不要再開下一批票：本清單沒有後續波次。
+### 進行中的背景工作
+無
 
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
