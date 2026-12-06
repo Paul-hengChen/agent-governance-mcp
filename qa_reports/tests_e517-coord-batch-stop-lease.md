@@ -17,7 +17,8 @@ Test-file placement: dispatch brief's `Test-file placement` line (new `test/e517
 
 ## Open Interface Details
 - S3's "no other cap / no other golden changed" half is not in a test: `test/render-structure.test.mjs` T-E77-02 forbids `git log` / `git show` / pinned-sha refs in any test/ file, and pinning other caps' values would break resident-test hygiene. It is left to the judge's diff command above (S3 is a `command` scenario). A first version read history and tripped T-E77-02; fixed in commit eabddf94.
-- Ticket Verification line for S1 not edited: `docs/tickets/E517.md` is outside the ticket's allowed paths. For the integrator: `- Verification: test test/e517-coord-batch-stop-lease.test.mjs — E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once and the old parenthesis nowhere`.
+- Ticket Verification line for S1: now set in `docs/tickets/E517.md` (commit 2b3e977f) to `test test/e517-coord-batch-stop-lease.test.mjs — E517 S1: ...` (the full test name above).
+- S1 lease-paragraph selector (sr return #1, commit 8a5f3a95): the label `**Feature-Scope Gate**` alone matches two served lines (coord-03:11, the lease paragraph, and the untouched coord-07:6, SOP step 4). The selector now takes the line holding both the label and `` `FEATURE_LEASE_HELD` ``; the assertions are unchanged (exactly one such line, holding coord.lease-batch-stop once).
 
 ## Red Reasons
 - E517 S1: coord-03 line 11 still holds the old parenthesis (sr-engineer's T-E517-03 not done).
@@ -29,3 +30,7 @@ Test-file placement: dispatch brief's `Test-file placement` line (new `test/e517
 - `node scripts/test-lock.mjs -- npm test`: tests 5345, pass 5338, fail 4, skipped 3. The 4 failures are exactly the manifest entries; nothing else red. Headless, no interaction.
 - `node --test test/e234-hygiene-scan.test.mjs`: pass 20, fail 0.
 - `git diff --stat 21999284..HEAD -- test/`: only context-budget.test.mjs, e517 test, skill-coordinator-monolith.txt.
+
+## Run (sr return #1, after commit 8a5f3a95 on top of T-E517-03 3b4c3816)
+- `node --test test/e517-coord-batch-stop-lease.test.mjs`: tests 2, pass 2, fail 0.
+- `node scripts/test-lock.mjs -- npm test`: tests 5345, pass 5342, fail 0, skipped 3. All four manifest entries now green. Headless.
