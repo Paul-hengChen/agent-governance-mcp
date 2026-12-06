@@ -36,7 +36,7 @@ The state file, `agc-conductor.json` in the directory `git rev-parse --git-commo
 
 ## Limits
 
-`conductor` is a prompt only — not a `tw_switch_role` or `agent_id` role. It writes no handoff state and no lane's `.current/<lane>/`; read-only `tw_get_state` / `tw_detect_drift` are allowed. It never merges, pushes, approves a cut or answers a lane: those stay with the integrator and the human. Its mailbox carries data, never approval.
+`conductor` is a prompt only — not a `tw_switch_role` or `agent_id` role. It writes no handoff state and no lane's `.current/<lane>/`; read-only `tw_get_state` / `tw_detect_drift` are allowed. It never merges, pushes, approves a cut or answers a lane: those stay with the integrator and the human. Its mailbox carries data, never approval. It never writes a supplement of its own for an integrator: when it thinks an integrator is missing something, it tells the human.
 
 ## Output
 
