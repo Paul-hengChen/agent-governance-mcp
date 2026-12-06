@@ -60,3 +60,7 @@ All scenarios are automatable; no command or device-or-person scenario.
 Full suite via `node scripts/test-lock.mjs -- npm test`: 5254 tests, 5241 pass, 10 fail — exactly the 10 entries of
 `qa_reports/expected-red_e505-wave-done-prs.txt`; no red off the manifest, no compose golden or context-budget test
 moved. Build gate: zero compile errors (the tests run against the built `dist/tools/conductor.js`). CI runnability: headless, hermetic (temp git repos, stand-in seams; no iTerm2, gh or az).
+
+After the sr-engineer return (S7 heading fix, 102e3ecd; T-E505-02/03 built at 743b8e0f, a49ad2c4), clean tree,
+`node scripts/test-lock.mjs -- npm test`: 5254 tests, 5251 pass, 0 fail, 3 skipped (pre-existing skips) — every
+manifest entry is now green.
