@@ -1,2 +1,3 @@
 {"ts":"2026-12-06T05:11:16.687Z","feature":"e499-batch-rebaseline","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-06T05:18:14.167Z","feature":"e499-batch-rebaseline","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T05:20:27.841Z","feature":"e499-batch-rebaseline","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -22,14 +22,14 @@ test the edits turn red is already in the ticket's allowed paths; see Dependenci
 
 | scenario | task(s) | proof |
 |---|---|---|
-| S1 — ticket format states the re-baseline exception | T-E499-01a (test), T-E499-02 (text) | `node --test test/e499-*.test.mjs` |
-| S2 — lane protocol states it for batch lanes | T-E499-01a, T-E499-02 | `node --test test/e499-*.test.mjs` |
-| S3 — integrator notes the test in the scope cut | T-E499-01a, T-E499-02 | `node --test test/e499-*.test.mjs` |
-| S4 — PM adds the scenario before the cut check | T-E499-01a, T-E499-02 | `node --test test/e499-*.test.mjs` |
-| S5 — code reviewer checks the three conditions | T-E499-01a, T-E499-02 | `node --test test/e499-*.test.mjs` |
-| S6 — Manifest tier condition matches the tool | T-E499-01a, T-E499-02 | `node --test test/e499-*.test.mjs` |
-| S7 — pinned copies, budgets and goldens re-baselined | T-E499-01a (re-pins), T-E499-01b (goldens + caps), T-E499-02 | the ticket's own S7 verification command |
-| S8 — ticket format document still stands alone | T-E499-02 | the ticket's own S8 verification command |
+| S1 — ticket format states the re-baseline exception | T-E499-01a1 (test), T-E499-02a (text) | `node --test test/e499-*.test.mjs` |
+| S2 — lane protocol states it for batch lanes | T-E499-01a1, T-E499-02a | `node --test test/e499-*.test.mjs` |
+| S3 — integrator notes the test in the scope cut | T-E499-01a1, T-E499-02a | `node --test test/e499-*.test.mjs` |
+| S4 — PM adds the scenario before the cut check | T-E499-01a1, T-E499-02b | `node --test test/e499-*.test.mjs` |
+| S5 — code reviewer checks the three conditions | T-E499-01a1, T-E499-02b | `node --test test/e499-*.test.mjs` |
+| S6 — Manifest tier condition matches the tool | T-E499-01a1, T-E499-02b | `node --test test/e499-*.test.mjs` |
+| S7 — pinned copies, budgets and goldens re-baselined | T-E499-01a1 and T-E499-01a2 (re-pins), T-E499-01b (goldens + caps), T-E499-02a, T-E499-02b | the ticket's own S7 verification command |
+| S8 — ticket format document still stands alone | T-E499-02a | the ticket's own S8 verification command |
 
 ## Copy / Strings
 | string id | exact text (quote verbatim) | source |
@@ -93,19 +93,24 @@ The ticket file is the single copy of each string; do not retype them here or in
      whitespace normalized, not by line.
   5. New text cites no path that exists only in this repository and no bare ticket id (`content/**` ships to
      every adopter; `test/e428` AC12 scans added lines).
-- Expected-red: T-E499-01a's S1–S6 tests and re-pins, and T-E499-01b's regenerated goldens and raised caps, are red
-  until T-E499-02 lands the text; qa-engineer lists them in `qa_reports/expected-red_e499-batch-rebaseline.txt` and
+- Expected-red: T-E499-01a1's S1–S6 tests and re-pins, T-E499-01a2's re-pins, and T-E499-01b's regenerated goldens and
+  raised caps, are red until T-E499-02a and T-E499-02b land the text; qa-engineer lists them in `qa_reports/expected-red_e499-batch-rebaseline.txt` and
   computes goldens and caps from the ticket's verbatim text on a scratch copy (`agc trial`) without writing the six
   edited files.
 - Stop conditions (batch lane): a test outside the owned set turns red and is not a pure re-baseline, or is owned by
   another wave-5 lane (e507), or is named in the forbidden cell → `status: Blocked` with the test name.
-- Task size: T-E499-01b exceeds the usual file count because the six goldens come from one script run (wave 2
-  e516 / wave 4 e514 precedent).
+- Task size (budget ≤ 5 files per task): T-E499-01b exceeds it because the six goldens come from one script run
+  (wave 2 e516 / wave 4 e514 precedent); every other task is within it.
+- Cut amendment: amended at integrator cut pre-review (mailbox to-lane#1): T-E499-01a and T-E499-02 (6 files each,
+  over budget) are voided and split into T-E499-01a1 / T-E499-01a2 and T-E499-02a / T-E499-02b; T-E499-01b's
+  depends_on is updated in place from T-E499-01a to T-E499-01a1, T-E499-01a2.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E499-01a | qa-engineer: write S1–S6 as tests in `test/e499-*.test.mjs`, and re-pin the frozen copies to the new text (e425 AC1/AC2/AC6, e428 AC5/AC12 hash, e482 S1, e497 S2 per R5, e118 AC7 cap by exact bytes); list all in the expected-red manifest | none | 6 | `test/e499-*.test.mjs`、`test/e425-stop-ticket-batch.test.mjs`、`test/e428-tracker-mirror.test.mjs`、`test/e482-integrator-test-impact.test.mjs`、`test/e497-raw-text-tests.test.mjs`、`test/e118-reviewer-ac-completeness.test.mjs` | — |
-| T-E499-01b | qa-engineer: regenerate the six compose goldens from the new text (`<AGC_INSTALL_ROOT>` placeholder) and re-measure the skill-pm and three AC8 context-budget caps (title == assertion == measured, bump history); add them to the expected-red manifest | T-E499-01a | 7 | `test/fixtures/compose-golden/*`、`test/context-budget.test.mjs` | — |
-| T-E499-02 | sr-engineer: apply `tf.rebaseline`, `lp.rebaseline`, `lp.override`, `int.rebaseline`, `pm.rebaseline`, `cr.rebaseline`, `const.cut` verbatim from the ticket at their anchors | T-E499-01a, T-E499-01b | 6 | `docs/ticket-format.md`、`docs/lane-protocol.md`、`content/skill-integrator.md`、`content/skill-pm.md`、`content/skill-code-reviewer.md`、`content/const-08-chain-31-mid.md` | — |
+| T-E499-01a1 | qa-engineer: write S1–S6 as tests in `test/e499-*.test.mjs`; re-pin e425 AC1/AC2/AC6 and the e428 AC5/AC12 hash to the new text; list all in the expected-red manifest | none | 3 | `test/e499-*.test.mjs`、`test/e425-stop-ticket-batch.test.mjs`、`test/e428-tracker-mirror.test.mjs` | — |
+| T-E499-01a2 | qa-engineer: re-pin e482 S1, e497 S2 (per R5) and the e118 AC7 cap (exact bytes added); add them to the expected-red manifest | none | 3 | `test/e482-integrator-test-impact.test.mjs`、`test/e497-raw-text-tests.test.mjs`、`test/e118-reviewer-ac-completeness.test.mjs` | — |
+| T-E499-01b | qa-engineer: regenerate the six compose goldens (`<AGC_INSTALL_ROOT>` placeholder; `skill-coordinator-monolith.txt` stays byte-identical) and re-measure the skill-pm and three AC8 context-budget caps (title == assertion == measured, bump history); add them to the expected-red manifest | T-E499-01a1, T-E499-01a2 | 7 | `test/fixtures/compose-golden/*`、`test/context-budget.test.mjs` | — |
+| T-E499-02a | sr-engineer: apply `tf.rebaseline`, `lp.rebaseline`, `lp.override`, `int.rebaseline` verbatim from the ticket at their anchors | T-E499-01a1, T-E499-01a2, T-E499-01b | 3 | `docs/ticket-format.md`、`docs/lane-protocol.md`、`content/skill-integrator.md` | — |
+| T-E499-02b | sr-engineer: apply `pm.rebaseline`, `cr.rebaseline`, `const.cut` verbatim from the ticket at their anchors (same line counts) | T-E499-01a1, T-E499-01a2, T-E499-01b | 3 | `content/skill-pm.md`、`content/skill-code-reviewer.md`、`content/const-08-chain-31-mid.md` | — |

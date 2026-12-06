@@ -2,7 +2,7 @@
 schema_version: 17
 active_feature: "e499-batch-rebaseline"
 status: "In_Progress"
-last_updated: "2026-12-06T05:18:14.165Z"
+last_updated: "2026-12-06T05:20:27.839Z"
 last_agent: "pm"
 prd_path: "specs/e499-batch-rebaseline.md"
 scope_decision: "single-feature"
@@ -15,7 +15,7 @@ dispatch_pins:
   qa-engineer: "opus"
 evidence_schema: 3
 next_role: "qa-engineer"
-dispatched_at: "2026-12-06T05:18:14.165Z"
+dispatched_at: "2026-12-06T05:20:27.839Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
@@ -30,8 +30,8 @@ visual_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- PM: spec specs/e499-batch-rebaseline.md (Ticket: docs/tickets/E499.md, S1-S8, no scenario added at cut). Tasks T-E499-01a (qa tests + re-pins), T-E499-01b (qa goldens + caps), T-E499-02 (sr six text edits). fanout check --cut exit 0 (3 tickets, 14 tokens, 0 out of bounds).
-- Test impact verified by applying the six edits on a scratch copy and running npm test: every red test is in the owned set (e425 AC1/AC2/AC6, e428 AC5/AC12, e482 S1, e497 S2, e118 AC7, context-budget skill-pm + 3 AC8 caps, compose-equivalence via six goldens). e516 S5 (not owned) stays green only if each raised AC8 cap equals its measured value exactly. See spec Dependencies notes 1-5.
+- PM cut amendment (integrator cut pre-review, mailbox to-lane#1): task_size budget <= 5 files/task. Voided T-E499-01a and T-E499-02 (6 files each); added T-E499-01a1 (e499 tests S1-S6 + e425 + e428 re-pins), T-E499-01a2 (e482, e497, e118 re-pins), T-E499-02a (ticket-format, lane-protocol, skill-integrator), T-E499-02b (skill-pm, skill-code-reviewer, const-08). T-E499-01b kept; its depends_on edited in place in .current/e499/tasks.md from T-E499-01a to T-E499-01a1, T-E499-01a2. Spec cut table + scenario->task map updated; every scenario maps to a test task and an implementing task.
+- fanout check --cut exit 0 (5 tickets, 14 tokens, 0 out of bounds). Regenerate only the six goldens; skill-coordinator-monolith.txt stays byte-identical. Spec Dependencies notes 1-5 unchanged (e516 S5 needs AC8 caps == measured exactly).
 - manifest-tier: no option choice, no needs-human-ruling item. cut_approved NOT set (Task-dispatched; coordinator attests).
 
 ---
