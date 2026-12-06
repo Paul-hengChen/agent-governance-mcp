@@ -25,7 +25,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages, gitOk, ROOT,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, CONDUCTOR_SLASH, conductorTakeoverLine, HANDOVER,
 } from "./fixtures/e466/harness.mjs";
 import { manifestText } from "./fixtures/e443b/harness.mjs";
 
@@ -120,19 +120,24 @@ function assertKeptOpen(h, w, label) {
   assert.equal(readState(w.env).step, "integrator-open", `${label}: the state step is kept`);
 }
 
-/** The wave-2 integrator closed (/exit, window gone), close-finished ran, wave 3's integrator opened. */
+/**
+ * The wave-2 integrator closed (/exit, window gone) and the wave done. Re-baselined for E515 S1 (only the
+ * assertions that conflict with it changed): with wave 3 to come, the met call hands over to a fresh conductor —
+ * one conductor window started with the hand-over line, no close-finished, state at wave-closed; the fresh
+ * conductor, not this call, runs close-finished and opens wave 3's integrator.
+ */
 function assertWaveDone(h, w, label) {
   const win = w.driver.win(w.id);
   assert.deepEqual(win.writes.slice(w.writes), sent(EXIT), `${label}: /exit to the wave-2 integrator\n${dump(h)}`);
   assert.equal(win.exists, false, `${label}: the wave-2 integrator window is gone`);
   assert.ok(h.out.includes(OUT.closed(w.id)), `${label}\n${dump(h)}`);
-  assert.equal(h.calls.closeFinished.length, 1, `${label}: one launcher close-finished run`);
-  assert.equal(w.driver.opens.length, w.opens + 1, `${label}: the next wave's integrator opened`);
-  const id3 = w.driver.opens.at(-1).id;
-  assert.deepEqual(w.driver.win(id3).writes, sent(INTEGRATOR_SLASH, takeoverLine(w.env.manifestKey, 3)), `${label}: wave 3 take-over line`);
-  assert.ok(h.out.includes(OUT.opened(3, id3)), `${label}\n${dump(h)}`);
+  assert.equal(h.calls.closeFinished.length, 0, `${label}: no close-finished in the hand-over call`);
+  assert.equal(w.driver.opens.length, w.opens + 1, `${label}: one window opened, the conductor's`);
+  const cid = w.driver.opens.at(-1).id;
+  assert.deepEqual(w.driver.win(cid).writes, sent(CONDUCTOR_SLASH, conductorTakeoverLine(w.env.manifestKey, 2)), `${label}: conductor prompt, then the hand-over line`);
+  assert.ok(h.out.includes(HANDOVER.opened(cid)), `${label}\n${dump(h)}`);
   const st = readState(w.env);
-  assert.deepEqual([st.wave, st.windowId, st.step], [3, id3, "integrator-open"], `${label}: state moved to wave 3`);
+  assert.deepEqual([st.wave, st.step], [2, "wave-closed"], `${label}: state at wave-closed for the fresh conductor`);
   assert.equal(messages(w.env.toIntegrator).length, 0, `${label}: no reply when every fact holds`);
 }
 

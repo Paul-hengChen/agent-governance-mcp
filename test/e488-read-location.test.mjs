@@ -17,7 +17,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, gitOk, git,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL, handOver,
 } from "./fixtures/e466/harness.mjs";
 import { manifestText } from "./fixtures/e443b/harness.mjs";
 
@@ -104,12 +104,15 @@ test("E488 S5: with artifacts and knowledge local, a manifest present only (untr
   const win2 = driver.win(id2);
   const openWrites = win2.writes.length;
   sendWaveDone(env, { wave: 2, manifest: key, pr: 42 });
+  // Re-baselined for E515 S1: the met call hands over (its conductor window gets the hand-over line naming the
+  // primary's manifest); the fresh conductor's wave-done at wave-closed opens wave 3 from the primary's copy.
   const h2 = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
-  assert.equal(await cli(C, env, ["wave-done"], h2), 0, dump(h2));
+  const { conductorId } = await handOver(C, env, h2, { wave: 2 });
   assert.ok(!h2.err.some((l) => l.includes("not done")), `report accepted\n${dump(h2)}`);
   assert.deepEqual(win2.writes.slice(openWrites), sent(EXIT), "wave-2 integrator closed");
   const id3 = driver.opens.at(-1).id;
   assert.notEqual(id3, id2, "a new window");
+  assert.notEqual(id3, conductorId, "the integrator's window, not the conductor's");
   assert.deepEqual(driver.win(id3).writes, sent(INTEGRATOR_SLASH, takeoverLine(key, 3)), "wave 3 from the primary's manifest");
   st = readState(env);
   assert.deepEqual([st.manifest, st.wave, st.step], [key, 3, "integrator-open"]);
