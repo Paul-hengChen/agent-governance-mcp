@@ -1,0 +1,22 @@
+# Expected-red manifest for e506-integrator-rotation (T-E506-01, qa-engineer, 2026-12-06).
+# Format: <relative test file path> | <exact test name>. Blank and # lines are comments.
+
+# Red: content/skill-conductor.md has no Loop step `4. **Rotation**` (conductor.rotation) yet; Last wave is still step 4.
+test/e506-integrator-rotation.test.mjs | S1: the served conductor SOP's Loop has a Rotation step for a rotate report between Wave-done report and Last wave, checking state and the handoff before close then open, without human approval
+
+# Red: content/skill-integrator.md has no `## Rotation (under a conductor)` section before `## Take-over` yet.
+test/e506-integrator-rotation.test.mjs | S2: the served integrator SOP has a Rotation (under a conductor) section directly before Take-over whose steps write the handoff, check it (exit 0 only) and send a rotate report to the conductor's mailbox, in that order
+
+# Red: the conductor Rotation step and its retry sub-bullet (conductor.rotation.retry) are not built yet.
+test/e506-integrator-rotation.test.mjs | S7: the served conductor SOP's Rotation step retries a failed close or a refused open at a later watch expiry, at most 2 more times each, treats integrator gone as expected meanwhile, and tells the human only when retries are used up
+
+# Red: the integrator rotation section (integrator.rotation.wave1 / .retry / .launcher paragraphs) is not built yet.
+test/e506-integrator-rotation.test.mjs | S6: the served integrator SOP's rotation section says to send no rotate in wave 1, since the new integrator could not be opened before the wave's pull request merges
+test/e506-integrator-rotation.test.mjs | S3: the served integrator SOP's rotation section re-runs handoff --check at the next watch expiry, rewrites and re-sends rotate on a non-zero exit, and drops the rotation after two unanswered rotate reports
+test/e506-integrator-rotation.test.mjs | S4: the served integrator SOP's rotation section says the old launcher run ends with its window and the new integrator re-runs the launcher after Take-over only to take over polling, dispatching no lane again
+
+# Red: S5 reads the added lines from the shipped content/ files; neither the conductor Rotation step nor the integrator rotation section exists yet (a locator assertion fails before the adopter-safety checks run).
+test/e506-integrator-rotation.test.mjs | S5: every line this ticket adds or changes in the shipped conductor and integrator SOP files holds no URL, no agc-repo-only path, no bare ticket id and no version label
+
+# Red: re-baselined (spec decision 4) — the heading assertion now expects exactly ["## Rotation (under a conductor)"]; the integrator SOP has no conductor heading yet.
+test/e466-integrator-sop.test.mjs | S8: the integrator SOP reports wave-done to the conductor's mailbox at the waveDoneAt moment, carries pr-open waiting lanes itself, and no longer re-runs the launcher after a usage limit resets
