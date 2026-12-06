@@ -1,2 +1,5 @@
 {"ts":"2026-12-06T03:52:25.799Z","feature":"e509-batch-stop-lease","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-06T03:53:38.090Z","feature":"e509-batch-stop-lease","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:54:06.452Z","feature":"e509-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:55:23.730Z","feature":"e509-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:59:03.725Z","feature":"e509-batch-stop-lease","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
