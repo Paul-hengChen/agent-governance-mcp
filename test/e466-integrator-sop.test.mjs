@@ -25,6 +25,7 @@ const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 // Copy / Strings integrator.relaunch, frozen verbatim from the cut into a fixture (one line).
 // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): the fixture's re-run waits for local `<target>` to be pulled; was "local `main` is pulled".
 // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.watch-host): the pr-open watch names the other host's state command (" — on another host, the state command in Stage 6 step 3's host list" after the `gh pr view <number> --json state` parenthesis); was the same text without it. Also in the S8 watch literal below.
+// Re-pinned by E505 (specs/e505-wave-done-prs.md integrator.first-item): the machine-read first item lists one or more pull requests ("pull request #<number>[, #<number>…]"); was "pull request #<number>". Also in the S8 first-item literal below.
 const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.md").replace(/\n$/, "");
 // The sentence it replaces (as served before this ticket) and the text around it on the Lane launcher line.
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
@@ -59,7 +60,7 @@ test("S8: the integrator SOP reports wave-done to the conductor's mailbox at the
   assert.ok(RELAUNCH.includes("the wave's pull request merged (`merged`, the default: after Stage 6 step 6) or opened (`pr-open`: after Stage 6 step 3)"), "merged → after Stage 6 step 6; pr-open → after Stage 6 step 3");
   assert.ok(RELAUNCH.includes("report wave-done to the conductor's mailbox: one `type: report`"), "reports wave-done to the conductor's mailbox");
   assert.ok(RELAUNCH.includes("mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type report --re \"wave-done <n>\""), "sent with mailbox-watch to the conductor mailbox's to-lane.md");
-  assert.ok(RELAUNCH.includes("its first item reading `- 做了什麼：wave <n> of <manifest>, pull request #<number>`"), "the machine-read first item");
+  assert.ok(RELAUNCH.includes("its first item reading `- 做了什麼：wave <n> of <manifest>, pull request #<number>[, #<number>…]`"), "the machine-read first item");
   assert.ok(RELAUNCH.includes("`agc-conductor.json` in the directory `git rev-parse --git-common-dir` prints exists, its `step` is not `done`"), "conductor detection from the state file");
   assert.ok(RELAUNCH.includes("after *Take-over* passes, run Stage 3 checks 1–3, then start wave `<n>` with the launcher"), "after a take-over: Stage 3 checks 1–3 before the launcher");
 
