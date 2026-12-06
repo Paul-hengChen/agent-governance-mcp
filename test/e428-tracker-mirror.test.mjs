@@ -175,7 +175,8 @@ const BASE = {
   [SW_FILE]: { sha: "24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
   // Re-pinned by E513 (specs/e513-trial-scratch-copy.md): the base now includes that ticket's no-rm paragraph after the Verification forms table (tf.no-rm-para); was 2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407.
-  [TF_FILE]: { sha: "840623ede53b64ffe8470e845e740f9cc03bf1dfb3f6175a6aa2a6a7f99e7674", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
+  // Re-pinned by E499 (specs/e499-batch-rebaseline.md): the base now includes that ticket's re-baseline paragraph in *Batch summary* (tf.rebaseline, inserted after "decides and records." and wrapped at the paragraph's width, no line break inside a code span; exact bytes in qa_reports/tests_e499-batch-rebaseline.md); was 840623ede53b64ffe8470e845e740f9cc03bf1dfb3f6175a6aa2a6a7f99e7674.
+  [TF_FILE]: { sha: "1cb33a6e62b1465c9035dd938b7b4395b5cc2d20906b360c71bc9c996e77ee51", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
