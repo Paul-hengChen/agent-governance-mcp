@@ -18,9 +18,12 @@ export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
+export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
 export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
+/** Sent to a fresh conductor session after the `conductor` slash line; `n` is the wave just closed. */
+export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 const DASH = "—";
 /** Fixes for the two launcher reasons whose text names none; the other reasons already end with their own. */
@@ -36,6 +39,11 @@ export const CONDUCTOR_OUT = {
     woken: (id) => `woken integrator — window ${id}`,
     unmet: (n, fact) => `wave ${n} not done — ${fact}; integrator kept open`,
     allDone: (manifest) => `all waves done — ${manifest}`,
+    conductorOpened: (id) => `opened conductor — window ${id}; this conductor stops now`,
+    conductorClosed: (id) => `closed conductor — window ${id}`,
+    conductorNotClosed: (id) => `not closed conductor — window ${id}; close it by hand`,
+    conductorReminder: "close the earlier conductor's window by hand — the conductor script did not open it",
+    conductorNotOpened: (why) => `conductor not opened — ${why}; open a conductor session by hand`,
     skipped: (n) => `wave ${n} skipped — every lane has a finish record`,
     closedManifest: (manifest) => `manifest closed — ${manifest}; no later wave opened`,
     gone: (n, what, id) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
@@ -109,7 +117,18 @@ function isStoredState(v) {
     return isObj(v) && v.version === CONDUCTOR_STATE_VERSION && strOrNull(v.record) && strOrNull(v.manifest) &&
         Number.isInteger(v.wave) && strOrNull(v.windowId) && CONDUCTOR_STEPS.includes(v.step) &&
         Number.isInteger(v.reportFloor) && typeof v.updatedAt === "string" &&
-        (v.target === undefined || (typeof v.target === "string" && v.target !== ""));
+        (v.target === undefined || (typeof v.target === "string" && v.target !== "")) &&
+        (v.conductorWindowId === undefined || strOrNull(v.conductorWindowId)) &&
+        (v.previousConductorWindowId === undefined || strOrNull(v.previousConductorWindowId)) &&
+        (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean");
+}
+/** The conductor-window fields of a recorded run; none recorded → null, null, false. */
+function conductorWindowFields(state) {
+    return {
+        conductorWindowId: state?.conductorWindowId ?? null,
+        previousConductorWindowId: state?.previousConductorWindowId ?? null,
+        conductorReminderDue: state?.conductorReminderDue ?? false,
+    };
 }
 /** Absent file → no run recorded; anything unreadable is refused, never overwritten. */
 export function readConductorState(file) {
@@ -123,7 +142,7 @@ export function readConductorState(file) {
     catch {
         return bad;
     }
-    return isStoredState(raw) ? { ok: true, state: { ...raw, target: raw.target ?? DEFAULT_TARGET } } : bad;
+    return isStoredState(raw) ? { ok: true, state: { ...raw, target: raw.target ?? DEFAULT_TARGET, ...conductorWindowFields(raw) } } : bad;
 }
 export function writeConductorState(file, state) {
     const tmp = `${file}.${process.pid}.tmp`;
@@ -456,7 +475,7 @@ async function openWith(ctx, deps, target, lookup) {
     const manifest = isRecord ? null : toPrimaryKey(ctx.primary, target.manifest);
     const wave = isRecord ? 1 : target.wave;
     const id = await deps.driver.open(launchCommand(ctx.primary, "integrator"));
-    const base = { record, manifest, wave, windowId: id, reportFloor, target: branch };
+    const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
     save(paths, deps, { ...base, step: "opening" });
     const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
     const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
@@ -611,7 +630,14 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
             deps.out(CONDUCTOR_OUT.closed(state.windowId));
         }
         const { version: _v, updatedAt: _u, ...rest } = state;
-        save(paths, deps, { ...rest, manifest, step: "wave-closed" });
+        const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
+        // Only this move from integrator-open to wave-closed hands over, and only when an integrator would open after it.
+        const plan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
+        if (plan.open !== undefined)
+            return handOver(ctx, deps, paths, closed, manifest, n);
+    }
+    else {
+        await settlePreviousConductor(deps, paths);
     }
     if (manifest === null) {
         deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStep(state.step)));
@@ -619,26 +645,104 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
     }
     const manifestAbs = path.join(ctx.primary, manifest);
     await deps.closeFinished(manifestAbs);
-    const text = readConductorFile(ctx.primary, manifest, deps.git, run) ?? "";
-    const later = laterWaves(text, n);
-    if (later.length > 0 && isManifestClosed(text)) {
+    const plan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
+    if (plan.closedManifest)
         deps.out(CONDUCTOR_OUT.closedManifest(manifest));
-    }
-    else if (later.length > 0) {
-        const recorded = finishRecordNames(ctx.primary, deps.git, run);
-        for (const w of later) {
-            const finished = w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r)));
-            if (!finished)
-                return openWith(ctx, deps, { manifest: manifestAbs, wave: w.wave }, lookup);
-            deps.out(CONDUCTOR_OUT.skipped(w.wave));
-        }
-    }
+    for (const w of plan.skipped)
+        deps.out(CONDUCTOR_OUT.skipped(w));
+    if (plan.open !== undefined)
+        return openWith(ctx, deps, { manifest: manifestAbs, wave: plan.open }, lookup);
     const after = readConductorState(paths.state);
     const cur = after.ok && after.state ? after.state : state;
     const { version: _v, updatedAt: _u, ...rest } = cur;
     save(paths, deps, { ...rest, manifest, step: "done" });
     deps.out(CONDUCTOR_OUT.allDone(manifest));
     return 0;
+}
+/** The next-wave computation of `wave-done`, shared by the hand-over decision and the integrator open. */
+function planAfterWave(primary, git, run, manifest, n) {
+    const text = readConductorFile(primary, manifest, git, run) ?? "";
+    const later = laterWaves(text, n);
+    const plan = { closedManifest: false, skipped: [], open: undefined };
+    if (later.length === 0)
+        return plan;
+    if (isManifestClosed(text))
+        return { ...plan, closedManifest: true };
+    const recorded = finishRecordNames(primary, git, run);
+    for (const w of later) {
+        if (!w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r))))
+            return { ...plan, open: w.wave };
+        plan.skipped.push(w.wave);
+    }
+    return plan;
+}
+const errText = (e) => (e instanceof Error ? e.message : String(e)) || "the window call failed";
+/**
+ * Opens a fresh conductor session for the next wave and ends this one's part. The three conductor-window fields
+ * are saved right after the window opens, before any line reaches it, so a successor that starts at once finds them.
+ * A window that does not open, or a prompt that does not start, leaves the run at wave-closed for a conductor the
+ * human opens.
+ */
+async function handOver(ctx, deps, paths, closed, manifest, n) {
+    const { version: _v, updatedAt: _u, ...rest } = closed;
+    const earlier = closed.conductorWindowId;
+    const moved = { ...rest, previousConductorWindowId: earlier, conductorReminderDue: earlier === null };
+    const fail = (why) => {
+        save(paths, deps, { ...moved, conductorWindowId: null });
+        deps.err(CONDUCTOR_OUT.conductorNotOpened(why));
+        return 1;
+    };
+    let id;
+    try {
+        id = await deps.driver.open(launchCommand(ctx.primary, "conductor"));
+    }
+    catch (e) {
+        return fail(errText(e));
+    }
+    if (typeof id !== "string" || id === "")
+        return fail("the window driver returned no window");
+    save(paths, deps, { ...moved, conductorWindowId: id });
+    let why;
+    try {
+        const started = await startSession(deps.driver, deps.clock, id, conductorTakeoverLine(manifest, n), "conductor");
+        if (!started.ok)
+            why = `conductor window ${id}: ${started.why}`;
+    }
+    catch (e) {
+        why = `conductor window ${id}: ${errText(e)}`;
+    }
+    if (why !== undefined) {
+        try {
+            await closeWindow(deps.driver, deps.clock, id);
+        }
+        catch { /* the failure line still goes to the human */ }
+        return fail(why);
+    }
+    deps.out(CONDUCTOR_OUT.conductorOpened(id));
+    return 0;
+}
+/**
+ * A wave-done run that starts at wave-closed: close the conductor window the script opened before this session,
+ * or remind the human once about one it did not open. Saved before close-finished and the integrator open, so a
+ * retry after a refused open neither closes nor reminds again.
+ */
+async function settlePreviousConductor(deps, paths) {
+    const r = readConductorState(paths.state);
+    if (!r.ok || r.state === undefined)
+        return;
+    const { version: _v, updatedAt: _u, ...rest } = r.state;
+    const prev = r.state.previousConductorWindowId;
+    if (prev !== null) {
+        if ((await closeWindow(deps.driver, deps.clock, prev)) === "closed")
+            deps.out(CONDUCTOR_OUT.conductorClosed(prev));
+        else
+            deps.err(CONDUCTOR_OUT.conductorNotClosed(prev));
+        save(paths, deps, { ...rest, previousConductorWindowId: null });
+    }
+    else if (r.state.conductorReminderDue) {
+        deps.out(CONDUCTOR_OUT.conductorReminder);
+        save(paths, deps, { ...rest, conductorReminderDue: false });
+    }
 }
 /** The window probe of `check`: a timed-out call (`code` `ETIMEDOUT`) says nothing about the window, so it reads unknown; any other error propagates. */
 async function probeWindow(deps, id) {

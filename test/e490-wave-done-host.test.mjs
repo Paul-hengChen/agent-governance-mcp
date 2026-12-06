@@ -31,7 +31,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages, gitOk, ROOT,
-  INTEGRATOR_SLASH, EXIT, OUT, USAGE, RECORD_REL, takeoverLine,
+  INTEGRATOR_SLASH, EXIT, OUT, USAGE, RECORD_REL, takeoverLine, HANDOVER,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -146,6 +146,20 @@ async function openWave(C, env, { driver, answers } = {}, wave = 1) {
 
 const allLines = (h) => [...h.out, ...h.err];
 
+/**
+ * Re-baselined for E515 S1: a met wave-done with a later wave hands over to a fresh conductor (one conductor
+ * window, no close-finished in that call); this runs that fresh conductor's `wave-done` at `wave-closed` (stand-in
+ * seams, the same scripted answers), which runs close-finished and opens the next wave's integrator.
+ */
+async function successor(C, env, h) {
+  const cid = h.driver.opens.at(-1).id;
+  assert.ok(h.out.includes(HANDOVER.opened(cid)), `the met call hands over\n${dump(h)}`);
+  assert.equal(h.calls.closeFinished.length, 0, "no close-finished in the hand-over call");
+  const s = makeDeps({ driver: h.driver, answers: h.answers });
+  assert.equal(await cli(C, env, ["wave-done"], s), 0, `the fresh conductor's wave-done\n${dump(s)}`);
+  return s;
+}
+
 /** The integrator of `id` is untouched since `writesBefore`: no /exit, window still there, no window opened. */
 function assertKeptOpen(h, driver, id, writesBefore, opensBefore, label) {
   const w = driver.win(id);
@@ -179,15 +193,17 @@ test("E490 S1: host github from the config key and a gh reporting MERGED close t
   assert.deepEqual(rec.prHost[0].result, { host: "github", source: "config" }, "host github from the config key");
   assert.deepEqual(stubs.calls(), [GH_ARGV(42)], "gh pr view asked once about the report's pull request; az never ran");
 
-  // As before this change: /exit, close-finished, the next wave's integrator.
+  // As before this change: /exit, close-finished, the next wave's integrator (E515 S1: the last two by the
+  // fresh conductor the met call hands over to).
   assert.deepEqual(driver.win(id1).writes.slice(at1), sent(EXIT), "/exit to the wave-1 integrator");
   assert.equal(driver.win(id1).exists, false, "the wave-1 integrator window is gone");
-  assert.equal(h.calls.closeFinished.length, 1, "one launcher close-finished run");
-  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  const s = await successor(C, env, h);
+  assert.equal(s.calls.closeFinished.length, 1, "one launcher close-finished run");
+  assert.equal(driver.opens.length, 3, "the conductor window, then the next wave's integrator");
   const id2 = driver.opens.at(-1).id;
   assert.deepEqual(driver.win(id2).writes, sent(INTEGRATOR_SLASH, takeoverLine(env.manifestKey, 2)));
   assert.ok(h.out.includes(OUT.closed(id1)), dump(h));
-  assert.ok(h.out.includes(OUT.opened(2, id2)), dump(h));
+  assert.ok(s.out.includes(OUT.opened(2, id2)), dump(s));
   const st = readState(env);
   assert.deepEqual([st.wave, st.windowId, st.step], [2, id2, "integrator-open"]);
   assert.equal(messages(env.toIntegrator).length, 0, "no reply when every fact holds");
@@ -301,10 +317,11 @@ test("E490 S3: wave-done --pr-confirmed takes the pull-request fact as met and s
   assert.deepEqual(stubs.calls(), [GH_ARGV(42)], "still no tool run for the pull request");
   assert.deepEqual(driver.win(id1).writes.slice(at1), sent(EXIT), "/exit to the wave-1 integrator");
   assert.ok(ha.out.includes(OUT.closed(id1)), dump(ha));
-  assert.equal(ha.calls.closeFinished.length, 1);
-  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  const sa = await successor(C, env, ha); // E515 S1
+  assert.equal(sa.calls.closeFinished.length, 1);
+  assert.equal(driver.opens.length, 3, "the conductor window, then the next wave's integrator");
   const id2 = driver.opens.at(-1).id;
-  assert.ok(ha.out.includes(OUT.opened(2, id2)), dump(ha));
+  assert.ok(sa.out.includes(OUT.opened(2, id2)), dump(sa));
   assert.deepEqual(driver.win(id2).writes, sent(INTEGRATOR_SLASH, takeoverLine(env.manifestKey, 2)));
   assert.equal(messages(env.toIntegrator).length, 2, "no reply when the confirmed wave is done");
   assert.equal(readState(env).wave, 2);
@@ -332,9 +349,10 @@ test("E490 S4: host azure-devops reads the state with az; completed closes the i
   assert.deepEqual(stubs.calls(), [AZ_ARGV(42)], "az repos pr show asked about the report's pull request, exactly as the ticket writes it");
   assert.deepEqual(driver.win(id1).writes.slice(at1), sent(EXIT));
   assert.ok(hm.out.includes(OUT.closed(id1)), dump(hm));
-  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  const sm = await successor(C, env, hm); // E515 S1
+  assert.equal(driver.opens.length, 3, "the conductor window, then the next wave's integrator");
   const id2 = driver.opens.at(-1).id;
-  assert.ok(hm.out.includes(OUT.opened(2, id2)), dump(hm));
+  assert.ok(sm.out.includes(OUT.opened(2, id2)), dump(sm));
 
   // Wave 2's report: active → OPEN, abandoned → CLOSED, each unmet under merged, the reply naming the state.
   sendWaveDone(env, { wave: 2, pr: 43 });
@@ -350,7 +368,7 @@ test("E490 S4: host azure-devops reads the state with az; completed closes the i
     const replies = messages(env.toIntegrator);
     assert.equal(replies.length, i + 1, `${azState}: one reply`);
     assert.equal(replies.at(-1).body.trim(), OUT.replyUnmet(2, [fact]), `${azState}: the reply names the pull request as ${mapped}`);
-    assertKeptOpen(h, driver, id2, at2, 2, azState);
+    assertKeptOpen(h, driver, id2, at2, 3, azState);
   }
   assert.deepEqual(stubs.calls(), [AZ_ARGV(42), AZ_ARGV(43), AZ_ARGV(43)], "every read went to az");
   assert.ok(!stubs.calls().some((l) => l.startsWith("gh ")), "gh is never run for host azure-devops");
@@ -475,12 +493,16 @@ test("E490 S7: with no prHost key and an origin on dev.azure.com, wave-done prin
   sendWaveDone(env, { wave: 1, pr: 42 });
 
   // Every fact met (the stand-in prState reads MERGED), so wave-done resolves the host again in the chained open.
+  // Re-baselined for E515 S1: the met call hands over; the fresh conductor's wave-done opens the next wave (its
+  // own host resolution). Each call prints the hint once.
   const h = makeDeps({ driver: h0.driver, answers: { prHost: fromOrigin, pr: "MERGED", handoff: 0 } });
   assert.equal(await cli(C, env, ["wave-done"], h), 0, dump(h));
-  assert.equal(h0.driver.opens.length, 2, "the next wave's integrator opened (a second host resolution)");
   assert.ok(h.out.includes(OUT.closed(id1)), dump(h));
   assert.equal(h.err.filter((l) => l === hint).length, 1, `hint.not-set once on standard error\n${dump(h)}`);
   assert.equal(allLines(h).filter((l) => l.includes("prHost not set")).length, 1, `exactly one hint line in the whole output\n${dump(h)}`);
+  const s = await successor(C, env, h);
+  assert.equal(h0.driver.opens.length, 3, "the conductor window, then the next wave's integrator (a second host resolution)");
+  assert.equal(allLines(s).filter((l) => l.includes("prHost not set")).length, 1, `exactly one hint line in the fresh conductor's output\n${dump(s)}`);
 
   // A resolution without an origin host never prints the hint, and never the text undefined.
   const envN = makeEnv();
@@ -489,7 +511,8 @@ test("E490 S7: with no prHost key and an origin on dev.azure.com, wave-done prin
   sendWaveDone(envN, { wave: 1, pr: 5 });
   const hn = makeDeps({ driver: n0.driver, answers: { prHost: noHost } });
   assert.equal(await cli(C, envN, ["wave-done"], hn), 0, dump(hn));
-  for (const hh of [n0, hn]) {
+  const sn = await successor(C, envN, hn); // E515 S1
+  for (const hh of [n0, hn, sn]) {
     assert.ok(!allLines(hh).some((l) => l.includes("prHost not set") || l.includes("undefined")), `no hint without an origin host\n${dump(hh)}`);
   }
 });
@@ -533,8 +556,10 @@ test("E490 S11: with no prHost key and an origin host gitlab.example.com read as
   useRealSeams(C, hc);
   assert.equal(await withStubPath(stubs, () => cli(C, env, ["wave-done", "--pr-confirmed"], hc)), 0, dump(hc));
   assert.ok(hc.out.includes(OUT.closed(id1)), dump(hc));
-  assert.equal(driver.opens.length, 2, "the next wave's integrator opened");
+  const sc = await successor(C, env, hc); // E515 S1
+  assert.equal(driver.opens.length, 3, "the conductor window, then the next wave's integrator");
   noHint(hc, "wave-done --pr-confirmed");
+  noHint(sc, "the fresh conductor's wave-done");
   assert.deepEqual(stubs.calls(), [], "neither gh nor az ran for the unknown host");
 });
 

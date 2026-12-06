@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import {
   loadConductor, loadLaunch, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages,
-  FakeDriver, FakeClock, INTEGRATOR_SLASH, INTEGRATOR_SLASH_NEW, EXIT, OUT, takeoverLine,
+  FakeDriver, FakeClock, INTEGRATOR_SLASH, INTEGRATOR_SLASH_NEW, EXIT, OUT, takeoverLine, HANDOVER, handOver,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -69,12 +69,20 @@ test("S10: with every fact met, wave-done closes the integrator with the launche
   const lastProbe = h.timeline.slice(0, closedAt).filter((e) => e.kind === "exists" && e.id === id1).at(-1);
   assert.ok(lastProbe && lastProbe.result === false, "the last check before the closed line: the driver said the window does not exist");
 
-  // Then close-finished, then the next wave's integrator — strictly after the closed line.
+  // Then close-finished, then the next wave's integrator — strictly after the closed line. Re-baselined for E515
+  // S1: this call hands over (the conductor window opens after the closed line, no close-finished here); the fresh
+  // conductor's wave-done at wave-closed runs close-finished and then opens the next wave's integrator.
+  const cid = driver.opens.at(-1).id;
+  assert.ok(h.out.includes(HANDOVER.opened(cid)), dump(h));
+  assert.ok(closedAt < indexOf(h, (e) => e.kind === "open"), "driver.open of the conductor window after the closed line");
+  assert.equal(h.calls.closeFinished.length, 0, "no close-finished in the hand-over call");
+  const hs = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
+  assert.equal(await cli(C, env, ["wave-done"], hs), 0, dump(hs));
   const id2 = driver.opens.at(-1).id;
   assert.notEqual(id2, id1);
-  assert.ok(closedAt < indexOf(h, (e) => e.kind === "closeFinished"), "close-finished after the closed line");
-  assert.ok(closedAt < indexOf(h, (e) => e.kind === "open"), "driver.open of the next integrator after the closed line");
-  assert.ok(closedAt < outAt(h, OUT.opened(2, id2)), "opened line after the closed line");
+  assert.notEqual(id2, cid);
+  assert.ok(indexOf(hs, (e) => e.kind === "closeFinished") >= 0 && indexOf(hs, (e) => e.kind === "closeFinished") < indexOf(hs, (e) => e.kind === "open"), "close-finished before the next integrator opens");
+  assert.ok(outAt(hs, OUT.opened(2, id2)) >= 0, dump(hs));
   assert.deepEqual(readState(env).windowId, id2);
   assert.deepEqual(driver.win(decoy).writes, [], "the other window got nothing");
   assert.ok(!driver.closes.includes(decoy), "the other window was never force-closed");
@@ -146,15 +154,18 @@ test("S11: when the integrator window still exists after the shared close routin
   assert.equal(fs.readFileSync(env.statePath, "utf8"), stateBefore, "close leaves the state as it was");
 
   // After the human closes the window, a later wave-done re-checks the facts and continues in S10's order.
+  // Re-baselined for E515 S1: the met call hands over; the fresh conductor opens the next integrator.
   win1.exists = false;
   const hl = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
-  assert.equal(await cli(C, env, ["wave-done"], hl), 0, dump(hl));
+  const timeline = hl.timeline;
+  const { s: hs } = await handOver(C, env, hl);
   assert.equal(hl.calls.prState.length, 1, "the facts are checked again");
   assert.equal(hl.calls.handoffCheck.length, 1);
   const id2 = driver.opens.at(-1).id;
   assert.notEqual(id2, id1, "the next integrator opened");
-  assert.ok(outAt(hl, OUT.closed(id1)) >= 0 && outAt(hl, OUT.closed(id1)) < indexOf(hl, (e) => e.kind === "open"), dump(hl));
-  assert.equal(hl.calls.closeFinished.length, 1);
+  const closedL = timeline.findIndex((e) => e.kind === "out" && e.line === OUT.closed(id1));
+  assert.ok(closedL >= 0 && closedL < timeline.findIndex((e) => e.kind === "open"), dump(hl));
+  assert.equal(hs.calls.closeFinished.length, 1);
   assert.deepEqual([readState(env).wave, readState(env).windowId], [2, id2]);
 });
 

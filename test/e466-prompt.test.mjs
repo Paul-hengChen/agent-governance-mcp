@@ -170,8 +170,11 @@ test("S2: the composed conductor prompt states the loop (fan-out <record> first,
   // Start from an approved discussion record; the first integrator gets `fan-out <record>`.
   assert.ok(text.includes("gives it the path of an approved discussion record"), "starts from an approved discussion record");
   assert.ok(text.includes("`conductor.mjs open --record <discussion record>`: it opens the first integrator window and sends the integrator prompt line followed by `fan-out <record>`"), "first integrator opened with fan-out <record>");
-  // Every later integrator: `接手 <manifest>` and the wave number.
-  assert.ok(text.includes("opens the next wave's integrator with the integrator prompt line followed by `接手 <manifest>，開始第 <n> 波次`"), "later integrators opened with 接手 <manifest> and the wave number");
+  // Every later integrator: `接手 <manifest>` and the wave number. Re-pinned for E515 S8 (the every-fact-met
+  // sentence now says either the next integrator opens or the conductor hands over): pin the take-over line and
+  // that it opens the next wave's integrator, not the sentence around them.
+  const nextIntegrator = text.split("\n").filter((l) => l.includes("the next wave's integrator") && l.includes("`接手 <manifest>，開始第 <n> 波次`"));
+  assert.ok(nextIntegrator.length >= 1, "later integrators opened with 接手 <manifest> and the wave number");
   // After the last wave: notify the human and stop; never another manifest.
   assert.ok(text.includes("notify the human that every wave of the manifest is done, and stop"), "after the last wave: notify the human and stop");
   assert.ok(text.includes("Never start another manifest: a new manifest always needs the human."), "never starts another manifest");

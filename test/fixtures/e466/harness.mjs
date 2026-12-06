@@ -334,3 +334,70 @@ export async function cli(C, env, argv, h) {
 export const sent = (...lines) => lines.flatMap((l) => [[l, false], ["", true]]);
 
 export const dump = (h) => `out:\n${h.out.join("\n")}\nerr:\n${h.err.join("\n")}`;
+
+// --- E515: the conductor hands over at a wave boundary --------------------------------------------------------
+// docs/tickets/E515.md Copy / Strings and specs/e515-conductor-refresh.md decisions 1-5. Additive exports only:
+// every export above stays byte-identical (decision 5).
+
+/** The `conductor` prompt's slash line, in the form the integrator line uses (`oldSlashLine("conductor")`). */
+export const CONDUCTOR_SLASH = "/mcp__agent-governance-mcp__conductor";
+/** line.conductor-takeover: sent after the slash line; `<n>` is the wave just closed. */
+export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
+/** The command the conductor window is opened with: the launcher's command, session name `conductor`. */
+export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions -n conductor`;
+/** The lines the script prints for a hand-over (docs/tickets/E515.md Copy / Strings, verbatim). */
+export const HANDOVER = {
+  opened: (id) => `opened conductor — window ${id}; this conductor stops now`,
+  prevClosed: (id) => `closed conductor — window ${id}`,
+  prevNotClosed: (id) => `not closed conductor — window ${id}; close it by hand`,
+  reminder: "close the earlier conductor's window by hand — the conductor script did not open it",
+  failed: (why) => `conductor not opened — ${why}; open a conductor session by hand`,
+};
+export const isHandoverFailed = (line) => line.startsWith("conductor not opened — ") && line.endsWith("; open a conductor session by hand");
+/** The three conductor-window fields of the state file, as stored. */
+export const conductorFields = (st) => ({
+  conductorWindowId: st.conductorWindowId ?? null,
+  previousConductorWindowId: st.previousConductorWindowId ?? null,
+  conductorReminderDue: st.conductorReminderDue ?? false,
+});
+
+/**
+ * E515 S1 then S2/S3, the shape every multi-wave wave-done takes after the change: `h` runs `argv` (a met
+ * wave-done with a later wave) and must hand over — exit 0, one conductor window opened and started with the
+ * `conductor` prompt and the hand-over line, the `opened conductor` line, step `wave-closed`, no close-finished,
+ * no integrator. Then a fresh conductor session (a new deps on the same windows) runs `wave-done` at `wave-closed`,
+ * which runs close-finished and opens the next wave's integrator. Returns the successor's deps `s` (its `calls`,
+ * `out`, `timeline`) and the conductor window's id; `driver.opens.at(-1)` is the next integrator again.
+ */
+export async function handOver(C, env, h, { argv = ["wave-done"], wave } = {}) {
+  const { default: assert } = await import("node:assert/strict");
+  const before = h.driver.opens.length;
+  assert.equal(await cli(C, env, argv, h), 0, `hand-over call\n${dump(h)}`);
+  assert.equal(h.driver.opens.length, before + 1, `the hand-over opens one window\n${dump(h)}`);
+  const conductorId = h.driver.opens.at(-1).id;
+  assert.ok(h.out.includes(HANDOVER.opened(conductorId)), `opened conductor line\n${dump(h)}`);
+  assert.equal(h.calls.closeFinished.length, 0, "the hand-over call runs no close-finished");
+  assert.equal(readState(env).step, "wave-closed", "the hand-over leaves step wave-closed");
+  if (wave !== undefined) {
+    assert.deepEqual(h.driver.win(conductorId).writes, sent(CONDUCTOR_SLASH, conductorTakeoverLine(env.manifestKey, wave)), "the conductor window gets the conductor prompt and the hand-over line");
+  }
+  const s = makeDeps({ driver: h.driver, answers: h.answers });
+  assert.equal(await cli(C, env, ["wave-done"], s), 0, `successor wave-done\n${dump(s)}`);
+  return { s, conductorId };
+}
+
+/** `makeEnv()` with its manifest rewritten to three waves: t1 (1), t2 (2, after t1), t3 (3, after t2); pushed. */
+export function makeThreeWaveEnv(opts = {}) {
+  const env = makeEnv(opts);
+  const base = gitOk(["rev-parse", "HEAD~1"], env.primary);
+  const lanes = [
+    { lane: "t1", tickets: ["T1"], wave: 1 },
+    { lane: "t2", tickets: ["T2"], wave: 2, deps: ["t1"] },
+    { lane: "t3", tickets: ["T3"], wave: 3, deps: ["t2"] },
+  ];
+  fs.writeFileSync(env.manifest, manifestText({ base, lanes }));
+  gitOk(["add", "-A"], env.primary);
+  gitOk(["commit", "-q", "-m", "three-wave manifest"], env.primary);
+  gitOk(["push", "-q", "origin", "main"], env.primary);
+  return env;
+}

@@ -19,7 +19,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, gitOk,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL, HANDOVER,
 } from "./fixtures/e466/harness.mjs";
 import { manifestText } from "./fixtures/e443b/harness.mjs";
 
@@ -108,6 +108,23 @@ async function waveDone1(C, env, driver) {
 
 const indexOfLine = (h, line) => h.out.indexOf(line);
 
+/**
+ * Re-baselined for E515 S1: a passing wave-1 report with a later wave to open hands over to a fresh conductor (one
+ * conductor window, no close-finished in that call); the fresh conductor's `wave-done` at `wave-closed` runs
+ * close-finished, walks the later waves (printing out.skipped as before) and opens the next integrator. Whether the
+ * hand-over call prints out.skipped itself is not pinned; the successor's output is.
+ */
+async function successorWaveDone(C, env, h) {
+  const cid = h.driver.opens.at(-1).id;
+  assert.ok(h.out.includes(HANDOVER.opened(cid)), `the met wave-1 call hands over\n${dump(h)}`);
+  assert.equal(h.calls.closeFinished.length, 0, "no close-finished in the hand-over call");
+  assert.equal(readState(env).step, "wave-closed");
+  const s = makeDeps({ driver: h.driver, answers: h.answers });
+  assert.equal(await cli(C, env, ["wave-done"], s), 0, `the fresh conductor's wave-done\n${dump(s)}`);
+  assert.deepEqual(s.err, [], dump(s));
+  return s;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // S1 — A closed manifest opens no later wave
 // ---------------------------------------------------------------------------------------------------------------
@@ -160,14 +177,17 @@ test("E485 S2: with a manifest that is not closed, every wave-2 lane recorded on
     writeRecord(clone, "archive", WAVE3_RECORDS[0]);
   });
 
-  const { h, code } = await waveDone1(C, env, driver);
-  assert.equal(code, 0, dump(h));
-  assert.deepEqual(h.err, [], dump(h));
+  const { h: h0, code } = await waveDone1(C, env, driver);
+  assert.equal(code, 0, dump(h0));
+  assert.deepEqual(h0.err, [], dump(h0));
+  assert.deepEqual(h0.out.filter(isClosedLine), [], "the manifest is not closed");
+  assert.ok(!h0.out.includes(OUT.allDone(MANIFEST_REL)), "not all waves done");
+  const h = await successorWaveDone(C, env, h0);
   assert.equal(h.calls.closeFinished.length, 1, "one launcher close-finished run");
   assert.ok(h.out.includes(outSkipped(2)), `out.skipped for wave 2\n${dump(h)}`);
   assert.deepEqual(h.out.filter(isSkippedLine), [outSkipped(2)], `only wave 2 is skipped\n${dump(h)}`);
   assert.deepEqual(h.out.filter(isClosedLine), [], "the manifest is not closed");
-  assert.equal(driver.opens.length, 2, `exactly one window opened after the wave-1 one\n${dump(h)}`);
+  assert.equal(driver.opens.length, 3, `the conductor window, then exactly one integrator window after the wave-1 one\n${dump(h)}`);
   const id3 = driver.opens.at(-1).id;
   assert.deepEqual(driver.win(id3).writes, sent(INTEGRATOR_SLASH, takeoverLine(MANIFEST_REL, 3)), "the wave-3 take-over line");
   assert.ok(h.out.includes(OUT.opened(3, id3)), dump(h));
@@ -237,12 +257,15 @@ test("E485 S4: in a tracked workspace with run target dev, a manifest not closed
   for (const name of WAVE2_RECORDS) writeRecord(p, "2026-11", name);
   assert.match(gitOk(["status", "--porcelain"], p), /\.current\/history\//, "precondition: the records are not committed");
 
-  const { h, code } = await waveDone1(C, env, driver);
-  assert.equal(code, 0, dump(h));
-  assert.deepEqual(h.err, [], dump(h));
+  const { h: h0, code } = await waveDone1(C, env, driver);
+  assert.equal(code, 0, dump(h0));
+  assert.deepEqual(h0.err, [], dump(h0));
+  assert.deepEqual(h0.out.filter(isSkippedLine), [], `no out.skipped: working-tree records do not count\n${dump(h0)}`);
+  assert.deepEqual(h0.out.filter(isClosedLine), [], `no out.closed-manifest: the working-tree copy does not count\n${dump(h0)}`);
+  const h = await successorWaveDone(C, env, h0);
   assert.deepEqual(h.out.filter(isSkippedLine), [], `no out.skipped: working-tree records do not count\n${dump(h)}`);
   assert.deepEqual(h.out.filter(isClosedLine), [], `no out.closed-manifest: the working-tree copy does not count\n${dump(h)}`);
-  assert.equal(driver.opens.length, 2, "the wave-2 integrator opens");
+  assert.equal(driver.opens.length, 3, "the conductor window, then the wave-2 integrator");
   const id2 = driver.opens.at(-1).id;
   assert.deepEqual(driver.win(id2).writes, sent(INTEGRATOR_SLASH, takeoverLine(MANIFEST_REL, 2)), "the wave-2 take-over line");
   assert.ok(h.out.includes(OUT.opened(2, id2)), dump(h));
@@ -276,12 +299,13 @@ test("E485 S6: with artifacts local and knowledge local, a three-wave manifest o
   writeRecord(p, "2026-12", WAVE2_RECORDS[1]);
   assert.ok(!gitOk(["ls-tree", "-r", "--name-only", "refs/remotes/origin/main"], p).includes(".current/history/"), "precondition: no record on origin/main");
 
-  const { h, code } = await waveDone1(C, env, driver);
-  assert.equal(code, 0, dump(h));
-  assert.deepEqual(h.err, [], dump(h));
+  const { h: h0, code } = await waveDone1(C, env, driver);
+  assert.equal(code, 0, dump(h0));
+  assert.deepEqual(h0.err, [], dump(h0));
+  const h = await successorWaveDone(C, env, h0);
   assert.deepEqual(h.out.filter(isSkippedLine), [outSkipped(2)], `out.skipped for wave 2 only\n${dump(h)}`);
   assert.deepEqual(h.out.filter(isClosedLine), [], "the manifest is not closed");
-  assert.equal(driver.opens.length, 2, `exactly one window opened after the wave-1 one\n${dump(h)}`);
+  assert.equal(driver.opens.length, 3, `the conductor window, then exactly one integrator window after the wave-1 one\n${dump(h)}`);
   const id3 = driver.opens.at(-1).id;
   assert.deepEqual(driver.win(id3).writes, sent(INTEGRATOR_SLASH, takeoverLine(MANIFEST_REL, 3)), "the wave-3 take-over line");
   assert.ok(h.out.includes(OUT.opened(3, id3)), dump(h));
