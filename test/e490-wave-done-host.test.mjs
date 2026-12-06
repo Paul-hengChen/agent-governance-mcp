@@ -51,8 +51,9 @@ const GH_ARGV = (n) => `gh pr view ${n} --json state`;
 const FACT_HANDOFF = (key, code) => `fanout.mjs handoff --check ${key} exited ${code}`;
 
 const SOP_NO_REMOTE = "`open` refuses a workspace with no origin remote; tell the human what it printed and stop.";
+// Re-pinned by E505 (specs/e505-wave-done-prs.md conductor.unverifiable): "which pull requests to check" (plural); was "which pull request to check".
 const SOP_UNVERIFIABLE =
-  "When the script prints that a pull request's state cannot be verified, it sends no reply: tell the human which pull request to check, and run `conductor.mjs wave-done --pr-confirmed` only after the human confirms it in this session.";
+  "When the script prints that a pull request's state cannot be verified, it sends no reply: tell the human which pull requests to check, and run `conductor.mjs wave-done --pr-confirmed` only after the human confirms it in this session.";
 // The two conductor SOP lines that carry these rules, found by their own opening text inside the `## Loop` section.
 const START_STEP_HEAD = "1. **Start**: `conductor.mjs state`.";
 const FACT_UNMET_HEAD = "   - A fact unmet: the integrator stays open and the script replies to it naming the unmet fact; keep watching.";

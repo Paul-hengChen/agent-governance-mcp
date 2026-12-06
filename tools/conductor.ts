@@ -331,17 +331,19 @@ export function resolveConductorPrHost(primary: string, git: GitRunner, run: Con
 // --- §C report parser and fact decision -------------------------------------------
 
 const FIRST_ITEM_PREFIX = "- 做了什麼：";
-const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+)\s*$/;
+const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+(?:, #\d+)*)\s*$/;
 
-export interface WaveDoneReport { index: number; seq: string | undefined; wave: number; manifest: string; pr: number }
+export interface WaveDoneReport { index: number; seq: string | undefined; wave: number; manifest: string; prs: number[] }
 
-export function parseWaveDoneFirstItem(body: string): { wave: number; manifest: string; pr: number } | undefined {
+/** The first item's wave, manifest and pull requests: report order, a repeated number kept once. */
+export function parseWaveDoneFirstItem(body: string): { wave: number; manifest: string; prs: number[] } | undefined {
   const line = body.split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith(FIRST_ITEM_PREFIX));
   const m = line === undefined ? null : FIRST_ITEM_RE.exec(line);
   if (!m) return undefined;
   const wave = Number(m[1]);
-  const pr = Number(m[3]);
-  return Number.isSafeInteger(wave) && Number.isSafeInteger(pr) ? { wave, manifest: m[2], pr } : undefined;
+  const listed = m[3].split(", #").map(Number);
+  if (!Number.isSafeInteger(wave) || !listed.every((pr) => Number.isSafeInteger(pr))) return undefined;
+  return { wave, manifest: m[2], prs: [...new Set(listed)] };
 }
 
 const isWaveDone = (msg: MailboxMessage): boolean =>
@@ -608,7 +610,7 @@ function manifestIn(primary: string, git: GitRunner, run: ConductorRun, named: s
   return text === undefined ? undefined : { key, text };
 }
 
-/** `--pr-confirmed`: the human confirmed the PR in this session. */
+/** `--pr-confirmed`: the human confirmed the wave's pull requests in this session. */
 export interface WaveDoneOptions { prConfirmed?: boolean }
 
 /** The PR fact: met, unmet (its fact line), or unverifiable (why). */
@@ -668,13 +670,15 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     const manifestTarget = parseManifest(named.text).target ?? DEFAULT_TARGET;
     if (manifestTarget !== state.target) facts.push(CONDUCTOR_OUT.factTarget(manifestTarget, state.target));
     let unverifiable = false;
-    if (options.prConfirmed === true) {
-      deps.out(CONDUCTOR_OUT.prConfirmed(parsed.pr));
-    } else {
-      const pr = judgePr(ctx, deps, lookup, run, parsed.pr, resolved.waveDoneAt);
+    for (const number of parsed.prs) {
+      if (options.prConfirmed === true) {
+        deps.out(CONDUCTOR_OUT.prConfirmed(number));
+        continue;
+      }
+      const pr = judgePr(ctx, deps, lookup, run, number, resolved.waveDoneAt);
       if ("unverifiable" in pr) {
         unverifiable = true;
-        deps.err(CONDUCTOR_OUT.prUnverifiable(parsed.pr, pr.unverifiable));
+        deps.err(CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable));
       } else if (!pr.met) {
         facts.push(pr.fact);
       }

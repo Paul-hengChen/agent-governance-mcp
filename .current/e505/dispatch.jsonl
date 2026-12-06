@@ -1,0 +1,15 @@
+{"ts":"2026-12-06T03:50:14.683Z","feature":"e505-wave-done-prs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:58:03.197Z","feature":"e505-wave-done-prs","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:58:57.997Z","feature":"e505-wave-done-prs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T03:59:12.918Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:01:30.660Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:06:42.299Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:08:25.074Z","feature":"e505-wave-done-prs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:11:35.067Z","feature":"e505-wave-done-prs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:11:58.914Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:12:29.350Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:16:45.822Z","feature":"e505-wave-done-prs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:17:34.470Z","feature":"e505-wave-done-prs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:17:57.140Z","feature":"e505-wave-done-prs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:18:24.153Z","feature":"e505-wave-done-prs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-06T04:22:40.956Z","feature":"e505-wave-done-prs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

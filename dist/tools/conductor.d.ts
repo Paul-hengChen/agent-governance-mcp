@@ -167,12 +167,13 @@ export interface WaveDoneReport {
     seq: string | undefined;
     wave: number;
     manifest: string;
-    pr: number;
+    prs: number[];
 }
+/** The first item's wave, manifest and pull requests: report order, a repeated number kept once. */
 export declare function parseWaveDoneFirstItem(body: string): {
     wave: number;
     manifest: string;
-    pr: number;
+    prs: number[];
 } | undefined;
 /** The newest wave-done report at index >= floor. */
 export declare function findWaveDoneReport(messages: MailboxMessage[], floor: number): {
@@ -213,7 +214,7 @@ export declare function conductorOpen(ctx: ConductorContext, deps: ConductorDeps
 export declare function conductorClose(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorWake(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorState(ctx: ConductorContext, deps: ConductorDeps): number;
-/** `--pr-confirmed`: the human confirmed the PR in this session. */
+/** `--pr-confirmed`: the human confirmed the wave's pull requests in this session. */
 export interface WaveDoneOptions {
     prConfirmed?: boolean;
 }
