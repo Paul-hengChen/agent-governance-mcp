@@ -40,3 +40,40 @@ No findings. Bounding each `osascript` call to 30 s is the improvement this tick
 
 ## Verdict
 CHANGES_REQUESTED — the build is correct, but the ticket's "only `ETIMEDOUT` reads unknown" rule has no test (a catch-all mutation passes the suite), and the test header comment exceeds the comment limit; route to qa-engineer.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Since round 1: qa commit d4508fb5 added S7 under `docs/tickets/E507.md` `## Added during build` (a non-timeout probe error behaves as today), added its test, cut the test header comment to 5 lines, and updated `qa_reports/tests_e507-iterm-timeout.md` plus one comment line in the expected-red manifest. sr commit 69076a58 changed state only. No source, dist or SOP file changed after round 1.
+- Both round-1 required findings are fixed (see Correctness and Quality).
+- Full suite: 5300/5303 pass, 0 fail, 3 skipped. `npm audit --audit-level=high` exit 0. `agc check` exit 0 with no comment warning.
+- Verdict: APPROVED.
+
+## AC Completeness
+S1–S6 — implemented — unchanged since round 1 (tools/lane-launch.ts:820-822, tools/conductor.ts:728-751, content/skill-conductor.md:25).
+S7 — implemented — tools/conductor.ts:733-734 (only `ETIMEDOUT` returns `"unknown"`; any other error is rethrown).
+
+## Correctness
+- Round-1 test defect fixed. S7 (`test/e507-iterm-timeout.test.mjs`, "S7: check with an exists probe that throws a non-timeout error lets the error propagate, …") drives `check` through the CLI entry twice: once with an `EACCES` error, once with an error that has no `code`. Each run asserts the exact error object is rethrown (identity check), that no `integrator window unknown` line appears on stdout or stderr, that the step is still `integrator-open`, and that the state file is byte-identical. The assertions are tight and the test goes through the public interface.
+- Negative control, in a `git archive HEAD` scratch copy outside the worktree, rebuilt with `tsc`:
+  (a) the round-1 catch-all mutant (the `ETIMEDOUT` guard replaced by an unconditional `return "unknown";`): S1–S6 pass, S7 fails (6/7).
+  (b) a swallow mutant (`throw e;` deleted): S7 fails (6/7).
+  The unmodified copy passes 7/7.
+- Ticket edit: `git diff 2a6431aa...HEAD -- docs/tickets/E507.md` adds lines only under `## Added during build`, which stays the last section. No existing scenario changed. S7 has the scenario shape plus `Verification: automated test` and `Added: qa-engineer, 2026-12-06, <reason>`, as `docs/ticket-format.md` requires. It extends behaviour the ticket's Context already decides ("any other error … behaves as it does today"), so it is a correct append, not a new decision. `node scripts/check-tickets.mjs docs/tickets/E507.md` passes (7 scenarios, 0 problems). `docs/tickets/E507.md` is outside the ticket's `allowed paths`, but the coordinator authorised the append (recorded in tests_e507-iterm-timeout.md), so this is no finding.
+- Expected-red manifest: the only new line is a `#` comment. S7 is a green characterization, which is correct because it pins behaviour that already exists.
+
+## Quality
+- Round-1 comment finding fixed. The file header is now 5 lines, and `agc check` reports no comment warning. S7 carries a 2-line WHY comment, within the limit.
+- Nothing else changed since round 1.
+
+## Architecture
+Unchanged since round 1. The build follows spec design decisions 1–5, and decision 2 ("no catch-all") is now pinned by S7.
+
+## Security
+No findings. No source change since round 1. `npm audit --audit-level=high` exit 0 (1 low, 6 moderate, 0 high/critical).
+
+## Performance
+No findings. Since round 1 only a test was added.
+
+## Verdict
+APPROVED — S1–S7 are met and each has a test that fails on a wrong result (the round-1 catch-all mutant is now caught), the comment limit is met, the full suite has 0 failures and the audit is clean.
