@@ -1,0 +1,2 @@
+# runtime-red (not a compile error): scratch-s9/e9901.md is not built yet, readFileSync throws ENOENT
+test/e9901-scratch.test.mjs | S1 — The wave-1 scratch file holds its one line
