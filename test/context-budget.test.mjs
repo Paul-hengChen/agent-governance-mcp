@@ -187,7 +187,7 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any 
 
 // --- reduction (AC2) -------------------------------------------------------
 
-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6127 ~tok)", () => {
+test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6222 ~tok)", () => {
   // Cap rule: each raise is a re-measure (qa-owned unless noted sr-owned), and the cap is the
   // exact measured size (zero headroom).
   // Bump history: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
@@ -207,7 +207,8 @@ test("AC2: lean always-on bundle is below the raw baseline and within target (<=
   // E491 re-baseline: const.pull, the const-15 base-list pull names the fan-out's target branch (no coord-* change), +8 ~tok (measured 6082); was 6074, zero headroom.
   // E492 re-baseline: const.grant, the const-15 integrator grant names the three `az repos pr` commands (no coord-* change), +29 ~tok (measured 6111); was 6082, zero headroom.
   // E516 re-baseline: const.sw-namespace, const-15 section 6 names spec-workshop in the docs/* namespace (no coord-* change), +16 ~tok (measured 6127); was 6111, zero headroom.
-  assert.ok(lean <= 6127, `lean always-on (${lean} ~tok) must meet the <= 6127 target (E516 re-baseline, zero headroom)`);
+  // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 6222); was 6127, zero headroom.
+  assert.ok(lean <= 6222, `lean always-on (${lean} ~tok) must meet the <= 6222 target (E514 re-baseline, zero headroom)`);
 });
 
 // --- enforcement preserved (AC3) ------------------------------------------
@@ -596,7 +597,7 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9594 ~tok)", () => {
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9689 ~tok)", () => {
   // WHY: the design arm keeps design-only fenced text, so this floor sits above the non-design one.
   // Each cap is the exact re-measured value (chars/4 estimator), zero headroom; bumps are
   // qa-owned unless noted sr-owned.
@@ -619,14 +620,15 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   // E491 re-baseline: const.pull, the const-15 base-list pull names the fan-out's target branch (no coord-* change), +7 ~tok (measured 9548); was 9541, zero headroom.
   // E492 re-baseline: const.grant, the const-15 integrator grant names the three `az repos pr` commands (no coord-* change), +29 ~tok (measured 9577); was 9548, zero headroom.
   // E516 re-baseline: const.sw-namespace, const-15 section 6 names spec-workshop in the docs/* namespace (no coord-* change), +17 ~tok (measured 9594); was 9577, zero headroom.
-  assert.ok(stripped <= 9594, `stripped constitution (${stripped} ~tok) must be ≤ 9594 (AC8 design-arm floor, E516 re-baseline, zero headroom)`);
+  // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 9689); was 9594, zero headroom.
+  assert.ok(stripped <= 9689, `stripped constitution (${stripped} ~tok) must be ≤ 9689 (AC8 design-arm floor, E514 re-baseline, zero headroom)`);
   assert.ok(
     raw - stripped >= 240,
     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20058 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20153 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -661,7 +663,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E491 re-baseline: const.pull, the const-15 base-list pull names the fan-out's target branch (no coord-* change), +8 ~tok (measured 20013); was 20005, zero headroom.
   // E492 re-baseline: const.grant, the const-15 integrator grant names the three `az repos pr` commands (no coord-* change), +29 ~tok (measured 20042); was 20013, zero headroom.
   // E516 re-baseline: const.sw-namespace, const-15 section 6 names spec-workshop in the docs/* namespace (no coord-* change), +16 ~tok (measured 20058); was 20042, zero headroom.
-  assert.ok(bundle <= 20058, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20058 (AC8 design-arm floor, E516 re-baseline, zero headroom)`);
+  // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 20153); was 20058, zero headroom.
+  assert.ok(bundle <= 20153, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20153 (AC8 design-arm floor, E514 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -975,14 +978,14 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
 
 // --- rebaseline + pin the new non-design figure (AC8) ----------------------
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7682 ~tok)", () => {
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7777 ~tok)", () => {
   // WHY: the budget win that justified the feature, regression-guarded. Both sides are measured
   // like production (origin tags, then rationale, stripped); the non-design side composes without
   // the design fragments. The cap is the exact measured size (zero headroom) and the design-only
   // saving must stay at least 1912 ~tok (measured, re-baselined like the cap), since core and chain edits land on both arms.
   // Rationale: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
-  const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));         // design-arm path: 9594 (E516 re-baseline, zero headroom)
-  const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false })))); // non-design path: 7682 (E516 re-baseline, zero headroom)
+  const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));         // design-arm path: 9689 (E514 re-baseline, zero headroom)
+  const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false })))); // non-design path: 7777 (E514 re-baseline, zero headroom)
   // Floor bumps from e43 (test-file ask at dispatch) through E258 (comment-discipline bullet)
   // continue the same cap history, pointed to above.
   // E336 re-baseline: portable pull command form (const-15 site), +6 ~tok; was 8420, zero headroom.
@@ -1001,7 +1004,8 @@ test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is
   // E491 re-baseline: const.pull, the const-15 base-list pull names the fan-out's target branch (no coord-* change), +7 ~tok (measured 7636); was 7629, zero headroom.
   // E492 re-baseline: const.grant, the const-15 integrator grant names the three `az repos pr` commands (no coord-* change), lands on both arms (saving stays 1912), +29 ~tok (measured 7665); was 7636, zero headroom.
   // E516 re-baseline: const.sw-namespace, const-15 section 6 names spec-workshop in the docs/* namespace (no coord-* change), lands on both arms (saving stays 1912), +17 ~tok (measured 7682); was 7665, zero headroom.
-  assert.ok(nonDesign <= 7682, `non-design constitution (${nonDesign} ~tok) must be ≤ 7682 (AC8 non-design floor, E516 re-baseline, zero headroom)`);
+  // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), lands on both arms (saving stays 1912), +95 ~tok (measured 7777); was 7682, zero headroom.
+  assert.ok(nonDesign <= 7777, `non-design constitution (${nonDesign} ~tok) must be ≤ 7777 (AC8 non-design floor, E514 re-baseline, zero headroom)`);
   assert.ok(
     ratStripped - nonDesign >= 1912,
     `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1912 (E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
