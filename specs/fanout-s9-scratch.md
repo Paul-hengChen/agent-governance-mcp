@@ -42,3 +42,18 @@ mailbox: ../agc-s9-lanes/_mailbox
 | 2026-12-06 | 整合者 | 清單 commit 在 `integ/s9-scratch`（自 `s9-scratch` `6b07a10b` 開），派工 base 為該 commit，讓 lane branch 帶著清單（manifest tier 條件 2）；`s9-scratch` 只經 PR 移動 | 本檔 |
 | 2026-12-06 | 整合者 | e9901 cut 預審原樣通過（`c6e64017`，`check --cut` exit 0）；lane 回報驗證通過：`c66ba4c4`、`fanout check` 0 越界、review 證據 APPROVED、工作樹乾淨、無新發現；lane 層 CI run 47656293242 綠（test 20、test 22）。lane 本機全套的 79 個紅都是 worktree 的 better-sqlite3 原生模組未建置，不採計 | 信箱 e9901 to-integrator#1／#2 |
 | 2026-12-06 | 整合者 | e9901 以 `--no-ff` 合進 `integ/s9-scratch`（`c6370020`，零衝突，merge-invariants PASS）；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0；`finish --shipped` 無新票、lane 拆除（`bf3b4155`）。roll-up：1 票、hop 4／14、review_round 0／4 | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：s9-scratch @ 6b07a10
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（s9-scratch ← integ/s9-scratch @ f78471e）
+- lane-status：primary（s9-scratch ← integ/s9-scratch @ f78471e）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：e9901（E9901）合進 `integ/s9-scratch`（merge `c6370020`），lane 紀錄在 `.current/history/2026-12/e9901/`；無新發現、無未配號項目
+### 待人類決定
+- 第 1 波的 PR 進 `s9-scratch`：`prAutoMerge` 為 `false`，由人類合併。合併後 conductor 為第 2 波（e9902）開新的整合者
+### 進行中的背景工作
+無
