@@ -67,6 +67,10 @@ const IN_HEAD =
 const IN_GREP_SENTENCE_END = "a grep for the changed string alone does not complete this check.";
 const IN_TAIL =
   "With a ready diff, run the tests and take the failure list as the answer. A marked test missing from the allowed paths goes back to the ticket's author before Stage 2, as in step 4: you never edit the ticket yourself.";
+// E499 re-pin (docs/tickets/E499.md int.rebaseline, ruling R5): step 1 now ends with the batch-lane re-baseline
+// exception, appended after one space; was [IN_HEAD, SOP_INT, IN_TAIL].
+const IN_REBASELINE =
+  "For a batch lane, the exception is a marked test whose fix is only a re-baseline (agc's `docs/ticket-format.md`, *Batch summary*), that no other lane of the same wave owns, that the lane's forbidden cell does not name exactly and that is not a shared generated file: do not send it back and do not add it to the lane's owned set; write `需要更新基準：<path>` in that lane's scope-cut cell, so the lane names it in an added scenario before its cut. When two lanes of one wave re-baseline the same file, merge them in turn; where the second conflicts on it, have qa redo the re-baseline once on the merged tree. No manifest needs a standing rule of its own for this.";
 
 // ticket-reviewer check 3: the whole pre-change line; sop.tr is appended after one space.
 const TR_CHECK3_BEFORE =
@@ -119,7 +123,7 @@ test("S2 — integrator Stage 1 step 1 holds sop.int once, right after the grep 
   assert.ok(IN_HEAD.endsWith(IN_GREP_SENTENCE_END), "frozen guard: the head ends with the grep sentence");
   const text = served("integrator", "skill-integrator.md");
   const step1 = lineStarting(text, "1. **Full file surface per ticket**", "integrator Stage 1 step 1");
-  assert.equal(step1, [IN_HEAD, SOP_INT, IN_TAIL].join(" "), "step 1 is the base line with only sop.int inserted after the grep sentence, one space on each side");
+  assert.equal(step1, [IN_HEAD, SOP_INT, IN_TAIL, IN_REBASELINE].join(" "), "step 1 is the base line with only sop.int inserted after the grep sentence, one space on each side (and E499's int.rebaseline appended after one space at the end)");
   assert.equal(count(text, SOP_INT), 1, "sop.int is served exactly once");
   assert.ok(step1.includes(`${IN_GREP_SENTENCE_END} ${SOP_INT}`), "sop.int sits right after the grep sentence");
 });

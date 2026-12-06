@@ -239,7 +239,18 @@ When tickets run as a batch, nobody is asked anything while the batch runs. A ti
 a scenario is wrong (contradictory, missing a case that changes behaviour, impossible to build, or needing a
 change or removal), or the work needs something the ticket did not authorise (a file outside `allowed paths`,
 a schema change, an external contract, or any other decision only a person may make). Everything else, whoever
-does the work decides and records. At the end one summary lists, for the person who rules on the batch:
+does the work decides and records. A test that turns red only because the ticket's own change moved what it
+compares is not a stop when updating it is only a re-baseline: only the test file, or a fixture or golden file
+it compares, changes; the kind of assertion and what it checks stay the same; and the new expected value is
+exactly what the ticket's change produces, such as a line count, one more or one fewer list entry, a
+regenerated golden file or a new frozen hash. Deleting or skipping a test, loosening an assertion, or changing
+what it checks is not a re-baseline. When tickets run as lanes of a fan-out, it is still a stop when another
+lane of the same wave owns the file (any other lane when the plan has no waves), when this lane's forbidden
+paths name it exactly, or when the lane rules list it as a shared generated file. Otherwise the work goes on,
+with no limit on the number of such files: whoever finds one first adds a scenario under
+`## Added during build` that names its full path in backticks, before the cut is checked when found at the
+cut; the test is updated by whoever writes tests; and the code reviewer checks the three conditions. The
+summary lists the added scenario. At the end one summary lists, for the person who rules on the batch:
 
 | summary item | where it is recorded |
 |---|---|

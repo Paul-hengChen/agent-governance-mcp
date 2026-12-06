@@ -45,7 +45,11 @@ const RUN = "With a ready diff, run the tests and take the failure list as the a
 const BACK =
   "A marked test missing from the allowed paths goes back to the ticket's author before Stage 2, as in step 4: you never edit the ticket yourself.";
 // E497 re-pin: sop.int (raw-text test-impact sentence) joins step 1 between in.s1.find and in.s1.run; was [ANCHOR, FIND, RUN, BACK].
-const STEP1_LINE = [ANCHOR, FIND, "Also find the tests that read the file's raw text and match part of it (a regex, a substring or one line); each whose matched part the ticket changes must be in the allowed paths too.", RUN, BACK].join(" ");
+// E499 re-pin (docs/tickets/E499.md int.rebaseline, a re-baseline): the batch-lane re-baseline exception is appended after
+// one space at the end of step 1; was [ANCHOR, FIND, sop.int, RUN, BACK].
+const INT_REBASELINE =
+  "For a batch lane, the exception is a marked test whose fix is only a re-baseline (agc's `docs/ticket-format.md`, *Batch summary*), that no other lane of the same wave owns, that the lane's forbidden cell does not name exactly and that is not a shared generated file: do not send it back and do not add it to the lane's owned set; write `需要更新基準：<path>` in that lane's scope-cut cell, so the lane names it in an added scenario before its cut. When two lanes of one wave re-baseline the same file, merge them in turn; where the second conflicts on it, have qa redo the re-baseline once on the merged tree. No manifest needs a standing rule of its own for this.";
+const STEP1_LINE = [ANCHOR, FIND, "Also find the tests that read the file's raw text and match part of it (a regex, a substring or one line); each whose matched part the ticket changes must be in the allowed paths too.", RUN, BACK, INT_REBASELINE].join(" ");
 
 // Stage 1 step 1 and step 4 are found by their own text (the numbered-step prefix and bold label).
 const STEP1_PREFIX = "1. **Full file surface per ticket**";
