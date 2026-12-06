@@ -132,20 +132,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 9b7f1be
+- 目標分支：main @ 2a6431a
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/merged-waves @ e3ddd76）
-- lane-status：primary（main ← integ/merged-waves @ e3ddd76）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/merged-waves @ d82942e）
+- lane-status：primary（main ← integ/merged-waves @ d82942e）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 4 波：e514（E514）、e509（E509）、e500（E500）、e505（E505）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e500/`、`e505/`、`e509/`、`e514/`。
-- 新發現：E509-NEW-1 由 `finish` 配號為 E517（`docs/backlog.md`，P3：coordinator SOP 說 `Blocked` 一律持有 feature lease，E509 之後批次停票不再持有），排在現有清單之後；沒有未配號的發現。
-- roll-up：4 條 lane、10 個 task（e514 另有 1 列 T-E514-01 在 cut 預審拆成 01a／01b 後作廢），hop e500 4、e505 6、e509 4、e514 4（上限 14），code-reviewer 退回 0 次；e505 有一次 sr → qa 退回；e509 一次停票由 lane 自行解除（qa 簡報漏 expected-red 清單，見 Decisions）。
-- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 4`。
+- 第 5 波：e499（E499）、e507（E507）、e510（E510）經本波 PR 進 `main`；lane 紀錄 `.current/history/2026-12/e499/`、`e507/`、`e510/`。
+- 新發現：無（三條 lane 都沒有 `pending-tickets.md`）；沒有未配號的發現。
+- roll-up：3 條 lane、9 個 task（e499 的 T-E499-01a、T-E499-02 在 cut 預審拆成 01a1／01a2、02a／02b 後作廢），hop e499 4、e507 7、e510 6（上限 14），code-reviewer 退回 e507 1 次（測試缺漏，第 2 輪 APPROVED）；e510 有一次 sr → qa 退回（S1／S2 讀 handoff 未 JSON.parse）。
+- 本波合併後尚未向調節器回報 wave-done：在本 PR 合併後由整合者回報 `wave-done 5`。
 ### 待人類決定
-- 要不要發 v5.x：第 1–4 波 17 張票已合併未發版。
-- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：`docs/config.md` 調節器一段仍寫「the wave's pull request」（單數），E505 之後一個波次可有多個 PR；e500 沒有情境涵蓋「別的波次的 lane 擁有該路徑不算」（裁判已手動確認行為正確）、`rawTicketDir` 不拒 Windows 式絕對路徑（只會少放行）；e514 的 task id `T-E514-01a／01b` 不合兩位數規則，server 把裁判檔寫成 `review_T-E514-01_A.md`／`_B.md`；`e132` 的 gap-4 時序測試在 qa 的全套負載下紅過一次（單跑與之後全套皆綠，不在負載敏感清單上）；`agc check` 對新測試檔與 `gates/feature-lease.ts` 的長註解提出 advisory。
-- 第 1–3 波留下的待決項（recommended／optional 測試項、lane launcher 不重開已停票 lane、`base:` 行流程缺口）仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
+- 要不要發 v5.x：第 1–5 波 20 張票已合併未發版。
+- 裁判與 lane 列出、未開票的 recommended／optional 項，要不要開票：e510 `gates/open-tasks.ts` 的 `T-` 前綴比對不分大小寫（spec 寫字面 `T-`，lane id 不會出現小寫）；`agc check` 對 `test/e510-open-task-sibling.test.mjs`、`test/e499-batch-rebaseline.test.mjs`、`test/context-budget.test.mjs`、`test/e425-stop-ticket-batch.test.mjs`、`test/e497-raw-text-tests.test.mjs` 的註解長度提出 advisory；`test/session.test.mjs` 的 cleanupStaleSessions 測試在 e507 qa 全套負載下紅過一次（單跑與 code-reviewer 全套皆綠，不在負載敏感清單上）。
+- 第 1–4 波留下的待決項（recommended／optional 測試項、lane launcher 不重開已停票 lane、`base:` 行流程缺口、`docs/config.md` 調節器一段的單數 pull request）仍待決，見前幾版交接與 Decisions 2026-12-05、2026-12-06。
 ### 進行中的背景工作
 無
 
