@@ -67,6 +67,7 @@ const NON_SOURCE_DIRS = [
   "dist/", // build output; already enumerated in METADATA_PATHS below (staged via `npm run build` only per the release-engineer Artifact allowlist, never hand-edited or staged as feature source)
   "node_modules/", // gitignored dependency tree (repo .gitignore); never tracked, never staged, never appears in a release diff
   ".current/", // only .current/.config.json ships — one of the five E65_METADATA_PATHS below, staged separately as a metadata path, not as this directory; the rest of the tree (handoff.md, telemetry.jsonl, metrics.jsonl, ...) is session bookkeeping committed outside the release commit (skill-release-engineer.md:173, citing commits cc3e0df/53a6392)
+  "scratch-s9/", // scratch-branch trial dir (E9901/E9902 conductor hand-over trial); never ships
   // ".claude/" removed (E178a T-E178A-06, AC16): the interim `.claude/commands/integrator.md`
   // is deleted and nothing else under .claude/ is tracked (`git ls-files .claude` is empty),
   // so the directory no longer exists on disk and this list needs no entry for it. If a new
