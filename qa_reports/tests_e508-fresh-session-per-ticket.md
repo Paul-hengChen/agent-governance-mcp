@@ -52,6 +52,7 @@ Captured before any code change, from the committed `dist/` at `11465c99` (branc
 - S10 — resume renders every ticket and records no `sessionTickets` (T-E508-02 + T-E508-03).
 - S12 (e425 AC1) — re-baselined frozen C-LP2 expects the new bullet and 怎麼停 tail (T-E508-04).
 - S13 (e443b A2-19) — re-baselined Lifecycle row 4 and launcher sentence (T-E508-04).
+- Knock-on, outside qa's paths and not changed: `test/e513-ticket-rules.test.mjs` S12 runs `docs/tickets/E511e.md`'s S1 command, which runs `test/e443b-served-text.test.mjs` in an agc trial copy of HEAD; A2-19 is red there, so S12 is red until T-E508-04 is committed.
 
 Green on today's code (behaviour already exists; kept as regression guards — the PM's note expected only S8 and S11 green):
 - S2 — today never opens a second session, so a status change alone already keeps the window.
@@ -65,6 +66,10 @@ Validation of the text tests: S9, S12 and S13 were run once against a scratch ap
 ## Not done here
 
 - The ticket's `Verification: automated test` lines were not rewritten to name the tests: the dispatch brief limits qa to the test files and `qa_reports/`, and `docs/tickets/E508.md` is not among them. The map above names each test.
+
+## Full-suite run (hand-off)
+
+`node scripts/test-lock.mjs -- npm test` on the committed tests (worktree clean apart from the tracked `.current/e508/` state files): 5322 passed / 5334 tests (9 failed, 3 skipped). Red: e508 S1, S3, S4, S5, S9, S10; e425 AC1; e443b A2-19; e513 S12 (knock-on). All other tests as before.
 
 ## CI Runnability
 

@@ -17,3 +17,7 @@ test/e508-fresh-session.test.mjs | S10: a resumed lane gets the filtered list �
 test/e425-stop-ticket-batch.test.mjs | AC1: lane protocol holds C-LP1 on §3's first bullet, C-LP2 as the 批次 lane subsection inside §3 and C-LP3; skeleton headings in order
 # S13 re-baseline: pinned Lifecycle row 4 and launcher sentence are the edited texts, content/skill-integrator.md not edited yet (T-E508-04)
 test/e443b-served-text.test.mjs | A2-19: content/skill-integrator.md names the launcher's re-run moment after the merge (the usage-limit moment moved to the conductor); Work overview, Lifecycle and Stage 3 say it replaces hand-opened sessions and a refused wave stays hand-started
+
+# knock-on of the S13 re-baseline (file outside qa's paths, not changed): this test runs docs/tickets/E511e.md's S1 command,
+# which runs test/e443b-served-text.test.mjs in an agc trial copy of HEAD; A2-19 is red there until T-E508-04 is committed
+test/e513-ticket-rules.test.mjs | S12: the twelve E511 lines carry no shell rm and check the same thing — each S1 line is the agc trial rewrite with the same files and tests, each full-suite line is --run, check-tickets reports no problem in the six files, and each rewritten S1 command exits 0 from the repository root
