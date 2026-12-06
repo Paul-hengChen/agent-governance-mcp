@@ -98,6 +98,10 @@ function checkFields(block, problems) {
     }
     return fields;
 }
+// `rm` or `rmdir` as a command word: at the start or after whitespace, ;, &,
+// |, ( or a quote (so inside `bash -c '…'` too), and followed by whitespace or
+// the end. A word or flag that only holds the letters (format, --rm) is not one.
+const SHELL_RM_RE = /(^|[\s;&|('"])(rm|rmdir)(\s|$)/;
 function parseVerification(text) {
     if (text === "automated test")
         return { kind: "automated-test" };
@@ -189,6 +193,9 @@ function checkScenario(raw, problems) {
         verification = parseVerification(text);
         if (verification === null)
             problems.push(`scenario ${id} has an unknown verification "${text}"`);
+        else if (verification.kind === "command" && SHELL_RM_RE.test(verification.command)) {
+            problems.push(`scenario ${id} has a command verification that runs rm or rmdir; use agc trial for a check on an edited scratch copy`);
+        }
     }
     const keywords = new Set(raw.lines.map((l) => KEYWORD_RE.exec(l)?.[1]).filter((k) => k !== undefined));
     for (const keyword of ["Given", "When", "Then"]) {

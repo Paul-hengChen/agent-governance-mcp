@@ -10,6 +10,7 @@
 //   agc feature start|finish|reseed  lane branch + linked worktree lifecycle (E73).
 //   agc eject [--yes] [--purge-knowledge]  print or apply the removal plan.
 //   agc pr-host  print the resolved pull-request host and where it came from (read-only).
+//   agc trial --file <path>... [edits] [--ref <ref>] -- <command>  run it in an edited scratch copy, then remove the copy.
 
 import * as fs from "fs";
 import * as path from "path";
@@ -58,7 +59,8 @@ const STR_USAGE =
   "          it, init only prints the host it detected from origin.\n" +
   "  check   Warn if any generated adapter files are stale vs the installed\n" +
   "          agent-governance-mcp version.\n" +
-  "  pr-host          print the pull-request host this workspace resolves to\n";
+  "  pr-host          print the pull-request host this workspace resolves to\n" +
+  "  trial            run a command in an edited scratch copy of a commit, then remove the copy\n";
 
 // --- version / template helpers --------------------------------------------
 
@@ -5191,6 +5193,32 @@ async function runPrHost(cwd) {
   process.stdout.write(`${line}\n`);
 }
 
+// --- subcommand: trial -----------------------------------------------------
+// Copy a commit into a scratch directory, edit the named files, run the
+// command there without a shell, then remove the copy in Node. trial.js is
+// loaded only in this path, so other subcommands work without dist/.
+async function runTrialCommand(cwd, argv) {
+  let trial;
+  try {
+    trial = await import(new URL("../dist/tools/trial.js", import.meta.url).href);
+  } catch (err) {
+    throw new FeatureError(
+      `agc trial: cannot load dist/tools/trial.js from the agc install ` +
+        `(${err && err.message ? err.message : String(err)}) — run \`npm run build\``
+    );
+  }
+  try {
+    const opts = trial.parseTrialArgs(argv);
+    return trial.runTrial(opts, cwd, (s) => process.stderr.write(s));
+  } catch (err) {
+    if (err instanceof trial.TrialError) {
+      process.stderr.write(`${err.message}\n`);
+      return 2;
+    }
+    throw err;
+  }
+}
+
 // --- dispatch --------------------------------------------------------------
 const sub = process.argv[2];
 switch (sub) {
@@ -5211,6 +5239,18 @@ switch (sub) {
       process.stderr.write(err instanceof FeatureError ? `${msg}\n` : `agc pr-host: ${msg}\n`);
       process.exit(err instanceof FeatureError ? err.exitCode : 1);
     });
+    break;
+  case "trial":
+    runTrialCommand(process.cwd(), process.argv.slice(3)).then(
+      (code) => {
+        process.exitCode = code;
+      },
+      (err) => {
+        const msg = err && err.message ? err.message : String(err);
+        process.stderr.write(err instanceof FeatureError ? `${msg}\n` : `agc trial: ${msg}\n`);
+        process.exit(err instanceof FeatureError ? err.exitCode : 1);
+      }
+    );
     break;
   case "check":
     // runCheck calls process.exit itself; the catch is unreachable for

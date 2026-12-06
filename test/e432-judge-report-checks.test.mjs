@@ -668,7 +668,7 @@ test("AC13: the resolver is exported from exactly one module and every consumer 
 
 // ---------------------------------------------------------------- AC14 (counts unchanged)
 
-test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 renamed), evidence schema 3 (E452), handoff 17, sqlite 2, CLAUDE.md 251 lines", async () => {
+test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 renamed), evidence schema 3 (E452), handoff 17, sqlite 2, CLAUDE.md 252 lines", async () => {
   assert.equal(CUR.gates.GATE_REGISTRY.length, 33);
   const pipe = CUR.orchestrator.UPDATE_STATE_GATE_PIPELINE;
   assert.equal(pipe.length, 17);
@@ -686,5 +686,5 @@ test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 rename
   assert.equal(CUR.versions.CURRENT_VERSIONS.sqlite, 2);
   const lines = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf-8").split("\n");
   const count = lines[lines.length - 1] === "" ? lines.length - 1 : lines.length;
-  assert.equal(count, 251);
+  assert.equal(count, 252);
 });

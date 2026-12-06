@@ -1,21 +1,27 @@
 #!/usr/bin/env node
 // Coded by @sr-engineer
 // CI check that every done ticket's named tests exist and passed (E427).
-// Usage: node scripts/check-scenario-tests.mjs --results <file>
-//          [--tickets <dir>] [--adapter <module>]
+// Usage: node scripts/check-scenario-tests.mjs (--results <file>
+//          [--adapter <module>] | --run) [--tickets <dir>]
 // Exit: 0 = all passed or none to check, 1 = problem(s), 2 = cannot run.
 // --adapter <module> (cwd-relative) exports readResults(); default: the
-// sibling scenario-results-node.mjs. Spec: specs/e427-ci-scenario-tests.md
+// sibling scenario-results-node.mjs. --run (E513) runs test/*.test.mjs under
+// the working directory through node --test with that sibling reporter into a
+// temporary file made and removed here, then checks it as --results does.
+// Spec: specs/e427-ci-scenario-tests.md
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
+import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseTicketFile } from "../dist/tools/ticket-file.js";
 import { resolveTicketDir } from "../dist/tools/config.js";
 
 const P = "check-scenario-tests:";
-const USAGE = `${P} usage: node scripts/check-scenario-tests.mjs --results <file> [--tickets <dir>] [--adapter <module>]`;
+const USAGE = `${P} usage: node scripts/check-scenario-tests.mjs (--results <file> [--adapter <module>] | --run) [--tickets <dir>]`;
 const OPTIONS = new Set(["--results", "--tickets", "--adapter"]);
+const FLAGS = new Set(["--run"]);
 const DEFAULT_ADAPTER = new URL("./scenario-results-node.mjs", import.meta.url);
 const RANK = { passed: 0, skipped: 1, failed: 2 };
 
@@ -34,13 +40,21 @@ function parseArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (FLAGS.has(arg)) {
+      opts[arg.slice(2)] = true;
+      continue;
+    }
     if (!OPTIONS.has(arg)) throw new CannotRun(`${P} unknown option ${arg}\n${USAGE}`);
     const value = argv[i + 1];
-    if (value === undefined || OPTIONS.has(value)) throw new CannotRun(USAGE);
+    if (value === undefined || OPTIONS.has(value) || FLAGS.has(value)) throw new CannotRun(USAGE);
     opts[arg.slice(2)] = value;
     i += 1;
   }
-  if (opts.results === undefined) throw new CannotRun(USAGE);
+  if (opts.run === true) {
+    if (opts.results !== undefined || opts.adapter !== undefined) throw new CannotRun(USAGE);
+  } else if (opts.results === undefined) {
+    throw new CannotRun(USAGE);
+  }
   return opts;
 }
 
@@ -92,6 +106,38 @@ async function readEntries(readResults, resultsPath, shown) {
   return entries;
 }
 
+// --run: every test/*.test.mjs (not recursive) through node --test with the
+// sibling reporter into a temporary file; the entries are read before the
+// file's directory is removed. The suite's own exit status does not decide the
+// result (as with --results); a non-zero one is noted on stderr.
+async function runSuiteEntries(cwd) {
+  const testDir = path.join(cwd, "test");
+  const files = fs.existsSync(testDir)
+    ? fs.readdirSync(testDir)
+        .filter((name) => name.endsWith(".test.mjs") && fs.statSync(path.join(testDir, name)).isFile())
+        .sort()
+        .map((name) => `test/${name}`)
+    : [];
+  if (files.length === 0) throw new CannotRun(`${P} --run found no test/*.test.mjs to run`);
+  const readResults = await loadReadResults(cwd, undefined);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "check-scenario-tests-"));
+  try {
+    const results = path.join(tmp, "results");
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(
+      process.execPath,
+      ["--test", `--test-reporter=${DEFAULT_ADAPTER.href}`, `--test-reporter-destination=${results}`, ...files],
+      { cwd, env, stdio: ["ignore", "ignore", "inherit"] }
+    );
+    if (r.error) throw new CannotRun(`${P} cannot run node --test: ${reason(r.error)}`);
+    if (r.status !== 0) console.error(`${P} node --test exited ${r.status ?? r.signal}`);
+    return await readEntries(readResults, results, "of --run");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 function statusOf(entries, file, title) {
   const wanted = file.startsWith("./") ? file.slice(2) : file;
   let worst = null;
@@ -122,8 +168,9 @@ async function main(argv, cwd) {
     return { out: [`${P} no named test in a done ticket; results not read`], code: 0 };
   }
   if (named.length > 0) {
-    const readResults = await loadReadResults(cwd, opts.adapter);
-    const entries = await readEntries(readResults, path.resolve(cwd, opts.results), opts.results);
+    const entries = opts.run === true
+      ? await runSuiteEntries(cwd)
+      : await readEntries(await loadReadResults(cwd, opts.adapter), path.resolve(cwd, opts.results), opts.results);
     for (const t of named) {
       const head = `${P} ${t.ticket} ${t.scenario}:`;
       const status = statusOf(entries, t.file, t.title);

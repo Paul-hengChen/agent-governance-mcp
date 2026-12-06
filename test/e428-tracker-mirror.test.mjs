@@ -174,7 +174,8 @@ const BASE = {
   // Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the base now includes that ticket's last Outputs bullet (sop.sw-outputs-last); was 731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d.
   [SW_FILE]: { sha: "24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
-  [TF_FILE]: { sha: "2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
+  // Re-pinned by E513 (specs/e513-trial-scratch-copy.md): the base now includes that ticket's no-rm paragraph after the Verification forms table (tf.no-rm-para); was 2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407.
+  [TF_FILE]: { sha: "840623ede53b64ffe8470e845e740f9cc03bf1dfb3f6175a6aa2a6a7f99e7674", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
