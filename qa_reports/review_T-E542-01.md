@@ -18,7 +18,7 @@ Manifest: `qa_reports/expected-red_e542-lane-protocol-four-points.txt` has 4 ent
 - S3 — node -e "const l=require('fs').readFileSync('docs/lane-protocol.md','utf8').split('\n').find(x=>x.includes('**什麼是批次 lane**'))||'';process.exit(l.includes('照舊由人類開')||!/整合者(的)? ?SOP|skill-integrator/.test(l)?1:0)" — exit 0 — pass
 - S4 — node -e "const l=require('fs').readFileSync('docs/lane-protocol.md','utf8').split('\n').find(x=>x.includes('feat/<ticket-id>-<slug>'))||'';process.exit(l.includes('小寫')?0:1)" — exit 0 — pass
 
-All four were run from the worktree root `/Users/paulchen/paul/agent-governance-mcp-lanes/e542` at HEAD 7445d4cc.
+All four were run from the lane worktree root (`../agent-governance-mcp-lanes/e542`) at HEAD 7445d4cc.
 
 Extra checks:
 - `npm run check:md-tables` exits 1, but only on pre-existing sites: `docs/ticket-format.md:342` and `specs/e532-docs-install-arming-http.md:35`. Neither file changed in 8936553e..HEAD, and the last commits touching them are ancestors of the base.
