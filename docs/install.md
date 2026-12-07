@@ -117,7 +117,7 @@ Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y gi
 
 ## Mark the workspace
 
-The SessionStart hook (Claude Code) and tool calls are no-ops unless the workspace contains **any of** `.current/`, `tasks.md`, or `TODO.md`. By design — keeps unrelated projects clean.
+The opt-in SessionStart hook (Claude Code) is a silent no-op unless the workspace contains **any of** `.current/`, `tasks.md`, or `TODO.md`, which keeps unrelated projects clean. `agc init` (below) creates `.current/.config.json` and `tasks.md`.
 
 ```bash
 mkdir -p .current
@@ -208,6 +208,21 @@ agc pr-host                       # print the resolved host and where it came fr
 - **No key set.** Tools resolve the host from origin at run time by the same table; the key always wins when set.
 - **`agc pr-host`** is read-only: it prints one line naming the host and whether it came from the config or from origin.
 
+### Recording whether a wave's pull request may merge on its own: `agc init --pr-auto-merge=true|false`
+
+The integrator needs to know whether it may arm auto-merge on a wave's pull request. `--pr-auto-merge` records the answer as the boolean `"prAutoMerge"` in `.current/.config.json` ([docs/config.md](config.md), section `prAutoMerge`); agc never writes the key on its own.
+
+```bash
+agc init --pr-auto-merge=false   # the integrator does not arm auto-merge
+agc init --pr-auto-merge=true    # the integrator arms auto-merge
+```
+
+- **Recording it.** The flag writes the key as JSON `true` or `false`, overwriting an earlier value, and prints `agc init — prAutoMerge <value> recorded`. `--pr-auto-merge true` (space form) works the same.
+- **An invalid value** (anything but `true` or `false`, or the flag with no value) exits 2 with a usage error and writes nothing.
+- **Flag omitted.** The key is left as it is and nothing about it is printed.
+- **What the integrator does with it.** The key counts only under `waveDoneAt` `"merged"` (the default): `true` arms auto-merge, `false` leaves the merge to the human, and with no key the integrator asks the human and prints the `agc init --pr-auto-merge=<true|false>` command that keeps the answer. Under `"pr-open"` it arms nothing.
+- **An unreadable config.** If `.current/.config.json` is not valid JSON, the key is not added, the file is left untouched and a warning says so.
+
 ### Checking an edited scratch copy: `agc trial`
 
 `agc trial` copies a commit into a scratch directory, edits the named files there, runs a command in the copy and removes the copy itself, so a check on an edited copy of the committed tree needs no shell `rm`.
@@ -229,7 +244,7 @@ agc trial --file docs/guide.md --insert-after-h1 "trial line" --append '## Trial
 
 ## Feature lanes: `agc feature start` / `agc feature finish`
 
-Optional plumbing for running one ticket per linked git worktree ("lane"). Both commands must be run from the **primary checkout** — each refuses to run from inside a linked worktree (you cannot remove the directory you are standing in).
+Optional plumbing for running one ticket per linked git worktree ("lane"). Both commands must be run from the **primary checkout**: each refuses to run from inside a linked worktree (you cannot remove the directory you are standing in).
 
 ### `agc feature start <ticket-slug> [--base <branch>] [--path <dir>]`
 
@@ -239,34 +254,72 @@ agc feature start e73-agc-feature-lifecycle --base develop --path ~/lanes/e73
 ```
 
 - `<ticket-slug>` must start with a ticket id (`e73-…` → lane `e73`, `ABC-123-…` → lane `abc-123`); a slug without one is rejected before git runs. It creates branch `feat/<ticket-slug>` from `--base` (default `main`) and a linked worktree at `--path`.
-- Default `--path`: `<parent-of-repo>/<repo-name>-lanes/<ticket-id>` — e.g. a repo at `/x/agent-governance-mcp` gets `/x/agent-governance-mcp-lanes/e73`. Missing parent directories are created. If the branch or the path already exists, the command fails and creates nothing.
+- Default `--path`: `<parent-of-repo>/<repo-name>-lanes/<ticket-id>`, e.g. a repo at `/x/my-repo` gets `/x/my-repo-lanes/e73`. Missing parent directories are created. If the branch or the path already exists, or the path is still registered as a git worktree, the command fails and creates nothing.
 - The lane id is printed as the last stdout line (`lane: <id>`). It is derived from the branch name by the same function the MCP server uses to find the lane's `.current/<lane>/` state. It is never written to a tracked file.
 - Env bootstrap:
-  - `node_modules` in the lane is a **symlink** to the primary checkout's `node_modules` (no `npm install` needed in the lane). If the primary checkout has no `node_modules`, the lane is still created, with a warning to run `npm install` in primary first.
+  - **Exclude rules.** `.env`, `/node_modules` and `/.current/**/base-sha` (plus one `/<dir>/node_modules` rule per non-root `nodeModulesLinks` entry) are added to the repo's shared `info/exclude` (`git rev-parse --git-common-dir`), not to the tracked `.gitignore`, so a fresh lane's `git status` is clean. The upsert is idempotent.
+  - **`node_modules` links.** By default the lane's root `node_modules` is a **symlink** to the primary checkout's (no `npm install` needed in the lane). The primary checkout's `.current/.config.json` key `nodeModulesLinks` replaces that default with a list of directories to link (`"."` for the root; `[]` links nothing); see the `nodeModulesLinks` section of [docs/config.md](config.md). If the primary checkout has no `node_modules` at a listed location, the lane is still created, with a warning to run `npm install` in primary first.
   - **Shared `node_modules` warning:** never run `npm ci` / `npm install` inside the lane. `npm ci` deletes the directory first, which would delete primary's real `node_modules` through the link. For an independent install, `rm node_modules` in the lane (this removes only the link), then run `npm ci` there.
-  - If the primary checkout has a `.env`, it is byte-copied into the lane.
+  - If the primary checkout has a `.env`, it is byte-copied into the lane (never over a `.env` the checkout already produced).
+  - **Workspace config.** If the primary checkout has `.current/.config.json`, it is byte-copied into the lane, but only when the lane has none after checkout and git ignores `.current/.config.json` in the lane (with local artifacts, `.current/` is excluded, so the checkout carries no config and every opt-in would otherwise fall back to its default). The copy is a snapshot: later edits in the primary checkout do not reach the lane.
   - If the primary checkout has a `CLAUDE.local.md` at the repo root (where `agc init --adapter=local` puts the agc block for a root workspace), it is byte-copied into the lane, but only when the lane has no file there and git ignores `CLAUDE.local.md` in the lane (the `/CLAUDE.local.md` exclude rule), so the lane's `git status` stays clean and `finish` can remove the worktree. When git does not ignore it, nothing is copied and one warning line says to run `agc init --adapter=local` in the primary checkout to add the rule. A subdirectory workspace's `CLAUDE.local.md` is not copied.
-  - `.env` and `/node_modules` are added to the repo's shared `info/exclude` (`git rev-parse --git-common-dir`), not to the tracked `.gitignore`, so a fresh lane's `git status` is clean. The upsert is idempotent.
   - **With `"knowledge": "local"`** (see above): every untracked knowledge file of the primary checkout (`specs/`, `design/`, `research/`, the ticket directory, `docs/backlog.md`) is byte-copied into the lane, but only where the lane has no file after checkout and git ignores the lane path. A symlink is copied as its target's bytes; a dangling one is skipped with a warning; a tracked path is never copied (the checkout already has it). Each copied file's content hash is recorded in `.current/<lane>/knowledge-seed.json`. The lane holds a snapshot: later edits in the primary checkout do not reach it, except through `agc feature reseed`.
+- **Records for `finish`.** The fork point is written to `.current/<lane>/base-sha` in the lane (git-ignored by the rule above); if the write fails, a warning says `finish` will record `base_sha=unknown`. The primary checkout's `git status` is saved in the lane's own git directory, so `finish` can name paths a lane session wrote into the primary checkout by mistake.
+- **Hooks warning.** When `core.hooksPath` is a relative path that exists in the primary checkout but not in the lane, a warning says git runs no hooks in the lane until that directory is recreated there (for husky: `npx husky`).
 - `agc feature start` does not run `agc init` in the lane. The lane's tracked files (including `CLAUDE.md`) are exactly what `git worktree add` checks out.
 
-### `agc feature finish <ticket-id> (--shipped|--abandoned) [--base <branch>]`
+### `agc feature finish <ticket-id> (--shipped|--abandoned) [--base <branch>] [--pr <n>]`
 
-Pass the bare ticket id (`e73`, not the slug). Exactly one of `--shipped` / `--abandoned` is required. The lane is found by exact lane-id match (`e73` never matches an `e730` lane).
+Pass the bare ticket id (`e73`, not the slug). Exactly one of `--shipped` / `--abandoned` is required. `--pr <n>` takes a number and is accepted only with `--shipped`; it is recorded in the lane-close pointer and never looked up on a pull-request host. The lane is found by exact lane-id match (`e73` never matches an `e730` lane).
 
-- `--shipped` — for a lane whose branch is merged. Guard: the branch must be an ancestor of `--base` (default `main`, which is not remembered from `start`: a lane started with a non-default `--base` must pass the same `--base` here). If it is not merged, the command fails with "merge first, or use `--abandoned`" and touches nothing. When the guard passes, the command runs `git worktree remove` (never `--force`) and then `git branch -d` (safe delete, never `-D`). A worktree with uncommitted changes makes git refuse with its own "contains modified or untracked files" error, and nothing is removed.
-- `--abandoned` — for a lane you are dropping. There is no merge guard, and the branch is **kept**.
-  1. **Precondition:** if the lane has any uncommitted change other than the evidence files about to be moved, the command lists those paths and stops. Nothing is moved or committed.
-  2. Evidence files directly under `qa_reports/` and `review_reports/` whose name contains the ticket id as a delimited token (`_`, `-`, `.` or name edge; case-insensitive) move into `qa_reports/abandoned/<ticket-id>/` and `review_reports/abandoned/<ticket-id>/`. No pending-ticket file is touched, and tracked `specs/` files stay where they are on the kept branch. Untracked, git-ignored files under `specs/` that are not linked outside the worktree are copied (recursively, with no ticket-id filter) into the primary checkout at `specs/abandoned/<ticket-id>/<path>` before step 4, and the copy is not committed. A file that already exists at that destination with different content, or a dangling symlink under `specs/`, stops the command before anything is moved.
-  3. Tracked evidence moves with `git mv`, then gets one commit on the lane branch: `chore(lane): abandon <ticket-id> — evidence to abandoned/`. If no tracked evidence matched, no commit is made.
-  4. `git worktree remove` runs (never `--force`).
-  - **Rough edge — untracked evidence:** an untracked evidence file is moved with a plain rename and stays untracked, so step 4 fails with git's own "use --force" error. `agc` never retries with `--force`. Either `git add` + commit the file in the lane and re-run `finish --abandoned` (nothing is left to move, so the re-run only removes the worktree), or remove the worktree by hand once the evidence is dealt with.
-- **With `"knowledge": "local"`** — finish compares the lane's untracked knowledge files with `.current/<lane>/knowledge-seed.json`, before it removes anything:
-  - `--shipped` copies each knowledge file the lane created or changed to the same path in the primary checkout (an fs copy, not committed), `specs/` included — in this mode it does not go to `specs/archive/<ticket-id>/`. A changed file overwrites the primary copy only while that copy still has the seeded bytes.
+Before any check, `finish` prints two warnings that never change the outcome: the paths in the primary checkout's `git status` that are new since `agc feature start` (a lane session may have written there), and, when the lane launcher's record holds an open window for this lane, a reminder to close it.
+
+#### `--shipped`
+
+For a lane whose branch is merged. Every refusal below runs before the first change, and a refused run changes nothing.
+
+1. **Merge guard.** The branch must be an ancestor of `--base` (default `main`, which is not remembered from `start`: a lane started with a non-default `--base` must pass the same `--base` here). If it is not merged, the command fails with "merge it first, or use --abandoned" and touches nothing.
+2. **Primary checkout state.** Unless an earlier run already closed the lane and no pending tickets are left to number, the primary checkout must have `--base` checked out and no uncommitted change to the paths this run writes there (`tasks.md`, `.current/<lane>/`, its history directory, and `docs/backlog.md` plus the pending file when findings are numbered); otherwise it refuses.
+3. **Pending tickets.** When the lane's `.current/<lane>/pending-tickets.md` is committed on `--base` (see [Lane findings](#lane-findings-pending-ticketsmd)), its findings get ids, rows are appended to `docs/backlog.md`, and both files are committed on `--base`.
+4. **Lane close.** `.current/<lane>/` moves to `.current/history/<YYYY-MM>/<lane>/` and one pointer line is added under `## Closed Lanes` in the root `tasks.md`:
+   `<!-- lane_closed: ticket=<id> branch=<branch> base_sha=<sha> pr=<n> history=.current/history/<YYYY-MM>/<lane>/ closed_at=<ISO time> … -->`. `pr=` is the `--pr` value, or `none`; `base_sha=` is the fork point `start` recorded, or `unknown`.
+   - A tracked `.current/<lane>/` is moved with `git mv`, and the move and `tasks.md` are committed on `--base`. The lane's git-ignored files under it are then copied into the history directory.
+   - An untracked `.current/<lane>/` (the usual case with local artifacts) is copied from the lane worktree into the history directory, not committed.
+   - A git-ignored `tasks.md` gets the pointer by a plain file write, not committed. When neither `tasks.md` nor `.current/<lane>/` is tracked, no commit is made at all and one line says so.
+   - If `.current/history/<YYYY-MM>/<lane>/` already exists, the command refuses. A re-run after a later step failed finds the pointer already in `tasks.md`, skips the close, and only re-copies git-ignored lane files that changed since.
+5. **Evidence harvest.** Git-ignored, untracked files under the lane's `qa_reports/`, `review_reports/` and `specs/` (unless that directory is linked outside the worktree) are copied into the primary checkout at `<dir>/archive/<ticket-id>/<path>`, not committed, so the worktree removal does not delete them. A differing file already at a destination, or a dangling symlink, stops the command before anything changes.
+6. `git worktree remove` runs (never `--force`). A worktree with uncommitted changes makes git refuse with its own "contains modified or untracked files" error, and nothing more is removed.
+7. The integrator mailbox is cleaned up (see below), then `git branch -d` runs (safe delete, never `-D`).
+8. **Remote branch.** If an `origin` remote exists and a remote-tracking `origin/<branch>` ref exists locally, `git push origin --delete <branch>` runs (never forced, never retried, with no credential prompt). No origin remote, a branch that was never pushed, or a failed push prints a one-line hint and the command still succeeds.
+
+#### `--abandoned`
+
+For a lane you are dropping. There is no merge guard, and the branch is **kept**.
+
+1. **Precondition:** if the lane has any uncommitted change other than the evidence files about to be moved, the command lists those paths and stops. Nothing is moved or committed.
+2. **Pending tickets.** When `.current/<lane>/pending-tickets.md` is committed on the lane branch, its findings get ids: the new `docs/backlog.md` rows are committed on `--base` (default `main`) in the primary checkout, which must have `--base` checked out with `docs/backlog.md` clean, and the pending file, its blocks moved under `## Applied`, is committed on the lane branch.
+3. **Evidence move.** Evidence files directly under `qa_reports/` and `review_reports/` whose name contains the ticket id as a delimited token (`_`, `-`, `.` or name edge; case-insensitive) move into `qa_reports/abandoned/<ticket-id>/` and `review_reports/abandoned/<ticket-id>/`. A git-ignored one is first copied to its `abandoned/<ticket-id>/` destination in the primary checkout (not committed), because the worktree removal would delete it otherwise. Tracked evidence moves with `git mv`, then gets one commit on the lane branch: `chore(lane): abandon <ticket-id> — evidence to abandoned/`. If no tracked evidence matched, no commit is made.
+4. **Specs.** Tracked `specs/` files stay where they are on the kept branch. Untracked, git-ignored files under `specs/` that are not linked outside the worktree are copied (recursively, with no ticket-id filter) into the primary checkout at `specs/abandoned/<ticket-id>/<path>`, not committed. A file that already exists at that destination with different content, or a dangling symlink under `specs/`, stops the command before anything is moved.
+5. **Lane state.** The lane's `.current/<lane>/` is copied into the primary checkout at `.current/history/<YYYY-MM>/<lane>/` (not committed): the whole directory when it is untracked, or only its git-ignored files when it has tracked content (that content stays on the kept branch).
+6. `git worktree remove` runs (never `--force`), then the integrator mailbox is cleaned up.
+- **Rough edge — untracked evidence that git does not ignore:** it is moved with a plain rename and stays untracked, so the worktree removal fails with git's own "use --force" error. `agc` never retries with `--force`. Either `git add` + commit the file in the lane and re-run `finish --abandoned` (nothing is left to move, so the re-run only removes the worktree), or remove the worktree by hand once the evidence is dealt with.
+
+#### Lane findings (`pending-tickets.md`)
+
+A lane files new findings as `pending-ticket` blocks in `.current/<lane>/pending-tickets.md`, without ids. `finish` is the one step that numbers them, on both paths, before the worktree is removed:
+
+- **Only a committed file is numbered**: read from `--base` for `--shipped` (the merged lane branch), from the lane branch for `--abandoned`. Ids are allocated above the highest id in `docs/backlog.md`, the rows are appended there, and the numbered blocks move under `## Applied` in the pending file. Blocks already in the backlog are skipped, so a re-run is safe. A malformed block or an unresolvable `depends_on` in a committed file refuses the run before anything changes.
+- **A file that exists only in the worktree** is not numbered. `finish` prints a warning listing its findings and keeps a copy at `.current/history/<YYYY-MM>/<lane>/pending-tickets.md` in the primary checkout (not committed), for a human to file. With `"artifacts": "local"`, `.current/` is excluded from git, so this is the path every lane takes.
+- **`target_repo: <repo>`** marks a finding that belongs to another repository: it gets no id here, is moved under `## Applied` with the others, and is listed on stderr for a human ruling.
+
+#### Both paths
+
+- **With `"knowledge": "local"`**, finish compares the lane's untracked knowledge files with `.current/<lane>/knowledge-seed.json`, before it removes anything:
+  - `--shipped` copies each knowledge file the lane created or changed to the same path in the primary checkout (an fs copy, not committed), `specs/` included; in this mode `specs/` is not harvested into `specs/archive/<ticket-id>/`. A changed file overwrites the primary copy only while that copy still has the seeded bytes.
   - Seeded copies the lane did not change are discarded, so a newer primary copy (for example a backlog row added after the lane started) is kept. A seeded file the lane deleted stays in the primary checkout.
   - **Both sides changed.** When the primary copy was edited too, finish refuses with the harvest-destination line naming that path, and nothing is removed or changed.
   - `--abandoned` copies created or changed knowledge files to `<dir>/abandoned/<ticket-id>/<path>` instead (`design/abandoned/<ticket-id>/…`; `docs/backlog.md` goes to `docs/abandoned/<ticket-id>/backlog.md`), never committed.
-  - **Numbering.** The lane's `.current/<lane>/pending-tickets.md` is never committed in this mode, so on both paths finish numbers its findings straight from the worktree and appends the new rows to the primary checkout's untracked `docs/backlog.md`, without a commit.
+  - **Numbering.** A worktree-only `pending-tickets.md` is numbered straight from the worktree in this mode: the new rows are appended to the primary checkout's untracked `docs/backlog.md`, without a commit.
 - Removing a lane leaves the primary checkout's `node_modules` intact: git removes the lane's symlink and does not follow it.
 - **Integrator mailbox.** On both paths, right after the worktree is removed, `finish` deletes `<worktree parent>/_mailbox/<lane>/` (`agc feature finish — removed mailbox <path>`) when it holds only `to-integrator.md`, `to-lane.md` and watch-lock files whose watch has exited. Anything else in it, or a watch still running, keeps the folder with one warning line (`agc feature finish — kept mailbox <path>: <reason>`); the exit code is unchanged, and no mailbox folder means no output. A mailbox kept outside that default location is not touched.
 - **Calling `git worktree remove` directly on a lane, bypassing `agc feature finish`, is undefined behaviour.** No evidence disposition runs, and neither the shipped nor the abandoned guard applies.
@@ -325,9 +378,16 @@ agc eject --yes --purge-knowledge    # apply, including those
 
 ## SessionStart hook (Claude Code only — OPT-IN, not recommended as default)
 
-> **Default since 2026-07-15: skip this section.** Governance context loads when you invoke a role prompt (`/teamwork` for the full coordinator, `teamwork-lite` for solo mode) — you pay the context cost only when you opt into a mode. The hook instead injects the full constitution + lite SOP (~19KB) into *every* session in a managed workspace, including sessions that never touch governed state, and a later `/teamwork` then adds a second, contradictory mode declaration. Register it only if you want auto-arming and accept that cost — and register it in exactly ONE settings file (a global + project-local double registration injects the block twice per session).
+> **Not registered by default; most setups skip this section.** Governance context loads when you invoke a role prompt (`/teamwork` for the full coordinator, `teamwork-lite` for solo mode), so you pay the context cost only when you opt into a mode. The hook instead injects its context into *every* session in a managed workspace, including sessions that never touch governed state, and a later `/teamwork` then adds a second, contradictory mode declaration. Register it only if you want auto-arming and accept that cost, and register it in exactly ONE settings file (a global + project-local double registration injects the block twice per session).
 
-Auto-injects the constitution + Coordinator SOP + handoff state every session. The hook injects the parsed handoff state as a fenced JSON data block (the same renderer the role prompts use), not the raw handoff.md file. Edit `~/.claude/settings.json`:
+What it injects, as Claude Code `additionalContext`:
+
+- **The lite coordinator** by default: the constitution composed for lite mode plus the coordinator-lite SOP. With `AGC_DEFAULT_SKILL=full` in the hook's environment it injects the full coordinator instead (the complete constitution plus the coordinator SOP), which is several times larger. A workspace's `.current/` overrides of constitution fragments or skill files are used in place of the server's.
+- **The handoff state** of the current lane, parsed and rendered as a fenced data block (the same renderer the role prompts use), never the raw `handoff.md` file.
+- To see the size for your workspace, run the helper from it: `npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agent-governance-context | wc -c`.
+- If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or `TEAMWORK_SERVER_ROOT`) points the helper at another checkout.
+
+Edit `~/.claude/settings.json`:
 
 ```json
 {
@@ -402,7 +462,7 @@ In other clients: in-app prompt picker (Claude Desktop), `@`-mention (Cursor's M
 
 ## Upgrade / pin a version
 
-Replace `#v5.0.0` in the install command with another tag (or `#main` for bleeding edge). Then clear the npx cache:
+Every command in this guide pins `#v5.0.0`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, replace `#v5.0.0` in the install command (and in the SessionStart hook command, if you registered it) with that tag, or with `#main` for the unreleased tip. Then clear the npx cache:
 
 ```bash
 npx clear-npx-cache
@@ -417,12 +477,13 @@ rm -rf ~/.npm/_npx
 ## PostToolUse usage hook (Claude Code only, opt-in)
 
 Durable token-usage accounting for the coordinator's Token Budget Brake: after each `Task`
-subagent dispatch, the hook appends one usage record to the workspace's `.current/usage.jsonl`
+subagent dispatch, the hook appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
 sidecar, which the coordinator sums per feature instead of relying on in-memory model arithmetic.
 **Opt-in twice over**: the hook only writes when (a) it is wired in `settings.json` as below, AND
 (b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
 number — otherwise it is a silent no-op (no file, no accounting). Not wiring it is fully
-supported: the coordinator falls back to the pre-D2 `agent-*.jsonl` hand-sum.
+supported: the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand.
+See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to verify it is live.
 
 Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
 checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
