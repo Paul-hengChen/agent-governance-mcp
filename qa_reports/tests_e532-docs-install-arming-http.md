@@ -11,7 +11,7 @@ Placement branch: dispatch brief `Test-file placement` line. The cut (`specs/e53
 | S3 | none (R11/R23) | ticket S3 Verification command | 1, `bad = [pr-auto-merge, --pr, arming README, http version label]` | T-E532-02 (`pr-auto-merge`, `--pr`) and T-E532-03 (`arming README`, `http version label`); green only after both |
 | S4 | none | device-or-person: the human reads the three guides on the pull request | not run | after code-reviewer PASS the ticket goes to `stopped — awaiting manual verification` |
 
-Baseline run: worktree `/Users/paulchen/paul/agent-governance-mcp-lanes/e532`, HEAD `a1a36137` (the three guides are unchanged from `d79f7275`), 2026-12-07. Results match the PM baseline in the spec.
+Baseline run: the e532 lane worktree, HEAD `a1a36137` (the three guides are unchanged from `d79f7275`), 2026-12-07. Results match the PM baseline in the spec.
 
 ## Open Interface Details
 
