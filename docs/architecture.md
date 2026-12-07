@@ -20,16 +20,18 @@ How the three layers fit together, what gates a state write, and how the routing
 │    design-auditor, sr-engineer, code-reviewer, qa-engineer,│
 │    doc-writer, release-engineer, integrator, spec-workshop │
 │    conductor and ticket-reviewer                           │
-├── Layer 2: Tools (12 tw_* MCP tools) ──────────────────────┤
+├── Layer 2: Tools (13 tw_* MCP tools) ──────────────────────┤
 │  tw_get_state           tw_update_state                    │
 │  tw_get_next_task       tw_add_task                        │
 │  tw_complete_task       tw_rollback_task                   │
+│  tw_void_task           tw_sync                            │
 │  tw_detect_drift        tw_switch_role                     │
 │  tw_index_prd           tw_clear_prd_chunks                │
-│  tw_sync (R10)          tw_gate_stats (E26 telemetry)      │
+│  tw_gate_stats                                             │
 │                                                            │
-│  AI cannot edit handoff/tasks directly — MUST go through   │
-│  these tools (zod-validated args).                         │
+│  The tools are the only route the server checks            │
+│  (zod-validated args). A direct edit of handoff/tasks      │
+│  files is not stopped; tw_detect_drift reports it later.   │
 ├── Layer 3: Guards ─────────────────────────────────────────┤
 │  guards/session.ts    — pre-flight read snapshot           │
 │  guards/file-lock.ts  — O_EXCL cross-process lock          │
@@ -43,7 +45,7 @@ How the three layers fit together, what gates a state write, and how the routing
 
 ## Per-write pipeline
 
-Every `tw_update_state` call runs this **before** `.current/<lane>/handoff.md` (or the SQLite row) is touched. A rejection at any step returns `{ error, attempted, allowed, hint }` — the AI can self-correct or escalate.
+Every `tw_update_state` call runs this **before** `.current/<lane>/handoff.md` (or the SQLite row) is touched. A rejection writes no state and returns text that starts with `⛔ <CODE>`, so the AI can self-correct or escalate. What follows the code depends on the gate's envelope (`GateEnvelope` in `gates/registry.ts`): a transition rejection carries a JSON object `{ error, attempted, allowed, hint }`; an orchestrator gate carries that gate's own JSON envelope; a plain-text gate carries a text message. The guards return `⛔ BLOCKED` (no `tw_get_state` yet) and `⛔ STATE DRIFT` (state changed since the read).
 
 Three guard steps run first, then the **17-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE`, `tools/handoff-orchestrator.ts`; step bodies in `gates/`), then round accounting and the atomic publish. Each gate is one entry in the array — the order below is the execution order, and it is load-bearing (see `test/e35-pipeline-order.test.mjs`).
 
@@ -100,7 +102,8 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │      (code-reviewer, FAIL) → review_round + 1                   │
 │      (code-reviewer, PASS) | (pm, In_Progress) → review_round 0 │
 │      sr_return_count: sr→qa return + 1; (pm, In_Progress) → 0   │
-│      else → unchanged;  hop_count incremented per transition    │
+│      hop_count + 1 on every role change (feature change → 0)    │
+│      else → unchanged                                           │
 ├─────────────────────────────────────────────────────────────────┤
 │ P2 Atomic Write                                                 │
 │      tmp file + fs.renameSync → refreshSnapshotFor              │
@@ -134,6 +137,13 @@ specialist chain (full mode):
 side-channel roles (post-PASS, manual):
   doc-writer       — updates README / CHANGELOG / docs
   release-engineer — version bump / tag / build / release
+
+prompt-only roles (registered prompts, not agent_ids in the chain):
+  spec-workshop    — turns an idea into ticket files with the human
+  integrator       — splits approved tickets into lanes, merges them
+  conductor        — opens a fresh integrator window per wave
+  ticket-reviewer  — challenges spec-workshop's ticket files before the
+                     human approves; also loaded by tw_switch_role
 
 lite mode (/teamwork-lite):
   single-shot direct execution; server-read-only (no agent_id in the chain).
@@ -211,7 +221,7 @@ When the coordinator hands off to the next role it picks one of two mechanisms �
 1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
 2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the whole chain.
 
-> `skill-coordinator.md`: *Task-tool dispatch changes WHICH MODEL runs the role, NOT the routing chain itself.*
+Task dispatch changes which model runs the role, not the routing chain itself.
 
 Because the axes are orthogonal, `/teamwork` **also** does model-routing when Task dispatch is available — the single-model path is specifically the `tw_switch_role` fallback, independent of how you started.
 
@@ -229,26 +239,30 @@ mkdir -p ~/.claude/agents
 cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
 ```
 
-13 templates ship pre-pinned (v3.20.0+). After install:
+13 templates ship pre-pinned: `pm` and `teamwork` on `sonnet`, `doc-writer` and `lite` on `haiku`, the rest on `opus`. After install:
 
 - **`@teamwork <task>`** — Sonnet coordinator in a fresh context; dispatches each downstream role at its own tier.
 - **`@lite <task>`** — Haiku solo-doer for single-file / doc / Q&A work.
 - **`@pm` / `@sr-engineer` / `@qa-engineer` / `@code-reviewer` / …** — invoke one role directly, each at its tier.
 
-Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. Full design: [specs/subagent-dispatch.md](../specs/subagent-dispatch.md), [specs/subagent-short-names.md](../specs/subagent-short-names.md). README quick-start: *Per-Role Model Routing* → *Claude Code subagent install*.
+Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. Full design: [specs/subagent-dispatch.md](../specs/subagent-dispatch.md), [specs/subagent-short-names.md](../specs/subagent-short-names.md). The README's *Install* section carries the same copy step.
 
 ---
 
 ## Round counters
 
-| Counter | FAIL cap | Increments on | Resets on | Round-cap collapse target |
+Four counters brake a feature. Each is computed server-side on every accepted write (`tools/transitions.ts`):
+
+| Counter | Cap | Increments on | Resets on | At the cap |
 |---|---|---|---|---|
-| `review_round` | 4 (after the 4th FAIL only pm) | `(code-reviewer, FAIL)` (`CHANGES_REQUESTED`) | `PASS` or `(pm, In_Progress)` | `{(pm, In_Progress)}` |
-| `visual_round` | 5 (Round 6 locks) | `(qa-engineer, FAIL)` w/ `visual_fail:` | `PASS` or `(pm, In_Progress)` | `{(pm, In_Progress)}` |
+| `review_round` | 4 (`REVIEW_ROUND_CAP`) | `(code-reviewer, FAIL)` (`CHANGES_REQUESTED`) | `(code-reviewer, PASS)` or `(pm, In_Progress)` | only `(pm, In_Progress)` is accepted |
+| `visual_round` | 6 (`VISUAL_ROUND_CAP`) | `(qa-engineer, FAIL)` with a `visual_fail:` note | `(qa-engineer, PASS)` or `(pm, In_Progress)` | only `(pm, In_Progress)` is accepted |
+| `hop_count` | 14 (`HOP_CAP`) | every role change (a write whose `agent_id` differs from the previous one) | feature change only (not on pm re-entry) | a role change goes only to pm (`HOP_CAP_EXCEEDED`) |
+| `sr_return_count` | 2 (`SR_RETURN_CAP`) | `sr-engineer:In_Progress → qa-engineer:In_Progress` | `(pm, In_Progress)`, feature change | the third return is rejected (`SR_RETURN_CAP_EXCEEDED`); only pm may take it |
 
-There is no qa round: qa-engineer writes the tests and never writes PASS or FAIL; code-reviewer is the judge (see [migration-v5.md](migration-v5.md)).
+`visual_round` is dormant: qa-engineer writes the tests and never writes PASS or FAIL, so no accepted write reaches `(qa-engineer, FAIL)` and the counter stays 0. code-reviewer is the judge, and there is no qa round.
 
-Round 3 of `visual_round` allows an early `(sr-engineer → pm, In_Progress)` split escalation (`visual_split_requested:` in `pending_notes`) instead of grinding to the cap. All counters are persisted in `handoff.md`.
+Two cumulative totals, `review_rounds_total` and `visual_rounds_total`, tick with the FAIL branch of their round counter but reset only when `active_feature` changes; they feed the release-time metrics. In file mode all counters are persisted in `handoff.md`. The SQLite row holds `review_round`, `visual_round` and `hop_count`; `sr_return_count` and the totals are file-mode only, so the SQLite mode does not enforce the `sr_return` cap.
 
 ---
 
@@ -256,7 +270,7 @@ Round 3 of `visual_round` allows an early `(sr-engineer → pm, In_Progress)` sp
 
 The server manages PRD-to-RAG indexing and garbage collection automatically:
 
-- **Lazy auto-reindex**: When any specialist role prompt activates, `appendSpecContext` checks the PRD's mtime against the stored invalidation key. If stale or missing, it reindexes inline. Coordinator is skipped (`RAG_SKIP_ROLES`). Concurrent reindexes are coalesced via `_indexingInFlight`.
+- **Lazy auto-reindex**: When any specialist role prompt activates, `appendSpecContext` checks the PRD's mtime against the stored invalidation key. If stale or missing, it reindexes inline. The `teamwork` and `teamwork-lite` prompts are skipped (`RAG_SKIP_ROLES`). Concurrent reindexes are coalesced via `_indexingInFlight`.
 - **Auto-discover**: If `state.prd_path` is unset, the server probes `PRD.md` → `docs/PRD.md` → `specs/PRD.md`. Graceful no-op if none found.
 - **PASS cleanup**: When `tw_update_state(status=PASS)` succeeds, all `prd_chunks` rows for that workspace are deleted. In-flight reindexing is awaited first to prevent INSERT-after-DELETE races.
 - **Tombstone sweep**: On first RAG operation per process, workspaces whose directories no longer exist on disk have their chunks purged.
@@ -268,16 +282,16 @@ Full design: `specs/rag-lifecycle-automation.md`.
 
 ## Schema versioning
 
-All four persisted artifacts carry a `schema_version` and are upgraded transparently on the next read — no manual migration step:
+All four persisted artifacts carry a `schema_version` and are upgraded without a manual step. The three file kinds are migrated when they are read; the SQLite database is migrated when the storage is built at server start:
 
 | Artifact | Where the version lives |
 |---|---|
 | `handoff.md` | YAML frontmatter `schema_version:` |
 | `tasks.md` | Sentinel comment line |
-| SQLite | `PRAGMA user_version` + additive `schema_version` row |
+| SQLite | `schema_meta` table, row `kind='sqlite'` |
 | `.config.json` | Top-level `schema_version` field |
 
-Migration runners under `schema/migrations-*.ts`, keyed `from → to`. `tw_detect_drift` reports schema-version skew across artifacts.
+Migration runners live under `schema/migrations-*.ts`, keyed `from → to`. An artifact whose on-disk version is greater than the server's is refused on read, and `tw_detect_drift` reports it (`Schema version skew: … Workspace was written by a newer server`); an older artifact is not reported, because the read upgrades it.
 
 Authoring a new schema version: see [docs/schema-versions.md](schema-versions.md).
 
@@ -304,4 +318,4 @@ Switch by passing `--port <n> [--db <path>]` to the server binary. See [docs/htt
 - **Cannot stop direct `fs.write`** — if an AI bypasses MCP and edits `handoff.md` directly, `tw_detect_drift` catches it on the *next* session, not at write time.
 - **`agent_id` is self-declared** — gate blocks empty/misspelled ids but cannot stop deliberate impersonation.
 - **Stdio mode is local-fs only** — no cross-machine sync without HTTP+SQLite or Git-committed `.current/`.
-- **Does NOT touch git** — commit/PR workflow is out of scope.
+- **Never writes to git** — no `tw_*` tool commits, branches, pushes or opens a pull request. Some read git: the lane registry runs `git worktree list`, the lane name comes from the checked-out branch, and the tasks migration runs `git check-ignore -q`. The commit / pull-request workflow belongs to the release-engineer and integrator SOPs.

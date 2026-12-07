@@ -98,3 +98,5 @@ this report, so no `no-new-test_` record was written either. The reason it would
 ## CI Runnability
 
 No change to the suite. The S1 and S2 commands run headless with `node` only.
+
+Record update (follow-up hop, 2026-12-07): `qa_reports/no-new-test_e535-docs-architecture-schema.txt` now exists (S1, S2, S3, one line each), so the sr-engineer hand-off no longer trips `REPRO_MANIFEST_MISSING`.
