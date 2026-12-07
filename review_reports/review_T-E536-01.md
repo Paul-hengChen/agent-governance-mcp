@@ -53,3 +53,39 @@ No findings. Docs only.
 
 ## Verdict
 CHANGES_REQUESTED — the addendum's new §5 clause claims `check:bookkeeping` is this repo's only bookkeeping check, contradicting `scripts/release.mjs` step 7c and ruling R20; everything else holds.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Round-1 fix is commit `73141f08`. It touches only `docs/lane-protocol-addendum.md` (one line, §5) and `docs/ticket-format.md` (one rewrapped paragraph).
+- The §5 line now says `npm test` only uses fixture repos for the script, and `.github/workflows/ci.yml` does not run it. It says the next run is release prepare step 7c (`scripts/release.mjs`), which stops with `BOOKKEEPING_CHECK` when the check fails. The false "only check" clause is gone.
+- S1, S2 and S3 Verification commands, run verbatim from the worktree root: each exits 0. The full suite exits 0.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — unchanged since round 1; command exit 0.
+- S2 — implemented — command exit 0; the example ticket passes `check-tickets.mjs` (4 scenarios, 0 problems).
+- S3 — implemented — command exit 0, and the round-1 §5 fact defect is fixed (see Correctness).
+- S4 — device-or-person — not run by the judge; listed for manual verification.
+
+## Correctness
+- Round-1 required finding: resolved. `docs/lane-protocol-addendum.md:33` now matches the code:
+  - `scripts/release.mjs:588-603` (`step7c`) runs `node scripts/check-bookkeeping.mjs` and throws `ReleaseStop("BOOKKEEPING_CHECK", …)` on a non-zero exit. `step7c` is in the `prepare` step list (`scripts/release.mjs:1614`).
+  - `.github/workflows/ci.yml` has no reference to `check-bookkeeping`/`check:bookkeeping`. `.github/workflows/release.yml:124` runs `release.mjs prepare`, so naming `ci.yml` rather than "CI" is accurate.
+- `docs/ticket-format.md` rewrap: I compared the whole file before and after `73141f08` with whitespace collapsed, and the two versions are byte-identical. The wording is unchanged.
+- `git show --stat 73141f08`: 2 files, +5/−4, both inside the allowed paths. No other file changed. The round-1 findings on everything else in `git diff d79f7275...HEAD` still hold.
+
+## Quality
+- The round-1 optional note (overlong line) is fixed by the rewrap. The paragraph's last line ("when `Test` failed. It prints one line per problem") is now short, but this is cosmetic. Optional.
+
+## Architecture
+No change since round 1. The rulebook names no repo-only path, and the addendum keeps §-numbered headings.
+
+## Security
+No findings. Docs only. No absolute local paths or internal URLs were added.
+
+## Performance
+No findings. Docs only.
+
+## Verdict
+APPROVED — the one required finding is fixed exactly as asked, the fix commit changes nothing else, S1–S3 exit 0 and the full suite is green.
