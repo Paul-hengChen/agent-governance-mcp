@@ -4,3 +4,5 @@
 {"ts":"2026-12-07T05:32:00.624Z","feature":"e524-doc-reads-config","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T05:36:30.712Z","feature":"e524-doc-reads-config","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T05:41:11.645Z","feature":"e524-doc-reads-config","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T05:47:49.785Z","feature":"e524-doc-reads-config","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T05:48:16.928Z","feature":"e524-doc-reads-config","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
