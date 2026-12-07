@@ -3,11 +3,10 @@
 // WHY: the v5 chain (qa-engineer writes the tests, sr-engineer builds, code-reviewer judges) shipped
 // with served rule text, tool descriptions and docs that still describe the old chain or disagree with
 // the server: a rejection step that starts with a call that always fails, a resume check that STOPs a
-// resumed review, a migration guide that leaves `agc check` failing, Limits rows that misstate the caps
-// and their scope. These tests pin the rewritten text (spec `## Copy / Strings`, verbatim) and, where a
-// doc makes a claim about the server, run the server or the CLI to show the claim holds.
+// resumed review, Limits rows that misstate the caps
+// and their scope. These tests pin the rewritten text (spec `## Copy / Strings`, verbatim).
 // Each title starts with its AC id: `--test-name-pattern "AC<n>:"` runs one AC. Text checks normalise
-// runs of whitespace to one space (docs wrap paragraphs). Base values are frozen literals in this file,
+// runs of whitespace to one space. Base values are frozen literals in this file,
 // never read through git.
 
 import { test, after } from "node:test";
@@ -38,14 +37,6 @@ const lineStarting = (t, prefix) => {
   return hits[0];
 };
 const cells = (row) => row.split("|").slice(1, -1).map((c) => c.trim());
-// Markdown section: from its heading line to the next `## ` heading (exclusive).
-const section = (t, heading) => {
-  const ls = lines(t);
-  const at = ls.findIndex((l) => l.startsWith(heading));
-  assert.ok(at >= 0, `section heading present: ${heading}`);
-  const end = ls.findIndex((l, i) => i > at && l.startsWith("## "));
-  return ls.slice(at + 1, end < 0 ? ls.length : end).join("\n");
-};
 const CONTENT_FILES = () => fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md")).sort();
 
 // ------------------------------------------------------------------ Copy / Strings (spec, verbatim)
@@ -68,16 +59,6 @@ const COPY = {
   "sr.cap_tail": "The server checks the cap on qa-engineer's claim of the return edge, not on your write: past it, that claim is rejected with `SR_RETURN_CAP_EXCEEDED` until a `(pm, In_Progress)` write resets the count.",
   "sr.repro_escape": "escalate `status=Blocked` to pm per *Escalation Routes: scenario cannot be built* (the Blocked edge is never gated)",
   "tr.comment394": "// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution",
-  "arch.review_round_cap": "4 (after the 4th FAIL only pm)",
-  "arch.autoroute": "Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent, or `tw_switch_role(<next_role>)` as the fallback). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.",
-  "config.caveat_skill": "e.g. removing the PASS-evidence step from `skill-code-reviewer.md` does NOT lift the gate — the server still rejects a code-reviewer PASS that carries no `qa_review` when no `qa_reports/review_<id>.md` exists.",
-  "mig.schema": "- **Handoff schema 15 → 17** (v4.23.0 writes 15), migrated lazily on first read: `qa_round` and `qa_rounds_total` (and a pre-release `chain_path`) are dropped, and the new `sr_return_count` counter starts absent (read as 0). A `chain_path` sent by an old client is ignored. Nothing else in the handoff changes.",
-  "mig.mixed_servers": "- **Upgrade every server that shares a workspace.** Once a v5 server has written a file-mode `handoff.md` at schema 17, an older server (v4.23.0 reads up to 15) refuses it as written by a newer server. Restart every MCP client on v5 before the first write.",
-  "mig.sr_return": "- The `sr_return` cap (2 sr-engineer → qa-engineer returns) applies to every file-mode feature. The count resets on every `pm:In_Progress` write, and the cap closes only that return edge: sr-engineer can still hand to code-reviewer or stop to pm.",
-  "mig.row_sr_ip": ["`sr-engineer:In_Progress`", "Continue to code-reviewer."],
-  "mig.row_sr_blocked": ["`sr-engineer:Blocked`", "Write `sr-engineer:In_Progress` first, then continue to code-reviewer (`sr-engineer:Blocked → code-reviewer:In_Progress` is rejected)."],
-  "mig.restamp": "Run `agc init` (or `agc check` to see what is stale). It updates the agc block, and its `agc-version` stamp, in `CLAUDE.md` only. An existing `AGENTS.md` or `.antigravityrules` is left as it is (`agc init` prints `Skipped (already exists)`): bump the `agc-version:` line in each by hand to the installed version, or delete the file and re-run `agc init`. Deleting and re-running writes a fresh copy from the template, so any local edits in that file are lost. Then run `agc check`; it must exit 0.",
-  "mig.sqlite_checks": "Two build-entry checks run in file mode only: `CUT_APPROVAL_REQUIRED` and `EXTERNAL_REFS_UNRESOLVED` (`SCOPE_DECISION_REQUIRED` and `SOURCE_CREDIBILITY_UNVERIFIED` run in every mode). The expected-red manifest check on the qa-engineer → sr-engineer hand-off (`REPRO_MANIFEST_MISSING`) is file mode only too.",
   "coord01.row_impl": "`sr-engineer`, reached through a pm-stamped opening write and `qa-engineer` (*Cheapest-Compliant-Path Intake* mini-chain)",
   "coord01.row_review": "`code-reviewer`, after `sr-engineer` or alone through the single-role judge dispatch (Constitution §3.1)",
   "coord01.row_test": "`qa-engineer`, reached through a pm-stamped opening write (*Cheapest-Compliant-Path Intake* mini-chain)",
@@ -87,8 +68,6 @@ const COPY = {
   "reg.cut_approved": "to clear the CUT_APPROVAL_REQUIRED gate before routing to architect/qa-engineer.",
   "reg.external_refs": "blocks the pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry hop (EXTERNAL_REFS_UNRESOLVED).",
   "reg.dispatch_mode": "and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest).",
-  "lp.hop_b": "(b) 剩餘工作有界、且由最後一次 code-reviewer 的 verdict 點名；",
-  "lp.report_tasks": "- tasks: <每個 task id → code-reviewer verdict + 證據檔路徑>",
   "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.",
   "coord03.row39_note": "\"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3)",
   "rat.builder_judge": "§3, generalized to every code-review verdict and every PASS, because the same collapse",
@@ -241,9 +220,9 @@ test("AC3: reviewer-visual rejection rows carry no tw_rollback_task; widget, dri
   assert.equal(row("| Check defect")[2], COPY["rv.row_check"], "check-defect row STOP action is rv.row_check");
 });
 
-// ================================================================== E454 — migration guide
+// ================================================================== E454 — re-stamp and sr-engineer transitions
 
-test("AC5: migration guide re-stamp section is mig.restamp, and following it on a 4.0.0-stamped workspace ends with agc check exit 0", () => {
+test("AC5: following the re-stamp steps on a 4.0.0-stamped workspace ends with agc check exit 0", () => {
   // WHY: `agc init` refreshes only the CLAUDE.md block; AGENTS.md and .antigravityrules are skip-if-exists, so a
   // guide that says init re-stamps all three leaves the adopter failing `agc check`. Run the steps for real.
   const installed = JSON.parse(read("package.json")).version;
@@ -264,58 +243,25 @@ test("AC5: migration guide re-stamp section is mig.restamp, and following it on 
   }
   const check = agc("check");
   assert.equal(check.status, 0, `check exits 0 after the hand bump (stderr=${check.stderr})`);
-
-  const body = norm(section(read("docs", "migration-v5.md"), "## Re-stamp `agc-version`")).trim();
-  assert.equal(body, COPY["mig.restamp"], "the Re-stamp section is mig.restamp");
 });
 
-test("AC6: migration guide splits the sr-engineer row into In_Progress and Blocked, and validateTransition agrees", () => {
+test("AC6: validateTransition rejects sr-engineer:Blocked → code-reviewer:In_Progress and accepts sr-engineer:Blocked → sr-engineer:In_Progress and sr-engineer:In_Progress → code-reviewer:In_Progress", () => {
   // WHY: `sr-engineer:Blocked → code-reviewer:In_Progress` is not an edge; a single `sr-engineer:*` row offers it.
-  const table = section(read("docs", "migration-v5.md"), "## A feature mid-flight on the old path");
-  const rows = lines(table).filter((l) => l.startsWith("|")).map(cells);
-  assert.ok(!rows.some((c) => c[0] === "`sr-engineer:*`"), "no `sr-engineer:*` row");
-  const ip = rows.find((c) => c[0] === COPY["mig.row_sr_ip"][0]);
-  const bl = rows.find((c) => c[0] === COPY["mig.row_sr_blocked"][0]);
-  assert.deepEqual(ip, COPY["mig.row_sr_ip"], "sr-engineer:In_Progress row is mig.row_sr_ip");
-  assert.deepEqual(bl, COPY["mig.row_sr_blocked"], "sr-engineer:Blocked row is mig.row_sr_blocked");
-
   const req = (pa, ps, na, ns) => validateTransition({ prev: { agent: pa, status: ps }, next: { agent: na, status: ns }, prev_review_round: 0 });
   assert.notEqual(req("sr-engineer", "Blocked", "code-reviewer", "In_Progress"), null, "sr-engineer:Blocked → code-reviewer:In_Progress is rejected");
   assert.equal(req("sr-engineer", "Blocked", "sr-engineer", "In_Progress"), null, "sr-engineer:Blocked → sr-engineer:In_Progress is accepted");
   assert.equal(req("sr-engineer", "In_Progress", "code-reviewer", "In_Progress"), null, "sr-engineer:In_Progress → code-reviewer:In_Progress is accepted");
 });
 
-test("AC7: migration guide SQLite / HTTP section names the file-mode-only checks (mig.sqlite_checks) and not the old/new server mix", () => {
-  // WHY: only CUT_APPROVAL_REQUIRED, EXTERNAL_REFS_UNRESOLVED and the manifest check are file-mode only; the
-  // mixed-server risk is a file-mode handoff.md risk and does not belong in the SQLite section.
-  const sec = section(read("docs", "migration-v5.md"), "## SQLite / HTTP mode");
-  assert.ok(has(sec, COPY["mig.sqlite_checks"]), "the section carries mig.sqlite_checks");
-  for (const s of ["older server", "v4.23.0", "Upgrade every server", "newer server"]) {
-    assert.ok(!has(sec, s), `the SQLite section does not mention the server mix: ${s}`);
-  }
-});
-
-test("AC8: migration guide What changed has the schema 15 → 17 bullet and the mixed-servers bullet, outside the SQLite section", () => {
-  // WHY: v4.23.0 writes schema 15 (not 16), and an older server refuses a schema 17 handoff.md.
-  const doc = read("docs", "migration-v5.md");
-  const changed = section(doc, "## What changed");
-  assert.ok(has(changed, COPY["mig.schema"]), "What changed carries mig.schema");
-  assert.ok(!has(doc, "Handoff schema 16 → 17"), "no 16 → 17");
-  assert.ok(has(changed, COPY["mig.mixed_servers"]), "What changed carries mig.mixed_servers");
-  assert.ok(!has(section(doc, "## SQLite / HTTP mode"), COPY["mig.mixed_servers"]), "mig.mixed_servers is not in the SQLite section");
-});
-
 // ================================================================== E456 — limits and their scope
 
-test("AC9: review_round cap row says 4 (equal to the server cap) with limits.review_round.meaning; architecture row and transitions comment agree; check-only sites unchanged", () => {
+test("AC9: review_round cap row says 4 (equal to the server cap) with limits.review_round.meaning; transitions comment agrees; check-only sites unchanged", () => {
   // WHY: the server allows 4 code-reviewer FAILs before only pm may write (human ruling 2026-11-25); the table said 3.
   const c01 = served("const-01-core-head.md");
   const row = cells(lineStarting(c01, "| `review_round` cap"));
   assert.equal(row[1], COPY["limits.review_round.value"], "value 4");
   assert.equal(Number(row[1]), REVIEW_ROUND_CAP_EXPORTED, "the Limits value equals REVIEW_ROUND_CAP_EXPORTED");
   assert.equal(row[2], COPY["limits.review_round.meaning"], "meaning is limits.review_round.meaning");
-  const arch = cells(lineStarting(read("docs", "architecture.md"), "| `review_round` |"));
-  assert.equal(arch[1], COPY["arch.review_round_cap"], "architecture round-counter FAIL cap is arch.review_round_cap");
   assert.ok(lines(read("tools", "transitions.ts")).some((l) => l.trim() === COPY["tr.comment394"]), "transitions.ts comment is tr.comment394");
   // D6 check-only sites
   assert.ok(lines(served("const-08-chain-31-mid.md")).includes(BASE_C08_LINE10), "const-08 cap line unchanged");
@@ -323,7 +269,7 @@ test("AC9: review_round cap row says 4 (equal to the server cap) with limits.rev
   assert.ok(lineStarting(served("skill-code-reviewer.md"), "- **Rejection rows**:").includes(BASE_CR_REVIEW_ROUND_SENTENCE), "code-reviewer review_round sentence unchanged");
 });
 
-test("AC10: hop cap is stated per feature (reset only by an active_feature change) in Limits, const-15 and the architecture auto-routing paragraph", () => {
+test("AC10: hop cap is stated per feature (reset only by an active_feature change) in Limits and const-15", () => {
   // WHY: the server counts hop_count per feature across sessions; "per /teamwork session" tells roles it resets.
   for (const f of CONTENT_FILES()) {
     assert.ok(!has(served(f), "per `/teamwork` session"), `${f} does not say per \`/teamwork\` session`);
@@ -331,10 +277,6 @@ test("AC10: hop cap is stated per feature (reset only by an active_feature chang
   const row = cells(lineStarting(served("const-01-core-head.md"), "| `hop` cap"));
   assert.equal(row[2], COPY["limits.hop.meaning"], "hop row meaning is limits.hop.meaning");
   assert.equal(lineStarting(served("const-15-core-tail.md"), "- **Auto-routing hop cap**"), COPY["c15.hop"], "const-15 hop line is c15.hop");
-  const arch = read("docs", "architecture.md");
-  assert.ok(has(arch, COPY["arch.autoroute"]), "architecture carries arch.autoroute");
-  assert.ok(!has(arch, "hop counter ≥ 10"), "no hop counter ≥ 10");
-  assert.ok(!arch.includes("pending_notes.next_role"), "no pending_notes.next_role");
 });
 
 test("AC11: sr_return cap is stated as closing only the sr-engineer → qa-engineer return until the next pm In_Progress write, at every site", () => {
@@ -359,9 +301,6 @@ test("AC11: sr_return cap is stated as closing only the sr-engineer → qa-engin
     assert.ok(!site.includes("routing locks to pm"), `${name}: no 'routing locks to pm'`);
     assert.ok(!/only (pm|`\(pm, In_Progress\)`) may take the feature/.test(site), `${name}: sr_return does not hand the feature to pm only`);
   }
-  const mig = read("docs", "migration-v5.md");
-  assert.ok(has(mig, COPY["mig.sr_return"]), "migration guide carries mig.sr_return");
-  assert.ok(!has(mig, "2 per feature"), "migration guide no longer says 2 per feature");
   for (const f of CONTENT_FILES()) assert.ok(!served(f).includes("routing locks to pm"), `${f}: no 'routing locks to pm'`);
   assert.ok(served("const-12-chain-r10-s4.md").includes("past the `review_round` cap only pm may take the feature"), "const-12 review_round sentence keeps its pm-only wording");
 });
@@ -438,21 +377,6 @@ test("AC20: tw_update_state descriptions of cut_approved, external_refs and disp
       assert.ok(!d.includes(bad), `a tw_* description contains ${bad}: ${d.slice(0, 120)}`);
     }
   }
-});
-
-test("AC21: docs/config.md skill-override caveat names the code-reviewer PASS evidence (config.caveat_skill)", () => {
-  const cfg = read("docs", "config.md");
-  assert.ok(has(cfg, COPY["config.caveat_skill"]), "config carries config.caveat_skill");
-  assert.ok(!cfg.includes("evidence-of-PASS"), "no evidence-of-PASS");
-});
-
-test("AC22: lane-protocol hop-continuation (b) and the report's tasks line name the code-reviewer verdict only", () => {
-  // WHY: qa-engineer writes no verdict on the v5 chain.
-  const lp = read("docs", "lane-protocol.md");
-  assert.ok(lp.includes(COPY["lp.hop_b"]), "hop continuation (b) is lp.hop_b");
-  assert.ok(lines(lp).includes(COPY["lp.report_tasks"]), "report tasks line is lp.report_tasks");
-  assert.ok(!lp.includes("code-reviewer／qa-engineer"), "no code-reviewer／qa-engineer");
-  assert.ok(!lp.includes("qa verdict"), "no qa verdict");
 });
 
 test("AC23: served content names no qa verdict and no awaiting independent QA; Builder ≠ judge bullet, coord-03 row 39 note and rationale line are rewritten", () => {

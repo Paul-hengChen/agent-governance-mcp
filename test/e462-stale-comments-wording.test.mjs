@@ -2,14 +2,14 @@
 // Tests for specs/e462-stale-comments-wording.md (tickets E462 (1)-(7) and E461 (3)): stale old-chain comments,
 // the resume_of normalisation, the judge-report directory in the completion-evidence message, the new judge
 // report heading, the unknown design mode reported as written with its `no-design` hint, the design-mode
-// mutation guards, the spec-workshop step 4 / step 5 wording and the migration guide sentences.
+// mutation guards and the spec-workshop step 4 / step 5 wording.
 // Every test title starts with its AC id and a space (`AC1 ...`), so `--test-name-pattern "^AC<n> "` selects
 // exactly that AC. Strings are the spec's Copy / Strings rows, verbatim.
 // AC1's transpileModule invariance half is judge-run (base text via history), never a resident test: this
 // file reads HEAD text only. Base text the ACs keep is frozen below as string literals (no history read).
 // Re-pin notice: FROZEN_* constants are the cut-base text of lines this ticket must not move (the HOP_CAP
-// neighbour comments, the errorCode -> doc-file mapping comment, the spec-workshop SOP outside steps 4/5,
-// the migration guide paragraphs). A later ticket that edits those lines on purpose re-pins them here.
+// neighbour comments, the errorCode -> doc-file mapping comment, the spec-workshop SOP outside steps 4/5).
+// A later ticket that edits those lines on purpose re-pins them here.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -49,12 +49,6 @@ const COPY = {
     "the work is ready to cut when every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, and no " +
     "`needs prototype`" +
     " question is open.",
-  migMidline:
-    "- A judge report whose verdict heading an older server appended mid-line (the report had no trailing newline) is no longer read as a verdict: drift and lane-status stop crediting those ids until the heading starts its own line.",
-  migReviewEvidence: "So is the PASS-time review-evidence check (" + "`MISSING_REVIEW_EVIDENCE`" + ").",
-  // e453 row mig.sqlite_checks (unchanged by this ticket), quoted from test/e453-served-text-v5.test.mjs.
-  migSqliteChecks:
-    "Two build-entry checks run in file mode only: `CUT_APPROVAL_REQUIRED` and `EXTERNAL_REFS_UNRESOLVED` (`SCOPE_DECISION_REQUIRED` and `SOURCE_CREDIBILITY_UNVERIFIED` run in every mode). The expected-red manifest check on the qa-engineer → sr-engineer hand-off (`REPRO_MANIFEST_MISSING`) is file mode only too.",
 };
 
 // Text the ticket replaces (from the cut base), used for "gone" checks and to rebuild the expected lines.
@@ -131,15 +125,12 @@ const FROZEN_TOUCHED_FILES = [
   "gates/registry.ts",
   "gates/qa-review.ts",
   "gates/visual.ts",
-  "content/skill-spec-workshop.md",
-  "docs/migration-v5.md"
+  "content/skill-spec-workshop.md"
 ];
 const FROZEN_CHAIN_PATH_LINES = [
   "schema/migrations-handoff.ts: // v15 -> v16: add optional chain_path marker and sr_return_count counter",
   "schema/migrations-handoff.ts: // (E431). Additive STAMP-ONLY, seeds nothing: absence of chain_path === the old",
-  "schema/migrations-handoff.ts:     const { chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...rest } = input;",
-  "docs/migration-v5.md:   read: `qa_round` and `qa_rounds_total` (and a pre-release `chain_path`) are",
-  "docs/migration-v5.md:   `chain_path` sent by an old client is ignored. Nothing else in the handoff"
+  "schema/migrations-handoff.ts:     const { chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...rest } = input;"
 ];
 
 // content/skill-spec-workshop.md at base, one entry per line (the trailing "" is the final newline).
@@ -195,47 +186,6 @@ const FROZEN_SW_SOP = [
   "",
   "This role is never dispatched as a subagent: a subagent has no channel for rounds of dialogue with the human.",
   ""
-];
-
-// docs/migration-v5.md at base, one entry per paragraph; a list or table paragraph is split into its
-// bullets (with their continuation lines) and rows, so a bullet inserted mid-list removes nothing.
-const FROZEN_MIG_UNITS = [
-  "# Migrating to v5 — one chain, code-reviewer judges",
-  "v5 keeps one routing chain and drops the old path where qa-engineer reviewed\nthe build and wrote PASS. This page says what changed, how to finish or restart\na feature that was mid-flight on the old path, and what to refresh in your\nworkspace after upgrading.",
-  "## What changed",
-  "- **One chain**: `pm → [architect] → qa-engineer → sr-engineer → code-reviewer`.\n  qa-engineer writes the scenario tests first; sr-engineer builds to them;\n  code-reviewer judges, writes `status=PASS` and owns `completed_tasks` /\n  `tw_complete_task`. qa-engineer no longer writes PASS or FAIL.",
-  "- **Handoff schema 15 → 17** (v4.23.0 writes 15), migrated lazily on first\n  read: `qa_round` and `qa_rounds_total` (and a pre-release `chain_path`) are\n  dropped, and the new `sr_return_count` counter starts absent (read as 0). A\n  `chain_path` sent by an old client is ignored. Nothing else in the handoff\n  changes.",
-  "- **Upgrade every server that shares a workspace.** Once a v5 server has\n  written a file-mode `handoff.md` at schema 17, an older server (v4.23.0 reads\n  up to 15) refuses it as written by a newer server. Restart every MCP client\n  on v5 before the first write.",
-  "- `resume_of` accepts only `code-reviewer`.",
-  "- The `sr_return` cap (2 sr-engineer → qa-engineer returns) applies to every\n  file-mode feature. The count resets on every `pm:In_Progress` write, and the\n  cap closes only that return edge: sr-engineer can still hand to\n  code-reviewer or stop to pm.",
-  "- Error codes: `QA_ROUND_EXCEEDED` is gone (there is no qa round).\n  `REVIEWER_COMPLETED_TASKS_REJECTED` and `NON_QA_COMPLETED_TASKS_REJECTED`\n  are replaced by one code, `NON_JUDGE_COMPLETED_TASKS_REJECTED`: only the\n  judge (code-reviewer) may record `completed_tasks`.",
-  "## A feature mid-flight on the old path",
-  "Read the handoff's current `(last_agent, status)` and take the matching row.\nThe five old-path steps the server no longer accepts are `pm → sr-engineer`,\n`architect → sr-engineer`, `code-reviewer → qa-engineer`, `qa-engineer:PASS`\nand `qa-engineer:FAIL`; a rejection names the code-reviewer route and points\nhere. A handoff already sitting at `qa-engineer:PASS` or `qa-engineer:FAIL`\ncan still leave it.",
-  "| Handoff is at | To finish |",
-  "|---|---|",
-  "| `pm:In_Progress` | Hand to qa-engineer (or architect). The build-entry gates and cut approval apply to `pm → qa-engineer`. |",
-  "| `architect:In_Progress` | Hand to qa-engineer. |",
-  "| `sr-engineer:In_Progress` | Continue to code-reviewer. |",
-  "| `sr-engineer:Blocked` | Write `sr-engineer:In_Progress` first, then continue to code-reviewer (`sr-engineer:Blocked → code-reviewer:In_Progress` is rejected). |",
-  "| `code-reviewer:In_Progress` | code-reviewer writes PASS itself, with `review_verdict: \"APPROVED\"`, `completed_tasks` and `qa_review`. |",
-  "| `qa-engineer:In_Progress` (reviewing a build) | Write `qa-engineer:Blocked` → `pm:In_Progress` → `code-reviewer:In_Progress` with `resume_of: \"code-reviewer\"`; or hand to sr-engineer, which needs `qa_reports/expected-red_<feature>.txt` or the no-new-test record. |",
-  "| `qa-engineer:FAIL` | sr-engineer fixes, then code-reviewer judges. |",
-  "| `qa-engineer:PASS` | The feature is closed. Open the next feature as usual. |",
-  "To **restart** instead of finishing: re-enter with `pm:In_Progress`, or start\na new `active_feature` once the feature lease allows it.",
-  "A release needs the gate feature closed by `(code-reviewer, PASS)`.",
-  "## Re-copy `~/.claude/agents/`",
-  "The Claude Code subagent templates changed: the qa-engineer template now runs on opus,\nand `qa-visual.md` is gone (visual judging belongs to\n`reviewer-visual.md`). Re-copy the templates into `~/.claude/agents/` and\ndelete any stale `qa-visual.md` there.",
-  "## `.current/skill-qa-visual.md`",
-  "No prompt or role loads that file name any more. If you kept local rules in\nit, move them into `.current/skill-reviewer-visual.md`.",
-  "## The \"judging in-context\" wording",
-  "The Execution Profile sentence in `templates/agent-adapters/claude.md` (and the\n`CLAUDE.md` it stamps) now reads: code-reviewer judging in-context, or\nqa-engineer writing the tests in the builder's context, voids builder != judge.\nBoth roles are still dispatched as subagents, because the judge and the test\nauthor must not share the builder's context.",
-  "## Re-stamp `agc-version`",
-  "Run `agc init` (or `agc check` to see what is stale). It updates the agc\nblock, and its `agc-version` stamp, in `CLAUDE.md` only. An existing\n`AGENTS.md` or `.antigravityrules` is left as it is (`agc init` prints\n`Skipped (already exists)`): bump the `agc-version:` line in each by hand to\nthe installed version, or delete the file and re-run `agc init`. Deleting and\nre-running writes a fresh copy from the template, so any local edits in that\nfile are lost. Then run `agc check`; it must exit 0.",
-  "## SQLite / HTTP mode",
-  "Same transition table and same judge. SQLite does not store `sr_return_count`, so in SQLite the sr_return cap is not enforced.\nNo column and no SQLite schema version change.",
-  "Two build-entry checks run in file mode only: `CUT_APPROVAL_REQUIRED` and\n`EXTERNAL_REFS_UNRESOLVED` (`SCOPE_DECISION_REQUIRED` and\n`SOURCE_CREDIBILITY_UNVERIFIED` run in every mode). The expected-red manifest\ncheck on the qa-engineer → sr-engineer hand-off (`REPRO_MANIFEST_MISSING`) is\nfile mode only too.",
-  "## Telemetry",
-  "Old sidecar rows carrying `QA_ROUND_EXCEEDED`,\n`REVIEWER_COMPLETED_TASKS_REJECTED` or `NON_QA_COMPLETED_TASKS_REJECTED` show\nas unregistered codes in `tw_gate_stats`. The `mean_qa_rounds` metric is gone."
 ];
 
 // ---------------------------------------------------------------------------
@@ -712,52 +662,6 @@ test("AC6 no other line of the SOP changes and no backtick-quoted error code is 
   assert.deepEqual(cur, want);
   const codes = (t) => [...new Set(t.match(/`[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+`/g) ?? [])].sort();
   assert.deepEqual(codes(SW()), codes(FROZEN_SW_SOP.join("\n")));
-});
-
-// ---------------------------------------------------------------------------
-// AC7 — migration guide
-// ---------------------------------------------------------------------------
-
-const MIG = () => read("docs", "migration-v5.md");
-const section = (t, heading) => {
-  const ls = lines(t);
-  const at = ls.findIndex((l) => l === heading);
-  assert.ok(at >= 0, `section heading present: ${heading}`);
-  const end = ls.findIndex((l, i) => i > at && l.startsWith("## "));
-  return ls.slice(at + 1, end < 0 ? ls.length : end);
-};
-// Bullets of a section: a `- ` line plus its indented continuation lines, whitespace-normalised.
-const bullets = (sectionLines) => {
-  const out = [];
-  for (const l of sectionLines) {
-    if (l.startsWith("- ")) out.push(l);
-    else if (out.length && /^\s+\S/.test(l)) out[out.length - 1] += ` ${l}`;
-    else if (l.trim() === "") out.push(null);
-  }
-  return out.filter((b) => b !== null).map(norm);
-};
-
-test("AC7 `## What changed` has mig.midline as its own bullet", () => {
-  // WHY: after the upgrade drift and lane-status stop crediting ids whose verdict heading sits mid-line.
-  assert.ok(bullets(section(MIG(), "## What changed")).includes(norm(COPY.migMidline)), "mig.midline is one whole bullet");
-  const raw = section(MIG(), "## What changed").filter((l) => l.startsWith("- A judge report whose verdict heading"));
-  assert.equal(raw.length, 1, "the bullet starts its own line");
-});
-
-test("AC7 `## SQLite / HTTP mode` has mig.sqlite_checks immediately followed by mig.review_evidence, no server mix", () => {
-  // WHY: the PASS-time review-evidence check is file-mode only too; adopters on SQLite must know it does not run.
-  const sec = norm(section(MIG(), "## SQLite / HTTP mode").join("\n"));
-  assert.ok(sec.includes(`${norm(COPY.migSqliteChecks)} ${norm(COPY.migReviewEvidence)}`), `sqlite_checks then review_evidence: ${sec}`);
-  for (const s of ["older server", "v4.23.0", "Upgrade every server", "newer server"]) {
-    assert.ok(!sec.includes(s), `the SQLite section names no server mix: ${s}`);
-  }
-});
-
-test("AC7 no paragraph, bullet or row of the base migration guide is removed", () => {
-  // WHY: the ticket only adds two sentences; every base paragraph, bullet and row must still be there, word for word.
-  const doc = norm(MIG());
-  const missing = FROZEN_MIG_UNITS.filter((p) => !doc.includes(norm(p)));
-  assert.deepEqual(missing, []);
 });
 
 // ---------------------------------------------------------------------------

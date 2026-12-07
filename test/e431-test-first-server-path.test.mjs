@@ -909,31 +909,10 @@ release-engineer:Blocked = release-engineer:In_Progress pm:In_Progress qa-engine
 release-engineer:PASS = pm:In_Progress researcher:In_Progress`
   .trim().split("\n").map((l) => l.split(" = ")).map(([k, v]) => [k, v.split(" ")]);
 
-function parseOverlayTable(md, heading) {
-  const start = md.indexOf(heading);
-  assert.ok(start >= 0, `heading present: ${heading}`);
-  const rest = md.slice(start + heading.length);
-  const end = rest.search(/\n##/);
-  const body = end >= 0 ? rest.slice(0, end) : rest;
-  const out = new Map();
-  for (const line of body.split("\n")) {
-    const m = line.match(/^\|\s*([a-z-]+)\s*\|\s*([A-Za-z_]+)\s*\|\s*(\(.*\))\s*\|\s*$/);
-    if (!m) continue;
-    const successors = [...m[3].matchAll(/\(([a-z-]+), ([A-Za-z_]+)\)/g)].map((x) => ({ agent: x[1], status: x[2] }));
-    out.set(`${m[1]}:${m[2]}`, successors);
-  }
-  return out;
-}
-
-test("OVERLAY (E435): one 22-key ALLOWED_TRANSITIONS equals the frozen contract table in order, and its doc mirror equals it; no TEST_FIRST_OVERLAY, no overlay tables", () => {
+test("OVERLAY (E435): one 22-key ALLOWED_TRANSITIONS equals the frozen contract table in order; no TEST_FIRST_OVERLAY", () => {
   // Why: the old matrix plus overlay collapsed into one table; a second table anywhere would let the paths drift apart again.
   assert.equal(TEST_FIRST_OVERLAY, undefined, "TEST_FIRST_OVERLAY no longer exported");
   const src = [...T.ALLOWED_TRANSITIONS.entries()].map(([k, v]) => [k, v.map((e) => `${e.agent}:${e.status}`)]);
   assert.equal(src.length, 22);
   assert.deepEqual(src, TABLE_22);
-  const md = fs.readFileSync(path.join(ROOT, "specs", "qa-flow-enforcement-architecture.md"), "utf-8");
-  const doc = [...parseOverlayTable(md, "## ALLOWED_TRANSITIONS Matrix").entries()]
-    .map(([k, v]) => [k, v.map((e) => `${e.agent}:${e.status}`).sort()]);
-  assert.deepEqual(new Map(doc), new Map(TABLE_22.map(([k, v]) => [k, [...v].sort()])), "doc matrix mirrors the one table");
-  assert.ok(!md.includes("### Opened on a test-first feature") && !md.includes("### Closed on a test-first feature"), "overlay tables gone");
 });

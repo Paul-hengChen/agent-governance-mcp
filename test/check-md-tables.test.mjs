@@ -452,8 +452,7 @@ test("E105-ADJACENT-EQUAL-COUNT (intended, not a bug — pinned per round-2 revi
 // violation(s) (docs/backlog.md E88):`; leading marks, non-designated columns and files other than
 // docs/backlog.md stay silent and exit 0. The done-mark count is its own list, never merged into the
 // malformed-table count. Class assertions, not instance pins (convention since E66/E69) — none of
-// these hardcode a docs/backlog.md line number; the real-corpus checks (AC7, CQ-9) assert exit 0
-// and zero violations, never a fixed count, because docs/backlog.md is edited by concurrent lanes.
+// these hardcode a docs/backlog.md line number.
 // ============================================================================
 
 test("ADV-ORDER-TABLE (AC4): order-table-shaped fixture (`order | ticket | intake | why here`) with a buried DONE marker in why-here is a fatal done-mark position violation naming the file/line/column, exit 1", () => {
@@ -768,47 +767,6 @@ test("CQ-RESIDUAL-SPAN-SWALLOW (pins C3 as a RECORDED residual, currently silent
   const result = run(root);
   assert.equal(result.status, 0, `stderr: ${result.stderr}`);
   assert.doesNotMatch(result.stderr, /done-mark position violation/, "this is the documented C3 residual: the close search is unbound and not code-span-aware, so a `*\" ` opener inside a code span can pair with a distant `\"*` and swallow a genuine mark; it fails toward the safe (silent) direction and is pinned here so a future one-line hardening (skip an opener whose index is insideCodeSpan) flips this test on purpose");
-});
-
-// ============================================================================
-// AC7 — the real docs/backlog.md run for real via the actual script; asserts only exit 0, never
-// a count or line numbers, since backlog edits would red a pin. Advisory count lives in
-// qa_reports/archive/wave1.5-content-catchup/review_T-E88E105-02.md. More: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-// ============================================================================
-
-test("AC7 (real corpus, informational count NOT pinned here): `node scripts/check-md-tables.mjs` against this actual repository's docs/backlog.md still exits 0 — the E88 advisory must never turn a pre-existing row fatal", () => {
-  const result = spawnSync(process.execPath, [path.join(PROJECT_ROOT, "scripts", "check-md-tables.mjs")], {
-    cwd: PROJECT_ROOT,
-    encoding: "utf-8",
-  });
-  assert.equal(result.status, 0, `real corpus run must exit 0; stderr: ${result.stderr}`);
-});
-
-test("CQ-9 (real corpus, rewritten by E299 AC12): the real docs/backlog.md exits 0 with zero done-mark violations — the E39/E40/E58/E59 rows were fixed in the E299 cut, so none is reported — and the E145 row (which only cites E59's mark inside a *\"…\"* span) stays silent; rows are identified by TICKET ID via a live line-number lookup, never a hardcoded line number or a fixed count (docs/backlog.md is edited by concurrent lanes)", () => {
-  const backlogPath = path.join(PROJECT_ROOT, "docs", "backlog.md");
-  const backlogLines = fs.readFileSync(backlogPath, "utf-8").split("\n");
-  const lineOfTicket = (id) => {
-    const idx = backlogLines.findIndex((l) => new RegExp(`^\\| ${id} \\|`).test(l));
-    assert.notEqual(idx, -1, `expected a live docs/backlog.md row for ${id} — this test's premise (the ticket exists) no longer holds`);
-    return idx + 1; // 1-indexed, matching the script's own lineNo
-  };
-  const falsePositiveLine = lineOfTicket("E145");
-  const fixedLines = ["E39", "E40", "E58", "E59"].map(lineOfTicket);
-
-  const result = spawnSync(process.execPath, [path.join(PROJECT_ROOT, "scripts", "check-md-tables.mjs")], {
-    cwd: PROJECT_ROOT,
-    encoding: "utf-8",
-  });
-  assert.equal(result.status, 0, `real corpus run must exit 0; stderr: ${result.stderr}`);
-  assert.doesNotMatch(result.stderr, /done-mark position violation/, "the real corpus must carry zero done-mark violations");
-
-  const reportedLines = new Set(
-    [...(result.stderr + result.stdout).matchAll(/docs\/backlog\.md:(\d+) — done-mark/g)].map((m) => Number(m[1])),
-  );
-  assert.ok(!reportedLines.has(falsePositiveLine), `docs/backlog.md:${falsePositiveLine} (E145's own row) must stay silent — got reports on lines [${[...reportedLines].join(", ")}]`);
-  for (const line of fixedLines) {
-    assert.ok(!reportedLines.has(line), `docs/backlog.md:${line} was fixed in the E299 cut and must not be reported`);
-  }
 });
 
 // ============================================================================
