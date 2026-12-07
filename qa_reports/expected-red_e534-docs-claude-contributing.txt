@@ -1,0 +1,6 @@
+# e534-docs-claude-contributing — expected-red manifest (qa-engineer, T-E534-01)
+# No test/ file (R11). Entries are the ticket's verification commands.
+# S1 (adapter block unchanged) is green now and must stay green: not listed.
+
+# Red: CLAUDE.md and CONTRIBUTING.md not yet rewritten (no AGC_SERVER_ROOT, v3./v4. labels, flat .current/handoff.md in CONTRIBUTING.md, "twelve" tools).
+docs/tickets/E534.md | S2 — The known errors are gone (Verification: command; exit 1 now, exit 0 after build)
