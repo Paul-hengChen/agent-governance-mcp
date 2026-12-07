@@ -3,7 +3,7 @@ base: 2e0fa883    integration branch: integ/v510-tail
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E539、E540）派工中。**
+**狀態：已結案 2026-12-07。第 1 波（E539、E540）合進 `integ/v510-tail`，經本波 PR 合進 `main`。沒有後續波次。未發版；v5.1.0 由人類另行決定。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-v510-tail.md」，2026-12-07）。票面以 `docs/tickets/E539.md`、`docs/tickets/E540.md` 與各自討論紀錄的裁定為準、不重開；波次表與 R1–R5 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `878e1ef0`，PR #304 merge `e7e27f2e`）。本波一個 PR 合進 `main`，不發版。
 
@@ -61,6 +61,23 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e539：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 - e540：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 （整合者提案，沿用前幾波人類的選擇。）
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 2e0fa88
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/v510-tail @ af81c79）
+- lane-status：primary（main ← integ/v510-tail @ af81c79）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E540（`7f6c209`）、E539（`8e0ce05`）合進 `integ/v510-tail`，兩條 lane 都已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e539/`、`.current/history/2026-12/e540/`。E539 S3 由人類以 Docker 驗收通過。沒有新發現、沒有未配號的發現。
+### 待人類決定
+- 是否發 v5.1.0（討論紀錄：兩張票合併後才發）。
+- `main` 上原有的兩處表格錯誤（`docs/ticket-format.md:342`、`specs/e532-docs-install-arming-http.md:35`，`check:md-tables` exit 1）是否開票；整合者建議發版前開一張小票修掉。
+- E541（fan-out 工具不把根目錄無副檔名檔案當路徑）何時排入。
+### 進行中的背景工作
+無
 
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
