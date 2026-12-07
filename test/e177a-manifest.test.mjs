@@ -286,17 +286,35 @@ test("AC6 render e177a", () => {
 // ---------------------------------------------------------------------------
 
 test("AC7 no lane-protocol text in prompt", () => {
-  const m = parseManifest(fixture("fanout-wave7.md"));
-  const r = renderPrompt(m, "e177a", { summary: "S", reading: ["R1", "R2"], mailboxRoot: "/m", primary: "/p" });
-  assert.equal(r.ok, true);
-  assert.ok(r.prompt.includes("docs/lane-protocol.md"));
-  const protocol = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
-  const leaks = protocol
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 20)
-    .filter((l) => r.prompt.includes(l));
-  assert.deepEqual(leaks, [], "no non-blank lane-protocol.md line over 20 chars may appear in the rendered prompt");
+  // WHY (E526, R11): the test writes its own docs/lane-protocol.md under a temporary install root (the
+  // RenderOptions.installRoot seam) instead of reading the real document; the prompt must point at that file by
+  // path and copy none of its lines. Key unset: primary /p has no config.
+  const install = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e177a-ac7-")));
+  try {
+    const protocol = [
+      "# Fake lane protocol written by e177a AC7",
+      "",
+      "## 1. Fake start section for the render test",
+      "A fake rule line that a rendered prompt must never copy.",
+      "Another fake rule: the lane reports through its own mailbox.",
+      "",
+    ].join("\n");
+    fs.mkdirSync(path.join(install, "docs"));
+    fs.writeFileSync(path.join(install, "docs", "lane-protocol.md"), protocol);
+    const m = parseManifest(fixture("fanout-wave7.md"));
+    const r = renderPrompt(m, "e177a", { summary: "S", reading: ["R1", "R2"], mailboxRoot: "/m", primary: "/p", installRoot: install });
+    assert.equal(r.ok, true);
+    assert.ok(r.prompt.includes(path.join(install, "docs", "lane-protocol.md")), "the prompt names the install root's docs/lane-protocol.md by path");
+    const longLines = protocol
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 20);
+    assert.ok(longLines.length >= 4, "the fixture holds lines over 20 chars");
+    const leaks = longLines.filter((l) => r.prompt.includes(l));
+    assert.deepEqual(leaks, [], "no non-blank lane-protocol.md line over 20 chars may appear in the rendered prompt");
+  } finally {
+    fs.rmSync(install, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------------------------------------------------------

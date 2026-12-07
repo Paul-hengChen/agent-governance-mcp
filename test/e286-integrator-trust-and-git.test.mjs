@@ -1,8 +1,7 @@
 // Coded by @qa-engineer
 // Tests (T-E286-03) for specs/e286-integrator-trust-and-git.md AC1-AC9: the integrator SOP's mid-wave base fix
 // (five ordered conditions, stop rule, decision-rights row, merge-tree read-only ruling), the O10 lane-session
-// approval test, the O4 deciders sentence, the O5 own-manifest watch, and the lane-side pause rule in
-// docs/lane-protocol.md section 7 (with the E282 merge-base scope sentence).
+// approval test, the O4 deciders sentence and the O5 own-manifest watch.
 // Assertions are section-scoped content pins: a section runs from its heading line to the next heading of any
 // level (the spec's own sec() helper). No line numbers, no historical sha, no real specs/fanout-*.md content.
 // AC4 / AC10 (base-sha diff, owned-test pass) are verified as evidence, not resident assertions.
@@ -16,8 +15,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const SOP = read("content/skill-integrator.md");
-const LANE = read("docs/lane-protocol.md");
-const ADD = read("docs/lane-protocol-addendum.md"); // E290: repo-specific lane rules (dist/, comment-only proof) live here
 
 /** Mirror of the spec's sec(): heading line through the line before the next heading of any level. */
 function sec(heading, text) {
@@ -108,30 +105,6 @@ test("AC3: Git operations names the base-fix merge and rules merge-tree read-onl
   assert.ok(countLines(g, "merge-tree --write-tree") >= 1);
   assert.ok(g.split("\n").some((l) => /merge-tree --write-tree.*read-only|read-only.*merge-tree --write-tree/.test(l)));
   need(g, ["unreferenced objects", "no grant entry"], "git operations");
-});
-
-test("AC5: lane-protocol section 7 occurs exactly once and carries the pause / ack / resume rule", () => {
-  // E511f (R13): section 7 must exist once; it need not be the last ## section, so a later section may follow it.
-  const h = "## 7. 中途修 base（整合者把目標分支 merge 進 lane）";
-  assert.equal(LANE.split("\n").filter((l) => l.startsWith(h)).length, 1, "the section 7 heading occurs exactly once");
-  const s7 = sec("## 7. 中途修 base", LANE);
-  need(s7, [
-    "type: proposal", "base-fix", "type: ack", "HEAD sha", "type: close", "git stash",
-    "status --porcelain", "rev-parse HEAD", "tw_*", "§5 規則 3", "§5 規則 6", "30 分鐘",
-    "§3", "建置產物",
-  ], "lane section 7");
-  // E290: the repo-specific half of the rebuilt-artifact rule lives in the addendum's §7.
-  need(sec("## §7", ADD), ["dist/"], "addendum section 7");
-  assert.match(s7, /不開新的/);
-  assert.match(s7, /不自己 merge/);
-  assert.match(s7, /不改檔、不 commit/);
-});
-
-test("AC6: section 7 carries the E282 merge-base scope sentence", () => {
-  const s7 = sec("## 7. 中途修 base", LANE);
-  need(s7, ["merge-base", "...HEAD", "不對固定的派工 base sha 算"], "E282");
-  // E290: the comment-only proof is this repo's own check, so it moved to the addendum.
-  need(sec("## §7", ADD), ["註解 proof", "每一行改動都是註解"], "E282 addendum");
 });
 
 test("AC7: lane-session approval is recorded without re-asking only under the three-part test", () => {

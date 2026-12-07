@@ -1,0 +1,2 @@
+# e526-doc-reads-lane-a: test-only change (document reads removed, six render tests rewritten on a
+# temporary install root). No test is expected red; all 94 tests in the nine owned files pass.
