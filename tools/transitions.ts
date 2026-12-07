@@ -153,10 +153,6 @@ export interface TransitionRejection {
 export const JUDGE_ROLE = "code-reviewer" as const;
 export type JudgeRole = typeof JUDGE_ROLE;
 
-// Appended to a rejection of a step the pre-v5 chain allowed. (E435)
-export const MIGRATION_HINT =
-  " If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.";
-
 /** Judge gate: only code-reviewer passes, on every feature. (E435) */
 export function requireJudge(agentId: string | undefined, toolName: string): AgentGateResult {
   if (agentId === JUDGE_ROLE) return { ok: true };
@@ -165,8 +161,7 @@ export function requireJudge(agentId: string | undefined, toolName: string): Age
     ok: false,
     message:
       `⛔ BLOCKED: ${toolName} is reserved for code-reviewer, the chain's judge. Called by ${who}. ` +
-      `Hand off to code-reviewer and pass agent_id="code-reviewer".` +
-      (agentId === "qa-engineer" ? MIGRATION_HINT : ""),
+      `Hand off to code-reviewer and pass agent_id="code-reviewer".`,
   };
 }
 
@@ -345,8 +340,7 @@ export const ALLOWED_TRANSITIONS = ALLOWED;
 // boundary and the orchestrator's defence-in-depth emit the same text. (E435)
 export const PASS_IDENTITY_REFINE_MESSAGE = 'status="PASS" requires agent_id="code-reviewer"';
 export const QA_PASS_REFINE_MESSAGE =
-  `${PASS_IDENTITY_REFINE_MESSAGE}: code-reviewer is the judge; qa-engineer writes tests and never writes PASS.` +
-  MIGRATION_HINT;
+  `${PASS_IDENTITY_REFINE_MESSAGE}: code-reviewer is the judge; qa-engineer writes tests and never writes PASS.`;
 
 const PM_TO_SR_HINT = (a: string): string =>
   ` The build entry is qa-engineer: hand off ${a}:In_Progress → qa-engineer:In_Progress; ` +
@@ -360,18 +354,18 @@ const QA_JUDGE_HINT =
 
 /**
  * Steps the pre-v5 chain allowed and E435 removed (S1-S5). A rejection of one
- * of them appends its hint plus MIGRATION_HINT; keyed on the step only.
+ * of them appends its hint; keyed on the step only.
  */
 export const REMOVED_OLD_PATH_STEPS: ReadonlyArray<{
   prev: TransitionTuple | "any";
   next: TransitionTuple;
   hint: string;
 }> = [
-  { prev: { agent: "pm", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("pm") + MIGRATION_HINT },
-  { prev: { agent: "architect", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("architect") + MIGRATION_HINT },
-  { prev: { agent: "code-reviewer", status: "In_Progress" }, next: { agent: "qa-engineer", status: "In_Progress" }, hint: REVIEWER_TO_QA_HINT + MIGRATION_HINT },
-  { prev: "any", next: { agent: "qa-engineer", status: "PASS" }, hint: QA_JUDGE_HINT + MIGRATION_HINT },
-  { prev: "any", next: { agent: "qa-engineer", status: "FAIL" }, hint: QA_JUDGE_HINT + MIGRATION_HINT },
+  { prev: { agent: "pm", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("pm") },
+  { prev: { agent: "architect", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("architect") },
+  { prev: { agent: "code-reviewer", status: "In_Progress" }, next: { agent: "qa-engineer", status: "In_Progress" }, hint: REVIEWER_TO_QA_HINT },
+  { prev: "any", next: { agent: "qa-engineer", status: "PASS" }, hint: QA_JUDGE_HINT },
+  { prev: "any", next: { agent: "qa-engineer", status: "FAIL" }, hint: QA_JUDGE_HINT },
 ];
 
 /** The in-flight hint for a removed old-path step, else null. */

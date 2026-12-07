@@ -1,148 +1,144 @@
-# Gate Retro Procedure (D3)
+# Gate Retro Procedure
 
-Periodic human-review SOP for retiring dead-weight gates. The server appends
-one JSON line to `<workspace>/.current/<lane>/telemetry.jsonl` (the writing
-lane's copy) for every
-`GATE_REGISTRY`-cataloged rejection `tw_update_state` returns (see
-`specs/d3-gate-fire-telemetry.md`); this procedure turns that sidecar into a
-retirement signal. The aggregation is built in since E26: the read-only
-`tw_gate_stats` tool (tools/gate-stats.ts) covers steps 2–4 below and the
-success-metrics summary in one call — the `jq` one-liners remain as a
-no-server fallback. Its output also labels each rule's **category**:
-gate-backed rules (countable here) vs prose-behavioral rules (`fires: null`
-— §5 read cap, §1 terse cap, dispatch_pins, token brake — which need
-transcript sampling, never gate stats; zero fires for those means
-"not measured", not "dead").
+The gate retro is the periodic human review that finds gates whose rules no
+longer earn their cost and proposes them for retirement. The release engineer
+runs it about every five releases (`content/skill-release-engineer.md`, the
+closing-write step). It is analysis only: it changes no code and no rule.
+Retiring a rule is an ordinary ticket afterwards.
 
-Each line has exactly 5 keys:
+## Inputs
+
+**Gate-fire telemetry.** For every `tw_update_state` rejection that carries an
+error code, and for every input-schema rejection of any `tw_*` tool whose
+message starts with a registered gate code (`tools/telemetry.ts`,
+`tools/registry.ts`), the server appends one JSON line to the
+writing lane's `.current/<lane>/telemetry.jsonl`. The line is best effort: a
+failed append never changes the tool's answer. Each line has exactly five
+keys:
 
 ```json
-{"ts":"2026-07-10T12:00:00.000Z","gate":"orchestrator","error_code":"CUT_APPROVAL_REQUIRED","agent_id":"sr-engineer","feature":"d3-gate-fire-telemetry"}
+{"ts":"2026-07-10T12:00:00.000Z","gate":"orchestrator","error_code":"CUT_APPROVAL_REQUIRED","agent_id":"sr-engineer","feature":"my-feature"}
 ```
+
+The `gate` key is the code's producer in `gates/registry.ts`:
+
+| `gate` value | where the rejection is raised |
+|---|---|
+| `validateTransition` | the role-transition check |
+| `orchestrator` | a step of the `tw_update_state` gate pipeline (`tools/handoff-orchestrator.ts`) |
+| `tool-boundary` | the input-schema check in `tools/registry.ts`, before the pipeline runs |
+| `unknown` | the code was not in `GATE_REGISTRY` when it was written (a gate added or removed during the window): investigate it, do not count it |
+
+**Success metrics.** At the release engineer's closing write the server
+appends one JSON line per shipped feature to `.current/<lane>/metrics.jsonl`
+(`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `visual_rounds`,
+`hops`, `one_pass` and `released_version`.
+
+**The tool.** `tw_gate_stats` (`tools/gate-stats.ts`) reads both sidecars and
+returns, in one read-only call:
+
+- `fired`: per-code fire counts, ranked, with per-feature and per-agent
+  breakdowns;
+- `zero_fire`: every registry code with no fire;
+- `unregistered`: codes in the sidecar that today's registry does not know;
+- `prose_behavioral`: rules that have no gate and so no telemetry (`fires:
+  null`, which means "not measured", never "dead"); they are judged by
+  sampling transcripts, not by this procedure;
+- `metrics`: the success-metrics summary (one-pass rate, mean review rounds,
+  mean visual rounds, mean hops).
+
+It reads every copy of each sidecar in this workspace's `.current/` tree (live
+lanes, closed lanes under `.current/history/`, and a flat pre-lane file) and
+skips a copy whose bytes are identical to or a prefix of another, so a lane
+merged back to `main` is not counted twice. Its counts are lifetime counts, not
+a window. It does not read sibling worktrees.
 
 ## Procedure
 
-1. **Tail/parse the sidecar.** Read the current lane's
-   `.current/<lane>/telemetry.jsonl` (append-only JSONL; a rare interleaved
-   line under concurrent writes is an accepted cost — skip unparseable
-   lines). That is ONE lane's copy only. For real cross-lane/cross-history
-   totals use `tw_gate_stats` (step 2): it reads every copy in this
-   workspace's `.current/` tree and de-duplicates identical/prefix copies —
-   a lane merged back to `main` leaves the same telemetry bytes under both
-   `.current/_primary/` and `.current/<lane>/`, which a hand-rolled glob
-   double-counts.
+1. **Read the sidecars.** Call `tw_gate_stats`. Without the server, read the
+   current lane's `.current/<lane>/telemetry.jsonl` directly; it is
+   append-only JSONL, and a rare unparseable line from concurrent writes is
+   skipped. That file is one lane's copy only.
 
-2. **Group by `error_code` and count fires.** Preferred: call `tw_gate_stats`
-   — it returns per-code fire counts ranked by count (`fired`), the complete
-   zero-fire registry list (`zero_fire`), per-feature/per-agent breakdowns,
-   and any unregistered codes, plus the deduped metrics summary. NOTE its
-   counts are lifetime (whole sidecar), so window externally for step 4.
-   Fallback one-liner (current lane only), per feature (`feature` field) or
-   across a window:
+2. **Count fires per error code.** Take `fired` and `zero_fire` from
+   `tw_gate_stats`. Fallback for the current lane only:
 
    ```bash
    jq -r .error_code .current/<lane>/telemetry.jsonl | sort | uniq -c | sort -rn
-   ```
-
-   Per-feature breakdown:
-
-   ```bash
    jq -r '[.error_code, .feature] | @tsv' .current/<lane>/telemetry.jsonl | sort | uniq -c | sort -rn
    ```
 
-   Do NOT glob these over `.current/*/telemetry.jsonl` for totals — any such
-   glob is an ad-hoc, one-off query only and does NOT de-duplicate (merged-back
-   lanes double-count); `tw_gate_stats` is the tool for real totals.
+   Do not glob these over `.current/*/telemetry.jsonl` for totals: a glob does
+   not skip duplicate copies and counts merged-back lanes twice.
 
-3. **Rank by fire count.** High-fire gates are load-bearing — their
-   constitution/skill prose is earning its token cost. Low-fire gates are
-   candidates for scrutiny.
+3. **Rank by fire count.** A gate that fires often is doing work; its rule
+   text earns its cost. A gate that rarely fires deserves a closer look.
 
-4. **Flag zero-fire gates as retirement candidates.** Any `error_code` in
-   `GATE_REGISTRY` (`gates/registry.ts`) with **zero fires across
-   the last N shipped features** is a retirement candidate.
-   **Default N = 5** — adjustable: raise N for gates guarding rare edges
-   (e.g. round-cap sentinels fire only on pathological loops), lower it if
-   the sidecar spans many features. "Shipped features" = distinct
-   `active_feature` values released since the window start (cross-check
-   `docs/backlog.md` / `CHANGELOG.md`).
+4. **Flag zero-fire gates.** A `GATE_REGISTRY` code with no fire across the
+   last N shipped features is a retirement candidate. N defaults to 5. Raise
+   it for gates on rare edges (a round-cap gate fires only on a looping
+   feature); lower it when the window spans many features. The shipped
+   features of the window are the `feature` values of the `metrics.jsonl`
+   records in it, cross-checked against `CHANGELOG.md`. `tw_gate_stats`
+   counts are lifetime, so window them yourself.
 
-5. **Human review, not auto-delete.** A flag is a *prompt* for a human to
-   review whether the gate's corresponding constitution/skill prose still
-   earns its token cost (the `gates/registry.ts` doc-file mapping comment
-   lists where each code's prose lives). Zero fires can also mean "the gate
-   deters perfectly" — judge deterrence value before retiring. Retirement
-   itself is an ordinary ticket (constitution/skill edit + gate removal),
-   not part of this procedure.
+5. **Judge each zero-fire gate; a human decides.** A flag is a prompt for a
+   human, never an automatic deletion. Put each zero-fire gate in one of three
+   categories:
+   - **deters**: the rule is followed so well the gate never needs to fire;
+     keep it;
+   - **unexercised**: the gate's edge never came up in the window (for
+     example the visual gates when no feature had a design source); keep it
+     and look again next retro;
+   - **candidate**: neither of the above; propose retirement.
+
+   For a candidate, the error-code-to-document mapping comment in
+   `gates/registry.ts` lists the `content/*.md` files whose rule text names the
+   code; weigh whether that text still earns its cost. The retirement itself (rule text edit and gate
+   removal) is an ordinary ticket, not part of this procedure.
+
+## Reading the success metrics
+
+`tw_gate_stats` returns the summary in its `metrics` block, with duplicate
+records on the same `(feature, released_version)` key dropped. Without the
+server:
+
+```bash
+node scripts/summarize-metrics.mjs                               # the current lane's metrics.jsonl
+node scripts/summarize-metrics.mjs .current/<lane>/metrics.jsonl # another lane's copy
+```
+
+It prints a per-feature table, the one-pass rate and the mean rounds and hops.
+With no argument it reads `.current/<lane>/metrics.jsonl`
+(`.current/_primary/metrics.jsonl` on the primary checkout), then a flat
+`.current/metrics.jsonl`, and exits non-zero naming each path it tried when
+none exists. A file with no valid records prints `no metrics yet`. The script
+does not skip duplicates; for totals across lanes use `tw_gate_stats`.
+
+There are two rework families, review and visual. The round columns count
+rework, not rounds run:
+
+- `review_rounds` grows by one for each code-reviewer `CHANGES_REQUESTED`;
+- `visual_rounds` grows by one for each visual FAIL.
+
+A feature approved on its first review reads `review_rounds: 0`, the same as a
+feature never reviewed; that is correct, not an off-by-one, and the record is
+not to be corrected. `one_pass: true` means zero rework in both families.
 
 ## Caveats
 
-- **Rejection-only counts.** Pass-through (successful) writes are not
-  recorded (MVP scope), so counts are raw fire counts, not firing *rates* —
-  there is no denominator. Revisit only if retro data shows a rate is needed.
-- **Unbounded growth.** No rotation/retention exists for `telemetry.jsonl`;
-  truncate manually if it grows large (it is an observability sidecar, never
-  authoritative state — safe to delete wholesale).
-- **`gate` field values.** `"validateTransition" | "orchestrator"` come from
-  `gate(code).producer` in `gates/registry.ts`; `"unknown"` means the emitted
-  code was not in the registry at emit time (e.g. a gate added/removed
-  mid-window) — investigate rather than count.
+- **Rejections only.** Successful writes are not recorded, so the counts are
+  raw fire counts with no denominator, never firing rates.
+- **No rotation.** Nothing trims `telemetry.jsonl` or `metrics.jsonl`. They
+  are observability sidecars, never governed state; truncate or delete them
+  when they grow large.
 
-## Success-metrics summary
+## Retro log and retired-rule ledger
 
-`telemetry.jsonl` is rejection-only; the success side of the retro lives in a
-separate sidecar, `.current/<lane>/metrics.jsonl` (current lane) — one JSON line per SHIPPED feature
-(`tickets`, cumulative qa/review/visual rework rounds, hops, `one_pass`,
-`released_version`), appended automatically at the release-engineer closing
-write (see `specs/e8-success-telemetry.md` / `tools/metrics.ts`). Summarize it
-for the retro with:
+- **Retro log:** each run writes one file, `docs/retro-<date>-gate-fire.md`,
+  with the counts it read, each zero-fire gate's category and the
+  candidates it proposes.
+- **Retired-rule ledger:** each retirement that lands adds a row here.
 
-```bash
-node scripts/summarize-metrics.mjs   # no argument: the current lane's metrics.jsonl
-```
-
-which prints a per-feature table plus the aggregate one-pass rate and mean
-rounds/hops.
-
-With no argument it reads the current lane's `.current/<lane>/metrics.jsonl`
-(`.current/_primary/metrics.jsonl` on a primary checkout), falls back to a
-legacy flat `.current/metrics.jsonl` (with a stderr note) in a not-yet-migrated
-workspace, and exits non-zero naming every path it tried when none exists. An
-explicit path argument that is missing or unreadable also exits non-zero; an
-existing file with no valid records still prints `no metrics yet`. To read
-another lane's snapshot, pass its path explicitly
-(`node scripts/summarize-metrics.mjs .current/<lane>/metrics.jsonl`). For real
-cross-lane totals prefer `tw_gate_stats`'s deduped metrics summary — do NOT
-glob multiple `metrics.jsonl` copies into this script; it has no dedup logic.
-
-The round columns are **rework counts, not rounds-run** (`specs/e8-success-telemetry.md`
-AC3): only a QA FAIL, a code-reviewer `CHANGES_REQUESTED`, or a visual FAIL
-increments them. A feature reviewed once and approved on the first pass reads
-`review_rounds: 0` — the same as a feature never reviewed at all — and that is
-correct, not an off-by-one. Do NOT "correct" such a record: reading these
-columns as review effort is what E52 was mis-filed on, five times in a row.
-`one_pass: true` means zero rework in all three families. `tw_gate_stats` returns the same aggregate in its `metrics`
-block, deduped on the E12 `(feature, released_version)` idempotency key
-(pre-E12 double-appends, e.g. the e8 pair, are healed at read time).
-
-## Cadence & retired-rule ledger (E6, instituted 2026-07-13)
-
-- **Cadence:** re-run this retro after every **5 shipped features** or at the
-  **first design-armed feature** since the last retro, whichever comes first.
-  The release-engineer's DONE ticket for the 5th feature since the last retro
-  should carry a "retro due" pending note; the coordinator may run the retro
-  directly (analysis-only, no chain — 2026-07-13 precedent).
-- **Retro log:** one file per run, `docs/retro-<date>-gate-fire.md`.
-  - 2026-07-13 — first run (`docs/retro-2026-07-13-gate-fire.md`): no
-    retirements; EXTERNAL_REFS_UNRESOLVED placed on WATCH. Next retro due:
-    5 features after v3.82.0 (~v3.87) or first design-armed feature.
-  - 2026-07-15 — second run (`docs/retro-2026-07-15-gate-fire.md`): no
-    retirements; EXTERNAL_REFS_UNRESOLVED escalated WATCH → formal
-    retirement candidate (second consecutive zero-fire, zero lifetime —
-    human decision pending); visual-gate family (12 codes) categorized
-    unexercised (no design-armed feature in window), not candidates.
-    Next retro due: 5 features after v3.87.0 (~v3.92) or first
-    design-armed feature.
-- **Retired-rule ledger** (auditable removals; empty so far):
-  | date | code/prose retired | evidence | removal commit |
+  | date | code or rule retired | evidence | removal commit |
   |---|---|---|---|

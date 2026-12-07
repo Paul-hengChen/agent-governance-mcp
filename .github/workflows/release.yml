@@ -1,8 +1,9 @@
 # Release: runs scripts/release.mjs end to end on GitHub Actions, so a
 # release needs no agent session. A human dispatches it on main with the
-# bump kind, the ticket ids and the dry-run switch; the human decisions
-# (the qa PASS write, the CHANGELOG entry, the advisory rows, the backlog
-# pre-marks) are committed to main before the run.
+# bump kind, the ticket ids and the dry-run switch. The run starts from the
+# release gate's code-reviewer PASS write: that write and the other human
+# decisions (the CHANGELOG entry, the advisory rows, the backlog pre-marks)
+# are committed to main before the run.
 #
 # One job, one checkout: the opening write, the closing write and close-out
 # all touch the same .current/_primary/ files, so the bookkeeping pull

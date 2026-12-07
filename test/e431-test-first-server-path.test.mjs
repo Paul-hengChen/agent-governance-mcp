@@ -2,7 +2,8 @@
 // Scenario tests for specs/e431-test-first-server-path.md (AC1-AC18; AC19/AC20 have their own proofs).
 // Invariant: a feature runs the test-first chain (pm -> (architect) -> qa-engineer -> sr-engineer ->
 // code-reviewer, who judges and writes PASS) on every feature since E435: a chain_path carried on input is
-// stripped, never stored; removed old-path steps get the docs/migration-v5.md hint. Tests drive the real tool entries
+// stripped, never stored; removed old-path steps get their step hint and, since E537, no pointer at the deleted
+// pre-v5 migration guide (docs/tickets/E537.md S1). Tests drive the real tool entries
 // (TOOL_REGISTRY.run -> zod + orchestrator) against temp workspaces, so each outcome is the one a client sees.
 // Scope note: PASS-time evidence for the new judge is E432; AC3 asserts the transition/identity layer and a
 // handler write the current evidence gate accepts.
@@ -41,8 +42,11 @@ const ADD = TOOL_REGISTRY.find((e) => e.name === "tw_add_task");
 const COMPLETE = TOOL_REGISTRY.find((e) => e.name === "tw_complete_task");
 
 // E435 Copy / Strings, frozen (zod-boundary messages by their quote-free tails: a ZodError's JSON escapes '"').
-const IN_FLIGHT_HINT =
-  " If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.";
+// E537 S1: the guide is deleted, so no rejection text may name it or the pre-v5 chain.
+const OLD_CHAIN_POINTERS = ["docs/migration-v5.md", "pre-v5 chain"];
+function assertNoOldChainPointer(t, label) {
+  for (const p of OLD_CHAIN_POINTERS) assert.ok(!t.includes(p), `${label}: rejection text does not name ${p}: ${t}`);
+}
 const PM_TO_SR_HINT = (a) =>
   ` The build entry is qa-engineer: hand off ${a}:In_Progress → qa-engineer:In_Progress; qa-engineer writes the scenario tests, or records that the ticket needs no new test, before sr-engineer builds.`;
 const QA_JUDGE_HINT =
@@ -174,7 +178,8 @@ test("AC2 (E435): architect -> qa accepted with no marker; pm/architect -> sr-en
     const r = await upd(ws2, w("sr-engineer", "In_Progress"));
     assert.ok(rejected(r), `${from} -> sr is not an edge`);
     assert.match(text(r), /TRANSITION_REJECTED/);
-    assert.ok(envelope(r).hint.endsWith(PM_TO_SR_HINT(from) + IN_FLIGHT_HINT), `hint names qa-engineer as the build entry: ${text(r)}`);
+    assert.ok(envelope(r).hint.endsWith(PM_TO_SR_HINT(from)), `hint names qa-engineer as the build entry, nothing after it: ${text(r)}`);
+    assertNoOldChainPointer(text(r), `${from} -> sr`);
     assert.equal(handoffBytes(ws2), before, "a rejected write leaves state untouched");
   }
 });
@@ -195,7 +200,8 @@ test("AC3 (E435): code-reviewer:In_Progress -> code-reviewer:PASS passes the tra
     prev_review_round: 0,
   });
   assert.equal(qa?.error, "TRANSITION_REJECTED");
-  assert.ok(qa.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S4 hint expected, got ${qa.hint}`);
+  assert.ok(qa.hint.endsWith(QA_JUDGE_HINT), `S4 hint expected, nothing after it, got ${qa.hint}`);
+  assertNoOldChainPointer(qa.hint, "qa-engineer:PASS");
 });
 
 test("AC3: ledger completed by code-reviewer via tw_complete_task, completed_tasks [] -> PASS accepted, last_agent code-reviewer", async () => {
@@ -215,7 +221,7 @@ test("AC3: ledger completed by code-reviewer via tw_complete_task, completed_tas
 
 // ---------------------------------------------------------------- AC4
 
-test("AC4 (E435): qa-engineer PASS is rejected naming code-reviewer, no state written (from qa and from code-reviewer)", async () => {
+test("AC4 (E435, E537 S1): qa-engineer PASS is rejected naming code-reviewer and no pre-v5 pointer, no state written (from qa and from code-reviewer)", async () => {
   for (const from of ["qa-engineer", "code-reviewer"]) {
     const ws = mkWs("e431-ac4-");
     await seed(ws, F, from, "In_Progress");
@@ -223,7 +229,8 @@ test("AC4 (E435): qa-engineer PASS is rejected naming code-reviewer, no state wr
     const r = await upd(ws, w("qa-engineer", "PASS", { qa_review: "x", review_task_ids: ["T-1"], completed_tasks: ["T-1"] }));
     assert.ok(rejected(r), `qa PASS from ${from}:In_Progress must be rejected`);
     assert.ok(text(r).includes(QA_PASS_TAIL), `rejection names code-reviewer as the judge: ${text(r)}`);
-    assert.ok(text(r).includes("docs/migration-v5.md"), `rejection carries the migration hint: ${text(r)}`);
+    // E537 S1: the migration guide is deleted; the rejection no longer points at it or the pre-v5 chain.
+    assertNoOldChainPointer(text(r), `qa PASS from ${from}`);
     assert.equal(handoffBytes(ws), before, "no state written");
   }
 });
@@ -448,7 +455,8 @@ test("AC10 (E435): chain_path carried mid-chain is ignored: sr -> code-reviewer 
   const r = await upd(ws2, w("qa-engineer", "In_Progress", { chain_path: "test-first" }));
   assert.ok(rejected(r), "code-reviewer -> qa-engineer is a removed step, marker or not");
   assert.match(text(r), /TRANSITION_REJECTED/);
-  assert.ok(envelope(r).hint.endsWith(REVIEWER_TO_QA_HINT + IN_FLIGHT_HINT), `S3 hint expected: ${text(r)}`);
+  assert.ok(envelope(r).hint.endsWith(REVIEWER_TO_QA_HINT), `S3 hint expected, nothing after it: ${text(r)}`);
+  assertNoOldChainPointer(text(r), "code-reviewer -> qa-engineer");
   assert.equal(handoffBytes(ws2), before);
 });
 
@@ -552,15 +560,17 @@ test("AC12 (E435): the one chain pm -> qa -> sr -> code-reviewer -> code-reviewe
   assert.equal(s.review_round, 0);
   assert.equal(s.visual_round, 0);
   NOTHING_NEW(s);
-  // The two old-path steps are closed and point at docs/migration-v5.md.
+  // The two old-path steps are closed; their hints end at the step hint (E537: no migration-guide pointer).
   const ws2 = mkWs("e431-ac12a2-");
   await seed(ws2, F, "pm", "In_Progress");
   const s1 = await upd(ws2, w("sr-engineer", "In_Progress"));
-  assert.ok(rejected(s1) && envelope(s1).hint.endsWith(PM_TO_SR_HINT("pm") + IN_FLIGHT_HINT), `S1: ${text(s1)}`);
+  assert.ok(rejected(s1) && envelope(s1).hint.endsWith(PM_TO_SR_HINT("pm")), `S1: ${text(s1)}`);
+  assertNoOldChainPointer(text(s1), "S1");
   const ws3 = mkWs("e431-ac12a3-");
   await seed(ws3, F, "code-reviewer", "In_Progress");
   const s3 = await upd(ws3, w("qa-engineer", "In_Progress"));
-  assert.ok(rejected(s3) && envelope(s3).hint.endsWith(REVIEWER_TO_QA_HINT + IN_FLIGHT_HINT), `S3: ${text(s3)}`);
+  assert.ok(rejected(s3) && envelope(s3).hint.endsWith(REVIEWER_TO_QA_HINT), `S3: ${text(s3)}`);
+  assertNoOldChainPointer(text(s3), "S3");
 });
 
 test("AC12 (E435): pm -> architect -> qa -> sr variant and the code-reviewer FAIL -> sr loop keep their counters; a qa-engineer FAIL is rejected with the S5 hint", async () => {
@@ -573,7 +583,8 @@ test("AC12 (E435): pm -> architect -> qa -> sr variant and the code-reviewer FAI
   }
   // qa-engineer writes tests, never a verdict: its FAIL is the removed step S5.
   const qaFail = await upd(ws, w("qa-engineer", "FAIL", { blocking_reason: "bug" }));
-  assert.ok(rejected(qaFail) && envelope(qaFail).hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S5: ${text(qaFail)}`);
+  assert.ok(rejected(qaFail) && envelope(qaFail).hint.endsWith(QA_JUDGE_HINT), `S5: ${text(qaFail)}`);
+  assertNoOldChainPointer(text(qaFail), "S5");
   for (const agent of ["sr-engineer", "code-reviewer"]) {
     const r = await upd(ws, w(agent, "In_Progress"));
     assert.ok(!rejected(r), `${agent}: ${text(r)}`);
@@ -632,7 +643,8 @@ test("AC12 (E435): every test-first edge is open with no marker; the five remove
   for (const [[pa, ps], [na, ns], hint] of removed) {
     const r = validateTransition({ ...base, prev: { agent: pa, status: ps }, next: { agent: na, status: ns } });
     assert.equal(r?.error, "TRANSITION_REJECTED", `${pa}:${ps} -> ${na}:${ns} removed`);
-    assert.ok(r.hint.endsWith(hint + IN_FLIGHT_HINT), `${pa}:${ps} -> ${na}:${ns} hint: ${r.hint}`);
+    assert.ok(r.hint.endsWith(hint), `${pa}:${ps} -> ${na}:${ns} hint, nothing after it: ${r.hint}`);
+    assertNoOldChainPointer(r.hint, `${pa}:${ps} -> ${na}:${ns}`);
   }
 });
 
@@ -673,10 +685,11 @@ async function ledgerWs() {
 const COMPLETE_BLOCKED = (who) =>
   `⛔ BLOCKED: tw_complete_task is reserved for code-reviewer, the chain's judge. Called by "${who}". Hand off to code-reviewer and pass agent_id="code-reviewer".`;
 
-test("AC14 (E435): code-reviewer completes the task; qa-engineer rejected naming code-reviewer plus the migration hint (Copy verbatim)", async () => {
+test("AC14 (E435, E537 S1): code-reviewer completes the task; qa-engineer rejected naming code-reviewer, the same text as any other role (Copy verbatim)", async () => {
   const ws = await ledgerWs();
   const qa = await COMPLETE.run({ workspace_path: ws, task_id: "T-1", agent_id: "qa-engineer" });
-  assert.equal(text(qa), COMPLETE_BLOCKED("qa-engineer") + IN_FLIGHT_HINT);
+  assert.equal(text(qa), COMPLETE_BLOCKED("qa-engineer"));
+  assertNoOldChainPointer(text(qa), "tw_complete_task by qa-engineer");
   // E460 (AC17): a refusal is flagged for clients keyed on isError; the text is unchanged.
   assert.equal(qa.isError, true, "the qa-engineer refusal carries isError: true");
   const cr = await COMPLETE.run({ workspace_path: ws, task_id: "T-1", agent_id: "code-reviewer" });
@@ -685,7 +698,7 @@ test("AC14 (E435): code-reviewer completes the task; qa-engineer rejected naming
 });
 
 test("AC14 (E435): another role (sr-engineer) is rejected naming code-reviewer with no migration hint; code-reviewer then completes", async () => {
-  // Why: the in-flight hint is for the pre-v5 judge only; no other role ever completed tasks.
+  // Why: no role gets a pointer at the deleted pre-v5 migration guide (E537).
   const ws = await ledgerWs();
   const sr = await COMPLETE.run({ workspace_path: ws, task_id: "T-1", agent_id: "sr-engineer" });
   assert.equal(text(sr), COMPLETE_BLOCKED("sr-engineer"));
