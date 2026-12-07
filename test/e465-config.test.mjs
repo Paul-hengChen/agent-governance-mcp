@@ -5,8 +5,8 @@
 // safe value is `merged` (today's rule), so an absent or unusable value must behave as `merged` — and an unusable
 // value must be named, never silently swallowed and never a config error. `loadConfig` itself fills no default
 // (a separate resolver does), like `laneLaunchLimit`.
-// WHY (S7): the two new launcher options and the new key are only usable if a reader can find them: the key in
-// docs/config.md, the options in the launcher's usage line and its script header. Malformed argv still exits 2.
+// WHY (S7): the two new launcher options are only usable if a reader can find them: in the launcher's usage line
+// and its script header. Malformed argv still exits 2.
 // Through the built dist/ modules and the launcher's public entry points; every title starts with its scenario id.
 
 import { test, after } from "node:test";
@@ -44,35 +44,6 @@ const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [-
 const HEADER_USAGE = "// Usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished]";
 const HEADER_OPTIONS =
   "// --wake-weekly wakes paused-weekly lanes, then runs as usual; --close-finished only sends /exit to finished lanes' windows (stopped ones are kept) and starts nothing.";
-// Re-pinned by E490 (docs/tickets/E490.md Copy / Strings docs.later-wave): a later wave's ref is the manifest's
-// `target:`, `main` only without one.
-const WAVEDONE_SECTION = [
-  "### `waveDoneAt` — when a wave counts as done (optional)",
-  "",
-  "Says when a wave of a fan-out manifest counts as done: once its pull request has merged, or as soon as it is open. A repo whose pull requests wait for a human review or a manual merge sets `\"pr-open\"`, so the next wave does not wait for the merge.",
-  "",
-  "```json",
-  "{",
-  '  "waveDoneAt": "pr-open"',
-  "}",
-  "```",
-  "",
-  "| Value | A wave is done when |",
-  "|---|---|",
-  "| absent (or not usable) | its pull request has merged (the default, `\"merged\"`) |",
-  "| `\"merged\"` | its pull request has merged |",
-  "| `\"pr-open\"` | its pull request is open |",
-  "",
-  "Semantics:",
-  "",
-  "- **Optional.** `\"merged\"` or `\"pr-open\"`. The lane launcher names any other value in a line on its standard error and uses `\"merged\"`; it is never an error.",
-  "- **Dependencies under `\"pr-open\"`.** The next wave can start while the previous wave's pull request is still open, so the lane launcher starts a lane that depends on a lane of an earlier wave only once that lane's work has merged into the ref the dependent lane starts from (the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it). Until then it lists the lane as waiting and names the work not yet merged; re-run it after the merge to start the lane. A lane that depends on nothing starts at once, and a lane already started is never started again.",
-  "- **A deleted branch under `\"pr-open\"`.** Once `agc feature finish --shipped` has deleted the depended-on lane's branch, the launcher checks the branch tip it recorded while the branch existed; a finish record alone does not count. A lane the launcher never saw (started by hand) has no recorded tip, so its dependents keep waiting: start them by hand once the work has merged.",
-  "- **Dependencies under `\"merged\"`.** Unchanged: the next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged.",
-  "- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.waveDoneAt` only when it is `\"merged\"` or `\"pr-open\"`; a separate resolver applies the default.",
-  "- **Who reads it.** The lane launcher, from the primary checkout's `.current/.config.json`.",
-  "- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.",
-];
 
 // ---------------------------------------------------------------------------------------------------------------
 // S1 — wave-done setting defaults to merged
@@ -146,26 +117,6 @@ test("S1: the launcher names an unusable waveDoneAt once on standard error and r
 // ---------------------------------------------------------------------------------------------------------------
 // S7 — the options are documented
 // ---------------------------------------------------------------------------------------------------------------
-
-test("S7: docs/config.md documents waveDoneAt with both values and the default, right after the laneLaunchLimit section", () => {
-  // WHY: the section is the only place a repo owner learns the key; its place keeps the laneLaunchLimit
-  // section's own boundary (the --- that ends it) intact.
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf8");
-  const lines = doc.split("\n");
-  const block = WAVEDONE_SECTION.join("\n");
-  assert.equal(doc.split(block).length - 1, 1, "Copy config.wavedone verbatim, once");
-  assert.equal(lines.filter((l) => l.startsWith("### `waveDoneAt`")).length, 1, "exactly one waveDoneAt section");
-  const lll = lines.findIndex((l) => l.startsWith("### `laneLaunchLimit`"));
-  assert.ok(lll >= 0, "the laneLaunchLimit section exists");
-  const end = lines.findIndex((l, i) => i > lll && l === "---");
-  assert.equal(lines[end + 1], "", "a blank line after the --- ending the laneLaunchLimit section");
-  assert.equal(lines[end + 2], WAVEDONE_SECTION[0], "the waveDoneAt section starts right after it");
-  const n = WAVEDONE_SECTION.length;
-  assert.deepEqual(lines.slice(end + 2, end + 2 + n), WAVEDONE_SECTION);
-  assert.equal(lines[end + 2 + n], "", "a blank line after the section");
-  assert.equal(lines[end + 3 + n], "---", "the section has its own closing ---");
-  assert.ok(!WAVEDONE_SECTION.some((l) => /\bE\d{2,4}[a-z]?\b/.test(l)), "no bare ticket id in the section");
-});
 
 test("S7: the launcher's usage line and script header name --wake-weekly and --close-finished", async () => {
   // WHY: the usage line is what a mistyped run prints; the header is what a reader of the wrapper sees.

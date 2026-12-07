@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
-// E436 (specs/e436-stale-paths-tool-contracts): CLAUDE.md names the lane-layout handoff paths and
-// the release-engineer template line 9 / line 13 match the cut's exact text.
+// E436 (specs/e436-stale-paths-tool-contracts): the release-engineer template line 9 / line 13
+// match the cut's exact text.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,28 +9,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CLAUDE = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf-8");
 const TPL_RAW = fs.readFileSync(path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"), "utf-8");
-const cl = CLAUDE.split("\n");
 const tl = TPL_RAW.replace(/\n$/, "").split("\n");
-
-test("AC1: CLAUDE.md has no flat .current/handoff.md path", () => {
-  assert.ok(!CLAUDE.includes(".current/handoff.md"), "flat legacy path must not appear");
-});
-
-test("AC1: CLAUDE.md lines 13/222 name the primary path, lines 44/64/197 the lane path", () => {
-  assert.ok(cl[12].includes("`.current/_primary/handoff.md` and `tasks.md` exist), so the"), cl[12]);
-  assert.ok(cl[221].includes("`.current/_primary/handoff.md` and"), cl[221]);
-  assert.ok(cl[222].startsWith("`tasks.md` exist, so this is a managed workspace like any other."), cl[222]);
-  assert.ok(cl[43].includes("read/write `.current/<lane>/handoff.md`, `tasks.md`"), cl[43]);
-  assert.ok(cl[63].includes("read/write .current/<lane>/handoff.md (uses js-yaml)"), cl[63]);
-  assert.ok(cl[196].includes("stopped from editing `.current/<lane>/handoff.md` directly."), cl[196]);
-});
-
-test("AC1: the agc-version stamp line is still present", () => {
-  const stamps = cl.filter((l) => /<!--\s*agc-version:\s*\d+\.\d+\.\d+\s*-->/.test(l));
-  assert.ok(stamps.length >= 1, "agc-version stamp present");
-});
 
 test("AC2: template is 13 lines with one trailing newline", () => {
   assert.ok(TPL_RAW.endsWith("\n") && !TPL_RAW.endsWith("\n\n"));

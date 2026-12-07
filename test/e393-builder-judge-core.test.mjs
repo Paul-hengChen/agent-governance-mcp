@@ -98,13 +98,10 @@ test("AC-B: every builder ≠ judge citation resolves in each composition that l
   for (const o of COMBOS) assert.equal(count(composeConstitution(o), ANCHOR), 1, `adapter citation resolves in ${label(o)}`);
 });
 
-test("AC-B11: adapter template line equals the CLAUDE.md adapter line", () => {
+test("AC-B11: the adapter template has one Subagent-dispatch line naming §3 builder != judge and no §3.2", () => {
   const line = (f) => fs.readFileSync(path.join(ROOT, f), "utf-8").split("\n").filter((l) => l.startsWith("- Subagent dispatch:"));
   const tpl = line("templates/agent-adapters/claude.md");
-  const doc = line("CLAUDE.md");
   assert.equal(tpl.length, 1, "template has exactly one Subagent-dispatch line");
-  assert.equal(doc.length, 1, "CLAUDE.md has exactly one Subagent-dispatch line");
-  assert.equal(Buffer.compare(Buffer.from(tpl[0]), Buffer.from(doc[0])), 0, "byte-identical");
   assert.ok(tpl[0].includes("voids Constitution §3 builder != judge"), "ASCII §3 anchor present");
   assert.ok(!tpl[0].includes("§3.2"), "no stale §3.2");
 });

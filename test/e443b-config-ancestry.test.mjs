@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
 // Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-23 (checkLaneAncestry's required ref parameter) and
-// A2-24 (the laneLaunchLimit config key and its docs/config.md section).
+// A2-24 (the laneLaunchLimit config key).
 // WHY (A2-23): the launcher checks a dependency against the wave's start ref (`base:` or `main`), not HEAD of
 // the primary checkout, so the ancestry check takes the ref; a JavaScript caller written before the parameter
 // (scripts/join-precondition.mjs, outside this lane) passes two arguments and must keep comparing with HEAD.
@@ -21,32 +21,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e443b-cfg-")));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
-
-// Copy `config.section` (verbatim).
-const CONFIG_SECTION = [
-  "### `laneLaunchLimit` — lane launcher parallel limit (optional)",
-  "",
-  "The lane launcher (`node <agc install>/scripts/lane-launch.mjs <manifest>`) starts the lanes of one wave of a fan-out manifest, each in its own terminal window. This key caps how many of its lanes are open at once; lanes over the limit queue and start as others finish.",
-  "",
-  "```json",
-  "{",
-  '  "laneLaunchLimit": 2',
-  "}",
-  "```",
-  "",
-  "| Value | Lanes open at once |",
-  "|---|---|",
-  "| absent (or not usable) | `3` (the default) |",
-  "| `2` | `2` |",
-  "",
-  "Semantics:",
-  "",
-  "- **Optional.** A positive integer. Any other value (zero, negative, fractional, not a number) is dropped silently and the default applies; it is never an error.",
-  "- **What counts as open.** A lane counts from the moment the launcher starts it until its final report reaches the mailbox (its lane report, or the report it sends after a batch stop; a progress report does not count) or its window is gone; a paused lane still counts.",
-  "- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.laneLaunchLimit` only when it is usable; the launcher applies the default of 3 itself.",
-  "- **Who reads it.** Only the lane launcher, from the primary checkout's `.current/.config.json`.",
-  "- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.",
-].join("\n");
 
 function sh(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -97,7 +71,7 @@ test("A2-23: checkLaneAncestry takes (branches, repoRoot, ref): compares with re
   assert.equal(typeof bad[0].error, "string", "an unresolvable ref is an error result, never a throw or a true");
 });
 
-test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no default, schema 2; docs/config.md has its one section", async () => {
+test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no default, schema 2", async () => {
   const { loadConfig, getConfigError } = await import(path.join(ROOT, "dist", "tools", "config.js"));
   const { CURRENT_VERSIONS } = await import(path.join(ROOT, "dist", "schema", "versions.js"));
   const ws = (value) => {
@@ -118,21 +92,4 @@ test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no 
     assert.equal(getConfigError(dir), null, `value ${JSON.stringify(v)} is never a config error`);
   }
   assert.equal(CURRENT_VERSIONS.config, 2, "config schema_version stays 2");
-
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf8");
-  const lines = doc.split("\n");
-  const heads = lines.map((l, i) => [l, i]).filter(([l]) => l.startsWith("### `laneLaunchLimit`"));
-  assert.equal(heads.length, 1, "exactly one laneLaunchLimit section");
-  assert.equal(doc.split(CONFIG_SECTION).length - 1, 1, "Copy config.section verbatim, once");
-  const at = heads[0][1];
-  const prevHeading = lines.slice(0, at).filter((l) => l.startsWith("### ") || l.startsWith("## ")).at(-1);
-  assert.ok(prevHeading?.startsWith("### `knowledge`"), `the section follows the knowledge section (previous heading: ${prevHeading})`);
-  assert.ok(!lines.slice(lines.indexOf(prevHeading), at).includes("---"), "no --- between the knowledge section and it");
-  assert.equal(lines[at - 1], "", "a blank line before it");
-  assert.notEqual(lines[at - 2].trim(), "", "directly after the knowledge section's last line");
-  const end = lines.findIndex((l, i) => i > at && l === "---");
-  assert.ok(end > at, "the section ends at the next ---");
-  const section = lines.slice(at, end);
-  assert.ok(!section.slice(1).some((l) => l.startsWith("#")), "no other heading inside the section");
-  assert.ok(!section.some((l) => /\bE\d{2,4}[a-z]?\b/.test(l)), "no bare ticket id in the section");
 });

@@ -62,6 +62,24 @@ function installRoot(protocol = true) {
   return dir;
 }
 
+/** E526: a docs/lane-protocol.md the test writes, every non-blank line over 20 chars. */
+const FAKE_PROTOCOL = [
+  "# Fake lane protocol written by e289 AC-E289-6",
+  "",
+  "## 1. Fake start section for the render test",
+  "A fake rule line that a rendered prompt must never copy.",
+  "Another fake rule: the lane reports through its own mailbox.",
+  "",
+].join("\n");
+
+/** An agc install root whose docs/lane-protocol.md is FAKE_PROTOCOL (installRoot() keeps its own default). */
+function fakeProtocolInstallRoot() {
+  const dir = fresh("install");
+  fs.mkdirSync(path.join(dir, "docs"));
+  fs.writeFileSync(path.join(dir, "docs", "lane-protocol.md"), FAKE_PROTOCOL);
+  return dir;
+}
+
 const manifest = () => parseManifest(MANIFEST_TEXT);
 const opts = (primary, extra = {}) => ({ summary: "S", reading: ["R1", "R2"], mailboxRoot: "/m", primary, ...extra });
 const render = (primary, extra) => renderPrompt(manifest(), "e177a", opts(primary, extra));
@@ -144,17 +162,21 @@ test("AC-E289-8 key set, install IS primary (same path or a symlink to it): gene
 });
 
 test("AC-E289-6 the rendered prompt (key unset and key set) leaks no lane-protocol.md line", () => {
-  // WHY: e177a AC7 — the prompt points at the rules, it never copies them.
-  const protocol = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
-  const longLines = protocol
+  // WHY: e177a AC7 — the prompt points at the rules, it never copies them. E526 (R11): both renders use a
+  // temporary install root holding a docs/lane-protocol.md this test writes, never the real document.
+  const install = fakeProtocolInstallRoot();
+  const generic = path.join(install, "docs", "lane-protocol.md");
+  const longLines = FAKE_PROTOCOL
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 20);
+  assert.ok(longLines.length >= 4, "the fixture holds lines over 20 chars");
   const addendum = "docs/add.md";
   const primary = primaryWith({ laneProtocolAddendum: addendum }, { [addendum]: "x" });
-  const set = render(primary, { installRoot: installRoot() });
+  const set = render(primary, { installRoot: install });
   assert.equal(set.ok, true);
-  for (const prompt of [unsetPrompt(primary, {}), set.prompt]) {
+  for (const prompt of [set.prompt, unsetPrompt(primary, { installRoot: install })]) {
+    assert.ok(prompt.includes(generic), "the prompt names docs/lane-protocol.md by path");
     assert.deepEqual(longLines.filter((l) => prompt.includes(l)), []);
   }
 });

@@ -226,17 +226,3 @@ test("S5: a task section heading follows the same rule", () => {
   assert.doesNotMatch(legacy, /^## Sprint-3$/m, "the Sprint-3 section must leave the legacy file");
   assert.ok(!fs.existsSync(path.join(wt, ".current", "_primary", "tasks.md")), "no _primary copy of the whole file");
 });
-
-// ===========================================================================
-// S6 — R7: the install guide's `agc feature start` bullet shows the new shape, on the same line as
-// the existing `e73-…` example (equivalent of the ticket's grep -F check).
-// ===========================================================================
-
-test("S6: the install guide shows the shape", () => {
-  const install = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "install.md"), "utf-8");
-  const needle = "`ABC-123-…` → lane `abc-123`";
-  assert.ok(install.includes(needle), `docs/install.md must contain ${needle}`);
-  const line = install.split("\n").find((l) => l.includes(needle));
-  assert.ok(line.includes("`e73-…` → lane `e73`"), "the new example sits on the same line as the e73 example");
-  assert.match(line, /^- `<ticket-slug>` must start with a ticket id/, "it is the agc feature start slug bullet");
-});

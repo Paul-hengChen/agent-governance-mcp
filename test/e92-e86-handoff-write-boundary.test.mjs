@@ -31,14 +31,10 @@ const PROBE_WORKSPACE = "/nonexistent/e92-e86-qa-probe-workspace";
 
 // ==========================================================================
 // Copy/Strings oracle (specs/e92-e86-handoff-write-boundary.md) — hardcoded
-// verbatim (transcribed by hand from the spec's Copy/Strings table), plus a
-// sanity test below that the spec still says exactly this, so a spec edit
-// that silently changes the mandated text fails loudly here instead of
-// letting the two constants drift out from under the spec they encode.
+// verbatim (transcribed by hand from the spec's Copy/Strings table).
 // ==========================================================================
 const E86_REJECTION_TEMPLATE =
   'Field "<field>" appears to end with leftover tool-call markup (a trailing tag fragment) — this usually means a malformed multi-argument call bled into this field. Re-issue the call with each argument in its own tag.';
-const E92_OMISSION_TEMPLATE = "…[{n} further note(s) omitted — see pending_notes_truncated]";
 
 function e86Message(field) {
   return E86_REJECTION_TEMPLATE.replace("<field>", field);
@@ -48,21 +44,6 @@ function e86Message(field) {
 function elidedMarker(n) {
   return `⟦agc read-view⟧ ${n} note(s) omitted here — full text is on disk; see pending_notes_truncated. Do not write this line back.`;
 }
-
-test("Copy/Strings oracle: spec still mandates the e86/e92 strings this file hardcodes", () => {
-  const spec = fs.readFileSync(
-    path.join(PROJECT_ROOT, "specs", "e92-e86-handoff-write-boundary.md"),
-    "utf-8",
-  );
-  assert.ok(
-    spec.includes(E86_REJECTION_TEMPLATE),
-    "e86.rejection_message template drifted from the spec's Copy/Strings table",
-  );
-  assert.ok(
-    spec.includes(E92_OMISSION_TEMPLATE),
-    "e92.omission_marker template drifted from the spec's Copy/Strings table",
-  );
-});
 
 // ==========================================================================
 // Field/tool wiring for the 5 guarded free-text fields
@@ -348,17 +329,16 @@ for (const { field, cap } of CAP_BOUNDARIES) {
 
 // ===========================================================================
 // Corpus sweep (AC2/AC5), the method that caught both blockers: every non-blank line of
-// content/*.md and docs/backlog.md (3 over the qa_review 10000-char cap are skipped) goes
+// content/*.md (lines over the qa_review 10000-char cap are skipped) goes
 // through the shipped tw_update_state schema as a qa_review value; zero should reject.
 // content/ is read-only input here.
 // ===========================================================================
-test("Corpus sweep: every non-blank line of content/*.md and docs/backlog.md is accepted as a qa_review value", () => {
+test("Corpus sweep: every non-blank line of content/*.md is accepted as a qa_review value", () => {
   const files = [
     ...fs
       .readdirSync(path.join(PROJECT_ROOT, "content"))
       .filter((f) => f.endsWith(".md"))
       .map((f) => path.join("content", f)),
-    path.join("docs", "backlog.md"),
   ];
 
   const lines = [];

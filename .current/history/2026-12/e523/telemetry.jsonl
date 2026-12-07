@@ -1,0 +1,2 @@
+{"ts":"2026-12-07T05:40:43.059Z","gate":"orchestrator","error_code":"REPRO_MANIFEST_MISSING","agent_id":"sr-engineer","feature":"e523-doc-reads-guides"}
+{"ts":"2026-12-07T05:40:52.565Z","gate":"validateTransition","error_code":"TRANSITION_REJECTED","agent_id":"sr-engineer","feature":"e523-doc-reads-guides"}

@@ -1,8 +1,8 @@
 // Coded by @qa-engineer
 // Tests for the baseline manifest gate (figma-baseline-manifest-gate): parseBaselineManifestRows,
-// hasBaselineProvenance, and the checkBaselineManifest composition helper (AC-1..AC-10).
+// hasBaselineProvenance, and the checkBaselineManifest composition helper (AC-1..AC-9).
 // Groups: P parser, H provenance detection, C composition and decision tree,
-// E end-to-end via the tw_update_state PASS handler, AC-9/AC-10 version and CHANGELOG checks.
+// E end-to-end via the tw_update_state PASS handler, AC-9 version checks.
 // More: specs/e260e-comment-rationale.md (baseline-manifest-gate.test.mjs).
 
 import { test } from "node:test";
@@ -660,56 +660,6 @@ test("AC-9: index.ts Server() literal matches package.json version (dynamic cros
     match[1],
     pkg.version,
     `Server() version literal ("${match[1]}") must equal package.json version ("${pkg.version}")`,
-  );
-});
-
-// ===========================================================================
-// AC-10: CHANGELOG.md — [3.40.0] entry with both error codes
-// ===========================================================================
-
-test("AC-10: CHANGELOG.md has ## [3.40.0] heading", () => {
-  // Why: AC-10 requires a documented release entry for all server changes.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.match(changelog, /^##\s+\[3\.40\.0\]/m,
-    "CHANGELOG.md must have ## [3.40.0] heading");
-});
-
-test("AC-10: CHANGELOG.md [3.40.0] mentions figma-baseline-manifest-gate", () => {
-  // Why: AC-10 requires the entry to describe the feature by name.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("figma-baseline-manifest-gate"),
-    "CHANGELOG.md [3.40.0] must mention figma-baseline-manifest-gate",
-  );
-});
-
-test("AC-10: CHANGELOG.md [3.40.0] mentions BASELINE_MANIFEST_MISSING", () => {
-  // Why: both error codes must be documented for the operator runbook.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("BASELINE_MANIFEST_MISSING"),
-    "CHANGELOG.md [3.40.0] must mention BASELINE_MANIFEST_MISSING",
-  );
-});
-
-test("AC-10: CHANGELOG.md [3.40.0] mentions BASELINE_PROVENANCE_INCOMPLETE", () => {
-  // Why: both error codes must be documented.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("BASELINE_PROVENANCE_INCOMPLETE"),
-    "CHANGELOG.md [3.40.0] must mention BASELINE_PROVENANCE_INCOMPLETE",
   );
 });
 

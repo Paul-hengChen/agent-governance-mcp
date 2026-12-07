@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/qa-visual-skill-split.md (AC-1..AC-7 map to t1..t7). The
+// Tests for specs/qa-visual-skill-split.md (AC-1..AC-6 map to t1..t6). The
 // prompt builder loads content/skill-*.md verbatim and qa-engineer reads the
 // visual sub-skill at runtime, so the trimmed SOP hook and the moved content
 // (qa-visual.md) must ship together for lazy loading to work.
@@ -132,18 +132,6 @@ test("AC-6: the visual contract (per-row paths, 6 categories, routes, v3.14.0 ad
   assert.match(combined, /Widget Shape Verification/, "v3.14.0: widget-shape checklist H2 must exist");
   // PASS sub-verdict (heading slightly different in v3.14.0 — uses ###)
   assert.match(combined, /PASS sub-verdict/is, "PASS sub-verdict must exist");
-});
-
-test("AC-7: [3.13.0] CHANGELOG entry preserved (history-append-only regression guard)", () => {
-  // Why: same relaxation pattern as v3.8.2's AC-7 (which relaxed from
-  // version pin to CHANGELOG history check after v3.8.2 shipped). With
-  // v3.14.0 shipping, this test's job moves from "current-release
-  // coherence" to "CHANGELOG history must not be silently deleted".
-  // The current-release coherence invariant is owned by the v3.14.0
-  // own version-check `scripts/check-version.mjs` (run by `npm run
-  // check:version` in `prebuild`).
-  const changelog = fs.readFileSync(path.join(PROJECT_ROOT, "CHANGELOG.md"), "utf-8");
-  assert.match(changelog, /^##\s*\[3\.13\.0\]/m, "CHANGELOG must retain [3.13.0] release section");
 });
 
 // figma-baseline-mechanical-selection AC-2 (v3.39.0): Step A.0 is the

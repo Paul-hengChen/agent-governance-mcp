@@ -5,9 +5,7 @@
 // caught at validate time, before a lane starts too early; and every manifest written before this column existed
 // must validate exactly as it did, because integrators and other tests depend on those results.
 // Fixtures: test/fixtures/e443a/manifest-waves.md (header shape 3) and manifest-8col.md; shape 4 and the
-// 9-column `approval` shape are derived in-test, one-cell mutations are written to os.tmpdir(). A1-3's sweep of the
-// real specs/fanout-*.md compares with the exit codes qa recorded at the dispatch base before any build change
-// (qa_reports/validate-baseline_e443a-manifest-waves.txt); no test diffs against a fixed sha.
+// 9-column `approval` shape are derived in-test, one-cell mutations are written to os.tmpdir().
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +20,6 @@ const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
 const FIX = path.join(ROOT, "test", "fixtures", "e443a");
 const WAVES = fs.readFileSync(path.join(FIX, "manifest-waves.md"), "utf8");
 const EIGHT = fs.readFileSync(path.join(FIX, "manifest-8col.md"), "utf8");
-const BASELINE_NAME = "validate-baseline_e443a-manifest-waves.txt";
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e443a-cols-")));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -215,43 +212,10 @@ test("A1-2: a bad 波次 or 相依 cell exits 2 with exactly one lane-attributed
 // A1-3 — manifests without 波次 behave exactly as before
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The baseline qa recorded at the dispatch base: qa_reports/ while the lane is open, qa_reports/archive/<x>/ after. */
-function findBaseline() {
-  const top = path.join(ROOT, "qa_reports", BASELINE_NAME);
-  if (fs.existsSync(top)) return top;
-  const archive = path.join(ROOT, "qa_reports", "archive");
-  if (!fs.existsSync(archive)) return undefined;
-  for (const d of fs.readdirSync(archive)) {
-    const p = path.join(archive, d, BASELINE_NAME);
-    if (fs.existsSync(p)) return p;
-  }
-  return undefined;
-}
-
 test("A1-3: manifests without 波次 keep their pre-ticket validate results; 相依 stays free text", async (t) => {
   // WHY: the 波次 / 相依 checks are opt-in per Lanes table; every existing manifest (and every adopter's) must
   // validate exactly as before, prose in 相依 included, or the new format would break plans already approved.
   const { parseManifest } = await loadManifestModule();
-
-  await t.test("every specs/fanout-*.md recorded at the dispatch base keeps its validate exit code", (st) => {
-    const baseline = findBaseline();
-    if (baseline === undefined) {
-      st.skip(`LOUD SKIP: ${BASELINE_NAME} not found under qa_reports/ or qa_reports/archive/*/ — the base sweep cannot run`);
-      return;
-    }
-    const rows = fs.readFileSync(baseline, "utf8").split("\n").filter((l) => l.trim() !== "");
-    assert.ok(rows.length >= 50, "baseline covers the manifests that existed at the dispatch base");
-    let compared = 0;
-    for (const row of rows) {
-      const m = /^(specs\/fanout-\S+\.md) (\d+)$/.exec(row);
-      assert.ok(m, `baseline row has the "<file> <exit>" shape: ${row}`);
-      // a manifest deleted after the base is no longer this ticket's concern
-      if (!fs.existsSync(path.join(ROOT, m[1]))) continue;
-      assert.equal(String(cli(["validate", m[1]]).status), m[2], `${m[1]}: validate exit code differs from the dispatch base`);
-      compared++;
-    }
-    assert.ok(compared > 0, "at least one recorded manifest was compared");
-  });
 
   await t.test("an 8-column manifest (prose in 相依) validates with the pinned pre-ticket output", () => {
     const r = cli(["validate", tmpFile("eight.md", EIGHT)]);

@@ -5,22 +5,19 @@
 // WHY: the SOP is prompt text a model re-reads each release, so its contract is structural: six sections,
 // a size ceiling, human decisions collected before the first script phase, one Escalation row per script
 // exit code (a bijection with the exported table, so the two cannot drift), only valid next_role values,
-// no incident history inline. The history itself lives in specs/release-sop-history.md and is checked
-// byte-for-byte against the base text while the base commit exists.
+// no incident history inline.
 // The AC-L1 meta-assertion at the end maps each of the 69 ticket ids the base SOP cited to an assertion.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (...p) => fs.readFileSync(path.join(REPO, ...p), "utf-8");
 const SOP = rd("content", "skill-release-engineer.md");
-const HISTORY = rd("specs", "release-sop-history.md");
 const rel = await import(pathToFileURL(path.join(REPO, "scripts", "release.mjs")).href);
 
 const NEXT_ROLE_ENUM = ["pm", "researcher", "design-auditor", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
@@ -304,39 +301,6 @@ test("AC-P8 no sha, no version, one history pointer", () => {
   assert.equal(SOP.trimEnd().split("\n").pop(), pointers[0], "the pointer is the last line");
 });
 
-// ---------------------------------------------------------------- AC-P10
-
-const UNITS = [
-  ["U01", 13, 27, "88afffde200f", "- **PASS precondition**:"], ["U02", 30, 47, "22c0ac28793a", "Release-engineer is allowed to write to:"],
-  ["U03", 53, 53, "52bb3948c12c", "2a. **Pre-flight CI gate**"], ["U04", 55, 56, "86c376b58767", "3a. **Re-baseline off HEAD**"],
-  ["U05", 61, 63, "b1c14e0aa87c", "- `README.md`: replace all"], ["U06", 65, 67, "b74069f00c8a", "6a. **Dependency-audit disposition**"],
-  ["U07", 69, 199, "feb6a6a63c6f", "7a. **Archive shipped feature's qa_reports**"], ["U08", 200, 202, "694e70e9867a", "7b. **Drift-baseline acknowledgment**"],
-  ["U09", 203, 229, "b77e207e5a1f", "8a. **Commit + push branch**"], ["U10", 230, 232, "0f311b8eb98b", "8b. **CI gate**"],
-  ["U11", 233, 239, "4ea5d588d0e9", "8c. **Tag + push**"], ["U12", 240, 244, "95967dfc1af0", "9. **GitHub release**"],
-  ["U13", 245, 252, "cc97c8d266ce", "10. *(retired — moved to step 7b, E65)*"], ["U14", 254, 271, "9d48511f3c8c", "13a. **Bookkeeping commit + push**"],
-  ["U15", 273, 273, "66755e12a28d", "14. **Terminal handback: backlog intake**"], ["U16", 277, 292, "713ed5ae7115", "Call shape: Constitution §3"],
-];
-
-test("AC-P10 history anchors", (t) => {
-  const lines = HISTORY.split("\n");
-  assert.equal(lines[0], "# Release SOP history");
-  assert.equal(lines[2], "Source: content/skill-release-engineer.md");
-  assert.match(lines[3], /^Base commit: [0-9a-f]{7,40}$/);
-  assert.match(lines[4], /^Moved: \d{4}-\d{2}-\d{2}$/);
-  assert.equal(lines.filter((l) => l.startsWith("## Base ")).length, 16, "one group heading per unit");
-  for (const [id, , , , first] of UNITS) assert.ok(lines.some((l) => l.trimStart().startsWith(first)), `${id}: first line "${first}" anchors a history line`);
-  // Units appear in base order.
-  const pos = UNITS.map(([, , , , first]) => lines.findIndex((l) => l.trimStart().startsWith(first)));
-  assert.deepEqual(pos, [...pos].sort((a, b) => a - b), "units in base order");
-  // Byte identity of each unit, anchored on the sha256 prefixes recorded in the architecture's History Move table
-  // (no repository history is read): unit i = (b - a + 1) lines starting at its first-line anchor.
-  for (const [id, a, b, prefix, first] of UNITS) {
-    const start = lines.findIndex((l) => l.trimStart().startsWith(first));
-    const unit = lines.slice(start, start + (b - a + 1)).join("\n");
-    assert.equal(createHash("sha256").update(unit).digest("hex").slice(0, prefix.length), prefix, `${id}: sha256 prefix of the ${b - a + 1}-line unit`);
-  }
-});
-
 // ---------------------------------------------------------------- AC-L1
 
 const S_IDS = "E1 E109 E125a E125c E14 E141 E142 E143 E144 E146 E152 E163 E179 E297 E301 E36 E37 E38 E44 E45 E46 E49 E50 E53 E60 E64 E65 E71 E71a E71b E71c E71d E76 E78 E80 E83 E84 E9 E94 E95".split(" ");
@@ -350,9 +314,8 @@ const titlesOf = (file) => {
 };
 const carries = (titles, id) => titles.some((t) => new RegExp(`L:${id}(?![0-9A-Za-z])`).test(t));
 
-test("L:E104 L:E125b L:E15 L:E25 L:E27 L:E28 L:E29 L:E30 L:E32 L:E33 L:E34 L:E35 L:E645 L:E66 L:E67c L:E67e H-class narratives live in the history file", () => {
+test("L:E104 L:E125b L:E15 L:E25 L:E27 L:E28 L:E29 L:E30 L:E32 L:E33 L:E34 L:E35 L:E645 L:E66 L:E67c L:E67e H-class narratives are not in the SOP", () => {
   for (const id of H_IDS) {
-    assert.ok(new RegExp(`(?<![0-9A-Za-z])${id}(?![0-9A-Za-z])`).test(HISTORY), `${id} is cited in specs/release-sop-history.md`);
     assert.ok(!new RegExp(`(?<![0-9A-Za-z])${id}(?![0-9A-Za-z])`).test(SOP), `${id} is not in the SOP (history only)`);
   }
 });
@@ -369,12 +332,6 @@ test("AC-L1 every cited ticket has an assertion", () => {
   // The matcher must not let a prefix id stand in for a longer one.
   assert.equal(carries(["L:E71a x"], "E71"), false);
   assert.equal(carries(["L:E71 L:E71a x"], "E71a"), true);
-});
-
-test("AC-L1 the 69 ids are the ids the history file cites", () => {
-  // The base SOP's ids live in the 16 verbatim units; the header and group headings add none.
-  const cited = [...new Set(HISTORY.match(/\bE[0-9]+[a-z]?\b/g))].sort();
-  assert.deepEqual([...ALL_IDS].sort(), cited);
 });
 
 test("AC-P6 (E435) the SOP names one release judge: (code-reviewer, PASS), no qa-engineer PASS, no marker", () => {

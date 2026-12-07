@@ -3,7 +3,7 @@ base: 3b36863d    integration branch: integ/install-pins-e521
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E521、E522）已合進 `integ/install-pins-e521`，經 wave PR 合進 `main`；下一個要開的是第 2 波（E523–E531），由調節器在本波 PR 合併後開新整合者；第 3 波（E532–E538）在第 2 波之後。未發版；v5.1.0 等全部合併後才發版（R9）。**
+**狀態：第 1 波（E521、E522）已經 wave PR 合進 `main`；第 2 波（E523–E531）已合進 `integ/install-pins-e521`，經 wave PR 合進 `main`；下一個要開的是第 3 波（E532–E538），由調節器在第 2 波 PR 合併後開新整合者。未發版；v5.1.0 等全部合併後才發版（R9）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-install-pins-e521.md」，2026-12-07）。票面以 `docs/tickets/E521.md`–`docs/tickets/E538.md` 與討論紀錄的裁定 R1–R28 為準、不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #297 merge `85b40ffa`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -100,18 +100,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 3b36863
+- 目標分支：main @ 735d77e
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/install-pins-e521 @ 383139b）
-- lane-status：primary（main ← integ/install-pins-e521 @ 383139b）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/install-pins-e521 @ ef58fea）
+- lane-status：primary（main ← integ/install-pins-e521 @ ef58fea）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：e521、e522 都經 code-reviewer APPROVED（T-E521-01..06、T-E522-01）、lane 層 CI 綠，`--no-ff` 合進 `integ/install-pins-e521` 無衝突；已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e521/`、`.current/history/2026-12/e522/`。沒有未配號的新發現。
-- roll-up（取自 lane report）：e521 6 task、hop 4、review_round 0；e522 1 task、hop 4、review_round 0。
-- 審查的建議項（列出、不開票）：`scripts/check-doc-reads.mjs` 對無法解析的測試檔以 exit 1 結束且不印列（與 E538 相關）；腳本 787 行超出 `task_size`；兩段過長的檔頭註解。
+- 第 2 波：e523–e531 都經 code-reviewer APPROVED（e528 第 2 輪）、lane 層 CI 綠，`--no-ff` 合進 `integ/install-pins-e521` 無衝突；已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e523/` … `.current/history/2026-12/e531/`。沒有未配號的新發現。合併後 `node scripts/check-doc-reads.mjs test/*.test.mjs` 已 exit 0。
+- roll-up（取自 lane report）：e523 2 task、hop 4、review_round 0；e524 2、4、0；e525 1、4、0；e526 1、4、0；e527 2、4、0；e528 2、7、1；e529 1、4、0；e530 1、4、0；e531 2、4、0。
+- 審查與 lane 的建議項（列出、不開票）：幾個保留下來的斷言只比對測試常數（e395 AC-E395-5、e443b A2-21、e351、e355、e430 AC2、e499 S2）；數個測試檔頭註解已過時（e351、e443b、e499、e431:884、e453:2，後兩者第 3 波 e537 會動到）；`test/fixtures/e463/doc-paragraphs.json` 已無測試讀取；e290 `renderHere()` 可改寫佔位 addendum；`agc check` 註解長度提示。
 ### 待人類決定
-- 第 2 波（E523–E531）、第 3 波（E532–E538）已在本清單核准，由調節器在本波 PR 合併後開新整合者，不需另外裁定。
-- e522 審查的建議項要不要另開票（整合者建議：併入 E538 的 lane 範圍外，不開票；若 E538 需要 exit 2 再裁定）。
+- 第 3 波（E532–E538）已在本清單核准，由調節器在本波 PR 合併後開新整合者，不需另外裁定；E532–E537 有人工驗收（`stopped — awaiting manual verification`）。
+- 上列建議項要不要另開清理票（整合者建議：不開；只比對常數的斷言可在之後的 R15 回合一併清理）。
+- 整合者在本波收尾時誤用 `git stash drop`（Constitution §6 禁用），丟棄的只是自己未 commit、寫壞的清單編輯；見 Decisions。
 - v5.1.0 發版：全部三波合進 `main` 後，重切 v5.1.0 的發版 cut。
 ### 進行中的背景工作
 無
@@ -125,3 +126,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-07 | 整合者 | cut 預審：e522（`ff8221cf`，to-lane#2）、e521（`23056e16`，to-lane#1）都以 `close` 收；每個情境都有實作 task、`check --cut` exit 0；兩條 lane 照 manifest tier 自動核准 | 本檔；各 lane to-integrator#1 |
 | 2026-12-07 | 整合者 | lane 層核對：e521 `d4869269`（T-E521-01..06 APPROVED、16 檔 0 越界）CI 綠 run 47753875995；e522 `27f91dd6`（T-E522-01 APPROVED、11 檔 0 越界）CI 綠 run 47754196863；兩條都工作目錄乾淨、無新發現、票檔 status 已由 lane 改 done。e522 審查三項建議（不開票，列在本波報告）：無法解析的測試檔以 exit 1 結束且不印列（應為 exit 2，與 E538 相關）、腳本 787 行超出 `task_size`（審查接受為不可分的一支腳本）、兩段過長的檔頭註解（`agc check` 提示） | 本檔；e521 to-integrator#3、e522 to-integrator#2 |
 | 2026-12-07 | 整合者 | 合併：`integ/install-pins-e521` 自 `main` `3b36863d` 開，`--no-ff` e521 → `f9762246`、e522 → `020b11f0`，皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0（兩個註解長度提示）；done-mark E521、E522（not yet released），`check:bookkeeping` OK | 本檔 |
+| 2026-12-07 | 整合者 | 第 2 波接手：`fanout.mjs handoff --check` exit 0（只有合併後預期的 MOVED）；派工前核對 1–3 通過（票檔、擁有路徑、`scripts/check-doc-reads.mjs` 在 `main` `735d77ea`、DoD 對應無空格）；九條 lane 的信箱建立後才啟動 `lane-launch.mjs`，同時開 3 條 | 本檔 |
+| 2026-12-07 | 整合者 | 第 2 波 cut 預審：e523（`7a312725`）、e524（`a4ac241d`）、e525、e526（`46e13482`）、e527（`17d1ec51`）、e528（`333086de`）、e529（`2ddde1c7`）、e530（`98ad1e15`）、e531（`0ecd3eb4`）都以 `close` 收，`check --cut` 皆 exit 0、每個情境都有 task；九條照 manifest tier 自動核准。lane 自己找出、票面未列但同屬「讀文件」的讀取（e526 AC15 own spec、e528 e426 AC9 等）照票的總規則一併刪除；保留只比對測試常數的斷言（S2 字面）照收 | 本檔；各 lane to-integrator#1 |
+| 2026-12-07 | 整合者 | lane 層核對（皆工作目錄乾淨、0 越界、無新發現）：e523 `21526e93` CI 47759457986、e524 `6524186c` CI 47760217299、e525 `bb6f665a` CI 47758863313、e526 `94877122` CI 47761172010、e527 `1452b076` CI 47762630164、e528 `146be5f3` CI 47764711988（review 第 1 輪 CHANGES_REQUESTED、第 2 輪 APPROVED）、e529 `4f1e9702` CI 47764614888、e530 `8e24e470` CI 47765916727、e531 `e080e0cb` CI 47767394767，全部綠 | 本檔；各 lane to-integrator#2 |
+| 2026-12-07 | 整合者 | 合併：`integ/install-pins-e521` 自 `main` `735d77ea` 開，`--no-ff` e523 → e531 照 lane 名順序，皆無衝突、每次之後 merge-invariants PASS；E523、E527、E528、E530 的 lane 把票檔 `status` 留在 `not started`，由整合者在整合分支改成 `done`（lane 已結束，票檔 status 屬 lane 記帳，整合者在 5b 有設定票檔狀態的前例）；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E523–E531（not yet released），`check:bookkeeping` OK；`check-doc-reads.mjs test/*.test.mjs` 已 exit 0 | 本檔 |
+| 2026-12-07 | 整合者 | 收尾時一次寫壞清單的 `## 接手步驟`（比對到完成定義表裡的同名字串），整合者以 `git stash push` 加 `git stash drop` 丟棄該未 commit 編輯；`git stash drop` 是 Constitution §6 禁用的指令，被丟棄的只有整合者自己剛寫壞的那份編輯（可由 `fanout.mjs handoff --closing` 重新產生），沒有其他內容遺失；記錄於此並列入待人類決定 | 本檔 |

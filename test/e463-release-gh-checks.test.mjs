@@ -27,7 +27,6 @@ const SCRIPT = path.join(REPO, "scripts", "release.mjs");
 const HELPER = path.join(REPO, "scripts", "gh-compat.mjs");
 const rel = await import(pathToFileURL(SCRIPT).href);
 const helper = () => import(pathToFileURL(HELPER).href);
-const DOC = JSON.parse(fs.readFileSync(path.join(REPO, "test", "fixtures", "e463", "doc-paragraphs.json"), "utf-8"));
 
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
@@ -366,29 +365,11 @@ test("E463-AC5 the helper exports GH_LOOKUP_ATTEMPTS (3) and GH_LOOKUP_RETRY_SEC
   assert.equal(h.GH_LOOKUP_RETRY_SECONDS, 10);
 });
 
-const manualFallback = () => {
-  const text = fs.readFileSync(path.join(REPO, "docs", "release-cd.md"), "utf-8");
-  const at = text.indexOf("\n## Manual fallback");
-  assert.ok(at >= 0, "docs/release-cd.md has a ## Manual fallback section");
-  const rest = text.slice(at + 1), next = rest.indexOf("\n## ", 3);
-  return next < 0 ? rest : rest.slice(0, next);
-};
-
-test("E463-AC6 docs/release-cd.md Manual fallback states doc.lookup_retry verbatim, after doc.gh_min", () => {
-  const section = manualFallback();
-  assert.ok(section.includes(DOC["doc.lookup_retry"]), "the doc.lookup_retry paragraph, verbatim");
-  assert.ok(section.indexOf(DOC["doc.gh_min"]) < section.indexOf(DOC["doc.lookup_retry"]), "doc.gh_min comes first");
-});
-
 // ---------------------------------------------------------------- E464
 
-test("E464-AC1 docs/release-cd.md Manual fallback states doc.gh_min verbatim and its version equals MIN_GH_VERSION", async () => {
-  const section = manualFallback();
-  assert.ok(section.includes(DOC["doc.gh_min"]), "the doc.gh_min paragraph, verbatim");
-  const named = /need `gh` (\d+\.\d+\.\d+) or newer/.exec(section)?.[1];
+test("E464-AC1 MIN_GH_VERSION is 2.40.0", async () => {
   const { MIN_GH_VERSION } = await helper();
   assert.equal(MIN_GH_VERSION, "2.40.0");
-  assert.equal(named, MIN_GH_VERSION, "the documented minimum is the checked minimum");
 });
 
 // Fixture A: an empty repo root, a fake spawn that answers `gh --version` with `version`, every other call exit 0.

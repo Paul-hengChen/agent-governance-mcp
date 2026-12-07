@@ -1,0 +1,10 @@
+{"ts":"2026-12-07T06:33:42.272Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:38:17.376Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:39:18.804Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:39:47.444Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:42:59.755Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:46:12.205Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:47:20.717Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:47:58.149Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:48:59.364Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:52:28.852Z","feature":"e531-doc-reads-migration-sweeps","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

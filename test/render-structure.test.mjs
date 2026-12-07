@@ -209,15 +209,9 @@ test("T-E8795-02 AC [E394 re-pin AC-P9/AC-P10]: skill-release-engineer.md record
   assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "zero raw origin markers may survive fullDetail=false");
 });
 
-test("T-E8795-02 AC [E394 re-pin AC-P9/AC-P10]: skill-release-engineer.md record-integrity citation rule (E95) renders at fullDetail=true, no fence needed; the history keeps the E95 bullet and its worked example", () => {
+test("T-E8795-02 AC [E394 re-pin AC-P9/AC-P10]: skill-release-engineer.md record-integrity citation rule (E95) renders at fullDetail=true, no fence needed", () => {
   const text = applyTextTransforms(composedSkillBody("skill-release-engineer.md"), { fullDetail: true });
   assert.ok(text.includes("**Record integrity**: describe the diff, not the brief."), "release-engineer bundle must carry the record-integrity (E95) rule at fullDetail=true");
-  const history = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  assert.ok(history.includes("CHANGELOG citation check (E95"), "history must keep the verbatim E95 bullet");
-  assert.ok(
-    history.includes("didn't ship until the v3.104.3 corrective patch"),
-    "history must RETAIN the E95 worked example (moved, not deleted)",
-  );
   assert.equal((text.match(/rationale:start|rationale:end/g) || []).length, 0, "the rewritten SOP carries no rationale fences");
   assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "origin markers strip unconditionally, even at fullDetail=true");
 });

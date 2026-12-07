@@ -2,8 +2,8 @@
 // Tests for specs/e428-tracker-mirror.md AC1-AC12 (ticket E428): an opt-in, one-way issue-tracker mirror
 // written as SOP and format text only. Each title starts with its AC id. C_* constants are the spec's Copy /
 // Strings blocks verbatim; text is checked on the raw source AND on the served text of the two composed roles
-// (spec-workshop, teamwork coordinator). Base text: the pre-edit sha256 of the spec-workshop SOP, the coordinator
-// and the ticket format is frozen below and the base is rebuilt by removing the Copy, so "nothing else changed" is
+// (spec-workshop, teamwork coordinator). Base text: the pre-edit sha256 of the spec-workshop SOP and the coordinator
+// is frozen below and the base is rebuilt by removing the Copy, so "nothing else changed" is
 // exact without a history read. The integrator SOP has no hash base (E511d, R2): its checks find C-IN1 and the
 // paragraph before it by their own text, and AC12 scans C-IN1's own lines for it.
 // AC13 (full suite, goldens, caps) has no dedicated test here: see qa_reports/tests_e428-tracker-mirror.md.
@@ -27,7 +27,6 @@ const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "d
 const SW_FILE = "content/skill-spec-workshop.md";
 const IN_FILE = "content/skill-integrator.md";
 const CO_FILE = "content/coord-01-core-head.md";
-const TF_FILE = "docs/ticket-format.md";
 
 const made = [];
 after(() => {
@@ -130,7 +129,6 @@ function bulletsOf(block) {
 const TF_B = bulletsOf(C_TF1.slice(0, C_TF1.indexOf("### Tracker map"))); // the six format bullets
 const TF_MAP_B = bulletsOf(C_TF1.slice(C_TF1.indexOf("### Tracker map"))); // the three map bullets
 const MAP_ONE_ROW = "- A ticket has at most one `mirror` or `child` row.";
-const OLD_TF_CHILD = "one child item under that item when a person asks"; // pre-amendment C-TF1 bullet 2
 
 // ---------------------------------------------------------------------------
 // Frozen base text (pre-edit anchors the Copy must sit next to, byte for byte)
@@ -145,16 +143,6 @@ const BASE_SW_OUTPUTS_LAST =
   "- After the approval row is written, commit the record and the ticket files together per the repository's commit rules, so the commit can be cited. Where the main branch is protected, do it without asking again — the approval is the human's consent — but only from `main` brought up to date with `git -c pull.rebase=false pull --ff-only`; on any other branch, ask the human. Then `git switch -c docs/<YYYY-MM-DD>-<topic>`, named after the record's file, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL), run `gh pr create` and `gh pr merge --auto --merge`; on any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request. Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.";
 const BASE_CO_NO_TICKET =
   "A tracker number (an issue or work-item id) with no ticket file → reply only with \"No ticket file for <tracker id> — start the `spec-workshop` prompt first.\" and stop (no chain); never write the ticket's scenarios yourself.";
-const BASE_TF_SOURCE_ROW =
-  "| `source` | no | Leave it out or empty, unless the ticket was cut from an issue-tracker item. Then it is a list of `<item number> rev <revision>` entries, for example `[1234 rev 7]`: the tracker's item number and the item's revision when the ticket was written. Write the number only, never a link. Leave it empty in a public repository. |";
-const BASE_TF_WHERE = [
-  "## Where ticket files are listed",
-  "",
-  "The project's backlog stays the index of all work. A backlog entry for a ticket that has a ticket file points",
-  "at it by the ticket file's path relative to the repository root. Older backlog entries without a ticket file",
-  "are not converted.",
-].join("\n");
-const BASE_TF_H2 = ["## Field block", "## Scenarios", "## Where ticket files are listed", "## Named tests checked in CI", "## Batch summary", "## Example ticket", "## Context", "## Scenarios", "## Added during build", "## Checking with this repository's tooling"];
 
 // sha256 of each file at the cut base (the integrator SOP has none, E511d), and how to take the Copy back out of the
 // current text.
@@ -174,9 +162,6 @@ const BASE = {
   // Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the base now includes that ticket's last Outputs bullet (sop.sw-outputs-last); was 731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d.
   [SW_FILE]: { sha: "24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
-  // Re-pinned by E513 (specs/e513-trial-scratch-copy.md): the base now includes that ticket's no-rm paragraph after the Verification forms table (tf.no-rm-para); was 2321639c08c98cd5023d6f16bb51396a74c5d1d28200e8f37be12121a3f04407.
-  // Re-pinned by E499 (specs/e499-batch-rebaseline.md): the base now includes that ticket's re-baseline paragraph in *Batch summary* (tf.rebaseline, inserted after "decides and records." and wrapped at the paragraph's width, no line break inside a code span; exact bytes in qa_reports/tests_e499-batch-rebaseline.md); was 840623ede53b64ffe8470e845e740f9cc03bf1dfb3f6175a6aa2a6a7f99e7674.
-  [TF_FILE]: { sha: "1cb33a6e62b1465c9035dd938b7b4395b5cc2d20906b360c71bc9c996e77ee51", revert: (t) => removeInsert(t, C_TF1, "C-TF1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
@@ -269,13 +254,9 @@ test("AC2: imported tickets get no new item, a child item only on request, at mo
   // WHY: a ticket cut from a tracker item already has a public face there; a second item would split the discussion.
   const sop = read(SW_FILE);
   assert.ok(sop.includes(`${SW2.imported} ${SW2.one}`), "C-SW2 imported-ticket and one-created-item sentences, in order");
-  const doc = read(TF_FILE);
   assert.ok(TF_B[1].startsWith("- A ticket file gets at most one tracker item created for it:"), "sanity: bullet 2 is the first-level rule");
-  assert.ok(doc.includes(TF_B[1]), "ticket format carries C-TF1 bullet 2");
   assert.ok(TF_B[1].includes("for a ticket cut from\n  items, one child item under one of them, chosen by the person who asks for it."), "sanity: amended bullet 2 covers several source items");
-  assert.ok(!doc.includes(OLD_TF_CHILD), "the pre-amendment `one child item under that item` wording is gone (a `source` may list several items)");
   assert.equal(TF_MAP_B[2], MAP_ONE_ROW, "sanity: the map rule is the last map bullet");
-  assert.equal(count(doc, MAP_ONE_ROW), 1, "the map rule `A ticket has at most one `mirror` or `child` row.` is present once");
   const text = servedSW();
   assert.ok(text.includes(`${SW2.imported} ${SW2.one}`), "served spec-workshop carries the imported-ticket sentences");
 });
@@ -289,7 +270,6 @@ test("AC3: without a mirror request nothing is written — C-SW2 opens with the 
   const sop = read(SW_FILE);
   assert.ok(h2Section(sop, "## Tracker mirror").startsWith("## Tracker mirror\n\n" + SW2.request + " "), "C-SW2 opens with the request condition and its reading carve-out");
   assert.ok(TF_B[5].startsWith("- Without a mirror request nothing is written to a tracker. "), "sanity: bullet 6");
-  assert.ok(read(TF_FILE).includes(TF_B[5]), "ticket format carries C-TF1 bullet 6");
   const integ = read(IN_FILE);
   assert.ok(IN_INTRO.includes(" No item, no write. "), "sanity: amended intro");
   assert.ok(integ.includes(IN_INTRO), "integrator C-IN1 intro says `No item, no write.`");
@@ -305,7 +285,7 @@ test("AC3: without a mirror request nothing is written — C-SW2 opens with the 
 // AC4 — ticket files hold numbers only in `source`, none in a public repository
 // ---------------------------------------------------------------------------
 
-test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item sentence; e423 fragments kept; C-TF1 bullet 3; `source` field row byte-identical", () => {
+test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item sentence; e423 fragments kept; C-TF1 bullet 3", () => {
   // WHY: the one-item limit now counts created items only (moved to C-SW2); the recording rule must keep item
   // numbers out of public repositories, and the field definition itself must not move.
   const sop = read(SW_FILE);
@@ -317,10 +297,7 @@ test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item se
   for (const frag of ["`source` = `<item number> rev <revision>`", "empty in a public repository"]) {
     assert.ok(sop.includes(frag), `e423 fragment kept: ${frag}`);
   }
-  const doc = read(TF_FILE);
   assert.ok(TF_B[2].startsWith("- A ticket file holds tracker item numbers only in its `source` field, never a link;"), "sanity: bullet 3");
-  assert.ok(doc.includes(TF_B[2]), "ticket format carries C-TF1 bullet 3");
-  assert.equal(linesOf(doc).filter((l) => l.startsWith("| `source` |")).join("\n"), BASE_TF_SOURCE_ROW, "`source` field row byte-identical to base");
   assert.ok(servedSW().includes(C_SW1), "served spec-workshop carries C-SW1");
 });
 
@@ -328,21 +305,9 @@ test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item se
 // AC5 — the tracker map: documented placement and a real-git behaviour check
 // ---------------------------------------------------------------------------
 
-test("AC5 (format text): `## Tracker mirror` + `### Tracker map` are exactly C-TF1, after the unchanged `## Where ticket files are listed`, before `## Named tests checked in CI`; the map example parses", () => {
-  // WHY: the format doc is the adopter's contract; placing it before Named tests keeps the pinned section order
-  // (Named tests → Batch summary → Example ticket, tooling last), and the example must be a well-formed map.
-  const doc = read(TF_FILE);
-  assert.equal(count(doc, BASE_TF_WHERE + "\n\n" + C_TF1 + "\n\n## Named tests checked in CI\n"), 1, "C-TF1 sits between the unchanged Where-listed section and Named tests, one blank line each side");
-  const h2 = linesOf(doc).filter((l) => l.startsWith("## "));
-  const want = [...BASE_TF_H2];
-  want.splice(want.indexOf("## Named tests checked in CI"), 0, "## Tracker mirror");
-  assert.deepEqual(h2, want, "H2 order = base order with ## Tracker mirror inserted before Named tests");
+test("AC5 (format text): the C-TF1 copy is an intro and six bullets", () => {
+  // WHY: the other tests index the six C-TF1 bullets by position (TF_B[0]..TF_B[5]).
   assert.equal(TF_B.length, 6, "sanity: intro + six bullets");
-  baseOf(TF_FILE);
-  const sec = doc.slice(doc.indexOf("### Tracker map"));
-  const fence = sec.match(/\n```\n([\s\S]*?)\n```\n/);
-  assert.ok(fence, "the Tracker map section has a fenced example");
-  assertMapShape(fence[1]);
 });
 
 function git(cwd, ...args) {
@@ -418,9 +383,7 @@ test("AC7: a stop shows the stopped state and reason; the open question is draft
   assert.ok(IN_B[2].includes("is never posted, whatever the item:"), "sanity: bullet 3 covers every item kind (mirror, child, source)");
   assert.ok(!integ.includes(OLD_IN.stop), "the pre-amendment `whatever the row` wording is gone (a source item may have no row)");
   assert.ok(integ.includes(IN_B[0]), "integrator carries C-IN1 bullet 1 (stopped state and reason)");
-  const doc = read(TF_FILE);
   assert.ok(TF_B[4].includes("A stop's open question is never posted by a tool: it is drafted for a person to post or not."), "sanity: bullet 5");
-  assert.ok(doc.includes(TF_B[4]), "ticket format carries C-TF1 bullet 5");
 });
 
 // ---------------------------------------------------------------------------
@@ -437,13 +400,12 @@ const RULE = {
 };
 const ticketFile = (source) => ["---", "id: E900", "title: CSV export adds a header row", "status: in progress", `source: ${source}`, "---", "", "## Context", ""].join("\n");
 const MAP_HEAD = ["| ticket | item | kind | revision |", "|---|---|---|---|"];
-function sourceWrites(integ, fmt, ticket, map) {
+function sourceWrites(integ, ticket, map) {
   const src = (ticket.match(/^source: *\[(.*)\]$/m)?.[1] ?? "").split(",").map((e) => e.trim().match(/^(\d+) rev \d+$/)?.[1]).filter(Boolean);
   const rows = (map ?? "").split("\n").filter((l) => /^\| *E900 *\|/.test(l)).map((l) => l.split("|").map((c) => c.trim()));
   const srcRows = rows.filter((c) => c[3] === "source").map((c) => c[2]);
   const items = [...new Set([...(integ.includes(RULE.fieldCounts) ? src : []), ...srcRows])];
   if (items.length === 0) return [];
-  assert.ok(fmt.includes(RULE.offDefault), "format text: anything but `on` means off");
   const wb = map === null ? undefined : map.match(/^write-back: *(\S*) *$/m)?.[1];
   if (!integ.includes(RULE.onlyOn) || wb !== "on") return [];
   return integ.includes(RULE.noRowNeeded) ? items : items.filter((i) => srcRows.includes(i));
@@ -457,7 +419,6 @@ test("AC8: source items (the ticket file's `source` field or a `source` row) are
   assert.ok(IN_INTRO.startsWith(RULE.fieldCounts + " — "), "sanity: the intro admits an item the `source` field lists");
   assert.ok(IN_B[1].includes(RULE.onlyOn) && IN_B[1].includes(RULE.noRowNeeded), "sanity: bullet 2 needs `on`, not a row");
   assert.ok(TF_MAP_B[0].startsWith("- `write-back` is `on` or `off`. " + RULE.offDefault + ";"), "sanity: map bullet on write-back");
-  const doc = read(TF_FILE);
 
   // Private repository: the item is only in the ticket file; the map holds the switch and no E900 row.
   const one = ticketFile("[1234 rev 7]");
@@ -475,19 +436,17 @@ test("AC8: source items (the ticket file's `source` field or a `source` row) are
   ];
   for (const [label, text] of [["raw", integ], ["served", servedIntegrator()]]) {
     for (const [name, ticket, map, want] of cases) {
-      assert.deepEqual(sourceWrites(text, doc, ticket, map), want, `${label} integrator text, ${name}: writes to ${JSON.stringify(want)}`);
+      assert.deepEqual(sourceWrites(text, ticket, map), want, `${label} integrator text, ${name}: writes to ${JSON.stringify(want)}`);
     }
   }
 
   assert.ok(integ.includes(IN_INTRO), "integrator carries the amended C-IN1 intro");
   assert.ok(integ.includes(IN_B[1]), "integrator carries the amended C-IN1 bullet 2 (Source item)");
   for (const old of [OLD_IN.intro, OLD_IN.source]) assert.ok(!integ.includes(old), `pre-amendment wording gone: ${old}`);
-  assert.ok(doc.includes(TF_MAP_B[0]), "ticket format carries the write-back map bullet");
-  assert.ok(doc.includes(TF_B[4]), "ticket format carries C-TF1 bullet 5 (writing to a source item is off unless the map turns it on)");
   const sop = read(SW_FILE);
   assert.ok(sop.includes(SW2.writeBack), "spec-workshop carries the C-SW2 switch sentence");
   assert.ok(servedSW().includes(SW2.writeBack), "served spec-workshop carries the switch sentence");
-  for (const rel of ["tools/config.ts", "dist/tools/config.js", "docs/config.md"]) {
+  for (const rel of ["tools/config.ts", "dist/tools/config.js"]) {
     assert.doesNotMatch(read(rel), /tracker|write-?back/i, `${rel} defines no tracker / write-back config key`);
   }
 });
@@ -516,7 +475,6 @@ test("AC10: the source item's revision is compared at work start and before each
   assert.ok(read(CO_FILE).includes(CO[1]), "coord-01 carries C-CO1 sentence 2");
   assert.ok(servedCoord().includes(CO[1]), "served teamwork carries C-CO1 sentence 2");
   assert.ok(TF_B[3].startsWith("- Before work starts and again before acceptance,"), "sanity: bullet 4");
-  assert.ok(read(TF_FILE).includes(TF_B[3]), "ticket format carries C-TF1 bullet 4");
 });
 
 // ---------------------------------------------------------------------------
@@ -526,7 +484,6 @@ test("AC10: the source item's revision is compared at work start and before each
 test("AC11: where tracker content differs, the ticket file wins and the difference is reported (C-TF1 bullet 1, C-IN1 bullet 4, C-CO1 sentence 1)", () => {
   // WHY: one-way mirroring keeps one source of truth; reading tracker edits back would make the tracker a second record.
   assert.ok(TF_B[0].startsWith("- Direction is fixed, repository to tracker."), "sanity: bullet 1");
-  assert.ok(read(TF_FILE).includes(TF_B[0]), "ticket format carries C-TF1 bullet 1");
   assert.ok(read(IN_FILE).includes(IN_B[3]), "integrator carries C-IN1 bullet 4");
   assert.ok(read(CO_FILE).includes(CO[0]), "coord-01 carries C-CO1 sentence 1");
   assert.ok(servedCoord().includes(CO[0]), "served teamwork carries C-CO1 sentence 1");
@@ -553,11 +510,10 @@ function newPart(line, removed) {
   return best;
 }
 
-test("AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name", () => {
+test("AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name", () => {
   // WHY: these files ship to every adopter; a repo path or id is a dead lead, a vendor name ties a generic rule to
   // one product, and tracker actions must be named by capability so any host's own tools fit.
-  let scanned = 0;
-  for (const rel of [SW_FILE, IN_FILE, CO_FILE, TF_FILE]) {
+  for (const rel of [SW_FILE, IN_FILE, CO_FILE]) {
     let added;
     if (rel === IN_FILE) {
       // The integrator SOP has no hash base (E511d): scan the lines of its Copy, C-IN1, which AC6 finds in the file.
@@ -573,7 +529,6 @@ test("AC12: every added or changed line in the four files holds no URL, repo-onl
     }
     assert.ok(added.length > 0, `${rel}: the scan sees added lines (or it would pass vacuously)`);
     for (const l of added) {
-      scanned++;
       const short = `${rel}: ${l.slice(0, 100)}`;
       assert.ok(!l.includes("://"), `URL in ${short}`);
       const noInstall = l.replace(/<agc install>\/[^\s`),]+/g, "");
@@ -589,7 +544,6 @@ test("AC12: every added or changed line in the four files holds no URL, repo-onl
       for (const v of VENDORS) assert.doesNotMatch(l, new RegExp(`\\b${v.replace(" ", "\\s+")}\\b`, "i"), `vendor name "${v}" in ${short}`);
     }
   }
-  assert.ok(scanned > 20, "sanity: the scan covered the whole Copy");
   // Tracker actions named by capability only.
   assert.ok(SW2.create.includes("use the host's own tracker tools to create one item"), "spec-workshop: create");
   assert.ok(IN_INTRO.endsWith("Use the host's own tracker tools (update an item's state, add a comment):"), "integrator: update an item's state, add a comment");

@@ -272,16 +272,6 @@ test("S8: the plain batch render is unchanged — `fanout.mjs render --batch` fo
 });
 
 // S9 — the texts (spec Copy / Strings, verbatim).
-const LP = {
-  s3Bullet:
-    "- **一張票一個 session**：多張票的批次 lane，一張票開一個 session。session 只做 prompt 列出的第一張票；那張票 `done` 或停下之後，送出只點名這張票的回報（§6 的 `## Lane report: <lane> / <票>`，或下一條的停票回報）就結束 session，不等 `close`。啟動器看到回報數增加、且有票變成 `done` 或 `stopped — …`，就關掉這個視窗，在同一個 worktree 用記錄的 base 開下一個 session，prompt 只列還不是 `done` 也不是 `stopped — …` 的票；每張票都是 `done` 或 `stopped — …`、且最後一張之後有回報送到，lane 才算結束。只有一張票的 lane 照舊。",
-  oldStopTail: "結束 session，不等。與這張票無關的票照跑。",
-  newStopTail: "然後結束 session，不等；與這張票無關的票，由啟動器開下一個 session 接著跑（見 *一張票一個 session*）。",
-  s5Anchor: "唯一可以停止監看的時機，是整合者對你的收工回報（§6）回 `close`。",
-  s5Insert: "批次 lane 的 session 例外：送出這個 session 那張票的回報（§6，或 §3 *批次 lane* 的停票回報）就停止監看、結束 session，不等 `close`。",
-  s6Old: "送出後照 §5 規則 3 繼續掛著等，直到整合者回 `close`（驗證通過）或要求修正。",
-  s6Tail: "批次 lane 的 session 不等：送出回報就結束 session（§5 規則 3）。",
-};
 const INT = {
   lifecycleOld: "the lane launcher opens one session per lane (a wave it refuses:",
   lifecycleNew: "the lane launcher opens one session per lane, one per ticket of a multi-ticket batch lane (a wave it refuses:",
@@ -299,29 +289,8 @@ function block(lines, isStart, isEnd) {
   return lines.slice(at, end < 0 ? lines.length : end);
 }
 
-test("S9: the texts say one session per ticket — lane protocol §3 / 怎麼停 / §5 rule 3 / §6 and the served integrator SOP Lifecycle row 4, launcher sentence and 5a", async () => {
-  // WHY: the lane session and the integrator act on these texts; a session told to wait for `close` after each
-  // ticket would never stop, and an integrator verifying each ticket's report would close the lane too early.
-  const lp = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
-  const lines = lp.split("\n");
-  const s3 = block(lines, (l) => l === "## 3. 執行與驗證", (l) => l.startsWith("## "));
-  const sub = block(s3, (l) => l === "### 批次 lane", (l) => l.startsWith("#") && l !== "### 批次 lane");
-  const stopAt = sub.findIndex((l) => l.startsWith("- **怎麼停**"));
-  assert.ok(stopAt > 0, "the 怎麼停 bullet is in §3 批次 lane");
-  assert.equal(sub[stopAt - 1], LP.s3Bullet, "§3 批次 lane: the one-session-per-ticket bullet sits directly before 怎麼停");
-  assert.equal(count(lp, LP.s3Bullet), 1, "the new bullet once");
-  assert.ok(!sub[stopAt].includes(LP.oldStopTail), "怎麼停 no longer reads 結束 session，不等。與這張票無關的票照跑。");
-  assert.ok(sub[stopAt].includes(LP.newStopTail), "怎麼停 says the launcher opens the next session for the unrelated tickets");
-  assert.equal(count(lp, LP.oldStopTail), 0);
-
-  const s5 = block(lines, (l) => l.startsWith("## 5. "), (l) => l.startsWith("## "));
-  const rule3 = s5.filter((l) => l.includes(LP.s5Anchor));
-  assert.equal(rule3.length, 1, "one §5 rule 3 stop-watching line");
-  assert.ok(rule3[0].includes(LP.s5Anchor + LP.s5Insert), "§5 rule 3: a batch-lane session stops watching after its report");
-
-  const s6 = block(lines, (l) => l.startsWith("## 6. "), (l) => l.startsWith("## 7. "));
-  assert.equal(s6.filter((l) => l === LP.s6Old + LP.s6Tail).length, 1, "§6: a batch-lane session stops after sending its report");
-
+test("S9: the texts say one session per ticket — the served integrator SOP Lifecycle row 4, launcher sentence and 5a", async () => {
+  // WHY: the integrator acts on these texts; an integrator verifying each ticket's report would close the lane too early.
   const { stripOriginTags } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
   const sop = stripOriginTags(fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8"));
   const sopLines = sop.split("\n");

@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
 // Tests for specs/e385 slice of specs/e383-lane-ledger-and-worktree-evidence.md
-// (AC-E385-1..6 and AC-E385-8). E385: evidence dirs stay real directories in a lane
+// (AC-E385-1..6). E385: evidence dirs stay real directories in a lane
 // worktree (never symlinked back to primary) and `agc feature finish` harvests them;
 // `agc check` flips to match: real dir / inside link silent, outside link or dangling
 // link warn, exit code never affected. Linked-worktree fixtures are real `git init` +
@@ -199,24 +199,4 @@ test("AC-E385-6: tracked W5/W6/W7 silent, primary checkout produces zero worktre
   const src = fs.readFileSync(AGC_INIT, "utf-8");
   assert.ok(!src.includes("is a real, untracked directory in a linked git worktree"));
   assert.ok(!src.includes("resolves INSIDE this worktree"));
-});
-
-// ---------------------------------------------------------------------------
-// AC-E385-8: lane-protocol wording
-// ---------------------------------------------------------------------------
-
-test("AC-E385-8: lane-protocol §1 git bullet is doc.s1-git (PATH= refusal), §3 holds doc.s3-evidence exactly once directly after doc.s3-ledger", () => {
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf-8");
-  const lines = doc.split("\n");
-
-  const s1 = "   - **git 一條一條下**：切進 worktree 的 session 有 git 防護，會拒絕 `git -C <primary> …`，也會拒絕任何含 git 的複合指令（例如 `a && git b`、`git a; b`）；前面帶環境變數指派的 git 指令（例如 `PATH=<dir>:$PATH git commit …`）屬於同一類，一樣會被拒絕。所以 git 指令一條一條下，每次 Bash 呼叫只放一條單純的 git 指令，前面不加任何 `NAME=value` 指派；git hook 因此找不到工具時，停下來寫信箱回報，不要繞過防護。";
-  assert.equal(lines.filter((l) => l === s1).length, 1, "doc.s1-git exactly once, verbatim");
-  assert.equal(lines.filter((l) => l.includes("**git 一條一條下**")).length, 1, "old bullet replaced, not duplicated");
-
-  const evHead = "  - 證據目錄不 symlink（E385）：沒有 tracked 的 `qa_reports/`、`review_reports/`、`specs/` 在 worktree 裡一律是真目錄，**不要** symlink 回 primary";
-  const ev = lines.flatMap((l, i) => (l.startsWith(evHead) ? [i] : []));
-  assert.equal(ev.length, 1, "doc.s3-evidence exactly once");
-  assert.ok(lines[ev[0] - 1].startsWith("  - task 帳本（E383）："), "directly after doc.s3-ledger");
-  assert.ok(lines[ev[0]].endsWith("`agc check` 看到連到 worktree 外、或解析不到的證據目錄 symlink 會警告。"));
-  assert.ok(lines[ev[0]].includes("所以 lane 的 worktree 只能由 `agc feature finish` 拆掉，不要手動 `git worktree remove`"));
 });

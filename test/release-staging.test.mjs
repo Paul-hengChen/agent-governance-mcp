@@ -30,13 +30,10 @@ const CONST15 = fs.readFileSync(
   "utf-8",
 );
 
-// E394 (T-E394-12): the release mechanics moved out of the SOP into scripts/release.mjs, the narratives
-// into specs/release-sop-history.md. Mechanism lessons are asserted on the script's exports and source, rule
-// lessons on the rewritten SOP, incident text on the history file (byte-identity of that text is pinned by
-// test/e394-release-sop.test.mjs AC-P10).
+// E394 (T-E394-12): the release mechanics moved out of the SOP into scripts/release.mjs. Mechanism lessons
+// are asserted on the script's exports and source, rule lessons on the rewritten SOP.
 const REL = await import(pathToFileURL(path.join(ROOT, "scripts", "release.mjs")).href);
 const RELEASE_SRC = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
-const HISTORY = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
 // Source text of `function <name>(` up to its closing brace at column 0.
 const fnSrc = (name) => {
   const i = RELEASE_SRC.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
@@ -194,7 +191,6 @@ test("AC1: the staging list lives in scripts/release.mjs STAGE_PATHS — every r
   assert.ok(!/^\s+git add /m.test(SKILL), "the SOP must not carry an executable git-add line — staging is the script's (AC-S6)");
   assert.ok(!SKILL.includes("git add <touched files"), "the old abstract 'git add <touched files' phrasing must not return (AC1)");
   assert.match(SKILL, /staging and citation checks/, "SOP step 12 must name the staging checks as part of prepare");
-  assert.ok(HISTORY.includes("34 paths"), "the old '34 paths' staging narrative lives in the history file (AC-P10)");
 });
 
 test("AC2: the pre-commit staging verify is the script's checkStagingCompleteness — metadata-only staging FAILs for every FEATURE_DIR with pending edits (AC-S6)", () => {
@@ -208,7 +204,6 @@ test("AC2: the pre-commit staging verify is the script's checkStagingCompletenes
   // The stop is its own exit class and an Escalation row; the script says "stage them and re-run".
   assert.ok(exitRow(30, "STAGING_INCOMPLETE"), "SOP Escalation Routes must carry the STAGING_INCOMPLETE row");
   assert.match(RELEASE_SRC, /\$\{verdict\.problems\.join\("; "\)\} — stage them and re-run/);
-  assert.ok(HISTORY.includes("git diff --cached --stat"), "the old hand verify step lives in the history file (AC-P10)");
 });
 
 test("AC2 (E94): root-file completeness — the script's two leftover commands, EXECUTED, discriminate the v3.104.2 escape from a correct release across four workspace shapes (adopter repo with no .current/, source outside FEATURE_DIRS, .current/ dirty, escape/PASS pair) (AC-S6)", () => {
@@ -299,7 +294,6 @@ test("AC3: failure-mode wording is inverted — source dirs are EXPECTED, only U
   const row = exitRow(13, "UNRELATED_CHANGES");
   assert.ok(row, "SOP Escalation Routes carries the UNRELATED_CHANGES row");
   assert.deepEqual(row.slice(1), ["Blocked", "`<stop>` (path verbatim)", "—"]);
-  assert.ok(HISTORY.includes("EXPECTED in a release commit"), "the old 'EXPECTED in a release commit' scope-rule wording lives in the history file (AC-P10)");
 });
 
 test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape — REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE, evaluated by the script BEFORE the commit over PREV_TAG..HEAD plus the stage plan, with the REQUIRE remedy 'Stage the missing files and re-run.' (AC-S4, AC-S6)", () => {
@@ -336,11 +330,8 @@ test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape �
   assert.match(RELEASE_SRC, /`\$\{prevTag\}\.\.HEAD`/, "the range is PREV_TAG..HEAD");
   const stepOrder = RELEASE_SRC.match(/const PHASES = \{\s*prepare: \[([^\]]*)\]/)[1].split(",").map((x) => x.trim());
   assert.ok(stepOrder.indexOf("step8aSpecs") > -1 && stepOrder.indexOf("step8aSpecs") < stepOrder.indexOf("step8aCommitPushPr"), "AC4 classes are evaluated before the commit");
-  // SOP: both stop classes are Escalation rows; the old four-branch prose and range command live in the history file.
+  // SOP: both stop classes are Escalation rows.
   assert.ok(exitRow(32, "SPEC_REQUIRE") && exitRow(33, "SPEC_UNCLASSIFIABLE"), "SOP Escalation Routes carries both spec-class rows");
-  for (const old of ["Stage missing files and amend or create a fix commit.", "WHEN M OR R holds", "That line is optional extra input, never required", "git diff \"$PREV_TAG\"..HEAD --name-only"]) {
-    assert.ok(HISTORY.includes(old), `history keeps the old AC4 text: ${old}`);
-  }
 });
 
 test("AC5 [E404 re-pin]: release-engineer.md shim carries no staging reinforcement hint (staging lives in the SOP / prepare phase); watermark and invocation preserved", () => {
@@ -819,11 +810,9 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
 // We pin load-bearing substrings, not paragraphs, so rewording passes but
 // removal fails.
 
-test("C13-AC5: the SOP's STOP-on-⛔ rule survives (hand-edit ban included); the verbatim original lives in the history file (AC-P4, AC-P10)", () => {
+test("C13-AC5: the SOP's STOP-on-⛔ rule survives (hand-edit ban included) (AC-P4, AC-P10)", () => {
   assert.match(SKILL, /\*\*STOP on ⛔\*\*: any ⛔ rejection from a `tw_\*` call STOPs \(Constitution §3\)/, "the rule opens with the STOP");
   assert.match(SKILL, /never hand-edit `\.current\/<lane>\/handoff\.md` or `tasks\.md` to work around one/, "the hand-edit ban names both files");
-  assert.ok(HISTORY.includes("On any ⛔ rejection from any tw_* tool call (including but not limited to TRANSITION_REJECTED), STOP immediately and hand back to the coordinator/human."));
-  assert.ok(HISTORY.includes("NEVER hand-edit .current/<lane>/handoff.md or tasks.md directly to work around a rejection"));
   assert.ok(sopRow(/^⛔ rejection from any `tw_\*` call/), "SOP Escalation Routes carries the ⛔ row");
 });
 
@@ -876,7 +865,6 @@ test("D10-AC1: a push rejection or collision STOPs and the allow-list refuses de
   for (const args of [["reset", "--hard", "HEAD~1"], ["rebase", "main"], ["checkout", "--force", "main"], ["clean", "-fd"]]) {
     assert.equal(REL.isAllowed("git", args, { branch: "release/v1.0.0" }), false, `git ${args.join(" ")} must be refused by the script's allow-list`);
   }
-  assert.ok(HISTORY.includes("STOP immediately — NEVER run `git reset`, `git rebase`, `git checkout --force`, or `git clean` to work around it."));
 });
 
 test("D10-AC2: a rejected push is a Blocked write with the branch and local sha, handing back (never self-recovery); the script names both in its stop (AC-P4, AC-P6)", () => {
@@ -885,13 +873,9 @@ test("D10-AC2: a rejected push is a Blocked write with the branch and local sha,
   assert.deepEqual(row.slice(1), ["Blocked", "`<stop>` + branch, local sha", "—"]);
   assert.match(SKILL, /`—` in `next_role` = omit the field: the status hands back to the human/);
   assert.match(fnSrc("failedAt"), /on \$\{ctx\.runner\.branch\} at \$\{head\}/, "the script's stop names the branch and the local head sha");
-  assert.ok(HISTORY.includes("write `status=Blocked` with the local release-commit SHA in `pending_notes`"));
-  assert.ok(HISTORY.includes("and hand back for coordinator recovery."));
 });
 
-test("D10-AC1/AC2: the worked pending_notes example and the incident-reason clause moved to the history file; the SOP keeps a compact pending-note per exit class (AC-P10)", () => {
-  assert.ok(HISTORY.includes('pending_notes=["release-engineer: push rejected (non-fast-forward) — local release commit <sha> not on remote, needs coordinator recovery"]'));
-  assert.ok(HISTORY.includes("Reason (D10): a haiku-tier release-engineer hit exactly this collision, aborted a rebase, and ran `git reset HEAD~1`, discarding its own committed release — only the reflog made recovery possible."));
+test("D10-AC1/AC2: the worked pending_notes example and the incident-reason clause are not inline in the SOP; the SOP keeps a compact pending-note per exit class (AC-P10)", () => {
   assert.ok(!SKILL.includes("haiku-tier"), "the incident narrative is not inline in the SOP");
   assert.match(SKILL, /`<stop>` = `release-engineer: <CLASS_ID> \(exit <code>\) — <detail>`/, "the SOP defines the pending-note shape once");
 });
@@ -904,7 +888,6 @@ test("D10-AC3: the Escalation Routes table has the push-rejection / collision ro
   assert.equal(push[3], "—", "next_role omitted = the status hands back to the human");
   const mut = exitRow(35, "MUTATION_FAILED");
   assert.ok(mut && mut[1] === "Blocked" && /branch, local sha/.test(mut[2]), "a failed mutation carries the same note");
-  assert.ok(HISTORY.includes("non-fast-forward push rejection / concurrent-release collision (D10) | Blocked |"), "the old D10 row lives in the history file");
 });
 
 test("D10-AC4 [E404 re-pin]: release-engineer.md shim no longer restates the D10 push-rejection hint (the SOP Hard rule holds it)", () => {
@@ -968,15 +951,13 @@ test("E53: step 7a's empty-baseline STOP is a genuine Escalation Routes row (exi
   assert.ok(RELEASE_SRC.includes("step 7a has no membership baseline for <qa_reports|review_reports> (PREV_TAG='${prevTag ?? \"\"}') — that tree has root-level evidence files and no baseline to diff them against; refusing to derive <CODES> for it rather than risk an unbounded sweep."), "the stop text is the base message");
   const s7a = fnSrc("step7a");
   assert.ok(s7a.indexOf("EMPTY_BASELINE") > -1 && s7a.indexOf("EMPTY_BASELINE") < s7a.indexOf("r.mkdir") && s7a.indexOf("EMPTY_BASELINE") < s7a.indexOf("r.move"), "the stop precedes every write");
-  assert.ok(HISTORY.includes("empty-baseline hazard (step 7a:"), "the old row text lives in the history file");
 });
 
-test("E53: pending-note escaping caveat — no SOP table cell carries an unescaped pipe, and the history file keeps both the escaped and unescaped forms of the old message", () => {
+test("E53: pending-note escaping caveat — no SOP table cell carries an unescaped pipe", () => {
   // A markdown table cell must escape `|` as `\|`. The rewritten rows carry `<stop>` instead of the message, so
   // no row needs an escape; the check below catches the next row that forgets one (a stray pipe adds a cell).
   for (const cells of SOP_ROWS) assert.equal(cells.length, 4, `table row has exactly 4 cells: ${cells.join(" | ")}`);
   assert.ok(!SKILL.includes("\\|"), "the SOP carries no escaped pipe: the messages moved out of the table");
-  assert.ok(HISTORY.includes("<qa_reports|review_reports>") && HISTORY.includes("<qa_reports\\|review_reports>"), "history keeps both forms, which differ byte for byte");
 });
 
 test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable rows are present with their routing (AC-P6)", () => {
@@ -986,7 +967,6 @@ test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable
   assert.equal(exitRow(40, "TAG_EXISTS")[1], "Blocked");
   assert.equal(exitRow(14, "GH_UNAVAILABLE")[0], "exit 14 GH_UNAVAILABLE — authenticate, never work around");
   assert.equal(exitRow(14, "GH_UNAVAILABLE")[1], "Blocked");
-  assert.ok(HISTORY.includes("| unrelated uncommitted changes (scope rule below) | Blocked |"), "the old rows live in the history file");
 });
 
 test("E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41, empty baseline exit 20) (AC-P6)", () => {
@@ -1081,11 +1061,9 @@ test("E7-AC1/AC3: the sanctioned-git-ops bullet reaches the COMPOSED (not raw) c
   );
 });
 
-test("E7-AC2: the SOP's Git rule points at Constitution §6 Sanctioned git operations by name, pointer-only; the old cross-reference sentence lives in the history file (AC-P4)", () => {
+test("E7-AC2: the SOP's Git rule points at Constitution §6 Sanctioned git operations by name, pointer-only (AC-P4)", () => {
   assert.match(SKILL, /\*\*Git\*\*: Constitution §6 \*Sanctioned git operations\*/, "the Git rule cites the general §6 whitelist by section and name");
   assert.ok(!/\bgit (reset|rebase|clean)\b/.test(SKILL.split("## Escalation Routes")[0].replace(/never run[^.]*\./gi, "")), "the SOP does not restate the whitelist's verbs");
-  assert.ok(HISTORY.includes("one source of truth is the general git-ops whitelist in Constitution §6 (Security & Privacy), binding ALL roles"));
-  assert.ok(HISTORY.includes("this bullet retains only the release-engineer recovery mechanics"));
 });
 
 // ---------------------------------------------------------------------------
@@ -1328,7 +1306,6 @@ test("E49 step 7a: the script derives PREV_TAG via `git describe --tags --abbrev
   const root = fnSrc("step7a");
   assert.ok(root.includes("rootFileNames(abs)"), "step 7a lists the tree's root files");
   assert.match(RELEASE_SRC, /const rootFileNames = \(abs\) => readdirSync\(abs, \{ withFileTypes: true \}\)\.filter\(\(d\) => d\.isFile\(\)\)/, "direct children only (the old `-maxdepth 1 -type f`): archive/ is structurally invisible");
-  assert.ok(HISTORY.includes("find qa_reports -maxdepth 1 -type f | sort"), "the old shell derivation lives in the history file");
 });
 
 test("E50 step 7a (N14 CLOSED): the derivation does not resurrect the round-2 committed-history-only rule — no `git log`, no --diff-filter — and uses ls-tree for BOTH trees (AC-S6, L:E50)", () => {
@@ -1338,7 +1315,6 @@ test("E50 step 7a (N14 CLOSED): the derivation does not resurrect the round-2 co
   assert.ok(s7a.includes('"ls-tree"'), "step 7a uses git ls-tree as the membership predicate");
   const trees = RELEASE_SRC.match(/const TREES = \[(.*)\];/)[1];
   assert.ok(trees.includes('"qa_reports"') && trees.includes('"review_reports"'), "both trees run through the same predicate (E50)");
-  assert.ok(HISTORY.includes("diff-filter"), "the round-2 rule is recorded in the history file");
 });
 
 test("E50 step 7a (N14 follow-up): the duplicate-fence hazard is gone — ONE membership predicate in the script serves both trees, and the SOP carries no fenced shell (AC-S6)", () => {
@@ -1766,7 +1742,6 @@ test("E55: the terminal handback names pm's post-release backlog intake as the e
   assert.ok(closing < handback, "the handback is described after the closing write");
   assert.match(SKILL.slice(closing, SKILL.indexOf("\n", closing)), /next_role="pm"/, "the closing write names next_role=\"pm\"");
   assert.match(SKILL.slice(handback), /the expected next action, not optional/, "intake is expected, not optional");
-  assert.ok(HISTORY.includes("Terminal handback: backlog intake") && HISTORY.includes("pm's normal intake"), "the old step 14 lives in the history file");
 });
 
 // ---------------------------------------------------------------------------
@@ -1791,7 +1766,6 @@ test("E71(a): STAGE_PATHS holds exactly 34 paths (19 directories + 15 metadata),
   assert.equal(sp.featureDirs.length, 19, "19 directories");
   assert.equal(sp.metadataPaths.length, 15, "15 metadata paths");
   assert.deepEqual([...sp.featureDirs, ...sp.metadataPaths].sort(), [...expected].sort());
-  assert.ok(HISTORY.includes("19 directories + 15 metadata paths"), "the old prose decomposition lives in the history file (AC-P10)");
 });
 
 test("E71(a): the existence pre-filter stages exactly the existing paths, and the script's `git add` is an argv array, so no shell can swallow a missing pathspec (AC-S3, AC-S6, L:E71a)", () => {
@@ -1808,7 +1782,6 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
   assert.ok(RELEASE_SRC.includes('["add", "--", ...plan]'), "git add takes the plan as one argv array");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC) && !/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "the script never spawns a shell");
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell is on the allow-list");
-  assert.ok(HISTORY.includes("Existence pre-filter, mandatory (E71a)"), "the old bash -c wrapper narrative lives in the history file");
 });
 
 test("E71(b): the covers: sweep is NOMATCH-safe by construction — no shell, no glob: names with `*`, `[`, spaces and quotes are matched as data (AC-S3, AC-S6, L:E71b)", () => {
@@ -1820,7 +1793,6 @@ test("E71(b): the covers: sweep is NOMATCH-safe by construction — no shell, no
   assert.deepEqual(moves.map((m) => m.from).sort(), ["qa_reports/note [draft] *.md", "qa_reports/review_T-X-01.md"], "the glob-looking name is swept by its covers: line, as plain data");
   assert.ok(!/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "no shell child anywhere: zsh NOMATCH cannot occur");
   assert.ok(!/-name '\*\.md'/.test(SKILL), "the historical single-quoted glob does not reappear in the SOP");
-  assert.ok(HISTORY.includes('-name "*.md"') || HISTORY.includes("no matches found"), "the old zsh narrative lives in the history file");
 });
 
 test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS staged) and tasks.md as non-STOP exclusions (AC-S6, L:E71c)", () => {
@@ -1828,7 +1800,6 @@ test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS st
   assert.equal(REL.checkScope([".current/.config.json"]), null);
   assert.ok(REL.STAGE_PATHS.metadataPaths.includes(".current/.config.json"), ".config.json is carved out of the exclusion: it IS staged");
   assert.notEqual(REL.checkScope([".currentish/x"]), null, "only the .current/ directory is excluded");
-  assert.ok(HISTORY.includes("minus `.config.json`, which IS staged"), "the old scope-rule wording lives in the history file");
 });
 
 test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — the SOP says so and the script's done-mark check enforces it (AC-S5, AC-P4, L:E71d)", () => {
@@ -1838,7 +1809,6 @@ test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — 
   const row = "| E7 | **DONE (not yet released)** — thing | x |";
   const probs = REL.checkDoneMarks({ backlogText: row, diffLines: [], tickets: ["E7"], version: "1.2.3" });
   assert.ok(probs.some((p) => /not yet released/.test(p)), "a pre-marked row is a DONE_MARK problem until it names the version");
-  assert.ok(HISTORY.includes("DONE-but-unreleased") && HISTORY.includes("version stamp is still owed"), "the old step 7c wording lives in the history file");
 });
 
 // Known asymmetry, pinned as a ratchet: step 7a's review_reports move loop is
@@ -1874,7 +1844,6 @@ test("T-E76-02 (class assertion, closes F1): step 7a is ONE function in ONE proc
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell command is on the allow-list");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC), "spawn never uses a shell");
   assert.ok(!SKILL.includes("STEP7A"), "the SOP no longer assembles a heredoc script");
-  assert.ok(HISTORY.includes("STEP7A"), "the F1/F2 heredoc narrative lives in the history file (AC-P10)");
 });
 
 test("T-E76-02 (class assertion, pins fragment 3's identity): the code set is derived in exactly ONE place in step 7a and logged even when empty (AC-S6, L:E76)", () => {
@@ -1890,5 +1859,4 @@ test("T-E76-02 (single-invocation property, F2 regression guard): every process 
   assert.match(code, /spawn\(bin, argv, \{ cwd: root/, "the runner spawns with an argv array");
   const r = REL.createRunner({ dryRun: true, out: () => {}, err: () => {} });
   assert.throws(() => r.read("bash", ["-c", "echo hi"], { step: "t" }), /not on the allow-list/, "a shell call is refused by the runner");
-  assert.ok(HISTORY.includes("bash <<'STEP7A'"), "the retired heredoc shape is recorded in the history file");
 });

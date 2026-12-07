@@ -1068,27 +1068,6 @@ test("AC4 proof (e125b): a lane closed via finish --shipped (branch deleted, .cu
 // Docs / security (AC27-AC29)
 // ===========================================================================
 
-test("AC27: docs/install.md documents both commands per the spec's required list", () => {
-  const doc = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "install.md"), "utf-8");
-  assert.match(doc, /agc feature start/);
-  assert.match(doc, /agc feature finish/);
-  assert.match(doc, /--path/); // default --path convention
-  assert.match(doc, /--shipped/);
-  assert.match(doc, /--abandoned/);
-  assert.match(doc, /merge/i); // shipped merge guard
-  assert.match(doc, /commit/i); // commit-before-remove
-  assert.match(doc, /untracked/i); // AC24 rough edge
-  assert.match(doc, /shared[^\n]*node_modules|node_modules[^\n]*shared/i); // AC14 warning
-  assert.match(doc, /npm ci/i);
-  assert.match(doc, /undefined behaviour|undefined behavior/i); // direct `git worktree remove`
-});
-
-test("AC28: docs/install.md states the .env-never-read-into-output guarantee", () => {
-  const doc = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "install.md"), "utf-8");
-  assert.match(doc, /Secrets:/);
-  assert.match(doc, /never (be )?read into a JavaScript string|never read/i);
-});
-
 test("AC29: the two retargeted comments read the lane-scoped path; .config.json mentions untouched", () => {
   const src = fs.readFileSync(AGC_INIT, "utf-8");
   const lines = src.split("\n");

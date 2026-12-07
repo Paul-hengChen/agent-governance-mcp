@@ -258,14 +258,9 @@ test("AC11 [E394 re-pin AC-S6]: the script's existence pre-filter drops a missin
   assert.ok(plan.includes("CHANGELOG.md"), "existing changed members are still planned");
 });
 
-test("AC11 [E394 re-pin AC-P7/AC-P10]: the SOP Artifact bullet names .current/_primary/tasks.md (staged, never edited) and the history keeps the post-E125a ownership explanation", () => {
+test("AC11 [E394 re-pin AC-P7/AC-P10]: the SOP Artifact bullet names .current/_primary/tasks.md (staged, never edited)", () => {
   const bulletMatch = RELEASE_ENGINEER.match(/`tasks\.md` and `\.current\/_primary\/tasks\.md` \(staged by the release commit, never edited\)/);
   assert.ok(bulletMatch, "the SOP Artifact list must name both tasks.md and .current/_primary/tasks.md as staged, never edited");
-  const history = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  const histBullet = history.match(/- `tasks\.md` and `\.current\/_primary\/tasks\.md`.*$/m);
-  assert.ok(histBullet, "history must keep the amended Artifact allowlist bullet naming both paths");
-  assert.match(histBullet[0], /post-E125a/, "history must cite the post-E125a ownership rationale");
-  assert.match(histBullet[0], /`tw_complete_task` on primary writes the `_primary` ledger, not root `tasks\.md`/, "history must explain why both paths are staged");
 });
 
 // ---------------------------------------------------------------------------

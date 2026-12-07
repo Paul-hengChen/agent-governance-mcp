@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests (T-E490-01) for docs/tickets/E490.md S1–S8 (specs/e490-wave-done-host.md, Design constraints 1–9; Copy /
 // Strings out.pr-unverifiable, out.pr-confirmed, out.refused-no-remote, usage, hint.not-set, sop.unverifiable,
-// sop.no-remote, docs.later-wave, docs.conductor; az command and az state map).
+// sop.no-remote; az command and az state map).
 // WHY: wave-done used to read a pull request only with `gh`; when that read failed the conductor told the
 // integrator to fix a fact it cannot fix, and the two sessions looped (an Azure DevOps repository, 2026-11-30).
 // The contract this file pins:
@@ -14,7 +14,7 @@
 //     checked (S3);
 //   - a repository with no origin remote is refused at `open` before anything else runs (S6);
 //   - an unset `prHost` key is named once per command, so the human can record it (S7);
-//   - the conductor SOP and docs/config.md say all of this (S8).
+//   - the conductor SOP says all of this (S8).
 // Driven through runConductorCli over the shared e466 stand-ins (scripted windows, fake clock, recording seams)
 // and a real temp git primary with a local bare origin. Where a scenario names a stubbed `gh` / `az`, the REAL
 // `prState` seam of createConductorHostDeps() runs, and stub executables named `gh` and `az` are put first on
@@ -65,12 +65,6 @@ const h2Section = (raw, title) => {
   const end = lines.findIndex((l, i) => i > at && l.startsWith("## "));
   return lines.slice(at + 1, end < 0 ? lines.length : end);
 };
-const DOCS_LATER_WAVE =
-  "(the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it)";
-const DOCS_LATER_WAVE_BEFORE = "(the manifest's `base:` for the first wave, `main` for a later one)";
-const DOCS_CONDUCTOR =
-  "The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `\"artifacts\": \"local\"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`\"merged\"`, the default) or be open or merged (`\"pr-open\"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key and no schema version change.";
-
 // --- helpers ------------------------------------------------------------------------------------------------------
 
 const shq = (s) => `'${String(s).split("'").join(`'\\''`)}'`;
@@ -564,10 +558,10 @@ test("E490 S11: with no prHost key and an origin host gitlab.example.com read as
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// S8 — the SOP and the config doc
+// S8 — the conductor SOP
 // ---------------------------------------------------------------------------------------------------------------
 
-test("E490 S8: the conductor SOP's Loop Start step holds sop.no-remote and its fact-unmet bullet holds sop.unverifiable, and docs/config.md holds docs.conductor and docs.later-wave", () => {
+test("E490 S8: the conductor SOP's Loop Start step holds sop.no-remote and its fact-unmet bullet holds sop.unverifiable", () => {
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-conductor.md"), "utf8");
   const loop = h2Section(raw, "Loop");
   const start = loop.filter((l) => l.startsWith(START_STEP_HEAD));
@@ -579,12 +573,4 @@ test("E490 S8: the conductor SOP's Loop Start step holds sop.no-remote and its f
   assert.equal(raw.split(SOP_NO_REMOTE).length - 1, 1, "sop.no-remote appears once");
   assert.equal(raw.split(SOP_UNVERIFIABLE).length - 1, 1, "sop.unverifiable appears once");
   for (const s of [SOP_NO_REMOTE, SOP_UNVERIFIABLE]) assert.doesNotMatch(s, /\bE\d{2,4}[a-z]?\b/, "served text carries no bare ticket id");
-
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf8").split("\n");
-  const conductor = doc.filter((l) => l.startsWith("The conductor (the `conductor` MCP prompt"));
-  assert.deepEqual(conductor, [DOCS_CONDUCTOR], "one conductor paragraph, reading docs.conductor verbatim");
-  const bullet = doc.filter((l) => l.startsWith("- **Dependencies under `\"pr-open\"`.**"));
-  assert.equal(bullet.length, 1, "one pr-open dependencies bullet");
-  assert.equal(bullet[0].split(DOCS_LATER_WAVE).length - 1, 1, "the bullet holds docs.later-wave once");
-  assert.ok(!bullet[0].includes(DOCS_LATER_WAVE_BEFORE), "the old later-wave parenthesis is gone");
 });

@@ -1,13 +1,12 @@
 // Coded by @qa-engineer
-// Tests (T-E283-01) for specs/e283-fanout-handoff-and-ref-check.md AC-E283-1..10 and the structural form of the
-// hard condition AC-E283-11: `fanout.mjs validate` requires a `## 接手步驟` section once a manifest is closed
+// Tests (T-E283-01) for specs/e283-fanout-handoff-and-ref-check.md AC-E283-1..10:
+// `fanout.mjs validate` requires a `## 接手步驟` section once a manifest is closed
 // (status text after `狀態：` starts with `已結案`), and only then; the handoff checks are validate-only.
 // Grammar cases call validateManifest / isManifestClosed in-process (T-E333-01: one child process per case made this
 // file slow). A child process is spawned only where the case is about the CLI itself: the exit-0 stdout line, the
 // exit-2 stderr format, the path not being echoed on stderr, and the wrapper's render route (AC-E283-9). The
 // other AC-E283-9 subcommands run in-process through the same exported run* functions the wrapper routes to.
-// All fixtures are in-test manifests under os.tmpdir(). The committed specs/fanout-*.md are read only for an
-// invariant that stays stable as manifests are added (no non-closed manifest gets a handoff-scope error).
+// All fixtures are in-test manifests under os.tmpdir().
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -293,22 +292,6 @@ test("AC-E283-10 reported with other errors", () => {
   assert.equal(r.status, 2);
   assert.ok(r.codes.includes("HANDOFF_SECTION_ABSENT"), r.codes.join(","));
   assert.ok(r.codes.some((c) => c !== "HANDOFF_SECTION_ABSENT"), `a decisions error is also reported: ${r.codes}`);
-});
-
-test("AC-E283-11 (invariant) no committed manifest that is not closed gets a handoff error", () => {
-  // WHY: the exemption-by-construction guarantee. Stated as an invariant over whatever manifests exist (not a pinned
-  // list or base sha): any manifest whose status text does not start with 已結案 must never see a HANDOFF_* code.
-  const dir = path.join(ROOT, "specs");
-  const files = fs.readdirSync(dir).filter((f) => /^fanout-.*\.md$/.test(f));
-  assert.ok(files.length > 0);
-  for (const f of files) {
-    const text = fs.readFileSync(path.join(dir, f), "utf8");
-    const head = text.split(/^## /m)[0].split("\n");
-    const status = head.map((l) => l.replace(/\*\*/g, "")).find((l) => /^狀態[：:]/.test(l));
-    const closed = status !== undefined && /^狀態[：:]\s*已結案/.test(status);
-    const r = validate(text);
-    if (!closed) assert.ok(!r.codes.some((c) => c.startsWith("HANDOFF_")), `${f}: ${r.codes}`);
-  }
 });
 
 test("CLI spawn budget: at most 6 child processes in this file", () => {
