@@ -122,6 +122,15 @@ removal, and the checker reports such a command as a problem. For a check on an 
 committed tree, use `agc trial`: it makes the copy, edits the named files, runs the command in it and removes
 the copy itself.
 
+### Tests never read documents
+
+A test that verifies a scenario never reads a document. A document is a file tracked by git whose name ends
+in `.md`, outside `content/` and `templates/`; files under `test/fixtures/` are test input, not documents. A
+test that pins a document's lines, positions or hash breaks whenever the document is reworded, and checks the
+wording rather than the behaviour. A test of code that takes a document as input gives the code a stand-in
+file in a temporary directory instead. The rule covers test files only: a `command` or `device-or-person`
+verification may read a document. The check is named under *Checking with this repository's tooling*.
+
 ### Filling in the test name later
 
 Whoever writes the ticket may write `Verification: automated test` before the test exists. Once the test
@@ -329,16 +338,24 @@ ticket directory, except `README.md`; the directory is the `ticketDir` key of `.
 `docs/tickets`. It prints one line per problem, or `check-tickets: ok <file> (<n> scenarios)` per valid file,
 then a summary line. Exit status: 0 when every file is valid, 1 when any problem is found, 2 when it cannot run.
 
-The CI check of named tests is `node scripts/check-scenario-tests.mjs --results <file> [--tickets <dir>]
-[--adapter <module>]`. It reads the same ticket directory, and reads the results through the default adapter
-`scripts/scenario-results-node.mjs`, whose `readResults` reads Node's JUnit output; `--adapter` loads another
-module that exports `readResults`, resolved from the working directory. The same file is also a Node test
-reporter that writes that JUnit output with each test's file recorded. In `.github/workflows/ci.yml` the
+The CI check of named tests is `node scripts/check-scenario-tests.mjs (--results <file> [--adapter <module>]
+| --run) [--tickets <dir>]`. It reads the same ticket directory, and reads the results through the default
+adapter `scripts/scenario-results-node.mjs`, whose `readResults` reads Node's JUnit output; `--adapter` loads
+another module that exports `readResults`, resolved from the working directory. The same file is also a Node
+test reporter that writes that JUnit output with each test's file recorded. `--run` takes the place of
+`--results`: it runs `test/*.test.mjs` under the working directory through `node --test` with that reporter
+writing into a temporary file, which it makes and removes itself, then checks that file as `--results` does. In `.github/workflows/ci.yml` the
 `Test` step runs the suite with that reporter writing `$RUNNER_TEMP/test-results.xml`, and the next step,
 `Check ticket scenario tests`, runs the checker on it even when `Test` failed. It prints one line per problem
 naming the ticket id, scenario id and test, then a summary line. Exit status: 0 when every named test of every
 `done` ticket passed or there is none, 1 when any problem is found, 2 when it cannot run (usage error,
 unreadable ticket directory, unreadable or unparseable results, adapter without `readResults`).
+
+The rule that tests never read documents is checked by `node scripts/check-doc-reads.mjs <test file>...`.
+It reads each named test file without running it and reports the reads whose target is a document as defined
+above. Exit status: 0 when no named file reads a document, 1 when any does (one line per offending file on
+standard output, naming the file and each document it reads), 2 when no file is named or a named file cannot
+be read.
 
 The batch summary is `node scripts/batch-summary.mjs [--reports <dir>] [<file or directory> ...]`. It
 summarises the given ticket files (no argument: every ticket file in the ticket directory, as above) and reads
