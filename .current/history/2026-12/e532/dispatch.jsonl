@@ -1,0 +1,12 @@
+{"ts":"2026-12-07T07:11:53.575Z","feature":"e532-docs-install-arming-http","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:13:22.330Z","feature":"e532-docs-install-arming-http","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:14:17.514Z","feature":"e532-docs-install-arming-http","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:14:42.895Z","feature":"e532-docs-install-arming-http","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:15:07.915Z","feature":"e532-docs-install-arming-http","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:20:07.941Z","feature":"e532-docs-install-arming-http","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:20:48.044Z","feature":"e532-docs-install-arming-http","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:23:01.549Z","feature":"e532-docs-install-arming-http","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:23:37.953Z","feature":"e532-docs-install-arming-http","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:23:53.132Z","feature":"e532-docs-install-arming-http","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:24:08.885Z","feature":"e532-docs-install-arming-http","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:24:40.343Z","feature":"e532-docs-install-arming-http","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

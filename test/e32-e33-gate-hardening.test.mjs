@@ -19,10 +19,10 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
-// Copy hint.reviewer_to_qa + hint.in_flight (specs/e435-remove-old-path-architecture.md).
+// Copy hint.reviewer_to_qa (specs/e435-remove-old-path-architecture.md). E537: the hint ends there; the
+// sentence pointing at the deleted pre-v5 migration guide is gone (docs/tickets/E537.md S1).
 const REVIEWER_TO_QA_HINT =
-  " code-reviewer is the judge and closes the feature: approve with code-reviewer:PASS (review_verdict: \"APPROVED\"), or reject with code-reviewer:FAIL; qa-engineer does not follow code-reviewer." +
-  " If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.";
+  " code-reviewer is the judge and closes the feature: approve with code-reviewer:PASS (review_verdict: \"APPROVED\"), or reject with code-reviewer:FAIL; qa-engineer does not follow code-reviewer.";
 
 function mkWs(prefix = "e32e33-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -192,7 +192,10 @@ test("C2 (E435): the old APPROVED hand-off shape (qa-engineer after code-reviewe
   // "⛔ <CODE>\n<JSON envelope>": the S3 hint is the envelope's top-level `hint` (architecture), not escaped text.
   const env = JSON.parse(result.content[0].text.slice(result.content[0].text.indexOf("\n") + 1));
   assert.equal(env.error, "TRANSITION_REJECTED");
-  assert.ok(env.hint.includes(REVIEWER_TO_QA_HINT), `S3 hint: ${env.hint}`);
+  assert.ok(env.hint.endsWith(REVIEWER_TO_QA_HINT), `S3 hint, nothing after it: ${env.hint}`);
+  // E537 S1: no rejection text points at the deleted guide or the pre-v5 chain.
+  assert.ok(!result.content[0].text.includes("docs/migration-v5.md"), `no migration-guide pointer: ${result.content[0].text}`);
+  assert.ok(!result.content[0].text.includes("pre-v5 chain"), `no pre-v5 chain pointer: ${result.content[0].text}`);
   assert.ok(!result.content[0].text.includes("MISSING_REVIEW_EVIDENCE"), "the dormant review-evidence gate is never reached");
   assert.ok(
     !result.content[0].text.includes("QA_COMPLETION_EVIDENCE_MISSING"),
