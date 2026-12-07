@@ -268,21 +268,30 @@ never decodes an image.
 `npm audit --audit-level=high` exits 0. The findings below are moderate or
 low. They are recorded, not decided: nothing at this severity blocks a build.
 
-| package | severity | reached through | advisory ids |
-|---|---|---|---|
-| `hono` | moderate | SDK | `GHSA-8j4g-w8fx-2239`, `GHSA-f23p-vx2j-j53r`, `GHSA-79qm-7rj5-m7r9`, `GHSA-54fx-42gc-7vw4`, `GHSA-gqvv-2mrq-wpjv`, `GHSA-g6gw-c38x-mqfc`, `GHSA-crvj-82cr-hjcx`, `GHSA-hxh3-vqpv-xpqv`, `GHSA-5r4p-p66f-jhc7`, `GHSA-4m76-xfj5-7975`, `GHSA-h7mg-cq63-vhpq`, `GHSA-46wx-v44x-9hh2`, `GHSA-4h7h-rv7c-7m2v`, `GHSA-3gg2-335m-rxc6` |
-| `@hono/node-server` | moderate | SDK | `GHSA-frvp-7c67-39w9`, `GHSA-rmxm-3fg6-px4f`, `GHSA-jpvv-r467-5p4w` |
-| `fast-uri` | moderate | SDK → `ajv` | `GHSA-hrr3-gc8f-f4qj`, `GHSA-w74x-v6f9-j3xg`, `GHSA-xhq7-xmqj-769h`, `GHSA-wjr9-j795-jxcr`, `GHSA-333x-w4r6-6crp` |
-| `ip-address` | moderate | SDK → `express-rate-limit` | `GHSA-rpw4-54j3-4h4q`, `GHSA-2vr4-cq9g-pvrc`, `GHSA-j6r3-76f7-8jcv`, `GHSA-h3mg-xc3c-68pw`, `GHSA-rxp7-6hxx-x8q5` |
-| `qs` | moderate | SDK → `express` | `GHSA-x5fp-wj9c-mxmx`, `GHSA-4mjr-xmp4-gh2g`, `GHSA-6pq8-jhm2-2vcw` |
-| `protobufjs` | moderate | `@xenova/transformers` → `onnxruntime-web` → `onnx-proto` | `GHSA-j3f2-48v5-ccww` |
-| `esbuild` | low | dev dependency `tsx` | `GHSA-g7r4-m6w7-qqqr` |
+| package | severity | reached through | recorded advisory ids | further findings in `npm audit` |
+|---|---|---|---|---|
+| `hono` | moderate, low | SDK | `GHSA-8j4g-w8fx-2239`, `GHSA-f23p-vx2j-j53r`, `GHSA-79qm-7rj5-m7r9`, `GHSA-54fx-42gc-7vw4` | 10 more |
+| `@hono/node-server` | moderate | SDK | `GHSA-frvp-7c67-39w9` | 2 more |
+| `fast-uri` | moderate, low | SDK → `ajv` | none | 5 |
+| `ip-address` | moderate | SDK → `express-rate-limit` | none | 5 |
+| `qs` | moderate | SDK → `express` | `GHSA-x5fp-wj9c-mxmx`, `GHSA-4mjr-xmp4-gh2g` | 1 more |
+| `protobufjs` | moderate | `@xenova/transformers` → `onnxruntime-web` → `onnx-proto` | `GHSA-j3f2-48v5-ccww` | none |
+| `esbuild` | low | dev dependency `tsx` | `GHSA-g7r4-m6w7-qqqr` | none |
+
+The "further findings" column counts advisories by package only. Their ids are
+left out on purpose: the release runner treats any advisory id written in this
+file as disposed of, so writing an undecided id here would let it pass the
+`ADVISORY_UNDISPOSED` check if it is ever promoted to HIGH. Run `npm audit` for
+the current ids.
 
 - **Decision**: none taken. The `qs` (`^6.15.2`) and `protobufjs` (`^7.5.8`)
   overrides predate these advisories and do not clear them. `esbuild` is a
   development-time dependency only (its advisory concerns the esbuild dev
   server on Windows, which this project does not run).
-- **Re-review trigger**: any of these is promoted to HIGH or CRITICAL (it then
-  fails `npm audit --audit-level=high` and needs an entry above), or a ticket
-  takes on the SDK / `hono` upgrade or this group. Either starts from a fresh
-  `npm audit`, not from this table.
+- **Re-review trigger**: any of these is promoted to HIGH or CRITICAL, or a
+  ticket takes on the SDK / `hono` upgrade or this group. Promotion of a
+  finding counted only by package stops the release runner with
+  `ADVISORY_UNDISPOSED`. Promotion
+  of a recorded id does not stop the runner, because its id is in this file:
+  `npm audit --audit-level=high` still fails, and that failure needs an entry
+  above. Either way, start from a fresh `npm audit`, not from this table.
