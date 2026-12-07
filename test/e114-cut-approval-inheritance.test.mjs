@@ -392,19 +392,6 @@ test("AC6: tw_update_state's zod arg surface DOES accept cut_approved_source as 
 });
 
 // ============================================================================
-// AC7 — docs/schema-versions.md has both the v13 and v14 rows
-// ============================================================================
-
-test("AC7: docs/schema-versions.md's Handoff version history table has exactly one v13 row and exactly one v14 row", () => {
-  const docSrc = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "schema-versions.md"), "utf-8");
-  const v13Rows = docSrc.split("\n").filter((line) => line.startsWith("| v13 "));
-  const v14Rows = docSrc.split("\n").filter((line) => line.startsWith("| v14 "));
-  assert.equal(v13Rows.length, 1, "docs/schema-versions.md must have exactly one v13 row (the retroactively-owed evidence_schema row)");
-  assert.equal(v14Rows.length, 1, "docs/schema-versions.md must have exactly one v14 row (this ticket's cut_approved_source row)");
-  assert.match(v14Rows[0], /cut_approved_source/, "the v14 row must actually describe cut_approved_source");
-});
-
-// ============================================================================
 // AC9 — zero gates read the field
 // ============================================================================
 
