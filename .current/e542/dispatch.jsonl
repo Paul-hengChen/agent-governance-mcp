@@ -1,0 +1,8 @@
+{"ts":"2026-12-07T10:44:33.073Z","feature":"e542-lane-protocol-four-points","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:45:20.003Z","feature":"e542-lane-protocol-four-points","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:45:36.890Z","feature":"e542-lane-protocol-four-points","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:46:21.555Z","feature":"e542-lane-protocol-four-points","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:47:12.519Z","feature":"e542-lane-protocol-four-points","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:47:51.813Z","feature":"e542-lane-protocol-four-points","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:48:33.581Z","feature":"e542-lane-protocol-four-points","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T10:53:23.931Z","feature":"e542-lane-protocol-four-points","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
