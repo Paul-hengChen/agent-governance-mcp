@@ -1,2 +1,6 @@
 {"ts":"2026-12-07T05:59:14.734Z","feature":"e528-doc-reads-tickets","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T06:03:03.413Z","feature":"e528-doc-reads-tickets","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:04:10.755Z","feature":"e528-doc-reads-tickets","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:04:31.489Z","feature":"e528-doc-reads-tickets","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:07:39.926Z","feature":"e528-doc-reads-tickets","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T06:11:31.861Z","feature":"e528-doc-reads-tickets","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
