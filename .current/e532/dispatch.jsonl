@@ -3,3 +3,4 @@
 {"ts":"2026-12-07T07:14:17.514Z","feature":"e532-docs-install-arming-http","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:14:42.895Z","feature":"e532-docs-install-arming-http","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:15:07.915Z","feature":"e532-docs-install-arming-http","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:20:07.941Z","feature":"e532-docs-install-arming-http","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
