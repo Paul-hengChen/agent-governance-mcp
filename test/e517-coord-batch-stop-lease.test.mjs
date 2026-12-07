@@ -31,8 +31,9 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 // Copy / Strings, byte for byte from docs/tickets/E517.md (the dash is U+2014 followed by one space)
 // ---------------------------------------------------------------------------
 
-// coord.lease-batch-stop
-const NEW_PAREN = "(`status != PASS`; `Blocked` counts as held, except a batch stop (`blocking_reason` starting `stopped — `))";
+// coord.lease-batch-stop. E543 re-baseline: the parenthesis now also carries coord.lease-release-close after the
+// batch-stop exception (specs/e543-coord-lease-pm-path-rule.md, Copy / Strings coord.lease-paren).
+const NEW_PAREN = "(`status != PASS`; `Blocked` counts as held, except a batch stop (`blocking_reason` starting `stopped — `); a release-engineer closing write also frees the lease (`last_agent=release-engineer`, `status=In_Progress`, and `next_role=pm` or a first `pending_notes` entry starting `Released v`))";
 // The parenthesis it replaces.
 const OLD_PAREN = "(`status != PASS`; `Blocked` counts as held)";
 // What the ticket says must be gone: "held" closing the parenthesis with no exception.

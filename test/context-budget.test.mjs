@@ -485,7 +485,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5265 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5289 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -504,7 +504,8 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5265 cap", () => {
   // E435 re-baseline (T-E435-40): T-E435-36 drops the chain_path marker from the step-8 write and its marker sentence plus the bugfix-mode marker clause, -57 ~tok (measured 4942); was 4999, zero headroom.
   // E426 re-baseline: C-PM1 + C-PM2 on the Acceptance Criteria line (ticket-file citation, appended scenarios at the cut), +254 ~tok (measured 5196); was 4942, zero headroom.
   // E499 re-baseline: pm.rebaseline, appended to the Spec Schema **Cut** bullet (add the re-baseline scenario before check --cut), +69 ~tok (measured 5265); was 5196, zero headroom.
-  assert.ok(toks <= 5265, `skill-pm stripped body (${toks} ~tok) must be ≤ 5265 (AC9, E499 re-baseline, zero headroom)`);
+  // E543 re-baseline: pm.cut-path-root, the Cut bullet names the extensionless tracked root file case, +24 ~tok (measured 5289); was 5265, zero headroom.
+  assert.ok(toks <= 5289, `skill-pm stripped body (${toks} ~tok) must be ≤ 5289 (AC9, E543 re-baseline, zero headroom)`);
 });
 
 test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2352 cap", () => {
@@ -630,7 +631,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20177 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20223 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -668,7 +669,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 20153); was 20058, zero headroom.
   // E499 re-baseline: const.cut, the const-08 Manifest tier condition (3) names a re-baseline report (no coord-* change), +8 ~tok (measured 20161); was 20153, zero headroom.
   // E517 re-baseline: coord.lease-batch-stop, the coord-03 Feature-Scope Gate names the batch-stop exception (no constitution change), +16 ~tok (measured 20177); was 20161, zero headroom.
-  assert.ok(bundle <= 20177, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20177 (AC8 design-arm floor, E517 re-baseline, zero headroom)`);
+  // E543 re-baseline: coord.lease-release-close, the coord-03 Feature-Scope Gate names the release closing write (no constitution change), +46 ~tok (measured 20223); was 20177, zero headroom.
+  assert.ok(bundle <= 20223, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20223 (AC8 design-arm floor, E543 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
