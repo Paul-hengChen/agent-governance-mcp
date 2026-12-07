@@ -1,0 +1,3 @@
+S1 | no test file: verified by the ticket's one-shot S1 command (docs/tickets/E535.md), run by code-reviewer from the worktree root; no test reads these docs (ruling R11)
+S2 | no test file: verified by the ticket's one-shot S2 command (docs/tickets/E535.md), run by code-reviewer from the worktree root; no test reads these docs (ruling R11)
+S3 | no test file: device-or-person scenario; the human reads both documents on the pull request
