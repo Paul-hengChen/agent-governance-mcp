@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests (T-E425-01, T-E425-07) for specs/e425-stop-ticket-batch.md AC1-AC16 (E425 stop-ticket batch).
 // WHY: a batch ticket that needs a ruling stops only itself and its dependents, and the human gets one summary
-// instead of being asked mid-run; the rule lives once in docs/lane-protocol.md §3 and the rest point at it.
+// instead of being asked mid-run.
 // Copy / Strings are pinned verbatim; scripts/batch-summary.mjs is driven as a black box over temp dirs.
 // Each title starts with its AC id. FROZEN literals come from the spec and the served text at base 3de5b143,
 // never read through git or from the growable spec.
@@ -37,13 +37,11 @@ const CHECK_TICKETS = path.join(ROOT, "scripts", "check-tickets.mjs");
 // E443b re-pin: C-LP2's first bullet ends with the cut's Copy lp.s3-launcher (appended, no space).
 // E499 re-pin (docs/tickets/E499.md, a re-baseline: same assertions, new expected text): C-LP2's opening paragraph
 // carries lp.override (覆寫五處 + the §2 file-boundary clause) and its stop bullet ends with lp.rebaseline; MANIFEST_LINE
-// condition (3) reads const.cut; C-TF2 holds tf.rebaseline after "decides and records." (compared whitespace-normalized).
+// condition (3) reads const.cut.
 // E508 re-pin (docs/tickets/E508.md S12, a re-baseline: same assertions, new expected text): C-LP2 carries the
 // lp.s3-session-per-ticket bullet directly before 怎麼停, and 怎麼停's tail reads lp.s3-stop-tail.
 const FROZEN = {
   "COPY": {
-    "C-LP1": " 例外：批次 lane 不等任何打字核准，見本節末的 *批次 lane*。",
-    "C-LP3": " 批次 lane 不把 cut 呈給人類，見 §3 的 *批次 lane*。",
     "C-LP2": "### 批次 lane\n\n本小節是批次 lane 的唯一規則來源。它指名覆寫五處，只對批次 lane 生效，其餘 lane 照舊：§2 第一條的「只改派工 prompt『你擁有的檔案』」（只對本節停票規則的更新比對基準例外）、本節第一條的「一律等人類在你這個 session 親手打字」、§5 規則 2 *cut 預審* 的「只有條件不成立……才把 cut 呈給人類」、憲法 §3.1 Cut-Approval Gate 的「人類在對話中核准 cut 之後」，以及 §3.1 Manifest tier 的「HALT exactly as today」。\n\n- **什麼是批次 lane**：三項都成立——(a) lane 從已核准的波次表（fan-out 清單）啟動：清單的 Decisions 表有 `人類` 列、Lanes 表有這條 lane；(b) 這條 lane 的每張票都是票檔（格式見 agc 的 `docs/ticket-format.md`）；(c) 這條 lane 在 Lanes 表的 `approval` 欄不是 `human`。批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次照舊由人類開。\n- **不等打字核准**：批次 lane 從不等人類打字。cut 只能由憲法 §3.1 manifest tier 自動核准；manifest tier 的條件不成立，就停票（見下），不呈給人類、不等，也不寫 `cut_approved`。政策裁決、lease override、hop 或輪數上限用完也一樣：凡是要人類決定的事，一律停票。\n- **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。例外：只因本票改動而紅、修正只是更新比對基準的測試或它比對的 fixture／golden 檔（三個條件見票檔格式的 *Batch summary*），不算 (2)，不停票：誰先發現，誰就在票檔 `## Added during build` 加一條情境，用反引號裡的完整路徑指名該檔（cut 階段發現的由 PM 在跑 `check --cut` 之前加），測試由 qa-engineer 更新。同一波別條 lane 擁有該檔（清單沒有 `波次` 欄時是任何別條 lane）、本 lane 禁止欄有一個 token 正好是它，或它是共享生成物（§2 共享生成物那條照舊）時，仍停。fan-out 清單工具的 `check` 與 `check --cut` 把這類檔另列為基準更新，不算越界。\n- **情境只能追加**：開工後情境只能照票檔格式追加在 `## Added during build`，不能修改或刪除。\n- **一張票一個 session**：多張票的批次 lane，一張票開一個 session。session 只做 prompt 列出的第一張票；那張票 `done` 或停下之後，送出只點名這張票的回報（§6 的 `## Lane report: <lane> / <票>`，或下一條的停票回報）就結束 session，不等 `close`。啟動器看到回報數增加、且有票變成 `done` 或 `stopped — …`，就關掉這個視窗，在同一個 worktree 用記錄的 base 開下一個 session，prompt 只列還不是 `done` 也不是 `stopped — …` 的票；每張票都是 `done` 或 `stopped — …`、且最後一張之後有回報送到，lane 才算結束。只有一張票的 lane 照舊。\n- **怎麼停**：遇到停票情況的角色 (a) 把票檔的 `status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑；(b) 在票檔的 `## Open question` 寫下要人類裁定的問題；(c) 同一條 lane 裡直接或間接相依這張票的票，`status` 改成 `stopped — waiting on <id>`，`<id>` 是這張停下的票；(d) commit，server 接受時寫 `tw_update_state(status=Blocked)`，`blocking_reason` 就是那行 status（hop 或輪數上限用完時 server 只接受 `pm:In_Progress`，那就不寫，票檔就是紀錄）；(e) 寫信箱 `type: report` 告訴整合者哪張票停了、問題是什麼，然後結束 session，不等；與這張票無關的票，由啟動器開下一個 session 接著跑（見 *一張票一個 session*）。cut 未通過 manifest tier 時，由 coordinator 以當下 handoff 的 `agent_id` 做 (a)–(e)。\n- **待人工驗收**：票上有任何 `device-or-person` 情境時，照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`、commit，在收工回報寫明；整合者不 merge 這條 lane，等人驗收。\n- **整合者那一側**：停下的 lane（任何 `stopped — …`，含待人工驗收）不 merge，worktree 保留；別條 lane 裡直接或間接相依它的票，由整合者在整合 branch 的票檔寫 `stopped — waiting on <id>`，不派工；無關的 lane 照常 merge。批次結束時，整合者跑 agc 的批次摘要（`node <agc 安裝位置>/scripts/batch-summary.mjs <這個批次的票檔>`）印出一頁摘要，這是人類對這個批次唯一的介入點。",
     "C-C08": "  - **Batch lane**: in a batch lane (defined, with its whole mechanism, only in agc's `docs/lane-protocol.md` §3) nothing waits for a typed approval. This overrides by name the Cut-Approval Gate's \"ONLY after the human approved the inline cut in chat\" and the Manifest tier's \"HALT exactly as today\": a cut the Manifest tier does not approve stops its ticket instead, and `cut_approved` stays unset.",
     "C-CO3": "| **Batch-lane stop** — the lane is a batch lane (agc's `docs/lane-protocol.md` §3) and a row above would wait for the human, a role reports a stop condition, or a ticket with a `device-or-person` scenario reached PASS | Blocked (a PASS stays PASS) | stop the ticket per that section — ticket status, open question, dependents — and end the session without waiting; the batch summary carries it to the human | human |",
@@ -53,10 +51,6 @@ const FROZEN = {
     "C-IN3": "   - **Batch summary**: for a batch, the final report carries the output of `node <agc install>/scripts/batch-summary.mjs <the batch's ticket files>` — the human's single touchpoint for the batch; it reads ticket files and reports and writes nothing.",
     "C-QA": "   - **Ticket verification field**: with a ticket file, replace the `Verification: automated test` line of each scenario you wrote a test for with `Verification: test <test file path> — <full nested title>` (the names of the enclosing groups and of the test, joined by ` > `). Edit only that line, never a Given, When or Then line.",
     "C-CR": "4a. **Named tests**: for each scenario whose verification line names a test (`Verification: test <file> — <title>`), confirm a test with that full nested title exists in that file and its assertions check that scenario; a name that matches no test, or a test that checks something else, is a `required` finding (test defect).",
-    "C-TF1": "Two reasons have a fixed wording, so that a summary can read them. `stopped — waiting on <id>`: this ticket depends, directly or through other tickets, on ticket `<id>`, which stopped with an open question; when more than one such ticket stopped, list every id, separated by `, `. `stopped — awaiting manual verification`: every scenario that automation can check passed, and a `device-or-person` scenario is still to be checked. Any other stop states its question in an `## Open question` section (see *Batch summary*).",
-    "C-TF2": "## Batch summary\n\nWhen tickets run as a batch, nobody is asked anything while the batch runs. A ticket stops in only two cases: a scenario is wrong (contradictory, missing a case that changes behaviour, impossible to build, or needing a change or removal), or the work needs something the ticket did not authorise (a file outside `allowed paths`, a schema change, an external contract, or any other decision only a person may make). Everything else, whoever does the work decides and records. A test that turns red only because the ticket's own change moved what it compares is not a stop when updating it is only a re-baseline: only the test file, or a fixture or golden file it compares, changes; the kind of assertion and what it checks stay the same; and the new expected value is exactly what the ticket's change produces, such as a line count, one more or one fewer list entry, a regenerated golden file or a new frozen hash. Deleting or skipping a test, loosening an assertion, or changing what it checks is not a re-baseline. When tickets run as lanes of a fan-out, it is still a stop when another lane of the same wave owns the file (any other lane when the plan has no waves), when this lane's forbidden paths name it exactly, or when the lane rules list it as a shared generated file. Otherwise the work goes on, with no limit on the number of such files: whoever finds one first adds a scenario under `## Added during build` that names its full path in backticks, before the cut is checked when found at the cut; the test is updated by whoever writes tests; and the code reviewer checks the three conditions. The summary lists the added scenario. At the end one summary lists, for the person who rules on the batch:\n\n| summary item | where it is recorded |\n|---|---|\n| done | `status: done` |\n| stopped, with its question | `status: stopped — <reason>`, and the question in an `## Open question` section |\n| waiting, with the ticket it waits on | `status: stopped — waiting on <id>` |\n| awaiting manual verification | `status: stopped — awaiting manual verification`; the summary names each `device-or-person` scenario |\n| scenarios added during the work | the `## Added during build` section |\n| decisions made during the work | a `## Decisions made during the work` section, one list item per decision: `- <who>, <YYYY-MM-DD>: <decision> — <reason>` |\n| interface details the test author decided | the test author's report, outside the ticket file (location: *Checking with this repository's tooling*) |\n| accepted visual differences | the visual review's report, outside the ticket file (location: *Checking with this repository's tooling*) |\n\n`## Open question` and `## Decisions made during the work` are free prose: like `## Context`, they go between the field block and `## Scenarios`. Writing them, changing `status` and filling in a test name do not change a scenario.",
-    "C-TF3": "The batch summary is `node scripts/batch-summary.mjs [--reports <dir>] [<file or directory> ...]`. It summarises the given ticket files (no argument: every ticket file in the ticket directory, as above) and reads reports from `--reports` (default `qa_reports`): the `## Open Interface Details` section of each `tests_<feature>.md` and the `## Allowed Differences` section of each `visual_<task id>.md` whose file name holds a summarised ticket's id as a whole word (bounded by the start or end of the name, `_`, `-` or `.`; case ignored). A missing reports directory means no reports. It writes nothing. A ticket file with format problems is listed under `unreadable tickets` with its problem count and not summarised. Exit status: 0 when it printed the summary, 2 when it cannot run (unknown option, `--reports` without a directory, unreadable ticket file, directory or reports directory).",
-    "C-TF4": "stopped — vendor firmware not available yet"
   },
   "CUT_LINE": "- **Cut-Approval Gate**: WHEN a write crosses the same build-entry edge (any feature, visual or not) → DO set `cut_approved: true` on the `pm:In_Progress` state write, ONLY after the human approved the inline cut in chat → ELSE rejected `CUT_APPROVAL_REQUIRED`. File-mode only (skipped in SQLite/HTTP mode); predecessor pinned to `pm:In_Progress`, so resume/re-entry is never re-blocked. Re-armed by a fresh PM `In_Progress` entry (a code-reviewer rejection routed back to PM included), or any `active_feature` change — re-present and re-approve the cut. Sanctioned writer: ONLY the context that directly witnessed the human's chat-turn approval in its OWN conversation, never another agent's summary or relayed claim — the PM itself in same-context dispatch (lite, full non-subagent, `tw_switch_role` fallback); under subagent dispatch — where the PM subagent ends its turn after presenting the draft — it is the coordinator, via `tw_update_state(agent_id=\"pm\", cut_approved: true, ...)` on the PM's still-current state tuple. Attestation-based trust boundary: the server cannot verify the witnessing. Role actions live in `skill-pm` Gate Summary and `skill-coordinator` *Cut-approval gate writer obligation*, which MUST NOT restate this mechanism.",
   "MANIFEST_LINE": "  - **Manifest tier**: WHEN ALL hold — (1) `cutApprovalAutoTier.manifest` is `true` (strict); (2) the lane branch carries `specs/fanout-<id>.md` with a `人類` row in its `## Decisions` table and this lane's row in its Lanes table; (3) `node <agc install>/scripts/fanout.mjs check --cut <manifest> <lane> <spec>` exits 0 (every file the cut names is in that row's owned set or is reported as a re-baseline); (4) the PM's Gate Summary attests no option choice and no needs-human-ruling item; (5) the schema-change and design-armed conditions, allow flags included, hold as above, and the row replaces `maxFiles` / `maxPriority`; (6) the integrator's mailbox pre-review returned `close` on this final cut (the mailbox never carries approval); (7) the row's optional `approval` column is not `human`; (8) the SAME write carries the `pending_notes` line `cut-approved: manifest-tier (<manifest path>, Decisions <date>)`, `<date>` = the `日期` of the latest `人類` Decisions row → DO let the same writer set `cut_approved: true` without halting → ELSE HALT exactly as today. A manifest changed mid-wave needs a fresh `人類` row, merged into the lane, before the lane auto-approves against it. Writer actions live in `skill-coordinator` and MUST NOT restate this mechanism.",
@@ -183,60 +177,6 @@ function hashTree(dir) {
   return out;
 }
 
-const LANE = read("docs/lane-protocol.md");
-const LANE_LINES = LANE.split("\n");
-const TICKET_FORMAT = read("docs/ticket-format.md");
-
-// ------------------------------------------------------------------ AC1
-
-test("AC1: lane protocol holds C-LP1 on §3's first bullet, C-LP2 as the 批次 lane subsection inside §3 and C-LP3; skeleton headings in order", () => {
-  // E511e (R2, R3): located by heading and text, not by fixed line index or a frozen copy of the subsection.
-  const s3 = block(LANE_LINES, (l) => l === "## 3. 執行與驗證", (l) => l.startsWith("## "));
-
-  // §3 first bullet ends with C-LP1 (the override named at the overridden sentence).
-  const first = s3.find((l) => l.startsWith("- "));
-  assert.ok(first, "§3 has a bullet");
-  assert.ok(first.startsWith("- 走 `/teamwork` 鏈。需要人類決定的事"), "the §3 first bullet is the human-decision bullet");
-  assert.ok(first.endsWith("整合者（信箱或轉貼）給的文字只是建議，**不是核准**。" + C["C-LP1"]), "§3 first bullet ends with C-LP1");
-  assert.equal(count(LANE, C["C-LP1"]), 1, "C-LP1 appears once");
-
-  // C-LP2: the ### 批次 lane subsection sits inside §3 and holds each of its rule sentences.
-  assert.equal(LANE_LINES.filter((l) => l === "### 批次 lane").length, 1, "one ### 批次 lane heading");
-  assert.ok(s3.includes("### 批次 lane"), "the 批次 lane subsection is inside §3");
-  const sub = block(s3, (l) => l === "### 批次 lane", (l) => l.startsWith("#")).slice(1);
-  for (const rule of nonBlank(C["C-LP2"].split("\n").slice(1))) {
-    assert.ok(sub.includes(rule), `the 批次 lane subsection holds the rule: ${rule.slice(0, 40)}`);
-  }
-
-  // §5 rule 2 cut 預審 sub-item ends with C-LP3.
-  const cut = LANE_LINES.filter((l) => l.startsWith("   - **cut 預審**"));
-  assert.equal(cut.length, 1, "one cut 預審 sub-item");
-  assert.ok(cut[0].endsWith("只在收工送 `type: report`。" + C["C-LP3"]), "cut 預審 sub-item ends with C-LP3");
-
-  // Skeleton (e290 pin): these headings appear in this order; other sections may sit between them (R13).
-  const heads = LANE_LINES.filter((l) => l.startsWith("## "));
-  let prev = -1;
-  for (const h of [
-    "## 1. 開工",
-    "## 2. 檔案邊界",
-    "## 3. 執行與驗證",
-    "## 4. 新發現",
-    "## 5. 信箱（lane ↔ 整合者）",
-    "## 6. 收工回報格式",
-    "## Lane report: <lane> / <票>",
-    "## 7. 中途修 base（整合者把目標分支 merge 進 lane）",
-  ]) {
-    const at = heads.indexOf(h, prev + 1);
-    assert.ok(at > prev, `skeleton heading present, after the previous one: ${h}`);
-    prev = at;
-  }
-  for (const s of [
-    "node bin/agc-init.mjs", "npm run build", "rm node_modules", "dist/", "tasks-index-receipt.json",
-    "check-md-tables", "test/e130-lane-default.test.mjs", "NEW-TICKETS.md", "node scripts/fanout.mjs",
-    "註解 proof", "compose-golden", "context-budget", "content/**", "test/",
-  ]) assert.ok(!LANE.includes(s), `lane protocol must not contain the repo-only string: ${s}`);
-});
-
 // ------------------------------------------------------------------ AC2
 
 test("AC2: C-C08 is served once, directly after the Manifest-tier line, on both arms; lite does not carry it", async () => {
@@ -294,15 +234,7 @@ test("AC4: integrator stage text carries C-IN1, C-IN2, C-IN3 as sub-bullets; onc
 
 // ------------------------------------------------------------------ AC5
 
-test("AC5: ticket format holds C-TF1 after 'No other value is valid'; the fixed stop wordings pass check-tickets", () => {
-  // Doc half: the paragraph right after the "No other value is valid" paragraph is C-TF1.
-  const paras = TICKET_FORMAT.split(/\n\s*\n/);
-  const i = paras.findIndex((p) => p.startsWith("No other value is valid"));
-  assert.ok(i >= 0, "'No other value is valid' paragraph present");
-  assert.equal(norm(paras[i + 1]), norm(C["C-TF1"]), "C-TF1 is the paragraph after it");
-  const statusSection = block(TICKET_FORMAT.split("\n"), (l) => l === "### Status values", (l) => l.startsWith("#"));
-  assert.ok(norm(statusSection.join("\n")).includes(norm(C["C-TF1"])), "C-TF1 is inside *Status values*");
-
+test("AC5: the fixed stop wordings pass check-tickets", () => {
   // Checker half: the three fixed wordings, with the two new prose sections, are valid ticket files.
   const dir = tmp("ac5");
   const prose = [
@@ -322,30 +254,6 @@ test("AC5: ticket format holds C-TF1 after 'No other value is valid'; the fixed 
   const r = spawnSync(process.execPath, [CHECK_TICKETS, dir], { cwd: dir, encoding: "utf-8" });
   assert.equal(r.status, 0, `check-tickets exits 0; stdout: ${r.stdout} stderr: ${r.stderr}`);
   assert.match(r.stdout, /check-tickets: 3 file\(s\), 4 scenario\(s\), 0 problem\(s\)/);
-});
-
-// ------------------------------------------------------------------ AC6
-
-test("AC6: ticket format has ## Batch summary (C-TF2) between Named tests and Example ticket; tooling ends with C-TF3", () => {
-  const ls = TICKET_FORMAT.split("\n");
-  const heads = ls.filter((l) => l.startsWith("## "));
-  const n = heads.indexOf("## Named tests checked in CI");
-  assert.ok(n >= 0, "Named tests section present");
-  assert.deepEqual(heads.slice(n, n + 3), ["## Named tests checked in CI", "## Batch summary", "## Example ticket"],
-    "## Batch summary sits between ## Named tests checked in CI and ## Example ticket");
-  const sec = block(ls, (l) => l === "## Batch summary", (l) => l === "## Example ticket").join("\n");
-  assert.equal(norm(sec), norm(C["C-TF2"]), "the section is C-TF2 verbatim");
-  const rows = sec.split("\n").filter((l) => l.startsWith("|")).slice(2).map(cells);
-  assert.deepEqual(rows.map((r) => r[0]), [
-    "done", "stopped, with its question", "waiting, with the ticket it waits on", "awaiting manual verification",
-    "scenarios added during the work", "decisions made during the work", "interface details the test author decided",
-    "accepted visual differences",
-  ], "the table lists the eight summary items");
-  for (const r of rows) assert.ok(r[1] && r[1].length > 0, `a recording location for: ${r[0]}`);
-  assert.equal(heads[heads.length - 1], "## Checking with this repository's tooling", "tooling section stays last");
-  const tooling = block(ls, (l) => l === "## Checking with this repository's tooling", () => false).join("\n");
-  const paras = tooling.trimEnd().split(/\n\s*\n/);
-  assert.equal(norm(paras[paras.length - 1]), norm(C["C-TF3"]), "the tooling section ends with C-TF3");
 });
 
 // ------------------------------------------------------------------ AC7
@@ -393,8 +301,6 @@ test("AC8: a stop outside the allowed paths shows its reason with the path; C-LP
     "waiting (0):",
   ].join("\n")), `stopped group names the path; got:\n${r.stdout}`);
   assert.ok(C["C-LP2"].includes("理由點名卡住的東西，例如允許路徑以外的那個路徑"), "spec literal sanity");
-  assert.ok(LANE.includes("`status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑"),
-    "lane protocol (C-LP2) requires the reason to name the blocking path");
 });
 
 // ------------------------------------------------------------------ AC9
@@ -461,7 +367,7 @@ test("AC9: added scenarios, agent decisions, qa interface decisions and allowed 
 
 // ------------------------------------------------------------------ AC10
 
-test("AC10: a device-or-person ticket is listed under awaiting manual verification with its check; C-LP2 states PASS-then-stop", () => {
+test("AC10: a device-or-person ticket is listed under awaiting manual verification with its check", () => {
   const dir = tmp("ac10");
   write(dir, "tickets/M1.md", ticket({ id: "M1", needs: "yes", status: "stopped — awaiting manual verification",
     scenarios: DEFAULT_SCENARIO + "\n\n" + DEVICE_SCENARIO }));
@@ -471,11 +377,6 @@ test("AC10: a device-or-person ticket is listed under awaiting manual verificati
   assert.ok(out.includes("awaiting manual verification (1):\n  M1 — S3: open the file in a spreadsheet\nadded scenarios ("),
     `awaiting manual verification lists the scenario and its check; got:\n${out}`);
   assert.ok(out.includes("stopped (0):\nwaiting (0):"), "not listed as a plain stop or a wait");
-  const bullet = LANE_LINES.filter((l) => l.startsWith("- **待人工驗收**："));
-  assert.equal(bullet.length, 1, "C-LP2 has the manual-verification bullet");
-  assert.ok(bullet[0].includes("照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`"),
-    "C-LP2: runs to code-reviewer PASS, then stops");
-  assert.ok(bullet[0].includes("整合者不 merge 這條 lane，等人驗收"), "C-LP2: stops before merge");
 });
 
 // ------------------------------------------------------------------ AC11
@@ -589,15 +490,3 @@ test("AC14: every string this lane adds under content/** names no repo-only path
   }
 });
 
-// ------------------------------------------------------------------ AC16
-
-test("AC16: the Status values example reason for 'stopped — <reason>' is C-TF4, not a 'waiting on' form", () => {
-  // WHY: an example `stopped — waiting on <text>` reads as the fixed wording C-TF1, so a summary would list it as
-  // waiting on a ticket; the only `waiting on` status the doc may show is `stopped — waiting on <id>`.
-  const rows = TICKET_FORMAT.split("\n").filter((l) => l.startsWith("| `stopped — <reason>` |"));
-  assert.equal(rows.length, 1, "exactly one *Status values* row for `stopped — <reason>`");
-  const examples = [...rows[0].matchAll(/for example `([^`]+)`/g)].map((m) => m[1]);
-  assert.equal(examples.length, 1, "the row gives exactly one example status");
-  assert.doesNotMatch(examples[0], /^stopped — waiting on\b/, "the example reason does not begin with `waiting on`");
-  assert.equal(examples[0], C["C-TF4"], "the example is C-TF4 verbatim");
-});

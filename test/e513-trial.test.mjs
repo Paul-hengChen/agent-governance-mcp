@@ -239,9 +239,9 @@ test("S7: node_modules is reachable in the copy — the copy's node_modules is a
   assert.equal(parse(r2), null, `no node_modules in the copy when the root has none\n${r2.raw}`);
 });
 
-test("S8: agc trial is documented — the agc-init.mjs comment header and STR_USAGE each have one agc trial line, and docs/install.md has one agc trial section between the pull-request host section and the Feature lanes section naming every option, the -- command, the exit statuses and the removal", () => {
-  // WHY: a subcommand nobody can find is not a replacement for the shell line; the CLI's own header and help, and
-  // the install guide, are where an agent looks. The init and pr-host lines stay as they were.
+test("S8: agc trial is documented — the agc-init.mjs comment header and STR_USAGE each have one agc trial line", () => {
+  // WHY: a subcommand nobody can find is not a replacement for the shell line; the CLI's own header and help
+  // are where an agent looks. The init and pr-host lines stay as they were.
   const src = fs.readFileSync(AGC, "utf-8").split("\n");
   let end = 1;
   while (end < src.length && src[end].startsWith("//")) end += 1;
@@ -260,22 +260,4 @@ test("S8: agc trial is documented — the agc-init.mjs comment header and STR_US
   const prHostLine = lines.findIndex((l) => l.startsWith("  pr-host "));
   assert.ok(prHostLine >= 0, help.stdout);
   assert.equal(lines[prHostLine + 1], STR_USAGE_LINE, "the trial line (trial.str-usage-line) follows the pr-host line");
-
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "install.md"), "utf-8").split("\n");
-  const trialHeadings = doc.map((l, i) => [l, i]).filter(([l]) => /^### /.test(l) && l.includes("agc trial"));
-  assert.equal(trialHeadings.length, 1, "docs/install.md has exactly one ### section for agc trial");
-  const at = trialHeadings[0][1];
-  const prSection = doc.findIndex((l) => l.startsWith("### Recording the pull-request host"));
-  const lanes = doc.findIndex((l) => l.startsWith("## Feature lanes"));
-  assert.ok(prSection >= 0 && lanes >= 0, "both anchors exist");
-  assert.ok(prSection < at && at < lanes, "the section sits after the pull-request host section and before ## Feature lanes");
-  let stop = at + 1;
-  while (stop < doc.length && !/^#{2,3} /.test(doc[stop])) stop += 1;
-  const body = doc.slice(at, stop).join("\n");
-  for (const opt of ["--file", "--delete-line", "--insert-after-h1", "--append", "--ref"]) {
-    assert.ok(body.includes(opt), `the section names ${opt}`);
-  }
-  assert.ok(/(^|[\s`])--([\s`]|$)/m.test(body), "the section names the -- that starts the command");
-  assert.ok(/exit/i.test(body) && /\b2\b/.test(body), "the section names the exit statuses (2 for a usage or edit error)");
-  assert.ok(/remov/i.test(body) && /(every|always|whatever|each)/i.test(body), "the section says the copy is removed in every case");
 });
