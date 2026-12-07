@@ -286,44 +286,6 @@ test("b9 AC3/Copy-Strings: skill-coordinator.md has a Token Budget Brake section
 });
 
 // ---------------------------------------------------------------------------
-// The README carries a subagent-install sub-section with its exact heading (AC5, v3.20.0)
-// ---------------------------------------------------------------------------
-
-test("AC5: README adds ### Claude Code subagent install (auto model-routing) sub-section (S05)", () => {
-  const raw = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf-8");
-  assert.match(
-    raw,
-    /^### Claude Code subagent install \(auto model-routing\)$/m,
-    "README must contain the literal S05 heading verbatim",
-  );
-  assert.match(
-    raw,
-    /templates\/claude-code-agents/,
-    "README sub-section must reference the templates/claude-code-agents/ path",
-  );
-  assert.match(
-    raw,
-    /tw_switch_role/,
-    "README sub-section must explain the tw_switch_role fallback path",
-  );
-});
-
-// v3.21.0: README must surface @teamwork + @lite as primary entry points.
-test("v3.21.0 AC4: README surfaces @teamwork and @lite primaries", () => {
-  const raw = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf-8");
-  assert.match(
-    raw,
-    /@teamwork/,
-    "README must surface @teamwork as a primary entry point",
-  );
-  assert.match(
-    raw,
-    /@lite/,
-    "README must surface @lite as a primary entry point",
-  );
-});
-
-// ---------------------------------------------------------------------------
 // Every template carries the watermark reminder, and it stays tier-agnostic (AC1 / AC2, v3.21.1)
 // ---------------------------------------------------------------------------
 

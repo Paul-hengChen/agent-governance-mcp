@@ -1,240 +1,187 @@
 # Agent Governance MCP
 
-**An MCP server that gives multiple AI coding agents (Claude Code, Cursor, Windsurf, …) shared state + a single source of truth for project rules — with server-side gates that AI cannot bypass.**
+**Agent Governance MCP turns AI coding agents into a development team with fixed roles, written rules and a
+server that refuses rule-breaking state changes.** It is a Model Context Protocol (MCP) server: any MCP client
+(Claude Code, Cursor, Windsurf, Cline, Continue, Zed and others) loads the same rules and reads and writes the
+same project state through it.
 
-Lost updates, rule drift across `.cursorrules` / `CLAUDE.md` / `.windsurfrules`, and silent overwrites when two IDEs write at once — solved at the protocol layer, not by hoping the AI behaves.
+**The problem it solves.** Left alone, an agent plans, codes, tests and approves its own work in one context.
+It marks work done without proof, loops on the same failure, forgets what another session decided, and asks the
+human about everything or about nothing. This server splits that work across roles, keeps the shared state in
+one place, and checks every state change against the rules before it is written.
 
-> **Status**: production-used, v3.98.0. Suite **1692/1692**. Stdio mode is solo/single-machine; HTTP+SQLite mode is for multi-machine teams.
+**How one feature goes from an idea to a merged pull request:**
 
-*Solo-built and self-hosting: this repo dogfoods its own server — development of agent-governance-mcp itself runs through the constitution and `tw_*` gates it ships.*
+1. You talk the idea through with the `spec-workshop` role. It asks questions in small batches and records each
+   answer as a ruling. A separate `ticket-reviewer` challenges the result. You approve the tickets once.
+2. The `integrator` splits the approved tickets into lanes that can run at the same time and writes a fan-out
+   manifest: which lane owns which files, and in which wave it runs.
+3. The `conductor` opens a fresh integrator for each wave. Every lane gets its own git worktree and runs the
+   build chain there: `pm` → `qa-engineer` (tests first) → `sr-engineer` (code) → `code-reviewer` (verdict).
+4. The integrator checks each lane's report, merges the lanes into one pull request, and the next wave starts
+   when it has merged.
+
+Small solo edits skip all of this: the `teamwork-lite` prompt does a one-file change directly, with no chain.
+
+Install is further down: [Install](#install).
 
 ---
 
-## Why this exists
+## From idea to merge
 
-| Problem | What this fixes |
+```
+ HUMAN                     ROLE                           WHAT HAPPENS
+ ─────                     ────                           ────────────
+ answers questions ──────▶ spec-workshop                  rulings recorded one by one
+                           ticket-reviewer                challenges tickets and rulings
+ approves once ──────────▶ spec-workshop                  ticket files + wave table committed
+                              │
+                              ▼
+                           integrator                     fan-out manifest: lanes, owned
+ (a new manifest goes                                     files, waves; no file overlap
+  to the human)               │
+                              ▼
+                           conductor                      opens a fresh integrator for wave n
+                              │
+            ┌─────────────────┴─────────────────┐
+            ▼                 ▼                 ▼         one git worktree per lane
+         lane A            lane B            lane C
+      pm                pm                pm              cuts the ticket into tasks
+      qa-engineer       qa-engineer       qa-engineer     writes the tests first
+      sr-engineer       sr-engineer       sr-engineer     builds to the tests
+      code-reviewer     code-reviewer     code-reviewer   judges, writes PASS
+            │                 │                 │
+            └─────────────────┬─────────────────┘
+                              ▼
+                           integrator                     verifies reports, merges lanes
+                              │                           into one pull request
+                              ▼
+                           conductor                      PR merged → wave n+1, or done
+```
+
+Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
+each role in turn (`researcher`, `design-auditor` and `architect` join when a feature needs them).
+
+## Five things that make it work
+
+**(a) You decide at two points; anything unusual stops and waits for you.** Routine decisions happen only at the
+rulings and the one approval. An exception stops the work and goes to the human: a round cap or token-budget cap
+reached, an item marked as needing a human ruling, every new fan-out manifest, or opening an insertion lane in
+the middle of a wave and classifying whether it blocks that wave's pull request.
+
+**(b) Whoever builds a change never judges it.** `qa-engineer` writes the tests for every ticket scenario before
+any code exists. `sr-engineer` builds to those tests and may not edit them. Only `code-reviewer` can write PASS,
+and it reviews both the tests and the code.
+
+**(c) The server rejects state writes that break the rules.** A role that tries to skip a step, approve its own
+work, or claim PASS without evidence gets an error back instead of a saved state. A file lock and a freshness
+check also stop two editors or sessions from overwriting each other's state.
+
+**(d) Lanes run in parallel.** Each lane works in its own git worktree on files no other lane owns, so lanes do
+not collide; the integrator merges them on one integration branch and opens a single pull request.
+
+**(e) Each role can run on its own model.** Every role declares a recommended model tier, the Claude Code
+subagent templates pin one per role, and a feature can pin a tier per role in its state. Reasoning-heavy roles
+get a strong model, mechanical ones a cheaper one.
+
+## How the server enforces it
+
+The rules reach the agents in three ways, from soft to hard.
+
+| layer | what it is | what it does |
+|---|---|---|
+| Prompts | 15 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
+| Tools | 13 `tw_*` tools (`tw_get_state`, `tw_update_state`, `tw_complete_task`, …) | the only sanctioned way to change the handoff state and the task list; every argument is schema-checked |
+| Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 17-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
+
+An agent must call `tw_get_state` before any write. Every `tw_update_state` then runs the 17-step pipeline
+(`UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`) before anything touches disk. A rejected write
+returns a machine-readable error code and a hint, so the agent can correct itself or escalate. Accepted writes
+are published atomically (temp file, then rename). `tw_detect_drift` compares the handoff with the task list and
+reports any mismatch at the start of the next session.
+
+The full pipeline, state machine and gate list: [docs/architecture.md](docs/architecture.md).
+
+## Where each part runs
+
+| part | runs in |
 |---|---|
-| **Lost updates** — two IDEs write `handoff.md` simultaneously, later one silently overwrites | `O_EXCL` file lock + mtime freshness check; concurrent writer gets `⛔ STATE DRIFT` |
-| **Rule drift** — same rules duplicated across `.cursorrules`, `CLAUDE.md`, `AGENTS.md`, … | Constitution (composed from fragments) loaded via MCP role prompts (`/teamwork`, `teamwork-lite`, …); opt-in SessionStart hook for auto-injection |
-| **Format drift** — AI hand-edits `handoff.md` and breaks YAML / checkboxes | Free-text edits revoked; AI MUST go through 12 `tw_*` tools with zod-validated args |
-| **No iteration discipline** — AI declares PASS without testing, or loops forever on the same fail | Server-enforced state machine: `review_round` / `visual_round` / `sr_return` caps; only the judge (code-reviewer) writes PASS, and PASS requires evidence files |
+| Role prompts, `tw_*` tools and the server's gates | any MCP client |
+| Lanes run by hand (the integrator renders one prompt per lane for you to paste) | any MCP client that can work in a git worktree |
+| Automated waves (the conductor and the lane windows it opens) | Claude Code inside iTerm2, on macOS only |
+| Shared state across machines | HTTP mode with SQLite storage ([docs/http-mode.md](docs/http-mode.md)) |
 
-Existing tools in the same category (GitHub Spec Kit, OpenSpec) ship **templates + slash commands** — enforcement is advisory. This ships **server-side gates** — AI gets `⛔ BLOCKED` envelopes on rule violations. See [vs. alternatives](#vs-alternatives) below.
+## Install
 
----
-
-## Quick Start (Claude Code, 3 commands)
+Register the server in Claude Code:
 
 ```bash
-# 1. Register the MCP server
 claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v5.0.0
-
-# 2. Mark the current workspace as managed (REQUIRED — the server treats a workspace as managed only with these)
-# Recommended: use agc init (writes .current/ + tasks.md). By default it keeps
-# these runtime artifacts out of git via .git/info/exclude (--artifacts=local);
-# pass --artifacts=repo to track them instead — see docs/install.md
-npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agc init
-# Alternative (bare scaffold):
-mkdir -p .current
-
-# 3. In Claude Code, invoke /teamwork (full coordinator) or the teamwork-lite prompt (solo mode)
-#    — that loads the constitution + role SOP + live state. No hook required.
 ```
 
-Then `claude mcp list` should show `✓ Connected`. Governance context is invocation-scoped: it loads when you invoke a role prompt, so you pay the context cost only when you opt into a mode. (An optional SessionStart hook can auto-inject it every session instead — see Setup → Hook below before choosing that.) First `npx` pull is ~30–60s; subsequent runs are instant.
-
-**Other clients** (Cursor, Windsurf, Cline, Continue, Zed, Anti-Gravity) — same `npx` command, different config file path. See [docs/install.md](docs/install.md).
-
----
-
-## How it works (3 layers)
-
-```
-┌── Layer 1: Prompts ───────────────────────────────────────┐
-│  /teamwork, /pm, /architect, /sr-engineer, /qa-engineer,  │
-│  …  →  inject constitution + role SOP + handoff state     │
-├── Layer 2: Tools ─────────────────────────────────────────┤
-│  12 tw_* MCP tools — the ONLY way to mutate handoff/tasks │
-│  (zod-validated args; free-text edits revoked)            │
-├── Layer 3: Guards ────────────────────────────────────────┤
-│  Pre-flight read ▸ file lock ▸ mtime freshness ▸          │
-│  ALLOWED_TRANSITIONS ▸ round caps ▸ evidence-of-QA ▸      │
-│  SCOPE_DECISION_REQUIRED ▸ VISUAL_BASELINES_REQUIRED ▸    │
-│  VISUAL_ASSERTIONS_REQUIRED ▸ VISUAL_REPORT_INCOMPLETE ▸  │
-│  BASELINE_MANIFEST_MISSING ▸ PIXEL_GATE_ATTESTATION_MISSING  │
-│  atomic tmp+rename                                        │
-└────────────────────────────────────────────────────────────┘
-```
-
-Every `tw_update_state` runs pre-flight → file lock → freshness check → a **17-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`) → round accounting → atomic write, all before disk is touched. A rejected write returns `{ error, attempted, allowed, hint }` so the AI can self-correct or escalate. Full pipeline diagram: [docs/architecture.md](docs/architecture.md).
-
-**Routing chain** (full mode): `researcher? → design-auditor? → pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS`. Lite mode (`/teamwork-lite`) bypasses the chain for solo 1-file edits — server-read-only, no state writes.
-
----
-
-## vs. alternatives
-
-| | **agent-governance-mcp** | GitHub Spec Kit | OpenSpec |
-|---|---|---|---|
-| Category | MCP server + hard gates | Slash-command + templates | Slash-command + templates |
-| Enforcement | **Server-side** (`⛔ BLOCKED`) | Prompt-level (advisory) | Prompt-level (advisory) |
-| Concurrent-write safety | **O_EXCL lock + mtime check** | None | None |
-| Role separation | **12 roles; 8 in ALLOWED_TRANSITIONS** | Single agent per session | Human-AI pair |
-| Retry / feedback loops | **3 round counters w/ caps** | Undefined | Undefined |
-| Multi-IDE shared state | **Yes** (stdio fs, or HTTP+SQLite) | Filesystem only | Filesystem only |
-| Install weight | Heavier (MCP server) | Lighter (CLI scaffold) | Lighter (CLI scaffold) |
-
-**Pick agc when** lost updates / rule drift / iteration discipline matter (cross-IDE, multi-session, team work). **Pick Spec Kit / OpenSpec when** you're solo + sequential and want lighter install. Detailed research: [research/spec-kit-vs-openspec-vs-agc.md](research/spec-kit-vs-openspec-vs-agc.md).
-
----
-
-## Per-Role Model Routing
-
-Every role SOP declares a `recommended_model` in its YAML frontmatter — in `content/skill-<role>.md` for the fifteen single-file roles, and in `content/coord-01-core-head.md` for the coordinator (whose SOP is composed from `content/coord-01..07-*.md` per `prompts/skill-manifest.ts`). The recommendation is **advisory** — the MCP server does not control client-side inference. Honor it via Claude Code's `~/.claude/agents/*.md` (per-subagent model pinning) or manual `/model` switches; old clients that ignore the field keep working.
-
-| Role             | Tier   | Recommended model | Rationale                                                            |
-| ---------------- | ------ | ----------------- | -------------------------------------------------------------------- |
-| researcher       | high   | `opus`            | Heavy reasoning, long-context synthesis.                             |
-| architect        | high   | `opus`            | Cross-module design decisions; subtle interface trade-offs.          |
-| code-reviewer    | high   | `opus`            | Detail sensitivity; the chain's judge — reviews tests and code, writes PASS. |
-| design-auditor   | high   | `opus`            | Verbatim copy/tokens extraction; precision on visual contracts.      |
-| sr-engineer      | high   | `opus`            | Hot path — every FAIL re-runs the whole chain; quality > cost.       |
-| integrator       | high   | `opus`            | Cross-lane fan-out and fan-in; prompt-only.                          |
-| spec-workshop    | high   | `opus`            | Rounds of rulings with the human; prompt-only.                       |
-| conductor        | high   | `opus`            | Opens a fresh integrator per wave; prompt-only.                      |
-| ticket-reviewer  | high   | `opus`            | Challenges spec-workshop's tickets before approval; never approves.  |
-| coordinator      | medium | `sonnet`          | Triage + routing; structured decisions but not deep reasoning.       |
-| pm               | medium | `sonnet`          | Spec drafting; structured output, bounded scope per call.            |
-| qa-engineer      | high   | `opus`            | Writes every scenario test first; sr-engineer cannot edit them.      |
-| reviewer-visual  | high   | `opus`            | code-reviewer's visual sub-skill; reads images only over threshold.  |
-| coordinator-lite | low    | `haiku`           | Single-file doer; no chain, no design decisions.                     |
-| doc-writer       | low    | `haiku`           | Doc-only side-channel; deterministic formatting.                     |
-| release-engineer | low    | `haiku`           | Mechanical release packaging; no novel reasoning.                    |
-
-Pinning a model in Claude Code — create one file per role under `~/.claude/agents/`. Example for sr-engineer:
-
-```markdown
----
-name: sr-engineer
-model: opus
-description: Implements PM spec + architecture per agent-governance-mcp constitution.
----
-
-(SOP body is loaded dynamically via `tw_switch_role` — leave this section empty
-or paste a one-line reminder to call /sr-engineer.)
-```
-
-Repeat with `model: sonnet` for pm / coordinator and `model: haiku` for coordinator-lite / doc-writer / release-engineer. `tw_switch_role` returns the same tier in its `recommended_model` field, and the SessionStart hook prints `Recommended model: <model> (tier <tier>)` in its banner — wrappers can read either to set `--model` automatically.
-
-The hint is the only enforcement — see [specs/model-routing.md](specs/model-routing.md) for the full design and out-of-scope list.
-
-### Claude Code subagent install (auto model-routing)
-
-v3.20.0+ ships pre-pinned Claude Code subagent templates under `templates/claude-code-agents/`. Install them once and Claude Code dispatches each role to a fresh context running its tier-pinned model — no more whole-chain-on-Opus or whole-chain-on-Sonnet.
+Then mark your project as managed. `agc init` creates `.current/` and `tasks.md`; by default it keeps them out of
+git (`--artifacts=repo` tracks them instead):
 
 ```bash
-# After installing agc via npx (e.g. ~/.npm/_npx/<hash>/node_modules/agent-governance-mcp/...)
-# or a local clone, copy the 13 templates into your Claude Code agents dir:
-mkdir -p ~/.claude/agents
-cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
+npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agc init
 ```
 
-Primary entry points after install (v3.21.0):
+`claude mcp list` should now show the server as connected. The first `npx` download takes up to a minute.
 
-- **`@teamwork <task>`** — Sonnet-pinned coordinator subagent in a fresh context. Use this instead of `/teamwork` when you want the orchestrator itself pinned to its tier (Sonnet) rather than running on your main session's model. The chain still dispatches downstream roles per their own templates.
-- **`@lite <task>`** — Haiku-pinned solo-doer for single-shot work (renamed from v3.20.0's `@coordinator-lite`). The cheapest entry point for daily 1-file edits, doc tweaks, Q&A.
-- **`@pm` / `@sr-engineer` / `@qa-engineer` / `@code-reviewer` / etc.** — invoke an individual role directly, each at its tier (see table above).
+To start, invoke a prompt in that project:
 
-What changes after install:
+- `teamwork` — the full coordinator: it routes your request through the role chain.
+- `teamwork-lite` — solo mode for one-file edits, doc tweaks and questions; it writes no state.
+- `spec-workshop`, then `integrator` or `conductor` — the idea-to-merge flow above.
 
-- **Inside Claude Code with `@teamwork` (or `/teamwork`)** — coordinator dispatches via the Task tool to each role's subagent; each subagent runs in a **fresh context with the model pinned in its frontmatter** (see tier table above). Anthropic-reported cost: Opus workers + Sonnet orchestrator ≈ 40 % cheaper than all-Opus.
-- **Without the templates installed, or outside Claude Code** (Cursor, Continue, Anti-Gravity, plain MCP clients) — coordinator silently falls back to the existing `tw_switch_role` text-load path. No tw_* tool surface changes.
+In Claude Code the prompts appear as `/mcp__agent-governance-mcp__<name>`. Rules load only when you invoke a
+prompt, so a session that never does pays nothing for them.
 
-For the conceptual model — the two orthogonal axes (slash `/teamwork` vs `@teamwork` entry point ⊥ Task-dispatch vs `tw_switch_role`), and why `/teamwork` also model-routes when a host advertises a `Task` tool — see [docs/architecture.md → Entry points & model routing](docs/architecture.md#entry-points--model-routing).
+- Other clients (Cursor, Windsurf, Cline, Continue, Zed, Claude Desktop, Gemini, Anti-Gravity): same `npx`
+  command, different config file — see [docs/install.md](docs/install.md).
+- Optional token-budget hook (Claude Code): setup in [docs/install.md](docs/install.md).
+  It records each subagent's token usage so the coordinator can stop at a per-feature budget.
+- Per-role model pinning in Claude Code: copy `templates/claude-code-agents/*.md` into `~/.claude/agents/`.
+- Workspace options (task format, lanes, opt-in features): [docs/config.md](docs/config.md).
 
-See [specs/subagent-dispatch.md](specs/subagent-dispatch.md) + [specs/subagent-short-names.md](specs/subagent-short-names.md) + [research/multi-agent-auto-model-routing-directions.md](research/multi-agent-auto-model-routing-directions.md) for the full design + roadmap.
+## Roles
 
----
+| role | job |
+|---|---|
+| `spec-workshop` | turns an idea into rulings, ticket files and a wave table you approve once |
+| `ticket-reviewer` | challenges those tickets before you approve; never approves |
+| `integrator` | plans lanes and waves, answers lanes' questions, verifies and merges their work |
+| `conductor` | runs the waves of an approved manifest, one fresh integrator per wave |
+| `teamwork` | coordinator for a single-session chain |
+| `teamwork-lite` | direct one-file work, no chain |
+| `pm` | writes the spec and cuts a ticket into tasks |
+| `researcher`, `design-auditor`, `architect` | optional: evidence, design extraction, architecture |
+| `qa-engineer` | writes the scenario tests before the build |
+| `sr-engineer` | builds to those tests |
+| `code-reviewer` | the judge: reviews tests and code, writes PASS or FAIL |
 
-## Limits (read before adopting)
+Each role's procedure is a Markdown file under `content/`.
 
-- **Cannot force AI to follow the constitution** — only injects it into context. AI can still hallucinate. The gates stop *state writes*, not bad reasoning.
-- **Cannot stop direct `fs.write`** — if an AI bypasses MCP and edits `handoff.md` directly, `tw_detect_drift` catches it on the *next* session, not at write time.
-- **`agent_id` is self-declared** — gate blocks empty/misspelled ids but cannot stop deliberate impersonation.
-- **Stdio mode is local-fs only** — no cross-machine sync. For teams: HTTP+SQLite mode, or commit `.current/` to Git.
-- **First `npx` pull is slow** — 30-60s. If the SessionStart hook's `timeout` is < 60s, it appears broken. (#1 install pitfall.)
+## Limits
 
----
-
-## Setup (full)
-
-- **All clients + hook config**: [docs/install.md](docs/install.md)
-- **HTTP / Docker / remote mode**: [docs/http-mode.md](docs/http-mode.md)
-- **Workspace customisation** (task format, constitution override): [docs/config.md](docs/config.md)
-
-### SessionStart hook (Claude Code only — OPT-IN)
-
-> **Optional, off by default.** Role prompts already load the full governance context on invocation; the hook instead auto-injects the constitution + lite SOP (~19KB) into *every* session in a managed workspace, and a later `/teamwork` adds a second, contradictory mode declaration. Register it only if you want auto-arming — and in exactly ONE settings file (a global + project-local double registration injects the block twice). Details: [docs/install.md](docs/install.md).
-
-Add to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [{
-      "matcher": "",
-      "hooks": [{
-        "type": "command",
-        "command": "npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agent-governance-context",
-        "timeout": 60
-      }]
-    }]
-  }
-}
-```
-
-The hook is a silent no-op outside managed workspaces (no `.current/`, `tasks.md`, or `TODO.md`) — by design.
-
-### PostToolUse usage hook (Claude Code only, opt-in)
-
-Durable token-usage accounting for the coordinator's Token Budget Brake: after each `Task`
-subagent dispatch, the hook appends one usage record to the workspace's `.current/usage.jsonl`
-sidecar, which the coordinator sums per feature instead of relying on in-memory model arithmetic.
-**Opt-in twice over**: the hook only writes when (a) it is wired in `settings.json` as below, AND
-(b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
-number — otherwise it is a silent no-op (no file, no accounting). Not wiring it is fully
-supported: the coordinator falls back to the pre-D2 `agent-*.jsonl` hand-sum.
-
-Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
-checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [{
-      "matcher": "Task",
-      "hooks": [{
-        "type": "command",
-        "command": "node /path/to/agent-governance-mcp/bin/agent-governance-usage-hook.mjs",
-        "timeout": 10
-      }]
-    }]
-  }
-}
-```
-
-Best-effort by contract: the hook always exits 0 and never blocks or alters the `Task` result.
-
----
+- **The rules are put into context, not forced on the model.** The gates stop bad state writes; they do not
+  stop bad reasoning.
+- **A direct file edit is caught late.** An agent that edits the state files without the tools is caught by the
+  drift check in the next session, not when it writes.
+- **`agent_id` is self-declared.** The server rejects unknown or misspelled role names but cannot tell which
+  role is really writing.
+- **Stdio mode has only a local-filesystem lock.** It does not sync across machines; use HTTP mode for that.
+- **Automated waves need macOS and iTerm2.** Elsewhere you run lanes by hand.
+- **A human approval is attested, not verified.** The context that saw you approve records it; the server cannot
+  check that you did.
 
 ## Links
 
-- **Changelog**: [CHANGELOG.md](CHANGELOG.md) — every version with rationale
-- **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, project layout, schema-version checklist
-- **Architecture**: [docs/architecture.md](docs/architecture.md) — 17-step gate pipeline, state machine, RAG lifecycle
-- **Research**: [research/](research/) — token-frugality audits, industry comparisons, retrospectives
-- **Repo**: <https://github.com/Paul-hengChen/agent-governance-mcp>
+- [docs/install.md](docs/install.md) — every client, workspace setup, lanes, upgrades
+- [docs/architecture.md](docs/architecture.md) — the gate pipeline and state machine
+- [docs/ticket-format.md](docs/ticket-format.md) — the ticket file format
+- [docs/config.md](docs/config.md) — workspace configuration
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each version
+- [CONTRIBUTING.md](CONTRIBUTING.md) — working on this server
 
----
-
-License: ISC · Author: Paul Chen ([@Paul-hengChen](https://github.com/Paul-hengChen))
+License: ISC
