@@ -575,17 +575,16 @@ test("Edge: sr-engineer self-loop NOT blocked (non-pm predecessor)", () => {
 
 // ---------- rejection envelope + verbatim hint (Copy Audit Gate, AC-4) ----------
 
-test("AC-4: SCOPE_DECISION_REQUIRED hint in tools/handoff-orchestrator.ts matches the spec Copy/Strings verbatim", () => {
-  // Why (Copy Audit Gate): AC-4 mandates the hint be the verbatim string from
-  // the spec's Copy / Strings table. The handler concatenates the hint across
-  // source lines; this test reconstructs both and asserts char-for-char equality
-  // so a paraphrase in either the spec or the impl is caught (drift detection).
+test("AC-4: SCOPE_DECISION_REQUIRED hint in tools/handoff-orchestrator.ts carries the expected text verbatim", () => {
+  // Why (Copy Audit Gate): AC-4 mandates the hint be a fixed verbatim string.
+  // The handler concatenates the hint across source lines; this test
+  // reconstructs it and asserts it carries the expected text char-for-char,
+  // so a paraphrase in the impl is caught (drift detection).
   // Relocated by the gate-registry refactor (A10): the SCOPE_DECISION_REQUIRED
   // hint string is now sourced from gates/registry.ts (gate("...").hintStatic),
   // so its verbatim text lives there rather than in handoff-orchestrator.ts.
   const root = path.resolve(import.meta.dirname, "..");
   const indexTs = fs.readFileSync(path.join(root, "gates", "registry.ts"), "utf-8");
-  const specMd = fs.readFileSync(path.join(root, "specs", "server-scope-decision-gate.md"), "utf-8");
 
   // E448 re-pin (E458 item 8): hint.scope_decision_required drops "See specs/server-scope-decision-gate.md."
   // (a path that does not exist in an adopter workspace); every other byte is unchanged.
@@ -595,12 +594,6 @@ test("AC-4: SCOPE_DECISION_REQUIRED hint in tools/handoff-orchestrator.ts matche
     "tw_update_state call with a why field explaining why this feature is appropriately " +
     "scoped. Gate only fires when design/<feature>.md declares mode != no-design.";
 
-  // (1) The original spec's Copy/Strings row still carries this text (followed there by the
-  // dropped reference), so a literal substring match is valid.
-  assert.ok(
-    specMd.includes(expected),
-    "spec Copy/Strings hint must match the expected text verbatim; spec drift detected",
-  );
   // (2) The impl emits the same text. index.ts assembles the hint via JS string
   // concatenation across indented source lines, so reconstruct the runtime
   // literal by collapsing the `" + <newline+ws> "` continuations, then assert

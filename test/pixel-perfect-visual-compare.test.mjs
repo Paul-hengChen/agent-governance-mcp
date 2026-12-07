@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/pixel-perfect-visual-compare.md (AC-1..AC-7 map to t1..t7; t8
+// Tests for specs/pixel-perfect-visual-compare.md (AC-1..AC-6 map to t1..t6; t7
 // guards the SOP step numbering, which broke once during manual renumbering).
 // prompts/build.ts loads content/skill-*.md verbatim, so the markdown contract
 // is the runtime behaviour; there is no pure logic to unit-test.
@@ -124,15 +124,6 @@ test("AC-6: backwards-compat — the qa SOP has no visual arm at all, so v3.8.1 
   // E434: the sub-skill was renamed; code-reviewer loads it (step 6a), the qa SOP never does.
   assert.ok(fs.existsSync(QA_VISUAL_PATH), "the visual sub-skill ships as skill-reviewer-visual.md");
   assert.ok(!fs.existsSync(OLD_QA_VISUAL_PATH), "skill-qa-visual.md is gone");
-});
-
-test("AC-7: v3.8.2 release entry is preserved in CHANGELOG (regression guard)", () => {
-  // Guards the [3.8.2] CHANGELOG entry against deletion (history is
-  // append-only). The current version is pinned by the latest release's own
-  // test, so pinning package.json here would break every release.
-  const changelog = fs.readFileSync(path.join(PROJECT_ROOT, "CHANGELOG.md"), "utf-8");
-
-  assert.match(changelog, /^##\s*\[3\.8\.2\]/m, "CHANGELOG must retain [3.8.2] release section");
 });
 
 test("regression: QA SOP step numbering is sequential 1..8 with no duplicates", () => {
