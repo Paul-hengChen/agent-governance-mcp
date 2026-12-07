@@ -51,3 +51,41 @@ CHANGES_REQUESTED — two new "who reads this key" claims (`ticketDir`, `cutAppr
 - recommended: integrator added as a `waveDoneAt` reader (`content/skill-integrator.md` Stage 3 / Stage 6 step 3); spec-workshop added as a `prHost` reader (`content/skill-spec-workshop.md`).
 - optional: `TW_AUTH_TOKEN` row now says it is required only when set; otherwise the server warns and runs open (`index.ts`).
 - S1 and S2 re-run verbatim: both exit 0. Five anchor headings unchanged.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Round-1 fix is commit 8e07a27d: `docs/config.md` only (19 lines, 11 rows/bullets). `git diff f6b57001..HEAD -- docs/config.md` adds no heading, no anchor change, no history / version / `migration-v5` text.
+- Both round-1 `required` findings are resolved and every new reader claim checks out against the code. The two `recommended` and the `TW_AUTH_TOKEN` `optional` finding were applied correctly.
+- S1 and S2 re-run verbatim: both exit 0. Suite re-run by the judge: 5231/5234 pass, 0 fail, 3 skipped.
+- Process note: sr-engineer appended a 7-line `### Round 1 — sr-engineer reply` under my Round 1 Verdict. It is an H3 below the closed Round 1 sections and leaves the eight judge H2 sections intact, so it is accepted as a record. It is not judge evidence; this Round 2 section is the authoritative verdict. (optional) Builder replies belong in the handoff `pending_notes`, not in the judge's report file.
+- Verdict: APPROVED.
+
+## AC Completeness
+AC (S1) — implemented — ticket S1 command exit 0 (round 2)
+AC (S2) — implemented — ticket S2 command exit 0 (round 2)
+AC (S3) — not judged here — device-or-person, the human read after PASS
+
+## Correctness
+Round-1 findings, re-checked against the code:
+- `ticketDir` (round 1 required) — resolved. Table row (`docs/config.md:54`) and "Who reads it" (`:362`) now name the AC-execution PASS check (`gates/ac-execution.ts:217-226`, a `Ticket:` path counts only inside the directory), the lane launcher (`tools/lane-launch.ts:479` → `laneTicketStatuses` at `:302`, used at `:397`, `:403`, `:626`, `:696-717` for settled / stopped), `fanout.mjs` (`tools/fanout-manifest.ts:1479-1480` `lookupTicketFiles`), and the default folder of `scripts/batch-summary.mjs` / `scripts/check-scenario-tests.mjs`. Accurate.
+- `cutApprovalAutoTier` (round 1 required) — resolved. Table row (`:47`) adds the lane launcher and the conductor for the `manifest` field; the `manifest` row (`:182`) states both refuse to start a wave unless it is exactly `true` (`tools/lane-launch.ts:80,272` and `tools/conductor.ts:71,270`, both `!== true`). "Advisory" bullet (`:189`) now says no `tw_*` tool gates a write on it, which is true: the refusals are in scripts, not the server's write path.
+- `waveDoneAt` (recommended) — integrator added (`:56`, `:408`); matches `content/skill-integrator.md:107,211` (auto-merge only under `merged`, wave-done on open under `pr-open`).
+- `prHost` (recommended) — spec-workshop added (`:57`, new bullet after `agc pr-host`); matches `content/skill-spec-workshop.md:34` (`gh pr create` only on `github`, else ask the human).
+- `TW_AUTH_TOKEN` (optional) — row now matches `index.ts:243-253` (required only when set; unset → warning and unauthenticated serving).
+No new finding. No test is added by this ticket (expected-red manifest records the S1/S2 commands); no test defect.
+
+## Quality
+No findings. Wording is consistent with the surrounding reader lists.
+
+## Architecture
+No architecture spec. Product change confined to `docs/config.md`; other changed files since round 1 are role artifacts (`.current/e533/*`, `review_reports/`).
+
+## Security
+No findings. No absolute local path, user name, internal URL or secret added. The `TW_AUTH_TOKEN` row now states the unauthenticated default plainly, which is the safer documentation.
+
+## Performance
+Not applicable — documentation only. Suite 5231/5234 pass, 0 fail, 3 skipped, unchanged from base.
+
+## Verdict
+APPROVED — both round-1 required findings are fixed exactly and verified in code, S1/S2 exit 0, the suite is green, and the fix introduces no new error, history note or anchor change.
