@@ -3,7 +3,7 @@ base: ea4fd00f    integration branch: integ/readme-v5.1.0
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：派工中（第 1 波，唯一一波）。**
+**狀態：已結案 2026-12-07。一張票（E520）一個波次，已合進 `integ/readme-v5.1.0`、經 wave PR 合進 `main`。未發版；新票 E521 須在 v5.1.0 發版前完成。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-readme-v5.1.0.md」，2026-12-07）。票面以 `docs/tickets/E520.md` 與討論紀錄的裁定 R1–R22 為準、不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #294 merge `e7a7124d`）。一個波次一個 PR 合進 `main`，不發版（R5：README 先合併，再發版）。
 
@@ -64,15 +64,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 目標分支：main @ ea4fd00
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main）；../agent-governance-mcp-lanes/e520（feat/e520-readme）
-- lane-status：primary（main）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean；e520（feat/e520-readme）e520-readme／PASS／code-reviewer，hop 4，commits 7，clean
+- worktree：primary（main ← integ/readme-v5.1.0 @ d37b4eb）
+- lane-status：primary（main ← integ/readme-v5.1.0 @ d37b4eb）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 尚無結案項。e520 已過 lane 層核對（`565845b9`，CI 綠 run 47683198615），票停在 `stopped — awaiting manual verification`；未合併、worktree 保留。無新發現。
+- 第 1 波（唯一一波）：e520 經 code-reviewer APPROVED（T-E520-01..05）、lane 層 CI 綠，人類驗收 S1（README）後 `--no-ff` 合進 `integ/readme-v5.1.0` 無衝突；已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e520/`。沒有未配號的項目。
+- roll-up（取自 lane report）：e520 5 task、hop 8、review_round 0。
+- 人類在驗收時裁定兩件事：README 不介紹 `doc-writer`、`release-engineer`（lane 第二輪 T-E520-05 已改）；`docs/install.md` 的 `#v4.0.0` pin 另開 E521（已寫進 `docs/backlog.md`）。
+- 審查的建議項（列出、不開票）：`test/e433-test-first-rules.test.mjs` AC10 標題仍寫 "pin sentence"，留給 R15 的測試盤點。
 ### 待人類決定
-- E520 S1：人類在 GitHub 上讀 `feat/e520-readme` 的 `README.md`，對照 R1、R6、R7、R9、R11、R12、R20 驗收。通過 → 寫 `人類` Decisions 列、e520 lane 把 E520 改 done、整合者 close to-integrator#5 後照合併順序收尾；不通過 → 列出要改的地方交回 e520。整合者建議：驗收通過即合併。
+- E521：用 spec-workshop 寫票檔與波次表，在 v5.1.0 發版前完成。
+- v5.1.0 發版：E520、E521 都合進 `main` 後，重切 v5.1.0 的發版 cut。
+- R15 的測試盤點：另開一輪 spec-workshop。
 ### 進行中的背景工作
-- 信箱：e520 to-integrator 5／to-lane 1
-- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e520/to-integrator.md --baseline 5
+無
 
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -86,3 +90,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-07 | 人類 | `docs/install.md` 十處安裝 pin 停在 `#v4.0.0`（E520 票面刻意排除）：另開新票 E521，不併入 E520——(a) pin 改為現行版本；(b) 發版腳本同時改 `docs/install.md` 的 pin。E521 在 v5.1.0 發版前完成；backlog 列由整合者在本波記帳 commit 寫入 | 本整合者 session 中人類回答（2026-12-07） |
 | 2026-12-07 | 整合者 | e520 修正後 lane 層核對 `aabc9852`：T-E520-05 只改 README +1 −3（刪 doc-writer／release-engineer 一句與角色表一列），審查 APPROVED，`fanout check` 0 越界，工作目錄乾淨，CI 綠 run 47740052910；修正的 cut 由人類在 lane session 打字核准（to-integrator#7）。票仍 `stopped — awaiting manual verification`，待 S1 | 本檔；e520 to-integrator#6、#7 |
 | 2026-12-07 | 人類 | E520 S1 人工驗收通過：在 GitHub 讀 `feat/e520-readme`（`aabc9852`）的 `README.md`，接受。E520 由整合者在整合分支把票檔 status 改 done（照第 8 波 E515 前例） | 本整合者 session 中人類回答「接受」（2026-12-07） |
+| 2026-12-07 | 整合者 | 合併：`integ/readme-v5.1.0` 自 `main` `ea4fd00f` 開，`--no-ff` e520 → `962eb94`，無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0；done-mark E520（票檔 status 由整合者改 done）、E521 寫進 backlog，`check:bookkeeping` OK；`agc feature finish e520 --shipped` 完成 | 本檔 |
