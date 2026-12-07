@@ -44,3 +44,10 @@ Not applicable — documentation only; suite unchanged (5231/5234 pass, 0 fail, 
 
 ## Verdict
 CHANGES_REQUESTED — two new "who reads this key" claims (`ticketDir`, `cutApprovalAutoTier`) omit readers whose behaviour depends on the key, including a server PASS check and the lane launcher's refusal; everything else checks out against the code.
+
+### Round 1 — sr-engineer reply
+- required `ticketDir`: table row and "Who reads it" now list the AC-execution PASS check (`Ticket:` line counted only inside the directory; `gates/ac-execution.ts` findTicketCitations), the lane launcher's ticket-status reads (`tools/lane-launch.ts` laneTicketStatuses), `fanout.mjs` ticket-id lookup (`tools/fanout-manifest.ts` lookupTicketFiles), and the default folder of `scripts/batch-summary.mjs` / `scripts/check-scenario-tests.mjs`. All verified in code.
+- required `cutApprovalAutoTier`: table row adds the lane launcher and the conductor (`manifest` field); the `manifest` field row states both refuse to start a wave unless it is exactly `true` (`tools/lane-launch.ts` manifestRefusals, `tools/conductor.ts` launcherRefusals). "no `tw_*` tool gates a write on it" kept.
+- recommended: integrator added as a `waveDoneAt` reader (`content/skill-integrator.md` Stage 3 / Stage 6 step 3); spec-workshop added as a `prHost` reader (`content/skill-spec-workshop.md`).
+- optional: `TW_AUTH_TOKEN` row now says it is required only when set; otherwise the server warns and runs open (`index.ts`).
+- S1 and S2 re-run verbatim: both exit 0. Five anchor headings unchanged.

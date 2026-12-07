@@ -44,17 +44,17 @@ How the file is read:
 | `driftBaselineIds` | array of strings | `tw_detect_drift` |
 | `tokenBudgetPerFeature` | positive number | the usage hook and the coordinator |
 | `host` | string | every role prompt and `tw_switch_role` |
-| `cutApprovalAutoTier` | object | the coordinator and PM |
+| `cutApprovalAutoTier` | object | the coordinator and PM; the lane launcher and the conductor (`manifest` field) |
 | `staleDispatchNotifyFile` | string (path) | `tw_get_state` |
 | `artifacts` | `"local"` or `"repo"` | `agc init`, `agc check` |
 | `knowledge` | `"local"` or `"repo"` | `agc init`, `agc feature`, `fanout.mjs check --cut` |
 | `nodeModulesLinks` | array of strings | `agc feature start` |
 | `laneProtocolAddendum` | string (path) | `fanout.mjs render` |
 | `sisterRepos` | array of objects | the integrator, `fanout.mjs handoff --check` |
-| `ticketDir` | string (path) | the ticket checker |
+| `ticketDir` | string (path) | the ticket checker, the server's AC-execution PASS check, the lane launcher, `fanout.mjs`, `scripts/batch-summary.mjs`, `scripts/check-scenario-tests.mjs` |
 | `laneLaunchLimit` | positive integer | the lane launcher |
-| `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor |
-| `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator |
+| `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
+| `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop |
 | `prAutoMerge` | boolean | the integrator |
 
 ### `taskPattern` — task-line pattern (optional)
@@ -179,14 +179,14 @@ Arms the constitution's **Cut-Approval Auto-Tier**: a ticket cut that meets ALL 
 | `maxPriority` | `"P3"` | Least-urgent bound, in the form `P<n>`: the ticket's priority must be this or lower-urgency (numerically ≥). At the default, P2, P1 and P0 tickets never auto-approve. |
 | `allowSchemaChange` | `false` | `true` lets cuts containing a schema change auto-approve. |
 | `allowDesignArmed` | `false` | `true` lets design-armed cuts (a design source was detected) auto-approve. |
-| `manifest` | `false` | `true` lets a fan-out lane cut contained in a human-approved manifest row auto-approve (the constitution's manifest tier and all its conditions). |
+| `manifest` | `false` | `true` lets a fan-out lane cut contained in a human-approved manifest row auto-approve (the constitution's manifest tier and all its conditions). The lane launcher and the conductor refuse to start a wave unless this field is exactly `true`. |
 
 Semantics:
 
 - **Absent key = tier disabled.** Every cut halts for human approval. Cut review is the human checkpoint with the most leverage, so removing it is an explicit per-workspace opt-in, never a default.
 - **Present key (even `{}`) = tier armed.** Omitted or invalid fields fall back to the defaults above. The three `allow…`/`manifest` flags count only when they are exactly `true`. A value that is not an object reads as absent (tier disabled).
 - **The manifest tier replaces the size threshold, not the safety flags.** With `manifest: true`, the lane row's owned set replaces `maxFiles` / `maxPriority` (they are not added to); the schema-change and design-armed conditions, and `allowSchemaChange` / `allowDesignArmed`, apply exactly as for the threshold tier.
-- **Advisory, not enforced.** The server reads the key but never checks the threshold or gates a write on it. The coordinator or PM reads the config and applies the tier, with the same trust model as `cut_approved` itself.
+- **Advisory, not enforced.** The server reads the key but never checks the threshold, and no `tw_*` tool gates a write on it. The coordinator or PM reads the config and applies the tier, with the same trust model as `cut_approved` itself.
 
 ### `staleDispatchNotifyFile` — stale-dispatch watch-file emit (opt-in)
 
@@ -359,7 +359,7 @@ Semantics:
 
 - **Optional.** A path relative to the workspace root. When the directory does not exist, the checker prints that there is no ticket directory and exits 0.
 - **Usable value.** A string holding at least one character other than whitespace that is relative (not POSIX or Windows absolute, no drive prefix such as `C:`), does not start with `~`, does not normalize to `.` (the workspace root itself, as `.`, `./` or `a/..` do), and does not normalize to a path whose first segment is `..` (a name such as `..foo` is accepted). Any other value (absolute, `~`, the workspace root, escaping with `..`, empty or whitespace-only, not a string) is dropped silently and the default applies; it is never an error.
-- **Who reads it.** The ticket checker, and the knowledge-file handling of the [`knowledge`](#knowledge--keep-knowledge-files-out-of-git-too-optional) key, which treats the ticket directory as a knowledge file.
+- **Who reads it.** The ticket checker; the server's AC-execution PASS check, which counts a spec's `Ticket:` line only when its path lies inside this directory; the lane launcher, which reads each lane's ticket statuses here to decide when a lane has settled or stopped; `fanout.mjs`, which looks ticket ids up here; `scripts/batch-summary.mjs` and `scripts/check-scenario-tests.mjs`, which use it as their default folder; and the knowledge-file handling of the [`knowledge`](#knowledge--keep-knowledge-files-out-of-git-too-optional) key, which treats the ticket directory as a knowledge file.
 
 ### `laneLaunchLimit` — lane launcher parallel limit (optional)
 
@@ -405,7 +405,7 @@ Semantics:
 - **Dependencies under `"pr-open"`.** The next wave can start while the previous wave's pull request is still open, so the lane launcher starts a lane that depends on a lane of an earlier wave only once that lane's work has merged into the ref the dependent lane starts from (the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it). Until then it lists the lane as waiting and names the work not yet merged; run it again after the merge to start the lane. A lane that depends on nothing starts at once, and a lane already started is never started again.
 - **A deleted branch under `"pr-open"`.** Once `agc feature finish --shipped` has deleted the depended-on lane's branch, the launcher checks the branch tip it recorded while the branch existed; a finish record alone does not count. A lane the launcher never saw (started by hand) has no recorded tip, so its dependents keep waiting: start them by hand once the work has merged.
 - **Dependencies under `"merged"`.** The next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged.
-- **Who reads it.** The lane launcher and the conductor, from the primary checkout's `.current/.config.json` (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)).
+- **Who reads it.** The lane launcher and the conductor, from the primary checkout's `.current/.config.json` (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)). The integrator also acts on it: it arms auto-merge only under `"merged"`, and under `"pr-open"` it reports wave-done once the pull request is open.
 
 ### `prHost` — pull-request host (optional)
 
@@ -438,6 +438,7 @@ Semantics:
 - **The key always wins.** When the key is set, the origin remote is not read. With no key, the conductor and the integrator resolve the host from origin by the table above, through the same function, so the two always agree.
 - **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Running `agc init` again without the flag keeps a key already set and prints no host line.
 - **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
+- **spec-workshop** reads the key (else the origin URL) before opening the pull request for its discussion record: it runs `gh pr create` only when the host is `github`, and otherwise asks the human to open or merge the pull request.
 
 ### `prAutoMerge` — whether the integrator arms auto-merge (optional)
 
@@ -576,6 +577,6 @@ The hook prints nothing unless the workspace contains **any of** `.current/`, `t
 | `SDD_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when neither of the two above is set. |
 | `AGC_DEFAULT_SKILL` | the SessionStart hook | Set to `full` to inject the full coordinator (`/teamwork`) and the full constitution. Any other value or unset: the lite coordinator (`teamwork-lite`). |
 | `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits for the human to dispatch it. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's guide tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
-| `TW_AUTH_TOKEN` | the server, HTTP mode only | Bearer token required on HTTP requests. See [docs/http-mode.md](http-mode.md). |
+| `TW_AUTH_TOKEN` | the server, HTTP mode only | When set, every HTTP request must carry it as a bearer token. When not set, the server prints a warning and serves requests without authentication. See [docs/http-mode.md](http-mode.md). |
 | `TW_ALLOWED_ORIGINS` | the server, HTTP mode only | Comma-separated list of allowed request origins. See [docs/http-mode.md](http-mode.md). |
 | `AGC_HYGIENE_KEYWORDS` | `agc check` | Names the keyword-list file the information-hygiene scan reads for its `keyword` category. A path under the workspace's `.current/` is refused. See [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo). |
