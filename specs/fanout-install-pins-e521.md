@@ -97,6 +97,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e538：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 3b36863
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/install-pins-e521 @ 383139b）
+- lane-status：primary（main ← integ/install-pins-e521 @ 383139b）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：e521、e522 都經 code-reviewer APPROVED（T-E521-01..06、T-E522-01）、lane 層 CI 綠，`--no-ff` 合進 `integ/install-pins-e521` 無衝突；已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e521/`、`.current/history/2026-12/e522/`。沒有未配號的新發現。
+- roll-up（取自 lane report）：e521 6 task、hop 4、review_round 0；e522 1 task、hop 4、review_round 0。
+- 審查的建議項（列出、不開票）：`scripts/check-doc-reads.mjs` 對無法解析的測試檔以 exit 1 結束且不印列（與 E538 相關）；腳本 787 行超出 `task_size`；兩段過長的檔頭註解。
+### 待人類決定
+- 第 2 波（E523–E531）、第 3 波（E532–E538）已在本清單核准，由調節器在本波 PR 合併後開新整合者，不需另外裁定。
+- e522 審查的建議項要不要另開票（整合者建議：併入 E538 的 lane 範圍外，不開票；若 E538 需要 exit 2 再裁定）。
+- v5.1.0 發版：全部三波合進 `main` 後，重切 v5.1.0 的發版 cut。
+### 進行中的背景工作
+無
+
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
