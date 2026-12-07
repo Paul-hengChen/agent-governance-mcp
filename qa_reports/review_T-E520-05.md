@@ -19,3 +19,9 @@ expected red). Actual reds in the full suite: none (fail 0). Difference: none.
 - S8 — `node scripts/check-scenario-tests.mjs --run` — exit 0; 227 named tests in 57 done tickets passed — pass
 
 Extra: `node --test test/e234-hygiene-scan.test.mjs` on HEAD — 20/20 pass.
+## 2026-12-07T03:05:26.286Z — PASS — by code-reviewer
+
+suite-result: 5355/5358 passed (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- npm test)
+
+T-E520-05 APPROVED. git diff 565845b9..HEAD: README.md only the two ruled deletions (after-PASS doc-writer/release-engineer sentence, paragraph re-wrapped; roles-table row), templates line kept; ticket diff adds only ## Decisions made during the work; rest is lane state. S2-S6 exit 0; S7 node scripts/test-lock.mjs -- npm test exit 0 (5355/5358, 0 fail, 3 skipped), tree after: only .current/e520 state modified; S8 check-scenario-tests --run exit 0 (227 named tests, 57 done tickets); e234 hygiene 20/20. No expected red, none actual. S1 device-or-person stays with the human. Evidence commit a40f296b.
+
