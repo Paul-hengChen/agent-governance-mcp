@@ -1,0 +1,17 @@
+# e536-docs-lane-ticket-format — expected-red manifest (qa-engineer, T-E536-01, docs/tickets/E536.md).
+# No test file under test/: the ticket format rules that a test never reads a document, so S1-S3 are
+# the ticket's own `Verification: command` lines. Each entry is <ticket file> | <scenario heading>;
+# the check is the command on that scenario's Verification line, run verbatim from the worktree root.
+# All three were run at HEAD bf3cf476 (2026-12-07) and each exited 1. S4 is device-or-person: no check.
+
+# S1 red: docs/lane-protocol.md:48 and :50 cite "release 7a" / "release SOP 7a"; the command prints [ '7a' ] and exits 1
+# (sections 1-7 in order, the §3 batch-lane subsection and the other forbidden strings already hold).
+docs/tickets/E536.md | S1 — The generic rulebook keeps its numbered sections and names no repo-only path
+
+# S2 red: docs/ticket-format.md names neither check-doc-reads.mjs nor --run (0 matches each); the command exits 1
+# at its first check, before the example ticket reaches scripts/check-tickets.mjs.
+docs/tickets/E536.md | S2 — The ticket format states the no-document-read rule and its example passes the checker
+
+# S3 red: docs/lane-protocol-addendum.md:21 carries the old-wave pass counts 2417/2417 and 2415/2417; the command
+# exits 1 (every ## heading already starts with §1-§7: §1 §2 §3 §4 §5 §7).
+docs/tickets/E536.md | S3 — The repo addendum keeps its section numbers and carries no history
