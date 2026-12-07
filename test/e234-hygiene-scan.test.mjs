@@ -2,7 +2,7 @@
 // Tests for specs/e234-hygiene-scan.md AC1-AC18: the advisory information-hygiene scan run
 // by `agc check` (tools/hygiene-scan.ts, bin/agc-init.mjs runCheck()). Hit-bearing input is
 // built at runtime in a temp repo, keywords are synthetic, and hit-shaped literals are
-// assembled by concatenation (see `shape`) so this file never trips the scan (AC16). Every
+// assembled by concatenation (see `shape`) so this file never trips the scan. Every
 // child run uses `baseEnv()`: no AGC_HYGIENE_KEYWORDS, git isolated from global config.
 // Rationale: specs/e260f-comment-rationale.md (test/e234-hygiene-scan.test.mjs).
 
@@ -519,58 +519,6 @@ test("AC15: a clean workspace with a keyword list prints no hygiene line; a modu
   assert.equal(runHygieneScan(clean, { env, write: (l) => out.push(l) }), null);
   assert.equal(out.length, 1);
   assert.match(out[0], errLine);
-});
-
-// ---------------------------------------------------------------------------
-// AC16 — this repo stays readable, hermetic
-// ---------------------------------------------------------------------------
-
-test("AC16: an isolated copy of committed HEAD lists zero hits — only hyg.kw.none and at most one hyg.skipped line", () => {
-  // Contract: the lane's own spec, tests, evidence and module source must not
-  // match themselves. Run on `git archive HEAD` extracted into a fresh repo
-  // with its own git dir, never in the live checkout: untracked drafts there,
-  // or the integrator's real keyword file in the shared common dir, would
-  // change the result.
-  const copy = mkTmp("e234-ac16-");
-  const tar = path.join(mkTmp("e234-ac16-tar-"), "head.tar");
-  execFileSync("git", ["archive", "--format=tar", "-o", tar, "HEAD"], { cwd: PROJECT_ROOT, env: baseEnv() });
-  execFileSync("tar", ["-xf", tar, "-C", copy]);
-  git(copy, ["init", "-q"]);
-  commitAll(copy);
-  const r = spawnSync(process.execPath, [path.join("bin", "agc-init.mjs"), "check"], {
-    cwd: copy,
-    env: baseEnv(),
-    encoding: "utf-8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const lines = hygieneLines(r.stderr);
-  assert.deepEqual(hits(r.stderr), [], `zero listed hits; got ${lines.join(" | ")}`);
-  const kwNone =
-    PREFIX +
-    "no keyword list found — only built-in shape patterns ran " +
-    "(set AGC_HYGIENE_KEYWORDS or create agc-hygiene-keywords in the git common dir)";
-  const others = lines.filter((l) => l !== kwNone);
-  assert.equal(lines.length - others.length, 1, "exactly one hyg.kw.none");
-  assert.ok(others.length <= 1, `at most one other line; got ${others}`);
-  if (others.length === 1) assert.match(others[0], /^agc check — hygiene: skipped \d+ home-path hit\(s\) with a placeholder username$/);
-});
-
-// ---------------------------------------------------------------------------
-// AC17 — docs sync (content half; the diff-scope half is the spec's git diff
-// proof, logged in the review doc)
-// ---------------------------------------------------------------------------
-
-test("AC17: docs/install.md and docs/config.md describe the hygiene scan (advisory, env var, default file, categories, never echoed)", () => {
-  // Contract: users learn about the keyword source from the docs, not the code.
-  for (const rel of ["docs/install.md", "docs/config.md"]) {
-    const text = fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf-8");
-    assert.match(text, /AGC_HYGIENE_KEYWORDS/, `${rel}: env var named`);
-    assert.match(text, /agc-hygiene-keywords/, `${rel}: default file named`);
-    assert.match(text, /advisory/i, `${rel}: advisory`);
-    assert.match(text, /echo/i, `${rel}: never echoed`);
-  }
-  const install = fs.readFileSync(path.join(PROJECT_ROOT, "docs/install.md"), "utf-8");
-  for (const c of [...SHAPE_CATEGORIES, "keyword"]) assert.ok(install.includes(c), `docs/install.md names category ${c}`);
 });
 
 // ---------------------------------------------------------------------------

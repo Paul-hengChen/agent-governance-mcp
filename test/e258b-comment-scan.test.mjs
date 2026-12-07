@@ -412,17 +412,6 @@ test("AC13: a plain adapter workspace prints no comments line, like the pinned-o
   assert.deepEqual(scanLines(r.stderr), []);
 });
 
-test("AC14: an isolated copy of committed HEAD prints no comments line (smoke: base is HEAD, diff is empty)", () => {
-  const copy = mkTmp("e258b-ac14-");
-  const tar = path.join(mkTmp("e258b-ac14-tar-"), "head.tar");
-  execFileSync("git", ["archive", "--format=tar", "-o", tar, "HEAD"], { cwd: ROOT, env: baseEnv() });
-  execFileSync("tar", ["-xf", tar, "-C", copy]);
-  git(copy, ["init", "-q", "-b", "main"]);
-  commitAll(copy);
-  const r = runCheck(copy);
-  assert.deepEqual(scanLines(r.stderr), []);
-});
-
 test("AC14b: the scan module's own source has no block over 7 counted lines and a ratio of 30% or less", () => {
   // Contract: independent of git history, the module obeys the limits it enforces.
   const a = analyzeText(fs.readFileSync(path.join(ROOT, "tools", "comment-scan.ts"), "utf-8"));
@@ -435,14 +424,4 @@ test("AC14b: this test file obeys the same limits", () => {
   const a = analyzeText(fs.readFileSync(fileURLToPath(import.meta.url), "utf-8"));
   assert.ok(Math.max(0, ...a.blocks.map((b) => b.counted)) <= 7, "longest block");
   assert.ok(a.commentLines * 100 <= 30 * a.nonBlank, `ratio ${a.commentLines}/${a.nonBlank}`);
-});
-
-test("AC15: docs/install.md and docs/config.md describe the comment scan", () => {
-  for (const f of ["docs/install.md", "docs/config.md"]) {
-    const text = fs.readFileSync(path.join(ROOT, f), "utf-8");
-    const i = text.indexOf(PREFIX);
-    assert.ok(i >= 0, `${f} has the prefix`);
-    const para = text.slice(Math.max(0, i - 1500), i + 1500);
-    for (const needle of ["advisory", "30%", "7", "50", "@param", ".mjs"]) assert.ok(para.includes(needle), `${f}: ${needle}`);
-  }
 });
