@@ -3,7 +3,7 @@ base: 8936553e    integration branch: integ/doc-audit
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：已結案 2026-12-07。第 1 波（E541–E546）合進 `integ/doc-audit`，經本波 PR 合進 `main`。沒有後續波次。未發版。**
+**狀態：收尾中 2026-12-07。第 1 波（E541–E546）已合進 `integ/doc-audit`。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-doc-audit.md」，2026-12-07）。票面以 `docs/tickets/E541.md`–`docs/tickets/E546.md` 與討論紀錄的裁定 R1–R12 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `dc56522d`，PR #307 merge `2a418cad`）。本波一個 PR 合進 `main`，不發版。
 
