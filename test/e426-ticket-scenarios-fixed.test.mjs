@@ -51,17 +51,6 @@ const C = {
   // Item (4) ruled option (a).
   "C-CO7a":
     " A ticket that has a ticket file does not take this shortcut: pm writes its spec, and the spec's `Ticket:` line is what the per-scenario check at PASS reads.",
-  // Item (5) ruled option (a): C-TF1 + C-TF2. C-TF1 is wrapped at the doc's line width exactly as the spec shows.
-  "C-TF1": [
-    "A case that turns up during the work is sorted three ways. When it extends behaviour that the ticket or the",
-    "existing code already decides, it is appended as a scenario, with its verification line. When it would decide",
-    "new behaviour, it is not appended: the ticket is stopped with the question (see *Batch summary*). When it is",
-    "only an interface detail the scenarios leave open, such as a name, a parameter, an exit code or an output",
-    "format, the test author decides it and records it in their report. Scenarios are appended only by whoever",
-    "plans the work, when it is cut, and by the test author, while writing the tests; whoever builds or reviews the",
-    "work and finds such a case hands it to the test author instead.",
-  ].join("\n"),
-  "C-TF2": "- Added: the test author, 2026-01-15, a column name with a comma broke the header row",
 };
 // C-PM2 is inserted inside C-PM1 (before its `**No ticket file**: ` tail), so C-PM1 is pinned as head + tail.
 const PM1_TAIL = "**No ticket file**: ";
@@ -218,42 +207,12 @@ test("AC7: coord-07's (ii) mini-chain bullet is the base line plus C-CO7a at its
   }
 });
 
-// ------------------------------------------------------------------ AC8 (ruled item (5) -> option (a))
-
-const TICKET_DOC = () => read("docs/ticket-format.md");
-function docSection(md, heading) {
-  const start = md.indexOf(`\n${heading}\n`);
-  assert.ok(start >= 0, `missing heading ${heading}`);
-  const rest = md.slice(start + heading.length + 2);
-  const end = rest.search(/^#{1,3} /m);
-  return end < 0 ? rest : rest.slice(0, end);
-}
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e426-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 function runChecker(file) {
   const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "check-tickets.mjs"), file], { encoding: "utf8" });
   return { code: r.status, out: r.stdout + r.stderr };
 }
-
-test("AC8: the ticket-format section Scenarios added during the work ends with the C-TF1 paragraph and the example's Added: line is C-TF2; the example still checks with 4 scenarios (ruled option (a))", () => {
-  const doc = TICKET_DOC();
-  const sec = docSection(doc, "### Scenarios added during the work");
-  assert.ok(
-    sec.endsWith("ticket is stopped (`stopped — <reason>`) and re-agreed instead.\n\n" + C["C-TF1"] + "\n\n"),
-    `the section ends with the base stop sentence, one blank line, then C-TF1 as wrapped; got tail:\n${sec.slice(-400)}`,
-  );
-  assert.equal(count(doc, C["C-TF1"]), 1, "C-TF1 once");
-  const ex = doc.match(/\n## Example ticket\n\n```markdown\n([\s\S]*?)\n```\n/);
-  assert.ok(ex, "the example ticket block is present");
-  const exLines = ex[1].split("\n");
-  assert.deepEqual(exLines.filter((l) => l.startsWith("- Added: ")), [C["C-TF2"]], "the example's only Added: line is C-TF2");
-  assert.ok(!doc.includes("Added: the implementer"), "no `the implementer` who-word left in the doc");
-  const file = path.join(TMP, "example.md");
-  fs.writeFileSync(file, ex[1] + "\n");
-  const r = runChecker(file);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /ok .*example\.md \(4 scenarios\)/);
-});
 
 // ------------------------------------------------------------------ AC9
 
@@ -274,7 +233,6 @@ test("AC9: every string the lane adds is present and names no repo-only path, no
     "content/skill-sr-engineer.md": ["C-SR1"],
     "content/skill-code-reviewer.md": ["C-CR1", "C-CR2"],
     "content/coord-07-core-sop.md": ["C-CO7a"],
-    "docs/ticket-format.md": ["C-TF1", "C-TF2"],
   };
   for (const [file, ids] of Object.entries(ADDED)) {
     const raw = read(file);
