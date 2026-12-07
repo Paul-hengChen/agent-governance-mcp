@@ -4,3 +4,5 @@
 {"ts":"2026-12-07T07:34:48.391Z","feature":"e536-docs-lane-ticket-format","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:38:42.225Z","feature":"e536-docs-lane-ticket-format","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:46:55.541Z","feature":"e536-docs-lane-ticket-format","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:47:48.293Z","feature":"e536-docs-lane-ticket-format","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:50:59.924Z","feature":"e536-docs-lane-ticket-format","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
