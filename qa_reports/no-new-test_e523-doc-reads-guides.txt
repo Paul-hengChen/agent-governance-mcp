@@ -1,0 +1,7 @@
+# No-new-test record: e523-doc-reads-guides (T-E523-01, qa-engineer)
+# E523 only deletes test assertions that read repository documents and retitles six tests in the
+# 11 owned test files; it adds no behaviour and no test. No test is red at commit ec49db9f
+# (node --test on the 11 files: 105/105 pass). Details: qa_reports/tests_e523-doc-reads-guides.md.
+S1: command scenario, no test: node scripts/check-doc-reads.mjs <file> exits 0 on each of the 11 owned files.
+S2: command scenario, no test: node --test <the 11 files> passes; kept assertions are unchanged in the diff.
+S3: command scenario, no test: check-scenario-tests.mjs --run after sr-engineer's T-E523-02 Verification lines.
