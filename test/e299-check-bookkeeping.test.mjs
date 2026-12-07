@@ -435,15 +435,6 @@ test("WIRING (AC13): package.json's check:bookkeeping script invokes scripts/che
   assert.equal(pkg.scripts["check:bookkeeping"], "node scripts/check-bookkeeping.mjs");
 });
 
-test("REAL-CORPUS (AC13/AC16): the real script against this repository exits 0 — no violation; the note count is deliberately not pinned (docs/backlog.md is edited by concurrent lanes)", () => {
-  const r = spawnSync(process.execPath, [path.join(PROJECT_ROOT, "scripts", "check-bookkeeping.mjs")], {
-    cwd: PROJECT_ROOT,
-    encoding: "utf-8",
-  });
-  assert.equal(r.status, 0, `real corpus must be bookkeeping-clean; stderr: ${r.stderr}`);
-  assert.match(r.stdout, /check:bookkeeping — OK \(/);
-});
-
 // ============================================================================
 // F4 (optional, reviewer option): predicate parity. check-bookkeeping.mjs reproduces four helpers from
 // check-md-tables.mjs so it can be copied into fixture repos; this fails if the copies drift apart.

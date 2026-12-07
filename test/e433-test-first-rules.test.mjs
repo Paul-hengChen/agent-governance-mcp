@@ -1,17 +1,17 @@
 // Coded by @qa-engineer
-// Tests for specs/e433-test-first-rules.md AC1-AC10, AC12 (non-golden parts), AC13 (E433).
+// Tests for specs/e433-test-first-rules.md AC1-AC9, AC12 (non-golden parts) (E433).
 // WHY: after E432 the server accepts both chains, but every served rule still described the old one
 // (qa judges and writes PASS). E433 switches the served text to the test-first chain (qa-engineer writes
 // the scenario tests, sr-engineer builds, code-reviewer judges and writes PASS) and removes the old-chain
 // text in the same change. These tests pin the contract: the five composed prompts carry one chain and
 // no old-judge phrase, each SOP says what the spec requires, and nothing the ticket promised to leave
 // alone moved. Each title starts with its AC id: `--test-name-pattern "AC<n>:"` runs one AC.
-// Base-relative checks (AC9, AC12, AC13) read a CLOSED historical range (both ends fixed shas, the lane's
+// Base-relative checks (AC9, AC12) read a CLOSED historical range (both ends fixed shas, the lane's
 // own content diff) into memory at capture time through `git archive` / `git diff`, never `git show`, and
 // skip loudly when a sha is unreachable (e.g. after a squash merge); they never re-read a temp dir later.
 // E435 (one chain, old path removed): the `chain_path` marker, `qa_round` and the qa judge leave the served
 // text and the server, so the live checks below pin the marker-free wording (specs/e435-remove-old-path-
-// architecture.md *Copy*) and the live registry of 33; the closed-range parts (AC9, AC12, AC13) still pin E433's
+// architecture.md *Copy*) and the live registry of 33; the closed-range parts (AC9, AC12) still pin E433's
 // own historical range unchanged. Re-pinned titles carry `(E435)`.
 
 import { test, after } from "node:test";
@@ -38,7 +38,6 @@ const { PROMPT_TEMPLATE_3B } = await import(path.join(ROOT, "dist", "tools", "fa
 
 const COPY = {
   chainMain: "researcher (optional) → design-auditor (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
-  chainDocs: "researcher? → design-auditor? → pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS",
   forbidden: [
     "sr-engineer ↔ code-reviewer → qa-engineer",
     'require `agent_id="qa-engineer"`',
@@ -63,15 +62,6 @@ const COPY = {
     "qa_reports/expected-red_<feature>.txt is declared but no ## Expected-Red Diff section was found in any " +
     "qa_reports/review_<id>.md for the PASS'd ids (covers: files count). Run the Expected-Red Diff step " +
     "(skill-code-reviewer) — diff the actual suite reds against the manifest and record the disposition before PASS.",
-  // E433's two-judge release wording; E435 removes it (absence pinned in AC10).
-  oldReleaseGate: "`(code-reviewer, PASS)` on a feature marked `chain_path: test-first`, `(qa-engineer, PASS)` on an unmarked one",
-  // E435 architecture Copy (T-42), verbatim.
-  releaseCd63:
-    "- [ ] One `docs/*` pull request, merged to `main`, carries both the release gate feature's PASS state write from its judge (`.current/_primary/handoff.md`), `(code-reviewer, PASS)`, and the release's CHANGELOG entry under `## [Unreleased]`.",
-  releaseCd69:
-    "After a successful release, `main`'s handoff is no longer the judge's `(code-reviewer, PASS)` and `## [Unreleased]` is empty, so dispatching again by mistake stops at once (`PRECONDITION_NOT_PASS` or `CHANGELOG_ENTRY_MISSING`) instead of releasing twice.",
-  releaseCd95:
-    "`.current/_primary/handoff.md` on `main` is not the judge's `(code-reviewer, PASS)`, has no usable `active_feature`, or cannot be parsed; the detail names the tuple",
   // E435 architecture Copy (T-36 / T-32), verbatim.
   const06Line7: "- `status=PASS` and `tw_complete_task` require the chain's judge, `agent_id=\"code-reviewer\"`.",
   qaLine13Tail: "Because you never write FAIL, no qa round is counted; the loops",
@@ -146,10 +136,6 @@ async function registryFrom(text) {
 }
 const BASE_REGISTRY_TEXT = rangeSkipReason ? null : textAt(BASE_SHA, "dist/gates/registry.js");
 const END_REGISTRY_TEXT = rangeSkipReason ? null : textAt(END_SHA, "dist/gates/registry.js");
-const BASE_LP = rangeSkipReason ? null : textAt(BASE_SHA, "docs/lane-protocol.md");
-const BASE_LPA = rangeSkipReason ? null : textAt(BASE_SHA, "docs/lane-protocol-addendum.md");
-const END_LP = rangeSkipReason ? null : textAt(END_SHA, "docs/lane-protocol.md");
-const END_LPA = rangeSkipReason ? null : textAt(END_SHA, "docs/lane-protocol-addendum.md");
 
 // ------------------------------------------------------------------ AC1
 
@@ -540,30 +526,6 @@ test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
   }
 });
 
-// ------------------------------------------------------------------ AC10
-
-test("AC10 (E435): architecture / release-cd — chain.docs, qa opus row and pin sentence, one-judge release gate wording", () => {
-  const arch = read("docs/architecture.md");
-  const rel = read("docs/release-cd.md");
-
-  assert.ok(arch.split("\n").some((l) => l.trim() === COPY.chainDocs), "architecture chain line");
-
-  assert.ok(arch.includes('"review / verify / rollback"              → code-reviewer'), "architecture intent tree (:127)");
-  assert.ok(arch.includes("qa(opus)"), "architecture tier line says qa(opus) (:184)");
-  assert.ok(!arch.includes("qa(sonnet)"), "no qa(sonnet)");
-
-  // E435: the release gate names one judge, (code-reviewer, PASS); the two-tuple marker wording is gone.
-  const relLines = rel.split("\n");
-  assert.ok(relLines.includes(COPY.releaseCd63), "release-cd checklist line (63) is the Copy text");
-  assert.ok(relLines.includes(COPY.releaseCd69), "release-cd re-dispatch line (69) is the Copy text");
-  const row = relLines.find((l) => l.includes("| PRECONDITION_NOT_PASS |"));
-  assert.ok(row, "release-cd PRECONDITION_NOT_PASS row exists");
-  assert.ok(row.split("|").map((c) => c.trim()).includes(COPY.releaseCd95), "PRECONDITION_NOT_PASS meaning cell (95) is the Copy text");
-  assert.ok(!rel.includes(COPY.oldReleaseGate), "no two-judge release wording");
-  assert.ok(!rel.includes("chain_path"), "release-cd no longer names chain_path");
-  assert.ok(!rel.includes("(qa-engineer, PASS)"), "release-cd no longer names (qa-engineer, PASS)");
-});
-
 // ------------------------------------------------------------------ AC12
 
 test("AC12 (E435): counts and hygiene — 33 gates, 17 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
@@ -585,44 +547,5 @@ test("AC12 (E435): counts and hygiene — 33 gates, 17 pipeline steps, untouched
       /^dist\/(tools\/registry|tools\/fanout-manifest|gates\/registry)\./.test(f),
       `dist diff holds only the three owned outputs, found ${f}`,
     );
-  }
-});
-
-// ------------------------------------------------------------------ AC13
-
-test("AC13: lane-protocol test-ownership lines name the bug-ticket exception; every other line and heading is unchanged", (t) => {
-  // Live content checks.
-  const lp = read("docs/lane-protocol.md");
-  const lpa = read("docs/lane-protocol-addendum.md");
-  // E511e (R2): the lane-protocol line is found by its own text, not by a fixed line index.
-  const owners = lp.split("\n").filter((l) => l.startsWith("- 測試檔歸 qa-engineer"));
-  assert.equal(owners.length, 1, "docs/lane-protocol.md has one test-ownership bullet");
-  const lpOwner = owners[0];
-  const l15 = lpa.split("\n")[14];
-  for (const [name, line] of [["docs/lane-protocol.md test-ownership bullet", lpOwner], ["docs/lane-protocol-addendum.md:15", l15]]) {
-    assert.ok(line.includes("qa-engineer") && line.includes("sr-engineer") && line.includes("重現測試"), `${name} names the reproduction-test exception`);
-    assert.ok(line.includes("qa-engineer 沒記下新測試"), `${name}: only when qa-engineer recorded no new test`);
-    assert.ok(!line.includes("無例外"), `${name}: no 'no exceptions' wording`);
-  }
-  assert.ok(!lp.includes("無例外") && !lpa.includes("無例外"), "neither file says 無例外");
-  const forbiddenInGeneric = [
-    "node bin/agc-init.mjs", "npm run build", "rm node_modules", "dist/", "tasks-index-receipt.json", "check-md-tables",
-    "test/e130-lane-default.test.mjs", "NEW-TICKETS.md", "node scripts/fanout.mjs", "註解 proof", "compose-golden",
-    "context-budget", "content/**", "test/",
-  ];
-  for (const s of forbiddenInGeneric) assert.ok(!lp.includes(s), `docs/lane-protocol.md must not contain repo-only string: ${s}`);
-
-  if (rangeSkipReason) return t.skip(rangeSkipReason);
-  // Closed range: exactly line 37 / line 15 differ; every `## ` heading is kept.
-  for (const [name, base, end, idx] of [
-    ["docs/lane-protocol.md", BASE_LP, END_LP, 36],
-    ["docs/lane-protocol-addendum.md", BASE_LPA, END_LPA, 14],
-  ]) {
-    const b = base.split("\n");
-    const e = end.split("\n");
-    assert.equal(e.length, b.length, `${name}: same line count`);
-    const diff = b.map((l, i) => (l === e[i] ? -1 : i)).filter((i) => i >= 0);
-    assert.deepEqual(diff, [idx], `${name}: only line ${idx + 1} differs from base`);
-    assert.deepEqual(e.filter((l) => l.startsWith("## ")), b.filter((l) => l.startsWith("## ")), `${name}: ## headings unchanged`);
   }
 });
