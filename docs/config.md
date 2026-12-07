@@ -1,56 +1,165 @@
 # Workspace Configuration
 
-The server defaults to a generic markdown-checkbox task format and the bundled constitution. Override per-workspace via files under `.current/`.
+A workspace changes how agent-governance-mcp behaves in three places:
 
-> **Opt-in features looking dead?** Several capabilities (usage.jsonl token sidecar, `driftBaselineIds`, `cutApprovalAutoTier`, `staleDispatchNotifyFile`) ship implemented but disarmed. See [docs/arming.md](arming.md) for how to arm each one and verify it's live before concluding it doesn't exist.
+- **`.current/.config.json`**: one JSON file of optional keys (task-list format, opt-in features, fan-out settings).
+- **Override files in `.current/`**: a file with the same name as one of the server's bundled text files (a constitution fragment or a role guide) replaces that file for this workspace.
+- **Environment variables**: read by the server, its hook scripts, or the coordinator agent.
 
-## `.current/.config.json` — task format override
+With none of these set, the server reads markdown-checkbox task lists and serves the bundled constitution and role guides.
 
-Customize where and how the server reads task lists:
+> **An opt-in feature that looks dead?** Several keys (`tokenBudgetPerFeature`, `driftBaselineIds`, `cutApprovalAutoTier`, `staleDispatchNotifyFile`) switch on a feature that does nothing until the key is set. See [docs/arming.md](arming.md) for how to arm each one and check that it is live.
 
-```json
-{
-  "taskPattern": "^- \\[(?<state>[ x])\\] (?<id>T\\d+) (?<title>.+)$",
-  "taskPaths": ["tasks.md", "docs/backlog.md"]
-}
-```
+A few terms used below:
 
-| Field | Purpose |
-|---|---|
-| `taskPattern` | Regex with named groups `state`, `id`, `title`. Matches one task per line. |
-| `taskPaths` | Ordered list of files the server scans for tasks. First-match wins for a given task id. |
+- **Primary checkout**: the main clone of the repository. **Lane**: a linked git worktree that `agc feature start` creates for one ticket; its per-lane state lives in `.current/<lane>/` (the primary checkout's own lane is `_primary`).
+- **Role guide**: the instructions the server serves to an agent for one role (`pm`, `sr-engineer`, `code-reviewer`, and so on).
 
-Both fields are optional. Omit `taskPattern` to use the default `- [ ] T\d+ …` shape; omit `taskPaths` to use the default `tasks.md` at the workspace root.
+---
 
-**Schema-versioned**: `.config.json` carries `schema_version` and is lazily migrated on first read. See [docs/schema-versions.md](schema-versions.md).
+## `.current/.config.json`
 
-### `artifacts` — git posture for governance runtime artifacts
-
-Records whether the governance runtime artifacts (`.current/`, `tasks.md`, `qa_reports/`, `review_reports/`) stay out of git or are tracked. Written by `agc init --artifacts=local|repo` (see [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo)); added in config `schema_version` 2.
+The file holds one JSON object. Every key is optional, and a missing file means every default applies.
 
 ```json
 {
+  "taskPaths": ["tasks.md"],
+  "host": "claude-code",
   "artifacts": "local"
 }
 ```
 
-| Value | Meaning |
+How the file is read:
+
+- **Schema-versioned.** The file carries `schema_version`. An older file is upgraded and rewritten the first time the server reads it. See [docs/schema-versions.md](schema-versions.md).
+- **Re-read on change.** The server checks the file's modification time on every read, so an edit takes effect without a restart.
+- **Never blocks the server.** A file that cannot be used (unreadable, not valid JSON, not a JSON object, or a `schema_version` newer than this server knows) is ignored as a whole, every default applies, and every `tw_get_state` result carries a `config_error` field that names the file and the problem.
+- **Bad values are dropped, not reported.** Each key has its own rule for a usable value (listed in its section). An unusable value reads as if the key were absent; it is never an error. Keys the server does not know are kept in the file and ignored.
+- **Some scripts read the file directly.** `agc init`, `agc feature start`, the fan-out scripts and the lane launcher read it as raw JSON, most of them from the primary checkout's `.current/.config.json`. Each section names its readers.
+
+| Key | Type | Read by |
+|---|---|---|
+| `taskPattern` | string (regular expression) | the task tools |
+| `taskPaths` | array of strings | the task tools |
+| `driftBaselineIds` | array of strings | `tw_detect_drift` |
+| `tokenBudgetPerFeature` | positive number | the usage hook and the coordinator |
+| `host` | string | every role prompt and `tw_switch_role` |
+| `cutApprovalAutoTier` | object | the coordinator and PM |
+| `staleDispatchNotifyFile` | string (path) | `tw_get_state` |
+| `artifacts` | `"local"` or `"repo"` | `agc init`, `agc check` |
+| `knowledge` | `"local"` or `"repo"` | `agc init`, `agc feature`, `fanout.mjs check --cut` |
+| `nodeModulesLinks` | array of strings | `agc feature start` |
+| `laneProtocolAddendum` | string (path) | `fanout.mjs render` |
+| `sisterRepos` | array of objects | the integrator, `fanout.mjs handoff --check` |
+| `ticketDir` | string (path) | the ticket checker |
+| `laneLaunchLimit` | positive integer | the lane launcher |
+| `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor |
+| `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator |
+| `prAutoMerge` | boolean | the integrator |
+
+### `taskPattern` — task-line pattern (optional)
+
+The regular expression the task tools use to recognise one task row in a task list. The value is the source of a JavaScript regular expression, compiled without flags and matched against each line with surrounding whitespace removed.
+
+```json
+{
+  "taskPattern": "^- \\[([ x])\\] (T-\\d+)\\s+(.+)$"
+}
+```
+
+| Value | Task rows are matched by |
 |---|---|
-| `"local"` | Artifacts are kept out of git by rules in the repo's shared `.git/info/exclude` (never `.gitignore`). |
-| `"repo"` | Artifacts are tracked like any other file. |
-| absent | Undeclared. `agc check` prints `agc check — artifacts undeclared — run agc init --artifacts=local\|repo`. |
+| absent (or not a string) | `^- \[([ x])\] (\S+)\s+(.+)$`, which matches `- [ ] T01 build login flow` and `- [x] PROJ-42 fix race` |
+| set | the given pattern |
 
 Semantics:
 
-- **Default `local` — at `agc init` time only.** `agc init` without the flag records `"local"` on a workspace where no artifact path is tracked yet. **Exception:** if any artifact path is already tracked, the flag-less run records nothing and asks you to choose explicitly — a silent `local` there would add exclude rules that have no effect on the tracked files.
-- **Absence is not `local`.** Neither the server nor the config v1→v2 migration seeds a value: `loadConfig` surfaces `WorkspaceConfig.artifacts` only for the exact strings `"local"` / `"repo"`; anything else (absent, misspelled, non-string) reads as undeclared and never errors.
-- **Advisory drift check.** `agc check` compares the declared value with the repo (`local`: exclude rules present and nothing tracked; `repo`: no artifact exclude rule present) and prints one line per mismatch. It never changes the exit code.
-- **Advisory hygiene scan (not a config key).** `agc check` also scans tracked and untracked, non-ignored files, contents and file names, for the constitution's Information hygiene classes (`home-path`, `encoded-home-path`, `temp-path`, `design-file-key`, `credential`, `work-item-link`, `internal-host`, and `keyword`). It is advisory and never changes the exit code. Keywords come from the file named by the `AGC_HYGIENE_KEYWORDS` env var, or else from `agc-hygiene-keywords` in the git common dir. That file is UTF-8 with one literal keyword per line and `#` comment lines, and is never read from under `.current/`. Output names the file, line and category only, and never echoes the matched text. See [install.md](install.md) for details.
-- **Advisory comment-length scan (not a config key).** `agc check` also scans only the lines the current change adds (diff against the merge-base with the upstream, `origin/main`, `origin/master`, `main` or `master`, else `HEAD`; silent outside git or before the first commit). Only `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts`, `.c/.h/.cc/.cpp/.cxx/.hpp`, `.java`, `.cs`, `.go`, `.kt/.kts`, `.swift`, `.rs`, `.py`, `.sh/.bash/.zsh` and `.rb` are scanned (no `.d.ts`, `.d.mts`, `.d.cts`, `dist/` or `node_modules/`); every other file is skipped, so silence on it is not a clean result. Every line starts with `agc check — comments`. It reports `long-block` for a comment block over 7 counted lines that the change adds to or edits. Python docstrings (the first statement of a module, `def`, `async def` or `class`) count as comments; strings in every language are code. Not counted: `/*`, `/**`, `*/`, `"""`, `'''`, `=begin` and `=end` lines, and doc tags with their continuation lines up to the next tag — JSDoc `@param`, `@returns`, `@return`, `@throws` and `@example`; the same plus `@exception` in Java, Kotlin, C/C++, C#, Go, Rust and Ruby; Doxygen `\param`, `\returns`, `\return`, `\throws`, `\exception` and `\example` in C/C++; C# XML `<param>`, `<typeparam>`, `<returns>`, `<exception>` and `<example>`; Swift `- Parameter`, `- Parameters`, `- Returns` and `- Throws`; and in Python docstrings the Google sections `Args:`, `Arguments:`, `Returns:`, `Return:`, `Raises:`, `Yields:`, `Example:`, `Examples:` and Sphinx fields `:param`, `:type`, `:returns`, `:return`, `:rtype`, `:raises`, `:raise`, `:yields`. Rustdoc headings, Go doc prose and shell comments have no tag exclusion, and tags never leave the ratio. It reports `high-ratio` for a file whose comment lines are over 30% of its non-blank lines when the change adds a comment line; files under 50 non-blank lines are exempt from the ratio. The thresholds are fixed. It is advisory and never changes the exit code. The scan uses heuristic per-language lexers, not parsers, so these known cases can be misread: a JS regex literal right after `)` and comment-like JSX text; shell and Ruby heredoc bodies; Ruby `%q{}`, `%w[]` and `/regex/` literals, `?#` and `?'` char literals, and text after `__END__`; C/C++ backslash-newline continuation of a `//` comment; C++ digit separators (`1'000`); Python f-string holes that reuse the outer quote, Kotlin, Swift, Ruby and C# interpolation nested past one level, and C# `$"…"` holes, which are not tracked; a Kotlin `"""` string followed by extra quotes, which closes on the first three; Swift regex literals; Swift keywords outside the listed set, a Swift parameter named like a callout, NumPy docstring sections, rustdoc sections and Kotlin `@property` and `@constructor`, which are not tag-excluded; and blank lines inside a docstring or `=begin` span, which count toward block length. See [install.md](install.md) for details.
+- **Groups by position.** Group 1 is the checkbox mark: the task is complete only when it is exactly `x`. Group 2 is the task id. Groups 3 and later are joined with a space into the description; when they are empty, the id is the description. A line where group 1 or group 2 does not match is not a task.
+- **Writes keep the default shape.** `tw_add_task` always writes `- [ ] <id> <description>`, and `tw_complete_task` / `tw_rollback_task` look for `- [ ] <id>` / `- [x] <id>` rows. A custom pattern must therefore also match rows of that shape, or the tools cannot read back what they write.
+- **An invalid pattern stops the task tools.** A value that is not a valid regular expression makes every task tool fail with `Invalid taskPattern in .current/.config.json: <reason>` until it is fixed.
+- **Who reads it.** Every task tool (`tw_add_task`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task`, `tw_get_next_task`, `tw_sync`), `tw_detect_drift`, and the post-merge task-list check (`scripts/merge-invariants.mjs`).
+
+### `taskPaths` — candidate task-list files (optional)
+
+The task list the tools read and write is the lane's own `.current/<lane>/tasks.md`. `taskPaths` names the workspace's other task-list file, the one kept outside `.current/<lane>/` (for example a `tasks.md` or `TODO.md` at the root), as an ordered list of candidates.
+
+```json
+{
+  "taskPaths": ["docs/tasks.md", "TODO.md"]
+}
+```
+
+| Value | Candidates, tried in order |
+|---|---|
+| absent (or no string entry) | `.current/tasks.md`, `tasks.md`, `TODO.md` |
+| set | the listed paths, relative to the workspace root |
+
+Semantics:
+
+- **Optional.** An array of paths relative to the workspace root. Entries that are not strings are dropped; an array with no string entry counts as absent. The list replaces the defaults; it does not add to them.
+- **The first existing file wins.** The workspace task file is the first candidate that exists and is not inside a `.current/<dir>/` folder.
+- **What the workspace task file is used for.** When the lane's `.current/<lane>/tasks.md` does not exist yet, the task tools move that lane's rows from the workspace task file into it on first use (the primary checkout copies the whole file). When `.current/<lane>/tasks.md` is git-ignored in the workspace and absent, the workspace task file stays the task list; in a lane worktree only an untracked one counts, so lane rows never go into a tracked team file. The pre-flight freshness check and `tw_detect_drift` also fall back to it when the lane file does not exist.
+- **No task list at all** is allowed; see [Working without a task list](#working-without-a-task-list).
+
+### `driftBaselineIds` — task ids the drift check leaves out (optional)
+
+Lists task ids that `tw_detect_drift` treats as already accounted for. In a long-lived workspace, completed tasks from earlier features would otherwise be reported again on every run as "completed in the task list but not in the handoff".
+
+```json
+{
+  "driftBaselineIds": ["T-E7-01", "T-E7-02"]
+}
+```
+
+Semantics:
+
+- **Optional.** An array of task-id strings. Entries that are not strings are dropped; an array with no string entry counts as absent. Absent means an empty list.
+- **What it changes.** `tw_detect_drift` leaves the listed ids out of its "completed in the task list but absent from the handoff" check and out of the `tasksCompleted` array it returns. Every other drift check still covers them (for example, a task the handoff calls complete while the task list shows it open).
+- **Who writes it.** The release-engineer role adds the ids of the tasks it has just released; editing the list by hand is also fine.
+- **Who reads it.** Only `tw_detect_drift`.
+
+### `tokenBudgetPerFeature` — token budget per feature (opt-in)
+
+Sets a token budget for one feature. It arms two things: the optional usage hook starts recording token use, and the coordinator stops and hands to the human when a feature has spent 80% of the budget.
+
+```json
+{
+  "tokenBudgetPerFeature": 500000
+}
+```
+
+Semantics:
+
+- **Opt-in.** A positive finite number. Zero, a negative number, a string or any other value reads as absent, and absent means no recording and no budget check.
+- **The usage hook (Claude Code only).** The `PostToolUse` hook `bin/agent-governance-usage-hook.mjs`, when you register it, appends one line per completed subagent dispatch (the feature, the dispatched role and four token counts) to `.current/<lane>/usage.jsonl`. It writes nothing while this key is not a positive number. It reads the key from the workspace's `.current/.config.json` directly and never rewrites the file. Registering the hook: [docs/install.md](install.md#posttooluse-usage-hook-claude-code-only-opt-in).
+- **The budget check (the coordinator).** After each completed subagent dispatch, the coordinator adds up the four token counts of every `usage.jsonl` line for the active feature (or, without that file, of the dispatches in its own session) and, at 80% of the budget or more, stops routing and reports the total, the budget and the percentage to the human. This instruction is one of the coordinator's Claude Code parts, so the coordinator prompt serves it only when `host` is `"claude-code"` (see [`host`](#host--the-agent-host-role-guides-are-composed-for-optional)).
+- **Not enforced by the server.** No `tw_*` tool checks the budget or blocks a write on it.
+
+### `host` — the agent host role guides are composed for (optional)
+
+Names the agent host the workspace runs under, so the server knows which role-guide parts to serve. `agc init` writes it.
+
+```json
+{
+  "host": "claude-code"
+}
+```
+
+| Value | The served role guides |
+|---|---|
+| `"claude-code"` | include the parts written for Claude Code (subagent dispatch, subagent reply watermark checks, subagent token use and the token budget check) |
+| absent, or any other value | leave those parts out |
+
+Semantics:
+
+- **Written by `agc init`.** A new `.current/.config.json` is created with `"host": "claude-code"`, whatever `--adapter` is chosen. On an existing file, `agc init` adds the key when it is absent or does not hold a non-empty string, and never overwrites a key that already holds a non-empty string.
+- **Only `claude-code` is recognised.** Only the exact value `claude-code` loads the parts written for Claude Code. An absent key, an empty string or any other value leaves them out; it is never an error.
+- **Who reads it.** Every role prompt, where it is composed, and `tw_switch_role`. The optional SessionStart hook also reads it, but with the key absent it includes the Claude Code parts, since it runs only under Claude Code.
+- **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see [Role guides](#currentskill-rolemd--role-guides)) is served as written, without this filtering.
 
 ### `cutApprovalAutoTier` — cut-approval auto-tier threshold (opt-in)
 
-Arms the Constitution §3.1 **Cut-Approval Auto-Tier**: a ticket cut meeting ALL threshold conditions may be auto-approved — the sanctioned writer sets `cut_approved: true` without halting for the human, recording `cut-approved: auto-tier` + the threshold facts in `pending_notes` of the same write.
+Arms the constitution's **Cut-Approval Auto-Tier**: a ticket cut that meets ALL threshold conditions may be approved without halting for the human. The role allowed to approve the cut sets `cut_approved: true` and records `cut-approved: auto-tier` and the threshold facts in `pending_notes` of the same write.
 
 ```json
 {
@@ -66,22 +175,22 @@ Arms the Constitution §3.1 **Cut-Approval Auto-Tier**: a ticket cut meeting ALL
 
 | Field | Default | Meaning |
 |---|---|---|
-| `maxFiles` | `2` | Cut may touch at most this many files. |
-| `maxPriority` | `"P3"` | Least-urgent bound: the ticket's priority must be this or lower-urgency (numerically ≥). At the default, P2/P1/P0 tickets never auto-approve. |
-| `allowSchemaChange` | `false` | `true` lets cuts containing a schema change auto-approve. Never by default. |
-| `allowDesignArmed` | `false` | `true` lets design-armed cuts (design source detected) auto-approve. Never by default. |
-| `manifest` | `false` | `true` lets a fan-out lane cut contained in a human-approved manifest row auto-approve (Constitution §3.1 manifest tier, all eight conditions). Strict `true` only. Never by default. |
+| `maxFiles` | `2` | The cut may touch at most this many files. A positive number; a fraction is rounded down. |
+| `maxPriority` | `"P3"` | Least-urgent bound, in the form `P<n>`: the ticket's priority must be this or lower-urgency (numerically ≥). At the default, P2, P1 and P0 tickets never auto-approve. |
+| `allowSchemaChange` | `false` | `true` lets cuts containing a schema change auto-approve. |
+| `allowDesignArmed` | `false` | `true` lets design-armed cuts (a design source was detected) auto-approve. |
+| `manifest` | `false` | `true` lets a fan-out lane cut contained in a human-approved manifest row auto-approve (the constitution's manifest tier and all its conditions). |
 
 Semantics:
 
-- **Absent key = tier disabled.** Every cut halts for human approval, exactly the pre-v3.85.0 behavior. Cut review is the highest-leverage human checkpoint (E5 risk note: remove it last, only once retro data shows the tier is safe) — so removing it is an explicit per-workspace opt-in, never a default.
-- **Present key (even `{}`) = tier armed.** Omitted or invalid fields fall back to the conservative defaults above; a non-object value is treated as absent (tier disabled).
-- **The manifest tier replaces the size threshold, not the safety flags.** With `manifest: true`, the lane row's owned set replaces `maxFiles` / `maxPriority` (they are not added to); the schema-change and design-armed conditions — and `allowSchemaChange` / `allowDesignArmed` — apply exactly as for the threshold tier.
-- **Advisory, not enforced.** The server parses and surfaces the key (`loadConfig`) but never checks the threshold or gates a write on it. The coordinator/PM reads the config and applies the tier — the same attestation trust model as `cut_approved` itself.
+- **Absent key = tier disabled.** Every cut halts for human approval. Cut review is the human checkpoint with the most leverage, so removing it is an explicit per-workspace opt-in, never a default.
+- **Present key (even `{}`) = tier armed.** Omitted or invalid fields fall back to the defaults above. The three `allow…`/`manifest` flags count only when they are exactly `true`. A value that is not an object reads as absent (tier disabled).
+- **The manifest tier replaces the size threshold, not the safety flags.** With `manifest: true`, the lane row's owned set replaces `maxFiles` / `maxPriority` (they are not added to); the schema-change and design-armed conditions, and `allowSchemaChange` / `allowDesignArmed`, apply exactly as for the threshold tier.
+- **Advisory, not enforced.** The server reads the key but never checks the threshold or gates a write on it. The coordinator or PM reads the config and applies the tier, with the same trust model as `cut_approved` itself.
 
 ### `staleDispatchNotifyFile` — stale-dispatch watch-file emit (opt-in)
 
-The `stale_dispatch` advisory is pull-only: it is computed at `tw_get_state` time, so nobody sees a stale in-flight dispatch until the next session reads state. This key arms the cheapest push channel (E22): when the read-time threshold check fires (>15 min since `dispatched_at` with a `next_role` in flight), the server writes the advisory payload to the configured watch-file. An **external** watcher — the server spawns no daemon or timer — turns the file change into whatever alert you want.
+`tw_get_state` reports a `stale_dispatch` advisory when the handoff names a role in flight (`next_role` set) and its `dispatched_at` is more than 15 minutes old. Without this key that advisory is seen only by whoever calls `tw_get_state` next. With the key set, the server also writes the advisory to a file, so an **external** watcher can turn the file change into an alert. The server starts no daemon or timer of its own.
 
 ```json
 {
@@ -91,23 +200,70 @@ The `stale_dispatch` advisory is pull-only: it is computed at `tw_get_state` tim
 
 Semantics:
 
-- **Absent key = disarmed.** No file is ever written; `tw_get_state` output is byte-identical to the pre-E22 behavior.
-- **Present = emit on threshold crossing.** The watch-file receives the advisory JSON (`role`, `dispatched_at`, `elapsed_minutes`, `threshold_minutes`, `message`, plus `workspace` and `emitted_at`), written atomically (tmp + rename). The path is workspace-relative (absolute also honored); parent directories are created as needed.
-- **One emit per distinct dispatch.** Subsequent `tw_get_state` calls in the same stale window skip the write (`notify.skipped_duplicate: true` in the advisory payload) — a watcher fires once per crossing, not once per read. A new dispatch (fresh `dispatched_at`) re-arms the emit. The dedupe cursor is the watch-file content itself; no new handoff state.
-- **Never blocks the read.** A failed emit (unwritable path, corrupt config) surfaces as `notify.error` inside the `stale_dispatch` payload; `tw_get_state` itself always succeeds. File-mode only.
-- **Pull-triggered, not a timer.** The emit happens when something calls `tw_get_state` after the threshold passed. If no session reads state during the idle window, nothing fires — that trade-off is by design (E22 cut: no daemon).
+- **Absent key = disarmed.** No file is ever written.
+- **Present = write on threshold crossing.** A non-empty string; any other value reads as absent. The file receives the advisory JSON (`role`, `dispatched_at`, `elapsed_minutes`, `threshold_minutes`, `message`, plus `workspace` and `emitted_at`), written atomically (temporary file, then rename). The path is relative to the workspace (an absolute path is also accepted); missing parent folders are created.
+- **One write per dispatch.** Later `tw_get_state` calls in the same stale window skip the write (`notify.skipped_duplicate: true` in the advisory), so a watcher fires once per crossing, not once per read. A new dispatch (a new `dispatched_at`) arms the write again. The file's own content is what records the last write; no handoff state is added.
+- **Never blocks the read.** A failed write (a path that cannot be written, a broken config) shows as `notify.error` inside the `stale_dispatch` advisory; `tw_get_state` itself always succeeds. File mode only (not the HTTP/SQLite mode).
+- **Triggered by a read, not a timer.** The write happens when something calls `tw_get_state` after the threshold has passed. If no session reads state during the idle time, nothing fires.
 
-Verify it works:
+Check that it works:
 
-1. Arm the key in `.current/.config.json` as above.
-2. Ensure the handoff has an in-flight dispatch older than 15 min (`next_role` set, `dispatched_at` in the past — or just wait one out).
-3. Call `tw_get_state`; the response's `stale_dispatch.notify` shows `emitted: true` and the file exists at the configured path.
-4. Call `tw_get_state` again: `notify.skipped_duplicate: true`, file mtime unchanged.
+1. Set the key in `.current/.config.json` as above.
+2. Make sure the handoff has a dispatch in flight that is older than 15 minutes (`next_role` set, `dispatched_at` in the past, or wait one out).
+3. Call `tw_get_state`: the result's `stale_dispatch.notify` shows `emitted: true`, and the file exists at the configured path.
+4. Call `tw_get_state` again: `notify.skipped_duplicate: true`, and the file's modification time is unchanged.
 5. Example watcher (macOS): `fswatch .current/stale-dispatch.notify | while read -r _; do osascript -e 'display notification "stale agent dispatch" with title "agent-governance"'; done`
+
+### `artifacts` — git posture for governance runtime artifacts
+
+Records whether the governance runtime artifacts (`.current/`, `tasks.md`, `qa_reports/`, `review_reports/`) stay out of git or are tracked. Written by `agc init --artifacts=local|repo` (see [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo)).
+
+```json
+{
+  "artifacts": "local"
+}
+```
+
+| Value | Meaning |
+|---|---|
+| `"local"` | Artifacts are kept out of git by rules in the repo's shared `.git/info/exclude` (never `.gitignore`). |
+| `"repo"` | Artifacts are tracked like any other file. |
+| absent | Undeclared. `agc check` prints `agc check — artifacts undeclared — run agc init --artifacts=local\|repo`. |
+
+Semantics:
+
+- **Default `local`, at `agc init` time only.** `agc init` without the flag records `"local"` on a workspace where no artifact path is tracked yet. **Exception:** if any artifact path is already tracked, the run without the flag records nothing and asks you to choose, because `local` exclude rules would have no effect on files git already tracks.
+- **Absence is not `local`.** Nothing fills in a value. Only the exact strings `"local"` and `"repo"` count; anything else (absent, misspelled, not a string) reads as undeclared and is never an error.
+- **Advisory drift check.** `agc check` compares the declared value with the repository (`local`: exclude rules present and nothing tracked; `repo`: no artifact exclude rule present) and prints one line per mismatch. It never changes the exit code.
+
+`agc check` also runs an information-hygiene scan and a comment-length scan. Neither has a config key; the hygiene scan's keyword list is named by the `AGC_HYGIENE_KEYWORDS` environment variable (see [Environment variables](#environment-variables)). Both are described in [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo).
+
+### `knowledge` — keep knowledge files out of git too (optional)
+
+Records whether the knowledge files (`specs/`, `design/`, `research/`, the ticket directory (see [`ticketDir`](#ticketdir--ticket-file-directory-optional)) and `docs/backlog.md`) also stay out of git, so a team repository carries no agc file at all. Written by `agc init --knowledge=local|repo` (see [docs/install.md](install.md#keeping-knowledge-files-out-of-git-too-agc-init---knowledgelocalrepo)).
+
+```json
+{
+  "artifacts": "local",
+  "knowledge": "local"
+}
+```
+
+| Value | Meaning |
+|---|---|
+| `"local"` | `agc init` writes exclude rules anchored at the workspace root (prefixed in a subdirectory workspace) to the repo's shared `.git/info/exclude` for `specs/`, `design/`, `research/`, the ticket directory and `docs/backlog.md`, plus `AGENTS.md` / `.antigravityrules` only when agc creates them (a file your team already has gets no rule). |
+| `"repo"` or absent | The knowledge files are tracked like any other file (the default). |
+
+Semantics:
+
+- **Needs `"artifacts": "local"`.** Each lane's seed record lives in the git-ignored `.current/`, so `agc init --knowledge=local` with any other artifacts mode exits 2 and writes nothing.
+- **Who reads it.** `agc init`, `agc feature start`, `agc feature reseed`, `agc feature finish` and `fanout.mjs check --cut` read the key as raw JSON from the primary checkout's `.current/.config.json`. With the key absent or `"repo"`, none of them does anything extra.
+- **Lanes see a snapshot.** `agc feature start` copies the primary checkout's untracked knowledge files into the new lane and records each file's content hash in `.current/<lane>/knowledge-seed.json`. A later edit in the primary checkout reaches a running lane only through `agc feature reseed`; `agc feature finish` copies back only the files the lane created or changed.
+- **Switching back.** `agc init --knowledge=repo` records `"repo"` and leaves the exclude rules in place (as `--artifacts=repo` does); running `agc init` again without the flag keeps the declared value.
 
 ### `nodeModulesLinks` — `agc feature start` node_modules link locations (optional)
 
-By default `agc feature start` links one `node_modules`: the lane's root `node_modules` becomes a symlink to the primary checkout's. A repo whose JavaScript lives in a subdirectory (for example `web/`) can list the directories to link instead:
+By default `agc feature start` links one `node_modules`: the lane's root `node_modules` becomes a symlink to the primary checkout's. A repository whose JavaScript lives in a subdirectory (for example `web/`) can list the directories to link instead:
 
 ```json
 {
@@ -117,25 +273,24 @@ By default `agc feature start` links one `node_modules`: the lane's root `node_m
 
 | Value | What `agc feature start` links |
 |---|---|
-| absent | The root `node_modules` only — the behavior before this key existed. |
+| absent | The root `node_modules` only. |
 | `["web"]` | `web/node_modules` only. No root link, and no warning about a missing root `node_modules`. |
 | `[".", "web"]` | Both, root first (list order). |
 | `[]` | Nothing; no `node_modules` line is printed. |
 
 Semantics:
 
-- **Optional.** An array of repo-relative directory paths. `"."` means the repo root. Each listed `<dir>/node_modules` in the lane is linked to the same `<dir>/node_modules` in the primary checkout.
+- **Optional.** An array of directory paths relative to the repository root. `"."` means the root. Each listed `<dir>/node_modules` in the lane is linked to the same `<dir>/node_modules` in the primary checkout.
 - **The list replaces the root default.** It is not added to it: list `"."` to keep the root link.
 - **Validation.** An entry is valid when it is a non-empty string that, after one trailing `/` is stripped, is exactly `.` or a `/`-separated path whose every segment is non-empty, is not `.` or `..`, and contains no backslash, no `*` `?` `[` `]` and no control character (C0 or DEL); and it does not start with `/` or a Windows drive prefix (`C:`). So `./web`, `a//b`, `../up` and `/abs` are invalid. Duplicates (`"web"` and `"web/"`) are linked once, at the first occurrence.
 - **Invalid entries are skipped with a warning.** Each one prints one warning line; the valid entries still apply. A value that is not an array (a string, `null`, an object) is ignored with a warning, and only the root `node_modules` is linked.
-- **Where it is read.** At `agc feature start`, from the primary checkout's `<repo root>/.current/.config.json` (raw JSON, never written). A missing or unparseable config file counts as "key absent". A subdirectory workspace's own `.current/.config.json` is not read for this key.
-- **Per-location checks.** A non-root directory must already be a real directory in the lane checkout (no symlinked path segment); otherwise `start` warns and creates nothing there. The primary's `<dir>/node_modules` must exist (else the usual "run `npm install` first" warning), and a `<dir>/node_modules` that the checkout already produced is left alone.
+- **Where it is read.** At `agc feature start`, as raw JSON from the primary checkout's `<repo root>/.current/.config.json` (never written). A missing or unparseable config file counts as "key absent". A subdirectory workspace's own `.current/.config.json` is not read for this key.
+- **Per-location checks.** A directory other than the root must already be a real directory in the lane checkout (no symlinked path segment); otherwise `agc feature start` warns and creates nothing there. The primary checkout's `<dir>/node_modules` must exist (else the usual "run `npm install` first" warning), and a `<dir>/node_modules` the lane checkout already has is left alone.
 - **Exclude rules.** Each listed directory other than `"."` adds a `/<dir>/node_modules` rule (no trailing slash: the lane copy is a symlink) to the shared `.git/info/exclude`, next to the usual lane rules, so the link never shows in `git status`.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists. `loadConfig` surfaces the normalized, deduplicated valid list as `WorkspaceConfig.nodeModulesLinks` (present only when the key is an array); the parser is `parseNodeModulesLinks` in `tools/config.ts`.
 
 ### `laneProtocolAddendum` — repo lane-protocol addendum for `fanout.mjs render` (optional)
 
-`node scripts/fanout.mjs render` writes the dispatch prompt for one fan-out lane. By default that prompt tells the lane to read agc's own `docs/lane-protocol.md`, named by its absolute path inside the agc install `render` runs from, and nothing else. A repo that adds its own lane rules on top of agc's generic ones names its addendum file here, and `render` then points the lane at both:
+`node scripts/fanout.mjs render` writes the dispatch prompt for one fan-out lane. By default that prompt tells the lane to read agc's own `docs/lane-protocol.md`, named by its absolute path inside the agc install that `render` runs from, and nothing else. A repository that adds its own lane rules on top of agc's generic ones names its addendum file here, and `render` then points the lane at both:
 
 ```json
 {
@@ -150,19 +305,18 @@ Semantics:
 
 Semantics:
 
-- **Optional.** A path relative to the repo root that names a file. Keep it a tracked file, so it exists in every lane worktree; the path goes into the prompt byte-verbatim and resolves the same in primary and in the worktree.
-- **Where it is read.** By `render`, from the primary checkout's `<repo root>/.current/.config.json` (through `loadConfig`), once primary is known. With no primary, `PRIMARY_NOT_FOUND` stays the only report.
-- **Where the generic rules come from (key set).** The prompt names the absolute path of `docs/lane-protocol.md` inside the agc install, also when that install is the primary checkout itself; the key-unset pointer names the same path, since a relative `docs/lane-protocol.md` would resolve only in agc's own checkout. That absolute path appears only in the rendered prompt, never in a tracked file. Run `render` from primary: run from a lane worktree's own build output, the agc install is that worktree, so the prompt would name an absolute path into the worktree.
+- **Optional.** A path relative to the repository root that names a file. Keep it a tracked file, so it exists in every lane worktree; the path goes into the prompt exactly as written and resolves the same in the primary checkout and in the worktree.
+- **Where it is read.** By `render`, from the primary checkout's `<repo root>/.current/.config.json`, once the primary checkout is found. With no primary checkout, `PRIMARY_NOT_FOUND` stays the only report.
+- **Where the generic rules come from.** The prompt names the absolute path of `docs/lane-protocol.md` inside the agc install, also when that install is the primary checkout itself, since a relative `docs/lane-protocol.md` would resolve only in agc's own checkout. That absolute path appears only in the rendered prompt, never in a tracked file. Run `render` from the primary checkout: run from a lane worktree's own build output, the agc install is that worktree, so the prompt would name a path inside the worktree.
 - **Errors (key set only, exit 2, no prompt printed).** Each is reported together with any other missing source:
   - `ADDENDUM_INVALID` — the value is absolute, starts with `~`, or normalizes to `.` or to a path whose first segment is `..` (a name such as `..foo` is accepted). The message does not echo the value.
-  - `ADDENDUM_ABSENT` — the value names no regular file under primary (missing, or a directory).
+  - `ADDENDUM_ABSENT` — the value names no regular file under the primary checkout (missing, or a directory).
   - `LANE_PROTOCOL_ABSENT` — the agc install holds no `docs/lane-protocol.md`. Never raised while the key is unset.
-- **Unusable config is a warning, not a failure.** When primary's `.current/.config.json` cannot be used (unreadable, unparseable, a future `schema_version`), `render` still prints the key-unset prompt and exits 0, with one `CONFIG_UNREADABLE` warning line on stderr naming the load error.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists. `loadConfig` surfaces a non-empty string value verbatim as `WorkspaceConfig.laneProtocolAddendum`; any other value is treated as absent, never as an error.
+- **Unusable config is a warning, not a failure.** When the primary checkout's `.current/.config.json` cannot be used (unreadable, unparseable, a newer `schema_version`), `render` still prints the key-unset prompt and exits 0, with one `CONFIG_UNREADABLE` warning line on stderr naming the load error.
 
 ### `sisterRepos` — sister repos the integrator reads (optional)
 
-A repo whose fan-out waves depend on work in another repo (a "sister repo") declares that repo here once, so the integrator does not have to remember where it lives:
+A repository whose fan-out waves depend on work in another repository (a "sister repo") declares that repository here once, so the integrator does not have to remember where it lives:
 
 ```json
 {
@@ -180,16 +334,15 @@ A repo whose fan-out waves depend on work in another repo (a "sister repo") decl
 
 Semantics:
 
-- **Optional.** The value is an array of objects. Each object has `name` (the short name manifests use), `path` (where the sister repo's checkout is), `owns` (what that repo owns, free text) and, optionally, `backlog` (its backlog document) and `contracts` (an array of its contract documents).
-- **Paths.** `path` is relative to this repo's root, so it resolves the same for everyone who clones the two repos side by side; an absolute path (POSIX, Windows or drive form) or a `~` path is dropped, so no local path lands in this tracked file. `backlog` and `contracts` are paths relative to the sister repo's root.
+- **Optional.** The value is an array of objects. Each object has `name` (the short name manifests use), `path` (where the sister repo's checkout is), `owns` (what that repository owns, free text) and, optionally, `backlog` (its backlog document) and `contracts` (an array of its contract documents).
+- **Paths.** `path` is relative to this repository's root, so it resolves the same for everyone who clones the two repositories side by side; an absolute path (POSIX, Windows or drive form) or a `~` path is dropped, so no local path lands in this file. `backlog` and `contracts` are paths relative to the sister repo's root.
 - **Which entries are dropped.** An entry is dropped when it is not an object; when `name` is not a string matching `^[A-Za-z0-9_.-]+$`, or is `.` or `..`; when `path` is not a non-empty string, or is absolute or starts with `~`; or when `owns` is not a non-empty string. A `backlog` that is not a non-empty string is left out of the entry, and a `contracts` array keeps only its non-empty strings (left out when none remains). A string holding only whitespace counts as empty here. A later entry whose `name` was already kept is dropped (the first one wins). Dropping is silent: it is never an error, and the other entries still apply.
-- **Absent when nothing is valid.** `loadConfig` surfaces the kept entries, in list order and byte-verbatim, as `WorkspaceConfig.sisterRepos` only when at least one entry is valid. A missing key, a value that is not an array, or an array with no valid entry all mean "no sister repos".
-- **Who reads it.** The integrator SOP's `status` and take-over (`接手`) modes read each sister repo, read-only, through `node scripts/lane-status.mjs --repo <path>` (its in-flight lanes and their branches) and `git -C <path> rev-parse --short <branch>` (each branch's sha), with `<path>` resolved against primary. `node scripts/fanout.mjs handoff --check <manifest>` resolves each row of the manifest's optional `## 外部依賴` table through this key: the row's `repo` cell is a `name` declared here, and the recorded sha is compared with that branch in the sister repo now. A row naming an undeclared repo stops the check with `SISTER_REPO_UNKNOWN`; a declared `path` that is not a git repository stops it with `SISTER_REPO_NOT_GIT`. Nothing else reads the key.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists. The parser is `parseSisterRepos` in `tools/config.ts`.
+- **Absent when nothing is valid.** The kept entries count, in list order and exactly as written, only when at least one entry is valid. A missing key, a value that is not an array, or an array with no valid entry all mean "no sister repos".
+- **Who reads it.** The integrator's `status` and take-over (`接手`) modes read each sister repo, read-only, through `node scripts/lane-status.mjs --repo <path>` (its in-flight lanes and their branches) and `git -C <path> rev-parse --short <branch>` (each branch's commit), with `<path>` resolved against the primary checkout. `node scripts/fanout.mjs handoff --check <manifest>` resolves each row of the manifest's optional `## 外部依賴` (external dependencies) table through this key: the row's `repo` cell is a `name` declared here, and the recorded commit is compared with that branch in the sister repo now. A row naming an undeclared repo stops the check with `SISTER_REPO_UNKNOWN`; a declared `path` that is not a git repository stops it with `SISTER_REPO_NOT_GIT`. Nothing else reads the key.
 
 ### `ticketDir` — ticket-file directory (optional)
 
-Ticket files (one Markdown file per ticket, format in `docs/ticket-format.md`) live in one directory. `node scripts/check-tickets.mjs` with no argument (also `npm run check:tickets`) checks every `.md` file directly inside it, except `README.md`. A repo that keeps its documents somewhere else names the directory here:
+Ticket files (one Markdown file per ticket, format in [docs/ticket-format.md](ticket-format.md)) live in one directory. `node scripts/check-tickets.mjs` with no argument (also `npm run check:tickets`) checks every `.md` file directly inside it, except `README.md`. A repository that keeps its documents somewhere else names the directory here:
 
 ```json
 {
@@ -199,39 +352,14 @@ Ticket files (one Markdown file per ticket, format in `docs/ticket-format.md`) l
 
 | Value | Ticket directory |
 |---|---|
-| absent (or not usable) | `docs/tickets` (the default, `DEFAULT_TICKET_DIR`) |
+| absent (or not usable) | `docs/tickets` (the default) |
 | `"work/tickets"` | `work/tickets` |
 
 Semantics:
 
 - **Optional.** A path relative to the workspace root. When the directory does not exist, the checker prints that there is no ticket directory and exits 0.
 - **Usable value.** A string holding at least one character other than whitespace that is relative (not POSIX or Windows absolute, no drive prefix such as `C:`), does not start with `~`, does not normalize to `.` (the workspace root itself, as `.`, `./` or `a/..` do), and does not normalize to a path whose first segment is `..` (a name such as `..foo` is accepted). Any other value (absolute, `~`, the workspace root, escaping with `..`, empty or whitespace-only, not a string) is dropped silently and the default applies; it is never an error.
-- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.ticketDir` only when it is usable; `resolveTicketDir(workspacePath)` in `tools/config.ts` returns the configured directory, or `docs/tickets`, joined to the workspace path.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
-
-### `knowledge` — keep knowledge files out of git too (optional)
-
-Records whether the knowledge files — `specs/`, `design/`, `research/`, the ticket directory (`ticketDir` above) and `docs/backlog.md` — also stay out of git, so a team repo carries no agc file at all. Written by `agc init --knowledge=local|repo` (see [docs/install.md](install.md#keeping-knowledge-files-out-of-git-too-agc-init---knowledgelocalrepo)).
-
-```json
-{
-  "artifacts": "local",
-  "knowledge": "local"
-}
-```
-
-| Value | Meaning |
-|---|---|
-| `"local"` | `agc init` writes root-anchored exclude rules (prefixed in a subdirectory workspace) to the repo's shared `.git/info/exclude` for `specs/`, `design/`, `research/`, the ticket directory and `docs/backlog.md`, plus `AGENTS.md` / `.antigravityrules` only when agc creates them (a file your team already has gets no rule). |
-| `"repo"` or absent | Today's behaviour: the knowledge files are tracked like any other file. |
-
-Semantics:
-
-- **Needs `"artifacts": "local"`.** Each lane's seed record lives in the git-ignored `.current/`, so `agc init --knowledge=local` with any other artifacts mode exits 2 and writes nothing.
-- **Who reads it.** `agc init`, `agc feature start`, `agc feature reseed`, `agc feature finish` and `fanout.mjs check --cut` read the key raw from the primary checkout's `.current/.config.json`. With the key absent or `"repo"`, none of them does anything new.
-- **Lanes see a snapshot.** `agc feature start` copies the primary checkout's untracked knowledge files into the new lane and records each file's content hash in `.current/<lane>/knowledge-seed.json`. A later edit in the primary checkout reaches a running lane only through `agc feature reseed`; `agc feature finish` copies back only the files the lane created or changed.
-- **Switching back.** `agc init --knowledge=repo` records `"repo"` and leaves the exclude rules in place (as `--artifacts=repo` does); a flag-less re-run keeps the declared value.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
+- **Who reads it.** The ticket checker, and the knowledge-file handling of the [`knowledge`](#knowledge--keep-knowledge-files-out-of-git-too-optional) key, which treats the ticket directory as a knowledge file.
 
 ### `laneLaunchLimit` — lane launcher parallel limit (optional)
 
@@ -252,16 +380,12 @@ Semantics:
 
 - **Optional.** A positive integer. Any other value (zero, negative, fractional, not a number) is dropped silently and the default applies; it is never an error.
 - **What counts as open.** A lane counts from the moment the launcher starts it until its final report reaches the mailbox (its lane report, or the report it sends after a batch stop; a progress report does not count) or its window is gone; a paused lane still counts.
-- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.laneLaunchLimit` only when it is usable; the launcher applies the default of 3 itself.
 - **Who reads it.** Only the lane launcher, from the primary checkout's `.current/.config.json`.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
-- **Known limitation: an abandoned lane releases its dependents.** `agc feature finish --abandoned` also leaves a finish record, and with `"knowledge": "local"` (or once the lane's branch is gone) the launcher takes that record as the depended-on lane being finished, although nothing merged. Before you re-run the launcher after abandoning a lane, re-plan the lanes that depend on it.
-
----
+- **Known limitation: an abandoned lane releases its dependents.** `agc feature finish --abandoned` also leaves a finish record, and with `"knowledge": "local"` (or once the lane's branch is gone) the launcher takes that record as the depended-on lane being finished, although nothing merged. Before you run the launcher again after abandoning a lane, re-plan the lanes that depend on it.
 
 ### `waveDoneAt` — when a wave counts as done (optional)
 
-Says when a wave of a fan-out manifest counts as done: once its pull request has merged, or as soon as it is open. A repo whose pull requests wait for a human review or a manual merge sets `"pr-open"`, so the next wave does not wait for the merge.
+Says when a wave of a fan-out manifest counts as done: once its pull request has merged, or as soon as it is open. A repository whose pull requests wait for a human review or a manual merge sets `"pr-open"`, so the next wave does not wait for the merge.
 
 ```json
 {
@@ -278,14 +402,10 @@ Says when a wave of a fan-out manifest counts as done: once its pull request has
 Semantics:
 
 - **Optional.** `"merged"` or `"pr-open"`. The lane launcher names any other value in a line on its standard error and uses `"merged"`; it is never an error.
-- **Dependencies under `"pr-open"`.** The next wave can start while the previous wave's pull request is still open, so the lane launcher starts a lane that depends on a lane of an earlier wave only once that lane's work has merged into the ref the dependent lane starts from (the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it). Until then it lists the lane as waiting and names the work not yet merged; re-run it after the merge to start the lane. A lane that depends on nothing starts at once, and a lane already started is never started again.
+- **Dependencies under `"pr-open"`.** The next wave can start while the previous wave's pull request is still open, so the lane launcher starts a lane that depends on a lane of an earlier wave only once that lane's work has merged into the ref the dependent lane starts from (the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it). Until then it lists the lane as waiting and names the work not yet merged; run it again after the merge to start the lane. A lane that depends on nothing starts at once, and a lane already started is never started again.
 - **A deleted branch under `"pr-open"`.** Once `agc feature finish --shipped` has deleted the depended-on lane's branch, the launcher checks the branch tip it recorded while the branch existed; a finish record alone does not count. A lane the launcher never saw (started by hand) has no recorded tip, so its dependents keep waiting: start them by hand once the work has merged.
-- **Dependencies under `"merged"`.** Unchanged: the next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged.
-- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.waveDoneAt` only when it is `"merged"` or `"pr-open"`; a separate resolver applies the default.
-- **Who reads it.** The lane launcher, from the primary checkout's `.current/.config.json`.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
-
----
+- **Dependencies under `"merged"`.** The next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged.
+- **Who reads it.** The lane launcher and the conductor, from the primary checkout's `.current/.config.json` (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)).
 
 ### `prHost` — pull-request host (optional)
 
@@ -316,12 +436,8 @@ Semantics:
 
 - **Optional.** `"github"`, `"azure-devops"` or `"none"`. Any other value is dropped silently and the host comes from origin; it is never an error.
 - **The key always wins.** When the key is set, the origin remote is not read. With no key, the conductor and the integrator resolve the host from origin by the table above, through the same function, so the two always agree.
-- **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Re-running `agc init` without the flag keeps a key already set and prints no host line.
+- **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Running `agc init` again without the flag keeps a key already set and prints no host line.
 - **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
-- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.prHost` only when it is `"github"`, `"azure-devops"` or `"none"`; it fills no default.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
-
----
 
 ### `prAutoMerge` — whether the integrator arms auto-merge (optional)
 
@@ -343,56 +459,31 @@ Semantics:
 
 - **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
 - **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says.
-- **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Re-running `agc init` without the flag keeps the key as it is and prints nothing about it.
+- **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
 - **Who reads it.** The integrator, from the primary checkout's `.current/.config.json`.
-- **Where the default is applied.** `loadConfig` surfaces the value verbatim as `WorkspaceConfig.prAutoMerge` only when it is a JSON boolean; it fills no default.
-- **No schema version change.** The key is additive-optional; config `schema_version` stays 2 and no migration exists.
+
+### The conductor — what it reads (no key of its own)
+
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
 
 ---
 
-### Conductor — what it reads (no key of its own)
+## Override files in `.current/`
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key and no schema version change.
+The server serves text it ships in its `content/` folder: the constitution (in fragments), the role guides and a few shared parts. For each of these files it looks for `<workspace>/.current/<same file name>` first and uses that file when it exists, else the bundled one. Overrides are per file: overriding one file leaves every other file on the bundled version. The override files are read from `.current/` itself, never from a lane folder, so they apply to every lane of the workspace.
 
----
+**Caveat for every override**: an override changes the text the agents read, not the server's checks. The role-transition rules and the gates that check each `tw_update_state` write are code. Removing a step from the text does not lift its gate (for example, removing the evidence step from `skill-code-reviewer.md` does not stop the server from rejecting a code-reviewer `PASS` that carries no review evidence), and text that contradicts the code leads to rejections that are hard to understand.
 
-### `host` — the agent host role guides are composed for (optional)
+### `.current/const-*.md` — constitution fragments
 
-Names the agent host the workspace runs under, so the server knows which role-guide segments to serve. `agc init` writes it.
-
-```json
-{
-  "host": "claude-code"
-}
-```
-
-| Value | The served role guides |
-|---|---|
-| `"claude-code"` | include the segments marked for Claude Code (subagent dispatch, subagent reply watermark checks, subagent token observability) |
-| absent, or any other value | leave those segments out |
-
-Semantics:
-
-- **Written by `agc init`.** A new `.current/.config.json` is created with `"host": "claude-code"`, whatever `--adapter` is chosen. On an existing file, `agc init` adds the key when it is absent or does not hold a non-empty string, and never overwrites a key that already holds a non-empty string.
-- **Only `claude-code` is recognised.** Only the exact value `claude-code` loads the role-guide segments marked for Claude Code. An absent key, an empty string or any other value leaves them out; it is never an error.
-- **Who reads it.** Every role prompt, where it is composed, and `tw_switch_role`, both through `loadConfig`.
-- **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see that section below) is served as written, without this filtering.
-- **No schema version change.** Config `schema_version` stays 2.
-
----
-
-## `.current/const-*.md` — constitution override
-
-> ⚠️ **Changed in v3.44.0.** There is no longer a single `content/constitution.md`, so **`.current/constitution.md` is not read by anything** — dropping that file has no effect and produces no error. If you set one up before v3.44.0, migrate it to per-fragment overrides as below.
-
-The constitution is composed additively from **15 ordered fragments** in `content/` (`prompts/constitution-manifest.ts` picks which ones ship per dispatch mode). Override is therefore **per fragment**: drop a same-named file in `.current/` and it replaces that fragment for this workspace.
+The constitution is put together from ordered fragments. Which fragments a prompt includes depends on the mode: the single-agent lite mode leaves out the chain fragments, and the design fragments are included only for a feature with a design source. Drop a file with a fragment's name in `.current/` to replace that fragment:
 
 ```
-.current/const-01-core-head.md        # §1 watermark, dispatch pins
+.current/const-01-core-head.md
 .current/const-02-design-mvp.md
 .current/const-03-core-surgical.md
 .current/const-04-design-surgical.md
-.current/const-05-core-standards.md   # escalation-call format, rule grammar
+.current/const-05-core-standards.md
 .current/const-06-chain-31-head.md
 .current/const-07-design-chain-gates.md
 .current/const-08-chain-31-mid.md
@@ -405,80 +496,86 @@ The constitution is composed additively from **15 ordered fragments** in `conten
 .current/const-15-core-tail.md
 ```
 
-Same `loadContent()` fallback as the skill overrides below: `<workspace>/.current/<fragment>` first, else the bundled `content/<fragment>`. To replace the whole document, override every fragment your dispatch mode loads — overriding one leaves the other 14 on the shipped default. Fragment order and tags are listed in `prompts/constitution-manifest.ts`; run the composition through `composeConstitution()` if you need to see the assembled result.
+- **To replace the whole constitution**, override every fragment the modes you use include. There is no single-file override: a `.current/constitution.md` is read by nothing.
+- **Who reads them.** Every role prompt and the optional SessionStart hook.
 
 Use cases:
-- Stricter rules for a regulated codebase (e.g. additional security gates).
-- Looser rules for a sandbox / experiment workspace.
-- Custom roles or alternate routing chains (advanced).
 
-**Caveat**: hand-written fragments must keep the server-enforced contracts (`§3.1 server-enforced chain`, `§4 routing chain`). The state machine in `tools/transitions.ts` and the 33 gates registered in `gates/registry.ts` are code, not text — drift between your custom constitution and the code yields confusing rejections.
+- Stricter rules for a regulated codebase (for example, extra security checks).
+- Looser rules for a sandbox or experiment workspace.
+- Custom roles or other routing chains (advanced).
 
----
+### `.current/skill-<role>.md` — role guides
 
-## `.current/skill-<role>.md` — per-role skill override
-
-The same fallback applies to **every** role SOP. Drop any of these in `.current/` to replace just that role for this workspace:
+Each role guide is one file. Drop any of these in `.current/` to replace that role's guide for this workspace:
 
 ```
+.current/skill-architect.md
+.current/skill-code-reviewer.md
+.current/skill-conductor.md
 .current/skill-coordinator.md
 .current/skill-coordinator-lite.md
-.current/skill-pm.md
-.current/skill-architect.md
-.current/skill-researcher.md
 .current/skill-design-auditor.md
-.current/skill-sr-engineer.md
-.current/skill-code-reviewer.md
-.current/skill-qa-engineer.md
-.current/skill-reviewer-visual.md
 .current/skill-doc-writer.md
+.current/skill-integrator.md
+.current/skill-pm.md
+.current/skill-qa-engineer.md
 .current/skill-release-engineer.md
+.current/skill-researcher.md
+.current/skill-reviewer-visual.md
+.current/skill-spec-workshop.md
+.current/skill-sr-engineer.md
+.current/skill-ticket-reviewer.md
 ```
 
-**Renamed visual sub-skill**: `skill-qa-visual.md` is now `skill-reviewer-visual.md`, loaded by code-reviewer. After upgrading, a `.current/skill-qa-visual.md` override is no longer read (rename it to `.current/skill-reviewer-visual.md`), and a template copied by hand to `~/.claude/agents/qa-visual.md` stays behind (delete it and copy `templates/claude-code-agents/reviewer-visual.md`).
-
-The server's `loadContent()` (`prompts/build.ts`) checks `<workspace>/.current/<filename>` first, falls back to the bundled `content/<filename>`. Per-file granularity — overriding `skill-pm.md` leaves every other role on the shipped default.
+- **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and every other prompt reads the file of its own name) and `tw_switch_role` for the roles it serves. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
+- **`skill-reviewer-visual.md`** has no prompt of its own: the code-reviewer's guide tells the agent to read `.current/skill-reviewer-visual.md` when the workspace has one, else the bundled file, for a feature with visual baselines.
+- **`skill-coordinator.md`** is not a bundled file: the coordinator's guide is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
+- **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it.
 
 Use cases:
-- Tighter PM gate for a regulated codebase (extra ambiguity checks).
-- Domain-specific QA checklist (e.g. accessibility-mandatory project).
-- Custom researcher heuristics (preferred T1 sources for your domain).
 
-**Caveat (same as constitution override)**: skill files cannot soften server-enforced behaviours. e.g. removing the PASS-evidence step from `skill-code-reviewer.md` does NOT lift the gate — the server still rejects a code-reviewer PASS that carries no `qa_review` when no `qa_reports/review_<id>.md` exists. Text-layer overrides are guidance to the agent; the gates are code.
+- A stricter PM gate for a regulated codebase (extra ambiguity checks).
+- A domain-specific QA checklist (for example, a project where accessibility is mandatory).
+- Custom researcher rules (preferred sources for your domain).
 
-> Since **v3.1.0** (commit `ef65eb2`, 2026-05-12). Same `loadContent()` mechanism as the constitution-fragment override above and `.config.json`.
->
-> `skill-coordinator.md` is a valid override key even though no such file ships in `content/` — the coordinator SOP is composed from `content/coord-01..07-*.md`, and a whole-file `.current/skill-coordinator.md` override short-circuits that composition and is returned verbatim (no host-capability filtering). See `composeSkill()` in `prompts/skill-manifest.ts`.
+### `.current/coord-*.md` and `.current/partial-*.md` — parts of role guides
+
+Some guide text is kept in smaller files, and each of them can be overridden the same way:
+
+- **`coord-01-core-head.md` to `coord-07-core-sop.md`**: the seven parts of the coordinator's guide. `coord-02-host-dispatch.md`, `coord-04-host-watermark.md` and `coord-06-host-token.md` are the Claude Code parts: the prompts and `tw_switch_role` serve them only when `host` is `"claude-code"`, and the optional SessionStart hook also serves them when `host` is absent. A whole-file `.current/skill-coordinator.md` makes all seven unused.
+- **`partial-step1-preflight.md`**: a shared step that several role guides include in place of a `{{PARTIAL:step1-preflight}}` marker.
 
 ---
 
-## "Vibe coding" mode (no task list)
+## Working without a task list
 
-If neither `tasks.md` nor `taskPaths` resolves to a real file, the task tools (`tw_add_task`, `tw_complete_task`, `tw_rollback_task`) fail gracefully — they return a structured error, not a crash. **Prompt injection and handoff state still function perfectly.**
+A task list is optional. When no task-list file exists (neither the lane's `.current/<lane>/tasks.md` nor any [`taskPaths`](#taskpaths--candidate-task-list-files-optional) candidate), `tw_complete_task`, `tw_rollback_task`, `tw_void_task` and `tw_get_next_task` return an error result (`No task list file found…`) instead of failing; `tw_add_task` creates the lane's task list. Prompts and handoff state work as usual.
 
-Useful when:
-- You want the constitution and `handoff.md` discipline, but no formal task tracking yet.
-- A workspace's "tasks" live in an external tool (Linear, Jira, GitHub Issues) and you're not ready to mirror them locally.
+This is useful when:
+
+- You want the constitution and the handoff discipline, but no formal task tracking yet.
+- A workspace's tasks live in an external tool (an issue tracker) and you do not mirror them locally.
 
 ---
 
 ## SessionStart hook gating (the hook itself is opt-in)
 
-The SessionStart hook is **not registered by default** (since 2026-07-15, backlog E19) — governance context loads on prompt invocation instead. This section applies only if you registered the hook per [docs/install.md](install.md).
+The SessionStart hook (`bin/agent-governance-context.mjs`) is not registered by default: governance context loads when you invoke a prompt. This section applies only if you registered the hook as described in [docs/install.md](install.md#sessionstart-hook-claude-code-only--opt-in-not-recommended-as-default).
 
-The bundled `bin/agent-governance-context.mjs` is a **silent no-op** unless the workspace contains **any of** `.current/`, `tasks.md`, or `TODO.md`. By design — keeps unrelated projects clean.
-
-To opt-in: `mkdir -p .current` (the simplest path). To opt-out: rename `.current/` away.
+The hook prints nothing unless the workspace contains **any of** `.current/`, `tasks.md` or `TODO.md`, so unrelated projects stay clean. To opt a workspace in, create `.current/` (`mkdir -p .current`); to opt it out, remove or rename those markers.
 
 ---
 
-## Env-var overrides
+## Environment variables
 
-| Var | Purpose |
-|---|---|
-| `TEAMWORK_SERVER_ROOT` | Override the checkout location used by the SessionStart hook helper. Legacy `SDD_SERVER_ROOT` still honored as fallback. |
-| `AGC_DEFAULT_SKILL` | Set to `full` to make `/teamwork` (full coordinator) the default skill in the SessionStart hook. Default: `lite`. |
-| `AGC_AUTO_ROUTE` | Set to `0` to disable auto-routing in `/teamwork` (restore the pre-v3.13 manual-routing behaviour where the coordinator surfaces the next role and waits). Default: on. |
-| `TW_AUTH_TOKEN` | HTTP mode only — see [docs/http-mode.md](http-mode.md). |
-| `TW_ALLOWED_ORIGINS` | HTTP mode only — see [docs/http-mode.md](http-mode.md). |
-| `AGC_HYGIENE_KEYWORDS` | Names the keyword-list file the advisory `agc check` information-hygiene scan reads for the `keyword` category. See [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo). |
+| Variable | Read by | Purpose |
+|---|---|---|
+| `AGC_SERVER_ROOT` | the SessionStart hook and the usage hook | The agent-governance-mcp checkout the hook loads its text and code from. Default: the checkout the hook script lives in. When several are set, `AGC_SERVER_ROOT` wins, then `TEAMWORK_SERVER_ROOT`, then `SDD_SERVER_ROOT`. |
+| `TEAMWORK_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when `AGC_SERVER_ROOT` is not set. |
+| `SDD_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when neither of the two above is set. |
+| `AGC_DEFAULT_SKILL` | the SessionStart hook | Set to `full` to inject the full coordinator (`/teamwork`) and the full constitution. Any other value or unset: the lite coordinator (`teamwork-lite`). |
+| `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits for the human to dispatch it. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's guide tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
+| `TW_AUTH_TOKEN` | the server, HTTP mode only | Bearer token required on HTTP requests. See [docs/http-mode.md](http-mode.md). |
+| `TW_ALLOWED_ORIGINS` | the server, HTTP mode only | Comma-separated list of allowed request origins. See [docs/http-mode.md](http-mode.md). |
+| `AGC_HYGIENE_KEYWORDS` | `agc check` | Names the keyword-list file the information-hygiene scan reads for its `keyword` category. A path under the workspace's `.current/` is refused. See [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo). |
