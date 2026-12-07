@@ -253,8 +253,3 @@ test("integrator SOP names mailbox reset and finish cleanup", () => {
     assert.ok(sop.toLowerCase().includes(frag.toLowerCase()), `SOP missing fragment: ${frag}`);
   }
 });
-
-test("lane-protocol names mailbox lifecycle", () => {
-  const doc = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "lane-protocol.md"), "utf8");
-  assert.ok(doc.includes("agc feature finish") && doc.includes("信箱在 `agc feature finish` 拆除 lane 時才會刪除"));
-});

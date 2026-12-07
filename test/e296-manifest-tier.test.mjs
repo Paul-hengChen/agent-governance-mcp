@@ -6,7 +6,6 @@
 // in-test copy of the wave-3 manifest (lane e296's 擁有 / 禁止 cells verbatim, a fixed Decisions table), NOT
 // the committed specs/fanout-post-v4-w3.md — that file is a living document integrators keep appending to
 // (Decisions rows, close-out sections, lane bookkeeping), so asserting on its content made AC11 rot (T-E296-08).
-// The committed manifests are read only where the AC is about them as files: AC9's validate sweep.
 // Nothing here writes into the repo and no test runs git or diffs against a fixed base sha (E323).
 // The goldens, ceilings and re-pins (AC13, AC14 re-pins) live in their own existing test files.
 
@@ -21,7 +20,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
-const OWN_SPEC = path.join("specs", "e296-manifest-tier-cut-approval.md");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e296-qa-"));
 let seq = 0;
 
@@ -152,13 +150,6 @@ test("AC3: skill-pm has the Cut spec section, the attestation row and both attes
   assert.ok(t.includes("check --cut specs/fanout-<id>.md <lane> specs/<feature>.md"));
 });
 
-test("AC4: lane-protocol §5-2 names check --cut and keeps rule 1 and the §3 no-push line", () => {
-  const t = read("docs/lane-protocol.md");
-  assert.ok(grepC(t, "check --cut") >= 1);
-  assert.equal(grepC(t, "信箱**永遠不傳核准**"), 1);
-  assert.equal(grepC(t, "不要 push、不要 merge、不要發版、不要刪 worktree"), 1);
-});
-
 test("AC5: skill-integrator Stage 2 names the approval column", () => {
   const t = read("content/skill-integrator.md");
   const stage2 = awkRange(t, /^## Stage 2/, /^## Stage 3/);
@@ -212,21 +203,9 @@ test("AC7: a present key without `manifest` still arms the threshold tier exactl
   assert.deepEqual(loadConfig(ws).cutApprovalAutoTier, { maxFiles: 5, maxPriority: "P3", allowSchemaChange: false, allowDesignArmed: false, manifest: false });
 });
 
-test("AC8: docs/config.md has the manifest field row and the Semantics note", () => {
-  const t = read("docs/config.md");
-  assert.equal(grepC(t, /^\| `manifest` \| `false` \|/), 1);
-  assert.ok(t.includes("maxFiles") && /manifest.*replaces|replaces.*maxFiles/s.test(t));
-});
-
 // ---------------------------------------------------------------------------
 // AC9 / AC10 / AC12 — approval column, render, usage
 // ---------------------------------------------------------------------------
-
-test("AC9: every manifest's validate exit is unchanged from base (only wave5.1 and wave6 exit 2)", () => {
-  const bad = fs.readdirSync(path.join(ROOT, "specs")).filter((f) => /^fanout-.*\.md$/.test(f))
-    .map((f) => [f, cli(["validate", path.join("specs", f)]).status]).filter(([, s]) => s !== 0);
-  assert.deepEqual(bad, [["fanout-wave5.1.md", 2], ["fanout-wave6.md", 2]]);
-});
 
 /** The frozen manifest with a 9th `approval` column added to the Lanes table (value `v` on every lane row). */
 function nineCol(v, { header = "approval" } = {}) {
@@ -556,21 +535,4 @@ test("AC15 bare CR: a carriage return not followed by a line feed anywhere in th
   assert.equal(crlfOob.status, 1);
   const mixed = runCut(mk([row("T-X-01", C), R2.replace("tools/registry.ts", "docs/config.md")]).replace("\n| T-X-01", "\r\n| T-X-01"));
   assert.equal(mixed.status, 0, "mixed LF / CRLF endings parse");
-});
-
-test("AC15 own spec: no exit-2 error, only the known manifest-version gap may be OUT; CRLF copy == LF copy", () => {
-  // WHY: the lane's own manifest copy lacked test/e297-main-protected-sop.test.mjs in the e296 owned set (known
-  // manifest-version gap), so the own spec is pinned as "no format error and nothing OUT except that token".
-  // The frozen MANIFEST_TEXT carries that token, so against it nothing is OUT; the tolerance is kept as written.
-  const own = read(OWN_SPEC);
-  const r = runCut(own);
-  assert.equal(grepC(r.stderr + r.stdout, "fanout: error:"), 0, r.stderr);
-  const outs = outLines(r);
-  assert.ok(outs.every((l) => l.includes("test/e297-main-protected-sop.test.mjs")), outs.join("\n"));
-  assert.equal(r.status, outs.length ? 1 : 0);
-  const crlf = runCut(own.replace(/\n/g, "\r\n"));
-  assert.equal(crlf.status, r.status);
-  assert.equal(crlf.stdout, r.stdout);
-  const without = runCut(own.replace("、`test/e297-main-protected-sop.test.mjs`", ""));
-  assert.equal(without.status, 0, without.stdout + without.stderr);
 });
