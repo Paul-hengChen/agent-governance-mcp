@@ -1,8 +1,8 @@
 # QA test report: e535-docs-architecture-schema (T-E535-01)
 
 Ticket: `docs/tickets/E535.md`. Spec: `specs/e535-docs-architecture-schema.md`.
-Baseline taken on branch `feat/e535-docs-architecture-schema` @ `df9771ba`, worktree root
-`/Users/paulchen/paul/agent-governance-mcp-lanes/e535`, with `docs/architecture.md` and
+Baseline taken on branch `feat/e535-docs-architecture-schema` @ `df9771ba`, from the lane
+worktree root, with `docs/architecture.md` and
 `docs/schema-versions.md` unchanged. Date 2026-12-07.
 
 ## Test-file placement
