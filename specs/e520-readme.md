@@ -156,3 +156,15 @@ lines to `docs/install.md` and removes one file with `git rm` (no lines written)
 - Option choices: none. Needs-human-ruling items: none.
 - S1 is `device-or-person`: after code-reviewer PASS the lane stops `stopped — awaiting manual verification` and the
   human reads the pushed lane branch's README (manifest scope-cut cell).
+
+## Amendment 1 (human ruling, 2026-12-07)
+
+The human ruled, before accepting S1, that the README does not introduce `doc-writer` or `release-engineer` (recorded
+in the ticket's `## Decisions made during the work`). One more task, README only:
+
+| task | role | change |
+|---|---|---|
+| T-E520-05 | sr-engineer | `README.md`: delete the sentence "After PASS, `doc-writer` updates the docs and `release-engineer` packages a release when you ask for one." and the roles-table row for `doc-writer`, `release-engineer`; nothing else changes, the templates line included. qa-engineer confirms no test changes (R19: no new test); S2–S8 rerun. |
+
+Gate Summary: no option choice, no needs-human-ruling item (the ruling is made); files touched stay inside the cut
+row (`README.md`).
