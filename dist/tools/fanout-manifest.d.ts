@@ -220,9 +220,14 @@ export interface Manifest {
 }
 /** Split a table row on `|` not escaped as `\|`; trims each cell. */
 export declare function splitRow(row: string): string[];
-/** Spec "path token": a backtick span that is path-shaped; every other span is prose. */
-export declare function isPathToken(span: string): boolean;
-export declare function pathTokens(cell: string): string[];
+/**
+ * Spec "path token": a backtick span that is path-shaped; every other span is
+ * prose. A bare span (no `/`, no file extension) is a path only when
+ * `rootFiles`, the files tracked at the repository root, holds it; `.` and
+ * `..` never are. (E541)
+ */
+export declare function isPathToken(span: string, rootFiles?: ReadonlySet<string>): boolean;
+export declare function pathTokens(cell: string, rootFiles?: ReadonlySet<string>): string[];
 /**
  * Path tokens of an `擁有` cell. Same spans as pathTokens, except that a glob
  * span (isGlobToken) is not owned when it sits inside a parenthesis (ASCII or
@@ -233,15 +238,17 @@ export declare function pathTokens(cell: string): string[];
  * globs are dropped: a concrete prose aside grants one file and is already
  * reported by the unmatched-owned warning, which skips globs. (E381)
  */
-export declare function ownedPathTokens(cell: string): string[];
+export declare function ownedPathTokens(cell: string, rootFiles?: ReadonlySet<string>): string[];
 /** Spec "unquoted path": bare path-shaped words in `擁有` outside backtick spans. */
 export declare function unquotedPaths(cell: string): string[];
 /**
  * Parse a fan-out manifest. Never throws on malformed input: every problem is
  * recorded in `errors` (with a scope and lane attribution) and the offending
  * part is left out of the structured result rather than guessed at.
+ * `rootFiles` (trackedRootFiles) lets a bare 擁有 or 禁止 span name a file
+ * tracked at the repository root; without it such a span is prose.
  */
-export declare function parseManifest(text: string): Manifest;
+export declare function parseManifest(text: string, rootFiles?: ReadonlySet<string>): Manifest;
 /**
  * Lanes sections whose table has a `lane` header but no `波次` column.
  *
@@ -253,6 +260,13 @@ export declare function lanesSectionsWithoutWave(text: string): {
     heading: string;
     line: number;
 }[];
+/**
+ * True when a 擁有 or 禁止 cell of a readable Lanes table holds a bare span
+ * that would be a path if a file of that name were tracked at the repository
+ * root. Callers read trackedRootFiles only then, so a manifest without such a
+ * span runs no extra git command.
+ */
+export declare function manifestHasBareCandidate(text: string): boolean;
 /** Name of the handoff section a closed manifest must carry. */
 export declare const HANDOFF_SECTION = "\u63A5\u624B\u6B65\u9A5F";
 /** Sub-items (`### ` headings) every handoff section must hold, each exactly once with a non-empty body; their order is not checked. */
@@ -347,7 +361,7 @@ export declare function readExternalDeps(text: string): ExternalDepsRead;
  * are checked here only, never by the parser, so render and both check
  * modes never see those errors.
  */
-export declare function validateManifest(text: string): {
+export declare function validateManifest(text: string, rootFiles?: ReadonlySet<string>): {
     manifest: Manifest;
     errors: FanoutError[];
 };
@@ -424,6 +438,13 @@ export type RenderResult = {
 export declare const CONFIG_UNREADABLE_WARN: (configError: string) => string;
 /** First `worktree` entry of `git worktree list --porcelain` (git lists the main worktree first). */
 export declare function resolvePrimary(dir: string): string | undefined;
+/**
+ * Names of the files tracked at the root of the repository holding `dir`,
+ * whichever subdirectory `dir` is, from one read-only `git ls-files`. A
+ * submodule entry (mode 160000) is a directory and is left out. Empty when
+ * `dir` is in no repository or git fails, so callers keep today's reading.
+ */
+export declare function trackedRootFiles(dir: string): Set<string>;
 /** True when a worktree cell is an absolute path (platform `path.isAbsolute`). */
 export declare function isAbsoluteWorktree(cell: string): boolean;
 export type WorktreeResolution = {
@@ -648,9 +669,9 @@ export type CutCheckResult = {
  *   whitespace, each span a usable path token (`malformedCutSpan`).
  * A carriage return not followed by a line feed anywhere in the spec text is
  * an error, because Markdown renders it as a line break the parser would not
- * see.
+ * see. `rootFiles` is read as in parseManifest.
  */
-export declare function parseCutSection(specText: string): CutSectionResult;
+export declare function parseCutSection(specText: string, rootFiles?: ReadonlySet<string>): CutSectionResult;
 /**
  * Whether one `touches` token is inside the lane's owned set. An exact token
  * may match an 擁有 glob or the implicit bookkeeping set; a glob token is in
@@ -663,8 +684,9 @@ export declare function isCutTokenInBounds(token: string, lane: DispatchableLane
  * row, plus the two manifest-side facts the manifest tier needs (`approval`
  * not human, at least one 人類 Decisions row). Pure: no fs, no git. `rebaselineCtx`
  * (read by the caller) lets an exact token through as a re-baseline. (E500)
+ * `rootFiles` (read by the caller) is passed to parseCutSection.
  */
-export declare function checkCut(m: Manifest, laneId: string, specText: string, extraFailures?: FanoutError[], rebaselineCtx?: RebaselineContext): CutCheckResult;
+export declare function checkCut(m: Manifest, laneId: string, specText: string, extraFailures?: FanoutError[], rebaselineCtx?: RebaselineContext, rootFiles?: ReadonlySet<string>): CutCheckResult;
 export interface OwnersHit {
     path: string;
     /** Owning lanes in table order; `token` undefined = implicit bookkeeping. */
@@ -741,11 +763,14 @@ export declare function runOwners(args: string[]): CliResult;
  */
 export declare function manifestChangedFailure(manifestFile: string, cwd?: string): FanoutError | undefined;
 /**
- * `check --cut <manifest> <lane> <spec>`: no writes. Outside a linked
- * worktree it runs no git; it reads the two files, then the lane's ticket
- * files and the raw config in the working tree holding the spec, for the
- * re-baseline rule (workingTreeRebaselineContext). Inside a linked worktree
- * it may add the MANIFEST_CHANGED comparison (manifestChangedFailure).
+ * `check --cut <manifest> <lane> <spec>`: no writes. It reads the two files,
+ * then the lane's ticket files and the raw config in the working tree holding
+ * the spec, for the re-baseline rule (workingTreeRebaselineContext). Outside a
+ * linked worktree its only git command is one `git ls-files` of the files
+ * tracked at that tree's root (trackedRootFiles), run only when the tree has a
+ * `.git` entry and a 擁有 or 禁止 cell or a `touches` cell holds a bare span
+ * such as `Dockerfile`. Inside a linked worktree it may add the
+ * MANIFEST_CHANGED comparison (manifestChangedFailure).
  */
 export declare function runCheckCut(args: string[]): CliResult;
 //# sourceMappingURL=fanout-manifest.d.ts.map

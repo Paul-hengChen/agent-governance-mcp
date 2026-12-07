@@ -22,7 +22,7 @@
    - **切進 worktree**：`feature start` 成功之後、其他任何步驟之前，lane 以 `EnterWorktree` 工具（參數 `path` 設為自己的 worktree 絕對路徑）讓 session 改在 worktree 裡執行；切換成功後，harness 每次重置 cwd 都回到 worktree 而不是 primary，所以指令前面不必再逐條加 `cd`。
    - **確認位置**：切換後先用兩次各自獨立的 Bash 呼叫分別跑 `pwd` 與 `git branch --show-current`，確認前者印出你的 worktree、後者印出派工的 branch；任何一項不符 → 停下來回報，這時還不呼叫任何 `tw_*`。
    - **git 一條一條下**：切進 worktree 的 session 有 git 防護，會拒絕 `git -C <primary> …`，也會拒絕任何含 git 的複合指令（例如 `a && git b`、`git a; b`）；前面帶環境變數指派的 git 指令（例如 `PATH=<dir>:$PATH git commit …`）屬於同一類，一樣會被拒絕。所以 git 指令一條一條下，每次 Bash 呼叫只放一條單純的 git 指令，前面不加任何 `NAME=value` 指派；git hook 因此找不到工具時，停下來寫信箱回報，不要繞過防護。
-2. lane 名由 branch 自動解析（`feat/<ticket-id>-<slug>` → `<ticket-id>`），狀態寫進 `.current/<lane>/`。
+2. lane 名由 branch 自動解析（`feat/<ticket-id>-<slug>` → `<ticket-id>` 的小寫），狀態寫進 `.current/<lane>/`。
 3. **所有 `tw_*` 的 `workspace_path` 一律傳你的 worktree 路徑**，絕不傳 primary。
 4. `EnterWorktree` 不能用時（host 不是 Claude Code，或工具拒絕切換），harness 每次 Bash 呼叫後會把 cwd 重置回 primary，照原規則：每個會建立或修改檔案的 bash 呼叫都要自帶 `cd <worktree> &&`，或用絕對路徑。
    以下兩條不論有沒有切換都適用：臨時檔放 `$TMPDIR` 或 scratchpad，**永遠不要**在 repo 根目錄建臨時目錄；信箱檔案在 worktree 之外，一律用絕對路徑讀寫。
@@ -58,7 +58,7 @@
 
 本小節是批次 lane 的唯一規則來源。它指名覆寫五處，只對批次 lane 生效，其餘 lane 照舊：§2 第一條的「只改派工 prompt『你擁有的檔案』」（只對本節停票規則的更新比對基準例外）、本節第一條的「一律等人類在你這個 session 親手打字」、§5 規則 2 *cut 預審* 的「只有條件不成立……才把 cut 呈給人類」、憲法 §3.1 Cut-Approval Gate 的「人類在對話中核准 cut 之後」，以及 §3.1 Manifest tier 的「HALT exactly as today」。
 
-- **什麼是批次 lane**：三項都成立——(a) lane 從已核准的波次表（fan-out 清單）啟動：清單的 Decisions 表有 `人類` 列、Lanes 表有這條 lane；(b) 這條 lane 的每張票都是票檔（格式見 agc 的 `docs/ticket-format.md`）；(c) 這條 lane 在 Lanes 表的 `approval` 欄不是 `human`。批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次照舊由人類開。
+- **什麼是批次 lane**：三項都成立——(a) lane 從已核准的波次表（fan-out 清單）啟動：清單的 Decisions 表有 `人類` 列、Lanes 表有這條 lane；(b) 這條 lane 的每張票都是票檔（格式見 agc 的 `docs/ticket-format.md`）；(c) 這條 lane 在 Lanes 表的 `approval` 欄不是 `human`。批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次怎麼處理見整合者 SOP。
 - **不等打字核准**：批次 lane 從不等人類打字。cut 只能由憲法 §3.1 manifest tier 自動核准；manifest tier 的條件不成立，就停票（見下），不呈給人類、不等，也不寫 `cut_approved`。政策裁決、lease override、hop 或輪數上限用完也一樣：凡是要人類決定的事，一律停票。
 - **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。例外：只因本票改動而紅、修正只是更新比對基準的測試或它比對的 fixture／golden 檔（三個條件見票檔格式的 *Batch summary*），不算 (2)，不停票：誰先發現，誰就在票檔 `## Added during build` 加一條情境，用反引號裡的完整路徑指名該檔（cut 階段發現的由 PM 在跑 `check --cut` 之前加），測試由 qa-engineer 更新。同一波別條 lane 擁有該檔（清單沒有 `波次` 欄時是任何別條 lane）、本 lane 禁止欄有一個 token 正好是它，或它是共享生成物（§2 共享生成物那條照舊）時，仍停。fan-out 清單工具的 `check` 與 `check --cut` 把這類檔另列為基準更新，不算越界。
 - **情境只能追加**：開工後情境只能照票檔格式追加在 `## Added during build`，不能修改或刪除。

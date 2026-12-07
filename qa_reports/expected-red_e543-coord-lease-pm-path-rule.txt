@@ -1,0 +1,23 @@
+# Expected red on the lane tree after T-E543-01/02 (qa-engineer), before sr-engineer's content edits
+# (T-E543-03 coord-03, T-E543-04 skill-pm). Every entry turns green once both Copy strings land byte for byte.
+
+# New scenario tests: coord.lease-release-close not yet in content/coord-03-core-fallback.md.
+test/e543-coord-lease-pm-path-rule.test.mjs | E543 S1 — The served coordinator names the release closing write: the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-release-close and keeps PASS, the batch stop, FEATURE_LEASE_HELD, 30-min TTL and separate git worktree
+test/e543-coord-lease-pm-path-rule.test.mjs | E543 S2 — The paragraph appears once: coord.lease-release-close occurs exactly once in the served teamwork prompt, inside the Feature-Scope Gate paragraph
+# New scenario test: pm.cut-path-root not yet in content/skill-pm.md.
+test/e543-coord-lease-pm-path-rule.test.mjs | E543 S3 — The PM SOP states the extensionless root file case: the pm prompt's Cut bullet keeps the `/`-or-extension rule and adds pm.cut-path-root, which names no repository path and no ticket id
+
+# Re-baseline: NEW_PAREN now holds coord.lease-paren, which the served teamwork prompt does not hold yet.
+test/e517-coord-batch-stop-lease.test.mjs | E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once and the old parenthesis nowhere
+# Re-baseline: teamwork cap is 20223 (measured with both Copy strings applied); the pre-edit tree measures 20177.
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+
+# Re-baseline: PM_CUT_BEFORE now holds pm.cut-path-paren; content/skill-pm.md line 35 still holds the old parenthesis.
+test/e499-batch-rebaseline.test.mjs | S4 — The PM adds the scenario before the cut check: the Spec Schema **Cut** bullet ends with pm.rebaseline, and the file has as many lines as before
+
+# Re-captured golden: skill-coordinator-monolith.txt holds the new Feature-Scope Gate line; coord-03 does not yet.
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+
+# Known mid-chain red accepted by the integrator (forbidden file, not edited): it reads the teamwork cap (now 20223)
+# and compares it with the pre-edit measure (20177). Green once coord-03 lands, file unchanged.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes

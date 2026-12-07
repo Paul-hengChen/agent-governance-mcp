@@ -209,8 +209,18 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
 
 (async () => {
   try {
-    const portArgIndex = process.argv.indexOf("--port");
-    const portRaw = portArgIndex !== -1 ? process.argv[portArgIndex + 1] : undefined;
+    // A flag given with no value, or with another flag in the value's place, stops startup.
+    const readFlagValue = (flag: string): string | undefined => {
+      const i = process.argv.indexOf(flag);
+      if (i === -1) return undefined;
+      const value = process.argv[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error(`Missing value for ${flag}.`);
+      }
+      return value;
+    };
+    const portRaw = readFlagValue("--port");
+    const dbRaw = readFlagValue("--db");
 
     if (portRaw !== undefined) {
       // --port was given — fail fast on bad input rather than silently falling back to stdio.
@@ -222,8 +232,7 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
         throw new Error(`Invalid --port value: ${port}. Must be 1–65535.`);
       }
 
-      const dbArgIndex = process.argv.indexOf("--db");
-      const dbPath = dbArgIndex !== -1 ? process.argv[dbArgIndex + 1] : path.join(process.cwd(), "agc.db");
+      const dbPath = dbRaw ?? path.join(process.cwd(), "agc.db");
       // Lazy load: HTTP mode is the only path that needs better-sqlite3 (a
       // native module). Stdio users on machines without build tools shouldn't
       // pay for it, hence it's an optionalDependency + dynamic import.

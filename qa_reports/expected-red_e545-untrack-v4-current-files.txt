@@ -1,0 +1,13 @@
+# e545-untrack-v4-current-files: no new test, and no expected-red test.
+# The change removes two tracked files (.current/feature-split.md and
+# .current/multi-agent-pipeline.md) from git; it adds or edits no code and no test.
+# Both ticket scenarios are command verifications that code-reviewer runs verbatim
+# from the worktree root. They are listed below as comments, not as manifest rows.
+#
+# S1 — Neither file is tracked (exits 1 before the change, 0 after):
+# node -e "const o=require('child_process').execFileSync('git',['ls-files','.current'],{encoding:'utf8'}).split('\n');process.exit(o.includes('.current/feature-split.md')||o.includes('.current/multi-agent-pipeline.md')||!o.includes('.current/.config.json')||!o.includes('.current/tasks-index-receipt.json')?1:0)"
+#
+# S2 — The full suite stays green (no test fails that passed before the change):
+# npm test
+#
+# Expected reds after the change: none. Any red test in the suite run is off-manifest.

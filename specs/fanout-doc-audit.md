@@ -1,14 +1,14 @@
 # Fan-out: 文件過時檢查的修正（E541–E546，一個波次）
-base: 2a418cad    integration branch: integ/doc-audit
+base: 8936553e    integration branch: integ/doc-audit
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波規劃中（2026-12-07）。**
+**狀態：已結案 2026-12-07。第 1 波（E541–E546）合進 `integ/doc-audit`，經本波 PR 合進 `main`。沒有後續波次。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-doc-audit.md」，2026-12-07）。票面以 `docs/tickets/E541.md`–`docs/tickets/E546.md` 與討論紀錄的裁定 R1–R12 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `dc56522d`，PR #307 merge `2a418cad`）。本波一個 PR 合進 `main`，不發版。
 
 ## 派工前核對（整合者，2026-12-07）
-- `main` = `origin/main` = `2a418cad`（PR #307）；`git worktree list`：只有 primary；`git status` 乾淨。本清單經 PR 合進 `main` 後，lane 由該 merge sha 開，`base:` 改為該 sha（記帳 commit 時一起 commit）。
+- `main` = `origin/main` = `2a418cad`（PR #307）；`git worktree list`：只有 primary；`git status` 乾淨。本清單經 PR #308 合進 `main`（merge `8936553e`），lane 由該 merge sha 開，`base:` 已改為該 sha（記帳 commit 時一起 commit）。
 - primary handoff 停在 `release-cd-v5.0.0-r2`（v5.0.0 已發版）；drift 無偏差（舊 feature 的 evidence-backed 標記，照訊息不 sync）。`.current/.config.json`：`cutApprovalAutoTier` = `{ "manifest": true }`、`prAutoMerge` = `true`、`prHost` = `github`、`laneProtocolAddendum` = `docs/lane-protocol-addendum.md`；沒有 `knowledge`、`laneLaunchLimit`（預設 3）、`waveDoneAt`（預設 `merged`）。
 - 調節器：`agc-conductor.json` 的 `record` 為本討論紀錄、`manifest` 為 null、`step` = `integrator-open`、第 1 波、`target` = `main`。
 
@@ -82,3 +82,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-07 | 人類 | 波次表（第 1 波 E542、E543、E544、E545、E546、E541，無相依，E541 最後合併）、裁定 R1–R12、票檔 E541–E546、`docs/backlog.md` 的 E542–E546 列與 E541 列更新 | `docs/discussions/2026-12-07-doc-audit.md`（*核准* 一列，spec-workshop 核准），commit `dc56522d`，PR #307 merge `2a418cad` |
 | 2026-12-07 | 整合者 | Stage 1：六條 lane、一個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物只歸 e543；無重劃、無拆票；合併順序 e543 先（共用生成物）、e541 最後（R9）；`approval` 全部留空 | 本檔 |
 | 2026-12-07 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（6 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `2a418cad` 之上） | 本檔 |
+| 2026-12-07 | 整合者 | 派工：清單經 PR #308 合進 `main`（merge `8936553e`），`base:` 改為該 sha；六條 lane 由啟動器開（上限 3，依序 e543、e542、e544、e545、e546、e541） | 本檔 |
+| 2026-12-07 | 整合者 | cut 預審：六條都以 `close` 收（e542 `40c20ce5`、e544 `8a6712e8`、e543 `099f49f7`、e545 `34be05ec`、e546 `d7b5217e`、e541 `acca890e`），`check --cut` 皆 0 越界、每個情境都有實作 task，皆照 manifest tier 自動核准。附帶條件：e543 允許 `test/e516-spec-workshop-git-grant.test.mjs` S5 中途紅（上限移動後自綠），e546 允許 PM 不跑完整套件試跑，e541 的 `check --cut` 只在 spec 所在樹是 git repo 且有 bare span 時跑 `git ls-files`；三者都由 code-reviewer 在最終完整套件確認綠 | 本檔；各 lane to-integrator |
+| 2026-12-07 | 整合者 | lane 層核對（皆 0 越界、證據 APPROVED、工作目錄乾淨、無新發現）：e542 `14dbb617` CI run 47804792967；e544 `9fb4d8f9` run 47807500286；e543 `73a79eff` run 47807967954；e545 `ac4f1534` run 47808311379；e546 `20fb6446` run 47809068282；e541 `5af14f71` run 47810994433 | 本檔 |
+| 2026-12-07 | 整合者 | 合併：`integ/doc-audit` 自 `main` `8936553e` 開，`--no-ff` e543（`55a83019`）→ e542（`40cc0a23`）→ e544（`b9b71a63`）→ e545（`94f0669f`）→ e546（`989b4eb1`）→ e541（`1091c7ae`，R9 最後）；全部無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.0.0）。無實質衝突解決，不需 merge 審查。e541、e544 改原始碼：primary 的 MCP server 需重啟 | 本檔 |
+| 2026-12-07 | 整合者 | roll-up（`lane-status.mjs --lanes e541..e546`）：e541 2 task、e542 2、e543 4、e544 3、e545 1、e546 2；每條 hop 4、review_round 0，皆在上限內，evidence 與 completed_tasks 一致。done-mark：`docs/backlog.md` E541–E546。審查建議（不開票，列在本波報告）：`test/lane-paths.test.mjs:375,673` 兩則斷言訊息仍提已移除的 `.current/feature-split.md`；e541 S4 的 `check` 子測試沒有追蹤中的 `scripts/` 目錄；`docs/ticket-format.md:342` 行長 127 字；數個測試檔頭註解超過 7 行（`agc check` 提示） | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 8936553
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/doc-audit @ dfb2222）
+- lane-status：primary（main ← integ/doc-audit @ dfb2222）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E543（`55a83019`）、E542（`40cc0a23`）、E544（`b9b71a63`）、E545（`94f0669f`）、E546（`989b4eb1`）、E541（`1091c7ae`，最後）合進 `integ/doc-audit`，六條 lane 都已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e541/` 至 `.current/history/2026-12/e546/`。沒有新發現、沒有未配號的發現。
+### 待人類決定
+- 是否發版（v5.0.0 之後累積的票，含本波 E541–E546 與上一波 E539、E540）。
+- 審查建議是否開票：`test/lane-paths.test.mjs:375,673` 兩則斷言訊息仍提已移除的 `.current/feature-split.md`；整合者建議不開票（只是訊息措辭）。
+- 本波 PR 合併後，primary 的 MCP server 需重啟（E541、E544 改了原始碼）。
+### 進行中的背景工作
+無

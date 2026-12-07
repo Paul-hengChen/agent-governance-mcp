@@ -1,0 +1,13 @@
+# e541-extensionless-root-path: red until waves reads a bare span naming a tracked root file (Dockerfile) as an
+# owned path (today it is dropped from the owned set, so waves passes with exit 0 and no OWNED_OUTSIDE_ALLOWED).
+test/e541-extensionless-root-path.test.mjs | S1 — waves reports OWNED_OUTSIDE_ALLOWED for an owned tracked root Dockerfile outside the allowed paths
+# red until check --cut reads the root-file set from the spec's working tree (today: exit 2 CUT_TOUCHES_MALFORMED_PATH on "Dockerfile").
+test/e541-extensionless-root-path.test.mjs | S2 — check --cut accepts a cut touching an owned tracked root Dockerfile and counts it in bounds
+# red until check reads the root-file set from --repo (today: owned line is src/a.ts only, OUT  Dockerfile, exit 1).
+test/e541-extensionless-root-path.test.mjs | S3 — check does not report an owned tracked root Dockerfile changed on the lane branch as out of bounds
+# red until the forbidden cell reads the same rule (today: OUT  Dockerfile with no (禁止: Dockerfile) annotation).
+test/e541-extensionless-root-path.test.mjs | S6 — a forbidden cell listing a tracked root Dockerfile puts it in the lane's forbidden set
+# red until malformedCutSpan's refusal carries the Copy / Strings cut.malformed.notPathToken text (today: the old
+# text without "or the name of a file tracked at the repository root"); the S5 code assertions are green already.
+test/e541-extensionless-root-path.test.mjs | S5 — `.`, `..` and a non-ASCII span stay CUT_TOUCHES_MALFORMED_PATH in and outside a git working tree
+test/e541-extensionless-root-path.test.mjs | S5 — `.`, `..` and a non-ASCII span stay CUT_TOUCHES_MALFORMED_PATH in and outside a git working tree > the refusal carries the Copy / Strings cut.malformed.notPathToken text
