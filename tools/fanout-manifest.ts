@@ -516,16 +516,28 @@ function backtickSpans(cell: string): string[] {
   return out;
 }
 
-/** Spec "path token": a backtick span that is path-shaped; every other span is prose. */
-export function isPathToken(span: string): boolean {
+/**
+ * Spec "path token": a backtick span that is path-shaped; every other span is
+ * prose. A bare span (no `/`, no file extension) is a path only when
+ * `rootFiles`, the files tracked at the repository root, holds it; `.` and
+ * `..` never are. (E541)
+ */
+export function isPathToken(span: string, rootFiles?: ReadonlySet<string>): boolean {
   const t = span.trim();
   if (!PATH_TOKEN_RE.test(t)) return false;
   if (t.startsWith(":") || t.startsWith("-")) return false;
-  return t.includes("/") || /\.[A-Za-z0-9]+$/.test(t);
+  if (t.includes("/") || /\.[A-Za-z0-9]+$/.test(t)) return true;
+  return t !== "." && t !== ".." && rootFiles?.has(t) === true;
 }
 
-export function pathTokens(cell: string): string[] {
-  return backtickSpans(cell).filter(isPathToken);
+/** A span that isPathToken reads as a path only when a file of that name is tracked at the repository root. */
+function isBareRootCandidate(span: string): boolean {
+  const t = span.trim();
+  return !isPathToken(t) && isPathToken(t, new Set([t]));
+}
+
+export function pathTokens(cell: string, rootFiles?: ReadonlySet<string>): string[] {
+  return backtickSpans(cell).filter((s) => isPathToken(s, rootFiles));
 }
 
 const OWNED_ITEM_SEPARATORS = new Set(["、", "，", ",", "；", ";"]);
@@ -556,7 +568,7 @@ function isProseLead(lead: string): boolean {
  * globs are dropped: a concrete prose aside grants one file and is already
  * reported by the unmatched-owned warning, which skips globs. (E381)
  */
-export function ownedPathTokens(cell: string): string[] {
+export function ownedPathTokens(cell: string, rootFiles?: ReadonlySet<string>): string[] {
   interface Item {
     lead: string;
     leadDone: boolean;
@@ -590,7 +602,7 @@ export function ownedPathTokens(cell: string): string[] {
   for (const it of items) {
     const prose = isProseLead(it.lead);
     for (const { span, depth: d } of it.spans) {
-      if (!isPathToken(span)) continue;
+      if (!isPathToken(span, rootFiles)) continue;
       if (isGlobToken(span) && (d > 0 || prose)) continue;
       out.push(span);
     }
@@ -624,8 +636,10 @@ function isRealDate(s: string): boolean {
  * Parse a fan-out manifest. Never throws on malformed input: every problem is
  * recorded in `errors` (with a scope and lane attribution) and the offending
  * part is left out of the structured result rather than guessed at.
+ * `rootFiles` (trackedRootFiles) lets a bare 擁有 or 禁止 span name a file
+ * tracked at the repository root; without it such a span is prose.
  */
-export function parseManifest(text: string): Manifest {
+export function parseManifest(text: string, rootFiles?: ReadonlySet<string>): Manifest {
   const lines = splitLines(text);
   const errors: FanoutError[] = [];
   const m: Manifest = {
@@ -666,14 +680,14 @@ export function parseManifest(text: string): Manifest {
   }
 
   const sections = splitSections(lines);
-  const laneIds = parseLanes(sections, m);
+  const laneIds = parseLanes(sections, m, rootFiles);
   parsePins(sections, m, laneIds);
   parseDecisions(sections, m);
   return m;
 }
 
 /** Returns every lane id seen in a readable Lanes table (including rows with row errors). */
-function parseLanes(sections: Section[], m: Manifest): Set<string> {
+function parseLanes(sections: Section[], m: Manifest, rootFiles?: ReadonlySet<string>): Set<string> {
   const errors = m.errors;
   const laneSections = sections.filter((s) => s.name.startsWith("Lanes"));
   if (laneSections.length === 0) {
@@ -757,7 +771,7 @@ function parseLanes(sections: Section[], m: Manifest): Set<string> {
         rowErr("BRANCH_EMPTY", "branch cell is empty");
         ok = false;
       }
-      const ownedTokens = ownedPathTokens(owned);
+      const ownedTokens = ownedPathTokens(owned, rootFiles);
       if (ownedTokens.length === 0) {
         rowErr("OWNED_EMPTY", "擁有 cell has no backtick-quoted path token");
         ok = false;
@@ -796,7 +810,7 @@ function parseLanes(sections: Section[], m: Manifest): Set<string> {
         scopeCut,
         deps,
         ownedTokens,
-        forbiddenTokens: pathTokens(forbidden),
+        forbiddenTokens: pathTokens(forbidden, rootFiles),
         heading: s.heading,
         line: r.line,
         approval: approvalCell === "human" ? "human" : undefined,
@@ -824,6 +838,26 @@ export function lanesSectionsWithoutWave(text: string): { heading: string; line:
       return header[0] === "lane" && lanesShape(header)?.wave === undefined;
     })
     .map((s) => ({ heading: s.heading, line: s.line }));
+}
+
+/**
+ * True when a 擁有 or 禁止 cell of a readable Lanes table holds a bare span
+ * that would be a path if a file of that name were tracked at the repository
+ * root. Callers read trackedRootFiles only then, so a manifest without such a
+ * span runs no extra git command.
+ */
+export function manifestHasBareCandidate(text: string): boolean {
+  for (const s of splitSections(splitLines(text)).filter((sec) => sec.name.startsWith("Lanes"))) {
+    const table = firstTable(s);
+    if (table.length === 0) continue;
+    const { header, rows } = tableRows(table);
+    if (header[0] !== "lane" || lanesShape(header) === undefined) continue;
+    for (const r of rows) {
+      const [, , , , owned = "", forbidden = ""] = r.cells;
+      if ([...backtickSpans(owned), ...backtickSpans(forbidden)].some(isBareRootCandidate)) return true;
+    }
+  }
+  return false;
 }
 
 /** Column indexes of the optional `波次` and `approval` cells of a dispatchable header. */
@@ -1392,8 +1426,8 @@ export function readExternalDeps(text: string): ExternalDepsRead {
  * are checked here only, never by the parser, so render and both check
  * modes never see those errors.
  */
-export function validateManifest(text: string): { manifest: Manifest; errors: FanoutError[] } {
-  const manifest = parseManifest(text);
+export function validateManifest(text: string, rootFiles?: ReadonlySet<string>): { manifest: Manifest; errors: FanoutError[] } {
+  const manifest = parseManifest(text, rootFiles);
   const handoff = isManifestClosed(text) ? handoffSectionErrors(text) : [];
   return { manifest, errors: [...manifest.errors, ...handoff, ...readExternalDeps(text).errors] };
 }
@@ -1582,6 +1616,29 @@ export function resolvePrimary(dir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Names of the files tracked at the root of the repository holding `dir`,
+ * whichever subdirectory `dir` is, from one read-only `git ls-files`. A
+ * submodule entry (mode 160000) is a directory and is left out. Empty when
+ * `dir` is in no repository or git fails, so callers keep today's reading.
+ */
+export function trackedRootFiles(dir: string): Set<string> {
+  let out: string;
+  try {
+    out = gitOut(["ls-files", "--stage", "--full-name", "-z", "--", ":(top,glob)*"], dir);
+  } catch {
+    return new Set();
+  }
+  const names = new Set<string>();
+  for (const rec of out.split("\0")) {
+    const tab = rec.indexOf("\t");
+    if (tab < 0 || rec.startsWith("160000 ")) continue;
+    const name = rec.slice(tab + 1);
+    if (!name.includes("/")) names.add(name);
+  }
+  return names;
 }
 
 /** True when a worktree cell is an absolute path (platform `path.isAbsolute`). */
@@ -2588,9 +2645,9 @@ function cutErr(code: string, message: string): FanoutError {
  *   whitespace, each span a usable path token (`malformedCutSpan`).
  * A carriage return not followed by a line feed anywhere in the spec text is
  * an error, because Markdown renders it as a line break the parser would not
- * see.
+ * see. `rootFiles` is read as in parseManifest.
  */
-export function parseCutSection(specText: string): CutSectionResult {
+export function parseCutSection(specText: string, rootFiles?: ReadonlySet<string>): CutSectionResult {
   const lines = splitLines(specText);
   // A CR without an LF is a line break when Markdown renders the spec, but
   // splitLines does not split on it, so one parsed line could render as two
@@ -2692,12 +2749,12 @@ export function parseCutSection(specText: string): CutSectionResult {
       ok = false;
     }
     for (const span of backtickSpans(touches)) {
-      const why = malformedCutSpan(span);
+      const why = malformedCutSpan(span, rootFiles);
       if (why === undefined) continue;
       errors.push(cutErr(FANOUT_CODES.cutTouchesMalformedPath, `Cut row ${id} (line ${r.line}): touches span "${span}" ${why}`));
       ok = false;
     }
-    const toks = [...new Set(pathTokens(touches))];
+    const toks = [...new Set(pathTokens(touches, rootFiles))];
     // A prose-only touches cell would otherwise read as "zero tokens, in bounds".
     if (toks.length === 0 && touches !== CUT_TOUCHES_NONE) {
       errors.push(
@@ -2712,6 +2769,13 @@ export function parseCutSection(specText: string): CutSectionResult {
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, tickets };
+}
+
+/** True when a `touches` cell of any `## Cut` table row holds a bare root-file candidate span (manifestHasBareCandidate). */
+function cutHasBareCandidate(specText: string): boolean {
+  return splitSections(splitLines(specText))
+    .filter((s) => s.name === "Cut")
+    .some((s) => cutTableLines(s).slice(2).some((l) => backtickSpans(splitRow(l.text)[4] ?? "").some(isBareRootCandidate)));
 }
 
 /**
@@ -2768,16 +2832,18 @@ const CUT_PLAIN_PATH_RE = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
  * undefined when it is a usable token. A usable token is either one
  * plain repo path (CUT_PLAIN_PATH_RE, no `.` / `..` segment) or a glob
  * (`isGlobToken`), which `isCutTokenInBounds` accepts only when byte-identical
- * to an 擁有 token. Every other span is refused rather than guessed at: a
- * span that is not path-shaped (`Dockerfile`, `.`) is not read as prose,
+ * to an 擁有 token. A bare name such as `Dockerfile` is a plain repo path only
+ * when `rootFiles` holds it (a file tracked at the repository root). Every
+ * other span is refused rather than guessed at: a span that is not
+ * path-shaped (`PROMPT_REGISTRY`, `.`) is not read as prose,
  * `PATH_TOKEN_RE` admits `,` for `{a,b}` alternation, so a comma-joined list
  * outside braces would otherwise be matched as one path, and a `:line`
  * suffix, a dot segment or a leading `/` would match an owned glob lexically
  * while naming a file outside it.
  */
-function malformedCutSpan(span: string): string | undefined {
-  if (!isPathToken(span)) {
-    return "is not a repo path token (a path with a / or a file extension; no :line, #anchor, spaces, backslashes or non-ASCII) — write the file path alone, or move prose to desc";
+function malformedCutSpan(span: string, rootFiles?: ReadonlySet<string>): string | undefined {
+  if (!isPathToken(span, rootFiles)) {
+    return "is not a repo path token (a path with a / or a file extension, or the name of a file tracked at the repository root; no :line, #anchor, spaces, backslashes or non-ASCII) — write the file path alone, or move prose to desc";
   }
   if (span.startsWith("/") || span.split("/").some((seg) => seg === "." || seg === "..")) {
     return "has a leading / or a . or .. segment — write the normalised repo-relative path";
@@ -2806,6 +2872,7 @@ export function isCutTokenInBounds(token: string, lane: DispatchableLane): boole
  * row, plus the two manifest-side facts the manifest tier needs (`approval`
  * not human, at least one 人類 Decisions row). Pure: no fs, no git. `rebaselineCtx`
  * (read by the caller) lets an exact token through as a re-baseline. (E500)
+ * `rootFiles` (read by the caller) is passed to parseCutSection.
  */
 export function checkCut(
   m: Manifest,
@@ -2813,6 +2880,7 @@ export function checkCut(
   specText: string,
   extraFailures: FanoutError[] = [],
   rebaselineCtx: RebaselineContext = NO_REBASELINE,
+  rootFiles?: ReadonlySet<string>,
 ): CutCheckResult {
   const found = lookupLane(m, laneId);
   if (!found.ok) return { ok: false, errors: found.errors };
@@ -2821,7 +2889,7 @@ export function checkCut(
   // date, so a Decisions format error refuses rather than counting around it.
   const decisionErrors = m.errors.filter((e) => e.scope === "decisions");
   if (decisionErrors.length > 0) return { ok: false, errors: decisionErrors };
-  const parsed = parseCutSection(specText);
+  const parsed = parseCutSection(specText, rootFiles);
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
 
   const out: CutOut[] = [];
@@ -3143,17 +3211,18 @@ export function runCheck(args: string[]): CliResult {
   const [file, lane] = p.positional;
   const r = readManifest(file);
   if ("error" in r) return fail([r.error]);
+  // Same default as render: the git repo that holds the manifest, not cwd.
+  const repoDir = repo ?? path.dirname(path.resolve(file));
+  const m = parseManifest(r.text, manifestHasBareCandidate(r.text) ? trackedRootFiles(repoDir) : undefined);
   // Without --base: the manifest's target: line, then the recorded target branch, as for handoff --check (E390).
-  const m = parseManifest(r.text);
   const fromLine = base === undefined ? m.target : undefined;
   const recorded = base === undefined && fromLine === undefined ? recordedTargetBranch(r.text) : undefined;
   const baseSource: CheckBaseSource =
     base !== undefined ? "flag" : fromLine !== undefined ? "target-line" : recorded !== undefined ? "manifest" : "default";
-  // Same default as render: the git repo that holds the manifest, not cwd.
   const res = checkLane(m, lane, {
     base: base ?? fromLine ?? recorded,
     baseSource,
-    repo: repo ?? path.dirname(path.resolve(file)),
+    repo: repoDir,
     manifestFile: file,
   });
   if (!res.ok) return fail(res.errors);
@@ -3277,11 +3346,14 @@ export function manifestChangedFailure(manifestFile: string, cwd: string = proce
 }
 
 /**
- * `check --cut <manifest> <lane> <spec>`: no writes. Outside a linked
- * worktree it runs no git; it reads the two files, then the lane's ticket
- * files and the raw config in the working tree holding the spec, for the
- * re-baseline rule (workingTreeRebaselineContext). Inside a linked worktree
- * it may add the MANIFEST_CHANGED comparison (manifestChangedFailure).
+ * `check --cut <manifest> <lane> <spec>`: no writes. It reads the two files,
+ * then the lane's ticket files and the raw config in the working tree holding
+ * the spec, for the re-baseline rule (workingTreeRebaselineContext). Outside a
+ * linked worktree its only git command is one `git ls-files` of the files
+ * tracked at that tree's root (trackedRootFiles), run only when the tree has a
+ * `.git` entry and a 擁有 or 禁止 cell or a `touches` cell holds a bare span
+ * such as `Dockerfile`. Inside a linked worktree it may add the
+ * MANIFEST_CHANGED comparison (manifestChangedFailure).
  */
 export function runCheckCut(args: string[]): CliResult {
   const p = parseArgs(args, []);
@@ -3293,8 +3365,11 @@ export function runCheckCut(args: string[]): CliResult {
   const spec = readSpec(specFile);
   if ("error" in spec) return fail([spec.error]);
   const changed = manifestChangedFailure(file);
-  const m = parseManifest(r.text);
-  const res = checkCut(m, lane, spec.text, changed ? [changed] : [], workingTreeRebaselineContext(m, lane, specFile, file));
+  const tree = findGitEntry(path.dirname(path.resolve(specFile)));
+  const rootFiles =
+    tree !== undefined && (manifestHasBareCandidate(r.text) || cutHasBareCandidate(spec.text)) ? trackedRootFiles(tree.root) : undefined;
+  const m = parseManifest(r.text, rootFiles);
+  const res = checkCut(m, lane, spec.text, changed ? [changed] : [], workingTreeRebaselineContext(m, lane, specFile, file), rootFiles);
   if (!res.ok) return fail(res.errors);
   return { stdout: res.report.output, stderr: "", exitCode: res.report.exitCode };
 }
