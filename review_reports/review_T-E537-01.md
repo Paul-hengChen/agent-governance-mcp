@@ -64,3 +64,49 @@ No findings. These are documentation changes plus removal of a string concatenat
 
 ## Verdict
 CHANGES_REQUESTED: S1 and S2 are clean, but T-E537-04 writes 23 undecided advisory ids into the disposition record, which makes the release runner treat them as disposed of if they are promoted to HIGH (F1, required).
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- The round-1 fix is commit `3286f292`. It changes `docs/dependency-advisories.md` only. The other changes since `0b810143` are lane state (`.current/e537/handoff.md`, `.current/e537/dispatch.jsonl`), per `git diff 0b810143..HEAD --stat`.
+- F1 is resolved. The below-gate table now writes out only ids that the `fd387d58` record already carried. Every other current finding is counted by package, without its id.
+- The GHSA id set is unchanged from `git show fd387d58:docs/dependency-advisories.md`: 33 ids before and 33 after, with none added and none missing.
+- The ticket's S2 and S3 commands, run verbatim, both exit 0. The full suite exits 0: 5232/5235 pass, 0 fail, 3 skipped.
+- Verdict: APPROVED. S4 (device-or-person) is pending human acceptance on the pull request.
+
+## AC Completeness
+- S1 — implemented. Unchanged since round 1. `docs/migration-v5.md` is absent, and no `migration-v5` string remains in `tools/` or `dist/tools/`.
+- S2 — implemented. The ticket command exits 0. The three files have not changed since round 1.
+- S3 — implemented. The ticket command exits 0, and the id sets are equal. Each written id sits either in a section with its own decision and trigger (above the gate), or in the below-gate table, which is covered by that table's Decision and Re-review trigger (`docs/dependency-advisories.md`, the below-gate section). Those are the same 10 ids, under the same decision, that `fd387d58` already recorded there.
+- S4 — device-or-person. Not judged here; it is pending human acceptance on the pull request.
+
+## Correctness
+- F1 (round 1): resolved. The "further findings" counts match a fresh `npm audit --json` exactly:
+  - hono: 14 in total = 4 recorded + 10 more
+  - @hono/node-server: 3 = 1 + 2
+  - fast-uri: 5, none recorded
+  - ip-address: 5, none recorded
+  - qs: 3 = 2 + 1
+  - protobufjs and esbuild: 1 each, recorded
+
+  The severity labels are now accurate too. hono and fast-uri are "moderate, low" (hono `79qm` and `3gg2` are low; fast-uri `xhq7` and `333x` are low).
+- The reworded re-review trigger matches `scripts/release.mjs`:
+  - `classifyAdvisories` (`:1446-1450`) treats an id as recorded when it appears as a whole token in the file. `stepAudit` (`:1453-1463`) stops with `ADVISORY_UNDISPOSED` only for unrecorded HIGH/CRITICAL findings, and only prints "recorded" for ids already in the file.
+  - So the doc is right on both counts. Promotion of a finding counted only by package stops the runner. Promotion of a recorded id does not stop the runner, while a plain `npm audit --audit-level=high` would still exit non-zero.
+- recommended (report-only, pre-existing): for the 10 recorded below-gate ids, nothing automated runs a plain `npm audit --audit-level=high`. No workflow under `.github/workflows/` does, and the runner's own audit passes them as recorded. So the backstop the trigger names depends on someone running `npm audit`. This gap predates this diff: the same ids were in the `fd387d58` record. The doc now states it honestly instead of hiding it.
+- My round-1 findings on T-E537-01..03 still hold. None of their files changed since `0b810143`.
+
+## Quality
+No new findings. The new paragraph explaining why ids are left out is short, and it is needed for the next editor of the file.
+
+## Architecture
+No architecture spec. There is no code change in round 2.
+
+## Security
+F1's weakening of the supply-chain stop is gone: no undecided id is written into the disposition record.
+
+## Performance
+No findings (documentation only).
+
+## Verdict
+APPROVED: F1 is fixed with no change to the recorded id set, the trigger text matches the runner, and S1–S3 pass with a green full suite. S4 awaits the human on the pull request.
