@@ -344,9 +344,10 @@ adapter `scripts/scenario-results-node.mjs`, whose `readResults` reads Node's JU
 another module that exports `readResults`, resolved from the working directory. The same file is also a Node
 test reporter that writes that JUnit output with each test's file recorded. `--run` takes the place of
 `--results`: it runs `test/*.test.mjs` under the working directory through `node --test` with that reporter
-writing into a temporary file, which it makes and removes itself, then checks that file as `--results` does. In `.github/workflows/ci.yml` the
-`Test` step runs the suite with that reporter writing `$RUNNER_TEMP/test-results.xml`, and the next step,
-`Check ticket scenario tests`, runs the checker on it even when `Test` failed. It prints one line per problem
+writing into a temporary file, which it makes and removes itself, then checks that file as `--results` does.
+In `.github/workflows/ci.yml` the `Test` step runs the suite with that reporter writing
+`$RUNNER_TEMP/test-results.xml`, and the next step, `Check ticket scenario tests`, runs the checker on it even
+when `Test` failed. It prints one line per problem
 naming the ticket id, scenario id and test, then a summary line. Exit status: 0 when every named test of every
 `done` ticket passed or there is none, 1 when any problem is found, 2 when it cannot run (usage error,
 unreadable ticket directory, unreadable or unparseable results, adapter without `readResults`).
