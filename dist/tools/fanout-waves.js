@@ -5,10 +5,11 @@
 // every approved dependency and owns no path outside the tickets' allowed
 // paths; a pass prints the reason line the integrator records as a Decisions
 // row. Contract: specs/e443a-manifest-waves.md (I4). Read-only: reads the two
-// files and primary's ticket directory; git is read only to find primary.
+// files and primary's ticket directory; git is read only to find primary and,
+// when a 擁有 or 禁止 cell holds a bare span, the files tracked at its root.
 import fs from "node:fs";
 import path from "node:path";
-import { FANOUT_CODES, formatError, isGlobToken, isImplicitBookkeeping, lanesSectionsWithoutWave, lookupTicketFiles, matchesGlob, resolvePrimary, splitRow, ticketIds, usageResult, validateManifest, } from "./fanout-manifest.js";
+import { FANOUT_CODES, formatError, isGlobToken, isImplicitBookkeeping, lanesSectionsWithoutWave, lookupTicketFiles, manifestHasBareCandidate, matchesGlob, resolvePrimary, splitRow, ticketIds, trackedRootFiles, usageResult, validateManifest, } from "./fanout-manifest.js";
 // --- constants ---------------------------------------------------------------
 /** Exact header cells (trimmed) of the approved wave table. */
 export const WAVE_TABLE_HEADER = ["wave", "ticket", "depends on"];
@@ -279,6 +280,10 @@ export function runWaves(args) {
     if (typeof p === "string")
         return usageResult(p);
     const [manifestFile, tableFile] = p.positional;
+    // Resolved first: a bare 擁有 or 禁止 span is a path when primary tracks a file of that name at its root.
+    let primary = p.primary;
+    if (primary === undefined || primary.trim() === "")
+        primary = resolvePrimary(path.dirname(path.resolve(manifestFile)));
     const errors = [];
     let lanes = [];
     const m = readText(manifestFile);
@@ -286,7 +291,8 @@ export function runWaves(args) {
         errors.push(inputErr("MANIFEST_UNREADABLE", `cannot read manifest "${manifestFile}": ${m.reason}`));
     }
     else {
-        const v = validateManifest(m.text);
+        const rootFiles = primary !== undefined && manifestHasBareCandidate(m.text) ? trackedRootFiles(primary) : undefined;
+        const v = validateManifest(m.text, rootFiles);
         if (v.errors.length > 0) {
             errors.push(...v.errors);
         }
@@ -309,12 +315,8 @@ export function runWaves(args) {
         else
             errors.push(...parsed.errors);
     }
-    let primary = p.primary;
-    if (primary === undefined || primary.trim() === "") {
-        primary = resolvePrimary(path.dirname(path.resolve(manifestFile)));
-        if (primary === undefined) {
-            errors.push(inputErr(FANOUT_CODES.primaryNotFound, "no --primary and the manifest's directory is not inside a git repo (git worktree list --porcelain failed)"));
-        }
+    if (primary === undefined) {
+        errors.push(inputErr(FANOUT_CODES.primaryNotFound, "no --primary and the manifest's directory is not inside a git repo (git worktree list --porcelain failed)"));
     }
     if (errors.length > 0 || primary === undefined)
         return fail(errors);
