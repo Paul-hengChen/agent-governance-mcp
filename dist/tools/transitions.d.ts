@@ -39,7 +39,6 @@ export interface TransitionRejection {
 /** The chain's one judge: writes PASS / FAIL, completed_tasks and tw_complete_task. (E435) */
 export declare const JUDGE_ROLE: "code-reviewer";
 export type JudgeRole = typeof JUDGE_ROLE;
-export declare const MIGRATION_HINT = " If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.";
 /** Judge gate: only code-reviewer passes, on every feature. (E435) */
 export declare function requireJudge(agentId: string | undefined, toolName: string): AgentGateResult;
 export type AllowedNext = ReadonlyArray<{
@@ -48,10 +47,10 @@ export type AllowedNext = ReadonlyArray<{
 }>;
 export declare const ALLOWED_TRANSITIONS: ReadonlyMap<string, AllowedNext>;
 export declare const PASS_IDENTITY_REFINE_MESSAGE = "status=\"PASS\" requires agent_id=\"code-reviewer\"";
-export declare const QA_PASS_REFINE_MESSAGE: string;
+export declare const QA_PASS_REFINE_MESSAGE = "status=\"PASS\" requires agent_id=\"code-reviewer\": code-reviewer is the judge; qa-engineer writes tests and never writes PASS.";
 /**
  * Steps the pre-v5 chain allowed and E435 removed (S1-S5). A rejection of one
- * of them appends its hint plus MIGRATION_HINT; keyed on the step only.
+ * of them appends its hint; keyed on the step only.
  */
 export declare const REMOVED_OLD_PATH_STEPS: ReadonlyArray<{
     prev: TransitionTuple | "any";
