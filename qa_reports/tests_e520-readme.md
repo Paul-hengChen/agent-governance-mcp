@@ -51,3 +51,15 @@ None. The edits only delete assertions; `qa_reports/expected-red_e520-readme.txt
 - `node scripts/test-lock.mjs -- npm test`: exit 0; tests 5358, pass 5355, fail 0, skipped 3.
 - `node scripts/check-scenario-tests.mjs --run`: exit 0; `check-scenario-tests: ok — 227 named test(s) in 57 done ticket(s) passed`.
 - CI runnability: headless, no human interaction.
+
+## T-E520-05 (Amendment 1, human ruling 2026-12-07)
+
+Decision: no new test and no test change (R19). Test-file placement: brief says no test file is created or edited.
+
+- `grep -rn` over `test/` for "packages a release", "After PASS", "after PASS: docs" and the
+  `doc-writer`, `release-engineer` row: no hit.
+- Other `README.md` hits in `test/` write or read scratch-fixture READMEs in temp repos, not the repo README.
+- `test/e457-doc-numbers.test.mjs` reads README.md only in AC15 (step / gate count statements); the two deleted
+  lines (README.md lines 63-64 sentence, line 163 roles row) carry no such statement, so AC15 is unaffected.
+- Red Reasons: none. `qa_reports/expected-red_e520-readme.txt` records no expected red for T-E520-05.
+- S2–S8 are rerun by sr-engineer and code-reviewer after the README edit; the full suite was not run at this hop.
