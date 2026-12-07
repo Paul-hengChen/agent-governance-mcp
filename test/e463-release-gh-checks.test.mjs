@@ -125,6 +125,8 @@ function buildTemplate({ baseVersion, version }) {
   put("package.json", JSON.stringify({ name: "fx", version: baseVersion }, null, 2) + "\n");
   put("index.ts", `const v = "${baseVersion}";\n`);
   put("README.md", `Install: npm i github:o/r#v${baseVersion}\n`);
+  // E521: prepare checks the install-guide pins next to the README ones, so the fixture carries the guide at the README version.
+  put("docs/install.md", `Install: npm i github:o/r#v${baseVersion}\n`);
   put("CHANGELOG.md", `# Changelog\n\n## [${baseVersion}] - 2026-01-01\n- initial\n`);
   put("docs/backlog.md", "# Backlog\n\n| id | desc |\n|---|---|\n| E7 | feature seven |\n| E8 | other feature |\n");
   put("CLAUDE.md", `# Claude\n<!-- agc-version: ${baseVersion} -->\n`);
@@ -164,6 +166,7 @@ function workTree(fx) {
   fx.put("package.json", JSON.stringify({ name: "fx", version: v }, null, 2) + "\n");
   fx.put("index.ts", `const v = "${v}";\n`);
   fx.put("README.md", `Install: npm i github:o/r#v${v}\n`);
+  fx.put("docs/install.md", `Install: npm i github:o/r#v${v}\n`);
   fx.put("CHANGELOG.md", `# Changelog\n\n## [${v}] - 2026-01-02\n\n### Added\n- Thing in \`content/foo.md\`.\n\n## [${b}] - 2026-01-01\n- initial\n`);
   fx.put("content/foo.md", "foo\n");
   fx.put("specs/feat.md", "# feat\n");
