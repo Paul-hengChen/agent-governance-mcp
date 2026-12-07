@@ -1,0 +1,6 @@
+# e527-doc-reads-lane-b (T-E527-01, qa-engineer): no new test, nothing red.
+# Deletion-only ticket: document-reading assertions removed from the 11 owned test files; no test was added
+# and no test is red at the qa-engineer commit (S2 command: 78/78 pass, exit 0).
+S1 | no new test: covered by the ticket's own `command` verification (scripts/check-doc-reads.mjs over the 11 files) — exit 0
+S2 | no new test: covered by the ticket's own `command` verification (node --test over the 11 files) — exit 0, 78/78 pass
+S3 | no new test: `command` scenario over docs/tickets/E471.md, E479.md, E499.md — run by sr-engineer after T-E527-02

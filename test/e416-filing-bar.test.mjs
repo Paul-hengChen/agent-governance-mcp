@@ -51,18 +51,3 @@ test("integrator: a red / CHANGES_REQUESTED fix goes to the owning lane, never a
 test("integrator: the old 'or a new ticket' escape is gone", () => {
   assert.doesNotMatch(read("content/skill-integrator.md"), /or a new ticket/);
 });
-
-test("lane-protocol: §4 gate bullet and the final-report template carry the bar", () => {
-  const s = read("docs/lane-protocol.md");
-  assert.match(s, /門檻/);
-  assert.match(s, /確認會讓使用者出錯的缺陷/);
-  assert.match(s, /本票自己造成的缺陷.{0,40}merge 前修掉/);
-  assert.match(s, /`recommended` \/ `optional` 意見.{0,40}列出，不開票/);
-});
-
-test("CLAUDE.md (repo-only): fix-spec self-check bullet is present", () => {
-  const s = read("CLAUDE.md");
-  assert.match(s, /fix spec that edits `content\/\*\*`/);
-  assert.match(s, /exists only in this repo/);
-  assert.match(s, /context-budget\.test\.mjs/);
-});
