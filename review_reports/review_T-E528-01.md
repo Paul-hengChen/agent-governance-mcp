@@ -48,3 +48,35 @@ No findings. Net removal of file reads. e513 S12 no longer runs six `agc trial` 
 
 ## Verdict
 CHANGES_REQUESTED — R1: three code-only assertions in e422 were deleted, which breaks S2's "every assertion that read no document is still present, unchanged".
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Re-judged `git diff 735d77ea...HEAD` after rework commit 84e7f7b4. The only change to code or tests since round 1 is `test/e422-ticket-format-doc.test.mjs` (+12/-1). `docs/tickets/E513.md`, `docs/tickets/E528.md` and `specs/` are unchanged since 549d4c05.
+- R1 is fixed. The imports `FORBIDDEN_FIELD_NAMES` and `TICKET_STATUSES` are restored. Base `735d77ea` lines 75, 83, 88, 89 and 90 are each present in HEAD as byte-identical whole lines (checked with `grep -xF` against `git show 735d77ea:test/e422-ticket-format-doc.test.mjs`). They sit in two new tests whose titles name no document: `AC8 the parser exports three status forms` and `AC8 and AC3 the parser forbids at least seven field names, including the governance names`.
+- S1, S2 and S3 were re-run verbatim and all exit 0. S2 is 75/75 (73 plus the 2 restored tests). In S3, `check-scenario-tests --run` reports 230 named tests in 60 done tickets passed. The "13 named tests" in the sr handoff is wrong: 13 is check-tickets' scenario count for E513.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — `scripts/check-doc-reads.mjs` over the 7 surviving owned files exits 0. The restored tests read only `dist/tools/ticket-file.js` exports.
+- S2 — implemented — `node --test`: 75/75 pass, exit 0. Diff review: every assertion that reads no document is present and unchanged (R1 is closed; the round-1 checks of every other removal still hold, because no other test line changed).
+- S3 — implemented — `check-tickets docs/tickets/E513.md` gives 13 scenarios and 0 problems. `check-scenario-tests --run` passes 230 named tests in 60 done tickets. Both exit 0.
+
+## Correctness
+- R1 (round 1, required) — resolved, as described above. The import line differs from base only by dropping `parseTicketFile`, which nothing uses. This is acceptable: an import is not an assertion.
+- No new findings.
+
+## Quality
+- optional — `test/e422-ticket-format-doc.test.mjs:2-3`: the header now describes only the template tests and does not mention the two parser-export tests. This is report-only.
+
+## Architecture
+No architecture spec. Test-only and ticket-line change.
+
+## Security
+No findings.
+
+## Performance
+No findings. The two restored tests check arrays in memory.
+
+## Verdict
+APPROVED — R1 is resolved with byte-identical restored assertions, S1–S3 exit 0, and no file outside the owned set changed.
