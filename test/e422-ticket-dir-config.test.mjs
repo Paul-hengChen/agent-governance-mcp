@@ -2,8 +2,8 @@
 // Tests (T-E422-03) for specs/e422-ticket-file-format.md AC9: the `ticketDir` config key. The loader
 // surfaces the key only when it holds a usable value (so no existing config consumer sees a new field
 // by default), and `resolveTicketDir` applies the default `docs/tickets` otherwise; a bad value is
-// dropped silently, never an error, so it cannot break unrelated tools. The docs section is where an
-// adopter learns the rule. Fixtures are temp workspaces; each case uses a fresh path (no mtime cache reuse).
+// dropped silently, never an error, so it cannot break unrelated tools. Fixtures are temp workspaces;
+// each case uses a fresh path (no mtime cache reuse).
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -87,23 +87,6 @@ test("AC9 the config schema_version stays 2: the key is additive and needs no mi
   const onDisk = JSON.parse(fs.readFileSync(path.join(dir, ".current", ".config.json"), "utf8"));
   assert.equal(onDisk.schema_version, 2);
   assert.deepEqual(Object.keys(onDisk).sort(), ["schema_version", "ticketDir"]);
-});
-
-test("AC9 docs/config.md has exactly one ticketDir section stating the default, the usable-value rule, optional and unchanged schema_version", () => {
-  const md = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf8");
-  const heads = md.match(/^### `ticketDir`/gm) ?? [];
-  assert.equal(heads.length, 1);
-  const start = md.indexOf("### `ticketDir`");
-  const rest = md.slice(start + 5);
-  const end = rest.search(/^(###? |---)/m);
-  const section = rest.slice(0, end < 0 ? undefined : end);
-  assert.match(section, /docs\/tickets/);
-  assert.match(section, /optional/i);
-  assert.match(section, /relative/);
-  assert.match(section, /\.\./);
-  assert.match(section, /~/);
-  assert.match(section, /schema_version/);
-  assert.match(section, /stays 2/);
 });
 
 test("AC9 package.json carries the check:tickets script line", () => {

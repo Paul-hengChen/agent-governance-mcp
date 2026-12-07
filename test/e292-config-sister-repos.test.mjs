@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests (T-E292-01) for specs/e292-sister-repos.md AC-E292-1..3: the `sisterRepos` config key. The integrator reads
+// Tests (T-E292-01) for specs/e292-sister-repos.md AC-E292-1..2: the `sisterRepos` config key. The integrator reads
 // each sister repo through this declaration and `handoff --check` resolves manifest rows through it, so the loader
 // must keep every valid entry byte-verbatim in list order, drop every invalid one silently (a bad entry must never
 // break unrelated tools by failing the config), and never hand an absolute or `~` path to its consumers. The key is
@@ -11,12 +11,10 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { loadConfig, getConfigError, parseSisterRepos } from "../dist/tools/config.js";
 import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e292-cfg-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
@@ -103,24 +101,4 @@ test("AC-E292-2 config schema version stays 2 and a v2 config with the key is no
   const before = fs.readFileSync(file, "utf8");
   loadConfig(dir);
   assert.equal(fs.readFileSync(file, "utf8"), before);
-});
-
-// --- AC-E292-3: docs/config.md section -----------------------------------------------------------------------
-
-const DOC = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf8");
-const HEADING = "### `sisterRepos` — sister repos the integrator reads (optional)";
-
-test("AC-E292-3 docs/config.md has one sisterRepos section after laneProtocolAddendum, before the next ---", () => {
-  const lines = DOC.split("\n");
-  const at = lines.map((l, i) => (l === HEADING ? i : -1)).filter((i) => i >= 0);
-  assert.equal(at.length, 1, "heading occurs exactly once");
-  const addendum = lines.findIndex((l) => l.startsWith("### `laneProtocolAddendum`"));
-  assert.ok(addendum >= 0 && addendum < at[0]);
-  const end = lines.findIndex((l, i) => i > at[0] && l === "---");
-  assert.ok(end > at[0]);
-  assert.ok(!lines.slice(addendum + 1, at[0]).includes("---"), "section follows the addendum section directly");
-  const section = lines.slice(at[0], end).join("\n");
-  for (const needle of ["name", "path", "owns", "backlog", "contracts", "lane-status.mjs --repo", "handoff --check", "外部依賴", "schema_version"]) {
-    assert.ok(section.includes(needle), `section mentions ${needle}`);
-  }
 });

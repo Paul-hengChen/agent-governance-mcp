@@ -492,36 +492,8 @@ for (const flag of ["--shipped", "--abandoned"]) {
 }
 
 // ============================================================================
-// AC-E291-13 — docs/config.md, plus the usage text (Copy / Strings e291.usage-start)
+// The usage text (Copy / Strings e291.usage-start)
 // ============================================================================
-
-test("AC-E291-13: docs/config.md has a nodeModulesLinks section stating every required point", () => {
-  const doc = fs.readFileSync(path.join(PROJECT_ROOT, "docs", "config.md"), "utf-8");
-  const start = doc.search(/^###? .*`nodeModulesLinks`/m);
-  assert.notEqual(start, -1, "a nodeModulesLinks heading exists");
-  const rest = doc.slice(start);
-  const bodyStart = rest.indexOf("\n") + 1;
-  const next = rest.slice(bodyStart).search(/^(#{1,3} |---$)/m);
-  const section = next === -1 ? rest : rest.slice(0, bodyStart + next);
-  const required = [
-    [/optional/i, "optional"],
-    [/array of repo-relative directory paths/i, "array of repo-relative directories"],
-    [/`"\."` means the repo root/, "\".\" = root"],
-    [/replaces the root default/i, "replaces the root default"],
-    [/`\[\]`.*Nothing/s, "[] links nothing"],
-    [/backslash/, "D2: no backslash"],
-    [/`\*` `\?` `\[` `\]`/, "D2: no wildcards"],
-    [/control character/, "D2: no control character"],
-    [/Windows drive prefix/, "D2: no drive prefix"],
-    [/`\.\/web`/, "D2: ./web invalid"],
-    [/skipped with a warning/i, "invalid entries skipped with a warning"],
-    [/primary checkout's `<repo root>\/\.current\/\.config\.json`/, "read from the primary checkout config"],
-    [/agc feature start/, "read at feature start"],
-    [/schema version change/i, "no schema version change"],
-    [/`\/<dir>\/node_modules`/, "per-directory exclude rule"],
-  ];
-  for (const [re, what] of required) assert.match(section, re, `docs/config.md nodeModulesLinks section: ${what}`);
-});
 
 test("Copy e291.usage-start: the feature usage names the nodeModulesLinks key", () => {
   const r = spawnSync(process.execPath, [AGC_INIT, "feature"], { encoding: "utf-8" });

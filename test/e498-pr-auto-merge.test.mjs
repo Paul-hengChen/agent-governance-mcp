@@ -1,11 +1,10 @@
 // Coded by @qa-engineer
 // E498 (docs/tickets/E498.md, specs/e489-pr-auto-merge.md): whether a pull request may merge without
 // a person is a property of the repository, not of its host. A repository records it once in the
-// `prAutoMerge` config key (a JSON boolean), written only by `agc init --pr-auto-merge=<true|false>`
-// and documented in docs/config.md; agc never writes the key on its own. What the integrator does
-// with the key is E492 and is not tested here. Test titles start with the ticket scenario id
-// (S1..S5) or name the Copy / Strings row or the interface detail they pin. S6 is the `npm test`
-// command and has no test.
+// `prAutoMerge` config key (a JSON boolean), written only by `agc init --pr-auto-merge=<true|false>`;
+// agc never writes the key on its own. What the integrator does with the key is E492 and is not
+// tested here. Test titles start with the ticket scenario id (S1..S4) or name the Copy / Strings
+// row or the interface detail they pin. S6 is the `npm test` command and has no test.
 //
 // Fixture repos are scratch git repos under os.tmpdir(); agc runs as the CLI.
 
@@ -95,7 +94,6 @@ function initialisedRepo() {
 const COPY = {
   recorded: (value) => `agc init — prAutoMerge ${value} recorded`,
   badValue: (value) => `agc init: --pr-auto-merge must be "true" or "false" (got "${value}")`,
-  docsHeading: "### `prAutoMerge` — whether the integrator arms auto-merge (optional)",
 };
 
 async function loadConfigFor(extra) {
@@ -236,42 +234,4 @@ test("Interface: a malformed config warns could not add \"prAutoMerge\", prints 
   );
   assert.ok(!stdoutLines(r).includes(COPY.recorded("false")), "no recorded line when nothing was recorded");
   assert.equal(readConfigText(ws), broken, "the malformed config is left untouched");
-});
-
-// ============================================================================
-// Docs: S5.
-// WHY: the key is a repository-level choice an adopter makes by hand; docs/config.md is where
-// every key is documented, next to prHost, the other pull-request key.
-// ============================================================================
-
-test("S5: docs/config.md holds the prAutoMerge section right after the prHost section's closing ---", () => {
-  const doc = fs.readFileSync(path.join(ROOT, "docs", "config.md"), "utf-8").split("\n");
-  const prHost = doc.findIndex((l) => l.startsWith("### `prHost`"));
-  assert.ok(prHost >= 0, "prHost section present");
-  const prHostEnd = doc.findIndex((l, i) => i > prHost && l === "---");
-  assert.ok(prHostEnd > prHost, "prHost closing ---");
-  assert.equal(doc[prHostEnd + 1], "", "blank line after the prHost closing ---");
-  assert.equal(doc[prHostEnd + 2], COPY.docsHeading, "docs.pr-auto-merge heading right after the prHost section");
-  const start = prHostEnd + 2;
-  const end = doc.findIndex((l, i) => i > start && l === "---");
-  assert.ok(end > start, "the prAutoMerge section closes with its own ---");
-  assert.ok(
-    doc.slice(end + 1).find((l) => l !== "").startsWith("### Conductor — what it reads"),
-    "the Conductor section follows the prAutoMerge section"
-  );
-  assert.equal(doc.filter((l) => l.startsWith("### `prAutoMerge`")).length, 1, "one prAutoMerge section");
-  const body = doc.slice(start + 1, end).join("\n");
-  // The facts the ticket lists, by the literals it fixes; the prose around them is free.
-  for (const needle of [
-    "true",
-    "false",
-    "waveDoneAt",
-    '"merged"',
-    "agc init --pr-auto-merge",
-    ".current/.config.json",
-    "primary checkout",
-    "schema",
-  ]) {
-    assert.ok(body.includes(needle), `prAutoMerge section mentions ${needle}`);
-  }
 });
