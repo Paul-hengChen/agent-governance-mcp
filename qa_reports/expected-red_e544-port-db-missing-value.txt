@@ -1,0 +1,21 @@
+# expected-red manifest — e544-port-db-missing-value (qa-engineer, T-E544-01, base 8a6712e8)
+# Format: <relative test file path> | <exact test name>
+# S3 and S4 are green on base (existing behaviour, regression guards) and are not listed.
+
+# Red: `--port` as last argument starts the stdio server (prints the stdio online line) instead of exiting non-zero with "Missing value for --port."
+test/e544-port-db-missing-value.test.mjs | S1 — --port with no value stops the server
+
+# Red: `--port 3000 --db` starts HTTP mode on :3000 with an undefined db path instead of exiting non-zero with "Missing value for --db."
+test/e544-port-db-missing-value.test.mjs | S2 — --db with no value stops the server
+
+# Red: `--db` alone is ignored (read only inside the --port branch); stdio starts instead of "Missing value for --db."
+test/e544-port-db-missing-value.test.mjs | S5 — --db with no value stops the server without --port too
+
+# Red: `--db --port 3000` takes "--port" as the database path and starts HTTP on :3000 instead of "Missing value for --db."
+test/e544-port-db-missing-value.test.mjs | S6 run 1 — `--db --port 3000` names --db and creates no file named --port
+
+# Red: `--port --db x.db` already exits non-zero, but with `Invalid --port value: "--db"`, not the new "Missing value for --port." wording
+test/e544-port-db-missing-value.test.mjs | S6 run 2 — `--port --db x.db` names --port
+
+# Red: parent of the two S6 runs above; fails while either subtest fails
+test/e544-port-db-missing-value.test.mjs | S6 — A flag in the value's place counts as no value
