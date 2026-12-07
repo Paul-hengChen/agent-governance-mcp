@@ -1,9 +1,9 @@
 # Fan-out: E521 安裝 pin、測試不讀文件、v5 文件翻新（E521–E538，三個波次）
-base: 85b40ffa    integration branch: integ/install-pins-e521
+base: 3b36863d    integration branch: integ/install-pins-e521
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波待派工（E521、E522）。第 2 波（E523–E531）、第 3 波（E532–E538）照波次表在前一波 PR 合併後由調節器開新整合者。未發版；v5.1.0 等全部合併後才發版（R9）。**
+**狀態：第 1 波（E521、E522）已合進 `integ/install-pins-e521`，經 wave PR 合進 `main`；下一個要開的是第 2 波（E523–E531），由調節器在本波 PR 合併後開新整合者；第 3 波（E532–E538）在第 2 波之後。未發版；v5.1.0 等全部合併後才發版（R9）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-install-pins-e521.md」，2026-12-07）。票面以 `docs/tickets/E521.md`–`docs/tickets/E538.md` 與討論紀錄的裁定 R1–R28 為準、不重開；波次表在 spec-workshop 核准（討論紀錄 *核准* 一列，PR #297 merge `85b40ffa`）。每個波次一個 PR 合進 `main`，不發版。
 
@@ -97,9 +97,31 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e538：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 3b36863
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/install-pins-e521 @ 383139b）
+- lane-status：primary（main ← integ/install-pins-e521 @ 383139b）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：e521、e522 都經 code-reviewer APPROVED（T-E521-01..06、T-E522-01）、lane 層 CI 綠，`--no-ff` 合進 `integ/install-pins-e521` 無衝突；已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e521/`、`.current/history/2026-12/e522/`。沒有未配號的新發現。
+- roll-up（取自 lane report）：e521 6 task、hop 4、review_round 0；e522 1 task、hop 4、review_round 0。
+- 審查的建議項（列出、不開票）：`scripts/check-doc-reads.mjs` 對無法解析的測試檔以 exit 1 結束且不印列（與 E538 相關）；腳本 787 行超出 `task_size`；兩段過長的檔頭註解。
+### 待人類決定
+- 第 2 波（E523–E531）、第 3 波（E532–E538）已在本清單核准，由調節器在本波 PR 合併後開新整合者，不需另外裁定。
+- e522 審查的建議項要不要另開票（整合者建議：併入 E538 的 lane 範圍外，不開票；若 E538 需要 exit 2 再裁定）。
+- v5.1.0 發版：全部三波合進 `main` 後，重切 v5.1.0 的發版 cut。
+### 進行中的背景工作
+無
+
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-07 | 人類 | 票 E521–E538、裁定 R1–R28、波次表（第 1 波 E521、E522；第 2 波 E523–E531；第 3 波 E532–E538） | `docs/discussions/2026-12-07-install-pins-e521.md`（*核准* 一列，spec-workshop 核准），commit `4b74dc8e`，PR #297 merge `85b40ffa` |
 | 2026-12-07 | 整合者 | Stage 1：18 條 lane、三個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物只在 e521（第 1 波）；無重劃、無拆票 | 本檔 |
 | 2026-12-07 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（18 張票），核准的 77 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `85b40ffa` 之上） | 本檔 |
+| 2026-12-07 | 整合者 | cut 預審：e522（`ff8221cf`，to-lane#2）、e521（`23056e16`，to-lane#1）都以 `close` 收；每個情境都有實作 task、`check --cut` exit 0；兩條 lane 照 manifest tier 自動核准 | 本檔；各 lane to-integrator#1 |
+| 2026-12-07 | 整合者 | lane 層核對：e521 `d4869269`（T-E521-01..06 APPROVED、16 檔 0 越界）CI 綠 run 47753875995；e522 `27f91dd6`（T-E522-01 APPROVED、11 檔 0 越界）CI 綠 run 47754196863；兩條都工作目錄乾淨、無新發現、票檔 status 已由 lane 改 done。e522 審查三項建議（不開票，列在本波報告）：無法解析的測試檔以 exit 1 結束且不印列（應為 exit 2，與 E538 相關）、腳本 787 行超出 `task_size`（審查接受為不可分的一支腳本）、兩段過長的檔頭註解（`agc check` 提示） | 本檔；e521 to-integrator#3、e522 to-integrator#2 |
+| 2026-12-07 | 整合者 | 合併：`integ/install-pins-e521` 自 `main` `3b36863d` 開，`--no-ff` e521 → `f9762246`、e522 → `020b11f0`，皆無衝突、每次之後 merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` exit 0（兩個註解長度提示）；done-mark E521、E522（not yet released），`check:bookkeeping` OK | 本檔 |

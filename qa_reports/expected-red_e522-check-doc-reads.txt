@@ -1,0 +1,10 @@
+# e522-check-doc-reads — red tests left by qa-engineer (T-E522-01).
+# Reason: scripts/check-doc-reads.mjs is not built yet; node exits 1 with
+# "Cannot find module" for every spawn, so no expected exit code (0/1/2) is met.
+test/e522-check-doc-reads.test.mjs | S1 — a direct read under the repository root is reported
+test/e522-check-doc-reads.test.mjs | S2 — a read through a root-joining helper or through git is reported
+test/e522-check-doc-reads.test.mjs | S3 — a temporary copy, a fixture and served text are not reported
+test/e522-check-doc-reads.test.mjs | S4 — usage errors exit 2 (no argument; nonexistent path)
+test/e522-check-doc-reads.test.mjs | S4 — usage errors exit 2 (no argument; nonexistent path) > no argument
+test/e522-check-doc-reads.test.mjs | S4 — usage errors exit 2 (no argument; nonexistent path) > nonexistent path
+test/e522-check-doc-reads.test.mjs | S6 — the script's own test reads no document

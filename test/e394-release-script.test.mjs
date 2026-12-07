@@ -116,6 +116,8 @@ function buildTemplate({ baseVersion, version, spec, baseline }) {
   put("package.json", JSON.stringify({ name: "fx", version: baseVersion }, null, 2) + "\n");
   put("index.ts", `const v = "${baseVersion}";\n`);
   put("README.md", `Install: npm i github:o/r#v${baseVersion}\n`);
+  // E521: prepare checks the install-guide pins next to the README ones, so the fixture carries the guide at the README version.
+  put("docs/install.md", `Install: npm i github:o/r#v${baseVersion}\n`);
   put("CHANGELOG.md", `# Changelog\n\n## [${baseVersion}] - 2026-01-01\n- initial\n`);
   put("docs/backlog.md", "# Backlog\n\n| id | desc |\n|---|---|\n| E7 | feature seven |\n| E8 | other feature |\n");
   put("CLAUDE.md", `# Claude\n<!-- agc-version: ${baseVersion} -->\n`);
@@ -168,6 +170,7 @@ function workTree(fx, o = {}) {
     fx.put("package.json", JSON.stringify({ name: "fx", version: v }, null, 2) + "\n");
     fx.put("index.ts", `const v = "${v}";\n`);
     fx.put("README.md", `Install: npm i github:o/r#v${v}\n`);
+    fx.put("docs/install.md", `Install: npm i github:o/r#v${v}\n`);
   }
   const cited = o.cite ?? "`content/foo.md`";
   fx.put("CHANGELOG.md", `# Changelog\n\n## [${v}] - 2026-01-02\n\n### Added\n- Thing in ${cited}.\n\n## [${b}] - 2026-01-01\n- initial\n`);
@@ -386,6 +389,35 @@ test("AC-S2 VERSION_INCOHERENT stops a stale README pin, not a correct bump whos
   assert.equal(stale.code, 12, "an old pin left in README still stops");
 });
 
+test("E521-S4 prepare stops VERSION_INCOHERENT when docs/install.md has no #vX.Y.Z install pin", async () => {
+  // WHY (E521 R3): the install guide and the README move together; a release whose guide still points
+  // adopters at another version must stop before anything is committed, naming the stale file.
+  // A longer tag (#v1.2.40) and a dotted extension (#v1.2.4.1) are not the release's pin.
+  const fx = mkFixture();
+  workTree(fx);
+  fx.put("docs/install.md", `Install: npm i github:o/r#v${fx.version}0\nOr: #v${fx.version}.1\n`);
+  const before = git(fx, "rev-parse", "HEAD");
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 12, `VERSION_INCOHERENT exits 12: ${stopLine(r)}`);
+  assert.match(stopLine(r), /^RELEASE_STOP VERSION_INCOHERENT: .*docs\/install\.md/, "the stop names docs/install.md");
+  assert.equal(git(fx, "rev-parse", "HEAD"), before, "no release commit");
+});
+
+test("E521-S5 prepare stops VERSION_INCOHERENT when docs/install.md still pins the previous tag", async () => {
+  // WHY (E521 R3): a guide that pins both the new tag and the previous one (#v1.2.3 after tag v1.2.3) was
+  // half-bumped; the leftover pin would install the old release, so prepare names the file and the pin.
+  const fx = mkFixture();
+  workTree(fx);
+  fx.put("docs/install.md", `Install: npm i github:o/r#v${fx.version}\nOld: npm i github:o/r#v${fx.baseVersion}\n`);
+  const before = git(fx, "rev-parse", "HEAD");
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 12, `VERSION_INCOHERENT exits 12: ${stopLine(r)}`);
+  assert.match(stopLine(r), /^RELEASE_STOP VERSION_INCOHERENT: /);
+  assert.ok(stopLine(r).includes("docs/install.md"), `the stop names docs/install.md: ${stopLine(r)}`);
+  assert.ok(stopLine(r).includes(`#v${fx.baseVersion}`), `the stop names the leftover pin #v${fx.baseVersion}: ${stopLine(r)}`);
+  assert.equal(git(fx, "rev-parse", "HEAD"), before, "no release commit");
+});
+
 // ---------------------------------------------------------------- AC-S1 dry-run
 
 const ORDER = {
@@ -580,7 +612,7 @@ test("AC-S6 commit, push, PR", async () => {
   assert.ok(git(fx, "log", "-1", "--format=%B").includes(body));
   assert.equal(git(fx, "rev-list", "--count", "HEAD", "^main"), "1", "exactly one commit, no amend");
   const files = git(fx, "show", "--name-only", "--format=", "HEAD").split("\n");
-  for (const f of ["package.json", "README.md", "CHANGELOG.md", "docs/backlog.md", "content/foo.md", "specs/feat.md", "CLAUDE.md", "AGENTS.md", ".antigravityrules", ".current/.config.json", `qa_reports/archive/feat/review_T-E7-01.md`]) {
+  for (const f of ["package.json", "README.md", "docs/install.md", "CHANGELOG.md", "docs/backlog.md", "content/foo.md", "specs/feat.md", "CLAUDE.md", "AGENTS.md", ".antigravityrules", ".current/.config.json", `qa_reports/archive/feat/review_T-E7-01.md`]) {
     assert.ok(files.includes(f), `${f} is in the release commit (got ${files})`);
   }
   assert.equal(git(fx, "status", "--porcelain=v1", "-uall", "--", ".", ":!.current"), "", "nothing left over outside .current/");
@@ -953,7 +985,7 @@ test("L:E125c write set stays inside the Artifact allowlist", async () => {
   assert.equal(read(fx, "tasks.md"), tasksBefore, "root tasks.md is never written");
   assert.ok(!exists(fx, ".current/history"));
   const files = git(fx, "show", "--name-only", "--format=", "HEAD").split("\n");
-  const allowed = [/^package\.json$/, /^index\.ts$/, /^CHANGELOG\.md$/, /^README\.md$/, /^docs\/backlog\.md$/, /^\.current\/\.config\.json$/, /^(CLAUDE|AGENTS)\.md$/, /^\.antigravityrules$/, /^qa_reports\/archive\//, /^review_reports\/archive\//, /^content\//, /^specs\//];
+  const allowed = [/^package\.json$/, /^index\.ts$/, /^CHANGELOG\.md$/, /^README\.md$/, /^docs\/install\.md$/, /^docs\/backlog\.md$/, /^\.current\/\.config\.json$/, /^(CLAUDE|AGENTS)\.md$/, /^\.antigravityrules$/, /^qa_reports\/archive\//, /^review_reports\/archive\//, /^content\//, /^specs\//];
   for (const f of files) assert.ok(allowed.some((re) => re.test(f)), `${f} is inside the allowlist`);
 });
 

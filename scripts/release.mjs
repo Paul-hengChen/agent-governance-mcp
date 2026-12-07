@@ -383,6 +383,9 @@ function prePrepare(ctx) {
   const readme = existsSync(path.join(root, "README.md")) ? readFileSync(path.join(root, "README.md"), "utf-8") : "";
   if (!pinsTag(readme, `v${v}`)) throw new ReleaseStop("VERSION_INCOHERENT", `README.md has no #v${v} install pin`);
   if (ctx.prevTag && ctx.prevTag !== `v${v}` && pinsTag(readme, ctx.prevTag)) throw new ReleaseStop("VERSION_INCOHERENT", `README.md still pins #${ctx.prevTag}`);
+  const install = existsSync(path.join(root, "docs/install.md")) ? readFileSync(path.join(root, "docs/install.md"), "utf-8") : "";
+  if (!pinsTag(install, `v${v}`)) throw new ReleaseStop("VERSION_INCOHERENT", `docs/install.md has no #v${v} install pin`);
+  if (ctx.prevTag && ctx.prevTag !== `v${v}` && pinsTag(install, ctx.prevTag)) throw new ReleaseStop("VERSION_INCOHERENT", `docs/install.md still pins #${ctx.prevTag}`);
   const cv = r.read("node", ["scripts/check-version.mjs"], { step: "pre-5" });
   if (cv.status !== 0) throw new ReleaseStop("VERSION_INCOHERENT", `check-version.mjs exited ${cv.status} — ${lastLine(cv.stderr)}`);
   ctx.statusPaths = readStatusPaths(r, "pre-6");
@@ -1327,9 +1330,9 @@ const incoherent = (detail) => new ReleaseStop("VERSION_INCOHERENT", detail);
 const jsonObject = (text) => { try { const o = JSON.parse(text); return o && typeof o === "object" && !Array.isArray(o) ? o : null; } catch { return null; } };
 // The three version targets, each found exactly where it must be: the
 // package.json top-level version (nothing else in the object changes), the one
-// index.ts Server literal (the check-version.mjs pattern), and every README
-// `#v<old>` install pin as a whole token.
-export function bumpVersionFiles({ packageText, indexText, readmeText, oldVersion, newVersion }) {
+// index.ts Server literal (the check-version.mjs pattern), and every README and
+// docs/install.md `#v<old>` install pin as a whole token.
+export function bumpVersionFiles({ packageText, indexText, readmeText, installText, oldVersion, newVersion }) {
   const pkg = jsonObject(packageText), old = reEscape(oldVersion);
   if (!pkg || typeof pkg.name !== "string") throw incoherent("package.json is not a JSON object with a name");
   const nextPackage = String(packageText).replace(new RegExp(`("version"\\s*:\\s*")${old}"`), `$1${newVersion}"`);
@@ -1339,9 +1342,11 @@ export function bumpVersionFiles({ packageText, indexText, readmeText, oldVersio
   if (hits !== 1) throw incoherent(`index.ts has ${hits} Server literal(s) with name "${pkg.name}" and version "${oldVersion}", expected exactly one`);
   const pin = new RegExp(`#v${old}(?!\\w|\\.\\d)`, "g");
   if ((String(readmeText).match(pin) ?? []).length === 0) throw incoherent(`README.md has no #v${oldVersion} install pin`);
+  if ((String(installText ?? "").match(pin) ?? []).length === 0) throw incoherent(`docs/install.md has no #v${oldVersion} install pin`);
   return {
     packageText: nextPackage, indexText: String(indexText).replace(literal, `$1${newVersion}"`),
     readmeText: String(readmeText).replace(pin, `#v${newVersion}`),
+    installText: String(installText).replace(pin, `#v${newVersion}`),
   };
 }
 
@@ -1503,9 +1508,9 @@ function stepReleaseBranch(ctx) {
 // version fields. A dry-run records the writes and the install and skips parity.
 function stepBumps(ctx) {
   const { runner: r, opts, oldVersion } = ctx, v = opts.version, step = "s7";
-  const files = bumpVersionFiles({ packageText: readRepo(ctx, "package.json"), indexText: readRepo(ctx, "index.ts"), readmeText: readRepo(ctx, "README.md"), oldVersion, newVersion: v });
+  const files = bumpVersionFiles({ packageText: readRepo(ctx, "package.json"), indexText: readRepo(ctx, "index.ts"), readmeText: readRepo(ctx, "README.md"), installText: readRepo(ctx, "docs/install.md"), oldVersion, newVersion: v });
   const changelog = moveUnreleased(readRepo(ctx, "CHANGELOG.md"), v, ctx.now().toISOString().slice(0, 10));
-  for (const [rel, text] of [["package.json", files.packageText], ["index.ts", files.indexText], ["README.md", files.readmeText], ["CHANGELOG.md", changelog]]) r.writeFile(rel, text, { step });
+  for (const [rel, text] of [["package.json", files.packageText], ["index.ts", files.indexText], ["README.md", files.readmeText], ["docs/install.md", files.installText], ["CHANGELOG.md", changelog]]) r.writeFile(rel, text, { step });
   const install = r.mutate("npm", ["install", "--package-lock-only"], { step });
   if (install.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `npm install --package-lock-only exited ${install.status} — ${lastLine(install.stderr) || "no output"}`);
   const head = r.deferred("git", ["show", "HEAD:package-lock.json"], { step });

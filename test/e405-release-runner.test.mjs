@@ -46,6 +46,8 @@ const GIT_ENV = {
 const PASS_HANDOFF = '---\nschema_version: 15\nactive_feature: "feat"\nstatus: "PASS"\nlast_updated: "2026-11-04T00:00:07.123Z"\nlast_agent: "code-reviewer"\n---\n# Handoff State\n\n## Pending & Handoff Notes\n- code-reviewer: PASS\n';
 const CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n- feat (E7)\n\n## [1.2.3] - 2026-10-01\n\n- older\n";
 const BACKLOG = "# Backlog\n\n| id | desc |\n|---|---|\n| E7 | **DONE** feature seven, not yet released |\n| E8 | open thing, not yet released |\n| E9 | **DONE** done and shipped v1.0.0 |\n";
+// E521 S2: two whole-token pins move; a longer tag (#v1.2.30) and a dotted extension (#v1.2.3.1) stay.
+const INSTALL = "# Install\n\nnpx github:o/r#v1.2.3\nPinned to `#v1.2.3`.\nNot ours: #v1.2.30 and #v1.2.3.1\n";
 const GHSA = "GHSA-aaaa-bbbb-cccc";
 const AUDIT_HIGH = JSON.stringify({ vulnerabilities: { foo: { via: [{ name: "foo", severity: "high", url: `github.com/advisories/${GHSA}`, source: 1 }, "bar"] } } });
 const AUDIT_NONE = JSON.stringify({ vulnerabilities: {} });
@@ -69,6 +71,8 @@ function buildTemplate() {
   put("package-lock.json", JSON.stringify({ name: "fx", version: "1.2.3", lockfileVersion: 3, packages: { "": { name: "fx", version: "1.2.3" }, "node_modules/x": { version: "1.0.0" } } }, null, 2) + "\n");
   put("index.ts", 'const server = new Server({\n  name: "fx",\n  version: "1.2.3",\n});\n');
   put("README.md", "Install: npx github:o/r#v1.2.3\n");
+  // E521: the bump moves the install-guide pins with the README ones, so the guide pins the README version.
+  put("docs/install.md", INSTALL);
   put("CHANGELOG.md", CHANGELOG);
   put("docs/backlog.md", BACKLOG);
   put("docs/dependency-advisories.md", `# Advisories\n\n| id | row |\n|---|---|\n| ${GHSA} | foo, accepted, re-review at next major |\n`);
@@ -220,11 +224,16 @@ test("AC-R5 pure bump helpers: CHANGELOG move, version targets found exactly onc
     assert.throws(() => rel.moveUnreleased(empty, "1.2.4", "2026-11-04"), (e) => e.classId === "CHANGELOG_ENTRY_MISSING");
   }
   assert.throws(() => rel.moveUnreleased(`${CHANGELOG}\n## [1.2.4] - 2026-01-01\n`, "1.2.4", "2026-11-04"), (e) => e.classId === "VERSION_INCOHERENT", "a heading already present");
-  const base = { packageText: '{\n  "name": "fx",\n  "version": "1.2.3"\n}\n', indexText: 'new Server({ name: "fx", version: "1.2.3" }, {})', readmeText: "#v1.2.3 and #v1.2.30 and #v1.2.3.1\n", oldVersion: "1.2.3", newVersion: "1.2.4" };
+  const base = { packageText: '{\n  "name": "fx",\n  "version": "1.2.3"\n}\n', indexText: 'new Server({ name: "fx", version: "1.2.3" }, {})', readmeText: "#v1.2.3 and #v1.2.30 and #v1.2.3.1\n", installText: "a #v1.2.3\nb #v1.2.30 c #v1.2.3.1 d #v1.2.3.\n", oldVersion: "1.2.3", newVersion: "1.2.4" };
   const out = rel.bumpVersionFiles(base);
   assert.match(out.packageText, /"version": "1\.2\.4"/);
   assert.match(out.indexText, /version: "1\.2\.4"/);
   assert.equal(out.readmeText, "#v1.2.4 and #v1.2.30 and #v1.2.3.1\n", "only the whole-token pin moves");
+  // E521 S2/S3: the install guide's pins move exactly as the README's; a guide with no #v<old> pin stops, naming the file.
+  assert.equal(out.installText, "a #v1.2.4\nb #v1.2.30 c #v1.2.3.1 d #v1.2.4.\n", "only the whole-token install pins move");
+  for (const installText of ["no pin", "#v1.2.30 only", "", undefined]) {
+    assert.throws(() => rel.bumpVersionFiles({ ...base, installText }), (e) => e.classId === "VERSION_INCOHERENT" && /docs\/install\.md/.test(e.message), String(installText));
+  }
   assert.throws(() => rel.bumpVersionFiles({ ...base, indexText: "nothing" }), (e) => e.classId === "VERSION_INCOHERENT");
   assert.throws(() => rel.bumpVersionFiles({ ...base, readmeText: "no pin" }), (e) => e.classId === "VERSION_INCOHERENT");
   const lock = (v, extra = {}) => JSON.stringify({ name: "fx", version: v, packages: { "": { name: "fx", version: v }, "node_modules/x": { version: "1.0.0", ...extra } } });
@@ -482,6 +491,33 @@ test("AC-R5 bumps, CHANGELOG Unreleased becomes the version entry, lockfile pari
   assert.deepEqual(snapshot(empty), before, "nothing written, no branch");
 });
 
+test("E521-S2 start rewrites every whole-token #v<old> pin in docs/install.md and leaves it among the bumped files", async () => {
+  // WHY (E521 R2): the install guide fell one release behind each time because only README moved; the bump
+  // must move the guide's pins exactly as README's (whole tokens only) and leave the guide in the release tree.
+  const fx = mkFixture();
+  const r = await run(fx, startArgs(fx));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fx.read("docs/install.md"), "# Install\n\nnpx github:o/r#v1.2.4\nPinned to `#v1.2.4`.\nNot ours: #v1.2.30 and #v1.2.3.1\n",
+    "#v1.2.3 becomes #v1.2.4 wherever it is a whole token; #v1.2.30 and #v1.2.3.1 are left alone");
+  const status = spawnSync("git", ["status", "--porcelain=v1"], { cwd: fx.root, encoding: "utf-8", env: GIT_ENV }).stdout.split("\n").filter(Boolean).map((l) => l.slice(3));
+  assert.ok(status.includes("docs/install.md"), `docs/install.md is among the bumped files start leaves (got ${status})`);
+});
+
+test("E521-S3 start stops VERSION_INCOHERENT naming docs/install.md when it has no #v<old> pin, before any bumped file is written", async () => {
+  // WHY (E521 R2): a guide with no old pin cannot be bumped coherently; every bump is computed before the
+  // first write, so the stop leaves package.json, index.ts, README.md, CHANGELOG.md and the guide untouched.
+  const fx = mkFixture();
+  fx.put("docs/install.md", "# Install\n\nnpx github:o/r#v1.2.30\nSee the README for the current pin.\n");
+  G(fx.root, "add", "-A"); G(fx.root, "commit", "-q", "-m", "guide without pin"); G(fx.root, "push", "-q", "origin", "main");
+  const bumped = ["package.json", "package-lock.json", "index.ts", "README.md", "CHANGELOG.md", "docs/install.md"];
+  const before = Object.fromEntries(bumped.map((p) => [p, fx.read(p)]));
+  const r = await run(fx, startArgs(fx));
+  assert.equal(r.code, code("VERSION_INCOHERENT"), stopOf(r));
+  assert.match(stopOf(r), /^RELEASE_STOP VERSION_INCOHERENT: .*docs\/install\.md/, "the stop names docs/install.md");
+  for (const p of bumped) assert.equal(fx.read(p), before[p], `${p} not written`);
+  assert.ok(!r.cmds.includes("npm install --package-lock-only"), "no lockfile refresh after the stop");
+});
+
 // ---------------------------------------------------------------- AC-R6
 
 test("AC-R6 build, test and advisory stops, each its own class", async () => {
@@ -573,7 +609,7 @@ test("AC-R8 commit message file outside the root, derived summary, no trailer", 
   assert.match(text.split("\n")[0], /^chore\(release\): v1\.2\.4 — .+$/);
   // The release-tree prepare would stage: only the files start touched (no work-dir file inside the root).
   const status = spawnSync("git", ["status", "--porcelain=v1"], { cwd: fx.root, encoding: "utf-8", env: GIT_ENV }).stdout.split("\n").filter(Boolean).map((l) => l.slice(3)).sort();
-  assert.deepEqual(status, ["CHANGELOG.md", "README.md", "docs/backlog.md", "index.ts", "package-lock.json", "package.json"], "start leaves exactly the bumps and the done-mark in the tree (the fake server writes no handoff)");
+  assert.deepEqual(status, ["CHANGELOG.md", "README.md", "docs/backlog.md", "docs/install.md", "index.ts", "package-lock.json", "package.json"], "start leaves exactly the bumps and the done-mark in the tree (the fake server writes no handoff)");
 });
 
 // ---------------------------------------------------------------- AC-R9
