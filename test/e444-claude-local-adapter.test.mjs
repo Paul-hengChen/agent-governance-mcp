@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Proofs for specs/e444-claude-local-adapter.md: `agc init --adapter=shared|local`, the
-// matching `agc check` / `agc eject` / `agc feature start` behaviour and docs/install.md.
-// One test per AC id (AC1..AC15, AC2b). Every fixture is a real scratch git repo under
+// matching `agc check` / `agc eject` / `agc feature start` behaviour.
+// One test per AC id (AC1..AC14, AC2b). Every fixture is a real scratch git repo under
 // os.tmpdir() with a local identity (pattern: test/e106-init-artifacts-flag.test.mjs); the
 // CLI always runs as a child process. Contract: a team's tracked CLAUDE.md must stay
 // untouched while the agc block lands in an excluded CLAUDE.local.md.
@@ -479,28 +479,4 @@ test("AC14: feature start copies an ignored CLAUDE.local.md; absent -> none; uni
   assert.equal(o.res.status, 0, o.res.stderr);
   assert.ok(!exists(path.join(o.lane, "CLAUDE.local.md")));
   assert.ok(lines(o.res.stderr).includes(S_NOT_IGNORED), o.res.stderr);
-});
-
-// AC15 — docs: the team-file section and the lists that mention CLAUDE.local.md.
-test("AC15: docs/install.md documents the adapter flag, default, skip-worktree reason and the lists", () => {
-  const doc = read(path.join(PROJECT_ROOT, "docs", "install.md"));
-  const start = doc.indexOf("### When CLAUDE.md is a team file: `agc init --adapter=shared|local`");
-  assert.ok(start >= 0, "section heading");
-  const art = doc.indexOf("### Keeping governance artifacts out of git");
-  assert.ok(art >= 0 && art < start, "placed after the --artifacts section");
-  const end = doc.indexOf("\n---", start);
-  const section = doc.slice(start, end);
-  assert.match(section, /--adapter=shared/);
-  assert.match(section, /--adapter=local/);
-  assert.match(section, /`--artifacts` does not cover that block/);
-  assert.match(section, /first-install default/i);
-  assert.match(section, /inside a git repository, `CLAUDE\.md` tracked, artifacts mode `local`, and no agc block in `CLAUDE\.md`/);
-  assert.match(section, /skip-worktree/);
-  assert.match(section, /`git pull` stops[^.]*while `git status` and `git diff` still show no change/);
-
-  const feature = doc.slice(doc.indexOf("### `agc feature start"), doc.indexOf("### `agc feature finish"));
-  assert.match(feature, /CLAUDE\.local\.md/);
-  const eject = doc.slice(doc.indexOf("## Leaving agc"));
-  assert.match(eject, /\| \(iii\) host traces \|[^\n]*CLAUDE\.local\.md/);
-  assert.match(eject, /5\. \*\*Clear git index flags\.\*\*/);
 });
