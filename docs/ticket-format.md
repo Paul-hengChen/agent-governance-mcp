@@ -338,8 +338,8 @@ ticket directory, except `README.md`; the directory is the `ticketDir` key of `.
 `docs/tickets`. It prints one line per problem, or `check-tickets: ok <file> (<n> scenarios)` per valid file,
 then a summary line. Exit status: 0 when every file is valid, 1 when any problem is found, 2 when it cannot run.
 
-The CI check of named tests is `node scripts/check-scenario-tests.mjs (--results <file> [--adapter <module>]
-| --run) [--tickets <dir>]`. It reads the same ticket directory, and reads the results through the default
+The CI check of named tests is `node scripts/check-scenario-tests.mjs (--results <file>
+[--adapter <module>] | --run) [--tickets <dir>]`. It reads the same ticket directory, and reads the results through the default
 adapter `scripts/scenario-results-node.mjs`, whose `readResults` reads Node's JUnit output; `--adapter` loads
 another module that exports `readResults`, resolved from the working directory. The same file is also a Node
 test reporter that writes that JUnit output with each test's file recorded. `--run` takes the place of

@@ -32,7 +32,7 @@ Line numbers are on `d79f7275`; re-locate by content if they moved.
 | K7 | `docs/arming.md:20-21` | points at `README §PostToolUse usage hook`, which no longer exists | link to the `## PostToolUse usage hook` section at the end of `docs/install.md` |
 | K8 | `docs/arming.md:6-8` | history told by ticket id ("backlog E27") and an anecdote; R27 | — (wording only) |
 | K9 | `docs/http-mode.md:8,25` | pin `#v3.94.0` | R24: no fixed version; same pin as `docs/install.md`, and say where to read the current tag (e.g. the repository's releases / latest tag) |
-| K10 | all three | any "since vX", dated "since …", or ticket-id history (R27) | `grep -nE "since|v[34]\.|\bE[0-9]{2,3}\b"` over the three files; keep a match only when it describes current behaviour (e.g. `agc feature reseed` "changed since it was seeded" stays) |
+| K10 | all three | any "since vX", dated "since …", or ticket-id history (R27) | `grep -nE "since\|v[34]\.\|\bE[0-9]{2,3}\b"` over the three files; keep a match only when it describes current behaviour (e.g. `agc feature reseed` "changed since it was seeded" stays) |
 
 ### Rulings that constrain the rewrite
 - Every install command in `docs/install.md` pins `#v5.0.0`; no other `#v<x.y.z>` anywhere in the file, including prose (R2, R4; the release script rewrites it). `#main` in prose is allowed by S1.
