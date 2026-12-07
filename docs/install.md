@@ -404,7 +404,7 @@ Edit `~/.claude/settings.json`:
 }
 ```
 
-`timeout` is **seconds**. 60 leaves headroom for the first cold-start npx install; setting < 30 is the #1 cause of "hook silently does nothing."
+`timeout` is **seconds**. 60 leaves headroom for the first cold-start `npx` install; a value below 60 can make that install time out, the most common cause of a hook that does nothing.
 
 Other clients (Claude Desktop, Cursor, …) don't have a SessionStart hook concept. For them, the constitution loads when you invoke a role prompt — that's expected.
 
