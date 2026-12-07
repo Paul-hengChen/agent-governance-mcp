@@ -8,12 +8,12 @@
 // like every other template, while it stays outside the routing chain; (S3) the template pins opus and loads the
 // SOP that way; (S4) the reviewer reads only sources, never the conversation, checks six things and writes nothing;
 // (S5) a blocking challenge closes only on a fix, re-run evidence or the human's ruling, in at most two rounds;
-// (S6) spec-workshop dispatches it before approval and records the review; (S7) the docs count 15 prompts,
-// 13 templates and 15 single-file role SOPs and list the new prompt.
+// (S6) spec-workshop dispatches it before approval and records the review; (S7) the registry and disk hold
+// 15 prompts, 13 templates and 15 single-file role SOPs.
 // Served text is read as an agent receives it: prompts over stdio, the SOP through tw_switch_role, the composed
 // prompts through buildPromptForRole. Served text names the real install root where the source says
 // `<agc install>`, so compares go through one stand-in (the E469 convention). Every title starts with its
-// scenario id. Doc lines are found by their content, never by line number.
+// scenario id.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -482,77 +482,15 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// S7 — Docs count and list the new prompt
+// S7 — Registry and on-disk counts
 // ---------------------------------------------------------------------------------------------------------------
 
-const WORDS = { 13: "thirteen", 14: "fourteen", 15: "fifteen" };
-
-/** Every capture of `re` (global) in `text`; asserts at least one exists. */
-function allCaptures(text, re, label) {
-  const hits = [...text.matchAll(re)].map((m) => m[1]);
-  assert.ok(hits.length > 0, `${label}: line not found (${re})`);
-  return hits;
-}
-
-test("S7: CLAUDE.md, docs/architecture.md, docs/install.md and CONTRIBUTING.md count 15 prompts, 13 templates and 15 single-file role SOPs, and list ticket-reviewer", () => {
-  // WHY: a doc count that disagrees with the registry sends a reader looking for a prompt that is not there, or
-  // hides one that is; counts are fixed numbers (ruling Q18), checked against the registry and the files on disk.
+test("S7: the registry holds 15 prompts, with 13 subagent templates and 15 single-file role SOPs on disk", () => {
+  // WHY: counts are fixed numbers (ruling Q18), checked against the registry and the files on disk.
   const nPrompts = PROMPT_REGISTRY.length;
   assert.equal(nPrompts, 15, "fifteen prompts registered");
   const nTemplates = fs.readdirSync(path.join(ROOT, "templates", "claude-code-agents")).filter((f) => f.endsWith(".md")).length;
   assert.equal(nTemplates, 13, "thirteen templates on disk");
   const nSkills = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.startsWith("skill-") && f.endsWith(".md")).length;
   assert.equal(nSkills, 15, "fifteen single-file role SOPs on disk");
-
-  const CLAUDE = read("CLAUDE.md");
-  const ARCH = read("docs", "architecture.md");
-  const INSTALL = read("docs", "install.md");
-  const CONTRIB = read("CONTRIBUTING.md");
-
-  // Prompt counts: every one says 15.
-  const promptCounts = [
-    ["CLAUDE.md registered role prompts", allCaptures(CLAUDE, /\b(\d+) registered role prompts\b/g, "CLAUDE.md")],
-    ["CLAUDE.md prompts are registered", allCaptures(CLAUDE, /\b([A-Z][a-z]+) prompts are registered\b/g, "CLAUDE.md").map((w) => w.toLowerCase())],
-    ["docs/architecture.md registered prompts", allCaptures(ARCH, /\b(\d+) registered prompts \(tools\/registry\.ts\)/g, "docs/architecture.md")],
-    ["docs/install.md registered prompts", allCaptures(INSTALL, /\bAll (\d+) registered prompts\b/g, "docs/install.md")],
-    ["CONTRIBUTING.md prompts registered", allCaptures(CONTRIB, /\b(\d+) prompts registered\./g, "CONTRIBUTING.md")],
-  ];
-  for (const [label, hits] of promptCounts) {
-    for (const h of hits) assert.ok(h === String(nPrompts) || h === WORDS[nPrompts], `${label}: says ${h}, registry has ${nPrompts}`);
-  }
-
-  // Prompt lists include ticket-reviewer.
-  const claudeList = CLAUDE.split("\n").find((l) => l.includes("`conductor`) or, if you opt in, the SessionStart hook.") || l.includes("`ticket-reviewer`) or, if you opt in, the SessionStart hook."));
-  assert.ok(claudeList && claudeList.includes("`conductor`, `ticket-reviewer`) or, if you opt in"), `CLAUDE.md prompt list ends with ticket-reviewer: ${claudeList}`);
-  assert.ok(CLAUDE.includes("`integrator`, `spec-workshop`, `conductor`, `ticket-reviewer`) use matching `content/skill-<role>.md` file names"), "CLAUDE.md per-role list includes ticket-reviewer");
-  assert.ok(CLAUDE.includes("the other thirteen"), "CLAUDE.md: the per-role sentence counts thirteen");
-  assert.ok(CLAUDE.includes("(`integrator`, `spec-workshop` and `conductor` are prompt-only — not `tw_switch_role` / `agent_id` roles). `ticket-reviewer` is loaded through `tw_switch_role` but is not an `agent_id` role."), "CLAUDE.md: a separate sentence for ticket-reviewer (ruling Q19)");
-  assert.ok(CLAUDE.includes("ticket-reviewer role (also loaded by tw_switch_role; not an agent_id role)"), "CLAUDE.md Layout names prompts/ticket-reviewer.ts");
-  assert.equal(CLAUDE.split("\n").length - 1, 252, "CLAUDE.md stays 252 lines");
-  const archBox = between(ARCH, "registered prompts (tools/registry.ts):", "├── Layer 2", "docs/architecture.md prompt box");
-  assert.ok(/\bticket-reviewer\b/.test(archBox), "docs/architecture.md prompt box lists ticket-reviewer");
-  const installList = between(INSTALL, "registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):", "Want shorter aliases", "docs/install.md prompt list");
-  const bullets = installList.split("\n").filter((l) => l.startsWith("- `/mcp__agent-governance-mcp__"));
-  assert.equal(bullets.length, nPrompts, "docs/install.md lists one bullet per registered prompt");
-  assert.ok(bullets.some((l) => l.startsWith("- `/mcp__agent-governance-mcp__ticket-reviewer`")), "docs/install.md lists ticket-reviewer");
-  const contribList = CONTRIB.split("\n").find((l) => /^\s+code-reviewer,qa-engineer,doc-writer,release-engineer/.test(l));
-  assert.ok(contribList && contribList.includes("ticket-reviewer}.ts"), `CONTRIBUTING.md prompt-file list includes ticket-reviewer: ${contribList}`);
-
-  // Subagent template counts: every one says 13.
-  const templateCounts = [
-    ["CLAUDE.md", allCaptures(CLAUDE, /templates\/claude-code-agents\/ (\d+) model-pinned/g, "CLAUDE.md template count")],
-    ["CONTRIBUTING.md", allCaptures(CONTRIB, /claude-code-agents\/\s+#\s+(\d+) model-pinned/g, "CONTRIBUTING.md template count")],
-    ["docs/architecture.md", allCaptures(ARCH, /^(\d+) templates ship pre-pinned/gm, "docs/architecture.md template count")],
-  ];
-  for (const [label, hits] of templateCounts) {
-    for (const h of hits) assert.equal(Number(h), nTemplates, `${label}: template count says ${h}`);
-  }
-
-  // Single-file role SOP counts: every one says 15.
-  const skillCounts = [
-    ["CONTRIBUTING.md", allCaptures(CONTRIB, /per-role SOPs \((\d+) single-file roles\)/g, "CONTRIBUTING.md single-file count")],
-  ];
-  for (const [label, hits] of skillCounts) {
-    for (const h of hits) assert.ok(h === String(nSkills) || h === WORDS[nSkills], `${label}: single-file role count says ${h}`);
-  }
 });

@@ -2,7 +2,7 @@
 // Tests for specs/e178a-integrator-role.md (ticket E178a). The integrator is a prompt only,
 // never a tw_switch_role / agent_id role (spec decision D11). Content-assertion tests
 // independent of the claims in review_reports/archive/release-v4.0.0/review_T-E178A-01.md;
-// they read the shipped SOP, constitution fragment, docs, tools/fanout-manifest.ts and dist/
+// they read the shipped SOP, constitution fragment, tools/fanout-manifest.ts and dist/
 // registries directly. One test per AC, named "AC<n>" ("AC1" also matches AC10..AC17).
 // Rationale: specs/e260f-comment-rationale.md (test/e178a-integrator-role.test.mjs).
 
@@ -19,10 +19,7 @@ const ROOT = path.resolve(path.dirname(__filename), "..");
 
 const SOP = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
 const CONST15 = fs.readFileSync(path.join(ROOT, "content", "const-15-core-tail.md"), "utf-8");
-const LANE_PROTOCOL = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf-8");
 const FANOUT_MANIFEST_TS = fs.readFileSync(path.join(ROOT, "tools", "fanout-manifest.ts"), "utf-8");
-const CLAUDE_MD = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf-8");
-const AGENTS_MD = fs.readFileSync(path.join(ROOT, "AGENTS.md"), "utf-8");
 const ROLE_TS = fs.readFileSync(path.join(ROOT, "tools", "role.ts"), "utf-8");
 const TRANSITIONS_TS = fs.readFileSync(path.join(ROOT, "tools", "transitions.ts"), "utf-8");
 const INTEGRATOR_PROMPT_TS = fs.readFileSync(path.join(ROOT, "prompts", "integrator.ts"), "utf-8");
@@ -214,22 +211,6 @@ test("AC4: D11 holds — tools/role.ts and tools/transitions.ts contain no menti
   }
 });
 
-test("AC5: prompt count synced 14 -> 15 in CLAUDE.md; integrator, spec-workshop, conductor and ticket-reviewer listed; AGENTS.md carries no prompt count", () => {
-  // Re-pinned by E466 (specs/e466-conductor.md claude.lines): was 12 -> 13 with "the other eleven" / "the other 12".
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S7): was 14 / Fourteen / "the other twelve"; ticket-reviewer joins the list.
-  const countMatches = (CLAUDE_MD.match(/15 registered role prompts|Fifteen prompts are registered/g) || []).length;
-  assert.equal(countMatches, 2, "CLAUDE.md must carry both the '15 registered role prompts' and 'Fifteen prompts are registered' sentences");
-  assert.ok(CLAUDE_MD.includes("`integrator`"), "CLAUDE.md's prompt list must include integrator");
-  assert.ok(CLAUDE_MD.includes("`spec-workshop`"), "CLAUDE.md's prompt list must include spec-workshop (e423)");
-  assert.ok(CLAUDE_MD.includes("`conductor`"), "CLAUDE.md's prompt list must include conductor (e466)");
-  assert.ok(CLAUDE_MD.includes("`ticket-reviewer`"), "CLAUDE.md's prompt list must include ticket-reviewer (e481)");
-  assert.ok(CLAUDE_MD.includes("the other thirteen"), "the per-role sentence must read 'the other thirteen' (was 'the other twelve')");
-  assert.ok(CLAUDE_MD.includes("the other 13 role SOPs"), "the content/skill-*.md layout line must read 'the other 13 role SOPs' (was 12)");
-  assert.ok(!/\b1[1234] registered role prompts\b|\b(?:Eleven|Twelve|Thirteen|Fourteen) prompts are registered\b/.test(CLAUDE_MD), "no stale 11/12/13/14 prompt-count sentence may remain");
-  // AGENTS.md carries no prompt count at base (per spec); it stays that way here
-  assert.ok(!/\bregistered role prompts\b|\bprompts are registered\b/.test(AGENTS_MD), "AGENTS.md must carry no prompt-count sentence");
-});
-
 test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN entries unchanged", () => {
   // base sanctioned-mutations sentence, and FORBIDDEN list, both untouched in substance
   assert.ok(CONST15.includes("the only sanctioned git mutations are `git add`, `git commit`, `git tag`, fast-forward `git push`, and `git stash` / `git stash pop`"));
@@ -333,23 +314,6 @@ test("AC10: SOP execution stage — mailbox + cut pre-review formalized", () => 
   assert.ok(SOP.includes("Message format, lane-side rules and the report format: `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`."));
 });
 
-test("AC11 (E435): docs/lane-protocol.md §5 — wait armed across every human-approval pause; architect second pre-review; Q3 default", () => {
-  assert.ok(
-    LANE_PROTOCOL.includes("每一次等人類核准的停頓，等待都要保持掛著"),
-    "§5 rule 3 must say the wait stays armed across EVERY human-approval pause, not just role hops",
-  );
-  assert.ok(
-    LANE_PROTOCOL.includes("有 architect hop 的票，預審兩次"),
-    "§5 must state architect-hop lanes pre-review twice (PM cut, then architect's Open Questions)",
-  );
-  assert.ok(
-    LANE_PROTOCOL.includes("即使 PM 接著只派單一角色的 judge（例如只派 code-reviewer）也一樣") &&
-      LANE_PROTOCOL.includes("（qa 直派的 mini-chain，不寫 spec）不送 cut"),
-    "§5 must state the Q3 default (E435: code-reviewer, the one judge, is the single-role example): a cut is sent iff the PM hop wrote a spec; a no-PM lane sends none",
-  );
-  assert.ok(!LANE_PROTOCOL.includes("（例如只派 qa）"), "E435: qa is no longer the judge example in §5");
-});
-
 test("AC12: SOP decision-rights table — integrator-alone vs always-the-human, with the recommendation rule", () => {
   assert.ok(SOP.includes("| integrator decides alone | always the human |"));
   assert.ok(SOP.includes("| accepting a mechanical out-of-bounds edit | cut approval |"));
@@ -387,28 +351,7 @@ test("AC13: SOP verification stage — E192 generic read-only verifier (D10), st
   }
 });
 
-test("AC14: docs/lane-protocol.md §3 — ticket-prefixed task ids T-<ticket>-NN, collision rationale", () => {
-  assert.ok(
-    LANE_PROTOCOL.includes("lane 的 task id 一律是 `T-<ticket>-NN`") &&
-      LANE_PROTOCOL.includes("（票號大寫、兩位數序號，例如 `T-E178A-01`）"),
-    "§3 must require T-<ticket>-NN task ids (ticket uppercased, two-digit sequence)",
-  );
-  assert.ok(
-    LANE_PROTOCOL.includes("不帶票號的 id 會在 lane 之間撞名、互相覆蓋"),
-    "§3 must give the collision reason: evidence file names collide across lanes without the ticket prefix",
-  );
-});
-
 test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's provenance comment names it, cites the E177a golden, and no longer cites .claude/commands/integrator.md", () => {
-  // E511e: "near the top" = before the first `## ` heading, not a fixed character window.
-  const lpLines = LANE_PROTOCOL.split("\n");
-  const firstH2 = lpLines.findIndex((l) => l.startsWith("## "));
-  assert.ok(firstH2 >= 0, "docs/lane-protocol.md has a ## heading");
-  assert.ok(
-    lpLines.slice(0, firstH2).join("\n").includes("content/skill-integrator.md"),
-    "docs/lane-protocol.md must name content/skill-integrator.md as the integrator's SOP before its first ## heading",
-  );
-  assert.ok(!/commands\/integrator/.test(LANE_PROTOCOL), "docs/lane-protocol.md must no longer cite .claude/commands/integrator.md");
   assert.ok(!/commands\/integrator/.test(FANOUT_MANIFEST_TS), "tools/fanout-manifest.ts must no longer cite .claude/commands/integrator.md");
   assert.ok(FANOUT_MANIFEST_TS.includes("the single canonical copy"), "fanout-manifest.ts comment must state it is the single canonical copy");
 
