@@ -2,8 +2,8 @@
 schema_version: 17
 active_feature: "e528-doc-reads-tickets"
 status: "In_Progress"
-last_updated: "2026-12-07T06:23:51.428Z"
-last_agent: "qa-engineer"
+last_updated: "2026-12-07T06:27:43.295Z"
+last_agent: "sr-engineer"
 prd_path: "specs/e528-doc-reads-tickets.md"
 scope_decision: "single-feature"
 scope_decision_why: "One ticket, 9 owned files, one deletion rule; no split needed."
@@ -15,13 +15,13 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 3
-next_role: "sr-engineer"
-dispatched_at: "2026-12-07T06:23:51.428Z"
+next_role: "code-reviewer"
+dispatched_at: "2026-12-07T06:27:43.295Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 1
 visual_round: 0
-hop_count: 5
+hop_count: 6
 review_rounds_total: 1
 visual_rounds_total: 0
 ---
@@ -31,10 +31,8 @@ visual_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- qa-engineer: e528-doc-reads-tickets round-1 test fix done — R1 resolved: e422 imports FORBIDDEN_FIELD_NAMES / TICKET_STATUSES restored and the three code-only assertions restored byte-unchanged; report qa_reports/tests_e528-doc-reads-tickets.md
-- title choice (disclosed): 'AC8 the parser exports three status forms' (was 'AC8 the three status forms are explained and a bare stopped is said to be invalid') and 'AC8 and AC3 the parser forbids at least seven field names, including the governance names' (was 'AC8 and AC3 the doc lists every forbidden field name the parser exports, as list items') — original titles minus document wording, same treatment as e425 AC8 / e428 AC5; parseTicketFile import not restored (unused)
-- post-commit clean-tree runs: S1 exit 0; S2 exit 0 (75/75 pass)
-- sr-engineer: nothing new to build — T-E528-02 unchanged; re-check and hand to code-reviewer
+- sr-engineer: re-checked after code-reviewer Round 1 — T-E528-01 / T-E528-02 ready for code review; nothing rebuilt (T-E528-02 docs/tickets/E513.md unchanged since 549d4c05; no test file edited)
+- clean-tree runs at f87f6893: S1 exit 0; S2 exit 0 (75/75 pass); S3 exit 0 (check-tickets E513.md ok, 13 scenarios, 0 problems; check-scenario-tests --run ok, 13 named tests run)
 - no new red tests; expected-red manifest unchanged
 
 ---
