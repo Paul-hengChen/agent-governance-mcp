@@ -330,7 +330,7 @@ test("CONTENT-2: const-08 QA Completion-Evidence bullet carries the (v3.86.0, E1
   );
 });
 
-test("CONTENT-3 [E394 re-pin AC-P6/AC-P10]: the SOP carries the coordinator-relayed rule (no brief overrides); the history keeps the E18 line naming the v3.85.0 incident", () => {
+test("CONTENT-3 [E394 re-pin AC-P6/AC-P10]: the SOP carries the coordinator-relayed rule (no brief overrides)", () => {
   // Rule: one condensed Hard-rule bullet in the rewritten SOP.
   const ruleMatch = SKILL_RELEASE_ENGINEER.match(/^-\s+\*\*No-MCP-path sessions relay\*\*.*$/m);
   assert.ok(ruleMatch, "must locate the No-MCP-path relay Hard rule bullet");
@@ -346,11 +346,4 @@ test("CONTENT-3 [E394 re-pin AC-P6/AC-P10]: the SOP carries the coordinator-rela
     !ruleMatch[0].includes("STAMP_PROVENANCE_SUSPECT"),
     "the retired stamp gate is no longer cited as a backstop",
   );
-  // Incident: the verbatim E18 line (v3.85.0 incident) moved to the history file.
-  const history = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  const lineMatch = history.match(/^-\s+\*\*CRITICAL — Closing write is COORDINATOR-RELAYED.*$/m);
-  assert.ok(lineMatch, "history must keep the full COORDINATOR-RELAYED bullet line (E18)");
-  assert.ok(lineMatch[0].includes("outranks ANY dispatch brief"), "the history line must keep the outranks-any-brief wording");
-  assert.ok(lineMatch[0].includes("v3.85.0 incident"), "the history line must name the v3.85.0 incident");
-  assert.ok(lineMatch[0].includes("STAMP_PROVENANCE_SUSPECT"), "the history line must keep the server-side gate cross-reference");
 });

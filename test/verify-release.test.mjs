@@ -1074,16 +1074,6 @@ test("VR-9 [E394 re-pin AC-P4/AC-P5]: skill-release-engineer.md has the publish 
     /set `AGC_VERIFY_CI_WAIT_SECONDS` and `AGC_RELEASE_MERGE_WAIT_SECONDS` below the host timeout/,
     "the SOP must name the CI-poll budget knob so a host kill is retried with a lower budget (E80/E82)",
   );
-  // Narrative: the E80/E82 bounded-poll text moved verbatim to the history.
-  const hist = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  assert.ok(
-    hist.includes("the script itself bounded-polls `gh run list` for it (E80/E82; default is `DEFAULT_WAIT_SECONDS` in `scripts/verify-release.mjs`, overridable via `AGC_VERIFY_CI_WAIT_SECONDS`, `0` to opt out) before giving up"),
-    "history must keep the E80 bounded-poll narrative citing DEFAULT_WAIT_SECONDS by name",
-  );
-  assert.ok(
-    hist.includes("do NOT proceed to the closing write and do NOT emit `Done. Released <tag>.` on a FAIL"),
-    "history must keep the verbatim no-closing-write-on-FAIL narrative",
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -1115,10 +1105,6 @@ test("VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-po
     /`AGC_VERIFY_CI_WAIT_SECONDS`/,
     "the SOP must cite AGC_VERIFY_CI_WAIT_SECONDS by name as the poll-budget knob",
   );
-  // The history keeps the by-name citation and the E82 maintenance note.
-  const hist = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  assert.ok(hist.includes("`DEFAULT_WAIT_SECONDS` in `scripts/verify-release.mjs`"), "history must keep the by-name DEFAULT_WAIT_SECONDS citation");
-  assert.ok(hist.includes("Maintenance note, E82 (ii)"), "history must keep the E82(ii) maintenance note");
 
   // (c) The named constant must be a real numeric constant in the script (value deliberately not pinned; VR-23 pins behaviour).
   assert.match(

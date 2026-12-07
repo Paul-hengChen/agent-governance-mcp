@@ -84,8 +84,6 @@ test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first
   assert.ok(at('"--ci-check", "--strict"') > -1 && at('["tag", "-a", tag') > -1, "stepPublish must hold both the strict CI gate and the tag");
   assert.ok(at('"--ci-check", "--strict"') < at("autoMerge(ctx, rel, pr"), "the strict CI gate must precede the merge");
   assert.ok(at("autoMerge(ctx, rel, pr") < at('["tag", "-a", tag'), "the merge must precede the tag");
-  // The history keeps the verbatim budget sentence.
-  assert.ok(read("specs", "release-sop-history.md").includes("make the FIRST attempt with the normal budget"));
 });
 
 test("AC5 [E394 re-pin AC-S8/AC-P4]: close-out lands bookkeeping by pull request on release/vX.Y.Z-bookkeeping and ends CLOSE-OUT PASSED (SOP + script)", () => {

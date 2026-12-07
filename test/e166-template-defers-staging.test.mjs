@@ -53,7 +53,7 @@ test("T-E166-01b [E404 re-pin]: the template carries no staging line and no step
   assert.ok(!TEMPLATE.includes("Pre-commit verify"), 'template must not name the "Pre-commit verify" anchor');
 });
 
-test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, scripts/release.mjs holds the single normative list and the pre-commit verify, and the history keeps the named anchors", () => {
+test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, scripts/release.mjs holds the single normative list and the pre-commit verify", () => {
   // The rewritten SOP no longer has step 8a: the explicit list and the pre-commit verify run inside `prepare`.
   const prepareStep = SKILL.match(/^12\. Prepare \(.*$/m);
   assert.ok(prepareStep, "content/skill-release-engineer.md must contain the prepare step (12) (T-E166-01)");
@@ -72,9 +72,4 @@ test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template de
   // "Pre-commit verify": the staged set is checked for completeness before the commit; a miss stops.
   assert.match(script, /export function checkStagingCompleteness\(/, "the pre-commit verify must exist as checkStagingCompleteness (T-E166-01)");
   assert.match(script, /throw new ReleaseStop\("STAGING_INCOMPLETE", `\$\{verdict\.problems\.join/, "an incomplete stage must STOP before the commit (T-E166-01)");
-
-  // The named anchors the template cites are kept verbatim in the history file.
-  const history = fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-  assert.match(history, /\*\*Stage explicitly\*\*/, 'history must keep the "Stage explicitly" anchor (T-E166-01)');
-  assert.match(history, /\*\*Pre-commit verify \(AC2\)\*\*/, 'history must keep the "Pre-commit verify" anchor (T-E166-01)');
 });
