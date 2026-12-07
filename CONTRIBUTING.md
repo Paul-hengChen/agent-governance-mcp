@@ -1,6 +1,6 @@
 # Contributing
 
-This repo is itself an agent-governance-managed workspace: it dogfoods its own server. The handoff state lives in `.current/<lane>/handoff.md` (`.current/_primary/` for the primary checkout, `.current/<lane>/` in a lane worktree) and `tasks.md` sits at the root, so governance applies here the same as in any other managed workspace. Run the constitution against your own changes; the governance regressions you catch are the ones users would have hit.
+This repo is itself an agent-governance-managed workspace: it dogfoods its own server. The handoff state lives in `.current/<lane>/handoff.md` (`.current/_primary/` for the primary checkout, `.current/<lane>/` in a lane worktree), and the task list is `.current/<lane>/tasks.md`, beside the handoff (`.current/_primary/tasks.md` for the primary checkout). The root `tasks.md` is only an index that the `tw_*` tools never write; it gets one pointer line under `## Closed Lanes` when a lane closes. With these files in place, governance applies here the same as in any other managed workspace. Run the constitution against your own changes; the governance regressions you catch are the ones users would have hit.
 
 Governance context is **invocation-scoped**: invoke the `teamwork` prompt (full coordinator) or `teamwork-lite` (solo mode) and it loads the constitution, the role SOP and the live state. The SessionStart hook is opt-in and **not registered by default**; read [docs/install.md](docs/install.md) before wiring it.
 
