@@ -1,1 +1,3 @@
 {"ts":"2026-12-07T10:56:50.710Z","feature":"e545-untrack-v4-current-files","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T11:05:40.405Z","feature":"e545-untrack-v4-current-files","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T11:06:16.868Z","feature":"e545-untrack-v4-current-files","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
