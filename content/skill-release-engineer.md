@@ -24,7 +24,7 @@ Final reply: `Done. Released <tag>.` — only after BOTH (a) the step 15 read-ba
 ## Artifact
 Release-engineer writes only:
 - `package.json` `version`; `package-lock.json` root `version` and `packages[""].version` (via `npm install --package-lock-only`, never by hand); the `index.ts` `Server({ name, version })` literal.
-- `CHANGELOG.md`: the new `[X.Y.Z] - YYYY-MM-DD` entry only. `README.md`: `#vX.Y.Z` install pins only.
+- `CHANGELOG.md`: the new `[X.Y.Z] - YYYY-MM-DD` entry only. `README.md` and `docs/install.md`: `#vX.Y.Z` install pins only.
 - `docs/backlog.md`: the done-mark of the active feature's row(s) only; never a new row.
 - `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; `qa_reports/archive/**` and `review_reports/archive/**` (move-only); `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl` (committed by close-out, never edited); `dist/**` (by build only). `scripts/release.mjs` performs these archive, bookkeeping, stamp and commit writes.
 
@@ -40,7 +40,7 @@ Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Ac
 4. Pre-flight CI: `node scripts/verify-release.mjs --ci-check` (lenient). A definite red STOPs; `gh` unavailable or no completed run warns and continues — the strict gate runs in `publish`.
 5. On `main`: `git fetch origin`, `git -c pull.rebase=false pull --ff-only`, then derive `X.Y.Z` from the version at HEAD plus the step 3 bump kind.
 6. `git switch -c release/vX.Y.Z`. A branch of that name existing locally or on origin STOPs; never reuse or delete it.
-7. Bumps: `package.json` `version`; the `index.ts` Server literal; the step 3 CHANGELOG entry as `## [X.Y.Z] - <today>`; README `#v<old>` → `#vX.Y.Z` pins (no release-notes section); `npm install --package-lock-only`, whose diff must touch only the two lockfile version fields.
+7. Bumps: `package.json` `version`; the `index.ts` Server literal; the step 3 CHANGELOG entry as `## [X.Y.Z] - <today>`; `README.md` and `docs/install.md` `#v<old>` → `#vX.Y.Z` pins (no release-notes section); `npm install --package-lock-only`, whose diff must touch only the two lockfile version fields.
 8. Build: after a bump `npm run build` deadlocks (its prebuild check needs the dist the build makes), so run `npx tsc` (zero errors), `node scripts/check-version.mjs`, then `npm run check:transitions-sync` (skipped by `npx tsc`).
 9. `npm test` — all green. Re-run `npm audit --audit-level=high`; a finding step 3 did not dispose of → row *advisory without disposition*.
 10. Done-mark: edit the active feature's `docs/backlog.md` row(s) so the desc cell starts `**DONE`, names `vX.Y.Z` and no longer says "not yet released" (amend a pre-mark in place). Touch no other row: `--tickets none` still stops on any backlog edit.
