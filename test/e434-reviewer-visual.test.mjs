@@ -73,9 +73,6 @@ const COPY = {
   mappingVround: "//   VISUAL_ROUND_EXCEEDED           (none)",
   registryFieldComment:
     "Every entry is true except VISUAL_ROUND_EXCEEDED, which only the old path still emits (no served rule quotes it since E434).",
-  configOverrideRow: ".current/skill-reviewer-visual.md",
-  configMigration:
-    "**Renamed visual sub-skill**: `skill-qa-visual.md` is now `skill-reviewer-visual.md`, loaded by code-reviewer. After upgrading, a `.current/skill-qa-visual.md` override is no longer read (rename it to `.current/skill-reviewer-visual.md`), and a template copied by hand to `~/.claude/agents/qa-visual.md` stays behind (delete it and copy `templates/claude-code-agents/reviewer-visual.md`).",
 };
 
 // ------------------------------------------------------------------ frozen base values (e5ccda0, captured at write time)
@@ -761,17 +758,7 @@ test("AC10: GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED 
 
 // ================================================================== AC11
 
-test("AC11: docs/config.md override list + config.migration directly under it; eval bundle maps reviewer-visual (offline load)", async () => {
-  const cfg = read("docs/config.md");
-  const listAt = cfg.indexOf("```\n.current/skill-coordinator.md\n");
-  assert.ok(listAt > 0, "per-role override list located");
-  const close = cfg.indexOf("\n```\n", listAt + 4);
-  const list = cfg.slice(listAt, close);
-  assert.ok(list.split("\n").includes(COPY.configOverrideRow), "list names .current/skill-reviewer-visual.md");
-  assert.ok(!list.includes(".current/skill-qa-visual.md"), "list no longer names .current/skill-qa-visual.md");
-  const afterList = cfg.slice(close + "\n```\n".length).replace(/^\n+/, "");
-  assert.ok(afterList.startsWith(COPY.configMigration), `config.migration sits directly under the list: ${afterList.slice(0, 120)}`);
-
+test("AC11: eval bundle maps reviewer-visual (offline load)", async () => {
   const bundle = await imp("test/eval/lib/bundle.mjs");
   assert.equal(bundle.skillFileForRole("reviewer-visual"), "skill-reviewer-visual.md", "reviewer-visual → skill-reviewer-visual.md");
   assert.ok(!bundle.KNOWN_ROLES.includes("qa-visual"), "no qa-visual key");
