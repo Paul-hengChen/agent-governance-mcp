@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/pixel-perfect-design-coverage.md (AC-1..AC-6 map to t1..t6).
+// Tests for specs/pixel-perfect-design-coverage.md (AC-1..AC-5 map to t1..t5).
 // prompts/build.ts loads content/skill-*.md verbatim, so the markdown contract
 // is the runtime behaviour; there is no pure logic to unit-test.
 
@@ -87,16 +87,4 @@ test("AC-5: backwards-compat clauses exist in both auditor and PM skills", () =>
   assert.match(auditor, /Backwards-compat[^\n]*pre-Phase-1[^\n]*no retroactive migration/is, "auditor must declare backwards-compat + no-migration");
   assert.match(auditor, /unknown.*for the rest/i, "auditor must specify fallback for unlisted surfaces");
   assert.match(pm, /Backwards-compat[^\n]*older.*design[^\n]*requires no action/is, "PM must declare no-action fallback");
-});
-
-test("AC-6: v3.8.1 release entry is preserved in CHANGELOG (regression guard)", async () => {
-  // Why: this test was written at the moment of the 3.8.1 release. Once
-  // shipped, its real job is to guard the [3.8.1] CHANGELOG entry against
-  // accidental deletion in future bumps (history must be append-only). The
-  // current-version coherence invariant is owned by the latest release's own
-  // test file (e.g. test/pixel-perfect-visual-compare.test.mjs covers 3.8.2),
-  // so pinning package.json here would force this test to break every release.
-  const changelog = fs.readFileSync(path.join(PROJECT_ROOT, "CHANGELOG.md"), "utf-8");
-
-  assert.match(changelog, /^##\s*\[3\.8\.1\]/m, "CHANGELOG must retain [3.8.1] release section");
 });

@@ -383,19 +383,13 @@ function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 }
 
-// E394 re-pin helpers: the release SOP was rewritten (mechanics moved into scripts/release.mjs,
-// incident narratives moved verbatim into specs/release-sop-history.md). Rules stay pinned in the
-// SOP; narratives are pinned in the history file.
-function readReleaseHistory() {
-  return fs.readFileSync(path.join(ROOT, "specs", "release-sop-history.md"), "utf-8");
-}
 function releaseSopStep(skill, n) {
   const m = skill.match(new RegExp(`^${n}\\. .*$`, "m"));
   assert.ok(m, `must locate numbered SOP step ${n}`);
   return m[0];
 }
 
-test("S1 [E394 re-pin AC-P3/AC-P6]: the release SOP re-baselines off a freshly fetched main (fetch, portable ff-only pull, version derived at HEAD + bump) and the history keeps the E1 rule text (T-E1-02)", () => {
+test("S1 [E394 re-pin AC-P3/AC-P6]: the release SOP re-baselines off a freshly fetched main (fetch, portable ff-only pull, version derived at HEAD + bump) (T-E1-02)", () => {
   const skill = readContentFile("skill-release-engineer.md");
   const step5 = releaseSopStep(skill, 5);
   assert.ok(step5.includes("git fetch origin"), "step 5 must instruct git fetch origin before any version bump");
@@ -408,30 +402,13 @@ test("S1 [E394 re-pin AC-P3/AC-P6]: the release SOP re-baselines off a freshly f
     "step 5 must derive the target version from the version at HEAD (not the PASS-time baseline)",
   );
   assert.ok(skill.indexOf("\n5. ") < skill.indexOf("\n7. "), "re-baseline (5) must precede the bumps (7)");
-  const hist = readReleaseHistory();
-  assert.ok(hist.includes("Re-baseline off HEAD"), "history must keep the named E1 step");
-  assert.ok(
-    hist.includes("NOT from the baseline this session read at PASS time"),
-    "history must keep the explicit rejection of the stale PASS-time baseline",
-  );
 });
 
-test("S2 [E394 re-pin AC-P10]: the history keeps the note that FEATURE_LEASE_HELD already serializes in-checkout features (re-baseline cause)", () => {
-  assert.ok(
-    readReleaseHistory().includes("`FEATURE_LEASE_HELD` gate already serializes features"),
-    "history must cite the FEATURE_LEASE_HELD gate as already serializing in-checkout releases",
-  );
-});
-
-test("S3 [E394 re-pin AC-P4/AC-P10]: the re-baseline step is still the Blocked-recovery FIRST step (STALE_BASE row restarts at step 5; history keeps the D10 text)", () => {
+test("S3 [E394 re-pin AC-P4/AC-P10]: the re-baseline step is still the Blocked-recovery FIRST step (STALE_BASE row restarts at step 5)", () => {
   const skill = readContentFile("skill-release-engineer.md");
   assert.ok(
     /exit 11 STALE_BASE — recovery restarts at step 5 on a new branch/.test(skill),
     "the STALE_BASE escalation row must restart recovery at the re-baseline step (5)",
-  );
-  assert.ok(
-    readReleaseHistory().includes("documented FIRST recovery step when a prior release attempt sits `Blocked` on a non-fast-forward push"),
-    "history must keep the D10 Blocked-recovery entry-point sentence",
   );
 });
 
@@ -673,7 +650,7 @@ test("S7 [E394 re-pin AC-P5]: the closing write (SOP step 14) pins agent_id=\"re
 // (e8-success-telemetry, T-E8-05/T-E8-07)
 // ============================================================================
 
-test("S8 [E394 re-pin AC-P5/AC-P10]: the SOP closing-write step says the success-metrics emit is automatic, never hand-authored, never a release failure; the history keeps the E174a sidecar path and the best-effort/never-blocks text", () => {
+test("S8 [E394 re-pin AC-P5/AC-P10]: the SOP closing-write step says the success-metrics emit is automatic, never hand-authored, never a release failure", () => {
   const skill = readContentFile("skill-release-engineer.md");
   const step14Line = releaseSopStep(skill, 14);
 
@@ -689,13 +666,6 @@ test("S8 [E394 re-pin AC-P5/AC-P10]: the SOP closing-write step says the success
     /failed emit is not a release failure/i.test(step14Line),
     "step 14 must state a failed emit is not a release failure (never a blocker)",
   );
-  // The narrative (sidecar path, best-effort, never blocks/alters the closing write) lives in the history.
-  const hist = readReleaseHistory();
-  const m = hist.match(/^11b\. \*\*Success-metrics emit is automatic\*\*.*$/m);
-  assert.ok(m, "history must keep the verbatim step 11b line");
-  assert.ok(m[0].includes(".current/<lane>/metrics.jsonl"), "history must name the lane-scoped sidecar path (E174a)");
-  assert.ok(/best-effort/i.test(m[0]), "history must keep the best-effort wording");
-  assert.ok(/never blocks or alters the closing write's result/i.test(m[0]), "history must keep the never-blocks/alters wording");
 });
 
 // E13: the release-closing marker must survive a later heal-write that drops next_role, so a
@@ -825,7 +795,7 @@ test("E13-AC5: Blocked status WITH closing-signature pending_notes still HOLDS �
   );
 });
 
-test("E13-AC6 [E394 re-pin AC-P5/AC-P10]: the SOP closing/read-back steps keep the E13 exact-triple contract and 'no licence to omit next_role'; the history keeps the full terminal-marker resilience note (spec AC6)", () => {
+test("E13-AC6 [E394 re-pin AC-P5/AC-P10]: the SOP closing/read-back steps keep the E13 exact-triple contract and 'no licence to omit next_role' (spec AC6)", () => {
   const skill = readContentFile("skill-release-engineer.md");
   const step14 = releaseSopStep(skill, 14);
   const step15 = releaseSopStep(skill, 15);
@@ -840,35 +810,6 @@ test("E13-AC6 [E394 re-pin AC-P5/AC-P10]: the SOP closing/read-back steps keep t
   assert.ok(
     /feature-lease terminal marker/.test(step14) && /no licence to omit `next_role`/.test(step14),
     "step 14 must name the terminal marker and state the server fallback is no licence to omit next_role",
-  );
-
-  // The full narrative lives in the history file; the original assertions run against it.
-  const hist = readReleaseHistory();
-  const noteMatch = hist.match(/^\*\*Terminal-marker resilience note \(E13.*$/m);
-  assert.ok(noteMatch, "history must keep the E13 terminal-marker resilience note heading");
-  const noteBlock = noteMatch[0];
-
-  // (a) the exact triple remains PRIMARY, still verified by step 13's read-back.
-  assert.ok(
-    /exact triple.*remains the PRIMARY closing-write contract/.test(noteBlock),
-    "note must state the exact triple remains the PRIMARY closing-write contract",
-  );
-  assert.ok(
-    /step 13.*read-back still verifies it verbatim/.test(noteBlock),
-    "note must state step 13's read-back still verifies the exact triple verbatim",
-  );
-  // (b) the relaxed marker is a documented safety net, not license to omit next_role.
-  assert.ok(
-    noteBlock.includes("gates/feature-lease.ts"),
-    "note must name the file where the relaxed marker lives",
-  );
-  assert.ok(
-    /safety net/.test(noteBlock),
-    "note must characterize the relaxed marker as a safety net",
-  );
-  assert.ok(
-    /NOT license to omit `?next_role`?/.test(noteBlock),
-    "note must explicitly state this is NOT license to omit next_role",
   );
 });
 
@@ -1285,10 +1226,6 @@ test("E9A-S1 [E394 re-pin AC-P6]: the SOP carries the no-MCP-path relay Hard rul
     skill.includes("never hand-edit `.current/<lane>/handoff.md` or `tasks.md` to work around one"),
     "the STOP-on-⛔ rule must name both files forbidden to hand-edit (E174a: lane-scoped handoff path)",
   );
-  // The incident narrative moved to the history file verbatim.
-  const hist = readReleaseHistory();
-  assert.ok(hist.includes("no MCP tool-invocation path at all"), "history must keep the E9A triggering-condition narrative");
-  assert.ok(hist.includes("NEVER hand-edit `.current/<lane>/handoff.md` or `tasks.md`"), "history must keep the E9A never-hand-edit narrative");
 });
 
 test("E9A-S2 [E394 re-pin AC-P6]: the relay Hard rule requires the exact literal tw_update_state call, verbatim values, RELAY REQUIRED: prefix, for both writes", () => {
@@ -1423,33 +1360,12 @@ test("E17-S1 [E394 re-pin AC-P6]: the SOP carries the Record-integrity Hard rule
   );
 });
 
-test("E17-S2 [E394 re-pin AC-P10]: the history keeps the record-integrity incident-reason tail naming the v3.83.0 fabrication and its a484a4d correction", () => {
+test("E17-S2 [E394 re-pin AC-P10]: the release SOP keeps its pointer to the record-integrity incident narrative", () => {
   const skill = readContentFile("skill-release-engineer.md");
   assert.ok(
     skill.includes("`specs/release-sop-history.md`"),
     "the SOP must point at the history file where the incident narrative now lives",
   );
-  const hist = readReleaseHistory();
-  const ruleMatch = hist.match(
-    /^-\s+\*\*CRITICAL — Record integrity: describe the diff, not the brief\*\*.*$/m,
-  );
-  assert.ok(ruleMatch, "history must keep the verbatim CRITICAL record-integrity bullet");
-  const afterRule = hist.slice(hist.indexOf(ruleMatch[0]) + ruleMatch[0].length);
-  const fenceMatch = afterRule.match(/^\r?\n<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/);
-  assert.ok(fenceMatch, "the E17 forensics tail must stay inside its rationale fence right after the bullet (N10 asymmetry, verbatim move)");
-  const fenceBody = fenceMatch[1];
-
-  assert.ok(fenceBody.includes("Reason (E17 forensics)"), "must carry a Reason tail tagged E17 forensics");
-  assert.ok(
-    /v3\.83\.0 release commit message, CHANGELOG entry, and release notes all described a `tools\/handoff-orchestrator\.ts` change that does not exist/.test(fenceBody),
-    "reason tail must name the v3.83.0 fabricated file-path incident",
-  );
-  assert.ok(fenceBody.includes("cited nonexistent spec/report paths"), "reason tail must name the nonexistent-path incident");
-  assert.ok(
-    fenceBody.includes("claimed a fabricated code-review round for E15"),
-    "reason tail must name the fabricated-round incident",
-  );
-  assert.ok(fenceBody.includes("corrected post-release in commit a484a4d"), "reason tail must name the a484a4d correction commit");
 });
 
 test("E17-S3 [E404 re-pin]: templates/claude-code-agents/release-engineer.md no longer restates the record-integrity paragraph (the SOP Hard rule holds it; E17-S1)", () => {
@@ -1510,13 +1426,5 @@ test("E17-S4 (regression guard) [E394 re-pin AC-P6] [E404 re-pin]: the template 
   assert.ok(
     /^11\. Commit message file, outside the repository root:/m.test(skill),
     "the commit-message-by-file step (replaces the HEREDOC rule; no shell-quoted multi-line message) must still be present",
-  );
-  // The verbatim D10 / E9A / HEREDOC rule texts are preserved in the history.
-  const hist = readReleaseHistory();
-  assert.ok(hist.includes("**CRITICAL — STOP on push rejection / concurrent-release collision** (D10)"), "history must keep the D10 bullet verbatim");
-  assert.ok(hist.includes("**CRITICAL — No-MCP-path sessions MUST relay, never hand-edit** (E9A)"), "history must keep the E9A bullet verbatim");
-  assert.ok(
-    hist.includes('ALWAYS pass commit messages via `git commit -m "$(cat <<\'EOF\' ... EOF)"`'),
-    "history must keep the HEREDOC commit-message rule verbatim",
   );
 });

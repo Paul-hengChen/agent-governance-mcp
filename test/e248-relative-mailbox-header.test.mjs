@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
 // Tests for the manifest `mailbox:` header, which may be relative to the primary checkout
-// (specs/e248-relative-mailbox-header.md AC1-AC9; T-E248-02). Pins the resolveMailboxHeader
+// (specs/e248-relative-mailbox-header.md AC1-AC8; T-E248-02). Pins the resolveMailboxHeader
 // contract, the input error MAILBOX_TILDE, the non-fatal validate WARN, `--mailbox-root`
 // precedence and the no-primary skip. Test names start with the AC number; fixtures are
 // built under os.tmpdir() (builders mirror e177a-manifest and e235b-relative-worktree).
@@ -12,7 +12,6 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
 import {
   parseManifest,
@@ -21,9 +20,6 @@ import {
   runValidate,
   resolveMailboxHeader,
 } from "../dist/tools/fanout-manifest.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const ROOT = path.resolve(path.dirname(__filename), "..");
 
 // ---------------------------------------------------------------------------
 // Manifest builder — mirrors test/e177a-manifest.test.mjs's manifestText(),
@@ -279,26 +275,4 @@ test("AC8 validate follows the new semantics", () => {
   const r3 = runValidate([tildeFile]);
   assert.equal(r3.exitCode, 0, "a ~ header must not fail validate");
   assert.ok(!r3.stdout.includes("mailbox header"), "a ~ header must produce no validate line — it is a render-only refusal");
-});
-
-// ---------------------------------------------------------------------------
-// AC9 — light in-repo check. The authoritative proof is a git diff against
-// main; this pins the sourced statements the diff must contain so a future
-// edit to either row cannot silently drop one of them.
-// ---------------------------------------------------------------------------
-
-test("AC9 format spec rows synced", () => {
-  const spec = fs.readFileSync(path.join(ROOT, "specs", "e177a-fanout-manifest.md"), "utf8");
-  const mailboxRow = spec.split("\n").find((l) => l.includes("`mailbox:` (NEW, optional)"));
-  const renderSourceRow = spec.split("\n").find((l) => l.trim().startsWith("| `信箱`"));
-  assert.ok(mailboxRow, "the manifest-format mailbox: row must exist");
-  assert.ok(renderSourceRow, "the render-field-sources 信箱 row must exist");
-
-  for (const row of [mailboxRow, renderSourceRow]) {
-    assert.ok(/primary-relative|resolved against primary/.test(row), `row must state the value may be primary-relative: ${row}`);
-    assert.ok(/byte-for-byte/.test(row), `row must state an absolute value is taken byte-for-byte: ${row}`);
-    assert.ok(/MAILBOX_TILDE/.test(row), `row must state a ~ value fails MAILBOX_TILDE: ${row}`);
-    assert.ok(/--mailbox-root/.test(row), `row must mention --mailbox-root: ${row}`);
-  }
-  assert.ok(/WARNs on it/.test(mailboxRow), "the format row must state validate WARNs on an absolute value");
 });

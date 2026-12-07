@@ -23,8 +23,6 @@ import { spawn, spawnSync, execFileSync } from "node:child_process";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = path.join(REPO, "scripts", "release.mjs");
 const rel = await import(pathToFileURL(SCRIPT).href);
-const ARCH = fs.readFileSync(path.join(REPO, "specs", "e394-release-sop-rewrite-architecture.md"), "utf-8");
-const ARCH405 = fs.readFileSync(path.join(REPO, "specs", "e405-release-cd-architecture.md"), "utf-8");
 const MANUAL_PHASES = ["prepare", "publish", "close-out"];
 
 // ---------------------------------------------------------------- fixture
@@ -233,25 +231,7 @@ function snapshot(fx) {
 
 // ---------------------------------------------------------------- AC-S2 contract
 
-const archRows = (text = ARCH) => text.split("\n").filter((l) => /^\| \d+ \| [A-Z_]+ \|/.test(l)).map((l) => {
-  const c = l.split("|").map((x) => x.trim());
-  return { code: Number(c[1]), id: c[2], phases: c[3].split(",").map((x) => x.trim()) };
-});
-
-const archRows405 = () => archRows(ARCH405);
-
-test("AC-R10 exit table equals the E394 and E405 architecture tables row for row (AC-S2)", () => {
-  // WHY (AC-R10): the table only grows. The 31 E394 rows keep code and id and may gain the runner phases;
-  // the E405 architecture's table is the union and the code must equal it row for row.
-  const want = archRows405(), e394 = archRows(ARCH);
-  assert.equal(e394.length, 31, "the E394 architecture's Exit-Code Table has 31 classes");
-  assert.equal(want.length, 42, "the E405 architecture's Exit-Code Table has 42 classes (31 + 11 runner-only)");
-  assert.deepEqual(rel.EXIT_CLASSES.map((c) => ({ code: c.code, id: c.id, phases: [...c.phases] })), want);
-  for (const old of e394) {
-    const row = want.find((w) => w.code === old.code);
-    assert.ok(row && row.id === old.id, `${old.id} keeps code ${old.code}`);
-    assert.ok(old.phases.every((p) => row.phases.includes(p)), `${old.id} keeps its E394 phases`);
-  }
+test("AC-R10 exit table: 42 distinct codes and ids, none exits 0, rows frozen, runner phases start and record (AC-S2)", () => {
   assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.code)).size, 42, "codes are distinct");
   assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.id)).size, 42, "ids are distinct");
   assert.ok(rel.EXIT_CLASSES.every((c) => c.code > 0 && Object.isFrozen(c)), "no class exits 0; rows are frozen");

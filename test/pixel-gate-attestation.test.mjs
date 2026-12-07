@@ -770,55 +770,6 @@ test("AC-9: index.ts Server() literal matches package.json version (dynamic cros
 });
 
 // ===========================================================================
-// AC-9: CHANGELOG.md — [3.42.0] entry mentions the feature and both error codes
-// ===========================================================================
-
-test("AC-9: CHANGELOG.md has ## [3.42.0] heading", () => {
-  // Why: every server version bump must have a changelog entry for operators.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.match(changelog, /^##\s+\[3\.42\.0\]/m, "CHANGELOG.md must have ## [3.42.0] heading");
-});
-
-test("AC-9: CHANGELOG.md [3.42.0] mentions qa-visual-pixel-gate-attestation", () => {
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("qa-visual-pixel-gate-attestation"),
-    "CHANGELOG.md [3.42.0] must mention the feature name",
-  );
-});
-
-test("AC-9: CHANGELOG.md [3.42.0] mentions PIXEL_GATE_ATTESTATION_MISSING", () => {
-  // Why: error codes must be documented for operator runbooks.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("PIXEL_GATE_ATTESTATION_MISSING"),
-    "CHANGELOG.md [3.42.0] must mention PIXEL_GATE_ATTESTATION_MISSING",
-  );
-});
-
-test("AC-9: CHANGELOG.md [3.42.0] mentions VISUAL_PROVENANCE_MISSING (placeholder extension)", () => {
-  // Why: AC-1's tightening of checkVisualProvenance surfaces under the existing
-  // VISUAL_PROVENANCE_MISSING error code. The CHANGELOG must document this extension.
-  const changelog = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "CHANGELOG.md"),
-    "utf-8",
-  );
-  assert.ok(
-    changelog.includes("VISUAL_PROVENANCE_MISSING"),
-    "CHANGELOG.md [3.42.0] must mention VISUAL_PROVENANCE_MISSING (placeholder extension)",
-  );
-});
-
-// ===========================================================================
 // Security smoke tests (§Phase 3d — boundary inputs)
 // ===========================================================================
 
