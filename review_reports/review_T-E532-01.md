@@ -54,3 +54,37 @@ No findings. Documentation only.
 
 ## Verdict
 CHANGES_REQUESTED — the guides are correct and S1–S3 pass, but a tracked qa-engineer report carries an absolute local path with the username (Constitution §6), which must be rewritten by class before the lane can PASS.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Round 1's one blocker is fixed: `qa_reports/tests_e532-docs-install-arming-http.md:14` now names the baseline location by class ("the e532 lane worktree"), keeping HEAD `a1a36137` and the date (commit b0708852).
+- The three guides are byte-identical to 90b10364, the state approved on every other count in round 1 (`git diff 90b10364 HEAD -- docs/` is empty).
+- §6 re-scan of every added line in `git diff d79f7275...HEAD` (absolute home paths, username, email addresses, key/token/secret/password assignments, `sk-`/`ghp_` tokens): no hits. The uncommitted handoff and dispatch sidecar diffs carry none either.
+- S1, S2, S3 Verification commands re-run verbatim from the worktree root: exit 0, 0, 0. S4 is device-or-person, not judged.
+- Only owned paths changed: the three guides, `specs/e532-*`, `qa_reports/`, `review_reports/`, `.current/e532/`.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — unchanged since round 1; 11 `#v5.0.0` pins, no other tag; exit 0.
+- S2 — implemented — unchanged since round 1; exit 0.
+- S3 — implemented — unchanged since round 1; exit 0.
+- S4 — device-or-person — not judged; ticket goes to `stopped — awaiting manual verification`.
+
+## Correctness
+No findings. The round 1 required finding is resolved; the fix changes one line and nothing else in the report.
+
+## Quality
+Round 1's recommended and optional findings stand as report-only (merge E533 no later than E532; remove the http-mode.md "Known problem" note with the E532-NEW-1 fix; harmonise the hook-timeout wording if touched again).
+
+## Architecture
+No architecture spec; documentation only.
+
+## Security
+No findings. §6 re-scan clean.
+
+## Performance
+No findings. Documentation only.
+
+## Verdict
+APPROVED — the only round 1 blocker is fixed, the guides are unchanged from the state that passed every other check, S1–S3 exit 0, and the lane diff is clean of local paths and personal data.
