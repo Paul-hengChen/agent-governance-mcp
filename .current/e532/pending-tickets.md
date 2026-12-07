@@ -1,5 +1,7 @@
 # Pending tickets — lane e532
 
+## Applied
+
 ```pending-ticket
 lane_local_id: E532-NEW-1
 title: Dockerfile build stage omits gates/, schema/ and lib/, so docker build fails at npm run build
@@ -17,5 +19,3 @@ body: |
   Fix: add `COPY gates ./gates`, `COPY schema ./schema`, `COPY lib ./lib` to the builder stage
   (and check whether bin/ or templates/ are needed at runtime), then drop the note in docs/http-mode.md.
 ```
-
-## Applied
