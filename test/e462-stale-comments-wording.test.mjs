@@ -65,8 +65,7 @@ const OLD = {
 // Frozen cut-base text (base 83ca8c0), generated once from the base tree and pasted here.
 // ---------------------------------------------------------------------------
 
-// tools/transitions.ts line 158 (the MIGRATION_HINT string line).
-const FROZEN_TR_MIGRATION_HINT_LINE = "  \" If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.\";";
+// The MIGRATION_HINT string line is no longer pinned: E537 (ruling R16) deletes that sentence on purpose.
 
 // tools/transitions.ts lines 393-396 (the visual-round cap comment next to the HOP_CAP block).
 const FROZEN_TR_VISUAL_CAP_COMMENT = [
@@ -303,7 +302,7 @@ test("AC1 tools/transitions.ts and tools/registry.ts comments name the build-ent
   }
 });
 
-test("AC1 kept text: HOP_CAP comment head and phrases, transitions.ts migration hint and visual-cap comment, the errorCode mapping comment", () => {
+test("AC1 kept text: HOP_CAP comment head and phrases, transitions.ts visual-cap comment, the errorCode mapping comment", () => {
   // WHY: other tickets' tests read these exact lines (e431 HOP_CAP phrases, e453 AC9, error-code-contract);
   // the comment sweep must not move them.
   const tr = read("tools", "transitions.ts");
@@ -316,8 +315,6 @@ test("AC1 kept text: HOP_CAP comment head and phrases, transitions.ts migration 
   assert.ok(comment.includes("independent brake"), "HOP_CAP comment keeps `independent brake`");
   assert.ok(comment.includes("before or after any round cap"), "HOP_CAP comment keeps `before or after any round cap`");
 
-  const trLines = lines(tr);
-  assert.ok(trLines.includes(FROZEN_TR_MIGRATION_HINT_LINE), "transitions.ts MIGRATION_HINT string line byte-identical to base");
   assert.ok(tr.includes(FROZEN_TR_VISUAL_CAP_COMMENT.join("\n")), "transitions.ts visual-round cap comment byte-identical to base");
   assert.ok(
     read("gates", "registry.ts").includes(FROZEN_REG_MAPPING_COMMENT.join("\n")),

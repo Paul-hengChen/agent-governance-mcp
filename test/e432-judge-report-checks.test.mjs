@@ -549,7 +549,8 @@ const SCENARIOS = {
 };
 
 // One entry per write: null = accepted, a RegExp = rejected with matching text.
-const S3 = /TRANSITION_REJECTED[\s\S]*code-reviewer is the judge and closes the feature[\s\S]*docs\/migration-v5\.md/;
+// E537 S1: the S3 hint stays; the text names neither the deleted docs/migration-v5.md nor the pre-v5 chain.
+const S3 = /^(?![\s\S]*(?:docs\/migration-v5\.md|pre-v5 chain))[\s\S]*TRANSITION_REJECTED[\s\S]*code-reviewer is the judge and closes the feature/;
 const EXPECT = {
   chain: [null, null, null, null],
   architectFailLoop: [null, null, null, null, null, null],

@@ -56,8 +56,13 @@ const EIGHT_ROLES = [
 
 // E435 copy texts (specs/e435-remove-old-path-architecture.md, Copy / Strings),
 // frozen here so a wording drift in the server shows up as a red test.
-const IN_FLIGHT_HINT =
-  " If this feature started on the pre-v5 chain, docs/migration-v5.md says how to finish or restart it.";
+// E537 S1 (docs/tickets/E537.md): the pre-v5 migration guide is deleted, so the sentence that pointed at it
+// is gone from every rejection text; each hint now ends at its step hint, and no text names the guide or the
+// pre-v5 chain.
+const OLD_CHAIN_POINTERS = ["docs/migration-v5.md", "pre-v5 chain"];
+function assertNoOldChainPointer(t, label) {
+  for (const p of OLD_CHAIN_POINTERS) assert.ok(!t.includes(p), `${label}: rejection text does not name ${p}: ${t}`);
+}
 const PM_TO_SR_HINT = (a) =>
   ` The build entry is qa-engineer: hand off ${a}:In_Progress → qa-engineer:In_Progress; qa-engineer writes the scenario tests, or records that the ticket needs no new test, before sr-engineer builds.`;
 const QA_JUDGE_HINT =
@@ -74,16 +79,17 @@ test("requireJudge accepts agent_id='code-reviewer' with no marker argument; req
   assert.equal(T.requireQaEngineer, undefined, "requireQaEngineer must be removed (E435)");
 });
 
-test("requireJudge rejects qa-engineer, names code-reviewer as the judge, and adds the migration hint", () => {
+test("requireJudge rejects qa-engineer, names code-reviewer as the judge, and adds no pre-v5 pointer (E537 S1)", () => {
   // WHY: a qa-engineer completing tasks is the old-path habit; the message
-  // points it at the judge and at docs/migration-v5.md for an in-flight feature.
+  // points it at the judge, and (E537) no longer at the deleted migration guide.
   const r = T.requireJudge("qa-engineer", "tw_complete_task");
   assert.equal(r.ok, false);
   assert.equal(
     r.message,
     `⛔ BLOCKED: tw_complete_task is reserved for code-reviewer, the chain's judge. Called by "qa-engineer". ` +
-      `Hand off to code-reviewer and pass agent_id="code-reviewer".` + IN_FLIGHT_HINT,
+      `Hand off to code-reviewer and pass agent_id="code-reviewer".`,
   );
+  assertNoOldChainPointer(r.message, "requireJudge(qa-engineer)");
 });
 
 test("requireJudge rejects sr-engineer and undefined with the judge named and no migration hint", () => {
@@ -91,7 +97,7 @@ test("requireJudge rejects sr-engineer and undefined with the judge named and no
   assert.equal(sr.ok, false);
   assert.match(sr.message, /tw_complete_task is reserved for code-reviewer, the chain's judge/);
   assert.match(sr.message, /sr-engineer/);
-  assert.ok(!sr.message.includes("docs/migration-v5.md"), "the in-flight hint is for qa-engineer only");
+  assertNoOldChainPointer(sr.message, "requireJudge(sr-engineer)");
   const none = T.requireJudge(undefined, "tw_update_state(status=PASS)");
   assert.equal(none.ok, false);
   assert.match(none.message, /reserved for code-reviewer, the chain's judge/);
@@ -179,14 +185,15 @@ test("validateTransition: null→(sr-engineer, In_Progress) REJECTED — must st
   assert.ok(Array.isArray(r.allowed));
 });
 
-test("validateTransition: null→(qa-engineer, PASS) REJECTED with the qa-judge in-flight hint (E435 S4)", () => {
+test("validateTransition: null→(qa-engineer, PASS) REJECTED with the qa-judge step hint (E435 S4)", () => {
   const r = validateTransition({
     prev: { agent: null, status: null },
     next: { agent: "qa-engineer", status: "PASS" },
   });
   assert.ok(r);
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S4 hint expected, got ${r.hint}`);
+  assert.ok(r.hint.endsWith(QA_JUDGE_HINT), `S4 hint expected, got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
 });
 
 // ---------- validateTransition — pm transitions ----------
@@ -203,15 +210,16 @@ test("validateTransition: pm→architect accepted", () => {
 
 test("validateTransition: pm→sr-engineer REJECTED — the build entry is qa-engineer, hint names it (E435 S1)", () => {
   // WHY: E435 removes the old build path; sr-engineer builds only to tests
-  // qa-engineer wrote first. The hint names the legal step and, for a feature
-  // that started on the old chain, docs/migration-v5.md.
+  // qa-engineer wrote first. The hint names the legal step and nothing more
+  // (E537: no pointer at the deleted migration guide).
   const r = validateTransition({
     prev: { agent: "pm", status: "In_Progress" },
     next: { agent: "sr-engineer", status: "In_Progress" },
   });
   assert.ok(r, "pm -> sr-engineer must be rejected");
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(PM_TO_SR_HINT("pm") + IN_FLIGHT_HINT), `S1 hint expected, got ${r.hint}`);
+  assert.ok(r.hint.endsWith(PM_TO_SR_HINT("pm")), `S1 hint expected, got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
   assert.ok(r.allowed.some((a) => a.new_agent === "qa-engineer" && a.new_status === "In_Progress"));
   assert.ok(!r.allowed.some((a) => a.new_agent === "sr-engineer"), "sr-engineer is not a pm successor");
 });
@@ -244,14 +252,15 @@ test("validateTransition: sr-engineer→qa-engineer accepted — sr-engineer ret
   });
 });
 
-test("validateTransition: sr-engineer→qa-engineer:PASS REJECTED with the qa-judge in-flight hint (E435 S4)", () => {
+test("validateTransition: sr-engineer→qa-engineer:PASS REJECTED with the qa-judge step hint (E435 S4)", () => {
   const r = validateTransition({
     prev: { agent: "sr-engineer", status: "In_Progress" },
     next: { agent: "qa-engineer", status: "PASS" },
   });
   assert.ok(r);
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S4 hint expected, got ${r.hint}`);
+  assert.ok(r.hint.endsWith(QA_JUDGE_HINT), `S4 hint expected, got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
 });
 
 test("validateTransition: qa-engineer In_Progress→PASS REJECTED — code-reviewer is the judge (E435 S4)", () => {
@@ -262,7 +271,8 @@ test("validateTransition: qa-engineer In_Progress→PASS REJECTED — code-revie
   });
   assert.ok(r, "qa-engineer PASS must be rejected");
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S4 hint expected, got ${r.hint}`);
+  assert.ok(r.hint.endsWith(QA_JUDGE_HINT), `S4 hint expected, got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
   assert.ok(!r.allowed.some((a) => a.new_status === "PASS"), "qa-engineer:In_Progress has no PASS successor");
 });
 
@@ -273,7 +283,8 @@ test("validateTransition: qa-engineer In_Progress→FAIL REJECTED — code-revie
   });
   assert.ok(r, "qa-engineer FAIL must be rejected");
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `S5 hint expected, got ${r.hint}`);
+  assert.ok(r.hint.endsWith(QA_JUDGE_HINT), `S5 hint expected, got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
 });
 
 // qa-engineer:FAIL and qa-engineer:PASS are legacy exit keys (E435 DR-3): no
@@ -788,8 +799,8 @@ test("AC-12: code-reviewer:In_Progress → code-reviewer:Blocked accepted", () =
 test("AC-12 (E435 S3): code-reviewer:In_Progress → qa-engineer:In_Progress REJECTED — the judge closes with code-reviewer:PASS", () => {
   // WHY: on the one chain code-reviewer is the judge, so its APPROVED review
   // ends in its own PASS; the old APPROVED hand-off to a qa verdict is gone.
-  // The rejection names the judge's two exits and points an in-flight
-  // feature at docs/migration-v5.md.
+  // The rejection names the judge's two exits and nothing after them
+  // (E537: no pointer at the deleted migration guide).
   const r = validateTransition({
     prev: { agent: "code-reviewer", status: "In_Progress" },
     next: { agent: "qa-engineer", status: "In_Progress" },
@@ -797,7 +808,8 @@ test("AC-12 (E435 S3): code-reviewer:In_Progress → qa-engineer:In_Progress REJ
   });
   assert.ok(r, "code-reviewer → qa-engineer must be rejected");
   assert.equal(r.error, "TRANSITION_REJECTED");
-  assert.ok(r.hint.endsWith(REVIEWER_TO_QA_HINT + IN_FLIGHT_HINT), `hint must end with the S3 + in-flight hint; got ${r.hint}`);
+  assert.ok(r.hint.endsWith(REVIEWER_TO_QA_HINT), `hint must end with the S3 hint, nothing after it; got ${r.hint}`);
+  assertNoOldChainPointer(r.hint, "old-path step");
   assert.deepEqual(
     r.allowed.map((a) => `${a.new_agent}:${a.new_status}`),
     ["code-reviewer:FAIL", "code-reviewer:Blocked", "code-reviewer:PASS"],
@@ -1241,7 +1253,7 @@ test("C1-07/AC-3 (E435): pm:In_Progress -> code-reviewer:In_Progress REJECTED wi
     r.hint.includes(' Amend-Resume edge: set resume_of: "code-reviewer" on this write itself'),
     `the Amend-Resume hint names code-reviewer only; got ${r.hint}`,
   );
-  assert.ok(!r.hint.includes(IN_FLIGHT_HINT), "a legal-chain resume miss is not an old-path step: no migration hint");
+  assertNoOldChainPointer(r.hint, "legal-chain resume miss");
 });
 
 test("C1-07/AC-3 (E435): pm:In_Progress -> qa-engineer:In_Progress ACCEPTED with next_resume_of undefined — ordinary edge, no resume_of needed", () => {
@@ -1394,7 +1406,7 @@ for (const target of PRE_EXISTING_PM_TARGETS) {
 
 test("C1-07/AC-8(d) (E435 S1): pm:In_Progress -> sr-engineer:In_Progress REJECTED with or without a resume_of field; the hint names qa-engineer", () => {
   // WHY: the old build entry is gone; no resume_of value reopens it, and the
-  // rejection points at qa-engineer plus docs/migration-v5.md for in-flight work.
+  // rejection points at qa-engineer and nowhere else (E537: no migration guide).
   for (const extra of [{}, { next_resume_of: "code-reviewer" }]) {
     const r = validateTransition({
       prev: { agent: "pm", status: "In_Progress" },
@@ -1404,7 +1416,8 @@ test("C1-07/AC-8(d) (E435 S1): pm:In_Progress -> sr-engineer:In_Progress REJECTE
     });
     assert.ok(r, `pm -> sr-engineer must be rejected (${JSON.stringify(extra)})`);
     assert.equal(r.error, "TRANSITION_REJECTED");
-    assert.ok(r.hint.endsWith(PM_TO_SR_HINT("pm") + IN_FLIGHT_HINT), `S1 hint; got ${r.hint}`);
+    assert.ok(r.hint.endsWith(PM_TO_SR_HINT("pm")), `S1 hint; got ${r.hint}`);
+    assertNoOldChainPointer(r.hint, "old-path step");
   }
 });
 
@@ -1560,7 +1573,7 @@ test("C1-07/AC-1 (E435 S1): armed+unattested pm->sr-engineer (SAME state) is TRA
   assert.ok(text.includes("TRANSITION_REJECTED"), `expected TRANSITION_REJECTED; got: ${text}`);
   assert.ok(!text.includes("SCOPE_DECISION_REQUIRED"), "the transition check runs before the Scope Decision Gate");
   assert.ok(text.includes(PM_TO_SR_HINT("pm").trim()), `the hint names qa-engineer as the build entry; got: ${text}`);
-  assert.ok(text.includes("docs/migration-v5.md"), `the hint names docs/migration-v5.md; got: ${text}`);
+  assertNoOldChainPointer(text, "pm -> sr-engineer via handleUpdateState");
 });
 
 test("C1-07/AC-1 positive control (E435): armed pm->qa-engineer with scope_decision set but NO cut_approved trips CUT_APPROVAL_REQUIRED", async () => {
@@ -2228,7 +2241,8 @@ test("T-E45-01 (regression pin, E435): qa-engineer:In_Progress row admits only q
       next: { agent: "qa-engineer", status },
     });
     assert.equal(r?.error, "TRANSITION_REJECTED", `qa-engineer:${status} must be rejected`);
-    assert.ok(r.hint.endsWith(QA_JUDGE_HINT + IN_FLIGHT_HINT), `qa-engineer:${status} hint names code-reviewer; got ${r.hint}`);
+    assert.ok(r.hint.endsWith(QA_JUDGE_HINT), `qa-engineer:${status} hint names code-reviewer; got ${r.hint}`);
+    assertNoOldChainPointer(r.hint, "old-path step");
   }
 });
 
