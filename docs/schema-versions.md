@@ -161,7 +161,9 @@ schema v2.
 - the `.current/<lane>/` path is not git-ignored (see option A below).
 
 It then:
-1. **copies** the root `tasks.md` body into `.current/_primary/tasks.md` (stamped v2);
+1. **copies** the root `tasks.md` body into `.current/_primary/tasks.md` (stamped v2).
+   A root `## Closed Lanes` section is left out of that copy and stays in the
+   index only; a body without one is copied verbatim;
 2. **re-stamps** the root file with the v2 sentinel and the index notice;
 3. **writes** `.current/tasks-index-receipt.json` with `{bodySha256}`, the SHA-256 of
    the normalized root body, which the reverse runner uses to detect edits.
@@ -170,7 +172,8 @@ It then:
 After the forward run the only edits to it are the ones
 `agc feature finish --shipped` makes (it removes a closed lane's markers and
 appends a Closed Lanes pointer); the receipt hash ignores those edits. Nothing
-is lost, because the whole body is also in the ledger.
+is lost: every section except `## Closed Lanes` is also in the ledger, and
+`## Closed Lanes` stays in the index.
 
 **Feat lanes:** each lane's own `## <id>-*` sections are **moved** into
 `.current/<lane>/tasks.md` and replaced in the root by a marker comment, written
@@ -299,8 +302,9 @@ older one is not reported, because the read upgrades it.
 
 QA fixtures live under `test/`:
 
-- `test/schema-versions.test.mjs` — runner unit tests; this is the file that uses
-  `_clearRegistryForTests`.
+- `test/schema-versions.test.mjs` — runner unit tests. `_clearRegistryForTests`
+  resets the migration registry; these tests and several other suites that
+  register their own migrations call it (`grep -rl _clearRegistryForTests test/`).
 - `test/handoff-versioning.test.mjs`, `test/tasks-versioning.test.mjs`,
   `test/sqlite-versioning.test.mjs`, `test/config-versioning.test.mjs`
   — per-kind integration tests. All four import the compiled output from `dist/`,
