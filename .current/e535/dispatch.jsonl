@@ -12,3 +12,6 @@
 {"ts":"2026-12-07T07:38:03.356Z","feature":"e535-docs-architecture-schema","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:38:12.350Z","feature":"e535-docs-architecture-schema","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-07T07:38:54.464Z","feature":"e535-docs-architecture-schema","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:39:17.564Z","feature":"e535-docs-architecture-schema","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:39:37.278Z","feature":"e535-docs-architecture-schema","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-07T07:42:57.253Z","feature":"e535-docs-architecture-schema","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -35,3 +35,37 @@ covers: T-E535-01, T-E535-02, T-E535-03
 
 ## Verdict
 CHANGES_REQUESTED — the documents meet S1/S2 and every checked fact, but the qa artifact committed in this diff carries an absolute home path, which Constitution §6 forbids in qa reports.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Round-2 delta (`git diff f1df0c7f..HEAD`): the qa report names the worktree by class instead of an absolute path; `docs/schema-versions.md` takes both round-1 recommended notes.
+- Round-1 document review carries over unchanged for every other line of `docs/architecture.md` and `docs/schema-versions.md`.
+- S1 and S2 rerun verbatim from `docs/tickets/E535.md`: both exit 0. Full suite: 5234 tests, 5231 pass, 0 fail, 3 skipped.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — ticket command exit 0.
+- S2 — implemented — ticket command exit 0.
+- S3 — device-or-person — listed for the human's reading on the pull request; not blocking here.
+
+## Correctness
+- Round-1 `required` finding resolved: `qa_reports/tests_e535-docs-architecture-schema.md:4-5` now reads "from the lane worktree root". `node bin/agc-init.mjs check` reports no hygiene hit for the branch's files (only placeholder-username hits skipped), and a grep of every file the branch adds or changes (base `d79f7275`) for `/Users/`, `/home/<name>` and the username finds nothing.
+- Round-1 recommended note 1 resolved: `docs/schema-versions.md:164-166,174-176` now say a root `## Closed Lanes` section is left out of the ledger copy and stays in the index only, and a body without one is copied verbatim. Matches `migratePrimaryForward` (`tools/tasks-lane-migrate.ts:265-277`: `peelClosedLanes`, verbatim copy when `closedLanes.length === 0`, index keeps the full body).
+- Round-1 recommended note 2 resolved: `docs/schema-versions.md:305-307` no longer says one file uses `_clearRegistryForTests`; it says several suites that register their own migrations call it, and gives the grep. Checked: the grep lists five files, and each of the four besides `test/schema-versions.test.mjs` registers migrations.
+- Tests: unchanged from round 1 (no test file per R11; S1/S2 one-shot commands; S3 device-or-person). Accepted.
+
+## Quality
+- No findings. The new wording states no count that could go stale. `npm run check:md-tables`: 0 malformed.
+
+## Architecture
+- No architecture spec for this feature; round-1 finding carries over (no findings).
+
+## Security
+- No findings. Hygiene finding from round 1 resolved (see Correctness).
+
+## Performance
+- No findings. Documentation only.
+
+## Verdict
+APPROVED — the round-1 hygiene defect is fixed, both recommended notes are taken and match the code, S1/S2 exit 0 and the full suite has no failure.
