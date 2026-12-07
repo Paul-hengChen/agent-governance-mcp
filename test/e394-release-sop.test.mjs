@@ -258,10 +258,12 @@ test("L:E57 advisory disposition before the first phase", () => {
   assert.ok(tableRows(section("Escalation Routes")).some((r) => /advisory without disposition/.test(r[0]) && r[3] === "pm"));
 });
 
-test("L:E67a README install pins only", () => {
+test("L:E67a README and install-guide install pins only (E521-S6)", () => {
+  // WHY (E521 R5): the manual fallback must move the install guide with the README, or the guide falls a
+  // release behind again; both the Artifact list and the step-7 bump name docs/install.md next to README.md.
   const a = section("Artifact");
-  assert.match(a, /`README\.md`: `#vX\.Y\.Z` install pins only/);
-  assert.match(section("SOP"), /README `#v<old>` → `#vX\.Y\.Z` pins \(no release-notes section\)/);
+  assert.match(a, /`README\.md` and `docs\/install\.md`: `#vX\.Y\.Z` install pins only/);
+  assert.match(section("SOP"), /`README\.md` and `docs\/install\.md` `#v<old>` → `#vX\.Y\.Z` pins \(no release-notes section\)/);
 });
 
 test("L:E67d trailer follows the harness", () => {
