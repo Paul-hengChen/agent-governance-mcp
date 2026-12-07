@@ -47,8 +47,6 @@ docker run --rm -p 3000:3000 \
 
 Build from a checkout of the same tag.
 
-> **Known problem:** the Dockerfile's build stage copies `index.ts`, `tools/`, `guards/`, `prompts/`, `transport/` and `scripts/`, but not `gates/`, `schema/` or `lib/`, which the TypeScript build needs, so `docker build` fails at `npm run build`. Until the Dockerfile copies them, run the `npx` command above in a Node 20+ image of your own.
-
 The image starts the server on port 3000 (`--port 3000` is part of its entrypoint); arguments after the image name, such as `--db`, are added to it. Mount `data/` so the SQLite DB survives container restarts.
 
 ## Notes
