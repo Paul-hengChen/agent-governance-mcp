@@ -1,0 +1,8 @@
+# e540-doc-contradictions — expected-red checks written by qa-engineer (T-E540-01). Feature-scoped: append, never overwrite.
+# No test file this round: both scenarios verify by the ticket's `Verification: command` line (integrator closed the placement question in the mailbox).
+# Each entry is `command | <scenario>`; the judge runs the command verbatim from the worktree root and expects exit 0 after the fix.
+#
+# S1: CONTRIBUTING.md:3 still says `tasks.md` "sits at the root", and its opening paragraph names neither `.current/<lane>/tasks.md`, `## Closed Lanes`, nor "never write". Exit 1 on the base tree.
+command | S1 — The contributor guide names the lane task list | node -e "const t=require('fs').readFileSync('CONTRIBUTING.md','utf8');const p=t.split(/\n\s*\n/)[1]||'';process.exit(/sits at the root/.test(t)||!p.includes('.current/<lane>/tasks.md')||!/Closed Lanes/.test(p)||!/never write/.test(p)?1:0)"
+# S2: the docs/install.md line beginning `timeout` is **seconds** (:407) still says "setting < 30 is the #1 cause", so it names 30 and has no "below 60". The example `"timeout": 60` (:400) and the checklist item `is ≥ 60?` (:428) are present. Exit 1 on the base tree.
+command | S2 — The install guide gives one hook timeout threshold | node -e "const t=require('fs').readFileSync('docs/install.md','utf8');const l=t.split('\n').find(x=>x.startsWith('\x60timeout\x60 is **seconds**'))||'';process.exit(!/below 60/i.test(l)||/30/.test(l)||!t.includes('\"timeout\": 60')||!t.includes('is ≥ 60?')?1:0)"

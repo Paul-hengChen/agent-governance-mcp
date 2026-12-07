@@ -1,9 +1,9 @@
 # Fan-out: v5.1.0 發版前的最後一波（E539、E540，一個波次）
-base: e7e27f2e    integration branch: integ/v510-tail
+base: 2e0fa883    integration branch: integ/v510-tail
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E539、E540）派工中。**
+**狀態：已結案 2026-12-07。第 1 波（E539、E540）合進 `integ/v510-tail`，經本波 PR 合進 `main`。沒有後續波次。未發版；v5.1.0 由人類另行決定。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-07-v510-tail.md」，2026-12-07）。票面以 `docs/tickets/E539.md`、`docs/tickets/E540.md` 與各自討論紀錄的裁定為準、不重開；波次表與 R1–R5 在 spec-workshop 核准（討論紀錄 *核准* 一列，commit `878e1ef0`，PR #304 merge `e7e27f2e`）。本波一個 PR 合進 `main`，不發版。
 
@@ -62,9 +62,33 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e540：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 2e0fa88
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/v510-tail @ af81c79）
+- lane-status：primary（main ← integ/v510-tail @ af81c79）release-cd-v5.0.0-r2／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E540（`7f6c209`）、E539（`8e0ce05`）合進 `integ/v510-tail`，兩條 lane 都已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e539/`、`.current/history/2026-12/e540/`。E539 S3 由人類以 Docker 驗收通過。沒有新發現、沒有未配號的發現。
+### 待人類決定
+- 是否發 v5.1.0（討論紀錄：兩張票合併後才發）。
+- `main` 上原有的兩處表格錯誤（`docs/ticket-format.md:342`、`specs/e532-docs-install-arming-http.md:35`，`check:md-tables` exit 1）是否開票；整合者建議發版前開一張小票修掉。
+- E541（fan-out 工具不把根目錄無副檔名檔案當路徑）何時排入。
+### 進行中的背景工作
+無
+
 ## Decisions
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-07 | 人類 | 波次表（第 1 波 E539、E540，無相依）、裁定 R1–R5、「給整合者」一節、`docs/backlog.md` 的 E541 列 | `docs/discussions/2026-12-07-v510-tail.md`（*核准* 一列，spec-workshop 核准），commit `878e1ef0`，PR #304 merge `e7e27f2e` |
 | 2026-12-07 | 整合者 | Stage 1：兩條 lane、一個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；無共用生成物、無重劃、無拆票；e539 `approval` 填 `human`（照 R3a） | 本檔 |
 | 2026-12-07 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `e7e27f2e` 之上） | 本檔 |
+| 2026-12-07 | 人類 | 手動開 e539（R3、R5）：啟動器只開 e540、對 e539 印 `not started e539 — approval is human`；人類在整合者視窗同意手動開，整合者以 `fanout.mjs render` 產出派工 prompt、人類貼到新視窗；e539 的 cut 由人類在 e539 視窗打字核准 | 本 session（整合者視窗）；問題同送調節器 to-lane#35 |
+| 2026-12-07 | 整合者 | cut 預審：e540（`f0898c09`，to-lane#2）、e539（`a55b72ab`，to-lane#2）都以 `close` 收；每個情境都有實作 task。e540 `check --cut` exit 0、照 manifest tier 自動核准；e539 `check --cut` 對 `Dockerfile` exit 2（`CUT_TOUCHES_MALFORMED_PATH`，已知工具限制 R3b、R4、E541），cut 由人類在 e539 視窗打字核准（R3a） | 本檔；各 lane to-integrator#1 |
+| 2026-12-07 | 整合者 | lane 層核對：e540 `f67051b4`（T-E540-01..03 APPROVED、13 檔 0 越界）CI 綠 run 47791640959；工作目錄乾淨、無新發現、票檔 status 已由 lane 改 done。lane 回報 main 上原有的兩處表格錯誤（`docs/ticket-format.md:342`、`specs/e532-docs-install-arming-http.md:35`，`check:md-tables` exit 1；CI 與發版腳本都不跑此檢查）：不在本波範圍、不開票，列在本波報告 | 本檔；e540 to-integrator#4、#5 |
+| 2026-12-07 | 整合者 | lane 層核對：e539 `9ef1aa2e`（T-E539-01..03 APPROVED、14 檔）CI 綠 run 47792649847；工作目錄乾淨、無新發現；票檔 status 為 `stopped — awaiting manual verification`（R3c）。`fanout.mjs check` 對 `Dockerfile` 報越界，依 R3b 視為票已授權（已知工具限制，E541），不退回 lane。審查建議兩項（不開票，列在本波報告）：S1 測試只接受單一 spec 檔的 `COPY`、不接受整個 `specs/`；測試檔頭註解 8 行超過 7 行（`agc check` 提示） | 本檔；e539 to-integrator#2 |
+| 2026-12-07 | 人類 | E539 S3 驗收通過：人類在本機以 colima 執行 `docker build -t agent-governance-mcp .`（`Successfully tagged agent-governance-mcp:latest`），container 以 `TW_AUTH_TOKEN`、`TW_ALLOWED_ORIGINS` 執行後印出 `Agent Governance MCP is online (HTTP :3000)`；e539 lane 改 E539 為 `done`，整合者照合併順序 merge（R3c） | 本 session（整合者視窗，人類貼上終端機截圖），在 e539 worktree `9ef1aa2e` |
+| 2026-12-07 | 整合者 | 合併：`integ/v510-tail` 自 `main` `2e0fa883` 開，`--no-ff` e540（`7f6c209`）→ e539（`8e0ce05`，S3 驗收通過、lane 改 done 於 `2f6260f5`）；兩次都無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`agc check` OK（5.0.0）。無實質衝突解決，不需 merge 審查。兩票不改原始碼，合併後不需重啟 MCP server | 本檔 |
+| 2026-12-07 | 整合者 | roll-up（`lane-status.mjs --lanes e539,e540`）：e539 3 task、hop 4、review_round 0；e540 3 task、hop 4、review_round 0；兩條都在各自上限內，evidence 與 completed_tasks 一致。done-mark：`docs/backlog.md` E539、E540 | 本檔 |

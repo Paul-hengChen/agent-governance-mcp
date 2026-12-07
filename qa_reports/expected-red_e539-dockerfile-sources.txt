@@ -1,0 +1,6 @@
+# e539-dockerfile-sources — expected-red manifest (qa-engineer, T-E539-01)
+# Format: <relative test file path> | <exact test name>
+
+# Dockerfile builder stage does not yet COPY gates/, schema/, lib/ or
+# specs/qa-flow-enforcement-architecture.md before `RUN npm run build` (T-E539-02 fixes it).
+test/e539-dockerfile-sources.test.mjs | S1 — The builder stage copies everything `npm run build` reads
