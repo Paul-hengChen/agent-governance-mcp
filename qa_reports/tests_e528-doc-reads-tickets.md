@@ -20,6 +20,13 @@ Verification line is edited by this hop; the work is the spec's per-file deletio
   byte-unchanged. `DOC`, `section`, `EXPLANATIONS`, `EXAMPLE` and the imports `FORBIDDEN_FIELD_NAMES`,
   `TICKET_STATUSES`, `parseTicketFile` deleted. Header replaced (template passes the checker and carries every
   required field).
+  Round-1 rework (code-reviewer R1): the imports `FORBIDDEN_FIELD_NAMES`, `TICKET_STATUSES` restored, and the three
+  code-only assertions (base `735d77ea` lines 75, 83, 88-90) restored byte-unchanged in two tests whose titles name
+  no document: `AC8 the parser exports three status forms` (was `AC8 the three status forms are explained and a bare
+  stopped is said to be invalid`) and `AC8 and AC3 the parser forbids at least seven field names, including the
+  governance names` (was `AC8 and AC3 the doc lists every forbidden field name the parser exports, as list items`).
+  Title choice: the original titles minus their document wording, as the reviewer suggested and as the spec did for
+  e425 AC8 / e428 AC5. `parseTicketFile` stays out of the import (nothing uses it).
 - `test/e427-ticket-format-doc.test.mjs`: deleted (`git rm`).
 - `test/e425-stop-ticket-batch.test.mjs`: AC1, AC6, AC16 deleted. AC5 doc half deleted, retitled. AC8 `LANE`
   assertion deleted; `C["C-LP2"]` spec-literal sanity kept [S2-literal]. AC10 `bullet` + three assertions deleted,
