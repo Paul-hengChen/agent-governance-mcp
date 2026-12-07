@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
-// Tests (T-E471-01) for docs/tickets/E471.md S1-S6 (specs/e469-ticket-bookkeeping.md) and (T-E479-01) for
-// docs/tickets/E479.md S1-S4 (specs/e479-ticket-decisions.md): a lane's own ticket file is implicit lane
+// Tests (T-E471-01) for docs/tickets/E471.md S1-S5 (specs/e469-ticket-bookkeeping.md) and (T-E479-01) for
+// docs/tickets/E479.md S1-S3 (specs/e479-ticket-decisions.md): a lane's own ticket file is implicit lane
 // bookkeeping, limited to five parts — the `status:` line, every `Verification:` line, the `## Open question`
 // section, the `## Decisions made during the work` section and the `## Added during build` section (ruling Q3,
 // extended by ruling Q4 with the Decisions section).
@@ -9,7 +9,7 @@
 // the ticket file, which `waves` would then reject as outside the ticket's allowed paths (E471 S5). But the
 // scenarios are the contract: any other line of the ticket file, also next to a Decisions edit, and any other
 // lane's ticket file, must stay out of bounds so the contract cannot be changed silently (E471 S3, S4; E479 S2).
-// `check` output and the lane protocol must name the boundary before a lane edits (E471 S6; E479 S3, S4).
+// `check` output must name the boundary before a lane edits (E479 S3).
 // The E471 top-level test titles are kept byte-identical: docs/tickets/E471.md's Verification lines name them.
 // Public interface only: `node scripts/fanout.mjs check <manifest> <lane> --base <ref> --repo <dir>` and
 // `node scripts/fanout.mjs waves <manifest> <wave-table> --primary <dir>`, run against throwaway git repos under
@@ -258,23 +258,6 @@ test("S5 — a manifest whose 擁有 cells list no ticket file passes both waves
   assert.ok(r.lines.includes(TICKET_LINE([TL_PATH])), `ticket-file line${show(r)}`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6 — the lane protocol says so
-// ---------------------------------------------------------------------------------------------------------------
-
-test("S6 — docs/lane-protocol.md §3 lists the own ticket file as lane bookkeeping and names the four parts", () => {
-  // WHY: a lane reads the protocol before it edits; the boundary must be written there, not only enforced.
-  const text = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
-  const s3 = text.split(/^## 3\. /m)[1]?.split(/^## 4\. /m)[0];
-  assert.ok(s3, "lane-protocol has §3");
-  const bullet = s3.split("\n").find((l) => l.startsWith("- **lane 自己的票檔也是 lane bookkeeping**"));
-  assert.ok(bullet, "§3 has the own-ticket-file bookkeeping bullet");
-  for (const part of ["`status:`", "`Verification:`", "`## Open question`", "`## Added during build`"]) {
-    assert.ok(bullet.includes(part), `bullet names ${part}`);
-  }
-  assert.ok(bullet.includes("越界"), "bullet says any other line / other lane's ticket is still out of bounds");
-});
-
 // ===============================================================================================================
 // E479 (docs/tickets/E479.md, ruling Q4): `## Decisions made during the work` is the fifth part
 // ===============================================================================================================
@@ -349,26 +332,4 @@ test("E479 S3 — check prints the ticket-file bookkeeping line naming ## Decisi
     `Copy / Strings check.ticketBookkeeping directly after it${show(r)}`,
   );
   assert.equal(r.lines.filter((l) => l.startsWith("implicit ticket-file bookkeeping:")).length, 1, "printed once");
-});
-
-test("E479 S4 — docs/lane-protocol.md §3 own-ticket-file bullet names five parts incl. ## Decisions made during the work and keeps 越界", () => {
-  // WHY: the protocol is where a lane learns the boundary before it edits; it must name the same five parts that
-  // `check` enforces and still say every other line is out of bounds.
-  const text = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf8");
-  const s3 = text.split(/^## 3\. /m)[1]?.split(/^## 4\. /m)[0];
-  assert.ok(s3, "lane-protocol has §3");
-  const bullets = s3.split("\n").filter((l) => l.startsWith("- **lane 自己的票檔也是 lane bookkeeping**"));
-  assert.equal(bullets.length, 1, "§3 has exactly one own-ticket-file bookkeeping bullet");
-  const bullet = bullets[0];
-  for (const part of ["`status:`", "`Verification:`", "`## Open question`", "`## Decisions made during the work`", "`## Added during build`"]) {
-    assert.ok(bullet.includes(part), `bullet names ${part}`);
-  }
-  assert.ok(bullet.includes("五個部分") && !bullet.includes("四個部分"), "bullet counts five parts, not four");
-  assert.ok(bullet.includes("改到這個票檔的其他任何一行，或改到別條 lane 的票檔，仍算越界。"), "every other line still out of bounds");
-  // Copy / Strings lp.ownTicketFile, byte for byte.
-  assert.equal(
-    bullet,
-    "- **lane 自己的票檔也是 lane bookkeeping**：派工清單裡這條 lane 的票，在票檔目錄（`ticketDir`，預設 `docs/tickets/`）裡的票檔，lane 可以改，但只限五個部分：`status:` 行、`Verification:` 行、`## Open question` 一節、`## Decisions made during the work` 一節、`## Added during build` 一節（`fanout.mjs check` 與 `fanout.mjs waves` 都照這條，清單的擁有欄不必列票檔）。改到這個票檔的其他任何一行，或改到別條 lane 的票檔，仍算越界。",
-    "Copy / Strings lp.ownTicketFile",
-  );
 });

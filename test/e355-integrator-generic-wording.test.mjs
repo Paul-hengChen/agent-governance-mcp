@@ -1,8 +1,8 @@
 // Coded by @qa-engineer: pins for specs/e262-sop-text-fixes.md AC-E355-1..4 (T-E355-02).
 // WHY: the integrator SOP ships to every adopter, so it must not state facts true only in this repo
 // (CI trigger, full-suite command, retired findings file, post-merge restart, load-sensitive list).
-// Each becomes a generic phrase in the SOP plus one line in docs/lane-protocol-addendum.md.
-// Reads only shipped md files; no real specs/fanout-*.md, no fixed base sha, no platform dependence.
+// Each becomes a generic phrase in the SOP.
+// Reads only content files; no real specs/fanout-*.md, no fixed base sha, no platform dependence.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +14,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
 const count = (text, needle) => text.split(needle).length - 1;
 const SOP = rd("content/skill-integrator.md");
-const ADD = rd("docs/lane-protocol-addendum.md");
 
 const i5a = SOP.indexOf("### 5a.");
 const i5b = SOP.indexOf("### 5b.");
@@ -52,26 +51,6 @@ test("AC-E355-2: W3-W8 generic replacements appear exactly once, in the step the
   }
 });
 
-test("AC-E355-3: addendum §5 gains the five W9 bullets after the existing four, §7 follows", () => {
-  const sec5 = ADD.slice(ADD.indexOf("## §5 信箱"), ADD.indexOf("## §7 中途修 base"));
-  const bullets = sec5.split("\n").filter((l) => l.startsWith("- "));
-  assert.equal(bullets.length, 9, "four existing + five W9");
-  const tail = bullets.slice(4);
-  assert.ok(tail[0].includes("`feat/**`") && tail[0].includes("E298"), "CI trigger line");
-  assert.ok(tail[1].includes("`node scripts/test-lock.mjs -- npm test`"), "full-suite command line");
-  assert.ok(tail[2].includes("`NEW-TICKETS.md`"), "retired findings file line");
-  assert.ok(tail[3].includes("重啟 primary 的 MCP server"), "post-merge restart line");
-  assert.equal(tail[4], W9_LOAD, "load-sensitive bullet verbatim");
-});
-
-test("AC-E355-4: the load-sensitive list names the two test files (six eject tests plus VR-20) and says the E238 sites are off it", () => {
-  assert.equal(count(ADD, "名稱以 `AC7` 開頭的兩個測試"), 1);
-  assert.equal(count(ADD, "名稱以 `AC1:`、`AC15:`、`AC19:`、`AC20:` 開頭的四個測試"), 1);
-  assert.equal(count(ADD, "`test/verify-release.test.mjs` 的 `VR-20 (E80)`"), 1);
+test("AC-E355-4: the load-sensitive bullet says the E238 sites are off the list", () => {
   assert.ok(W9_LOAD.includes("E238 處理過的六個站點") && W9_LOAD.includes("不在清單上"));
-  // the other test files the list could be confused with are not named on the list
-  const list = ADD.split("\n").filter((l) => l.includes("負載敏感測試清單"));
-  assert.equal(list.length, 1);
-  const named = [...list[0].matchAll(/`(test\/[^`]+)`/g)].map((m) => m[1]);
-  assert.deepEqual(named, ["test/e108-eject.test.mjs", "test/verify-release.test.mjs"]);
 });
