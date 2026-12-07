@@ -60,8 +60,7 @@ Install is further down: [Install](#install).
 ```
 
 Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
-each role in turn (`researcher`, `design-auditor` and `architect` join when a feature needs them). After PASS,
-`doc-writer` updates the docs and `release-engineer` packages a release when you ask for one.
+each role in turn (`researcher`, `design-auditor` and `architect` join when a feature needs them).
 
 ## Five things that make it work
 
@@ -160,7 +159,6 @@ prompt, so a session that never does pays nothing for them.
 | `qa-engineer` | writes the scenario tests before the build |
 | `sr-engineer` | builds to those tests |
 | `code-reviewer` | the judge: reviews tests and code, writes PASS or FAIL |
-| `doc-writer`, `release-engineer` | after PASS: docs, and a release when asked |
 
 Each role's procedure is a Markdown file under `content/`.
 
