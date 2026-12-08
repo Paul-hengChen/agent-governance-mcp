@@ -88,3 +88,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-08 | 整合者 | lane 層核對：e550 `349112d6`（7 commits，0 越界、證據 APPROVED covers T-E550-01..04、工作目錄乾淨、無新發現檔），CI run 48033676917 綠 | 本檔；e550 to-integrator#5 |
 | 2026-12-08 | 整合者 | 合併：`integ/resume-stopped-ticket` 自 `main` `497d7765`（PR #324，只改 `docs/backlog.md` 的 E551 列）開，`--no-ff` e550（`c92a37f0`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）；無實質衝突解決，不需 merge 審查；`tools/lane-launch.ts` 不在 MCP server 內，不需重啟。done-mark：`docs/backlog.md` E550 | 本檔 |
 | 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e550`）：4 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：`relaunch()` 與 `resume()` 重複約 3 行票過濾，可抽小 helper；兩個新測試檔標頭註解觸發 `agc check` 長註解提示；已有 `.current/history` finish 紀錄的單票 lane 重開後仍可能讀成 finished（既有路徑）；重開較早波次的 lane 會讓該波次成為目前波次（較晚波次的啟動器持鎖時被拒） | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 497d776
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/discussions/2026-12-08-reports-out-of-repo.md
+- worktree：primary（main ← integ/resume-stopped-ticket @ 86e7f04）
+- lane-status：primary（main ← integ/resume-stopped-ticket @ 86e7f04）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
+### 已結案
+- 第 1 波：E550（`c92a37f0`）合進 `integ/resume-stopped-ticket`，經本波 PR 進 `main`；lane e550 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e550/`，finish 在 lane-close commit（`86e7f044`）刪掉 e550 的 7 個報告。lane 層 CI 一次綠（run 48033676917）。沒有新發現、沒有未配號的發現。
+- 第 2 波（E552，lane e552，相依 e550）尚未開：由調節器在本波 PR 合進 `main` 後開新的整合者接手本清單；開之前於合併後的 `main` 重做《讀者測試》（E550 的 `--relaunch` 是 E552 沿用的機制）。
+### 待人類決定
+- 是否發版（v5.1.0 之後的票，含 E547–E551、E550）。
+- 審查建議是否開票：`relaunch()` 與 `resume()` 重複的票過濾、兩個新測試檔的長標頭註解、已有 history finish 紀錄的單票 lane 重開後仍可能讀成 finished、重開較早波次的 lane 會讓該波次成為目前波次。整合者建議都不開票。
+- primary 的 drift 基準（沿自上一份清單）：任務清單比 handoff 多 6 個舊 release task；整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
+- primary 上未追蹤的 `docs/discussions/2026-12-08-reports-out-of-repo.md` 不是本整合者的檔，未動；它被 commit 或移走後，`handoff --check` 會報 `DIFF`，接手時照常列出、由人類說繼續。
+### 進行中的背景工作
+無
