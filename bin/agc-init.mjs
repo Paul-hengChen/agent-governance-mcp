@@ -1622,12 +1622,13 @@ const ABANDON_EVIDENCE_DIRS = ["qa_reports", "review_reports"];
 // files stay where they are on the kept branch, so a move would save nothing.
 const ABANDON_HARVEST_DIRS = ["specs"];
 
-// Evidence directories `finish --shipped` harvests into primary (E214). A
-// separate list on purpose: specs/ belongs here (integrator ruling
-// 2026-09-27, Q1) — a shipped lane's worktree is gone for good, so a
-// git-ignored, unlinked spec in it would be lost — while --abandoned keeps
-// its own two-entry list above.
-const SHIPPED_EVIDENCE_DIRS = ["qa_reports", "review_reports", "specs"];
+// Directories `finish --shipped` harvests into primary (E214). specs/ belongs
+// here (integrator ruling 2026-09-27, Q1): a shipped lane's worktree is gone
+// for good, so a git-ignored, unlinked spec in it would be lost. qa_reports/
+// and review_reports/ are not harvested (E547): nothing reads a merged lane's
+// reports, so git-ignored ones go with the worktree and tracked ones named
+// with the ticket id are removed on --base (planShippedReportRemoval).
+const SHIPPED_EVIDENCE_DIRS = ["specs"];
 
 class FeatureError extends Error {
   constructor(message, { exitCode = 1, usage = false } = {}) {
