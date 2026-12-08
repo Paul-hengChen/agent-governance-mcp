@@ -208,3 +208,37 @@ test("E548 S4: the release-engineer SOP cites the merged pull request number for
     assert.equal(hit, undefined, `no SOP line names ${what}: ${hit}`);
   }
 });
+
+// T-E548-09: CI's git rejects a `git add --update` pathspec that matches no file in the index (a report folder
+// whose tracked files are all deleted and staged), even while the empty folder is still on disk; the local git
+// (2.39) only rejects it once the folder is gone, which the release's own exists filter never lets happen. This
+// spawn models CI's git with real git: before each real `git add --update -- <pathspecs>`, real
+// `git ls-files --error-unmatch -- <pathspecs>` must match every pathspec against the index, or the add exits 128
+// with that check's own message ("did not match any file(s) known to git"), as CI reported.
+function ciGitSpawn(bin, argv, opts) {
+  if (bin === "git" && argv[0] === "add" && argv[1] === "--update" && argv[2] === "--") {
+    const check = spawnSync("git", ["ls-files", "--error-unmatch", "--", ...argv.slice(3)], opts);
+    if (check.status !== 0) return { status: 128, stdout: "", stderr: String(check.stderr ?? "").split("\n").filter((l) => l.startsWith("error: ")).join("\n") + "\n" };
+  }
+  return fakeSpawn(bin, argv, opts);
+}
+
+test("E548 S1a (CI git): with no archive left, prepare never hands `git add --update` a report-folder pathspec that matches no tracked file — the release commit removes both reports and prepare does not stop", async () => {
+  // WHY: after step 7a stages the deletion of the last tracked report in a tree, that tree has no file left in
+  // the index. Newer git exits 128 on `git add --update -- <tree>/` then (RELEASE_STOP MUTATION_FAILED on CI),
+  // whether or not the empty folder is still on disk; the release must stage only pathspecs that match a tracked file.
+  const ROOTS = ["qa_reports/review_T-RELCD11-03.md", "review_reports/review_T-RELCD11-03.md"];
+  const fx = mkRepo({ reports: Object.fromEntries(ROOTS.map((p) => [p, `${p}\n`])) });
+  const out = [], err = [];
+  const code = await rel.main(fx.args(false), {
+    root: fx.root, env: { ...GIT_ENV, AGC_RELEASE_MERGE_WAIT_SECONDS: "0" }, spawn: ciGitSpawn, sleep: async () => {},
+    out: (s) => out.push(s), err: (s) => err.push(s), importLanePaths: async () => ({ resolveCurrentLane: () => "_primary" }),
+  });
+  const last = lastLine(err.join(""));
+  assert.ok(!/^RELEASE_STOP MUTATION_FAILED:/.test(last), `no MUTATION_FAILED stop from git add --update: ${last}`);
+  assert.equal(code, 0, `prepare succeeds: ${last}`);
+  assert.equal(G(fx.root, "log", "-1", "--format=%s"), `chore(release): v${NEW_V} — add the thing`, "HEAD is the release commit");
+  assert.deepEqual(reportChanges(fx), ROOTS.map((p) => `D\t${p}`).sort(), "the release commit removes both files");
+  assert.deepEqual(reportsInHead(fx), [], "nothing is left under either tree in the release commit");
+  assert.equal(G(fx.root, "status", "--porcelain=v1", "-uall", "--", "qa_reports", "review_reports"), "", "no report change is left outside the commit");
+});

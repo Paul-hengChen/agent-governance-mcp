@@ -77,3 +77,6 @@ test/release-staging.test.mjs | E548 step 7a (L:E49 L:E50 superseded): no archiv
 test/release-staging.test.mjs | E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell, no glob, and no covers: sweep left to mis-match a name (AC-S3, AC-S6, L:E71b)
 test/release-staging.test.mjs | T-E76-02 [E548 re-pin] (class assertion, fragment 3 retired): step 7a derives no code set at all, so the empty-derivation hazard the single call guarded cannot return (AC-S6, L:E76)
 
+
+# T-E548-09 (reopen after CI red, git 2.39 local reproduction): step 8a-1 hands `git add --update -- review_reports/` a pathspec with no tracked file once 7a staged the last report's deletion; the test's spawn models CI git (real `git ls-files --error-unmatch` before each real `git add --update`), so prepare stops RELEASE_STOP MUTATION_FAILED exit 128 "pathspec 'review_reports/' did not match any file(s) known to git", as on CI
+test/e548-release-removes-reports.test.mjs | E548 S1a (CI git): with no archive left, prepare never hands `git add --update` a report-folder pathspec that matches no tracked file — the release commit removes both reports and prepare does not stop

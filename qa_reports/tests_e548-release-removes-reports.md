@@ -13,6 +13,7 @@ Test-file placement: the brief's `Test-file placement` line was used. New file
 | S2 | test/e548-release-removes-reports.test.mjs | E548 S2: with no previous tag and root reports, a prepare dry-run does not stop EMPTY_BASELINE and step 7a plans their removal |
 | S3 | test/e548-release-removes-reports.test.mjs | E548 S3: with no file directly under qa_reports/ or review_reports/ (absent folders, or only subfolders), a prepare dry-run plans nothing in step 7a and continues |
 | S4 | test/e548-release-removes-reports.test.mjs | E548 S4: the release-engineer SOP cites the merged pull request number for a claimed review or QA round, and names no report archive or EMPTY_BASELINE |
+| S1a (T-E548-09) | test/e548-release-removes-reports.test.mjs | E548 S1a (CI git): with no archive left, prepare never hands `git add --update` a report-folder pathspec that matches no tracked file — the release commit removes both reports and prepare does not stop |
 | S5 | — (command scenario) | The judge runs `node -e "process.exit(require('fs').readFileSync('docs/release-cd.md','utf8').includes('archives the evidence')?1:0)"`. I wrote a test for it first, then dropped it: `test/e538-no-doc-reads.test.mjs` forbids a test file from reading `docs/` (E538). |
 | S6 | — (command scenario) | The judge runs `npm test`. |
 
@@ -32,6 +33,7 @@ Pins on things that do not change were left alone. They include planStage's `exi
 - **Release commit content**: tests read `git diff --name-status --no-renames HEAD~1 HEAD -- qa_reports review_reports` and expect only `D` entries. Nothing may be added under either tree.
 - **Retired exports**: `classifyArchiveTree`, `planArchiveMoves`, `deriveCodes` and `codeFromBasename` must no longer be exported (spec: drop the dead derivation helpers). `COVERS_RE` is not asserted either way.
 - **SOP wording (S4)**: the Record integrity bullet must contain `code-review or QA round` and `merged pull request number`. It must no longer contain `report under \`review_reports/\` or \`qa_reports/\`` (sop) or `without its report under` (feature-lease, e394-sop). The Artifact section must have one line naming both `qa_reports/` and `review_reports/` together with a form of "remov". It must not contain `qa_reports/archive/**`, `review_reports/archive/**` or `move-only`. These patterns are case-sensitive except "archive evidence" and "evidence archive", which are checked case-insensitively on every line.
+- **T-E548-09 CI-git model (reopen after CI red)**: on CI, S1/S1a and e394 :963, :1110, :1117 stopped `MUTATION_FAILED: git add --update exited 128 — error: pathspec 'review_reports/' did not match any file(s) known to git`. Local git 2.39.5 accepts `git add --update -- <dir>/` for an emptied folder still on disk and rejects it only once the folder is gone; step 8a-1's `exists` filter drops absent members, so no faithful fixture drives the folder-absent case on 2.39 (checked in a scratch repo: emptied-folder exit 0, absent-folder exit 128). The new S1a (CI git) test therefore injects a spawn that runs real `git ls-files --error-unmatch -- <pathspecs>` before each real `git add --update -- <pathspecs>` and returns 128 with that check's `error:` lines when a pathspec matches no index entry, which is the invariant the brief states (never a pathspec for a folder with no tracked file, folder present or not). Everything else (fixture, gh/node canned, real git) is S1a's.
 - **Function name**: the pins still find step 7a as `function step7a(` in the `PHASES.prepare` literal, which is the existing convention.
 
 ## Red Reasons
@@ -42,5 +44,7 @@ The red list is `qa_reports/expected-red_e548-release-removes-reports.txt`, 61 t
 - e548 S4, e394-sop L:E17 and AC-P7, feature-lease E17-S1: the SOP still requires a report file and lists the archive (T-E548-08 not built).
 - release-staging (5): `EXIT_CLASSES` still holds `[20, EMPTY_BASELINE]`, the SOP still has the exit-20 row, and the derivation exports and `<CODES>` are still present.
 - e394-release-script (38), e405 AC-R14, e463 (9): the archive baseline seed was dropped as the ticket asks, so every `prepare` run stops `EMPTY_BASELINE` until T-E548-07 lands. The table-count pins (41 and 30) are red on the count alone.
+
+- e548 S1a (CI git), T-E548-09: step 8a-1 runs `git add --update -- review_reports/` after 7a staged the deletion of the folder's only tracked file; the CI-git spawn returns 128 "pathspec 'review_reports/' did not match any file(s) known to git", so prepare stops MUTATION_FAILED (red locally, same message as CI).
 
 No scenario test is already green. CI runnability: everything runs headless under `npm test` (real git in os.tmpdir(), with gh and the node scripts canned).
