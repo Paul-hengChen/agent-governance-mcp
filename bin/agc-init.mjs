@@ -2840,10 +2840,15 @@ function escapeRegExp(s) {
 //   applyAbandonEvidence — git mv / fs.renameSync into <dir>/abandoned/<id>/,
 //                          one commit if staged. Returns { committed, untrackedMoved }.
 // apply(plan(...).moves) is the same behaviour as before the split.
+// Bounded token: the id delimited by _ - . or a string edge, case-
+// insensitive — `e73` never matches `e730` / `e73b`. Shared by the
+// --abandoned evidence move and the --shipped report removal (E547).
+function ticketTokenRe(ticketId) {
+  return new RegExp(`(?:^|[_.-])${escapeRegExp(ticketId)}(?:[_.-]|$)`, "i");
+}
+
 function planAbandonEvidence(lanePath, ticketId) {
-  // Bounded token: the id delimited by _ - . or a string edge, case-
-  // insensitive — `e73` never matches `e730` / `e73b`.
-  const tokenRe = new RegExp(`(?:^|[_.-])${escapeRegExp(ticketId)}(?:[_.-]|$)`, "i");
+  const tokenRe = ticketTokenRe(ticketId);
   const tracked = new Set(
     git(lanePath, ["ls-files", "-z", "--", ...ABANDON_EVIDENCE_DIRS])
       .split("\0")
@@ -3389,6 +3394,69 @@ function planPendingApply({
     backlogText, newBacklogText, pendingText, skipped, toAllocate, external, allocated,
     backlogPresent: backlogBlob !== null,
   };
+}
+
+// `finish --shipped` report removal (E547). Read-only: the files tracked on
+// --base directly under qa_reports/ or review_reports/ (first level only)
+// whose name holds the ticket id as a token (ticketTokenRe). Git-ignored
+// reports are never tracked, so the set is then empty. Sorted rels.
+function planShippedReportRemoval(repoRoot, base, ticketId) {
+  const tokenRe = ticketTokenRe(ticketId);
+  const out = git(repoRoot, [
+    "ls-tree", "-z", `${base}^{commit}`, "--", ...ABANDON_EVIDENCE_DIRS.map((d) => `${d}/`),
+  ]);
+  const rels = [];
+  for (const entry of out.split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [, type] = entry.slice(0, tab).split(" ");
+    const rel = entry.slice(tab + 1);
+    if (type !== "blob") continue; // a subdirectory is never recursed into
+    if (tokenRe.test(rel.slice(rel.indexOf("/") + 1))) rels.push(rel);
+  }
+  return rels.sort();
+}
+
+// Copy / Strings e547.removed-line.
+function printReportRemoval(ticketId, base, removal) {
+  process.stdout.write(
+    `agc feature finish — removed ${removal.length} tracked report(s) of ${ticketId} on ${base}: ` +
+      `${removal.join(", ")}\n`
+  );
+}
+
+// Puts the removed reports back in the index and working tree (from HEAD,
+// which assertPrimaryWritable proved they matched).
+function restoreReportRemoval(repoRoot, removal) {
+  gitTry(repoRoot, ["--literal-pathspecs", "checkout", "HEAD", "--", ...removal]);
+}
+
+// `git rm` of the removal set (index + working tree); true on success, else
+// restores and writes git's stderr.
+function gitRmReports(repoRoot, removal) {
+  const rm = gitTry(repoRoot, ["--literal-pathspecs", "rm", "--quiet", "--", ...removal]);
+  if (rm.status === 0) return true;
+  restoreReportRemoval(repoRoot, removal);
+  process.stderr.write(rm.stderr);
+  return false;
+}
+
+// The removal as a commit of its own on --base, for a run whose lane close
+// makes no commit (the alreadyClosed re-run, or nothing of the close tracked).
+// An empty set is a no-op.
+function commitReportRemoval({ repoRoot, base, ticketId, removal }) {
+  if (removal.length === 0) return;
+  const failed = `agc feature finish --shipped: removing the tracked reports of ${ticketId} on ${base} failed — reports restored, nothing removed`;
+  if (!gitRmReports(repoRoot, removal)) throw new FeatureError(failed);
+  const c = gitTry(repoRoot, [
+    "--literal-pathspecs", "commit", "-m", `chore(lanes): remove reports of lane ${ticketId} (shipped)`, "--", ...removal,
+  ]);
+  if (c.status !== 0) {
+    restoreReportRemoval(repoRoot, removal);
+    process.stderr.write(c.stderr);
+    throw new FeatureError(failed);
+  }
+  printReportRemoval(ticketId, base, removal);
 }
 
 // C2 + C3 (spec AC2 (a)/(b)): the primary checkout must have --base checked
@@ -3990,7 +4058,7 @@ const CLOSE_NOT_APPLIED =
 // so a failed-and-rolled-back run never claims a harvest that no longer
 // exists. Mutation order (and so line order, AC2): the tasks.md pointer
 // write first, then the `.current/<lane>/` move or harvest.
-function executeLaneClose({ repoRoot, base, close }) {
+function executeLaneClose({ repoRoot, base, close, removal = [] }) {
   const {
     ticketId, tracked, harvestSrc, sourceIgnored, tasksIgnored, laneRel, histRel, histAbs, bucket, tasksAbs, tasksText,
   } = close;
@@ -4002,7 +4070,9 @@ function executeLaneClose({ repoRoot, base, close }) {
   let harvestStarted = false;
   let moved = false;
   let tasksAdded = false;
+  let reportsRemoved = false;
   const rollback = () => {
+    if (reportsRemoved) restoreReportRemoval(repoRoot, removal);
     if (moved) gitTry(repoRoot, ["mv", "--", histRel, laneRel]);
     if (harvestStarted) fs.rmSync(histAbs, { recursive: true, force: true });
     if (tasksText !== null) {
@@ -4086,9 +4156,17 @@ function executeLaneClose({ repoRoot, base, close }) {
         `this lane's only durable record\n`
     );
     process.stdout.write(out.join(""));
-    return;
+    return { reportsCommitted: false };
+  }
+  // E547: the tracked reports go into this same commit.
+  if (removal.length > 0) {
+    if (!gitRmReports(repoRoot, removal)) {
+      fail(`agc feature finish --shipped: removing the tracked reports of ${ticketId} failed — ${CLOSE_NOT_APPLIED}`);
+    }
+    reportsRemoved = true;
   }
   const c = gitTry(repoRoot, [
+    "--literal-pathspecs",
     "commit",
     "-m",
     tracked
@@ -4096,6 +4174,7 @@ function executeLaneClose({ repoRoot, base, close }) {
       : `chore(lanes): record closed lane ${ticketId} (shipped)`,
     "--",
     ...rels,
+    ...removal,
   ]);
   if (c.status !== 0) {
     fail(
@@ -4110,6 +4189,8 @@ function executeLaneClose({ repoRoot, base, close }) {
       : `agc feature finish — recorded lane ${ticketId} under ${TASKS_REL} ${CLOSED_LANES_HEADING}\n`
   );
   process.stdout.write(out.join(""));
+  if (removal.length > 0) printReportRemoval(ticketId, base, removal);
+  return { reportsCommitted: true };
 }
 
 // The alreadyClosed re-run's re-harvest (E125b R1): copy each git-ignored lane
@@ -4602,13 +4683,19 @@ async function runFeatureFinish(cwd, argv) {
       planFindingsPreserve({
         findings, target: shippedFindingsTarget({ close, findings, repoRoot }), verb: "--shipped",
       });
-    if (pending !== null || !close.alreadyClosed) {
+    // E547: tracked reports named with the ticket id, removed on --base.
+    const removal = planShippedReportRemoval(repoRoot, base, ticketId);
+    if (pending !== null || !close.alreadyClosed || removal.length > 0) {
       assertPrimaryWritable(
         repoRoot,
         base,
-        [...(pending !== null ? pending.rels : []), ...(close.alreadyClosed ? [] : close.rels)],
+        [...(pending !== null ? pending.rels : []), ...(close.alreadyClosed ? [] : close.rels), ...removal],
         "--shipped",
-        pending !== null ? "pending tickets are" : "the lane-close pointer is"
+        pending !== null
+          ? "pending tickets are"
+          : !close.alreadyClosed
+            ? "the lane-close pointer is"
+            : "the report removal is"
       );
     }
     if (knowledgeHarvest) applyKnowledgeHarvest(knowledgeHarvest);
@@ -4620,8 +4707,10 @@ async function runFeatureFinish(cwd, argv) {
           `skipping the close writeback\n`
       );
       if (close.refresh !== null) executeHarvestRefresh({ ticketId, refresh: close.refresh, preserve });
+      commitReportRemoval({ repoRoot, base, ticketId, removal });
     } else {
-      executeLaneClose({ repoRoot, base, close });
+      const { reportsCommitted } = executeLaneClose({ repoRoot, base, close, removal });
+      if (!reportsCommitted) commitReportRemoval({ repoRoot, base, ticketId, removal });
       executeShippedIgnoredCopy({ close, preserve });
     }
     if (preserve) executeFindingsPreserve(preserve);
