@@ -168,27 +168,26 @@ test("T-E69-02 AC [E394 re-pin AC-P9]: content/skill-release-engineer.md renders
 // at fullDetail=false, and no fence glues a heading or bullet onto its neighbour.
 // ---------------------------------------------------------------------------
 
-test("T-E8795-02 AC: coord-03 Evidence-Citation Convention (E87) renders at fullDetail=false, rationale stripped, zero raw markers", () => {
+test("T-E8795-02 AC [E549 re-pin]: coord-03 Evidence-Citation Convention (E87) renders the cite-pr rule at fullDetail=false, zero raw markers", () => {
+  // E549: the convention is one sentence citing the merged pull request number; the write-time path rule,
+  // the archived-path template and the :66 rationale are gone at every fullDetail setting.
   const text = applyTextTransforms(composedSkillBody("skill-coordinator.md"), { fullDetail: false });
   assert.ok(text.includes("## Evidence-Citation Convention"), "coordinator bundle must carry the E87 heading");
-  assert.ok(text.includes("as it exists at write time"), "coordinator bundle must carry the E87 write-time citation rule (E301)");
-  assert.ok(text.includes("<tree>/archive/<dir>/<file>"), "coordinator bundle must carry the E87 archived-form path template");
-  assert.ok(
-    !text.includes("no role is authorized to repair a stale citation afterward"),
-    "fullDetail=false must strip the E87 rationale prose",
-  );
+  assert.ok(text.includes("A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."), "coordinator bundle must carry coord03.cite-pr");
+  assert.ok(!text.includes("as it exists at write time"), "the write-time report-path rule is gone");
+  assert.ok(!text.includes("<tree>/archive/<dir>/<file>"), "the archived-path template is gone");
   assert.equal((text.match(/rationale:start|rationale:end/g) || []).length, 0, "zero raw rationale markers may survive fullDetail=false");
   assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "zero raw origin markers may survive fullDetail=false");
 });
 
-test("T-E8795-02 AC: coord-03 Evidence-Citation Convention (E87) renders at fullDetail=true, with rationale retained", () => {
+test("T-E8795-02 AC [E549 re-pin]: coord-03 Evidence-Citation Convention (E87) renders the cite-pr rule at fullDetail=true, the removed rationale absent", () => {
   const text = applyTextTransforms(composedSkillBody("skill-coordinator.md"), { fullDetail: true });
   assert.ok(text.includes("## Evidence-Citation Convention"), "coordinator bundle must carry the E87 heading");
-  assert.ok(text.includes("as it exists at write time"), "coordinator bundle must carry the E87 write-time citation rule (E301)");
-  assert.ok(text.includes("<tree>/archive/<dir>/<file>"), "coordinator bundle must carry the E87 archived-form path template");
+  assert.ok(text.includes("A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."), "coordinator bundle must carry coord03.cite-pr");
+  assert.ok(!text.includes("as it exists at write time"), "the write-time report-path rule is gone");
   assert.ok(
-    text.includes("no role is authorized to repair a stale citation afterward"),
-    "fullDetail=true must RETAIN the E87 rationale prose (rationale fence is opt-out, not deletion)",
+    !text.includes("no role is authorized to repair a stale citation afterward"),
+    "E549 deletes the :66 rationale outright, so even fullDetail=true must not carry it",
   );
   // stripOriginTags runs unconditionally regardless of fullDetail (text-transforms.ts
   // applyTextTransforms) — origin markers are gone on EITHER setting, unlike rationale.

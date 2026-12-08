@@ -1,7 +1,7 @@
 // Coded by @qa-engineer: pins for specs/e295-hop-cap-and-sop-halves.md AC1-AC12 (T-E295-01/02, T-E298-01, T-E300-01, T-E301-01).
 // Each case encodes the spec's proof pattern. Content assertions are grep-style on the shipped files;
-// AC2 drives the compiled validateTransition. The AC12 check-bookkeeping moved-root cases live in
-// test/e299-check-bookkeeping.test.mjs (CITE-ROOT-ARCHIVED / CITE-AMBIGUOUS / CITE-ROOT-DEAD / CITE-ROOT-TOLERATED).
+// AC2 drives the compiled validateTransition. The AC12 check-bookkeeping moved-root cases were retired by
+// E549 (check (2) removed; rows cite the merged pull request number): see test/e549-cite-prs-remove-reports.test.mjs.
 // Creation of this file was pre-authorized in the E295 qa dispatch brief (Test-file placement).
 
 import { test } from "node:test";
@@ -113,7 +113,12 @@ test("AC11: coord-02 names the four tiers, the code and the advisory; registry r
   assert.equal(count(REGISTRY, "DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"), 1);
 });
 
-test("AC12: Evidence-Citation Convention says write-time path; release 7a names check:bookkeeping", () => {
-  assert.equal(count(COORD03, "as it exists at write time"), 1);
+test("AC12 [E549 re-pin]: Evidence-Citation Convention cites the merged pull request number (coord03.cite-pr), no write-time path; release 7a names check:bookkeeping", () => {
+  // WHY: E549 — reports are removed at ship time, so the convention cites the merged pull request number.
+  assert.equal(
+    count(COORD03, "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."),
+    1,
+  );
+  assert.equal(count(COORD03, "as it exists at write time"), 0);
   assert.ok(count(RELEASE, "check:bookkeeping") >= 1);
 });
