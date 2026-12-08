@@ -223,7 +223,8 @@ function readRequired(relPath) {
 }
 
 function git(args) {
-  return execFileSync("git", args, { cwd: root, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] });
+  // The base docs/backlog.md outgrows the 1 MiB default buffer; read it whole.
+  return execFileSync("git", args, { cwd: root, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
 }
 
 function parseArgs(argv) {
