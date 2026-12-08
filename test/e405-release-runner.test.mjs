@@ -80,7 +80,6 @@ function buildTemplate() {
   put(".current/_primary/handoff.md", PASS_HANDOFF);
   put(".current/_primary/events.jsonl", "{\"n\":1}\n");
   put("tasks.md", "# Tasks\n- [x] T-E7-01\n");
-  put("qa_reports/archive/old/review_T-OLD-01.md", "old\n"); // the membership baseline prepare's step 7a diffs against
   G(root, "init", "-q", "-b", "main"); G(root, "config", "commit.gpgsign", "false"); G(root, "config", "tag.gpgsign", "false");
   G(root, "add", "-A"); G(root, "commit", "-q", "-m", "init"); G(root, "tag", "-a", "v1.2.3", "-m", "v1.2.3");
   // The feature's spec and review land after the previous tag, so they are in prepare's release range.

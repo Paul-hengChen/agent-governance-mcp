@@ -137,7 +137,6 @@ function buildTemplate({ baseVersion, version }) {
   put(".current/lane1/events.jsonl", "{\"n\":1}\n");
   put("scripts/release.mjs", fs.readFileSync(SCRIPT, "utf-8"));
   for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", "scripts/verify-release.mjs", "bin/agc-init.mjs"]) put(s, STUB);
-  put("qa_reports/archive/old/review_T-OLD-01.md", "old\n");
   const g = (...a) => git(fx, ...a);
   g("init", "-q", "-b", "main"); g("config", "commit.gpgsign", "false"); g("add", "-A"); g("commit", "-q", "-m", "init"); g("tag", `v${baseVersion}`);
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", fx.origin], { env: fx.env });
@@ -486,7 +485,7 @@ test("X-AC1 no exit class is added or changed: GH_UNAVAILABLE stays code 14 in s
   const row = rel.EXIT_CLASSES.find((c) => c.id === "GH_UNAVAILABLE");
   assert.equal(row.code, 14);
   assert.deepEqual([...row.phases], ["start", "prepare", "publish", "close-out"]);
-  assert.equal(rel.EXIT_CLASSES.length, 42);
+  assert.equal(rel.EXIT_CLASSES.length, 41, "E548 retired exit 20 EMPTY_BASELINE; no other class is added or changed");
   const src = fs.readFileSync(SCRIPT, "utf-8");
   assert.equal((src.match(/"--json", "number,state,mergeable,mergeStateStatus,statusCheckRollup,mergeCommit,headRefOid"/g) ?? []).length, 1, "the viewPr argv literal, once");
 });
