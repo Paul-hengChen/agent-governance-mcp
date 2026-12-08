@@ -80,7 +80,19 @@ export declare const OUT: {
     notClosed: (lane: string, id: string) => string;
     kept: (lane: string) => string;
     nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => string;
+    relaunched: (lane: string, id: string, seq: number) => string;
+    refRelaunchUnknown: (lane: string) => string;
+    refRelaunchNotFinished: (lane: string, status: string) => string;
+    refRelaunchNoMailbox: (lane: string) => string;
+    refRelaunchNoWorktree: (lane: string, p: string) => string;
+    refRelaunchStopped: (lane: string) => string;
+    refRelaunchNoReport: (lane: string) => string;
+    refRelaunchNoReply: (lane: string, n: number) => string;
+    refRelaunchClosed: (lane: string, n: number) => string;
+    refRelaunchNotClosed: (lane: string, id: string) => string;
 };
+/** The send-back paragraph a relaunched session's prompt ends with (after one blank line). */
+export declare function sendBackParagraph(toLaneFile: string, seq: number, report: number): string;
 export interface LaneLaunchRecord {
     status: LaunchStatus;
     wave: number;
@@ -100,7 +112,13 @@ export interface LaneLaunchRecord {
     windowClosed?: boolean;
     /** Tickets the current session's prompt lists, in 票 order; absent means every ticket of the lane. */
     sessionTickets?: string[];
+    /** Set by `--relaunch`: the integrator's reply (`to-lane.md` seq) and the lane report it answers (`to-integrator#<n>`). */
+    relaunch?: RelaunchRef;
     updatedAt: string;
+}
+export interface RelaunchRef {
+    toLane: number;
+    report: number;
 }
 export interface ManifestLaunchState {
     lanes: Record<string, LaneLaunchRecord>;
@@ -167,10 +185,14 @@ export interface LaunchContext {
     primary: string;
     gitCommonDir: string;
 }
-/** `wakeWeekly`: the wake pass also wakes paused-weekly lanes. `closeFinished`: the run is the close pass alone. */
+/**
+ * `wakeWeekly`: the wake pass also wakes paused-weekly lanes. `closeFinished`: the run is the close pass alone.
+ * `relaunch`: a finished lane to give a new session after a send-back, before the usual run.
+ */
 export interface LaunchOptions {
     wakeWeekly?: boolean;
     closeFinished?: boolean;
+    relaunch?: string;
 }
 export declare function launchLimit(config: WorkspaceConfig): number;
 export declare function resolveLaunchContext(manifestPath: string, git: GitRunner): LaunchContext | {
@@ -238,7 +260,8 @@ export interface FinishedProbe {
 /**
  * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
  * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
- * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule.
+ * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
+ * a `relaunched` one counts only the lane reports above the floor, so its old final report does not finish it.
  */
 export declare function probeFinished(input: {
     primary: string;
@@ -248,7 +271,15 @@ export declare function probeFinished(input: {
     ticketDirRel: string;
     reportFloor: number;
     sessionTickets?: string[];
+    relaunched?: boolean;
 }): FinishedProbe;
+/** The number of the last `type: report` message of a lane's `to-integrator.md`, or undefined when it has none. */
+export declare function lastReportNumber(toIntegrator: string): number | undefined;
+/** The last `reply` or `close` in `to-lane.md` whose `re:` names `to-integrator#<report>` (not followed by a digit). */
+export declare function latestAnswer(toLane: string, report: number): {
+    type: "reply" | "close";
+    seq: number;
+} | undefined;
 export type DepCheck = {
     met: true;
 } | {
@@ -328,10 +359,14 @@ export declare const runOsascript: OsascriptRunner;
 export declare function createItermDriver(run?: OsascriptRunner): WindowDriver;
 /** True on macOS when iTerm.app is in /Applications or ~/Applications. */
 export declare function itermInstalled(home?: string): boolean;
-export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished]";
+export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane>]";
 export declare const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export declare const CLOSE_FINISHED_FLAG = "--close-finished";
-/** One manifest plus each option at most once, options after the manifest; anything else is undefined. */
+export declare const RELAUNCH_FLAG = "--relaunch";
+/**
+ * One manifest plus each option at most once, options after the manifest; `--relaunch` takes one lane id (not
+ * starting with `-`) and excludes `--close-finished`. Anything else is undefined.
+ */
 export declare function parseLaneLaunchArgv(argv: string[]): {
     manifest: string;
     opts: LaunchOptions;

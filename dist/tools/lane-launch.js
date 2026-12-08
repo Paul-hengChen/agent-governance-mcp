@@ -95,7 +95,22 @@ export const OUT = {
     notClosed: (lane, id) => `not closed ${lane} — window ${id}`,
     kept: (lane) => `kept ${lane} — ticket stopped`,
     nextTicket: (lane, id, ticket, how) => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`,
+    relaunched: (lane, id, seq) => `relaunched ${lane} — window ${id} (send-back to-lane#${seq})`,
+    refRelaunchUnknown: (lane) => `--relaunch names ${lane}, which is not a lane of the manifest`,
+    refRelaunchNotFinished: (lane, status) => `${lane} is not recorded finished (launch status: ${status})`,
+    refRelaunchNoMailbox: (lane) => `the manifest names no mailbox for ${lane}`,
+    refRelaunchNoWorktree: (lane, p) => `${lane}'s worktree ${p} does not exist`,
+    refRelaunchStopped: (lane) => `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done`,
+    refRelaunchNoReport: (lane) => `${lane} has sent no type: report to to-integrator.md`,
+    refRelaunchNoReply: (lane, n) => `the integrator has not answered ${lane}'s last report (to-integrator#${n}) with type: reply`,
+    refRelaunchClosed: (lane, n) => `the integrator closed ${lane}'s last report (to-integrator#${n}); a close does not restart the lane`,
+    refRelaunchNotClosed: (lane, id) => `${lane}'s old window ${id} did not close; close it and re-run`,
 };
+/** The send-back paragraph a relaunched session's prompt ends with (after one blank line). */
+export function sendBackParagraph(toLaneFile, seq, report) {
+    return `退回：整合者在 ${toLaneFile} 第 ${seq} 則（type: reply，re: to-integrator#${report}）退回了這條 lane 的收工回報。` +
+        "這個 session 只處理這則退回：先 tw_get_state，讀那則訊息，照它修正並 commit，再照 lane protocol §6 送一份收工回報，然後結束 session，不等 close。";
+}
 export function launchLimit(config) {
     return config.laneLaunchLimit ?? DEFAULT_LANE_LAUNCH_LIMIT;
 }
@@ -140,6 +155,7 @@ function isRecord(v) {
         (v.reason === undefined || typeof v.reason === "string") && (v.tip === undefined || typeof v.tip === "string") &&
         (v.windowClosed === undefined || typeof v.windowClosed === "boolean") &&
         (v.sessionTickets === undefined || (Array.isArray(v.sessionTickets) && v.sessionTickets.every((t) => typeof t === "string"))) &&
+        (v.relaunch === undefined || (isObj(v.relaunch) && Number.isInteger(v.relaunch.toLane) && Number.isInteger(v.relaunch.report))) &&
         Object.keys(HOST_SIGNALS).every((k) => typeof signals[k] === "number");
 }
 export function readLaunchState(file) {
@@ -334,7 +350,8 @@ const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^
 /**
  * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
  * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
- * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule.
+ * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
+ * a `relaunched` one counts only the lane reports above the floor, so its old final report does not finish it.
  */
 export function probeFinished(input) {
     let text = "";
@@ -357,13 +374,43 @@ export function probeFinished(input) {
         return { finished, reportCount: reports.length, raiseFloor: !(input.sessionTickets ?? ids).some(settled), statuses };
     }
     const settled = input.worktree !== "" && ticketsSettled(laneTicketStatuses(input.worktree, input.ticketDirRel, ids));
-    if (reports.some(isLaneReport))
+    if ((input.relaunched === true ? reports.slice(input.reportFloor) : reports).some(isLaneReport))
         finished = "lane report";
     else if (settled && above)
         finished = "batch stop";
     else if (hasFinishRecord(input.primary, recordNames(input.lane)))
         finished = "finish record";
     return { finished, reportCount: reports.length, raiseFloor: !settled };
+}
+const readText = (file) => { try {
+    return fs.readFileSync(file, "utf8");
+}
+catch {
+    return "";
+} };
+/** An integer `seq:` header, else the message's 1-based position in its file. */
+const messageNumber = (msg, index) => {
+    const seq = msg.headers.seq?.trim() ?? "";
+    return /^\d+$/.test(seq) ? Number(seq) : index + 1;
+};
+/** The number of the last `type: report` message of a lane's `to-integrator.md`, or undefined when it has none. */
+export function lastReportNumber(toIntegrator) {
+    const msgs = parseMailboxMessages(toIntegrator);
+    for (let i = msgs.length - 1; i >= 0; i--)
+        if (isReport(msgs[i]))
+            return messageNumber(msgs[i], i);
+    return undefined;
+}
+/** The last `reply` or `close` in `to-lane.md` whose `re:` names `to-integrator#<report>` (not followed by a digit). */
+export function latestAnswer(toLane, report) {
+    const names = new RegExp(`to-integrator#${report}(?!\\d)`);
+    const msgs = parseMailboxMessages(toLane);
+    for (let i = msgs.length - 1; i >= 0; i--) {
+        const type = msgs[i].headers.type?.trim();
+        if ((type === "reply" || type === "close") && names.test(msgs[i].headers.re ?? ""))
+            return { type, seq: messageNumber(msgs[i], i) };
+    }
+    return undefined;
 }
 /** The full sha of `branch`, or undefined when the branch does not exist. */
 export function branchTip(primary, branch, git) {
@@ -462,6 +509,7 @@ class LaunchRun {
             primary: this.ctx.primary, lane, worktree: wt.ok ? wt.path : "", ticketDirRel: this.ticketDirRel,
             mailboxFile: this.mailboxRoot && path.join(this.mailboxRoot, lane.lane, "to-integrator.md"),
             reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
+            relaunched: this.records[lane.lane]?.relaunch !== undefined,
         });
     }
     isFinished(lane) {
@@ -610,7 +658,54 @@ class LaunchRun {
         const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, OUT.resumed, filtered ? remaining : undefined);
+        const prompt = rec.relaunch !== undefined && this.mailboxRoot !== undefined
+            ? this.withSendBack(r.prompt, lane.lane, rec.relaunch) : r.prompt;
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, filtered ? remaining : undefined, rec.relaunch);
+    }
+    withSendBack(prompt, lane, ref) {
+        return `${prompt}\n\n${sendBackParagraph(path.join(this.mailboxRoot, lane, "to-lane.md"), ref.toLane, ref.report)}`;
+    }
+    /**
+     * `--relaunch <lane>`: checks in order (dispatchable lane, recorded finished, mailbox, worktree, no stopped ticket,
+     * a lane report, the integrator's latest answer to the last report is a reply); then the shared close routine on
+     * the old window and a new session rendered as resume renders it, plus the send-back paragraph. Returns the refusal
+     * reason, or undefined once the session was started.
+     */
+    async relaunch(laneId) {
+        const lane = this.m.dispatchable.find((l) => l.lane === laneId);
+        if (lane === undefined)
+            return OUT.refRelaunchUnknown(laneId);
+        const rec = this.records[laneId];
+        if (rec?.status !== "finished")
+            return OUT.refRelaunchNotFinished(laneId, rec?.status ?? "none");
+        if (this.mailboxRoot === undefined)
+            return OUT.refRelaunchNoMailbox(laneId);
+        const wt = resolveWorktree(lane.worktree, this.ctx.primary);
+        if (!wt.ok || !isDir(wt.path))
+            return OUT.refRelaunchNoWorktree(laneId, wt.ok ? wt.path : lane.worktree);
+        const ids = ticketIds(lane.ticket);
+        const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
+        if (anyTicketStopped(statuses))
+            return OUT.refRelaunchStopped(laneId);
+        const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
+        if (report === undefined)
+            return OUT.refRelaunchNoReport(laneId);
+        const answer = latestAnswer(readText(path.join(this.mailboxRoot, laneId, "to-lane.md")), report);
+        if (answer === undefined)
+            return OUT.refRelaunchNoReply(laneId, report);
+        if (answer.type === "close")
+            return OUT.refRelaunchClosed(laneId, report);
+        if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed")
+            return OUT.refRelaunchNotClosed(laneId, rec.windowId);
+        const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
+        const filtered = remaining.length > 0 && remaining.length < ids.length;
+        const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
+        const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        if (!r.ok)
+            return `render failed: ${r.errors[0]?.code}`;
+        const ref = { toLane: answer.seq, report };
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, laneId, ref), (l, id) => OUT.relaunched(l, id, ref.toLane), filtered ? remaining : undefined, ref);
+        return undefined;
     }
     /**
      * The next ticket's session of a multi-ticket lane: the shared close routine first (not closed → retried at the
@@ -634,11 +729,11 @@ class LaunchRun {
         await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
     }
     /** Opens the window, records `running` at once, then startSession; a failure records start-failed and frees the slot. */
-    async session(lane, wave, baseSha, worktree, prompt, line, sessionTickets) {
+    async session(lane, wave, baseSha, worktree, prompt, line, sessionTickets, relaunch) {
         const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
         this.records[lane.lane] = {
             status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
-            ...(sessionTickets !== undefined ? { sessionTickets } : {}), updatedAt: "",
+            ...(sessionTickets !== undefined ? { sessionTickets } : {}), ...(relaunch !== undefined ? { relaunch } : {}), updatedAt: "",
         };
         this.update(lane.lane, {});
         const s = await startSession(this.deps.driver, this.deps.clock, windowId, prompt);
@@ -708,6 +803,13 @@ class LaunchRun {
             for (const lane of lanes)
                 await this.close(lane);
             return 0;
+        }
+        if (this.opts.relaunch !== undefined) {
+            const refused = await this.relaunch(this.opts.relaunch);
+            if (refused !== undefined) {
+                this.deps.err(OUT.refused(refused));
+                return 1;
+            }
         }
         for (const lane of lanes)
             await this.wake(lane);
@@ -980,17 +1082,36 @@ export function itermInstalled(home = os.homedir()) {
         [path.join("/Applications", "iTerm.app"), path.join(home, "Applications", "iTerm.app")].some(isDir);
 }
 // --- §L CLI -------------------------------------------------------------------
-export const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished]";
+export const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane>]";
 export const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export const CLOSE_FINISHED_FLAG = "--close-finished";
-/** One manifest plus each option at most once, options after the manifest; anything else is undefined. */
+export const RELAUNCH_FLAG = "--relaunch";
+/**
+ * One manifest plus each option at most once, options after the manifest; `--relaunch` takes one lane id (not
+ * starting with `-`) and excludes `--close-finished`. Anything else is undefined.
+ */
 export function parseLaneLaunchArgv(argv) {
     const [manifest, ...rest] = argv;
-    if (manifest === undefined || manifest.startsWith("-") || new Set(rest).size !== rest.length)
+    if (manifest === undefined || manifest.startsWith("-"))
         return undefined;
-    if (!rest.every((a) => a === WAKE_WEEKLY_FLAG || a === CLOSE_FINISHED_FLAG))
+    const flags = [];
+    let relaunch;
+    for (let i = 0; i < rest.length; i++) {
+        if (rest[i] !== RELAUNCH_FLAG) {
+            flags.push(rest[i]);
+            continue;
+        }
+        const value = rest[++i];
+        if (relaunch !== undefined || value === undefined || value.startsWith("-"))
+            return undefined;
+        relaunch = value;
+    }
+    if (new Set(flags).size !== flags.length || !flags.every((a) => a === WAKE_WEEKLY_FLAG || a === CLOSE_FINISHED_FLAG))
         return undefined;
-    return { manifest, opts: { wakeWeekly: rest.includes(WAKE_WEEKLY_FLAG), closeFinished: rest.includes(CLOSE_FINISHED_FLAG) } };
+    const closeFinished = flags.includes(CLOSE_FINISHED_FLAG);
+    if (closeFinished && relaunch !== undefined)
+        return undefined;
+    return { manifest, opts: { wakeWeekly: flags.includes(WAKE_WEEKLY_FLAG), closeFinished, ...(relaunch !== undefined ? { relaunch } : {}) } };
 }
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 function pidAlive(pid) {
