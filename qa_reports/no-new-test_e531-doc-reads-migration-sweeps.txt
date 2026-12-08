@@ -1,7 +1,0 @@
-# No-new-test record: e531-doc-reads-migration-sweeps (T-E531-01, qa-engineer)
-# E531 only deletes test assertions that read repository documents and the real-tree checker / validate
-# sweeps (R11, R12, R20) in the 11 owned test files, retitles eight tests, deletes the e443a A1-3 baseline
-# subtest and e283 AC-E283-11; it adds no behaviour and no test. No test is red at commit bcdce2e1
-# (node --test on the 11 files: 389/389 pass). Details: qa_reports/tests_e531-doc-reads-migration-sweeps.md.
-S1: command scenario, no test: node scripts/check-doc-reads.mjs on the 11 owned files exits 0.
-S2: command scenario, no test: node --test <the 11 files> passes; kept assertions are unchanged in the diff.

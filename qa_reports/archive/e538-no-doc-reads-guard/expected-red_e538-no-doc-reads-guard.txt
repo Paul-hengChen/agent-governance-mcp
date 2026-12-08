@@ -1,3 +1,0 @@
-# e538-no-doc-reads-guard: no expected-red entries.
-# Test-only ticket; scripts/check-doc-reads.mjs (E522) already exists, so S1 and S2 in
-# test/e538-no-doc-reads.test.mjs are green on arrival. Nothing for sr-engineer to build.

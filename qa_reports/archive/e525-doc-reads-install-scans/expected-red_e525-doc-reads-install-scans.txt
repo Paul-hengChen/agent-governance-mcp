@@ -1,2 +1,0 @@
-# e525-doc-reads-install-scans: no expected-red entries.
-# Deletion-only ticket: 11 document-reading tests removed, nothing added, nothing to build.

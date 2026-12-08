@@ -62,8 +62,7 @@ Bounds: PASS stays terminal for the CURRENT feature — the release remains a de
 
 ## Evidence-Citation Convention<!-- origin:start --> (E87)<!-- origin:end -->
 
-A `docs/backlog.md` row that cites a `qa_reports/`/`review_reports/` evidence file MUST cite the file's path as it exists at write time — `<tree>/<file>` while the file is at the root (the normal case for a row written before the release that archives it), or the real `<tree>/archive/<dir>/<file>` once it is archived — `<tree>` matching the file's own source tree, never a predicted archive folder. `check:bookkeeping` is the resolver: a root citation whose file has since moved resolves by basename inside its own tree<!-- origin:start --> (E301)<!-- origin:end -->.
-<!-- rationale:start --> Release-engineer's step 7a moves the file at the next release regardless of which row cites it, names the archive folder after the releasing feature rather than the citing lane, and no role is authorized to repair a stale citation afterward — so only the path that exists when the row is written is checkable when it is written. <!-- rationale:end -->
+A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path.
 
 ## Crash-Resume Protocol<!-- origin:start --> (v3.53.0)<!-- origin:end -->
 

@@ -1,7 +1,0 @@
-# e472-integrator-merge — red tests written by qa-engineer (T-E472-01). Feature-scoped: append, never overwrite.
-# S1: content/skill-integrator.md Stage 6 step 3 still carries sop.s6-step3.old (unconditional `gh pr merge --auto --merge`, no pr-open branch); the composed line != sop.s6-step3.new.
-test/e472-integrator-merge.test.mjs | S1: under waveDoneAt pr-open the composed integrator prompt opens the pull request, runs no gh pr merge --auto, hands the merge to the human, and reports wave-done once the pull request is open
-# S2: Stage 6 step 3 has no clean-status refusal rule yet (no wait-for-checks, no single retry, no stop-and-tell); the composed line != sop.s6-step3.new.
-test/e472-integrator-merge.test.mjs | S2: a 'Pull request is in clean status' refusal of gh pr merge --auto --merge is retried once after the checks start; a second refusal stops and tells the human with no other merge command
-# Pins (S1, S2): sop.s6-step3.old is still in content/skill-integrator.md and sop.s6-step3.new is absent (line count 269 already holds).
-test/e472-integrator-merge.test.mjs | S1, S2 in-place: content/skill-integrator.md replaces the old step 3 on the same line, keeps 269 lines, and the new line carries no bare ticket id

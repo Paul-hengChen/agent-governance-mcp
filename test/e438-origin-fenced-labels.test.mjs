@@ -36,7 +36,7 @@ const WRAP = [
   [6, "coord-03-core-fallback.md", "**Feature-Scope Gate**", " (E1)", ["(E1)"]],
   [7, "coord-03-core-fallback.md", "**Lane findings are numbered at finish time**", " (E179)", ["E179"]],
   [8, "coord-03-core-fallback.md", "**Bookkeeping never lands on local `main`**", " (E297)", ["E297"]],
-  [9, "coord-03-core-fallback.md", "inside its own tree", " (E301)", ["E301"]],
+  // Site 9 ("inside its own tree" + " (E301)") removed by E549: the sentence and its label left coord-03.
   [10, "coord-05-core-visual-drift.md", "*Sequential-context assumption + reconcile*", " (R10)", ["R10"]],
   [11, "skill-design-auditor.md", "**Design = scope baseline (Constitution §1", ", v3.27.0", ["v3.27.0"]],
   [12, "skill-design-auditor.md", "`credibility` column", " (E4)", ["(E4)"]],
