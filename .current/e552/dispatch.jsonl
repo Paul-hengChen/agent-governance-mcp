@@ -1,2 +1,6 @@
 {"ts":"2026-12-08T10:13:46.598Z","feature":"e552-resume-ruled-ticket","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-08T10:19:49.951Z","feature":"e552-resume-ruled-ticket","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T10:21:04.079Z","feature":"e552-resume-ruled-ticket","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T10:21:22.341Z","feature":"e552-resume-ruled-ticket","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T10:26:26.894Z","feature":"e552-resume-ruled-ticket","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T10:29:08.497Z","feature":"e552-resume-ruled-ticket","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
