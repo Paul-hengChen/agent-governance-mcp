@@ -107,3 +107,4 @@ Lane ledger `.current/e548/tasks.md` (qa tasks before sr tasks):
 | T-E548-06 | qa-engineer | S4, S6 (re-baseline) + expected-red manifest | `test/e394-release-sop.test.mjs`, `test/feature-lease.test.mjs`, `test/e405-release-runner.test.mjs`, `test/e463-release-gh-checks.test.mjs` |
 | T-E548-07 | sr-engineer | S1, S1a, S2, S3 | `scripts/release.mjs` |
 | T-E548-08 | sr-engineer | S4, S5, S6 | `content/skill-release-engineer.md`, `docs/release-cd.md` (then the full suite) |
+| T-E548-09 | sr-engineer | S1, S1a, S6 | `scripts/release.mjs` — after CI returned the lane: steps 7a/8a-1 must not hand git a pathspec that matches no indexed file once a report folder holds no tracked file (newer git exits 128); `planStage`'s `exists` filter and the `git add` staging forms stay unchanged |
