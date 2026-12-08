@@ -128,7 +128,7 @@ test("AC-P4 one row per exit code, valid next_role", () => {
   // AC-D3 (E405): the SOP carries the manual-phase classes only; runner-only classes (codes 60-64, 70-75) are documented in docs/release-cd.md.
   const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish", "close-out"].includes(p)));
   assert.deepEqual(coded, manual.map((c) => ({ code: c.code, id: c.id })), "bijection with the exported manual-phase exit rows, in order");
-  assert.equal(manual.length, 31, "the 31 E394 rows keep their SOP rows");
+  assert.equal(manual.length, 30, "the 30 manual-phase rows keep their SOP rows (E548 retires exit 20 EMPTY_BASELINE)");
   assert.equal(new Set(coded.map((c) => c.id)).size, coded.length, "no class has two rows");
   // Non-script stops named by AC-P4.
   const rest = body.filter((r) => !/^exit \d+ /.test(r[0])).map((r) => r[0].toLowerCase());
