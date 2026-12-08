@@ -116,14 +116,14 @@ The full pipeline, state machine and gate list: [docs/architecture.md](docs/arch
 Register the server in Claude Code:
 
 ```bash
-claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v5.0.0
+claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v5.1.0
 ```
 
 Then mark your project as managed. `agc init` creates `.current/` and `tasks.md`; by default it keeps them out of
 git (`--artifacts=repo` tracks them instead):
 
 ```bash
-npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agc init
+npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.1.0 agc init
 ```
 
 `claude mcp list` should now show the server as connected. The first `npx` download takes up to a minute.
