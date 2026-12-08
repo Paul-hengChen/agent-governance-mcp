@@ -16,6 +16,58 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 99 backlog tickets landed on `main` since v5.0.0. Release gate
+`specs/release-cd-v5.1.0.md`. Semver: MINOR, because it adds two prompts (`conductor` and
+`ticket-reviewer`, 15 in all) and new opt-in modes and scripts; the handoff `schema_version`, the
+state file formats and the `tw_*` tool set are unchanged.
+
+### Gate and ticket flow
+
+E424 to E428, E430, E446, E447 and E449:
+
+- Every scenario on a ticket needs a passing entry in the acceptance record (E424).
+- An unattended batch stops one ticket and carries on with the rest (E425).
+- The planning role treats a ticket's scenarios as fixed input (E426).
+- CI confirms that every test a ticket names exists and passed (E427).
+- An optional one-way mirror copies ticket files to an issue tracker (E428).
+- A session the integrator dispatches outside a lane gets a mailbox (E430).
+- doc-writer's closing state write is accepted after a PASS (E446).
+- An opt-in local-knowledge mode keeps agc's files out of the repository while lanes still see
+  them (E447).
+- Constitution §7 adds the rule to verify a claim before asserting it (E449).
+
+### Fan-out, lane launcher, conductor and integrator
+
+E443a, E443b, E463 to E466 and E468 to E519:
+
+- Fan-out manifests gain waves, wave-table comparison and batch render (E443a).
+- A lane launcher with a parallel limit and usage-limit pauses (E443b).
+- The new `conductor` prompt and its window script.
+- spec-workshop sources every fact it asks about and finds the tests that compare a changed
+  output (E480).
+- The new `ticket-reviewer` prompt challenges spec-workshop's tickets before approval (E481).
+- `agc pr-host`, a per-repository merge policy, handling of re-baselined tests, hyphenated ticket
+  ids, and fixes across the integrator, coordinator and launcher.
+
+E467 was merged into E466 and ships as part of it.
+
+### Tests and docs
+
+E520 to E546:
+
+- The README is rewritten (E520).
+- The install guide's version pins follow the release (E521).
+- Tests no longer read repository documents (E522 to E531 and E538).
+- The install, arming, HTTP-mode, release, gate-retro and advisory guides describe the current
+  tool, and the pre-v5 migration guide is removed (E532 to E537).
+- The Dockerfile build stage copies `gates/`, `schema/` and `lib/` (E539).
+- The contributor and install guides are corrected (E540).
+- The fan-out tools keep a root file with no extension, such as `Dockerfile` (E541).
+- The lane rulebook, coordinator and PM SOPs match today's tools (E542 and E543).
+- `--port` or `--db` given with no value stops the server with an error (E544).
+- Two leftover v4 work files leave `.current/` (E545).
+- `npm run check:md-tables` passes on `main` again (E546).
+
 ## [5.0.0] - 2026-11-25
 
 MAJOR release. It ships 23 backlog tickets of the v5.0.0 milestone, landed on `main` since v4.22.0:
