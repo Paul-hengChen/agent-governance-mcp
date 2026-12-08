@@ -40,10 +40,13 @@ function ws(value, { omit = false } = {}) {
 
 // Copy / Strings (verbatim).
 const INVALID = (v) => `lane-launch: waveDoneAt ${JSON.stringify(v)} is neither "merged" nor "pr-open"; using "merged"`;
-const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished]";
-const HEADER_USAGE = "// Usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished]";
+const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane>]";
+const HEADER_USAGE = "// Usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane>]";
 const HEADER_OPTIONS =
   "// --wake-weekly wakes paused-weekly lanes, then runs as usual; --close-finished only sends /exit to finished lanes' windows (stopped ones are kept) and starts nothing.";
+// E550 S5 re-baseline: the --relaunch option's header line (spec Copy / Strings e550.header-relaunch).
+const HEADER_RELAUNCH =
+  "// --relaunch <lane> gives a finished lane a new session in its worktree when the integrator's latest answer to its last report is a type: reply, then runs as usual.";
 
 // ---------------------------------------------------------------------------------------------------------------
 // S1 — wave-done setting defaults to merged
@@ -125,6 +128,7 @@ test("S7: the launcher's usage line and script header name --wake-weekly and --c
   const script = fs.readFileSync(path.join(ROOT, "scripts", "lane-launch.mjs"), "utf8").split("\n");
   assert.ok(script.includes(HEADER_USAGE), "script.header usage comment line");
   assert.ok(script.includes(HEADER_OPTIONS), "script.header options comment line");
+  assert.equal(script.indexOf(HEADER_RELAUNCH), script.indexOf(HEADER_OPTIONS) + 1, "script.header relaunch comment line, right after the options line");
   assert.ok(!script.includes("// Usage: node scripts/lane-launch.mjs <manifest>"), "the old usage comment is replaced");
 });
 
