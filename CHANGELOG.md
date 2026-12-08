@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-08
+
 MINOR release. It ships 99 backlog tickets landed on `main` since v5.0.0. Release gate
 `specs/release-cd-v5.1.0.md`. Semver: MINOR, because it adds two prompts (`conductor` and
 `ticket-reviewer`, 15 in all) and new opt-in modes and scripts; the handoff `schema_version`, the

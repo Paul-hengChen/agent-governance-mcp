@@ -22,7 +22,7 @@
 | Gemini CLI / Code Assist | [↓ here](#gemini-cli--code-assist) |
 | Google Anti-Gravity | [↓ here](#google-anti-gravity) |
 
-All clients point at the same command: `npx -y github:Paul-hengChen/agent-governance-mcp#v5.0.0`.
+All clients point at the same command: `npx -y github:Paul-hengChen/agent-governance-mcp#v5.1.0`.
 
 ---
 
@@ -31,7 +31,7 @@ All clients point at the same command: `npx -y github:Paul-hengChen/agent-govern
 Writes to `~/.claude.json`. Uses the CLI's own command:
 
 ```bash
-claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v5.0.0
+claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v5.1.0
 claude mcp list
 # agent-governance-mcp: ... - ✓ Connected
 ```
@@ -53,7 +53,7 @@ Edit `claude_desktop_config.json`:
   "mcpServers": {
     "agent-governance-mcp": {
       "command": "npx",
-      "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v5.0.0"]
+      "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v5.1.0"]
     }
   }
 }
@@ -85,7 +85,7 @@ mcpServers:
     command: npx
     args:
       - "-y"
-      - "github:Paul-hengChen/agent-governance-mcp#v5.0.0"
+      - "github:Paul-hengChen/agent-governance-mcp#v5.1.0"
 ```
 
 ## Zed
@@ -98,7 +98,7 @@ Edit `~/.config/zed/settings.json` (uses `context_servers`, not `mcpServers`):
     "agent-governance-mcp": {
       "command": {
         "path": "npx",
-        "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v5.0.0"]
+        "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v5.1.0"]
       }
     }
   }
@@ -111,7 +111,7 @@ Edit `~/.gemini/settings.json`. Same JSON block as Claude Desktop.
 
 ## Google Anti-Gravity
 
-Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y github:Paul-hengChen/agent-governance-mcp#v5.0.0`.
+Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y github:Paul-hengChen/agent-governance-mcp#v5.1.0`.
 
 ---
 
@@ -127,7 +127,7 @@ mkdir -p .current
 
 Or use the bundled scaffolder:
 ```bash
-npx -y --package=github:Paul-hengChen/agent-governance-mcp#v5.0.0 agc init
+npx -y --package=github:Paul-hengChen/agent-governance-mcp#v5.1.0 agc init
 ```
 
 ### Keeping governance artifacts out of git: `agc init --artifacts=local|repo`
@@ -384,7 +384,7 @@ What it injects, as Claude Code `additionalContext`:
 
 - **The lite coordinator** by default: the constitution composed for lite mode plus the coordinator-lite SOP. With `AGC_DEFAULT_SKILL=full` in the hook's environment it injects the full coordinator instead (the complete constitution plus the coordinator SOP), which is several times larger. A workspace's `.current/` overrides of constitution fragments or skill files are used in place of the server's.
 - **The handoff state** of the current lane, parsed and rendered as a fenced data block (the same renderer the role prompts use), never the raw `handoff.md` file.
-- To see the size for your workspace, run the helper from it: `npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agent-governance-context | wc -c`.
+- To see the size for your workspace, run the helper from it: `npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.1.0 agent-governance-context | wc -c`.
 - If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or `TEAMWORK_SERVER_ROOT`) points the helper at another checkout.
 
 Edit `~/.claude/settings.json`:
@@ -396,7 +396,7 @@ Edit `~/.claude/settings.json`:
       "matcher": "",
       "hooks": [{
         "type": "command",
-        "command": "npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agent-governance-context",
+        "command": "npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.1.0 agent-governance-context",
         "timeout": 60
       }]
     }]
@@ -419,7 +419,7 @@ claude mcp list
 
 # 2. SessionStart hook helper works (cd into a managed workspace first)
 cd <your-project-with-.current>
-npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.0.0 agent-governance-context
+npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.1.0 agent-governance-context
 # → JSON blob containing "additionalContext" with the constitution
 ```
 
@@ -462,7 +462,7 @@ In other clients: in-app prompt picker (Claude Desktop), `@`-mention (Cursor's M
 
 ## Upgrade / pin a version
 
-Every command in this guide pins `#v5.0.0`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, replace `#v5.0.0` in the install command (and in the SessionStart hook command, if you registered it) with that tag, or with `#main` for the unreleased tip. Then clear the npx cache:
+Every command in this guide pins `#v5.1.0`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, replace `#v5.1.0` in the install command (and in the SessionStart hook command, if you registered it) with that tag, or with `#main` for the unreleased tip. Then clear the npx cache:
 
 ```bash
 npx clear-npx-cache
