@@ -79,3 +79,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-08 | 整合者 | lane 層核對：e547 `341dfe28`（13 commits，0 越界、證據 APPROVED covers T-E547-01..05、工作目錄乾淨、無新發現），CI run 47993470006 綠；sr-engineer 加改的 `docs/lane-protocol.md:47` 在擁有欄內，接受 | 本檔；e547 to-integrator#6 |
 | 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `7d866a88` 開，`--no-ff` e547（`2d0c53cf`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）。無實質衝突解決，不需 merge 審查；e547 只改 `bin/agc-init.mjs`（不在 MCP server 內），不需重啟。done-mark：`docs/backlog.md` E547，依 R8 不引報告路徑。roll-up 見下一列 | 本檔 |
 | 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e547`）：5 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：`bin/agc-init.mjs:2838` 兩段註解間補空行以消 `agc check` 長註解提示；`bin/agc-init.mjs:1043` 註解換行（base 上已超長） | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 7d866a8
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/delete-evidence-reports @ 8601b1a）
+- lane-status：primary（main ← integ/delete-evidence-reports @ 8601b1a）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E547（`2d0c53cf`）合進 `integ/delete-evidence-reports`，lane e547 已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e547/`。finish 用 E547 的新程式在 lane-close commit（`8601b1a2`）刪掉 e547 的 8 個追蹤報告（E547 S2 的真實演練）。沒有新發現、沒有未配號的發現。
+- 第 2 波（E548）、第 3 波（E549，相依 e547）在本清單中待開，由調節器開新的整合者接手。
+### 待人類決定
+- 是否發版（v5.1.0 之後的票，含本波 E547）。
+- 審查建議是否開票：`bin/agc-init.mjs:2838` 兩段註解之間補空行（消 `agc check` 長註解提示）、`bin/agc-init.mjs:1043` 註解換行；整合者建議不開票（只是註解排版）。
+### 進行中的背景工作
+無
