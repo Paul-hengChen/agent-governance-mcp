@@ -1,0 +1,82 @@
+# Expected-red manifest — e548-release-removes-reports (qa-engineer, before sr-engineer builds T-E548-07/08)
+# Format: <relative test file path> | <exact test name>; a # reason line precedes each file group.
+# Source: full suite run `node scripts/test-lock.mjs -- npm test` on 0e0a7f08^ (63 red; the two since fixed are excluded).
+
+# test/e394-release-script.test.mjs: fixture lost the archive baseline seed, so every prepare run stops EMPTY_BASELINE (exit 20) until 7a removes instead of archiving; exit table still 42 classes / 31 manual; archive/<CODES> pins now assert removal (T-E548-07)
+test/e394-release-script.test.mjs | AC-R10 exit table: 41 distinct codes and ids (E548: exit 20 EMPTY_BASELINE retired, not reused), none exits 0, rows frozen, runner phases start and record (AC-S2)
+test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2)
+test/e394-release-script.test.mjs | AC-S2 --help and a good run exit 0 and print no stop record
+test/e394-release-script.test.mjs | AC-S2 VERSION_INCOHERENT stops a stale README pin, not a correct bump whose version extends the old one (R3)
+test/e394-release-script.test.mjs | AC-S1 dry-run mutates nothing, per phase
+test/e394-release-script.test.mjs | AC-S1 a real run changes what the dry-run said it would (prepare)
+test/e394-release-script.test.mjs | AC-S3 verb allow-list and array argv
+test/e394-release-script.test.mjs | AC-S5 drift baseline, done-mark, adapter stamps
+test/e394-release-script.test.mjs | AC-S6 commit, push, PR
+test/e394-release-script.test.mjs | AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit
+test/e394-release-script.test.mjs | AC-S6 a Multi-feature release note in --state makes the named feature's spec mandatory
+test/e394-release-script.test.mjs | AC-S7 publish order and stops
+test/e394-release-script.test.mjs | AC-S7 TAG_EXISTS stops before any merge, locally or on origin
+test/e394-release-script.test.mjs | AC-S7 only CI-CHECK PASSED continues; a red or silent gate stops before the merge
+test/e394-release-script.test.mjs | AC-S7 a PR that cannot merge is its own class: conflicting, behind, red check, closed
+test/e394-release-script.test.mjs | AC-S7 a rejected tag push is PUSH_REJECTED and a re-run resumes without re-merging or re-tagging
+test/e394-release-script.test.mjs | AC-S9 absorbed checks are delegated
+test/e394-release-script.test.mjs | L:E9 SELF_CHECK_FAILED on verify-release non-zero, after the release exists
+test/e394-release-script.test.mjs | L:E14 L:E78 L:E80 CI ground truth is delegated to verify-release.mjs
+test/e394-release-script.test.mjs | L:E163 publish gate is --ci-check --strict
+test/e394-release-script.test.mjs | L:E297 no push to main; PR merge is --auto --merge
+test/e394-release-script.test.mjs | L:E125c write set stays inside the Artifact allowlist (E548: root reports only ever leave)
+test/e394-release-script.test.mjs | L:E53 [E548] no baseline is not a stop: root reports with no archive baseline, and with no previous tag, prepare and remove them
+test/e394-release-script.test.mjs | L:E65 prepare runs 7a, 7b, 7c, 7d before the commit
+test/e394-release-script.test.mjs | L:E71b L:E76 array argv, no shell child, one process for 7a (globs and spaces in names)
+test/e394-release-script.test.mjs | L:E142 [E548] expected-red files are removed like any root report, never filed per feature, and citations see PREV_TAG..HEAD
+test/e394-release-script.test.mjs | L:E36 [E548] untracked-at-root reports are removed, not left orphaned at the root
+test/e394-release-script.test.mjs | L:E37 L:E38 [E548] two-file shape: a tracked root report in each tree is removed from its own tree in the release commit, never cross-filed
+test/e394-release-script.test.mjs | L:E45 L:E46 [E548] committed-in-range reports are removed in the release commit
+test/e394-release-script.test.mjs | L:E49 [E548] every first-level file goes, whatever its name or age — a report shipped at the previous tag and a prose note included — and archive subfolders are untouched
+test/e394-release-script.test.mjs | L:E50 [E548] two parallel trees: the same basename in both trees is removed from each, with no per-tree guard and no covers: sweep left
+test/e394-release-script.test.mjs | L:E50 [E548] an existing archive/<feature>/ file is left as it is, and no <CODES> line is logged, even with nothing to remove
+test/e394-release-script.test.mjs | L:E71b a status path with spaces survives (NUL-separated, never word-split)
+test/e394-release-script.test.mjs | E406 AC-E406-1 an unplanned untracked file under docs/ is warned by path, left out of the commit, still untracked, exit 0
+test/e394-release-script.test.mjs | E406 AC-E406-2 step 8a-1 stages tracked changes by one `add --update` and plan-named untracked paths by one exact-path `add`
+test/e394-release-script.test.mjs | E406 AC-E406-3 every plan-named untracked kind lands in the release commit and 8a-3 finds the specs
+test/e394-release-script.test.mjs | E406 AC-E406-6 dry-run records the two add shapes, prints the same warning, and changes nothing
+test/e394-release-script.test.mjs | AC-S1 (E435) prepare takes only a (code-reviewer, PASS) --state: a qa-engineer PASS is a USAGE stop, with or without the old marker
+
+# test/e394-release-sop.test.mjs: SOP Record integrity still requires a report file, Artifact still lists qa_reports/archive/** and review_reports/archive/** move-only (T-E548-08)
+test/e394-release-sop.test.mjs | L:E17 record integrity rule
+test/e394-release-sop.test.mjs | AC-P7 artifact allowlist
+
+# test/e405-release-runner.test.mjs: fixture lost the archive baseline seed, so the dry-run prepare stops EMPTY_BASELINE (exit 20) until T-E548-07
+test/e405-release-runner.test.mjs | AC-R14 no mutate or state action is executed under --dry-run, for all five phases
+
+# test/e463-release-gh-checks.test.mjs: fixture lost the archive baseline seed, so prepare (and publish after prepare) stops EMPTY_BASELINE (exit 20); X-AC1 counts 41 exit classes (T-E548-07)
+test/e463-release-gh-checks.test.mjs | E463-AC2 every lookup fails: publish makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further
+test/e463-release-gh-checks.test.mjs | E463-AC2 every lookup fails: publish --dry-run makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further
+test/e463-release-gh-checks.test.mjs | E463-AC3 1 failed lookup(s) then success: publish proceeds as if the first lookup had succeeded
+test/e463-release-gh-checks.test.mjs | E463-AC3 2 failed lookup(s) then success: publish proceeds as if the first lookup had succeeded
+test/e463-release-gh-checks.test.mjs | E463-AC4 prepare step 8a-6 lookup before gh pr create: 3 attempts then stop 14, no pull request created
+test/e463-release-gh-checks.test.mjs | E463-AC4 prepare step 8a-6 lookup after gh pr create: 3 attempts then stop 14
+test/e463-release-gh-checks.test.mjs | E463-AC4 publish merge wait (8c-2): a failed lookup after the merge request retries 3 times then stops 14
+test/e463-release-gh-checks.test.mjs | E463-AC5 the wait between attempts is AGC_RELEASE_GH_RETRY_SECONDS when a number >= 0, else 10s, as milliseconds through deps.sleep
+test/e463-release-gh-checks.test.mjs | X-AC1 no exit class is added or changed: GH_UNAVAILABLE stays code 14 in start, prepare, publish, close-out; the viewPr argv literal is intact
+
+# test/e548-release-removes-reports.test.mjs: new scenario tests (S1, S1a, S2, S3, S4): step 7a still archives, derives <CODES> and stops EMPTY_BASELINE; the SOP still cites report files and the archive (T-E548-07/08 not built)
+test/e548-release-removes-reports.test.mjs | E548 S1: prepare removes the root reports of both trees in the release commit, makes no archive folder, and leaves qa_reports/archive/ untouched
+test/e548-release-removes-reports.test.mjs | E548 S1a: with no archive left, the removal of the only two reports is still staged — the release commit removes them and prepare does not stop STAGING_INCOMPLETE
+test/e548-release-removes-reports.test.mjs | E548 S2: with no previous tag and root reports, a prepare dry-run does not stop EMPTY_BASELINE and step 7a plans their removal
+test/e548-release-removes-reports.test.mjs | E548 S3: with no file directly under qa_reports/ or review_reports/ (absent folders, or only subfolders), a prepare dry-run plans nothing in step 7a and continues
+test/e548-release-removes-reports.test.mjs | E548 S4: the release-engineer SOP cites the merged pull request number for a claimed review or QA round, and names no report archive or EMPTY_BASELINE
+
+# test/feature-lease.test.mjs: SOP Record integrity bullet still says 'without its report under ...' instead of the merged pull request number (T-E548-08)
+test/feature-lease.test.mjs | E17-S1 [E394 re-pin AC-P6]: the SOP carries the Record-integrity Hard rule (diff-membership, on-disk existence, never from the brief, no fabricated review/QA round)
+
+# test/release-staging.test.mjs: re-baselined pins: EXIT_CLASSES still has [20, EMPTY_BASELINE], the SOP still has the exit-20 row, scripts/release.mjs still exports classifyArchiveTree/planArchiveMoves/deriveCodes/codeFromBasename and logs <CODES> (T-E548-07/08)
+test/release-staging.test.mjs | E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)
+test/release-staging.test.mjs | E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)
+test/release-staging.test.mjs | E548 step 7a (L:E49 L:E50 superseded): no archive derivation is left — no classifyArchiveTree, planArchiveMoves, deriveCodes or codeFromBasename export, no <CODES>, no PREV_TAG membership read, no archive destination (AC-S6)
+test/release-staging.test.mjs | E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell, no glob, and no covers: sweep left to mis-match a name (AC-S3, AC-S6, L:E71b)
+test/release-staging.test.mjs | T-E76-02 [E548 re-pin] (class assertion, fragment 3 retired): step 7a derives no code set at all, so the empty-derivation hazard the single call guarded cannot return (AC-S6, L:E76)
+
+
+# T-E548-09 (reopen after CI red, git 2.39 local reproduction): step 8a-1 hands `git add --update -- review_reports/` a pathspec with no tracked file once 7a staged the last report's deletion; the test's spawn models CI git (real `git ls-files --error-unmatch` before each real `git add --update`), so prepare stops RELEASE_STOP MUTATION_FAILED exit 128 "pathspec 'review_reports/' did not match any file(s) known to git", as on CI
+test/e548-release-removes-reports.test.mjs | E548 S1a (CI git): with no archive left, prepare never hands `git add --update` a report-folder pathspec that matches no tracked file — the release commit removes both reports and prepare does not stop

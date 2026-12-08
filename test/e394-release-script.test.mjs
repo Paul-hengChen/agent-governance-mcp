@@ -104,7 +104,7 @@ function layout(base, version, baseVersion) {
 
 // The expensive part (init, commit, tag, bare origin, push) runs once per option set; each test copies it.
 const templates = new Map();
-function buildTemplate({ baseVersion, version, spec, baseline }) {
+function buildTemplate({ baseVersion, version, spec }) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e394-rs-tpl-")));
   cleanup.push(base);
   const fx = layout(base, version, baseVersion), put = fx.put;
@@ -130,7 +130,6 @@ function buildTemplate({ baseVersion, version, spec, baseline }) {
   // E463: release.mjs imports its one allowed sibling, the gh compatibility helper; a real-child run needs it beside the script.
   put("scripts/gh-compat.mjs", fs.readFileSync(path.join(REPO, "scripts", "gh-compat.mjs"), "utf-8"));
   for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", "scripts/verify-release.mjs", "bin/agc-init.mjs"]) put(s, STUB);
-  if (baseline) put("qa_reports/archive/old/review_T-OLD-01.md", "old\n");
   if (spec) put("specs/feat.md", "# feat\n");
   const g = (...a) => git(fx, ...a);
   g("init", "-q", "-b", "main"); g("config", "commit.gpgsign", "false"); g("add", "-A"); g("commit", "-q", "-m", "init"); g("tag", `v${baseVersion}`);
@@ -139,9 +138,9 @@ function buildTemplate({ baseVersion, version, spec, baseline }) {
   return base;
 }
 function mkFixture(o = {}) {
-  const { baseVersion = "1.2.3", version = "1.2.4", spec = false, baseline = true, onMain = false } = o;
-  const key = JSON.stringify([baseVersion, version, spec, baseline]);
-  if (!templates.has(key)) templates.set(key, buildTemplate({ baseVersion, version, spec, baseline }));
+  const { baseVersion = "1.2.3", version = "1.2.4", spec = false, onMain = false } = o;
+  const key = JSON.stringify([baseVersion, version, spec]);
+  if (!templates.has(key)) templates.set(key, buildTemplate({ baseVersion, version, spec }));
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e394-rs-")));
   cleanup.push(base);
   fs.cpSync(templates.get(key), base, { recursive: true });
@@ -231,9 +230,11 @@ function snapshot(fx) {
 
 // ---------------------------------------------------------------- AC-S2 contract
 
-test("AC-R10 exit table: 42 distinct codes and ids, none exits 0, rows frozen, runner phases start and record (AC-S2)", () => {
-  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.code)).size, 42, "codes are distinct");
-  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.id)).size, 42, "ids are distinct");
+test("AC-R10 exit table: 41 distinct codes and ids (E548: exit 20 EMPTY_BASELINE retired, not reused), none exits 0, rows frozen, runner phases start and record (AC-S2)", () => {
+  assert.equal(rel.EXIT_CLASSES.length, 41, "E548 retired exit 20 EMPTY_BASELINE");
+  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.code)).size, 41, "codes are distinct");
+  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.id)).size, 41, "ids are distinct");
+  assert.ok(!rel.EXIT_CLASSES.some((c) => c.code === 20 || c.id === "EMPTY_BASELINE"), "code 20 is not reused");
   assert.ok(rel.EXIT_CLASSES.every((c) => c.code > 0 && Object.isFrozen(c)), "no class exits 0; rows are frozen");
   assert.ok(Object.isFrozen(rel.EXIT_CLASSES));
   assert.deepEqual([...rel.RUNNER_PHASES], ["start", "record"]);
@@ -248,7 +249,6 @@ const TRIGGERS = {
   VERSION_INCOHERENT: { phase: "prepare", run: async (fx) => { workTree(fx, { noBump: true }); return runMain(fx, prepareArgs(fx)); } },
   UNRELATED_CHANGES: { phase: "prepare", run: async (fx) => { workTree(fx); fx.put("stray.txt", "x\n"); return runMain(fx, prepareArgs(fx)); } },
   GH_UNAVAILABLE: { phase: "prepare", run: async (fx) => { ghState(fx, (s) => { s.authFail = true; }); workTree(fx); return runMain(fx, prepareArgs(fx)); } },
-  EMPTY_BASELINE: { phase: "prepare", run: async (fx) => { workTree(fx); fx.put("review_reports/review_T-E7-02.md", "r\n"); return runMain(fx, prepareArgs(fx)); } },
   DRIFT_BASELINE: { phase: "prepare", run: async (fx) => { workTree(fx); fx.put(".current/.config.json", "{\"driftBaselineIds\": \"x\"}\n"); return runMain(fx, prepareArgs(fx)); } },
   DONE_MARK: { phase: "prepare", run: async (fx) => { workTree(fx, { doneMark: false }); return runMain(fx, prepareArgs(fx)); } },
   BOOKKEEPING_CHECK: { phase: "prepare", run: async (fx) => { workTree(fx); stubCfg(fx, { "check-bookkeeping.mjs": { status: 1, stderr: "id order broken\n" } }); return runMain(fx, prepareArgs(fx)); } },
@@ -306,7 +306,7 @@ function divergeOriginBranch(fx, branch) {
 test("AC-R10 one exit code per manual-phase failure class (AC-S2)", async () => {
   // WHY (AC-R10): these triggers drive the three manual phases; the 11 runner-only classes are driven by test/e405-release-runner.test.mjs.
   const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => MANUAL_PHASES.includes(p)));
-  assert.equal(manual.length, 31);
+  assert.equal(manual.length, 30, "E548: EMPTY_BASELINE left the manual phases");
   assert.deepEqual(Object.keys(TRIGGERS).sort(), manual.map((c) => c.id).sort(), "every manual-phase class has a trigger");
   for (const cls of manual) {
     const t = TRIGGERS[cls.id];
@@ -592,7 +592,7 @@ test("AC-S6 commit, push, PR", async () => {
   assert.ok(git(fx, "log", "-1", "--format=%B").includes(body));
   assert.equal(git(fx, "rev-list", "--count", "HEAD", "^main"), "1", "exactly one commit, no amend");
   const files = git(fx, "show", "--name-only", "--format=", "HEAD").split("\n");
-  for (const f of ["package.json", "README.md", "docs/install.md", "CHANGELOG.md", "docs/backlog.md", "content/foo.md", "specs/feat.md", "CLAUDE.md", "AGENTS.md", ".antigravityrules", ".current/.config.json", `qa_reports/archive/feat/review_T-E7-01.md`]) {
+  for (const f of ["package.json", "README.md", "docs/install.md", "CHANGELOG.md", "docs/backlog.md", "content/foo.md", "specs/feat.md", "CLAUDE.md", "AGENTS.md", ".antigravityrules", ".current/.config.json"]) {
     assert.ok(files.includes(f), `${f} is in the release commit (got ${files})`);
   }
   assert.equal(git(fx, "status", "--porcelain=v1", "-uall", "--", ".", ":!.current"), "", "nothing left over outside .current/");
@@ -605,7 +605,9 @@ test("AC-S6 commit, push, PR", async () => {
   assert.equal(git(fx, "tag", "--list", fx.tag), "", "prepare never tags");
   assert.ok(!gitOrigin(fx, "tag", "--list").includes(fx.tag));
   assert.ok(!r.cmds.some((c) => /gh pr merge|git tag|git push origin v/.test(c)), "prepare never merges or tags");
-  assert.equal(exists(fx, "qa_reports/review_T-E7-01.md"), false, "7a ran before the commit");
+  assert.equal(exists(fx, "qa_reports/review_T-E7-01.md"), false, "7a ran before the commit: the root report is removed");
+  assert.ok(!files.some((f) => f.startsWith("qa_reports/") || f.startsWith("review_reports/")), `E548: an untracked root report is removed, not archived into the commit (got ${files})`);
+  assert.equal(exists(fx, "qa_reports/archive"), false, "E548: no archive folder is made");
   // Re-run resumes: no new commit, no second push of new content, no second PR.
   const again = await runMain(fx, prepareArgs(fx));
   assert.equal(again.code, 0, again.err);
@@ -948,45 +950,52 @@ test("L:E71d not-yet-released pre-mark must be amended", () => {
   assert.deepEqual(rel.checkDoneMarks({ backlogText: amended, diffLines: ["-| E7 | **DONE** (not yet released) v1.0.0: x |", "+| E7 | **DONE v1.0.0**: x |"], tickets: ["E7"], version: "1.0.0" }), []);
 });
 
-test("L:E301 archive step never writes docs/backlog.md", async () => {
+test("L:E301 report-removal step never writes docs/backlog.md", async () => {
   const fx = mkFixture();
   workTree(fx);
   const before = read(fx, "docs/backlog.md");
   const dry = await runMain(fx, prepareArgs(fx, ["--dry-run"]));
-  assert.ok(!/(write|mv|mkdir) .*backlog/.test(dry.out.replace(/\[8a-1\].*/g, "")), "no 7a/7b/7d action touches the backlog");
+  assert.ok(!/(write|mv|mkdir|rm) .*backlog/.test(dry.out.replace(/\[8a-1\].*/g, "")), "no 7a/7b/7d action touches the backlog");
   await runMain(fx, prepareArgs(fx));
   assert.equal(read(fx, "docs/backlog.md"), before, "byte-identical: the agent's done-mark is the only edit");
 });
 
-test("L:E125c write set stays inside the Artifact allowlist", async () => {
+test("L:E125c write set stays inside the Artifact allowlist (E548: root reports only ever leave)", async () => {
   const fx = mkFixture();
+  fx.put("review_reports/review_T-E7-01.md", "tracked review\n");
+  git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "tracked root review");
   const tasksBefore = read(fx, "tasks.md");
   await prepared(fx);
   assert.equal(read(fx, "tasks.md"), tasksBefore, "root tasks.md is never written");
   assert.ok(!exists(fx, ".current/history"));
-  const files = git(fx, "show", "--name-only", "--format=", "HEAD").split("\n");
-  const allowed = [/^package\.json$/, /^index\.ts$/, /^CHANGELOG\.md$/, /^README\.md$/, /^docs\/install\.md$/, /^docs\/backlog\.md$/, /^\.current\/\.config\.json$/, /^(CLAUDE|AGENTS)\.md$/, /^\.antigravityrules$/, /^qa_reports\/archive\//, /^review_reports\/archive\//, /^content\//, /^specs\//];
-  for (const f of files) assert.ok(allowed.some((re) => re.test(f)), `${f} is inside the allowlist`);
+  const entries = git(fx, "show", "--name-status", "--no-renames", "--format=", "HEAD").split("\n").filter(Boolean).map((l) => l.split("\t"));
+  const allowed = [/^package\.json$/, /^index\.ts$/, /^CHANGELOG\.md$/, /^README\.md$/, /^docs\/install\.md$/, /^docs\/backlog\.md$/, /^\.current\/\.config\.json$/, /^(CLAUDE|AGENTS)\.md$/, /^\.antigravityrules$/, /^content\//, /^specs\//];
+  const report = /^(qa_reports|review_reports)\/[^/]+$/;
+  for (const [st, f] of entries) {
+    if (report.test(f)) assert.equal(st, "D", `${f}: a root report is only ever removed by the release commit`);
+    else assert.ok(allowed.some((re) => re.test(f)), `${f} is inside the allowlist`);
+  }
+  assert.ok(entries.some(([st, f]) => st === "D" && f === "review_reports/review_T-E7-01.md"), "the tracked root review is removed in the release commit");
+  assert.ok(!entries.some(([, f]) => /\/archive\//.test(f)), "nothing is filed under an archive folder");
 });
 
-test("L:E53 EMPTY_BASELINE exits 20 before any write", async () => {
+test("L:E53 [E548] no baseline is not a stop: root reports with no archive baseline, and with no previous tag, prepare and remove them", async () => {
+  // WHY (E548, R14): exit 20 guarded only the retired <CODES> derivation; the removal needs no baseline.
   const fx = mkFixture();
   workTree(fx);
   fx.put("review_reports/review_T-E7-02.md", "r\n");
-  // The precondition fetch runs first by design and only moves remote-tracking refs.
-  const stable = () => { const s = snapshot(fx); s.refs = s.refs.split("\n").filter((l) => !l.includes("refs/remotes/")).join("\n"); return s; };
-  const before = stable();
   const r = await runMain(fx, prepareArgs(fx));
-  assert.equal(r.code, 20);
-  assert.ok(stopLine(r).includes("step 7a has no membership baseline for <qa_reports|review_reports> (PREV_TAG='v1.2.3')"));
-  assert.deepEqual(stable(), before, "no file moved, written or committed");
+  assert.equal(r.code, 0, `prepare succeeds without an archive baseline: ${stopLine(r)}`);
+  assert.ok(!r.err.includes("EMPTY_BASELINE"));
+  for (const p of ["qa_reports/review_T-E7-01.md", "review_reports/review_T-E7-02.md"]) assert.equal(exists(fx, p), false, `${p} is removed`);
+  assert.ok(!exists(fx, "qa_reports/archive") && !exists(fx, "review_reports/archive"), "no archive folder is made");
   const none = mkFixture();
   workTree(none);
   git(none, "tag", "-d", "v1.2.3");
   gitOrigin(none, "tag", "-d", "v1.2.3");
   const r2 = await runMain(none, prepareArgs(none));
-  assert.equal(r2.code, 20, "an unset PREV_TAG with root evidence is the same class");
-  assert.ok(stopLine(r2).includes("(PREV_TAG='')"));
+  assert.equal(r2.code, 0, `an unset PREV_TAG with root reports prepares too: ${stopLine(r2)}`);
+  assert.equal(exists(none, "qa_reports/review_T-E7-01.md"), false, "and the root report is removed");
 });
 
 test("L:E60 lockfile drift stops as VERSION_INCOHERENT", async () => {
@@ -1013,8 +1022,11 @@ test("L:E71b L:E76 array argv, no shell child, one process for 7a (globs and spa
   fx.put("qa_reports/review_T-E7-03 star*.md", "b\n");
   const r = await runMain(fx, prepareArgs(fx));
   assert.equal(r.code, 0, r.err);
-  for (const n of ["review_T-E7-01.md", "review_T-E7-02 with space.md", "review_T-E7-03 star*.md"]) assert.ok(exists(fx, `qa_reports/archive/feat/${n}`), `${n} archived`);
-  assert.ok(!r.calls.some((c) => /^(bash|sh|zsh|npm|mv|mkdir|find|ls|cp)$/.test(path.basename(c.bin))), "no shell or file-tool child");
+  for (const n of ["review_T-E7-01.md", "review_T-E7-02 with space.md", "review_T-E7-03 star*.md"]) {
+    assert.equal(exists(fx, `qa_reports/${n}`), false, `${n} removed, its name taken as data`);
+    assert.equal(exists(fx, `qa_reports/archive/feat/${n}`), false, `${n} not archived (E548)`);
+  }
+  assert.ok(!r.calls.some((c) => /^(bash|sh|zsh|npm|mv|mkdir|find|ls|cp|rm)$/.test(path.basename(c.bin))), "no shell or file-tool child");
   assert.ok(r.calls.every((c) => !c.shell));
 });
 
@@ -1073,83 +1085,97 @@ test("L:E152 range-derived spec set does not weaken the active feature's own che
   assert.equal(other.branch, "MULTI-FEATURE");
 });
 
-test("L:E142 expected-red files archive per feature, and citations see PREV_TAG..HEAD", () => {
-  const plan = rel.planArchiveMoves({ feature: "feat", codes: [], qaRoot: ["expected-red_other.txt", "expected-red_feat.txt"], newExpectedRed: ["expected-red_other.txt", "expected-red_feat.txt"], participating: { qa: true, rr: false }, coversLine: () => null });
-  assert.deepEqual(plan.map((m) => m.to), ["qa_reports/archive/other/expected-red_other.txt", "qa_reports/archive/feat/expected-red_feat.txt"]);
-  const none = rel.planArchiveMoves({ feature: "feat", codes: [], qaRoot: ["expected-red_old.txt"], newExpectedRed: [], participating: { qa: true, rr: false }, coversLine: () => null });
-  assert.deepEqual(none, [], "an expected-red file already at PREV_TAG is not archived");
+test("L:E142 [E548] expected-red files are removed like any root report, never filed per feature, and citations see PREV_TAG..HEAD", async () => {
+  const fx = mkFixture();
+  workTree(fx);
+  fx.put("qa_reports/expected-red_other.txt", "x\n");
+  fx.put("qa_reports/expected-red_feat.txt", "y\n");
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 0, r.err);
+  for (const n of ["expected-red_other.txt", "expected-red_feat.txt"]) assert.equal(exists(fx, `qa_reports/${n}`), false, `${n} is removed`);
+  assert.ok(!exists(fx, "qa_reports/archive"), "no per-feature archive folder");
   assert.deepEqual(rel.checkChangelogCitations({ citations: [{ path: "lib/in-range.ts", context: false }], union: new Set(["lib/in-range.ts"]), exists: () => true }), []);
 });
 
-test("L:E36 untracked-at-root evidence derives its code", () => {
-  assert.deepEqual(rel.deriveCodes({ qaAdmitted: ["review_T-E36-01.md", "visual_T-E36-02.md"] }), ["E36"]);
+test("L:E36 [E548] untracked-at-root reports are removed, not left orphaned at the root", async () => {
+  const fx = mkFixture();
+  workTree(fx);
+  fx.put("qa_reports/visual_T-E36-02.md", "v\n");
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 0, r.err);
+  for (const p of ["qa_reports/review_T-E7-01.md", "qa_reports/visual_T-E36-02.md"]) assert.equal(exists(fx, p), false, `${p} is removed`);
+  assert.equal(git(fx, "status", "--porcelain=v1", "-uall", "--", "qa_reports"), "", "nothing is left under qa_reports/");
 });
 
-test("L:E37 L:E38 two-file shape: one code per tree, never cross-filed", () => {
-  assert.deepEqual(rel.deriveCodes({ qaAdmitted: ["review_T-E37-01.md"], rrAdmitted: ["review_T-E38-01.md"] }), ["E37", "E38"]);
-  const plan = rel.planArchiveMoves({ feature: "f", codes: ["E37", "E38"], qaRoot: ["review_T-E37-01.md"], rrRoot: ["review_T-E38-01.md"], participating: { qa: true, rr: true }, coversLine: () => null });
-  assert.deepEqual(plan, [{ from: "qa_reports/review_T-E37-01.md", to: "qa_reports/archive/f/review_T-E37-01.md" }, { from: "review_reports/review_T-E38-01.md", to: "review_reports/archive/f/review_T-E38-01.md" }]);
-  assert.equal(rel.planArchiveMoves({ feature: "f", codes: ["E37"], qaRoot: [], rrRoot: ["visual_T-E37-01.md"], participating: { qa: true, rr: true }, coversLine: () => null }).length, 0, "review_reports takes review_ files only");
+test("L:E37 L:E38 [E548] two-file shape: a tracked root report in each tree is removed from its own tree in the release commit, never cross-filed", async () => {
+  const fx = mkFixture();
+  fx.put("qa_reports/review_T-E37-01.md", "q\n");
+  fx.put("review_reports/review_T-E38-01.md", "r\n");
+  git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "reports committed after the previous tag");
+  workTree(fx);
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 0, r.err);
+  const changes = git(fx, "show", "--name-status", "--no-renames", "--format=", "HEAD", "--", "qa_reports", "review_reports").split("\n").filter(Boolean).sort();
+  assert.deepEqual(changes, ["D\tqa_reports/review_T-E37-01.md", "D\treview_reports/review_T-E38-01.md"]);
 });
 
-test("L:E45 L:E46 committed-in-range evidence is archived", async () => {
+test("L:E45 L:E46 [E548] committed-in-range reports are removed in the release commit", async () => {
   const fx = mkFixture();
   fx.put("qa_reports/review_T-E45-01.md", "committed in range\n");
   git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "evidence committed after the previous tag");
   workTree(fx);
   const r = await runMain(fx, prepareArgs(fx));
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /step 7a: <CODES> = \{E45,E7\}/);
-  assert.ok(exists(fx, "qa_reports/archive/feat/review_T-E45-01.md"));
+  assert.ok(!r.out.includes("<CODES>"), "no <CODES> set is derived");
+  assert.equal(git(fx, "show", "--name-status", "--format=", "HEAD", "--", "qa_reports/review_T-E45-01.md"), "D\tqa_reports/review_T-E45-01.md");
+  assert.ok(!exists(fx, "qa_reports/archive/feat"));
 });
 
-test("L:E49 codes come from files new since the previous tag, never from prose, history or archives", async () => {
+test("L:E49 [E548] every first-level file goes, whatever its name or age — a report shipped at the previous tag and a prose note included — and archive subfolders are untouched", async () => {
   const fx = mkFixture();
   fx.put("qa_reports/review_T-OLDR-01.md", "shipped at the previous tag\n");
+  fx.put("qa_reports/archive/older/review_T-E98-01.md", "already archived\n");
   git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "x"); git(fx, "tag", "-f", "v1.2.3");
   workTree(fx);
   fx.put("qa_reports/notes_E99.md", "prose mentioning E99 and T-E99-\n");
-  fx.put("qa_reports/archive/older/review_T-E98-01.md", "already archived\n");
   const dry = await runMain(fx, prepareArgs(fx, ["--dry-run"]));
   assert.equal(dry.code, 0, dry.err);
-  assert.match(dry.out, /step 7a: <CODES> = \{E7\}\n/, "only the new review file contributes");
-  assert.deepEqual(rel.deriveCodes({ qaAdmitted: ["notes_E99.md", "README.md"] }), []);
-  assert.equal(rel.codeFromBasename("review_T-e7-01.md"), "E7", "uppercased");
-  assert.equal(rel.codeFromBasename("overview.md"), null);
+  assert.ok(!dry.out.includes("<CODES>"), "no <CODES> set is derived");
   const real = await runMain(fx, prepareArgs(fx));
-  assert.match(real.out, /step 7a: <CODES> = \{E7\}/);
-  assert.ok(exists(fx, "qa_reports/review_T-OLDR-01.md"), "non-retroactive: the previous release's own file stays put");
-  assert.ok(exists(fx, "qa_reports/notes_E99.md"));
+  assert.equal(real.code, 0, real.err);
+  for (const p of ["qa_reports/review_T-OLDR-01.md", "qa_reports/notes_E99.md", "qa_reports/review_T-E7-01.md"]) assert.equal(exists(fx, p), false, `${p} is removed`);
+  assert.equal(read(fx, "qa_reports/archive/older/review_T-E98-01.md"), "already archived\n", "an archive subfolder is not the release's business (E549)");
+  assert.ok(git(fx, "ls-tree", "-r", "--name-only", "HEAD", "--", "qa_reports").split("\n").includes("qa_reports/archive/older/review_T-E98-01.md"));
 });
 
-test("L:E50 two parallel trees: per-tree guard, no-clobber collisions, covers: swept in its own tree", () => {
-  const c = rel.classifyArchiveTree;
-  assert.equal(c({ prevTag: null, treeExists: false, baselineHasFiles: false, rootHasFiles: false }), "STOP", "no PREV_TAG stops even for an absent tree");
-  assert.equal(c({ prevTag: "v1", treeExists: false, baselineHasFiles: false, rootHasFiles: true }), "EXCLUDE");
-  assert.equal(c({ prevTag: "v1", treeExists: true, baselineHasFiles: true, rootHasFiles: true }), "INCLUDE");
-  assert.equal(c({ prevTag: "v1", treeExists: true, baselineHasFiles: false, rootHasFiles: true }), "STOP");
-  assert.equal(c({ prevTag: "v1", treeExists: true, baselineHasFiles: false, rootHasFiles: false }), "EXCLUDE");
-  const plan = rel.planArchiveMoves({
-    feature: "f", codes: ["E5"], qaRoot: ["batch.md"], rrRoot: ["summary.md", "other.md"], participating: { qa: true, rr: true },
-    coversLine: (r) => (r === "qa_reports/batch.md" || r === "review_reports/summary.md" ? "covers: T-E5-01, T-E5-02" : null),
-  });
-  assert.deepEqual(plan.map((m) => m.to), ["qa_reports/archive/f/batch.md", "review_reports/archive/f/summary.md"]);
-  assert.ok(rel.COVERS_RE.test("- **Covers**: T-E5-01") && rel.COVERS_RE.test("covers — T-E5-01") && !rel.COVERS_RE.test("discovers: x"));
+test("L:E50 [E548] two parallel trees: the same basename in both trees is removed from each, with no per-tree guard and no covers: sweep left", async () => {
+  for (const name of ["classifyArchiveTree", "planArchiveMoves"]) assert.equal(rel[name], undefined, `${name} is retired with the archive`);
+  const fx = mkFixture();
+  fx.put("qa_reports/review_T-E4X-03.md", "q\n");
+  fx.put("review_reports/review_T-E4X-03.md", "r\n");
+  git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "same basename in both trees");
+  workTree(fx);
+  const r = await runMain(fx, prepareArgs(fx));
+  assert.equal(r.code, 0, r.err);
+  const changes = git(fx, "show", "--name-status", "--no-renames", "--format=", "HEAD", "--", "qa_reports", "review_reports").split("\n").filter(Boolean).sort();
+  assert.deepEqual(changes, ["D\tqa_reports/review_T-E4X-03.md", "D\treview_reports/review_T-E4X-03.md"]);
 });
 
-test("L:E50 the same basename in both trees and an occupied destination: no overwrite, <CODES> logged even when empty", async () => {
+test("L:E50 [E548] an existing archive/<feature>/ file is left as it is, and no <CODES> line is logged, even with nothing to remove", async () => {
   const fx = mkFixture();
   workTree(fx);
   fx.put("qa_reports/archive/feat/review_T-E7-01.md", "already here\n");
   const r = await runMain(fx, prepareArgs(fx));
   assert.equal(r.code, 0, r.err);
-  assert.equal(read(fx, "qa_reports/archive/feat/review_T-E7-01.md"), "already here\n", "destination never overwritten");
-  assert.match(r.out, /\[7a\] kept qa_reports\/review_T-E7-01\.md/);
+  assert.equal(read(fx, "qa_reports/archive/feat/review_T-E7-01.md"), "already here\n", "an archive file is never overwritten or removed");
+  assert.equal(exists(fx, "qa_reports/review_T-E7-01.md"), false, "the root report is removed");
   const none = mkFixture();
   workTree(none);
   fs.rmSync(path.join(none.root, "qa_reports/review_T-E7-01.md"));
   const d = await runMain(none, prepareArgs(none, ["--dry-run"], { state: state(none, { completed_tasks: [] }) }));
-  assert.match(d.out, /step 7a: <CODES> = \{∅\}/);
+  assert.equal(d.code, 0, d.err);
+  assert.ok(!d.out.includes("<CODES>"), "no <CODES> line, empty or not");
+  assert.ok(!/^release: DRY-RUN \[7a\] /m.test(d.out), "nothing to remove plans nothing");
 });
 
 test("L:E64 L:E71 L:E71a staging plan: feature dirs incl. gates/, existence pre-filter", () => {
@@ -1241,9 +1267,14 @@ test("E406 AC-E406-3 every plan-named untracked kind lands in the release commit
   const r = await runMain(fx, prepareArgs(fx, [], { state: state(fx, { pending_notes: note }) }));
   assert.equal(r.code, 0, r.err);
   const files = committed(fx);
-  for (const p of ["specs/feat.md", "specs/newone.md", "qa_reports/archive/feat/review_T-E7-01.md", "qa_reports/misc_notes.md", ".current/.config.json"]) {
+  for (const p of ["specs/feat.md", "specs/newone.md", ".current/.config.json"]) {
     assert.ok(files.includes(p), `${p} is in the release commit`);
   }
+  // E548: root reports are no longer a plan-named kind; an untracked one is removed, never committed or archived.
+  for (const p of ["qa_reports/review_T-E7-01.md", "qa_reports/misc_notes.md"]) {
+    assert.ok(!files.includes(p) && !exists(fx, p), `${p} is removed, not committed`);
+  }
+  assert.ok(!files.some((f) => f.includes("/archive/")), "nothing is filed under an archive folder");
   assert.ok(!/warning: untracked/.test(r.err), `no warning for a plan-named path: ${r.err}`);
 });
 
