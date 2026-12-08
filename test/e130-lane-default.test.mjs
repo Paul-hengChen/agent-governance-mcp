@@ -162,14 +162,17 @@ test("AC5: the Lane-start default paragraph declares universal applicability wit
 // AC6 (re-pinned by E385): the Worktree bootstrap obligation paragraph forbids
 // symlinking the evidence dirs back to primary (an EnterWorktree-isolated
 // session cannot write through such a link), keeps untracked evidence a real
-// directory that finish harvests, and keeps the tracked-evidence alternative.
+// directory (E547: finish no longer harvests it; it is torn down only by
+// agc feature finish), and keeps the tracked-evidence alternative.
 // ---------------------------------------------------------------------------
 
-test("AC6: the Worktree bootstrap obligation paragraph forbids the symlink, keeps untracked evidence a real dir harvested by finish, and keeps the tracked-evidence alternative", () => {
+test("AC6: the Worktree bootstrap obligation paragraph forbids the symlink, keeps untracked evidence a real dir, keeps finish as the only teardown, and keeps the tracked-evidence alternative", () => {
   const worktreeObligation = extractBetween(COORD_03, "**Worktree bootstrap obligation**", "\n\n## Escalation Routes", "AC6");
   assert.match(worktreeObligation, /do NOT symlink `qa_reports\/`, `review_reports\/` or `specs\/` back to primary/, "must forbid the symlink");
   assert.match(worktreeObligation, /An untracked \(gitignored\) one stays a real directory in the worktree/, "must keep untracked evidence a real directory");
-  assert.match(worktreeObligation, /`agc feature finish` harvests git-ignored evidence into primary before it removes the worktree/, "must name finish as the harvester");
+  // E547 S4: finish no longer harvests the reports; the keep-assertions below replace the harvester one.
+  assert.match(worktreeObligation, /a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`/, "a lane worktree is removed only by agc feature finish");
+  assert.doesNotMatch(worktreeObligation, /`agc feature finish` harvests git-ignored evidence/, "must not say finish harvests the evidence (E547)");
   assert.match(worktreeObligation, /A tracked-evidence repo carries evidence to the lane via the lane branch's own commits instead, no symlink needed/, "must keep the tracked-evidence alternative");
   assert.doesNotMatch(worktreeObligation, /needed ONLY when untracked|symlink back to primary each of/, "the old symlink-step wording must not reappear");
 });
