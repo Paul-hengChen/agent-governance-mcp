@@ -941,16 +941,14 @@ test("E53: zero remaining claims that release-engineer:Blocked is unreachable", 
   );
 });
 
-test("E53: step 7a's empty-baseline STOP is a genuine Escalation Routes row (exit 20, Blocked) and the script stops before any write (AC-S6, L:E53)", () => {
-  const row = exitRow(20, "EMPTY_BASELINE");
-  assert.ok(row, "SOP Escalation Routes carries the EMPTY_BASELINE row");
-  assert.deepEqual(row.slice(1), ["Blocked", "`<stop>`", "—"]);
-  assert.equal(REL.EXIT_CLASSES.find((c) => c.id === "EMPTY_BASELINE").code, 20);
-  assert.equal(REL.classifyArchiveTree({ prevTag: "", treeExists: true, baselineHasFiles: true, rootHasFiles: true }), "STOP", "an unset PREV_TAG is a STOP for every tree");
-  assert.equal(REL.classifyArchiveTree({ prevTag: "v1", treeExists: true, baselineHasFiles: false, rootHasFiles: true }), "STOP", "no baseline and root files present: STOP");
-  assert.ok(RELEASE_SRC.includes("step 7a has no membership baseline for <qa_reports|review_reports> (PREV_TAG='${prevTag ?? \"\"}') — that tree has root-level evidence files and no baseline to diff them against; refusing to derive <CODES> for it rather than risk an unbounded sweep."), "the stop text is the base message");
-  const s7a = fnSrc("step7a");
-  assert.ok(s7a.indexOf("EMPTY_BASELINE") > -1 && s7a.indexOf("EMPTY_BASELINE") < s7a.indexOf("r.mkdir") && s7a.indexOf("EMPTY_BASELINE") < s7a.indexOf("r.move"), "the stop precedes every write");
+test("E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)", () => {
+  // WHY (E548, R14): the baseline only guarded the retired <CODES> derivation. The removal needs none, so
+  // the stop, its exit code and its Escalation Routes row go together, and 20 is not reused by another class.
+  assert.equal(REL.EXIT_CLASSES.find((c) => c.id === "EMPTY_BASELINE"), undefined, "EMPTY_BASELINE leaves the stop table");
+  assert.equal(REL.EXIT_CLASSES.find((c) => c.code === 20), undefined, "exit status 20 is retired, not reused");
+  assert.equal(SOP_ROWS.find((c) => /^exit 20 /.test(c[0])), undefined, "SOP Escalation Routes has no exit-20 row");
+  assert.ok(!RELEASE_SRC.includes("EMPTY_BASELINE"), "scripts/release.mjs names EMPTY_BASELINE nowhere");
+  assert.ok(!RELEASE_SRC.includes("no membership baseline"), "the old stop text is gone");
 });
 
 test("E53: pending-note escaping caveat — no SOP table cell carries an unescaped pipe", () => {
@@ -969,7 +967,7 @@ test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable
   assert.equal(exitRow(14, "GH_UNAVAILABLE")[1], "Blocked");
 });
 
-test("E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41, empty baseline exit 20) (AC-P6)", () => {
+test("E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
   const exitRows = SOP_ROWS.filter((c) => /^exit \d+ /.test(c[0]));
   assert.deepEqual(
     exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")),
@@ -981,6 +979,7 @@ test("E53/E163: the Escalation Routes table is one row per exit class, in exit-c
   assert.ok(sopRow(/^pre-flight CI red \(step 4\)/), "E163's pre-flight CI row is present");
   assert.ok(exitRow(41, "CI_GATE_FAILED"), "E163's CI gate row is present");
   assert.ok(exitRow(42, "PR_CANNOT_MERGE"), "E297's pull-request-cannot-merge row is present");
+  assert.equal(exitRow(20, "EMPTY_BASELINE"), undefined, "E548: the exit-20 EMPTY_BASELINE row left the table with its class");
 });
 
 test("Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's checkScope accepts every FEATURE_DIR including gates/ and stops on a stray top-level path (AC-S6)", () => {
@@ -1151,561 +1150,36 @@ test("E59: all 4 live §6 dependency-audit normative sites carry the disposition
 });
 
 // ---------------------------------------------------------------------------
-// Phase 7 — step 7a ticket-code set derivation (E49, E50): working-tree
-// enumeration with a PREV_TAG membership test, over qa_reports/ and review_reports/
+// Phase 7 — step 7a removes the root reports (E548; replaces the E49/E50/E53/E76
+// archive derivation)
 // ---------------------------------------------------------------------------
-// The derivation changed four times across two tickets, and two earlier forms
-// were wrong on real releases. These tests pin the shipped text and behaviour
-// (E50 round 2). Round history: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
+// Step 7a once moved the shipped feature's root reports into <dir>/archive/<feature>/,
+// derived <CODES> from them against PREV_TAG's tree, and stopped EMPTY_BASELINE (exit 20)
+// when no baseline existed. E548 retires the archive (rulings R2, R5, R14, R17): 7a removes
+// every first-level file of qa_reports/ and review_reports/ in the release commit. The
+// lessons the old pins carried (one process, no shell, before the commit) are re-pinned on
+// the removal below; the removal itself is driven end to end in
+// test/e548-release-removes-reports.test.mjs (S1, S1a, S2, S3).
 
-// Model of the shipped filename -> code extraction (step 7a):
-//   sed -E 's#.*<slash>##' | grep -oE '^[a-z_]*T-[A-Za-z0-9]+-' \
-//     | sed -E 's/^[a-z_]*T-//; s/-$//' | tr 'a-z' 'A-Z'
-// Takes a basename (callers strip the directory, as the pipeline does) and
-// returns the uppercased code, or null when no `T-<CODE>-` segment follows an
-// anchored `[a-z_]*` prefix.
-function codeFromFilename(basename) {
-  const m = basename.match(/^[a-z_]*T-([A-Za-z0-9]+)-/);
-  return m ? m[1].toUpperCase() : null;
-}
-
-/**
- * Model of the shipped step-7a derivation for a SINGLE tree (qa_reports/):
- *   find qa_reports -maxdepth 1 -type f | sort \
- *     | grep -vxFf <(git ls-tree -r --name-only "$PREV_TAG" -- qa_reports/)
- * followed by codeFromFilename per resulting basename (N2: a filename with no
- * `T-<CODE>-` segment is still admitted as a candidate FILE, contributing no
- * code).
- *
- * @param {string[]} workingTreeFiles - every qa_reports/-rooted path that
- *   exists in the working tree right now, at any depth (models what a naive
- *   recursive listing would include, so the -maxdepth 1 behavior below is
- *   itself under test rather than assumed).
- * @param {string[]} prevTagTreeFiles - `git ls-tree -r --name-only "$PREV_TAG"
- *   -- qa_reports/` output: paths that existed in the previous release's tree.
- */
-function deriveCodesFromWorkingTree(workingTreeFiles, prevTagTreeFiles) {
-  // `find qa_reports -maxdepth 1 -type f`: only DIRECT children of qa_reports/;
-  // archive/ subdirectory entries are structurally invisible to -maxdepth 1,
-  // never candidates at all (subsumes the old explicit archive/ exclusion).
-  const rootFiles = workingTreeFiles.filter((f) => path.posix.dirname(f) === "qa_reports");
-  const prevTagSet = new Set(prevTagTreeFiles);
-  // `grep -vxFf <(git ls-tree ...)`: drop any line that is an EXACT full-line
-  // match against a path that already existed in PREV_TAG's tree. A file
-  // counts as new to this release when absent from that tree — whether it got
-  // there by being committed within the range, or by never having been
-  // committed at all (untracked).
-  const admitted = rootFiles.filter((f) => !prevTagSet.has(f)).sort();
-  const codes = new Set();
-  for (const f of admitted) {
-    const code = codeFromFilename(path.posix.basename(f));
-    if (code) codes.add(code);
+test("E548 step 7a (L:E49 L:E50 superseded): no archive derivation is left — no classifyArchiveTree, planArchiveMoves, deriveCodes or codeFromBasename export, no <CODES>, no PREV_TAG membership read, no archive destination (AC-S6)", () => {
+  for (const name of ["classifyArchiveTree", "planArchiveMoves", "deriveCodes", "codeFromBasename"]) {
+    assert.equal(REL[name], undefined, `scripts/release.mjs no longer exports ${name}: the derivation it served is retired`);
   }
-  return { admitted, codes: [...codes].sort() };
-}
-
-/**
- * Model of the shipped per-tree empty-baseline guard (E50 round 2 — F9),
- * content/skill-release-engineer.md step 7a "Empty-baseline guard" bullet.
- * STOP is reserved for "no baseline for this tree AND something at its root
- * an unbounded sweep would take"; EXCLUDE covers "tree absent" or "baseline
- * empty AND nothing at root to protect" — the self-healing, non-recurring
- * case round 1 conflated with STOP.
- */
-function deriveGuardFlags({
-  prevTag,
-  qaDirExists = true,
-  qaBaselineNonEmpty = false,
-  qaRootFilesPresent = false,
-  rrDirExists = true,
-  rrBaselineNonEmpty = false,
-  rrRootFilesPresent = false,
-} = {}) {
-  const flags = { STOP_QA: false, STOP_RR: false, EXCLUDE_QA: false, EXCLUDE_RR: false };
-  if (!prevTag) {
-    // Genuinely global: an unset PREV_TAG means there is no baseline for ANY
-    // tree, a property of the repository, not of a tree.
-    flags.STOP_QA = true;
-    flags.STOP_RR = true;
-    return flags;
-  }
-  if (!qaDirExists) flags.EXCLUDE_QA = true;
-  else if (qaBaselineNonEmpty) {
-    /* baseline present -- qa_reports/ included in the derivation below */
-  } else if (qaRootFilesPresent) flags.STOP_QA = true;
-  else flags.EXCLUDE_QA = true;
-
-  if (!rrDirExists) flags.EXCLUDE_RR = true;
-  else if (rrBaselineNonEmpty) {
-    /* baseline present -- review_reports/ included in the derivation below */
-  } else if (rrRootFilesPresent) flags.STOP_RR = true;
-  else flags.EXCLUDE_RR = true;
-
-  return flags;
-}
-
-/**
- * Model of the shipped union derivation across BOTH trees (E50): each
- * non-excluded tree contributes its own admitted set, and `<CODES>` is the
- * union of codes derived from either. An excluded tree contributes nothing
- * (models the shell's `[ -z "$EXCLUDE_QA" ] && find ... | ...` short-circuit
- * — the excluded tree's pipeline never runs at all).
- */
-function deriveCodesUnion({
-  qaWorkingTree = [],
-  qaPrevTagTree = [],
-  rrWorkingTree = [],
-  rrPrevTagTree = [],
-  excludeQa = false,
-  excludeRr = false,
-} = {}) {
-  const admitted = [];
-  if (!excludeQa) {
-    const { admitted: qaAdmitted } = deriveCodesFromWorkingTree(qaWorkingTree, qaPrevTagTree);
-    admitted.push(...qaAdmitted);
-  }
-  if (!excludeRr) {
-    const rootFiles = rrWorkingTree.filter((f) => path.posix.dirname(f) === "review_reports");
-    const prevSet = new Set(rrPrevTagTree);
-    admitted.push(...rootFiles.filter((f) => !prevSet.has(f)));
-  }
-  const codes = new Set();
-  for (const f of admitted) {
-    const code = codeFromFilename(path.posix.basename(f));
-    if (code) codes.add(code);
-  }
-  return { admitted: [...admitted].sort(), codes: [...codes].sort() };
-}
-
-/**
- * Model of the shipped PARALLEL destination resolution (E50, item (c)): each
- * source tree gets its OWN archive dir, never folded together — the pin that
- * matters against a real basename collision (review_T-E4X-03.md existed
- * simultaneously at qa_reports/archive/.../ and review_reports/ root within
- * the same v3.96.0 commit).
- */
-function resolveDestination(sourceTree, activeFeature) {
-  return `${sourceTree}/archive/${activeFeature}/`;
-}
-
-/** Resolve the per-file moves a set of admitted candidates would produce. */
-function resolveMoves({ qaAdmitted = [], rrAdmitted = [], activeFeature }) {
-  const moves = [];
-  for (const f of qaAdmitted) {
-    moves.push({ from: f, to: `${resolveDestination("qa_reports", activeFeature)}${path.posix.basename(f)}` });
-  }
-  for (const f of rrAdmitted) {
-    moves.push({ from: f, to: `${resolveDestination("review_reports", activeFeature)}${path.posix.basename(f)}` });
-  }
-  return moves;
-}
-
-test("E49 step 7a: the script derives PREV_TAG via `git describe --tags --abbrev=0` and enumerates ONLY root-level files, with PREV_TAG's tree as the membership predicate (AC-S6, L:E49)", () => {
-  assert.ok(RELEASE_SRC.includes('["describe", "--tags", "--abbrev=0"]'), "PREV_TAG comes from `git describe --tags --abbrev=0`");
-  assert.ok(RELEASE_SRC.includes('["ls-tree", "-r", "-z", "--name-only", prevTag, "--", `${tree}/`]'), "membership is `git ls-tree -r --name-only <PREV_TAG> -- <tree>/`");
-  const root = fnSrc("step7a");
-  assert.ok(root.includes("rootFileNames(abs)"), "step 7a lists the tree's root files");
-  assert.match(RELEASE_SRC, /const rootFileNames = \(abs\) => readdirSync\(abs, \{ withFileTypes: true \}\)\.filter\(\(d\) => d\.isFile\(\)\)/, "direct children only (the old `-maxdepth 1 -type f`): archive/ is structurally invisible");
-});
-
-test("E50 step 7a (N14 CLOSED): the derivation does not resurrect the round-2 committed-history-only rule — no `git log`, no --diff-filter — and uses ls-tree for BOTH trees (AC-S6, L:E50)", () => {
+  assert.ok(!RELEASE_SRC.includes("<CODES>"), "no <CODES> set is derived or logged");
   const s7a = fnSrc("step7a");
-  assert.ok(!/"log"/.test(s7a) && !/git log/.test(s7a), "step 7a must not read `git log` (F7 regression class)");
-  assert.ok(!/diff-filter/.test(RELEASE_SRC), "no --diff-filter=A anywhere: that rule returned EMPTY on 2 of the last 6 releases (F7)");
-  assert.ok(s7a.includes('"ls-tree"'), "step 7a uses git ls-tree as the membership predicate");
-  const trees = RELEASE_SRC.match(/const TREES = \[(.*)\];/)[1];
-  assert.ok(trees.includes('"qa_reports"') && trees.includes('"review_reports"'), "both trees run through the same predicate (E50)");
+  assert.ok(!s7a.includes('"ls-tree"'), "step 7a reads no PREV_TAG tree: the removal needs no baseline");
+  assert.ok(!/archive\/\$\{/.test(RELEASE_SRC), "no <dir>/archive/<feature>/ destination is built anywhere in the script");
+  assert.ok(RELEASE_SRC.includes('["describe", "--tags", "--abbrev=0"]'), "PREV_TAG still comes from `git describe --tags --abbrev=0` (the citation and spec checks read it)");
 });
 
-test("E50 step 7a (N14 follow-up): the duplicate-fence hazard is gone — ONE membership predicate in the script serves both trees, and the SOP carries no fenced shell (AC-S6)", () => {
-  // The old SOP held two copies of the find/grep pair that could drift. The script has a single call site
-  // inside a loop over TREES, so there is no second copy to diverge.
-  assert.equal([...fnSrc("step7a").matchAll(/"ls-tree"/g)].length, 1, "exactly one ls-tree call in step 7a");
-  assert.match(fnSrc("step7a"), /for \(const \[key, tree\] of TREES\)/, "both trees go through that one call");
-  assert.ok(!/```[a-z]*\n[\s\S]*ls-tree/.test(SKILL), "the SOP has no fenced derivation");
-});
-
-test("E49 step 7a (F7 regression — the single most important assertion in this suite): v3.93.0 shape — evidence untracked at root, absent from PREV_TAG's tree, still yields a non-empty code", () => {
-  // v3.93.0's own evidence file (review_T-E36-01.md) was NEVER committed at
-  // qa_reports/ root in any commit — untracked at step-7a time, the norm, not
-  // the exception. The round-2 committed-history rule returned EMPTY here
-  // (`git log --diff-filter=A` sees no add event for an untracked file). An
-  // empty result here silently orphans evidence without failing the release
-  // (combined with "zero matches = silent no-op") — this is the exact defect
-  // class that silently dropped evidence codes and that the guard exists to close (F7).
-  const workingTree = ["qa_reports/review_T-E36-01.md"];
-  const prevTagTree = []; // v3.92.1's qa_reports/ tree does not contain this file
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, ["E36"], "v3.93.0 shape (untracked-at-root) must yield {E36}, NOT the empty set (F7)");
-});
-
-test("E49 step 7a (F7 regression): v3.94.0 shape — two untracked-at-root files yield {E37,E38}, not empty", () => {
-  const workingTree = ["qa_reports/review_T-E37-01.md", "qa_reports/review_T-E38-01.md"];
-  const prevTagTree = []; // v3.93.0's qa_reports/ tree does not contain either file
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, ["E37", "E38"], "v3.94.0 shape (untracked-at-root, two files) must yield {E37,E38}, NOT the empty set (F7)");
-});
-
-test("E49 step 7a: committed-in-range case still works — the exact v3.94.0..7b49d81^ shape yields {E45,E46}", () => {
-  // The release that motivated E49: v3.95.0 shipped E45 and E46 together under
-  // active_feature "e46-...", and both evidence files WERE committed at root
-  // within the range (this is the shape round 1's slug-hunting rule got wrong,
-  // and round 2's fix got right).
-  const workingTree = ["qa_reports/review_T-E45-01.md", "qa_reports/review_T-E46-01.md"];
-  const prevTagTree = []; // v3.94.0's qa_reports/ tree does not contain either file
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, ["E45", "E46"], "the committed-in-range case must still yield {E45,E46} — the working-tree rule subsumes it, doesn't regress it");
-});
-
-test("E49 step 7a: non-retroactivity — a file already recorded in PREV_TAG's tree is excluded, even though it is still sitting orphaned at root", () => {
-  // At the NEXT release after v3.95.0, `git ls-tree -r --name-only v3.95.0 --
-  // qa_reports/` DOES contain qa_reports/review_T-E45-01.md (round 3,
-  // "Non-retroactivity — CONFIRMED"), so it must NOT re-enter <CODES> — the
-  // orphan stays T-E49-02's manual one-off sweep, not a job for this rule.
-  const workingTree = ["qa_reports/review_T-E45-01.md"];
-  const prevTagTree = ["qa_reports/review_T-E45-01.md"];
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, [], "a file already present in PREV_TAG's tree must be excluded — non-retroactive by construction");
-});
-
-test("E49 step 7a (F4 negative fixture): a bare-code prose mention with no evidence file produces no code", () => {
-  // 5a9a824, inside the v3.95.0 range, filed E39-E44 as OPEN and named them as
-  // bare codes in the commit body — but added no qa_reports/ file for any of
-  // them. <CODES> is evidence-file-backed, not ship-backed: a prose mention
-  // alone must not enter the set.
-  const workingTree = ["qa_reports/review_T-E45-01.md", "qa_reports/review_T-E46-01.md"];
-  const prevTagTree = [];
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  for (const bareCode of ["E39", "E40", "E41", "E42", "E43", "E44"]) {
-    assert.ok(!codes.includes(bareCode), `bare-code prose mention ${bareCode} (no evidence file) must not enter <CODES> (F4)`);
-  }
-  assert.deepEqual(codes, ["E45", "E46"], "only the codes with an actual evidence file must be admitted");
-});
-
-test("E49 step 7a: already-archived evidence never re-enters, in both the rename and untracked-add shapes", () => {
-  // An archive move records as a rename (git diff --cached --name-status:
-  // a 100%-similarity rename entry, qa_reports/review_*.md -> qa_reports/archive/.../review_*.md), which
-  // -maxdepth 1 already excludes by not descending into archive/ at all; when
-  // rename detection doesn't fire (untracked source), it lands as an A under
-  // archive/ instead of at root, same exclusion applies.
-  const workingTree = [
-    "qa_reports/archive/e46-qa-spec-defect-status-rule/review_T-E45-01.md", // rename form
-    "qa_reports/archive/e37-design-auditor-post-pass-edge/review_T-E37-01.md", // untracked-add form
-    "qa_reports/review_T-E46-01.md", // the one genuinely new root file
-  ];
-  const prevTagTree = [];
-  const { codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, ["E46"], "archive/-rooted paths must never surface as candidates — -maxdepth 1 excludes them structurally, in both the rename and untracked-add shapes");
-});
-
-test("E49 step 7a (N2): filenames with no T-<CODE>- substring (expected-red_*) are admitted as files but contribute no code", () => {
-  const workingTree = [
-    "qa_reports/review_T-E45-01.md",
-    "qa_reports/expected-red_e44-e49-release-sop-conditional-checks.txt",
-  ];
-  const prevTagTree = [];
-  const { admitted, codes } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(codes, ["E45"], "expected-red_* must not contribute a spurious code (N2)");
-  assert.ok(
-    admitted.includes("qa_reports/expected-red_e44-e49-release-sop-conditional-checks.txt"),
-    "expected-red_* is still admitted as a candidate FILE (moved by its own SOP bullet) even though it contributes no code to <CODES>",
-  );
-});
-
-test("E50 step 7a (Item 0 — F9 CLOSED, N4 hazard closed): an empty PREV_TAG baseline WITH root files present now STOPs instead of admitting every root-level file", () => {
-  // Replaces, in place, a pin that asserted the unguarded mass-sweep
-  // (["E45","OLD"]) as current behaviour; keeping both would pin opposite
-  // behaviours. That set is now what must NOT be produced.
-  const workingTree = ["qa_reports/review_T-E45-01.md", "qa_reports/review_T-OLD-01.md"];
-  const prevTagTree = []; // empty baseline: no tags yet, or PREV_TAG predates qa_reports/
-
-  const flags = deriveGuardFlags({
-    prevTag: "v1.0.0",
-    qaDirExists: true,
-    qaBaselineNonEmpty: prevTagTree.length > 0,
-    qaRootFilesPresent: workingTree.some((f) => path.posix.dirname(f) === "qa_reports"),
-  });
-  assert.equal(
-    flags.STOP_QA,
-    true,
-    "an empty qa_reports/ baseline WHILE qa_reports/ root holds files an unbounded sweep would take must STOP (F9) — the exact shape the pre-E50 pin called permissive-by-design",
-  );
-  assert.equal(flags.EXCLUDE_QA, false, "STOP and EXCLUDE are mutually exclusive outcomes for the same tree in the same run");
-
-  // Sanity: the underlying per-file derivation logic is UNCHANGED by E50 (it
-  // is the guard that gates whether it may run, not the derivation itself)
-  // — so this remains the exact dangerous set F9's guard exists to keep the
-  // SOP from ever deriving on this input.
-  const { codes: wouldHaveBeenDerived } = deriveCodesFromWorkingTree(workingTree, prevTagTree);
-  assert.deepEqual(
-    wouldHaveBeenDerived,
-    ["E45", "OLD"],
-    "carried-forward fixture: this is the mass-sweep set that must never be produced when the guard is honored (per-tree STOP fires before this derivation is reached)",
-  );
-});
-
-test("E49/E44 step-order pin: in `prepare`, 7a precedes the commit and 7a's derivation does not read the release commit's own content (guards F2's class from returning) (AC-S6, L:E65)", () => {
+test("E548 step-order pin (L:E65): in `prepare`, step 7a runs before the stage and the commit, so its removals land IN the release commit, and it reads nothing of that commit", () => {
   const order = RELEASE_SRC.match(/const PHASES = \{\s*prepare: \[([^\]]*)\]/)[1].split(",").map((x) => x.trim());
-  assert.ok(order.indexOf("step7a") > -1 && order.indexOf("step8aCommitPushPr") > -1);
-  assert.ok(order.indexOf("step7a") < order.indexOf("step8aCommitPushPr"), "7a's moves must land IN the release commit");
+  const at = (n) => order.indexOf(n);
+  assert.ok(at("step7a") > -1 && at("step8aStage") > -1 && at("step8aCommitPushPr") > -1, "prepare runs step7a, step8aStage and step8aCommitPushPr");
+  assert.ok(at("step7a") < at("step8aStage") && at("step8aStage") < at("step8aCommitPushPr"), "7a's removals precede the stage and the commit");
   const s7a = fnSrc("step7a");
   assert.ok(!/HEAD~1/.test(s7a), "step 7a must not reference the release commit's own diff (HEAD~1) — F2 regression class");
   assert.ok(!/"show"/.test(s7a), "step 7a must not read the release commit via `git show` (F2 regression class)");
-  assert.ok(!/HEAD/.test(s7a.replace(/\/\/.*$/gm, "")), "step 7a reads no HEAD content: only PREV_TAG's tree and the working tree");
-});
-
-// ---------------------------------------------------------------------------
-// Phase 8 — step 7a per-tree empty-baseline guard, the review_reports/
-// extension and the filename-shape matrix (E50; the guard flip and the
-// fence repoint are covered above).
-// ---------------------------------------------------------------------------
-
-test("E50 step 7a (Item 3 — 14-row filename-shape matrix, attack 1): the shipped extraction chain produces exactly these codes, or none", () => {
-  const cases = [
-    ["review_T-RELSOP-01.md", "RELSOP"], // v3.91.0 depends on this shape
-    ["review_T-E4X-03.md", "E4X"], // alphanumeric code preserved
-    ["visual_T-E36-01.md", "E36"], // visual_ prefix handled
-    ["review_T-E11E12-02.md", "E11E12"], // matches a real multi-ticket task id
-    ["review_T-C7-CR.md", "C7"], // trailing non-numeric segment
-    ["T-E51-01.md", "E51"], // no review_/visual_ prefix at all -- [a-z_]* matches empty
-    ["expected-red_e50-release-sop-step7a-hardening.txt", null], // moved by its own bullet, never enters <CODES>
-    ["expected-red_T-E51-01.txt", null], // adversarial: a real code embedded in an expected-red_ name still must not enter <CODES>
-    ["review_C1-02.md", null], // legacy pre-convention name (no T-<CODE>- token)
-    ["review_b8.md", null], // legacy pre-convention name
-    ["README.md", null], // no prefix, no T-<CODE>- token
-    ["REVIEW_T-E51-01.md", null], // uppercase prefix breaks the lowercase [a-z_]* class
-    ["review_t-e51-01.md", null], // lowercase "t-" breaks the literal uppercase "T-" match
-    ["review_T-PGAT.md", null], // no trailing "-<segment>" after the code, so it is invisible end-to-end (N16)
-  ];
-  for (const [filename, expected] of cases) {
-    assert.equal(
-      codeFromFilename(filename),
-      expected,
-      `${filename} must derive ${expected === null ? "no code" : `"${expected}"`}`,
-    );
-  }
-});
-
-test("E50 step 7a (N15, recorded not fixed): the [a-z_]* prefix class is wider than review_/visual_ and over-accepts a stray non-convention filename", () => {
-  // Non-blocking per review_T-E50-02.md — not fixed in this ticket, pinned so
-  // the over-accept is visible in the suite rather than rediscovered.
-  assert.equal(codeFromFilename("notes_about_T-E99-01_backup.md"), "E99");
-  assert.equal(codeFromFilename("archive_T-E51-01.md"), "E51");
-});
-
-test("E50 step 7a (F9 — per-tree guard, all shapes): tree absent, baseline empty with/without root files, and the globally-unset PREV_TAG case", () => {
-  // Tree absent -> EXCLUDE; the other tree is unaffected.
-  assert.deepEqual(
-    deriveGuardFlags({ prevTag: "v1.0.0", rrDirExists: false, qaBaselineNonEmpty: true }),
-    { STOP_QA: false, STOP_RR: false, EXCLUDE_QA: false, EXCLUDE_RR: true },
-  );
-
-  // Baseline empty + zero root files -> EXCLUDE (nothing to protect, nothing to sweep).
-  let flags = deriveGuardFlags({ prevTag: "v1.0.0", qaBaselineNonEmpty: false, qaRootFilesPresent: false });
-  assert.equal(flags.EXCLUDE_QA, true, "empty baseline with nothing at root must EXCLUDE, not STOP");
-  assert.equal(flags.STOP_QA, false);
-
-  // Baseline empty + root files present -> STOP (the real N4 hazard).
-  flags = deriveGuardFlags({ prevTag: "v1.0.0", qaBaselineNonEmpty: false, qaRootFilesPresent: true });
-  assert.equal(flags.STOP_QA, true, "empty baseline with root files present must STOP");
-  assert.equal(flags.EXCLUDE_QA, false);
-
-  // PREV_TAG unset -> both trees STOP, unconditionally (genuinely global: no
-  // baseline exists for ANY tree, a property of the repo, not of a tree).
-  assert.deepEqual(
-    deriveGuardFlags({ prevTag: "", qaBaselineNonEmpty: true, rrDirExists: false }),
-    { STOP_QA: true, STOP_RR: true, EXCLUDE_QA: false, EXCLUDE_RR: false },
-  );
-
-  // Baseline non-empty -> neither STOP nor EXCLUDE; the tree participates normally.
-  assert.deepEqual(
-    deriveGuardFlags({ prevTag: "v1.0.0", qaBaselineNonEmpty: true, rrBaselineNonEmpty: true }),
-    { STOP_QA: false, STOP_RR: false, EXCLUDE_QA: false, EXCLUDE_RR: false },
-  );
-});
-
-test("E50 step 7a (Item 4 — F9 CLOSED, the permanent-wedge shape from round 1): a workspace whose review_reports/ tree never exists proceeds across THREE CONSECUTIVE releases, not just once", () => {
-  // A global guard STOPped this shape at release 2 and at every release after,
-  // since nothing creates review_reports/. Three consecutive tags catch a fix
-  // that only defers the STOP. qa_reports/ has a prior baseline, so the
-  // absence of review_reports/ is the only variable.
-  const releases = [
-    {
-      prevTag: "v1.0.0",
-      qaWorkingTree: ["qa_reports/review_T-PRIOR-01.md", "qa_reports/review_T-NEW-01.md"],
-      qaPrevTagTree: ["qa_reports/review_T-PRIOR-01.md"],
-    },
-    {
-      prevTag: "v1.1.0",
-      qaWorkingTree: ["qa_reports/review_T-PRIOR-01.md", "qa_reports/review_T-NEW-01.md", "qa_reports/review_T-NEXT-01.md"],
-      qaPrevTagTree: ["qa_reports/review_T-PRIOR-01.md", "qa_reports/review_T-NEW-01.md"],
-    },
-    {
-      prevTag: "v1.2.0",
-      qaWorkingTree: [
-        "qa_reports/review_T-PRIOR-01.md",
-        "qa_reports/review_T-NEW-01.md",
-        "qa_reports/review_T-NEXT-01.md",
-        "qa_reports/review_T-FOUR-01.md",
-      ],
-      qaPrevTagTree: ["qa_reports/review_T-PRIOR-01.md", "qa_reports/review_T-NEW-01.md", "qa_reports/review_T-NEXT-01.md"],
-    },
-  ];
-  const expectedNewCode = ["NEW", "NEXT", "FOUR"];
-  releases.forEach((release, i) => {
-    const flags = deriveGuardFlags({
-      prevTag: release.prevTag,
-      qaDirExists: true,
-      qaBaselineNonEmpty: release.qaPrevTagTree.length > 0,
-      qaRootFilesPresent: true,
-      rrDirExists: false, // review_reports/ has NEVER been created in this workspace
-    });
-    assert.equal(flags.EXCLUDE_RR, true, `release ${i + 1}: an absent review_reports/ tree must EXCLUDE, not STOP`);
-    assert.equal(flags.STOP_QA, false, `release ${i + 1}: the qa_reports/ half must be unaffected by review_reports/'s permanent absence`);
-    const { codes } = deriveCodesUnion({
-      qaWorkingTree: release.qaWorkingTree,
-      qaPrevTagTree: release.qaPrevTagTree,
-      excludeRr: true,
-    });
-    assert.ok(
-      codes.includes(expectedNewCode[i]),
-      `release ${i + 1} must still derive its own new code (${expectedNewCode[i]}) -- the wedge from round 1 must not recur or merely defer`,
-    );
-  });
-});
-
-test("E50 step 7a (Item 5/7 — seven-release backtest, union adds zero extra codes on real history): union(qa_reports, review_reports) equals the qa_reports column on all seven releases", () => {
-  // Ported from review_reports/review_T-E50-02.md's round-2 seven-release
-  // table (re-run against the shipped guard + CODES= blocks in seven detached
-  // worktrees). review_reports/'s <CODES> is always a SUBSET of the same
-  // release's qa_reports/ set in this repo's actual history -- the union
-  // therefore adds nothing extra, on every row.
-  const releases = [
-    { tag: "v3.91.0", qa: ["E25", "E27", "E28", "E29", "E30", "E32", "E33", "RELSOP"], rr: ["E25", "E32"] },
-    { tag: "v3.92.0", qa: ["E34"], rr: ["E34"] },
-    { tag: "v3.92.1", qa: ["E35"], rr: ["E35"] },
-    { tag: "v3.93.0", qa: ["E36"], rr: ["E36"] },
-    { tag: "v3.94.0", qa: ["E37", "E38"], rr: ["E37", "E38"] },
-    { tag: "v3.95.0", qa: ["E45", "E46"], rr: ["E45", "E46"] },
-    { tag: "v3.96.0", qa: ["E44", "E49", "E4X"], rr: ["E4X"] }, // the highest-value row: review_reports/ contributes at all
-  ];
-  for (const { tag, qa, rr } of releases) {
-    const qaWorkingTree = qa.map((c) => `qa_reports/review_T-${c}-01.md`);
-    const rrWorkingTree = rr.map((c) => `review_reports/review_T-${c}-01.md`);
-    const { codes } = deriveCodesUnion({ qaWorkingTree, qaPrevTagTree: [], rrWorkingTree, rrPrevTagTree: [] });
-    assert.deepEqual(
-      codes,
-      [...qa].sort(),
-      `${tag}: union must equal the qa_reports column exactly -- review_reports/ contributes nothing beyond it in this repo's real history`,
-    );
-  }
-});
-
-test("E50 step 7a (Item 6 — the real v3.96.0 collision): identical basenames in both trees resolve to distinct, non-clobbering destinations", () => {
-  const activeFeature = "e44-e49-release-sop-conditional-checks";
-  const moves = resolveMoves({
-    qaAdmitted: ["qa_reports/review_T-E4X-03.md"],
-    rrAdmitted: ["review_reports/review_T-E4X-03.md"],
-    activeFeature,
-  });
-  assert.equal(moves.length, 2, "both files must be scheduled to move -- neither may be dropped because of the shared basename");
-  const destinations = moves.map((m) => m.to);
-  assert.equal(
-    new Set(destinations).size,
-    2,
-    "the two destinations must differ -- a single shared destination would make `mv -n` silently skip whichever file arrives second (the real v3.96.0 collision)",
-  );
-  assert.ok(destinations.includes("qa_reports/archive/e44-e49-release-sop-conditional-checks/review_T-E4X-03.md"));
-  assert.ok(destinations.includes("review_reports/archive/e44-e49-release-sop-conditional-checks/review_T-E4X-03.md"));
-});
-
-test("E50 step 7a (Item 7 — real v3.96.0 shape): E44/E49 enter <CODES> from qa_reports/ alone; the review_reports/ move matches nothing for them and no-ops", () => {
-  const qaWorkingTree = ["qa_reports/review_T-E44-01.md", "qa_reports/review_T-E49-01.md", "qa_reports/review_T-E4X-03.md"];
-  const rrWorkingTree = ["review_reports/review_T-E4X-03.md"];
-  const { codes } = deriveCodesUnion({ qaWorkingTree, qaPrevTagTree: [], rrWorkingTree, rrPrevTagTree: [] });
-  assert.deepEqual(codes, ["E44", "E49", "E4X"], "union must include E44/E49 from qa_reports/ alone plus E4X from both trees");
-
-  // The review_reports/ move bullet matches root files whose id is in
-  // <CODES> -- with no E44/E49 file present in review_reports/, it moves
-  // nothing for those two codes; only E4X's file (genuinely present in both
-  // trees) moves, from each tree to its OWN archive dir (Item 6).
-  const rrMoved = rrWorkingTree.filter((f) => codes.some((c) => path.posix.basename(f).includes(`T-${c}-`)));
-  assert.deepEqual(
-    rrMoved,
-    ["review_reports/review_T-E4X-03.md"],
-    "review_reports/ must not fabricate moves for codes that exist only in qa_reports/, and a retried mv -n over the same match stays idempotent",
-  );
-});
-
-test("E50 step 7a (Item 8 — covers: sweep stays in its own tree): a review_reports/*.md file whose covers: line matches <CODES> resolves to review_reports/archive/, never qa_reports/archive/", () => {
-  const activeFeature = "e44-e49-release-sop-conditional-checks";
-  const coversLine = "covers: T-E4X-03, T-E44-01, T-E49-01";
-  const codes = ["E44", "E49", "E4X"];
-  const coveredIds = coversLine.replace(/^covers:\s*/, "").split(",").map((s) => s.trim());
-  const intersects = coveredIds.some((id) => codes.some((c) => id === `T-${c}` || id.startsWith(`T-${c}-`)));
-  assert.ok(intersects, "sanity: this covers: line does intersect <CODES>");
-
-  // Destination is resolved per SOURCE TREE, never by which codes matched --
-  // a review_reports/*.md file's covers: sweep can never land in
-  // qa_reports/archive/, and symmetrically.
-  assert.equal(resolveDestination("review_reports", activeFeature), `review_reports/archive/${activeFeature}/`);
-  assert.notEqual(resolveDestination("review_reports", activeFeature), resolveDestination("qa_reports", activeFeature));
-});
-
-test("E50 step 7a (Item 9 — non-retroactivity, highest-consequence regression pin): a baseline containing a review_reports/ root file excludes that id, even across the 103 legacy files", () => {
-  // Real v3.96.0 shape (review_T-E50-02.md round 2): E45 sits in v3.95.0's
-  // review_reports/ baseline because the coordinator's manual R100 cleanup
-  // committed it there. The NEXT release must not re-derive E45 from
-  // review_reports/ even though the rule correctly does NOT know or care WHY
-  // it is already in the baseline -- a bug here mass-relocates the project's
-  // entire code-review history.
-  const rrWorkingTree = ["review_reports/review_T-E45-01.md", "review_reports/review_T-E51-01.md"];
-  const rrPrevTagTree = ["review_reports/review_T-E45-01.md"]; // already recorded in the previous release's tree
-  const { codes } = deriveCodesUnion({ rrWorkingTree, rrPrevTagTree });
-  assert.deepEqual(codes, ["E51"], "E45 must be excluded -- it is already in PREV_TAG's review_reports/ tree, non-retroactive by construction");
-
-  // Scaled check: a legacy review_reports/ root file already in every recent
-  // baseline (the 103 pre-E50 files at that root are all in this shape) must
-  // never be swept into a new feature's <CODES>, no matter how old.
-  const legacyFile = "review_reports/review_T-RELSOP-01.md"; // v3.91.0-era, in every baseline since
-  const { codes: legacyCodes } = deriveCodesUnion({
-    rrWorkingTree: [legacyFile, ...rrWorkingTree],
-    rrPrevTagTree: [legacyFile, ...rrPrevTagTree],
-  });
-  assert.ok(
-    !legacyCodes.includes("RELSOP"),
-    "a legacy review_reports/ file already in every recent baseline must never be swept into a new feature's <CODES>",
-  );
-});
-
-test("E50 step 7a (Item 4 continued — directory absence on disk): review_reports/ not present at all is EXCLUDE, not an error, and contributes nothing", () => {
-  // `find review_reports -maxdepth 1` exits 1 with "No such file or
-  // directory" when the tree is absent -- a real path a teamwork-lite
-  // consumer workspace takes (code-reviewer never dispatched, so
-  // review_reports/ never comes into existence). The guard must route this
-  // to EXCLUDE before any find/grep runs against the missing directory.
-  const flags = deriveGuardFlags({ prevTag: "v3.96.0", rrDirExists: false });
-  assert.equal(flags.EXCLUDE_RR, true);
-  assert.equal(flags.STOP_RR, false);
-  const { codes, admitted } = deriveCodesUnion({
-    qaWorkingTree: ["qa_reports/review_T-E50-01.md"],
-    qaPrevTagTree: [],
-    rrWorkingTree: ["review_reports/review_T-SHOULD-NOT-APPEAR-01.md"], // must never be consulted when excluded
-    rrPrevTagTree: [],
-    excludeRr: true,
-  });
-  assert.deepEqual(codes, ["E50"], "an excluded review_reports/ tree must contribute nothing, even if a caller mistakenly passes it working-tree data");
-  assert.ok(!admitted.some((f) => f.startsWith("review_reports/")), "no review_reports/ path may enter the admitted set when EXCLUDE_RR is set");
-});
-
-test("E50 step 7a: the guard (classification of both trees) precedes every write, and the classifier itself performs none (AC-S6, L:E53)", () => {
-  const s7a = fnSrc("step7a");
-  const stop = s7a.indexOf("EMPTY_BASELINE"), mk = s7a.indexOf("r.mkdir"), mv = s7a.indexOf("r.move"), codes = s7a.indexOf("deriveCodes(");
-  assert.ok(stop > -1 && mk > -1 && mv > -1 && codes > -1, "locate the guard, the derivation and the writes");
-  assert.ok(stop < codes, "the guard precedes the derivation — a guard evaluated after the sweep is worthless");
-  assert.ok(codes < mk && mk < mv, "the derivation precedes mkdir, which precedes the moves");
-  const classifier = fnSrc("classifyArchiveTree");
-  assert.ok(!/mkdir|\.move\(|writeFile|mutate\(/.test(classifier), "the classifier is pure: it cannot itself sweep");
 });
 
 // ---------------------------------------------------------------------------
