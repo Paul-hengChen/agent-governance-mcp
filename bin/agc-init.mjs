@@ -1040,8 +1040,8 @@ function checkResearchBinaries(cwd) {
 
 // --- linked-worktree evidence advisory (E111, E385) -------------------------
 // In a linked worktree (`.git` is a file), an evidence dir is expected to be a
-// real directory: `agc feature finish` harvests git-ignored evidence into the
-// primary checkout before it removes the worktree. So an absent dir, a real
+// real directory: evidence must be written inside the worktree itself while
+// the lane runs. So an absent dir, a real
 // dir (empty, tracked or holding untracked content) and a symlink resolving
 // inside the worktree (finish dereferences it) are all silent. Warn per dir
 // only when it is a symlink that resolves outside the worktree (a session
@@ -1122,11 +1122,11 @@ function checkWorktreeEvidence(cwd) {
     }
     if (dangling) {
       process.stderr.write(
-        `agc check — warning: ${rel}/ is a symlink that does not resolve to anything (dangling) in a linked git worktree — evidence writes into it fail; replace it with a real directory in the worktree: \`agc feature finish\` harvests git-ignored evidence into the primary checkout before it removes the worktree\n`
+        `agc check — warning: ${rel}/ is a symlink that does not resolve to anything (dangling) in a linked git worktree — evidence writes into it fail; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n`
       );
     } else if (isSafelyLinkedOutside(cwd, target)) {
       process.stderr.write(
-        `agc check — warning: ${rel}/ is a symlink that resolves outside this linked git worktree — a session isolated to the worktree (e.g. Claude Code EnterWorktree) cannot write through it, so code-review/QA evidence cannot land; replace it with a real directory in the worktree: \`agc feature finish\` harvests git-ignored evidence into the primary checkout before it removes the worktree\n`
+        `agc check — warning: ${rel}/ is a symlink that resolves outside this linked git worktree — a session isolated to the worktree (e.g. Claude Code EnterWorktree) cannot write through it, so code-review/QA evidence cannot land; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n`
       );
     }
     // else: resolves inside this worktree — finish dereferences and harvests
@@ -1493,7 +1493,9 @@ const STR_USAGE_FEATURE =
   "          the branch merged into --base (default main), moves the lane's\n" +
   "          .current/<lane>/ into .current/history/<YYYY-MM>/<lane>/, records a\n" +
   "          lane_closed pointer (pr=<n> from --pr, else none) under\n" +
-  "          tasks.md's ## Closed Lanes, commits both on --base, then removes the\n" +
+  "          tasks.md's ## Closed Lanes, commits both on --base, git rm-ing in\n" +
+  "          that commit (or one of its own) the tracked qa_reports/ +\n" +
+  "          review_reports/ files named with the ticket id, then removes the\n" +
   "          worktree and deletes the branch — on origin too when it was pushed\n" +
   "          (no origin / no remote branch: a hint, not a failure); --abandoned\n" +
   "          moves the lane's qa_reports/ + review_reports/ evidence into\n" +
