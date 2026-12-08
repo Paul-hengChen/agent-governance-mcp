@@ -4,7 +4,7 @@ base: 7d866a88    integration branch: integ/delete-evidence-reports
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E547）合進 `integ/delete-evidence-reports`，經本波 PR 合進 `main`。下一波：第 2 波（E548），之後第 3 波（E549）。未發版。**
+**狀態：第 1 波（E547，PR #317）與第 2 波（E548）各經一個 PR 合進 `main`。下一波：第 3 波（E549）。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-08-delete-evidence-reports.md」，2026-12-08）。票面以 `docs/tickets/E547.md`–`docs/tickets/E549.md` 與討論紀錄的裁定 R1–R17 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 一列，commit `8ad6033c`，PR #315 merge `16d36642`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -79,6 +79,15 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-08 | 整合者 | lane 層核對：e547 `341dfe28`（13 commits，0 越界、證據 APPROVED covers T-E547-01..05、工作目錄乾淨、無新發現），CI run 47993470006 綠；sr-engineer 加改的 `docs/lane-protocol.md:47` 在擁有欄內，接受 | 本檔；e547 to-integrator#6 |
 | 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `7d866a88` 開，`--no-ff` e547（`2d0c53cf`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）。無實質衝突解決，不需 merge 審查；e547 只改 `bin/agc-init.mjs`（不在 MCP server 內），不需重啟。done-mark：`docs/backlog.md` E547，依 R8 不引報告路徑。roll-up 見下一列 | 本檔 |
 | 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e547`）：5 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：`bin/agc-init.mjs:2838` 兩段註解間補空行以消 `agc check` 長註解提示；`bin/agc-init.mjs:1043` 註解換行（base 上已超長） | 本檔 |
+| 2026-12-08 | 整合者 | 接手第 2 波：`handoff --check` exit 0（3 MOVED，0 DIFF）；Stage 3 核對 1–3 通過；e548 由啟動器開（base `5c048714`） | 本檔 |
+| 2026-12-08 | 整合者 | cut 預審：e548 第一版（`818ecd85`）`close`，`check --cut` 0 越界、每個情境都有實作 task；未追蹤的第一層報告從磁碟刪除，符合 R14 | 本檔；e548 to-integrator#1 |
+| 2026-12-08 | 整合者 | lane 層核對：e548 `6f3059cd` 其餘核對通過，但 CI run 48000791881 紅（`git add --update` 對已無追蹤檔的報告資料夾回 pathspec 錯誤，本機 git 綠），不在負載敏感清單，退回 | 本檔；e548 to-integrator#3、to-lane#2 |
+| 2026-12-08 | 整合者 | 退回後 lane 的 session 已停止監看信箱（批次 lane 送出回報即停），約一小時無人讀；約 07:19Z 一則使用者訊息進到 e548 的視窗才恢復，來源未能證實（調節器確認不是它） | 本檔 |
+| 2026-12-08 | 整合者 | cut 預審：修正版（`02ce413f`，加 T-E548-09，只改 `scripts/release.mjs`）`close` | 本檔；e548 to-integrator#4 |
+| 2026-12-08 | 整合者 | lane 層核對：e548 `24d5408f`（0 越界、證據 APPROVED covers T-E548-01..09、工作目錄乾淨、無新發現），CI run 48011890435 綠 | 本檔；e548 to-integrator#5 |
+| 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `5c048714` 開，`--no-ff` e548（`314f4d5a`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）；無實質衝突解決。done-mark：`docs/backlog.md` E548 | 本檔 |
+| 2026-12-08 | 人類 | 開新票 E550：批次 lane 送出最後回報後，整合者的退回沒有任何機制叫醒 lane；之後修正，不進本清單 | 本整合者 session；`docs/tickets/E550.md` |
+| 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e548`）：9 task、hop 10、review_round 0、sr_return 1，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：兩段測試註解超過建議長度；使用者在 prepare 前自行 `git rm` 某暫存目錄全部檔案時 8a-1 仍可能拿到對不上的 pathspec（E548 之前就存在） | 本檔 |
 
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
