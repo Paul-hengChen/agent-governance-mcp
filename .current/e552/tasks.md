@@ -1,0 +1,9 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [ ] T-E552-01 [P0] qa-engineer: S1, S1a, S2, S3, S3a, S6 — new test/e552-resume-ruled-ticket.test.mjs (close-before-open + not-closed, byte-equal prompt, no-row variants + reply-only mail, two-ticket lane B after A done, busy lock, argv usage errors, pre-change state loads, one-ticket resumed lane not finished by old report); re-baseline test/e465-config.test.mjs S7 and test/e550-relaunch-after-sendback.test.mjs :51 to e552.usage/header; write qa_reports/expected-red_e552-resume-ruled-ticket.txt (spec specs/e552-resume-ruled-ticket.md) | depends_on: none
+- [ ] T-E552-02 [P0] qa-engineer: S4, S7 — new test/e552-rules-text.test.mjs (e552.sop once as its own 5a paragraph after the send-back paragraph, served verbatim, no bare ticket id; e552.lp / e552.lp-side frozen literals with S4 statements); re-baseline test/e425-stop-ticket-batch.test.mjs C-IN1/C-IN3 to e552.c-in1/e552.c-in3; fill ticket verification lines | depends_on: T-E552-01
+- [ ] T-E552-03 [P0] sr-engineer: S1, S1a, S2, S3, S3a, S6 — tools/lane-launch.ts: --resume-ruled lane ticket argv + LANE_LAUNCH_USAGE (e552.usage), resume step in LaunchRun.run() (checks 1-6, closeWindow, render + e552.prompt, session with ruling), OUT lines/refusals per Copy/Strings, ruling record field + isRecord, probeFinished relaunched input for ruling, resume carrying ruling; npm run build and commit dist/tools/lane-launch.* | depends_on: T-E552-01
+- [ ] T-E552-04 [P1] sr-engineer: S4, S5, S6, S7 — insert e552.sop into content/skill-integrator.md 5a, replace C-IN1/C-IN3 with e552.c-in1/e552.c-in3; insert e552.lp after the 怎麼停 bullet and apply e552.lp-side in docs/lane-protocol.md §3; scripts/lane-launch.mjs header (e552.header-usage line 5, e552.header-resume after the --relaunch line); run S5's command and the full suite last | depends_on: T-E552-02, T-E552-03
