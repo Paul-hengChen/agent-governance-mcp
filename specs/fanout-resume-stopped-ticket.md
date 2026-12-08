@@ -98,17 +98,18 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 497d776
+- 目標分支：main @ 3eaab89
 - 目標分支對 origin：一致
 - git status：1 項：?? docs/discussions/2026-12-08-reports-out-of-repo.md
-- worktree：primary（main ← integ/resume-stopped-ticket @ 86e7f04）
-- lane-status：primary（main ← integ/resume-stopped-ticket @ 86e7f04）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
+- worktree：primary（main ← integ/resume-stopped-ticket @ 71f5b0d）
+- lane-status：primary（main ← integ/resume-stopped-ticket @ 71f5b0d）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
 ### 已結案
-- 第 1 波：E550（`c92a37f0`）合進 `integ/resume-stopped-ticket`，經本波 PR 進 `main`；lane e550 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e550/`，finish 在 lane-close commit（`86e7f044`）刪掉 e550 的 7 個報告。lane 層 CI 一次綠（run 48033676917）。沒有新發現、沒有未配號的發現。
-- 第 2 波（E552，lane e552，相依 e550）尚未開：由調節器在本波 PR 合進 `main` 後開新的整合者接手本清單；開之前於合併後的 `main` 重做《讀者測試》（E550 的 `--relaunch` 是 E552 沿用的機制）。
+- 第 1 波：E550（`c92a37f0`）經 PR #325 進 `main`；lane 紀錄在 `.current/history/2026-12/e550/`。
+- 第 2 波：E552（`ca095fd7`）合進 `integ/resume-stopped-ticket`，經本波 PR 進 `main`；lane e552 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e552/`，finish 在 lane-close commit（`71f5b0df`）刪掉 e552 的 7 個報告。lane 層 CI 一次綠（run 48042036019）。開波前的讀者測試修正經 PR #326 進 `main`。沒有新發現、沒有未配號的發現。
+- 本清單兩個波次都已結案，沒有剩下的 `波次`。
 ### 待人類決定
-- 是否發版（v5.1.0 之後的票，含 E547–E551、E550）。
-- 審查建議是否開票：`relaunch()` 與 `resume()` 重複的票過濾、兩個新測試檔的長標頭註解、已有 history finish 紀錄的單票 lane 重開後仍可能讀成 finished、重開較早波次的 lane 會讓該波次成為目前波次。整合者建議都不開票。
+- 是否發版（v5.1.0 之後的票，含 E550、E552）。
+- 審查建議是否開票（第 1 波四項見 Decisions；第 2 波：`resumeRuled` 的 render 失敗拒絕在關舊視窗之後、重開的多票 lane 在改回票狀態前失去視窗時 resume 列出每張票、`scripts/lane-launch.mjs` 標頭與兩個新測試檔標頭的長註解提示）。整合者建議都不開票。
 - primary 的 drift 基準（沿自上一份清單）：任務清單比 handoff 多 6 個舊 release task；整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
 - primary 上未追蹤的 `docs/discussions/2026-12-08-reports-out-of-repo.md` 不是本整合者的檔，未動；它被 commit 或移走後，`handoff --check` 會報 `DIFF`，接手時照常列出、由人類說繼續。
 ### 進行中的背景工作
