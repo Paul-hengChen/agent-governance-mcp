@@ -60,7 +60,7 @@ E520 to E546:
 - Tests no longer read repository documents (E522 to E531 and E538).
 - The install, arming, HTTP-mode, release, gate-retro and advisory guides describe the current
   tool, and the pre-v5 migration guide is removed (E532 to E537).
-- The Dockerfile build stage copies `gates/`, `schema/` and `lib/` (E539).
+- The Dockerfile build stage copies the gates, schema and lib folders (E539).
 - The contributor and install guides are corrected (E540).
 - The fan-out tools keep a root file with no extension, such as `Dockerfile` (E541).
 - The lane rulebook, coordinator and PM SOPs match today's tools (E542 and E543).
