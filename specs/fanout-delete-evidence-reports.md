@@ -4,7 +4,7 @@ base: 7d866a88    integration branch: integ/delete-evidence-reports
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E547，PR #317）與第 2 波（E548）各經一個 PR 合進 `main`。下一波：第 3 波（E549）。未發版。**
+**狀態：第 1 波（E547，PR #317）與第 2 波（E548，PR #318）各經一個 PR 合進 `main`。下一波：第 3 波（E549）。未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-08-delete-evidence-reports.md」，2026-12-08）。票面以 `docs/tickets/E547.md`–`docs/tickets/E549.md` 與討論紀錄的裁定 R1–R17 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 一列，commit `8ad6033c`，PR #315 merge `16d36642`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -106,5 +106,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 是否發版（v5.1.0 之後的票，含 E547、E548）。
 - E550 何時排進哪一波（人類已裁定之後修正，未定時程）。
 - 審查建議是否開票：兩段測試註解超過建議長度；使用者在 prepare 前自行 `git rm` 某暫存目錄全部檔案時 8a-1 仍可能拿到對不上的 pathspec（E548 之前就存在）。整合者建議不開票。
+- 第 1 波留下的審查建議是否開票：`bin/agc-init.mjs:2838` 兩段註解之間補空行、`bin/agc-init.mjs:1043` 註解換行；整合者建議不開票（只是註解排版）。
 ### 進行中的背景工作
 無
