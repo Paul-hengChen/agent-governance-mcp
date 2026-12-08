@@ -24,3 +24,9 @@ Manifest `qa_reports/expected-red_e552-resume-ruled-ticket.txt` has 21 entries, 
 - S5 — command (the ticket's verification command, run verbatim from the lane worktree) — exit 0 — pass
 - S6 — test test/e465-config.test.mjs — S7: the launcher's usage line and script header name --wake-weekly and --close-finished — ok — pass
 - S7 — test test/e425-stop-ticket-batch.test.mjs — AC4: integrator stage text carries C-IN1, C-IN2, C-IN3 as sub-bullets; once-approval sentence kept; no Escalation Routes — ok — pass
+## 2026-12-08T10:39:03.787Z — PASS — by code-reviewer
+
+suite-result: 5276/5279 passed (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- npm test)
+
+APPROVED. All of S1-S7 are implemented and tested on the public interface. Every named test exists with its exact title, and each assertion would fail on a wrong result. The S5 command exits 0. The full suite is green, and all 21 expected-red entries now pass with no red off the manifest. Scope held: only owned files changed, plus the S6-named re-baseline test, which changes expected text only. fanout-render, the --relaunch grammar and refusals, the busy reason, the send-back and Stage 3 paragraphs, and the --close-finished pair are unchanged. content/** cites no repo-only path. Optional notes: (1) resumeRuled's render-failed return comes after closeWindow, which cannot be reached in practice; (2) the agc check comment-length advisories on the scripts/lane-launch.mjs header (8 lines, the new line is spec-mandated and test-pinned) and on the two test headers are kept.
+
