@@ -49,69 +49,23 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | `check:bookkeeping` 不再要求報告路徑、coord-03 與整合者 SOP 引 PR 編號、本 repo 既有報告刪除（E549） | e549 | ✓（第 3 波） |
 | 每波合併後 `npm audit --audit-level=high` exit 0、`agc check` exit 0、`check:md-tables` exit 0、CI 綠 | 該波整合者（5b） | ✓ |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 該波整合者（5c） | ✓ |
-| 每波收尾寫 `## 接手步驟`；第 3 波結案時狀態行以「已結案」開頭 | 該波整合者（6） | ✓ |
-
-## 整合後（整合者自己的 commit／接線）
-- 每次 merge 後 `node scripts/merge-invariants.mjs`；合併後 `npm run build` 確認 `dist/` 無差異；e547 改 `bin/agc-init.mjs`（不經 MCP server），不需重啟 MCP server。
-- 第 1 波的 `finish e547 --shipped --base integ/delete-evidence-reports` 會在 integ 上跑 e547 新的程式，自己刪掉 e547 的報告——這就是 E547 S2 的真實演練，結果記進 Decisions。
-- 本清單無拆出的接線票。
-
-## 合併順序
-1. 第 1 波：`integ/delete-evidence-reports` 自當時的 `main` 開 ← `--no-ff` e547 → merge-invariants → build、audit、`check:md-tables`、`check:bookkeeping`、記帳 commit → `finish e547 --shipped --base integ/delete-evidence-reports` → `fanout.mjs handoff --closing` 寫交接 → push、CI、`gh pr create`、`gh pr merge --auto --merge` → merged 後 `git switch main`、`git -c pull.rebase=false pull --ff-only`、`git branch -d` → 回報調節器 wave-done 1。
-2. 第 2 波、第 3 波：調節器開新的整合者接手本清單，各自同樣的流程（integration branch 每波重開）。
-
-## Dispatch pins
-- e547：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
-- e548：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
-- e549：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
-（整合者提案，沿用前幾波人類的選擇。）
-
-## Decisions
-| 日期 | 裁決者 | 內容 | 出處 |
-|---|---|---|---|
-| 2026-12-08 | 人類 | 波次表（第 1 波 E547、第 2 波 E548、第 3 波 E549 相依 E547）、裁定 R1–R17、票檔 E547–E549、`docs/backlog.md` 的 E547–E549 列 | `docs/discussions/2026-12-08-delete-evidence-reports.md`（*Approval* 一列，spec-workshop 核准），commit `8ad6033c`，PR #315 merge `16d36642` |
-| 2026-12-08 | 整合者 | Stage 1：三條 lane、三個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物每波只歸該波唯一的 lane；無重劃、無拆票；`approval` 全部留空 | 本檔 |
-| 2026-12-08 | 整合者 | 讀者測試（唯讀 verifier，grep 與讀原始碼，未跑測試）：三票一定會紅的測試都在 allowed paths，不退票；只在特定寫法才紅的禁止欄測試寫成 e548、e549 範圍切線的「保持不動」條件 | 本檔《讀者測試》 |
-| 2026-12-08 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `16d36642` 之上） | 本檔 |
-| 2026-12-08 | 整合者 | 機械修正：討論紀錄裁定表在 R9／R10、R10／R11 之間的兩個空行把表格切斷（`check:md-tables` 在 `main` `16d36642` 就失敗），刪掉兩個空行，內容不變；與本清單同一個 PR | 本檔；`docs/discussions/2026-12-08-delete-evidence-reports.md` |
-| 2026-12-08 | 整合者 | 派工：清單經 PR #316 合進 `main`（merge `7d866a88`），`base:` 改為該 sha（記帳 commit 時一起 commit）；第 1 波 e547 由啟動器開 | 本檔 |
-| 2026-12-08 | 整合者 | cut 預審：e547 一輪修正（golden 與上限移到 qa task T-E547-05，T-E547-04 降到 4 個檔）後以 `close` 收（`0a014442`），`check --cut` 0 越界、每個情境都有實作 task，照 manifest tier 自動核准。附帶：`test/skill-manifest.test.mjs` 在 T-E547-05 與 T-E547-04 之間中途紅，列進 expected-red、不改它 | 本檔；e547 to-integrator#2 |
-| 2026-12-08 | 整合者 | lane 層核對：e547 `341dfe28`（13 commits，0 越界、證據 APPROVED covers T-E547-01..05、工作目錄乾淨、無新發現），CI run 47993470006 綠；sr-engineer 加改的 `docs/lane-protocol.md:47` 在擁有欄內，接受 | 本檔；e547 to-integrator#6 |
-| 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `7d866a88` 開，`--no-ff` e547（`2d0c53cf`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）。無實質衝突解決，不需 merge 審查；e547 只改 `bin/agc-init.mjs`（不在 MCP server 內），不需重啟。done-mark：`docs/backlog.md` E547，依 R8 不引報告路徑。roll-up 見下一列 | 本檔 |
-| 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e547`）：5 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：`bin/agc-init.mjs:2838` 兩段註解間補空行以消 `agc check` 長註解提示；`bin/agc-init.mjs:1043` 註解換行（base 上已超長） | 本檔 |
-| 2026-12-08 | 整合者 | 接手第 2 波：`handoff --check` exit 0（3 MOVED，0 DIFF）；Stage 3 核對 1–3 通過；e548 由啟動器開（base `5c048714`） | 本檔 |
-| 2026-12-08 | 整合者 | cut 預審：e548 第一版（`818ecd85`）`close`，`check --cut` 0 越界、每個情境都有實作 task；未追蹤的第一層報告從磁碟刪除，符合 R14 | 本檔；e548 to-integrator#1 |
-| 2026-12-08 | 整合者 | lane 層核對：e548 `6f3059cd` 其餘核對通過，但 CI run 48000791881 紅（`git add --update` 對已無追蹤檔的報告資料夾回 pathspec 錯誤，本機 git 綠），不在負載敏感清單，退回 | 本檔；e548 to-integrator#3、to-lane#2 |
-| 2026-12-08 | 整合者 | 退回後 lane 的 session 已停止監看信箱（批次 lane 送出回報即停），約一小時無人讀；約 07:19Z 一則使用者訊息進到 e548 的視窗才恢復，來源未能證實（調節器確認不是它） | 本檔 |
-| 2026-12-08 | 整合者 | cut 預審：修正版（`02ce413f`，加 T-E548-09，只改 `scripts/release.mjs`）`close` | 本檔；e548 to-integrator#4 |
-| 2026-12-08 | 整合者 | lane 層核對：e548 `24d5408f`（0 越界、證據 APPROVED covers T-E548-01..09、工作目錄乾淨、無新發現），CI run 48011890435 綠 | 本檔；e548 to-integrator#5 |
-| 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `5c048714` 開，`--no-ff` e548（`314f4d5a`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）；無實質衝突解決。done-mark：`docs/backlog.md` E548 | 本檔 |
-| 2026-12-08 | 人類 | 開新票 E550：批次 lane 送出最後回報後，整合者的退回沒有任何機制叫醒 lane；之後修正，不進本清單 | 本整合者 session；`docs/tickets/E550.md` |
-| 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e548`）：9 task、hop 10、review_round 0、sr_return 1，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：兩段測試註解超過建議長度；使用者在 prepare 前自行 `git rm` 某暫存目錄全部檔案時 8a-1 仍可能拿到對不上的 pathspec（E548 之前就存在） | 本檔 |
-| 2026-12-08 | 整合者 | 接手第 3 波：`handoff --check` exit 0（3 MOVED，0 DIFF）；Stage 3 核對 1–3 通過；e549 由啟動器開（base `a5ab525c`） | 本檔 |
-| 2026-12-08 | 整合者 | cut 預審：e549 第一版（`62815e50`）`close`，`check --cut` 0 越界、每個情境都有實作 task；T-E549-05 只因機械刪除超過 `task_size`，接受 | 本檔；e549 to-integrator#1 |
-| 2026-12-08 | 整合者 | lane 層核對：e549 `e8d2954a`（0 越界、證據 APPROVED covers T-E549-01..05、工作目錄乾淨、無新發現檔），CI run 48017670425 綠 | 本檔；e549 to-integrator#2 |
-| 2026-12-08 | 整合者 | 合併：`integ/delete-evidence-reports` 自 `main` `a5ab525c` 開，`--no-ff` e549（`7d6c5998`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）；無實質衝突解決。done-mark：`docs/backlog.md` E549 | 本檔 |
-| 2026-12-08 | 整合者 | 開新票 E551（lane 回報的建議項，整合者確認達開票門檻）：`check:bookkeeping` 讀 base 的 `docs/backlog.md` 時超過 git 呼叫的 1 MiB 輸出上限，id 順序檢查被略過，連 `--base origin/main` 也一樣；第 3 波之前就存在。排在本里程碑之後 | 本檔；e549 to-integrator#2 |
-| 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e549`）：5 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查選項（不開票，列在本波報告）：`scripts/check-bookkeeping.mjs:12` 只講理由的標頭行可刪；`findCitationQuoteRanges` 與 `check-md-tables.mjs` 差一個既有行尾註解（parity 測試通過） | 本檔 |
-
-## 接手步驟
+| 每波收尾寫 `## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 5c04871
+- 目標分支：main @ a5ab525
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/delete-evidence-reports @ 636aed2）
-- lane-status：primary（main ← integ/delete-evidence-reports @ 636aed2）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/delete-evidence-reports @ a5ec975）
+- lane-status：primary（main ← integ/delete-evidence-reports @ a5ec975）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E547，經 PR #317 合進 `main`。
-- 第 2 波：E548（`314f4d5a`）合進 `integ/delete-evidence-reports`，lane e548 已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e548/`。finish 在 lane-close commit（`636aed29`）刪掉 e548 的 12 個追蹤報告。CI 第一次紅（`git add --update` 的 pathspec），退回後加 T-E548-09 修正，第二次 CI 綠。沒有未配號的發現。
-- 新票 E550（人類裁定開票、之後修正）：批次 lane 送出最後回報後，整合者的退回沒有機制叫醒 lane。
-- 第 3 波（E549，相依 e547）在本清單中待開，由調節器開新的整合者接手。
+- 第 1 波：E547，經 PR #317 合進 `main`。第 2 波：E548，經 PR #318 合進 `main`。
+- 第 3 波：E549（`7d6c5998`）合進 `integ/delete-evidence-reports`，lane e549 已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e549/`。lane 刪掉本 repo 既有的 2614 個追蹤報告，finish 在 lane-close commit（`a5ec975e`）再刪掉 e549 自己的 8 個；`qa_reports/`、`review_reports/` 已無追蹤檔。CI 一次綠（run 48017670425）。沒有未配號的發現。
+- 新票 E551（整合者開）：`check:bookkeeping` 讀 base 的 backlog 超過 git 輸出上限，id 順序檢查被略過。
+- 本清單三個波次全部完成，已結案。
 ### 待人類決定
-- 是否發版（v5.1.0 之後的票，含 E547、E548）。
-- E550 何時排進哪一波（人類已裁定之後修正，未定時程）。
-- 審查建議是否開票：兩段測試註解超過建議長度；使用者在 prepare 前自行 `git rm` 某暫存目錄全部檔案時 8a-1 仍可能拿到對不上的 pathspec（E548 之前就存在）。整合者建議不開票。
-- 第 1 波留下的審查建議是否開票：`bin/agc-init.mjs:2838` 兩段註解之間補空行、`bin/agc-init.mjs:1043` 註解換行；整合者建議不開票（只是註解排版）。
+- 是否發版（v5.1.0 之後的票，含 E547、E548、E549）。
+- E550、E551 何時排進哪一波。
+- primary 的 drift 基準：舊報告刪除後，primary 任務清單中 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift 不再有證據檔支撐，`tw_detect_drift` 可能改報偏差。整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
+- 審查選項是否開票：`scripts/check-bookkeeping.mjs:12` 只講理由的標頭行；`findCitationQuoteRanges` 與 `check-md-tables.mjs` 差一個既有行尾註解。前兩波的審查建議亦同。整合者建議都不開票。
 ### 進行中的背景工作
 無
