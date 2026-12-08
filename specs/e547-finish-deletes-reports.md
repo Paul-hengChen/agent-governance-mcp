@@ -72,24 +72,27 @@ All of these are in the lane's 擁有 cell. The manifest's 讀者測試 checked 
 - `test/e385-worktree-evidence.test.mjs:71-76,146,156`: the coord-03 paragraph and the two warning tails per `e547.coord03-17` and `e547.check-warning-tail`.
 - `test/e130-lane-default.test.mjs:172`: the AC6 harvester assertion is replaced by S4's two keep-assertions (real directory in the worktree, never symlinked back; torn down only by `agc feature finish`) plus a `doesNotMatch` on the finish-harvests wording.
 - `test/e547-*.test.mjs` (new): S2, S3, S3a end-to-end in a temp repository with tracked reports, the `e12` / `e120` / `review_merge-abc1234.md` fixture from the ticket, including the untracked-ledger own-commit case, plus S4 over coord-03 and both `agc check` warnings.
-- Not red at the qa step: `test/context-budget.test.mjs` (the bundle only shrinks) and `test/fixtures/compose-golden/skill-coordinator-monolith.txt` (it goes red only once sr-engineer edits coord-03, and sr-engineer regenerates it in the same task).
+- `test/fixtures/compose-golden/skill-coordinator-monolith.txt` and the teamwork cap in `test/context-budget.test.mjs`: red after T-E547-05 (golden and cap set from a scratch coord-03 edit) until sr-engineer applies the same edit in T-E547-04.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
 | T-E547-01 | qa-engineer: S1, S2, S3, S3a, S4. Rewrite the pinned assertions listed under Expected-red tests and add `test/e547-finish-deletes-reports.test.mjs` for S2, S3, S3a (incl. untracked-ledger own commit, `e120` and `review_merge-*` survive) and S4. Write `qa_reports/expected-red_e547-finish-deletes-reports.txt` naming every red test. Does not touch the golden or the cap. | none | 5 | `test/e213-shipped-ignored-shape.test.mjs`, `test/e351-lane-protocol-gaps.test.mjs`, `test/e385-worktree-evidence.test.mjs`, `test/e130-lane-default.test.mjs`, `test/e547-finish-deletes-reports.test.mjs` | — |
-| T-E547-02 | sr-engineer: S1, S6. `SHIPPED_EVIDENCE_DIRS = ["specs"]`. Confirm the shipped harvest and its output lines name no `qa_reports/` or `review_reports/` file; `specs/` behaviour unchanged. | T-E547-01 | 1 | `bin/agc-init.mjs` | — |
+| T-E547-05 | qa-engineer: S5. Apply `e547.coord03-17` to coord-03 on a scratch copy (`agc trial` or a temp copy, never the lane tree), regenerate the goldens there with `node scripts/capture-constitution-golden.mjs`, copy back only `skill-coordinator-monolith.txt` (any other golden diff is a stop). Measure the teamwork bundle and set the `test/context-budget.test.mjs` cap to the measured size with one `E547 re-baseline` history line (zero headroom, never higher). Add both to the expected-red manifest until sr-engineer edits coord-03. | T-E547-01 | 2 | `test/fixtures/compose-golden/skill-coordinator-monolith.txt`, `test/context-budget.test.mjs` | — |
+| T-E547-02 | sr-engineer: S1, S6. `SHIPPED_EVIDENCE_DIRS = ["specs"]`. Confirm the shipped harvest and its output lines name no `qa_reports/` or `review_reports/` file; `specs/` behaviour unchanged. | T-E547-01, T-E547-05 | 1 | `bin/agc-init.mjs` | — |
 | T-E547-03 | sr-engineer: S2, S3, S3a, S6. Plan the tracked-report removal set (token rule reused from `planAbandonEvidence`, first level, tracked on `--base`) before the first mutation. Add it to `assertPrimaryWritable` and run that check whenever the set is non-empty. `git rm` the set into the lane-close commit's `rels`, or make a commit of its own (`e547.own-commit-msg`) on `alreadyClosed` or empty `rels`. Rollback restores the set. Print `e547.removed-line`. An empty set is a no-op. | T-E547-02 | 1 | `bin/agc-init.mjs` | — |
-| T-E547-04 | sr-engineer: S4, S5, S6. Text per Copy / Strings: both `agc check` warnings, `STR_USAGE_FEATURE` `--shipped` paragraph, coord-03:17, `docs/lane-protocol.md:44,48`, `docs/install.md` finish steps 2, 4, 5. No-symlink rule kept. Regenerate goldens with `node scripts/capture-constitution-golden.mjs`: only `skill-coordinator-monolith.txt` may change; any other golden diff is a stop. Measure the teamwork bundle. If it dropped, lower the `test/context-budget.test.mjs` cap to the measured value with an `E547 re-baseline` history line (zero headroom). Never raise it. Run the full suite last (S6). | T-E547-03 | 6 | `bin/agc-init.mjs`, `content/coord-03-core-fallback.md`, `docs/lane-protocol.md`, `docs/install.md`, `test/fixtures/compose-golden/skill-coordinator-monolith.txt`, `test/context-budget.test.mjs` | — |
+| T-E547-04 | sr-engineer: S4, S5, S6. Text per Copy / Strings: both `agc check` warnings, `STR_USAGE_FEATURE` `--shipped` paragraph, coord-03:17 (must match the scratch edit T-E547-05 used, byte for byte, so the golden and cap go green), `docs/lane-protocol.md:44,48`, `docs/install.md` finish steps 2, 4, 5. No-symlink rule kept. Run the full suite last (S6). | T-E547-03, T-E547-05 | 4 | `bin/agc-init.mjs`, `content/coord-03-core-fallback.md`, `docs/lane-protocol.md`, `docs/install.md` | — |
 
 ## Scenario → task map
 Each task fits within the `task_size` budget (one sr-engineer session; T-E547-03 is the largest and touches one function's flow plus one planner). Every scenario has a qa task and an implementation task:
 - S1 → T-E547-01 + T-E547-02
 - S2, S3, S3a → T-E547-01 + T-E547-03
 - S4 → T-E547-01 + T-E547-04
-- S5 → T-E547-04 (command-verified; no qa test needed, the existing cap test is the proof)
+- S5 → T-E547-05 (qa-engineer regenerates the golden and re-baselines the cap) + T-E547-04 (the coord-03 edit that turns them green; command-verified)
 - S6 → T-E547-02, T-E547-03, T-E547-04 (T-E547-04 runs the full suite last)
+
+Cut amended by the coordinator after the integrator pre-review: the original T-E547-04 named 6 files (over the `task_size` budget) and had sr-engineer change two test files (Constitution §2). The golden regeneration and cap re-baseline moved to a qa-engineer task, T-E547-05, done on a scratch copy before sr-engineer starts.
 
 ## Gate Summary (this cut)
 - Visual State-Count / Geometric-Density Split: not triggered (no design file, no visual surface).
