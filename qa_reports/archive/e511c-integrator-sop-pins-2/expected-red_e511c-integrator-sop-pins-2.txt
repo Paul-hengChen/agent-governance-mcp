@@ -1,4 +1,0 @@
-# Expected-red manifest — e511c-integrator-sop-pins-2 (T-E511C-02..04).
-# none — test-only rewrite of pins in tests of closed tickets (e482, e486, e491, e492, e494); nothing for
-# sr-engineer to build. Every rewritten test is green on the current tree, and under the S1 trial edit
-# (16/16 across the five files). See qa_reports/tests_e511c-integrator-sop-pins-2.md.

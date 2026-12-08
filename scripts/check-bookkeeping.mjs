@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Fail the build when the repository's bookkeeping files disagree with each
-// other or with the evidence on disk (E299). Four checks:
+// other (E299). Three checks:
 //   (1) docs/backlog.md ticket ids are unique, and every id added since the
 //       base commit is numerically above the base's maximum (a --base that
 //       does not resolve, or no base at all, is exit 2: never a silent skip);
-//   (2) every DONE / VOID row in docs/backlog.md cites evidence files that
-//       exist, and a dead citation is reported with the path it should use;
 //   (3) docs/v4.0.0-new-tickets.md queue rows name tickets that have a
 //       backlog row, and their "✅ DONE" tick agrees with the backlog row;
 //   (4) the Decisions table of every tracked specs/fanout-*.md is complete.
+// Check (2), on report paths cited by closed backlog rows, was removed (E549):
+// a row cites the merged pull request number instead. The numbers (1), (3)
+// and (4) are kept so they still match the tests and earlier notes.
 // Exit 0 = clean (notes allowed), 1 = at least one violation, 2 = cannot run.
 //
 // Id space for (1) is the `id` cell of ticket-table rows only. `## E1 — …`
@@ -21,23 +22,11 @@
 // has a row, and is skipped by the tick/mark alignment check (there is no row
 // to compare against). No particular id is special-cased anywhere below.
 //
-// Check (2) resolves a dead path by basename, within the cited tree only
-// (qa_reports/ is never searched for a review_reports/ citation). A row cites
-// the path as it existed when the row was written (E301), so:
-//   (a) a root citation whose file is still at the root emits nothing;
-//   (b) a root citation whose file has left the root resolves by basename
-//       within the cited tree: exactly one archive/<dir>/ holds it -> ok,
-//       silently; more than one -> a note naming the candidates; none in that
-//       tree -> a violation.
-// An archive/<dir>/ citation keeps its rules: exists -> ok; file still at the
-// root -> a note (the row predicted the archive folder before release named
-// it); otherwise a violation naming the candidate.
-//
 // The table and done-mark helpers below are reproduced from
 // scripts/check-md-tables.mjs so this script stays self-contained (it is
 // copied into fixture repositories by its tests). Keep the two in step.
 
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as path from "node:path";
@@ -48,10 +37,8 @@ const root = path.resolve(here, "..");
 const BACKLOG_REL_PATH = "docs/backlog.md";
 const QUEUE_REL_PATH = "docs/v4.0.0-new-tickets.md";
 const TICKET_TABLE_HEADER = ["id", "desc", "priority", "depends_on", "est. files", "design-link"];
-const ORDER_TABLE_HEADER = ["order", "ticket", "intake", "why here"];
 const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"];
 const DECIDERS = new Set(["人類", "整合者"]);
-const EVIDENCE_TREES = ["qa_reports", "review_reports"];
 const BASE_REF_FALLBACKS = ["origin/main", "main"];
 
 // ---------------------------------------------------------------------------
@@ -221,7 +208,6 @@ function parseTables(lines) {
 const violations = [];
 const notes = [];
 const violation = (file, line, text) => violations.push(`${file}:${line} — ${text}`);
-const note = (file, line, text) => notes.push(`${file}:${line} — ${text}`);
 
 function cannotRun(reason) {
   console.error(`check:bookkeeping — cannot run: ${reason}`);
@@ -251,8 +237,7 @@ function parseArgs(argv) {
 }
 
 // ---------------------------------------------------------------------------
-// docs/backlog.md model: ticket-table rows (id space, closed state) and
-// four-column order-table rows (evidence citations only).
+// docs/backlog.md model: ticket-table rows (id space, closed state).
 // ---------------------------------------------------------------------------
 
 const TICKET_ID_RE = /^E(\d+)([A-Za-z]?)$/;
@@ -263,7 +248,6 @@ function isClosedMark(mark) {
 
 function backlogModel(lines) {
   const ticketRows = [];
-  const orderRows = [];
   for (const t of parseTables(lines)) {
     if (arraysEqual(t.headerCells, TICKET_TABLE_HEADER)) {
       for (const r of t.rows) {
@@ -271,21 +255,9 @@ function backlogModel(lines) {
         const mark = findGenuineDoneMark(r.cells[1]);
         ticketRows.push({ lineNo: r.lineNo, raw: r.raw, id: r.cells[0], mark, closed: isClosedMark(mark) });
       }
-    } else if (arraysEqual(t.headerCells, ORDER_TABLE_HEADER)) {
-      for (const r of t.rows) {
-        if (r.cells.length !== t.headerCells.length) continue;
-        const mark = findGenuineDoneMark(r.cells[3]);
-        const ticketIds = r.cells[1].match(/E\d+[A-Za-z]?/g);
-        orderRows.push({
-          lineNo: r.lineNo,
-          raw: r.raw,
-          id: ticketIds ? ticketIds[0] : r.cells[0],
-          closed: mark !== null && (mark.token === "DONE" || mark.token === "VOID"),
-        });
-      }
     }
   }
-  return { ticketRows, orderRows };
+  return { ticketRows };
 }
 
 // ---------------------------------------------------------------------------
@@ -362,93 +334,6 @@ function checkIds(ticketRows, baseRef) {
         r.lineNo,
         `new ticket id ${r.id} is not above the previous maximum E${baseMax} (base ${sha7})`
       );
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Check (2): evidence citations on closed rows.
-// ---------------------------------------------------------------------------
-
-const CITATION_TOKEN_RE = /(?:qa_reports|review_reports)\/[^\s`"'()[\]<>{}*|,;:]*/g;
-const CITATION_SHAPE_RE = /^(qa_reports|review_reports)\/(?:archive\/([^/]+)\/)?([^/]+\.(?:md|txt|json|jsonl|png))$/;
-
-// Index every <tree>/archive/<dir>/<file> once: basename -> [dir, …].
-function buildArchiveIndex() {
-  const index = {};
-  for (const tree of EVIDENCE_TREES) {
-    const byName = new Map();
-    const archiveDir = path.join(root, tree, "archive");
-    let dirs = [];
-    try {
-      dirs = readdirSync(archiveDir).filter((d) => statSync(path.join(archiveDir, d)).isDirectory());
-    } catch {
-      dirs = [];
-    }
-    for (const d of dirs) {
-      let files = [];
-      try {
-        files = readdirSync(path.join(archiveDir, d)).filter((f) =>
-          statSync(path.join(archiveDir, d, f)).isFile()
-        );
-      } catch {
-        files = [];
-      }
-      for (const f of files) {
-        if (!byName.has(f)) byName.set(f, []);
-        byName.get(f).push(d);
-      }
-    }
-    index[tree] = byName;
-  }
-  return index;
-}
-
-function extractCitations(rawRow) {
-  const text = rawRow.replace(/\\\|/g, "|");
-  const out = [];
-  for (const m of text.matchAll(CITATION_TOKEN_RE)) {
-    const token = m[0].replace(/\.+$/, "");
-    const shape = CITATION_SHAPE_RE.exec(token);
-    if (!shape) continue;
-    out.push({ path: token, tree: shape[1], dir: shape[2] ?? null, file: shape[3] });
-  }
-  return out;
-}
-
-function checkCitations(rows, archiveIndex) {
-  for (const r of rows) {
-    if (!r.closed) continue;
-    for (const c of extractCitations(r.raw)) {
-      // (a) the path exists as cited: a root citation of a root file, or an
-      // archive citation of an archived file — nothing to say either way.
-      const existsAsCited = existsSync(path.join(root, c.path));
-      if (existsAsCited) continue;
-      const rootPath = `${c.tree}/${c.file}`;
-      if (c.dir !== null && existsSync(path.join(root, rootPath))) {
-        note(BACKLOG_REL_PATH, r.lineNo, `${r.id} cites ${c.path}; the file is still at ${rootPath} (not yet archived)`);
-        continue;
-      }
-      const dirs = archiveIndex[c.tree].get(c.file) ?? [];
-      if (c.dir === null) {
-        // (b) a root citation whose file has left the root: resolve by basename
-        // within the cited tree.
-        if (dirs.length === 1) continue;
-        if (dirs.length > 1) {
-          note(BACKLOG_REL_PATH, r.lineNo, `${r.id} cites ${c.path}, which has been archived; candidates: ${dirs.map((d) => `${c.tree}/archive/${d}/${c.file}`).join(", ")}`);
-          continue;
-        }
-        violation(BACKLOG_REL_PATH, r.lineNo, `${r.id} cites ${c.path}, which does not exist anywhere under ${c.tree}/`);
-        continue;
-      }
-      if (dirs.length === 1) {
-        violation(BACKLOG_REL_PATH, r.lineNo, `${r.id} cites ${c.path}, which does not exist; the file is at ${c.tree}/archive/${dirs[0]}/${c.file}`);
-      } else {
-        const candidates = dirs.length > 1
-          ? `; candidates: ${dirs.map((d) => `${c.tree}/archive/${d}/${c.file}`).join(", ")}`
-          : "";
-        violation(BACKLOG_REL_PATH, r.lineNo, `${r.id} cites ${c.path}, which does not exist anywhere under ${c.tree}/${candidates}`);
-      }
     }
   }
 }
@@ -552,11 +437,8 @@ const backlogLines = readRequired(BACKLOG_REL_PATH);
 const queueLines = readRequired(QUEUE_REL_PATH);
 const manifests = listFanoutManifests();
 
-const { ticketRows, orderRows } = backlogModel(backlogLines);
+const { ticketRows } = backlogModel(backlogLines);
 checkIds(ticketRows, baseRef);
-const archiveIndex = buildArchiveIndex();
-checkCitations(ticketRows, archiveIndex);
-checkCitations(orderRows, archiveIndex);
 const queueChecked = checkQueue(queueLines, ticketRows);
 let decisionRows = 0;
 for (const m of manifests) decisionRows += checkDecisions(m);

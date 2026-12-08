@@ -631,7 +631,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20198 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20103 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -671,7 +671,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E517 re-baseline: coord.lease-batch-stop, the coord-03 Feature-Scope Gate names the batch-stop exception (no constitution change), +16 ~tok (measured 20177); was 20161, zero headroom.
   // E543 re-baseline: coord.lease-release-close, the coord-03 Feature-Scope Gate names the release closing write (no constitution change), +46 ~tok (measured 20223); was 20177, zero headroom.
   // E547 re-baseline: e547.coord03-17, the coord-03 Worktree bootstrap obligation drops the finish-harvests clause (no constitution change), -25 ~tok (measured 20198); was 20223, zero headroom.
-  assert.ok(bundle <= 20198, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20198 (AC8 design-arm floor, E547 re-baseline, zero headroom)`);
+  // E549 re-baseline: coord03.cite-pr, the coord-03 Evidence-Citation Convention becomes one sentence citing the merged pull request number and its rationale line is deleted (no constitution change), -95 ~tok (measured 20103); was 20198, zero headroom.
+  assert.ok(bundle <= 20103, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20103 (AC8 design-arm floor, E549 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {

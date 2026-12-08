@@ -1,6 +1,0 @@
-# expected-red manifest — e475-init-clean (bugfix mode, qa-engineer 2026-11-30)
-# S1 reproduction: on a fresh `agc init --artifacts=repo` workspace, committed, the server's first
-# task-ledger read (tw_detect_drift / tw_get_next_task) runs the E125a _primary forward migration and
-# leaves ` M tasks.md`, `?? .current/_primary/tasks.md`, `?? .current/tasks-index-receipt.json` —
-# init does not yet scaffold the post-migration layout (fix lives in bin/agc-init.mjs).
-test/e475-init-clean.test.mjs | S1 — The first read leaves no change: after agc init + commit, the server's first reads leave git status --porcelain empty

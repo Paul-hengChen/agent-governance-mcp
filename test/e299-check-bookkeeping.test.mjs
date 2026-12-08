@@ -130,121 +130,14 @@ test("ID-MONO-BASE-FLAG (AC4): `--base <ref>` supplies the base that the default
 });
 
 // ============================================================================
-// Check (2) — evidence citations on closed rows (AC5–AC7).
+// Check (2) — evidence citations on closed rows (AC5–AC7): RETIRED by E549.
+// Reports are removed when work ships (E547, E548), so backlog rows cite the merged pull request number
+// and the script no longer resolves qa_reports/ or review_reports/ paths. The eleven CITE-* tests that
+// pinned the resolver are retired; the replacement contract (a dead report citation yields neither a
+// violation nor a note) is test/e549-cite-prs-remove-reports.test.mjs S1.
 // ============================================================================
 
 const closed = (cite) => `**DONE** (shipped v1.0.0) — evidence \`${cite}\``;
-
-test("CITE-ROOT-ARCHIVED (AC5, E295 AC12b): a closed row citing a root file that now lives in exactly one archive dir resolves by basename — silent ok, no note, no violation", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/review_T-E5-01.md"))),
-    "qa_reports/archive/e5-x/review_T-E5-01.md": "x",
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr + r.stdout, /cites/);
-});
-
-test("CITE-MISSING (AC5): a closed row citing a file that exists nowhere under its tree is a violation with the `anywhere under` wording", () => {
-  const root = mkFixture({ "docs/backlog.md": backlog(trow("E5", closed("review_reports/review_T-E5-01.md"))) });
-  assertViolation(
-    run(root),
-    /docs\/backlog\.md:3 — E5 cites review_reports\/review_T-E5-01\.md, which does not exist anywhere under review_reports\//,
-  );
-});
-
-test("CITE-AMBIGUOUS (AC5, E295 AC12b): a moved root citation held by several archive dirs is a NOTE listing every candidate after `candidates:` (exit 0), none picked", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/review_T-E5-01.md"))),
-    "qa_reports/archive/one/review_T-E5-01.md": "x",
-    "qa_reports/archive/two/review_T-E5-01.md": "x",
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.match(r.stdout, /E5 cites qa_reports\/review_T-E5-01\.md, which has been archived; candidates: /);
-  assert.match(r.stdout, /qa_reports\/archive\/one\/review_T-E5-01\.md/);
-  assert.match(r.stdout, /qa_reports\/archive\/two\/review_T-E5-01\.md/);
-  assert.doesNotMatch(r.stdout, /the file is at/);
-});
-
-test("CITE-ROOT-DEAD (E295 AC12b): a root citation whose file is neither at the root nor in any archive dir of its tree is a violation", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/review_T-E5-01.md"))),
-    "qa_reports/archive/e5-x/review_T-OTHER.md": "x",
-    "review_reports/archive/e5-x/review_T-E5-01.md": "x",
-  });
-  assertViolation(run(root), /E5 cites qa_reports\/review_T-E5-01\.md, which does not exist anywhere under qa_reports\//);
-});
-
-test("CITE-PREDICTED-ARCHIVE-TOLERATED (AC6): a cited archive/<dir>/ path whose file is still at the root is a note, not a failure; a DIFFERENT archive dir holding it is a failure", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/archive/predicted/review_T-E5-01.md"))),
-    "qa_reports/review_T-E5-01.md": "x",
-  });
-  const r = run(root);
-  assertClean(r, "(file is still at the root)");
-  assert.match(r.stdout, /docs\/backlog\.md:3 — E5 cites qa_reports\/archive\/predicted\/review_T-E5-01\.md; the file is still at qa_reports\/review_T-E5-01\.md \(not yet archived\)/);
-});
-
-test("CITE-WRONG-ARCHIVE-DIR (AC6): a cited archive/<dir>/ path whose file lives under a different archive dir is a violation naming the right one", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/archive/wrong/review_T-E5-01.md"))),
-    "qa_reports/archive/right/review_T-E5-01.md": "x",
-  });
-  assertViolation(run(root), /which does not exist; the file is at qa_reports\/archive\/right\/review_T-E5-01\.md/);
-});
-
-test("CITE-ROOT-TOLERATED (AC7, E295 AC12a): a closed row citing a root file that is still at the root is the convention — it emits nothing (no note, no violation)", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("qa_reports/review_T-E5-01.md"))),
-    "qa_reports/review_T-E5-01.md": "x",
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr + r.stdout, /cites/);
-});
-
-test("CITE-OPEN-ROW-SKIPPED (AC7): an open row (no genuine leading mark) and a PARTIAL row report nothing even with a dead citation", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(
-      trow("E5", "open work, evidence `qa_reports/review_T-GONE.md`"),
-      trow("E6", "**PARTIAL** (shipped v1.0.0) — evidence `qa_reports/review_T-GONE2.md`"),
-    ),
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr + r.stdout, /cites/);
-});
-
-test("CITE-GLOB-SKIPPED (AC7): glob-shaped and extension-less tokens (`review_*.md`, `review_<id>.md`, `qa_reports/`) are not citations", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(
-      trow("E5", "**DONE** (shipped v1.0.0) — see `qa_reports/review_*.md`, `qa_reports/review_<id>.md`, `qa_reports/review_T-{a,b}.md` and the qa_reports/ tree"),
-    ),
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr + r.stdout, /cites/);
-});
-
-test("CITE-NO-CROSS-TREE (AC7): a review_reports/ citation is never resolved to a same-named qa_reports/ file", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E5", closed("review_reports/review_T-E5-01.md"))),
-    "qa_reports/review_T-E5-01.md": "x",
-    "qa_reports/archive/d/review_T-E5-01.md": "x",
-  });
-  const r = run(root);
-  assertViolation(r, /which does not exist anywhere under review_reports\//);
-  assert.doesNotMatch(r.stderr, /qa_reports\//, "the other tree must never be offered as the fix");
-});
-
-test("CITE-ORDER-TABLE (AC5): an order-table row whose `why here` cell carries a genuine mark is judged like a closed ticket row", () => {
-  const root = mkFixture({
-    "docs/backlog.md":
-      backlog(trow("E5", "x")) + "\n" + ORDER_HEAD + "| 1a | **E5** | x | **DONE** (shipped v1.0.0) evidence `qa_reports/review_T-E5-01.md` |\n",
-  });
-  assertViolation(run(root), /E5 cites qa_reports\/review_T-E5-01\.md, which does not exist anywhere under qa_reports\//);
-});
 
 // ============================================================================
 // Check (3) — queue <-> backlog (AC8, AC9).
@@ -380,7 +273,9 @@ test("ROOT-FROM-SCRIPT-LOCATION (AC14): the root is the script's own checkout, n
   assert.match(r.stdout, /check:bookkeeping — OK \(1 ticket row\(s\)/);
 });
 
-test("EXIT-0-WITH-NOTES (AC15): notes alone exit 0 — notes block on stdout with a count, then the OK line with the three counts", () => {
+test("EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES): a clean run exits 0 with no notes block — the OK line with the three counts, empty stderr, and a predicted-archive citation no longer yields a note", () => {
+  // WHY: the only note source was check (2)'s predicted-archive citation; E549 removed check (2), so a
+  // closed row citing an archive path the file never reached is now silent, and exit 0 carries just OK.
   const root = mkFixture({
     "docs/backlog.md": backlog(trow("E5", closed("qa_reports/archive/predicted/review_T-E5-01.md"))),
     "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E5** ✅ DONE（merged）")),
@@ -389,9 +284,9 @@ test("EXIT-0-WITH-NOTES (AC15): notes alone exit 0 — notes block on stdout wit
   });
   const r = run(root);
   assertClean(r);
-  assert.match(r.stdout, /check:bookkeeping — \d+ note\(s\) \(non-blocking\):/);
-  assert.match(r.stdout, /^ {2}docs\/backlog\.md:3 — /m, "each note line starts with two spaces and <file>:<line> — ");
-  assert.match(r.stdout.trimEnd(), /check:bookkeeping — OK \(1 ticket row\(s\), 1 queue row\(s\), 1 decision row\(s\) checked\)$/);
+  assert.doesNotMatch(r.stdout, /note\(s\)/, "no notes block remains");
+  assert.doesNotMatch(r.stdout, /cites/, "no citation finding");
+  assert.equal(r.stdout.trimEnd(), "check:bookkeeping — OK (1 ticket row(s), 1 queue row(s), 1 decision row(s) checked)");
   assert.equal(r.stderr, "");
 });
 
