@@ -195,7 +195,10 @@ test("L:E17 record integrity rule", () => {
   assert.match(h, /Record integrity/);
   assert.match(h, /\(context, not changed\)/);
   assert.match(h, /exempts diff membership, never on-disk existence/);
-  assert.match(h, /Never claim a code-review or QA round without its report/);
+  // E548 (R7): the reports are deleted, so a claimed round cites the ticket's merged pull request number instead.
+  assert.match(h, /code-review or QA round/);
+  assert.match(h, /merged pull request number/);
+  assert.doesNotMatch(h, /without its report under/);
 });
 
 test("L:E18 L:E9 relay rule", () => {
@@ -284,10 +287,14 @@ test("AC-P7 artifact allowlist", () => {
   const a = section("Artifact");
   for (const lit of [
     "`package.json` `version`", "`package-lock.json`", "`index.ts` `Server({ name, version })`", "`CHANGELOG.md`", "`README.md`", "`docs/backlog.md`", "never a new row",
-    "`.current/.config.json` `driftBaselineIds`", "`CLAUDE.md`, `AGENTS.md`, `.antigravityrules`", "`qa_reports/archive/**`", "`review_reports/archive/**`", "move-only",
+    "`.current/.config.json` `driftBaselineIds`", "`CLAUDE.md`, `AGENTS.md`, `.antigravityrules`",
     "`tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited)", "`.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl` (committed by close-out, never edited)",
     "`dist/**` (by build only)", "`scripts/release.mjs` performs these",
   ]) assert.ok(a.includes(lit), `Artifact names ${lit}`);
+  // E548: the archive entry (move-only) became the removal of the root report files, still done by the script.
+  assert.ok(!a.includes("qa_reports/archive/**") && !a.includes("review_reports/archive/**") && !a.includes("move-only"), "Artifact names no report archive");
+  const removal = a.split("\n").find((l) => l.includes("qa_reports/") && l.includes("review_reports/"));
+  assert.ok(removal && /remov/i.test(removal), `Artifact names the removal of the root report files: ${removal}`);
   assert.match(a, /MUST NOT author anything under `tools\/`, `prompts\/`, `schema\/`, `guards\/`, `gates\/`/);
 });
 

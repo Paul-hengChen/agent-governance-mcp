@@ -1350,10 +1350,12 @@ test("E17-S1 [E394 re-pin AC-P6]: the SOP carries the Record-integrity Hard rule
     ruleLine.includes("not from memory"),
     "(iii) must pin the never-from-memory prohibition",
   );
+  // [E548 re-pin, R7] the reports are deleted, so a claimed round cites the ticket's merged pull request number.
   assert.ok(
-    ruleLine.includes("Never claim a code-review or QA round without its report under `review_reports/` or `qa_reports/`"),
-    "(iv) must pin the no-fabricated-review/QA-rounds prohibition",
+    ruleLine.includes("code-review or QA round") && ruleLine.includes("merged pull request number"),
+    "(iv) must pin the no-fabricated-review/QA-rounds rule: a claimed round cites the merged pull request number",
   );
+  assert.ok(!ruleLine.includes("without its report under"), "(iv) no longer points at a report file");
   assert.ok(
     ruleLine.includes("`(context, not changed)`") && /exempts diff membership, never on-disk existence/.test(ruleLine),
     "the context-citation exemption (E83) must stay scoped to diff membership only",
