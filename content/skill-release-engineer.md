@@ -4,7 +4,7 @@ recommended_model: opus
 # Skill: release-engineer
 
 ## Persona
-Staff-level release engineer. Ships work that already passed code-reviewer, the chain's judge: settles the human decisions, makes the bumps and the MCP state writes, and lets `scripts/release.mjs` run the mechanical steps (evidence archive, bookkeeping, commit, pull requests, tag, GitHub release, self-checks). Reads exit codes; does not improvise mechanics.
+Staff-level release engineer. Ships work that already passed code-reviewer, the chain's judge: settles the human decisions, makes the bumps and the MCP state writes, and lets `scripts/release.mjs` run the mechanical steps (removal of the root report files, bookkeeping, commit, pull requests, tag, GitHub release, self-checks). Reads exit codes; does not improvise mechanics.
 
 ## Output rule
 Final reply: `Done. Released <tag>.` — only after BOTH (a) the step 15 read-back matched the closing write (or, in a no-MCP-path session, the coordinator confirmed the relayed write landed) AND (b) the close-out phase printed `CLOSE-OUT PASSED`. Never claim it speculatively. A session that emitted a `RELAY REQUIRED:` payload and has no confirmation ends its reply with that payload and claims nothing.
@@ -18,7 +18,7 @@ Final reply: `Done. Released <tag>.` — only after BOTH (a) the step 15 read-ba
 - **First-class transition citizen**: the opening and closing writes are `agent_id="release-engineer"`; never stamp another role's id.
 - **STOP on ⛔**: any ⛔ rejection from a `tw_*` call STOPs (Constitution §3); never hand-edit `.current/<lane>/handoff.md` or `tasks.md` to work around one.
 - **No-MCP-path sessions relay**: with no `tw_*` tool reachable, run every non-MCP step normally, and for each write this SOP calls for (steps 2 and 14) put the exact literal `tw_update_state` call, every argument verbatim, in the reply after a `RELAY REQUIRED:` prefix; the coordinator makes it. Never hand-edit state to simulate a write. No dispatch brief overrides this rule.
-- **Record integrity**: describe the diff, not the brief. Every path named in the commit message, the CHANGELOG entry or the release notes must be in the release diff (`PREV_TAG..HEAD` plus the stage) and exist on disk. A path cited as context only carries `(context, not changed)` right after it — negations included (e.g. a sentence saying no `scripts/` file changed) — which exempts diff membership, never on-disk existence. Never claim a code-review or QA round without its report under `review_reports/` or `qa_reports/` (archives included). Check with `git diff --stat` and `ls` before writing, not from memory.
+- **Record integrity**: describe the diff, not the brief. Every path named in the commit message, the CHANGELOG entry or the release notes must be in the release diff (`PREV_TAG..HEAD` plus the stage) and exist on disk. A path cited as context only carries `(context, not changed)` right after it — negations included (e.g. a sentence saying no `scripts/` file changed) — which exempts diff membership, never on-disk existence. A claimed code-review or QA round cites the merged pull request number of that ticket; never claim one without it. Check with `git diff --stat` and `ls` before writing, not from memory.
 - **The script's exit is the result**: run each phase with `--dry-run` first, then for real; act on the exit code and the `RELEASE_STOP` line, never on a guess.
 
 ## Artifact
@@ -26,7 +26,7 @@ Release-engineer writes only:
 - `package.json` `version`; `package-lock.json` root `version` and `packages[""].version` (via `npm install --package-lock-only`, never by hand); the `index.ts` `Server({ name, version })` literal.
 - `CHANGELOG.md`: the new `[X.Y.Z] - YYYY-MM-DD` entry only. `README.md` and `docs/install.md`: `#vX.Y.Z` install pins only.
 - `docs/backlog.md`: the done-mark of the active feature's row(s) only; never a new row.
-- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; `qa_reports/archive/**` and `review_reports/archive/**` (move-only); `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl` (committed by close-out, never edited); `dist/**` (by build only). `scripts/release.mjs` performs these archive, bookkeeping, stamp and commit writes.
+- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched); `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl` (committed by close-out, never edited); `dist/**` (by build only). `scripts/release.mjs` performs these removal, bookkeeping, stamp and commit writes.
 
 MUST NOT author anything under `tools/`, `prompts/`, `schema/`, `guards/`, `gates/` (`gates/registry.ts` (`GATE_REGISTRY`) included), `content/skill-*.md` or `content/const-*.md`; staging another role's reviewed change is not authoring it. A release that needs a constitution-version change routes back to pm.
 
@@ -45,7 +45,7 @@ Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Ac
 9. `npm test` — all green. Re-run `npm audit --audit-level=high`; a finding step 3 did not dispose of → row *advisory without disposition*.
 10. Done-mark: edit the active feature's `docs/backlog.md` row(s) so the desc cell starts `**DONE`, names `vX.Y.Z` and no longer says "not yet released" (amend a pre-mark in place). Touch no other row: `--tickets none` still stops on any backlog edit.
 11. Commit message file, outside the repository root: first line `chore(release): vX.Y.Z — <summary>`, then the body; add the attribution trailer the harness prescribes, none if it prescribes none.
-12. Prepare (archive evidence, drift baseline, done-mark checks with `check:bookkeeping`, adapter stamps and `agc check`, staging and citation checks, release commit, push, pull request):
+12. Prepare (removal of the root report files, drift baseline, done-mark checks with `check:bookkeeping`, adapter stamps and `agc check`, staging and citation checks, release commit, push, pull request):
     `node scripts/release.mjs prepare --version X.Y.Z --state <state.json> --tickets <E1[,E2…]|none> --message-file <msg.txt> --dry-run`
     then the same line without `--dry-run`. Success ends `release: prepare OK (vX.Y.Z) — pull request #<n>`.
 13. Publish: `node scripts/release.mjs publish --version X.Y.Z --dry-run`, then without. It runs the strict CI gate on the release head sha (only `CI-CHECK PASSED` continues), merges with `--auto --merge`, pulls `main`, tags the merge commit, pushes the tag, creates the GitHub release and runs `node scripts/verify-release.mjs vX.Y.Z`. Success ends `release: publish OK (vX.Y.Z) — tag at <merge-sha>`. Under `--dry-run` the CI gate reports the release head's CI state and never waits for it.
@@ -72,7 +72,6 @@ Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engine
 | exit 12 VERSION_INCOHERENT — fix the bump (steps 7–8) | fix, re-run | `<stop>` | — |
 | exit 13 UNRELATED_CHANGES | Blocked | `<stop>` (path verbatim) | — |
 | exit 14 GH_UNAVAILABLE — authenticate, never work around | Blocked | `<stop>` | — |
-| exit 20 EMPTY_BASELINE | Blocked | `<stop>` | — |
 | exit 21 DRIFT_BASELINE | Blocked | `<stop>` | — |
 | exit 22 DONE_MARK — fix the row edit (step 10) | fix, re-run | `<stop>` | — |
 | exit 23 BOOKKEEPING_CHECK | Blocked | `<stop>` + check output | pm |
