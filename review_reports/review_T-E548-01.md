@@ -1,6 +1,6 @@
 # Review — T-E548-01
 
-covers: T-E548-01, T-E548-02, T-E548-03, T-E548-04, T-E548-05, T-E548-06, T-E548-07, T-E548-08
+covers: T-E548-01, T-E548-02, T-E548-03, T-E548-04, T-E548-05, T-E548-06, T-E548-07, T-E548-08, T-E548-09
 
 ## Round 1 — APPROVED — by code-reviewer
 
@@ -63,3 +63,44 @@ covers: T-E548-01, T-E548-02, T-E548-03, T-E548-04, T-E548-05, T-E548-06, T-E548
 
 ## Verdict
 APPROVED — every scenario is built and tested or run, all 61 expected-red entries are green, the re-baselines add no weakening beyond what E548 requires, and there are no `required` findings.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+- Reopen after CI red: on newer git, step 8a-1 ran `git add --update -- review_reports/` after step 7a had staged the deletion of that folder's only tracked file, and git exited 128 ("pathspec 'review_reports/' did not match any file(s) known to git").
+- T-E548-09 fix (a897db5b): `step8aStage` passes `planStage` the tracked changes minus `ctx.removedReports`, so a report folder whose only change is 7a's staged removal is no longer a plan member. One line in `scripts/release.mjs`, plus a two-line WHY comment.
+- qa test (476db588): "E548 S1a (CI git)" wraps the spawn. Before each real `git add --update -- <pathspecs>`, it runs real `git ls-files --error-unmatch` and returns 128 with git's own error text when a pathspec matches no index entry.
+- Full range `5c048714...HEAD` re-checked. The fan-out check reports 25 changed files, 0 out of bounds.
+- Verdict: APPROVED.
+
+## AC Completeness
+- S1 — implemented — unchanged since Round 1. It also passes under the CI-git model (judge probe, scratch only).
+- S1a — implemented — scripts/release.mjs `step8aStage` (`changed: [...tracked].filter((p) => !removed.has(p))`). Tests: e548 S1a and e548 S1a (CI git).
+- S2, S3 — implemented — the dry-run tests are green. `covered` and the `changed` list given to `checkStagingCompleteness` still include the removed reports, so the staged/leftover accounting is unchanged.
+- S4 — implemented — SOP unchanged since Round 1.
+- S5 — implemented — the command exits 0.
+- S6 — implemented — the full suite exits 0.
+
+## Correctness
+- Stand-in fidelity (question 1): the model is index-based, not implementation-based. It asks real git whether each pathspec matches a tracked file, which is the condition CI's git enforces, and it reproduces CI's exact message. It is stricter than local git 2.39, which also accepts an emptied folder that is still on disk. Negative control: with the filter reverted in a scratch copy outside the worktree, the test fails with `RELEASE_STOP MUTATION_FAILED: git add --update exited 128 — error: pathspec 'review_reports/' did not match any file(s) known to git`. With the fix it is green.
+- Guarantee (question 2): every remaining plan member contains a tracked status entry other than 7a's removals. Judge probes under the CI-git spawn, scratch only, all green:
+  - (a) the S1 fixture, where `qa_reports/archive/old/` is tracked;
+  - (b) a report folder whose only other change is a modified tracked `review_reports/archive/old/r.md`, so the member stays in the plan and its pathspec matches that index entry; the commit carries `D` for the root report and `M` for the archive file;
+  - (c) both report folders deleted from disk after 7a.
+  Step 7a's own add uses literal paths from `git ls-files`, so it always matches. Non-report STAGE_PATHS members only enter the plan when a status entry lies under them.
+- optional: a user who `git rm`s every file of a STAGE_PATHS directory before `prepare`, leaving the folder on disk, would still hand 8a-1 a pathspec with no index entry. This predates E548 and the SOP flow never pre-stages, so it is not a defect of this diff.
+
+## Quality
+- No findings. The WHY comment at scripts/release.mjs:623-624 is two lines and explains the non-obvious constraint. The test's six-line header comment explains the model; kept because the model's fidelity is the point of the test.
+
+## Architecture
+- Fits: the fix lives in the stage-plan input. planStage, its `exists` filter, the `git add --` and `git add --update --` forms, close-out's `["add","--",...plan]`, safeSegment, SOP step 12 and the check:bookkeeping mention are unchanged (KEEP UNCHANGED pins intact; the diff since 6f3059cd touches one line of `scripts/release.mjs`).
+
+## Security
+- No findings. No new input crosses a trust boundary, the argv arrays stay arrays, and no shell is involved.
+
+## Performance
+- No findings. One extra Set lookup per status entry.
+
+## Verdict
+APPROVED — the fix closes the CI failure at its cause (no pathspec without an index entry), the CI-git model fails without it and passes with it, and the full suite is green.
