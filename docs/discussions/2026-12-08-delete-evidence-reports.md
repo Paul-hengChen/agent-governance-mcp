@@ -15,9 +15,7 @@ Goal: fewer leftover files. The QA and code-review evidence reports are still wr
 | R7 | 2026-12-08 | What replaces the release-engineer rule "never claim a review without its report"? | A claimed review cites the merged pull request number of that ticket instead of a report file. | — |
 | R8 | 2026-12-08 | Backlog citations of report paths | Backlog rows cite the pull request number, not a `qa_reports/` / `review_reports/` path; `check:bookkeeping` drops its report-path check (`scripts/check-bookkeeping.mjs:54,373-374`); `content/coord-03-core-fallback.md:65` changes to match. | — |
 | R9 | 2026-12-08 | Reports already in this repository (619 root files, 268 archive folders) | Deleted in one commit inside this work; older copies stay reachable by `git show v5.1.0:<path>`. | — |
-
 | R10 | 2026-12-08 | Which files `finish --shipped` deletes | `local`: the harvest of `qa_reports/` and `review_reports/` stops, so the files go with the worktree; no matching needed. `repo`: `git rm` on the base branch of the files directly under `qa_reports/` and `review_reports/` whose name holds the ticket id as a token, case-insensitive — the rule `finish --abandoned` already uses (`bin/agc-init.mjs:2845`). | — |
-
 | R11 | 2026-12-08 | The integrator's merge-review files (`review_reports/review_merge-<short-sha>.md`) | Out of scope; a later ticket. None exists today and no code reads or writes one. | — |
 | R12 | 2026-12-08 | Code that reads `qa_reports/archive/` (`tools/evidence-lookup.ts:44-111`, `tools/lane-status.ts:257-383`) | Left as it is; with no archive it finds nothing and does not fail. A later cleanup ticket. | — |
 | R13 | 2026-12-08 | Ticket split and waves | Three tickets: E547 (`finish --shipped`), E548 (release step 7a and the release-engineer rules), E549 (`check:bookkeeping`, `coord-03:65`, one-time deletion of this repository's reports), E549 after E547 because both change `content/coord-03-core-fallback.md` and its golden. | — |
