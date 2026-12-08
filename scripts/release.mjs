@@ -5,7 +5,7 @@
 // <CLASS_ID>: <detail>`; `--dry-run` runs every read and only records mutations.
 // Contracts: specs/e394-release-sop-rewrite-architecture.md, specs/e405-release-cd-architecture.md.
 
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync, renameSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ const PHASE_OF = { s: "start", p: "prepare", u: "publish", r: "record", c: "clos
 export const EXIT_CLASSES = Object.freeze([
   [1, "INTERNAL", "spurc"], [2, "USAGE", "spurc"], [10, "WRONG_BRANCH", "spurc"], [11, "STALE_BASE", "p"],
   [12, "VERSION_INCOHERENT", "sp"], [13, "UNRELATED_CHANGES", "pc"], [14, "GH_UNAVAILABLE", "spuc"],
-  [20, "EMPTY_BASELINE", "p"], [21, "DRIFT_BASELINE", "p"], [22, "DONE_MARK", "sp"],
+  [21, "DRIFT_BASELINE", "p"], [22, "DONE_MARK", "sp"],
   [23, "BOOKKEEPING_CHECK", "p"], [24, "ADAPTER_STAMP", "p"], [30, "STAGING_INCOMPLETE", "p"],
   [31, "CHANGELOG_CITATION", "p"], [32, "SPEC_REQUIRE", "p"], [33, "SPEC_UNCLASSIFIABLE", "p"],
   [34, "PUSH_REJECTED", "puc"], [35, "MUTATION_FAILED", "spuc"], [40, "TAG_EXISTS", "u"],
@@ -162,7 +162,7 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
     return result;
   };
   const record = (action, text) => (runner.actions.push({ ...action, executed: !dryRun }), say(`release: ${dryRun ? "DRY-RUN " : ""}[${action.step}] ${text}\n`));
-  const fsAct = (op, step, rel, dest, run) => (record({ step, kind: "fs", op, path: rel, ...(dest ? { dest } : {}) }, op === "move" ? `mv ${rel} ${dest}` : `${op} ${rel}`), dryRun || run());
+  const fsAct = (op, step, rel, run) => (record({ step, kind: "fs", op, path: rel }, `${op} ${rel}`), dryRun || run());
   const runner = {
     actions: [], branch: null, dryRun, root,
     // `env` is a per-call overlay on the runner's env (read and deferred only).
@@ -187,13 +187,9 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
       say(dryRun ? `release: DRY-RUN [${step}] ${label}\n` : `release: [${step}] $ ${label}\n`);
       return dryRun ? null : fn();
     },
-    writeFile(rel, content, { step }) { const abs = inside(rel); fsAct("write", step, rel, null, () => writeFileSync(abs, content)); },
-    mkdir(rel, { step }) { const abs = inside(rel); fsAct("mkdir", step, rel, null, () => mkdirSync(abs, { recursive: true })); },
-    // No-clobber: an existing destination is left alone and reported as false.
-    move(from, to, { step }) {
-      const [src, dst] = [inside(from), inside(to)];
-      return !existsSync(dst) && (fsAct("move", step, from, to, () => renameSync(src, dst)), true);
-    },
+    writeFile(rel, content, { step }) { const abs = inside(rel); fsAct("write", step, rel, () => writeFileSync(abs, content)); },
+    mkdir(rel, { step }) { const abs = inside(rel); fsAct("mkdir", step, rel, () => mkdirSync(abs, { recursive: true })); },
+    remove(rel, { step }) { const abs = inside(rel); fsAct("remove", step, rel, () => rmSync(abs)); },
   };
   return runner;
 }
@@ -312,7 +308,7 @@ async function preInputs(ctx) {
   const pass = state?.last_agent === judge && state.status === "PASS" && typeof state.active_feature === "string" && state.active_feature;
   if (!pass) throw usage(`--state must be a (${judge}, PASS) snapshot with an active_feature (got ${state?.last_agent}, ${state?.status})`);
   if (readViewTruncated(state)) throw usage("--state is a truncated read view (notes or task ids were omitted, so a release-scope note may be hidden) — pass a copy of the lane's handoff.md taken before the opening write");
-  if (!safeSegment(state.active_feature)) throw usage(`--state active_feature ${JSON.stringify(state.active_feature)} cannot name an archive directory`);
+  if (!safeSegment(state.active_feature)) throw usage(`--state active_feature ${JSON.stringify(state.active_feature)} cannot name a spec file`);
   const message = readInput(root, opts.messageFile, "--message-file");
   if (!releaseSubject(opts.version).test(message.split("\n")[0])) throw usage(`--message-file first line must be "chore(release): v${opts.version} — <summary>"`);
   if (opts.tickets === undefined && existsSync(path.join(root, "docs/backlog.md"))) throw usage("--tickets is required while docs/backlog.md exists (pass none when the feature has no row)");
@@ -406,109 +402,33 @@ async function preCloseOut(ctx) {
   ctx.pr = pr;
 }
 
-// ---- Step 7a: archive the shipped feature's evidence (qa_reports/, review_reports/) ----
+// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) ----
 
-// A `covers:` label line, optionally bulleted and bolded; separator `:`, `—` or `-`.
-export const COVERS_RE = /^\s*([-*]\s*)?(\*\*\s*)?covers(\s*\*\*)?\s*[:—-]/i;
-const CODE_RE = /^[a-z_]*T-([A-Za-z0-9]+)-/;
-const ER_PREFIX = "expected-red_";
-const TREES = [["qa", "qa_reports", ["review_T-", "visual_T-"]], ["rr", "review_reports", ["review_T-"]]];
-// One path segment that cannot climb out of the archive directory.
+const REPORT_TREES = Object.freeze(["qa_reports", "review_reports"]);
+// One path segment that cannot climb out of the directory it is joined to.
 const safeSegment = (s) => typeof s === "string" && s !== "" && s !== "." && s !== ".." && !/[\\/\0]/.test(s);
-// `name` matches the glob `<prefix>*<suffix>`.
-const globbed = (name, prefix, suffix) => name.length >= prefix.length + suffix.length && name.startsWith(prefix) && name.endsWith(suffix);
-
-// The ticket code in an evidence basename (`review_T-ABC-01.md` → ABC), or null.
-export function codeFromBasename(basename) {
-  const m = CODE_RE.exec(basename);
-  return m ? m[1].toUpperCase() : null;
-}
-// Sorted unique codes of the files new to this release, over both trees.
-export function deriveCodes({ qaAdmitted = [], rrAdmitted = [] }) {
-  const codes = [...qaAdmitted, ...rrAdmitted].map((f) => codeFromBasename(path.posix.basename(f)));
-  return [...new Set(codes.filter(Boolean))].sort();
-}
-// STOP when a tree has root files and no previous-release listing to diff
-// them against: an empty baseline would admit every root file.
-export function classifyArchiveTree({ prevTag, treeExists, baselineHasFiles, rootHasFiles }) {
-  if (!prevTag) return "STOP";
-  if (!treeExists) return "EXCLUDE";
-  if (baselineHasFiles) return "INCLUDE";
-  return rootHasFiles ? "STOP" : "EXCLUDE";
-}
-// Moves in this order: per code the review/visual files of each tree, then new
-// expected-red files into their own feature's dir, then the remaining `.md`
-// files whose first `covers:` line names a code. Each tree archives into itself.
-export function planArchiveMoves({ feature, codes, qaRoot = [], rrRoot = [], coversLine, newExpectedRed = [], participating }) {
-  const moves = [], taken = new Set();
-  const add = (tree, name, dir) => {
-    const from = `${tree}/${name}`;
-    if (!taken.has(from)) { taken.add(from); moves.push({ from, to: `${tree}/archive/${dir}/${name}` }); }
-  };
-  const trees = TREES.map(([key, tree, kinds]) => ({ tree, kinds, on: Boolean(participating?.[key]), names: key === "qa" ? qaRoot : rrRoot }));
-  for (const c of codes) {
-    for (const t of trees) if (t.on) for (const n of t.names) if (t.kinds.some((k) => globbed(n, `${k}${c}-`, ".md"))) add(t.tree, n, feature);
-  }
-  if (participating?.qa) {
-    for (const n of newExpectedRed) {
-      const f = n.slice(ER_PREFIX.length, -".txt".length);
-      if (globbed(n, ER_PREFIX, ".txt") && safeSegment(f)) add("qa_reports", n, f);
-    }
-  }
-  for (const t of trees) {
-    if (!t.on) continue;
-    for (const n of t.names) {
-      if (!n.endsWith(".md") || taken.has(`${t.tree}/${n}`)) continue;
-      const line = coversLine(`${t.tree}/${n}`);
-      if (line && codes.some((c) => line.includes(`T-${c}-`))) add(t.tree, n, feature);
-    }
-  }
-  return moves;
-}
-
+// A file directly under a report tree, never one inside a subfolder such as archive/.
+const isRootReport = (p) => REPORT_TREES.some((t) => p.startsWith(`${t}/`) && safeSegment(p.slice(t.length + 1)));
 const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
-function firstCoversLine(abs) {
-  try { return readFileSync(abs, "utf-8").split("\n").find((l) => COVERS_RE.test(l)) ?? null; } catch { return null; }
-}
 
-// Classifies both trees before any write, logs the code set (also when
-// empty), then makes the directories and the no-clobber moves.
+// Deletes every first-level file of both trees and stages the removal of the
+// tracked ones, so the release commit carries it even once a tree is empty.
 function step7a(ctx) {
-  const { root, runner: r, prevTag = null } = ctx, feature = ctx.state.active_feature;
-  const trees = {};
-  for (const [key, tree] of TREES) {
-    const abs = path.join(root, tree), treeExists = existsSync(abs) && statSync(abs).isDirectory();
-    const names = treeExists ? rootFileNames(abs) : [];
-    let baseline = new Set();
-    if (prevTag && treeExists) {
-      const res = r.read("git", ["ls-tree", "-r", "-z", "--name-only", prevTag, "--", `${tree}/`], { step: "7a" });
-      if (res.status === 0) baseline = new Set(res.stdout.split("\0").filter(Boolean));
-    }
-    const verdict = classifyArchiveTree({ prevTag, treeExists, baselineHasFiles: baseline.size > 0, rootHasFiles: names.length > 0 });
-    trees[key] = { tree, names, verdict, fresh: names.filter((n) => !baseline.has(`${tree}/${n}`)) };
-  }
-  if (trees.qa.verdict === "STOP" || trees.rr.verdict === "STOP") {
-    throw new ReleaseStop("EMPTY_BASELINE", `step 7a has no membership baseline for <qa_reports|review_reports> (PREV_TAG='${prevTag ?? ""}') — that tree has root-level evidence files and no baseline to diff them against; refusing to derive <CODES> for it rather than risk an unbounded sweep.`);
-  }
-  const on = { qa: trees.qa.verdict === "INCLUDE", rr: trees.rr.verdict === "INCLUDE" };
-  const codes = deriveCodes({ qaAdmitted: on.qa ? trees.qa.fresh : [], rrAdmitted: on.rr ? trees.rr.fresh : [] });
-  ctx.out(`step 7a: <CODES> = {${codes.join(",") || "∅"}}\n`);
-  const plan = planArchiveMoves({
-    feature, codes, qaRoot: trees.qa.names, rrRoot: trees.rr.names, participating: on,
-    coversLine: (rel) => firstCoversLine(path.join(root, rel)),
-    newExpectedRed: on.qa ? trees.qa.fresh.filter((n) => globbed(n, ER_PREFIX, ".txt")) : [],
+  const { root, runner: r } = ctx, step = "7a";
+  const onDisk = REPORT_TREES.flatMap((tree) => {
+    const abs = path.join(root, tree);
+    return existsSync(abs) && statSync(abs).isDirectory() ? rootFileNames(abs).map((n) => `${tree}/${n}`) : [];
   });
-  const dirs = new Set(TREES.filter(([key]) => on[key]).map(([, tree]) => `${tree}/archive/${feature}`));
-  for (const m of plan) dirs.add(path.posix.dirname(m.to));
-  for (const d of dirs) r.mkdir(d, { step: "7a" });
-  const moved = new Set();
-  for (const m of plan) {
-    if (r.move(m.from, m.to, { step: "7a" })) moved.add(m.from);
-    else ctx.out(`release: [7a] kept ${m.from} — ${m.to} already exists\n`);
+  const listed = r.read("git", ["ls-files", "-z", "--", ...REPORT_TREES.map((t) => `${t}/`)], { step });
+  if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
+  const tracked = nulList(listed.stdout).filter(isRootReport).sort();
+  for (const p of onDisk) r.remove(p, { step });
+  if (tracked.length > 0) {
+    // Literal pathspecs: a report name is data, never a glob.
+    const add = r.mutate("git", ["add", "--update", "--", ...tracked.map((p) => `:(literal)${p}`)], { step });
+    if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add --update exited ${add.status} — ${lastLine(add.stderr)}`);
   }
-  // Root files new to this release that no move took away; step 8a-1 stages them.
-  const freshRoots = TREES.filter(([key]) => on[key]).flatMap(([key, tree]) => trees[key].fresh.map((n) => `${tree}/${n}`)).filter((p) => !moved.has(p));
-  Object.assign(ctx, { codes, archived: plan, freshRoots });
+  ctx.removedReports = tracked;
 }
 
 // ---- Step 7b: drift-baseline acknowledgment (.current/.config.json) ----
@@ -669,13 +589,12 @@ export function checkStagingCompleteness({ changed, staged, unstaged = [], untra
   return { pass: problems.length === 0, missing, problems, warnings: [...unplanned] };
 }
 
-// The untracked paths the release plan names: the single-file members, the
-// specs step 8a-3 can require, the step-7a move destinations, and the root
-// files 7a admitted as new and left in place.
+// The untracked paths the release plan names: the single-file members and the
+// specs step 8a-3 can require.
 function planNamedPaths(ctx) {
   const { state } = ctx, notes = Array.isArray(state.pending_notes) ? state.pending_notes.filter((n) => typeof n === "string") : [];
   const specs = [state.active_feature, ...(multiFeatureNames(notes) ?? [])].filter(safeSegment).map((n) => `specs/${n}.md`);
-  return new Set([...STAGE_FILES, ...specs, ...(ctx.archived ?? []).map((m) => m.to), ...(ctx.freshRoots ?? [])]);
+  return new Set([...STAGE_FILES, ...specs]);
 }
 
 function step8aStage(ctx) {
@@ -683,20 +602,23 @@ function step8aStage(ctx) {
   const entries = readStatusEntries(r, step);
   const tracked = new Set(entries.filter((e) => !e.untracked).map((e) => e.path));
   const untracked = new Set(entries.filter((e) => e.untracked).map((e) => e.path));
-  // A dry-run never ran the earlier writes and moves, so their paths stand in
-  // for the status: a move source leaves (an untracked one is simply gone), its
-  // destination arrives untracked, and a write to an absent path is untracked.
+  // A dry-run never ran the earlier writes and removals, so their paths stand
+  // in for the status: a removed untracked file is simply gone, a removed
+  // tracked one is a change, and a write to an absent path is untracked.
   const gone = new Set(), standIns = [];
   if (r.dryRun) {
     for (const a of r.actions) {
       if (a.kind !== "fs" || a.op === "mkdir") continue;
-      standIns.push(a.path, ...(a.dest ? [a.dest] : []));
-      if (a.op === "move") {
+      if (a.op === "remove") {
         if (untracked.delete(a.path)) gone.add(a.path); else tracked.add(a.path);
-        untracked.add(a.dest);
-      } else if (!untracked.has(a.path)) (existsSync(path.join(root, a.path)) ? tracked : untracked).add(a.path);
+        continue;
+      }
+      standIns.push(a.path);
+      if (!untracked.has(a.path)) (existsSync(path.join(root, a.path)) ? tracked : untracked).add(a.path);
     }
   }
+  // Step 7a staged these removals itself; they count as staged here.
+  const removed = new Set(ctx.removedReports ?? []);
   const named = planNamedPaths(ctx);
   const plan = planStage({ changed: [...tracked], exists: (m) => existsSync(path.join(root, m)) || standIns.some((p) => under(p, m)) });
   const paths = [...untracked].filter((p) => named.has(p)).sort();
@@ -710,7 +632,7 @@ function step8aStage(ctx) {
     const add = r.mutate("git", ["add", "--", ...paths], { step });
     if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add exited ${add.status} — ${lastLine(add.stderr)}`);
   }
-  if (plan.length === 0 && paths.length === 0) {
+  if (plan.length === 0 && paths.length === 0 && removed.size === 0) {
     // Nothing to stage on top of the release commit means a re-run after it; the commit step is then skipped.
     const head = gitOut(r, ["log", "-1", "--format=%s"], step);
     if (head === null || !releaseSubject(opts.version).test(head)) {
@@ -719,11 +641,11 @@ function step8aStage(ctx) {
     ctx.commitMade = true;
     ctx.out(`release: [${step}] nothing to stage — HEAD is already the v${opts.version} release commit\n`);
   }
-  const added = new Set(paths), covered = (p) => added.has(p) || (tracked.has(p) && plan.some((m) => under(p, m)));
+  const added = new Set(paths), covered = (p) => added.has(p) || removed.has(p) || (tracked.has(p) && plan.some((m) => under(p, m)));
   const cached = r.deferred("git", ["diff", "--cached", "--name-only", "-z", "--no-renames"], { step });
   if (cached && cached.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${cached.status}`);
   const staged = cached ? nulList(cached.stdout) : changed.filter(covered);
-  // Dry-run reads the untouched index, so what the stage would cover, or a move would take away, is not a leftover.
+  // Dry-run reads the untouched index, so what the stage would cover, or a removal would take away, is not a leftover.
   const leftovers = (args) => {
     const res = r.read("git", args, { step });
     if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git ${args[0]} exited ${res.status}`);
@@ -1268,7 +1190,7 @@ async function stepPrecondition(ctx) {
   }
   const judge = RELEASE_JUDGE;
   if (state.last_agent !== judge || state.status !== "PASS") throw notPass(`is (${state.last_agent ?? "absent"}, ${state.status ?? "absent"}), expected (${judge}, PASS)`, judge);
-  if (!safeSegment(state.active_feature)) throw notPass(`active_feature ${JSON.stringify(state.active_feature ?? null)} cannot name an archive directory`);
+  if (!safeSegment(state.active_feature)) throw notPass(`active_feature ${JSON.stringify(state.active_feature ?? null)} cannot name a spec file`);
   writeWorkFile(ctx, "s1", "state.md", bytes);
   ctx.state = state;
 }
