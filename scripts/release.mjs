@@ -620,7 +620,9 @@ function step8aStage(ctx) {
   // Step 7a staged these removals itself; they count as staged here.
   const removed = new Set(ctx.removedReports ?? []);
   const named = planNamedPaths(ctx);
-  const plan = planStage({ changed: [...tracked], exists: (m) => existsSync(path.join(root, m)) || standIns.some((p) => under(p, m)) });
+  // They stay out of the plan: once staged they are gone from the index, and newer
+  // git stops `git add --update` on a pathspec that matches no tracked file.
+  const plan = planStage({ changed: [...tracked].filter((p) => !removed.has(p)), exists: (m) => existsSync(path.join(root, m)) || standIns.some((p) => under(p, m)) });
   const paths = [...untracked].filter((p) => named.has(p)).sort();
   const changed = [...tracked, ...paths];
   ctx.stagePlan = plan;
