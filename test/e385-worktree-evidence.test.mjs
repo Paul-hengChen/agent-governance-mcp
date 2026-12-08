@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests for specs/e385 slice of specs/e383-lane-ledger-and-worktree-evidence.md
 // (AC-E385-1..6). E385: evidence dirs stay real directories in a lane
-// worktree (never symlinked back to primary) and `agc feature finish` harvests them;
+// worktree (never symlinked back to primary; since E547 finish no longer harvests the reports);
 // `agc check` flips to match: real dir / inside link silent, outside link or dangling
 // link warn, exit code never affected. Linked-worktree fixtures are real `git init` +
 // `git worktree add` repos in os.tmpdir(). Wording tests read shipped prose and assert
@@ -71,7 +71,9 @@ test("AC-E385-1: coord-03 carries the new bootstrap obligation between Lane-star
   assert.ok(para.startsWith("**Worktree bootstrap obligation**<!-- origin:start --> (E111, E385)<!-- origin:end -->: when the separate-worktree route is taken, do NOT symlink `qa_reports/`, `review_reports/` or `specs/` back to primary"));
   assert.ok(para.includes("cannot write through such a link, so code-review and QA evidence could not land"));
   assert.ok(para.includes("(`mkdir -p` it there when absent)"));
-  assert.ok(para.includes("a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`"));
+  // E547 (e547.coord03-17): finish no longer harvests the reports, so the paragraph no longer says it does.
+  assert.ok(para.includes("(`mkdir -p` it there when absent); a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`."));
+  assert.ok(!para.includes("harvests git-ignored evidence"), "the finish-harvests clause is gone (E547)");
   assert.ok(para.includes("A tracked-evidence repo carries evidence to the lane via the lane branch's own commits instead, no symlink needed."));
   assert.ok(para.endsWith("`agc check` warns (advisory only) when an evidence dir in a linked worktree is a symlink that resolves outside the worktree or does not resolve."));
 
@@ -143,7 +145,9 @@ test("AC-E385-3: a symlink resolving into the primary checkout warns worktree-ev
   const r = runAgc(worktree, ["check"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(count(r.stderr, OUTSIDE("qa_reports")), 1, r.stderr);
-  assert.ok(r.stderr.includes("replace it with a real directory in the worktree: `agc feature finish` harvests git-ignored evidence into the primary checkout before it removes the worktree"));
+  // E547 (e547.check-warning-tail): the tail no longer says finish harvests the evidence.
+  assert.ok(r.stderr.includes("replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n"));
+  assert.ok(!r.stderr.includes("harvests git-ignored evidence"));
   assert.equal(count(r.stderr, "agc check — warning: review_reports/"), 0, "no line for untouched dirs");
 });
 
@@ -153,7 +157,9 @@ test("AC-E385-4: a dangling review_reports symlink warns worktree-evidence.dangl
   const r = runAgc(worktree, ["check"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(count(r.stderr, DANGLING("review_reports")), 1, r.stderr);
-  assert.ok(r.stderr.includes("evidence writes into it fail; replace it with a real directory in the worktree: `agc feature finish` harvests git-ignored evidence"));
+  // E547 (e547.check-warning-tail)
+  assert.ok(r.stderr.includes("evidence writes into it fail; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n"));
+  assert.ok(!r.stderr.includes("harvests git-ignored evidence"));
   assert.equal(count(r.stderr, OUTSIDE("review_reports")), 0, "dangling is not also reported as outside");
 });
 

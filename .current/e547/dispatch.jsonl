@@ -1,0 +1,10 @@
+{"ts":"2026-12-08T04:53:43.308Z","feature":"e547-finish-deletes-reports","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T04:57:25.529Z","feature":"e547-finish-deletes-reports","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T04:59:22.548Z","feature":"e547-finish-deletes-reports","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T04:59:46.649Z","feature":"e547-finish-deletes-reports","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:05:46.269Z","feature":"e547-finish-deletes-reports","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:08:38.736Z","feature":"e547-finish-deletes-reports","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:12:18.439Z","feature":"e547-finish-deletes-reports","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:15:08.435Z","feature":"e547-finish-deletes-reports","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:15:49.342Z","feature":"e547-finish-deletes-reports","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T05:19:10.463Z","feature":"e547-finish-deletes-reports","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
