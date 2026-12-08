@@ -92,16 +92,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 7d866a8
+- 目標分支：main @ 5c04871
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/delete-evidence-reports @ 8601b1a）
-- lane-status：primary（main ← integ/delete-evidence-reports @ 8601b1a）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/delete-evidence-reports @ 636aed2）
+- lane-status：primary（main ← integ/delete-evidence-reports @ 636aed2）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E547（`2d0c53cf`）合進 `integ/delete-evidence-reports`，lane e547 已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e547/`。finish 用 E547 的新程式在 lane-close commit（`8601b1a2`）刪掉 e547 的 8 個追蹤報告（E547 S2 的真實演練）。沒有新發現、沒有未配號的發現。
-- 第 2 波（E548）、第 3 波（E549，相依 e547）在本清單中待開，由調節器開新的整合者接手。
+- 第 1 波：E547，經 PR #317 合進 `main`。
+- 第 2 波：E548（`314f4d5a`）合進 `integ/delete-evidence-reports`，lane e548 已 `agc feature finish --shipped`；lane 紀錄在 `.current/history/2026-12/e548/`。finish 在 lane-close commit（`636aed29`）刪掉 e548 的 12 個追蹤報告。CI 第一次紅（`git add --update` 的 pathspec），退回後加 T-E548-09 修正，第二次 CI 綠。沒有未配號的發現。
+- 新票 E550（人類裁定開票、之後修正）：批次 lane 送出最後回報後，整合者的退回沒有機制叫醒 lane。
+- 第 3 波（E549，相依 e547）在本清單中待開，由調節器開新的整合者接手。
 ### 待人類決定
-- 是否發版（v5.1.0 之後的票，含本波 E547）。
-- 審查建議是否開票：`bin/agc-init.mjs:2838` 兩段註解之間補空行（消 `agc check` 長註解提示）、`bin/agc-init.mjs:1043` 註解換行；整合者建議不開票（只是註解排版）。
+- 是否發版（v5.1.0 之後的票，含 E547、E548）。
+- E550 何時排進哪一波（人類已裁定之後修正，未定時程）。
+- 審查建議是否開票：兩段測試註解超過建議長度；使用者在 prepare 前自行 `git rm` 某暫存目錄全部檔案時 8a-1 仍可能拿到對不上的 pathspec（E548 之前就存在）。整合者建議不開票。
 ### 進行中的背景工作
 無
