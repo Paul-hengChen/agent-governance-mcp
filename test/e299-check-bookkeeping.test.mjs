@@ -129,6 +129,34 @@ test("ID-MONO-BASE-FLAG (AC4): `--base <ref>` supplies the base that the default
   assert.doesNotMatch(r.stdout, /id ordering not checked/);
 });
 
+// E551: the base copy of docs/backlog.md is read whole however large it is. This repository's backlog passed
+// 1 MiB (about 1.4 MB on 2026-12-08); a base read capped at 1 MiB failed and the id-ordering half of check (1)
+// was skipped with a "no base commit found" note even though the base resolved. The padding below is prose
+// after the ticket table (no ticket rows), so it changes the file size and nothing else the check reads.
+const E551_PAD = "\n" + "Filler prose after the ticket table; it holds no ticket row and no id.\n".repeat(24000);
+const largeBacklog = (...rows) => backlog(...rows) + E551_PAD;
+
+test("E551-S1: with a base docs/backlog.md over 1 MiB, a row added below the base's maximum id is still a violation naming the id, the maximum and the base sha", () => {
+  // WHY: a base read that fails on size must not turn the id-order check into a silent skip; the ordering
+  // contract holds at any backlog size, with the base found by --base or by the default lookup alike.
+  const root = mkFixture({ "docs/backlog.md": largeBacklog(trow("E10", "a")) });
+  assert.ok(fs.statSync(path.join(root, "docs", "backlog.md")).size > 1024 * 1024, "fixture base must exceed 1 MiB");
+  write(root, "docs/backlog.md", largeBacklog(trow("E10", "a"), trow("E9", "late")));
+  const r = run(root, ["--base", "main"]);
+  assertViolation(r, /docs\/backlog\.md:4 — new ticket id E9 is not above the previous maximum E10 \(base [0-9a-f]{7}\)/);
+  assert.doesNotMatch(r.stdout + r.stderr, /id ordering not checked/);
+});
+
+test("E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the base's maximum id is accepted and the id order is checked, not skipped", () => {
+  // WHY: exit 0 alone would also be reached by the skip path; the absent note proves the base copy was read.
+  const root = mkFixture({ "docs/backlog.md": largeBacklog(trow("E10", "a")) });
+  assert.ok(fs.statSync(path.join(root, "docs", "backlog.md")).size > 1024 * 1024, "fixture base must exceed 1 MiB");
+  write(root, "docs/backlog.md", largeBacklog(trow("E10", "a"), trow("E11", "new")));
+  const r = run(root);
+  assertClean(r);
+  assert.doesNotMatch(r.stdout + r.stderr, /id ordering not checked/);
+});
+
 // ============================================================================
 // Check (2) — evidence citations on closed rows (AC5–AC7): RETIRED by E549.
 // Reports are removed when work ships (E547, E548), so backlog rows cite the merged pull request number

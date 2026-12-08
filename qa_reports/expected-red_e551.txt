@@ -1,0 +1,3 @@
+# git show <base>:docs/backlog.md output exceeds execFileSync's default maxBuffer (1 MiB); the read throws and checkIds() skips id ordering with the "id ordering not checked" note
+test/e299-check-bookkeeping.test.mjs | E551-S1: with a base docs/backlog.md over 1 MiB, a row added below the base's maximum id is still a violation naming the id, the maximum and the base sha
+test/e299-check-bookkeeping.test.mjs | E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the base's maximum id is accepted and the id order is checked, not skipped
