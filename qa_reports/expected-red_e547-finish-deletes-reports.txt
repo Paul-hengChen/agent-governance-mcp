@@ -37,3 +37,10 @@ test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("s
 # S5 (T-E547-05 set, T-E547-04 turns green): teamwork cap re-baselined to the measured 20198 ~tok
 # (zero headroom); the lane's unedited coord-03 still measures 20223 ~tok.
 test/context-budget.test.mjs | AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20198 ~tok)
+
+# S5 (found in the full-suite run after T-E547-05; T-E547-04 turns green): resident tests that read
+# the teamwork cap out of test/context-budget.test.mjs and compare it with the bundle they re-measure
+# (expected 20223 = today's unedited coord-03, actual cap 20198). Not in the owned set and not edited;
+# they go green once coord-03 carries e547.coord03-17.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line

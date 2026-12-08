@@ -46,7 +46,10 @@ T-E547-05:
 - e385 AC-E385-3/4: both `agc check` warnings still end with the old finish-harvests tail.
 - skill-manifest t-golden-byte-identity: the golden was taken from a scratch coord-03 with the edit; the lane's coord-03 does not have it yet (red from T-E547-05 until T-E547-04; the test is not in the owned set and was not edited).
 - context-budget AC8/AC-P2-7: the cap is 20198, the unedited coord-03 measures 20223.
+- e516 S5 and e517 S3 (resident tests, not owned, not edited): they re-measure the teamwork bundle (20223 today) and compare it with the cap read from test/context-budget.test.mjs (20198). Found in the full-suite run; green once T-E547-04 applies the coord-03 edit.
 
 Already green (behaviour exists): S3, because an empty removal set is today's behaviour. It is kept as the no-op guard.
+
+Full suite after both commits (`node scripts/test-lock.mjs -- npm test`): 5268 tests, 5246 pass, 19 fail, 3 skipped. All 19 reds are in the manifest, and nothing outside it is red.
 
 CI runnability: all tests are headless (temp git repos, no prompts).
