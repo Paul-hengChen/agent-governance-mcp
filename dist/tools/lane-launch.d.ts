@@ -90,9 +90,16 @@ export declare const OUT: {
     refRelaunchNoReply: (lane: string, n: number) => string;
     refRelaunchClosed: (lane: string, n: number) => string;
     refRelaunchNotClosed: (lane: string, id: string) => string;
+    ruled: (lane: string, id: string, ticket: string, row: number) => string;
+    refRulingUnknown: (lane: string) => string;
+    refRulingNotTicket: (ticket: string, lane: string) => string;
+    refRulingNotStopped: (ticket: string, lane: string, status: string) => string;
+    refRulingNone: (ticket: string) => string;
 };
 /** The send-back paragraph a relaunched session's prompt ends with (after one blank line). */
 export declare function sendBackParagraph(toLaneFile: string, seq: number, report: number): string;
+/** The ruling paragraph a resumed-ruled session's prompt ends with (after one blank line); `rowLine` is the manifest's line, byte for byte. */
+export declare function rulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string;
 export interface LaneLaunchRecord {
     status: LaunchStatus;
     wave: number;
@@ -114,11 +121,17 @@ export interface LaneLaunchRecord {
     sessionTickets?: string[];
     /** Set by `--relaunch`: the integrator's reply (`to-lane.md` seq) and the lane report it answers (`to-integrator#<n>`). */
     relaunch?: RelaunchRef;
+    /** Set by `--resume-ruled`: the resumed ticket and the Decisions data row (1-based) that rules on it. */
+    ruling?: RulingRef;
     updatedAt: string;
 }
 export interface RelaunchRef {
     toLane: number;
     report: number;
+}
+export interface RulingRef {
+    ticket: string;
+    row: number;
 }
 export interface ManifestLaunchState {
     lanes: Record<string, LaneLaunchRecord>;
@@ -188,11 +201,16 @@ export interface LaunchContext {
 /**
  * `wakeWeekly`: the wake pass also wakes paused-weekly lanes. `closeFinished`: the run is the close pass alone.
  * `relaunch`: a finished lane to give a new session after a send-back, before the usual run.
+ * `resumeRuled`: a finished lane and its stopped ticket to give a new session after a recorded human ruling, before the usual run.
  */
 export interface LaunchOptions {
     wakeWeekly?: boolean;
     closeFinished?: boolean;
     relaunch?: string;
+    resumeRuled?: {
+        lane: string;
+        ticket: string;
+    };
 }
 export declare function launchLimit(config: WorkspaceConfig): number;
 export declare function resolveLaunchContext(manifestPath: string, git: GitRunner): LaunchContext | {
@@ -261,7 +279,8 @@ export interface FinishedProbe {
  * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
  * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
  * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
- * a `relaunched` one counts only the lane reports above the floor, so its old final report does not finish it.
+ * a `relaunched` one (relaunched or resumed on a ruling) counts only the lane reports above the floor, so its old
+ * final report does not finish it.
  */
 export declare function probeFinished(input: {
     primary: string;
@@ -359,13 +378,15 @@ export declare const runOsascript: OsascriptRunner;
 export declare function createItermDriver(run?: OsascriptRunner): WindowDriver;
 /** True on macOS when iTerm.app is in /Applications or ~/Applications. */
 export declare function itermInstalled(home?: string): boolean;
-export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane>]";
+export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
 export declare const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export declare const CLOSE_FINISHED_FLAG = "--close-finished";
 export declare const RELAUNCH_FLAG = "--relaunch";
+export declare const RESUME_RULED_FLAG = "--resume-ruled";
 /**
- * One manifest plus each option at most once, options after the manifest; `--relaunch` takes one lane id (not
- * starting with `-`) and excludes `--close-finished`. Anything else is undefined.
+ * One manifest plus each option at most once, options after the manifest; `--relaunch` takes one lane id and
+ * `--resume-ruled` a lane id then a ticket id (none starting with `-`); `--close-finished`, `--relaunch` and
+ * `--resume-ruled` exclude each other. Anything else is undefined.
  */
 export declare function parseLaneLaunchArgv(argv: string[]): {
     manifest: string;
