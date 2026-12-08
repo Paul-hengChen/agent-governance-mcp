@@ -1258,13 +1258,10 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell is on the allow-list");
 });
 
-test("E71(b): the covers: sweep is NOMATCH-safe by construction — no shell, no glob: names with `*`, `[`, spaces and quotes are matched as data (AC-S3, AC-S6, L:E71b)", () => {
-  const odd = ["note [draft] *.md", "it's here.md", "review_T-X-01.md"];
-  const moves = REL.planArchiveMoves({
-    feature: "f", codes: ["X"], qaRoot: odd, rrRoot: [], participating: { qa: true, rr: false },
-    coversLine: (rel) => (rel === "qa_reports/note [draft] *.md" ? "covers: T-X-02" : null),
-  });
-  assert.deepEqual(moves.map((m) => m.from).sort(), ["qa_reports/note [draft] *.md", "qa_reports/review_T-X-01.md"], "the glob-looking name is swept by its covers: line, as plain data");
+test("E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell, no glob, and no covers: sweep left to mis-match a name (AC-S3, AC-S6, L:E71b)", () => {
+  // E548 retired the covers: sweep with the archive; the removal takes every root file, so names with `*`, `[`,
+  // spaces and quotes are data (driven end to end in test/e394-release-script.test.mjs, L:E71b L:E76).
+  assert.equal(REL.planArchiveMoves, undefined, "the covers: sweep is gone with the archive");
   assert.ok(!/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "no shell child anywhere: zsh NOMATCH cannot occur");
   assert.ok(!/-name '\*\.md'/.test(SKILL), "the historical single-quoted glob does not reappear in the SOP");
 });
@@ -1285,22 +1282,6 @@ test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — 
   assert.ok(probs.some((p) => /not yet released/.test(p)), "a pre-marked row is a DONE_MARK problem until it names the version");
 });
 
-// Known asymmetry, pinned as a ratchet: step 7a's review_reports move loop is
-// guarded by an enclosing `if [ -z "$EXCLUDE_RR" ]`, while the qa_reports loop
-// has no EXCLUDE_QA guard. Running it with EXCLUDE_QA set only prints one
-// stderr line, so it was passed as cosmetic. The test fails if either guard's
-// presence changes or the RR guard reverts to an inline `&&`, so a fix must
-// update this pin. History: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
-test("residual (review round 2, Minor 2; E76): the qa_reports/review_reports asymmetry is closed — each tree's moves are guarded by that tree's own participation flag (AC-S6, L:E50)", () => {
-  const base = { feature: "f", codes: ["X"], qaRoot: ["review_T-X-01.md", "expected-red_f.txt"], rrRoot: ["review_T-X-01.md"], newExpectedRed: ["expected-red_f.txt"], coversLine: () => null };
-  const none = REL.planArchiveMoves({ ...base, participating: { qa: false, rr: false } });
-  assert.deepEqual(none, [], "an excluded tree contributes no moves, in either tree");
-  const qaOnly = REL.planArchiveMoves({ ...base, participating: { qa: true, rr: false } });
-  assert.ok(qaOnly.length > 0 && qaOnly.every((m) => m.from.startsWith("qa_reports/")), "EXCLUDE_RR: review_reports/ untouched");
-  const rrOnly = REL.planArchiveMoves({ ...base, participating: { qa: false, rr: true } });
-  assert.ok(rrOnly.length > 0 && rrOnly.every((m) => m.from.startsWith("review_reports/")), "EXCLUDE_QA: qa_reports/ untouched — the old unguarded qa loop is gone");
-});
-
 // ---------------------------------------------------------------------------
 // Class-assertion pins (E76): instead of pinning one instance, these extract
 // step 7a's five fragments and assemble them as the SOP instructs, so the
@@ -1313,18 +1294,17 @@ test("residual (review round 2, Minor 2; E76): the qa_reports/review_reports asy
 
 test("T-E76-02 (class assertion, closes F1): step 7a is ONE function in ONE process — no fragment can reach for an outer-shell variable, and no child shell exists (AC-S3, L:E76)", () => {
   const s7a = fnSrc("step7a");
-  assert.ok(s7a.length > 200, "sanity: step 7a is a real function body");
+  assert.ok(s7a.length > 50, "sanity: step 7a is a real function body (E548: the removal is shorter than the old archive derivation)");
   assert.ok(!/\bprocess\.env\b/.test(s7a), "step 7a reads no ambient environment variable (the old F1 shape: a var left in the outer shell)");
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell command is on the allow-list");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC), "spawn never uses a shell");
   assert.ok(!SKILL.includes("STEP7A"), "the SOP no longer assembles a heredoc script");
 });
 
-test("T-E76-02 (class assertion, pins fragment 3's identity): the code set is derived in exactly ONE place in step 7a and logged even when empty (AC-S6, L:E76)", () => {
+test("T-E76-02 [E548 re-pin] (class assertion, fragment 3 retired): step 7a derives no code set at all, so the empty-derivation hazard the single call guarded cannot return (AC-S6, L:E76)", () => {
   const s7a = fnSrc("step7a");
-  assert.equal([...s7a.matchAll(/deriveCodes\(/g)].length, 1, "exactly one derivation call — two would reopen the empty-derivation hazard");
-  assert.match(s7a, /step 7a: <CODES> = \{\$\{codes\.join\(","\) \|\| "∅"\}\}/, "<CODES> is logged also when empty, so a silent no-op is visible");
-  assert.deepEqual(REL.deriveCodes({ qaAdmitted: [], rrAdmitted: [] }), [], "an empty derivation is an explicit empty set");
+  assert.ok(!/deriveCodes\(|<CODES>|codeFromBasename/.test(s7a), "step 7a derives and logs no <CODES>: the removal takes every root file, whatever its name");
+  assert.equal(REL.deriveCodes, undefined, "the derivation is not exported for a second caller either");
 });
 
 test("T-E76-02 (single-invocation property, F2 regression guard): every process call is an argv array through one runner — no `bash -c`, no heredoc, nothing a quote can break (AC-S3, L:E76)", () => {
