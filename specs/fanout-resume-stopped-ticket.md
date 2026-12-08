@@ -1,10 +1,10 @@
 
 # Fan-out: 批次 lane 重新拿到 session（E550、E552，兩個波次）
-base: 19f6069c    integration branch: integ/resume-stopped-ticket
+base: f117e401    integration branch: integ/resume-stopped-ticket
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 
-**狀態：第 1 波（E550）待派工。第 2 波（E552）在第 1 波 PR 合進 `main` 之後開。**
+**狀態：第 1 波（E550）合進 `integ/resume-stopped-ticket`，經本波 PR 進 `main`。下一個要開的是第 2 波（E552），在第 1 波 PR 合進 `main` 之後由新的整合者開。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-08-resume-stopped-ticket.md」，2026-12-08）。票面以 `docs/tickets/E550.md`、`docs/tickets/E552.md` 與討論紀錄的裁定 Q1–Q11 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 一列，commit `60fb807a`，PR #320 merge `19f6069c`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -83,3 +83,27 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-08 | 整合者 | 讀者測試（唯讀 verifier，grep 與讀原始碼，未跑測試）：E550 會紅的 6 個既有釘修法都只是更新基準，照批次規則寫進 e550 範圍切線的 `需要更新基準：`，不退票；啟動器結束規則寫成 e550 的「保持不動」條件；E552 的釘在第 2 波 Stage 3 於合併後的 `main` 重查 | 本檔《讀者測試》 |
 | 2026-12-08 | 人類 | 票檔 E550、E552 的 allowed paths 加 `dist/tools/lane-launch.*`（`tools/lane-launch.ts` 的 tracked 建置產物，補充規則 §3 要 lane commit）；由整合者在本清單的 PR 裡改兩個票檔，其他票面不變。起因：`fanout.mjs waves` 第一次跑時以 `OWNED_OUTSIDE_ALLOWED` 停在 Stage 2 | 本整合者 session 中人類回答（2026-12-08）；調節器 to-lane#43 |
 | 2026-12-08 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `19f6069c` 之上加上一列的票檔修改） | 本檔 |
+| 2026-12-08 | 整合者 | 派工：清單與兩個票檔的修改經 PR #322 合進 `main`（merge `f117e401`；人類按了 update branch，`main` 先收了 E551 的 PR #321、#323），`base:` 改為該 sha（記帳 commit 時一起 commit）。《派工前核對》寫的 lane e551 已合併、收掉，不再在跑。Stage 3 核對 1–3 通過；第 1 波 e550 由啟動器開 | 本檔 |
+| 2026-12-08 | 整合者 | cut 預審：e550 第一版（`914c0af7`）`close`。機制為 `lane-launch.mjs <manifest> --relaunch <lane>`（整合者重跑啟動器），啟動器結束規則不變；`check --cut` 0 越界、更新基準只有 `test/e465-config.test.mjs`（加開情境 S5）；S1–S5 每個都有實作 task；新的 SOP 文字是 5a 自成一段，不動被釘的 launcher 段、Pass 行與 fiveA 句 | 本檔；e550 to-integrator#1 |
+| 2026-12-08 | 整合者 | lane 層核對：e550 `349112d6`（7 commits，0 越界、證據 APPROVED covers T-E550-01..04、工作目錄乾淨、無新發現檔），CI run 48033676917 綠 | 本檔；e550 to-integrator#5 |
+| 2026-12-08 | 整合者 | 合併：`integ/resume-stopped-ticket` 自 `main` `497d7765`（PR #324，只改 `docs/backlog.md` 的 E551 列）開，`--no-ff` e550（`c92a37f0`），無衝突、merge-invariants PASS；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`check:md-tables` exit 0、`agc check` OK（5.1.0）；無實質衝突解決，不需 merge 審查；`tools/lane-launch.ts` 不在 MCP server 內，不需重啟。done-mark：`docs/backlog.md` E550 | 本檔 |
+| 2026-12-08 | 整合者 | roll-up（`lane-status.mjs --lanes e550`）：4 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：`relaunch()` 與 `resume()` 重複約 3 行票過濾，可抽小 helper；兩個新測試檔標頭註解觸發 `agc check` 長註解提示；已有 `.current/history` finish 紀錄的單票 lane 重開後仍可能讀成 finished（既有路徑）；重開較早波次的 lane 會讓該波次成為目前波次（較晚波次的啟動器持鎖時被拒） | 本檔 |
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 497d776
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/discussions/2026-12-08-reports-out-of-repo.md
+- worktree：primary（main ← integ/resume-stopped-ticket @ 86e7f04）
+- lane-status：primary（main ← integ/resume-stopped-ticket @ 86e7f04）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
+### 已結案
+- 第 1 波：E550（`c92a37f0`）合進 `integ/resume-stopped-ticket`，經本波 PR 進 `main`；lane e550 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e550/`，finish 在 lane-close commit（`86e7f044`）刪掉 e550 的 7 個報告。lane 層 CI 一次綠（run 48033676917）。沒有新發現、沒有未配號的發現。
+- 第 2 波（E552，lane e552，相依 e550）尚未開：由調節器在本波 PR 合進 `main` 後開新的整合者接手本清單；開之前於合併後的 `main` 重做《讀者測試》（E550 的 `--relaunch` 是 E552 沿用的機制）。
+### 待人類決定
+- 是否發版（v5.1.0 之後的票，含 E547–E551、E550）。
+- 審查建議是否開票：`relaunch()` 與 `resume()` 重複的票過濾、兩個新測試檔的長標頭註解、已有 history finish 紀錄的單票 lane 重開後仍可能讀成 finished、重開較早波次的 lane 會讓該波次成為目前波次。整合者建議都不開票。
+- primary 的 drift 基準（沿自上一份清單）：任務清單比 handoff 多 6 個舊 release task；整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
+- primary 上未追蹤的 `docs/discussions/2026-12-08-reports-out-of-repo.md` 不是本整合者的檔，未動；它被 commit 或移走後，`handoff --check` 會報 `DIFF`，接手時照常列出、由人類說繼續。
+### 進行中的背景工作
+無
