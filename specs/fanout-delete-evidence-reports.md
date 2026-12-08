@@ -1,0 +1,76 @@
+
+# Fan-out: 收工時刪除 QA 與審查報告（E547–E549，三個波次）
+base: 16d36642    integration branch: integ/delete-evidence-reports
+target: main
+mailbox: ../agent-governance-mcp-lanes/_mailbox
+
+**狀態：第 1 波（E547）派工中。下一波：第 2 波（E548），之後第 3 波（E549）。**
+
+範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-08-delete-evidence-reports.md」，2026-12-08）。票面以 `docs/tickets/E547.md`–`docs/tickets/E549.md` 與討論紀錄的裁定 R1–R17 為準、不重開；波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 一列，commit `8ad6033c`，PR #315 merge `16d36642`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
+
+## 派工前核對（整合者，2026-12-08）
+- `main` = `origin/main` = `16d36642`（PR #315）；`git worktree list`：只有 primary；`git status` 乾淨。
+- primary handoff 停在 `release-cd-v5.1.0`（v5.1.0 已發版）；drift 無偏差（舊 feature 的 evidence-backed 標記，照訊息不 sync）。`.current/.config.json`：`artifacts` = `repo`、`cutApprovalAutoTier` = `{ "manifest": true }`、`prAutoMerge` = `true`、`prHost` = `github`、`laneProtocolAddendum` = `docs/lane-protocol-addendum.md`；沒有 `knowledge`、`laneLaunchLimit`（預設 3）、`waveDoneAt`（預設 `merged`）。
+- 調節器：`agc-conductor.json` 的 `record` 為本討論紀錄、`manifest` 為 null、`step` = `integrator-open`、第 1 波、`target` = `main`。
+
+### 讀者測試
+- E547：讀 `SHIPPED_EVIDENCE_DIRS` 的 `test/e213-shipped-ignored-shape.test.mjs`、`test/e351-lane-protocol-gaps.test.mjs`；逐字比對 `agc check` 警告的 `test/e385-worktree-evidence.test.mjs:146,156`；比對 coord-03 Worktree bootstrap 句的 `test/e130-lane-default.test.mjs:172`；compose golden `skill-coordinator-monolith.txt` 與 `test/context-budget.test.mjs` 的 teamwork 上限——全在 allowed paths。只比對不變字串的不在其內也不會紅：`test/e425-stop-ticket-batch.test.mjs:72`（只引標題 Worktree bootstrap obligation）、`test/agc-feature-finish-history.test.mjs`（`.current/<lane>/` 收割，不變）、`test/e180-abandoned-harvest.test.mjs`（`--abandoned`，不變）、`test/e447-lane-seed-finish.test.mjs:220-222`（斷言沒有 `archive/e9/`，改後仍成立）、`test/e447-mode-off.test.mjs:122`（`specs/archive/`，不變）、`test/e447-init-knowledge.test.mjs:265`（只用 `feature finish` 段落起點定位）。
+- E548：一定會紅的測試都在 allowed paths（`test/e394-release-sop.test.mjs:198,287`、`test/feature-lease.test.mjs:1354`、`test/release-staging.test.mjs`、`test/e394-release-script.test.mjs`、`test/e463-release-gh-checks.test.mjs:140,489`、`test/e405-release-runner.test.mjs:83`）；沒有 compose golden 或上限收 `skill-release-engineer.md`。只在寫法特定時才紅、不在 allowed paths：`test/e166-template-defers-staging.test.mjs:58-62,70-71` 與 `test/e130-lane-default.test.mjs:254-259`（`planStage` 的 `exists` 過濾與 `git add -- …` 暫存）、`test/render-structure.test.mjs:134,150,161`（第 12 步以 `12. Prepare (` 開頭）、`test/e295-hop-cap-and-sop-halves.test.mjs:118`（SOP 仍含 `check:bookkeeping`）——寫進 e548 的範圍切線。
+- E549：一定會紅的測試都在 allowed paths（`test/e299-check-bookkeeping.test.mjs`、`test/e295-hop-cap-and-sop-halves.test.mjs:117`、`test/render-structure.test.mjs:174-190`、`test/e438-origin-fenced-labels.test.mjs:39`、compose golden 與 `test/context-budget.test.mjs:673`；`test/skill-manifest.test.mjs:102-106` 只需重抓 golden）。沒有測試讀本 repo 真實的 `qa_reports/`、`review_reports/` 檔（`e367`、`e299`、`e394-release-script` 都在暫存目錄建檔；`release-staging.test.mjs:767` 刪資料夾不會紅；`pretest`／`build` 不讀報告）。只在寫法特定時才紅、不在 allowed paths：`test/e349-integrator-repo-facts.test.mjs:43,53`（`content/skill-integrator.md:198` 後半句逐字一次）——寫進 e549 的範圍切線。
+- 共用生成物（`content/**`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`）三個波次各只歸一條 lane：第 1 波 e547、第 2 波 e548、第 3 波 e549。`bin/agc-init.mjs`、`scripts/*.mjs` 不經編譯，三條 lane 都不產生 `dist/` 差異。
+
+## Lanes
+| lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 | approval |
+|---|---|---|---|---|---|---|---|---|---|
+| e547 | E547 | feat/e547-finish-deletes-reports | ../agent-governance-mcp-lanes/e547 | `bin/agc-init.mjs`、`content/coord-03-core-fallback.md`、`docs/lane-protocol.md`、`docs/install.md`、`test/e213-shipped-ignored-shape.test.mjs`、`test/e351-lane-protocol-gaps.test.mjs`、`test/e385-worktree-evidence.test.mjs`、`test/e130-lane-default.test.mjs`、`test/fixtures/compose-golden/skill-coordinator-monolith.txt`、`test/context-budget.test.mjs`、`test/e547-*.test.mjs`、`specs/e547-*.md`、`.current/e547/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`scripts/release.mjs`、`scripts/check-bookkeeping.mjs`、`content/skill-release-engineer.md`、`content/skill-integrator.md`、`tools/evidence-lookup.ts`、`tools/lane-status.ts`、`CHANGELOG.md` | 做：E547——`finish --shipped` 不再收割 `qa_reports/`、`review_reports/`（`SHIPPED_EVIDENCE_DIRS` 只剩 `specs`，`specs/` 照舊）；`artifacts: repo` 時在 base 上的 commit 裡 `git rm` 第一層檔名以票號為 token 的報告（`--abandoned` 的同一規則，不分大小寫），finish 本身沒有 commit 時（重跑、帳本未追蹤）另起一個 commit；`assertPrimaryWritable` 涵蓋被刪的路徑；沒有可刪的檔不算失敗（S1–S6）。coord-03:17、`docs/lane-protocol.md:44,48`、`docs/install.md` 的 finish 步驟、兩則 `agc check` 警告與 usage 的 `--shipped` 段改成相符；不 symlink 的規則保留。coordinator bundle 不得變長（零餘裕，只可往下 re-baseline）。本波唯一的共用生成物 lane。不做：`--abandoned`、無 lane 的 primary 工作（R6）、`review_merge-*`（R11）、讀 `qa_reports/archive/` 的程式（R12）、既有的 archive 目錄；不重開裁定 | 無 | 1 |  |
+| e548 | E548 | feat/e548-release-removes-reports | ../agent-governance-mcp-lanes/e548 | `scripts/release.mjs`、`content/skill-release-engineer.md`、`docs/release-cd.md`、`test/release-staging.test.mjs`、`test/e394-release-script.test.mjs`、`test/e394-release-sop.test.mjs`、`test/feature-lease.test.mjs`、`test/e405-release-runner.test.mjs`、`test/e463-release-gh-checks.test.mjs`、`test/e548-*.test.mjs`、`specs/e548-*.md`、`.current/e548/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`bin/agc-init.mjs`、`scripts/check-bookkeeping.mjs`、`content/coord-03-core-fallback.md`、`content/skill-integrator.md`、`CHANGELOG.md` | 做：E548——release 第 7a 步由「搬進 `archive/<feature>/`」改為「在 release commit 裡移除 `qa_reports/`、`review_reports/` 第一層的每個檔」，`EMPTY_BASELINE` 停止與 `<CODES>` 推導拿掉（R14）；release-engineer 的「沒有報告就不得宣稱審查過」改為引該票合併 PR 的編號（R7）；`docs/release-cd.md` 相符。保持不動（否則禁止欄的測試會紅）：`planStage` 的 `exists` 過濾與 `git add -- …` 暫存方式（S1a 用 7a 的 `git rm` 解）、SOP 第 12 步以 `12. Prepare (` 開頭且仍含「staging and citation checks, release commit」、SOP 仍提 `check:bookkeeping`。本波唯一的共用生成物 lane。不做：`finish`（E547）、`check:bookkeeping` 與既有報告的刪除（E549）；不重開裁定 | 無 | 2 |  |
+| e549 | E549 | feat/e549-cite-prs-remove-reports | ../agent-governance-mcp-lanes/e549 | `scripts/check-bookkeeping.mjs`、`content/coord-03-core-fallback.md`、`content/skill-integrator.md`、`test/e299-check-bookkeeping.test.mjs`、`test/e295-hop-cap-and-sop-halves.test.mjs`、`test/render-structure.test.mjs`、`test/e438-origin-fenced-labels.test.mjs`、`test/fixtures/compose-golden/skill-coordinator-monolith.txt`、`test/context-budget.test.mjs`、`test/e549-*.test.mjs`、`qa_reports/**`、`review_reports/**`、`specs/e549-*.md`、`.current/e549/**` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`bin/agc-init.mjs`、`scripts/release.mjs`、`content/skill-release-engineer.md`、`docs/backlog.md`、`tools/evidence-lookup.ts`、`tools/lane-status.ts`、`CHANGELOG.md` | 做：E549——`check:bookkeeping` 拿掉報告路徑檢查（R8）；coord-03:65 與 `content/skill-integrator.md` 的證據引用改為引 PR 編號；一個 commit 刪除本 repo 既有的 `qa_reports/`、`review_reports/` 追蹤檔（R9、R16，`v5.1.0` 仍可 `git show`）。保持不動（否則禁止欄的測試會紅）：`content/skill-integrator.md:198` 後半句「Before the bookkeeping commit, run the repo's bookkeeping check when the addendum names one, and require exit 0.」逐字只出現一次、仍在 5c。本波唯一的共用生成物 lane。依賴 e547（同改 coord-03 與 golden），在第 1 波 PR 合進 `main` 之後開。不做：`finish`、release、讀 archive 的程式（R12）、`review_merge-*`（R11）；不重開裁定 | e547 | 3 |  |
+
+## 所有權重劃（相對於 lane-protocol 預設與補充規則）
+- **一票一 lane**：lane 名 = 票號小寫。擁有欄 = 該票 allowed paths，加上 lane bookkeeping（`specs/<lane>-*.md`、`.current/<lane>/**`、`qa_reports/`、`review_reports/`）；lane 自己的票檔是隱含 bookkeeping。沒有重劃、沒有拆票。
+- **共用生成物**：每個波次只有一條 lane，各自擁有該波的 `content/**` 檔、compose golden 與 context-budget。
+
+### 交給 lane 的 PM（寫進 cut）
+- **走法**：v5 鏈。qa-engineer 先寫或改測試，寫 `qa_reports/expected-red_<feature>.txt`（沒有預期紅也寫明）；sr-engineer 實作，不改 qa 的測試；code-reviewer 裁判、跑票面的指令情境、寫 PASS、`tw_complete_task`。`tw_update_state` 沒有 `chain_path` 欄位，不要設。
+- **approval 全部留空（manifest tier）**：cut 經整合者信箱預審 `close` 後，coordinator 照憲法 §3.1 manifest tier 寫 `cut_approved: true` 與 `pending_notes` 行 `cut-approved: manifest-tier (specs/fanout-delete-evidence-reports.md, Decisions <最新人類列的日期>)`。Gate Summary 不得有選項或 needs human ruling 項；有就停票。
+- 每個 AC 都要有實作 task，不只 qa task；每個 task 在 `task_size` 內。
+- PM probe 用完整套件試跑（`node scripts/test-lock.mjs -- npm test`），cut 逐檔列出紅的測試；禁止欄的檔紅了是寫法問題。
+- cut 預審的信件 `type: proposal`，`re:` 一定要含 `cut`（例如 `re: cut e547`）；每一跳都在信箱回報進度。
+- 禁止 `git commit --amend`（憲法 §6），只做後續 commit；收工前 grep 證據檔有沒有絕對路徑（家目錄、系統暫存目錄）。
+- 收工回報前跑 `node scripts/lane-status.mjs --lanes <lane>`，確認最後的 PASS 證據 `covers:` 列出每個已完成的 task id。
+
+## 完成定義 → 票
+| 完成定義條目 | 由哪張票讓它成立 | 同一波？ |
+|---|---|---|
+| `finish --shipped` 不再收割被 ignore 的報告，`specs/` 照舊（E547 S1） | e547 | ✓（第 1 波） |
+| `artifacts: repo` 時 `finish --shipped` 在 base 上 commit 刪除該 lane 的報告，含重跑與無檔可刪（E547 S2、S3、S3a） | e547 | ✓（第 1 波） |
+| coord-03 與 `agc check` 警告不再說 finish 保留報告，coordinator bundle 不變長（E547 S4、S5） | e547 | ✓（第 1 波） |
+| release 第 7a 步刪除而非歸檔報告、release-engineer 引 PR 編號（E548） | e548 | ✓（第 2 波） |
+| `check:bookkeeping` 不再要求報告路徑、coord-03 與整合者 SOP 引 PR 編號、本 repo 既有報告刪除（E549） | e549 | ✓（第 3 波） |
+| 每波合併後 `npm audit --audit-level=high` exit 0、`agc check` exit 0、`check:md-tables` exit 0、CI 綠 | 該波整合者（5b） | ✓ |
+| done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 該波整合者（5c） | ✓ |
+| 每波收尾寫 `## 接手步驟`；第 3 波結案時狀態行以「已結案」開頭 | 該波整合者（6） | ✓ |
+
+## 整合後（整合者自己的 commit／接線）
+- 每次 merge 後 `node scripts/merge-invariants.mjs`；合併後 `npm run build` 確認 `dist/` 無差異；e547 改 `bin/agc-init.mjs`（不經 MCP server），不需重啟 MCP server。
+- 第 1 波的 `finish e547 --shipped --base integ/delete-evidence-reports` 會在 integ 上跑 e547 新的程式，自己刪掉 e547 的報告——這就是 E547 S2 的真實演練，結果記進 Decisions。
+- 本清單無拆出的接線票。
+
+## 合併順序
+1. 第 1 波：`integ/delete-evidence-reports` 自當時的 `main` 開 ← `--no-ff` e547 → merge-invariants → build、audit、`check:md-tables`、`check:bookkeeping`、記帳 commit → `finish e547 --shipped --base integ/delete-evidence-reports` → `fanout.mjs handoff --closing` 寫交接 → push、CI、`gh pr create`、`gh pr merge --auto --merge` → merged 後 `git switch main`、`git -c pull.rebase=false pull --ff-only`、`git branch -d` → 回報調節器 wave-done 1。
+2. 第 2 波、第 3 波：調節器開新的整合者接手本清單，各自同樣的流程（integration branch 每波重開）。
+
+## Dispatch pins
+- e547：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+- e548：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+- e549：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+（整合者提案，沿用前幾波人類的選擇。）
+
+## Decisions
+| 日期 | 裁決者 | 內容 | 出處 |
+|---|---|---|---|
+| 2026-12-08 | 人類 | 波次表（第 1 波 E547、第 2 波 E548、第 3 波 E549 相依 E547）、裁定 R1–R17、票檔 E547–E549、`docs/backlog.md` 的 E547–E549 列 | `docs/discussions/2026-12-08-delete-evidence-reports.md`（*Approval* 一列，spec-workshop 核准），commit `8ad6033c`，PR #315 merge `16d36642` |
+| 2026-12-08 | 整合者 | Stage 1：三條 lane、三個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物每波只歸該波唯一的 lane；無重劃、無拆票；`approval` 全部留空 | 本檔 |
+| 2026-12-08 | 整合者 | 讀者測試（唯讀 verifier，grep 與讀原始碼，未跑測試）：三票一定會紅的測試都在 allowed paths，不退票；只在特定寫法才紅的禁止欄測試寫成 e548、e549 範圍切線的「保持不動」條件 | 本檔《讀者測試》 |
+| 2026-12-08 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `16d36642` 之上） | 本檔 |
+| 2026-12-08 | 整合者 | 機械修正：討論紀錄裁定表在 R9／R10、R10／R11 之間的兩個空行把表格切斷（`check:md-tables` 在 `main` `16d36642` 就失敗），刪掉兩個空行，內容不變；與本清單同一個 PR | 本檔；`docs/discussions/2026-12-08-delete-evidence-reports.md` |
