@@ -1,5 +1,6 @@
 // Coded by @qa-engineer
-// T-E548-01: docs/tickets/E548.md scenarios S1, S1a, S2, S3, S4, S5 (S6 is the full suite).
+// T-E548-01: docs/tickets/E548.md scenarios S1, S1a, S2, S3, S4. S5 and S6 are `command` scenarios the judge
+// runs (S5's node -e check on docs/release-cd.md; S6 npm test): a test file may not read docs/ (E538).
 //
 // WHY: the release no longer archives the QA and review reports. Step 7a of `scripts/release.mjs prepare`
 // removes every file directly under `qa_reports/` and `review_reports/` in the release commit, makes no
@@ -23,7 +24,6 @@ import { spawnSync } from "node:child_process";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rel = await import(pathToFileURL(path.join(REPO, "scripts", "release.mjs")).href);
 const SOP = fs.readFileSync(path.join(REPO, "content", "skill-release-engineer.md"), "utf-8");
-const RELEASE_CD = fs.readFileSync(path.join(REPO, "docs", "release-cd.md"), "utf-8");
 
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
@@ -207,9 +207,4 @@ test("E548 S4: the release-engineer SOP cites the merged pull request number for
     const hit = SOP.split("\n").find((l) => re.test(l));
     assert.equal(hit, undefined, `no SOP line names ${what}: ${hit}`);
   }
-});
-
-test("E548 S5: docs/release-cd.md no longer says the release archives the evidence", () => {
-  // WHY: the release guide describes what `prepare` does; it removes the reports now, it does not archive them.
-  assert.ok(!RELEASE_CD.includes("archives the evidence"), "docs/release-cd.md does not contain \"archives the evidence\"");
 });
