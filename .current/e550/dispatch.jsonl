@@ -4,3 +4,5 @@
 {"ts":"2026-12-08T09:33:24.115Z","feature":"e550-relaunch-after-sendback","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-08T09:38:06.631Z","feature":"e550-relaunch-after-sendback","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-08T09:40:55.893Z","feature":"e550-relaunch-after-sendback","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T09:43:35.253Z","feature":"e550-relaunch-after-sendback","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-08T09:46:08.700Z","feature":"e550-relaunch-after-sendback","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
