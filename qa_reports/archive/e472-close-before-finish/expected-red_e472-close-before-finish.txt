@@ -1,8 +1,0 @@
-# e472-close-before-finish — red tests written by qa-engineer (T-E473-01). Feature-scoped: append, never overwrite.
-# S1: content/skill-integrator.md Stage 6 step 1 does not yet carry sop.s6-step1.close between the mailbox-watch anchor and the mailbox-removal tail (cleared by T-E473-02).
-test/e473-close-before-finish.test.mjs | S1 — The integrator SOP closes windows before finishing: Stage 6 step 1 runs the launcher's close-only run before agc feature finish, and finishes a lane reported not closed only after the human closed it
-# S2: bin/agc-init.mjs runFeatureFinish does not read <git common dir>/agc-lane-launch.json and prints no e473.finish-window-warning (cleared by T-E473-03).
-test/e473-close-before-finish.test.mjs | S2 — Finish warns about a window not recorded closed: the warning names lane and window id, once per window, before the worktree is removed
-# e428 re-pin (human ruling): BASE[IN_FILE].sha now pins content/skill-integrator.md AFTER the sop.s6-step1.close insert (9cb24fd6…); the current file (insert absent) reverts to the old base fa3ce3bd…, so the hash check fails. Cleared by T-E473-02.
-test/e428-tracker-mirror.test.mjs | AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`; nothing else moves
-test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the four files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name

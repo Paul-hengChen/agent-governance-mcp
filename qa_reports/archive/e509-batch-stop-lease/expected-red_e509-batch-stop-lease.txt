@@ -1,7 +1,0 @@
-# Red at 013adaf9: the lease predicate does not yet exempt a batch stop ("stopped — " blocking_reason) and the orchestrator does not pass blocking_reason to the gate (not built yet)
-test/e509-batch-stop-lease.test.mjs | S1 — a batch stop releases the lease (file mode)
-test/e509-batch-stop-lease.test.mjs | S1 — a batch stop releases the lease (SQLite mode)
-
-# Red at 013adaf9: the FEATURE_LEASE_HELD registry text does not yet name the batch stop (not built yet)
-test/e509-batch-stop-lease.test.mjs | R4 — triggerEdge names the batch stop as the exception, with no role:Status pair
-test/e509-batch-stop-lease.test.mjs | R5 — clearingArtifact lists the batch stop

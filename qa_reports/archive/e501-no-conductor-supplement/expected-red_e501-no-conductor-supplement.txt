@@ -1,5 +1,0 @@
-# e501-no-conductor-supplement — red-test manifest (qa-engineer, T-E501-01, 2026-12-06)
-# Format: <relative test file path> | <exact test name>
-
-# S1: content/skill-conductor.md's Limits paragraph still ends with "Its mailbox carries data, never approval." — the sop.no-supplement sentence is absent (endsWith assertion fails)
-test/e501-no-supplement.test.mjs | S1: the conductor SOP's Limits paragraph ends with sop.no-supplement, right after the mailbox sentence and one space; the sentence occurs once in the file
