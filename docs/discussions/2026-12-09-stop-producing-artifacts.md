@@ -86,3 +86,81 @@ What still depends on the four kinds, from the code (file:line in the session su
 - References: 15 `content/` files cite the two report folders; 113 test files cite them; 71 test files build a `specs/` path; 95 cite `tasks.md`.
 - R4 dependents (this repository stops tracking `.current/`): `.github/workflows/release.yml:9` (release bookkeeping touches `.current/_primary/`); `tools/merge-invariants.ts:96,110` (post-merge `.current/**/tasks.md` preservation check). `agc init --knowledge=local` already keeps `specs/` out of git (`bin/agc-init.mjs:55`).
 - Ticket scoping surveys (2026-12-09, four subagents, spot-checked): E553 about 35 source/content files and about 60 tests; E554 about 35 source files, 15 content files, all 12 compose goldens and about 70 tests (survey proposes a split); E555 about 45 paths; E556 about 60 tests (survey proposes a three-way split). Gaps found: R17's "at merge" runs after `agc feature finish --shipped` deletes the sidecar (`content/skill-integrator.md:210` before `:215`); release bookkeeping stages every lane `*.jsonl` (`scripts/release.mjs:1086-1090`); the ticket-acceptance check reads one ticket only (`gates/ac-execution.ts:307`); 21 tracked rationale / cut specs (`specs/e260*`, `specs/release-sop-history.md`, `specs/schema-versioning.md`, `specs/ticket-cut-*`) are cited by 51 source files; `agc feature finish` uses the root `tasks.md` `## Closed Lanes` pointer as its re-run marker (`bin/agc-init.mjs:3951-3958`); `qa_review` is the judge's field (`tools/registry.ts:311-314`).
+
+## Survey for the uncut evidence work (2026-12-09, recorded after approval)
+
+Facts from the E555 / E556 scoping surveys (subagents, read-only), kept for the later run R24 calls for. They
+are findings, not rulings; file:line refers to `de9ca192`. Items marked *checked* were confirmed in this session;
+the rest come from the survey reports only.
+
+1. **Two judge files exist today, with different writers.** `review_reports/review_<id>.md` is the code-review
+   report code-reviewer writes by hand; `MISSING_REVIEW_EVIDENCE` checks only that it exists or a `covers:` line
+   names the id (`gates/code-review.ts:13,51`). `qa_reports/review_<id>.md` is the judge report: the server
+   appends `qa_review` to it (`tools/handoff-orchestrator.ts:684-735`), and code-reviewer writes the
+   `## Expected-Red Diff` and `## AC Execution Log` sections into it. `qa_review` is the judge's field, not
+   qa-engineer's (`tools/registry.ts:311-314`, *checked*; qa is told never to write it,
+   `content/skill-qa-engineer.md:25`).
+2. **Split by writer.** Proposed boundary: one ticket for what qa-engineer and sr-engineer write (expected-red
+   list, no-new-test record, test map and red reasons); one for everything the judge writes (`qa_review`, AC
+   Execution Log, Expected-Red Diff, review report, visual report) and its readers: `MISSING_EVIDENCE`,
+   `QA_COMPLETION_EVIDENCE_MISSING` (`tools/handoff-orchestrator.ts:760,834`), `judgeReportStanding` /
+   `REPORT_SIGNERS` (`tools/evidence-file.ts`), `tools/lane-status.ts:257-383`, `tools/drift.ts:392`,
+   `tools/evidence-lookup.ts`. The judge side was further proposed as three tickets: review entry plus
+   Expected-Red Diff plus serving findings; visual (9 error codes, about 15 test files, the design goldens and
+   design-arm caps); the pull-request summary. Each changes `content/**`, so one wave each.
+3. **R8's entry lacks a feature key.** Every QA gate keys on `active_feature` (`gates/expected-red.ts:57-75`;
+   `tools/handoff-orchestrator.ts:562,568,1065`) and qa writes carry no task ids, so the server would stamp
+   `feature` and a timestamp on each entry (precedent: `tools/dispatch-log.ts:2-3`). The writer needs the lock
+   and atomic publish; today's sidecars append without a lock (`tools/dispatch-log.ts:53`,
+   `tools/telemetry.ts:60`). The file must be registered in `LANE_FILES` (`tools/lane-paths.ts:34`, *checked*) or
+   the lane-to-flat runner refuses the lane.
+4. **R22 does not reach its goal as written.** Release bookkeeping stages every lane `*.jsonl`
+   (`scripts/release.mjs:1086-1090`, *checked*) and release-engineer step 16 commits `.current/<lane>/*.jsonl`
+   (`content/skill-release-engineer.md:54`); the `_primary` lane never runs `finish`, and this repository tracks
+   `.current/` (R21). So `evidence.jsonl` would be committed unless it is git-ignored and filtered from release
+   staging, and `_primary` needs its own pruning rule. R22 also does not cover `finish --abandoned`, which keeps
+   evidence today (`bin/agc-init.mjs:1612-1618`).
+5. **Builders lose the FAIL findings.** sr-engineer and qa-engineer read the report today
+   (`content/skill-sr-engineer.md:58`, `content/skill-qa-engineer.md:63`), and reviewer-visual's carry-forward
+   reads the previous round (`content/skill-reviewer-visual.md:38`). With no report file, `tw_get_state` and the
+   injected state block must serve the latest review entry's FAIL reasons (same pattern as R16).
+6. **R17 "at merge" does not fit the integrator's order.** The integrator runs `agc feature finish --shipped`
+   (`content/skill-integrator.md:210`, *checked*) before `gh pr create` (`:215`); under R22 finish deletes the
+   sidecar first. The summary must be rendered before finish, kept outside the repository and passed with
+   `--body-file`. A proposed renderer: `scripts/lane-status.mjs --review-summary`, printing nothing under
+   `knowledge: local` (R20).
+7. **The release-engineer path must go through `scripts/release.mjs`.** Every mutation from step 12 on runs
+   inside the script (`content/skill-release-engineer.md:15`), which builds the pull request body from the
+   CHANGELOG (`scripts/release.mjs:831`); a hand-run `gh pr comment` breaks that rule.
+8. **The merge-resolution review has no `tw_update_state` call.** The integrator writes
+   `review_reports/review_merge-<sha>.md` on the integration branch without a state write
+   (`content/skill-integrator.md:192`), so its content cannot arrive through a field. Also out of scope in the
+   2026-12-08 record (R11).
+9. **R18's review shape overlaps `qa_suite_result`** (`tools/registry.ts:320-343`: command and counts); one
+   ticket should own command and counts.
+10. **SQLite (R10) is mostly unaffected.** The QA kinds never had SQLite storage and their gates run in file mode
+    only (`tools/handoff-orchestrator.ts:564,1064,1098`); only `reports` and `code_review_reports` exist there
+    (`tools/storage-sqlite.ts:98-122`). `recordCodeReview` is not called by production code in either mode
+    (`tools/storage.ts:223`, `tools/storage-sqlite.ts:897`).
+11. **Draft field shapes (survey proposals, not rulings).**
+    - `qa_expected_red`: `entries[{test_file ≤300, test_name ≤500, reason ≤200}]`, 1–200 entries; the effective
+      manifest is the union of the feature's entries keyed by (file, name), latest wins, keeping "append, never
+      overwrite" (`content/skill-sr-engineer.md:40`). Red reasons fold in here (recorded twice today,
+      `content/skill-qa-engineer.md:54-55`).
+    - `qa_no_new_test`: `scenarios[{scenario_id ≤64, covered_by? | reason? ≤300}]`, 1–100.
+    - `qa_test_map`: `map[{scenario_id, test_file, test_name}]` ≤200, `open_interface_details` ≤50×300,
+      optional `placement_decision`, `visual_checks`.
+    - AC log: `entries[{scenario_id, ran, outcome, result: pass|fail|manual}]` ≤200 (today's line format,
+      `gates/ac-execution.ts:148,236-247`).
+    - `review_evidence`: `command` 1–200 one line, `exit_code` 0–255, `passed`, `failed`, `expected_red_diff`
+      (`"skipped-no-manifest"` or ≤200 rows `{test, outcome: green|red, disposition ≤200}`), `fail_reasons`
+      ≤20 rows `{defect: test|implementation|scenario|contract, where ≤200, finding ≤300}`; `APPROVED` requires
+      exit 0, failed 0 and no reasons; `CHANGES_REQUESTED` at least one reason; the exit-code check can reuse
+      `REVIEW_VERDICT_STATUS_MISMATCH` so `test/e35-pipeline-order.test.mjs` keeps its steps.
+    - `visual_report`: `widgets`, `canonical_states`, `structural_assertions`, `region_diff` (with provenance and
+      pixel-gate attestation per surface), `allowed_differences`, `verdict` — one-to-one with today's visual
+      checks (`gates/visual.ts`).
+12. **Scale.** QA side: about 45 paths, including 13 must-change test files and all 11 constitution goldens
+    (const-05). Judge side: about 27 code-reviewer PASS test files that write `review_reports/`, 6 that write the
+    Expected-Red Diff section, 15 visual test files; `test/context-budget.test.mjs` caps touched have zero
+    headroom.
