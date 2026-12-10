@@ -36,3 +36,7 @@ jobs:
       - name: Check ticket scenario tests
         if: ${{ !cancelled() }}
         run: node scripts/check-scenario-tests.mjs --results "$RUNNER_TEMP/test-results.xml"
+
+      - name: Check agent map
+        if: ${{ !cancelled() }}
+        run: npm run check:agent-map
