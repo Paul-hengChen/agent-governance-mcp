@@ -11,13 +11,13 @@ import { requireJudge, JUDGE_ROLE, validateTransition, computeNewRound, computeS
 import { hasVisualBaselinesInDesign, hasVisualEvidenceInFile, visualEvidencePath, hasUncheckedWidgets, hasDesignModeRequiringVisual, designDeclaresStructuralAssertions, validateVisualReports, checkVisualProvenance, checkBaselineManifest, checkPixelGateAttestation, checkSourceCredibility, unknownDesignModeNote, } from "../gates/visual.js";
 import { hasScopeDecision } from "../gates/scope-decision.js";
 import { isFeatureLeaseHeld } from "../gates/feature-lease.js";
-import { hasExpectedRedManifest, hasExpectedRedDisposition, hasNoNewTestRecord } from "../gates/expected-red.js";
+import { countExpectedRedManifestEntries, hasExpectedRedManifest, hasExpectedRedDisposition, hasNoNewTestRecord, } from "../gates/expected-red.js";
 import { resolveJudgeReport } from "./evidence-file.js";
-import { hasProofAnnotatedAC, hasAcExecutionLogDisposition, evaluateTicketAcceptance, renderTicketAcceptanceRejection, } from "../gates/ac-execution.js";
+import { acExecutionLogArmed, hasProofAnnotatedAC, hasAcExecutionLogDisposition, evaluateTicketAcceptance, renderTicketAcceptanceRejection, } from "../gates/ac-execution.js";
 import { hasCutApproval } from "../gates/cut-approval.js";
-import { EVIDENCE_SCHEMA_CURRENT } from "../gates/evidence-schema.js";
+import { EVIDENCE_SCHEMA_CURRENT, EVIDENCE_SCHEMA_JUDGE_FIELDS } from "../gates/evidence-schema.js";
 import { classifyLeaseOverride } from "../gates/lease-override.js";
-import { hasEvidenceInFile, hasPassEvidenceInFile, qaEvidencePath, recordReviewInFileUndoable } from "../gates/qa-review.js";
+import { composeJudgeReportNotes, hasEvidenceInFile, hasJudgeReportField, hasPassEvidenceInFile, qaEvidencePath, recordReviewInFileUndoable, } from "../gates/qa-review.js";
 import { hasUnresolvedRefs, listUnresolvedRefs } from "../gates/external-refs.js";
 import { featureLaneLedger, listOpenFeatureTasks } from "../gates/open-tasks.js";
 import { gate, TRANSITION_GATE_CODES } from "../gates/registry.js";
@@ -151,21 +151,58 @@ async function writeStateKeepingEvidence(ctx, write) {
         throw err;
     }
 }
-// The fixed, server-formatted suite-result line (spec Copy/Strings
-// e161.suite-line / e161.suite-line-cmd). command is recorded verbatim; the
-// zod boundary already guarantees it is one line. (E161)
-function suiteResultLine(r) {
-    const base = `suite-result: ${r.passed}/${r.total} passed (server-recorded from qa_suite_result`;
-    return r.command !== undefined ? `${base}; command: ${r.command})` : `${base})`;
+// The judge-report fields of a write (E556). File mode carries every field;
+// SQLite keeps today's notes, so it sees only qa_review and passed / total /
+// command (spec D1, S17).
+function judgeReportFields(parsed, fileMode) {
+    const suite = parsed.qa_suite_result;
+    if (!fileMode) {
+        return {
+            qaReview: parsed.qa_review,
+            suite: suite === undefined
+                ? undefined
+                : { passed: suite.passed, total: suite.total, ...(suite.command !== undefined ? { command: suite.command } : {}) },
+        };
+    }
+    return {
+        qaReview: parsed.qa_review,
+        suite,
+        expectedRedDiff: parsed.expected_red_diff,
+        acExecutionLog: parsed.ac_execution_log,
+    };
 }
-// The notes QA_REVIEW_RECORD hands to the record call. Without
-// qa_suite_result: qaReview itself, unchanged (byte-identical record). With
-// it: the suite line, a blank line, then the trimmed qa_review text — the
-// line first, so it never lands inside a qa-authored subsection.
-function composeQaReviewNotes(qaReview, suite) {
-    if (suite === undefined)
-        return qaReview;
-    return `${suiteResultLine(suite)}\n\n${qaReview.trim()}`;
+// The pin-4 judge-report rules (E556, spec D2) apply to a file-mode PASS by
+// the judge on a feature pinned at evidence schema 4 or later, whatever its
+// review_verdict and whether or not completed_tasks is empty.
+function judgeFieldRulesApply(ctx) {
+    const { parsed, storage, evidenceSchemaPin } = ctx;
+    return (storage instanceof FileHandoffStorage &&
+        evidenceSchemaPin !== undefined &&
+        evidenceSchemaPin >= EVIDENCE_SCHEMA_JUDGE_FIELDS &&
+        parsed.status === "PASS" &&
+        parsed.agent_id === resolveJudgeReport(parsed.workspace_path).judge);
+}
+// The first clean-run rule a pin-4 PASS breaks (spec D3, Copy e556.err.verdict),
+// or null. Runs only when exit_code and failed are both present.
+function uncleanRunReason(ctx) {
+    const { parsed, prevState } = ctx;
+    const suite = parsed.qa_suite_result;
+    if (suite?.exit_code === undefined || suite.failed === undefined)
+        return null;
+    const diff = parsed.expected_red_diff;
+    const stillRed = diff !== undefined && diff !== "skipped-no-manifest" ? diff.still_red.length : 0;
+    const offManifest = diff !== undefined && diff !== "skipped-no-manifest" ? diff.red_off_manifest.length : 0;
+    const bugfix = (parsed.dispatch_mode ?? prevState?.dispatch_mode) === "bugfix";
+    if (stillRed > 0)
+        return `expected_red_diff.still_red lists ${stillRed}`;
+    if (bugfix && offManifest > 0) {
+        return `dispatch_mode bugfix and expected_red_diff.red_off_manifest lists ${offManifest}`;
+    }
+    const clean = suite.exit_code === 0 && suite.failed === 0;
+    const listed = suite.failed >= 1 && suite.failed === offManifest;
+    if (clean || listed)
+        return null;
+    return `exit_code=${suite.exit_code}, failed=${suite.failed} but expected_red_diff.red_off_manifest lists ${offManifest}`;
 }
 // The four build-entry attestation checks arm on pm:In_Progress ->
 // {architect, qa-engineer}:In_Progress (E435: qa-engineer writes the tests
@@ -568,6 +605,24 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     };
                 }
             }
+            // Clean-run rule (E556, spec D3): a pin-4 file-mode PASS by the judge,
+            // with or without review_verdict, needs a clean suite run or every
+            // failure listed in expected_red_diff.red_off_manifest; a still-red
+            // manifest test never passes, nor (bugfix) any red off the manifest.
+            // Runs before the record step, so a refusal records nothing.
+            if (judgeFieldRulesApply(ctx)) {
+                const reason = uncleanRunReason(ctx);
+                if (reason !== null) {
+                    return {
+                        content: [{
+                                type: "text",
+                                text: `⛔ REVIEW_VERDICT_STATUS_MISMATCH: PASS with an unclean suite run — ${reason}. ` +
+                                    gate("REVIEW_VERDICT_STATUS_MISMATCH").hintStatic,
+                            }],
+                        isError: true,
+                    };
+                }
+            }
             // Authorship half: review_verdict belongs to the code-reviewer, so any
             // other identity carrying it is rejected; otherwise a forged APPROVED
             // could steer auto-routing. No edge exemption (E435: the APPROVED
@@ -628,7 +683,12 @@ export const UPDATE_STATE_GATE_PIPELINE = [
             // completed_tasks; both empty is rejected with QA_REVIEW_TARGET_REQUIRED
             // before anything is recorded. Reads only the incoming args.
             // Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — QA_REVIEW_RECORD".
-            if (parsed.qa_review &&
+            // File mode also records when the write carries a judge-report field
+            // (qa_suite_result.exit_code / .failed, expected_red_diff, a non-empty
+            // ac_execution_log) without qa_review; SQLite keeps the qa_review
+            // trigger and today's notes. (E556, spec D1)
+            const fields = judgeReportFields(parsed, storage instanceof FileHandoffStorage);
+            if ((parsed.qa_review || hasJudgeReportField(fields)) &&
                 parsed.agent_id === judge &&
                 (parsed.status === "PASS" || parsed.status === "FAIL")) {
                 const ids = parsed.review_task_ids && parsed.review_task_ids.length > 0
@@ -638,14 +698,16 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     return {
                         content: [{
                                 type: "text",
-                                text: `⛔ QA_REVIEW_TARGET_REQUIRED: qa_review on a ${parsed.status} write with ` +
+                                text: (parsed.qa_review
+                                    ? `⛔ QA_REVIEW_TARGET_REQUIRED: qa_review on a ${parsed.status} write with `
+                                    : `⛔ QA_REVIEW_TARGET_REQUIRED: judge-report fields on a ${parsed.status} write with `) +
                                     `review_task_ids and completed_tasks both empty. ` +
                                     gate("QA_REVIEW_TARGET_REQUIRED").hintStatic,
                             }],
                         isError: true,
                     };
                 }
-                const notes = composeQaReviewNotes(parsed.qa_review, parsed.qa_suite_result);
+                const notes = composeJudgeReportNotes(fields);
                 // File mode records through the undoable variant (same bytes), and a
                 // storage that offers recordReviewUndoable (SQLite) does the same, so
                 // handleUpdateStateCore can revert the record if this write does not
@@ -765,6 +827,30 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                         content: [{
                                 type: "text",
                                 text: `⛔ MISSING_EVIDENCE: ${ev.missing.join(", ")}. ${detail}${gate("MISSING_EVIDENCE").hintStatic}`,
+                            }],
+                        isError: true,
+                    };
+                }
+            }
+            // Pin 4 (E556): a file-mode PASS by the judge also needs
+            // qa_suite_result with exit_code and failed. Runs after the record
+            // step and the per-id check above; the record's undo removes this
+            // write's section on a refusal.
+            if (judgeFieldRulesApply(ctx)) {
+                const suite = parsed.qa_suite_result;
+                const missing = suite === undefined
+                    ? ["qa_suite_result"]
+                    : [
+                        ...(suite.exit_code === undefined ? ["qa_suite_result.exit_code"] : []),
+                        ...(suite.failed === undefined ? ["qa_suite_result.failed"] : []),
+                    ];
+                if (missing.length > 0) {
+                    return {
+                        content: [{
+                                type: "text",
+                                text: `⛔ MISSING_EVIDENCE: missing ${missing.join(", ")} on a code-reviewer PASS ` +
+                                    `(evidence schema v${ctx.evidenceSchemaPin}). ` +
+                                    gate("MISSING_EVIDENCE").hintStatic,
                             }],
                         isError: true,
                     };
@@ -965,6 +1051,33 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["EXPECTED_RED_DIFF_MISSING"],
         run: (ctx) => {
             const { parsed, storage, evidenceSchemaPin } = ctx;
+            // Pin 4 (E556): a file-mode PASS by the judge carries expected_red_diff
+            // whenever the manifest exists, with manifest_entries equal to its
+            // entry count; with no manifest the field may be omitted, be
+            // "skipped-no-manifest", or count 0. A hand-written section does not
+            // stand in for the field.
+            if (judgeFieldRulesApply(ctx)) {
+                const manifest = countExpectedRedManifestEntries(parsed.workspace_path, parsed.active_feature);
+                const diff = parsed.expected_red_diff;
+                let text = null;
+                if (manifest.present && (diff === undefined || diff === "skipped-no-manifest")) {
+                    text =
+                        `⛔ EXPECTED_RED_DIFF_MISSING: expected-red manifest exists (at ${manifest.manifestPath}, ` +
+                            `${manifest.entries} entries) but expected_red_diff is ` +
+                            `${diff === undefined ? "missing" : '"skipped-no-manifest"'}. `;
+                }
+                else if (diff !== undefined && diff !== "skipped-no-manifest" && diff.manifest_entries !== manifest.entries) {
+                    text =
+                        `⛔ EXPECTED_RED_DIFF_MISSING: expected_red_diff.manifest_entries is ${diff.manifest_entries} ` +
+                            `but the manifest at ${manifest.manifestPath} has ${manifest.entries} entries. `;
+                }
+                if (text !== null) {
+                    return {
+                        content: [{ type: "text", text: text + gate("EXPECTED_RED_DIFF_MISSING").hintStatic }],
+                        isError: true,
+                    };
+                }
+            }
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
                 // Expected-red diff gate: dormant unless the manifest
                 // qa_reports/expected-red_<feature>.txt exists (qa-engineer writes
@@ -1000,6 +1113,22 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["AC_EXECUTION_LOG_MISSING"],
         run: (ctx) => {
             const { parsed, storage, evidenceSchemaPin, evidenceSchemaLabel } = ctx;
+            // Pin 4 (E556): when the spec arms the check (a proof: line or a
+            // ticket citation), a file-mode PASS by the judge carries a non-empty
+            // ac_execution_log; the per-scenario check below then reads the
+            // section the record step wrote from it.
+            if (judgeFieldRulesApply(ctx) && (parsed.ac_execution_log ?? []).length === 0) {
+                const arm = acExecutionLogArmed(parsed.workspace_path, parsed.active_feature);
+                if (arm.armed) {
+                    return {
+                        content: [{ type: "text",
+                                text: `⛔ AC_EXECUTION_LOG_MISSING: ac_execution_log is missing on a PASS while spec ${arm.specPath} ` +
+                                    `arms the AC Execution Log check (evidence schema v${evidenceSchemaPin}). ` +
+                                    gate("AC_EXECUTION_LOG_MISSING").hintStatic, }],
+                        isError: true,
+                    };
+                }
+            }
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
                 // AC-Execution-Log gate. Sibling of EXPECTED_RED_DIFF_MISSING: arms
                 // when the spec has at least one `proof:` acceptance criterion, and

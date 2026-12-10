@@ -67,14 +67,16 @@ const HINT = {
     "⛔ BASELINE_PROVENANCE_INCOMPLETE: design/<feature>.md has a multi-surface Source manifest (>=2 audited rows) but the ## Baseline Selection Provenance section is absent or incomplete (requires both filter-conditions: and exclusion-reasons: lines). Record the filter criteria used to select the baseline set per design-auditor SOP step 2c.",
   PIXEL_GATE_ATTESTATION_MISSING:
     "Each non-carry-forward surface in qa_reports/visual_<id>.md must carry '- pixel_gate_complete: true' in its ### <surface id> prose sub-section under ## Region Diff. Carry-forward surfaces are exempt.",
+  // E556 re-pin: spec Copy e556.hint.verdict (today's text + one sentence on the pin-4 clean-run rule).
   REVIEW_VERDICT_STATUS_MISMATCH:
-    "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, or omit review_verdict.",
+    "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, or omit review_verdict. Under evidence schema v4 a PASS also needs expected_red_diff.still_red empty and a clean run (qa_suite_result exit_code 0 and failed 0) or failed equal to the rows in expected_red_diff.red_off_manifest; with dispatch_mode bugfix, no red_off_manifest rows.",
   NON_JUDGE_COMPLETED_TASKS_REJECTED:
     "completed_tasks on a write not stamped agent_id=code-reviewer is ledger pollution: only code-reviewer, the chain's judge, may grow completed_tasks (or complete tasks through tw_complete_task), backed by the QA_COMPLETION_EVIDENCE_MISSING evidence gate. Omit completed_tasks (or pass []) on this write.",
   NON_REVIEWER_VERDICT_REJECTED:
     "review_verdict is the code-reviewer's verdict field: only an agent_id=code-reviewer write may carry it. Omit review_verdict on this write.",
+  // E556 re-pin: spec Copy e556.hint.ac (the judge passes ac_execution_log; the server writes the section).
   AC_EXECUTION_LOG_MISSING:
-    "Run the AC Execution step (skill-code-reviewer) — execute each proof:-annotated AC in specs/<feature>.md and record command, raw output/exit code, and a per-AC pass/fail verdict under a ## AC Execution Log section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2) before PASS. The server checks the section's presence only — the proofs' truthfulness stays with the judge.",
+    "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. Features pinned below evidence schema v4 may instead record that section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2). The server checks presence and per-scenario results only — the proofs' truthfulness stays with the judge.",
   PASS_TASKS_INCOMPLETE:
     "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS. Rows whose description starts with release-engineer or doc-writer (post-PASS work) are exempt.",
 };
@@ -295,6 +297,22 @@ test("AC19: the 18 E458 (8) hints equal their Copy / Strings text verbatim", () 
     assert.ok(live[code], `${code} registered`);
     assert.equal(live[code].hintStatic, want, `${code} hintStatic is its Copy text`);
   }
+});
+
+// E556: the two PASS-evidence hints that name the new judge-report fields (spec Copy e556.hint.missing-evidence and
+// e556.hint.er, verbatim). Kept out of HINT so AC19's count of the E458 (8) cut stays 18.
+const E556_HINT = {
+  MISSING_EVIDENCE:
+    "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.",
+  EXPECTED_RED_DIFF_MISSING:
+    "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS with manifest_entries equal to its entry count (non-blank lines not starting with #) and every still-red or off-manifest red test listed; the server writes the ## Expected-Red Diff section. With no manifest, omit the field or pass \"skipped-no-manifest\". Features pinned below evidence schema v4 may instead record a ## Expected-Red Diff section in a qa_reports/review_<id>.md for the PASS'd ids (covers: files count).",
+};
+
+test("E556 S5/S10: the MISSING_EVIDENCE and EXPECTED_RED_DIFF_MISSING hints name the judge-report fields verbatim", () => {
+  // Why: under evidence schema v4 these codes refuse a PASS for a missing field; the hint is what tells the judge
+  // which field to pass, and that features pinned below v4 keep the hand-written route.
+  const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
+  for (const [code, want] of Object.entries(E556_HINT)) assert.equal(live[code].hintStatic, want, `${code} hintStatic`);
 });
 
 // ---------------------------------------------------------------- AC20

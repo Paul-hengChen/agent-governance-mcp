@@ -75,6 +75,24 @@ export function hasProofAnnotatedAC(
   return { armed: PROOF_LINE_RE.test(content), specPath };
 }
 
+// Arm for the judge-report field rule (E556, spec D6): armed when the spec has
+// a proof: line or cites at least one ticket file (the citation scan
+// evaluateTicketAcceptance uses). Never throws; a missing spec is not armed.
+export function acExecutionLogArmed(
+  workspacePath: string,
+  activeFeature: string,
+): AcArmResult {
+  const proof = hasProofAnnotatedAC(workspacePath, activeFeature);
+  if (proof.armed || !activeFeature) return proof;
+  let spec: string;
+  try {
+    spec = fs.readFileSync(proof.specPath, "utf-8");
+  } catch {
+    return proof;
+  }
+  return { armed: findTicketCitations(workspacePath, spec).length > 0, specPath: proof.specPath };
+}
+
 // Disposition: true iff a candidate review file for the PASS'd ids has the H2
 // (match per the evidence-schema pin). Per id: direct review_<id>.md, then its
 // `covers:` file when the direct one is missing or lacks the H2 (index built

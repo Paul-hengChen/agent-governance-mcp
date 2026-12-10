@@ -231,4 +231,74 @@ export function hasEvidenceInFile(workspacePath, taskIds) {
     }
     return { present, missing };
 }
+// The suite line (e556.suite-line). With neither failed nor exit_code it is
+// the E161 line byte for byte; `includeCounts: false` forces that form (SQLite
+// keeps today's notes).
+export function renderSuiteResultLine(r, includeCounts = true) {
+    let figures = `${r.passed}/${r.total} passed`;
+    if (includeCounts && r.failed !== undefined)
+        figures += `, ${r.failed} failed`;
+    if (includeCounts && r.exit_code !== undefined)
+        figures += `, exit code ${r.exit_code}`;
+    const base = `suite-result: ${figures} (server-recorded from qa_suite_result`;
+    return r.command !== undefined ? `${base}; command: ${r.command})` : `${base})`;
+}
+function renderDiffRows(rows) {
+    return rows.map((row) => `  - ${row.test} — ${row.disposition}`);
+}
+// The `## Expected-Red Diff` section (e556.er-heading / er-skipped / er-body).
+export function renderExpectedRedDiffSection(diff) {
+    const heading = "## Expected-Red Diff";
+    if (diff === "skipped-no-manifest") {
+        return `${heading}\n\nExpected-Red Diff: skipped (no manifest)`;
+    }
+    const body = [
+        `- manifest entries: ${diff.manifest_entries}`,
+        `- still red: ${diff.still_red.length}`,
+        ...renderDiffRows(diff.still_red),
+        `- red off manifest: ${diff.red_off_manifest.length}`,
+        ...renderDiffRows(diff.red_off_manifest),
+    ];
+    return `${heading}\n\n${body.join("\n")}`;
+}
+// The `## AC Execution Log` section (e556.ac-heading / ac-line): one line per
+// entry, the format the per-scenario check parses.
+export function renderAcExecutionLogSection(log) {
+    const lines = log.map((e) => `- ${e.scenario_id} — ${e.ran} — ${e.outcome} — ${e.result}`);
+    return `## AC Execution Log\n\n${lines.join("\n")}`;
+}
+// True when the write carries a field the server writes into the judge report
+// beyond qa_review / passed / total / command (spec D1). An empty
+// ac_execution_log counts as absent (D5).
+export function hasJudgeReportField(f) {
+    return (f.suite?.failed !== undefined ||
+        f.suite?.exit_code !== undefined ||
+        f.expectedRedDiff !== undefined ||
+        (f.acExecutionLog !== undefined && f.acExecutionLog.length > 0));
+}
+// The notes the record step appends (D7). Without a judge-report field the
+// result is today's text: qa_review unchanged, or the suite line, a blank line
+// and the trimmed qa_review. With one: suite line, qa_review, Expected-Red
+// Diff, AC Execution Log, each part present only when given, joined by one
+// blank line. The sections come after qa_review because readers take the
+// last matching heading, so text typed into qa_review never overrides a field.
+export function composeJudgeReportNotes(f) {
+    if (!hasJudgeReportField(f)) {
+        const review = f.qaReview ?? "";
+        if (f.suite === undefined)
+            return review;
+        return `${renderSuiteResultLine(f.suite)}\n\n${review.trim()}`;
+    }
+    const parts = [];
+    if (f.suite !== undefined)
+        parts.push(renderSuiteResultLine(f.suite));
+    if (f.qaReview !== undefined && f.qaReview.trim().length > 0)
+        parts.push(f.qaReview.trim());
+    if (f.expectedRedDiff !== undefined)
+        parts.push(renderExpectedRedDiffSection(f.expectedRedDiff));
+    if (f.acExecutionLog !== undefined && f.acExecutionLog.length > 0) {
+        parts.push(renderAcExecutionLogSection(f.acExecutionLog));
+    }
+    return parts.join("\n\n");
+}
 //# sourceMappingURL=qa-review.js.map

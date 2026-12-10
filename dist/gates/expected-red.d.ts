@@ -4,6 +4,11 @@ export declare function hasExpectedRedManifest(workspacePath: string, activeFeat
     present: boolean;
     manifestPath: string;
 };
+export declare function countExpectedRedManifestEntries(workspacePath: string, activeFeature: string): {
+    present: boolean;
+    manifestPath: string;
+    entries: number;
+};
 export declare function hasNoNewTestRecord(workspacePath: string, activeFeature: string): {
     present: boolean;
     recordPath: string;

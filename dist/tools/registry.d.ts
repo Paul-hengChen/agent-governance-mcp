@@ -29,6 +29,7 @@ export declare function defineTool<TSchema extends z.ZodTypeAny>(spec: {
 declare const WorkspaceOnly: z.ZodObject<{
     workspace_path: z.ZodString;
 }, z.core.$strip>;
+export declare const EXPECTED_RED_DIFF_SKIPPED = "skipped-no-manifest";
 declare const UpdateStateArgs: z.ZodObject<{
     workspace_path: z.ZodString;
     active_feature: z.ZodString;
@@ -46,8 +47,31 @@ declare const UpdateStateArgs: z.ZodObject<{
     qa_suite_result: z.ZodOptional<z.ZodObject<{
         passed: z.ZodNumber;
         total: z.ZodNumber;
+        failed: z.ZodOptional<z.ZodNumber>;
+        exit_code: z.ZodOptional<z.ZodNumber>;
         command: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    expected_red_diff: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<"skipped-no-manifest">, z.ZodObject<{
+        manifest_entries: z.ZodNumber;
+        still_red: z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            disposition: z.ZodString;
+        }, z.core.$strict>>;
+        red_off_manifest: z.ZodArray<z.ZodObject<{
+            test: z.ZodString;
+            disposition: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>]>>;
+    ac_execution_log: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        scenario_id: z.ZodString;
+        ran: z.ZodString;
+        outcome: z.ZodString;
+        result: z.ZodEnum<{
+            pass: "pass";
+            fail: "fail";
+            manual: "manual";
+        }>;
+    }, z.core.$strict>>>;
     prd_path: z.ZodOptional<z.ZodString>;
     scope_decision: z.ZodOptional<z.ZodEnum<{
         "single-feature": "single-feature";

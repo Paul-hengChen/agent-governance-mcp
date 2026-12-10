@@ -1,8 +1,8 @@
 # Fan-out: 判官報告改由欄位產生、審查報告縮短（E556、E557，兩個波次）
-base: 2dd8b91d    integration branch: integ/stop-producing-artifacts
+base: 8dcd613b    integration branch: integ/stop-producing-artifacts
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E556）派工中；第 2 波（E557，相依 E556）待第 1 波 PR 合併後由調節器開新的整合者接手。**
+**狀態：第 1 波（E556）已合進 `integ/stop-producing-artifacts`，經本波 PR 進 `main`；下一個要開的是第 2 波（E557，相依 E556），由調節器在本波 PR 合併後開新的整合者接手。不發版（是否發版由人類決定）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-09-stop-producing-artifacts.md」，2026-12-10）。票面以 `docs/tickets/E556.md`、`docs/tickets/E557.md` 與討論紀錄的裁定為準、不重開；E553–E555 由 R91、R99 暫停（status `stopped`），不在波次表、不在本清單。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 最後一列，commit `6c280970`，PR #333 merge `2dd8b91d`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -81,3 +81,38 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-10 | 整合者 | Stage 1：兩條 lane、兩個波次，一票一 lane；擁有欄 = 各票 allowed paths 加 lane bookkeeping；共用生成物每波只歸該波唯一的 lane；無重劃、無拆票；`approval` 全部留空 | 本檔 |
 | 2026-12-10 | 整合者 | 讀者測試（讀票面與 grep，未跑測試）：E556 會移動的釘全在 `test/**`（allowed paths 內），無退票、無更新基準；allowed paths 以外讀 pin 的原始碼寫成 e556 的「保持不動」條件；E557 的釘在第 2 波 Stage 3 於合併後的 `main` 重查 | 本檔《讀者測試》 |
 | 2026-12-10 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`fanout.mjs waves` exit 0，在 `2dd8b91d`） | 本檔 |
+| 2026-12-10 | 整合者 | 派工：清單經 PR #334 合進 `main`（merge `8dcd613b`），`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過；第 1 波 e556 由啟動器開 | 本檔 |
+| 2026-12-10 | 整合者 | cut 預審：e556 第一版（`aac506e4`）`close`。17 task（qa T-01..T-11、sr T-12..T-17），S1–S21 與 S12a 每個都有實作 task；`check --cut` 0 越界；決定 D1–D10 與票面一致；無 architect hop | 本檔；e556 to-integrator#2 |
+| 2026-12-10 | 整合者 | lane 層核對：e556 `ef9736bd`（7 commits，0 越界、證據 APPROVED covers T-E556-01..17、工作目錄乾淨、無新發現檔），CI run 48522395014 綠 | 本檔；e556 to-integrator#6 |
+| 2026-12-10 | 整合者 | 整合層：`integ/stop-producing-artifacts` 自 `main` `8dcd613b` 開，`--no-ff` e556，merge-invariants PASS、build 0 錯、audit exit 0、`agc check` OK（5.1.0）；但 `check:md-tables` 失敗於 lane 的 `specs/e556-judge-report-fields.md:131`（儲存格內的 `\|` 被當成欄分隔），CI 不跑這項。已 reopen 收工回報並送回（to-lane#3、#4），以 `lane-launch.mjs --relaunch e556` 開新 session；lane 修好後再合一次 | 本檔 |
+| 2026-12-10 | 整合者 | lane 層核對（退回後）：e556 `1e6d5040`（只改 spec 一行），CI run 48523535602 綠；合併：`--no-ff` 再合一次（`e5a35fd3`），無衝突、merge-invariants PASS、`check:md-tables` exit 0、build 無 `dist/` 差異；無實質衝突解決，不需 merge 審查。done-mark：`docs/backlog.md` E556 | 本檔；e556 to-integrator#7 |
+| 2026-12-10 | 整合者 | roll-up（`lane-status.mjs --lanes e556`）：17 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：欄位值以 `covers:` 開頭會被 covers reader 接受（與 `qa_review` 自由文字同等）；`gates/evidence-schema.ts` 檔頭各 pin 規則可移到 `docs/schema-versions.md`；`ac_execution_log` 的字串欄位無最短長度；`agc check` 長註解提示 8 則 | 本檔 |
+
+## 接手步驟
+
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+
+### 核對 primary
+
+- 目標分支：main @ 8dcd613
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/stop-producing-artifacts @ f7de087）
+- lane-status：primary（main ← integ/stop-producing-artifacts @ f7de087）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+
+### 已結案
+
+- 第 1 波：E556（lane 合併 `e5a35fd3`）合進 `integ/stop-producing-artifacts`，經本波 PR 進 `main`；lane e556 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e556/`，finish 在 lane-close commit（`f7de0874`）刪掉 e556 的 20 個報告。lane 層 CI：`ef9736bd` run 48522395014 綠；整合層 `check:md-tables` 退回一次（spec 表格一格），修正 `1e6d5040` run 48523535602 綠。沒有新發現、沒有未配號的發現。
+- 剩下第 2 波（E557，相依 E556）未開：由調節器在本波 PR 合併後開新的整合者接手本清單；第 2 波 Stage 3 於合併後的 `main` 重做讀者測試。
+
+### 待人類決定
+
+- 是否發版（v5.1.0 之後的票，含 E550、E552、E556）。
+- E556 改了 MCP server（`tools/`、`gates/`）：本波 PR 合併、`main` 建置後要重啟 primary 的 MCP server，新欄位才會被接受（補充規則 §5）；第 2 波的 lane 也要在新 server 上跑。
+- 審查建議是否開票（見 Decisions roll-up 列：`covers:` 開頭的欄位值、`gates/evidence-schema.ts` 檔頭移到文件、`ac_execution_log` 字串無最短長度、長註解提示）。整合者建議都不開票。
+- primary 的 drift 基準（沿自前幾份清單）：任務清單比 handoff 多 6 個舊 release task；整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
+- 整合層檢查 `check:md-tables` 不在 CI 裡，本波 lane 的表格錯只在合併後才抓到；是否把它加進 CI（整合者不開票，列給人類）。
+
+### 進行中的背景工作
+
+無
