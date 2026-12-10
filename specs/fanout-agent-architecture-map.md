@@ -79,6 +79,24 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ a418a0d
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/agent-architecture-map @ da51f90）
+- lane-status：primary（main ← integ/agent-architecture-map @ da51f90）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E558（lane 合併 `bd25a1ea`）、E559（lane 合併 `11e36492`）合進 `integ/agent-architecture-map`，自 `main` `a418a0d7` 開，經本波 PR 進 `main`；lane e558、e559 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e558/`、`.current/history/2026-12/e559/`，finish 刪掉兩條 lane 的 16 個報告。lane 層 CI：`ae750f81` run 48539578885 綠、`b7f0f217` run 48538232154 綠。沒有新發現、沒有未配號的發現。
+- 第 2 波 E560（lane e560，相依 e558）尚未開：本波 PR 合進 `main` 後，由調節器開新的整合者接手本清單開第 2 波；E560 停在 awaiting manual verification，三個驗收問題由人類判。
+- review 的 recommended／optional（列出、不開票）：`scripts/check-agent-map.mjs` 把生成區塊外反引號裡任何 `word:N` 都當檔案引用（E560 作者別把非路徑放進反引號）；`## Rulings index` 下每個非空行都必須是索引行；兩支腳本與兩個測試檔的檔頭註解有 `agc check` 長度 advisory。
+### 待人類決定
+- 是否發版（E558、E559 為 not yet released）。
+- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
