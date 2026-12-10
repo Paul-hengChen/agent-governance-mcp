@@ -8,6 +8,7 @@ export interface AcDispositionResult {
 }
 export declare function specFilePath(workspacePath: string, activeFeature: string): string;
 export declare function hasProofAnnotatedAC(workspacePath: string, activeFeature: string): AcArmResult;
+export declare function acExecutionLogArmed(workspacePath: string, activeFeature: string): AcArmResult;
 export declare function hasAcExecutionLogDisposition(workspacePath: string, taskIds: string[], evidenceSchema?: number): AcDispositionResult;
 export declare const AC_TICKET_HINT: string;
 export interface AcceptanceEntry {

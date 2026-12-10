@@ -56,6 +56,21 @@ A fact inside a row may no longer be current: for example the v9 row's
 | v16 | adds optional `chain_path?: "test-first"` marker and `sr_return_count?: number` counter (E431, the server half of the test-first chain, where qa-engineer writes the scenario tests before sr-engineer builds and code-reviewer judges). `chain_path` puts a feature on the test-first chain: set on a pm write or on the pm/architect → qa-engineer entry write, permanent for the feature (carried across writes that omit it, never cleared, dropped on `active_feature` change, NOT re-armed on PM re-entry). `sr_return_count` counts sr-engineer → qa-engineer returns on such a feature; it resets on `(pm, In_Progress)` and on `active_feature` change and is capped by `SR_RETURN_CAP_EXCEEDED` (SR_RETURN_CAP = 2). File-mode-only (`SqliteHandoffStorage.writeState` ignores both; the SQLite schema stays at 2) | v15→v16 stamp-only, seeds nothing — **absence of `chain_path` === the old chain** (every pre-v16 feature entered by it) and **absence of `sr_return_count` === 0** (a historical feature has never made a test-first return); seeding either would fabricate state. Mirrors the v14→v15 stamp-only template. |
 | v17 | drops `chain_path`, `qa_round` and `qa_rounds_total` (E435, one chain). Every feature runs `pm → [architect] → qa-engineer → sr-engineer → code-reviewer`, and code-reviewer is the judge, so the marker has nothing to mark and qa-engineer never writes FAIL (no qa round to count). A `chain_path` sent by an old client is stripped at the tool boundary. `sr_return_count` stays and its cap now applies to every file-mode feature. File-mode-only; the SQLite schema stays at 2 (its `qa_round` column is left in place, unread) | v16→v17 drops the three keys and stamps 17, seeds nothing — no other field depends on them. |
 
+### Evidence-schema pin values
+
+The `evidence_schema` pin (handoff v13) is not a persisted-shape version: it
+names the revision of the judge-report conventions a feature is judged under,
+and it moves without a handoff schema bump (`gates/evidence-schema.ts`). The
+server stamps `EVIDENCE_SCHEMA_CURRENT` on a new feature's first accepted
+write; a feature in flight keeps the pin it was stamped with.
+
+| Pin | Rules |
+| --- | ----- |
+| 1 | `qa_reports/*.md` evidence headings match exactly (anchored H2) |
+| 2 | headings match normalized-contains (also the default for an absent pin) |
+| 3 | v2, plus every `accepted` Region Diff surface must be named in `## Allowed Differences` |
+| 4 (current) | v3, plus, in file mode, a code-reviewer PASS must carry `qa_suite_result.exit_code` and `.failed` (`MISSING_EVIDENCE`), a clean run or every failure listed in `expected_red_diff.red_off_manifest` (`REVIEW_VERDICT_STATUS_MISMATCH`), an `expected_red_diff` whose `manifest_entries` equals the manifest's entry count when the manifest exists (`EXPECTED_RED_DIFF_MISSING`), and an `ac_execution_log` when the spec arms the AC Execution Log check (`AC_EXECUTION_LOG_MISSING`). The server writes the judge-report sections from those fields under every pin. |
+
 ### Config version history
 
 | Version | Change | Migration |
