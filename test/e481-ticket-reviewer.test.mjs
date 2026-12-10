@@ -6,7 +6,7 @@
 // allowed paths and an unsourced claim in its record. The contract: (S1) the reviewer is the fifteenth prompt,
 // appended so no earlier prompt moves; (S2) tw_switch_role serves its SOP (opus) so its subagent template loads it
 // like every other template, while it stays outside the routing chain; (S3) the template pins opus and loads the
-// SOP that way; (S4) the reviewer reads only sources, never the conversation, checks six things and writes nothing;
+// SOP that way; (S4) the reviewer reads only sources, never the conversation, checks seven things and writes nothing;
 // (S5) a blocking challenge closes only on a fix, re-run evidence or the human's ruling, in at most two rounds;
 // (S6) spec-workshop dispatches it before approval and records the review; (S7) the registry and disk hold
 // 15 prompts, 13 templates and 15 single-file role SOPs.
@@ -87,7 +87,7 @@ const SOP_COPY = [
   "",
   "## Checks",
   "",
-  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:",
+  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
   "2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.",
@@ -96,6 +96,8 @@ const SOP_COPY = [
   "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
   "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.",
   "6. No internal URL or codename.",
+  // E559 re-pin: the opening says seven and check 7 (premises against a real instance) follows check 6.
+  "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   "",
   "## Blocking and closing",
   "",
@@ -135,7 +137,7 @@ const TEMPLATE_COPY = [
 const S4 = {
   readOnly: "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them.",
   freshSession: "When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
-  why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:",
+  why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   checks: [
     "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
     "2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.",
@@ -144,6 +146,8 @@ const S4 = {
     "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
     "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.",
     "6. No internal URL or codename.",
+    // E559 re-pin: check 7, premises confirmed against a real instance.
+    "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   ],
   neverApprove: "you return challenges, never an approval, and the approval row stays the human's.",
   writesNothing:
@@ -411,9 +415,9 @@ test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carri
 // S4 — What the reviewer reads and checks
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks six things, writes nothing, never approves, and asks for a fresh session", async () => {
+test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks seven things, writes nothing, never approves, and asks for a fresh session", async () => {
   // WHY: the reviewer is independent only if it judges from the sources, not from the conversation that produced
-  // the tickets; the six checks are what the author missed before (an unsourced fact, a missing test path, a wave
+  // the tickets; the seven checks are what the author missed before (an unsourced fact, a missing test path, a wave
   // the checker rejects), and the approval stays the human's.
   assert.equal(sopFile(), SOP_COPY, "content/skill-ticket-reviewer.md is the spec's Copy byte for byte");
 
@@ -424,7 +428,7 @@ test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticke
     assert.ok(text.includes(S4.why), `${where}: asks of every ticket why it is cut this way`);
     const checks = between(text, S4.why, "## Blocking and closing", `${where} checks`);
     const numbered = checks.split("\n").filter((l) => /^\d+\. /.test(l));
-    assert.deepEqual(numbered, S4.checks.map(standInPlaceholder), `${where}: exactly the six checks, in order`);
+    assert.deepEqual(numbered, S4.checks.map(standInPlaceholder), `${where}: exactly the seven checks, in order`);
     assert.ok(text.includes(S4.neverApprove), `${where}: returns challenges, never an approval`);
     assert.ok(text.includes(S4.writesNothing), `${where}: writes no file and calls no state-writing tool`);
   }
