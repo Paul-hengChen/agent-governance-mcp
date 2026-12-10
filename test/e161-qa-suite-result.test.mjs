@@ -362,16 +362,20 @@ test("AC-E161-8 (E435): on a code-reviewer PASS, passed < total is recorded verb
   }
 });
 
-test("AC-E161-9: tools/list tw_update_state inputSchema declares qa_suite_result with the required shape and description", () => {
+test("AC-E161-9 (E556 re-pin): tools/list tw_update_state inputSchema declares qa_suite_result with the required shape and description", () => {
   const prop = UPDATE.inputSchema.properties.qa_suite_result;
   assert.ok(prop, "qa_suite_result is in the inputSchema");
   assert.equal(prop.type, "object");
   assert.deepEqual([...prop.required].sort(), ["passed", "total"]);
   assert.equal(prop.additionalProperties, false);
-  assert.deepEqual(Object.keys(prop.properties).sort(), ["command", "passed", "total"]);
+  // E556 re-pin: the field gains exit_code and failed and now gates a pin-4 code-reviewer PASS (file mode), so
+  // the description names both keys and no longer says it gates nothing.
+  assert.deepEqual(Object.keys(prop.properties).sort(), ["command", "exit_code", "failed", "passed", "total"]);
   assert.match(prop.description, /recorded/i, "states it is recorded into the evidence record");
   assert.match(prop.description, /Not persisted to the handoff/i, "states it is not persisted to the handoff");
-  assert.match(prop.description, /gates nothing/i, "states it gates nothing");
+  assert.match(prop.description, /exit_code/, "names exit_code (spec D9)");
+  assert.match(prop.description, /failed/, "names failed (spec D9)");
+  assert.doesNotMatch(prop.description, /gates nothing/i, "no longer recording-only (spec D9)");
   assert.match(prop.description, /Attested, not verified/i);
 });
 

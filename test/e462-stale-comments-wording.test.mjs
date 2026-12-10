@@ -491,9 +491,10 @@ test("AC3 an old-heading report with a server PASS section still credits the id,
   assert.equal(lines(after).filter((l) => /^# /.test(l)).length, 1, "still exactly one `# ` heading");
 });
 
-test("AC3 EVIDENCE_SCHEMA_CURRENT stays 3", () => {
+test("AC3 EVIDENCE_SCHEMA_CURRENT is not bumped by the retitle (4 since E556)", () => {
   // WHY: the H1 is not an evidence heading, so the retitle needs no evidence-schema bump.
-  assert.equal(EVIDENCE_SCHEMA_CURRENT, 3);
+  // E556 re-pin: E556 moved the pin 3 -> 4 for its judge-report field rules, not for the retitle.
+  assert.equal(EVIDENCE_SCHEMA_CURRENT, 4);
 });
 
 // ---------------------------------------------------------------------------

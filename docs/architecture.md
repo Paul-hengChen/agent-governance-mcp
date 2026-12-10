@@ -91,6 +91,12 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │ 12 PASS_TASKS_INCOMPLETE          (gates/open-tasks.ts)         │
 │ 13 PASS_MISSING_EVIDENCE          — qa_reports/review_<id>.md   │
 │      must exist per completed task (file mode) or `reports` row │
+│      Evidence schema v4 (file mode, code-reviewer PASS) adds    │
+│      field rules inside steps 8, 13, 15 and 16: qa_suite_result │
+│      exit_code + failed (13), a clean run or every failure in   │
+│      expected_red_diff.red_off_manifest (8), expected_red_diff  │
+│      counting the manifest (15), ac_execution_log when armed    │
+│      (16). Step 10 writes the judge report from these fields.   │
 │ 14 PASS_VISUAL_SUBGATES           (gates/visual.ts)             │
 │ 15 PASS_EXPECTED_RED_DIFF         (gates/expected-red.ts)       │
 │ 16 PASS_AC_EXECUTION_LOG          (gates/ac-execution.ts)       │

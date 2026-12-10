@@ -2,8 +2,10 @@
 // Expected-Red Diff gate predicates: qa-engineer lists the tests it leaves red
 // in qa_reports/expected-red_<feature>.txt (`<test file> | <test name>` per
 // line); the judge records its diff against the suite run under a
-// `## Expected-Red Diff` H2 in the judge report. Existence only: the manifest
-// arms, the H2 clears; rows are never parsed and tests never run. File mode only.
+// `## Expected-Red Diff` H2 in the judge report. The manifest arms, the H2
+// clears; under evidence schema 4 the judge's expected_red_diff field must also
+// count the manifest's entries (countExpectedRedManifestEntries, E556). Tests
+// never run. File mode only.
 // Spec: specs/c15-expected-red-manifest.md.
 import * as fs from "fs";
 import * as path from "path";
@@ -45,6 +47,28 @@ export function hasExpectedRedManifest(workspacePath, activeFeature) {
     if (!activeFeature)
         return { present: false, manifestPath };
     return { present: fs.existsSync(manifestPath), manifestPath };
+}
+// Entry count of the feature's manifest (E556, spec D4): a line whose trim()
+// is non-empty and whose trimStart() does not start with `#`. Reads the file
+// once. Absent manifest: present false, 0 entries. A manifest that exists but
+// cannot be read counts as present with 0 entries. Never throws.
+export function countExpectedRedManifestEntries(workspacePath, activeFeature) {
+    const { present, manifestPath } = hasExpectedRedManifest(workspacePath, activeFeature);
+    if (!present)
+        return { present, manifestPath, entries: 0 };
+    let content;
+    try {
+        content = fs.readFileSync(manifestPath, "utf-8");
+    }
+    catch {
+        return { present, manifestPath, entries: 0 };
+    }
+    let entries = 0;
+    for (const line of content.split(/\r?\n/)) {
+        if (line.trim().length > 0 && !line.trimStart().startsWith("#"))
+            entries++;
+    }
+    return { present, manifestPath, entries };
 }
 // Existence only, same shape and polarity as hasExpectedRedManifest: the file's
 // content is never read, an empty feature name is never present. Never throws.

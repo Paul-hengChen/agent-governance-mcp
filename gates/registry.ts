@@ -294,7 +294,8 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "Provide qa_review naming the id on this PASS write, or make the id's " +
       "qa_reports/review_<id>.md (or the report whose covers: line names it) end " +
       "with a server-recorded PASS verdict (file mode) / insert a PASS reports " +
-      "row (SQLite) before PASS.",
+      "row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS " +
+      "also needs qa_suite_result with exit_code and failed.",
     documentedInProse: true,
   },
   {
@@ -345,10 +346,13 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     armCondition: "hasExpectedRedManifest().present (file-mode only)",
     clearingArtifact: "## Expected-Red Diff H2 in qa_reports/review_<id>.md (covers: files count)",
     hintStatic:
-      "qa_reports/expected-red_<feature>.txt is declared but no ## Expected-Red Diff " +
-      "section was found in any qa_reports/review_<id>.md for the PASS'd ids " +
-      "(covers: files count). Run the Expected-Red Diff step (skill-code-reviewer) — diff the actual " +
-      "suite reds against the manifest and record the disposition before PASS.",
+      "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS " +
+      "with manifest_entries equal to its entry count (non-blank lines not starting with #) " +
+      "and every still-red or off-manifest red test listed; the server writes the " +
+      "## Expected-Red Diff section. With no manifest, omit the field or pass " +
+      "\"skipped-no-manifest\". Features pinned below evidence schema v4 may instead record " +
+      "a ## Expected-Red Diff section in a qa_reports/review_<id>.md for the PASS'd ids " +
+      "(covers: files count).",
     documentedInProse: true,
   },
   {
@@ -507,7 +511,10 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     hintStatic:
       "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; " +
       "CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, " +
-      "or omit review_verdict.",
+      "or omit review_verdict. Under evidence schema v4 a PASS also needs " +
+      "expected_red_diff.still_red empty and a clean run (qa_suite_result exit_code 0 " +
+      "and failed 0) or failed equal to the rows in expected_red_diff.red_off_manifest; " +
+      "with dispatch_mode bugfix, no red_off_manifest rows.",
     documentedInProse: true,
   },
   {
@@ -582,14 +589,14 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     armCondition: "hasProofAnnotatedAC().armed (file-mode only)",
     clearingArtifact: "## AC Execution Log H2 in qa_reports/review_<id>.md (covers: files count)",
     hintStatic:
-      "Run the AC Execution step (skill-code-reviewer) — execute each proof:-annotated AC in " +
-      "specs/<feature>.md and record command, raw output/exit code, and a per-AC " +
-      "pass/fail verdict under a ## AC Execution Log section in a " +
-      "qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; " +
-      "the heading may carry a prefix/suffix but must contain the canonical " +
-      "name, evidence schema v2) " +
-      "before PASS. The server checks the section's presence only — the proofs' " +
-      "truthfulness stays with the judge.",
+      "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } " +
+      "per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server " +
+      "writes each as a line under ## AC Execution Log in the judge report. Features " +
+      "pinned below evidence schema v4 may instead record that section in a " +
+      "qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the " +
+      "heading may carry a prefix/suffix but must contain the canonical name, evidence " +
+      "schema v2). The server checks presence and per-scenario results only — the " +
+      "proofs' truthfulness stays with the judge.",
     documentedInProse: true,
   },
   {

@@ -237,6 +237,47 @@ const dispatchPinTier = z
 // C0 controls (includes \t \n \v \f \r), DEL, NEL, and the two JS regex line
 // terminators that `^` in m-flag mode treats as a line start. (E161)
 const QA_SUITE_COMMAND_FORBIDDEN_RE = /[\u0000-\u001F\u007F\u0085\u2028\u2029]/;
+// One-line string for the judge-report fields: bounded, and refused when it
+// holds a character QA_SUITE_COMMAND_FORBIDDEN_RE forbids, so no value can add
+// a line or a row to a section the server writes. (E556)
+function oneLineField(name, max) {
+    return z
+        .string()
+        .max(max)
+        .refine((s) => !QA_SUITE_COMMAND_FORBIDDEN_RE.test(s), {
+        message: `${name} must be one line: no control characters, U+0085, U+2028 or U+2029`,
+    });
+}
+// One row of expected_red_diff.still_red / red_off_manifest. (E556)
+const expectedRedDiffRow = z
+    .object({
+    test: oneLineField("expected_red_diff test", 500),
+    disposition: oneLineField("expected_red_diff disposition", 200),
+})
+    .strict();
+// expected_red_diff: "skipped-no-manifest", or the diff's exceptions against
+// the manifest (a manifest test now green is not listed). (E556)
+export const EXPECTED_RED_DIFF_SKIPPED = "skipped-no-manifest";
+const expectedRedDiff = z.union([
+    z.literal(EXPECTED_RED_DIFF_SKIPPED),
+    z
+        .object({
+        manifest_entries: z.number().int().min(0),
+        still_red: z.array(expectedRedDiffRow).max(200),
+        red_off_manifest: z.array(expectedRedDiffRow).max(200),
+    })
+        .strict(),
+]);
+// ac_execution_log: one entry per ticket scenario (or proof: AC); the server
+// writes each as `- <scenario_id> — <ran> — <outcome> — <result>`. (E556)
+const acExecutionLogEntry = z
+    .object({
+    scenario_id: oneLineField("ac_execution_log scenario_id", 64),
+    ran: oneLineField("ac_execution_log ran", 300),
+    outcome: oneLineField("ac_execution_log outcome", 200),
+    result: z.enum(["pass", "fail", "manual"]),
+})
+    .strict();
 const UpdateStateArgs = z
     .object({
     workspace_path: absoluteWorkspacePath,
@@ -250,15 +291,18 @@ const UpdateStateArgs = z
     // (agent_id is the judge, code-reviewer). Storage records the review to
     // qa_reports/review_<id>.md (file mode) or the reports table (SQLite).
     qa_review: z.string().max(10000).optional(),
-    // qa_suite_result: the judge's structured suite figures. Shape-checked here (no
-    // gate, no error code); recorded by QA_REVIEW_RECORD as one fixed
-    // server-formatted line at the head of the qa evidence, only on a write
-    // that records qa_review evidence. Never persisted to the handoff; no
-    // schema bump. passed < total is recorded as given, not rejected. (E161)
+    // qa_suite_result: the judge's structured suite figures. Shape-checked here;
+    // recorded by QA_REVIEW_RECORD as one fixed server-formatted line at the
+    // head of the judge-report section. Never persisted to the handoff. passed
+    // < total is recorded as given, not rejected. (E161) exit_code and failed
+    // (E556) are required on a code-reviewer PASS of a feature pinned at
+    // evidence schema 4 in file mode, and checked there against a clean run.
     qa_suite_result: z
         .object({
         passed: z.number().int().min(0),
         total: z.number().int().min(1),
+        failed: z.number().int().min(0).optional(),
+        exit_code: z.number().int().min(0).max(255).optional(),
         command: z
             .string()
             .min(1)
@@ -277,6 +321,12 @@ const UpdateStateArgs = z
         path: ["passed"],
     })
         .optional(),
+    // Judge-report fields (E556): the server writes them into
+    // qa_reports/review_<id>.md (file mode) after the qa_review text; under
+    // evidence schema 4 a file-mode code-reviewer PASS is checked against them.
+    // SQLite mode shape-checks them and records nothing new.
+    expected_red_diff: expectedRedDiff.optional(),
+    ac_execution_log: z.array(acExecutionLogEntry).max(200).optional(),
     // Optional absolute path to this workspace's PRD. PM typically sets it
     // once; downstream roles can omit it (storage preserves the prior value).
     // Consumed by the RAG lazy-reindex hook (prompts/build.ts:appendSpecContext).
@@ -627,6 +677,8 @@ export const TOOL_REGISTRY = [
                     properties: {
                         passed: { type: "integer", minimum: 0, description: "Tests that passed." },
                         total: { type: "integer", minimum: 1, description: "Tests run; passed must not exceed it." },
+                        failed: { type: "integer", minimum: 0, description: "Tests that failed." },
+                        exit_code: { type: "integer", minimum: 0, maximum: 255, description: "The suite command's exit code." },
                         command: {
                             type: "string",
                             minLength: 1,
@@ -636,7 +688,65 @@ export const TOOL_REGISTRY = [
                     },
                     required: ["passed", "total"],
                     additionalProperties: false,
-                    description: "Optional structured suite result for a PASS/FAIL write by the judge (code-reviewer): {passed, total, command?}, integers with 0 ≤ passed ≤ total and total ≥ 1. Attested, not verified. When this write records qa_review evidence (agent_id code-reviewer, status PASS or FAIL, qa_review set), the server records it as one fixed line at the head of that evidence — `suite-result: <passed>/<total> passed (server-recorded from qa_suite_result)`, or `…; command: <command>)` when command is given — followed by a blank line and the qa_review text (file mode: the new section of qa_reports/review_<id>.md; SQLite: each reports row's notes). Ignored on any other write. Not persisted to the handoff. Transient: applies to THIS write only. Recording-only — gates nothing; passed < total is recorded as given.",
+                    description: "Structured suite result for a PASS/FAIL write by the judge (code-reviewer): {passed, total, failed?, exit_code?, command?}, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. Attested, not verified. When the server records the judge report (agent_id code-reviewer, status PASS or FAIL, with qa_review or, in file mode, any of qa_suite_result.exit_code, qa_suite_result.failed, expected_red_diff, ac_execution_log), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when command is given; the failed and exit-code parts only when given — followed by the qa_review text (file mode: qa_reports/review_<id>.md; SQLite: each reports row's notes, where failed and exit_code are not recorded). Ignored on any other write. Not persisted to the handoff. Transient: applies to THIS write only. File mode, feature pinned at evidence schema 4: a code-reviewer PASS without exit_code and failed is rejected MISSING_EVIDENCE, and one whose run is not clean (exit_code 0 and failed 0) or whose failed differs from the expected_red_diff.red_off_manifest rows is rejected REVIEW_VERDICT_STATUS_MISMATCH; passed < total is allowed (skipped tests).",
+                },
+                expected_red_diff: {
+                    oneOf: [
+                        { type: "string", const: "skipped-no-manifest" },
+                        {
+                            type: "object",
+                            properties: {
+                                manifest_entries: { type: "integer", minimum: 0, description: "Entry count of qa_reports/expected-red_<feature>.txt (non-blank lines not starting with #)." },
+                                still_red: {
+                                    type: "array",
+                                    maxItems: 200,
+                                    items: {
+                                        type: "object",
+                                        properties: {
+                                            test: { type: "string", maxLength: 500 },
+                                            disposition: { type: "string", maxLength: 200 },
+                                        },
+                                        required: ["test", "disposition"],
+                                        additionalProperties: false,
+                                    },
+                                    description: "Manifest tests still red.",
+                                },
+                                red_off_manifest: {
+                                    type: "array",
+                                    maxItems: 200,
+                                    items: {
+                                        type: "object",
+                                        properties: {
+                                            test: { type: "string", maxLength: 500 },
+                                            disposition: { type: "string", maxLength: 200 },
+                                        },
+                                        required: ["test", "disposition"],
+                                        additionalProperties: false,
+                                    },
+                                    description: "Red tests not on the manifest.",
+                                },
+                            },
+                            required: ["manifest_entries", "still_red", "red_off_manifest"],
+                            additionalProperties: false,
+                        },
+                    ],
+                    description: 'Judge-report field expected_red_diff (code-reviewer PASS/FAIL): the suite\'s reds diffed against qa_reports/expected-red_<feature>.txt — "skipped-no-manifest" with no manifest, else {manifest_entries, still_red: [{test, disposition}], red_off_manifest: [{test, disposition}]}, exceptions only (a manifest test now green is not listed). Every string one line; test ≤ 500, disposition ≤ 200 characters, each list ≤ 200 rows. File mode: the server writes it as the ## Expected-Red Diff section of each id\'s judge report, after the qa_review text. Feature pinned at evidence schema 4: a code-reviewer PASS is rejected EXPECTED_RED_DIFF_MISSING while the manifest exists and the field is missing, "skipped-no-manifest", or its manifest_entries differs from the manifest\'s entry count (or is above 0 with no manifest), and REVIEW_VERDICT_STATUS_MISMATCH while still_red is non-empty. SQLite: shape-checked only. Transient: this write only.',
+                },
+                ac_execution_log: {
+                    type: "array",
+                    maxItems: 200,
+                    items: {
+                        type: "object",
+                        properties: {
+                            scenario_id: { type: "string", maxLength: 64 },
+                            ran: { type: "string", maxLength: 300 },
+                            outcome: { type: "string", maxLength: 200 },
+                            result: { type: "string", enum: ["pass", "fail", "manual"] },
+                        },
+                        required: ["scenario_id", "ran", "outcome", "result"],
+                        additionalProperties: false,
+                    },
+                    description: "Judge-report field ac_execution_log (code-reviewer PASS/FAIL): one {scenario_id, ran, outcome, result} per ticket scenario (or per proof: AC with no ticket file); result is pass, fail or manual. Every string one line; scenario_id ≤ 64, ran ≤ 300, outcome ≤ 200 characters; ≤ 200 entries. File mode: the server writes each entry as `- <scenario_id> — <ran> — <outcome> — <result>` under ## AC Execution Log in each id's judge report, after the qa_review text, and the per-scenario check reads that section. Feature pinned at evidence schema 4: a code-reviewer PASS whose spec arms the AC Execution Log check (a proof: line or a Ticket: line) is rejected AC_EXECUTION_LOG_MISSING without it (an empty list counts as missing). SQLite: shape-checked only. Transient: this write only.",
                 },
                 review_task_ids: {
                     type: "array",

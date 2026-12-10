@@ -424,30 +424,23 @@ test("AC11: GATE_REGISTRY stays 33, the pipeline stays 17 steps, and the tools/t
 // AC12 — code-reviewer step 8 states the record format and the ticket rule
 // ---------------------------------------------------------------------------
 
-test("AC12: skill-code-reviewer.md step 8 carries Copy sop.step8 verbatim and keeps the E433-pinned substrings", () => {
+test("AC12 (E556 re-pin): skill-code-reviewer.md step 8 carries Copy e556.sop.step8 verbatim — the judge passes ac_execution_log and the server writes the lines", () => {
   const body = fs.readFileSync(path.join(ROOT, "content", "skill-code-reviewer.md"), "utf-8");
   const step8 = body.split("\n").find((l) => l.startsWith("8. **AC Execution**"));
   assert.ok(step8, "step 8 line must exist");
-  const sopStep8 =
-    "Write each entry as one line, `- <scenario id> — <command or test> — <outcome or exit code> — pass` " +
-    "(or `— fail`); raw output may follow below it. When the spec cites a ticket file on a line " +
-    "`Ticket: <path to the ticket file>`, the server reads the ticket and rejects PASS `AC_EXECUTION_LOG_MISSING` " +
-    "while any scenario verified by a test or a command (added-during-build ones included) has no line ending in " +
-    "`— pass`; device-or-person scenarios are listed for manual verification and never block. With no ticket file, " +
-    "a `proof:`-annotated AC and no such section, PASS is rejected `AC_EXECUTION_LOG_MISSING`; the server checks " +
-    "existence only. The server runs nothing.";
-  assert.ok(step8.endsWith(sopStep8), `step 8 must end with Copy sop.step8 verbatim; got:\n${step8}`);
-  assert.ok(
-    !step8.includes("With a `proof:`-annotated AC and no such section"),
-    "the replaced last sentence must be gone",
-  );
+  // E556 re-pin: step 8 no longer tells the judge to hand-write the section; it names the field, the line format
+  // the server writes (the format the per-scenario check reads) and both arming rules.
+  const sopStep8 = "8. **AC Execution**<!-- origin:start --> (v3.77.0, E3)<!-- origin:end -->: pass `ac_execution_log`, one `{ scenario_id, ran, outcome, result }` per ticket scenario (per spec AC with no ticket file, `proof:` lines included): command or test, outcome / exit code, `pass` / `fail` / `manual`. A scenario you cannot run is logged with a one-line reason, never skipped. Any fail is a rejection. ONE log per round covers every id. The server writes each entry under `## AC Execution Log` as `- <scenario id> — <ran> — <outcome> — <result>`. When the spec has a `proof:` line or a line `Ticket: <path to the ticket file>`, PASS without the field is rejected `AC_EXECUTION_LOG_MISSING`, and with a ticket file also while a scenario verified by a test or a command (added-during-build ones included) has no `pass` entry; device-or-person scenarios never block. The server runs nothing.";
+  assert.equal(step8, sopStep8, "step 8 is Copy e556.sop.step8 verbatim");
+  assert.ok(!step8.includes("Write each entry as one line"), "the hand-write instruction is gone");
   for (const s of [
     "**AC Execution**",
     "`## AC Execution Log`",
-    "one entry per ticket scenario (per spec AC when there is no ticket file",
-    "scenario id, command (or test), raw outcome / exit code, pass/fail",
+    "`- <scenario id> — <ran> — <outcome> — <result>`",
+    "`AC_EXECUTION_LOG_MISSING`",
+    "device-or-person scenarios never block",
   ]) {
-    assert.ok(step8.includes(s), `E433-pinned substring must stay in step 8: ${s}`);
+    assert.ok(step8.includes(s), `step 8 keeps: ${s}`);
   }
   // Ships to adopters: no repo-only path and no bare ticket id outside the origin tag.
   const served = step8.replace(/<!-- origin:start -->.*?<!-- origin:end -->/g, "");

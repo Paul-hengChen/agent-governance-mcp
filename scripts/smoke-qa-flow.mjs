@@ -211,7 +211,7 @@ async function main() {
     t.slice(0, 160),
   );
 
-  // Test 12: same PASS with qa_review → server auto-records evidence and accepts.
+  // Test 12: same PASS with qa_review and the suite result → server auto-records evidence and accepts.
   // A file-mode judge PASS also needs the code-reviewer's own review file; seed it as the judge would.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_X1.md"), "# Code review X1\n\nVerdict: APPROVED\n");
@@ -224,6 +224,9 @@ async function main() {
     review_verdict: "APPROVED",
     completed_tasks: ["X1"],
     qa_review: "smoke: synthetic PASS",
+    // The feature is stamped evidence schema 4, so the judge's PASS carries
+    // the suite result with failed and exit_code.
+    qa_suite_result: { passed: 1, total: 1, failed: 0, exit_code: 0, command: "smoke" },
   });
   t = textOf(r);
   const evidenceFile = path.join(ws, "qa_reports", "review_X1.md");

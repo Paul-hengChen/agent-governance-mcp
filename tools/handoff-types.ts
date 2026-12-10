@@ -165,9 +165,12 @@ export interface HandoffState {
   // Evidence-schema pin, stamped by the orchestrator (never by a client) on a
   // new feature's first accepted write. It fixes which evidence-heading rule
   // the gates use for the life of the feature (1 = exact H2 match, 2 =
-  // normalized contains), so tightening the rules later cannot invalidate
-  // evidence written earlier. Absent for older features, which get rule 2, a
-  // superset of rule 1. Feature-scoped, file mode only.
+  // normalized contains, 3 = adds the Allowed Differences listing rule, 4 = a
+  // code-reviewer PASS must carry the judge-report fields qa_suite_result
+  // exit_code / failed, expected_red_diff and ac_execution_log), so tightening
+  // the rules later cannot invalidate evidence written earlier. Absent for
+  // older features, which get rule 2, a superset of rule 1. Feature-scoped,
+  // file mode only.
   evidence_schema?: number;
   // Per-hop dispatch-mechanism attestation: the acting role's own report of
   // what carried this hop, attested not verified. A malformed on-disk value is
