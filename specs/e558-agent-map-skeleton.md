@@ -81,7 +81,7 @@ scenarios require) are qa-engineer's to pin.
 - `docs/agent-map.md` is a tracked `.md`: it must pass `npm run check:md-tables` and `scripts/check-doc-reads.mjs`.
 - `dist/**` is rebuilt and committed with the source (addendum §3).
 - **PM probe** (full suite on the current tree, `node scripts/test-lock.mjs -- npm test`, base `a418a0d7`):
-  exit 0 — 7178 pass / 7180 tests, 0 fail, 2 skipped, 0 cancelled; no red test in any file, forbidden or owned.
+  exit 0 — 5308 pass / 5311 tests, 0 fail, 3 skipped, 0 cancelled, 0 `not ok` lines; no red test in any file, forbidden or owned.
 
 ## Gate Summary
 - Visual State-Count Split / Geometric-Density Split: not triggered (no design).
