@@ -276,6 +276,12 @@ summary lists the added scenario. At the end one summary lists, for the person w
 the field block and `## Scenarios`. Writing them, changing `status` and filling in a test name do not change a
 scenario.
 
+In a fan-out batch the integrator runs the summary once over the whole batch, in the final report, and once per
+lane, with `--reports` naming that lane worktree's `qa_reports/` and with the lane's ticket files: before a merged
+lane's finish, and at the final report for a stopped lane, which keeps its worktree. A stopped lane's ticket files
+are read from its worktree, every other one from the integration branch. The final report carries the whole-batch
+output first, then each lane's.
+
 ## Example ticket
 
 ```markdown

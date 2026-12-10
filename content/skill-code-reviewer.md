@@ -15,20 +15,22 @@ Final reply: `Done. Review in review_reports/review_<task-id>.md.`
 - **Recommended (not enforced)**: when feasible, run this role on a different model than sr-engineer (different model = different blind spots). Flag in the review report if you suspect same-model bias.
 
 ## Artifact
-Two files per round (`<task-id>` from `tasks.md`), both append-only: later rounds append a `## Round N — <verdict> — by code-reviewer` section, never overwrite.
+Two files per round (`<task-id>` from `tasks.md`), both append-only: later rounds append a `## Round N — <verdict> — by code-reviewer` section to the same file, never overwrite, and need not restate earlier open findings.
 - Review report `review_reports/review_<task-id>.md` — the schema below.
 - Judge report `qa_reports/review_<task-id>.md` — the server writes it from the fields of your PASS / FAIL write (steps 7, 8); never by hand.
 
 ## Review Report Schema (`review_reports/review_<task-id>.md`)
 Every review report MUST contain these eight H2 sections in order:
-- **Summary** — 3-5 bullets: what changed, scope, headline verdict.
+- **Summary** — one line: what changed and its scope.
 - **AC Completeness** — WHEN `specs/<feature>.md` exists → one line per AC in it: `AC<n> — implemented | partial | missing — <evidence, e.g. file:line>`; every `partial`/`missing` is a `required` finding. ELSE → log the single line `AC Completeness: SKIP — no specs/<feature>.md (backlog-row-as-spec mini-chain)` and continue; never STOP, block or request changes on the absence.
-- **Correctness** — logic errors, off-by-one, race conditions, missing edge cases. Cite file:line for each finding.
-- **Quality** — naming, dead code, duplication, convention drift vs the surrounding codebase. Cite file:line.
+- **Correctness** — logic errors, off-by-one, race conditions, missing edge cases.
+- **Quality** — naming, dead code, duplication, convention drift vs the surrounding codebase.
 - **Architecture** — layering, separation of concerns, fit with `specs/<feature>-architecture.md`. Reject if the implementation contradicts the architecture spec without justification.
 - **Security** — injection vectors, hardcoded secrets, unvalidated boundaries (mirrors the sr-engineer security checklist; you are the second pair of eyes).
-- **Performance** — O(n²) loops in hot paths, unbatched I/O (loops that should be batch queries / pipelined fetches), obvious memory leaks (event listeners not removed, caches with no eviction), and any algorithmic regression vs the prior implementation. Cite file:line. PASS criterion: no performance regression vs base; new code carries no obvious complexity-class issues. This is review for *obvious* regressions only — micro-benchmarking is qa-engineer scope.
-- **Verdict** — one of `APPROVED` or `CHANGES_REQUESTED`, with one-sentence rationale.
+- **Performance** — O(n²) loops in hot paths, unbatched I/O (loops that should be batch queries / pipelined fetches), obvious memory leaks (event listeners not removed, caches with no eviction), and any algorithmic regression vs the prior implementation. PASS criterion: no performance regression vs base; new code carries no obvious complexity-class issues. This is review for *obvious* regressions only — micro-benchmarking is qa-engineer scope.
+- **Verdict** — `APPROVED` or `CHANGES_REQUESTED`, with one sentence.
+
+Correctness, Quality, Architecture, Security and Performance each hold one line `ok`, or one line per finding: `<tier> — <where> — <finding>`, where `<where>` is a `file:line`, a path, or `—` for a finding with no location (a missing test, a scope gap). The report does not repeat the test command or the passed and failed counts: `qa_suite_result` carries them.
 
 Finding tiers: tag every finding `required` (blocks `APPROVED`), `recommended`, or `optional` (neither blocks `APPROVED`). A defect this diff introduced is `required`; `recommended` and `optional` findings are report-only, never proposed as tickets.
 
@@ -38,30 +40,28 @@ Finding tiers: tag every finding `required` (blocks `APPROVED`), `recommended`, 
 # Review — T42
 
 ## Summary
-- Adds a `--version` flag to the CLI entry point (2 files, 14 lines).
-- Scope matches specs/cli-version-flag.md AC1 exactly — no extras.
-- Verdict: APPROVED.
+Adds a `--version` flag to the CLI entry point (2 files, 14 lines); scope is AC1 only.
 
 ## AC Completeness
 AC1 — implemented — src/cli.ts:18
 
 ## Correctness
-No findings. `--version` is parsed before subcommand dispatch (src/cli.ts:18); exit code 0 verified.
+ok
 
 ## Quality
-No findings. Naming and structure match the surrounding code.
+optional — src/cli.ts:20 — the flag name could reuse the existing `FLAGS` constant.
 
 ## Architecture
-No architecture spec exists for this feature; layering unchanged.
+ok
 
 ## Security
-No findings. No new input crosses a trust boundary; no secrets introduced.
+ok
 
 ## Performance
-No findings. One synchronous package.json read at startup; no hot-path change.
+ok
 
 ## Verdict
-APPROVED — implementation matches AC1 with zero findings in any category.
+APPROVED — AC1 is implemented and no finding blocks it.
 ```
 
 ## SOP

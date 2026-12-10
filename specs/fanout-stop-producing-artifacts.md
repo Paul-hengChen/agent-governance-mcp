@@ -2,7 +2,7 @@
 base: 8dcd613b    integration branch: integ/stop-producing-artifacts
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E556）已合進 `integ/stop-producing-artifacts`，經本波 PR 進 `main`；下一個要開的是第 2 波（E557，相依 E556），由調節器在本波 PR 合併後開新的整合者接手。不發版（是否發版由人類決定）。**
+**狀態：已結案 2026-12-10。第 1 波（E556）經 PR #335 進 `main`；第 2 波（E557）合進 `integ/stop-producing-artifacts`，經本波 PR 進 `main`。不發版（是否發版由人類決定）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-09-stop-producing-artifacts.md」，2026-12-10）。票面以 `docs/tickets/E556.md`、`docs/tickets/E557.md` 與討論紀錄的裁定為準、不重開；E553–E555 由 R91、R99 暫停（status `stopped`），不在波次表、不在本清單。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 最後一列，commit `6c280970`，PR #333 merge `2dd8b91d`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -87,6 +87,10 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-10 | 整合者 | 整合層：`integ/stop-producing-artifacts` 自 `main` `8dcd613b` 開，`--no-ff` e556，merge-invariants PASS、build 0 錯、audit exit 0、`agc check` OK（5.1.0）；但 `check:md-tables` 失敗於 lane 的 `specs/e556-judge-report-fields.md:131`（儲存格內的 `\|` 被當成欄分隔），CI 不跑這項。已 reopen 收工回報並送回（to-lane#3、#4），以 `lane-launch.mjs --relaunch e556` 開新 session；lane 修好後再合一次 | 本檔 |
 | 2026-12-10 | 整合者 | lane 層核對（退回後）：e556 `1e6d5040`（只改 spec 一行），CI run 48523535602 綠；合併：`--no-ff` 再合一次（`e5a35fd3`），無衝突、merge-invariants PASS、`check:md-tables` exit 0、build 無 `dist/` 差異；無實質衝突解決，不需 merge 審查。done-mark：`docs/backlog.md` E556 | 本檔；e556 to-integrator#7 |
 | 2026-12-10 | 整合者 | roll-up（`lane-status.mjs --lanes e556`）：17 task、hop 4、review_round 0，在上限內，evidence 與 completed_tasks 一致。審查建議（不開票，列在本波報告）：欄位值以 `covers:` 開頭會被 covers reader 接受（與 `qa_review` 自由文字同等）；`gates/evidence-schema.ts` 檔頭各 pin 規則可移到 `docs/schema-versions.md`；`ac_execution_log` 的字串欄位無最短長度；`agc check` 長註解提示 8 則 | 本檔 |
+| 2026-12-10 | 整合者 | 第 2 波接手：`handoff --check` exit 0（0 DIFF、3 MOVED，第 1 波 PR #335 已合進 `main` `fe997bce`）。Stage 3 核對 1–3 通過：E557 的擁有檔與 `scripts/batch-summary.mjs`、`gates/code-review.ts` 都在；讀者測試於 `fe997bce` 重做（讀票面與 grep，未跑測試）——讀 E557 四個檔原文的測試全在 `test/**`（allowed paths 內），`tools/`、`gates/`、`scripts/`、`prompts/` 只以檔名引用、不比對內容，無退票、無更新基準；完成定義 E557 兩列皆對到 e557；信箱 `e557` 建立並 armed（baseline 0）。第 2 波 e557 由啟動器開，base = `main` `fe997bce` | 本檔 |
+| 2026-12-10 | 整合者 | cut 預審：e557 第一版（`e2f37666`）`close`。3 task（qa T-01、sr T-02、T-03），S1–S13 每個都有實作 task 或只需測試（S7 gate 不變、S9 腳本既有行為）；`check --cut` 0 越界；無 architect hop | 本檔；e557 to-integrator#1 |
+| 2026-12-10 | 整合者 | lane 層核對：e557 `beddb30c`（6 commits，0 越界、證據 APPROVED covers T-E557-01..03、工作目錄乾淨、無新發現檔、`check:md-tables` exit 0），CI run 48530817659 綠 | 本檔；e557 to-integrator#2 |
+| 2026-12-10 | 整合者 | 整合層：`integ/stop-producing-artifacts` 自 `main` `1dc22696`（已含 PR #336）重開，`--no-ff` e557（`554fb294`），無衝突、merge-invariants PASS、build 無 `dist/` 差異、audit exit 0、`agc check` OK（5.1.0）、`check:md-tables` exit 0；無實質衝突解決，不需 merge 審查。done-mark：`docs/backlog.md` E557。roll-up（`lane-status.mjs --lanes e557`）：3 task、hop 4、review_round 0，在上限內。每條 lane 的批次摘要於 finish 前跑過（E557 的新規則）。審查與 qa 的 optional 意見（不開票，列在本波報告）：spec 的 byte cap 多算 1 byte（實際 14640）；`agc check` 長註解提示 3 則（測試檔檔頭） | 本檔 |
 
 ## 接手步驟
 
@@ -94,24 +98,24 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 ### 核對 primary
 
-- 目標分支：main @ 8dcd613
+- 目標分支：main @ 1dc2269
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/stop-producing-artifacts @ f7de087）
-- lane-status：primary（main ← integ/stop-producing-artifacts @ f7de087）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/stop-producing-artifacts @ ddb6655）
+- lane-status：primary（main ← integ/stop-producing-artifacts @ ddb6655）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 
 ### 已結案
 
-- 第 1 波：E556（lane 合併 `e5a35fd3`）合進 `integ/stop-producing-artifacts`，經本波 PR 進 `main`；lane e556 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e556/`，finish 在 lane-close commit（`f7de0874`）刪掉 e556 的 20 個報告。lane 層 CI：`ef9736bd` run 48522395014 綠；整合層 `check:md-tables` 退回一次（spec 表格一格），修正 `1e6d5040` run 48523535602 綠。沒有新發現、沒有未配號的發現。
-- 剩下第 2 波（E557，相依 E556）未開：由調節器在本波 PR 合併後開新的整合者接手本清單；第 2 波 Stage 3 於合併後的 `main` 重做讀者測試。
+- 第 1 波：E556 經 PR #335 進 `main`（`fe997bce`），lane 紀錄在 `.current/history/2026-12/e556/`。
+- 第 2 波：E557（lane 合併 `554fb294`）合進 `integ/stop-producing-artifacts`，自 `main` `1dc22696`（含 PR #336）重開，經本波 PR 進 `main`；lane e557 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e557/`，finish 在 lane-close commit（`ddb66555`）刪掉 e557 的 6 個報告。lane 層 CI：`beddb30c` run 48530817659 綠。沒有新發現、沒有未配號的發現。本清單兩個波次都已結案，沒有剩下的波次。
 
 ### 待人類決定
 
-- 是否發版（v5.1.0 之後的票，含 E550、E552、E556）。
-- E556 改了 MCP server（`tools/`、`gates/`）：本波 PR 合併、`main` 建置後要重啟 primary 的 MCP server，新欄位才會被接受（補充規則 §5）；第 2 波的 lane 也要在新 server 上跑。
-- 審查建議是否開票（見 Decisions roll-up 列：`covers:` 開頭的欄位值、`gates/evidence-schema.ts` 檔頭移到文件、`ac_execution_log` 字串無最短長度、長註解提示）。整合者建議都不開票。
+- 是否發版（v5.1.0 之後的票，含 E550、E552、E556、E557）。
+- 審查與 qa 的 optional 意見是否開票：第 1 波的四項（見 Decisions 第 1 波 roll-up 列）；第 2 波的 spec byte cap 多算 1 byte（已照實際 14640 釘）與 `agc check` 長註解提示 3 則。整合者建議都不開票。
 - primary 的 drift 基準（沿自前幾份清單）：任務清單比 handoff 多 6 個舊 release task；整合者建議把這 6 個 id 加進 `.current/.config.json` 的 `driftBaselineIds`（needs human ruling）。
-- 整合層檢查 `check:md-tables` 不在 CI 裡，本波 lane 的表格錯只在合併後才抓到；是否把它加進 CI（整合者不開票，列給人類）。
+- `check:md-tables` 不在 CI 裡（第 1 波 lane 的表格錯只在合併後才抓到）；是否把它加進 CI。
+- E560（agent map）等 E557 進 `main`：本波 PR 合併後可以開。
 
 ### 進行中的背景工作
 
