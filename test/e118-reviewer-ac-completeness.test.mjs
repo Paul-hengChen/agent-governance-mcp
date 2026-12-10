@@ -128,17 +128,21 @@ test("AC4 - SKIP branch logs the exact literal and forbids STOP/block/request-ch
 // then sha256 of each exact line (no trailing newline). Pinning the hash
 // (not the literal text) keeps this test working in a shallow CI clone that
 // may not have the 11fcd6b commit object available (AC5's proof).
+// E557 re-pin (docs/tickets/E557.md, a re-baseline: same assertion, new expected hashes): cr.schema makes
+// Summary one line, drops the per-bullet "Cite file:line" from Correctness, Quality and Performance (the five
+// review sections share one `<tier> — <where> — <finding>` rule line) and gives Verdict "with one sentence";
+// Architecture and Security keep their BASE hashes. New hashes: sha256 of each cr.schema bullet line.
 const BASE_BULLET_SHA256 = {
-  "Summary": "2c8587c73313ab7ef025c0b1b8cbad5a040737dc953468e80d594b548d8ed966",
-  "Correctness": "8bec771dfebbee73707d5116b38f83bb5a22c304a0e481e6b7fd8733bd9d48c8",
-  "Quality": "10dbf7fb2ba1705a1da6ce5c7db129d74ff4be0678cfb965d91e3fcf48b89e89",
+  "Summary": "da911982b9258b23cfb641cf18b609b2002b51208d2aa8efc0a059ecaff7ded5",
+  "Correctness": "ae150860aa0d7a1f1cb98b7aca08a7c8205166c177e6f4d0893c4d07b5a57141",
+  "Quality": "580fe270e3ebce4e2cd5904ff81ed94a592f6e161ef7859c18318e971b48a3c3",
   "Architecture": "130482434a0c3533123106ea51f4ceda1d6a28616a494ad2eedc3d9e2cac16d3",
   "Security": "adc3ed573d4b94e5abad62ab9668c0a0f18b50ec97b3f889274eae72623b9068",
-  "Performance": "eb4537eded90f420ce54ebecff895a38fcc2ff8a2ff8d628511bd29c95e65fa3",
-  "Verdict": "56be5b1ebb6a2619eb7f4588c15f50462a4f72b99af17264586f0d31e3e8a132",
+  "Performance": "06fd5932a4d1a2c1a444715a65cef494b9385c099ebc711e9834ec637772b752",
+  "Verdict": "9fdfad52ea76c3f55cff0e69006cfe008f9fe7c2e4a6b0b2bc715b2b6bf97fe3",
 };
 
-test("AC5 - the six pre-existing schema bullets plus Verdict are byte-identical to BASE (11fcd6b), pinned by sha256", () => {
+test("AC5 - the six pre-existing schema bullets plus Verdict are byte-identical to their pinned text (BASE 11fcd6b, E557 re-pin), pinned by sha256", () => {
   const text = readSkillFile();
   const section = getSchemaSection(text);
   for (const [name, expectedHash] of Object.entries(BASE_BULLET_SHA256)) {
@@ -148,7 +152,7 @@ test("AC5 - the six pre-existing schema bullets plus Verdict are byte-identical 
     assert.strictEqual(
       actualHash,
       expectedHash,
-      `${name} bullet line changed vs BASE (11fcd6b) — this edit must not touch pre-existing schema bullets (D1/D3, out of scope)`
+      `${name} bullet line changed vs its pinned text (BASE 11fcd6b, E557 re-pin) — this edit must not touch pre-existing schema bullets (D1/D3, out of scope)`
     );
   }
 });
@@ -185,7 +189,37 @@ const BASE_EXAMPLE_BLOCK =
   "## Verdict\n" +
   "APPROVED — implementation matches AC1 with zero findings in any category.";
 
-test("AC6 - example report gains exactly one AC Completeness section (second, after Summary); the other seven H2 sections stay byte-identical to BASE", () => {
+// E557 re-pin (docs/tickets/E557.md, a re-baseline: same assertion, new expected text): the example takes the
+// one-line-per-section form (cr.schema); its AC Completeness section is unchanged. The whole example must equal
+// this frozen copy of the cr.schema example.
+const E557_EXAMPLE_BLOCK =
+  "# Review — T42\n" +
+  "\n" +
+  "## Summary\n" +
+  "Adds a `--version` flag to the CLI entry point (2 files, 14 lines); scope is AC1 only.\n" +
+  "\n" +
+  "## AC Completeness\n" +
+  "AC1 — implemented — src/cli.ts:18\n" +
+  "\n" +
+  "## Correctness\n" +
+  "ok\n" +
+  "\n" +
+  "## Quality\n" +
+  "optional — src/cli.ts:20 — the flag name could reuse the existing `FLAGS` constant.\n" +
+  "\n" +
+  "## Architecture\n" +
+  "ok\n" +
+  "\n" +
+  "## Security\n" +
+  "ok\n" +
+  "\n" +
+  "## Performance\n" +
+  "ok\n" +
+  "\n" +
+  "## Verdict\n" +
+  "APPROVED — AC1 is implemented and no finding blocks it.";
+
+test("AC6 - example report gains exactly one AC Completeness section (second, after Summary); the other seven H2 sections stay byte-identical to their pinned (E557) text", () => {
   const text = readSkillFile();
   const example = getExampleBlock(text);
   const baseExample = BASE_EXAMPLE_BLOCK;
@@ -213,10 +247,13 @@ test("AC6 - example report gains exactly one AC Completeness section (second, af
     "\n## Correctness\n",
     "\n## AC Completeness\nAC1 — implemented — src/cli.ts:18\n\n## Correctness\n"
   );
+  assert.ok(expectedExample.includes("\n## AC Completeness\nAC1 — implemented — src/cli.ts:18\n\n## Correctness\n"), "BASE fixture sanity");
+  assert.ok(E557_EXAMPLE_BLOCK.includes("\n## AC Completeness\nAC1 — implemented — src/cli.ts:18\n\n## Correctness\n"),
+    "the E557 example keeps the same AC Completeness 3-line block before ## Correctness");
   assert.strictEqual(
     example,
-    expectedExample,
-    "example report must equal BASE with exactly the AC Completeness 3-line block inserted before ## Correctness — no other line may change"
+    E557_EXAMPLE_BLOCK,
+    "example report must equal the pinned (E557) example byte for byte — no other line may change"
   );
 });
 
@@ -227,7 +264,7 @@ test("AC6 - example report gains exactly one AC Completeness section (second, af
 // (spec AC2): 12691 -> 13090 bytes, so the cap moves 12800 -> 13190 (the expected size plus ~100 bytes of slack).
 // E424 re-baseline: step 8 gains the per-scenario record line format and the ticket rule (Copy sop.step8, spec AC13):
 // 13090 -> 13663 bytes (+573), cap 13190 -> 13760. E425: step 4a (Copy C-CR) 13663 -> 13991, cap = measured size.
-test("AC7 - token discipline: file grows by at most 5160 bytes over BASE (9525 bytes)", () => {
+test("AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 bytes)", () => {
   const size = fs.statSync(SKILL_PATH).size;
   const BASE_SIZE = 9525;
   const growth = size - BASE_SIZE;
@@ -236,5 +273,7 @@ test("AC7 - token discipline: file grows by at most 5160 bytes over BASE (9525 b
   assert.ok(growth >= 0, `size ${size} is smaller than BASE ${BASE_SIZE} — unexpected shrink`);
   // E426 re-baseline: C-CR1 (Clean context) + C-CR2 (step 4), 13991 -> 14345 bytes (+354), cap = measured size.
   // E499 re-baseline: cr.rebaseline appended after one space at the end of step 4 (339 bytes + 1 space), 14345 -> 14685 bytes (+340), cap = measured size.
-  assert.ok(size <= 14685, `size ${size} exceeds the AC7 cap of 14685 (BASE ${BASE_SIZE} + 5160)`);
+  // E557 re-baseline: cr.schema (schema section 2836 -> 2736 bytes) + cr.rounds (+61), 14679 -> 14640 bytes; the cap is
+  // lowered to the new size (S6).
+  assert.ok(size <= 14640, `size ${size} exceeds the AC7 cap of 14640 (BASE ${BASE_SIZE} + 5115)`);
 });
