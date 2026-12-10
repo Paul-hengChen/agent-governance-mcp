@@ -43,7 +43,8 @@ const CONTENT_FILES = () => fs.readdirSync(path.join(ROOT, "content")).filter((f
 
 const COPY = {
   "cr.step1": "1. `tw_get_state` → `tw_detect_drift`. Confirm the previous tuple is `(sr-engineer, In_Progress)`, a pm write whose `resume_of` names you, `(code-reviewer, Blocked)`, or your own `(code-reviewer, In_Progress)` claim or checkpoint (a resumed review: re-read the inputs and continue from the step its note names). If not, STOP — coordinator routed wrong.",
-  "cr.reject_head": "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
+  // E556 re-pin: the FAIL write also carries expected_red_diff and ac_execution_log (spec Copy e556.sop.reject-row).
+  "cr.reject_head": "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, expected_red_diff, ac_execution_log, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
   "cr.reject_rollback": "A task is marked `[x]` only after PASS, so a rejected id normally has nothing to roll back; only for a rejected id the task list already shows `[x]`, run `tw_rollback_task(<task-id>, <reason>)` first.",
   "rv.row_widget": "Implementation defect: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<task-id>], qa_review=<missing widgets>, next_role=\"sr-engineer\")`. STOP.",
   "rv.row_drift": "Implementation defect: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<task-id>], qa_review=<diff>, next_role=\"sr-engineer\")`. STOP.",
@@ -452,5 +453,18 @@ test("AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base
     if (Object.keys(enums).length) o.enums = enums;
     return o;
   });
+  // E556 re-pin: tw_update_state gains expected_red_diff and ac_execution_log (and exit_code / failed inside
+  // qa_suite_result, which carry no enum). Every base key, its order and every base enum are unchanged; the two
+  // new keys are present, and ac_execution_log's result enum, wherever the schema exposes it, is the ticket's.
+  const E556_KEYS = ["expected_red_diff", "ac_execution_log"];
+  const upd = shape.find((t) => t.name === "tw_update_state");
+  for (const k of E556_KEYS) assert.ok(upd.keys.includes(k), `tw_update_state declares ${k}`);
+  upd.keys = upd.keys.filter((k) => !E556_KEYS.includes(k));
+  const isNew = (p) => E556_KEYS.some((k) => p === k || p.startsWith(`${k}.`) || p.startsWith(`${k}[]`));
+  for (const [p, e] of Object.entries(upd.enums ?? {})) {
+    if (!isNew(p)) continue;
+    if (p === "ac_execution_log[].result") assert.deepEqual([...e].sort(), ["fail", "manual", "pass"]);
+    delete upd.enums[p];
+  }
   assert.deepEqual(shape, BASE_TOOL_SHAPE);
 });

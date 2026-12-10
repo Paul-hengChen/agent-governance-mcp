@@ -13,11 +13,9 @@ import * as fs from "node:fs";
 const SOP = fs.readFileSync(new URL("../content/skill-code-reviewer.md", import.meta.url), "utf-8");
 const QA_SOP = fs.readFileSync(new URL("../content/skill-qa-engineer.md", import.meta.url), "utf-8");
 
+// E556 re-pin: the PASS row names the judge-report fields (spec Copy e556.sop.pass-row, verbatim).
 const PASS_WRITE =
-  '- **PASS row**: `tw_update_state(status=PASS, agent_id="code-reviewer", review_verdict="APPROVED", completed_tasks=[<ids>], qa_review="<summary>", qa_suite_result={passed, total, command})` from the full suite. ' +
-  "`completed_tasks` lists every feature task, qa-engineer's and sr-engineer's (else `PASS_TASKS_INCOMPLETE`). " +
-  "The server records `qa_review` into the judge report and checks evidence (else `MISSING_EVIDENCE` / `QA_COMPLETION_EVIDENCE_MISSING`). " +
-  'Then `tw_complete_task(<task-id>, agent_id="code-reviewer")` per id.';
+  "- **PASS row**: `tw_update_state(status=PASS, agent_id=\"code-reviewer\", review_verdict=\"APPROVED\", completed_tasks=[<ids>], qa_review=\"<summary>\", qa_suite_result={passed, total, failed, exit_code, command}, expected_red_diff, ac_execution_log)` from the full suite. `completed_tasks` lists every feature task, qa-engineer's and sr-engineer's (else `PASS_TASKS_INCOMPLETE`). The server writes the judge report from the fields and checks it (else `MISSING_EVIDENCE` / `QA_COMPLETION_EVIDENCE_MISSING`). Then `tw_complete_task(<task-id>, agent_id=\"code-reviewer\")` per id.";
 
 function passLine() {
   return SOP.split("\n").find((l) => l.startsWith("- **PASS row**"));
@@ -34,7 +32,8 @@ test("AC9: the PASS line lists every feature task and quotes PASS_TASKS_INCOMPLE
 });
 
 test("AC13: the PASS line tells the judge to fill qa_suite_result from the full suite, and the rejection row carries it too", () => {
-  assert.ok(passLine().includes("qa_suite_result={passed, total, command})` from the full suite."));
+  // E556 re-pin: the suite result now carries failed and exit_code, followed by the two report fields.
+  assert.ok(passLine().includes("qa_suite_result={passed, total, failed, exit_code, command}, expected_red_diff, ac_execution_log)` from the full suite."));
   const rejection = SOP.split("\n").find((l) => l.startsWith("- **Rejection rows**"));
   assert.ok(rejection && rejection.includes("qa_suite_result"), "FAIL writes carry qa_suite_result too");
 });

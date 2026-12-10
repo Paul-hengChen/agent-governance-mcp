@@ -69,6 +69,12 @@ const COPY = {
   archHandoff: "(`architect → sr-engineer` is not an edge)",
 };
 
+// E556 (spec specs/e556-judge-report-fields.md Copy e556.hint.er / e556.hint.ac), verbatim.
+const E556_HINT_ER =
+  "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS with manifest_entries equal to its entry count (non-blank lines not starting with #) and every still-red or off-manifest red test listed; the server writes the ## Expected-Red Diff section. With no manifest, omit the field or pass \"skipped-no-manifest\". Features pinned below evidence schema v4 may instead record a ## Expected-Red Diff section in a qa_reports/review_<id>.md for the PASS'd ids (covers: files count).";
+const E556_HINT_AC =
+  "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. Features pinned below evidence schema v4 may instead record that section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2). The server checks presence and per-scenario results only — the proofs' truthfulness stays with the judge.";
+
 // The Builder ≠ judge bullet exactly as at base (frozen in-test fixture; unchanged by E433, AC2 (c)).
 const BUILDER_NE_JUDGE =
   "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.";
@@ -343,14 +349,16 @@ test("AC5 (E435): skill-code-reviewer.md is the chain's judge (tests vs scenario
     "load-bearing",
     "**AC Execution**",
     "`## AC Execution Log`",
-    "one entry per ticket scenario (per spec AC when there is no ticket file",
-    "scenario id, command (or test), raw outcome / exit code, pass/fail",
+    // E556 re-pin: step 8 now has the judge pass ac_execution_log (spec Copy e556.sop.step8).
+    "pass `ac_execution_log`, one `{ scenario_id, ran, outcome, result }` per ticket scenario (per spec AC with no ticket file",
+    "command or test, outcome / exit code, `pass` / `fail` / `manual`",
     "**Copy audit**",
     "**Visual-token audit**",
     "confirm the fix addresses the cause, not only the scenario",
-    '`tw_update_state(status=PASS, agent_id="code-reviewer", review_verdict="APPROVED", completed_tasks=[<ids>], qa_review="<summary>", qa_suite_result={passed, total, command})`',
+    // E556 re-pin: the PASS row and the rejection row name the judge-report fields.
+    '`tw_update_state(status=PASS, agent_id="code-reviewer", review_verdict="APPROVED", completed_tasks=[<ids>], qa_review="<summary>", qa_suite_result={passed, total, failed, exit_code, command}, expected_red_diff, ac_execution_log)`',
     'Then `tw_complete_task(<task-id>, agent_id="code-reviewer")` per id',
-    '- **Rejection rows**: `tw_update_state(status=FAIL, agent_id="code-reviewer", review_verdict="CHANGES_REQUESTED", review_task_ids=[<ids>], qa_review="<findings>", qa_suite_result, blocking_reason="<one line>")` with `next_role` by cause and no `completed_tasks`;',
+    "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, expected_red_diff, ac_execution_log, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
     "A task is marked `[x]` only after PASS, so a rejected id normally has nothing to roll back; only for a rejected id the task list already shows `[x]`, run `tw_rollback_task(<task-id>, <reason>)` first.",
     "Each rejection counts once in `review_round`",
     "after the `review_round` cap of FAILs only `(pm, In_Progress)` is accepted",
@@ -473,9 +481,10 @@ test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   const cr = content("skill-code-reviewer.md");
 
-  // hint.expected_red verbatim; hint.ac_log carries the two substitutions.
-  assert.equal(live.EXPECTED_RED_DIFF_MISSING.hintStatic, COPY.hintExpectedRed);
-  assert.ok(live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("Run the AC Execution step (skill-code-reviewer)"));
+  // E556 re-pin: both hints now name the judge-report fields (spec Copy e556.hint.er / e556.hint.ac); the E435
+  // hint.expected_red text (COPY.hintExpectedRed) is kept above for the record but is no longer live.
+  assert.equal(live.EXPECTED_RED_DIFF_MISSING.hintStatic, E556_HINT_ER);
+  assert.equal(live.AC_EXECUTION_LOG_MISSING.hintStatic, E556_HINT_AC);
   assert.ok(live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("truthfulness stays with the judge."));
   assert.ok(!live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("Phase 3.5"), "no dangling qa Phase 3.5 pointer");
   assert.ok(!live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("qa-engineer / code-reviewer"), "old truthfulness owner gone");
@@ -512,7 +521,8 @@ test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
   const HINT_AC_EXECUTION_LOG_MISSING =
     "Run the AC Execution step (skill-code-reviewer) — execute each proof:-annotated AC in specs/<feature>.md and record command, raw output/exit code, and a per-AC pass/fail verdict under a ## AC Execution Log section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2) before PASS. The server checks the section's presence only — the proofs' truthfulness stays with the judge.";
   assert.equal(derivedAcLog.replace(" See specs/e3-outcome-shaped-acceptance.md AC3/AC4.", ""), HINT_AC_EXECUTION_LOG_MISSING, "hint.ac_execution_log_missing = hint.ac_log minus the spec reference");
-  assert.equal(live.AC_EXECUTION_LOG_MISSING.hintStatic, HINT_AC_EXECUTION_LOG_MISSING, "the compiled registry serves hint.ac_execution_log_missing");
+  // E556 re-pin: the compiled registry now serves e556.hint.ac, which replaces hint.ac_execution_log_missing.
+  assert.equal(live.AC_EXECUTION_LOG_MISSING.hintStatic, E556_HINT_AC, "the compiled registry serves e556.hint.ac");
   for (const code of Object.keys(base)) {
     const b = { ...base[code] };
     const e = { ...end[code] };

@@ -669,7 +669,7 @@ test("AC13: the resolver is exported from exactly one module and every consumer 
 
 // ---------------------------------------------------------------- AC14 (counts unchanged)
 
-test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 renamed), evidence schema 3 (E452), handoff 17, sqlite 2", async () => {
+test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 renamed), evidence schema 4 (E556), handoff 17, sqlite 2", async () => {
   assert.equal(CUR.gates.GATE_REGISTRY.length, 33);
   const pipe = CUR.orchestrator.UPDATE_STATE_GATE_PIPELINE;
   assert.equal(pipe.length, 17);
@@ -682,7 +682,7 @@ test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 rename
     console.warn(`[WARN] e432 AC14: step-name comparison against base skipped: ${baseSkipReason}`);
   }
   const ev = await import(pathToFileURL(path.join(ROOT, "dist/gates/evidence-schema.js")).href);
-  assert.equal(ev.EVIDENCE_SCHEMA_CURRENT, 3, "E448 re-pin: E452 adds evidence schema v3");
+  assert.equal(ev.EVIDENCE_SCHEMA_CURRENT, 4, "E556 re-pin: E556 adds evidence schema v4 (E452 added v3)");
   assert.equal(CUR.versions.CURRENT_VERSIONS.handoff, 17);
   assert.equal(CUR.versions.CURRENT_VERSIONS.sqlite, 2);
 });

@@ -147,15 +147,16 @@ const SPEC_WITH_PROOF = (f) => `# ${f}\n\n## Acceptance Criteria\n\n- **AC1** th
 
 // ---------------------------------------------------------------- AC7
 
-test("AC7: EVIDENCE_SCHEMA_CURRENT is 3; a new feature's first accepted write stamps evidence_schema: 3 and its envelopes cite Evidence schema: v3", async () => {
-  assert.equal(EVIDENCE_SCHEMA_CURRENT, 3, "v3 = v2 plus the accepted-surface listing rule");
+test("AC7 (E556 re-pin): EVIDENCE_SCHEMA_CURRENT is 4; a new feature's first accepted write stamps evidence_schema: 4; a pin-3 envelope cites Evidence schema: v3", async () => {
+  // E556 re-pin: v4 = v3 plus the judge-report field rules; v3 keeps the accepted-surface listing rule.
+  assert.equal(EVIDENCE_SCHEMA_CURRENT, 4, "v4 = v3 plus the E556 judge-report field rules");
   const ws = mkWs("e452-ac7a-");
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
   markStateRead(ws);
   const first = await upd(ws, { active_feature: "e452-fresh", status: "In_Progress", agent_id: "pm" });
   assert.ok(!rejected(first), `first write accepted: ${text(first)}`);
-  assert.equal(parseHandoff(ws).evidence_schema, 3, "first accepted write stamps the current schema");
+  assert.equal(parseHandoff(ws).evidence_schema, 4, "first accepted write stamps the current schema");
 
   // An envelope on a pin-3 feature names the version it ran under.
   const ws2 = mkWs("e452-ac7b-");

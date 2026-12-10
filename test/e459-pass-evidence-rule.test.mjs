@@ -41,8 +41,10 @@ const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
 
 // hint.missing_evidence and msg.missing_evidence_file (Copy / Strings, verbatim).
+// E556 re-pin: the hint gains one sentence naming the pin-4 suite-result fields (specs/e556-judge-report-fields.md
+// Copy e556.hint.missing-evidence); the E459 text before it is unchanged.
 const HINT_MISSING_EVIDENCE =
-  "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS.";
+  "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.";
 const MSG_MISSING_EVIDENCE_FILE = (ids, paths) =>
   `⛔ MISSING_EVIDENCE: ${ids.join(", ")}. The last server-recorded verdict for each listed id is not PASS (checked: ${paths.join(", ")}, plus any report whose covers: line names the id). ${HINT_MISSING_EVIDENCE}`;
 
