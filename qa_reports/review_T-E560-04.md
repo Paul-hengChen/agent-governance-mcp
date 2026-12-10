@@ -24,3 +24,25 @@ Round 1 CHANGES_REQUESTED. required: docs/agent-map.md:184 (Rule enforcement, §
 - S6 — human judges a fresh agent's answers; reviewer dry-read only — left to the human; dry-read leads to the expected answers — manual
 - S7 — read Rulings index; opened R99, R91, R18, Q1, R10, R4, Q2, Q4, R5-R14 rows; npm run check:agent-map — three acceptance topics covered, ids match, checker exit 0 — pass
 
+## 2026-12-10T12:32:45.364Z — PASS — by code-reviewer
+
+suite-result: 5320/5323 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- npm test)
+
+Round 2 APPROVED. Fix af6f3298 qualifies SCOPE_DECISION_REQUIRED as design-armed only (docs/agent-map.md:159,184; gates/registry.ts:197) and SOURCE_CREDIBILITY_UNVERIFIED as fetch-based design only (gates/registry.ts:241); usage.jsonl line names tools/usage-accounting.ts:62 accurately. Generated blocks untouched; 38,055 bytes <= 40,960; build, check:agent-map, check:md-tables exit 0. Suite at af6f3298: 5320/5323 pass, 0 fail, 3 skipped (coordinator run, test-lock). review_report: review_reports/review_T-E560-01.md
+
+## Expected-Red Diff
+
+- manifest entries: 0
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — read Artifact genealogy vs sources; git ls-files / git show on instances; grep sumUsageForFeature callers — 13 artifacts, six facts each, instances open; usage.jsonl reader line accurate — pass
+- S2 — compared Role responsibilities rows with generated prompts block and gates/registry.ts arm conditions — 15 rows; pm Gates qualifiers match registry.ts:197,241 — pass
+- S3 — read Rule enforcement and Processes/invariants vs gates/registry.ts and cited sources — SCOPE_DECISION_REQUIRED design-armed only; file-only claims match; invariants sourced — pass
+- S4 — npm run build && npm run check:agent-map; wc -c docs/agent-map.md — exit 0; 38055 bytes <= 40960 — pass
+- S5 — read CLAUDE.md Architecture map section; grep -rn agent-map content/ — two lines outside agc-adapter block; grep exit 1 — pass
+- S6 — human dry-read of three questions; reviewer dry-read only — human-only scenario; reviewer dry-read leads to expected answers — manual
+- S7 — read Rulings index; opened cited ruling records — last section, 15 lines, rulings say what lines claim — pass
+

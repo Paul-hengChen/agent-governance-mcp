@@ -36,3 +36,35 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — one mode misstatement in the Rule enforcement section (SCOPE_DECISION_REQUIRED is design-armed only); everything else checks out, and the fix is a qualifier on two lines.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+Re-judge of the round 1 fix af6f3298: docs/agent-map.md only, 3 lines changed (146, 159, 184), 0 lines removed vs base 883227a2 outside those, generated blocks untouched; covers T-E560-01..05.
+
+## AC Completeness
+S1 — implemented — unchanged from round 1; usage.jsonl line now also names tools/usage-accounting.ts:62 (sumUsageForFeature, confirmed at that line; no code caller, only comments in tools/telemetry.ts:6 and tools/lane-migrate.ts:220)
+S2 — implemented — pm row (docs/agent-map.md:159) now qualifies SCOPE_DECISION_REQUIRED design-armed only and SOURCE_CREDIBILITY_UNVERIFIED fetch-based only (figma/sketch/xd/penpot), matching gates/registry.ts:197,241 and gates/visual.ts:871
+S3 — implemented — Rule enforcement §3.1 line (docs/agent-map.md:184) now states SCOPE_DECISION_REQUIRED design-armed only (gates/registry.ts:197 armCondition hasDesignModeRequiringVisual().required); CUT_APPROVAL_REQUIRED / EXTERNAL_REFS_UNRESOLVED file only (gates/registry.ts:210 "unconditional; FileHandoffStorage only"); consistent with generated Gates block lines 58-61
+S4 — implemented — npm run build exit 0; npm run check:agent-map exit 0; 38,055 bytes <= 40,960
+S5 — implemented — unchanged from round 1 (CLAUDE.md not touched by af6f3298)
+S6 — manual — human only; the round 1 dry-read still holds (the fix only adds qualifiers)
+S7 — implemented — unchanged from round 1
+
+## Correctness
+ok — round 1 required finding resolved; optional usage.jsonl finding taken and accurate.
+
+## Quality
+ok
+
+## Architecture
+ok — only docs/agent-map.md changed in the fix (plus lane state); check:md-tables OK.
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — the mode misstatement is fixed on both lines and agrees with gates/registry.ts; no regression found.
