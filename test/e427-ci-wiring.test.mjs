@@ -59,8 +59,16 @@ test("AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before th
   assert.equal(norm(next.if), "${{ !cancelled() }}");
   assert.equal(norm(next.run), 'node scripts/check-scenario-tests.mjs --results "$RUNNER_TEMP/test-results.xml"');
 
-  // No other step changed: the steps before Test are the frozen pre-E427 ones, and nothing follows the new step.
+  // No other step changed: the steps before Test are the frozen pre-E427 ones, and after the new step the only
+  // step allowed is E558's `Check agent map` (ruling R12: last, so a red map never skips Test or this check).
   assert.deepEqual(steps.slice(0, i), UNCHANGED_BEFORE_TEST);
-  assert.equal(steps.length, i + 2, "the new step is the last step");
+  const after = steps.slice(i + 2);
+  assert.ok(after.length <= 1, `at most one step follows Check ticket scenario tests, got ${after.length}`);
+  if (after.length === 1) {
+    assert.deepEqual(Object.keys(after[0]).sort(), ["if", "name", "run"]);
+    assert.equal(after[0].name, "Check agent map");
+    assert.equal(norm(after[0].if), "${{ !cancelled() }}");
+    assert.equal(norm(after[0].run), "npm run check:agent-map");
+  }
   assert.deepEqual(Object.keys(steps[i]).sort(), ["name", "run"]);
 });

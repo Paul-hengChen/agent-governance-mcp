@@ -1,0 +1,15 @@
+# e558-agent-map-skeleton — tests red before the build (T-E558-04..06). Format: <test file> | <exact test name>
+# Reason: dist/tools/role.js does not export ROLE_SKILL_MAP yet (S1, S4 derive loadability from it) and scripts/agent-map.mjs does not exist (T-E558-04)
+test/e558-agent-map-generator.test.mjs | S1 — the generator fills every block from the registries: tool names, prompt ids with skill file and tw_switch_role loadability, gates with producer and arm condition, pipeline steps with codes, fragments per flag combination and host profile, in registry order
+# Reason: scripts/agent-map.mjs does not exist (T-E558-04)
+test/e558-agent-map-generator.test.mjs | S2 — the generator leaves hand-written text alone: every byte outside the marker pairs is unchanged, and a second run changes nothing
+test/e558-agent-map-generator.test.mjs | S3 — generated blocks hold no `path:N` line-number citation
+# Reason: scripts/agent-map.mjs (T-E558-04) and scripts/check-agent-map.mjs (T-E558-05) do not exist; S4 also needs the ROLE_SKILL_MAP export
+test/e558-check-agent-map.test.mjs | S4 — a stale generated block fails the check: a `gates` block lacking one registry entry exits 1 naming the gates block and npm run agent-map
+test/e558-check-agent-map.test.mjs | S5 — a broken citation fails the check: a missing file and a line past an existing file's end are both named; a citation inside a generated block is not checked
+test/e558-check-agent-map.test.mjs | S6 — a bad rulings index line fails the check: an id the record lacks, a record that does not exist and the id — are named; the well-formed line is not
+test/e558-check-agent-map.test.mjs | S7 — an oversized map fails the check: 40,961 bytes exits 1 naming the size and the 40,960-byte cap; 40,960 bytes exits 0
+# Reason: package.json has no agent-map / check:agent-map scripts, pretest is still `npm run build`, and ci.yml has no Check agent map step (T-E558-06)
+test/e558-wiring.test.mjs | S8 — the check runs before tests and in CI, not at build: pretest builds then runs check:agent-map, the last CI step is Check agent map (!cancelled()) right after Check ticket scenario tests, postbuild unchanged
+# Not on this list: test/e427-ci-wiring.test.mjs AC14 (pin moved to allow at most the one Check agent map step; green before and after the build).
+# Command scenarios, no test file, run verbatim by code-reviewer: S9 `npm run build && npm run check:agent-map`; S10 the two greps on docs/lane-protocol-addendum.md.
