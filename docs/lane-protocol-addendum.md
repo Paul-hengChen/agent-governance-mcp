@@ -11,7 +11,8 @@
 
 ## §2 檔案邊界
 
-- 共享生成物：`content/**`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`。
+- 共享生成物：`content/**`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`、`docs/agent-map.md`。
+- `docs/agent-map.md` 的歸屬：fan-out 時交給該 wave 中自有檔案含生成來源（`tools/registry.ts`、`gates/registry.ts`、`tools/handoff-orchestrator.ts`、`prompts/constitution-manifest.ts`、`prompts/skill-manifest.ts`、`tools/role.ts`）的那條 lane；它跑 `npm run agent-map`，把結果和自己的改動一起 commit。兩條 lane 都需要時，分到不同 wave，或併成一條 lane。
 - 測試目錄是 `test/`（含 `test/fixtures/**`），歸 qa-engineer；例外照憲法 §2（bug 票上 qa-engineer 沒記下新測試時 sr-engineer 寫重現測試、可加較低層的測試，不改 qa-engineer 寫的測試）。
 
 ## §3 執行與驗證
