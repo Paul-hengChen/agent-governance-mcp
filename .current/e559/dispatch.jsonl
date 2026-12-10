@@ -1,0 +1,9 @@
+{"ts":"2026-12-10T11:25:31.577Z","feature":"e559-premise-check","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:30:07.940Z","feature":"e559-premise-check","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:31:03.636Z","feature":"e559-premise-check","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:31:20.446Z","feature":"e559-premise-check","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:33:29.611Z","feature":"e559-premise-check","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:38:45.927Z","feature":"e559-premise-check","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:39:19.385Z","feature":"e559-premise-check","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:39:37.956Z","feature":"e559-premise-check","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-10T11:42:23.667Z","feature":"e559-premise-check","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

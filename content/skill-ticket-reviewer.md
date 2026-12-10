@@ -13,7 +13,7 @@ Read only the source, the discussion record, the ticket files and the code; neve
 
 ## Checks
 
-Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:
+Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:
 
 1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.
 2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.
@@ -21,6 +21,7 @@ Ask of every ticket why it is cut this way: its split, its paths and its verific
 4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.
 5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.
 6. No internal URL or codename.
+7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.
 
 ## Blocking and closing
 
