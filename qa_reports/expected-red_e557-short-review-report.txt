@@ -1,0 +1,21 @@
+# e557-short-review-report — tests red before the build (T-E557-02, T-E557-03). Format: <test file> | <exact test name>
+# Reason: content/skill-code-reviewer.md still serves the prose schema and example (cr.schema not applied)
+test/e557-short-review-report.test.mjs | S1: the composed code-reviewer prompt's schema lists the eight sections in order, Summary one line, the five review sections one line ok or one `<tier> — <where> — <finding>` line per finding, Verdict one value with one sentence
+# Reason: the schema has no "does not repeat the test command" line and the example shows "exit code 0 verified"
+test/e557-short-review-report.test.mjs | S3: neither the schema nor the example asks for or shows the test command or the passed and failed counts; the schema says qa_suite_result carries them
+# Reason: the example sections are still prose (Summary has three bullets), 791 bytes
+test/e557-short-review-report.test.mjs | S4: the example report has the eight headings in order, every section but AC Completeness is one line, and it is shorter in bytes than the one it replaces
+# Reason: the Artifact line still ends "section, never overwrite." (cr.rounds not applied)
+test/e557-short-review-report.test.mjs | S5: the rounds rule says a later round appends its own section to the same file and need not restate earlier open findings
+# Reason: content/skill-code-reviewer.md is 14679 bytes; the cap is 14640
+test/e557-short-review-report.test.mjs | S6: content/skill-code-reviewer.md is smaller than before this ticket, at or under its lowered byte cap
+# Reason: content/skill-integrator.md still has the one-run Batch summary sub-bullet and no step-1 Per-lane batch summary sub-bullet (int.summary, int.finish not applied)
+test/e557-short-review-report.test.mjs | S8: the composed integrator prompt runs the batch summary for the whole batch and per lane — kept whole-batch run, ticket-file copies, per-lane --reports run before finish or at the final report, output order, takeover
+# Reason (re-pin, a re-baseline): AC5 hashes, AC6 example and AC7 cap now pin the cr.schema text and the 14640-byte size
+test/e118-reviewer-ac-completeness.test.mjs | AC5 - the six pre-existing schema bullets plus Verdict are byte-identical to their pinned text (BASE 11fcd6b, E557 re-pin), pinned by sha256
+test/e118-reviewer-ac-completeness.test.mjs | AC6 - example report gains exactly one AC Completeness section (second, after Summary); the other seven H2 sections stay byte-identical to their pinned (E557) text
+test/e118-reviewer-ac-completeness.test.mjs | AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 bytes)
+# Reason (re-pin, a re-baseline): the frozen C-IN3 / C_IN3 literal is now int.summary, which the integrator SOP does not carry yet
+test/e425-stop-ticket-batch.test.mjs | AC4: integrator stage text carries C-IN1, C-IN2, C-IN3 as sub-bullets; once-approval sentence kept; no Escalation Routes
+test/e425-stop-ticket-batch.test.mjs | AC14: every string this lane adds under content/** names no repo-only path and no bare ticket id
+test/e552-rules-text.test.mjs | S4: the rules say a mid-batch human ruling is recorded as a 人類 Decisions row and resumes the stopped ticket through --resume-ruled — the integrator SOP 5a paragraph and sub-bullets, and the lane-protocol bullet
