@@ -1,8 +1,8 @@
 # Fan-out: agent 架構地圖（E558、E559、E560，兩個波次）
-base: 11a65fd3    integration branch: integ/agent-architecture-map
+base: a418a0d7    integration branch: integ/agent-architecture-map
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E558、E559）待派工；第 2 波（E560）在第 1 波 PR 合進 `main` 後開。**
+**狀態：第 1 波（E558、E559）合進 `integ/agent-architecture-map`，經本波 PR 進 `main`；下一個要開的是第 2 波（E560），在本波 PR 合進 `main` 後由調節器開新的整合者。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-10-agent-architecture-map.md」，2026-12-10）。票面以 `docs/tickets/E558.md`、`docs/tickets/E559.md`、`docs/tickets/E560.md` 與討論紀錄的裁定 R1–R14 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 最後一列，commit `31001147`，PR #336 merge `1dc22696`）。E560 另相依 E557：E557 已經 PR #337（merge `11a65fd3`）進 `main`，不在本清單。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -85,3 +85,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-10 | 人類 | 波次表（第 1 波 E558、E559；第 2 波 E560 相依 E558，E557 進 `main` 後才開）、裁定 R1–R14、票檔 E558、E559、E560、`docs/backlog.md` 的 E558–E560 列 | `docs/discussions/2026-12-10-agent-architecture-map.md`（*Approval* 最後一列，spec-workshop 核准），commit `31001147`，PR #336 merge `1dc22696` |
 | 2026-12-10 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停） | 本檔；`docs/discussions/2026-12-10-agent-architecture-map.md` |
+| 2026-12-10 | 整合者 | 派工：清單經 PR #338 合進 `main`（merge `a418a0d7`），`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面與 lane 規則引用的檔都在 `a418a0d7`（`scripts/check-transitions-sync.mjs`、`tools/role.ts`、`.github/workflows/ci.yml` 的「Check ticket scenario tests」、`content/skill-ticket-reviewer.md` 的「check six things」、`docs/tickets/E481.md` 的 S4 驗證行等），新檔標為新建；完成定義每列都對到票；信箱 `e558`、`e559` 建立並 armed（baseline 0）。第 1 波 e558、e559 由啟動器開 | 本檔 |
+| 2026-12-10 | 整合者 | cut 預審：e558 cut（`540294ca`）與 e559 cut（`3aea194b`）`fanout check --cut` 都 exit 0、每個情境都有實作 task，回 `close`；兩條 lane 照 manifest tier 自行核准。e558 PM probe 起初誤報 7180 個測試（取自別條 lane 的 log），lane 已更正為 5311（`86eb2b76`，只改 probe 行，cut 不變） | e558 to-integrator#1、#2；e559 to-integrator#2 |
+| 2026-12-10 | 整合者 | lane 層核對：e559 `b7f0f217`（5 commits，0 越界、證據 APPROVED covers T-E559-01..03、工作目錄乾淨、無新發現檔），CI run 48538232154 綠 | 本檔；e559 to-integrator#4 |
+| 2026-12-10 | 整合者 | lane 層核對：e558 `ae750f81`（6 commits，0 越界、證據 APPROVED covers T-E558-01..07、工作目錄乾淨且重建 `dist/` 無差異、無新發現檔），CI run 48539578885 綠 | 本檔；e558 to-integrator#4 |
+| 2026-12-10 | 整合者 | 合併：`integ/agent-architecture-map` 自 `main` `a418a0d7` 開，`--no-ff` e558（`bd25a1ea`）、e559（`11e36492`），無衝突、merge-invariants 兩次 PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 都 exit 0 | 本檔 |
