@@ -1,0 +1,95 @@
+# Fan-out: 工作結束時刪 spec（E563–E569，兩個波次）
+base: 2f5a2d1c    integration branch: integ/delete-specs-at-finish
+target: main
+mailbox: ../agent-governance-mcp-lanes/_mailbox
+**狀態：第 1 波（E563–E568）派工中；第 2 波（E569）等第 1 波 PR 合進 `main` 後由調節器開新的整合者接手。**
+
+範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-11-delete-specs-at-finish.md」，2026-12-11）。票面以 `docs/tickets/E563.md`..`E569.md` 與討論紀錄的裁定 R1–R22 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #345 merge `2f5a2d1c`）。每個波次各一個 PR 合進 `main`，不發版。
+
+## 派工前核對（整合者，2026-12-11）
+
+- `main` = `origin/main` = `2f5a2d1c`（PR #345）；`target` 取自 `agc-conductor.json` 的 `main`。`git status` 乾淨。
+- `git worktree list`：只有 primary；`../agent-governance-mcp-lanes/_mailbox` 是空的；沒有 `feat/*`、`integ/*` branch。
+- primary handoff 停在 `release-cd-v5.1.0`；drift：任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），沿自前幾份清單《待人類決定》，照規則只回報、不 sync。`.current/.config.json`：`artifacts` = `repo`、`cutApprovalAutoTier` = `{ "manifest": true }`、`prAutoMerge` = `true`、`prHost` = `github`、`laneProtocolAddendum` = `docs/lane-protocol-addendum.md`；沒有 `knowledge`、`laneLaunchLimit`（預設 3）、`waveDoneAt`（預設 `merged`）。
+- 調節器：`agc-conductor.json` 的 `record` 為本討論紀錄、`manifest` 為 null、`step` = `integrator-open`、第 1 波、`target` = `main`。
+
+### 讀者測試
+
+- 整合者，2026-12-11，在 `2f5a2d1c`，讀票面並 grep `test/` 中讀各改動檔或改動字串的測試，未跑測試。各票票面已列出要移的釘；grep 沒找到落在 allowed paths 外、又比對到改動部分的測試：
+  - `specs/qa-flow-enforcement-architecture.md` 只被 `test/check-version.test.mjs`、`test/e437-repo-only-paths.test.mjs`、`test/e539-dockerfile-sources.test.mjs` 讀，都在 E563。
+  - `specs/archive`／`specs/abandoned`／`abandoned/`／`SHIPPED_EVIDENCE_DIRS`／`ABANDON_HARVEST_DIRS` 的讀者（`test/e213-*`、`test/e447-mode-off`、`test/e217-*`、`test/e447-lane-seed-finish`、`test/agc-feature-lifecycle`、`test/e180-*`、`test/e351-*`）都在 e564 lane（E564 ∪ E565）；`test/release-staging.test.mjs:668` 的 `specs/abandoned/lane/e-other.md` 是 `deriveRangeSpecs` 的輸入資料，不讀 finish 的輸出。`test/e447-init-knowledge.test.mjs:249-275` 釘 usage 的 `init`、`feature start`、`feature reseed` 段落，沒釘 E564／E565 改的 finish 段落。
+  - `Long rationale`／`spec/design file` 只在 `test/e258a-comment-rule.test.mjs`；compose golden 都在 E566。`test/context-budget.test.mjs` 不量 release-engineer 與 integrator SOP；E566 字數不變（票面 S2）。
+- 共用生成物：`content/**`、`test/fixtures/compose-golden/**` 第 1 波只歸 e566（E566、E567、E568 都改 `content/**`，併成一條 lane）；`test/context-budget.test.mjs` 沒有 lane 改；`docs/agent-map.md` 第 1 波沒有 lane 擁有、第 2 波歸 e569。
+- `docs/agent-map.md` 的引用：第 1 波各 lane 改的檔被地圖引用 95 處；`check:agent-map`（`pretest`）只查行存在。最緊的是 `docs/lane-protocol.md:177`（檔案正好 177 行）：e564 lane 不得讓它少於 177 行。改了行號的引用由 E569 在第 2 波改指。
+- `dist/**`：`bin/agc-init.mjs` 不編譯，E564／E565 不動 `dist/`；`dist/tools/transitions.*` 歸 e563、`dist/tools/comment-scan.*` 歸 e566。
+
+## Lanes
+
+| lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 | approval |
+|---|---|---|---|---|---|---|---|---|---|
+| e563 | E563 | feat/e563-transitions-matrix-docs | ../agent-governance-mcp-lanes/e563 | `specs/qa-flow-enforcement-architecture.md`、`docs/qa-flow-enforcement-architecture.md`（新，`git mv`）、`scripts/check-transitions-sync.mjs`、`Dockerfile`、`tools/transitions.ts`、`dist/**`（只改 `dist/tools/transitions.*`）、`test/e539-dockerfile-sources.test.mjs`、`test/check-version.test.mjs`、`test/e437-repo-only-paths.test.mjs`、`specs/e563-*.md`、`.current/e563/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`CHANGELOG.md`、`docs/backlog.md`、`docs/agent-map.md`、`content/**`、`templates/**`、`dist/tools/transitions.*` 以外的 `dist/**`、其他 `test/**` | 做：E563——`git mv` 整份矩陣文件到 `docs/`、內容不改；`scripts/check-transitions-sync.mjs` 讀新路徑（`:17` 及 `:3`、`:174`、`:181`）；`Dockerfile:16` COPY 來源與目的；`tools/transitions.ts` 六處註解改路徑且行數不變；三個測試改新路徑（S1–S4，裁定 R3）。歷史紀錄（`CHANGELOG.md`、`docs/backlog.md`、已結案票、`docs/discussions/*`、`research/*`、其他 `specs/*`）不改。`npm run check:agent-map` 保持 exit 0，不改地圖。不做：刪任何 spec、改寫矩陣內容 | 無 | 1 |  |
+| e564 | E564、E565 | feat/e564-finish-deletes-specs | ../agent-governance-mcp-lanes/e564 | `bin/agc-init.mjs`、`docs/install.md`、`docs/lane-protocol.md`、`docs/config.md`、`test/e547-finish-deletes-reports.test.mjs`、`test/e213-shipped-ignored-shape.test.mjs`、`test/e447-mode-off.test.mjs`、`test/e447-lane-seed-finish.test.mjs`、`test/e351-lane-protocol-gaps.test.mjs`、`test/e385-worktree-evidence.test.mjs`、`test/e205-primary-side-effects.test.mjs`、`test/e180-abandoned-harvest.test.mjs`、`test/e217-abandoned-specs-harvest.test.mjs`、`test/agc-feature-lifecycle.test.mjs`、`test/e335-symlinked-pending-harvest.test.mjs`、`test/e564-*.test.mjs`（新，qa 定名）、`test/e565-*.test.mjs`（新，qa 定名）、`specs/e564-*.md`、`.current/e564/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`CHANGELOG.md`、`docs/backlog.md`、`docs/agent-map.md`、`content/**`、`dist/**`、`scripts/**`、`tools/**`、其他 `test/**`（含 `test/e447-init-knowledge.test.mjs`、`test/release-staging.test.mjs`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`） | 做：每張票的 spec 一律以 lane 名開頭（`specs/e564-<票>-*.md`，例如 `specs/e564-e565-abandon.md`），才在 lane bookkeeping 內。（依序）E564——`finish --shipped` 刪 lane 自己加的 spec：`specs/` 第一層、lane 自己 first-parent 上非 merge commit 在記下的 fork point（`base-sha`）之後新增的檔，排除 `specs/fanout-*.md`，限 `--base` 上仍在的檔；與 E547 報告刪除同一個 commit；fork point `unknown` 不刪並印一行；被 ignore 的 spec 不再複製到 `specs/archive/<ticket>/`；knowledge mode 下 lane 新建的 spec 不複製回去、改過的 seeded spec 照舊複製；usage、`docs/install.md`、`docs/lane-protocol.md`、`docs/config.md` 與 `bin/agc-init.mjs` 註解跟著改（S1–S7，裁定 R2、R13、R16、R17、R18）。E565——`finish --abandoned` 在保留分支的 commit 裡刪報告與 lane 加的 spec（同一判定），commit 標題 `chore(lane): abandon <t> — reports and specs removed`；不再複製到 `qa_reports/abandoned/`、`review_reports/abandoned/`、`specs/abandoned/`；knowledge mode 不複製任何 spec；用不到的常數移除；分支照留（S1–S6，裁定 R9、R11、R13、R17、R18、R21）。`docs/lane-protocol.md` 不得少於 177 行（地圖引 `:177`），`npm run check:agent-map` 保持 exit 0，不改地圖。不做：fan-out 清單（E568）、沒有 lane 加的 spec 與現有 spec（R4）、`design/`、`research/`（R12）、已存在的 `specs/archive/`、`abandoned/` 資料夾 | 無 | 1 |  |
+| e566 | E566、E567、E568 | feat/e566-specs-deleted-rules | ../agent-governance-mcp-lanes/e566 | `content/const-15-core-tail.md`、`tools/comment-scan.ts`、`dist/**`（只改 `dist/tools/comment-scan.*`）、`test/e258a-comment-rule.test.mjs`、`test/fixtures/compose-golden/*.txt`、`test/e566-*.test.mjs`（新，qa 定名）、`scripts/release.mjs`、`content/skill-release-engineer.md`、`docs/release-cd.md`、`test/e548-release-removes-reports.test.mjs`、`test/e394-release-script.test.mjs`、`test/release-staging.test.mjs`、`test/e394-release-sop.test.mjs`、`test/e405-release-runner.test.mjs`、`test/e463-release-gh-checks.test.mjs`、`test/e567-*.test.mjs`（新，qa 定名）、`content/skill-integrator.md`、`test/e178a-integrator-role.test.mjs`、`test/e288-integrator-stage0.test.mjs`、`test/e292-integrator-sop.test.mjs`、`test/e329-integrator-sop-followups.test.mjs`、`test/e349-integrator-repo-facts.test.mjs`、`test/e443a-integrator-sop.test.mjs`、`test/e443b-scheduling.test.mjs`、`test/e447-served-text.test.mjs`、`test/e482-integrator-test-impact.test.mjs`、`test/e491-target-branch.test.mjs`、`test/e495-same-wave-deps.test.mjs`、`test/e568-*.test.mjs`（新，qa 定名）、`specs/e566-*.md`、`.current/e566/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`package.json`、`package-lock.json`、`CHANGELOG.md`、`docs/backlog.md`、`docs/agent-map.md`、其他 `content/**`、`bin/**`、其他 `scripts/**`、其他 `tools/**`、`dist/tools/comment-scan.*` 以外的 `dist/**`、其他 `test/**`（含 `test/context-budget.test.mjs`、`test/compose-equivalence.test.mjs`、`test/e486-insertion-lane.test.mjs`、`test/e285-integrator-session-handoff.test.mjs`） | 做：每張票的 spec 一律以 lane 名開頭（`specs/e566-<票>-*.md`，例如 `specs/e566-e567-release-spec.md`），才在 lane bookkeeping 內。（依序）E566——憲法註解規則句改成「a tracked file under docs/」（字數不變，`test/context-budget.test.mjs` 不改且要綠）；`tools/comment-scan.ts:58` 同義改；重產 compose golden（`npm run build && node scripts/capture-constitution-golden.mjs`）（S1–S4，裁定 R8）。E567——release script Step 7a 依 handoff `active_feature` 刪 tracked 的 `specs/<active_feature>.md`，併入 `ctx.removedReports`；8a-3 把 7a 刪除集合裡的 spec 算在；untracked 的照舊由 release commit 加入；`content/skill-release-engineer.md:29`、`:48` 與 `docs/release-cd.md:10` 改寫且行位置不變（S1–S6，裁定 R15、R22）。E568——integrator SOP Stage 1 step 6 加一句：寫新清單的同一個 commit 刪目標分支上其他狀態行為 `狀態：已結案` 的 `specs/fanout-*.md`，狀態行指名下一波的保留；`"knowledge": "local"` 時從 primary 的 `specs/` 刪；Stage 6 不動（S1–S3，裁定 R14）。`npm run check:agent-map` 保持 exit 0，不改地圖。不做：重寫既有註解、舊 release spec、conductor／launcher／`scripts/fanout.mjs`、地圖（E569） | 無 | 1 |  |
+| e569 | E569 | feat/e569-agent-map-deletions | ../agent-governance-mcp-lanes/e569 | `docs/agent-map.md`、`specs/e569-*.md`、`.current/e569/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他 lane 的票檔、`specs/fanout-*.md`、`NEW-TICKETS.md`、`content/**`、`dist/**`、`test/**`、`scripts/**`、`bin/**`、`tools/**` | 做：E569——地圖 Artifact genealogy 的 fan-out 清單、feature spec、architecture spec、`qa_reports/*`、`review_reports/*` 的 **Deleted** 行改成本討論裁定的刪除方式並引合併後的程式行；地圖中指向 E563–E568 改動檔的每個 `file:line` 引用改指合併後的同一內容；`npm run check:agent-map` exit 0、檔案 ≤ 102,400 bytes；停在 awaiting manual verification，S1 由人類判（S1–S2，裁定 R3、R9、R11、R13–R17）。不做：Rulings index 行、其他地圖文字 | e563, e564, e566 | 2 |  |
+
+## 所有權重劃（相對於 lane-protocol 預設與補充規則）
+
+- **併 lane**（不是拆票，票面不變）：
+  - e564 = E564 + E565：兩票都改 `bin/agc-init.mjs`、`docs/install.md`、`docs/lane-protocol.md`，並共用 `test/e213-*`、`test/e351-*`、`test/e447-lane-seed-finish`、`test/e205-*`；擁有欄 = 兩票 allowed paths 的聯集。E564 先、E565 後（同一組函式）。
+  - e566 = E566 + E567 + E568：三票都改 `content/**`（補充規則 §2 的共用生成物，每波只能一條 lane）；擁有欄 = 三票 allowed paths 的聯集。
+- **`dist/**`**：e563、e566 都擁有 `dist/**`（`fanout.mjs waves` 只接受與 allowed paths 一字不差的 glob），實際只各改自己原始碼的建置產物（`dist/tools/transitions.*`、`dist/tools/comment-scan.*`），範圍切線與禁止欄寫明；合併後重建，不手解。E564 的 `dist/**` 不給（`bin/agc-init.mjs` 不編譯）。
+- **多票 lane 的 spec 命名**：lane bookkeeping 只認 `specs/<lane>-*.md`，所以 e564 lane 的 E565 spec 寫成 `specs/e564-e565-*.md`、e566 lane 的 E567／E568 spec 寫成 `specs/e566-e567-*.md`／`specs/e566-e568-*.md`。
+- **跨波**：`docs/agent-map.md` 只在第 2 波歸 e569。
+- lane bookkeeping：`specs/<ticket>-*.md`、`.current/<lane>/**`、`qa_reports/`、`review_reports/`；lane 自己的票檔是隱含 bookkeeping。
+
+### 交給 lane 的 PM（寫進 cut）
+
+- **走法**：v5 鏈。qa-engineer 先寫或改測試，寫 `qa_reports/expected-red_<feature>.txt`（沒有預期紅也寫明）；sr-engineer 實作，不改 qa 的測試；code-reviewer 裁判、跑票面的指令情境、寫 PASS、`tw_complete_task`。`tw_update_state` 沒有 `chain_path` 欄位，不要設。
+- **approval 全部留空（manifest tier）**：cut 經整合者信箱預審 `close` 後，coordinator 照憲法 §3.1 manifest tier 寫 `cut_approved: true` 與 `pending_notes` 行 `cut-approved: manifest-tier (specs/fanout-delete-specs-at-finish.md, Decisions <最新人類列的日期>)`。Gate Summary 不得有選項或 needs human ruling 項；有就停票。
+- 每個 AC 都要有實作 task，不只 qa task；每個 task 在 `task_size` 內。
+- PM probe 用完整套件試跑（`node scripts/test-lock.mjs -- npm test`），cut 逐檔列出紅的測試；禁止欄的檔紅了是寫法問題，停下來回報。
+- cut 預審的信件 `type: proposal`，`re:` 一定要含 `cut`（例如 `re: cut e564`）；多票 lane 每張票各送一次 cut；每一跳都在信箱回報進度。
+- 禁止 `git commit --amend`（憲法 §6），只做後續 commit；收工前 grep 證據檔有沒有絕對路徑（家目錄、系統暫存目錄）。
+- 收工回報前跑 `node scripts/lane-status.mjs --lanes <lane>`，確認最後的 PASS 證據 `covers:` 列出每個已完成的 task id。
+- **人類驗收的票**（E569 S1）：code-reviewer PASS 後停在 awaiting manual verification 並回報；人類判過後，**lane 視窗不要關**，由同一個 lane session 只改 status 行為 `done` 並 commit。
+
+## 完成定義 → 票
+
+| 完成定義條目 | 由哪張票讓它成立 | 同一波？ |
+|---|---|---|
+| 矩陣文件移到 `docs/`，建置、Docker、測試都讀新路徑，沒有活引用指舊路徑（E563 S1–S4） | e563 | ✓（第 1 波） |
+| `finish --shipped` 刪 lane 自己加的 spec，不靠檔名、不刪 merge 進來的、fork point 不明不刪；ignore 的不再進 `specs/archive/`；knowledge mode 規則（E564 S1–S6） | e564 | ✓（第 1 波） |
+| `finish --abandoned` 在保留分支刪報告與 lane 加的 spec，不再複製到任何 `abandoned/`（E565 S1–S5） | e564 | ✓（第 1 波） |
+| usage 與 `docs/install.md`、`docs/lane-protocol.md`、`docs/config.md` 說明刪除（E564 S7、E565 S6） | e564 | ✓（第 1 波） |
+| 註解規則指向 `docs/` 下的檔、字數不變、golden 相符、comment scan 同義（E566 S1–S4） | e566 | ✓（第 1 波） |
+| release commit 刪 tracked release spec、8a-3 不停、名稱取自 `active_feature`、dry run 列出、untracked 照舊、runbook 記載（E567 S1–S6） | e566 | ✓（第 1 波） |
+| integrator Stage 1 刪已結案清單、knowledge mode 從 primary 刪、Stage 6 不變（E568 S1–S3） | e566 | ✓（第 1 波） |
+| 地圖的 Deleted 行與改了行號的引用對上合併後程式、通過檢查且在 cap 內（E569 S1–S2） | e569（S1 人類驗收） | ✓（第 2 波） |
+| 每波合併後 `npm audit --audit-level=high` exit 0、`agc check` exit 0、`check:md-tables` exit 0、`check:agent-map` exit 0、CI 綠 | 該波整合者（5b） | ✓ |
+| done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 該波整合者（5c） | ✓ |
+| 每波收尾寫 `## 接手步驟`；第 2 波結案時狀態行以「已結案」開頭 | 該波整合者（6） | ✓ |
+
+## 整合後（整合者自己的 commit／接線）
+
+- 每次 merge 後 `node scripts/merge-invariants.mjs`；合併後 `npm run build` 確認 `dist/` 無差異、`npm run check:agent-map` exit 0。E563 改 `tools/transitions.ts` 只動註解；E566 改 `tools/comment-scan.ts`（`agc check` 的 advisory，不在 MCP server 路徑）。
+- 第 1 波 Stage 6 的 `agc feature finish` 由 primary 在 `integ/delete-specs-at-finish` 上跑，用的是合併後含 E564／E565 的 `bin/agc-init.mjs`：本波 lane 自己加的 spec 會在 finish 時刪掉（dogfood）。
+- 本清單無拆出的接線票。
+
+## 合併順序
+
+1. 第 1 波：`integ/delete-specs-at-finish` 自當時的 `main` 開 ← `--no-ff` e566（共用生成物 `content/**`、compose golden）→ e563 → e564，每次 merge-invariants → build、audit、`check:md-tables`、`check:agent-map`、`check:bookkeeping`、記帳 commit → 逐 lane `finish <lane> --shipped --base integ/delete-specs-at-finish` → `fanout.mjs handoff --closing` 寫交接 → push、CI、`gh pr create`、`gh pr merge --auto --merge` → merged 後 `git switch main`、`git -c pull.rebase=false pull --ff-only`、`git branch -d` → 回報調節器 wave-done 1。
+2. 第 2 波：調節器開新的整合者接手本清單，同樣的流程（integration branch 重開）；e569 等人類驗收 S1 才合併。
+
+## Dispatch pins
+
+- e563、e564、e566、e569：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+
+（整合者提案，沿用前幾波人類的選擇。）
+
+## Decisions
+
+| 日期 | 裁決者 | 內容 | 出處 |
+|---|---|---|---|
+| 2026-12-11 | 人類 | 波次表（第 1 波 E563–E568；第 2 波 E569 相依 E563–E568）、裁定 R1–R22（R1、R2、R5、R6、R7、R20 被取代或撤回）、票檔 E563–E569 | `docs/discussions/2026-12-11-delete-specs-at-finish.md`（*Approval* 列，spec-workshop 核准），commit `870699c1`，PR #345 merge `2f5a2d1c` |
+| 2026-12-11 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（7 張票），核准的 6 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。分組：E564+E565 併 lane e564（共用 `bin/agc-init.mjs` 與兩份 docs），E566+E567+E568 併 lane e566（`content/**` 每波一條 lane） | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
+| 2026-12-11 | 整合者 | `npm run check:md-tables` 在 `2f5a2d1c` 報討論紀錄的 Rulings 表被兩個空行切斷（`:23`、`:28`）；刪掉這兩個空行（只動空行、不動裁定文字），隨本清單的 docs PR 進 `main`。CI 不跑這項檢查，`main` 的 CI 照樣綠 | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
