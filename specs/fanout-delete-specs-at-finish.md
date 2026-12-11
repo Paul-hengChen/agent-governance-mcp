@@ -92,3 +92,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-11 | 人類 | 波次表（第 1 波 E563–E568；第 2 波 E569 相依 E563–E568）、裁定 R1–R22（R1、R2、R5、R6、R7、R20 被取代或撤回）、票檔 E563–E569 | `docs/discussions/2026-12-11-delete-specs-at-finish.md`（*Approval* 列，spec-workshop 核准），commit `870699c1`，PR #345 merge `2f5a2d1c` |
 | 2026-12-11 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（7 張票），核准的 6 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。分組：E564+E565 併 lane e564（共用 `bin/agc-init.mjs` 與兩份 docs），E566+E567+E568 併 lane e566（`content/**` 每波一條 lane） | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
+| 2026-12-11 | 整合者 | `npm run check:md-tables` 在 `2f5a2d1c` 報討論紀錄的 Rulings 表被兩個空行切斷（`:23`、`:28`）；刪掉這兩個空行（只動空行、不動裁定文字），隨本清單的 docs PR 進 `main`。CI 不跑這項檢查，`main` 的 CI 照樣綠 | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
