@@ -14,6 +14,7 @@ import {
   SKILL_SEGMENTS,
 } from "../prompts/skill-manifest.js";
 import { loadConfig } from "./config.js";
+import { ARCHITECTURE_MAP_SKILL_FILES, renderArchitectureMapBlock } from "../prompts/build.js";
 import type { ToolResult, SwitchRoleInput } from "./registry.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -55,6 +56,9 @@ type SwitchRoleResponse = {
   instruction: string;
   sop: string;
   recommended_model?: ModelTier;
+  // Same block the role's prompt carries; present only when the workspace
+  // config sets architectureMap and the role's skill file takes the index.
+  architecture_map_index?: string;
 };
 
 export function switchRole(role: RoleName, workspacePath: string): string {
@@ -127,6 +131,10 @@ export function switchRole(role: RoleName, workspacePath: string): string {
   };
   if (frontmatter.recommended_model) {
     response.recommended_model = frontmatter.recommended_model;
+  }
+  if (ARCHITECTURE_MAP_SKILL_FILES.has(skillFile)) {
+    const mapBlock = renderArchitectureMapBlock(workspacePath);
+    if (mapBlock !== null) response.architecture_map_index = mapBlock;
   }
   return JSON.stringify(response);
 }

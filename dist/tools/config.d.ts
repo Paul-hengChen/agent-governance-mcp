@@ -25,6 +25,7 @@ export interface WorkspaceConfig {
     waveDoneAt?: WaveDoneAt;
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;
+    architectureMap?: string;
 }
 export interface SisterRepo {
     name: string;
@@ -87,6 +88,34 @@ export declare function resolveWaveDoneAt(workspacePath: string): {
     waveDoneAt: WaveDoneAt;
     rejected?: unknown;
 };
+/** One `## ` section of the architecture map: 1-based first and last line. */
+export interface ArchitectureMapSection {
+    start: number;
+    end: number;
+    heading: string;
+}
+export type ArchitectureMapResolution = {
+    kind: "absent";
+} | {
+    kind: "refused";
+    value: unknown;
+} | {
+    kind: "missing";
+    path: string;
+} | {
+    kind: "ok";
+    path: string;
+    sections: ArchitectureMapSection[];
+};
+/**
+ * The configured architecture map: absent (no key), refused (the value
+ * verbatim), missing (the path names no regular file or the read throws), or
+ * ok with one entry per line starting with "## ". A section ends on the line
+ * before the next one or on the file's last line (a trailing newline adds no
+ * line). Plain line scan: fenced code is not tracked. The path resolves
+ * against the workspace path.
+ */
+export declare function resolveArchitectureMap(workspacePath: string): ArchitectureMapResolution;
 /**
  * The current lane's ledger `.current/<lane>/tasks.md` when it exists, else
  * the legacy file (findLegacyTasksFile). Side-effect-free — no write, no

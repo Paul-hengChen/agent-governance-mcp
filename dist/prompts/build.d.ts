@@ -3,6 +3,14 @@ export declare function composeConstitution(opts: {
     chain: boolean;
     design: boolean;
 }, workspacePath?: string): string;
+/** Skill files whose prompt (and tw_switch_role result) carries the map index. */
+export declare const ARCHITECTURE_MAP_SKILL_FILES: ReadonlySet<string>;
+/**
+ * The architecture map block for the workspace: the section index, the
+ * refused-value notice or the missing-file notice; null when the config sets
+ * no architectureMap.
+ */
+export declare function renderArchitectureMapBlock(workspacePath: string): string | null;
 /**
  * Make a resolved workspace path absolute and normalized for every source.
  * A bare `~` or a leading `~/` expands to the home directory (a JSON-arg `~`

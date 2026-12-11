@@ -66,7 +66,8 @@ const BASE_SOP = [
   "",
   "## What you read",
   "",
-  "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
+  // E562 re-pin: tr.map-read (specs/e562-agent-map-index.md) is appended to the end of this line; was the line without it.
+  "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
   "",

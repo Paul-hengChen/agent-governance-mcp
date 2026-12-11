@@ -2,7 +2,7 @@
 base: e1faa2cf    integration branch: integ/agent-map-release-and-reading
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E561）合進 `integ/agent-map-release-and-reading`（lane 合併 `ee08c3ed`），經本波 PR 進 `main`；S7 由人類驗收通過。下一步：第 2 波（E562），待本波 PR 合進 `main` 後由調節器開新的整合者接手。不發版。**
+**狀態：已結案 2026-12-11。第 1 波（E561，lane 合併 `ee08c3ed`）經 PR #343 進 `main`；第 2 波（E562，lane 合併 `37371096`）合進 `integ/agent-map-release-and-reading`，經本波 PR 進 `main`。E561 S7、E562 S8 與 S10 由人類驗收通過。例外：無。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-11-agent-map-release-and-reading.md」，2026-12-11）。票面以 `docs/tickets/E561.md`、`docs/tickets/E562.md` 與討論紀錄的裁定 R1–R9 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #341 merge `4da1b4ae`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -78,18 +78,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e1faa2c
+- 目標分支：main @ 6ea6eb7
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/agent-map-release-and-reading @ 9fcbf16）
-- lane-status：primary（main ← integ/agent-map-release-and-reading @ 9fcbf16）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/agent-map-release-and-reading @ 64810b6）
+- lane-status：primary（main ← integ/agent-map-release-and-reading @ 64810b6）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E561（lane 合併 `ee08c3ed`）合進 `integ/agent-map-release-and-reading`，自 `main` `e1faa2cf` 開，經本波 PR 進 `main`；lane e561 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e561/`，finish 刪掉 8 個報告。lane 層 CI：`ecb1d751` run 48730276656 綠、`a8691b04` run 48732215240 綠。S7 由人類驗收通過。沒有新發現、沒有未配號的發現。審查兩則 optional 措辭意見（`docs/agent-map.md:189`）照人類裁定不修。
-- 第 2 波（E562，lane e562，相依 e561）尚未開：本波 PR 合進 `main` 後，調節器開新的整合者以「接手本清單，開始第 2 波次」接手，在合併後的 `main` 重做 E562 的讀者測試（Stage 3）。
+- 第 1 波：E561（lane 合併 `ee08c3ed`）經 PR #343 進 `main`（merge `6ea6eb7c`）；lane 紀錄在 `.current/history/2026-12/e561/`。
+- 第 2 波：E562（lane 合併 `37371096`）合進 `integ/agent-map-release-and-reading`，自 `main` `6ea6eb7c` 開，經本波 PR 進 `main`；lane e562 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e562/`，finish 刪掉 13 個報告。lane 層 CI：`e3bd5672` run 48738459413 綠、`0099a5a0` run 48740385100 綠。S8、S10 由人類驗收通過。沒有新發現、沒有未配號的發現；審查三則 optional 與 agc check 七則註解長度提示不開票。
+- 本清單沒有剩下的波次，已結案。
 ### 待人類決定
-- 是否發版（E558–E561 為 not yet released）。
+- 是否發版（E558–E562 為 not yet released）。
+- E562 S10 驗收時記下的兩點（人類裁定不開票）：新 session 只用 grep 查地圖且最後才查，沒照注入的索引讀發版段落，回答也沒引地圖；它回答前讀到討論紀錄裡的答案。索引是否真的改變讀法，要不要再追，由人類決定。
 - 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
-- 啟動器 `--relaunch` 拒絕重開停在 awaiting manual verification 的 lane（本波同樣靠 lane 視窗還開著改 `done`）；要不要開票由人類決定。
+- 啟動器 `--relaunch` 拒絕重開停在 awaiting manual verification 的 lane（兩波都靠 lane 視窗還開著改 `done`）；要不要開票由人類決定。
+- primary 的 MCP server 需重啟，才會跑 E562 改過的 `tools/config.ts`、`prompts/build.ts`、`tools/role.ts`。
 ### 進行中的背景工作
 無
 
@@ -104,3 +107,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-11 | 整合者 | lane 層核對：e561 `ecb1d751`（11 commits，0 越界、證據 APPROVED covers T-E561-01..05、工作目錄乾淨、無新發現檔、地圖 45,262 bytes），CI run 48730276656 綠；票停在 awaiting manual verification，等人類判 S7 才合併。審查的兩則 optional（`docs/agent-map.md:189` 寫 CI 跑每次 push 與 PR 而 `:199` 列出實際分支；同行引 `scripts/release.mjs:1462-1466` 只涵蓋 test、build 在 `:1452-1455`）不送回，列入波次報告 | 本檔；e561 to-integrator#3 |
 | 2026-12-11 | 人類 | E561 S7 驗收通過：新 session 只讀 e561 worktree 的 `docs/agent-map.md` 與它指向的檔，回答票面問題 4–17，人類依預期答案判全部符合；審查的兩則 optional 措辭意見照現況收、不修 | e561 lane session；`docs/tickets/E561.md` status 行改 `done`，commit `a8691b04`（e561 to-integrator#4）；整合者核對該 commit 只改 status 一行、CI run 48732215240 綠 |
 | 2026-12-11 | 整合者 | 合併：`integ/agent-map-release-and-reading` 自 `main` `e1faa2cf` 開，`--no-ff` e561（`ee08c3ed`），無衝突、merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 都 exit 0。無實質衝突解決，不需 merge 審查；E561 不改 MCP server 程式，不需重啟 | 本檔 |
+| 2026-12-11 | 整合者 | 第 2 波接手與派工：`handoff --check` exit 0（0 differ、3 moved，第 1 波 PR #343 merge `6ea6eb7c`）；drift 仍是同 6 個舊 release task，只回報。Stage 3 核對 1–3 在 `6ea6eb7c` 通過：票面引用的 `tools/config.ts:502-513,565`、`tools/fanout-manifest.ts:1715`、`prompts/build.ts:400`、四個必須保持綠的斷言行、`test/context-budget.test.mjs` 的 5289／2352 都在原處；擁有檔都 tracked。讀者測試重做：允許路徑含 `test/**`，沒有落在外面的整份比對測試；`scripts/agent-map.mjs` 讀地圖但只執行不改；地圖指向本票改動檔的引用在 E561 後共 41 個（`content/skill-spec-workshop.md` 15、`content/skill-ticket-reviewer.md` 10，其餘同票面），票面寫 39，lane 照 R8 以實數為準。信箱 `e562` 建立並 armed（baseline 0）；e562 由啟動器開 | 本檔 |
+| 2026-12-11 | 整合者 | cut 預審：e562 cut 第一版（`5f79e7ab`）送回兩點——T-E562-02 觸及 14 檔超過 `task_size`、map.label 文字重複；修正版（`6d788064`）把 T-E562-02 void 後拆成 T-E562-08..11（各 ≤ 5 檔）、label 改寫，`fanout check --cut` exit 0、S1–S10 每個都有實作 task、Gate Summary 無選項、無 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e562 to-integrator#2、#3 |
+| 2026-12-11 | 整合者 | lane 層核對：e562 `e3bd5672`（13 commits，46 檔 0 越界、證據 APPROVED covers T-E562-01、03..11（02 void 後拆成 08..11）、工作目錄乾淨、無新發現檔、票檔只改 status 行），CI run 48738459413 綠。地圖 7 個程式碼引用（6 個目標，`tools/config.ts:556` 出現兩次）改行號後仍指向同一宣告，`docs/config.md:20` 與三份 SOP 的行數不變；對照表交人類判 S8。票停在 awaiting manual verification，等人類判 S8、S10 才合併 | 本檔；e562 to-integrator#7 |
+| 2026-12-11 | 人類 | E562 S8、S10 驗收通過：S8 地圖改行號的引用前後指向同一宣告；S10 新 spec-workshop session（以 lane 的 `dist/index.js` 為 MCP server）引 `docs/release-cd.md` 的行回答發版問題、說明由人類觸發 Release workflow 時選 bump、無來源處標未驗證。驗收時記下兩點、不開票：回答前它 grep 到討論紀錄的 Background；它只用 grep 查地圖且最後才查，沒照索引讀發版段落，回答也沒引地圖 | e562 lane session；`docs/tickets/E562.md` status 行改 `done`，commit `0099a5a0`（e562 to-integrator#8）；整合者核對該 commit 只改 status 一行、CI run 48740385100 綠 |
+| 2026-12-11 | 整合者 | 合併：`integ/agent-map-release-and-reading` 自 `main` `6ea6eb7c` 重開，`--no-ff` e562（`37371096`），無衝突、merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 都 exit 0。無實質衝突解決，不需 merge 審查。E562 改 `tools/config.ts`、`prompts/build.ts`、`tools/role.ts`：primary 的 MCP server 需由人類重啟（補充規則 §5），本 session 之後不再呼叫 `tw_*` | 本檔 |
