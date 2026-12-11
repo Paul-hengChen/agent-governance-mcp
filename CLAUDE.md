@@ -236,6 +236,13 @@ regressions in our own governance rules before users hit them.
 If you move this checkout, set `AGC_SERVER_ROOT` to its path (the hook also
 honours `TEAMWORK_SERVER_ROOT` and `SDD_SERVER_ROOT` as aliases, in that order).
 
+## Architecture map
+
+- Before discussing or cutting a change to agc's architecture, spec-workshop, ticket-reviewer and pm read
+  `docs/agent-map.md` (artifacts, roles, rule enforcement, processes, rulings index).
+- spec-workshop working in this repository adds a line to the map's `## Rulings index` when a ruling changes
+  the architecture, then runs `npm run check:agent-map`.
+
 ## Pre-Flight Protocol (the one rule that matters in managed workspaces)
 
 The agent's first action in any agent-governance-managed workspace — including this
