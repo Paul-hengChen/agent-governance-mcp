@@ -231,6 +231,6 @@ A stopped batch ticket resumes only on a `人類` Decisions row — docs/discuss
 Its same-lane `stopped — waiting on <id>` tickets resume with it — docs/discussions/2026-12-08-resume-stopped-ticket.md Q4
 The agent map lives in `docs/agent-map.md`, not `docs/architecture.md` — docs/discussions/2026-12-10-agent-architecture-map.md R5
 The Rulings index is hand-curated by topic; spec-workshop adds a line when a ruling changes the architecture — docs/discussions/2026-12-10-agent-architecture-map.md R6
-The map is capped at 40 KB; content that does not fit reopens the question — docs/discussions/2026-12-10-agent-architecture-map.md R8
+The map is capped at 100 KB (102,400 bytes), a ceiling, not a target; it grows only by what the rulings require — docs/discussions/2026-12-11-agent-map-release-and-reading.md R1
 The checker runs in `pretest` and CI, not `postbuild` — docs/discussions/2026-12-10-agent-architecture-map.md R12
 The map goes to the lane of the wave that owns a generator source; that lane regenerates it — docs/discussions/2026-12-10-agent-architecture-map.md R14
