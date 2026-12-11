@@ -22,5 +22,5 @@ test/e351-lane-protocol-gaps.test.mjs | AC-E351-5: the path lists match bin/agc-
 test/e564-shipped-specs-not-copied.test.mjs | S6: knowledge mode — the lane-created specs/e12-login.md is not copied back; the changed seeded specs/auth-overview.md is; specs/fanout-x.md as before
 test/e447-lane-seed-finish.test.mjs | AC13: no seed record -> lane knowledge files count as created: absent copied, identical skipped and uncounted, differing refused with nothing removed; no unchanged line
 
-# S7: usage text and docs still describe the specs/archive copy and do not say the lane's specs are deleted (T-E564-06 not built).
-test/e564-shipped-specs-not-copied.test.mjs | S7: the feature usage text and docs/install.md, docs/lane-protocol.md, docs/config.md say the specs the lane added are deleted, and none says shipped specs are copied to specs/archive/
+# S7: the usage text does not yet say the specs the lane added are deleted (T-E564-06 not built; docs half is a judge check, E522 R11).
+test/e564-shipped-specs-not-copied.test.mjs | S7: the feature usage text says the specs the lane added are deleted and no sentence says shipped specs are copied to specs/archive/

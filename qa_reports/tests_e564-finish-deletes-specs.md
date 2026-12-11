@@ -15,7 +15,8 @@ Test-file placement: dispatch brief `Test-file placement` line (new files pre-au
 | S4 | test/e564-finish-deletes-specs.test.mjs | S4: with the base-sha record missing, no spec is removed, finish completes and one line says the fork point is unknown |
 | S5 | test/e564-shipped-specs-not-copied.test.mjs | S5: knowledge mode off — a git-ignored, untracked lane spec is not copied to primary specs/archive/e12/ and no harvest line names specs/ |
 | S6 | test/e564-shipped-specs-not-copied.test.mjs | S6: knowledge mode — the lane-created specs/e12-login.md is not copied back; the changed seeded specs/auth-overview.md is; specs/fanout-x.md as before |
-| S7 | test/e564-shipped-specs-not-copied.test.mjs | S7: the feature usage text and docs/install.md, docs/lane-protocol.md, docs/config.md say the specs the lane added are deleted, and none says shipped specs are copied to specs/archive/ |
+| S7 (usage half) | test/e564-shipped-specs-not-copied.test.mjs | S7: the feature usage text says the specs the lane added are deleted and no sentence says shipped specs are copied to specs/archive/ |
+| S7 (docs half) | none — judge check | `docs/install.md`, `docs/lane-protocol.md`, `docs/config.md`: no test may read a repository document (E522 R11, enforced by `test/e538-no-doc-reads.test.mjs`); code-reviewer reads them with the sentence rules under Open Interface Details |
 
 Re-baselined existing tests (behaviour changed by S5/S6; each now red):
 
@@ -34,7 +35,7 @@ Checked, unchanged: `test/e447-lane-seed-finish.test.mjs` AC5, AC6 (no lane-crea
 - S2 / S3 "kept": asserted as still tracked on main and no commit of the run deleting under `specs/`; S3 additionally forbids both e564 lines on either stream.
 - S6 `specs/fanout-x.md` "handled as before": the lane changes the seeded manifest, and it must be copied back (the pre-change behaviour for a changed seeded file).
 - S7 wording check (exact wording is sr-engineer's): text is whitespace-collapsed and split into sentences (English: after `.` `;` `:` plus whitespace and at ` - ` bullets; Chinese: after `。；，：`).
-  - Positive: the `feature finish` block of `agc feature --help` output, `docs/install.md` and `docs/config.md` each have a sentence naming `spec`, `added`/`created`, and `delete`/`remove`/`git rm`/`discard`/`dropped`/`not copied`; `docs/lane-protocol.md` has such a sentence or a Chinese clause with `spec`, 新增/新建/加入/建立/加的, and 刪/git rm/丟/不複製.
+  - Positive: the `feature finish` block of `agc feature --help` output (tested), and for the judge's docs check `docs/install.md` and `docs/config.md`, each have a sentence naming `spec`, `added`/`created`, and `delete`/`remove`/`git rm`/`discard`/`dropped`/`not copied`; `docs/lane-protocol.md` has such a sentence or a Chinese clause with `spec`, 新增/新建/加入/建立/加的, and 刪/git rm/丟/不複製.
   - Negative: any sentence containing `specs/archive` must negate the copy itself (`not|no longer|never` + copied/harvested/archived/kept/moved, or 不複製/不收割/不再…); "not committed" alone does not count.
 
 ## Red Reasons
@@ -44,7 +45,7 @@ Checked, unchanged: `test/e447-lane-seed-finish.test.mjs` AC5, AC6 (no lane-crea
 - S5, e547 S1, e213 AC6/AC9/AC12/AC17a/AC17b, e447-mode-off AC10: `--shipped` still copies git-ignored specs/ into `specs/archive/<lane>/` (T-E564-05).
 - e351 AC-E351-5: `SHIPPED_EVIDENCE_DIRS` still declared (T-E564-05).
 - S6, e447-lane-seed-finish AC13: knowledge-mode `--shipped` still copies back / refuses on an unseeded first-level spec (T-E564-05).
-- S7: usage text and docs still describe the specs/archive copy (T-E564-06).
+- S7: the usage text does not yet say the lane's specs are deleted (T-E564-06). The docs half is not a test (see the map); today `docs/install.md:290` and `docs/lane-protocol.md:44` still claim the specs/archive copy.
 - S2, S3: green now and expected to stay green — they guard against over-deletion (no file-name match, changed specs and fan-out manifests kept), which today's code already satisfies by deleting no spec.
 
 ## Notes

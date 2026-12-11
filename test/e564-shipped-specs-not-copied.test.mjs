@@ -4,7 +4,7 @@
 // Knowledge mode off: git-ignored specs are not copied to specs/archive/<ticket>/, they go with the
 // worktree. Knowledge mode on: a spec directly under specs/ the lane created (absent from its seed
 // record) is not copied back, while a seeded spec the lane changed still is (shared knowledge
-// survives, per-lane specs do not pile up). S7 checks the usage text and the three docs say so.
+// survives, per-lane specs do not pile up). S7 checks the usage text says so; its docs half is a judge check.
 // Why: nothing reads a feature spec once its lane is merged (rulings R2, R16, R17). Each finish test
 // builds a scratch git repo in os.tmpdir() and drives the real CLI (public interface only).
 
@@ -139,7 +139,6 @@ const EN_SAYS_DELETED = (s) =>
   /spec/i.test(s) &&
   /\b(added|created)\b/i.test(s) &&
   /(\bdelet(e|es|ed|ing)\b|\bremov(e|es|ed|ing)\b|git rm|discard|dropped|not copied)/i.test(s);
-const ZH_SAYS_DELETED = (s) => /spec/i.test(s) && /(新增|新建|加入|建立|加的)/.test(s) && /(刪|git rm|丟|不複製|不會複製|不再複製)/.test(s);
 // A sentence naming specs/archive is allowed only when it negates the copy itself
 // ("not copied", "no longer harvested", 不複製 ...), not merely some other verb ("not committed").
 const NEGATED_COPY = /\b(not|no longer|never)\s+(be\s+)?(copied|copies|copy|harvested|harvests|harvest|archived|kept|moved)\b|不再?(複製|收割|搬|保留|留)|不會(複製|收割)/i;
@@ -148,7 +147,10 @@ function archiveCopyClaims(text) {
   return sentences(text).filter((s) => s.includes("specs/archive") && !NEGATED_COPY.test(s));
 }
 
-test("S7: the feature usage text and docs/install.md, docs/lane-protocol.md, docs/config.md say the specs the lane added are deleted, and none says shipped specs are copied to specs/archive/", () => {
+// The docs half of S7 (docs/install.md, docs/lane-protocol.md, docs/config.md) is not a test: no test
+// may read a repository document (E522 R11, test/e538-no-doc-reads.test.mjs). The judge checks it by
+// hand with the same sentence rules; see qa_reports/tests_e564-finish-deletes-specs.md.
+test("S7: the feature usage text says the specs the lane added are deleted and no sentence says shipped specs are copied to specs/archive/", () => {
   const help = spawnSync(process.execPath, [AGC_INIT, "feature", "--help"], { cwd: ROOT, encoding: "utf-8" });
   const usage = help.stdout + help.stderr;
   const iFinish = usage.indexOf("feature finish <ticket-id>");
@@ -158,13 +160,4 @@ test("S7: the feature usage text and docs/install.md, docs/lane-protocol.md, doc
 
   assert.ok(sentences(finishUsage).some(EN_SAYS_DELETED), `usage: the --shipped text says the specs the lane added are deleted:\n${finishUsage}`);
   assert.deepEqual(archiveCopyClaims(finishUsage), [], "usage: no sentence says specs are copied to specs/archive/");
-
-  for (const rel of ["docs/install.md", "docs/config.md"]) {
-    const text = fs.readFileSync(path.join(ROOT, rel), "utf-8");
-    assert.ok(sentences(text).some(EN_SAYS_DELETED), `${rel}: says the specs the lane added are deleted`);
-    assert.deepEqual(archiveCopyClaims(text), [], `${rel}: no sentence says shipped specs are copied to specs/archive/`);
-  }
-  const lp = fs.readFileSync(path.join(ROOT, "docs", "lane-protocol.md"), "utf-8");
-  assert.ok(sentences(lp).some((s) => ZH_SAYS_DELETED(s) || EN_SAYS_DELETED(s)), "docs/lane-protocol.md: says the specs the lane added are deleted");
-  assert.deepEqual(archiveCopyClaims(lp), [], "docs/lane-protocol.md: no clause says shipped specs are copied to specs/archive/");
 });
