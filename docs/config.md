@@ -258,7 +258,7 @@ Semantics:
 
 - **Needs `"artifacts": "local"`.** Each lane's seed record lives in the git-ignored `.current/`, so `agc init --knowledge=local` with any other artifacts mode exits 2 and writes nothing.
 - **Who reads it.** `agc init`, `agc feature start`, `agc feature reseed`, `agc feature finish` and `fanout.mjs check --cut` read the key as raw JSON from the primary checkout's `.current/.config.json`. With the key absent or `"repo"`, none of them does anything extra.
-- **Lanes see a snapshot.** `agc feature start` copies the primary checkout's untracked knowledge files into the new lane and records each file's content hash in `.current/<lane>/knowledge-seed.json`. A later edit in the primary checkout reaches a running lane only through `agc feature reseed`; `agc feature finish` copies back only the files the lane created or changed.
+- **Lanes see a snapshot.** `agc feature start` copies the primary checkout's untracked knowledge files into the new lane and records each file's content hash in `.current/<lane>/knowledge-seed.json`. A later edit in the primary checkout reaches a running lane only through `agc feature reseed`; `agc feature finish` copies back only the files the lane created or changed, except that on `--shipped` a spec the lane created directly under `specs/` (not in its seed record, not a `specs/fanout-*.md` manifest) is not copied back and is deleted with the worktree.
 - **Switching back.** `agc init --knowledge=repo` records `"repo"` and leaves the exclude rules in place (as `--artifacts=repo` does); running `agc init` again without the flag keeps the declared value.
 
 ### `nodeModulesLinks` — `agc feature start` node_modules link locations (optional)

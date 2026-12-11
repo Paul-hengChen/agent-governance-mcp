@@ -1,0 +1,26 @@
+# E564 expected-red manifest (qa-engineer, T-E564-01..03). Format: <test file> | <exact test name>.
+
+# S1/S3a: finish --shipped does not yet remove the tracked specs the lane added (T-E564-04 not built).
+test/e564-finish-deletes-specs.test.mjs | S1: a tracked spec the lane added after its fork point is removed on main, in finish's lane-close commit, and listed
+test/e564-finish-deletes-specs.test.mjs | S3a: the lane's own spec is removed; a spec brought in by a merge --no-ff of main into the lane stays
+# S4: the e564.fork-point-unknown-line is not printed yet (T-E564-04 not built).
+test/e564-finish-deletes-specs.test.mjs | S4: with the base-sha record missing, no spec is removed, finish completes and one line says the fork point is unknown
+
+# S5 and re-pinned mode-off tests: --shipped still copies git-ignored specs/ into specs/archive/<lane>/ (T-E564-05 not built).
+test/e564-shipped-specs-not-copied.test.mjs | S5: knowledge mode off — a git-ignored, untracked lane spec is not copied to primary specs/archive/e12/ and no harvest line names specs/
+test/e547-finish-deletes-reports.test.mjs | S1: git-ignored reports are not copied to the primary checkout; since E564 neither is specs/
+test/e213-shipped-ignored-shape.test.mjs | AC6: git-ignored qa_reports/, review_reports/ (E547) and specs/ (E564) are not copied at any depth
+test/e213-shipped-ignored-shape.test.mjs | AC9: a differing specs/archive/<lane>/ file no longer refuses — finish completes and leaves it untouched (E564)
+test/e213-shipped-ignored-shape.test.mjs | AC12: the adopter-shaped workspace — .current/ harvested, reports (E547) and specs (E564) left with the worktree
+test/e213-shipped-ignored-shape.test.mjs | AC17a: a resolving symlink under specs/ or qa_reports/ is not copied — the primary checkout gains no file and no link (E547, E564)
+test/e213-shipped-ignored-shape.test.mjs | AC17b: a dangling symlink under git-ignored specs/ no longer refuses — nothing is harvested, finish completes (E564)
+test/e447-mode-off.test.mjs | AC10: mode off (key absent, and "repo") -> start copies no knowledge file, writes no seed record; finish prints no new line and (E564) copies no spec to specs/archive
+# SHIPPED_EVIDENCE_DIRS is still declared in bin/agc-init.mjs (T-E564-05 removes it).
+test/e351-lane-protocol-gaps.test.mjs | AC-E351-5: the path lists match bin/agc-init.mjs constants
+
+# S6 and re-pinned AC13: knowledge-mode --shipped still copies back / refuses on an unseeded first-level spec (T-E564-05 not built).
+test/e564-shipped-specs-not-copied.test.mjs | S6: knowledge mode — the lane-created specs/e12-login.md is not copied back; the changed seeded specs/auth-overview.md is; specs/fanout-x.md as before
+test/e447-lane-seed-finish.test.mjs | AC13: no seed record -> lane knowledge files count as created: absent copied, identical skipped and uncounted, differing refused with nothing removed; no unchanged line
+
+# S7: the usage text does not yet say the specs the lane added are deleted (T-E564-06 not built; docs half is a judge check, E522 R11).
+test/e564-shipped-specs-not-copied.test.mjs | S7: the feature usage text says the specs the lane added are deleted and no sentence says shipped specs are copied to specs/archive/

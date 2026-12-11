@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // E447 (T-E447-01) AC10 (acceptance f): with "knowledge" absent or "repo", nothing changes — init
 // writes no knowledge rule, start copies no knowledge file and writes no seed record, finish prints
-// none of the new lines and keeps today's specs/archive/<lane>/ evidence rule, and check --cut stays
+// none of the new lines and (since E564 S5) copies no git-ignored spec to specs/archive/<lane>/, and check --cut stays
 // a pure file check. The byte-for-byte "finish as before" half rests on the existing finish suites
 // (e180, e213, e217, e287, e335, agc-feature-finish-history, agc-feature-lifecycle), which pin their
 // exact stdout/stderr and must stay green unedited; this file adds the targeted mode-off checks.
@@ -106,7 +106,7 @@ test("AC10: mode off -> init writes no knowledge rule; --knowledge=repo records 
   assert.equal(readConfig(flip).knowledge, "repo");
 });
 
-test("AC10: mode off (key absent, and \"repo\") -> start copies no knowledge file, writes no seed record; finish prints no new line and keeps today's specs/archive rule", () => {
+test("AC10: mode off (key absent, and \"repo\") -> start copies no knowledge file, writes no seed record; finish prints no new line and (E564) copies no spec to specs/archive", () => {
   for (const knowledge of [undefined, "repo"]) {
     const label = `knowledge=${JSON.stringify(knowledge)}`;
     const repo = makeOffRepo(knowledge);
@@ -119,7 +119,7 @@ test("AC10: mode off (key absent, and \"repo\") -> start copies no knowledge fil
     assert.equal(fs.existsSync(path.join(lane, ".current", "e9", "knowledge-seed.json")), false, `${label}: no seed record`);
     for (const f of NEW_FRAGMENTS) assert.ok(!(s.stdout + s.stderr).includes(f), `${label}: start prints no "${f}"`);
 
-    // Today's --shipped rule: an ignored, untracked spec goes to specs/archive/<lane>/; design/ is not harvested.
+    // E564 S5: an ignored, untracked spec goes with the worktree (no specs/archive/<lane>/); design/ is not harvested.
     writeFile(path.join(lane, "specs", "lane-spec.md"), "# lane spec\n");
     writeFile(path.join(lane, "design", "x.md"), "# x\n");
     writeFile(
@@ -129,7 +129,8 @@ test("AC10: mode off (key absent, and \"repo\") -> start copies no knowledge fil
     const f = agc(repo, ["feature", "finish", "e9", "--shipped"]);
     assert.equal(f.status, 0, `${label}: ${f.stdout}${f.stderr}`);
     for (const frag of NEW_FRAGMENTS) assert.ok(!(f.stdout + f.stderr).includes(frag), `${label}: finish prints no "${frag}"`);
-    assert.ok(fs.existsSync(path.join(repo, "specs", "archive", "e9", "lane-spec.md")), `${label}: specs/archive rule unchanged`);
+    assert.equal(fs.existsSync(path.join(repo, "specs", "archive", "e9")), false, `${label}: no specs/archive/e9/ (E564)`);
+    assert.equal(fs.existsSync(path.join(repo, "specs", "lane-spec.md")), false, `${label}: no same-path spec copy-back`);
     assert.equal(fs.existsSync(path.join(repo, "design", "x.md")), false, `${label}: no same-path copy-back`);
     assert.match(f.stderr, /were not allocated/, `${label}: worktree-only findings keep the E287 warning, not numbered`);
     const rows = fs.readFileSync(path.join(repo, "docs", "backlog.md"), "utf-8").split("\n").filter((l) => /^\| E\d+ /.test(l));

@@ -48,12 +48,14 @@ function constText(src, name) {
 test("AC-E351-5: the path lists match bin/agc-init.mjs constants", () => {
   const src = read("bin/agc-init.mjs");
   assert.deepEqual(constArray(src, "ARTIFACT_EXCLUDE_RULES"), ["/.current/", "/qa_reports/", "/review_reports/", "/tasks.md"]);
-  // E547: finish --shipped no longer copies qa_reports/ or review_reports/; only specs/ is harvested.
-  assert.deepEqual(constArray(src, "SHIPPED_EVIDENCE_DIRS"), ["specs"]);
+  // E547: finish --shipped no longer copies qa_reports/ or review_reports/; E564: nor specs/, so the
+  // shipped harvest list is gone.
+  assert.ok(!/const\s+SHIPPED_EVIDENCE_DIRS\s*=/.test(src), "SHIPPED_EVIDENCE_DIRS is removed (E564)");
   const abandon = constArray(src, "ABANDON_EVIDENCE_DIRS");
   assert.deepEqual(abandon, ["qa_reports", "review_reports"]);
-  assert.ok(!abandon.includes("specs"), "specs is not in the evidence-move list: it is copied by the separate ABANDON_HARVEST_DIRS pass");
-  assert.deepEqual(constArray(src, "ABANDON_HARVEST_DIRS"), ["specs"]);
+  assert.ok(!abandon.includes("specs"), "specs is not in the report list: the lane's specs are found by the fork-point check");
+  // E565: --abandoned no longer copies git-ignored specs/ into primary, so the abandon harvest list is gone.
+  assert.ok(!/const\s+ABANDON_HARVEST_DIRS\s*=/.test(src), "ABANDON_HARVEST_DIRS is removed (E565)");
   const usage = constText(src, "STR_USAGE_FEATURE");
   assert.ok(
     usage.includes("is not numbered — finish warns, lists its findings and keeps a copy under .current/history/<YYYY-MM>/<lane>/"),
