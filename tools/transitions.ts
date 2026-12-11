@@ -1,6 +1,6 @@
 // Coded by @sr-engineer
 // Pure state-machine logic for routing-chain enforcement.
-// See specs/qa-flow-enforcement-architecture.md §ALLOWED_TRANSITIONS for the
+// See docs/qa-flow-enforcement-architecture.md §ALLOWED_TRANSITIONS for the
 // authoritative matrix. Any change here MUST be mirrored in the design doc.
 
 import { gate } from "../gates/registry.js";
@@ -218,7 +218,7 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     // write, so this key needs the edge: without it a coordinator honouring
     // that next_role literally would hit TRANSITION_REJECTED. Every role's
     // :Blocked key must reach each destination its SOP's escalation rows
-    // name. Mirrored in specs/qa-flow-enforcement-architecture.md. (E58)
+    // name. Mirrored in docs/qa-flow-enforcement-architecture.md. (E58)
     { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["architect:In_Progress", [
@@ -244,7 +244,7 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     // content/skill-sr-engineer.md's "visual structure unspecified"
     // escalation row routes Blocked -> design-auditor, so this key needs that
     // edge alongside the self-loop and the pm escape. Mirrored in
-    // specs/qa-flow-enforcement-architecture.md. (E53)
+    // docs/qa-flow-enforcement-architecture.md. (E53)
     { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["code-reviewer:In_Progress", [
@@ -280,7 +280,7 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     // qa-engineer:FAIL -> pm edge: QA may write Blocked for a spec defect
     // (e.g. assertions against a superseded design source), where pass would
     // falsify evidence and FAIL would blame a correct build. No resume_of requirement on this OUTBOUND edge, like its
-    // peers. Mirrored in specs/qa-flow-enforcement-architecture.md. (E45)
+    // peers. Mirrored in docs/qa-flow-enforcement-architecture.md. (E45)
     { agent: "pm", status: "In_Progress" },
   ]],
   // Legacy exit keys (E435): no edge reaches qa-engineer:FAIL / :PASS any
@@ -315,14 +315,14 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     // (including step 7a's empty-baseline guard) that tell the role to halt
     // via exactly this write, and every role needs a :Blocked entry edge for
     // its own escalations. Mirrored in
-    // specs/qa-flow-enforcement-architecture.md. (E53)
+    // docs/qa-flow-enforcement-architecture.md. (E53)
     { agent: "release-engineer", status: "Blocked" },
   ]],
   // release-engineer's :Blocked key, opened by the entry edge above. Targets
   // follow skill-release-engineer.md's Blocked rows: the self-loop resumes a
   // halt, pm takes recovery (e.g. a rejected push), and qa-engineer takes an
   // `npm test` regression, routing to the role that must fix it. Mirrored in
-  // specs/qa-flow-enforcement-architecture.md. (E53)
+  // docs/qa-flow-enforcement-architecture.md. (E53)
   ["release-engineer:Blocked", [
     { agent: "release-engineer", status: "In_Progress" },
     { agent: "pm", status: "In_Progress" },

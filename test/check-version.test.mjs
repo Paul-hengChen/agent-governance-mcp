@@ -254,7 +254,12 @@ function buildSpec({
   );
 }
 
-function mkSyncFixtureRoot({ distContent = CORRECT_DIST, specContent = buildSpec(), omitDist = false } = {}) {
+function mkSyncFixtureRoot({
+  distContent = CORRECT_DIST,
+  specContent = buildSpec(),
+  omitDist = false,
+  omitSpec = false,
+} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-transitions-sync-"));
   fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "check-transitions-sync.mjs"), REAL_SYNC_SCRIPT);
@@ -266,8 +271,13 @@ function mkSyncFixtureRoot({ distContent = CORRECT_DIST, specContent = buildSpec
     fs.mkdirSync(path.join(root, "dist", "tools"), { recursive: true });
     fs.writeFileSync(path.join(root, "dist", "tools", "transitions.js"), distContent);
   }
-  fs.mkdirSync(path.join(root, "specs"), { recursive: true });
-  fs.writeFileSync(path.join(root, "specs", "qa-flow-enforcement-architecture.md"), specContent);
+  // E563: the mirror lives under docs/, not specs/, so deleting finished
+  // specs never removes a build input. The fixture writes it where the real
+  // script reads it; omitSpec leaves it out (CTS-11).
+  if (!omitSpec) {
+    fs.mkdirSync(path.join(root, "docs"), { recursive: true });
+    fs.writeFileSync(path.join(root, "docs", "qa-flow-enforcement-architecture.md"), specContent);
+  }
   return root;
 }
 
@@ -368,4 +378,19 @@ test("CTS-10: heading found but zero data rows — a `## ` heading interposed be
   const result = runSync(root);
   assert.notEqual(result.status, 0, "a section truncated to zero rows by an interposed heading must fail");
   assert.match(result.stderr, /parsed ZERO data rows/);
+});
+
+test("CTS-11: E563 S2 — docs/qa-flow-enforcement-architecture.md absent -> fails loud and names the docs/ path", () => {
+  // The matrix is a build input (postbuild), so a missing mirror must fail the
+  // build rather than pass vacuously, and the message must point at the place
+  // the file now lives (docs/), not its old specs/ location.
+  const root = mkSyncFixtureRoot({ omitSpec: true });
+  assert.ok(
+    !fs.existsSync(path.join(root, "docs", "qa-flow-enforcement-architecture.md")),
+    "sanity: fixture really has no docs/ mirror",
+  );
+  const result = runSync(root);
+  assert.notEqual(result.status, 0, "a missing mirror document must fail, never pass silently");
+  assert.match(result.stderr, /mirror spec not found at docs[\\/]qa-flow-enforcement-architecture\.md/);
+  assert.doesNotMatch(result.stderr, /specs[\\/]qa-flow-enforcement-architecture\.md/, "must not name the old specs/ path");
 });

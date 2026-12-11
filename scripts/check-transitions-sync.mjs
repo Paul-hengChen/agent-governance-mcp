@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fail if the "## ALLOWED_TRANSITIONS Matrix" mirror table in
-// specs/qa-flow-enforcement-architecture.md drifts from the compiled
+// docs/qa-flow-enforcement-architecture.md drifts from the compiled
 // ALLOWED_TRANSITIONS in dist/tools/transitions.js (same pattern as
 // check-version.mjs). A missing or unparseable table or source is a failure,
 // never a vacuous pass. Wired at `postbuild`, not `prebuild`, so it checks
@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 
 const distPath = path.join(root, "dist", "tools", "transitions.js");
-const specPath = path.join(root, "specs", "qa-flow-enforcement-architecture.md");
+const specPath = path.join(root, "docs", "qa-flow-enforcement-architecture.md");
 
 let failed = false;
 function fail(message) {
@@ -171,12 +171,12 @@ if (failed) {
   console.error(
     `\ncheck:transitions-sync — FAILED (${sourceKeys.size} source keys, ${mirrorKeys.size} mirror keys). ` +
       "Re-derive the \"## ALLOWED_TRANSITIONS Matrix\" table in " +
-      "specs/qa-flow-enforcement-architecture.md from tools/transitions.ts before this can pass.",
+      "docs/qa-flow-enforcement-architecture.md from tools/transitions.ts before this can pass.",
   );
   process.exit(1);
 }
 
 console.log(
   `check:transitions-sync — OK (${sourceKeys.size} keys, exact match between ` +
-    "dist/tools/transitions.js and specs/qa-flow-enforcement-architecture.md)",
+    "dist/tools/transitions.js and docs/qa-flow-enforcement-architecture.md)",
 );
