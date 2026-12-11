@@ -21,3 +21,6 @@
 {"ts":"2026-12-11T16:43:53.505Z","feature":"e564-e565-abandon","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:46:27.323Z","feature":"e564-e565-abandon","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:47:17.518Z","feature":"e564-e565-abandon","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:47:43.486Z","feature":"e564-e565-abandon","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:49:15.598Z","feature":"e564-e565-abandon","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:50:53.600Z","feature":"e564-e565-abandon","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
