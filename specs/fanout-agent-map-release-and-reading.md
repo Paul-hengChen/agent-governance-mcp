@@ -1,8 +1,8 @@
 # Fan-out: agent 地圖的發版流程、容量與必讀（E561、E562，兩個波次）
-base: 4da1b4ae    integration branch: integ/agent-map-release-and-reading
+base: e1faa2cf    integration branch: integ/agent-map-release-and-reading
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：派工中，第 1 波（E561）。第 2 波（E562）待第 1 波 PR 合進 `main` 後由調節器開新的整合者接手。**
+**狀態：第 1 波（E561）合進 `integ/agent-map-release-and-reading`（lane 合併 `ee08c3ed`），經本波 PR 進 `main`；S7 由人類驗收通過。下一步：第 2 波（E562），待本波 PR 合進 `main` 後由調節器開新的整合者接手。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-11-agent-map-release-and-reading.md」，2026-12-11）。票面以 `docs/tickets/E561.md`、`docs/tickets/E562.md` 與討論紀錄的裁定 R1–R9 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #341 merge `4da1b4ae`）。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -81,3 +81,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-11 | 人類 | 波次表（第 1 波 E561；第 2 波 E562 相依 E561）、裁定 R1–R9（R8 取代 R7）、票檔 E561、E562、`docs/backlog.md` 的 E561、E562 列 | `docs/discussions/2026-12-11-agent-map-release-and-reading.md`（*Approval* 列，spec-workshop 核准），commit `3ac01345`，PR #341 merge `4da1b4ae` |
 | 2026-12-11 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停） | 本檔；`docs/discussions/2026-12-11-agent-map-release-and-reading.md` |
+| 2026-12-11 | 整合者 | 派工：清單經 PR #342 合進 `main`（merge `e1faa2cf`），`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面與 lane 規則引用的檔都在 `e1faa2cf`（`docs/release-cd.md`、`.github/workflows/release.yml`、`scripts/check-scenario-tests.mjs`、`tools/join-precondition.ts`、`content/coord-03-core-fallback.md`、`bin/agc-init.mjs` 的 `--abandoned`、`tools/transitions.ts:266-271` 的四個後繼角色、`scripts/check-agent-map.mjs:20` 與 `test/e558-check-agent-map.test.mjs:23` 的 40960 等）；完成定義每列都對到票；信箱 `e561` 建立並 armed（baseline 0）。第 1 波 e561 由啟動器開（視窗 13397） | 本檔 |
+| 2026-12-11 | 整合者 | cut 預審：e561 cut（`99ea0320`）`fanout check --cut` exit 0、S1–S7 每個都有實作 task、Gate Summary 無選項、無 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e561 to-integrator#1 |
+| 2026-12-11 | 整合者 | lane 層核對：e561 `ecb1d751`（11 commits，0 越界、證據 APPROVED covers T-E561-01..05、工作目錄乾淨、無新發現檔、地圖 45,262 bytes），CI run 48730276656 綠；票停在 awaiting manual verification，等人類判 S7 才合併。審查的兩則 optional（`docs/agent-map.md:189` 寫 CI 跑每次 push 與 PR 而 `:199` 列出實際分支；同行引 `scripts/release.mjs:1462-1466` 只涵蓋 test、build 在 `:1452-1455`）不送回，列入波次報告 | 本檔；e561 to-integrator#3 |
+| 2026-12-11 | 人類 | E561 S7 驗收通過：新 session 只讀 e561 worktree 的 `docs/agent-map.md` 與它指向的檔，回答票面問題 4–17，人類依預期答案判全部符合；審查的兩則 optional 措辭意見照現況收、不修 | e561 lane session；`docs/tickets/E561.md` status 行改 `done`，commit `a8691b04`（e561 to-integrator#4）；整合者核對該 commit 只改 status 一行、CI run 48732215240 綠 |
+| 2026-12-11 | 整合者 | 合併：`integ/agent-map-release-and-reading` 自 `main` `e1faa2cf` 開，`--no-ff` e561（`ee08c3ed`），無衝突、merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 都 exit 0。無實質衝突解決，不需 merge 審查；E561 不改 MCP server 程式，不需重啟 | 本檔 |
