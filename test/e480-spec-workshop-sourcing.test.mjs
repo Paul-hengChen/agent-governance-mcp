@@ -127,7 +127,9 @@ test("S2: served step 2 requires finding the tests that compare a changed output
   // WHY: two tests compared the whole `tw_switch_role` output byte for byte and never held the changed string,
   // so a grep missed them and a batch lane stopped mid-wave; callers that compare whole output must be found.
   const s2 = step(SW_SERVED, 2);
-  assert.ok(s2.trimEnd().endsWith(`${COPY.s2Anchor} ${COPY.s2Callers} ${COPY.s2Run}`), "step 2 ends: lookup sentence, sw.s2.callers, sw.s2.run, one space apart");
+  // E562 re-baseline: sw.map-read (specs/e562-agent-map-index.md) is appended after sw.s2.run, one space apart.
+  const E562_SW_MAP_READ = "When the prompt carries an architecture map index, read the section that matches the question before you state how the project works.";
+  assert.ok(s2.trimEnd().endsWith(`${COPY.s2Anchor} ${COPY.s2Callers} ${COPY.s2Run} ${E562_SW_MAP_READ}`), "step 2 ends: lookup sentence, sw.s2.callers, sw.s2.run, then E562's sw.map-read, one space apart");
   assert.ok(COPY.s2Callers.includes("a grep for the changed string alone does not complete this check"), "sanity: the grep-is-not-enough clause is in the Copy");
   assert.equal(SW_SERVED.split(COPY.s2Callers).length - 1, 1, "the callers rule is served exactly once");
   assert.equal(SW_SERVED.split(COPY.s2Run).length - 1, 1, "the ready-diff rule is served exactly once");

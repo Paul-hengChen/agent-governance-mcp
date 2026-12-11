@@ -108,10 +108,12 @@ test("S1 — spec-workshop step 2 holds sop.sw once, right before the survey sen
   assert.equal(SW_STEP2_BEFORE, [SW_HEAD, SW_TAIL].join(" "), "frozen guard: the base line splits at the survey sentence");
   const text = served("spec-workshop", "skill-spec-workshop.md");
   const step2 = lineStarting(text, "2. **Check what exists first**", "spec-workshop step 2");
-  assert.equal(step2, [SW_HEAD, SOP_SW, SW_TAIL].join(" "), "step 2 is the base line with only sop.sw inserted before the survey sentence, one space on each side");
+  // E562 re-baseline: sw.map-read (specs/e562-agent-map-index.md) is appended after one space at the end of step 2.
+  const E562_SW_MAP_READ = "When the prompt carries an architecture map index, read the section that matches the question before you state how the project works.";
+  assert.equal(step2, [SW_HEAD, SOP_SW, SW_TAIL, E562_SW_MAP_READ].join(" "), "step 2 is the base line with only sop.sw inserted before the survey sentence, one space on each side (and E562's sw.map-read appended after one space at the end)");
   assert.equal(count(text, SOP_SW), 1, "sop.sw is served exactly once");
   assert.ok(step2.includes(`${SOP_SW} ${SW_LOOKUP}`), "sop.sw sits right before the sentence starting `Keep this survey short`");
-  assert.ok(step2.endsWith(` ${SW_LOOKUP} ${SW_CALLERS} ${SW_RUN}`), "step 2 still ends with the lookup, callers and ready-diff sentences");
+  assert.ok(step2.endsWith(` ${SW_LOOKUP} ${SW_CALLERS} ${SW_RUN} ${E562_SW_MAP_READ}`), "step 2 still ends with the lookup, callers and ready-diff sentences, then E562's sw.map-read");
 });
 
 // ---------------------------------------------------------------------------

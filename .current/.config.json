@@ -8,6 +8,7 @@
     "manifest": true
   },
   "laneProtocolAddendum": "docs/lane-protocol-addendum.md",
+  "architectureMap": "docs/agent-map.md",
   "driftBaselineIds": [
     "T-E137-01",
     "T-E137-02",
