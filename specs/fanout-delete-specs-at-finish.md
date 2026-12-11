@@ -2,7 +2,7 @@
 base: 6b50f8c4    integration branch: integ/delete-specs-at-finish
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E563–E568）派工中；第 2 波（E569）等第 1 波 PR 合進 `main` 後由調節器開新的整合者接手。**
+**狀態：第 1 波（E563–E568）已合進 `integ/delete-specs-at-finish`，經本波 PR 進 `main`；下一個要開的是第 2 波（E569），由調節器在本波 PR 合併後開新的整合者接手。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-11-delete-specs-at-finish.md」，2026-12-11）。票面以 `docs/tickets/E563.md`..`E569.md` 與討論紀錄的裁定 R1–R22 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #345 merge `2f5a2d1c`）。每個波次各一個 PR 合進 `main`，不發版。
 
@@ -85,6 +85,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e563、e564、e566、e569：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
 （整合者提案，沿用前幾波人類的選擇。）
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 6b50f8c
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/delete-specs-at-finish @ 3efd396）
+- lane-status：primary（main ← integ/delete-specs-at-finish @ 3efd396）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E563（lane e563，合併 `f4cf863c`）、E564 與 E565（lane e564，合併 `dbf27bef`）、E566、E567 與 E568（lane e566，合併 `5dde3abc`）合進 `integ/delete-specs-at-finish`，自 `main` `6b50f8c4` 開，經本波 PR 進 `main`。lane 層 CI：e563 run 48820249231、e564 run 48841452645、e566 run 48848471899，都綠。三條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/<lane>/`；finish 用合併後的 E564 程式刪掉各 lane 自己加的 spec（共 6 份）與報告（共 30 份）。沒有新發現檔、沒有未配號的發現。
+- E567 兩次停票由人類裁決（Decisions 兩列「裁決 E567：」），以 `--resume-ruled` 重開；hop 用到 14/14。
+### 待人類決定
+- 是否發版（E563–E568 為 not yet released）。
+- 第 2 波 E569（已核准）由調節器開；E569 S1 需人類驗收。地圖的 Instance 引用 `specs/fanout-agent-architecture-map.md`（不帶行號，`check:agent-map` 不查）在 E568 生效後的下一次 fan-out 會被刪，E569 改地圖時一併看。
+- 下列觀察是否開票（整合者不開）：(1) lane 的 agent 兩次用 `git checkout --`（憲法 §6 禁止），lane 核對無遺失；(2) `scripts/capture-constitution-golden.mjs` 在 lane worktree 會把絕對路徑寫進 golden；(3) `check-scenario-tests` 只在 CI 跑、本機 git 2.39 與 CI 較新 git 行為不同，兩條 lane 因此 lane 層 CI 紅過；(4) 啟動器同一時間只跑一個 run，`--relaunch` 與 `--resume-ruled` 只能排隊；(5) e564 回報 `fanout check` 把多票 lane 的第二張票檔算越界，整合者在 `7479bd10` 重跑為 0 越界，未重現。
+- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+### 進行中的背景工作
+無
 
 ## Decisions
 
