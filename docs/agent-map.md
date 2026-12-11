@@ -242,6 +242,11 @@ Invariants:
 A feature spec keeps being produced; only its Acceptance Criteria section is a ticket pointer plus scenario ids; the plan to stop producing it is paused — docs/discussions/2026-12-09-stop-producing-artifacts.md R99
 Stopping `tasks.md` and `tw_sync` is paused; the ledger stays — docs/discussions/2026-12-09-stop-producing-artifacts.md R91
 Reports `qa_reports/` and `review_reports/` are deleted at `agc feature finish --shipped` — docs/discussions/2026-12-08-delete-evidence-reports.md R4
+The specs a lane added are deleted at `agc feature finish --shipped` and `--abandoned`; fan-out manifests and specs merged in from the target are excluded — docs/discussions/2026-12-11-delete-specs-at-finish.md R18
+`--abandoned` deletes the lane's reports and specs on the kept branch instead of moving them to `abandoned/` — docs/discussions/2026-12-11-delete-specs-at-finish.md R11
+A closed fan-out manifest is deleted by the integrator at Stage 1 of the next fan-out — docs/discussions/2026-12-11-delete-specs-at-finish.md R14
+The release commit deletes the release gate's own spec — docs/discussions/2026-12-11-delete-specs-at-finish.md R15
+Long rationale goes in a file under `docs/` or the commit message, not in a feature spec — docs/discussions/2026-12-11-delete-specs-at-finish.md R8
 The SessionStart hook is optional and outside the install-path fix — docs/discussions/2026-11-30-e478-e479.md Q1
 The SessionStart hook stays, not registered by default; README does not document it — docs/discussions/2026-12-07-readme-v5.1.0.md R10
 A lane's 相依 names only lanes of earlier waves; tickets in one lane are ordered in its 票 cell — docs/discussions/2026-11-30-conductor-launcher-precheck.md R18
