@@ -43,3 +43,33 @@ CHANGES_REQUESTED — all scenarios pass and the suite is green, but the abandon
 - required (missing test): qa-engineer's S8 (test/e565-abandon-deletes.test.mjs) is now green.
 - recommended (docs): docs/install.md precondition step 1 now names the refusal.
 - recommended (fanout check OUT docs/tickets/E565.md): left for the integrator, outside this lane's paths.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+Re-judge after round 1: qa added S8 (test/e565-abandon-deletes.test.mjs, 5cebfdac; manifest 33 entries) and sr made `planAbandonEvidence` refuse a tracked ticket-named report with any uncommitted change, staged or not, in the read-only plan before any change (bin/agc-init.mjs:2901-2911), plus one sentence in docs/install.md:299 (cdda52ec). All of S1–S8 judged against the diff 6b50f8c4...HEAD.
+
+## AC Completeness
+AC (S1–S7) — implemented — as in round 1, unchanged by cdda52ec
+AC (S8) — implemented — bin/agc-init.mjs:2901-2911 (dirtyTracked refusal names each report; it runs at :4257 before the pending-ticket commit and at :4571 before applyAbandonEvidence, so git rm and the checkout HEAD restore are never reached for a dirty tracked report)
+
+## Correctness
+ok — both round-1 required findings are resolved. The S8 test asserts the bytes, the unchanged branch head, the worktree left in place, and that the output names the report. Without the fix it fails on the bytes, because the restore reverted the file to v1. A dirty added spec is still refused by the unrelated-changes precondition, so the restore in gitRmReports can only run on a clean tree. The staged-only case is covered too, since `git ls-files` lists index entries.
+optional — bin/agc-init.mjs:3407 — gitRmReports still restores after a failed `git rm`. A failed rm removes nothing, so the restore is a no-op on every path the plan now admits. Harmless, but the shared helper's "files restored" wording promises a restore that is never needed.
+
+## Quality
+ok
+
+## Architecture
+ok — the fix belongs in the read-only plan, alongside the existing precondition (E179 G4). The --shipped path is untouched: the E564 S6/S7 tests and the rest of the shipped suites are green.
+recommended — — — the fanout check still reports `OUT docs/tickets/E565.md`. The integrator has accepted it as lane bookkeeping. The ticket diff vs 6b50f8c4 adds only `## Added during build` (S7, S8) and `## Decisions made during the work`, plus this round's status line.
+optional — docs/tickets/E565.md — the PASS write was first rejected AC_EXECUTION_LOG_MISSING because the ticket had a format problem: `## Decisions made during the work` came after `## Added during build`. The judge moved that section, verbatim, to its place before `## Scenarios` (docs/ticket-format.md:275), together with the `status: done` edit. `scripts/check-tickets.mjs` now reports 0 problems. The section's one item also lacks the format's ` — <reason>` tail; that is left as is.
+
+## Security
+ok
+
+## Performance
+ok — one Set lookup per tracked report, and no new git calls.
+
+## Verdict
+APPROVED — S1–S8 each pass by their named test, the data-loss regression is closed in the read-only plan, and the suite is clean with no red off the manifest.
