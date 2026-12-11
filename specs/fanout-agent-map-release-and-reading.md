@@ -78,18 +78,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e1faa2c
+- 目標分支：main @ 6ea6eb7
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/agent-map-release-and-reading @ 9fcbf16）
-- lane-status：primary（main ← integ/agent-map-release-and-reading @ 9fcbf16）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/agent-map-release-and-reading @ 64810b6）
+- lane-status：primary（main ← integ/agent-map-release-and-reading @ 64810b6）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E561（lane 合併 `ee08c3ed`）合進 `integ/agent-map-release-and-reading`，自 `main` `e1faa2cf` 開，經本波 PR 進 `main`；lane e561 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e561/`，finish 刪掉 8 個報告。lane 層 CI：`ecb1d751` run 48730276656 綠、`a8691b04` run 48732215240 綠。S7 由人類驗收通過。沒有新發現、沒有未配號的發現。審查兩則 optional 措辭意見（`docs/agent-map.md:189`）照人類裁定不修。
-- 第 2 波（E562，lane e562，相依 e561）尚未開：本波 PR 合進 `main` 後，調節器開新的整合者以「接手本清單，開始第 2 波次」接手，在合併後的 `main` 重做 E562 的讀者測試（Stage 3）。
+- 第 1 波：E561（lane 合併 `ee08c3ed`）經 PR #343 進 `main`（merge `6ea6eb7c`）；lane 紀錄在 `.current/history/2026-12/e561/`。
+- 第 2 波：E562（lane 合併 `37371096`）合進 `integ/agent-map-release-and-reading`，自 `main` `6ea6eb7c` 開，經本波 PR 進 `main`；lane e562 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e562/`，finish 刪掉 13 個報告。lane 層 CI：`e3bd5672` run 48738459413 綠、`0099a5a0` run 48740385100 綠。S8、S10 由人類驗收通過。沒有新發現、沒有未配號的發現；審查三則 optional 與 agc check 七則註解長度提示不開票。
+- 本清單沒有剩下的波次，已結案。
 ### 待人類決定
-- 是否發版（E558–E561 為 not yet released）。
+- 是否發版（E558–E562 為 not yet released）。
+- E562 S10 驗收時記下的兩點（人類裁定不開票）：新 session 只用 grep 查地圖且最後才查，沒照注入的索引讀發版段落，回答也沒引地圖；它回答前讀到討論紀錄裡的答案。索引是否真的改變讀法，要不要再追，由人類決定。
 - 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
-- 啟動器 `--relaunch` 拒絕重開停在 awaiting manual verification 的 lane（本波同樣靠 lane 視窗還開著改 `done`）；要不要開票由人類決定。
+- 啟動器 `--relaunch` 拒絕重開停在 awaiting manual verification 的 lane（兩波都靠 lane 視窗還開著改 `done`）；要不要開票由人類決定。
+- primary 的 MCP server 需重啟，才會跑 E562 改過的 `tools/config.ts`、`prompts/build.ts`、`tools/role.ts`。
 ### 進行中的背景工作
 無
 
