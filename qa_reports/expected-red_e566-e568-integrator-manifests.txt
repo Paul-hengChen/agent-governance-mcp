@@ -1,6 +1,0 @@
-# T-E568-01 (qa-engineer). Red until T-E568-02 inserts Copy / Strings integrator.stage1.step6.close-old
-# into content/skill-integrator.md Stage 1 step 6 (after "do not hand-invent a layout.", before "Branch naming").
-# S1: the served prompt and the content file's Stage 1 step 6 do not yet hold the close-old sentence.
-test/e568-close-old-manifests.test.mjs | S1: Stage 1 step 6 tells the integrator to delete the other closed manifests in the new manifest's commit and keep those naming a next wave
-# S2: the knowledge-local clause is part of the same not-yet-written sentence.
-test/e568-close-old-manifests.test.mjs | S2: with "knowledge": "local" Stage 1 step 6 deletes the closed manifests from the primary checkout's specs/
