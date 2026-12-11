@@ -57,12 +57,21 @@ Verified at the cut (pm, 2026-12-11):
 - Any other `content/**` file; E567 and E568 are separate tickets in this lane.
 
 ## Dependencies / Prerequisites
-None. Goldens are regenerated with `npm run build && node scripts/capture-constitution-golden.mjs` after the
-content edit; `dist/tools/comment-scan.*` is rebuilt by `npm run build` (only those `dist/` files may change).
+None. Test ownership (Constitution §2): qa-engineer edits the 11 compose goldens in the test-first phase,
+replacing only the 26-char phrase, and lists the resulting `test/compose-equivalence.test.mjs` reds in the
+expected-red manifest; they turn green once sr-engineer changes `content/const-15-core-tail.md`. sr-engineer
+never writes under `test/`; it MAY run `node scripts/capture-constitution-golden.mjs` only to confirm the goldens
+show no diff. `npm run build` rebuilds `dist/tools/comment-scan.*` (only those `dist/` files may change).
+Task size: each task touches at most 5 files. Scenario to task: S1 → T-E566-01, T-E566-05; S2 → T-E566-05;
+S3 → T-E566-02, T-E566-03, T-E566-04, T-E566-05; S4 → T-E566-01, T-E566-05.
 No design file (mode = no-design). No external references (Resource Audit: zero hits). No question for the human.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 | ---|---|---|---|---|--- |
-| T-E566-01 | qa-engineer: repin `test/e258a-comment-rule.test.mjs:58-61` to "a tracked file under docs/" (S1) and add `test/e566-*.test.mjs` for S4, listing both in `qa_reports/expected-red_e566-e566-comment-rule.txt`; sr-engineer: replace "a tracked spec/design file" with "a tracked file under docs/" at `content/const-15-core-tail.md:33` (26 chars, no rewrap), reword `tools/comment-scan.ts:58` advice to "a tracked file under docs/ or the commit message", `npm run build && node scripts/capture-constitution-golden.mjs`, confirm only `dist/tools/comment-scan.*` changed in `dist/`; S2/S3 green unchanged | none | 17 | `content/const-15-core-tail.md`, `tools/comment-scan.ts`, `dist/tools/comment-scan.js`, `dist/tools/comment-scan.js.map`, `test/e258a-comment-rule.test.mjs`, `test/e566-*.test.mjs`, `test/fixtures/compose-golden/*.txt` | — |
+| T-E566-01 | qa-engineer (S1, S4): repin `test/e258a-comment-rule.test.mjs:58-61` to "Long rationale lives in a tracked file under docs/ or the commit message"; add `test/e566-*.test.mjs` for S4 (scan advice names a tracked file under docs/ or the commit message, no "tracked spec"); list both reds in `qa_reports/expected-red_e566-e566-comment-rule.txt` | none | 2 | `test/e258a-comment-rule.test.mjs`, `test/e566-*.test.mjs` | — |
+| T-E566-02 | qa-engineer (S3): in the four full-mode goldens replace only "a tracked spec/design file" with "a tracked file under docs/"; list the compose-equivalence reds in the expected-red manifest | none | 4 | `test/fixtures/compose-golden/build-full-design.txt`, `test/fixtures/compose-golden/build-full-design-fd.txt`, `test/fixtures/compose-golden/build-full-nondesign.txt`, `test/fixtures/compose-golden/build-full-nondesign-fd.txt` | — |
+| T-E566-03 | qa-engineer (S3): same replacement in the four lite-mode goldens; list the reds in the expected-red manifest | none | 4 | `test/fixtures/compose-golden/build-lite-design.txt`, `test/fixtures/compose-golden/build-lite-design-fd.txt`, `test/fixtures/compose-golden/build-lite-nondesign.txt`, `test/fixtures/compose-golden/build-lite-nondesign-fd.txt` | — |
+| T-E566-04 | qa-engineer (S3): same replacement in the monolith and hook goldens; list the reds in the expected-red manifest | none | 3 | `test/fixtures/compose-golden/constitution-monolith.txt`, `test/fixtures/compose-golden/hook-full.txt`, `test/fixtures/compose-golden/hook-lite.txt` | — |
+| T-E566-05 | sr-engineer (S1–S4): replace "a tracked spec/design file" with "a tracked file under docs/" at `content/const-15-core-tail.md:33` (26 chars, no rewrap); reword `tools/comment-scan.ts:58` advice to "a tracked file under docs/ or the commit message"; `npm run build` (only `dist/tools/comment-scan.*` change in `dist/`); MAY run `node scripts/capture-constitution-golden.mjs` only to confirm no golden diff, never writes under `test/`; T-E566-01..04 reds turn green, `test/context-budget.test.mjs` and `test/compose-equivalence.test.mjs` green unchanged | T-E566-01, T-E566-02, T-E566-03, T-E566-04 | 4 | `content/const-15-core-tail.md`, `tools/comment-scan.ts`, `dist/tools/comment-scan.js`, `dist/tools/comment-scan.js.map` | — |
