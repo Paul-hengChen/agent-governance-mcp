@@ -55,9 +55,19 @@ test("AC2 clause 2: no comments inside a function body; short warning at the fun
   assert.match(FLAT, /at the head of the function/);
 });
 
-test("AC2 clause 3: long rationale lives in a tracked spec/design file or commit message, one-line pointer", () => {
-  assert.match(FLAT, /Long rationale lives in a tracked spec\/design file or the commit message/);
+// E566 S1: specs are deleted when work ends, so the rule must name a file that survives (docs/).
+test("AC2 clause 3: long rationale lives in a tracked file under docs/ or commit message, one-line pointer", () => {
+  assert.match(FLAT, /Long rationale lives in a tracked file under docs\/ or the commit message/);
+  assert.ok(!FLAT.includes("spec/design file"), "bullet must not send rationale to a spec/design file");
   assert.match(FLAT, /at most a one-line pointer/);
+  for (const [mode, opts] of [["full", { chain: true, design: true }], ["lite", { chain: false, design: false }]]) {
+    const composed = composeConstitution(opts).replace(/\s+/g, " ");
+    assert.ok(
+      composed.includes("Long rationale lives in a tracked file under docs/ or the commit message"),
+      `${mode} compose must carry the docs/ wording`,
+    );
+    assert.ok(!composed.includes("spec/design file"), `${mode} compose must not mention a spec/design file`);
+  }
 });
 
 test("AC2 clause 4: doc comment opens with a one-sentence summary of at most 80 columns, then caller needs only", () => {
