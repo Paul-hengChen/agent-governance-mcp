@@ -416,18 +416,18 @@ const safeSegment = (s) => typeof s === "string" && s !== "" && s !== "." && s !
 const isRootReport = (p) => REPORT_TREES.some((t) => p.startsWith(`${t}/`) && safeSegment(p.slice(t.length + 1)));
 const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
 
+// The paths matching `pathspecs` whose removal the index already records.
+function stagedRemovals(r, pathspecs, step) {
+  const res = r.read("git", ["diff", "--cached", "--name-only", "-z", "--diff-filter=D", "--", ...pathspecs], { step });
+  if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${res.status}`);
+  return nulList(res.stdout);
+}
+
 // Deletes every first-level file of both trees, and specs/<active_feature>.md
 // when tracked, and stages the removal of the tracked ones, so the release
 // commit carries it even once a tree is empty. An untracked spec is left for
 // the stage step to add. On a re-run after the release commit the spec is
 // left alone: that commit already added or removed it.
-// True when the index already records the removal of `p` (a literal path).
-function stagedRemoval(r, p, step) {
-  const res = r.read("git", ["diff", "--cached", "--name-only", "-z", "--diff-filter=D", "--", `:(literal)${p}`], { step });
-  if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${res.status}`);
-  return nulList(res.stdout).includes(p);
-}
-
 function step7a(ctx) {
   const { root, runner: r, state } = ctx, step = "7a";
   const named = safeSegment(state?.active_feature) && !headIsReleaseCommit(r, ctx.opts.version, step);
@@ -436,16 +436,18 @@ function step7a(ctx) {
     const abs = path.join(root, tree);
     return existsSync(abs) && statSync(abs).isDirectory() ? rootFileNames(abs).map((n) => `${tree}/${n}`) : [];
   });
-  const listed = r.read("git", ["ls-files", "-z", "--", ...REPORT_TREES.map((t) => `${t}/`), ...(spec ? [`:(literal)${spec}`] : [])], { step });
+  const pathspecs = [...REPORT_TREES.map((t) => `${t}/`), ...(spec ? [`:(literal)${spec}`] : [])];
+  const listed = r.read("git", ["ls-files", "-z", "--", ...pathspecs], { step });
   if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
   const names = nulList(listed.stdout);
   const specTracked = spec !== null && names.includes(spec);
-  // A re-run after a stop that followed this step finds the spec's removal
-  // already staged: it is this step's own earlier removal, and staging it a
-  // second time fails on newer git.
-  const specStaged = spec !== null && !specTracked && stagedRemoval(r, spec, step);
+  // A re-run after a stop that followed this step finds removals already
+  // staged: they are this step's own earlier removals, gone from ls-files,
+  // and staging them a second time fails on newer git. They count as removed.
+  const staged = stagedRemovals(r, pathspecs, step).filter((p) => !names.includes(p));
+  const specStaged = spec !== null && !specTracked && staged.includes(spec);
   const toStage = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
-  const tracked = [...toStage, ...(specStaged ? [spec] : [])].sort();
+  const tracked = [...toStage, ...staged.filter(isRootReport), ...(specStaged ? [spec] : [])].sort();
   for (const p of onDisk) r.remove(p, { step });
   if (specTracked && existsSync(path.join(root, spec))) r.remove(spec, { step });
   if (toStage.length > 0) {
