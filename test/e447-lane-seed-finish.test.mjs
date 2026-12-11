@@ -424,10 +424,13 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
     assert.equal(fs.existsSync(lane), false, "worktree removed");
   }
   // Refusal half: a lane file that differs from its primary copy has no seeded bytes to overwrite.
+  // E564 S6 (R17): a first-level spec with no seed record entry counts as added by the lane and is
+  // not copied back on --shipped, so it is never a conflict; the refusal is shown on design/d1.md.
   {
     const repo = makeModeOnRepo();
     const { lane, seedPath } = startOk(repo);
     fs.rmSync(seedPath);
+    fs.appendFileSync(path.join(lane, "design", "d1.md"), "lane edit with no record\n");
     fs.appendFileSync(path.join(lane, "specs", "s1.md"), "lane edit with no record\n");
     writeFile(path.join(lane, "design", "new.md"), "# new\n");
     const before = captureState(repo, lane);
@@ -435,10 +438,9 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
     const res = feature(repo, ["finish", "e9", "--shipped"]);
     assert.notEqual(res.status, 0, res.stdout + res.stderr);
     assert.ok(res.stderr.includes(REFUSE_HEADER("--shipped")), res.stderr);
-    assert.ok(
-      outLines(res.stderr).some((l) => l.startsWith("  ") && l.endsWith("specs/s1.md")),
-      `the refusal names specs/s1.md:\n${res.stderr}`
-    );
+    const named = outLines(res.stderr).filter((l) => l.startsWith("  "));
+    assert.ok(named.some((l) => l.endsWith("design/d1.md")), `the refusal names design/d1.md:\n${res.stderr}`);
+    assert.ok(!named.some((l) => l.endsWith("specs/s1.md")), `an unrecorded spec is not copied back, so the refusal does not name specs/s1.md (E564):\n${res.stderr}`);
     assertNothingRemoved(repo, lane, before, "AC13 refusal");
   }
 });

@@ -1,9 +1,9 @@
 // Coded by @qa-engineer
 // Tests for E547 (docs/tickets/E547.md S1-S4; specs/e547-finish-deletes-reports.md):
 // `agc feature finish <ticket> --shipped` stops keeping a merged lane's QA and review
-// reports. Git-ignored reports go with the worktree (only specs/ is still copied);
-// tracked reports whose name holds the ticket id as a token are `git rm`-ed on --base,
-// in the lane-close commit or in a commit of their own. Why: once a lane is merged
+// reports. Git-ignored reports go with the worktree (since E564 specs/ is not copied
+// either); tracked reports whose name holds the ticket id as a token are `git rm`-ed on
+// --base, in the lane-close commit or in a commit of their own. Why: once a lane is merged
 // nothing reads its reports, so keeping them only piles up files on main and in the
 // primary checkout. Each test builds a scratch git repo in os.tmpdir() and drives the
 // real CLI (public interface only).
@@ -136,7 +136,8 @@ const SURVIVORS = {
 // S1 — git-ignored reports are not copied to the primary checkout.
 // ---------------------------------------------------------------------------
 
-test("S1: git-ignored reports are not copied to the primary checkout; specs/ still is", () => {
+// E564 S5: specs/ is no longer copied either (re-pinned from "specs/ still is").
+test("S1: git-ignored reports are not copied to the primary checkout; since E564 neither is specs/", () => {
   const repo = makePrimaryRepo({ gitignore: "/qa_reports/\n/review_reports/\n/specs/\n" });
   const lane = openAndMergeLane(repo);
   writeFile(path.join(lane, "qa_reports", "review_T-E12-01.md"), "qa\n");
@@ -148,11 +149,7 @@ test("S1: git-ignored reports are not copied to the primary checkout; specs/ sti
 
   assert.ok(!fs.existsSync(path.join(repo, "qa_reports", "archive", "e12")), "no qa_reports/archive/e12/ in the primary checkout");
   assert.ok(!fs.existsSync(path.join(repo, "review_reports", "archive", "e12")), "no review_reports/archive/e12/ in the primary checkout");
-  assert.equal(
-    fs.readFileSync(path.join(repo, "specs", "archive", "e12", "e12-login.md"), "utf-8"),
-    "spec\n",
-    "specs/ is copied exactly as before",
-  );
+  assert.ok(!fs.existsSync(path.join(repo, "specs", "archive", "e12")), "no specs/archive/e12/ in the primary checkout (E564)");
   assert.doesNotMatch(r.stdout, /harvested git-ignored evidence (qa_reports|review_reports)\//, "the output names no harvested report");
   assert.doesNotMatch(r.stdout, /tracked report\(s\)/, "nothing is tracked, so nothing is removed");
   assert.ok(!fs.existsSync(lane), "the worktree is removed");

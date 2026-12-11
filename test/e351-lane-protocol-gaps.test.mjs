@@ -48,8 +48,9 @@ function constText(src, name) {
 test("AC-E351-5: the path lists match bin/agc-init.mjs constants", () => {
   const src = read("bin/agc-init.mjs");
   assert.deepEqual(constArray(src, "ARTIFACT_EXCLUDE_RULES"), ["/.current/", "/qa_reports/", "/review_reports/", "/tasks.md"]);
-  // E547: finish --shipped no longer copies qa_reports/ or review_reports/; only specs/ is harvested.
-  assert.deepEqual(constArray(src, "SHIPPED_EVIDENCE_DIRS"), ["specs"]);
+  // E547: finish --shipped no longer copies qa_reports/ or review_reports/; E564: nor specs/, so the
+  // shipped harvest list is gone.
+  assert.ok(!/const\s+SHIPPED_EVIDENCE_DIRS\s*=/.test(src), "SHIPPED_EVIDENCE_DIRS is removed (E564)");
   const abandon = constArray(src, "ABANDON_EVIDENCE_DIRS");
   assert.deepEqual(abandon, ["qa_reports", "review_reports"]);
   assert.ok(!abandon.includes("specs"), "specs is not in the evidence-move list: it is copied by the separate ABANDON_HARVEST_DIRS pass");
