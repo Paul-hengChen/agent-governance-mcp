@@ -1,5 +1,0 @@
-# No new test for e569-agent-map-deletions (ticket docs/tickets/E569.md, task T-E569-01)
-# One line per scenario: scenario id | reason no automated test is written.
-S1 | Verification: device-or-person. A human reads the five Artifact genealogy Deleted entries (fan-out manifest, feature spec, architecture spec, qa_reports/*, review_reports/*) and the re-pointed citations against the merged code; whether a citation "points at the line it describes" is a semantic judgment no test can make. code-reviewer records it as manual; the ticket stops at "stopped - awaiting manual verification".
-S2 | Verification: command `npm run check:agent-map && test $(wc -c < docs/agent-map.md) -le 102400`. code-reviewer runs it and records it in the AC Execution Log; check:agent-map already runs in `pretest`, so every `npm test` covers the citation-resolution half.
-# Placement: the fan-out row forbids test/** to this lane (allowed paths: docs/agent-map.md); no expected-red manifest is written because no red test exists.
