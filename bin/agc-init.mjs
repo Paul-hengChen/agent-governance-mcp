@@ -1043,7 +1043,7 @@ function checkResearchBinaries(cwd) {
 // real directory: evidence must be written inside the worktree itself while
 // the lane runs. So an absent dir, a real
 // dir (empty, tracked or holding untracked content) and a symlink resolving
-// inside the worktree (finish dereferences it) are all silent. Warn per dir
+// inside the worktree are all silent. Warn per dir
 // only when it is a symlink that resolves outside the worktree (a session
 // isolated to the worktree, e.g. Claude Code EnterWorktree, cannot write
 // through it) or one that does not resolve at all. A primary checkout is a
@@ -1109,8 +1109,7 @@ function checkWorktreeEvidence(cwd) {
       continue; // absent entirely — nothing to warn about
     }
 
-    // A real directory (or any non-link) is the expected shape: finish
-    // harvests it. Silent.
+    // A real directory (or any non-link) is the expected shape. Silent.
     if (!st.isSymbolicLink()) continue;
 
     let dangling;
@@ -1129,8 +1128,7 @@ function checkWorktreeEvidence(cwd) {
         `agc check — warning: ${rel}/ is a symlink that resolves outside this linked git worktree — a session isolated to the worktree (e.g. Claude Code EnterWorktree) cannot write through it, so code-review/QA evidence cannot land; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n`
       );
     }
-    // else: resolves inside this worktree — finish dereferences and harvests
-    // it. Silent.
+    // else: resolves inside this worktree. Silent.
   }
 }
 
@@ -1495,7 +1493,12 @@ const STR_USAGE_FEATURE =
   "          lane_closed pointer (pr=<n> from --pr, else none) under\n" +
   "          tasks.md's ## Closed Lanes, commits both on --base, git rm-ing in\n" +
   "          that commit (or one of its own) the tracked qa_reports/ +\n" +
-  "          review_reports/ files named with the ticket id, then removes the\n" +
+  "          review_reports/ files named with the ticket id. The specs the\n" +
+  "          lane added (files directly under specs/ that its own commits\n" +
+  "          added after its recorded fork point, never specs/fanout-*.md) are\n" +
+  "          deleted with git rm in that same commit; with no fork point\n" +
+  "          record no spec is removed. Git-ignored specs are not copied\n" +
+  "          anywhere: they go with the worktree. It then removes the\n" +
   "          worktree and deletes the branch — on origin too when it was pushed\n" +
   "          (no origin / no remote branch: a hint, not a failure); --abandoned\n" +
   "          moves the lane's qa_reports/ + review_reports/ evidence into\n" +
@@ -1516,9 +1519,11 @@ const STR_USAGE_FEATURE =
   "          to-integrator.md, to-lane.md and watch-lock sidecars; otherwise\n" +
   "          keeps it with a warning.\n" +
   "          With \"knowledge\": \"local\", copies back only the knowledge files\n" +
-  "          (specs/ included) the lane created or changed: to the same path\n" +
-  "          (--shipped; refused when primary changed that file too) or under\n" +
-  "          <dir>/abandoned/<lane>/ (--abandoned); a worktree-only\n" +
+  "          the lane created or changed: to the same path (--shipped; refused\n" +
+  "          when primary changed that file too) or under\n" +
+  "          <dir>/abandoned/<lane>/ (--abandoned). On --shipped, a spec the\n" +
+  "          lane created directly under specs/ (not in its seed record, not\n" +
+  "          specs/fanout-*.md) is dropped, not copied back; a worktree-only\n" +
   "          pending-tickets.md is numbered into primary's untracked\n" +
   "          docs/backlog.md, not committed.\n" +
   "  feature reseed <path>...\n" +
