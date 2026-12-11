@@ -1,0 +1,4 @@
+# Red-test manifest for e561-agent-map-release (qa-engineer, T-E561-01).
+# S4 re-pin: the cap moves from 40,960 to 102,400 bytes (R1, docs/discussions/2026-12-11-agent-map-release-and-reading.md).
+# Red against the unchanged checker: at 102,400 bytes it still exits 1 and its message names 40,960; T-E561-02 raises the cap.
+test/e558-check-agent-map.test.mjs | S7 — an oversized map fails the check: 102,401 bytes exits 1 naming the size and the 102,400-byte cap; 102,400 bytes exits 0
