@@ -402,7 +402,7 @@ async function preCloseOut(ctx) {
   ctx.pr = pr;
 }
 
-// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) ----
+// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) and the release's own spec ----
 
 const REPORT_TREES = Object.freeze(["qa_reports", "review_reports"]);
 // One path segment that cannot climb out of the directory it is joined to.
@@ -411,18 +411,24 @@ const safeSegment = (s) => typeof s === "string" && s !== "" && s !== "." && s !
 const isRootReport = (p) => REPORT_TREES.some((t) => p.startsWith(`${t}/`) && safeSegment(p.slice(t.length + 1)));
 const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
 
-// Deletes every first-level file of both trees and stages the removal of the
-// tracked ones, so the release commit carries it even once a tree is empty.
+// Deletes every first-level file of both trees, and specs/<active_feature>.md
+// when tracked, and stages the removal of the tracked ones, so the release
+// commit carries it even once a tree is empty. An untracked spec is left for
+// the stage step to add.
 function step7a(ctx) {
-  const { root, runner: r } = ctx, step = "7a";
+  const { root, runner: r, state } = ctx, step = "7a";
+  const spec = safeSegment(state?.active_feature) ? `specs/${state.active_feature}.md` : null;
   const onDisk = REPORT_TREES.flatMap((tree) => {
     const abs = path.join(root, tree);
     return existsSync(abs) && statSync(abs).isDirectory() ? rootFileNames(abs).map((n) => `${tree}/${n}`) : [];
   });
-  const listed = r.read("git", ["ls-files", "-z", "--", ...REPORT_TREES.map((t) => `${t}/`)], { step });
+  const listed = r.read("git", ["ls-files", "-z", "--", ...REPORT_TREES.map((t) => `${t}/`), ...(spec ? [`:(literal)${spec}`] : [])], { step });
   if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
-  const tracked = nulList(listed.stdout).filter(isRootReport).sort();
+  const names = nulList(listed.stdout);
+  const specTracked = spec !== null && names.includes(spec);
+  const tracked = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
   for (const p of onDisk) r.remove(p, { step });
+  if (specTracked && existsSync(path.join(root, spec))) r.remove(spec, { step });
   if (tracked.length > 0) {
     // Literal pathspecs: a report name is data, never a glob.
     const add = r.mutate("git", ["add", "--update", "--", ...tracked.map((p) => `:(literal)${p}`)], { step });
@@ -785,14 +791,15 @@ export function classifySpecCheck({ feature, unionFiles, specExists, scopeWhy = 
   return done("UNCLASSIFIABLE", "SPEC_UNCLASSIFIABLE", SPEC_UNCLASSIFIABLE_TEXT);
 }
 
-// Runs before the commit, so a stop leaves no commit behind.
+// Runs before the commit, so a stop leaves no commit behind. A spec step 7a
+// removed counts as present.
 function step8aSpecs(ctx) {
-  const { root, state } = ctx, step = "8a-3";
+  const { root, state } = ctx, step = "8a-3", removed = new Set(ctx.removedReports ?? []);
   const verdict = classifySpecCheck({
     feature: state.active_feature, unionFiles: ctx.unionFiles, prevTag: ctx.prevTag ?? "<prev-tag>",
     scopeWhy: typeof state.scope_decision_why === "string" ? state.scope_decision_why : "",
     pendingNotes: Array.isArray(state.pending_notes) ? state.pending_notes.filter((n) => typeof n === "string") : [],
-    specExists: (n) => safeSegment(n) && existsSync(path.join(root, "specs", `${n}.md`)),
+    specExists: (n) => safeSegment(n) && (removed.has(`specs/${n}.md`) || existsSync(path.join(root, "specs", `${n}.md`))),
   });
   for (const l of verdict.logs) ctx.out(`release: [${step}] ${l}\n`);
   if (!verdict.pass) throw new ReleaseStop(verdict.classId, verdict.errorMsg);
