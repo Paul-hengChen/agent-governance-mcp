@@ -17,6 +17,7 @@ Test-file placement: dispatch brief `Test-file placement` line (two new files pr
 | S6 (usage half) | test/e565-abandon-no-copies.test.mjs | S6: the --abandoned usage text says the tracked reports and the lane's specs are deleted and the branch is kept, and no sentence says anything moves to abandoned/ or is copied to specs/abandoned/ |
 | S6 (docs half) | none — judge check | `docs/install.md`, `docs/lane-protocol.md`: no test may read a repository document (E522 R11, enforced by `test/e538-no-doc-reads.test.mjs`); code-reviewer reads them with the rules under Open Interface Details (same handling as E564 S7) |
 | S7 | test/e565-abandon-deletes.test.mjs | S7: an untracked, not git-ignored report is neither moved nor copied, stays in the worktree, git's worktree removal refuses, and one hint line names it |
+| S8 | test/e565-abandon-deletes.test.mjs | S8: a tracked report with an uncommitted edit survives --abandoned byte for byte; no new commit on the kept branch; the worktree stays |
 
 Re-baselined existing tests (behaviour changed by E565; each now red unless noted):
 
@@ -35,6 +36,7 @@ Re-baselined existing tests (behaviour changed by E565; each now red unless note
 - S2: a tracked report is added so finish does make its removal commit; the test asserts that no commit of the run deletes anything under `specs/` and the changed spec keeps the lane's bytes on the branch. Green today and expected to stay green (an over-deletion guard, as E564 S2).
 - S5 fork-point-unknown line: exact full line `e564.fork-point-unknown-line`, exactly once, on stdout or stderr (the spec names no stream). The report is asserted deleted from the branch tip, not the reports line.
 - S7: exit non-zero; stderr matches git's `modified or untracked`; the `e565.untracked-report-hint` text is asserted as one whole line on stdout+stderr exactly once (today's hint is appended to the removal error as its own line); the branch head does not move (nothing tracked to remove); the test force-removes the worktree in `finally` (cleanup only).
+- S8 (round 1): exit non-zero (the worktree stays, so finish has not completed); file bytes `v1\nUNCOMMITTED EDIT\n` unchanged; branch head unchanged; worktree dir exists; stdout+stderr names the report path; no `abandoned/` in lane, no `review_reports/` in primary. Message wording is not pinned (either fix — refuse in the read-only plan, or fail the removal without the restore — is allowed); the test force-removes the worktree in `finally` (cleanup only).
 - S3: `.gitignore` covers `/qa_reports/`, `/review_reports/`, `/specs/`; asserted the primary gains none of the three directories at all, and no `harvested … (qa_reports|review_reports|specs)/` line.
 - S4: mode-on fixture as E564 S6; asserted no `specs/abandoned/`, primary seeded bytes kept, lane-created spec absent in primary, no `harvested knowledge file specs/` line, no differs refusal.
 - e447 AC8 unchanged-count: a changed seeded spec is "skipped (not copied, never a conflict)" per the spec's Implementation notes, so it is not counted as unchanged — `unchangedLine(4)` (t1, backlog, d1, r1).
@@ -55,6 +57,7 @@ Re-baselined existing tests (behaviour changed by E565; each now red unless note
 - e217 AC-E217-2, lifecycle AC25: a tracked spec the lane added is not deleted on the kept branch (T-E565-05).
 - e351 AC-E351-5: `ABANDON_HARVEST_DIRS` is still declared (T-E565-06).
 - S6, e217 AC-E217-12: the usage text still says evidence moves to `abandoned/<ticket-id>/` and specs are copied to `specs/abandoned/` (T-E565-07). The docs half is not a test (see the map).
+- S8: `git rm` refuses the modified report and `restoreReportRemoval` runs `git checkout HEAD --`, so the file reads `v1\n` — the edit is lost (sr-engineer fixes the restore path).
 - S2: green now and expected to stay green — over-deletion guard.
 
 ## Notes
@@ -63,3 +66,4 @@ Re-baselined existing tests (behaviour changed by E565; each now red unless note
 - `dist/` not touched; no compile step involved (tests drive `bin/agc-init.mjs` directly).
 - CI runnability: all tests run headlessly under `npm test` (scratch git repos in os.tmpdir()); chmod-based cases skip under root.
 - sr-engineer return (after 4a973a36): lifecycle AC25 and e213 AC15 asserted `git cat-file -e <ref>:<path>` exits 1 for a deleted path; git exits 128 (`fatal: path '<p>' does not exist in '<ref>'`), so no correct build could pass. Test defect, fixed: both now assert exit 128 and stderr matching `does not exist in` (the message separates a deleted path from an unresolvable ref; the branch's existence is asserted separately). Scenario intent unchanged; expected-red manifest unchanged (it lists the pre-build reds, both tests stay on it).
+- code-reviewer round 1 (CHANGES_REQUESTED, review_reports/review_T-E565-01.md): test defect, a tracked ticket-named report with an uncommitted edit under `--abandoned`. Existing code decides the case (the precondition lets it through), so it was appended as S8 under the ticket's `## Added during build` (step 4h) and tested; added to the manifest.

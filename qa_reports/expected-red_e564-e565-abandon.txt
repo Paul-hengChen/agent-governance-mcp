@@ -49,3 +49,6 @@ test/e351-lane-protocol-gaps.test.mjs | AC-E351-5: the path lists match bin/agc-
 
 # Re-pinned e447 AC8: knowledge-mode --abandoned still copies changed/created specs to specs/abandoned/<lane>/ (T-E565-06).
 test/e447-lane-seed-finish.test.mjs | AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, copies no spec (changed or created) to specs/abandoned/e9/, and numbers the pending finding
+
+# S8 (code-reviewer round 1): a tracked report with an uncommitted edit — git rm refuses and restoreReportRemoval's checkout HEAD discards the edit (sr-engineer fixes the restore path).
+test/e565-abandon-deletes.test.mjs | S8: a tracked report with an uncommitted edit survives --abandoned byte for byte; no new commit on the kept branch; the worktree stays

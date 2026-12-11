@@ -301,3 +301,38 @@ test("S7: an untracked, not git-ignored report is neither moved nor copied, stay
     gitTry(repo, ["worktree", "remove", "--force", lane]); // cleanup (agc-feature-lifecycle AC22 precedent)
   }
 });
+
+// ---------------------------------------------------------------------------
+// S8 — a tracked report with an uncommitted edit is never discarded.
+// Why: the dirty-tree precondition lets a tracked ticket-named report with an uncommitted
+// modification through (it is one of the lane's own reports). finish must not lose that edit:
+// before E565 the move carried it and git's worktree removal refused, so it survived. Whatever
+// finish does now (refuse up front, or fail the removal), the edit must still be in the
+// worktree byte for byte, the kept branch must gain no commit, and the worktree must stay.
+// ---------------------------------------------------------------------------
+
+test("S8: a tracked report with an uncommitted edit survives --abandoned byte for byte; no new commit on the kept branch; the worktree stays", () => {
+  const repo = makePrimaryRepo();
+  const branch = "feat/e12-login";
+  const lane = startLane(repo, "e12-login");
+  const rel = "review_reports/review_T-E12-01.md";
+  commitInLane(lane, { [rel]: "v1\n" }, "E12 report v1");
+  fs.appendFileSync(path.join(lane, rel), "UNCOMMITTED EDIT\n");
+  const edited = "v1\nUNCOMMITTED EDIT\n";
+  assert.match(git(lane, ["status", "--porcelain", "--", rel]), /^ M /, "fixture: the report is tracked and modified, not staged");
+  const before = git(repo, ["rev-parse", `refs/heads/${branch}`]).trim();
+
+  const r = runAgc(repo, ["finish", "e12", "--abandoned"]);
+  try {
+    assert.notEqual(r.status, 0, `finish does not complete over an uncommitted edit: stdout=${r.stdout} stderr=${r.stderr}`);
+    assert.ok(fs.existsSync(lane), "the worktree is left in place");
+    assert.equal(fs.readFileSync(path.join(lane, rel), "utf-8"), edited, "the uncommitted edit survives byte for byte");
+    assert.equal(git(repo, ["rev-parse", `refs/heads/${branch}`]).trim(), before, "no new commit lands on the kept branch");
+    assert.ok(branchExists(repo, branch), "the branch is kept");
+    assert.ok(`${r.stdout}\n${r.stderr}`.includes(rel), `the output names the report: ${r.stdout}${r.stderr}`);
+    assert.ok(!fs.existsSync(path.join(lane, "review_reports", "abandoned")), "not moved into an abandoned/ folder");
+    assert.ok(!fs.existsSync(path.join(repo, "review_reports")), "not copied into the primary checkout");
+  } finally {
+    gitTry(repo, ["worktree", "remove", "--force", lane]); // cleanup only
+  }
+});
