@@ -9,3 +9,5 @@
 {"ts":"2026-12-11T16:13:57.444Z","feature":"e564-finish-deletes-specs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:15:30.190Z","feature":"e564-finish-deletes-specs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:18:51.613Z","feature":"e564-finish-deletes-specs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:20:27.557Z","feature":"e564-e565-abandon","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:24:20.292Z","feature":"e564-e565-abandon","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
