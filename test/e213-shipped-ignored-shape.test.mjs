@@ -2,8 +2,8 @@
 // Tests for `agc feature finish <ticket> --shipped` where root tasks.md and .current/ are
 // both git-ignored (specs/e213-shipped-ignored-shape.md AC1-AC17; E213, E214, E216):
 // the command must not fail on the ignored tasks.md nor delete ignored evidence with the
-// worktree. Also one --abandoned fix: the in-lane `moved` line must not read as a second
-// durable copy. Each file owns its helpers (match e180's); test names carry the AC number.
+// worktree. AC14/AC15 (once the E216 --abandoned `moved` line fix) now pin E565: --abandoned
+// neither copies nor moves a report; a tracked one is deleted on the kept branch. Each file owns its helpers (match e180's); test names carry the AC number.
 // Rationale: specs/e260f-comment-rationale.md (test/e213-shipped-ignored-shape.test.mjs).
 
 import { test, after } from "node:test";
@@ -464,40 +464,32 @@ test("AC12: the adopter-shaped workspace — .current/ harvested, reports (E547)
 });
 
 // ============================================================================
-// `--abandoned`: the in-lane `moved` line says when the file was also
-// copied to the primary checkout. (AC14, AC15, E216)
+// `--abandoned` (AC14, AC15; E216 re-pinned by E565): no report is copied to the primary
+// checkout or moved inside the lane, so no `moved` line of either shape prints.
 // ============================================================================
 
-test("AC14: --abandoned qualifies the moved line for a file harvested to primary", () => {
+test("AC14: --abandoned neither copies nor moves a git-ignored report — no harvest line, no moved line (E565)", () => {
   const repo = makePrimaryRepo({ gitignore: "qa_reports/\n" });
   const lane = path.join(mkTmp("e213t14-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t14-qualified-move", "--path", lane]).status, 0);
-  // --abandoned's own harvest is token-filtered — the filename must contain
-  // the ticket id for planAbandonEvidence to pick it up at all.
-  writeFile(path.join(lane, "qa_reports", "review_e213t14-01.md"), "harvested content\n");
+  // A ticket-named report, the kind planAbandonEvidence picks up.
+  writeFile(path.join(lane, "qa_reports", "review_e213t14-01.md"), "ignored content\n");
 
   const r = runAgc(repo, ["finish", "e213t14", "--abandoned"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
 
-  assert.match(r.stdout, /harvested git-ignored evidence qa_reports\/review_e213t14-01\.md -> primary qa_reports\/abandoned\/e213t14\//);
-  // The spec's qualified `moved` message, verbatim.
-  // (Copy / Strings e216.moved-qualified-line)
-  assert.match(
-    r.stdout,
-    /agc feature finish — moved qa_reports\/review_e213t14-01\.md -> qa_reports\/abandoned\/e213t14\/review_e213t14-01\.md \(inside the lane worktree only — removed with it; the primary copy harvested above is the durable one\)/,
-  );
-  assert.doesNotMatch(
-    r.stdout,
-    /moved qa_reports\/review_e213t14-01\.md -> qa_reports\/abandoned\/e213t14\/review_e213t14-01\.md\n/,
-    "the plain (unqualified) line must NOT also print for this harvested file",
-  );
+  assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "no harvest line (E565)");
+  // Neither the qualified (e216.moved-qualified-line) nor the plain moved line prints.
+  assert.doesNotMatch(r.stdout, /moved qa_reports\/review_e213t14-01\.md/);
+  assert.doesNotMatch(r.stdout, /inside the lane worktree only/);
+  assert.ok(!fs.existsSync(path.join(repo, "qa_reports")), "the primary checkout gains no qa_reports/");
 
-  assert.ok(!fs.existsSync(lane));
+  assert.ok(!fs.existsSync(lane), "the ignored report goes with the worktree");
   assert.ok(branchExists(repo, "feat/e213t14-qualified-move"));
 });
 
-test("AC15: --abandoned keeps the plain moved line for a file NOT harvested to primary", () => {
-  const repo = makePrimaryRepo(); // no .gitignore — the file below is tracked, so it is never "at risk"
+test("AC15: --abandoned deletes a tracked report on the kept branch and prints no moved line (E565)", () => {
+  const repo = makePrimaryRepo(); // no .gitignore — the file below is tracked
   const lane = path.join(mkTmp("e213t15-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t15-plain-move", "--path", lane]).status, 0);
   writeFile(path.join(lane, "qa_reports", "review_e213t15-01.md"), "tracked content\n");
@@ -507,10 +499,17 @@ test("AC15: --abandoned keeps the plain moved line for a file NOT harvested to p
   const r = runAgc(repo, ["finish", "e213t15", "--abandoned"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
 
-  assert.doesNotMatch(r.stdout, /harvested git-ignored evidence/, "a tracked file is never \"at risk\" — no harvest applies");
-  // The existing plain `moved` line prints UNCHANGED — no qualification suffix.
-  assert.match(r.stdout, /agc feature finish — moved qa_reports\/review_e213t15-01\.md -> qa_reports\/abandoned\/e213t15\/review_e213t15-01\.md\n/);
-  assert.doesNotMatch(r.stdout, /inside the lane worktree only/);
+  assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "a tracked file is never harvested");
+  assert.doesNotMatch(r.stdout, /moved qa_reports\/review_e213t15-01\.md/, "no moved line (E565)");
+  assert.equal(
+    gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e213t15-plain-move:qa_reports/review_e213t15-01.md"]).status,
+    1,
+    "the tracked report is deleted on the kept branch",
+  );
+  assert.ok(
+    !git(repo, ["ls-tree", "-r", "--name-only", "refs/heads/feat/e213t15-plain-move"]).includes("abandoned/"),
+    "no abandoned/ path on the branch",
+  );
 
   assert.ok(!fs.existsSync(lane));
   assert.ok(branchExists(repo, "feat/e213t15-plain-move"));

@@ -485,7 +485,7 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
   fs.mkdirSync(path.join(lane, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(lane, "qa_reports", "review_T-E21X-01.md"), "evidence\n");
   // Evidence is TRACKED so the second run (after the unrelated change is
-  // discarded) can cleanly succeed via git mv + commit — isolating the
+  // discarded) can cleanly succeed via git rm + commit (E565) — isolating the
   // precondition itself from the separate untracked-leftover rough edge (AC24).
   git(lane, ["add", "qa_reports/review_T-E21X-01.md"]);
   git(lane, ["commit", "-m", "add evidence"]);
@@ -503,7 +503,7 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
   assert.ok(!fs.existsSync(lane), "all-tracked evidence means the worktree remove must succeed");
 });
 
-test("AC22/AC23/AC24: bounded-token evidence move, tracked commit, and the untracked worktree-remove rough edge", () => {
+test("AC22/AC23/AC24: bounded-token report deletion on the kept branch, no move, and the untracked worktree-remove rough edge (E565)", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane22-"), "lane");
   assert.equal(runAgc(repo, ["start", "e22x-evidence", "--path", lane]).status, 0);
@@ -523,31 +523,27 @@ test("AC22/AC23/AC24: bounded-token evidence move, tracked commit, and the untra
   git(lane, ["commit", "-m", "add decoy evidence"]);
 
   const r = runAgc(repo, ["finish", "e22x", "--abandoned"]);
-  // The untracked move leaves a `??` entry behind, so the same run's
-  // `git worktree remove` refuses — surfaced verbatim, never --forced (AC24).
-  assert.notEqual(r.status, 0, "worktree remove must refuse because of the lingering untracked move");
+  // The untracked report stays where it is (E565: neither moved nor copied), so the same run's
+  // `git worktree remove` refuses — surfaced verbatim, never --forced (AC24, E565 S7).
+  assert.notEqual(r.status, 0, "worktree remove must refuse because of the untracked report");
   assert.match(r.stderr, /modified or untracked/i);
-  assert.match(r.stdout, /moved qa_reports\/review_T-E22X-01\.md -> qa_reports\/abandoned\/e22x\//);
-  assert.match(r.stdout, /moved review_reports\/review_T-E22X-02\.md -> review_reports\/abandoned\/e22x\//);
+  assert.doesNotMatch(r.stdout, /moved [^\n]* -> [^\n]*abandoned\//, "nothing is moved into abandoned/");
 
-  // Decoy untouched.
+  // Decoy untouched, on disk and on the branch.
   assert.ok(fs.existsSync(path.join(lane, "qa_reports", "review_T-E22X0-01.md")));
-  // Tracked moved to abandoned/.
-  assert.ok(fs.existsSync(path.join(lane, "qa_reports", "abandoned", "e22x", "review_T-E22X-01.md")));
-  // Untracked moved to abandoned/, still untracked (??) at the new path.
-  const movedUntracked = path.join(lane, "review_reports", "abandoned", "e22x", "review_T-E22X-02.md");
-  assert.ok(fs.existsSync(movedUntracked));
-  // --untracked-files=all (matching the production precondition's own git
-  // status invocation) reports the file itself, not the containing untracked
-  // directory as a single collapsed entry.
+  assert.equal(git(repo, ["show", "refs/heads/feat/e22x-evidence:qa_reports/review_T-E22X0-01.md"]), "different ticket\n");
+  // The untracked report stays at its own path, still untracked.
+  assert.equal(fs.readFileSync(path.join(lane, "review_reports", "review_T-E22X-02.md"), "utf-8"), "untracked evidence\n");
+  assert.ok(!fs.existsSync(path.join(lane, "review_reports", "abandoned")));
+  assert.ok(!fs.existsSync(path.join(lane, "qa_reports", "abandoned")));
   const status = git(lane, ["status", "--porcelain", "--untracked-files=all"]);
-  assert.match(status, /\?\? review_reports\/abandoned\/e22x\/review_T-E22X-02\.md/);
+  assert.match(status, /\?\? review_reports\/review_T-E22X-02\.md/);
 
-  // Tracked evidence was committed on the branch (AC23).
-  const stat = git(repo, ["show", "--stat", "--no-renames", "refs/heads/feat/e22x-evidence"]);
-  assert.match(stat, /qa_reports\/abandoned\/e22x\/review_T-E22X-01\.md/);
-  const log = git(repo, ["log", "-1", "--format=%s", "refs/heads/feat/e22x-evidence"]);
-  assert.match(log, /^chore\(lane\): abandon e22x/);
+  // The tracked report was deleted in a commit on the kept branch (AC23, E565).
+  const tip = git(repo, ["show", "--name-status", "--no-renames", "--format=%s", "refs/heads/feat/e22x-evidence"]);
+  assert.match(tip, /^chore\(lane\): abandon e22x — reports and specs removed$/m);
+  assert.match(tip, /^D\tqa_reports\/review_T-E22X-01\.md$/m);
+  assert.doesNotMatch(tip, /abandoned\//, "the commit adds no abandoned/ path");
 
   // Worktree still registered (remove refused) — clean up manually so later
   // tests never depend on this repo's residual state.
@@ -568,7 +564,7 @@ test("AC23: zero tracked evidence matched means no new commit (no-op case)", () 
   assert.equal(before, after, "git log must be unchanged when nothing was disposed");
 });
 
-test("AC25: --abandoned never touches specs/", () => {
+test("AC25: --abandoned deletes the spec the lane added on the kept branch (E565)", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane25-"), "lane");
   assert.equal(runAgc(repo, ["start", "e25x-specs", "--path", lane]).status, 0);
@@ -579,9 +575,16 @@ test("AC25: --abandoned never touches specs/", () => {
 
   const r = runAgc(repo, ["finish", "e25x", "--abandoned"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
-  assert.ok(!fs.existsSync(lane), "clean, all-tracked-evidence-free run removes the worktree");
-  const specContent = git(repo, ["show", "refs/heads/feat/e25x-specs:specs/e25x-specs.md"]);
-  assert.equal(specContent, "spec content\n", "specs/ must be untouched, still at its original path");
+  assert.ok(!fs.existsSync(lane), "the worktree is removed");
+  assert.ok(branchExists(repo, "feat/e25x-specs"), "the branch is kept");
+  assert.equal(
+    gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e25x-specs:specs/e25x-specs.md"]).status,
+    1,
+    "the spec the lane added is no longer on the branch tip",
+  );
+  const log = git(repo, ["log", "-1", "--format=%s", "refs/heads/feat/e25x-specs"]);
+  assert.equal(log.trim(), "chore(lane): abandon e25x — reports and specs removed");
+  assert.ok(!fs.existsSync(path.join(repo, "specs")), "no copy in the primary checkout");
 });
 
 test("AC26: an all-tracked-evidence --abandoned run keeps the branch and drops the worktree", () => {
