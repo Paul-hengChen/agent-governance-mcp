@@ -1,3 +1,5 @@
+## Applied
+
 ```pending-ticket
 lane_local_id: E569-NEW-1
 title: The agent map's lane-lifecycle line says finish --abandoned moves the evidence to abandoned/<ticket-id>/
