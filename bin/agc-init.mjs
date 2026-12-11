@@ -1043,7 +1043,7 @@ function checkResearchBinaries(cwd) {
 // real directory: evidence must be written inside the worktree itself while
 // the lane runs. So an absent dir, a real
 // dir (empty, tracked or holding untracked content) and a symlink resolving
-// inside the worktree (finish dereferences it) are all silent. Warn per dir
+// inside the worktree are all silent. Warn per dir
 // only when it is a symlink that resolves outside the worktree (a session
 // isolated to the worktree, e.g. Claude Code EnterWorktree, cannot write
 // through it) or one that does not resolve at all. A primary checkout is a
@@ -1109,8 +1109,7 @@ function checkWorktreeEvidence(cwd) {
       continue; // absent entirely — nothing to warn about
     }
 
-    // A real directory (or any non-link) is the expected shape: finish
-    // harvests it. Silent.
+    // A real directory (or any non-link) is the expected shape. Silent.
     if (!st.isSymbolicLink()) continue;
 
     let dangling;
@@ -1129,8 +1128,7 @@ function checkWorktreeEvidence(cwd) {
         `agc check — warning: ${rel}/ is a symlink that resolves outside this linked git worktree — a session isolated to the worktree (e.g. Claude Code EnterWorktree) cannot write through it, so code-review/QA evidence cannot land; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n`
       );
     }
-    // else: resolves inside this worktree — finish dereferences and harvests
-    // it. Silent.
+    // else: resolves inside this worktree. Silent.
   }
 }
 
@@ -1495,16 +1493,23 @@ const STR_USAGE_FEATURE =
   "          lane_closed pointer (pr=<n> from --pr, else none) under\n" +
   "          tasks.md's ## Closed Lanes, commits both on --base, git rm-ing in\n" +
   "          that commit (or one of its own) the tracked qa_reports/ +\n" +
-  "          review_reports/ files named with the ticket id, then removes the\n" +
+  "          review_reports/ files named with the ticket id. The specs the\n" +
+  "          lane added (files directly under specs/ that its own commits\n" +
+  "          added after its recorded fork point, never specs/fanout-*.md) are\n" +
+  "          deleted with git rm in that same commit; with no fork point\n" +
+  "          record no spec is removed. Git-ignored specs are not copied\n" +
+  "          anywhere: they go with the worktree. It then removes the\n" +
   "          worktree and deletes the branch — on origin too when it was pushed\n" +
   "          (no origin / no remote branch: a hint, not a failure); --abandoned\n" +
-  "          moves the lane's qa_reports/ + review_reports/ evidence into\n" +
-  "          abandoned/<ticket-id>/, commits it, copies git-ignored specs/\n" +
-  "          files into primary's specs/abandoned/<ticket-id>/, removes the\n" +
-  "          worktree, and keeps the branch. Either way, the lane's committed\n" +
-  "          .current/<lane>/pending-tickets.md findings (if any) first get\n" +
-  "          real ids, appended to docs/backlog.md and committed on --base in\n" +
-  "          the primary checkout. Only the copy committed on --base\n" +
+  "          deletes the lane's tracked qa_reports/ + review_reports/ files\n" +
+  "          named with the ticket id and the specs the lane added (the same\n" +
+  "          rule as --shipped) with git rm in one commit on the branch,\n" +
+  "          removes the worktree, and keeps the branch. Git-ignored reports\n" +
+  "          and specs are not copied anywhere: they go with the worktree.\n" +
+  "          Either way, the lane's committed .current/<lane>/\n" +
+  "          pending-tickets.md findings (if any) first get real ids,\n" +
+  "          appended to docs/backlog.md and committed on --base in the\n" +
+  "          primary checkout. Only the copy committed on --base\n" +
   "          (--shipped) or on the branch (--abandoned) is numbered: a\n" +
   "          pending-tickets.md that exists only in the worktree is not\n" +
   "          numbered — finish warns, lists its findings and keeps a copy\n" +
@@ -1516,9 +1521,12 @@ const STR_USAGE_FEATURE =
   "          to-integrator.md, to-lane.md and watch-lock sidecars; otherwise\n" +
   "          keeps it with a warning.\n" +
   "          With \"knowledge\": \"local\", copies back only the knowledge files\n" +
-  "          (specs/ included) the lane created or changed: to the same path\n" +
-  "          (--shipped; refused when primary changed that file too) or under\n" +
-  "          <dir>/abandoned/<lane>/ (--abandoned); a worktree-only\n" +
+  "          the lane created or changed: to the same path (--shipped; refused\n" +
+  "          when primary changed that file too) or under\n" +
+  "          <dir>/abandoned/<lane>/ (--abandoned). On --abandoned, no spec\n" +
+  "          is copied back (created or changed). On --shipped, a spec the\n" +
+  "          lane created directly under specs/ (not in its seed record, not\n" +
+  "          specs/fanout-*.md) is dropped, not copied back; a worktree-only\n" +
   "          pending-tickets.md is numbered into primary's untracked\n" +
   "          docs/backlog.md, not committed.\n" +
   "  feature reseed <path>...\n" +
@@ -1610,27 +1618,16 @@ function artifactPathsForPrefix(prefix, baseRules = ARTIFACT_EXCLUDE_RULES) {
   });
 }
 
-// Evidence directories whose ticket-named files `finish --abandoned` retires
-// (moved into abandoned/<ticket>/ and committed on the kept branch). specs/
-// is deliberately absent (D2: a spec is a design record, kept in place so a
-// re-picked-up ticket still finds it); its git-ignored files are copied out
-// instead — see ABANDON_HARVEST_DIRS.
+// Report directories whose ticket-named files (directly under them) finish
+// removes when tracked: on --base for --shipped (E547), in a commit on the
+// kept branch for --abandoned (E565).
 const ABANDON_EVIDENCE_DIRS = ["qa_reports", "review_reports"];
 
-// Directories `finish --abandoned` only COPIES from (E217): every git-ignored,
-// untracked file under them, recursively and with no ticket-token filter (in
-// a fresh worktree every such file was written by this lane), goes to
-// primary's `<dir>/abandoned/<ticket>/<relpath>`, never committed. Tracked
-// files stay where they are on the kept branch, so a move would save nothing.
-const ABANDON_HARVEST_DIRS = ["specs"];
-
-// Directories `finish --shipped` harvests into primary (E214). specs/ belongs
-// here (integrator ruling 2026-09-27, Q1): a shipped lane's worktree is gone
-// for good, so a git-ignored, unlinked spec in it would be lost. qa_reports/
-// and review_reports/ are not harvested (E547): nothing reads a merged lane's
-// reports, so git-ignored ones go with the worktree and tracked ones named
-// with the ticket id are removed on --base (planShippedReportRemoval).
-const SHIPPED_EVIDENCE_DIRS = ["specs"];
+// Neither verb harvests a report or spec dir into primary (E547, E564, E565):
+// nothing reads a finished lane's reports or specs, so git-ignored ones go
+// with the worktree, and tracked ones are removed: the reports named with the
+// ticket id (planShippedReportRemoval on --base, planAbandonEvidence on the
+// kept branch) and the specs the lane added (planLaneSpecRemoval).
 
 class FeatureError extends Error {
   constructor(message, { exitCode = 1, usage = false } = {}) {
@@ -2548,23 +2545,41 @@ async function runFeatureReseed(cwd, argv) {
 }
 
 // --- "knowledge": "local" finish (E447 Fix (3)/(4), O3 (a), D6, D7) ---------
-// With the mode on, a knowledge dir (specs/) leaves the evidence harvest;
-// planKnowledgeHarvest brings it back instead. Mode off: the call as before.
-function planEvidenceHarvestOutsideKnowledge(knowledge, args) {
-  const dirs = knowledge.local ? args.dirs.filter((d) => !knowledge.dirs.includes(d)) : args.dirs;
-  if (dirs.length === 0) return { copies: [], verb: args.verb, display: args.display };
-  return planIgnoredEvidenceHarvest({ ...args, dirs });
+// The nearest existing ancestor of `abs` strictly below `stopAt` that is NOT
+// a directory (a file where the copy needs a directory) — else null. Lets
+// the plan refuse the copy that would otherwise fail mid-apply.
+function blockingAncestor(abs, stopAt) {
+  for (let d = path.dirname(abs); d !== stopAt && d.startsWith(stopAt + path.sep); d = path.dirname(d)) {
+    let st;
+    try {
+      st = fs.statSync(d);
+    } catch {
+      continue; // absent — mkdir creates it
+    }
+    if (!st.isDirectory()) return d;
+  }
+  return null;
+}
+
+// specs/<name> directly under specs/, other than a fan-out manifest: the
+// shape of a spec a lane adds for itself (E564).
+function isLaneAddedSpecRel(rel) {
+  return /^specs\/[^/]+$/.test(rel) && !/^specs\/fanout-[^/]*\.md$/.test(rel);
 }
 
 // Read-only; null with the mode off. Lists the lane's untracked, git-ignored
 // knowledge files whose bytes differ from the seed record (created or changed
 // in the lane), each with its destination: the same path (--shipped) or
-// <root>/abandoned/<lane>/<path below root> (--abandoned; the backlog's root
-// is docs/). An unchanged seed is only counted; a seeded file the lane deleted
+// <root>/abandoned/<lane>/<path below root> (--abandoned, never under specs/;
+// the backlog's root is docs/). An unchanged seed is only counted; a seeded file the lane deleted
 // has no lane bytes and stays in primary (D7). A differing destination refuses
 // the run with the e180 refuse line, except on --shipped while the primary
 // copy still has the seeded bytes (then it is overwritten); an identical one
-// needs no copy (a re-run).
+// needs no copy (a re-run). On --shipped, a first-level spec with no seed
+// entry counts as added by the lane and is skipped: not copied, not counted,
+// never a conflict (E564 R17). On --abandoned, no file under specs/ the lane
+// created or changed is copied (E565 R17): skipped the same way; an unchanged
+// seeded spec is still counted.
 function planKnowledgeHarvest({ knowledge, repoRoot, lanePath, lanePaths, ticketId, verb }) {
   if (!knowledge.local) return null;
   let seeded;
@@ -2590,10 +2605,12 @@ function planKnowledgeHarvest({ knowledge, repoRoot, lanePath, lanePaths, ticket
     const bytes = ignored.has(rel) ? readKnowledgeBytes(path.join(lanePath, rel)) : null;
     if (!Buffer.isBuffer(bytes)) continue;
     const recorded = Object.hasOwn(seeded, rel) ? seeded[rel] : undefined;
+    if (verb === "--shipped" && recorded === undefined && isLaneAddedSpecRel(rel)) continue; // E564 R17
     if (sha256Tag(bytes) === recorded) {
       unchanged++;
       continue;
     }
+    if (verb === "--abandoned" && rel.startsWith("specs/")) continue; // E565 R17
     const root = knowledge.dirs.find((d) => rel.startsWith(`${d}/`)) ?? path.posix.dirname(rel);
     const dst = verb === "--shipped" ? rel : path.posix.join(root, "abandoned", ticketId, rel.slice(root.length + 1));
     const dstAbs = path.join(repoRoot, ...dst.split("/"));
@@ -2744,17 +2761,11 @@ function gitErrorReason(err) {
   return err && err.message ? err.message : String(err);
 }
 
-// Paths finish itself writes into primary (history and evidence harvests, on
-// a re-run after a refused worktree remove) and the lane worktree's own path.
+// Paths finish itself writes into primary (the history harvest, on a re-run
+// after a refused worktree remove) and the lane worktree's own path.
 function isFinishOwnPath(p, ticketId, laneRelPrefix) {
   const segs = p.split("/");
   if (segs.length > 4 && segs[0] === ".current" && segs[1] === "history" && segs[3] === ticketId) return true;
-  if (segs.length > 3 && segs[2] === ticketId) {
-    if (segs[1] === "archive" && SHIPPED_EVIDENCE_DIRS.includes(segs[0])) return true;
-    if (segs[1] === "abandoned" && [...ABANDON_EVIDENCE_DIRS, ...ABANDON_HARVEST_DIRS].includes(segs[0])) {
-      return true;
-    }
-  }
   return laneRelPrefix !== null && p.startsWith(laneRelPrefix);
 }
 
@@ -2835,29 +2846,30 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// `finish --abandoned` evidence disposition (AC21–AC25), split so the
+// `finish --abandoned` report and spec removal (AC21–AC25, E565), split so the
 // precondition runs before any other mutation (E179 AC3(a), G4):
-//   planAbandonEvidence  — precondition + clash check; read-only, throws on
-//                          refusal. Returns { moves }.
-//   applyAbandonEvidence — git mv / fs.renameSync into <dir>/abandoned/<id>/,
-//                          one commit if staged. Returns { committed, untrackedMoved }.
-// apply(plan(...).moves) is the same behaviour as before the split.
+//   planAbandonEvidence  — precondition; read-only, throws on refusal.
+//                          Returns { tracked, untrackedKept }.
+//   applyAbandonEvidence — git rm of the tracked reports and the specs the
+//                          lane added, one commit on the kept branch if staged.
+// Untracked reports are neither removed nor moved: git-ignored ones go with
+// the worktree, one git does not ignore makes the worktree removal refuse (S7).
 // Bounded token: the id delimited by _ - . or a string edge, case-
 // insensitive — `e73` never matches `e730` / `e73b`. Shared by the
-// --abandoned evidence move and the --shipped report removal (E547).
+// --abandoned report removal and the --shipped report removal (E547).
 function ticketTokenRe(ticketId) {
   return new RegExp(`(?:^|[_.-])${escapeRegExp(ticketId)}(?:[_.-]|$)`, "i");
 }
 
 function planAbandonEvidence(lanePath, ticketId) {
   const tokenRe = ticketTokenRe(ticketId);
-  const tracked = new Set(
+  const trackedSet = new Set(
     git(lanePath, ["ls-files", "-z", "--", ...ABANDON_EVIDENCE_DIRS])
       .split("\0")
       .filter((p) => p.length > 0)
   );
 
-  const moves = [];
+  const reports = [];
   for (const dir of ABANDON_EVIDENCE_DIRS) {
     let entries;
     try {
@@ -2867,18 +2879,13 @@ function planAbandonEvidence(lanePath, ticketId) {
     }
     for (const d of entries) {
       if (!d.isFile() || !tokenRe.test(d.name)) continue; // files directly under dir only
-      const src = `${dir}/${d.name}`;
-      moves.push({
-        src,
-        dst: `${dir}/abandoned/${ticketId}/${d.name}`,
-        tracked: tracked.has(src),
-      });
+      reports.push(`${dir}/${d.name}`);
     }
   }
 
-  // Precondition (AC21): any dirty entry that is not a to-be-moved evidence
-  // file refuses the whole run — never commit unrelated work, never force.
-  const evidence = new Set(moves.map((m) => m.src));
+  // Precondition (AC21): any dirty entry that is not a ticket-named report
+  // refuses the whole run — never commit unrelated work, never force.
+  const evidence = new Set(reports);
   const dirty = parsePorcelainZ(
     git(lanePath, ["status", "--porcelain", "-z", "--untracked-files=all"])
   );
@@ -2890,137 +2897,51 @@ function planAbandonEvidence(lanePath, ticketId) {
         unrelated.map((p) => `  ${p}`).join("\n")
     );
   }
-  const clashes = moves.filter((m) => lstatOrNull(path.join(lanePath, m.dst)));
-  if (clashes.length > 0) {
+  const tracked = reports.filter((p) => trackedSet.has(p)).sort();
+  // `git rm` refuses a tracked report with an uncommitted (or staged) change;
+  // refuse it here, before any change, so the edit is never discarded.
+  const dirtySet = new Set(dirty);
+  const dirtyTracked = tracked.filter((p) => dirtySet.has(p));
+  if (dirtyTracked.length > 0) {
     throw new FeatureError(
-      `agc feature finish --abandoned: destination already exists (nothing moved):\n` +
-        clashes.map((m) => `  ${m.dst}`).join("\n")
+      `agc feature finish --abandoned: ${lanePath} has uncommitted changes to tracked ${ticketId} ` +
+        `reports — commit or discard them first (nothing removed):\n` +
+        dirtyTracked.map((p) => `  ${p}`).join("\n")
     );
   }
-  planAbandonEvidenceHarvest(lanePath, moves);
-  return { moves };
+  // Exit 1 is git's "not ignored": that file survives `git worktree remove`
+  // only as a refusal.
+  const untrackedKept = reports
+    .filter((p) => !trackedSet.has(p) && gitTry(lanePath, ["check-ignore", "-q", "--", p]).status === 1)
+    .sort();
+  return { tracked, untrackedKept };
 }
 
-// Mark each move whose file `git worktree remove` (never --force) would delete
-// without refusing (untracked, ignored, evidence dir not linked outside; E180)
-// with `harvestAbs`, its primary-checkout copy target. An identical primary
-// copy needs none (re-run, AC4/AC6); a differing one refuses the run here, in
-// the read-only phase (AC3). Mutates only the plan objects.
-function planAbandonEvidenceHarvest(lanePath, moves) {
-  const atRisk = moves.filter((m) => !m.tracked && evidenceAtRisk(lanePath, m));
-  if (atRisk.length === 0) return;
-  const repoRoot = listWorktrees(lanePath)[0]?.path;
-  if (!repoRoot) {
-    throw new FeatureError(
-      `agc feature finish --abandoned: could not resolve the primary checkout of ${lanePath} ` +
-        `to harvest git-ignored evidence into (nothing moved)`
-    );
-  }
-  const conflicts = [];
-  for (const m of atRisk) {
-    // The primary copy (E216 AC14; made this run, or already there
-    // byte-identical) is this file's durable one; the in-lane move is not.
-    m.harvested = true;
-    const harvestAbs = path.join(repoRoot, m.dst);
-    if (lstatOrNull(harvestAbs) === null) {
-      m.harvestAbs = harvestAbs;
-    } else if (!sameFileBytes(path.join(lanePath, m.src), harvestAbs)) {
-      conflicts.push(harvestAbs);
-    }
-  }
-  if (conflicts.length > 0) {
-    // Copy / Strings e180.evidence-harvest-refuse-line.
-    throw new FeatureError(
-      `agc feature finish --abandoned: harvest destination already exists in the primary checkout and differs (nothing moved):\n` +
-        conflicts.map((p) => `  ${p}`).join("\n")
-    );
-  }
-}
-
-// Per FILE, never per directory (a directory holding one tracked file reports
-// "not ignored" — see hasIgnoredUntrackedContent). Both the current path and
-// the post-move path are asked, since the file sits at `dst` when the worktree
-// goes. Exit 1 is git's "not ignored"; any other non-zero (e.g. 128, a path
-// beyond an in-worktree symlink) cannot prove the file survives, so it fails
-// toward harvesting — a spare primary copy is harmless, a lost file is not.
-function evidenceAtRisk(lanePath, m) {
-  const dir = m.src.split("/")[0];
-  if (isSafelyLinkedOutside(lanePath, path.join(lanePath, dir))) return false; // AC2
-  return [m.src, m.dst].some(
-    (rel) => gitTry(lanePath, ["check-ignore", "-q", "--", rel]).status !== 1
-  );
-}
-
-// The fs copies planAbandonEvidenceHarvest asked for (E180), ALL before the
-// first move, so a copy that throws leaves every evidence file where it was
-// (re-running finds the copies already made identical — AC4).
-function applyAbandonEvidenceHarvest(lanePath, moves) {
-  for (const m of moves) {
-    if (!m.harvestAbs) continue;
-    try {
-      fs.mkdirSync(path.dirname(m.harvestAbs), { recursive: true });
-      fs.copyFileSync(path.join(lanePath, m.src), m.harvestAbs, fs.constants.COPYFILE_EXCL);
-    } catch (err) {
-      // The plan saw harvestAbs absent and COPYFILE_EXCL only ever creates it,
-      // so anything there now (bar a concurrent EEXIST) is this copy's partial
-      // output — drop it, or the re-run would refuse on it as "differs".
-      if (!err || err.code !== "EEXIST") fs.rmSync(m.harvestAbs, { force: true });
-      throw new FeatureError(
-        `agc feature finish --abandoned: harvest of ${m.src} into the primary checkout failed ` +
-          `(${err && err.message ? err.message : String(err)}) — nothing moved, worktree left in place ` +
-          `(re-running finish is safe)`
-      );
-    }
-    // Copy / Strings e180.evidence-harvest-line.
-    const dir = m.src.split("/")[0];
-    process.stdout.write(
-      `agc feature finish — harvested git-ignored evidence ${m.src} -> primary ${m.dst} ` +
-        `(fs copy, not committed — ${dir}/ is git-ignored here and not linked outside the worktree, ` +
-        `so \`git worktree remove\` would otherwise delete it silently)\n`
-    );
-  }
-}
-
-function applyAbandonEvidence(lanePath, ticketId, moves) {
-  applyAbandonEvidenceHarvest(lanePath, moves);
-  const untrackedMoved = [];
-  for (const m of moves) {
-    fs.mkdirSync(path.dirname(path.join(lanePath, m.dst)), { recursive: true });
-    if (m.tracked) {
-      git(lanePath, ["mv", "--", m.src, m.dst]);
-    } else {
-      fs.renameSync(path.join(lanePath, m.src), path.join(lanePath, m.dst));
-      untrackedMoved.push(m.dst);
-    }
-    process.stdout.write(
-      m.harvested
-        ? // Copy / Strings e216.moved-qualified-line (AC14); plain line otherwise (AC15).
-          `agc feature finish — moved ${m.src} -> ${m.dst} (inside the lane worktree only — removed with it; ` +
-            `the primary copy harvested above is the durable one)\n`
-        : `agc feature finish — moved ${m.src} -> ${m.dst}\n`
-    );
-  }
-
-  // AC23 — commit only when something is staged; zero tracked matches means
-  // no commit at all (never an empty one).
+// git rm of the tracked reports and the specs the lane added (`specs`, from
+// planLaneSpecRemoval at the branch head) in the lane worktree, then one
+// commit on the kept branch — only when something is staged (AC23: never an
+// empty commit). A failed commit restores the removed files.
+function applyAbandonEvidence({ lanePath, ticketId, branch, reports, specs }) {
+  const removal = { reports: reports.tracked, specs };
+  const rels = [...removal.reports, ...removal.specs];
+  if (rels.length === 0) return;
+  const failed =
+    `agc feature finish --abandoned: removing the tracked ${removalWhat(removal)} of ${ticketId} on ${branch} ` +
+    `failed — files restored, nothing removed; worktree left in place`;
+  if (!gitRmReports(lanePath, rels)) throw new FeatureError(failed);
   const staged = git(lanePath, ["diff", "--cached", "--name-only", "-z"]);
-  let committed = false;
-  if (staged.split("\0").some((p) => p.length > 0)) {
-    const c = gitTry(lanePath, [
-      "commit",
-      "-m",
-      `chore(lane): abandon ${ticketId} — evidence to abandoned/`,
-    ]);
-    if (c.status !== 0) {
-      process.stderr.write(c.stderr);
-      throw new FeatureError(
-        `agc feature finish --abandoned: git commit failed in ${lanePath} — the ` +
-          `moves above are staged but uncommitted; worktree left in place`
-      );
-    }
-    committed = true;
+  if (!staged.split("\0").some((p) => p.length > 0)) return;
+  // Copy / Strings e565.abandon-commit-subject.
+  const c = gitTry(lanePath, ["commit", "-m", `chore(lane): abandon ${ticketId} — reports and specs removed`]);
+  if (c.status !== 0) {
+    restoreReportRemoval(lanePath, rels);
+    process.stderr.write(c.stderr);
+    throw new FeatureError(failed);
   }
-  return { committed, untrackedMoved };
+  // Copy / Strings e565.removed-reports-line / e565.removed-specs-line.
+  printReportRemoval(ticketId, branch, removal);
+  // Copy / Strings e565.committed-line.
+  process.stdout.write(`agc feature finish — committed the report and spec removal on ${branch}\n`);
 }
 
 // Harvest of an untracked lane state dir `.current/<ticket>/` (E194, AC7–AC12):
@@ -3419,12 +3340,57 @@ function planShippedReportRemoval(repoRoot, base, ticketId) {
   return rels.sort();
 }
 
-// Copy / Strings e547.removed-line.
-function printReportRemoval(ticketId, base, removal) {
-  process.stdout.write(
-    `agc feature finish — removed ${removal.length} tracked report(s) of ${ticketId} on ${base}: ` +
-      `${removal.join(", ")}\n`
+// The specs a lane added (E564/E565, R13/R18), for `finish --shipped` (on
+// --base) and `finish --abandoned` (base = refs/heads/<branch>, the kept
+// branch's head). Read-only: the files directly under specs/ (never
+// specs/fanout-*.md) that a non-merge commit on the lane branch's first-parent
+// chain added after the recorded fork point, kept only while `base` still
+// tracks them (a spec the lane added and later deleted drops out; so does a
+// re-run's already-removed one). A spec merged in from the target branch is
+// not the lane's. No fork point, or one git cannot read:
+// { rels: [], unknown: true }, so nothing is removed.
+function planLaneSpecRemoval({ repoRoot, base, branch, baseSha }) {
+  if (baseSha === "unknown") return { rels: [], unknown: true };
+  const log = gitTry(repoRoot, [
+    "log", "--first-parent", "--no-merges", "--diff-filter=A", "--name-only", "--format=", "-z",
+    `${baseSha}..refs/heads/${branch}`, "--", "specs/",
+  ]);
+  if (log.status !== 0) return { rels: [], unknown: true };
+  const added = new Set(
+    log.stdout
+      .split("\0")
+      .map((p) => p.trim())
+      .filter(isLaneAddedSpecRel)
   );
+  if (added.size === 0) return { rels: [], unknown: false };
+  const out = git(repoRoot, ["ls-tree", "-z", `${base}^{commit}`, "--", "specs/"]);
+  const rels = [];
+  for (const entry of out.split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [, type] = entry.slice(0, tab).split(" ");
+    const rel = entry.slice(tab + 1);
+    if (type === "blob" && added.has(rel)) rels.push(rel);
+  }
+  return { rels: rels.sort(), unknown: false };
+}
+
+// Copy / Strings e547.removed-line and e564.removed-specs-line (--shipped,
+// `base` = --base) or e565.removed-reports-line / e565.removed-specs-line
+// (--abandoned, `base` = the kept branch); a line only for a non-empty set.
+function printReportRemoval(ticketId, base, removal) {
+  if (removal.reports.length > 0) {
+    process.stdout.write(
+      `agc feature finish — removed ${removal.reports.length} tracked report(s) of ${ticketId} on ${base}: ` +
+        `${removal.reports.join(", ")}\n`
+    );
+  }
+  if (removal.specs.length > 0) {
+    process.stdout.write(
+      `agc feature finish — removed ${removal.specs.length} spec(s) lane ${ticketId} added on ${base}: ` +
+        `${removal.specs.join(", ")}\n`
+    );
+  }
 }
 
 // Puts the removed reports back in the index and working tree (from HEAD,
@@ -3443,18 +3409,27 @@ function gitRmReports(repoRoot, removal) {
   return false;
 }
 
+// What a removal set holds, for its messages: "reports", "specs" or both.
+function removalWhat(removal) {
+  if (removal.specs.length === 0) return "reports";
+  return removal.reports.length === 0 ? "specs" : "reports and specs";
+}
+
 // The removal as a commit of its own on --base, for a run whose lane close
 // makes no commit (the alreadyClosed re-run, or nothing of the close tracked).
 // An empty set is a no-op.
 function commitReportRemoval({ repoRoot, base, ticketId, removal }) {
-  if (removal.length === 0) return;
-  const failed = `agc feature finish --shipped: removing the tracked reports of ${ticketId} on ${base} failed — reports restored, nothing removed`;
-  if (!gitRmReports(repoRoot, removal)) throw new FeatureError(failed);
+  const rels = [...removal.reports, ...removal.specs];
+  if (rels.length === 0) return;
+  const what = removalWhat(removal);
+  const failed = `agc feature finish --shipped: removing the tracked ${what} of ${ticketId} on ${base} failed — ${what} restored, nothing removed`;
+  if (!gitRmReports(repoRoot, rels)) throw new FeatureError(failed);
+  // Copy / Strings e564.own-commit-subject.
   const c = gitTry(repoRoot, [
-    "--literal-pathspecs", "commit", "-m", `chore(lanes): remove reports of lane ${ticketId} (shipped)`, "--", ...removal,
+    "--literal-pathspecs", "commit", "-m", `chore(lanes): remove ${what} of lane ${ticketId} (shipped)`, "--", ...rels,
   ]);
   if (c.status !== 0) {
-    restoreReportRemoval(repoRoot, removal);
+    restoreReportRemoval(repoRoot, rels);
     process.stderr.write(c.stderr);
     throw new FeatureError(failed);
   }
@@ -4060,7 +4035,7 @@ const CLOSE_NOT_APPLIED =
 // so a failed-and-rolled-back run never claims a harvest that no longer
 // exists. Mutation order (and so line order, AC2): the tasks.md pointer
 // write first, then the `.current/<lane>/` move or harvest.
-function executeLaneClose({ repoRoot, base, close, removal = [] }) {
+function executeLaneClose({ repoRoot, base, close, removal = { reports: [], specs: [] } }) {
   const {
     ticketId, tracked, harvestSrc, sourceIgnored, tasksIgnored, laneRel, histRel, histAbs, bucket, tasksAbs, tasksText,
   } = close;
@@ -4073,8 +4048,9 @@ function executeLaneClose({ repoRoot, base, close, removal = [] }) {
   let moved = false;
   let tasksAdded = false;
   let reportsRemoved = false;
+  const removalRels = [...removal.reports, ...removal.specs];
   const rollback = () => {
-    if (reportsRemoved) restoreReportRemoval(repoRoot, removal);
+    if (reportsRemoved) restoreReportRemoval(repoRoot, removalRels);
     if (moved) gitTry(repoRoot, ["mv", "--", histRel, laneRel]);
     if (harvestStarted) fs.rmSync(histAbs, { recursive: true, force: true });
     if (tasksText !== null) {
@@ -4160,10 +4136,10 @@ function executeLaneClose({ repoRoot, base, close, removal = [] }) {
     process.stdout.write(out.join(""));
     return { reportsCommitted: false };
   }
-  // E547: the tracked reports go into this same commit.
-  if (removal.length > 0) {
-    if (!gitRmReports(repoRoot, removal)) {
-      fail(`agc feature finish --shipped: removing the tracked reports of ${ticketId} failed — ${CLOSE_NOT_APPLIED}`);
+  // E547/E564: the tracked reports and the lane's specs go into this same commit.
+  if (removalRels.length > 0) {
+    if (!gitRmReports(repoRoot, removalRels)) {
+      fail(`agc feature finish --shipped: removing the tracked ${removalWhat(removal)} of ${ticketId} failed — ${CLOSE_NOT_APPLIED}`);
     }
     reportsRemoved = true;
   }
@@ -4176,7 +4152,7 @@ function executeLaneClose({ repoRoot, base, close, removal = [] }) {
       : `chore(lanes): record closed lane ${ticketId} (shipped)`,
     "--",
     ...rels,
-    ...removal,
+    ...removalRels,
   ]);
   if (c.status !== 0) {
     fail(
@@ -4191,7 +4167,7 @@ function executeLaneClose({ repoRoot, base, close, removal = [] }) {
       : `agc feature finish — recorded lane ${ticketId} under ${TASKS_REL} ${CLOSED_LANES_HEADING}\n`
   );
   process.stdout.write(out.join(""));
-  if (removal.length > 0) printReportRemoval(ticketId, base, removal);
+  printReportRemoval(ticketId, base, removal);
   return { reportsCommitted: true };
 }
 
@@ -4261,198 +4237,11 @@ function executeShippedIgnoredCopy({ close, preserve }) {
   });
 }
 
-// --- finish ignored-evidence harvest (E214 --shipped, E217 --abandoned specs/) ---
-// `git worktree remove` (never --force) deletes untracked, git-ignored files
-// WITHOUT refusing, so ignored evidence dirs not linked back to primary would
-// lose the lane's review trail. Unlike the token-filtered --abandoned move
-// (E180), every file is walked recursively and copied into primary's
-// `<dir>/<bucket>/<ticket>/<relpath>` (specs/e260c-bin-scripts.md): bucket
-// `archive` for --shipped, `abandoned` for --abandoned's copy-only dirs.
-//   planIgnoredEvidenceHarvest  — reads and refuses only (AC8, AC17), before any mutation.
-//   applyIgnoredEvidenceHarvest — the fs copies, just before removal; never committed.
-// `verb` is the flag token the messages name; `display` renders every path
-// and error reason they echo — identity for --shipped (its output is pinned
-// as shipped), escapeSegmentForDisplay for --abandoned (no raw control byte).
-
-// Every regular file under `rootAbs` (a real directory, or a symlink to one the
-// caller resolved), as { rel, readAbs } with `rel` posix and relative to the
-// evidence dir root. A symlink is DEREFERENCED (AC17, E207): content is copied,
-// never a link into the worktree about to go, and a dir link is walked through.
-// An unresolvable link lands in `dangling`. `chain` holds the real paths on the
-// current descent, so a link cycle stops (its target is already walked).
-// `msg` is the caller's { verb, display } for the read-failure message.
-function walkEvidenceTree(dirAbs, relPrefix, chain, files, dangling, msg) {
-  let entries;
-  try {
-    entries = fs.readdirSync(dirAbs, { withFileTypes: true });
-  } catch (err) {
-    throw new FeatureError(
-      `agc feature finish ${msg.verb}: could not read ${msg.display(relPrefix)}/ in the lane worktree ` +
-        `(${msg.display(err && err.message ? err.message : String(err))}) — nothing removed`
-    );
-  }
-  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  for (const d of entries) {
-    const abs = path.join(dirAbs, d.name);
-    const rel = `${relPrefix}/${d.name}`;
-    if (d.isSymbolicLink()) {
-      let real;
-      let st;
-      try {
-        real = fs.realpathSync(abs);
-        st = fs.statSync(real);
-      } catch {
-        dangling.push(rel);
-        continue;
-      }
-      if (st.isDirectory()) {
-        if (!chain.has(real)) walkEvidenceTree(real, rel, new Set([...chain, real]), files, dangling, msg);
-      } else if (st.isFile()) {
-        files.push({ rel, readAbs: real });
-      }
-    } else if (d.isDirectory()) {
-      let real;
-      try {
-        real = fs.realpathSync(abs);
-      } catch {
-        real = abs;
-      }
-      walkEvidenceTree(abs, rel, new Set([...chain, real]), files, dangling, msg);
-    } else if (d.isFile()) {
-      files.push({ rel, readAbs: abs });
-    }
-  }
-}
-
-// The nearest existing ancestor of `abs` strictly below `stopAt` that is NOT
-// a directory (a file where the copy needs a directory) — else null. Lets
-// the plan refuse the copy that would otherwise fail mid-apply.
-function blockingAncestor(abs, stopAt) {
-  for (let d = path.dirname(abs); d !== stopAt && d.startsWith(stopAt + path.sep); d = path.dirname(d)) {
-    let st;
-    try {
-      st = fs.statSync(d);
-    } catch {
-      continue; // absent — mkdir creates it
-    }
-    if (!st.isDirectory()) return d;
-  }
-  return null;
-}
-
-// Read-only. Returns { copies: [{ src, dst, dir, readAbs, dstAbs }], verb,
-// display }, the copies still to make (an identical destination needs none,
-// AC9), or throws before any mutation on an unresolvable symlink (AC17) or a
-// differing destination (AC8). "At risk" is per FILE: untracked, and `git
-// check-ignore` not exit 1; other non-zero exits fail toward harvesting, as
-// evidenceAtRisk does. A plain untracked file (exit 1) is left alone: remove
-// refuses (AC10). `dirs` are lane-relative evidence dirs, `bucket` the
-// primary subdirectory the copies land under.
-function planIgnoredEvidenceHarvest({ repoRoot, lanePath, ticketId, dirs, bucket, verb, display }) {
-  const msg = { verb, display };
-  const tracked = new Set(
-    git(lanePath, ["ls-files", "-z", "--", ...dirs])
-      .split("\0")
-      .filter((p) => p.length > 0)
-  );
-  const atRisk = (rel) =>
-    !tracked.has(rel) && gitTry(lanePath, ["check-ignore", "-q", "--", rel]).status !== 1;
-
-  const copies = [];
-  const conflicts = [];
-  const danglingByDir = [];
-  for (const dir of dirs) {
-    const rootAbs = path.join(lanePath, dir);
-    const st = lstatOrNull(rootAbs);
-    if (st === null) continue; // AC11 — absent
-    if (isSafelyLinkedOutside(lanePath, rootAbs)) continue; // AC7 — survives the removal on its own
-    let rootReal;
-    try {
-      rootReal = fs.realpathSync(rootAbs);
-    } catch {
-      // A dangling dir-level link holds no bytes to lose (and a dir symlink
-      // is never git-ignored-untracked content in itself worth copying).
-      continue;
-    }
-    if (!isDirectoryPath(rootReal)) continue;
-    const files = [];
-    const dangling = [];
-    walkEvidenceTree(rootReal, dir, new Set([rootReal]), files, dangling, msg);
-    const danglingAtRisk = dangling.filter(atRisk);
-    if (danglingAtRisk.length > 0) danglingByDir.push({ dir, paths: danglingAtRisk });
-    for (const f of files) {
-      if (!atRisk(f.rel)) continue;
-      const sub = f.rel.slice(dir.length + 1);
-      const dst = path.posix.join(dir, bucket, ticketId, sub);
-      const dstAbs = path.join(repoRoot, ...dst.split("/"));
-      const blocker = blockingAncestor(dstAbs, repoRoot);
-      if (blocker !== null) {
-        conflicts.push(blocker);
-      } else if (lstatOrNull(dstAbs) === null) {
-        copies.push({ src: f.rel, dst, dir, readAbs: f.readAbs, dstAbs });
-      } else if (!sameFileBytes(f.readAbs, dstAbs)) {
-        conflicts.push(dstAbs);
-      }
-    }
-  }
-  if (danglingByDir.length > 0) {
-    // Copy / Strings e214.evidence-harvest-symlink-refuse-line, one block per dir.
-    throw new FeatureError(
-      danglingByDir
-        .map(
-          ({ dir, paths }) =>
-            `agc feature finish ${verb}: harvest of ${dir}/ found unresolvable symlink(s) — ` +
-            `refusing before any mutation (nothing moved):\n` +
-            paths.map((p) => `  ${display(p)}`).join("\n")
-        )
-        .join("\n")
-    );
-  }
-  if (conflicts.length > 0) {
-    // Copy / Strings e180.evidence-harvest-refuse-line, with the caller's verb token.
-    throw new FeatureError(
-      `agc feature finish ${verb}: harvest destination already exists in the primary checkout and differs (nothing moved):\n` +
-        [...new Set(conflicts)].map((p) => `  ${display(p)}`).join("\n")
-    );
-  }
-  return { copies, verb, display };
-}
-
-// The copies planIgnoredEvidenceHarvest asked for, after the caller's commits
-// and just before removeWorktreeNoForce (so they capture the lane's final
-// state).
-// COPYFILE_EXCL, content only (readAbs is already dereferenced). A copy that
-// throws drops its own partial output and leaves the worktree and branch in
-// place; the copies already made are byte-identical on a re-run, which then
-// makes none of them again (AC9).
-function applyIgnoredEvidenceHarvest(harvest) {
-  const { verb, display } = harvest;
-  for (const c of harvest.copies) {
-    try {
-      fs.mkdirSync(path.dirname(c.dstAbs), { recursive: true });
-      fs.copyFileSync(c.readAbs, c.dstAbs, fs.constants.COPYFILE_EXCL);
-    } catch (err) {
-      if (!err || err.code !== "EEXIST") fs.rmSync(c.dstAbs, { force: true });
-      throw new FeatureError(
-        `agc feature finish ${verb}: harvest of ${display(c.src)} into the primary checkout failed ` +
-          `(${display(err && err.message ? err.message : String(err))}) — worktree and branch left in place ` +
-          `(re-running finish is safe)`
-      );
-    }
-    // Copy / Strings e180.evidence-harvest-line (reused; dst under <bucket>/<ticket>/).
-    process.stdout.write(
-      `agc feature finish — harvested git-ignored evidence ${display(c.src)} -> primary ${display(c.dst)} ` +
-        `(fs copy, not committed — ${c.dir}/ is git-ignored here and not linked outside the worktree, ` +
-        `so \`git worktree remove\` would otherwise delete it silently)\n`
-    );
-  }
-}
-
 // --abandoned (spec AC3; architecture "Step order — --abandoned" 2–M3). The
 // branch never merges, so the pending file is read from the branch ref and
 // archived by a commit ON the branch, in the lane's own worktree; the
 // backlog rows are committed on --base in the primary checkout. Returns the
-// evidence plan (C4, hoisted before every mutation — AC3(a)) or null when the
+// report plan (C4, hoisted before every mutation — AC3(a)) or null when the
 // caller should plan it itself.
 async function applyPendingOnAbandoned({ lanePaths, repoRoot, lanePath, branch, base, lane, ticketId }) {
   const pendingRel = path.posix.join(".current", lane, lanePaths.laneFile("pendingTickets").filename);
@@ -4465,7 +4254,7 @@ async function applyPendingOnAbandoned({ lanePaths, repoRoot, lanePath, branch, 
     alloc, repoRoot, pendingText, revLabel: branch, base, lane, pendingRel, verb: "--abandoned",
   });
   if (plan === null) return null;
-  const { moves } = planAbandonEvidence(lanePath, ticketId); // C4 (G4(a))
+  const reports = planAbandonEvidence(lanePath, ticketId); // C4 (G4(a))
   const onBase = plan.toAllocate.length > 0;
   if (onBase) assertPrimaryWritable(repoRoot, base, [BACKLOG_REL, pendingRel], "--abandoned");
 
@@ -4508,7 +4297,7 @@ async function applyPendingOnAbandoned({ lanePaths, repoRoot, lanePath, branch, 
   process.stdout.write(`agc feature finish — archived pending tickets on ${branch}\n`);
   printAppliedSummary(plan.allocated);
   printTargetRepoListing(lane, plan.external);
-  return moves;
+  return reports;
 }
 
 // --shipped, after the local branch is gone: drop the lane branch on origin
@@ -4649,18 +4438,6 @@ async function runFeatureFinish(cwd, argv) {
     const close = planLaneClose({
       lanePaths, repoRoot, lanePath, ticketId, branch, pr: opts.pr ?? "none", now: new Date(),
     });
-    // The shipped evidence harvest (E214) is planned on every run, the
-    // alreadyClosed re-run included (a refused worktree remove leaves the
-    // evidence at risk until it goes).
-    const evidenceHarvest = planEvidenceHarvestOutsideKnowledge(knowledge, {
-      repoRoot,
-      lanePath,
-      ticketId,
-      dirs: SHIPPED_EVIDENCE_DIRS,
-      bucket: "archive",
-      verb: "--shipped",
-      display: (s) => s,
-    });
     const knowledgeHarvest = planKnowledgeHarvest({
       knowledge, repoRoot, lanePath, lanePaths, ticketId, verb: "--shipped",
     });
@@ -4685,19 +4462,26 @@ async function runFeatureFinish(cwd, argv) {
       planFindingsPreserve({
         findings, target: shippedFindingsTarget({ close, findings, repoRoot }), verb: "--shipped",
       });
-    // E547: tracked reports named with the ticket id, removed on --base.
-    const removal = planShippedReportRemoval(repoRoot, base, ticketId);
-    if (pending !== null || !close.alreadyClosed || removal.length > 0) {
+    // E547: tracked reports named with the ticket id, removed on --base;
+    // E564: with them, the tracked specs the lane added.
+    const specPlan = planLaneSpecRemoval({
+      repoRoot, base, branch, baseSha: readLaneBaseSha(lanePaths, lanePath, ticketId),
+    });
+    const removal = { reports: planShippedReportRemoval(repoRoot, base, ticketId), specs: specPlan.rels };
+    const removalRels = [...removal.reports, ...removal.specs];
+    if (pending !== null || !close.alreadyClosed || removalRels.length > 0) {
       assertPrimaryWritable(
         repoRoot,
         base,
-        [...(pending !== null ? pending.rels : []), ...(close.alreadyClosed ? [] : close.rels), ...removal],
+        [...(pending !== null ? pending.rels : []), ...(close.alreadyClosed ? [] : close.rels), ...removalRels],
         "--shipped",
         pending !== null
           ? "pending tickets are"
           : !close.alreadyClosed
             ? "the lane-close pointer is"
-            : "the report removal is"
+            : removal.specs.length === 0
+              ? "the report removal is"
+              : `the ${removalWhat(removal)} removal is`
       );
     }
     if (knowledgeHarvest) applyKnowledgeHarvest(knowledgeHarvest);
@@ -4715,8 +4499,14 @@ async function runFeatureFinish(cwd, argv) {
       if (!reportsCommitted) commitReportRemoval({ repoRoot, base, ticketId, removal });
       executeShippedIgnoredCopy({ close, preserve });
     }
+    if (specPlan.unknown) {
+      // Copy / Strings e564.fork-point-unknown-line.
+      process.stdout.write(
+        `agc feature finish — no spec removed: the fork point of lane ${ticketId} is unknown ` +
+          `(no .current/${ticketId}/base-sha record)\n`
+      );
+    }
     if (preserve) executeFindingsPreserve(preserve);
-    applyIgnoredEvidenceHarvest(evidenceHarvest);
     removeWorktreeNoForce(repoRoot, lanePath); // AC17/AC19
     process.stdout.write(`agc feature finish — removed worktree ${lanePath}\n`);
     removeLaneMailbox(lanePath, ticketId); // E246: before branch -d, so its refusal cannot skip it
@@ -4735,25 +4525,20 @@ async function runFeatureFinish(cwd, argv) {
 
   // --abandoned: no merge guard (AC20). Pending tickets first (E179 AC3;
   // their checks include the evidence precondition, hoisted), then the
-  // evidence move as its own commit (DR-4). The git-ignored specs/ copy and
-  // the `.current/<ticket>/` harvest are planned (their refusals included)
-  // before any of those mutations and executed last, in that order, just
-  // before the worktree is removed.
+  // removal of the lane's tracked reports and added specs as its own commit
+  // on the kept branch (DR-4, E565). Git-ignored reports and specs are not
+  // copied anywhere: they go with the worktree. The `.current/<ticket>/`
+  // harvest is planned (its refusals included) before any of those mutations
+  // and executed last, just before the worktree is removed.
   const now = new Date();
   const currentHarvest = planAbandonCurrentHarvest({
     lanePaths, lanePath, ticketId, branch, now,
   });
-  // E217: git-ignored specs would otherwise be deleted with the worktree.
-  const specsHarvest = planEvidenceHarvestOutsideKnowledge(knowledge, {
-    repoRoot,
-    lanePath,
-    ticketId,
-    dirs: ABANDON_HARVEST_DIRS,
-    bucket: "abandoned",
-    verb: "--abandoned",
-    display: escapeSegmentForDisplay,
+  // E565 (E564 R13/R18): the specs the lane added, read at the branch head.
+  const specPlan = planLaneSpecRemoval({
+    repoRoot, base: `refs/heads/${branch}`, branch, baseSha: readLaneBaseSha(lanePaths, lanePath, ticketId),
   });
-  // E447 D6: the same record filter, into <dir>/abandoned/<lane>/.
+  // E447 D6: the same record filter, into <dir>/abandoned/<lane>/ (no spec, E565 R17).
   const knowledgeHarvest = planKnowledgeHarvest({
     knowledge, repoRoot, lanePath, lanePaths, ticketId, verb: "--abandoned",
   });
@@ -4774,7 +4559,7 @@ async function runFeatureFinish(cwd, argv) {
       target: abandonedFindingsTarget({ lanePaths, repoRoot, currentHarvest, findings, ticketId, now }),
       verb: "--abandoned",
     });
-  const plannedMoves = await applyPendingOnAbandoned({
+  const plannedReports = await applyPendingOnAbandoned({
     lanePaths,
     repoRoot,
     lanePath,
@@ -4783,18 +4568,23 @@ async function runFeatureFinish(cwd, argv) {
     lane: ticketId,
     ticketId,
   });
-  const moves = plannedMoves ?? planAbandonEvidence(lanePath, ticketId).moves;
-  const { committed, untrackedMoved } = applyAbandonEvidence(lanePath, ticketId, moves);
-  if (committed) {
-    process.stdout.write(`agc feature finish — committed evidence move on ${branch}\n`);
+  const reports = plannedReports ?? planAbandonEvidence(lanePath, ticketId);
+  applyAbandonEvidence({ lanePath, ticketId, branch, reports, specs: specPlan.rels });
+  if (specPlan.unknown) {
+    // Copy / Strings e564.fork-point-unknown-line (reused, E565 S5).
+    process.stdout.write(
+      `agc feature finish — no spec removed: the fork point of lane ${ticketId} is unknown ` +
+        `(no .current/${ticketId}/base-sha record)\n`
+    );
   }
+  // Copy / Strings e565.untracked-report-hint (S7): an untracked report git
+  // does not ignore is neither removed nor moved, so git's worktree removal
+  // refuses over it.
   const hint =
-    untrackedMoved.length > 0
-      ? `untracked evidence was moved but not committed (nothing to git mv): ` +
-        untrackedMoved.join(", ") +
-        ` — git add + commit it in the lane and re-run, or remove the worktree by hand`
+    reports.untrackedKept.length > 0
+      ? `untracked report(s) git does not ignore stay in the worktree: ${reports.untrackedKept.join(", ")} — ` +
+        `git add + commit them in the lane and re-run, or remove the worktree by hand`
       : null;
-  applyIgnoredEvidenceHarvest(specsHarvest);
   if (knowledgeHarvest) applyKnowledgeHarvest(knowledgeHarvest);
   if (numbering) applyKnowledgeNumbering(numbering);
   if (currentHarvest !== null) executeAbandonCurrentHarvest(currentHarvest, preserve);

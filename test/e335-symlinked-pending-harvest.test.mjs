@@ -297,7 +297,7 @@ test("AC-E335-5: regular-file pending-tickets.md, --abandoned refused then re-ru
   writeFile(path.join(lane, "qa_reports", "review_T-E9-01.md"), "untracked evidence\n");
 
   const first = feature(repo, ["finish", "e9", "--abandoned"]);
-  assert.notEqual(first.status, 0, "untracked moved evidence makes worktree remove refuse");
+  assert.notEqual(first.status, 0, "an untracked, not git-ignored report (never moved, E565) makes worktree remove refuse");
   assert.ok(isRegular(histPend(repo)));
   fs.rmSync(path.join(lane, "qa_reports"), { recursive: true, force: true });
 
@@ -319,7 +319,7 @@ for (const residue of ["a", "b"]) {
     const other = addOtherLink(lane);
     writeFile(path.join(laneDir(lane), "notes.md"), "notes v1\n");
     writeFile(path.join(histDir(repo), "history-only.md"), "kept\n");
-    // Moved but still untracked evidence: the harvest runs, then `git worktree remove` refuses.
+    // An untracked, not git-ignored report (left in place, E565): the harvest runs, then `git worktree remove` refuses.
     writeFile(path.join(lane, "qa_reports", "review_T-E9-01.md"), "untracked evidence\n");
 
     const first = feature(repo, ["finish", "e9", "--abandoned"]);

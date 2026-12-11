@@ -22,7 +22,7 @@ export const commentCopy = Object.freeze({
     ratio: (p, pct, n) => `${prefix}: ${p} high-ratio ${pct}% of ${n} non-blank lines are comments (limit ${commentLimits.maxRatioPercent}%)`,
     more: (n) => `${prefix}: … ${n} more warning(s) not listed`,
     summary: (n, m) => `${prefix}: ${n} warning(s) in ${m} file(s) (only ${scannedExtensions().join("/")} are scanned) — advisory; ` +
-        "keep a comment to WHAT and WHY, move long rationale to a tracked spec or the commit message " +
+        "keep a comment to WHAT and WHY, move long rationale to a tracked file under docs/ or the commit message " +
         "(see Comment discipline, constitution section 6)",
     error: (why) => `${prefix}: scan skipped (${why})`,
     whyLoad: "cannot load dist/tools/comment-scan.js — run `npm run build`",

@@ -1,8 +1,8 @@
 # Fan-out: 工作結束時刪 spec（E563–E569，兩個波次）
-base: 2f5a2d1c    integration branch: integ/delete-specs-at-finish
+base: 6b50f8c4    integration branch: integ/delete-specs-at-finish
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E563–E568）派工中；第 2 波（E569）等第 1 波 PR 合進 `main` 後由調節器開新的整合者接手。**
+**狀態：第 1 波（E563–E568）已合進 `integ/delete-specs-at-finish`，經本波 PR 進 `main`；下一個要開的是第 2 波（E569），由調節器在本波 PR 合併後開新的整合者接手。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-11-delete-specs-at-finish.md」，2026-12-11）。票面以 `docs/tickets/E563.md`..`E569.md` 與討論紀錄的裁定 R1–R22 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #345 merge `2f5a2d1c`）。每個波次各一個 PR 合進 `main`，不發版。
 
@@ -86,6 +86,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 6b50f8c
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/delete-specs-at-finish @ 3efd396）
+- lane-status：primary（main ← integ/delete-specs-at-finish @ 3efd396）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E563（lane e563，合併 `f4cf863c`）、E564 與 E565（lane e564，合併 `dbf27bef`）、E566、E567 與 E568（lane e566，合併 `5dde3abc`）合進 `integ/delete-specs-at-finish`，自 `main` `6b50f8c4` 開，經本波 PR 進 `main`。lane 層 CI：e563 run 48820249231、e564 run 48841452645、e566 run 48848471899，都綠。三條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/<lane>/`；finish 用合併後的 E564 程式刪掉各 lane 自己加的 spec（共 6 份）與報告（共 30 份）。沒有新發現檔、沒有未配號的發現。
+- E567 兩次停票由人類裁決（Decisions 兩列「裁決 E567：」），以 `--resume-ruled` 重開；hop 用到 14/14。
+### 待人類決定
+- 是否發版（E563–E568 為 not yet released）。
+- 第 2 波 E569（已核准）由調節器開；E569 S1 需人類驗收。地圖的 Instance 引用 `specs/fanout-agent-architecture-map.md`（不帶行號，`check:agent-map` 不查）在 E568 生效後的下一次 fan-out 會被刪，E569 改地圖時一併看。
+- 下列觀察是否開票（整合者不開）：(1) lane 的 agent 兩次用 `git checkout --`（憲法 §6 禁止），lane 核對無遺失；(2) `scripts/capture-constitution-golden.mjs` 在 lane worktree 會把絕對路徑寫進 golden；(3) `check-scenario-tests` 只在 CI 跑、本機 git 2.39 與 CI 較新 git 行為不同，兩條 lane 因此 lane 層 CI 紅過；(4) 啟動器同一時間只跑一個 run，`--relaunch` 與 `--resume-ruled` 只能排隊；(5) e564 回報 `fanout check` 把多票 lane 的第二張票檔算越界，整合者在 `7479bd10` 重跑為 0 越界，未重現。
+- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -93,3 +112,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-11 | 人類 | 波次表（第 1 波 E563–E568；第 2 波 E569 相依 E563–E568）、裁定 R1–R22（R1、R2、R5、R6、R7、R20 被取代或撤回）、票檔 E563–E569 | `docs/discussions/2026-12-11-delete-specs-at-finish.md`（*Approval* 列，spec-workshop 核准），commit `870699c1`，PR #345 merge `2f5a2d1c` |
 | 2026-12-11 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（7 張票），核准的 6 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。分組：E564+E565 併 lane e564（共用 `bin/agc-init.mjs` 與兩份 docs），E566+E567+E568 併 lane e566（`content/**` 每波一條 lane） | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
 | 2026-12-11 | 整合者 | `npm run check:md-tables` 在 `2f5a2d1c` 報討論紀錄的 Rulings 表被兩個空行切斷（`:23`、`:28`）；刪掉這兩個空行（只動空行、不動裁定文字），隨本清單的 docs PR 進 `main`。CI 不跑這項檢查，`main` 的 CI 照樣綠 | 本檔；`docs/discussions/2026-12-11-delete-specs-at-finish.md` |
+| 2026-12-11 | 整合者 | 派工：清單經 PR #346 合進 `main`（merge `6b50f8c4`，CI run 48811060819 綠），`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面與 lane 規則引用的檔都在 `6b50f8c4`（`scripts/check-transitions-sync.mjs:17`、`Dockerfile:16`、`tools/transitions.ts` 六處註解、`bin/agc-init.mjs:1627-1633` 與 `base-sha` 記錄、`tools/comment-scan.ts:58`、`content/const-15-core-tail.md:33`、`scripts/release.mjs:405`、`docs/release-cd.md:10`、`tools/fanout-manifest.ts:1127,1204`、`content/skill-integrator.md:94`；擁有的既有檔都 tracked，`docs/qa-flow-enforcement-architecture.md` 為新檔）；完成定義每列都對到票；信箱 `e563`、`e564`、`e566` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-11 | 整合者 | cut 預審：e566 E566 cut 第一版（`2ee31379`）送回兩點——sr 跑 capture 寫進 `test/` 違反測試擁有權、單一 task 估 17 檔超過 `task_size`；修正版（`cbb5ce2f`）golden 歸 qa、拆成 T-E566-01..05（各 ≤ 4 檔），`fanout check --cut` exit 0、S1–S4 有實作 task、無選項與 needs human ruling，回 `close`。e563 E563 cut（`4f1017e3`）`check --cut` exit 0、S1–S4 有實作 task、每 task ≤ 3 檔，回 `close`。兩條 lane 照 manifest tier 自行核准 | e566 to-integrator#1、#2；e563 to-integrator#1 |
+| 2026-12-11 | 整合者 | cut 預審：e564 E564 cut（`03e4fdf1`）`fanout check --cut` exit 0、S1–S7 有實作 task（T-E564-04..06）、每 task ≤ 5 檔、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e564 to-integrator#2 |
+| 2026-12-12 | 整合者 | lane 層核對：e563 `402d2025`（11 commits，22 檔 0 越界、證據 APPROVED covers T-E563-01..04、工作目錄乾淨、無新發現檔、未動共用生成物），CI run 48820249231 綠，回 `close`。審查的 recommended（`test/e539-dockerfile-sources.test.mjs` 不查 COPY 目的地，既有缺口）列入波次報告 | 本檔；e563 to-integrator#3 |
+| 2026-12-12 | 人類 | 裁決 E567：S6 拆開——`content/skill-release-engineer.md` 的 Step 7a 移除清單點名 release 自己的 spec，維持 automated test；`docs/release-cd.md` 的一半（Step 7a 移除清單點名 release 自己的 spec、`prepare` 列仍在第 10 行）改為 command 驗證，由 code-reviewer 照跑（例如 `sed -n 10p docs/release-cd.md` 與 `grep`），比照 E548；lane 照此改 E567 票檔 S6 的 `Verification:` 行。其餘情境不變 | 整合者 session（AskUserQuestion）；e566 to-integrator#4；`docs/tickets/E567.md` 的 `## Open question`（commit `338c8732`） |
+| 2026-12-12 | 整合者 | cut 預審：e566 E568 cut（`f56bdd22`）`fanout check --cut` exit 0、S1–S2 由 T-E568-02 實作、S3 為 code-reviewer 照跑的指令情境、每 task 1 檔、插入句與 R14 一致，回 `close`；lane 照 manifest tier 自行核准 | e566 to-integrator#5 |
+| 2026-12-12 | 整合者 | cut 預審：e564 E565 cut（`20f9f61f`）`fanout check --cut` exit 0、S1–S6 與建置中加的 S7（保留現行的未追蹤報告提示）都有實作 task（T-E565-05..07）、每 task ≤ 5 檔、守住地圖引用的行數，回 `close`；lane 照 manifest tier 自行核准 | e564 to-integrator#8 |
+| 2026-12-12 | 整合者 | lane 層核對：e564 `7479bd10`（44 檔 0 越界、證據 APPROVED covers T-E564-01..06 與 T-E565-01..07、工作目錄乾淨、無新發現檔、未動共用生成物；`docs/tickets/E565.md` 只改 status、Added during build、Decisions 節），CI run 48832211564 紅：`check-scenario-tests` 找不到 E547 S1 的 Verification 行所指的測試（E564 改了該測試名）。送回；接受 `docs/tickets/E547.md:64` 一行 Verification 改名為機械性越界 | 本檔；e564 to-integrator#15 |
+| 2026-12-12 | 整合者 | cut 預審：e566 E567 cut（`260f27d5`，`--resume-ruled` 重開）`fanout check --cut` exit 0、S1–S5 由 T-E567-02、S6 由 T-E567-03 實作、S6 拆法與「裁決 E567：」列一致，回 `close`；lane 照 manifest tier 自行核准 | e566 to-integrator#7 |
+| 2026-12-12 | 人類 | 裁決 E567：第二題選 (a)——只在 SPEC_REQUIRE 點名的 spec 就是 Step 7a 刪掉的 release spec 時，停止訊息的補救改為「在 release branch commit 一次 `specs/<active_feature>.md` 的修改（讓它進 `<prev-tag>..HEAD`）再重跑」，只 stage 仍不夠；S8 不變；新增一個情境：commit 修改後重跑通過，且 release commit 刪掉該 spec。PM 加的 S10（7a 之後任一步停下再重跑要通過）照做。第一題（S6 拆開）的裁決照舊有效。S7 的重跑跳過 8a-3 未裁決、照現狀 | 整合者 session（AskUserQuestion）；e566 to-integrator#8；`docs/tickets/E567.md` 的 `## Open question` 第二題（commit `bc140e47`） |
+| 2026-12-12 | 整合者 | cut 預審：e566 E567 依裁決 (a) 重切（`8c2dad14`）`fanout check --cut` exit 0、S10–S12 由 T-E567-05 實作、S13 為既有測試預期字串 re-baseline、與第二筆「裁決 E567：」列一致，回 `close`。e564 送回修正 `459d8b66`（只改 `docs/tickets/E547.md:64`）已推，CI 待確認 | e566 to-integrator#9；e564 to-integrator#16 |
+| 2026-12-12 | 整合者 | lane 層核對：e564 `459d8b66` CI run 48841452645 綠，回 `close`。審查意見列入波次報告：`fanout check` 不認多票 lane 的第二張票檔（recommended）、`gitRmReports` 失敗還原路徑已用不到、票檔 Decisions 條目沒寫 reason 結尾、base-sha 讀不到時的提示措辭、rebase 情況（optional） | 本檔；e564 to-integrator#16 |
+| 2026-12-12 | 整合者 | lane 層核對：e566 `875089a1`（55 檔 0 越界、證據 APPROVED covers T-E566-01..05、T-E567-01..05、T-E568-01..02、工作目錄乾淨、無新發現檔、golden 只換一句且無絕對路徑），CI run 48844950517 紅：E567 S10–S12 在較新 git 上重跑 `prepare` 時 `git add --update` 對已無追蹤檔的 `qa_reports/` pathspec 失敗（exit 35）。送回 | 本檔；e566 to-integrator#10 |
+| 2026-12-12 | 整合者 | cut 預審：e566 E567 CI 修正（`aaa3162b`）T-E567-06 一檔、測試不改，`fanout check --cut` exit 0，回 `close`；較新 git 的驗證以 CI 為準（本機 git 2.39） | e566 to-integrator#11 |
+| 2026-12-12 | 整合者 | lane 層核對：e566 `0c24f7d0`（T-E567-06 修正後 57 檔 0 越界、證據 APPROVED），CI run 48848471899 綠，回 `close`。審查意見列入波次報告：兩次 `git checkout --`（§6 禁止，lane 核對無遺失）、`scripts/capture-constitution-golden.mjs` 在 worktree 寫入絕對路徑、`stagedRemovals` 也把人工 stage 的刪除算進去（結果相同）、測試檔頭註解長度提示 | 本檔；e566 to-integrator#12 |
+| 2026-12-12 | 整合者 | 合併：`integ/delete-specs-at-finish` 自 `main` `6b50f8c4` 開，`--no-ff` e566（`5dde3abc`）→ e563（`f4cf863c`）→ e564（`dbf27bef`），無衝突、每次 merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`check:bookkeeping`、`agc check` 都 exit 0。無實質衝突解決，不需 merge 審查；golden 無需重產。E563／E566 只改註解與 `agc check` 的 advisory，不需重啟 MCP server | 本檔 |

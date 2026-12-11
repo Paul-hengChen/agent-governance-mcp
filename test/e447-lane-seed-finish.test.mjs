@@ -336,25 +336,38 @@ test("AC7: finish --shipped numbers the worktree pending block into the untracke
 });
 
 // ============================================================================
-// AC8 (D6): --abandoned uses the same seed-record filter; created/changed files go to
-// <dir>/abandoned/<lane>/<path>; unchanged seeded specs are not copied; findings are numbered.
+// AC8 (D6, re-pinned by E565 / R17): --abandoned uses the same seed-record filter; created/changed
+// files outside specs/ go to <dir>/abandoned/<lane>/<path>; no spec goes to specs/abandoned/<lane>/
+// (neither a changed seeded spec nor one the lane created); findings are numbered.
 // ============================================================================
 
-test("AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, nothing under specs/abandoned/e9/, and numbers the pending finding", () => {
+test("AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, copies no spec (changed or created) to specs/abandoned/e9/, and numbers the pending finding", () => {
   const repo = makeModeOnRepo();
   const { lane } = startOk(repo);
   writeFile(path.join(lane, "design", "z.md"), "# z from the abandoned lane\n");
   const zBytes = read(path.join(lane, "design", "z.md"));
   writeFile(path.join(lane, ".current", "e9", "pending-tickets.md"), PENDING);
+  // E565: a seeded spec the lane changed and a spec it created are both left with the worktree.
+  const seededSpec = read(path.join(repo, "specs", "s1.md"));
+  fs.appendFileSync(path.join(lane, "specs", "s1.md"), "\nchanged by the abandoned lane\n");
+  writeFile(path.join(lane, "specs", "e9-new.md"), "# created by the abandoned lane\n");
 
   const res = feature(repo, ["finish", "e9", "--abandoned"]);
   assert.equal(res.status, 0, res.stdout + res.stderr);
   assert.ok(read(path.join(repo, "design", "abandoned", "e9", "z.md")).equals(zBytes));
   assert.equal(fs.existsSync(path.join(repo, "design", "z.md")), false, "never at its own path on --abandoned");
-  assert.equal(fs.existsSync(path.join(repo, "specs", "abandoned", "e9")), false, "unchanged seeded specs are not copied out");
+  assert.equal(fs.existsSync(path.join(repo, "specs", "abandoned")), false, "no spec is copied out (E565, R17)");
+  assert.ok(read(path.join(repo, "specs", "s1.md")).equals(seededSpec), "the primary's seeded spec keeps its seeded bytes");
+  assert.equal(fs.existsSync(path.join(repo, "specs", "e9-new.md")), false, "the lane-created spec is not copied anywhere");
   const out = outLines(res.stdout);
   assert.ok(out.includes(harvestLine("design/z.md", "design/abandoned/e9/z.md")), res.stdout);
-  assert.ok(out.includes(unchangedLine(5)), res.stdout);
+  assert.deepEqual(
+    harvestLinesOf(res.stdout).filter((l) => l.includes("specs/")),
+    [],
+    `no knowledge harvest line names specs/: ${res.stdout}`,
+  );
+  // The four other seeded files are unchanged; the changed spec is skipped, not counted as unchanged.
+  assert.ok(out.includes(unchangedLine(4)), res.stdout);
 
   const rows = backlogRows(repo);
   assert.equal(rows.length, 2, rows.join("\n"));
@@ -424,10 +437,13 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
     assert.equal(fs.existsSync(lane), false, "worktree removed");
   }
   // Refusal half: a lane file that differs from its primary copy has no seeded bytes to overwrite.
+  // E564 S6 (R17): a first-level spec with no seed record entry counts as added by the lane and is
+  // not copied back on --shipped, so it is never a conflict; the refusal is shown on design/d1.md.
   {
     const repo = makeModeOnRepo();
     const { lane, seedPath } = startOk(repo);
     fs.rmSync(seedPath);
+    fs.appendFileSync(path.join(lane, "design", "d1.md"), "lane edit with no record\n");
     fs.appendFileSync(path.join(lane, "specs", "s1.md"), "lane edit with no record\n");
     writeFile(path.join(lane, "design", "new.md"), "# new\n");
     const before = captureState(repo, lane);
@@ -435,10 +451,9 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
     const res = feature(repo, ["finish", "e9", "--shipped"]);
     assert.notEqual(res.status, 0, res.stdout + res.stderr);
     assert.ok(res.stderr.includes(REFUSE_HEADER("--shipped")), res.stderr);
-    assert.ok(
-      outLines(res.stderr).some((l) => l.startsWith("  ") && l.endsWith("specs/s1.md")),
-      `the refusal names specs/s1.md:\n${res.stderr}`
-    );
+    const named = outLines(res.stderr).filter((l) => l.startsWith("  "));
+    assert.ok(named.some((l) => l.endsWith("design/d1.md")), `the refusal names design/d1.md:\n${res.stderr}`);
+    assert.ok(!named.some((l) => l.endsWith("specs/s1.md")), `an unrecorded spec is not copied back, so the refusal does not name specs/s1.md (E564):\n${res.stderr}`);
     assertNothingRemoved(repo, lane, before, "AC13 refusal");
   }
 });

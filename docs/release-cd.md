@@ -7,7 +7,7 @@ The run does what the SOP does, in five phases of the script, each a step of one
 | phase | SOP steps | what it does |
 |---|---|---|
 | `start` | 1–11 | checks the release gate, makes the opening state write, checks the human artifacts, runs pre-flight CI, derives the version, creates `release/vX.Y.Z`, bumps, builds, tests, re-audits, done-marks the backlog rows, writes the commit message |
-| `prepare` | 12 | removes the root report files, runs the bookkeeping checks, commits, pushes and opens the release pull request |
+| `prepare` | 12 | removes the root report files and the release's own spec, runs the bookkeeping checks, commits, pushes and opens the release pull request |
 | `publish` | 13 | strict CI gate on the release head, merge, tag, GitHub release, self-check |
 | `record` | 14–15 | the closing state write and its read-back |
 | `close-out` | 16 | commits the state files on `release/vX.Y.Z-bookkeeping`, merges that pull request, runs the close-out check |
