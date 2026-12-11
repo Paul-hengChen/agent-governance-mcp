@@ -101,3 +101,16 @@ T-E567-04 (on 33cb4831 + this hop's test edits; S1-S9 green):
 ## CI Runnability
 
 Headless; temp repos under os.tmpdir(), removed in `after`. No network, no real gh.
+
+## T-E567-06 (lane-CI return, to-lane#9): no new test
+
+Decision (PM + integrator ruling): no new test, no changed expectation, `qa_reports/expected-red_e566-e567-release-spec.txt` unchanged.
+
+- Reproduction = existing S10, S11, S12 in `test/e567-release-spec-removal.test.mjs`. Each runs prepare twice; the
+  first run's Step 7a stages the removal of the root report `qa_reports/<report>` before stopping (S10: BOOKKEEPING_CHECK
+  exit 23; S11: SPEC_REQUIRE exit 32, then a plain re-run; S12: SPEC_REQUIRE exit 32, then `git commit -- <spec>` only,
+  so the report removal stays staged). On the re-run `git ls-files` no longer lists the report, ctx.removedReports
+  misses it, and step 8a-1 passes `qa_reports/` to `git add --update`.
+- Why it can't be made red here: newer git (lane CI) exits 128 `pathspec 'qa_reports/' did not match any file(s)
+  known to git` -> `RELEASE_STOP MUTATION_FAILED`; local git 2.39.5 accepts the empty pathspec, so S10-S12 are green
+  locally. CI-only reproduction; the judge confirms the fix on lane CI (or newer git), not by a local red->green.
