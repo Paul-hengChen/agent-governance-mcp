@@ -254,7 +254,8 @@ const TRIGGERS = {
   BOOKKEEPING_CHECK: { phase: "prepare", run: async (fx) => { workTree(fx); stubCfg(fx, { "check-bookkeeping.mjs": { status: 1, stderr: "id order broken\n" } }); return runMain(fx, prepareArgs(fx)); } },
   ADAPTER_STAMP: { phase: "prepare", run: async (fx) => { workTree(fx); fx.put("AGENTS.md", "# Agents\n"); return runMain(fx, prepareArgs(fx)); } },
   STAGING_INCOMPLETE: { phase: "prepare", run: async (fx) => {
-    workTree(fx); fx.put("CLAUDE.md", `# Claude\n<!-- agc-version: ${fx.version} -->\n`); fx.put("AGENTS.md", `# Agents\n# agc-version: ${fx.version}\n`);
+    // E567 re-baseline: no release spec, so the wip commit leaves Step 7a no spec to remove and nothing is staged.
+    workTree(fx, { noSpec: true }); fx.put("CLAUDE.md", `# Claude\n<!-- agc-version: ${fx.version} -->\n`); fx.put("AGENTS.md", `# Agents\n# agc-version: ${fx.version}\n`);
     fx.put(".antigravityrules", `# rules\n# agc-version: ${fx.version}\n`); fs.rmSync(path.join(fx.root, "qa_reports/review_T-E7-01.md"));
     git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "wip");
     return runMain(fx, prepareArgs(fx, [], { state: state(fx, { completed_tasks: [] }) }));
@@ -621,7 +622,7 @@ test("AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base strin
   const head = git(fx, "rev-parse", "HEAD");
   const r = await runMain(fx, prepareArgs(fx));
   assert.equal(r.code, 32);
-  assert.ok(stopLine(r).includes("Release commit incomplete: specs/feat.md is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run."), stopLine(r));
+  assert.ok(stopLine(r).includes("Release commit incomplete: specs/feat.md is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to specs/feat.md on the release branch, then re-run."), stopLine(r));
   assert.ok(!/amend/i.test(stopLine(r)), "never invites --amend");
   assert.equal(git(fx, "rev-parse", "HEAD"), head, "no commit made");
   const fy = mkFixture();

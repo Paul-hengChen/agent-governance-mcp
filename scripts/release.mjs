@@ -265,6 +265,11 @@ const lastLine = (text) => String(text).trim().split("\n").filter(Boolean).pop()
 const reEscape = (t) => t.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
 const pinsTag = (text, tag) => new RegExp(`#${reEscape(tag)}(?!\\w|\\.\\d)`).test(text);
 const gitOut = (r, args, step) => { const res = r.read("git", args, { step }); return res.status === 0 ? res.stdout.trim() : null; };
+// HEAD's subject is the v<version> release commit's: a re-run after `prepare` committed.
+const headIsReleaseCommit = (r, version, step) => {
+  const head = gitOut(r, ["log", "-1", "--format=%s"], step);
+  return head !== null && releaseSubject(version).test(head);
+};
 
 // A state read view that elided entries: it carries a `*_truncated` key or a
 // pending note beginning with the read-view marker.
@@ -402,7 +407,7 @@ async function preCloseOut(ctx) {
   ctx.pr = pr;
 }
 
-// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) ----
+// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) and the release's own spec ----
 
 const REPORT_TREES = Object.freeze(["qa_reports", "review_reports"]);
 // One path segment that cannot climb out of the directory it is joined to.
@@ -411,24 +416,47 @@ const safeSegment = (s) => typeof s === "string" && s !== "" && s !== "." && s !
 const isRootReport = (p) => REPORT_TREES.some((t) => p.startsWith(`${t}/`) && safeSegment(p.slice(t.length + 1)));
 const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
 
-// Deletes every first-level file of both trees and stages the removal of the
-// tracked ones, so the release commit carries it even once a tree is empty.
+// The paths matching `pathspecs` whose removal the index already records.
+function stagedRemovals(r, pathspecs, step) {
+  const res = r.read("git", ["diff", "--cached", "--name-only", "-z", "--diff-filter=D", "--", ...pathspecs], { step });
+  if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${res.status}`);
+  return nulList(res.stdout);
+}
+
+// Deletes every first-level file of both trees, and specs/<active_feature>.md
+// when tracked, and stages the removal of the tracked ones, so the release
+// commit carries it even once a tree is empty. An untracked spec is left for
+// the stage step to add. On a re-run after the release commit the spec is
+// left alone: that commit already added or removed it.
 function step7a(ctx) {
-  const { root, runner: r } = ctx, step = "7a";
+  const { root, runner: r, state } = ctx, step = "7a";
+  const named = safeSegment(state?.active_feature) && !headIsReleaseCommit(r, ctx.opts.version, step);
+  const spec = named ? `specs/${state.active_feature}.md` : null;
   const onDisk = REPORT_TREES.flatMap((tree) => {
     const abs = path.join(root, tree);
     return existsSync(abs) && statSync(abs).isDirectory() ? rootFileNames(abs).map((n) => `${tree}/${n}`) : [];
   });
-  const listed = r.read("git", ["ls-files", "-z", "--", ...REPORT_TREES.map((t) => `${t}/`)], { step });
+  const pathspecs = [...REPORT_TREES.map((t) => `${t}/`), ...(spec ? [`:(literal)${spec}`] : [])];
+  const listed = r.read("git", ["ls-files", "-z", "--", ...pathspecs], { step });
   if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
-  const tracked = nulList(listed.stdout).filter(isRootReport).sort();
+  const names = nulList(listed.stdout);
+  const specTracked = spec !== null && names.includes(spec);
+  // A re-run after a stop that followed this step finds removals already
+  // staged: they are this step's own earlier removals, gone from ls-files,
+  // and staging them a second time fails on newer git. They count as removed.
+  const staged = stagedRemovals(r, pathspecs, step).filter((p) => !names.includes(p));
+  const specStaged = spec !== null && !specTracked && staged.includes(spec);
+  const toStage = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
+  const tracked = [...toStage, ...staged.filter(isRootReport), ...(specStaged ? [spec] : [])].sort();
   for (const p of onDisk) r.remove(p, { step });
-  if (tracked.length > 0) {
+  if (specTracked && existsSync(path.join(root, spec))) r.remove(spec, { step });
+  if (toStage.length > 0) {
     // Literal pathspecs: a report name is data, never a glob.
-    const add = r.mutate("git", ["add", "--update", "--", ...tracked.map((p) => `:(literal)${p}`)], { step });
+    const add = r.mutate("git", ["add", "--update", "--", ...toStage.map((p) => `:(literal)${p}`)], { step });
     if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add --update exited ${add.status} — ${lastLine(add.stderr)}`);
   }
   ctx.removedReports = tracked;
+  ctx.removedSpec = specTracked || specStaged ? spec : null;
 }
 
 // ---- Step 7b: drift-baseline acknowledgment (.current/.config.json) ----
@@ -636,8 +664,7 @@ function step8aStage(ctx) {
   }
   if (plan.length === 0 && paths.length === 0 && removed.size === 0) {
     // Nothing to stage on top of the release commit means a re-run after it; the commit step is then skipped.
-    const head = gitOut(r, ["log", "-1", "--format=%s"], step);
-    if (head === null || !releaseSubject(opts.version).test(head)) {
+    if (!headIsReleaseCommit(r, opts.version, step)) {
       throw new ReleaseStop("STAGING_INCOMPLETE", `nothing to commit — no STAGE_PATHS member has a change and HEAD is not the v${opts.version} release commit`);
     }
     ctx.commitMade = true;
@@ -721,7 +748,7 @@ function step8aCitations(ctx) {
     for (const p of problems) ctx.err(`release: [${step}] ${p}\n`);
     throw new ReleaseStop("CHANGELOG_CITATION", `${problems.length} citation(s) in the v${opts.version} entry fail: ${problems.join("; ")}`);
   }
-  Object.assign(ctx, { changelogEntry: entry, unionFiles: [...union].sort() });
+  Object.assign(ctx, { changelogEntry: entry, rangeFiles: range, unionFiles: [...union].sort() });
 }
 
 // ---- Step 8a, part 2: spec classes, then commit, push and pull request ----
@@ -740,6 +767,8 @@ export function deriveRangeSpecs(files) {
 const SPEC_UNCLASSIFIABLE_TEXT = "AC4 unclassifiable: no specs/<active_feature>.md in the tree, pending_notes does not record a multi-feature release, and scope_decision_why does not record a backlog-row-as-spec mini-chain — record the dispatch shape in scope_decision_why (or author specs/<active_feature>.md) and re-run.";
 // No commit exists yet when this check stops, so the remedy is to stage, never to amend.
 const specRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run.`;
+// Step 7a removes the release's own spec, so only a committed change can put it in the range.
+const removedSpecRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to ${spec} on the release branch, then re-run.`;
 
 // The feature names a pending note "Multi-feature release: a, b (…)" lists,
 // or null when no note has that shape. Steps 8a-1 and 8a-3 both read it here.
@@ -785,17 +814,29 @@ export function classifySpecCheck({ feature, unionFiles, specExists, scopeWhy = 
   return done("UNCLASSIFIABLE", "SPEC_UNCLASSIFIABLE", SPEC_UNCLASSIFIABLE_TEXT);
 }
 
-// Runs before the commit, so a stop leaves no commit behind.
+// Runs before the commit, so a stop leaves no commit behind; a re-run after the
+// release commit skips it, as the run that made the commit passed it. The spec
+// step 7a removed counts as present, but its staged removal is not a change in
+// the range: only PREV_TAG..HEAD can put it there.
 function step8aSpecs(ctx) {
-  const { root, state } = ctx, step = "8a-3";
+  const { root, state } = ctx, step = "8a-3", removed = ctx.removedSpec ?? null;
+  if (ctx.commitMade) {
+    ctx.out(`release: [${step}] spec check skipped — HEAD is already the v${ctx.opts.version} release commit\n`);
+    return;
+  }
+  const range = new Set(ctx.rangeFiles ?? []);
+  const unionFiles = (ctx.unionFiles ?? []).filter((p) => p !== removed || range.has(p));
   const verdict = classifySpecCheck({
-    feature: state.active_feature, unionFiles: ctx.unionFiles, prevTag: ctx.prevTag ?? "<prev-tag>",
+    feature: state.active_feature, unionFiles, prevTag: ctx.prevTag ?? "<prev-tag>",
     scopeWhy: typeof state.scope_decision_why === "string" ? state.scope_decision_why : "",
     pendingNotes: Array.isArray(state.pending_notes) ? state.pending_notes.filter((n) => typeof n === "string") : [],
-    specExists: (n) => safeSegment(n) && existsSync(path.join(root, "specs", `${n}.md`)),
+    specExists: (n) => safeSegment(n) && (`specs/${n}.md` === removed || existsSync(path.join(root, "specs", `${n}.md`))),
   });
   for (const l of verdict.logs) ctx.out(`release: [${step}] ${l}\n`);
-  if (!verdict.pass) throw new ReleaseStop(verdict.classId, verdict.errorMsg);
+  if (!verdict.pass) {
+    const own = removed !== null && verdict.classId === "SPEC_REQUIRE" && verdict.errorMsg === specRequireText(removed);
+    throw new ReleaseStop(verdict.classId, own ? removedSpecRequireText(removed) : verdict.errorMsg);
+  }
 }
 
 // The branch and local sha a Blocked note names, with the call's last stderr line.
