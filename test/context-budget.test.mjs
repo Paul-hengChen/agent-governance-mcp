@@ -485,7 +485,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5289 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5330 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -505,10 +505,11 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5289 cap", () => {
   // E426 re-baseline: C-PM1 + C-PM2 on the Acceptance Criteria line (ticket-file citation, appended scenarios at the cut), +254 ~tok (measured 5196); was 4942, zero headroom.
   // E499 re-baseline: pm.rebaseline, appended to the Spec Schema **Cut** bullet (add the re-baseline scenario before check --cut), +69 ~tok (measured 5265); was 5196, zero headroom.
   // E543 re-baseline: pm.cut-path-root, the Cut bullet names the extensionless tracked root file case, +24 ~tok (measured 5289); was 5265, zero headroom.
-  assert.ok(toks <= 5289, `skill-pm stripped body (${toks} ~tok) must be ≤ 5289 (AC9, E543 re-baseline, zero headroom)`);
+  // E562 re-baseline: pm.map-read, appended to SOP step 2 (read the matching section of a supplied architecture map index), +41 ~tok (measured 5330); was 5289, zero headroom.
+  assert.ok(toks <= 5330, `skill-pm stripped body (${toks} ~tok) must be ≤ 5330 (AC9, E562 re-baseline, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2352 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2429 cap", () => {
   // WHY: the spec-workshop prompt is prompt-only and human-started, but its SOP body still loads in full
   // on every invocation; a cap stops it growing unnoticed. Same measurement as the pm cap: the body is
   // measured as production composes it, stripRationale(stripOriginTags(expandSkill(body))), frontmatter
@@ -526,7 +527,8 @@ test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2
   // E481 re-baseline: ticket-reviewer dispatch, findings, close rule and review record line (step 5), +176 ~tok (measured 2122); was 1946, zero headroom.
   // E497 re-baseline: raw-text test-impact sentence in step 2 (sop.sw), +50 ~tok (measured 2172); was 2122, zero headroom.
   // E516 re-baseline: sop.sw-outputs-last, the last Outputs bullet names the commit, docs/* branch, pull-request and auto-merge steps, +180 ~tok (measured 2352); was 2172, zero headroom.
-  assert.ok(toks <= 2352, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2352 (AC21, E516 re-baseline, zero headroom)`);
+  // E562 re-baseline: sw.map-read (step 2) and sw.cite-every-reply (step 3), the map-index read rule and the every-reply sourcing rule, +77 ~tok (measured 2429); was 2352, zero headroom.
+  assert.ok(toks <= 2429, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2429 (AC21, E562 re-baseline, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {

@@ -160,7 +160,7 @@ const BASE = {
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md): the base now includes that ticket's four step 5 sentences; was 918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600.
   // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's step 2 raw-text test-impact sentence (sop.sw); was c56929550497864bd43d2ba789585e0307dab06405a29bce4ec0b19d2114d2d8.
   // Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the base now includes that ticket's last Outputs bullet (sop.sw-outputs-last); was 731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d.
-  [SW_FILE]: { sha: "24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
+  [SW_FILE]: { sha: "4ee058482f01430e0fcd5332ef90aa05d9f78deb641f0786dbf829f2bb399a2b", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") }, // Re-pinned by E562 (specs/e562-agent-map-index.md): the base now includes sw.map-read (step 2) and sw.cite-every-reply (step 3); was 24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc.
   [CO_FILE]: { sha: "ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
