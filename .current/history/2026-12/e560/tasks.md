@@ -1,0 +1,10 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [x] T-E560-01 [P0] qa-engineer: confirm no new test file is warranted (lane forbids test/**; tests may not read docs, test/e538-no-doc-reads.test.mjs); map S4 to npm run build && npm run check:agent-map, S1-S3 S5-S7 to device-or-person; write qa_reports/expected-red_e560-agent-map-content.txt with no entries and the reason | depends_on: none
+- [x] T-E560-02 [P0] sr-engineer: docs/agent-map.md ## Artifact genealogy - one row per R7 artifact (writer, sections, readers per section with sources, gate/script reading it, deletion point, instance: tracked path / sha:path / writing code; file vs SQLite mode column); npm run check:agent-map exit 0 (S1, S4) | depends_on: T-E560-01
+- [x] T-E560-03 [P0] sr-engineer: docs/agent-map.md ## Role responsibilities - one row per prompt id of the generated prompts block incl. spec-workshop, ticket-reviewer, integrator, conductor, teamwork-lite (entry, reads, produces, handoff fields, gates, SOP path); note PROMPT_REGISTRY vs tw_switch_role map difference; npm run check:agent-map exit 0 (S2, S4) | depends_on: T-E560-02
+- [x] T-E560-04 [P0] sr-engineer: docs/agent-map.md ## Rule enforcement (per constitution rule: gate + error code or prompt-only, by mode lite/chain, design-armed, file/SQLite) and ## Process state machines and invariants (chain routing with rejection paths and caps; spec-workshop -> ticket-reviewer -> approval -> fan-out; lane lifecycle; invariants one per line with source incl. same-wave and shared-lane rules); npm run check:agent-map exit 0 (S3, S4) | depends_on: T-E560-03
+- [x] T-E560-05 [P0] sr-engineer: docs/agent-map.md ## Rulings index (one line per topic ending with an em dash, docs/discussions/file.md and ruling id; covers the three acceptance topics and the map's own rulings); CLAUDE.md two lines in this repo's own sections; dry-read the three acceptance questions against the map; npm run build && npm run check:agent-map, npm run check:md-tables, full npm test (S4, S5, S6, S7) | depends_on: T-E560-04
