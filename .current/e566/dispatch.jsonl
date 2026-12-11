@@ -10,3 +10,4 @@
 {"ts":"2026-12-11T16:06:02.700Z","feature":"e566-e567-release-spec","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:06:08.065Z","feature":"e566-e567-release-spec","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T16:06:39.365Z","feature":"e566-e567-release-spec","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:11:06.031Z","feature":"e566-e568-integrator-manifests","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
