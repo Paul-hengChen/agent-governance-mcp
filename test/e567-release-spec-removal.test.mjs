@@ -49,7 +49,8 @@ const REPORT = "qa_reports/review_T-E7-01.md";
 // A repository on `release/v1.2.4`, branched from a pushed `main`.
 // `feature`: the handoff's active_feature. `trackedSpec`: specs/<feature>.md is committed on main after the
 // previous tag (the release gate's pull request), else it is written on the release branch and left untracked.
-// `beforeTag`: files committed before the previous tag. A report under qa_reports/ is always committed after it.
+// `beforeTag`: files committed before the previous tag (naming specs/<feature>.md there puts the release spec
+// outside the release range). A report under qa_reports/ is always committed after it.
 function mkRepo({ feature, trackedSpec, beforeTag = {} }) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e567-")));
   cleanup.push(base);
@@ -87,7 +88,7 @@ function mkRepo({ feature, trackedSpec, beforeTag = {} }) {
   put("docs/install.md", `Install: npm i github:o/r#v${NEW_V}\n`);
   put("CHANGELOG.md", `# Changelog\n\n## [${NEW_V}] - 2026-01-02\n\n### Added\n- Thing in \`content/foo.md\`.\n\n## [${BASE_V}] - 2026-01-01\n- initial\n`);
   put("content/foo.md", "foo\n");
-  if (!trackedSpec) put(spec, `# ${feature}\n`);
+  if (!trackedSpec && !(spec in beforeTag)) put(spec, `# ${feature}\n`);
   put("docs/backlog.md", `# Backlog\n\n| id | desc |\n|---|---|\n| E7 | **DONE v${NEW_V}**: feature seven |\n| E8 | other feature |\n`);
   const state = path.join(inputs, "state.json"), msg = path.join(inputs, "msg.txt");
   fs.writeFileSync(state, JSON.stringify({ last_agent: "code-reviewer", status: "PASS", active_feature: feature, completed_tasks: ["T-E7-01"], scope_decision_why: "", pending_notes: [] }));
@@ -225,4 +226,47 @@ test("E567 S6 (SOP half): the release-engineer SOP's Step 7a removal list and st
     step12[0].startsWith("12. Prepare (removal of the root report files and the release's own spec, drift baseline,"),
     `step 12 names the release's own spec (Copy sop.step12.prepare): ${step12[0]}`,
   );
+});
+
+// ---------------------------------------------------------------- Added during build (sr-engineer return 1)
+
+test("E567 S7: a prepare re-run after the release commit makes no second commit and Step 7a removes no spec — the spec removed by the first run (S1 shape) and the spec added by it (S5 shape)", async () => {
+  // WHY: prepare's re-run contract (test/e394-release-script.test.mjs "AC-S6 commit, push, PR") is that a re-run
+  // whose HEAD is already the v<version> release commit resumes: exit 0, no new commit. Step 7a's spec removal
+  // must not break it — after the first run the spec is either gone (S1) or tracked by the release commit
+  // itself (S5), and neither may turn the re-run into a second commit or a stop.
+  for (const [shape, trackedSpec] of [["S1 shape: tracked spec removed by the first run", true], ["S5 shape: untracked spec added by the first run", false]]) {
+    const fx = mkRepo({ feature: "release-cd-v1.2.4", trackedSpec });
+    const first = await prepare(fx);
+    assert.equal(first.code, 0, `${shape}: the first prepare succeeds: ${lastLine(first.err)}`);
+    assert.ok(isReleaseCommit(fx), `${shape}: HEAD is the release commit after the first run`);
+    const head = G(fx.root, "rev-parse", "HEAD");
+    const tree = G(fx.root, "ls-tree", "-r", "--name-only", "HEAD", "--", "specs");
+    const onDisk = exists(fx, fx.spec);
+    const again = await prepare(fx);
+    assert.equal(again.code, 0, `${shape}: the re-run resumes and exits 0: ${lastLine(again.err)}`);
+    assert.equal(G(fx.root, "rev-parse", "HEAD"), head, `${shape}: the re-run makes no second commit`);
+    assert.equal(G(fx.root, "rev-list", "--count", "HEAD", "^main"), "1", `${shape}: exactly one commit on the release branch`);
+    assert.equal(G(fx.root, "ls-tree", "-r", "--name-only", "HEAD", "--", "specs"), tree, `${shape}: the specs/ tree of HEAD is unchanged`);
+    assert.equal(exists(fx, fx.spec), onDisk, `${shape}: Step 7a removed no spec from disk on the re-run`);
+    assert.equal(G(fx.root, "status", "--porcelain=v1", "-uall", "--", "specs"), "", `${shape}: no spec removal is left staged or unstaged`);
+  }
+  // The pair of shapes is the point: S1 leaves no spec, S5 leaves a tracked one.
+});
+
+test("E567 S8: a tracked release spec outside the release range still stops SPEC_REQUIRE — Step 7a's own removal of it does not put it in the range", async () => {
+  // WHY: 8a-3's REQUIRE branch says the active spec must change in <prev-tag>..HEAD, i.e. the release gate's
+  // pull request committed it. A spec tracked only before the previous tag fails that, and Step 7a deleting
+  // it now must not be what satisfies it: the removal counts as the spec being present, never as it being in
+  // the range. The stop comes before the commit (exit 32, no commit made).
+  const feature = "release-cd-v1.2.4", spec = `specs/${feature}.md`;
+  const fx = mkRepo({ feature, trackedSpec: false, beforeTag: { [spec]: `# ${feature}\n` } });
+  assert.equal(G(fx.root, "ls-files", "--", spec), spec, "sanity: the release spec is tracked");
+  assert.equal(G(fx.root, "diff", "--name-only", `v${BASE_V}..HEAD`, "--", spec), "", "sanity: and not changed in the release range");
+  const head = G(fx.root, "rev-parse", "HEAD");
+  const r = await prepare(fx);
+  assert.equal(r.code, 32, `prepare stops SPEC_REQUIRE (exit 32): ${lastLine(r.err)}`);
+  assert.match(lastLine(r.err), /^RELEASE_STOP SPEC_REQUIRE: /, "the last stderr line is the SPEC_REQUIRE stop record");
+  assert.ok(lastLine(r.err).includes(`${spec} is absent from the release range <prev-tag>..HEAD`), lastLine(r.err));
+  assert.equal(G(fx.root, "rev-parse", "HEAD"), head, "no commit is made");
 });

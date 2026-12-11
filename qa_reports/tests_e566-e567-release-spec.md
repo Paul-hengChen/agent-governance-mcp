@@ -13,6 +13,9 @@ Test-file placement: dispatch brief `Test-file placement` line — new file `tes
 | S4 | test/e567-release-spec-removal.test.mjs | E567 S4: a prepare dry-run lists the removal of the tracked release spec with the report removals in step 7a, and changes nothing |
 | S5 | test/e567-release-spec-removal.test.mjs | E567 S5: an untracked release spec on disk is handled as today — 7a removes the reports only, the release commit adds the spec, and 8a-3 passes |
 | S6 (SOP half) | test/e567-release-spec-removal.test.mjs | E567 S6 (SOP half): the release-engineer SOP's Step 7a removal list and step 12 name the release's own spec; step 12 keeps its `12. Prepare (` prefix |
+| S7 (added) | test/e567-release-spec-removal.test.mjs | E567 S7: a prepare re-run after the release commit makes no second commit and Step 7a removes no spec — the spec removed by the first run (S1 shape) and the spec added by it (S5 shape) |
+| S8 (added) | test/e567-release-spec-removal.test.mjs | E567 S8: a tracked release spec outside the release range still stops SPEC_REQUIRE — Step 7a's own removal of it does not put it in the range |
+| S9 (added, re-baseline) | test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2) — STAGING_INCOMPLETE trigger fixture only |
 | S6 (whole) | command (judge runs) | the ticket's S6 `Verification: command` line verbatim: runs this test file, then the `node -e` check of `docs/release-cd.md` line 10 |
 
 The test file reads no `.md` outside `content/` (`node scripts/check-doc-reads.mjs test/e567-release-spec-removal.test.mjs` exit 0).
@@ -37,14 +40,35 @@ The test file reads no `.md` outside `content/` (`node scripts/check-doc-reads.m
   the Copy / Strings texts verbatim (`sop.artifacts.removal`, `sop.step12.prepare`). Probed against an in-memory copy
   of the SOP with both edits applied: both pass.
 
+- sr-engineer return 1 (2026-12-12): three collisions in `test/e394-release-script.test.mjs`, classified by the
+  coordinator as extensions of existing behaviour (batch lane, no human ruling) and appended as S7-S9:
+  - S7 asserts exit 0 on the re-run for BOTH shapes. The S1-shape re-run (spec already deleted by the release
+    commit, not on disk, not in 7a's set) today stops SPEC_UNCLASSIFIABLE at 8a-3; exit 0 follows from the
+    existing resume contract (e394 "AC-S6 commit, push, PR": re-run exit 0, no new commit) together with S2 (a
+    release whose 7a removed the spec passes 8a-3). Judgement call, flagged for the judge: if this is read as
+    new 8a-3 behaviour, S7's S1 shape goes to pm. The S5 shape matches sr's proposal (7a skips the spec when
+    HEAD is already the release commit). "Removes no spec" is asserted as: HEAD sha and its specs/ tree
+    unchanged, the spec's on-disk existence unchanged, `git status -- specs` empty.
+  - S8 fixture: e567 `mkRepo` gains one switch — naming `specs/<feature>.md` in `beforeTag` commits it before
+    the previous tag and skips the release-branch write. Asserted: exit 32, last stderr line
+    `RELEASE_STOP SPEC_REQUIRE: ` with the existing remedy text for that spec, HEAD unchanged. Spec state on
+    disk after the stop is not pinned.
+  - S9 re-baseline (`test/e394-release-script.test.mjs` STAGING_INCOMPLETE trigger only): `workTree(fx)` ->
+    `workTree(fx, { noSpec: true })`; the wip commit then holds no release spec, nothing is staged, and 8a-1's
+    nothing-to-commit stop fires before 8a-3. Assertions (exit code, stop-record last line, one stop record)
+    unchanged. Verified: the AC-R10 loop now passes STAGING_INCOMPLETE (code 30) and fails first at
+    SPEC_REQUIRE (code 32, S8).
+
 ## Red Reasons
 
-- S1: red — the release commit deletes only the report; `specs/release-cd-v1.2.4.md` is kept (7a does not remove the spec yet).
-- S2: red — 7a does not remove the tracked spec, so the Given assertion "Step 7a removed the release spec before 8a-3 ran" fails. (With 7a fixed but 8a-3 not, it goes red on SPEC_UNCLASSIFIABLE / exit 33.)
-- S3: red — the release commit keeps `specs/release-cd-v1.2.4-r2.md`.
-- S4: red — the dry-run's 7a plan lists only `remove qa_reports/review_T-E7-01.md` and its `git add --update`.
-- S5: GREEN now, by design — it pins today's behaviour for an untracked spec (R22) and must stay green after the change.
-- S6 (SOP half): red — `content/skill-release-engineer.md:29` and `:48` do not yet name the release's own spec (T-E567-03).
+Current (sr-engineer return 1, on 758feb46 + this hop's test edits). S1-S5 and the S6 SOP half are green.
+
+- S7: red — S1 shape: the re-run stops `SPEC_UNCLASSIFIABLE` (exit 33); S5 shape: the re-run makes a second commit deleting the spec the first run added.
+- e394 "AC-S6 commit, push, PR": red — the re-run makes a second commit (rev-list count 2), S7's S5 shape.
+- e394 "AC-S3 verb allow-list and array argv": red — same second commit; the publish run never reaches `gh release view`.
+- S8: red — prepare exits 0 (7a's staged removal puts the spec in 8a-2's union), not 32.
+- e394 "AC-S6 REQUIRE remedy is stage-and-re-run…": red — same cause as S8 (exit 0, not 32).
+- e394 "AC-R10 one exit code per manual-phase failure class (AC-S2)": red — SPEC_REQUIRE trigger, same cause as S8; its STAGING_INCOMPLETE trigger passes after the S9 re-baseline.
 
 ## CI Runnability
 

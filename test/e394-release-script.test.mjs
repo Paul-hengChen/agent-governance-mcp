@@ -254,7 +254,8 @@ const TRIGGERS = {
   BOOKKEEPING_CHECK: { phase: "prepare", run: async (fx) => { workTree(fx); stubCfg(fx, { "check-bookkeeping.mjs": { status: 1, stderr: "id order broken\n" } }); return runMain(fx, prepareArgs(fx)); } },
   ADAPTER_STAMP: { phase: "prepare", run: async (fx) => { workTree(fx); fx.put("AGENTS.md", "# Agents\n"); return runMain(fx, prepareArgs(fx)); } },
   STAGING_INCOMPLETE: { phase: "prepare", run: async (fx) => {
-    workTree(fx); fx.put("CLAUDE.md", `# Claude\n<!-- agc-version: ${fx.version} -->\n`); fx.put("AGENTS.md", `# Agents\n# agc-version: ${fx.version}\n`);
+    // E567 re-baseline: no release spec, so the wip commit leaves Step 7a no spec to remove and nothing is staged.
+    workTree(fx, { noSpec: true }); fx.put("CLAUDE.md", `# Claude\n<!-- agc-version: ${fx.version} -->\n`); fx.put("AGENTS.md", `# Agents\n# agc-version: ${fx.version}\n`);
     fx.put(".antigravityrules", `# rules\n# agc-version: ${fx.version}\n`); fs.rmSync(path.join(fx.root, "qa_reports/review_T-E7-01.md"));
     git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "wip");
     return runMain(fx, prepareArgs(fx, [], { state: state(fx, { completed_tasks: [] }) }));

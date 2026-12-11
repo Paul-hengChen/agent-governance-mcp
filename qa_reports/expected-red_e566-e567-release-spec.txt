@@ -1,12 +1,11 @@
-# E567 / T-E567-01 — red until T-E567-02 (scripts/release.mjs step 7a removes and stages the tracked specs/<active_feature>.md; 8a-3 counts it present)
-# S1: the release commit keeps specs/release-cd-v1.2.4.md (7a removes the reports only)
-test/e567-release-spec-removal.test.mjs | E567 S1: prepare's release commit deletes the tracked release spec specs/<active_feature>.md together with the root report
-# S2: 7a does not yet remove the tracked spec, so the Given (8a-3 after the removal) is not reached
-test/e567-release-spec-removal.test.mjs | E567 S2: after Step 7a removes the tracked release spec, step 8a-3 does not stop SPEC_UNCLASSIFIABLE and prepare continues to the release commit
-# S3: the release commit keeps specs/release-cd-v1.2.4-r2.md
-test/e567-release-spec-removal.test.mjs | E567 S3: the removed spec is named from active_feature, not from the version — release-cd-v1.2.4-r2 at version 1.2.4
-# S4: the dry-run's step 7a plan lists only the report removal
-test/e567-release-spec-removal.test.mjs | E567 S4: a prepare dry-run lists the removal of the tracked release spec with the report removals in step 7a, and changes nothing
-# E567 / T-E567-01 — red until T-E567-03 (content/skill-release-engineer.md:29 and :48 Copy / Strings edits)
-# S6 SOP half: the removal-list line and step 12 do not yet name the release's own spec
-test/e567-release-spec-removal.test.mjs | E567 S6 (SOP half): the release-engineer SOP's Step 7a removal list and step 12 name the release's own spec; step 12 keeps its `12. Prepare (` prefix
+# E567 / T-E567-01 — sr-engineer return 1 (2026-12-12). S1-S4 and the S6 SOP half are green on befb7705/70d69981; current reds only.
+# S7 (Added during build): re-run after the release commit — S1 shape stops SPEC_UNCLASSIFIABLE (spec gone, not in 7a's set); S5 shape makes a second commit deleting the spec
+test/e567-release-spec-removal.test.mjs | E567 S7: a prepare re-run after the release commit makes no second commit and Step 7a removes no spec — the spec removed by the first run (S1 shape) and the spec added by it (S5 shape)
+# S7 (existing re-run contract): the re-run makes a second commit deleting the spec the first run added (rev-list 2 / no 'gh release view' reached)
+test/e394-release-script.test.mjs | AC-S6 commit, push, PR
+test/e394-release-script.test.mjs | AC-S3 verb allow-list and array argv
+# S8 (Added during build): 7a's staged removal of an out-of-range tracked spec joins 8a-2's union, so 8a-3 passes and prepare exits 0 instead of 32
+test/e567-release-spec-removal.test.mjs | E567 S8: a tracked release spec outside the release range still stops SPEC_REQUIRE — Step 7a's own removal of it does not put it in the range
+# S8 (existing SPEC_REQUIRE behaviour): same cause; the STAGING_INCOMPLETE trigger is re-baselined (S9) and passes, the SPEC_REQUIRE trigger does not
+test/e394-release-script.test.mjs | AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit
+test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2)
