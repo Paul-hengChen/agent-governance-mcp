@@ -421,6 +421,13 @@ const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter(
 // commit carries it even once a tree is empty. An untracked spec is left for
 // the stage step to add. On a re-run after the release commit the spec is
 // left alone: that commit already added or removed it.
+// True when the index already records the removal of `p` (a literal path).
+function stagedRemoval(r, p, step) {
+  const res = r.read("git", ["diff", "--cached", "--name-only", "-z", "--diff-filter=D", "--", `:(literal)${p}`], { step });
+  if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${res.status}`);
+  return nulList(res.stdout).includes(p);
+}
+
 function step7a(ctx) {
   const { root, runner: r, state } = ctx, step = "7a";
   const named = safeSegment(state?.active_feature) && !headIsReleaseCommit(r, ctx.opts.version, step);
@@ -433,16 +440,21 @@ function step7a(ctx) {
   if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
   const names = nulList(listed.stdout);
   const specTracked = spec !== null && names.includes(spec);
-  const tracked = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
+  // A re-run after a stop that followed this step finds the spec's removal
+  // already staged: it is this step's own earlier removal, and staging it a
+  // second time fails on newer git.
+  const specStaged = spec !== null && !specTracked && stagedRemoval(r, spec, step);
+  const toStage = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
+  const tracked = [...toStage, ...(specStaged ? [spec] : [])].sort();
   for (const p of onDisk) r.remove(p, { step });
   if (specTracked && existsSync(path.join(root, spec))) r.remove(spec, { step });
-  if (tracked.length > 0) {
+  if (toStage.length > 0) {
     // Literal pathspecs: a report name is data, never a glob.
-    const add = r.mutate("git", ["add", "--update", "--", ...tracked.map((p) => `:(literal)${p}`)], { step });
+    const add = r.mutate("git", ["add", "--update", "--", ...toStage.map((p) => `:(literal)${p}`)], { step });
     if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add --update exited ${add.status} — ${lastLine(add.stderr)}`);
   }
   ctx.removedReports = tracked;
-  ctx.removedSpec = specTracked ? spec : null;
+  ctx.removedSpec = specTracked || specStaged ? spec : null;
 }
 
 // ---- Step 7b: drift-baseline acknowledgment (.current/.config.json) ----
@@ -753,6 +765,8 @@ export function deriveRangeSpecs(files) {
 const SPEC_UNCLASSIFIABLE_TEXT = "AC4 unclassifiable: no specs/<active_feature>.md in the tree, pending_notes does not record a multi-feature release, and scope_decision_why does not record a backlog-row-as-spec mini-chain — record the dispatch shape in scope_decision_why (or author specs/<active_feature>.md) and re-run.";
 // No commit exists yet when this check stops, so the remedy is to stage, never to amend.
 const specRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run.`;
+// Step 7a removes the release's own spec, so only a committed change can put it in the range.
+const removedSpecRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to ${spec} on the release branch, then re-run.`;
 
 // The feature names a pending note "Multi-feature release: a, b (…)" lists,
 // or null when no note has that shape. Steps 8a-1 and 8a-3 both read it here.
@@ -817,7 +831,10 @@ function step8aSpecs(ctx) {
     specExists: (n) => safeSegment(n) && (`specs/${n}.md` === removed || existsSync(path.join(root, "specs", `${n}.md`))),
   });
   for (const l of verdict.logs) ctx.out(`release: [${step}] ${l}\n`);
-  if (!verdict.pass) throw new ReleaseStop(verdict.classId, verdict.errorMsg);
+  if (!verdict.pass) {
+    const own = removed !== null && verdict.classId === "SPEC_REQUIRE" && verdict.errorMsg === specRequireText(removed);
+    throw new ReleaseStop(verdict.classId, own ? removedSpecRequireText(removed) : verdict.errorMsg);
+  }
 }
 
 // The branch and local sha a Blocked note names, with the call's last stderr line.
