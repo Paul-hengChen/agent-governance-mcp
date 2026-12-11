@@ -1,5 +1,0 @@
-# e560-agent-map-content: no entries. No new test is warranted: the lane forbids test/**, tests may not read
-# repository documents (docs/ticket-format.md:125-132, test/e538-no-doc-reads.test.mjs, R4), and the only
-# automatable scenario (S4) is proven by the existing checker command `npm run build && npm run check:agent-map`,
-# which already exits 0 at base 883227a2 and must still exit 0 after the build. S1-S3, S5-S7 are device-or-person.
-# See qa_reports/tests_e560-agent-map-content.md.
