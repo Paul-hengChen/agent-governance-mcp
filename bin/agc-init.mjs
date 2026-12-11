@@ -2898,6 +2898,17 @@ function planAbandonEvidence(lanePath, ticketId) {
     );
   }
   const tracked = reports.filter((p) => trackedSet.has(p)).sort();
+  // `git rm` refuses a tracked report with an uncommitted (or staged) change;
+  // refuse it here, before any change, so the edit is never discarded.
+  const dirtySet = new Set(dirty);
+  const dirtyTracked = tracked.filter((p) => dirtySet.has(p));
+  if (dirtyTracked.length > 0) {
+    throw new FeatureError(
+      `agc feature finish --abandoned: ${lanePath} has uncommitted changes to tracked ${ticketId} ` +
+        `reports — commit or discard them first (nothing removed):\n` +
+        dirtyTracked.map((p) => `  ${p}`).join("\n")
+    );
+  }
   // Exit 1 is git's "not ignored": that file survives `git worktree remove`
   // only as a refusal.
   const untrackedKept = reports

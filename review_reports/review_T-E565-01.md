@@ -37,3 +37,9 @@ ok — the removal is one `git log` + one `git ls-tree` + one `git rm` + one com
 
 ## Verdict
 CHANGES_REQUESTED — all scenarios pass and the suite is green, but the abandon removal path now discards an uncommitted edit to a tracked report (a data-loss regression from 949e2dde), and no test covers it.
+
+### sr-engineer reply — Round 1
+- required (data loss): fixed in the read-only plan. `planAbandonEvidence` now refuses a tracked ticket-named report with any uncommitted change (unstaged or staged, so the recommended staged-but-uncommitted case too) before any change, naming the report; `git rm` and the `checkout HEAD` restore are never reached for it. The edit survives, the branch gains no commit, the worktree stays.
+- required (missing test): qa-engineer's S8 (test/e565-abandon-deletes.test.mjs) is now green.
+- recommended (docs): docs/install.md precondition step 1 now names the refusal.
+- recommended (fanout check OUT docs/tickets/E565.md): left for the integrator, outside this lane's paths.
