@@ -501,11 +501,11 @@ test("AC15: --abandoned deletes a tracked report on the kept branch and prints n
 
   assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "a tracked file is never harvested");
   assert.doesNotMatch(r.stdout, /moved qa_reports\/review_e213t15-01\.md/, "no moved line (E565)");
-  assert.equal(
-    gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e213t15-plain-move:qa_reports/review_e213t15-01.md"]).status,
-    1,
-    "the tracked report is deleted on the kept branch",
-  );
+  // git cat-file -e exits 128 with "path ... does not exist in ..." for a path absent from an
+  // existing ref; the message tells a deleted file apart from an unresolvable ref.
+  const reportProbe = gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e213t15-plain-move:qa_reports/review_e213t15-01.md"]);
+  assert.equal(reportProbe.status, 128, "the tracked report is deleted on the kept branch");
+  assert.match(reportProbe.stderr, /does not exist in/, `the path is absent, not the ref: ${reportProbe.stderr}`);
   assert.ok(
     !git(repo, ["ls-tree", "-r", "--name-only", "refs/heads/feat/e213t15-plain-move"]).includes("abandoned/"),
     "no abandoned/ path on the branch",

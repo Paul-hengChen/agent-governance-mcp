@@ -577,11 +577,11 @@ test("AC25: --abandoned deletes the spec the lane added on the kept branch (E565
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.ok(!fs.existsSync(lane), "the worktree is removed");
   assert.ok(branchExists(repo, "feat/e25x-specs"), "the branch is kept");
-  assert.equal(
-    gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e25x-specs:specs/e25x-specs.md"]).status,
-    1,
-    "the spec the lane added is no longer on the branch tip",
-  );
+  // git cat-file -e exits 128 with "path ... does not exist in ..." for a path absent from an
+  // existing ref; the message tells a deleted file apart from an unresolvable ref.
+  const specProbe = gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e25x-specs:specs/e25x-specs.md"]);
+  assert.equal(specProbe.status, 128, "the spec the lane added is no longer on the branch tip");
+  assert.match(specProbe.stderr, /does not exist in/, `the path is absent, not the ref: ${specProbe.stderr}`);
   const log = git(repo, ["log", "-1", "--format=%s", "refs/heads/feat/e25x-specs"]);
   assert.equal(log.trim(), "chore(lane): abandon e25x — reports and specs removed");
   assert.ok(!fs.existsSync(path.join(repo, "specs")), "no copy in the primary checkout");
