@@ -2,7 +2,7 @@
 base: a418a0d7    integration branch: integ/agent-architecture-map
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E558、E559）合進 `integ/agent-architecture-map`，經本波 PR 進 `main`；下一個要開的是第 2 波（E560），在本波 PR 合進 `main` 後由調節器開新的整合者。**
+**狀態：已結案 2026-12-11。第 1 波（E558、E559）經 PR #339 進 `main`；第 2 波（E560）合進 `integ/agent-architecture-map`（lane 合併 `0d2fc2a2`、status 修正合併 `b67fc158`），經本波 PR 進 `main`。S6 由人類驗收通過。例外：E560 的 `done` 由 lane 在驗收後補 commit，二次合併。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-10-agent-architecture-map.md」，2026-12-10）。票面以 `docs/tickets/E558.md`、`docs/tickets/E559.md`、`docs/tickets/E560.md` 與討論紀錄的裁定 R1–R14 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 最後一列，commit `31001147`，PR #336 merge `1dc22696`）。E560 另相依 E557：E557 已經 PR #337（merge `11a65fd3`）進 `main`，不在本清單。每個波次各一個 PR 合進 `main`，不發版。調節器下每個波次由新的整合者接手本清單開下一波。
 
@@ -82,18 +82,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ a418a0d
+- 目標分支：main @ 883227a
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/agent-architecture-map @ da51f90）
-- lane-status：primary（main ← integ/agent-architecture-map @ da51f90）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/agent-architecture-map @ 2e8f2d9）
+- lane-status：primary（main ← integ/agent-architecture-map @ 2e8f2d9）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E558（lane 合併 `bd25a1ea`）、E559（lane 合併 `11e36492`）合進 `integ/agent-architecture-map`，自 `main` `a418a0d7` 開，經本波 PR 進 `main`；lane e558、e559 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e558/`、`.current/history/2026-12/e559/`，finish 刪掉兩條 lane 的 16 個報告。lane 層 CI：`ae750f81` run 48539578885 綠、`b7f0f217` run 48538232154 綠。沒有新發現、沒有未配號的發現。
-- 第 2 波 E560（lane e560，相依 e558）尚未開：本波 PR 合進 `main` 後，由調節器開新的整合者接手本清單開第 2 波；E560 停在 awaiting manual verification，三個驗收問題由人類判。
-- review 的 recommended／optional（列出、不開票）：`scripts/check-agent-map.mjs` 把生成區塊外反引號裡任何 `word:N` 都當檔案引用（E560 作者別把非路徑放進反引號）；`## Rulings index` 下每個非空行都必須是索引行；兩支腳本與兩個測試檔的檔頭註解有 `agc check` 長度 advisory。
+- 第 1 波：E558、E559 經 PR #339 進 `main`（`883227a2`）；lane 紀錄在 `.current/history/2026-12/e558/`、`.current/history/2026-12/e559/`。
+- 第 2 波：E560（lane 合併 `0d2fc2a2`，status 修正合併 `b67fc158`）合進 `integ/agent-architecture-map`，自 `main` `883227a2` 開，經本波 PR 進 `main`；lane e560 已 `agc feature finish --shipped`，lane 紀錄在 `.current/history/2026-12/e560/`，finish 刪掉 8 個報告。lane 層 CI：`6cd6d3e9` run 48546829990 綠、`408f8bc4` run 48718413566 綠。S6 由人類驗收通過。沒有新發現、沒有未配號的發現。
+- 本清單兩個波次都已完成，已結案。
 ### 待人類決定
-- 是否發版（E558、E559 為 not yet released）。
+- 是否發版（E558、E559、E560 為 not yet released）。
 - 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+- 啟動器 `--relaunch` 拒絕重開停在 awaiting manual verification 的 lane，驗收後改 `done` 沒有工具內的路徑（本波靠 lane 視窗剛好還開著）；要不要為此開票由人類決定。
 ### 進行中的背景工作
 無
 
@@ -108,3 +109,9 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-10 | 整合者 | lane 層核對：e559 `b7f0f217`（5 commits，0 越界、證據 APPROVED covers T-E559-01..03、工作目錄乾淨、無新發現檔），CI run 48538232154 綠 | 本檔；e559 to-integrator#4 |
 | 2026-12-10 | 整合者 | lane 層核對：e558 `ae750f81`（6 commits，0 越界、證據 APPROVED covers T-E558-01..07、工作目錄乾淨且重建 `dist/` 無差異、無新發現檔），CI run 48539578885 綠 | 本檔；e558 to-integrator#4 |
 | 2026-12-10 | 整合者 | 合併：`integ/agent-architecture-map` 自 `main` `a418a0d7` 開，`--no-ff` e558（`bd25a1ea`）、e559（`11e36492`），無衝突、merge-invariants 兩次 PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 都 exit 0 | 本檔 |
+| 2026-12-10 | 整合者 | 第 2 波接手與派工：`fanout handoff --check` exit 0（3 個 MOVED，第 1 波 PR #339 已合進 `main` `883227a2`）。Stage 3 核對 1–3 通過：在 `883227a2` 重做 E560 讀者測試——讀 `docs/agent-map.md` 的測試（`e558-*`、`e427`、`e559`）都用替身、不讀真檔；讀 `CLAUDE.md` 的測試都用暫存 workspace，`test/e433-test-first-rules.test.mjs` AC12 只比對封閉的歷史範圍；真的地圖目前 `check:agent-map` exit 0（8,883 bytes，五個手寫標題都在）。沒有要退回的釘、沒有 `需要更新基準：`。完成定義每列都對到票；信箱 `e560` 建立並 armed（baseline 0）。第 2 波 e560 由啟動器自 `main` `883227a2` 開 | 本檔 |
+| 2026-12-10 | 整合者 | cut 預審：e560 cut（`6dc9abe9`）`fanout check --cut` exit 0、S1–S7 每個都有實作 task（qa 不新增測試檔：`test/**` 在禁止欄、測試不讀文件），Gate Summary 無選項、無 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e560 to-integrator#1 |
+| 2026-12-10 | 整合者 | lane 層核對：e560 `6cd6d3e9`（6 commits，0 越界、證據 APPROVED（第 2 輪）covers T-E560-01..05、工作目錄乾淨、無新發現檔、地圖 38,055 bytes），CI run 48546829990 綠；票停在 awaiting manual verification，等人類判 S6 才合併 | 本檔；e560 to-integrator#4 |
+| 2026-12-11 | 人類 | E560 S6 驗收通過：新 session 只讀 e560 worktree 的 `docs/agent-map.md` 與它指向的程式碼，回答票面三個驗收問題；人類依預期答案判三題都通過（整合者對照：第 2、3 題符合；第 1 題答案省略了部分逐列來源與 PM probe／Mechanism，但地圖第 133–138 行都有，屬回答濃縮、不是地圖缺漏）。e560 lane 改 E560 為 `done`，整合者照合併順序 merge | 本 session（整合者視窗，人類貼上驗收 session 截圖），在 e560 worktree `6cd6d3e9` |
+| 2026-12-11 | 人類 | E560 改 `done` 由誰做：啟動器拒絕 `--relaunch e560`（lane 有 stopped 的票就不重開），人類裁定由整合者在整合分支改。實際上 lane 視窗還開著，已照 to-lane#3 在 `408f8bc4` 只改 status 行為 `done`（to-integrator#5），早於撤回信 to-lane#4；整合者核對該 commit 只改 status 一行、0 越界，第二次 `--no-ff` 併進整合分支（`b67fc158`，merge-invariants PASS），整合者沒有自己改票 | 本 session；e560 to-integrator#5 |
+| 2026-12-11 | 整合者 | 合併：`integ/agent-architecture-map` 自 `main` `883227a2` 開，`--no-ff` e560（`0d2fc2a2`），再 `--no-ff` status 修正（`b67fc158`），都無衝突、merge-invariants 兩次 PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 都 exit 0。無實質衝突解決，不需 merge 審查；E560 只改文件，不需重啟 MCP server。`agc feature finish e560 --shipped` 完成，無新發現 | 本檔 |
