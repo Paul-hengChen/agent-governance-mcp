@@ -1,0 +1,17 @@
+# Expected red before sr-engineer (T-E563-02/03). Feature e563-transitions-matrix-docs.
+# Reason (CTS-1..8, CTS-10): mkSyncFixtureRoot now writes the mirror to docs/qa-flow-enforcement-architecture.md,
+# but scripts/check-transitions-sync.mjs:17 still reads specs/..., so every case that expects a pass or a
+# table-level message fails early with "mirror spec not found at specs/qa-flow-enforcement-architecture.md".
+test/check-version.test.mjs | CTS-1: corrected tree — dist and mirror agree -> exit 0, OK line names the key count
+test/check-version.test.mjs | CTS-2: seeded doc-side omission — a row missing from the mirror -> RED, names the missing key
+test/check-version.test.mjs | CTS-3: seeded doc-side extra row — present in doc, absent from source -> RED, names the extra key
+test/check-version.test.mjs | CTS-4: heading absent entirely -> RED, not a vacuous pass
+test/check-version.test.mjs | CTS-5: line-exact anchor — a renamed heading fails (does not bind to a near-miss)
+test/check-version.test.mjs | CTS-6: line-exact anchor — an inline prose mention of the heading text elsewhere does NOT break a healthy document
+test/check-version.test.mjs | CTS-7: duplicate-row guard — wrong row first, correct row second -> RED (pins the round-1 false-green shape)
+test/check-version.test.mjs | CTS-8: duplicate-row guard — correct row first, wrong row second -> RED with BOTH the duplicate message and the entry-set diff
+test/check-version.test.mjs | CTS-10: heading found but zero data rows — a `## ` heading interposed before the table truncates the section -> RED, not a vacuous pass
+# Reason (CTS-11, new, S2): the script exits 1 but names specs/qa-flow-enforcement-architecture.md, not the docs/ path.
+test/check-version.test.mjs | CTS-11: E563 S2 — docs/qa-flow-enforcement-architecture.md absent -> fails loud and names the docs/ path
+# Reason (S3): POSTBUILD_SPEC is now docs/qa-flow-enforcement-architecture.md; Dockerfile:16 still COPYs specs/....
+test/e539-dockerfile-sources.test.mjs | S1 — The builder stage copies everything `npm run build` reads
