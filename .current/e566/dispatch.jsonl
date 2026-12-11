@@ -3,3 +3,7 @@
 {"ts":"2026-12-11T15:46:12.705Z","feature":"e566-e566-comment-rule","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T15:46:38.113Z","feature":"e566-e566-comment-rule","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T15:47:37.288Z","feature":"e566-e566-comment-rule","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T15:52:25.453Z","feature":"e566-e566-comment-rule","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T15:52:56.960Z","feature":"e566-e566-comment-rule","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T15:53:18.812Z","feature":"e566-e566-comment-rule","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T16:03:00.621Z","feature":"e566-e566-comment-rule","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
