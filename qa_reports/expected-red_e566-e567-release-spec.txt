@@ -9,3 +9,10 @@ test/e567-release-spec-removal.test.mjs | E567 S8: a tracked release spec outsid
 # S8 (existing SPEC_REQUIRE behaviour): same cause; the STAGING_INCOMPLETE trigger is re-baselined (S9) and passes, the SPEC_REQUIRE trigger does not
 test/e394-release-script.test.mjs | AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit
 test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2)
+# E567 / T-E567-04 — qa-engineer, re-cut after ruling (a) (2026-12-12). S1-S9 green on 33cb4831; new reds only.
+# S10 (Added during build): the re-run after a BOOKKEEPING_CHECK stop (exit 23, after 7a staged the spec's removal) stops SPEC_UNCLASSIFIABLE (exit 33) — 7a does not count its own earlier staged removal
+test/e567-release-spec-removal.test.mjs | E567 S10: a prepare re-run after a post-7a stop (S1 shape) reaches the release commit, which deletes the tracked release spec; 8a-3 does not stop SPEC_UNCLASSIFIABLE
+# S11 (Added during build): the SPEC_REQUIRE stop for the 7a-removed spec still says "Stage the missing files and re-run." instead of the release.specRequire.removedSpec text
+test/e567-release-spec-removal.test.mjs | E567 S11: the SPEC_REQUIRE stop for the release spec Step 7a removed says to commit a change to it on the release branch and re-run, staging alone is not enough — on the first run and on a plain re-run
+# S13 (re-baseline): test/e394-release-script.test.mjs "AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit" is red again — expected string is now the S11 text for specs/feat.md; the stop still prints the stage-and-re-run text. Its entry is already listed above (not repeated, so the entry count stays exact).
+# S12: green already (no new code path: a committed edit puts the spec in <prev-tag>..HEAD) — not a red, not listed.

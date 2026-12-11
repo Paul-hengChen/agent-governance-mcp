@@ -16,6 +16,10 @@ Test-file placement: dispatch brief `Test-file placement` line — new file `tes
 | S7 (added) | test/e567-release-spec-removal.test.mjs | E567 S7: a prepare re-run after the release commit makes no second commit and Step 7a removes no spec — the spec removed by the first run (S1 shape) and the spec added by it (S5 shape) |
 | S8 (added) | test/e567-release-spec-removal.test.mjs | E567 S8: a tracked release spec outside the release range still stops SPEC_REQUIRE — Step 7a's own removal of it does not put it in the range |
 | S9 (added, re-baseline) | test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2) — STAGING_INCOMPLETE trigger fixture only |
+| S10 (added) | test/e567-release-spec-removal.test.mjs | E567 S10: a prepare re-run after a post-7a stop (S1 shape) reaches the release commit, which deletes the tracked release spec; 8a-3 does not stop SPEC_UNCLASSIFIABLE |
+| S11 (added) | test/e567-release-spec-removal.test.mjs | E567 S11: the SPEC_REQUIRE stop for the release spec Step 7a removed says to commit a change to it on the release branch and re-run, staging alone is not enough — on the first run and on a plain re-run |
+| S12 (added) | test/e567-release-spec-removal.test.mjs | E567 S12: after a committed change to the out-of-range release spec, the prepare re-run exits 0 and the release commit deletes the spec with the report |
+| S13 (added, re-baseline) | test/e394-release-script.test.mjs | AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit — expected string only |
 | S6 (whole) | command (judge runs) | the ticket's S6 `Verification: command` line verbatim: runs this test file, then the `node -e` check of `docs/release-cd.md` line 10 |
 
 The test file reads no `.md` outside `content/` (`node scripts/check-doc-reads.mjs test/e567-release-spec-removal.test.mjs` exit 0).
@@ -59,6 +63,23 @@ The test file reads no `.md` outside `content/` (`node scripts/check-doc-reads.m
     unchanged. Verified: the AC-R10 loop now passes STAGING_INCOMPLETE (code 30) and fails first at
     SPEC_REQUIRE (code 32, S8).
 
+- T-E567-04 (re-cut after ruling (a), 2026-12-12; placement per dispatch brief):
+  - S10: e567 `fakeSpawn` became a factory; `prepare(fx, { failBookkeeping: true })` makes the canned
+    `check-bookkeeping.mjs` exit 1, so the first run stops BOOKKEEPING_CHECK (exit 23) in step 7c, after 7a.
+    The Given is asserted (spec off disk and out of the index, no commit). "Fix the cause" = re-run with the
+    canned script passing. Then: exit 0, no SPEC_UNCLASSIFIABLE, one commit on the branch, commit deletes spec + report.
+  - S11: S8 fixture; two runs with nothing in between. Each: exit 32, last stderr line `RELEASE_STOP SPEC_REQUIRE: `
+    containing the Copy `release.specRequire.removedSpec` text verbatim for the spec, not the stage-and-re-run
+    sentence, no `amend` (case-insensitive), HEAD unchanged.
+  - S12: S8 fixture first run (exit 32); remedy = `git restore --source=HEAD --staged --worktree -- <spec>`, edit,
+    `git commit -- <spec>` (only the spec; the first run's other staged changes stay staged). Re-run: exit 0, release
+    commit's parent is the edit commit, it deletes spec + report, spec gone from disk and from HEAD's specs/ tree.
+    Already GREEN on 33cb4831 — behaviour exists (spec: "no new code path beyond S10/S11"); kept as the regression
+    guard for the remedy, not on the manifest.
+  - S13: only the one expected string in e394 "AC-S6 REQUIRE remedy…" changed, to the S11 text for `specs/feat.md`;
+    test name and every other assertion untouched. `test/release-staging.test.mjs` not touched.
+  - `node scripts/check-doc-reads.mjs` on both test files: exit 0.
+
 ## Red Reasons
 
 Current (sr-engineer return 1, on 758feb46 + this hop's test edits). S1-S5 and the S6 SOP half are green.
@@ -69,6 +90,13 @@ Current (sr-engineer return 1, on 758feb46 + this hop's test edits). S1-S5 and t
 - S8: red — prepare exits 0 (7a's staged removal puts the spec in 8a-2's union), not 32.
 - e394 "AC-S6 REQUIRE remedy is stage-and-re-run…": red — same cause as S8 (exit 0, not 32).
 - e394 "AC-R10 one exit code per manual-phase failure class (AC-S2)": red — SPEC_REQUIRE trigger, same cause as S8; its STAGING_INCOMPLETE trigger passes after the S9 re-baseline.
+
+T-E567-04 (on 33cb4831 + this hop's test edits; S1-S9 green):
+
+- S10: red — the re-run stops `SPEC_UNCLASSIFIABLE` (exit 33): 7a does not count its earlier staged spec removal as its own.
+- S11: red — the stop detail is still "Stage the missing files and re-run." (no `release.specRequire.removedSpec` swap in 8a-3).
+- e394 "AC-S6 REQUIRE remedy is stage-and-re-run…" (S13): red — same cause as S11; expected string re-baselined.
+- S12: green (not red) — see Open Interface Details.
 
 ## CI Runnability
 

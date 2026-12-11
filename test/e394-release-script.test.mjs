@@ -622,7 +622,7 @@ test("AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base strin
   const head = git(fx, "rev-parse", "HEAD");
   const r = await runMain(fx, prepareArgs(fx));
   assert.equal(r.code, 32);
-  assert.ok(stopLine(r).includes("Release commit incomplete: specs/feat.md is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run."), stopLine(r));
+  assert.ok(stopLine(r).includes("Release commit incomplete: specs/feat.md is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to specs/feat.md on the release branch, then re-run."), stopLine(r));
   assert.ok(!/amend/i.test(stopLine(r)), "never invites --amend");
   assert.equal(git(fx, "rev-parse", "HEAD"), head, "no commit made");
   const fy = mkFixture();

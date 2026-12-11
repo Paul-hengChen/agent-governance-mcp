@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// T-E567-01: docs/tickets/E567.md scenarios S1–S5, and the content/skill-release-engineer.md half of S6. S6's
+// T-E567-01: docs/tickets/E567.md scenarios S1–S5 (T-E567-04: Added-during-build S10–S12), and the content/skill-release-engineer.md half of S6. S6's
 // single Verification line is a `command` the judge runs: it runs this file, then a node -e check of
 // docs/release-cd.md line 10 — a test file may not read docs/ (scripts/check-doc-reads.mjs, E538).
 //
@@ -96,8 +96,15 @@ function mkRepo({ feature, trackedSpec, beforeTag = {} }) {
   return { root, spec, args: (dry) => ["prepare", "--version", NEW_V, "--state", state, "--tickets", "E7", "--message-file", msg, ...(dry ? ["--dry-run"] : [])] };
 }
 
-// gh and the node scripts are canned; git is real.
-function fakeSpawn(bin, argv, opts) {
+// gh and the node scripts are canned; git is real. `failBookkeeping`: check-bookkeeping.mjs exits 1 (a stop
+// after Step 7a: BOOKKEEPING_CHECK, exit 23, in step 7c).
+const fakeSpawn = (failBookkeeping = false) => (bin, argv, opts) => {
+  if (failBookkeeping && bin === process.execPath && argv.some((a) => String(a).endsWith("check-bookkeeping.mjs"))) {
+    return { status: 1, stdout: "", stderr: "id order broken\n" };
+  }
+  return cannedSpawn(bin, argv, opts);
+};
+function cannedSpawn(bin, argv, opts) {
   const ok = (o = {}) => ({ status: 0, stdout: "", stderr: "", ...o });
   if (bin === "gh") {
     const k = argv.slice(0, 2).join(" ");
@@ -110,10 +117,10 @@ function fakeSpawn(bin, argv, opts) {
   return spawnSync(bin, argv, opts);
 }
 
-async function prepare(fx, { dry = false } = {}) {
+async function prepare(fx, { dry = false, failBookkeeping = false } = {}) {
   const out = [], err = [];
   const code = await rel.main(fx.args(dry), {
-    root: fx.root, env: { ...GIT_ENV, AGC_RELEASE_MERGE_WAIT_SECONDS: "0" }, spawn: fakeSpawn, sleep: async () => {},
+    root: fx.root, env: { ...GIT_ENV, AGC_RELEASE_MERGE_WAIT_SECONDS: "0" }, spawn: fakeSpawn(failBookkeeping), sleep: async () => {},
     out: (s) => out.push(s), err: (s) => err.push(s), importLanePaths: async () => ({ resolveCurrentLane: () => "_primary" }),
   });
   return { code, out: out.join(""), err: err.join("") };
@@ -269,4 +276,81 @@ test("E567 S8: a tracked release spec outside the release range still stops SPEC
   assert.match(lastLine(r.err), /^RELEASE_STOP SPEC_REQUIRE: /, "the last stderr line is the SPEC_REQUIRE stop record");
   assert.ok(lastLine(r.err).includes(`${spec} is absent from the release range <prev-tag>..HEAD`), lastLine(r.err));
   assert.equal(G(fx.root, "rev-parse", "HEAD"), head, "no commit is made");
+});
+
+// ---------------------------------------------------------------- Added during build (re-cut after ruling (a), T-E567-04)
+
+// The SPEC_REQUIRE stop detail for the release spec Step 7a removed (spec Copy / Strings
+// `release.specRequire.removedSpec`, verbatim).
+const removedSpecRequireText = (spec) =>
+  `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to ${spec} on the release branch, then re-run.`;
+
+test("E567 S10: a prepare re-run after a post-7a stop (S1 shape) reaches the release commit, which deletes the tracked release spec; 8a-3 does not stop SPEC_UNCLASSIFIABLE", async () => {
+  // WHY: prepare's resume contract ("a re-run resumes where it stopped") must hold for every stop after Step 7a.
+  // The first run's 7a already staged the spec's removal, so on the re-run the spec is neither on disk nor in
+  // `git ls-files`; 7a must count that staged removal as its own, or 8a-3 stops SPEC_UNCLASSIFIABLE and the
+  // release can never be cut without hand repair. Before this change the same stop-then-re-run exited 0.
+  const fx = mkRepo({ feature: "release-cd-v1.2.4", trackedSpec: true });
+  const head = G(fx.root, "rev-parse", "HEAD");
+  const first = await prepare(fx, { failBookkeeping: true });
+  assert.equal(first.code, 23, `the first run stops BOOKKEEPING_CHECK (exit 23) in step 7c: ${lastLine(first.err)}`);
+  assert.match(lastLine(first.err), /^RELEASE_STOP BOOKKEEPING_CHECK: /, "the last stderr line is the BOOKKEEPING_CHECK stop record");
+  assert.equal(G(fx.root, "rev-parse", "HEAD"), head, "the first run makes no commit");
+  // The Given: the stop came after Step 7a removed the spec (else this re-run proves nothing).
+  assert.equal(exists(fx, fx.spec), false, "Step 7a removed the release spec before the stop");
+  assert.equal(G(fx.root, "ls-files", "--", fx.spec), "", "and staged its removal (the spec is out of the index)");
+  // The cause is fixed (check-bookkeeping.mjs passes again); re-run.
+  const again = await prepare(fx);
+  assert.ok(!again.err.includes("SPEC_UNCLASSIFIABLE"), `8a-3 does not stop SPEC_UNCLASSIFIABLE on the re-run: ${lastLine(again.err)}`);
+  assert.equal(again.code, 0, `the re-run reaches the release commit and exits 0: ${lastLine(again.err)}`);
+  assert.ok(isReleaseCommit(fx), "HEAD is the release commit");
+  assert.equal(G(fx.root, "rev-list", "--count", "HEAD", "^main"), "1", "exactly one commit on the release branch, as a single run makes");
+  assert.deepEqual(commitChanges(fx), [`D\t${REPORT}`, `D\t${fx.spec}`].sort(), "the release commit deletes the release spec and the report, as a single run would");
+  assert.equal(G(fx.root, "status", "--porcelain=v1", "-uall", "--", "specs", "qa_reports"), "", "no spec or report change is left outside the commit");
+});
+
+test("E567 S11: the SPEC_REQUIRE stop for the release spec Step 7a removed says to commit a change to it on the release branch and re-run, staging alone is not enough — on the first run and on a plain re-run", async () => {
+  // WHY (ruling (a), manifest Decisions row 13): the generic remedy "Stage the missing files and re-run" cannot
+  // clear this stop — on the re-run Step 7a deletes the staged edit again and 7a's removal never counts as in
+  // the release range (S8). Only a commit puts the spec in <prev-tag>..HEAD, so the stop must say exactly that,
+  // on every run until it is done, and must never invite --amend.
+  const feature = "release-cd-v1.2.4", spec = `specs/${feature}.md`;
+  const fx = mkRepo({ feature, trackedSpec: false, beforeTag: { [spec]: `# ${feature}\n` } });
+  assert.equal(G(fx.root, "diff", "--name-only", `v${BASE_V}..HEAD`, "--", spec), "", "sanity: the tracked spec is not changed in the release range");
+  const head = G(fx.root, "rev-parse", "HEAD");
+  for (const run of ["first run", "plain re-run"]) {
+    const r = await prepare(fx);
+    const stop = lastLine(r.err);
+    assert.equal(r.code, 32, `${run}: prepare stops SPEC_REQUIRE (exit 32): ${stop}`);
+    assert.match(stop, /^RELEASE_STOP SPEC_REQUIRE: /, `${run}: the last stderr line is the SPEC_REQUIRE stop record`);
+    assert.ok(stop.includes(removedSpecRequireText(spec)), `${run}: the stop detail is the commit-a-change remedy for ${spec}: ${stop}`);
+    assert.ok(!stop.includes("Stage the missing files and re-run."), `${run}: not the stage-and-re-run remedy: ${stop}`);
+    assert.ok(!/amend/i.test(stop), `${run}: never invites --amend`);
+    assert.equal(G(fx.root, "rev-parse", "HEAD"), head, `${run}: no commit is made`);
+  }
+});
+
+test("E567 S12: after a committed change to the out-of-range release spec, the prepare re-run exits 0 and the release commit deletes the spec with the report", async () => {
+  // WHY (ruling (a)): the remedy S11 names must actually work — a commit on the release branch that changes the
+  // spec puts it in <prev-tag>..HEAD, so 8a-3 passes, and Step 7a still takes the spec out in the release
+  // commit as in S1 (the edit is not left behind in specs/).
+  const feature = "release-cd-v1.2.4", spec = `specs/${feature}.md`;
+  const fx = mkRepo({ feature, trackedSpec: false, beforeTag: { [spec]: `# ${feature}\n` } });
+  const first = await prepare(fx);
+  assert.equal(first.code, 32, `the first run stops SPEC_REQUIRE (exit 32): ${lastLine(first.err)}`);
+  // The remedy: restore the spec from HEAD, edit it, commit that change alone on the release branch.
+  G(fx.root, "restore", "--source=HEAD", "--staged", "--worktree", "--", spec);
+  assert.equal(fs.readFileSync(path.join(fx.root, spec), "utf-8"), `# ${feature}\n`, "sanity: the spec is restored from HEAD");
+  fs.writeFileSync(path.join(fx.root, spec), `# ${feature}\n\nRelease notes for v${NEW_V}.\n`);
+  G(fx.root, "commit", "-q", "-m", `docs(release): ${feature} spec edit`, "--", spec);
+  assert.equal(G(fx.root, "diff", "--name-only", `v${BASE_V}..HEAD`, "--", spec), spec, "sanity: the spec is now changed in the release range");
+  const editCommit = G(fx.root, "rev-parse", "HEAD");
+  const again = await prepare(fx);
+  assert.ok(!again.err.includes("SPEC_REQUIRE") && !again.err.includes("SPEC_UNCLASSIFIABLE"), `8a-3 passes: ${lastLine(again.err)}`);
+  assert.equal(again.code, 0, `the re-run exits 0: ${lastLine(again.err)}`);
+  assert.ok(isReleaseCommit(fx), "HEAD is the release commit");
+  assert.equal(G(fx.root, "rev-parse", "HEAD~1"), editCommit, "the release commit sits on the spec-edit commit");
+  assert.deepEqual(commitChanges(fx), [`D\t${REPORT}`, `D\t${spec}`].sort(), "the release commit deletes the release spec and the report");
+  assert.equal(exists(fx, spec), false, "the release spec is gone from disk");
+  assert.equal(G(fx.root, "ls-tree", "-r", "--name-only", "HEAD", "--", "specs"), "", "no spec is left in the release commit's tree");
 });
