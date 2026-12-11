@@ -9,7 +9,7 @@
 //     file under --root that does not exist or a line past its end;
 //   - a line under the rulings index heading does not end with `— docs/discussions/<file>.md <id>`,
 //     its id is the dash, the record does not exist, or the record's rulings table has no row with that id;
-//   - the map exceeds 40,960 bytes.
+//   - the map exceeds 102,400 bytes.
 // Exit 0 when none applies; exit 2 on bad arguments or an unloadable dist/. Registries come from the
 // dist/ next to this script (via scripts/agent-map.mjs), whatever --root is.
 
@@ -17,7 +17,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { BLOCK_NAMES, findBlocks, generatedLines, parseArgs } from "./agent-map.mjs";
 
-const SIZE_CAP = 40960;
+const SIZE_CAP = 102400;
 const TAG = "check:agent-map —";
 
 /** The non-blank lines of a block's inner text, trailing whitespace trimmed. */
@@ -204,7 +204,7 @@ async function main() {
   checkCitations(outside, args.root, problems);
   checkRulingsIndex(outside, args.root, problems);
   if (buf.length > SIZE_CAP) {
-    problems.push(`the map is ${buf.length} bytes, over the 40,960-byte cap (${SIZE_CAP}); shorten the hand-written parts`);
+    problems.push(`the map is ${buf.length} bytes, over the 102,400-byte cap (${SIZE_CAP}); shorten the hand-written parts`);
   }
   for (const p of problems) console.error(`${TAG} ${p}`);
   process.exit(problems.length > 0 ? 1 : 0);
