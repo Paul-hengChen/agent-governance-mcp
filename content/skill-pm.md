@@ -82,7 +82,7 @@ None. (Visual Structural Assertions omitted: no `design/<feature>.md`, mode = no
 ## SOP
 
 {{PARTIAL:step1-preflight}}
-2. Review user requirements + any `research/<topic>.md` and `design/<feature>.md` artifacts. **If `design/<feature>.md` exists** (the coordinator routed through `design-auditor`), copy its *Copy / Strings*, *Visual Tokens*, *Visual Widgets*, and *Visual Structural Assertions* tables verbatim into your spec — do NOT paraphrase. Add additional entries only for strings/tokens the auditor did not surface; flag those as `authored-here`. Then work the four split/scope rows of the **Gate Summary** below, in order: Visual State-Count Split → Geometric-Density Split Gate → Parallel-Lane Cut → Scope Decision Gate.
+2. Review user requirements + any `research/<topic>.md` and `design/<feature>.md` artifacts. **If `design/<feature>.md` exists** (the coordinator routed through `design-auditor`), copy its *Copy / Strings*, *Visual Tokens*, *Visual Widgets*, and *Visual Structural Assertions* tables verbatim into your spec — do NOT paraphrase. Add additional entries only for strings/tokens the auditor did not surface; flag those as `authored-here`. Then work the four split/scope rows of the **Gate Summary** below, in order: Visual State-Count Split → Geometric-Density Split Gate → Parallel-Lane Cut → Scope Decision Gate. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.
 3. **Resource Audit Gate** (constitution §7 *External-reference policy*) — run per the Gate Summary.
 4. **Question Batch Gate** — run per the Gate Summary.
 5. **Ambiguity Gate** — run per the Gate Summary. Do NOT guess.

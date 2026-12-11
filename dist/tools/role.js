@@ -9,6 +9,7 @@ import { applyTextTransforms } from "../prompts/text-transforms.js";
 import { fillInstallRoot } from "../prompts/install-root.js";
 import { composeSkill, hostCapabilitiesFor, SKILL_SEGMENTS, } from "../prompts/skill-manifest.js";
 import { loadConfig } from "./config.js";
+import { ARCHITECTURE_MAP_SKILL_FILES, renderArchitectureMapBlock } from "../prompts/build.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -93,6 +94,11 @@ export function switchRole(role, workspacePath) {
     };
     if (frontmatter.recommended_model) {
         response.recommended_model = frontmatter.recommended_model;
+    }
+    if (ARCHITECTURE_MAP_SKILL_FILES.has(skillFile)) {
+        const mapBlock = renderArchitectureMapBlock(workspacePath);
+        if (mapBlock !== null)
+            response.architecture_map_index = mapBlock;
     }
     return JSON.stringify(response);
 }

@@ -463,6 +463,31 @@ Semantics:
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
 - **Who reads it.** The integrator, from the primary checkout's `.current/.config.json`.
 
+### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
+
+Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm` and `ticket-reviewer` in the field `architecture_map_index`. Those role guides tell the role to read the section that matches the question before it states how the project works.
+
+```json
+{
+  "architectureMap": "docs/agent-map.md"
+}
+```
+
+The index is a fenced data block headed `## Architecture Map Index`, placed after the role guide and before the project state. Its first line is the configured path as written; then one line per `## ` heading of the map, in file order, as `<start>-<end> <heading>` (1-based line numbers; a section ends on the line before the next `## ` heading or on the file's last line). `### ` headings are not sections, and fenced code in the map is not skipped.
+
+| Value | The three prompts carry |
+|---|---|
+| absent | nothing (no block, no `architecture_map_index` field) |
+| a path to a readable file | the section index |
+| a path that names no file (or a directory, or a file that cannot be read) | a notice naming the path; no index |
+| refused (see below) | a notice naming the refused value; no index |
+
+Semantics:
+
+- **Optional.** A path relative to the repository root and inside it. A value that is not a string, is empty, is absolute (POSIX or Windows form, or starts with a drive letter), starts with `~`, or normalizes to `.` or to a path starting with `..` is refused: the key reads as absent, every other key still loads, and the config is not reported as broken (no `config_error`).
+- **Read on every prompt.** The map file is read when the prompt is built (and on each `tw_switch_role` call for `pm` and `ticket-reviewer`), so an edit to the map shows up on the next call.
+- **No other role.** No other prompt and no other `tw_switch_role` role carries the index.
+
 ### The conductor — what it reads (no key of its own)
 
 The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.

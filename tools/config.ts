@@ -113,6 +113,10 @@ export interface WorkspaceConfig {
   // Whether the integrator arms auto-merge under waveDoneAt "merged".
   // Surfaced only when a JSON boolean; no default.
   prAutoMerge?: boolean;
+  // Architecture map file, relative to the repository root. Surfaced verbatim
+  // only when isValidArchitectureMapPath accepts it; an unusable value is a
+  // per-key rejection (resolveArchitectureMap names it), never a config error.
+  architectureMap?: string;
 }
 
 // One sisterRepos entry. `path` is relative to the repo root; `backlog` and
@@ -239,6 +243,18 @@ function isUsableTicketDir(value: unknown): value is string {
   return normalized !== "." && normalized.split("/")[0] !== "..";
 }
 
+// Valid architectureMap: a string that is not absolute (POSIX, Windows or a
+// drive letter), does not start with "~", and normalizes neither to "." nor
+// to a first segment "..". Same rule as isValidAddendumPath in
+// tools/fanout-manifest.ts, kept here because that module imports this one.
+function isValidArchitectureMapPath(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  if (path.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value)) return false;
+  if (value.startsWith("~")) return false;
+  const norm = path.posix.normalize(value.replaceAll("\\", "/")).replace(/\/+$/, "") || ".";
+  return norm !== "." && norm.split("/")[0] !== "..";
+}
+
 // Methodology-agnostic defaults. Common task-list filenames in workspace root
 // or under .current/. No project-management-tool-specific paths.
 const DEFAULT_TASK_PATHS = [
@@ -264,6 +280,8 @@ interface ConfigCacheEntry {
   error: string | null;
   // Present only when the file sets waveDoneAt to an unusable value.
   waveDoneAtRejected?: { value: unknown };
+  // Present only when the file sets architectureMap to a refused value.
+  architectureMapRejected?: { value: unknown };
 }
 
 const configCache = new Map<string, ConfigCacheEntry>();
@@ -504,6 +522,11 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
     if (isWaveDoneAt(payload.waveDoneAt)) result.waveDoneAt = payload.waveDoneAt;
     else waveDoneAtRejected = { value: payload.waveDoneAt };
   }
+  let architectureMapRejected: { value: unknown } | undefined;
+  if (Object.hasOwn(payload, "architectureMap")) {
+    if (isValidArchitectureMapPath(payload.architectureMap)) result.architectureMap = payload.architectureMap;
+    else architectureMapRejected = { value: payload.architectureMap };
+  }
   // Cache under the pre-read mtime. If the migration heal-on-read above
   // rewrote the file, the recorded mtime is already stale — the NEXT call's
   // stat will mismatch and trigger one redundant (but correct) re-read,
@@ -511,6 +534,7 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   // writers/deleters.
   const entry: ConfigCacheEntry = { config: result, mtimeMs: currentMtime, error: null };
   if (waveDoneAtRejected !== undefined) entry.waveDoneAtRejected = waveDoneAtRejected;
+  if (architectureMapRejected !== undefined) entry.architectureMapRejected = architectureMapRejected;
   configCache.set(workspacePath, entry);
   return entry;
 }
@@ -566,6 +590,55 @@ export function resolveWaveDoneAt(workspacePath: string): { waveDoneAt: WaveDone
   const entry = loadConfigEntry(workspacePath);
   const waveDoneAt = entry.config.waveDoneAt ?? DEFAULT_WAVE_DONE_AT;
   return entry.waveDoneAtRejected === undefined ? { waveDoneAt } : { waveDoneAt, rejected: entry.waveDoneAtRejected.value };
+}
+
+/** One `## ` section of the architecture map: 1-based first and last line. */
+export interface ArchitectureMapSection {
+  start: number;
+  end: number;
+  heading: string;
+}
+
+export type ArchitectureMapResolution =
+  | { kind: "absent" }
+  | { kind: "refused"; value: unknown }
+  | { kind: "missing"; path: string }
+  | { kind: "ok"; path: string; sections: ArchitectureMapSection[] };
+
+/**
+ * The configured architecture map: absent (no key), refused (the value
+ * verbatim), missing (the path names no regular file or the read throws), or
+ * ok with one entry per line starting with "## ". A section ends on the line
+ * before the next one or on the file's last line (a trailing newline adds no
+ * line). Plain line scan: fenced code is not tracked. The path resolves
+ * against the workspace path.
+ */
+export function resolveArchitectureMap(workspacePath: string): ArchitectureMapResolution {
+  const entry = loadConfigEntry(workspacePath);
+  if (entry.architectureMapRejected !== undefined) {
+    return { kind: "refused", value: entry.architectureMapRejected.value };
+  }
+  const rel = entry.config.architectureMap;
+  if (rel === undefined) return { kind: "absent" };
+  let text: string;
+  try {
+    const abs = path.resolve(workspacePath, rel);
+    if (!fs.statSync(abs).isFile()) return { kind: "missing", path: rel };
+    text = fs.readFileSync(abs, "utf-8");
+  } catch {
+    return { kind: "missing", path: rel };
+  }
+  const lines = text.split("\n");
+  if (text.endsWith("\n")) lines.pop();
+  const sections: ArchitectureMapSection[] = [];
+  lines.forEach((raw, i) => {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    if (!line.startsWith("## ")) return;
+    const prev = sections[sections.length - 1];
+    if (prev !== undefined) prev.end = i;
+    sections.push({ start: i + 1, end: lines.length, heading: line.slice(3) });
+  });
+  return { kind: "ok", path: rel, sections };
 }
 
 /**

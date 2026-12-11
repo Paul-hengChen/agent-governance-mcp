@@ -120,6 +120,20 @@ function isUsableTicketDir(value) {
     const normalized = path.posix.normalize(value.replace(/\\/g, "/")).replace(/\/$/, "");
     return normalized !== "." && normalized.split("/")[0] !== "..";
 }
+// Valid architectureMap: a string that is not absolute (POSIX, Windows or a
+// drive letter), does not start with "~", and normalizes neither to "." nor
+// to a first segment "..". Same rule as isValidAddendumPath in
+// tools/fanout-manifest.ts, kept here because that module imports this one.
+function isValidArchitectureMapPath(value) {
+    if (typeof value !== "string")
+        return false;
+    if (path.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value))
+        return false;
+    if (value.startsWith("~"))
+        return false;
+    const norm = path.posix.normalize(value.replaceAll("\\", "/")).replace(/\/+$/, "") || ".";
+    return norm !== "." && norm.split("/")[0] !== "..";
+}
 // Methodology-agnostic defaults. Common task-list filenames in workspace root
 // or under .current/. No project-management-tool-specific paths.
 const DEFAULT_TASK_PATHS = [
@@ -370,6 +384,13 @@ function loadConfigEntry(workspacePath) {
         else
             waveDoneAtRejected = { value: payload.waveDoneAt };
     }
+    let architectureMapRejected;
+    if (Object.hasOwn(payload, "architectureMap")) {
+        if (isValidArchitectureMapPath(payload.architectureMap))
+            result.architectureMap = payload.architectureMap;
+        else
+            architectureMapRejected = { value: payload.architectureMap };
+    }
     // Cache under the pre-read mtime. If the migration heal-on-read above
     // rewrote the file, the recorded mtime is already stale — the NEXT call's
     // stat will mismatch and trigger one redundant (but correct) re-read,
@@ -378,6 +399,8 @@ function loadConfigEntry(workspacePath) {
     const entry = { config: result, mtimeMs: currentMtime, error: null };
     if (waveDoneAtRejected !== undefined)
         entry.waveDoneAtRejected = waveDoneAtRejected;
+    if (architectureMapRejected !== undefined)
+        entry.architectureMapRejected = architectureMapRejected;
     configCache.set(workspacePath, entry);
     return entry;
 }
@@ -427,6 +450,47 @@ export function resolveWaveDoneAt(workspacePath) {
     const entry = loadConfigEntry(workspacePath);
     const waveDoneAt = entry.config.waveDoneAt ?? DEFAULT_WAVE_DONE_AT;
     return entry.waveDoneAtRejected === undefined ? { waveDoneAt } : { waveDoneAt, rejected: entry.waveDoneAtRejected.value };
+}
+/**
+ * The configured architecture map: absent (no key), refused (the value
+ * verbatim), missing (the path names no regular file or the read throws), or
+ * ok with one entry per line starting with "## ". A section ends on the line
+ * before the next one or on the file's last line (a trailing newline adds no
+ * line). Plain line scan: fenced code is not tracked. The path resolves
+ * against the workspace path.
+ */
+export function resolveArchitectureMap(workspacePath) {
+    const entry = loadConfigEntry(workspacePath);
+    if (entry.architectureMapRejected !== undefined) {
+        return { kind: "refused", value: entry.architectureMapRejected.value };
+    }
+    const rel = entry.config.architectureMap;
+    if (rel === undefined)
+        return { kind: "absent" };
+    let text;
+    try {
+        const abs = path.resolve(workspacePath, rel);
+        if (!fs.statSync(abs).isFile())
+            return { kind: "missing", path: rel };
+        text = fs.readFileSync(abs, "utf-8");
+    }
+    catch {
+        return { kind: "missing", path: rel };
+    }
+    const lines = text.split("\n");
+    if (text.endsWith("\n"))
+        lines.pop();
+    const sections = [];
+    lines.forEach((raw, i) => {
+        const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+        if (!line.startsWith("## "))
+            return;
+        const prev = sections[sections.length - 1];
+        if (prev !== undefined)
+            prev.end = i;
+        sections.push({ start: i + 1, end: lines.length, heading: line.slice(3) });
+    });
+    return { kind: "ok", path: rel, sections };
 }
 /**
  * The current lane's ledger `.current/<lane>/tasks.md` when it exists, else
