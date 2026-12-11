@@ -43,3 +43,5 @@
 {"ts":"2026-12-11T18:03:41.127Z","feature":"e566-e567-release-spec","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T18:05:44.603Z","feature":"e566-e567-release-spec","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-11T18:08:20.821Z","feature":"e566-e567-release-spec","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T18:08:49.745Z","feature":"e566-e567-release-spec","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-11T18:09:28.491Z","feature":"e566-e567-release-spec","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
