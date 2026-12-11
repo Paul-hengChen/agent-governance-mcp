@@ -20,7 +20,9 @@ import {
   tempRoot,
 } from "./fixtures/e558/stand-in.mjs";
 
-const CAP = 40960;
+// E561 T-E561-01: the cap is 102,400 bytes (100 KB) per R1 of docs/discussions/2026-12-11-agent-map-release-and-reading.md,
+// replacing R8 of the 2026-12-10 record (40,960).
+const CAP = 102400;
 
 /** Writes the stand-in map, fills it with the generator, and confirms the checker passes it before any defect. */
 function validMap(prefix, opts, setupRoot = () => {}) {
@@ -131,9 +133,10 @@ test("S6 — a bad rulings index line fails the check: an id the record lacks, a
   }
 });
 
-test("S7 — an oversized map fails the check: 40,961 bytes exits 1 naming the size and the 40,960-byte cap; 40,960 bytes exits 0", () => {
-  // WHY: R8 — the map is read whole by agents before they discuss a change; past 40 KB it stops being cheap to
-  // load. The cap is inclusive: exactly 40,960 bytes passes.
+test("S7 — an oversized map fails the check: 102,401 bytes exits 1 naming the size and the 102,400-byte cap; 102,400 bytes exits 0", () => {
+  // WHY: R1 of docs/discussions/2026-12-11-agent-map-release-and-reading.md — the map is read whole by agents before
+  // they discuss a change; 100 KB lets it carry the release and lane processes with their sources while staying
+  // cheap to load. 100 KB is a ceiling, not a target. The cap is inclusive: exactly 102,400 bytes passes.
   const { root, map, text } = validMap("e558-s7-");
   try {
     const over = padToBytes(text, CAP + 1);
@@ -141,9 +144,9 @@ test("S7 — an oversized map fails the check: 40,961 bytes exits 1 naming the s
     fs.writeFileSync(map, over);
     const res = runChecker(map, root);
     assert.equal(res.status, 1, `expected exit 1 at ${CAP + 1} bytes, got ${res.status}:\n${res.stderr}`);
-    const line = stderrLines(res).find((l) => /40,?961/.test(l));
-    assert.ok(line, `stderr names the size 40961:\n${res.stderr}`);
-    assert.match(line, /40,?960/, `the size line names the 40,960-byte cap:\n${res.stderr}`);
+    const line = stderrLines(res).find((l) => /102,?401/.test(l));
+    assert.ok(line, `stderr names the size 102401:\n${res.stderr}`);
+    assert.match(line, /102,?400/, `the size line names the 102,400-byte cap:\n${res.stderr}`);
     assert.equal(stderrLines(res).length, 1, `the size is the only problem:\n${res.stderr}`);
 
     const atCap = padToBytes(text, CAP);
