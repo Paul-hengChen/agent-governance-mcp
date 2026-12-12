@@ -75,6 +75,7 @@ Ruled 2026-12-12 (R1). Basis: impact, how often it happens and cost, as describe
 | E576 | R7 | The repo's lane addendum has code-reviewer check named scenario tests before PASS |
 | E577 | R8, R16 | A relaunch or resume while another launcher run is active is queued, not refused |
 | E578 | R11 | The agent map's citations into files E572–E577 changed point at the merged lines |
+| E579 | R2, R5 of `docs/discussions/2026-12-12-release-and-map-leftovers.md` | The agent map's `--abandoned`, manifest Instance and release 7a lines match the code |
 
 | wave | ticket | depends on |
 |---|---|---|
@@ -85,10 +86,11 @@ Ruled 2026-12-12 (R1). Basis: impact, how often it happens and cost, as describe
 | 2 | E574 | E573 |
 | 2 | E577 | E575 |
 | 3 | E578 | E572, E573, E574, E575, E576, E577 |
+| 3 | E579 | — |
 
 Ticket review: 2026-12-12, `ticket-reviewer` subagent, 2 rounds, 3 challenges. C1 (E575: the acceptance session sent no report, so the launcher never finished) closed by ruling R14; C2 (E574: `git stash` contradicts `content/skill-code-reviewer.md:82`) closed by ruling R15; C3 (E577: request for another manifest unspecified) closed by ruling R16. Round 2 replied `close`. Factual fixes made by spec-workshop: E572, E573 and R9 line citations; E573 test placement; E575 row source, refusal text and launcher header; E576 full command. Round-2 advice applied: E577 says where the running run's manifest is recorded (in the lock) and that a lock without one counts as a different manifest; this record names the older R16 by its record.
 
-Grouping note: `content/**` is a shared generated artifact, one lane per wave (`docs/lane-protocol-addendum.md:14`). E574 and E577 both change `content/**` in wave 2, so they go in one lane, or E577 moves to a later wave. Checked with `node scripts/fanout.mjs waves` against a trial manifest grouping them (exit 0, 2026-12-12; scratch, not committed). E577 is the last wave of code tickets (R8); E578 follows it (R11).
+Grouping note: `content/**` is a shared generated artifact, one lane per wave (`docs/lane-protocol-addendum.md:14`). E574 and E577 both change `content/**` in wave 2, so they go in one lane, or E577 moves to a later wave. Checked with `node scripts/fanout.mjs waves` against a trial manifest grouping them (exit 0, 2026-12-12; scratch, not committed). E577 is the last wave of code tickets (R8); E578 follows it (R11). E579 (added 2026-12-12 by `docs/discussions/2026-12-12-release-and-map-leftovers.md` R2; its approval row covers this wave-table edit) also changes only `docs/agent-map.md`, so it goes in E578's lane in wave 3.
 
 ## Approval
 
@@ -98,7 +100,7 @@ Grouping note: `content/**` is a shared generated artifact, one lane per wave (`
 
 ## Open questions
 
-Status 2026-12-12: every question is ruled (R2–R16); tickets E572–E578 cut and approved (`## Approval`).
+Status 2026-12-12: every question is ruled (R2–R16); tickets E572–E578 cut and approved (`## Approval`); E579 added to wave 3 by `docs/discussions/2026-12-12-release-and-map-leftovers.md`, approved there.
 
 ### Batch 1 (asked 2026-12-12; ruled by R4, R3, R7, R10)
 
