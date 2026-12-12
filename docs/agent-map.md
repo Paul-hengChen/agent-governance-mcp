@@ -244,6 +244,8 @@ Stopping `tasks.md` and `tw_sync` is paused; the ledger stays — docs/discussio
 Reports `qa_reports/` and `review_reports/` are deleted at `agc feature finish --shipped` — docs/discussions/2026-12-08-delete-evidence-reports.md R4
 The specs a lane added are deleted at `agc feature finish --shipped` and `--abandoned`; fan-out manifests and specs merged in from the target are excluded — docs/discussions/2026-12-11-delete-specs-at-finish.md R18
 `--abandoned` deletes the lane's reports and specs on the kept branch instead of moving them to `abandoned/` — docs/discussions/2026-12-11-delete-specs-at-finish.md R11
+`--relaunch` restarts a lane whose stopped tickets the human accepted (a `人類` row `驗收 <id>`); its session sets them `done`, commits and reports — docs/discussions/2026-12-12-wave1-observations.md R5
+A `--relaunch` or `--resume-ruled` made while another launcher run of the same manifest holds the lock is queued for that run, not refused — docs/discussions/2026-12-12-wave1-observations.md R8
 A closed fan-out manifest is deleted by the integrator at Stage 1 of the next fan-out — docs/discussions/2026-12-11-delete-specs-at-finish.md R14
 The release commit deletes the release gate's own spec — docs/discussions/2026-12-11-delete-specs-at-finish.md R15
 Long rationale goes in a file under `docs/` or the commit message, not in a feature spec — docs/discussions/2026-12-11-delete-specs-at-finish.md R8
