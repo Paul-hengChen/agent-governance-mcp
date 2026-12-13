@@ -91,8 +91,29 @@ The three prose sentences cite no repo-only path and no ticket id (served `conte
 
 ## Probe
 
-Pending.
+- Baseline: `node scripts/test-lock.mjs -- npm test` on `b31f8d73` (this cut's first commit, clean tree, no untracked files) → exit 0, **5380/5383 passed, 0 failed, 3 skipped** (pretest build and `check:agent-map` passed).
+- Text change (T-E577-03), tried with `agc trial`: `node bin/agc-init.mjs trial --file content/skill-integrator.md --file docs/lane-protocol.md --ref HEAD -- node <scratchpad>/run.mjs`. The script (outside the repo) swaps the three sentences for the e577.sop-relaunch, e577.sop-resume and e577.lp texts above, `git init`s the copy, then runs the checks. Results: `docs/lane-protocol.md` 177 lines; S7 command exit 0; `! grep -q 'run it again once that run exits' content/skill-integrator.md` exit 0; `node scripts/check-agent-map.mjs` exit 0. Every test file that names `skill-integrator.md` or `lane-protocol.md` was run (513 tests): **2 red, 507 pass**. The 2 reds are exactly the expected pins:
+
+| file | red test | kind / re-baseline |
+|---|---|---|
+| `test/e550-rules-text.test.mjs` | `S3: the rules say a send-back after a batch lane's final report restarts its session …` | expected: the SOP literal at `:22`. qa-engineer moves it to e577.sop-relaunch in T-E577-03 (red first, before the text changes) |
+| `test/e552-rules-text.test.mjs` | `S4: the rules say a mid-batch human ruling is recorded as a 人類 Decisions row …` | expected: the SOP literal at `:22` and the statement at `:62`. Moved to e577.sop-resume. `:31`/`:87` (the frozen lane-protocol copy) do not go red and are moved too |
+
+- Code change (T-E577-01/02): estimated from reading, not tried (the queue is the whole build, so there is nothing cheap to trial):
+  - `test/e552-resume-ruled-ticket.test.mjs` S3a: its old-shape lock keeps meaning busy, so the change does **not** turn it red. qa-engineer rewrites it to the queued behaviour (manifest recorded in the lock). It is red from T-E577-01 until T-E577-02, and goes on the expected-red manifest with the new e577 tests.
+  - `test/e443b-scheduling.test.mjs:263-276` (old-shape lock → `REFUSED(BUSY(424242))`, exit 1): stays green unedited.
+  - Whole-output comparisons: `test/e550-relaunch-after-sendback.test.mjs:188,367,431`, `test/e552-resume-ruled-ticket.test.mjs:217,274,403,489,565` and `test/e476-origin-main-reads.test.mjs:136` compare only `h.err`. `test/e507-iterm-timeout.test.mjs:138` compares `h.out` of a single osascript call, not a launcher run. With no request queued, polling prints nothing new (the queue prints only when it handles a request), so none is expected to go red. If one does, it is re-baselined within allowed paths and recorded in the batch summary.
+  - Tests that read the lock read only `.pid` (`test/e552-resume-ruled-ticket.test.mjs:436`, `test/e443b-scheduling.test.mjs:272`), so a new manifest field moves nothing.
+- Expected reds at PASS: 0. Expected reds in-chain: the new e577 tests and the rewritten S3a (T-E577-01 → green at T-E577-02), and the two text pins (T-E577-03, red-first).
 
 ## Gate Summary
 
-Pending.
+- Resource Audit: 0 external references (no `external_refs`).
+- Scope: single-feature (one ticket, one module plus three in-place sentences). Three tasks for `task_size` (each ≤ 5 hand-edited files / 300 lines; `dist/tools/lane-launch.*` is build output, not counted).
+- Split gates: no design, not applicable. Parallel-lane cut: not applicable (batch lane of a fan-out manifest).
+- Question Batch / Ambiguity: none. Request file name and format, lock field name, and the exact drain-at-exit mechanism are interface or build choices (qa-engineer / sr-engineer). S3a reading: the ticket says S3a "changes to the queued behaviour" and also that old-shape-lock tests "keep meaning busy". Both hold if S3a's lock records this manifest; old-shape busy stays pinned by e443b and S5b. That is not an option choice.
+- Added during build: S1b (planner, 2026-12-13), which extends S1's "as a direct invocation would".
+- `fanout check --cut`: `node scripts/fanout.mjs check --cut specs/fanout-wave1-observations.md e574 specs/e574-e577-queue.md` → exit 0 (`fanout check --cut: e574 — 1 ticket(s), 8 token(s), 0 out of bounds`).
+- Cut-Approval: not set by pm (Task-dispatched); the coordinator attests.
+
+manifest-tier: no option choice, no needs-human-ruling item
