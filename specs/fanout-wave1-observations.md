@@ -88,6 +88,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 66d6216
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/wave1-observations @ a2b22f8）
+- lane-status：primary（main ← integ/wave1-observations @ a2b22f8）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E572（lane e572）、E573（e573）、E575（e575）、E576（e576）合進 `integ/wave1-observations`（自 `main` `66d6216c` 開；merge `8472f887`、`32d87185`、`3afa2cfb`、`63db187b`），經本波 PR 進 `main`。lane 層 CI run 49114807590、49113971769、49115231467、49114960043 都綠。
+- 四條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e572/`、`e573/`、`e575/`、`e576/`；finish 刪掉 lane 自己加的 spec 各 1 份與報告共 19 份。沒有新發現檔，沒有未配號的發現。
+- 第 2 波（e574：E574、E577）與第 3 波（e578：E578、E579）仍在本清單，尚未派工；由調節器開的下一個整合者接手。
+### 待人類決定
+- 是否發版（E563–E569、E572、E573、E575、E576 為 not yet released）。
+- 審查的 recommended 要不要開票（整合者不開）：`fanout check` 改為每個票檔一次 `git show`，本 repo 由約 0.3 秒變約 2.6 秒（可改 `git cat-file --batch`，lane 無票 id 時提早返回）；多票 lane 的驗收重開（一張 done、一張已驗收）沒有測試。
+- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
