@@ -1,5 +1,0 @@
-# e573-capture-stand-in: red until scripts/capture-constitution-golden.mjs replaces the checkout root and its realpath with <AGC_INSTALL_ROOT> before writing fixtures.
-# Red now: the scratch-copy capture writes the copy's realpath (an absolute OS temp-dir path ending in checkout-real) into the four build-full-*.txt fixtures.
-test/e573-capture-stand-in.test.mjs | S2: a capture run through a symlinked checkout writes <AGC_INSTALL_ROOT> where the root was and no absolute path of the checkout
-# Red now: the same four build-full-*.txt recaptures differ from the committed goldens (absolute path instead of the stand-in); the other eight match.
-test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
