@@ -91,18 +91,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 66d6216
+- 目標分支：main @ 9649ed2
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/wave1-observations @ a2b22f8）
-- lane-status：primary（main ← integ/wave1-observations @ a2b22f8）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/wave1-observations @ 1d626e5）
+- lane-status：primary（main ← integ/wave1-observations @ 1d626e5）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E572（lane e572）、E573（e573）、E575（e575）、E576（e576）合進 `integ/wave1-observations`（自 `main` `66d6216c` 開；merge `8472f887`、`32d87185`、`3afa2cfb`、`63db187b`），經本波 PR 進 `main`。lane 層 CI run 49114807590、49113971769、49115231467、49114960043 都綠。
-- 四條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e572/`、`e573/`、`e575/`、`e576/`；finish 刪掉 lane 自己加的 spec 各 1 份與報告共 19 份。沒有新發現檔，沒有未配號的發現。
-- 第 2 波（e574：E574、E577）與第 3 波（e578：E578、E579）仍在本清單，尚未派工；由調節器開的下一個整合者接手。
+- 第 1 波：E572、E573、E575、E576 經 PR #352 進 `main`（merge `9649ed25`）。
+- 第 2 波：E574、E577（lane e574）合進 `integ/wave1-observations`（自 `main` `9649ed25` 重開；merge `6bbbba02`），經本波 PR 進 `main`。lane 層 CI run 49152841225 綠。
+- lane e574 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e574/`；finish 配號 E580（lane 發現 E577-NEW-1：E552 票檔在 E577 後過時），列在 `docs/backlog.md` 末尾、本里程碑之後。沒有未配號的發現。
+- 第 3 波（e578：E578、E579）仍在本清單，尚未派工；由調節器開的下一個整合者接手。
 ### 待人類決定
-- 是否發版（E563–E569、E572、E573、E575、E576 為 not yet released）。
-- 審查的 recommended 要不要開票（整合者不開）：`fanout check` 改為每個票檔一次 `git show`，本 repo 由約 0.3 秒變約 2.6 秒（可改 `git cat-file --batch`，lane 無票 id 時提早返回）；多票 lane 的驗收重開（一張 done、一張已驗收）沒有測試。
+- 是否發版（E563–E569、E572–E577 為 not yet released）。
+- finish 只刪了 lane e574 以 lane 名與 E574 命名的報告與 spec；E577 的 `qa_reports/review_T-E577-01.md`..`03.md`、`review_reports/review_T-E577-01.md` 仍 tracked。要不要開票修 finish 對多票 lane 的報告刪除，或手動刪這 4 份（整合者未動）。
+- 審查的 recommended 要不要開票（整合者不開）：E577 `run()` 拋錯時已排隊的請求留到下一次同清單 run；當掉留下的請求與寫一半的 `.tmp` 不清；`test/e577-launcher-request-queue.test.mjs` 檔頭 24 行註解。optional：`acquireLaunchLock` 把剛建立未寫內容的鎖當 stale 刪掉。第 1 波留下的兩項（`fanout check` 每票檔一次 `git show`；多票 lane 驗收重開沒有測試）仍未決。
 - 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
 ### 進行中的背景工作
 無
