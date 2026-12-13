@@ -39,12 +39,23 @@ const CONTENT_DIR = path.join(ROOT, "content");
 // would encode this checkout's local state into a committed baseline.
 const readContent = (file) => fs.readFileSync(path.join(CONTENT_DIR, file), "utf-8");
 
+// E573: buildPromptForRole fills `<agc install>` with this checkout's absolute root, but the committed
+// goldens hold a fixed stand-in, so every spelling of the root (as reached and its realpath) is replaced
+// before a write, longest first, as test/compose-equivalence.test.mjs does before comparing.
+const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
+const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
+function standInInstallRoot(text) {
+  for (const r of INSTALL_ROOTS) text = text.split(r).join(AGC_INSTALL_STAND_IN);
+  return text;
+}
+
 // Every capture goes through here: a fixture that derives to empty is a broken
 // derivation, not a legitimate baseline, and must stop the run (fail-loud, E90).
-function writeFixture(file, text, what) {
-  if (typeof text !== "string" || text.length === 0) {
+function writeFixture(file, rawText, what) {
+  if (typeof rawText !== "string" || rawText.length === 0) {
     throw new Error(`refusing to write empty fixture ${file} (${what}) — derivation produced no bytes`);
   }
+  const text = standInInstallRoot(rawText);
   fs.writeFileSync(path.join(OUT_DIR, file), text);
   // byteLength, not String#length: these fixtures carry em dashes and CJK, so
   // UTF-16 code units under-report the on-disk size by ~300 bytes on the
