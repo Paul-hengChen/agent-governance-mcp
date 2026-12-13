@@ -66,3 +66,20 @@ It names `agc trial`, names no `git stash`, cites no repo-only path (content/** 
 | id | desc | depends_on | est. files | touches | design-link |
 | ---|---|---|---|---|--- |
 | E574 | T-E574-01 — qa-engineer: write S1 red as a new `E574 S1` test in `test/e516-spec-workshop-git-grant.test.mjs`, name it on S1's Verification line; sr-engineer: append the sentence to `content/const-15-core-tail.md:12` and recapture the 11 goldens; qa-engineer: re-baseline the four const-15 caps with E574 history comments (S1–S3) | none | 3 (+11 goldens, regenerated) | `content/const-15-core-tail.md`, `test/fixtures/compose-golden/**`, `test/context-budget.test.mjs`, `test/e516-spec-workshop-git-grant.test.mjs` | — |
+
+## Probe
+
+- Base sha: `d599fe884895cae0571bf5fd5d425ce303fd4295` (this spec's commit; content identical to `9649ed25` outside `specs/` and `.current/e574/`).
+- Form: `agc trial` (the worktree's tracked files untouched). Command: `node bin/agc-init.mjs trial --file content/const-15-core-tail.md --ref HEAD -- node <scratchpad>/run.mjs edit <log>`. Since trial has no in-line edit, `run.mjs` (outside the repo) runs inside the scratch copy: `git init` + one commit of the copy (so git-reading tests see a work tree), appends the exact sentence above to line 12 of `content/const-15-core-tail.md`, then runs `npm test` (pretest build + `node scripts/test-lock.mjs -- node --test test/*.test.mjs`).
+- Control: the same trial and script with no edit → `npm test` exit 0, 5372/5382 passed, 0 failures, 10 skipped. So every red below comes from the sentence.
+- With the sentence: `npm test` exit 1, **5354/5382 passed, 18 failed, 10 skipped**.
+
+| file | red tests | kind |
+|---|---|---|
+| `test/compose-equivalence.test.mjs` | 11 golden byte-identity tests: `build-lite-{nondesign,design,nondesign-fd,design-fd}.txt`, `build-full-{nondesign,design,nondesign-fd,design-fd}.txt`, `hook-lite.txt`, `hook-full.txt`, and `cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith` | expected re-baseline — goldens (S2); green after the recapture, no test edit |
+| `test/e573-capture-stand-in.test.mjs` | `S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical` | expected re-baseline — goldens (S2); green once the committed goldens are the recapture, no test edit |
+| `test/context-budget.test.mjs` | `AC2: lean always-on bundle … (<= 6222 ~tok)`; `AC8/AC-P2-7: rationale-stripped (design-arm) constitution … (≤ 9697 ~tok)`; `AC8/AC-P2-7: teamwork coordinator bundle … (≤ 20103 ~tok)`; `AC8/AC-P2-7: non-design … constitution … (≤ 7785 ~tok)` | expected re-baseline — the four caps (S3) |
+| `test/e516-spec-workshop-git-grant.test.mjs` | `S5: The context caps move by the measured amount only — …` | expected — cap-sync (S3); green after the four caps move |
+| `test/e517-coord-batch-stop-lease.test.mjs` | `E517 S3: the coordinator bundle cap moves by the measured amount only — …` | expected — cap-sync (S3); green after the teamwork cap moves |
+
+Unexpected reds: 0. The tests that pin spans of the bullet (`test/e297-main-protected-sop.test.mjs`, `test/e178a-integrator-role.test.mjs`, `test/e438-origin-fenced-labels.test.mjs`, `test/release-staging.test.mjs`) stay green, and `test/e269-budget-title-sync.test.mjs` stays green. No test file outside the owned set needs an edit; `test/compose-equivalence.test.mjs` and `test/e573-capture-stand-in.test.mjs` turn green from the owned goldens alone.
