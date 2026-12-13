@@ -1,5 +1,7 @@
 # Pending tickets — lane e574
 
+## Applied
+
 ```pending-ticket
 lane_local_id: E577-NEW-1
 title: E552's ticket file still describes the busy refusal and the wait that E577 replaced with the request queue
@@ -20,5 +22,3 @@ body: |
     launcher run has exited. Reword them to the queued behaviour.
   Allowed paths: docs/tickets/E552.md, test/e552-resume-ruled-ticket.test.mjs.
 ```
-
-## Applied
