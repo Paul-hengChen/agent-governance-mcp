@@ -55,6 +55,7 @@ export declare const OUT: {
     refusedSameWave: (lane: string, dep: string, wave: number) => string;
     refusedInvalid: (code: string, message: string) => string;
     refusedBusy: (pid: number) => string;
+    queuedRequest: (flag: string, pid: number) => string;
     refusedIterm: string;
     refusedTrust: string;
     refusedAutocontinue: (file: string) => string;
@@ -236,15 +237,33 @@ export declare function readLaunchState(file: string): {
     error: string;
 };
 export declare function writeLaunchState(file: string, state: LaunchState, now: number, pid: number): void;
+/** `manifest`: the holder's manifest realpath; absent on a lock written before the request queue (counts as another manifest). */
 export type LockResult = {
     ok: true;
     release: () => void;
 } | {
     ok: false;
     pid: number;
+    manifest?: string;
 };
-/** Own O_EXCL lock; staleness is pid liveness only (a run polls for hours). */
-export declare function acquireLaunchLock(lockFile: string, pid: number, isPidAlive: (pid: number) => boolean, now: number): LockResult;
+/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness only (a run polls for hours). */
+export declare function acquireLaunchLock(lockFile: string, pid: number, isPidAlive: (pid: number) => boolean, now: number, manifest?: string): LockResult;
+export declare const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
+export interface LaunchRequest {
+    manifest: string;
+    relaunch?: string;
+    resumeRuled?: {
+        lane: string;
+        ticket: string;
+    };
+}
+export declare function launchRequestDir(gitCommonDir: string): string;
+/** Atomic write (tmp + rename); names sort in queue order. Returns the request file. */
+export declare function writeLaunchRequest(dir: string, req: LaunchRequest, now: number, pid: number): string;
+/** Request files of `manifest`, in queue order. */
+export declare function pendingLaunchRequests(dir: string, manifest: string): string[];
+/** Reads and unlinks one request; undefined when another process unlinked it first (handled or taken back). */
+export declare function claimLaunchRequest(file: string): LaunchRequest | undefined;
 export declare function sameWaveDependencies(m: Manifest): {
     dependent: string;
     dependedOn: string;

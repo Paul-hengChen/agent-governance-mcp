@@ -415,25 +415,47 @@ test("S3: after the resume, A done with its report opens B's session (stopped �
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// S3a — a resume while another launcher run is live is refused
+// S3a — a resume while another launcher run of the same manifest is live is queued for that run
+// E577 re-pin (docs/tickets/E577.md, specs/e574-e577-queue.md, rulings R8 and R16): the busy refusal became a queued
+// request when the live run's lock records this manifest; an old-shape lock { pid, startedAt } keeps meaning busy
+// (pinned by test/e443b-scheduling.test.mjs and test/e577-launcher-request-queue.test.mjs S5b).
 // ---------------------------------------------------------------------------------------------------------------
 
+const QUEUED = (flag, pid) =>
+  `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`;
+
+// The title is kept verbatim: docs/tickets/E552.md (done) names it in S3a's Verification line, which
+// scripts/check-scenario-tests.mjs matches exactly, and that ticket file is outside E577's allowed paths. The body
+// pins E577's queued behaviour for a lock that records this manifest.
 test("S3a: another launcher run holding the launch lock refuses the resume with the existing busy reason — no window opened or closed, nothing typed", async () => {
-  // WHY: one launcher run per repository; two would both act on the same lane's window and state.
+  // WHY: one launcher run per repository; the live run handles the resume on its next poll, so this invocation must
+  // not act on the lane's window or state itself — it only leaves the request beside the lock.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   alivePids.add(552552);
-  fs.writeFileSync(f.env.lockPath, JSON.stringify({ pid: 552552, startedAt: "2026-12-08T08:00:00.000Z" }));
+  fs.writeFileSync(
+    f.env.lockPath,
+    JSON.stringify({ pid: 552552, startedAt: "2026-12-08T08:00:00.000Z", manifest: fs.realpathSync(f.env.manifest) }),
+  );
+  const lockSum = sha256(f.env.lockPath);
+  const launchEntries = () =>
+    fs.readdirSync(f.env.gitCommonDir).filter((n) => n.startsWith("agc-lane-launch") && n !== "agc-lane-launch.json" && n !== "agc-lane-launch.lock");
+  assert.deepEqual(launchEntries(), [], "fixture: no request before");
   const before = statSha(f.env);
   const h = makeDeps(f.env, { driver: f.driver, maxPolls: 2 });
   const r = await runCli(L, resumeArgv(f.env), h.deps);
-  assert.equal(r.code, 1, h.out.join("\n"));
-  assert.ok(h.err.includes(REFUSED(BUSY(552552))), h.err.join("\n"));
+  assert.equal(r.code, 0, `${h.out.join("\n")}\n${h.err.join("\n")}`);
+  assert.deepEqual(h.out, [QUEUED(`--resume-ruled ${LANE} T1`, 552552)], h.out.join("\n"));
+  assert.deepEqual(h.err, [], h.err.join("\n"));
   assert.equal(f.driver.opens.length, 1, "no new window");
   assert.deepEqual(f.driver.closes, [], "no window force-closed");
   assert.equal(f.driver.of(LANE)[0].writes.length, 0, "nothing typed into the old window");
   assert.equal(statSha(f.env), before, "the launch state is not written");
-  assert.equal(JSON.parse(fs.readFileSync(f.env.lockPath, "utf8")).pid, 552552, "the live run's lock is left alone");
+  assert.equal(sha256(f.env.lockPath), lockSum, "the live run's lock is left alone");
+  const files = [];
+  const walk = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).forEach((e) => walk(path.join(p, e))) : files.push(p));
+  for (const n of launchEntries()) walk(path.join(f.env.gitCommonDir, n));
+  assert.equal(files.length, 1, `one request file beside the lock: ${JSON.stringify(files)}`);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
