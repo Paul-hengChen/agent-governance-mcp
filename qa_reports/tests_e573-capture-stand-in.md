@@ -22,7 +22,7 @@ S1 decision: the ticket's verification is a command and stays the judge's to run
 
 ## Red Reasons
 
-- S2: red — the script writes the composed text raw, so the four build-full-*.txt fixtures hold the copy's realpath (`/private/var/folders/.../checkout-real`) in the Manifest-tier line.
+- S2: red — the script writes the composed text raw, so the four build-full-*.txt fixtures hold the copy's realpath (an absolute OS temp-dir path ending in `checkout-real`) in the Manifest-tier line.
 - S1: red — the same four build-full-*.txt recaptures differ from the committed goldens; the other eight are byte-identical (confirms the change is confined to the install-root fill).
 
 ## Notes
