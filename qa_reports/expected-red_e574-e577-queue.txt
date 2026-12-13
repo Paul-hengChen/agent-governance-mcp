@@ -1,0 +1,12 @@
+# T-E577-01: the request queue is not built yet; the second invocation is refused busy (exit 1) instead of queued (exit 0).
+test/e577-launcher-request-queue.test.mjs | S1: a --relaunch made while a run of the same manifest holds the lock exits 0 queued; the running run closes the old window and starts the relaunched session on its next poll, as a direct relaunch does
+test/e577-launcher-request-queue.test.mjs | S1b: a queued --relaunch of a lane in an earlier wave than the run's current wave is polled until it reports, and the run does not exit before it settles
+test/e577-launcher-request-queue.test.mjs | S2: a --resume-ruled made while a run of the same manifest holds the lock exits 0 queued; the running run starts the ruled session on its next poll
+test/e577-launcher-request-queue.test.mjs | S3: a queued --relaunch that a direct invocation refuses is refused by the running run with the same reason line; no window opened, and the run keeps running
+test/e577-launcher-request-queue.test.mjs | S4: a request queued before the run exits is handled before it exits and no request file is left — also when it is queued inside any seam call of the run's exit path, the final drain and lock release included
+# T-E577-01: E552 S3a re-pinned to the queued behaviour (lock records this manifest); today it is refused busy, exit 1.
+test/e552-resume-ruled-ticket.test.mjs | S3a: another launcher run holding the launch lock refuses the resume with the existing busy reason — no window opened or closed, nothing typed
+# T-E577-03 (test part): SOP literals moved to e577.sop-relaunch / e577.sop-resume; content/skill-integrator.md still has the old "run it again once that run exits" sentences.
+test/e550-rules-text.test.mjs | S3: the rules say a send-back after a batch lane's final report restarts its session and no human wakes it — the integrator SOP 5a paragraph and the lane-protocol bullet
+test/e552-rules-text.test.mjs | S4: the rules say a mid-batch human ruling is recorded as a 人類 Decisions row and resumes the stopped ticket through --resume-ruled — the integrator SOP 5a paragraph and sub-bullets, and the lane-protocol bullet
+test/e552-rules-text.test.mjs | E577 S6: the integrator SOP's send-back and resume paragraphs each say a relaunch or resume made while another launcher run is active is queued for that run, and neither says to run it again once that run exits
