@@ -44,9 +44,9 @@ const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [-
 const HEADER_USAGE = "// Usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
 const HEADER_OPTIONS =
   "// --wake-weekly wakes paused-weekly lanes, then runs as usual; --close-finished only sends /exit to finished lanes' windows (stopped ones are kept) and starts nothing.";
-// E550 S5 re-baseline: the --relaunch option's header line (spec Copy / Strings e550.header-relaunch).
+// E575 re-baseline: the --relaunch option's header line (spec Copy / Strings e575.header-relaunch; was e550.header-relaunch).
 const HEADER_RELAUNCH =
-  "// --relaunch <lane> gives a finished lane a new session in its worktree when the integrator's latest answer to its last report is a type: reply, then runs as usual.";
+  "// --relaunch <lane> gives a finished lane a new session in its worktree when the integrator's latest answer to its last report is a type: reply, or when its every stopped ticket is awaiting manual verification with a 人類 Decisions row whose 內容 begins 驗收 <id>, then runs as usual.";
 // E552 S6 re-baseline: the --resume-ruled option's header line (spec Copy / Strings e552.header-resume).
 const HEADER_RESUME =
   "// --resume-ruled <lane> <ticket> gives a stopped ticket a new session in its lane's worktree when the manifest has a 人類 Decisions row whose 內容 begins 裁決 <ticket>：, then runs as usual.";

@@ -96,11 +96,12 @@ export const OUT = {
     kept: (lane) => `kept ${lane} — ticket stopped`,
     nextTicket: (lane, id, ticket, how) => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`,
     relaunched: (lane, id, seq) => `relaunched ${lane} — window ${id} (send-back to-lane#${seq})`,
+    accepted: (lane, id, tickets) => `relaunched ${lane} — window ${id} (accepted ${tickets})`,
     refRelaunchUnknown: (lane) => `--relaunch names ${lane}, which is not a lane of the manifest`,
     refRelaunchNotFinished: (lane, status) => `${lane} is not recorded finished (launch status: ${status})`,
     refRelaunchNoMailbox: (lane) => `the manifest names no mailbox for ${lane}`,
     refRelaunchNoWorktree: (lane, p) => `${lane}'s worktree ${p} does not exist`,
-    refRelaunchStopped: (lane) => `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done`,
+    refRelaunchStopped: (lane) => `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done, or whose every stopped ticket is awaiting manual verification and accepted by a 人類 Decisions row whose 內容 begins 驗收 <id>`,
     refRelaunchNoReport: (lane) => `${lane} has sent no type: report to to-integrator.md`,
     refRelaunchNoReply: (lane, n) => `the integrator has not answered ${lane}'s last report (to-integrator#${n}) with type: reply`,
     refRelaunchClosed: (lane, n) => `the integrator closed ${lane}'s last report (to-integrator#${n}); a close does not restart the lane`,
@@ -122,6 +123,17 @@ export function rulingParagraph(ticket, manifestAbs, row, rowLine) {
         `裁決：人類已裁決停下的票 ${ticket}，記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
         rowLine,
         `這個 session 第一步：先 tw_get_state，把 ${ticket} 的票檔 status 改回 \`not started\`，這條 lane 裡 status 是 \`stopped — waiting on ${ticket}\` 的票也改回 \`not started\`，commit；然後照那一列的裁決做 ${ticket}。`,
+    ].join("\n");
+}
+/**
+ * The acceptance paragraph an accepted lane's relaunched prompt ends with (after one blank line); `tickets` are the
+ * accepted ids joined with `, ` in 票 order, `rowLines` each acceptance row's manifest line, byte for byte, in 票 order.
+ */
+export function acceptParagraph(tickets, manifestAbs, rowLines) {
+    return [
+        `驗收：人類已驗收停在 \`stopped — awaiting manual verification\` 的票 ${tickets}，記在 ${manifestAbs} 的 Decisions 表；這個 session 以下面各列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
+        ...rowLines,
+        `這個 session 只做這件事：先 tw_get_state，只把 ${tickets} 票檔的 \`status:\` 那一行改成 \`done\`，不改其他東西，commit；再照 lane protocol §6 送一份收工回報，點名那個 commit，然後結束 session，不等 close。`,
     ].join("\n");
 }
 export function launchLimit(config) {
@@ -170,6 +182,7 @@ function isRecord(v) {
         (v.sessionTickets === undefined || (Array.isArray(v.sessionTickets) && v.sessionTickets.every((t) => typeof t === "string"))) &&
         (v.relaunch === undefined || (isObj(v.relaunch) && Number.isInteger(v.relaunch.toLane) && Number.isInteger(v.relaunch.report))) &&
         (v.ruling === undefined || (isObj(v.ruling) && typeof v.ruling.ticket === "string" && Number.isInteger(v.ruling.row))) &&
+        (v.accepted === undefined || (Array.isArray(v.accepted) && v.accepted.every((t) => typeof t === "string"))) &&
         Object.keys(HOST_SIGNALS).every((k) => typeof signals[k] === "number");
 }
 export function readLaunchState(file) {
@@ -299,6 +312,7 @@ export function laneTicketStatuses(worktree, ticketDirRel, ids) {
     return new Map(ids.map((id) => [id, found.get(id)]));
 }
 const isStopped = (s) => s !== undefined && /^stopped\s+—\s+\S/.test(s);
+const AWAITING_VERIFICATION = "stopped — awaiting manual verification";
 /** `stopped — <reason>` on a question: stopped, and not `stopped — waiting on …`. */
 const isQuestionStop = (s) => isStopped(s) && !/^stopped\s+—\s+waiting on /.test(s);
 /** `done` or `stopped — …`. */
@@ -367,7 +381,7 @@ const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^
  * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
  * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
  * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
- * a `relaunched` one (relaunched or resumed on a ruling) counts only the lane reports above the floor, so its old
+ * a `relaunched` one (relaunched, relaunched on an acceptance, or resumed on a ruling) counts only the lane reports above the floor, so its old
  * final report does not finish it.
  */
 export function probeFinished(input) {
@@ -528,7 +542,8 @@ class LaunchRun {
             primary: this.ctx.primary, lane, worktree: wt.ok ? wt.path : "", ticketDirRel: this.ticketDirRel,
             mailboxFile: this.mailboxRoot && path.join(this.mailboxRoot, lane.lane, "to-integrator.md"),
             reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
-            relaunched: this.records[lane.lane]?.relaunch !== undefined || this.records[lane.lane]?.ruling !== undefined,
+            relaunched: this.records[lane.lane]?.relaunch !== undefined || this.records[lane.lane]?.ruling !== undefined ||
+                this.records[lane.lane]?.accepted !== undefined,
         });
     }
     isFinished(lane) {
@@ -678,10 +693,12 @@ class LaunchRun {
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
         const ruled = rec.ruling !== undefined ? this.rulingRow(rec.ruling.ticket, rec.ruling.row) : undefined;
+        const accepted = rec.accepted !== undefined ? this.acceptanceRows(rec.accepted) : undefined;
         const prompt = rec.relaunch !== undefined && this.mailboxRoot !== undefined
             ? this.withSendBack(r.prompt, lane.lane, rec.relaunch)
-            : ruled !== undefined ? this.withRuling(r.prompt, rec.ruling.ticket, ruled) : r.prompt;
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, filtered ? remaining : undefined, rec.relaunch, rec.ruling);
+            : ruled !== undefined ? this.withRuling(r.prompt, rec.ruling.ticket, ruled)
+                : accepted !== undefined ? this.withAcceptance(r.prompt, rec.accepted, accepted) : r.prompt;
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, filtered ? remaining : undefined, rec.relaunch, rec.ruling, rec.accepted);
     }
     /**
      * The Decisions row that rules on `ticket`: a `人類` row whose 內容 begins `裁決 <ticket>：` (the full-width colon
@@ -695,6 +712,25 @@ class LaunchRun {
             return undefined;
         const line = (this.manifestText.split("\n")[d.line - 1] ?? "").replace(/\r$/, "");
         return { row: d.row, line };
+    }
+    /**
+     * The acceptance row of each ticket, in the given order: a `人類` row whose 內容 begins `驗收 <ticket>` followed by
+     * `：` or a space (the id a whole token), the last such row in table order. Undefined when any ticket has none.
+     */
+    acceptanceRows(tickets) {
+        const lines = this.manifestText.split("\n");
+        const found = [];
+        for (const ticket of tickets) {
+            const prefix = `驗收 ${ticket}`;
+            const d = this.m.decisions.rows.filter((r) => r.decider === "人類" && r.content.startsWith(prefix) && ["：", " "].includes(r.content.charAt(prefix.length))).at(-1);
+            if (d === undefined)
+                return undefined;
+            found.push((lines[d.line - 1] ?? "").replace(/\r$/, ""));
+        }
+        return found;
+    }
+    withAcceptance(prompt, tickets, rowLines) {
+        return `${prompt}\n\n${acceptParagraph(tickets.join(", "), this.ctx.manifestPath, rowLines)}`;
     }
     withRuling(prompt, ticket, ruled) {
         return `${prompt}\n\n${rulingParagraph(ticket, this.ctx.manifestPath, ruled.row, ruled.line)}`;
@@ -745,8 +781,10 @@ class LaunchRun {
     /**
      * `--relaunch <lane>`: checks in order (dispatchable lane, recorded finished, mailbox, worktree, no stopped ticket,
      * a lane report, the integrator's latest answer to the last report is a reply); then the shared close routine on
-     * the old window and a new session rendered as resume renders it, plus the send-back paragraph. Returns the refusal
-     * reason, or undefined once the session was started.
+     * the old window and a new session rendered as resume renders it, plus the send-back paragraph. A lane whose every
+     * stopped ticket is awaiting manual verification and has an acceptance row skips the report and reply checks; its
+     * session, rendered in full with the recorded base, ends with the acceptance paragraph. Returns the refusal reason,
+     * or undefined once the session was started.
      */
     async relaunch(laneId) {
         const lane = this.m.dispatchable.find((l) => l.lane === laneId);
@@ -762,6 +800,18 @@ class LaunchRun {
             return OUT.refRelaunchNoWorktree(laneId, wt.ok ? wt.path : lane.worktree);
         const ids = ticketIds(lane.ticket);
         const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
+        const stopped = ids.filter((id) => isStopped(statuses.get(id)));
+        const acceptedRows = stopped.length > 0 && stopped.every((id) => statuses.get(id) === AWAITING_VERIFICATION)
+            ? this.acceptanceRows(stopped) : undefined;
+        if (acceptedRows !== undefined) {
+            if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed")
+                return OUT.refRelaunchNotClosed(laneId, rec.windowId);
+            const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
+            if (!r.ok)
+                return `render failed: ${r.errors[0]?.code}`;
+            await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withAcceptance(r.prompt, stopped, acceptedRows), (l, id) => OUT.accepted(l, id, stopped.join(", ")), undefined, undefined, undefined, stopped);
+            return undefined;
+        }
         if (anyTicketStopped(statuses))
             return OUT.refRelaunchStopped(laneId);
         const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
@@ -806,12 +856,12 @@ class LaunchRun {
         await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
     }
     /** Opens the window, records `running` at once, then startSession; a failure records start-failed and frees the slot. */
-    async session(lane, wave, baseSha, worktree, prompt, line, sessionTickets, relaunch, ruling) {
+    async session(lane, wave, baseSha, worktree, prompt, line, sessionTickets, relaunch, ruling, accepted) {
         const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
         this.records[lane.lane] = {
             status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
             ...(sessionTickets !== undefined ? { sessionTickets } : {}), ...(relaunch !== undefined ? { relaunch } : {}),
-            ...(ruling !== undefined ? { ruling } : {}), updatedAt: "",
+            ...(ruling !== undefined ? { ruling } : {}), ...(accepted !== undefined ? { accepted } : {}), updatedAt: "",
         };
         this.update(lane.lane, {});
         const s = await startSession(this.deps.driver, this.deps.clock, windowId, prompt);

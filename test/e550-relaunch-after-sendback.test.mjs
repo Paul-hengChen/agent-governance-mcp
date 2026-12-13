@@ -56,7 +56,9 @@ const REF = {
   notFinished: (lane, status) => `${lane} is not recorded finished (launch status: ${status})`,
   noMailbox: (lane) => `the manifest names no mailbox for ${lane}`,
   noWorktree: (lane, p) => `${lane}'s worktree ${p} does not exist`,
-  stopped: (lane) => `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done`,
+  // E575 re-baseline (spec Copy / Strings e575.ref-stopped): the refusal now names accepted tickets too.
+  stopped: (lane) =>
+    `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done, or whose every stopped ticket is awaiting manual verification and accepted by a 人類 Decisions row whose 內容 begins 驗收 <id>`,
   noReport: (lane) => `${lane} has sent no type: report to to-integrator.md`,
   noReply: (lane, n) => `the integrator has not answered ${lane}'s last report (to-integrator#${n}) with type: reply`,
   closed: (lane, n) => `the integrator closed ${lane}'s last report (to-integrator#${n}); a close does not restart the lane`,

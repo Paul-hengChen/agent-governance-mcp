@@ -81,6 +81,7 @@ export declare const OUT: {
     kept: (lane: string) => string;
     nextTicket: (lane: string, id: string, ticket: string, how: "done" | "stopped") => string;
     relaunched: (lane: string, id: string, seq: number) => string;
+    accepted: (lane: string, id: string, tickets: string) => string;
     refRelaunchUnknown: (lane: string) => string;
     refRelaunchNotFinished: (lane: string, status: string) => string;
     refRelaunchNoMailbox: (lane: string) => string;
@@ -100,6 +101,11 @@ export declare const OUT: {
 export declare function sendBackParagraph(toLaneFile: string, seq: number, report: number): string;
 /** The ruling paragraph a resumed-ruled session's prompt ends with (after one blank line); `rowLine` is the manifest's line, byte for byte. */
 export declare function rulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string;
+/**
+ * The acceptance paragraph an accepted lane's relaunched prompt ends with (after one blank line); `tickets` are the
+ * accepted ids joined with `, ` in 票 order, `rowLines` each acceptance row's manifest line, byte for byte, in 票 order.
+ */
+export declare function acceptParagraph(tickets: string, manifestAbs: string, rowLines: string[]): string;
 export interface LaneLaunchRecord {
     status: LaunchStatus;
     wave: number;
@@ -123,6 +129,8 @@ export interface LaneLaunchRecord {
     relaunch?: RelaunchRef;
     /** Set by `--resume-ruled`: the resumed ticket and the Decisions data row (1-based) that rules on it. */
     ruling?: RulingRef;
+    /** Set by `--relaunch` on an accepted lane: the accepted tickets, in 票 order. */
+    accepted?: string[];
     updatedAt: string;
 }
 export interface RelaunchRef {
@@ -279,7 +287,7 @@ export interface FinishedProbe {
  * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
  * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
  * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
- * a `relaunched` one (relaunched or resumed on a ruling) counts only the lane reports above the floor, so its old
+ * a `relaunched` one (relaunched, relaunched on an acceptance, or resumed on a ruling) counts only the lane reports above the floor, so its old
  * final report does not finish it.
  */
 export declare function probeFinished(input: {
