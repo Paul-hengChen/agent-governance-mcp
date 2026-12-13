@@ -82,9 +82,11 @@ Exact wording below is authored here; qa-engineer freezes it in the test as writ
 - Line floors (agent-map citations): `docs/lane-protocol.md` ≥ 177, `content/skill-integrator.md` ≥ 206, `tools/lane-launch.ts` ≥ 921; `npm run check:agent-map` exit 0.
 - External references: none (no URLs, design files or external trackers in the ticket or rulings).
 - No design file; mode = no-design (Visual Structural Assertions omitted).
+- Task budget (`task_size`: ≤ 5 files / 300 lines per task): implementation split into two tasks; qa-engineer writes the test files first (v5 chain), so they count in no implementation task. Scenario → task: S1, S2, S3, S4 → T-E575-01; S5, S6 → T-E575-02.
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E575-01 | E575 S1–S6: `--relaunch` accepts a lane whose every stopped ticket is an accepted `awaiting manual verification` ticket (`人類` row `驗收 <id>` + `：`/space), no reply needed, session only sets `done` / commits / reports, lane finishes on the new report; reword `refRelaunchStopped`, header `:7`; integrator SOP paragraph after `:167`; lane-protocol `:69` bullet; re-baseline the two pins | none | 9 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*`, `scripts/lane-launch.mjs`, `content/skill-integrator.md`, `docs/lane-protocol.md`, `test/e465-config.test.mjs`, `test/e550-relaunch-after-sendback.test.mjs`, `test/e575-relaunch-accepted.test.mjs` | — |
+| T-E575-01 | E575 S1–S4 + header: `--relaunch` accepts a lane whose every stopped ticket is an accepted `awaiting manual verification` ticket (`人類` row `驗收 <id>` + `：`/space, whole id), no reply needed; prompt = render + acceptance paragraph (only `done`, commit, one lane report); record marks the session relaunched so only the new lane report finishes the lane; reword `refRelaunchStopped`; rebuild dist; header `scripts/lane-launch.mjs:7`. Test files are qa-engineer's (written first), not counted in est. files | none | 3 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*`, `scripts/lane-launch.mjs`, `test/e575-relaunch-accepted.test.mjs`, `test/e550-relaunch-after-sendback.test.mjs`, `test/e465-config.test.mjs` | — |
+| T-E575-02 | E575 S5–S6: `content/skill-integrator.md` one new paragraph after `:167` (Copy `e575.sop-accept`; `:165`, `:167`, `:188` byte-unchanged); `docs/lane-protocol.md:69` 待人工驗收 bullet extended on the same line (Copy `e575.lp-accept`; stays 177 lines) | none | 2 | `content/skill-integrator.md`, `docs/lane-protocol.md` | — |
