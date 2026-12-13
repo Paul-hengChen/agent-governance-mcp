@@ -1,8 +1,8 @@
 # Fan-out: 第 1 波觀察的修正（E572–E579，三個波次）
-base: 294858e2    integration branch: integ/wave1-observations
+base: 66d6216c    integration branch: integ/wave1-observations
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：人類核准 2026-12-12（spec-workshop 波次表）；第 1 波派工中。**
+**狀態：人類核准 2026-12-12（spec-workshop 波次表）；第 1 波（E572、E573、E575、E576）合進 `integ/wave1-observations`，經本波 PR 進 `main`；下一個要開的是第 2 波（e574：E574、E577）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-12-wave1-observations.md」，2026-12-13）。票面以 `docs/tickets/E572.md`..`E579.md` 與討論紀錄的裁定 R1–R16（E579 另依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` R2、R5）為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #349 merge `3807ba6a`；E579 併入第 3 波見 PR #350 merge `294858e2`）。每個波次各一個 PR 合進 `main`，不發版。
 
@@ -94,3 +94,13 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-12 | 人類 | 波次表（第 1 波 E572、E573、E575、E576；第 2 波 E574 相依 E573、E577 相依 E575；第 3 波 E578 相依 E572–E577、E579）、裁定 R1–R16、票檔 E572–E578；E579 依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` R2 加入第 3 波 | `docs/discussions/2026-12-12-wave1-observations.md`（*Approval* 列，spec-workshop 核准），commit `a1d48ac4`，PR #349 merge `3807ba6a`、PR #350 merge `294858e2` |
 | 2026-12-13 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（8 張票），核准的 8 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。分組：E574+E577 併 lane e574（`content/**` 每波一條 lane），E578+E579 併 lane e578（都只改 `docs/agent-map.md`） | 本檔；`docs/discussions/2026-12-12-wave1-observations.md` |
+| 2026-12-13 | 整合者 | 派工：清單經 PR #351 合進 `main`（merge `66d6216c`，CI test (20)、test (22) 綠），同一 commit 刪掉 53 份狀態行為 `狀態：已結案` 的清單；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面引用的檔與行在 `66d6216c`（`tools/fanout-manifest.ts:2331-2351,1539-1541`、`scripts/capture-constitution-golden.mjs:109-112`、`content/const-15-core-tail.md:12`、`tools/lane-launch.ts:783,957-961`、`content/skill-integrator.md:165,167`、`.github/workflows/ci.yml:34`、`bin/agc-init.mjs:13`、`scripts/scenario-results-node.mjs`、`scripts/check-scenario-tests.mjs`、`beb8be3a:specs/fanout-agent-architecture-map.md`；票檔 E572–E579 都 tracked）；完成定義每列都對到票；信箱 `e572`、`e573`、`e575`、`e576` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-13 | 整合者 | cut 預審：e573 E573 cut（`b9111f58`）`fanout check --cut` exit 0、S1（指令情境）與 S2 由 T-E573-01 實作、2 檔、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e573 to-integrator#1、#2 |
+| 2026-12-13 | 整合者 | cut 預審：e575 E575 cut 第一版（`cd6a07de`）送回——單一 task 估 9 檔，超過 `task_size`。e572 E572 cut（`eaae70e2`）`fanout check --cut` exit 0、S1 由 T-E572-03、S2–S3 由 T-E572-02 實作、每 task ≤ 2 檔、PM probe 全套 0 失敗，回 `close`；lane 照 manifest tier 自行核准 | e575 to-integrator#1；e572 to-integrator#1 |
+| 2026-12-13 | 整合者 | cut 預審：e575 E575 重切版（`3a312ebb`）拆成 T-E575-01（S1–S4 與 header，3 檔）、T-E575-02（S5–S6，2 檔），`fanout check --cut` exit 0、`:165`／`:167`／`:188` 不動、行數下限照舊，回 `close`；lane 照 manifest tier 自行核准 | e575 to-integrator#2 |
+| 2026-12-13 | 整合者 | cut 預審：e576 E576 cut（`de50faa4`）`fanout check --cut` exit 0、S1（指令情境）由 T-E576-01 實作、1 檔、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e576 to-integrator#1 |
+| 2026-12-13 | 整合者 | lane 層核對：e573 `012565b4`（5 commits，11 檔 0 越界、證據 APPROVED covers T-E573-01、工作目錄乾淨、無新發現檔、未動共用生成物），CI run 49113971769 綠，回 `close`。審查 optional（root 置換 helper 與 `test/compose-equivalence.test.mjs` 重複；新測試檔註解長度 advisory）列入波次報告 | 本檔；e573 to-integrator#3 |
+| 2026-12-13 | 整合者 | lane 層核對：e572 `324410a6`（5 commits，17 檔 0 越界、證據 APPROVED covers T-E572-01..03、工作目錄乾淨、無新發現檔、未動共用生成物），CI run 49114807590 綠，回 `close`。審查 recommended（`fanout check` 每個票檔一次 `git show`，本 repo 由約 0.3 秒變約 2.6 秒；可改 `git cat-file --batch`）與新測試檔檔頭註解 advisory 列入波次報告 | 本檔；e572 to-integrator#4 |
+| 2026-12-13 | 整合者 | lane 層核對：e576 `8447732c`（7 commits，10 檔 0 越界、證據 APPROVED covers T-E576-01、工作目錄乾淨、無新發現檔、未動共用生成物），CI run 49114960043 綠，回 `close` | 本檔；e576 to-integrator#2 |
+| 2026-12-13 | 整合者 | lane 層核對：e575 `637ee82a`（7 commits，21 檔 0 越界、證據 APPROVED covers T-E575-01..02、工作目錄乾淨、無新發現檔；共用生成物只動本波歸它的 `content/skill-integrator.md`，290 行；`docs/lane-protocol.md` 仍 177 行），CI run 49115231467 綠，回 `close`。審查 recommended（多票 lane 的驗收重開沒有測試）列入波次報告；地圖引用位移（`content/skill-integrator.md` 舊 `:188` 現在 `:190`、`tools/lane-launch.ts` 整體下移）交 E578 | 本檔；e575 to-integrator#3 |
+| 2026-12-13 | 整合者 | 合併：`integ/wave1-observations` 自 `main` `66d6216c` 開，`--no-ff` e575（`8472f887`）→ e572（`32d87185`）→ e573（`3afa2cfb`）→ e576（`63db187b`），無衝突、每次 merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`check:bookkeeping`、`agc check` 都 exit 0；合併後在 primary 跑 capture，golden 無差異（E573 S1）。無實質衝突解決，不需 merge 審查；E572／E575 不在 MCP server 路徑，不需重啟。roll-up：四條 lane 各 hop 4（上限 14）、review_round 0（上限 4），tickets 3／1／2／1（e572／e573／e575／e576） | 本檔 |
