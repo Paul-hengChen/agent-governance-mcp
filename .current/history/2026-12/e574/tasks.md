@@ -1,0 +1,9 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [x] T-E574-01 [P1] E574 S1–S3: qa-engineer writes S1 red as an `E574 S1` test in test/e516-spec-workshop-git-grant.test.mjs; sr-engineer appends the agc trial sentence to content/const-15-core-tail.md:12 and recaptures the 11 compose goldens; qa-engineer re-baselines the four const-15 caps in test/context-budget.test.mjs with E574 history comments (spec specs/e574-e574-trial.md) | depends_on: none
+- [x] T-E577-01 [P1] E577 S1–S5, S5b tests: qa-engineer writes test/e577-launcher-request-queue.test.mjs (S1, S2, S3, S4, S5, S5b, Added-during-build S1b) red, and rewrites E552 S3a in test/e552-resume-ruled-ticket.test.mjs to a lock recording this manifest → queued (old-shape lock busy stays covered by test/e443b-scheduling.test.mjs, unchanged); expected-red list in qa_reports/ (spec specs/e574-e577-queue.md) | depends_on: none
+- [x] T-E577-02 [P1] E577 S1–S5, S5b, S1b build: sr-engineer adds the request queue to tools/lane-launch.ts (lock records manifest; same-manifest --relaunch/--resume-ruled writes a request beside the lock and exits 0; the running run drains requests each poll and before exit with the direct-invocation checks; other manifest or old-shape lock = today's busy refusal) and rebuilds dist/tools/lane-launch.* (build output, not hand-edited) until T-E577-01 is green (spec specs/e574-e577-queue.md) | depends_on: T-E577-01
+- [x] T-E577-03 [P1] E577 S6, S7 text: qa-engineer moves the pins in test/e550-rules-text.test.mjs (SOP literal) and test/e552-rules-text.test.mjs (SOP literal, the statement at :62, the frozen lane-protocol literal :31 and statement :87) to the spec's new sentences (red first); sr-engineer rewrites the last sentence pair of content/skill-integrator.md:165 and :167 and the 等它結束再重跑 clause of docs/lane-protocol.md:68 in place (line counts unchanged, lane-protocol stays 177 lines, check:agent-map exit 0) (spec specs/e574-e577-queue.md) | depends_on: T-E577-02

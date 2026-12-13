@@ -70,6 +70,7 @@ export const OUT = {
     refusedSameWave: (lane, dep, wave) => `lane ${lane} depends on ${dep} in the same wave ${wave}; move ${lane} to a later wave`,
     refusedInvalid: (code, message) => `the manifest does not validate: ${code} ${message}`,
     refusedBusy: (pid) => `another lane-launch run is active (pid ${pid}); stop it first`,
+    queuedRequest: (flag, pid) => `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`,
     refusedIterm: "iTerm2 is not installed; only iTerm2 is supported",
     refusedTrust: 'the primary checkout has no trust entry of its own in ~/.claude.json; run claude once in the primary checkout and choose "Yes, I trust this folder"',
     refusedAutocontinue: (file) => `${file} sets autoContinueAtUsageLimit; remove it (a project or local settings file that sets it turns automatic continue off)`,
@@ -209,33 +210,108 @@ export function writeLaunchState(file, state, now, pid) {
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2) + "\n");
     fs.renameSync(tmp, file);
 }
-function lockPid(lockFile) {
+function lockHolder(lockFile) {
     try {
         const v = JSON.parse(fs.readFileSync(lockFile, "utf8"));
-        return isObj(v) && typeof v.pid === "number" ? v.pid : undefined;
+        if (!isObj(v))
+            return {};
+        return {
+            ...(typeof v.pid === "number" ? { pid: v.pid } : {}),
+            ...(typeof v.manifest === "string" ? { manifest: v.manifest } : {}),
+        };
     }
     catch {
-        return undefined;
+        return {};
     }
 }
-/** Own O_EXCL lock; staleness is pid liveness only (a run polls for hours). */
-export function acquireLaunchLock(lockFile, pid, isPidAlive, now) {
+const lockPid = (lockFile) => lockHolder(lockFile).pid;
+/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness only (a run polls for hours). */
+export function acquireLaunchLock(lockFile, pid, isPidAlive, now, manifest) {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
-            fs.writeFileSync(lockFile, JSON.stringify({ pid, startedAt: new Date(now).toISOString() }), { flag: "wx" });
+            const body = { pid, startedAt: new Date(now).toISOString(), ...(manifest !== undefined ? { manifest } : {}) };
+            fs.writeFileSync(lockFile, JSON.stringify(body), { flag: "wx" });
             return { ok: true, release: () => { if (lockPid(lockFile) === pid)
                     fs.rmSync(lockFile, { force: true }); } };
         }
         catch (e) {
             if (e.code !== "EEXIST")
                 throw e;
-            const holder = lockPid(lockFile);
-            if ((holder !== undefined && isPidAlive(holder)) || attempt === 1)
-                return { ok: false, pid: holder ?? -1 };
+            const holder = lockHolder(lockFile);
+            if ((holder.pid !== undefined && isPidAlive(holder.pid)) || attempt === 1) {
+                return { ok: false, pid: holder.pid ?? -1, ...(holder.manifest !== undefined ? { manifest: holder.manifest } : {}) };
+            }
             fs.rmSync(lockFile, { force: true });
         }
     }
     return { ok: false, pid: -1 };
+}
+// --- §B2 request queue ----------------------------------------------------------
+// A --relaunch / --resume-ruled made while a live run of the same manifest holds the lock is written here as one
+// JSON file per request; the holder claims each by unlinking it, so a request is handled at most once.
+export const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
+export function launchRequestDir(gitCommonDir) {
+    return path.join(gitCommonDir, LAUNCH_REQUEST_DIR);
+}
+function parseRequest(text) {
+    let v;
+    try {
+        v = JSON.parse(text);
+    }
+    catch {
+        return undefined;
+    }
+    if (!isObj(v) || typeof v.manifest !== "string")
+        return undefined;
+    if (typeof v.relaunch === "string")
+        return { manifest: v.manifest, relaunch: v.relaunch };
+    const r = v.resumeRuled;
+    if (isObj(r) && typeof r.lane === "string" && typeof r.ticket === "string") {
+        return { manifest: v.manifest, resumeRuled: { lane: r.lane, ticket: r.ticket } };
+    }
+    return undefined;
+}
+let requestSeq = 0;
+/** Atomic write (tmp + rename); names sort in queue order. Returns the request file. */
+export function writeLaunchRequest(dir, req, now, pid) {
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${String(now).padStart(16, "0")}-${pid}-${requestSeq++}.json`;
+    const file = path.join(dir, name);
+    const tmp = path.join(dir, `.${name}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify(req) + "\n");
+    fs.renameSync(tmp, file);
+    return file;
+}
+/** Request files of `manifest`, in queue order. */
+export function pendingLaunchRequests(dir, manifest) {
+    let names = [];
+    try {
+        names = fs.readdirSync(dir).filter((n) => n.endsWith(".json") && !n.startsWith(".")).sort();
+    }
+    catch {
+        return [];
+    }
+    return names.map((n) => path.join(dir, n)).filter((f) => parseRequest(readText(f))?.manifest === manifest);
+}
+/** Reads and unlinks one request; undefined when another process unlinked it first (handled or taken back). */
+export function claimLaunchRequest(file) {
+    const req = parseRequest(readText(file));
+    try {
+        fs.unlinkSync(file);
+    }
+    catch {
+        return undefined;
+    }
+    return req;
+}
+/** The next request of `manifest` this process claimed, or undefined when none is left. */
+function nextLaunchRequest(dir, manifest) {
+    for (const file of pendingLaunchRequests(dir, manifest)) {
+        const req = claimLaunchRequest(file);
+        if (req !== undefined)
+            return req;
+    }
+    return undefined;
 }
 // --- §C manifest refusals -----------------------------------------------------
 export function sameWaveDependencies(m) {
@@ -506,6 +582,8 @@ class LaunchRun {
     limit;
     ticketDirRel;
     mailboxRoot;
+    /** Lanes given a session by a queued request; polled until they settle whatever wave the run is on. */
+    watched = new Set();
     constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch, manifestText) {
         this.ctx = ctx;
         this.deps = deps;
@@ -923,7 +1001,55 @@ class LaunchRun {
         this.update(lane.lane, { windowClosed: true });
         this.deps.out(OUT.closed(lane.lane, rec.windowId));
     }
+    /**
+     * Handles every queued request of this manifest in queue order, as the direct `--relaunch` / `--resume-ruled`
+     * would; a refusal prints the direct refusal line and the run goes on.
+     */
+    async drain() {
+        const dir = launchRequestDir(this.ctx.gitCommonDir);
+        for (let req = nextLaunchRequest(dir, this.ctx.manifestPath); req !== undefined; req = nextLaunchRequest(dir, this.ctx.manifestPath)) {
+            const lane = req.relaunch ?? req.resumeRuled?.lane;
+            const refused = req.relaunch !== undefined ? await this.relaunch(req.relaunch)
+                : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled.lane, req.resumeRuled.ticket) : undefined;
+            if (refused !== undefined)
+                this.deps.err(OUT.refused(refused));
+            else if (lane !== undefined)
+                this.watched.add(lane);
+        }
+    }
+    /**
+     * Polls the lanes `polled` selects plus the watched ones until none is running, draining requests on each pass;
+     * a final drain that starts a session keeps it polling. `fill` refills the current wave after each pass.
+     */
+    async poll(polled, fill) {
+        const lanes = this.m.dispatchable;
+        const looked = (l) => polled(l) || this.watched.has(l.lane);
+        const running = () => lanes.some((l) => looked(l) && this.records[l.lane]?.status === "running");
+        for (;;) {
+            while (running()) {
+                await this.deps.clock.sleep(POLL_INTERVAL_MS);
+                await this.drain();
+                for (const lane of lanes)
+                    if (looked(lane))
+                        await this.observe(lane);
+                if (fill !== undefined)
+                    await fill();
+            }
+            await this.drain();
+            if (!running())
+                return;
+        }
+    }
+    /** The queued requests alone: drained, and the lanes they started polled until they settle. */
+    async serve() {
+        await this.poll(() => false);
+    }
     async run() {
+        const code = await this.main();
+        await this.serve();
+        return code;
+    }
+    async main() {
         const lanes = this.m.dispatchable;
         for (const lane of lanes)
             await this.observe(lane);
@@ -962,18 +1088,45 @@ class LaunchRun {
         await this.fill(queue, wave);
         for (const l of queue)
             this.deps.out(OUT.queued(l.lane, this.limit));
-        const running = () => lanes.some((l) => l.wave === wave && this.records[l.lane]?.status === "running");
-        while (running()) {
-            await this.deps.clock.sleep(POLL_INTERVAL_MS);
-            for (const lane of lanes)
-                if (lane.wave === wave)
-                    await this.observe(lane);
-            await this.fill(queue, wave);
-        }
+        await this.poll((l) => l.wave === wave, () => this.fill(queue, wave));
         this.deps.out(OUT.exit(wave));
         return 0;
     }
 }
+/**
+ * Lock refused by a live run: a `--relaunch` / `--resume-ruled` for the holder's own manifest is queued for it
+ * (exit 0), anything else is today's busy refusal (exit 1). Undefined: the lock came free, take it and run directly.
+ * Synchronous on purpose: the lock check, the request write and the re-check run with no await between them.
+ * Why the re-check closes the exit race: the holder releases its lock and only then looks for requests once more
+ * (runLaneLaunch). A re-check that still sees the holder therefore precedes that last look, which will find the
+ * request. A re-check that does not see it takes the request back by unlinking it: success means no run claimed it,
+ * so this invocation runs directly; ENOENT means a run already claimed it and handles it.
+ */
+function enqueueOrRefuse(ctx, deps, opts, lockFile, busy) {
+    const refuseBusy = () => { deps.err(OUT.refused(OUT.refusedBusy(busy.pid))); return 1; };
+    const flag = opts.relaunch !== undefined ? `${RELAUNCH_FLAG} ${opts.relaunch}`
+        : opts.resumeRuled !== undefined ? `${RESUME_RULED_FLAG} ${opts.resumeRuled.lane} ${opts.resumeRuled.ticket}` : undefined;
+    if (flag === undefined || opts.closeFinished === true || busy.manifest !== ctx.manifestPath)
+        return refuseBusy();
+    const req = {
+        manifest: ctx.manifestPath, ...(opts.relaunch !== undefined ? { relaunch: opts.relaunch } : {}),
+        ...(opts.resumeRuled !== undefined ? { resumeRuled: opts.resumeRuled } : {}),
+    };
+    const file = writeLaunchRequest(launchRequestDir(ctx.gitCommonDir), req, deps.clock.now(), deps.pid);
+    const now = lockHolder(lockFile);
+    const queued = () => { deps.out(OUT.queuedRequest(flag, busy.pid)); return 0; };
+    if (now.pid === busy.pid && now.manifest === ctx.manifestPath && deps.isPidAlive(busy.pid))
+        return queued();
+    try {
+        fs.unlinkSync(file);
+    }
+    catch {
+        return queued();
+    }
+    return undefined;
+}
+/** Attempts at the lock before a queuing invocation gives up as busy (each failed one took its request back). */
+const LOCK_ATTEMPTS = 3;
 /** Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a clock error propagates. */
 export async function runLaneLaunch(ctx, deps, opts = {}) {
     const text = fs.readFileSync(ctx.manifestPath, "utf8");
@@ -996,21 +1149,54 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
         return 1;
     }
     const files = launchStatePaths(ctx.gitCommonDir);
-    const lock = acquireLaunchLock(files.lock, deps.pid, deps.isPidAlive, deps.clock.now());
-    if (!lock.ok) {
-        deps.err(OUT.refused(OUT.refusedBusy(lock.pid)));
-        return 1;
-    }
-    try {
-        const read = readLaunchState(files.state);
-        if (!read.ok) {
-            deps.err(OUT.refused(read.error));
+    const requests = launchRequestDir(ctx.gitCommonDir);
+    const lockNow = () => acquireLaunchLock(files.lock, deps.pid, deps.isPidAlive, deps.clock.now(), ctx.manifestPath);
+    let lock = lockNow();
+    for (let attempt = 1; !lock.ok; attempt++) {
+        const done = enqueueOrRefuse(ctx, deps, opts, files.lock, lock);
+        if (done !== undefined)
+            return done;
+        if (attempt === LOCK_ATTEMPTS) {
+            deps.err(OUT.refused(OUT.refusedBusy(lock.pid)));
             return 1;
         }
-        return await new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text).run();
+        lock = lockNow();
     }
-    finally {
-        lock.release();
+    let code = 1;
+    for (let first = true;; first = false) {
+        try {
+            const read = readLaunchState(files.state);
+            if (!read.ok) {
+                deps.err(OUT.refused(read.error));
+                for (let r = nextLaunchRequest(requests, ctx.manifestPath); r !== undefined; r = nextLaunchRequest(requests, ctx.manifestPath)) {
+                    deps.err(OUT.refused(read.error));
+                }
+            }
+            else {
+                const run = new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text);
+                if (first)
+                    code = await run.run();
+                else
+                    await run.serve();
+            }
+        }
+        finally {
+            lock.release();
+        }
+        // Released first, looked at after: a request whose writer still saw this lock is found here (enqueueOrRefuse).
+        if (pendingLaunchRequests(requests, ctx.manifestPath).length === 0)
+            return code;
+        const again = lockNow();
+        if (!again.ok) {
+            // A live run of this manifest drains them on its next poll; a run of another manifest never would.
+            if (again.manifest !== ctx.manifestPath) {
+                for (let r = nextLaunchRequest(requests, ctx.manifestPath); r !== undefined; r = nextLaunchRequest(requests, ctx.manifestPath)) {
+                    deps.err(OUT.refused(OUT.refusedBusy(again.pid)));
+                }
+            }
+            return code;
+        }
+        lock = again;
     }
 }
 // --- §G window sends and lane start ------------------------------------------
