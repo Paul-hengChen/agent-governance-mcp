@@ -4,3 +4,6 @@
 {"ts":"2026-12-13T13:04:06.512Z","feature":"e573-capture-stand-in","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-13T13:05:25.118Z","feature":"e573-capture-stand-in","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-13T13:06:27.683Z","feature":"e573-capture-stand-in","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-13T13:09:29.870Z","feature":"e573-capture-stand-in","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-13T13:09:45.691Z","feature":"e573-capture-stand-in","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-13T13:12:38.014Z","feature":"e573-capture-stand-in","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
