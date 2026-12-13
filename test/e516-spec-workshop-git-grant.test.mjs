@@ -284,3 +284,43 @@ test("S5: The context caps move by the measured amount only — the five caps th
   }
   assert.match(out, /^# fail 0$/m, "test/context-budget.test.mjs reports no failure");
 });
+
+// ---------------------------------------------------------------------------
+// E574 S1 (docs/tickets/E574.md, specs/e574-e574-trial.md): the Sanctioned git operations bullet names `agc trial`
+// ---------------------------------------------------------------------------
+
+// const15.trial, byte for byte from specs/e574-e574-trial.md `## Copy / Strings`.
+const E574_TRIAL = "To try an edit and discard it, use `agc trial`, which runs a command in an edited scratch copy and then removes the copy.";
+// The bullet's last sentence before E574; the trial sentence follows it, one space apart, on the same line.
+const E574_PREV_LAST = "never a local branch or the working tree).";
+// The single-line reading test/release-staging.test.mjs uses: `.*$` without the s flag stops at the line end.
+const E574_BULLET = /- \*\*Sanctioned git operations \(ALL roles\)\*\*:.*$/m;
+
+test("E574 S1: The served constitution names the way to try an edit — in every dispatch mode the one-line Sanctioned git operations bullet ends with const15.trial, after its existing sentences, and that sentence names no git stash", () => {
+  // WHY: without a named way to try an edit and throw it away, roles reach for the forbidden `git checkout --`,
+  // or for `git stash`, which sweeps up uncommitted tw_update_state writes (R4, R15). The sentence must reach
+  // every mode, so it carries no origin or rationale fence and survives every strip pass; the bullet stays one
+  // line because other tests read it with a single-line regex.
+  assert.ok(E574_TRIAL.includes("`agc trial`"), "const15.trial names agc trial");
+  assert.ok(!/git stash/.test(E574_TRIAL), "const15.trial names no git stash");
+  const sources = [["content/const-15-core-tail.md", read("content", "const-15-core-tail.md")]];
+  for (const chain of [true, false]) {
+    for (const design of [true, false]) {
+      const raw = composeConstitution({ chain, design });
+      sources.push([`composeConstitution chain=${chain} design=${design} (raw)`, raw]);
+      sources.push([`composeConstitution chain=${chain} design=${design} (stripped)`, stripRationale(stripOriginTags(raw))]);
+    }
+  }
+  for (const [label, text] of sources) {
+    assert.equal(count(text, "- **Sanctioned git operations (ALL roles)**:"), 1, `${label}: one Sanctioned git operations bullet`);
+    const m = E574_BULLET.exec(text);
+    assert.ok(m, `${label}: the bullet is found by the single-line regex`);
+    const bullet = m[0];
+    assert.ok(bullet.endsWith(" " + E574_TRIAL), `${label}: the bullet ends with const15.trial, one space after the previous sentence`);
+    assert.equal(count(bullet, E574_TRIAL), 1, `${label}: const15.trial appears once in the bullet`);
+    const at = bullet.indexOf(E574_TRIAL);
+    assert.ok(bullet.slice(0, at).trimEnd().endsWith(E574_PREV_LAST), `${label}: const15.trial follows the bullet's existing last sentence`);
+    // The bullet's existing sentences are kept ahead of it (the spans other tests pin stay where they are).
+    assert.ok(bullet.indexOf("`git checkout -- <file>`") >= 0 && bullet.indexOf("`git checkout -- <file>`") < at, `${label}: the existing sentences precede const15.trial`);
+  }
+});
