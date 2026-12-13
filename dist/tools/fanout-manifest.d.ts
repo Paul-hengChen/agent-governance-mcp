@@ -522,9 +522,11 @@ export interface CheckReport {
     branch: string;
     base: string;
     changed: string[];
+    /** `reason`: why an own ticket file on the branch does not parse. (E572) */
     out: {
         path: string;
         forbidden?: string;
+        reason?: string;
     }[];
     /** Changed paths let through as re-baselines (out.rebaseline); present only when non-empty. (E500) */
     rebaseline?: string[];

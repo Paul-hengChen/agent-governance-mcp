@@ -1280,6 +1280,42 @@ function ticketDirFiles(dir) {
         return [];
     }
 }
+/** Shared by lookupTicketFiles and check's branch lookup, so both build the same messages. */
+function matchTicketId(parsed, id, shownDir) {
+    const hits = parsed.filter((p) => p.result.fields.id === id);
+    if (hits.length === 0) {
+        return { kind: "absent", code: FANOUT_CODES.ticketFileAbsent, message: `ticket ${id}: no ticket file under ${shownDir} has id ${id}` };
+    }
+    if (hits.length > 1) {
+        return {
+            kind: "duplicate",
+            code: FANOUT_CODES.ticketFileDuplicate,
+            message: `ticket ${id}: more than one ticket file under ${shownDir} has id ${id} (${hits.map((h) => h.file).join(", ")})`,
+        };
+    }
+    const hit = hits[0];
+    if (hit.result.problems.length > 0) {
+        return {
+            kind: "invalid",
+            code: FANOUT_CODES.ticketFileInvalid,
+            message: `ticket ${id}: ticket file ${hit.file} does not parse: ${hit.result.problems[0]}`,
+            file: hit.file,
+        };
+    }
+    const { fields, scenarios } = hit.result;
+    const title = fields.title;
+    const allowed = fields["allowed paths"];
+    return {
+        kind: "ok",
+        ticket: {
+            id,
+            title: typeof title === "string" ? title : "",
+            file: hit.file,
+            scenarioIds: scenarios.map((s) => s.id),
+            allowedPaths: Array.isArray(allowed) ? allowed : [],
+        },
+    };
+}
 /**
  * Look up each ticket id in primary's ticket directory (`ticketDir`, default
  * docs/tickets): the top-level ticket files whose `id` field is byte-equal to
@@ -1304,28 +1340,11 @@ export function lookupTicketFiles(primary, ids, ticketDir) {
     const errors = [];
     const tickets = [];
     for (const id of ids) {
-        const hits = parsed.filter((p) => p.result.fields.id === id);
-        if (hits.length === 0) {
-            errors.push(inputErr(FANOUT_CODES.ticketFileAbsent, `ticket ${id}: no ticket file under ${shownDir} has id ${id}`));
-        }
-        else if (hits.length > 1) {
-            errors.push(inputErr(FANOUT_CODES.ticketFileDuplicate, `ticket ${id}: more than one ticket file under ${shownDir} has id ${id} (${hits.map((h) => h.file).join(", ")})`));
-        }
-        else if (hits[0].result.problems.length > 0) {
-            errors.push(inputErr(FANOUT_CODES.ticketFileInvalid, `ticket ${id}: ticket file ${hits[0].file} does not parse: ${hits[0].result.problems[0]}`));
-        }
-        else {
-            const { fields, scenarios } = hits[0].result;
-            const title = fields.title;
-            const allowed = fields["allowed paths"];
-            tickets.push({
-                id,
-                title: typeof title === "string" ? title : "",
-                file: hits[0].file,
-                scenarioIds: scenarios.map((s) => s.id),
-                allowedPaths: Array.isArray(allowed) ? allowed : [],
-            });
-        }
+        const match = matchTicketId(parsed, id, shownDir);
+        if (match.kind === "ok")
+            tickets.push(match.ticket);
+        else
+            errors.push(inputErr(match.code, match.message));
     }
     return errors.length > 0 ? { ok: false, errors } : { ok: true, tickets };
 }
@@ -1902,7 +1921,7 @@ export function checkLane(m, laneId, opts = {}) {
             ],
         };
     }
-    const ownTickets = ownTicketFiles(lane, repo);
+    const { files: ownTickets, unparsed } = ownTicketFiles(lane, repo);
     const out = [];
     const rebaseline = [];
     let rebaselineCtx;
@@ -1911,6 +1930,11 @@ export function checkLane(m, laneId, opts = {}) {
             continue;
         if (isImplicitBookkeeping(p, lane.lane))
             continue;
+        const reason = unparsed.get(p);
+        if (reason !== undefined) {
+            out.push({ path: p, reason, forbidden: lane.forbiddenTokens.find((t) => matchesGlob(p, t)) });
+            continue;
+        }
         if (ownTickets.includes(p) && ticketChangeIsBookkeeping(p, base, lane.branch, repo))
             continue;
         rebaselineCtx ??= branchRebaselineContext(ownTickets, lane.branch, repo, opts.manifestFile);
@@ -1939,7 +1963,7 @@ export function checkLane(m, laneId, opts = {}) {
         implicitBookkeepingLine(lane),
         ...(ownTickets.length > 0 ? [ticketBookkeepingLine(ownTickets)] : []),
         ...rebaseline.map(rebaselineLine),
-        ...out.map((o) => `OUT  ${o.path}${o.forbidden ? `  (禁止: ${o.forbidden})` : ""}`),
+        ...out.map((o) => `OUT  ${o.path}${o.reason ? `  ${o.reason}` : ""}${o.forbidden ? `  (禁止: ${o.forbidden})` : ""}`),
         `fanout check: ${lane.lane} — ${changed.length} file(s) changed, ${out.length} out of bounds`,
         E158_NOTE(base, lane.branch),
         PROSE_NOTE,
@@ -1976,32 +2000,73 @@ function ticketBookkeepingLine(files) {
     return `implicit ticket-file bookkeeping: ${files.join(", ")} (only the status: line, Verification: lines, ## Open question, ## Decisions made during the work, ## Added during build)`;
 }
 /**
- * The lane's own ticket files: for each id in its `票` cell, the ticket file
- * lookupTicketFiles matches in the repo's ticket directory, as repo-relative
- * paths in cell order. An id with no usable match adds nothing and is never an
- * error, so repos without a ticket directory check exactly as before.
+ * The lane's own ticket files: for each id in its `票` cell, the top-level
+ * ticket file on the lane branch whose `id` matches, as lookupTicketFiles
+ * matches it. Reads git, never the working tree. A ticket directory outside
+ * the repo, a git failure or an id with no single match adds nothing and is
+ * never an error, so repos without a ticket directory check exactly as before.
  */
 function ownTicketFiles(lane, repo) {
+    const none = { files: [], unparsed: new Map() };
     let top;
+    let dir;
     try {
         top = gitOut(["rev-parse", "--show-toplevel"], repo).trim();
+        dir = resolveTicketDir(top);
     }
     catch {
-        return [];
+        return none;
     }
-    const files = [];
+    const rel = path.relative(top, dir);
+    if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel))
+        return none;
+    const prefix = rel === "" ? "" : rel.split(path.sep).join("/") + "/";
+    let listing;
+    try {
+        listing = gitOut(["ls-tree", "-z", "--full-tree", lane.branch, ...(prefix === "" ? [] : ["--", prefix])], repo);
+    }
+    catch {
+        return none;
+    }
+    const parsed = [];
+    for (const file of branchTicketDirFiles(listing, prefix)) {
+        const text = fileAt(lane.branch, file, repo);
+        if (text !== undefined)
+            parsed.push({ file, result: parseTicketFile(text) });
+    }
+    const shownDir = relToPrimary(top, dir);
+    const own = { files: [], unparsed: new Map() };
     for (const id of ticketIds(lane.ticket)) {
-        let found;
-        try {
-            found = lookupTicketFiles(top, [id]);
-        }
-        catch {
-            continue;
-        }
-        if (found.ok && !files.includes(found.tickets[0].file))
-            files.push(found.tickets[0].file);
+        const match = matchTicketId(parsed, id, shownDir);
+        if (match.kind === "ok" && !own.files.includes(match.ticket.file))
+            own.files.push(match.ticket.file);
+        else if (match.kind === "invalid")
+            own.unparsed.set(match.file, match.message);
     }
-    return files;
+    return own;
+}
+/**
+ * The ticket files in a NUL-separated `git ls-tree` listing of `prefix`:
+ * top-level regular `*.md` blobs except any-case `README.md`, sorted, as
+ * ticketDirFiles selects them on disk.
+ */
+function branchTicketDirFiles(listing, prefix) {
+    const files = [];
+    for (const entry of nulList(listing)) {
+        const tab = entry.indexOf("\t");
+        if (tab < 0)
+            continue;
+        const mode = entry.slice(0, entry.indexOf(" "));
+        const file = entry.slice(tab + 1);
+        const name = file.slice(prefix.length);
+        if (mode !== "100644" && mode !== "100755")
+            continue;
+        if (!file.startsWith(prefix) || name.includes("/"))
+            continue;
+        if (name.endsWith(".md") && name.toLowerCase() !== "readme.md")
+            files.push(file);
+    }
+    return files.sort();
 }
 /** `git show <rev>:<file>`, or undefined when the file is absent at rev. */
 function fileAt(rev, file, repo) {
