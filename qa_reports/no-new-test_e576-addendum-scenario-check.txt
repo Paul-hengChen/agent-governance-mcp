@@ -1,0 +1,1 @@
+S1 | no test: Verification: command scenario reading docs/lane-protocol-addendum.md (docs/ticket-format.md, Tests never read documents); code-reviewer runs the command verbatim; red at de50faa4 (exit 1)
