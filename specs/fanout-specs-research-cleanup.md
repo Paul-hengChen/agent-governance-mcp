@@ -80,6 +80,26 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ ca3f862
+- 目標分支對 origin：本機領先 5
+- git status：乾淨
+- worktree：primary（main ← integ/specs-research-cleanup @ 5d08ae1）
+- lane-status：primary（main ← integ/specs-research-cleanup @ 5d08ae1）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E587（e587，merge `3233f380`）、E588（e588，merge `ca3f8628`）合進 `integ/specs-research-cleanup`，經本波 PR 進 `main`；兩條 lane 已 `finish --shipped`，紀錄在 `.current/history/2026-12/e587/`、`.current/history/2026-12/e588/`。沒有未配號的新發現。
+- 本地 `main` 領先 `origin/main` 5 個 commit，是 e588 的 merge 誤落在本地 `main`（見 Decisions 2026-12-14 5b 列）；它們都在本波 PR 裡，PR 合併後 `git -c pull.rebase=false pull --ff-only` 即回到一致，不要 push `main`。
+### 待人類決定
+- 第 2 波（E586）由調節器在本波 PR 合併後開新的整合者接手本清單。
+- primary 的 MCP server 要重啟，才會跑 E587 改過的 `tools/registry.ts`。
+- 是否發版：v5.2.0 依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` 等本清單兩波都合併。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02` 等），只回報、未 sync。
+- remote 留有 `origin/integ/wave1-observations`，是否刪除。
+### 進行中的背景工作
+- 未 push 的 commit：main 5
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
