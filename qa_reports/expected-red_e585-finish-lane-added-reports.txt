@@ -1,6 +1,0 @@
-# E585 S1: finish --shipped removes only name-matched reports today; the E10 reports the lane added after the fork point stay tracked on main.
-test/e585-finish-lane-added-reports.test.mjs | S1: finish --shipped removes the first-level reports lane e9's own commits added after the fork point (E10) in the same commit as the name-matched e9 report
-# E585 S2: same cause; the E11 survivors already hold, the lane-added E10 reports are not yet removed.
-test/e585-finish-lane-added-reports.test.mjs | S2: finish --shipped keeps a report tracked on --base before the fork point (E11) and one merged into the lane from main, while removing the lane's own
-# E585 S4: finish --abandoned's commit on the kept branch git-rm's only the name-matched e9 report today, not the E10 reports the lane added.
-test/e585-finish-lane-added-reports.test.mjs | S4: finish --abandoned removes the E10 reports lane e9 added after the fork point in the kept branch's new commit, with the name-matched e9 report, and keeps the branch
