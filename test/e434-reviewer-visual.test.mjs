@@ -126,7 +126,8 @@ const BASE_CURRENT_VERSIONS = { handoff: 16, tasks: 2, sqlite: 2, config: 2 };
 // E435 (specs/e435-remove-old-path.md) later removed two ledger gates (35 -> 33) and bumped handoff 16 -> 17.
 // E434 moved neither; the live pins carry E435's values, and E434's own "unchanged" half is the closed
 // LANE_END_SHA range below, which still reads E434's end commit.
-const E435_CURRENT_VERSIONS = { ...BASE_CURRENT_VERSIONS, handoff: 17 };
+// E591 (docs/tickets/E591.md) then retired VISUAL_ROUND_EXCEEDED (33 -> 32) and bumped handoff 17 -> 18.
+const E591_CURRENT_VERSIONS = { ...BASE_CURRENT_VERSIONS, handoff: 18 };
 
 // null while the lane builds: the digest checks read the live tree. T-E434-08 sets it to the lane's last
 // content commit, after which they read that fixed commit (closed range) and skip loudly if it is unreachable.
@@ -630,12 +631,13 @@ test("AC8: design-armed test-first feature with Visual Baselines and no visual r
 
 // ================================================================== AC9
 
-test("AC9: (a) a visual code-reviewer rejection counts in review_round and visual_round does not move; (b) the visual counter / split rule text leaves served content", async () => {
+test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round and there is no visual_round at all; (b) the visual counter / split rule text leaves served content", async () => {
   // (a) server: (code-reviewer, FAIL, CHANGES_REQUESTED) with a visual finding.
   const ws = await designJudgeWs("e434-ac9-");
   await seed(ws, F, "code-reviewer", "In_Progress", { chainPath: "test-first", reviewRound: 0, visualRound: 2 });
   const before = state(ws);
-  assert.equal(before.visual_round, 2, "fixture: a non-zero visual_round to watch");
+  // E591: the seed's visualRound slot is ignored; the handoff has no visual_round field any more.
+  assert.ok(!("visual_round" in before), "E591: no visual_round in the state, even after a non-zero visualRound seed");
   const r = await upd(ws, w("code-reviewer", "FAIL", {
     review_verdict: "CHANGES_REQUESTED",
     review_task_ids: ["T-1"],
@@ -647,7 +649,7 @@ test("AC9: (a) a visual code-reviewer rejection counts in review_round and visua
   assert.ok(!rejected(r), `visual rejection write accepted: ${text(r)}`);
   const s = state(ws);
   assert.equal(s.review_round, (before.review_round ?? 0) + 1, "review_round goes up by one");
-  assert.equal(s.visual_round, 2, "visual_round does not move");
+  assert.ok(!("visual_round" in s), "E591: still no visual_round after the visual rejection");
 
   // (b) served text.
   const c01 = content("const-01-core-head.md");
@@ -675,7 +677,7 @@ test("AC9: (a) a visual code-reviewer rejection counts in review_round and visua
 
 // ================================================================== AC10
 
-test("AC10: GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED documentedInProse false with mapping.vround, mapping rows name skill-reviewer-visual.md and match the quote sites, field comment, 33 entries (E435), 17 steps, every other field frozen (D21)", async (t) => {
+test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED retired (no entry, no mapping.vround row), mapping rows name skill-reviewer-visual.md and match the quote sites, field comment, 32 entries (E591), 17 steps, every other field frozen (D21)", async (t) => {
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   assert.equal(live.VISUAL_EVIDENCE_MISSING.hintStatic, COPY.hintVisualEvidence, "hint.visual_evidence");
   assert.equal(
@@ -695,9 +697,10 @@ test("AC10: GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED 
       ),
     "hint.visual_report_incomplete = base with E434's two substitutions and E452's v3 sentence",
   );
-  assert.equal(live.VISUAL_ROUND_EXCEEDED.documentedInProse, false, "VISUAL_ROUND_EXCEEDED documentedInProse: false (D2 (B))");
+  // E591: VISUAL_ROUND_EXCEEDED, the one documentedInProse: false entry, is retired; every live entry is true.
+  assert.equal(live.VISUAL_ROUND_EXCEEDED, undefined, "VISUAL_ROUND_EXCEEDED has no registry entry (E591)");
   for (const g of GATE_REGISTRY) {
-    if (g.errorCode !== "VISUAL_ROUND_EXCEEDED") assert.equal(g.documentedInProse, true, `${g.errorCode} stays documentedInProse: true`);
+    assert.equal(g.documentedInProse, true, `${g.errorCode} stays documentedInProse: true`);
   }
 
   const src = read("gates/registry.ts");
@@ -705,17 +708,17 @@ test("AC10: GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED 
   const endAt = src.indexOf("export const GATE_REGISTRY", header);
   assert.ok(header > 0 && endAt > header, "mapping comment located");
   const mapLines = src.slice(header, endAt).split("\n");
-  assert.equal(mapLines.filter((l) => l === COPY.mappingVround).length, 1, "mapping.vround row present once");
+  assert.equal(mapLines.filter((l) => l === COPY.mappingVround).length, 0, "E591: the mapping.vround row is gone");
   const rows = new Map(mapLines.map((l) => /^\/\/   ([A-Z_]+)\s+(.+)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim()]));
-  assert.equal(rows.size, 33, "one mapping row per code (E435: 33)");
+  assert.equal(rows.size, 32, "one mapping row per code (E591: 32)");
   assert.equal(rows.get("NON_JUDGE_COMPLETED_TASKS_REJECTED"), "const-08-chain-31-mid.md", "E435: NON_JUDGE row names const-08");
   assert.deepEqual(
     [...rows.keys()].slice([...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH"), [...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH") + 2),
     ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED"],
     "E435: the NON_JUDGE row sits directly after REVIEW_VERDICT_STATUS_MISMATCH",
   );
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
-    assert.ok(!rows.has(gone), `E435: no mapping row for the removed ${gone}`);
+  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED"]) {
+    assert.ok(!rows.has(gone), `E435/E591: no mapping row for the removed ${gone}`);
   }
   assert.ok(![...rows.values()].some((v) => v.includes("skill-qa-visual.md")), "no mapping row names skill-qa-visual.md");
   for (const code of BASE_QA_VISUAL_MAPPED) {
@@ -736,17 +739,14 @@ test("AC10: GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED 
   const commentLines = [];
   for (let i = fieldLine - 1; i >= 0 && /^\s*\/\//.test(srcLines[i]); i--) commentLines.unshift(srcLines[i].replace(/^\s*\/\/\s?/, ""));
   const comment = commentLines.join(" ").replace(/\s+/g, " ");
-  // E435 re-pin: the old-path clause of COPY.registryFieldComment is gone; the architecture
-  // gives the new reason as a quoted fragment, so the claim and the reason are pinned apart.
-  const E435_FIELD_CLAIM = "Every entry is true except VISUAL_ROUND_EXCEEDED";
-  const E435_FIELD_REASON = "nothing emits it since E435: its counter ticks only on a qa-engineer FAIL; E420 owns the visual family";
-  assert.ok(comment.includes(E435_FIELD_CLAIM), `field comment states the claim: ${comment}`);
-  assert.ok(comment.includes(E435_FIELD_REASON), `field comment states the E435 reason: ${comment}`);
+  // E591 re-pin: VISUAL_ROUND_EXCEEDED is retired, so the field comment no longer names it as the exception;
+  // the claim "Every entry is true" stays first.
+  assert.ok(comment.includes("Every entry is true"), `field comment states the claim: ${comment}`);
+  assert.ok(!comment.includes("VISUAL_ROUND_EXCEEDED"), `field comment no longer names the retired code: ${comment}`);
+  assert.ok(!comment.includes("E420 owns the visual family"), "the E435 reason for the retired exception is gone");
   assert.ok(!comment.includes("only the old path still emits"), "the old-path reason is gone");
-  const firstClaim = comment.indexOf("Every entry is true");
-  assert.equal(firstClaim, comment.indexOf(E435_FIELD_CLAIM), "the first 'Every entry is true' claim is the VISUAL_ROUND_EXCEEDED one");
 
-  assert.equal(GATE_REGISTRY.length, 33, "33 entries (E435)");
+  assert.equal(GATE_REGISTRY.length, 32, "32 entries (E591)");
   assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17, "17 pipeline steps");
 
   // D21: every other field of every entry equals base (the compiled registry at LANE_END_SHA once it is set).
@@ -770,11 +770,11 @@ test("AC11: eval bundle maps reviewer-visual (offline load)", async () => {
 
 // ================================================================== AC13
 
-test("AC13: 33 gates (E435), 17 steps, CURRENT_VERSIONS = E435's (handoff 17); transitions / schema / prompts / CLAUDE.md byte-identical to base; dist outside the four rebuilt groups unchanged", (t) => {
+test("AC13 (E591): 32 gates (E591), 17 steps, CURRENT_VERSIONS = E591's (handoff 18); transitions / schema / prompts / CLAUDE.md byte-identical to base; dist outside the four rebuilt groups unchanged", (t) => {
   // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 33, "E435 removed two ledger gates");
+  assert.equal(GATE_REGISTRY.length, 32, "E435 removed two ledger gates, E591 VISUAL_ROUND_EXCEEDED");
   assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17);
-  assert.deepEqual({ ...CURRENT_VERSIONS }, E435_CURRENT_VERSIONS, "only E435's handoff 16 -> 17 moved since E434's base");
+  assert.deepEqual({ ...CURRENT_VERSIONS }, E591_CURRENT_VERSIONS, "only E435's handoff 16 -> 17 and E591's 17 -> 18 moved since E434's base");
 
   const skip = endShaSkipReason();
   if (skip) return t.skip(skip);

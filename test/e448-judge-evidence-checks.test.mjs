@@ -229,9 +229,9 @@ test("AC2: review scope is review_task_ids when non-empty, else completed_tasks"
 
 // ---------------------------------------------------------------- AC3
 
-test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 33, pipeline 17 names unchanged, MISSING_REVIEW_EVIDENCE stays step 17", async (t) => {
+test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 32 (E591), pipeline 17 names unchanged, MISSING_REVIEW_EVIDENCE stays step 17", async (t) => {
   // Why: nothing writes code-review rows in SQLite mode, so arming the check there would refuse every PASS.
-  assert.equal(GATE_REGISTRY.length, 33);
+  assert.equal(GATE_REGISTRY.length, 32);
   assert.deepEqual(UPDATE_STATE_GATE_PIPELINE.map((s) => s.name), PIPELINE_NAMES);
   assert.equal(UPDATE_STATE_GATE_PIPELINE[16].name, "MISSING_REVIEW_EVIDENCE", "step 17 is the code-review evidence step");
   assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[16].codes, ["MISSING_REVIEW_EVIDENCE"]);
@@ -338,7 +338,7 @@ test("AC20: no hintStatic in GATE_REGISTRY names a workspace-relative repo path 
     assert.doesNotMatch(s, TICKET_ID_RE, `${code} Copy text`);
   }
 
-  assert.equal(GATE_REGISTRY.length, 33);
+  assert.equal(GATE_REGISTRY.length, 32);
   const offenders = [];
   for (const g of GATE_REGISTRY) {
     const paths = repoPathsIn(g.hintStatic);

@@ -105,20 +105,20 @@ test("t-order-exact: TRANSITION_VALIDATION.codes is the registry-exported TRANSI
 });
 
 // E435: validateTransition emits 6 codes (QA_ROUND_EXCEEDED left with the qa
-// round cap); pinned as a literal so step 1 cannot gain or lose a code unseen.
-test("E435: TRANSITION_GATE_CODES is the 6 transition codes, step 9 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes are in no step", () => {
+// round cap); E591: 5 (VISUAL_ROUND_EXCEEDED left with the visual round cap);
+// pinned as a literal so step 1 cannot gain or lose a code unseen.
+test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 9 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the four removed codes are in no step", () => {
   assert.deepEqual([...TRANSITION_GATE_CODES], [
     "AGENT_ID_REQUIRED",
     "TRANSITION_REJECTED",
     "REVIEW_ROUND_EXCEEDED",
-    "VISUAL_ROUND_EXCEEDED",
     "HOP_CAP_EXCEEDED",
     "SR_RETURN_CAP_EXCEEDED",
   ]);
   assert.equal(UPDATE_STATE_GATE_PIPELINE[8].name, "NON_JUDGE_COMPLETED_TASKS_REJECTED");
   const flattened = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
-    assert.ok(!flattened.includes(gone), `${gone} is removed (E435) and belongs to no step`);
+  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED"]) {
+    assert.ok(!flattened.includes(gone), `${gone} is removed (E435, E591) and belongs to no step`);
   }
 });
 

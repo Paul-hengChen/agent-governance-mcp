@@ -475,9 +475,9 @@ test("AC8: templates pin qa-engineer opus (tpl.qa_desc), code-reviewer opus (tpl
 
 // ------------------------------------------------------------------ AC9
 
-test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 33 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped", async (t) => {
-  // E435: two ledger codes and QA_ROUND_EXCEEDED leave, NON_JUDGE_COMPLETED_TASKS_REJECTED joins → 33.
-  assert.equal(GATE_REGISTRY.length, 33, "the live registry has 33 entries");
+test("AC9 (E591): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 32 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped", async (t) => {
+  // E435: two ledger codes and QA_ROUND_EXCEEDED leave, NON_JUDGE_COMPLETED_TASKS_REJECTED joins → 33; E591: VISUAL_ROUND_EXCEEDED leaves → 32.
+  assert.equal(GATE_REGISTRY.length, 32, "the live registry has 32 entries");
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   const cr = content("skill-code-reviewer.md");
 
@@ -538,9 +538,9 @@ test("AC9 (E435): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
 
 // ------------------------------------------------------------------ AC12
 
-test("AC12 (E435): counts and hygiene — 33 gates, 17 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
+test("AC12 (E591): counts and hygiene — 32 gates, 17 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
   // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 33, "GATE_REGISTRY 33 entries (E435)");
+  assert.equal(GATE_REGISTRY.length, 32, "GATE_REGISTRY 32 entries (E591)");
   assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17, "UPDATE_STATE_GATE_PIPELINE 17 steps");
 
   if (rangeSkipReason) return t.skip(rangeSkipReason);

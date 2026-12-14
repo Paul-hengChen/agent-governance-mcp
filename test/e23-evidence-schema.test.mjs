@@ -258,7 +258,7 @@ evidence_schema: 1
 // AC2 — v12→v13 migration invents no pin
 // ============================================================================
 
-test("AC2-1 (E435): a v12 fixture migrates to v13 with schema_version becoming 17 and NO evidence_schema seeded", () => {
+test("AC2-1 (E591): a v12 fixture migrates to v13 with schema_version becoming 18 and NO evidence_schema seeded", () => {
   // The handoff schema's CURRENT version is 16, so the manually-registered chain must
   // extend past v13 (v13→v14 cut_approved_source pin; v14→v15 dispatch_mechanism/tier pin;
   // both stamp-only) or runMigrations throws MISSING_MIGRATION_STEP against the new target
@@ -283,6 +283,8 @@ test("AC2-1 (E435): a v12 fixture migrates to v13 with schema_version becoming 1
   registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
   // E435: v16 -> v17 drops the test-first marker and the qa round counters (mirrors schema/migrations-handoff.ts).
   registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
+  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
+  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
 
   const v12Payload = {
     schema_version: 12,
@@ -293,8 +295,8 @@ test("AC2-1 (E435): a v12 fixture migrates to v13 with schema_version becoming 1
     visual_rounds_total: 0,
   };
   const result = runMigrations("handoff", v12Payload);
-  assert.deepEqual(result.applied, [13, 14, 15, 16, 17], "every step from v12->v13 through v16->v17 runs on a v12 fixture to reach CURRENT");
-  assert.equal(result.payload.schema_version, 17, "on-disk schema_version becomes CURRENT (17)");
+  assert.deepEqual(result.applied, [13, 14, 15, 16, 17, 18], "every step from v12->v13 through v17->v18 runs on a v12 fixture to reach CURRENT");
+  assert.equal(result.payload.schema_version, 18, "on-disk schema_version becomes CURRENT (18)");
   assert.equal(result.payload.evidence_schema, undefined, "the v12->v13 migration MUST NOT seed evidence_schema (D1 — migration invents no pin for historical payloads)");
   assert.equal(result.payload.cut_approved_source, undefined, "the v13->v14 migration MUST NOT seed cut_approved_source (e114-cut-approval-inheritance — migration invents no claim for historical payloads)");
   assert.equal(result.payload.dispatch_mechanism, undefined, "the v14->v15 migration MUST NOT seed dispatch_mechanism (e123a-lane-layout-migration — migration invents no attestation for historical payloads)");
@@ -302,6 +304,7 @@ test("AC2-1 (E435): a v12 fixture migrates to v13 with schema_version becoming 1
   assert.equal(result.payload.active_feature, "ac2-v12-feat");
   assert.equal(result.payload.review_rounds_total, 1, "sibling counter untouched by the pure stamp-only step");
   assert.equal("qa_rounds_total" in result.payload, false, "E435: the v16->v17 step drops qa_rounds_total");
+  assert.equal("visual_rounds_total" in result.payload, false, "E591: the v17->v18 step drops visual_rounds_total");
 });
 
 test("AC2-2 (E435): a real v12 handoff file (via parseHandoff, real registry) migrates to v13 on disk with the pin absent — an absent field stays absent post-migration", () => {
@@ -329,7 +332,8 @@ visual_rounds_total: 0
 `,
   );
   const state = parseHandoff(ws);
-  assert.equal(state.schema_version ?? 17, 17, "sanity: server CURRENT (17, E435) is what a v12 fixture migrates to");
+  assert.equal(state.schema_version ?? 18, 18, "sanity: server CURRENT (18, E591) is what a v12 fixture migrates to");
+  assert.equal(state.visual_rounds_total, undefined, "E591: the v17->v18 step drops the fixture's visual_rounds_total");
   assert.equal(state.evidence_schema, undefined, "an absent field stays absent post-migration (D1) — the v12->v13 step invents no pin");
 });
 

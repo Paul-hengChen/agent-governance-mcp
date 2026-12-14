@@ -483,8 +483,8 @@ test("I9: armed config but the watch-file's target path is an existing directory
 // ============================================================================
 
 test("S1: sanity — CURRENT_VERSIONS.handoff/config are unchanged by E22 (no schema bump; the dedupe cursor lives entirely in the watch-file, not in handoff state)", () => {
-  // E435 re-pin: 17 is the E435 bump (chain_path / qa_round / qa_rounds_total dropped), not E22's.
-  assert.equal(CURRENT_VERSIONS.handoff, 17, "E22 must not have bumped the handoff schema version");
+  // E591 re-pin: 18 is the E591 bump (visual_round / visual_rounds_total dropped; 17 was E435's), not E22's.
+  assert.equal(CURRENT_VERSIONS.handoff, 18, "E22 must not have bumped the handoff schema version");
   // The config schema is at 2 for an unrelated reason (the init artifacts flag,
   // e106-init-artifacts-flag); this pins the current value, not that the notify left it
   // at 1.

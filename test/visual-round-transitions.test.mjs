@@ -12,92 +12,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import {
-  computeNewRound,
-  validateTransition,
-  VISUAL_ROUND_CAP_EXPORTED,
-} from "../dist/tools/transitions.js";
+// E591 (docs/tickets/E591.md): the visual round counter, its cap and
+// VISUAL_ROUND_EXCEEDED are retired (nothing has ticked them since E435).
+// computeNewRound keeps the positional prev_visual_round slot but ignores it
+// and returns no visual key; VISUAL_ROUND_CAP_EXPORTED is gone; validateTransition
+// applies no visual cap. The AC-8 / AC-11 tests below pin that absence; the
+// AC-9 split-escalation edge is unchanged.
 
-// ---------- the visual-round counter increments on a visual failure (AC-8) ----------
+// Namespace import: VISUAL_ROUND_CAP_EXPORTED must be absent, and a named import
+// of a missing export would fail the whole file at link time.
+import * as T from "../dist/tools/transitions.js";
 
-test("AC-8: (qa-engineer, FAIL) + visual_fail: token → visual_round increments (E435)", () => {
-  // Why: visual_round is a *narrow* counter — only ticks when the FAIL is
-  // a pixel/widget drift, not a test-logic FAIL. The token in pending_notes
-  // is the discriminator. Tests verify both the token-present-bump and
-  // the token-absent-hold semantics.
+const { computeNewRound, validateTransition } = T;
+const VISUAL_KEYS = ["visual_round", "visual_rounds_total"];
+const noVisualKey = (result, label) => {
+  for (const k of VISUAL_KEYS) assert.equal(k in result, false, `${label}: E591 — no ${k} in the result`);
+};
+
+// ---------- the visual-round counter is gone (AC-8, E591) ----------
+
+test("AC-8 (E591): (qa-engineer, FAIL) + visual_fail: token → no visual_round in the result", () => {
+  // Why: the visual_fail: token used to tick visual_round; the counter is
+  // retired, so the token changes nothing and no visual key comes back.
   const result = computeNewRound(
     0, 0,
     { agent: "qa-engineer", status: "FAIL" },
     undefined,
     ["visual_fail: datetime.picker, keyboard.virtual", "next_role: sr-engineer"],
   );
-  assert.equal(result.visual_round, 1, "visual_fail: token bumps visual_round");
+  noVisualKey(result, "visual_fail FAIL");
   assert.equal("qa_round" in result, false, "E435: no qa_round in the result");
 });
 
-test("AC-8: (qa-engineer, FAIL) without visual_fail: → visual_round held (E435)", () => {
-  // Why: a test-logic FAIL must NOT bump visual_round. Without this guard
-  // a non-visual workspace would accumulate phantom visual rounds.
-  const result = computeNewRound(
-    0, 0,
-    { agent: "qa-engineer", status: "FAIL" },
-    undefined,
-    ["QA: T01 failed — unit test reports wrong value", "next_role: sr-engineer"],
-  );
-  assert.equal(result.visual_round, 0, "no visual_fail: token → visual_round stays");
-  assert.equal("qa_round" in result, false, "E435: no qa_round in the result");
-});
-
-test("AC-8: (qa-engineer, FAIL) + visual_fail: increments from prior count (E435)", () => {
-  const result = computeNewRound(
-    0, 2,
-    { agent: "qa-engineer", status: "FAIL" },
-    undefined,
-    ["visual_fail: pixel", "next_role: sr-engineer"],
-  );
-  assert.equal(result.visual_round, 3, "prior=2 + visual_fail FAIL = 3");
-});
-
-test("AC-8: (qa-engineer, PASS) resets visual_round to 0 (E435)", () => {
-  const result = computeNewRound(
-    0, 4,
-    { agent: "qa-engineer", status: "PASS" },
-  );
-  assert.equal(result.visual_round, 0, "PASS resets visual_round");
-});
-
-test("AC-8: (pm, In_Progress) resets visual_round to 0 (PM re-entry) (E435)", () => {
-  // Why: the unified escape valve must clear ALL counters; otherwise a
-  // post-Round-6 PM rebudget would leave the lock in place.
-  const result = computeNewRound(
-    0, 5,
-    { agent: "pm", status: "In_Progress" },
-  );
-  assert.equal(result.visual_round, 0, "PM re-entry clears visual_round");
-});
-
-test("AC-8: other writes hold visual_round unchanged (E435)", () => {
+test("AC-8 (E591): a non-zero prev_visual_round slot is ignored on FAIL, PASS, pm re-entry and other writes", () => {
+  // Why: R16 keeps the slot so positional callers do not shift; its value must
+  // never leak into the result.
   for (const next of [
+    { agent: "qa-engineer", status: "FAIL" },
+    { agent: "qa-engineer", status: "PASS" },
+    { agent: "pm", status: "In_Progress" },
     { agent: "sr-engineer", status: "In_Progress" },
     { agent: "code-reviewer", status: "In_Progress" },
     { agent: "code-reviewer", status: "FAIL" },
     { agent: "architect", status: "In_Progress" },
   ]) {
-    const result = computeNewRound(0, 2, next);
-    assert.equal(result.visual_round, 2, `${next.agent}:${next.status} must not touch visual_round`);
+    noVisualKey(computeNewRound(0, 4, next, undefined, ["visual_fail: pixel"]), `${next.agent}:${next.status}`);
   }
 });
 
-// ---------- the visual round cap is exported and locks further rounds (AC-8) ----------
+// ---------- the visual round cap is gone (AC-8, E591) ----------
 
-test("AC-8: VISUAL_ROUND_CAP exported as 6 (5 rounds visible + 1 lock index)", () => {
-  // Why: Constitution §3.1 declares "cap is 5 rounds" — the off-by-one
-  // matches ROUND_CAP=4 (3 fails then Round 4 lock). Export pinned so
-  // skill SOPs and external tooling can grep the value.
-  assert.equal(VISUAL_ROUND_CAP_EXPORTED, 6, "VISUAL_ROUND_CAP must be 6");
+test("AC-8 (E591): VISUAL_ROUND_CAP_EXPORTED is no longer exported", () => {
+  // Why: a cap nothing can reach is a false promise to SOPs and tooling that grep it.
+  assert.equal("VISUAL_ROUND_CAP_EXPORTED" in T, false, "VISUAL_ROUND_CAP_EXPORTED removed");
 });
 
-test("AC-8: visual_round >= cap → only (pm, In_Progress) is accepted", () => {
+test("AC-8 (E591): a prev_visual_round at the old cap no longer rejects an sr-engineer transition", () => {
   const rejection = validateTransition({
     prev: { agent: "qa-engineer", status: "FAIL" },
     next: { agent: "sr-engineer", status: "In_Progress" },
@@ -105,24 +75,17 @@ test("AC-8: visual_round >= cap → only (pm, In_Progress) is accepted", () => {
     prev_visual_round: 6,
     next_pending_notes: ["visual_fail: pixel"],
   });
-  assert.ok(rejection !== null, "must reject sr-engineer transition at cap");
-  assert.equal(rejection.error, "VISUAL_ROUND_EXCEEDED");
-  assert.deepEqual(
-    rejection.allowed,
-    [{ new_agent: "pm", new_status: "In_Progress" }],
-    "only PM rebudget is allowed at cap",
-  );
-  assert.equal(rejection.attempted.visual_round, 6, "rejection carries visual_round in attempted");
+  assert.equal(rejection, null, "no VISUAL_ROUND_EXCEEDED any more");
 });
 
-test("AC-8: visual_round at cap allows (pm, In_Progress)", () => {
+test("AC-8: (pm, In_Progress) is still accepted from (qa-engineer, FAIL)", () => {
   const rejection = validateTransition({
     prev: { agent: "qa-engineer", status: "FAIL" },
     next: { agent: "pm", status: "In_Progress" },
     prev_review_round: 0,
     prev_visual_round: 6,
   });
-  assert.equal(rejection, null, "PM rebudget must be the only accepted transition at cap");
+  assert.equal(rejection, null, "PM rebudget stays accepted");
 });
 
 // ---------- a mid-loop hand-off from sr-engineer to pm is allowed (AC-9) ----------
@@ -154,53 +117,27 @@ test("AC-9: split escalation also allowed at rounds 4 and 5 (Round 3-5 window)",
   }
 });
 
-// ---------- handoff schema v3 round-trips through computeNewRound (AC-11) ----------
+// ---------- computeNewRound's return shape (AC-11, E591) ----------
 
-test("AC-11: pre-v3.14 callers (no prev_visual_round) work unchanged (backwards compat) (E435)", () => {
-  // Why: the prev_visual_round parameter is required positionally now,
-  // but downstream Storage/handoff parsers default missing fields to 0.
-  // Passing 0 explicitly should match historical behaviour.
-  // Re-baselined expectation (d2-server-brake-accounting): computeNewRound's
-  // return shape gained hop_count (v9, additive). No prev arg here (defaults
-  // to null agent), so next.agent="sr-engineer" is a role transition and
-  // prev_hop_count/feature_changed both default → hop_count = 0 + 1 = 1.
+test("AC-11 (E591): callers passing 0 in the visual slot get { review_round, hop_count, review_rounds_total } only", () => {
+  // Re-baselined expectation (E591): computeNewRound's return shape loses
+  // visual_round and visual_rounds_total. No prev arg here (defaults to null
+  // agent), so next.agent="sr-engineer" is a role transition → hop_count = 1;
+  // next.agent is not code-reviewer, so the review total holds at 0.
   const result = computeNewRound(
     1, 0,
     { agent: "sr-engineer", status: "In_Progress" },
   );
-  // Re-baselined expectation (e8-success-telemetry): computeNewRound's return
-  // shape gained qa_rounds_total/review_rounds_total/visual_rounds_total (v12,
-  // additive). No prev_*_total args here (all default to 0), and next.agent
-  // is neither qa-engineer nor code-reviewer, so none of the three FAIL
-  // predicates match — all three totals hold at their 0 base.
-  // E435 (OQ (a) drop): the result has no qa_round / qa_rounds_total keys.
-  assert.deepEqual(result, { review_round: 1, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(result, { review_round: 1, hop_count: 1, review_rounds_total: 0 });
 });
 
-test("AC-11: visual_fail token detection is whitespace-robust (E435)", () => {
-  // Why: pending_notes routinely carry leading/trailing whitespace from
-  // operators. The token detector trims before matching, so all of these
-  // must bump visual_round.
-  for (const note of ["visual_fail: pixel", "  visual_fail: widget", "visual_fail:   "]) {
-    const result = computeNewRound(
-      0, 0,
-      { agent: "qa-engineer", status: "FAIL" },
-      undefined,
-      [note],
-    );
-    assert.equal(result.visual_round, 1, `note "${note}" must bump visual_round`);
+test("AC-11 (E591): visual_fail tokens with any whitespace no longer change the result", () => {
+  // Why: the token detector is gone with the counter; every spelling of the
+  // token yields the same result as no token at all.
+  const base = computeNewRound(0, 0, { agent: "qa-engineer", status: "FAIL" }, undefined, []);
+  for (const note of ["visual_fail: pixel", "  visual_fail: widget", "visual_fail:   ", "all visual checks fine, no visual_fail observed"]) {
+    const result = computeNewRound(0, 0, { agent: "qa-engineer", status: "FAIL" }, undefined, [note]);
+    assert.deepEqual(result, base, `note "${note}" changes nothing`);
+    noVisualKey(result, `note "${note}"`);
   }
-});
-
-test("AC-11: visual_fail token NOT confused with substring matches (E435)", () => {
-  // Why: a freeform note like "no visual_fail observed" must NOT trigger
-  // the bump. Detection uses startsWith() after trim, so the token must
-  // appear at the start of a (trimmed) note line.
-  const result = computeNewRound(
-    0, 0,
-    { agent: "qa-engineer", status: "FAIL" },
-    undefined,
-    ["all visual checks fine, no visual_fail observed", "next_role: sr-engineer"],
-  );
-  assert.equal(result.visual_round, 0, "substring 'visual_fail' must not trigger the bump");
 });

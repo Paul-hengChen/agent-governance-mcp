@@ -79,10 +79,12 @@ test("AC-6: writeHandoffState({...options}) writes equivalent state to positiona
   assert.equal(s1.qa_round, undefined);
   assert.equal(s2.qa_round, undefined);
   assert.equal(s1.review_round, s2.review_round);
-  assert.equal(s1.visual_round, s2.visual_round);
+  // Schema 18 (E591) has no visual_round: the visualRound option / slot is accepted and ignored.
+  assert.equal(s1.visual_round, undefined);
+  assert.equal(s2.visual_round, undefined);
 });
 
-test("AC-6: options-object accepts all fields and persists them (no qa_round since E435)", async () => {
+test("AC-6: options-object accepts all fields and persists them (no qa_round since E435, no visual_round since E591)", async () => {
   const ws = mkWorkspace();
   resetSession();
   parseHandoff(ws);
@@ -105,7 +107,7 @@ test("AC-6: options-object accepts all fields and persists them (no qa_round sin
   assert.equal(state.last_agent, "code-reviewer");
   assert.equal(state.qa_round, undefined);
   assert.equal(state.review_round, 2);
-  assert.equal(state.visual_round, 3);
+  assert.equal(state.visual_round, undefined, "E591: the visualRound option is accepted and ignored");
   assert.deepEqual(state.completed_tasks, ["T01", "T02"]);
 });
 
@@ -172,7 +174,7 @@ test("AC-10: positional writeHandoffState with 8 args (pre-v3.9.0 baseline) defa
   const state = parseHandoff(ws);
   assert.equal(state.qa_round, undefined, "qaRound slot is ignored");
   assert.equal(state.review_round, 0, "review_round MUST default to 0");
-  assert.equal(state.visual_round, 0, "visual_round MUST default to 0");
+  assert.equal(state.visual_round, undefined, "E591: no visual_round field");
 });
 
 test("AC-10: options-object with omitted optional fields defaults to historical defaults (no qa_round, E435)", async () => {
@@ -187,7 +189,7 @@ test("AC-10: options-object with omitted optional fields defaults to historical 
   const state = parseHandoff(ws);
   assert.equal(state.qa_round, undefined);
   assert.equal(state.review_round, 0);
-  assert.equal(state.visual_round, 0);
+  assert.equal(state.visual_round, undefined, "E591: no visual_round field");
   assert.deepEqual(state.completed_tasks, []);
   // Empty pending_notes → file emits "- (none)" sentinel; parser drops it
   assert.deepEqual(state.pending_notes, []);
@@ -262,7 +264,9 @@ test("E36: positional writeHandoffState (full 12-arg form; qaRound slot kept and
   const state = parseHandoff(wsPositional);
   assert.equal(state.qa_round, undefined);
   assert.equal(state.review_round, 3);
-  assert.equal(state.visual_round, 4);
+  // E591: the visualRound slot is kept so hopCount does not shift, and ignored.
+  assert.equal(state.visual_round, undefined, "the ignored visualRound slot writes no visual_round");
+  assert.equal(state.hop_count, 5, "hopCount still lands in its own slot after the ignored visualRound slot");
   assert.equal(state.blocking_reason, "blocked for review");
   assert.equal(state.prd_path, prdPathPositional);
 });
@@ -324,7 +328,7 @@ test("E36: FileHandoffStorage.writeState positional (full 11-arg form; qaRound s
   const state = parseHandoff(wsPositional);
   assert.equal(state.qa_round, undefined);
   assert.equal(state.review_round, 7);
-  assert.equal(state.visual_round, 8);
+  assert.equal(state.visual_round, undefined, "E591: the ignored visualRound slot writes no visual_round");
   assert.equal(state.blocking_reason, "storage-level blocking reason");
   assert.equal(state.prd_path, prdPathPositional);
 });
