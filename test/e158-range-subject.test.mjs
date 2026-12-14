@@ -117,14 +117,12 @@ test("AC-E158-1 (control): a range made only of bookkeeping-path commits is stil
 // ---------------------------------------------------------------------------
 
 const TICKET_HEAD = "| id | desc | priority | depends_on | est. files | design-link |\n|---|---|---|---|---|---|\n";
-const QUEUE_HEAD = "| # | 票 | P | 一句話 | 發現於 | 為什麼排在這個位置 |\n|---|---|---|---|---|---|\n";
 const trow = (id, desc) => `| ${id} | ${desc} | P3 | none | 1 | N/A |\n`;
 
 function mkBookkeepingFixture({ branch = "main" } = {}) {
   const root = mkdir("cb-");
   put(root, "scripts/check-bookkeeping.mjs", SCRIPT("check-bookkeeping.mjs"));
   put(root, "docs/backlog.md", TICKET_HEAD + trow("E10", "a"));
-  put(root, "docs/v4.0.0-new-tickets.md", QUEUE_HEAD);
   git(root, "init", "-q", "-b", branch);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");

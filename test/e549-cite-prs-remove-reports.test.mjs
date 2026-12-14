@@ -31,17 +31,15 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env: GIT_ENV, enc
 
 const TICKET_HEAD =
   "| id | desc | priority | depends_on | est. files | design-link |\n|---|---|---|---|---|---|\n";
-const QUEUE_HEAD = "| # | 票 | P | 一句話 | 發現於 | 為什麼排在這個位置 |\n|---|---|---|---|---|---|\n";
 const trow = (id, desc) => `| ${id} | ${desc} | P3 | none | 1 | N/A |\n`;
 
-// A fixture repo holding only docs/backlog.md + the queue file; no qa_reports/ or review_reports/ at all.
+// A fixture repo holding only docs/backlog.md; no qa_reports/ or review_reports/ at all.
 function mkFixture(backlogBody) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "e549-bookkeeping-"));
   fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
   fs.mkdirSync(path.join(root, "docs"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "check-bookkeeping.mjs"), SCRIPT_SRC);
   fs.writeFileSync(path.join(root, "docs", "backlog.md"), backlogBody);
-  fs.writeFileSync(path.join(root, "docs", "v4.0.0-new-tickets.md"), QUEUE_HEAD);
   git(root, "init", "-q", "-b", "main");
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");

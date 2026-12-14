@@ -32,12 +32,9 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env: GIT_ENV, enc
 const TICKET_HEAD =
   "| id | desc | priority | depends_on | est. files | design-link |\n|---|---|---|---|---|---|\n";
 const ORDER_HEAD = "| order | ticket | intake | why here |\n|---|---|---|---|\n";
-const QUEUE_HEAD = "| # | 票 | P | 一句話 | 發現於 | 為什麼排在這個位置 |\n|---|---|---|---|---|---|\n";
 const DEC_HEAD = "| 日期 | 裁決者 | 內容 | 出處 |\n|---|---|---|---|\n";
 const trow = (id, desc) => `| ${id} | ${desc} | P3 | none | 1 | N/A |\n`;
-const qrow = (n, ticket) => `| ${n} | ${ticket} | P2 | x | y | z |\n`;
 const backlog = (...rows) => TICKET_HEAD + rows.join("");
-const queue = (...rows) => QUEUE_HEAD + rows.join("");
 const manifest = (decisionsBody) => `# wave\n\n## Decisions\n\n${decisionsBody}\n## Next\n\ntext\n`;
 
 // opts.commit: commit the initial files on branch `main` (default true); opts.branch: initial branch name.
@@ -47,7 +44,7 @@ function mkFixture(files, opts = {}) {
   fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "check-bookkeeping.mjs"), SCRIPT_SRC);
   git(root, "init", "-q", "-b", branch);
-  const all = { "docs/backlog.md": backlog(), "docs/v4.0.0-new-tickets.md": queue(), ...files };
+  const all = { "docs/backlog.md": backlog(), ...files };
   for (const [rel, content] of Object.entries(all)) write(root, rel, content);
   git(root, "add", "-A");
   if (commit) git(root, "commit", "-q", "-m", "base");
@@ -168,74 +165,35 @@ test("E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the bas
 const closed = (cite) => `**DONE** (shipped v1.0.0) — evidence \`${cite}\``;
 
 // ============================================================================
-// Check (3) — queue <-> backlog (AC8, AC9).
+// Check (3) — queue <-> backlog (AC8, AC9): RETIRED by E586 (R12).
+// The queue file docs/v4.0.0-new-tickets.md is deleted, so check (3) is removed and its six QUEUE-* tests
+// with it. The replacement contract: with no queue file the script still runs checks (1) and (4) (E586-S3).
 // ============================================================================
 
-test("QUEUE-MISSING-ROW (AC8): a queue ticket with no backlog row is a violation; every id in the cell counts, bold or not", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E1", "open")),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E1**（併 E2）")),
+test("E586-S3: in a repository with docs/backlog.md and no docs/v4.0.0-new-tickets.md, the check runs checks (1) and (4) and never stops with `cannot run` for the queue file", () => {
+  // WHY: release step 7c runs this script; a missing retired queue file must not turn into exit 2 and stop
+  // the release. Both halves prove both checks still read their files: the clean run counts ticket and
+  // decision rows, and the violation run reports a check (1) and a check (4) finding together.
+  const clean = mkFixture({
+    "docs/backlog.md": backlog(trow("E1", "a"), trow("E2", "b")),
+    "specs/fanout-w.md": manifest(DEC_HEAD + "| 2026-10-14 | 人類 | x | y |\n"),
   });
-  assertViolation(run(root), /docs\/v4\.0\.0-new-tickets\.md:3 — E2 has no row in docs\/backlog\.md/);
-});
+  // mkFixture writes no queue file since E586, so the fixture holds docs/backlog.md and no queue file.
+  let r = run(clean);
+  assert.equal(r.status, 0, `expected exit 0; stdout: ${r.stdout} stderr: ${r.stderr}`);
+  assert.doesNotMatch(r.stdout + r.stderr, /cannot run/);
+  assert.doesNotMatch(r.stdout + r.stderr, /v4\.0\.0-new-tickets/);
+  assert.equal(r.stdout.trimEnd(), "check:bookkeeping — OK (2 ticket row(s), 1 decision row(s) checked)");
 
-test("QUEUE-SUBID-PARENT (AC8): GENERIC rule — a suffixed id with no row of its own passes when its parent has a row, for any parent, and is excluded from alignment", () => {
-  // Two unrelated parents prove the rule is not special-cased to one id; the suffixed id's queue row is
-  // ticked DONE while the parent is open, which would fail alignment if the suffixed id were compared.
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E7", "open"), trow("E300", "open")),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E7b** ✅ DONE（merged）"), qrow(2, "**E300q**")),
+  const broken = mkFixture({
+    "docs/backlog.md": backlog(trow("E1", "a"), trow("E1", "b")),
+    "specs/fanout-w.md": manifest(DEC_HEAD + "| 10/14 | 人類 | x | y |\n"),
   });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr, /E7b|E300q/);
-  // ...and without the parent row the same suffixed id is a violation.
-  const noParent = mkFixture({
-    "docs/backlog.md": backlog(trow("E1", "open")),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E7b**")),
-  });
-  assertViolation(run(noParent), /E7b has no row in docs\/backlog\.md/);
-});
-
-test("QUEUE-DASH-ROW-SKIPPED (AC8): a queue row whose `#` cell is `—` is an un-ticketed note and is skipped", () => {
-  const root = mkFixture({
-    "docs/v4.0.0-new-tickets.md": queue(qrow("—", "**E999** note about nothing")),
-  });
-  const r = run(root);
-  assertClean(r);
-  assert.doesNotMatch(r.stderr, /E999/);
-});
-
-test("QUEUE-TICKED-OPEN (AC9): a queue row ticked ✅ DONE whose backlog row does not lead with DONE/VOID is a violation (PARTIAL counts as open)", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E1", "still open"), trow("E2", "**PARTIAL** (shipped v1.0.0) — half")),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E1** ✅ DONE（merged）"), qrow(2, "**E2** ✅ DONE（merged）")),
-  });
-  const r = run(root);
-  assertViolation(r, /docs\/v4\.0\.0-new-tickets\.md:3 — E1 is ticked DONE here but docs\/backlog\.md:3 does not lead with a DONE or VOID mark/);
-  assert.match(r.stderr, /docs\/v4\.0\.0-new-tickets\.md:4 — E2 is ticked DONE here but docs\/backlog\.md:4 does not lead/);
-});
-
-test("QUEUE-UNTICKED-CLOSED (AC9): a queue row not ticked whose backlog row leads with DONE or VOID is a violation naming the mark", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E1", "**DONE** (shipped v1.0.0) — x"), trow("E2", "**VOID** (2026-10-01) — y")),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E1**"), qrow(2, "**E2**")),
-  });
-  const r = run(root);
-  assertViolation(r, /docs\/v4\.0\.0-new-tickets\.md:3 — E1 is not ticked DONE here but docs\/backlog\.md:3 is marked DONE/);
-  assert.match(r.stderr, /docs\/v4\.0\.0-new-tickets\.md:4 — E2 is not ticked DONE here but docs\/backlog\.md:4 is marked VOID/);
-});
-
-test("QUEUE-ALIGNED (AC9): aligned rows pass, and only the FIRST id in a merged cell is compared for alignment", () => {
-  const root = mkFixture({
-    "docs/backlog.md": backlog(trow("E1", "**DONE** (shipped v1.0.0) — x"), trow("E2", "open"), trow("E3", "open")),
-    "docs/v4.0.0-new-tickets.md": queue(
-      qrow(1, "**E1** ✅ DONE（merged）"),
-      qrow(2, "**E2**"),
-      qrow(3, "**E3**（併 E1）"), // merged E1 is closed, but only existence-checked
-    ),
-  });
-  assertClean(run(root));
+  r = run(broken);
+  assert.equal(r.status, 1, `expected exit 1; stdout: ${r.stdout} stderr: ${r.stderr}`);
+  assert.doesNotMatch(r.stderr, /cannot run/);
+  assert.match(r.stderr, /docs\/backlog\.md:4 — ticket id E1 appears twice/, "check (1) ran");
+  assert.match(r.stderr, /specs\/fanout-w\.md:\d+ — decision row: date cell "10\/14" is not YYYY-MM-DD/, "check (4) ran");
 });
 
 // ============================================================================
@@ -301,12 +259,12 @@ test("ROOT-FROM-SCRIPT-LOCATION (AC14): the root is the script's own checkout, n
   assert.match(r.stdout, /check:bookkeeping — OK \(1 ticket row\(s\)/);
 });
 
-test("EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES): a clean run exits 0 with no notes block — the OK line with the three counts, empty stderr, and a predicted-archive citation no longer yields a note", () => {
+test("EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES, E586 re-pin): a clean run exits 0 with no notes block — the OK line with the two counts of checks (1) and (4), empty stderr, and a predicted-archive citation no longer yields a note", () => {
   // WHY: the only note source was check (2)'s predicted-archive citation; E549 removed check (2), so a
   // closed row citing an archive path the file never reached is now silent, and exit 0 carries just OK.
+  // E586 removed check (3), so the OK line counts only ticket rows and decision rows.
   const root = mkFixture({
     "docs/backlog.md": backlog(trow("E5", closed("qa_reports/archive/predicted/review_T-E5-01.md"))),
-    "docs/v4.0.0-new-tickets.md": queue(qrow(1, "**E5** ✅ DONE（merged）")),
     "specs/fanout-w.md": manifest(DEC_HEAD + decision("2026-10-14", "人類", "x", "y")),
     "qa_reports/review_T-E5-01.md": "x",
   });
@@ -314,7 +272,7 @@ test("EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES): a clean run exits 0
   assertClean(r);
   assert.doesNotMatch(r.stdout, /note\(s\)/, "no notes block remains");
   assert.doesNotMatch(r.stdout, /cites/, "no citation finding");
-  assert.equal(r.stdout.trimEnd(), "check:bookkeeping — OK (1 ticket row(s), 1 queue row(s), 1 decision row(s) checked)");
+  assert.equal(r.stdout.trimEnd(), "check:bookkeeping — OK (1 ticket row(s), 1 decision row(s) checked)");
   assert.equal(r.stderr, "");
 });
 
@@ -328,19 +286,15 @@ test("EXIT-1 (AC15): violations exit 1 — stderr carries the counted header, tw
   assert.doesNotMatch(r.stdout, /check:bookkeeping — OK/);
 });
 
-test("EXIT-2 (AC15): an unreadable required file, or no git, exits 2 with one `cannot run` stderr line", () => {
+test("EXIT-2 (AC15, E586 re-pin): an unreadable docs/backlog.md, or no git, exits 2 with one `cannot run` stderr line", () => {
+  // WHY: docs/backlog.md (check (1)) is the only required file since E586 removed check (3) and its queue
+  // file; git is what check (4) lists the fan-out manifests with.
   const noBacklog = mkFixture({});
   fs.rmSync(path.join(noBacklog, "docs", "backlog.md"));
   let r = run(noBacklog);
   assert.equal(r.status, 2, `stderr: ${r.stderr}`);
   assert.match(r.stderr, /^check:bookkeeping — cannot run: docs\/backlog\.md is unreadable/m);
   assert.equal(r.stderr.trim().split("\n").length, 1, "exactly one stderr line");
-
-  const noQueue = mkFixture({});
-  fs.rmSync(path.join(noQueue, "docs", "v4.0.0-new-tickets.md"));
-  r = run(noQueue);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /check:bookkeeping — cannot run: docs\/v4\.0\.0-new-tickets\.md is unreadable/);
 
   // git unavailable for the manifest listing: run with an empty PATH (node is invoked by absolute path)
   const noGit = mkFixture({});

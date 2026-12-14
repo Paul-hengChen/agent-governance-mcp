@@ -23,10 +23,6 @@
 - 常駐測試釘歷史 SHA 的例外，範例見 `test/e130-lane-default.test.mjs`。
 - code-reviewer 寫 PASS 前的全套依序是：`npm run pretest`（下一步的指令不經 npm，不會觸發 `pretest` hook，所以先跑）；`node scripts/test-lock.mjs -- node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=<file> test/*.test.mjs`（CI `Test` 步的兩組 reporter，`<file>` 是結果檔路徑）；`node scripts/check-scenario-tests.mjs --results <file>`。檢查器 exit 0 才能 PASS。不另跑一次全套（不用 `--run`，它會再跑一次全套）。
 
-## §4 新發現
-
-- root 的 `NEW-TICKETS.md` 已退役，**不要再寫**；新發現只寫 `.current/<lane>/pending-tickets.md`。
-
 ## §5 信箱
 
 - `fanout.mjs` 在本 repo 用 `node scripts/fanout.mjs …` 呼叫，例如 cut 預審之後跑 `node scripts/fanout.mjs check --cut specs/fanout-<id>.md <lane> specs/<feature>.md`。
@@ -35,7 +31,6 @@
 - 整合者 5c 的記帳檢查是 `npm run check:bookkeeping`：記帳 commit 前跑、要 exit 0。`npm test` 只拿 fixture repo 測這支腳本，`.github/workflows/ci.yml` 也不跑它；它下一次跑是在 release prepare 的 7c 步（`scripts/release.mjs`，不過就以 `BOOKKEEPING_CHECK` 停下）。
 - 整合者 5a 的 lane 層 CI：本 repo 的 `.github/workflows/ci.yml` 在 push 到 `feat/**`（另有 `main`、`integ/**`、`release/**`）時觸發，所以整合者 push lane branch 就會跑 CI。
 - 整合者 SOP 的「repo 的全套指令」在本 repo 是 `npm test`，一律包成 `node scripts/test-lock.mjs -- npm test`。
-- 整合者 5a 與 verifier 檢查的「補充規則點名的退役發現檔」是 root 的 `NEW-TICKETS.md`（§4）：lane branch 不得改動它。
 - 整合者 5b-4 的合併後重啟：本 repo 就是 agc 的 MCP server，合併並建置之後重啟 primary 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式。
 - 整合者 flake rule 的負載敏感測試清單（只有清單上的測試在 CI 紅時可以 `gh run rerun --failed` 一次）：`test/e108-eject.test.mjs` 的六個測試（名稱以 `AC1:`、`AC15:`、`AC19:`、`AC20:` 開頭的四個測試，加上名稱以 `AC7` 開頭的兩個測試）、`test/verify-release.test.mjs` 名稱以 `VR-20` 開頭的測試。其他測試不在清單上：紅了就是紅，照一般紅燈送回 lane。
 
