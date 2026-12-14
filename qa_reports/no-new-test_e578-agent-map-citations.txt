@@ -1,0 +1,3 @@
+# No new test for e578-agent-map-citations (T-E578-01); test/** is forbidden in this lane.
+S1 | device-or-person: the judge follows each citation into the files E572-E577 changed and compares it with the citing sentence
+S2 | command: npm run check:agent-map && test $(wc -c < docs/agent-map.md) -le 102400 (exit 0 at base 31f78c1d, 48129 bytes)

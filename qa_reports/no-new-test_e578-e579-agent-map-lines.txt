@@ -1,0 +1,4 @@
+# No new test for e578-e579-agent-map-lines (T-E579-01); test/** is forbidden in this lane.
+S1 | device-or-person: read the --abandoned clause (map :216), the fan-out manifest Instance (:130) and the feature spec release 7a sentence (:139) against the cited code
+S3 | command: git cat-file -e beb8be3a:specs/fanout-agent-architecture-map.md && ! grep -q 'abandoned/<ticket-id>/' docs/agent-map.md (exit 1 at base 67528cb5: the old clause is still on :216; red until sr-engineer's edit)
+S2 | command: npm run check:agent-map && test $(wc -c < docs/agent-map.md) -le 102400 (exit 0 at base 67528cb5, 48522 bytes)
