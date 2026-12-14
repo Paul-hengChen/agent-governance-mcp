@@ -171,8 +171,8 @@ E553 is paused by R99 and E554 and E555 by R91 (2026-12-10): status `stopped`, n
 ## Open questions
 
 - Evidence work after the third 2026-12-10 run (R79–R105): two tickets are cut. `docs/tickets/E556.md`: the server writes the judge report from fields and checks them. `docs/tickets/E557.md`: the second run's shorter review report and its batch-summary order (R73, R74, R76), joined to this run by R101; its Q78–Q80 are answered by R103, R104, R106 and R107. Not cut: qa-engineer's files and the visual report; the rulings R72 withdrew stay withdrawn.
-- Paused by R99: the removal of feature specs (`docs/tickets/E553.md`); open first, where the mechanism pm fixes at the cut and the pm probe go.
-- Paused by R91: the task ledger move and its clean-up (`docs/tickets/E554.md`, `docs/tickets/E555.md`).
+- Abandoned 2026-12-14 (was paused by R99): the removal of feature specs (`docs/tickets/E553.md`); see `docs/discussions/2026-12-14-abandon-e553-e555.md` R1.
+- Abandoned 2026-12-14 (was paused by R91): the task ledger move and its clean-up (`docs/tickets/E554.md`, `docs/tickets/E555.md`); see `docs/discussions/2026-12-14-abandon-e553-e555.md` R1.
 - After E556 and E557 land: measure the output saved before deciding on any further evidence work (R79).
 - Out of scope, a separate discussion: prompt size per dispatch (46–55 KB per role prompt, measured with `buildPromptForRole` on 2026-12-09), the largest token cost.
 
