@@ -424,10 +424,7 @@ test("S3: after the resume, A done with its report opens B's session (stopped �
 const QUEUED = (flag, pid) =>
   `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`;
 
-// The title is kept verbatim: docs/tickets/E552.md (done) names it in S3a's Verification line, which
-// scripts/check-scenario-tests.mjs matches exactly, and that ticket file is outside E577's allowed paths. The body
-// pins E577's queued behaviour for a lock that records this manifest.
-test("S3a: another launcher run holding the launch lock refuses the resume with the existing busy reason — no window opened or closed, nothing typed", async () => {
+test("S3a: a resume while another launcher run of the same manifest is live is queued for that run — no window opened or closed, nothing typed", async () => {
   // WHY: one launcher run per repository; the live run handles the resume on its next poll, so this invocation must
   // not act on the lane's window or state itself — it only leaves the request beside the lock.
   const L = await loadLaunch();
