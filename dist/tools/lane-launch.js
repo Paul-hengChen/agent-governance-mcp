@@ -71,6 +71,7 @@ export const OUT = {
     refusedInvalid: (code, message) => `the manifest does not validate: ${code} ${message}`,
     refusedBusy: (pid) => `another lane-launch run is active (pid ${pid}); stop it first`,
     queuedRequest: (flag, pid) => `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`,
+    queuedBeforeRun: (iso) => `lane-launch: handling a request queued at ${iso}, before this run started`,
     refusedIterm: "iTerm2 is not installed; only iTerm2 is supported",
     refusedTrust: 'the primary checkout has no trust entry of its own in ~/.claude.json; run claude once in the primary checkout and choose "Yes, I trust this folder"',
     refusedAutocontinue: (file) => `${file} sets autoContinueAtUsageLimit; remove it (a project or local settings file that sets it turns automatic continue off)`,
@@ -225,7 +226,9 @@ function lockHolder(lockFile) {
     }
 }
 const lockPid = (lockFile) => lockHolder(lockFile).pid;
-/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness only (a run polls for hours). */
+/** A lock with no readable pid this young (by the injected clock) may be a run between its create and its write. */
+const NO_PID_LOCK_GRACE_MS = 10_000;
+/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness, or age past the grace with no pid. */
 export function acquireLaunchLock(lockFile, pid, isPidAlive, now, manifest) {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -238,6 +241,17 @@ export function acquireLaunchLock(lockFile, pid, isPidAlive, now, manifest) {
             if (e.code !== "EEXIST")
                 throw e;
             const holder = lockHolder(lockFile);
+            if (holder.pid === undefined) {
+                let mtimeMs;
+                try {
+                    mtimeMs = fs.statSync(lockFile).mtimeMs;
+                }
+                catch {
+                    continue;
+                }
+                if (now - mtimeMs <= NO_PID_LOCK_GRACE_MS)
+                    return { ok: false, pid: -1 };
+            }
             if ((holder.pid !== undefined && isPidAlive(holder.pid)) || attempt === 1) {
                 return { ok: false, pid: holder.pid ?? -1, ...(holder.manifest !== undefined ? { manifest: holder.manifest } : {}) };
             }
@@ -282,6 +296,27 @@ export function writeLaunchRequest(dir, req, now, pid) {
     fs.renameSync(tmp, file);
     return file;
 }
+const REQUEST_TMP = /^\.(\d{16})-(\d+)-\d+\.json\.tmp$/;
+/** Removes request temp files whose writer pid is dead (a crash between write and rename); others stay. */
+export function removeDeadRequestTemps(dir, isPidAlive) {
+    let names;
+    try {
+        names = fs.readdirSync(dir);
+    }
+    catch {
+        return;
+    }
+    for (const n of names) {
+        const m = REQUEST_TMP.exec(n);
+        if (m !== null && !isPidAlive(Number(m[2])))
+            fs.rmSync(path.join(dir, n), { force: true });
+    }
+}
+/** The request's write time: the leading 16-digit field of its file name. */
+export function launchRequestTime(file) {
+    const m = /^(\d{16})-/.exec(path.basename(file));
+    return m === null ? undefined : Number(m[1]);
+}
 /** Request files of `manifest`, in queue order. */
 export function pendingLaunchRequests(dir, manifest) {
     let names = [];
@@ -304,12 +339,14 @@ export function claimLaunchRequest(file) {
     }
     return req;
 }
-/** The next request of `manifest` this process claimed, or undefined when none is left. */
-function nextLaunchRequest(dir, manifest) {
+/** The next request of `manifest` this process claimed, or undefined when none is left; `onClaim` sees its file first. */
+function nextLaunchRequest(dir, manifest, onClaim) {
     for (const file of pendingLaunchRequests(dir, manifest)) {
         const req = claimLaunchRequest(file);
-        if (req !== undefined)
+        if (req !== undefined) {
+            onClaim?.(file);
             return req;
+        }
     }
     return undefined;
 }
@@ -578,13 +615,14 @@ class LaunchRun {
     opts;
     integrationBranch;
     manifestText;
+    onClaim;
     records;
     limit;
     ticketDirRel;
     mailboxRoot;
     /** Lanes given a session by a queued request; polled until they settle whatever wave the run is on. */
     watched = new Set();
-    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch, manifestText) {
+    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch, manifestText, onClaim = () => { }) {
         this.ctx = ctx;
         this.deps = deps;
         this.config = config;
@@ -595,6 +633,7 @@ class LaunchRun {
         this.opts = opts;
         this.integrationBranch = integrationBranch;
         this.manifestText = manifestText;
+        this.onClaim = onClaim;
         this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
         this.limit = launchLimit(config);
         this.ticketDirRel = path.relative(ctx.primary, resolveTicketDir(ctx.primary));
@@ -1007,7 +1046,8 @@ class LaunchRun {
      */
     async drain() {
         const dir = launchRequestDir(this.ctx.gitCommonDir);
-        for (let req = nextLaunchRequest(dir, this.ctx.manifestPath); req !== undefined; req = nextLaunchRequest(dir, this.ctx.manifestPath)) {
+        const next = () => nextLaunchRequest(dir, this.ctx.manifestPath, this.onClaim);
+        for (let req = next(); req !== undefined; req = next()) {
             const lane = req.relaunch ?? req.resumeRuled?.lane;
             const refused = req.relaunch !== undefined ? await this.relaunch(req.relaunch)
                 : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled.lane, req.resumeRuled.ticket) : undefined;
@@ -1127,7 +1167,10 @@ function enqueueOrRefuse(ctx, deps, opts, lockFile, busy) {
 }
 /** Attempts at the lock before a queuing invocation gives up as busy (each failed one took its request back). */
 const LOCK_ATTEMPTS = 3;
-/** Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a clock error propagates. */
+/**
+ * Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a run error propagates after
+ * the queued requests are handled, and an error while handling them goes to stderr.
+ */
 export async function runLaneLaunch(ctx, deps, opts = {}) {
     const text = fs.readFileSync(ctx.manifestPath, "utf8");
     const config = loadConfig(ctx.primary);
@@ -1150,7 +1193,21 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
     }
     const files = launchStatePaths(ctx.gitCommonDir);
     const requests = launchRequestDir(ctx.gitCommonDir);
-    const lockNow = () => acquireLaunchLock(files.lock, deps.pid, deps.isPidAlive, deps.clock.now(), ctx.manifestPath);
+    let startedAt;
+    const lockNow = () => {
+        const now = deps.clock.now();
+        const got = acquireLaunchLock(files.lock, deps.pid, deps.isPidAlive, now, ctx.manifestPath);
+        if (got.ok) {
+            startedAt ??= now;
+            removeDeadRequestTemps(requests, deps.isPidAlive);
+        }
+        return got;
+    };
+    const onClaim = (file) => {
+        const at = launchRequestTime(file);
+        if (at !== undefined && startedAt !== undefined && at < startedAt)
+            deps.out(OUT.queuedBeforeRun(new Date(at).toISOString()));
+    };
     let lock = lockNow();
     for (let attempt = 1; !lock.ok; attempt++) {
         const done = enqueueOrRefuse(ctx, deps, opts, files.lock, lock);
@@ -1163,29 +1220,38 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
         lock = lockNow();
     }
     let code = 1;
+    let held;
+    const end = () => { if (held !== undefined)
+        throw held.error; return code; };
     for (let first = true;; first = false) {
         try {
             const read = readLaunchState(files.state);
             if (!read.ok) {
                 deps.err(OUT.refused(read.error));
-                for (let r = nextLaunchRequest(requests, ctx.manifestPath); r !== undefined; r = nextLaunchRequest(requests, ctx.manifestPath)) {
+                for (let r = nextLaunchRequest(requests, ctx.manifestPath, onClaim); r !== undefined; r = nextLaunchRequest(requests, ctx.manifestPath, onClaim)) {
                     deps.err(OUT.refused(read.error));
                 }
             }
             else {
-                const run = new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text);
+                const run = new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text, onClaim);
                 if (first)
                     code = await run.run();
                 else
                     await run.serve();
             }
         }
+        catch (e) {
+            if (held === undefined)
+                held = { error: e };
+            else
+                deps.err(String(e));
+        }
         finally {
             lock.release();
         }
         // Released first, looked at after: a request whose writer still saw this lock is found here (enqueueOrRefuse).
         if (pendingLaunchRequests(requests, ctx.manifestPath).length === 0)
-            return code;
+            return end();
         const again = lockNow();
         if (!again.ok) {
             // A live run of this manifest drains them on its next poll; a run of another manifest never would.
@@ -1194,7 +1260,7 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
                     deps.err(OUT.refused(OUT.refusedBusy(again.pid)));
                 }
             }
-            return code;
+            return end();
         }
         lock = again;
     }
