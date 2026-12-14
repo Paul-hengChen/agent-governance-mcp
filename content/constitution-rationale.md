@@ -9,9 +9,7 @@
 >
 > Scope: §1, §3, §3.1, §3.2, §5, §6, §7.
 >
-> Primary sources: `research/visual-fidelity-retrospective-2026-06-05.md`
-> (the false-PASS retrospective), `research/process-retrospective.md` (the Language-step
-> token/cost retrospective), and the inline `<!-- rationale -->` notes already in
+> Primary source: the inline `<!-- rationale -->` notes already in
 > `content/const-*.md` and the skill files.
 
 ---

@@ -104,5 +104,3 @@ Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engine
 | ⛔ rejection from any `tw_*` call | Blocked if the write is possible, else STOP and report | `release-engineer: ⛔ <code> on <call>` | — |
 | closing write rejected or read-back mismatch (steps 14–15) | Blocked | `release-engineer: closing write unconfirmed — <field>: wrote <a>, read <b>` | — |
 | host-killed phase at the `fix_try` cap | Blocked | `release-engineer: <phase> killed by the host <n> times, no result printed` | — |
-
-Incident history, backtests and the reasons behind these rules: `specs/release-sop-history.md`.

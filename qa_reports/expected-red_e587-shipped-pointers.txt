@@ -1,0 +1,14 @@
+# E587 S2 (E1 not built): content/skill-release-engineer.md still ends with the specs/release-sop-history.md pointer line
+test/e394-release-sop.test.mjs | E587 S2: AC-P8 no sha, no version, no history pointer — the release SOP ends on the last Escalation Routes row
+test/feature-lease.test.mjs | E17-S2 [E394 re-pin AC-P10, E587 re-pin S2]: the release SOP no longer points at specs/release-sop-history.md
+# E587 S3 (E3 not built): site 6's fence still opens with the research/mode-feature-process-retrospective.md §四#7 citation
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-1 site 6: skill-design-auditor.md story is fenced in source, absent from the dispatch bundle, and the rule left outside stands alone
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-2 site 6: skill-design-auditor.md full-detail bundle still carries the story between the markers
+# E587 S3 (E4 not built): site 7's fence still ends with "(see research/mode-feature-process-retrospective.md §四#2)."
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-1 site 7: skill-design-auditor.md story is fenced in source, absent from the dispatch bundle, and the rule left outside stands alone
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-2 site 7: skill-design-auditor.md full-detail bundle still carries the story between the markers
+# E587 S3 (E5 not built): site 8's pointer-only fence (research/figma-baselines.md) is still in the design-auditor SOP
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-1/2 site 8 [E587 re-pin]: skill-design-auditor.md's figma-baselines fence is gone and the rule it followed still stands
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-3: the block-style fence (site 3) and site 8's fence-free rule line do not glue the next line onto the rule in the dispatch bundle
+# E587 S3 (E3, E4, E5, E6 not built): citations at sites 6/7, the site-8 fence and skill-pm's research/process-retrospective.md origin fragment are still in source
+test/e439-rationale-fenced-stories.test.mjs | E587 S3: the design-auditor and pm rationale stories keep their text without the research/ citation, and site 8's figma-baselines fence is gone
