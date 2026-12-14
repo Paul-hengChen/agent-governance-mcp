@@ -191,8 +191,9 @@ test("AC3: a legal new-chain step is accepted and gets no step hint; the hint ke
 
 // ---------------------------------------------------------------- AC4
 
-test("AC4: a schema 16 handoff carrying chain_path lazily migrates to 17 with chain_path, qa_round, qa_rounds_total dropped", async () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 17);
+test("AC4 (E591): a schema 16 handoff carrying chain_path lazily migrates to CURRENT (18) with chain_path, qa_round, qa_rounds_total dropped", async () => {
+  // E591 re-pin: CURRENT is 18 (the v17 -> v18 step drops visual_round / visual_rounds_total), so the climb runs one more step.
+  assert.equal(CURRENT_VERSIONS.handoff, 18);
   const ws = mkWs({ agent: "pm", status: "In_Progress", marker: true });
   fresh(ws);
   const s = state(ws);
@@ -205,10 +206,10 @@ test("AC4: a schema 16 handoff carrying chain_path lazily migrates to 17 with ch
   let disk = "";
   for (let i = 0; i < 100; i++) {
     disk = fs.readFileSync(hpath(ws), "utf-8");
-    if (/^schema_version: 17$/m.test(disk)) break;
+    if (/^schema_version: 18$/m.test(disk)) break;
     await new Promise((res) => setTimeout(res, 10));
   }
-  assert.match(disk, /^schema_version: 17$/m, "heal write persisted v17");
+  assert.match(disk, /^schema_version: 18$/m, "heal write persisted v18");
   assert.doesNotMatch(disk, /chain_path|qa_round/);
   // The v16 -> v17 step itself, through the public runner: the parser drops unknown keys on its own, so only
   // this check fails when the step stops dropping the three fields. Every other field passes through unchanged.
@@ -218,9 +219,9 @@ test("AC4: a schema 16 handoff carrying chain_path lazily migrates to 17 with ch
     review_round: 1, review_rounds_total: 4, sr_return_count: 1, hop_count: 5,
   };
   const m = runMigrations("handoff", v16);
-  assert.deepEqual(m.applied, [17], "exactly the v16 -> v17 step ran");
+  assert.deepEqual(m.applied, [17, 18], "the v16 -> v17 step and the E591 v17 -> v18 step ran");
   const { chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...kept } = v16;
-  assert.deepEqual(m.payload, { ...kept, schema_version: 17 }, "the three fields are dropped, every other field kept");
+  assert.deepEqual(m.payload, { ...kept, schema_version: 18 }, "the three fields are dropped, every other field kept");
 });
 
 test("AC4: tw_update_state has no chain_path property, resume_of accepts only code-reviewer, an incoming chain_path is stripped", async () => {

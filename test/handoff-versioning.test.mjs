@@ -52,7 +52,7 @@ function yieldMacrotask() {
 
 // ---------- AC-1: schema_version stamped on writes ----------
 
-test("AC-1: writeHandoffState stamps schema_version: 17 in YAML and writes no chain_path, qa_round or qa_rounds_total (E435)", async () => {
+test("AC-1: writeHandoffState stamps schema_version: 18 in YAML and writes no chain_path, qa_round, qa_rounds_total, visual_round or visual_rounds_total (E435, E591)", async () => {
   const ws = mkWorkspace();
   resetSession();
   // Initial parse to mark state read so writeHandoffState's freshness check
@@ -60,14 +60,14 @@ test("AC-1: writeHandoffState stamps schema_version: 17 in YAML and writes no ch
   parseHandoff(ws);
   await writeHandoffState(ws, "feat-x", "In_Progress", [], ["next"], undefined, "pm", 0);
   const content = read(ws);
-  // A fresh write is stamped with the current handoff schema version, 17.
+  // A fresh write is stamped with the current handoff schema version, 18.
   // Every schema bump must update this literal on purpose; what each version
-  // changed is listed in docs/schema-versions.md. The latest bump (E435)
-  // drops fields: one chain leaves the marker nothing to mark, and
-  // qa-engineer never writes FAIL, so a qa round counter would stay 0. The
-  // positional qaRound slot (0 above) is kept and ignored.
-  assert.match(content, /schema_version:\s*17/);
-  assert.doesNotMatch(content, /^(chain_path|qa_round|qa_rounds_total):/m, "v17 writes none of the dropped fields");
+  // changed is listed in docs/schema-versions.md. The latest bump (E591)
+  // drops the visual round counters nothing can tick since E435; E435 before
+  // it dropped the marker and the qa round counter. The positional qaRound
+  // slot (0 above) is kept and ignored.
+  assert.match(content, /schema_version:\s*18/);
+  assert.doesNotMatch(content, /^(chain_path|qa_round|qa_rounds_total|visual_round|visual_rounds_total):/m, "v18 writes none of the dropped fields");
 });
 
 test("AC-1: schema_version appears as the first frontmatter key (grep-stable)", async () => {
@@ -84,7 +84,7 @@ test("AC-1: schema_version appears as the first frontmatter key (grep-stable)", 
 
 // ---------- AC-2: lazy migrate-on-read ----------
 
-test("AC-2: readHandoffState heals v0 handoff to CURRENT (v17) on disk (fire-and-forget)", async () => {
+test("AC-2: readHandoffState heals v0 handoff to CURRENT (v18) on disk (fire-and-forget)", async () => {
   const ws = mkWorkspace();
   resetSession();
   // Pre-versioning shape: no schema_version key.
@@ -115,10 +115,10 @@ qa_round: 0
   await yieldMacrotask();
 
   const healed = read(ws);
-  // A v0 file climbs every migration step in order, v0 → v1 → … → v17, and
-  // the healed file lands at the current version (17) without the qa_round
+  // A v0 file climbs every migration step in order, v0 → v1 → … → v18, and
+  // the healed file lands at the current version (18) without the qa_round
   // line it started with (dropped by v16 → v17, E435).
-  assert.match(healed, /schema_version:\s*17/);
+  assert.match(healed, /schema_version:\s*18/);
   assert.doesNotMatch(healed, /^qa_round:/m);
 });
 
@@ -172,7 +172,7 @@ qa_round: 0
   assert.equal(after, before, "parseHandoff is read-only on disk");
 });
 
-test("AC-2 regression: existing handoff missing schema_version round-trips to CURRENT (v17)", async () => {
+test("AC-2 regression: existing handoff missing schema_version round-trips to CURRENT (v18)", async () => {
   const ws = mkWorkspace();
   resetSession();
   writeRaw(
@@ -198,9 +198,9 @@ qa_round: 0
   assert.equal(parsed.active_feature, "round-trip");
   assert.deepEqual(parsed.completed_tasks, ["T01"]);
   assert.deepEqual(parsed.pending_notes, ["next_role: pm"]);
-  // The migration runs the full v0 → v1 → … → v17 chain and the file lands
-  // at the current version (17).
-  assert.match(read(ws), /schema_version:\s*17/);
+  // The migration runs the full v0 → v1 → … → v18 chain and the file lands
+  // at the current version (18).
+  assert.match(read(ws), /schema_version:\s*18/);
 });
 
 // ---------- E435 AC4: a schema 16 handoff heals to 17 on disk ----------
@@ -233,7 +233,7 @@ visual_rounds_total: 0
 - seed
 `;
 
-test("E435 AC4: readHandoffState heals a schema 16 handoff to 17 on disk, dropping chain_path, qa_round and qa_rounds_total and keeping every other field", async () => {
+test("E435 AC4 (E591): readHandoffState heals a schema 16 handoff to CURRENT (18) on disk, dropping chain_path, qa_round and qa_rounds_total (and, at v18, visual_round / visual_rounds_total) and keeping every other field", async () => {
   // Why: the migration is the only place the dropped fields may still be
   // named; a healed file that kept them would carry a dead marker and a
   // counter nothing ticks into every later write.
@@ -246,8 +246,8 @@ test("E435 AC4: readHandoffState heals a schema 16 handoff to 17 on disk, droppi
   await yieldMacrotask();
 
   const healed = read(ws);
-  assert.match(healed, /schema_version:\s*17/);
-  assert.doesNotMatch(healed, /^(chain_path|qa_round|qa_rounds_total):/m);
+  assert.match(healed, /schema_version:\s*18/);
+  assert.doesNotMatch(healed, /^(chain_path|qa_round|qa_rounds_total|visual_round|visual_rounds_total):/m);
   const state = parseHandoff(ws);
   assert.equal(state.active_feature, "v16-feat");
   assert.equal(state.last_agent, "qa-engineer");
@@ -280,7 +280,7 @@ qa_round: 0
 
   assert.throws(
     () => readHandoffState(ws),
-    /handoff on-disk version 99 > server max 17/,
+    /handoff on-disk version 99 > server max 18/,
   );
 });
 
@@ -305,13 +305,13 @@ qa_round: 0
   );
   assert.throws(
     () => parseHandoff(ws),
-    /on-disk version 42 > server max 17/,
+    /on-disk version 42 > server max 18/,
   );
 });
 
 // ---------- AC-5: concurrent write-back swallows freshness errors ----------
 
-test("AC-5: sequential second-write swallows freshness error after a healing write (healed to v17)", async () => {
+test("AC-5: sequential second-write swallows freshness error after a healing write (healed to v18)", async () => {
   const ws = mkWorkspace();
   resetSession();
   writeRaw(
@@ -342,8 +342,8 @@ qa_round: 0
   assert.equal(JSON.parse(json1).active_feature, "concurrent");
   assert.equal(JSON.parse(json2).active_feature, "concurrent");
   // File ended up healed (one of the writes won; the other swallowed quietly)
-  // at the current version (17).
-  assert.match(read(ws), /schema_version:\s*17/);
+  // at the current version (18).
+  assert.match(read(ws), /schema_version:\s*18/);
 });
 
 // ---------- regression: missing / malformed files ----------

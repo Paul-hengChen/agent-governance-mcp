@@ -669,8 +669,8 @@ test("AC13: the resolver is exported from exactly one module and every consumer 
 
 // ---------------------------------------------------------------- AC14 (counts unchanged)
 
-test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 renamed), evidence schema 4 (E556), handoff 17, sqlite 2", async () => {
-  assert.equal(CUR.gates.GATE_REGISTRY.length, 33);
+test("AC14 (E591): registry 32, pipeline 17 (base names and order, step 9 renamed), evidence schema 4 (E556), handoff 18, sqlite 2", async () => {
+  assert.equal(CUR.gates.GATE_REGISTRY.length, 32, "E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32)");
   const pipe = CUR.orchestrator.UPDATE_STATE_GATE_PIPELINE;
   assert.equal(pipe.length, 17);
   if (BASE) {
@@ -683,6 +683,6 @@ test("AC14 (E435): registry 33, pipeline 17 (base names and order, step 9 rename
   }
   const ev = await import(pathToFileURL(path.join(ROOT, "dist/gates/evidence-schema.js")).href);
   assert.equal(ev.EVIDENCE_SCHEMA_CURRENT, 4, "E556 re-pin: E556 adds evidence schema v4 (E452 added v3)");
-  assert.equal(CUR.versions.CURRENT_VERSIONS.handoff, 17);
+  assert.equal(CUR.versions.CURRENT_VERSIONS.handoff, 18, "E591 bumped handoff 17 -> 18");
   assert.equal(CUR.versions.CURRENT_VERSIONS.sqlite, 2);
 });

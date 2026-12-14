@@ -73,9 +73,10 @@ test("AC2: GATE_REGISTRY and UPDATE_STATE_GATE_PIPELINE exclude both retired cod
   }
 });
 
-test("AC2: the registry has 33 gates (E435) and the pipeline 17 steps", () => {
-  // E435 removed the two qa-engineer ledger gates (35 -> 33); the pipeline step count did not move.
-  assert.equal(GATE_REGISTRY.length, 33);
+test("AC2: the registry has 32 gates (E591) and the pipeline 17 steps", () => {
+  // E435 removed the two qa-engineer ledger gates (35 -> 33), E591 VISUAL_ROUND_EXCEEDED (33 -> 32);
+  // the pipeline step count did not move.
+  assert.equal(GATE_REGISTRY.length, 32);
   assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17);
 });
 

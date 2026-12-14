@@ -146,14 +146,14 @@ test("t-compute-feature-reset: feature_changed=true resets the base to 0 before 
   assert.equal(result.hop_count, 1, "feature change resets base to 0, then the role transition itself bumps to 1");
 });
 
-test("t-compute-pm-no-reset: (pm, In_Progress) landing does NOT reset hop_count — contrast with the two round caps (DR-6, E435)", () => {
-  // WHY: this is the load-bearing asymmetry vs review_round/visual_round,
-  // both of which zero on (pm, In_Progress). hop_count is a
+test("t-compute-pm-no-reset: (pm, In_Progress) landing does NOT reset hop_count — contrast with review_round (DR-6, E435, E591)", () => {
+  // WHY: this is the load-bearing asymmetry vs review_round, which zeros on
+  // (pm, In_Progress) (the visual round is retired, E591). hop_count is a
   // session-length breaker: after HOP_CAP_EXCEEDED fires, the (pm,In_Progress)
   // landing records the halt WITHOUT clearing the counter — only an
   // active_feature change does that (AC-3).
   const result = computeNewRound(
-    3, 2, // review_round, visual_round — these DO reset on pm landing
+    3, 2, // review_round (DOES reset on pm landing), visual_round slot (ignored since E591)
     { agent: "pm", status: "In_Progress" },
     { agent: "code-reviewer", status: "FAIL" },
     [],
@@ -162,7 +162,7 @@ test("t-compute-pm-no-reset: (pm, In_Progress) landing does NOT reset hop_count 
   );
   assert.equal("qa_round" in result, false, "no qa_round counter since E435 (schema 17)");
   assert.equal(result.review_round, 0, "review_round resets on pm landing (unchanged sibling behavior)");
-  assert.equal(result.visual_round, 0, "visual_round resets on pm landing (unchanged sibling behavior)");
+  assert.equal("visual_round" in result, false, "no visual_round counter since E591 (schema 18)");
   assert.equal(result.hop_count, 15, "hop_count does NOT reset on pm landing — it still increments (role transition) from 14 to 15");
 });
 
@@ -307,7 +307,7 @@ test("t-gate-omitted-defaults-dormant: omitting prev_hop_count/feature_changed e
 
 // ============================================================================
 // AC-8: hop-cap override runs AFTER the round-cap overrides (precedence).
-// E435: two round caps remain (review, visual); the qa round cap is gone.
+// E435: the qa round cap is gone; E591: the visual round cap is gone, so one round cap (review) remains.
 // ============================================================================
 
 test("t-precedence-review-round-wins (E435): prev_review_round >= 4 AND prev_hop_count >= 14 -> REVIEW_ROUND_EXCEEDED; a stale prev_qa_round=4 no longer outranks the hop cap", () => {
@@ -325,7 +325,7 @@ test("t-precedence-review-round-wins (E435): prev_review_round >= 4 AND prev_hop
   assert.equal(staleQa?.error, "HOP_CAP_EXCEEDED", "QA_ROUND_EXCEEDED is gone (E435 OQ (a))");
 });
 
-test("t-precedence-visual-round-wins: prev_visual_round >= 6 AND prev_hop_count >= 14 simultaneously -> VISUAL_ROUND_EXCEEDED fires first", () => {
+test("t-precedence-visual-round-gone (E591): a stale prev_visual_round >= 6 with prev_hop_count >= 14 -> HOP_CAP_EXCEEDED (no visual cap left to outrank it)", () => {
   const r = validateTransition({
     prev: { agent: "qa-engineer", status: "FAIL" },
     next: { agent: "sr-engineer", status: "In_Progress" },
@@ -335,7 +335,7 @@ test("t-precedence-visual-round-wins: prev_visual_round >= 6 AND prev_hop_count 
     feature_changed: false,
   });
   assert.ok(r);
-  assert.equal(r.error, "VISUAL_ROUND_EXCEEDED");
+  assert.equal(r.error, "HOP_CAP_EXCEEDED", "VISUAL_ROUND_EXCEEDED is gone (E591)");
 });
 
 test("t-precedence-existing-round-caps-untouched (E435): round-cap-only scenarios (hop dormant) — the review cap still fires, a stale qa counter caps nothing", () => {

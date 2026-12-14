@@ -58,7 +58,7 @@ qa_round: 2
   assert.equal(state.review_round, 0, "review_round defaults to 0 on v1→v2 migration");
 });
 
-test("AC-12(e): pre-versioning handoff (no schema_version at all) migrates v0→v3 with review_round=0 and visual_round=0", () => {
+test("AC-12(e) (E591): pre-versioning handoff (no schema_version at all) migrates v0→v3 with review_round=0; the v2→v3 visual_round=0 default is dropped again at v17→v18", () => {
   // Why: the runner walks the full chain. A truly-legacy file with no
   // schema_version key starts at v0, climbs v0→v1→v2→v3 (v3.14.0). All
   // intermediate defaults (qa_round=0 from v0→v1; review_round=0 from
@@ -84,10 +84,10 @@ last_agent: "pm"
   const state = parseHandoff(ws);
   assert.equal(state.qa_round, undefined, "the v0→v1 qa_round default is dropped again by v16→v17 (E435)");
   assert.equal(state.review_round, 0);
-  assert.equal(state.visual_round, 0, "v3.14.0: visual_round defaults to 0 on v2→v3 migration");
+  assert.equal(state.visual_round, undefined, "v3.14.0's v2→v3 visual_round default is dropped again by v17→v18 (E591)");
 });
 
-test("AC-12(e): v2 handoff with explicit review_round=3 migrates to v3 (review_round preserved, visual_round=0)", () => {
+test("AC-12(e) (E591): v2 handoff with explicit review_round=3 migrates to v3 (review_round preserved; the v2→v3 visual_round=0 is dropped at v17→v18)", () => {
   // Why: v3.14.0 migration regression — a v2 file climbs to v3, preserving
   // existing fields (review_round=3) and adding the new visual_round=0.
   const ws = mkWorkspace();
@@ -113,7 +113,7 @@ review_round: 3
 
   const state = parseHandoff(ws);
   assert.equal(state.review_round, 3);
-  assert.equal(state.visual_round, 0, "v3.14.0: visual_round stamped to 0 on v2→v3 migration");
+  assert.equal(state.visual_round, undefined, "v3.14.0's v2→v3 visual_round stamp is dropped again by v17→v18 (E591)");
 });
 
 // ---------- AC-12(e) part 2: AC-9 stderr migration warning ----------
@@ -346,9 +346,9 @@ scope_decision_why: "one screen, no sub-flows"
   assert.equal(state.scope_decision_why, "one screen, no sub-flows");
 });
 
-test("AC-7: scope_decision round-trips through writeHandoffState → readback (v17 stamp)", async () => {
+test("AC-7: scope_decision round-trips through writeHandoffState → readback (v18 stamp)", async () => {
   // Why: the modern options-object write must emit scope_decision into YAML and
-  // parse it back identically, stamped at the current schema version (v17).
+  // parse it back identically, stamped at the current schema version (v18, E591).
   // This is the path PM's scope attestation is written through.
   const ws = mkWorkspace();
   resetSession();
@@ -365,7 +365,7 @@ test("AC-7: scope_decision round-trips through writeHandoffState → readback (v
   });
 
   const raw = readRaw(ws);
-  assert.match(raw, /schema_version:\s*17/, "write stamps current handoff schema v17");
+  assert.match(raw, /schema_version:\s*18/, "write stamps current handoff schema v18");
   assert.match(raw, /scope_decision:\s*["']?single-feature["']?/, "scope_decision emitted into YAML");
 
   const state = parseHandoff(ws);
@@ -463,9 +463,9 @@ test("AC-3/c9: a downstream write omitting next_role/resume_of/review_verdict DO
   assert.equal(state.last_agent, "qa-engineer", "the new write's own fields still apply");
 });
 
-test("AC-10(g): future v18 handoff refuses-loud against a v17 server (no silent downgrade)", () => {
-  // Why: forward-compat safety. A handoff written by a newer server (v18) must
-  // NOT be silently parsed by this v17 server — runMigrations throws because
+test("AC-10(g): future v19 handoff refuses-loud against a v18 server (no silent downgrade)", () => {
+  // Why: forward-compat safety. A handoff written by a newer server (v19) must
+  // NOT be silently parsed by this v18 server — runMigrations throws because
   // the on-disk version is above the server max, so a newer file is refused
   // loudly instead of being downgraded.
   const ws = mkWorkspace();
@@ -473,7 +473,7 @@ test("AC-10(g): future v18 handoff refuses-loud against a v17 server (no silent 
   writeRaw(
     ws,
     `---
-schema_version: 18
+schema_version: 19
 active_feature: "from-the-future"
 status: "In_Progress"
 last_updated: "2099-01-01T00:00:00.000Z"
@@ -490,8 +490,8 @@ qa_round: 0
 
   assert.throws(
     () => parseHandoff(ws),
-    /on-disk version 18 > server max 17/,
-    "v18 file must refuse-loud against a v17 server",
+    /on-disk version 19 > server max 18/,
+    "v19 file must refuse-loud against a v18 server",
   );
 });
 
@@ -548,11 +548,11 @@ prd_path: "${legacyPrdPath}"
 });
 
 test("AC-1/C9: v6→v10 migration chain stamps version only — external_refs survives, new protocol fields (incl. dispatch_pins, dispatched_at) stay absent, hop_count seeds 0", async () => {
-  // Why: a v6 payload sits eleven steps behind the current v17 and the runner walks stepwise, so one call climbs the
+  // Why: a v6 payload sits twelve steps behind the current v18 and the runner walks stepwise, so one call climbs the
   // whole chain. external_refs survives; migration invents no value for fields only a writer can attest (next_role,
   // resume_of, review_verdict, dispatch_pins, dispatched_at, dispatch_mode, evidence_schema, cut_approved_source,
-  // dispatch_mechanism and its tier), while hop_count and the review/visual round totals seed to 0 (qa_rounds_total is
-  // seeded at v12 and dropped again at v17, E435).
+  // dispatch_mechanism and its tier), while hop_count and the review round total seed to 0 (qa_rounds_total is
+  // seeded at v12 and dropped again at v17, E435; visual_rounds_total is seeded at v12 and dropped again at v18, E591).
   const { runMigrations } = await import("../dist/schema/versions.js");
   const v6Payload = {
     schema_version: 6,
@@ -562,8 +562,8 @@ test("AC-1/C9: v6→v10 migration chain stamps version only — external_refs su
     external_refs: [{ ref: "JIRA-1", state: "unresolved" }],
   };
   const result = runMigrations("handoff", v6Payload);
-  assert.deepEqual(result.applied, [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], "the v6→…→v17 chain must run when on-disk version is eleven behind CURRENT");
-  assert.equal(result.payload.schema_version, 17, "schema_version bumped to CURRENT (17)");
+  assert.deepEqual(result.applied, [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "the v6→…→v18 chain must run when on-disk version is twelve behind CURRENT");
+  assert.equal(result.payload.schema_version, 18, "schema_version bumped to CURRENT (18)");
   assert.deepEqual(result.payload.external_refs, [{ ref: "JIRA-1", state: "unresolved" }], "external_refs survives the v6→v7→v8→v9→v10→v11→v12→v13→v14→v15 chain verbatim");
   assert.equal(result.payload.next_role, undefined, "v6→v7 seeds no next_role default (DR-1)");
   assert.equal(result.payload.resume_of, undefined, "v6→v7 seeds no resume_of default (DR-1)");
@@ -574,7 +574,7 @@ test("AC-1/C9: v6→v10 migration chain stamps version only — external_refs su
   assert.equal(result.payload.dispatch_mode, undefined, "v10→v11 seeds no dispatch_mode default (e2-bugfix-repro-gate — absence-is-signal)");
   assert.equal("qa_rounds_total" in result.payload, false, "v11→v12 seeds qa_rounds_total: 0, v16→v17 drops it (E435)");
   assert.equal(result.payload.review_rounds_total, 0, "v11→v12 seeds review_rounds_total: 0 (e8-success-telemetry)");
-  assert.equal(result.payload.visual_rounds_total, 0, "v11→v12 seeds visual_rounds_total: 0 (e8-success-telemetry)");
+  assert.equal("visual_rounds_total" in result.payload, false, "v11→v12 seeds visual_rounds_total: 0, v17→v18 drops it (E591)");
   assert.equal(result.payload.evidence_schema, undefined, "v12→v13 seeds no evidence_schema default (e23-evidence-schema-versioning D1 — absence-is-signal, migration invents no pin)");
   assert.equal(result.payload.cut_approved_source, undefined, "v13→v14 seeds no cut_approved_source default (e114-cut-approval-inheritance — absence-is-signal, migration invents no claim)");
   assert.equal(result.payload.dispatch_mechanism, undefined, "v14→v15 seeds no dispatch_mechanism default (e123a-lane-layout-migration — absence-is-signal, migration invents no attestation)");
@@ -586,7 +586,7 @@ test("AC-1/C9: round-trip — re-running runMigrations on the now-v10 payload is
   // `current === target` short-circuit). A stale v6 handoff healed once must not
   // be re-migrated on a second pass (e.g. two concurrent reads racing the healing
   // write-back, or a plain re-read of an already-current file). With CURRENT at
-  // 17, the first pass climbs v6→v7→…→v17.
+  // 18, the first pass climbs v6→v7→…→v18.
   // (T-C9-07 fixture #3)
   const { runMigrations } = await import("../dist/schema/versions.js");
   const v6Payload = {
@@ -596,7 +596,7 @@ test("AC-1/C9: round-trip — re-running runMigrations on the now-v10 payload is
     last_agent: "pm",
   };
   const healed = runMigrations("handoff", v6Payload);
-  assert.deepEqual(healed.applied, [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], "first pass heals v6 to CURRENT (v17)");
+  assert.deepEqual(healed.applied, [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "first pass heals v6 to CURRENT (v18)");
   const reread = runMigrations("handoff", healed.payload);
   assert.deepEqual(reread.applied, [], "second pass against the now-current payload applies nothing");
   assert.equal(reread.payload, healed.payload, "no-op path returns the same reference");
@@ -696,11 +696,13 @@ scope_decision: "single-feature"
 // (specs/e435-remove-old-path-architecture.md, "Handoff schema v17").
 // ============================================================================
 
-test("E435 AC4: the v16→v17 step drops chain_path, qa_round and qa_rounds_total and keeps every other field", async () => {
+test("E435 AC4 (E591): the v16→v17 step drops chain_path, qa_round and qa_rounds_total and keeps every other field; v17→v18 then drops only visual_round / visual_rounds_total", async () => {
   // Why: one chain leaves the marker nothing to mark, and qa-engineer never
   // writes FAIL, so the qa round counters would stay 0 for ever. Every other
-  // v16 field, sr_return_count and the review/visual counters included, must
-  // reach v17 untouched or a mid-flight feature loses its state on upgrade.
+  // v16 field, sr_return_count and the review counters included, must
+  // reach CURRENT untouched or a mid-flight feature loses its state on upgrade.
+  // E591: CURRENT is 18, so the payload takes one more step that drops the two
+  // visual counters (nothing ticks them since E435).
   const { runMigrations } = await import("../dist/schema/versions.js");
   const kept = {
     active_feature: "v16-feat",
@@ -721,8 +723,9 @@ test("E435 AC4: the v16→v17 step drops chain_path, qa_round and qa_rounds_tota
     qa_round: 2,
     qa_rounds_total: 3,
   });
-  assert.deepEqual(result.applied, [17], "a v16 payload takes exactly one step");
-  assert.deepEqual(result.payload, { ...kept, schema_version: 17 }, "only the three fields go; nothing is seeded");
+  assert.deepEqual(result.applied, [17, 18], "a v16 payload takes the v16→v17 and v17→v18 steps");
+  const { visual_round: _vr, visual_rounds_total: _vt, ...keptAt18 } = kept;
+  assert.deepEqual(result.payload, { ...keptAt18, schema_version: 18 }, "only the three fields and the two visual counters go; nothing is seeded");
 });
 
 test("E435 AC4: a v17 handoff carrying a stale resume_of: \"qa-engineer\" parses with resume_of absent", () => {

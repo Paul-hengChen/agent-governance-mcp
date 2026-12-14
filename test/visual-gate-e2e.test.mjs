@@ -7,7 +7,11 @@
 // the handoff drops qa_round, validateTransition takes no prev_qa_round. The
 // visual branches are unchanged (E420 owns them): visual_round still ticks only
 // on a (qa-engineer, FAIL) carrying visual_fail:, a step no tool write reaches
-// any more, so the round-6 / cap tests below drive the counter directly.
+// any more, so the round-6 / cap tests below drove the counter directly.
+// E591 retires the dead counter: computeNewRound returns no visual_round (the
+// positional slot stays, ignored), the handoff has no visual_round, and the
+// VISUAL_ROUND_EXCEEDED cap is gone, so the AC-6 / AC-7 / AC-10 tests below now
+// pin the absence. The two pure-predicate AC-6 tests are left as written.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -107,21 +111,19 @@ test("AC-5: handler composition — no baselines → gate dormant even with no e
 
 // ---------- the visual round-6 sentinel fires once the cap is crossed (AC-6) ----------
 
-test("AC-6 (E435): Round 6 sentinel — fires on cap-cross from prev=5", () => {
-  // Why: the v3.14.1 predicate fix changes `=== 6 && === 5` to
-  // `>= 6 && < 6`. The normal cap-cross MUST still fire. E435: new signature
-  // (no qa slot); the (qa-engineer, FAIL) input stays because the visual branch
-  // is unchanged (E420) — the result carries no qa_round key.
+test("AC-6 (E591): Round 6 sentinel has no counter to read — prev=5 plus a visual_fail FAIL returns no visual_round", () => {
+  // Why: the sentinel keyed on result.visual_round crossing 6; E591 removes the
+  // counter (and the orchestrator's Round-6 visual sentinel with it), so the
+  // result carries no visual_round however the visual slot and notes are set.
   const result = computeNewRound(
     0, 5,
     { agent: "qa-engineer", status: "FAIL" },
     undefined,
     ["visual_fail: pixel", "next_role: sr-engineer"],
   );
-  assert.equal(result.visual_round, 6, "prev=5 + visual_fail FAIL = 6");
+  assert.equal("visual_round" in result, false, "E591: no visual_round in the result");
+  assert.equal("visual_rounds_total" in result, false, "E591: no visual_rounds_total in the result");
   assert.equal("qa_round" in result, false, "E435: no qa_round in the result");
-  const shouldInjectSentinel = result.visual_round >= 6 && 5 < 6;
-  assert.equal(shouldInjectSentinel, true, "sentinel MUST inject on normal cap-cross");
 });
 
 test("AC-6: Round 6 sentinel — fires on cap-cross from prev<5 (migration / external bump)", () => {
@@ -150,10 +152,9 @@ test("AC-6: Round 6 sentinel — does NOT fire when already past cap", () => {
 
 // ---------- visual_round persists end-to-end across writes (AC-7) ----------
 
-test("AC-7 (E435): visual_round persists across writeState → readback; no qa_round field", async () => {
-  // Why: assert that the writeState + parseHandoff round-trip preserves
-  // visual_round. The unit tests cover the parse + write separately but
-  // the round-trip with v3 schema is what the handler exercises.
+test("AC-7 (E591): the positional visual_round slot of writeState is ignored — readback has no visual_round and no qa_round field", async () => {
+  // Why: E591 keeps the positional slot (R16) so no positional caller shifts,
+  // but nothing is persisted from it: the round-trip must carry no visual_round.
   const ws = mkWorkspace();
   resetSession();
   parseHandoff(ws); // session warm-up
@@ -165,16 +166,15 @@ test("AC-7 (E435): visual_round persists across writeState → readback; no qa_r
   );
 
   const state = parseHandoff(ws);
-  assert.equal(state.visual_round, 3, "visual_round MUST persist through writeState");
+  assert.equal(state.visual_round, undefined, "E591: the visual_round slot is ignored, nothing persisted");
   assert.equal(state.qa_round, undefined, "E435: handoff schema 17 has no qa_round");
   assert.equal(state.review_round, 0, "review_round unaffected");
   assert.equal(state.last_agent, "code-reviewer", "the judge (E435)");
 });
 
-test("AC-7: visual_round survives a subsequent read+write cycle", async () => {
-  // Why: the lazy-migrate path triggers a fire-and-forget writeback. We
-  // already heal at v3, so this should be a no-op — but a regression in
-  // the heal path could drop visual_round on re-write.
+test("AC-7 (E591): a read+write cycle with the visual_round slot set never brings visual_round back", async () => {
+  // Why: the lazy-migrate path triggers a fire-and-forget writeback; neither it
+  // nor a positional write with a non-zero visual slot may reintroduce the field.
   const ws = mkWorkspace();
   resetSession();
   parseHandoff(ws);
@@ -183,23 +183,20 @@ test("AC-7: visual_round survives a subsequent read+write cycle", async () => {
   // simulate another agent reading and rewriting
   resetSession();
   const stateAfterRead = parseHandoff(ws);
-  assert.equal(stateAfterRead.visual_round, 4, "round 1 read OK");
+  assert.equal(stateAfterRead.visual_round, undefined, "round 1 read: no visual_round (E591)");
   markStateRead(ws);
   await writeHandoffState(ws, "f1", "In_Progress", [], [], undefined, "pm", 0, undefined, 0, 4);
 
   const stateAfterCycle = parseHandoff(ws);
-  assert.equal(stateAfterCycle.visual_round, 4, "round 2 read MUST preserve visual_round");
+  assert.equal(stateAfterCycle.visual_round, undefined, "round 2 read: still no visual_round (E591)");
 });
 
-// ---------- VISUAL_ROUND_EXCEEDED composition: past the cap only pm may proceed (AC-10) ----------
+// ---------- the visual round cap is retired (AC-10, E591) ----------
 
-test("AC-10: handler composition — VISUAL_ROUND_EXCEEDED rejects everything except (pm, In_Progress)", () => {
-  // Why: assert the round-cap branch via validateTransition. This is the
-  // contract the handler relies on — if validateTransition stopped applying
-  // the cap, the handler would silently accept post-cap writes. E435: no
-  // prev_qa_round; prev (qa-engineer, FAIL) is the kept legacy exit key, the
-  // state an upgraded workspace at visual_round 6 sits in (the cap is
-  // otherwise unreachable since E435, E420's scope).
+test("AC-10 (E591): handler composition — no visual round cap: an old caller passing prev_visual_round 6 is not rejected", () => {
+  // Why: E591 removes VISUAL_ROUND_EXCEEDED and its cap (unreachable since
+  // E435). prev (qa-engineer, FAIL) is the kept legacy exit key; an old caller
+  // that still passes prev_visual_round must not be capped by it.
   const rejection = validateTransition({
     prev: { agent: "qa-engineer", status: "FAIL" },
     next: { agent: "sr-engineer", status: "In_Progress" },
@@ -207,13 +204,7 @@ test("AC-10: handler composition — VISUAL_ROUND_EXCEEDED rejects everything ex
     prev_visual_round: 6,
     next_pending_notes: ["visual_fail: pixel"],
   });
-  assert.ok(rejection, "must reject");
-  assert.equal(rejection.error, "VISUAL_ROUND_EXCEEDED");
-  assert.deepEqual(
-    rejection.allowed,
-    [{ new_agent: "pm", new_status: "In_Progress" }],
-    "ONLY pm reset allowed",
-  );
+  assert.equal(rejection, null, "E591: no visual round cap rejects the write");
 });
 
 test("AC-10: handler composition — PM reset transitions through cleanly at cap", () => {
@@ -227,12 +218,13 @@ test("AC-10: handler composition — PM reset transitions through cleanly at cap
   assert.equal(rejection, null, "pm reset MUST be accepted");
 });
 
-test("AC-10 (E435): handler composition — computeNewRound resets visual_round on PM re-entry post-cap", () => {
+test("AC-10 (E591): handler composition — computeNewRound on PM re-entry returns no visual_round (the slot is ignored)", () => {
   const next = computeNewRound(
     0, 6,
     { agent: "pm", status: "In_Progress" },
   );
-  assert.equal(next.visual_round, 0, "PM re-entry resets the counter");
+  assert.equal("visual_round" in next, false, "E591: no visual counter to reset");
+  assert.equal(next.review_round, 0, "PM re-entry resets review_round");
 });
 
 // ============================================================================

@@ -1,0 +1,185 @@
+# E591: CURRENT_VERSIONS.handoff is still 17 and the chain has no v17->v18 drop step, so the migrated payload keeps visual_round / visual_rounds_total and never reaches 18
+test/cut-approval-gate.test.mjs | M1 (E591): v4 → v5 migration is stamp-only (AC-7 — no default seeded for cut_approved); the chain reaches CURRENT (18)
+test/cut-approval-gate.test.mjs | M2 (E591): v4 → v5 migration preserves all existing fields (AC-7 — lossless); v16 → v17 drops only qa_round / qa_rounds_total, v17 → v18 only visual_round / visual_rounds_total
+# E591: handoff schema still 17 (heal stamps 17, future probe v19 / server max 18 not reached, chain stops at 17)
+test/dispatch-pins.test.mjs | M1b (E591): readHandoffState's fire-and-forget write-back heals the v7 file to CURRENT (18) on disk
+test/dispatch-pins.test.mjs | M2 (E591): future v19 handoff refuses-loud against a v18 server (no silent downgrade)
+test/dispatch-pins.test.mjs | M3 (E435): registry-level v7→v8→v9→v10 steps are pure, stamp-only/seed-only, and seed nothing extra (isolated from the full chain)
+test/dispatch-pins.test.mjs | sanity (E591): CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_round/qa_rounds_total, E591 visual_round/visual_rounds_total)
+# E591: skew reasons still say "server max v17"; schema 18 still reads as future
+test/drift-skew.test.mjs | T32 AC-6: future handoff schema_version surfaces as a drift reason (not a thrown error)
+test/drift-skew.test.mjs | T32 AC-6 (E591): a schema 18 handoff is current (no skew), schema 17 is older (no skew); schema 19 is reported against server max v18
+test/drift-skew.test.mjs | AC8: an UNMIGRATED flat workspace with a from-the-future handoff schema_version IS caught by the skew precheck — a graceful 'Schema version skew' drift reason, not a thrown error
+# E591: the real migration chain stops at 17, not 18
+test/e114-cut-approval-inheritance.test.mjs | AC1 (E591): v13->v14 migration is stamp-only — bumps schema_version only, seeds no cut_approved_source; the real chain reaches 18
+test/e114-cut-approval-inheritance.test.mjs | AC1 (E435): a real v13 handoff file migrates to v14 on disk via readHandoffState's fire-and-forget heal (real registry), stamp-only
+test/e114-cut-approval-inheritance.test.mjs | AC2 (E435): a handoff with no cut_approved_source reads back undefined — absence is the non-inherited default, never a false negative/positive
+# E591: writeHandoffState still writes visual_round from the visualRound option, so the archive / live state carries it
+test/e116-archive-on-feature-change.test.mjs | AC1 (E591): archive captures the outgoing ledger verbatim on feature change (schema 18: no qa_round or visual_round line)
+test/e116-archive-on-feature-change.test.mjs | AC2 (E435): live handoff still resets on feature change — six feature-scoped fields carry forward same-feature, drop on feature change
+# E591: summarize-metrics still prints the visual mean ("/ visual ...") and the visual column
+test/e183-summarize-metrics-lane.test.mjs | AC-E183-7 (E591): qa_rounds and visual_rounds are out of the summary — an older record's qa_rounds / visual_rounds is ignored, the mean reads review only
+# E591: CURRENT_VERSIONS.handoff is 17, sanity pin expects 18
+test/e22-stale-notify.test.mjs | S1: sanity — CURRENT_VERSIONS.handoff/config are unchanged by E22 (no schema bump; the dedupe cursor lives entirely in the watch-file, not in handoff state)
+# E591: the real chain stops at 17 and v17 keeps visual_rounds_total
+test/e23-evidence-schema.test.mjs | AC2-1 (E591): a v12 fixture migrates to v13 with schema_version becoming 18 and NO evidence_schema seeded
+test/e23-evidence-schema.test.mjs | AC2-2 (E435): a real v12 handoff file (via parseHandoff, real registry) migrates to v13 on disk with the pin absent — an absent field stays absent post-migration
+# E591: GATE_REGISTRY still has 33 entries (VISUAL_ROUND_EXCEEDED), gate-stats has no NON_QA -> NON_JUDGE rename and still reports mean_visual_rounds
+test/e26-gate-stats.test.mjs | R1: with zero telemetry, EVERY GATE_REGISTRY code lands in zero_fire, fired is empty, count is 32
+test/e26-gate-stats.test.mjs | R2: fired.length + zero_fire.length === 32 always, and the two sets are disjoint (no code counted twice)
+test/e26-gate-stats.test.mjs | U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered`, never in fired/zero_fire, and never breaks 32/32 coverage
+test/e26-gate-stats.test.mjs | U2 (E591): historical telemetry naming the three retired codes lands in `unregistered`; the pre-E435 name NON_QA_COMPLETED_TASKS_REJECTED counts under NON_JUDGE_COMPLETED_TASKS_REJECTED
+test/e26-gate-stats.test.mjs | D1: both sidecars absent -> never throws, full 32-code zero_fire coverage, zero counts, honest exists:false + caveats naming both paths
+test/e26-gate-stats.test.mjs | D2: only metrics.jsonl present (telemetry absent) -> telemetry side degrades independently, metrics side still fully populated
+test/e26-gate-stats.test.mjs | DE5 (E591): mean_* and one_pass_rate are null (not 0 or NaN) when zero features exist; populated correctly otherwise; mean_qa_rounds and mean_visual_rounds are gone and a historical record's qa_rounds / visual_rounds is ignored
+test/e26-gate-stats.test.mjs | T3b: handleGateStats never throws even against a workspace with no .current directory at all
+# E591: gates/registry.ts mapping comment still has the "(none)" VISUAL_ROUND_EXCEEDED row
+test/e295-hop-cap-and-sop-halves.test.mjs | AC11: coord-02 names the four tiers, the code and the advisory; registry row flipped to documentedInProse true
+# E591: registry still 33 and the mapping comment still names VISUAL_ROUND_EXCEEDED with a "(none)" row
+test/e308-single-source-tier-enum.test.mjs | E303-AC11a (E591): gates/registry.ts keeps the mapping line exactly once and no '(none)' row (NON_REVIEWER_VERDICT_REJECTED mapped, E365; SR_RETURN_CAP_EXCEEDED mapped to its quote sites, E433; VISUAL_ROUND_EXCEEDED, the last unquoted code, retired by E591)
+test/e308-single-source-tier-enum.test.mjs | E303-AC12 (E591): no gate code beyond E591's 32 entries (E435's 33 - VISUAL_ROUND_EXCEEDED) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer
+# E591: TRANSITION_GATE_CODES still includes VISUAL_ROUND_EXCEEDED (6 codes)
+test/e35-pipeline-order.test.mjs | E591: TRANSITION_GATE_CODES is the 5 transition codes, step 9 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the four removed codes are in no step
+# E591: GATE_REGISTRY.length is 33, not 32
+test/e419-retired-write-mechanisms.test.mjs | AC2: the registry has 32 gates (E591) and the pipeline 17 steps
+# E591: GATE_REGISTRY.length is 33, not 32
+test/e424-per-scenario-acceptance.test.mjs | AC11: GATE_REGISTRY stays 32 (E591), the pipeline stays 17 steps, and the tools/ticket-file.ts exports keep their shape
+# E591: registry 33 / handoff schema 17 / writes still carry visual_round (NOTHING_NEW asserts its absence)
+test/e431-test-first-server-path.test.mjs | AC9 (E591): an in-flight schema 16 marked feature at pm:In_Progress moves to qa-engineer with no resume_of; the write stores schema 18 with no marker
+test/e431-test-first-server-path.test.mjs | AC12 (E435): the one chain pm -> qa -> sr -> code-reviewer -> code-reviewer PASS keeps its counters; the old pm -> sr and code-reviewer -> qa steps are rejected with their hints
+test/e431-test-first-server-path.test.mjs | AC12 (E435): pm -> architect -> qa -> sr variant and the code-reviewer FAIL -> sr loop keep their counters; a qa-engineer FAIL is rejected with the S5 hint
+test/e431-test-first-server-path.test.mjs | AC12 (E435): bugfix-mode run and the code-reviewer Amend-Resume behave as before, storing no dropped field
+test/e431-test-first-server-path.test.mjs | AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_return_count seeded, qa_round / qa_rounds_total and visual_round / visual_rounds_total dropped; versions pinned
+test/e431-test-first-server-path.test.mjs | AC17 (E591): registry has 32 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 17 steps, step 9 renamed; HOP_CAP 14; comment fixed
+# E591: registry 33 and handoff schema 17
+test/e432-judge-report-checks.test.mjs | AC14 (E591): registry 32, pipeline 17 (base names and order, step 9 renamed), evidence schema 4 (E556), handoff 18, sqlite 2
+# E591: registry 33 live entries, not 32
+test/e433-test-first-rules.test.mjs | AC9 (E591): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 32 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped
+test/e433-test-first-rules.test.mjs | AC12 (E591): counts and hygiene — 32 gates, 17 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff
+# E591: VISUAL_ROUND_EXCEEDED entry and its mapping row still exist, registry 33, handoff 17, handoff still carries visual_round
+test/e434-reviewer-visual.test.mjs | AC9 (E591): (a) a visual code-reviewer rejection counts in review_round and there is no visual_round at all; (b) the visual counter / split rule text leaves served content
+test/e434-reviewer-visual.test.mjs | AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED retired (no entry, no mapping.vround row), mapping rows name skill-reviewer-visual.md and match the quote sites, field comment, 32 entries (E591), 17 steps, every other field frozen (D21)
+test/e434-reviewer-visual.test.mjs | AC13 (E591): 32 gates (E591), 17 steps, CURRENT_VERSIONS = E591's (handoff 18); transitions / schema / prompts / CLAUDE.md byte-identical to base; dist outside the four rebuilt groups unchanged
+# E591: lazy migration stops at 17 (applied [17], not [17, 18])
+test/e435-remove-old-path.test.mjs | AC4 (E591): a schema 16 handoff carrying chain_path lazily migrates to CURRENT (18) with chain_path, qa_round, qa_rounds_total dropped
+# E591: GATE_REGISTRY.length is 33, not 32
+test/e448-judge-evidence-checks.test.mjs | AC3: SQLite judge PASS with no code-review rows is accepted; registry 32 (E591), pipeline 17 names unchanged, MISSING_REVIEW_EVIDENCE stays step 17
+test/e448-judge-evidence-checks.test.mjs | AC20: no hintStatic in GATE_REGISTRY names a workspace-relative repo path or a bare ticket id
+# E591: the read heal stamps schema 17, not 18
+test/e461-sr-return-rag-cleanup.test.mjs | AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_count on disk, so the cap still holds after the heal
+# E591: tools/transitions.ts still has the visual-cap comment and gates/registry.ts the VISUAL_ROUND_EXCEEDED mapping row; registry 33
+test/e462-stale-comments-wording.test.mjs | AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone
+test/e462-stale-comments-wording.test.mjs | AC4 gate count stays 32 (E591) and the two visual error codes are unchanged
+# E591: GATE_REGISTRY.length is 33, not 32 (the describe is red only through its R3 child)
+test/e509-batch-stop-lease.test.mjs | R3 — no gate is added or removed (GATE_REGISTRY.length stays 32 since E591)
+test/e509-batch-stop-lease.test.mjs | E509 registry: FEATURE_LEASE_HELD entry
+# E591: VISUAL_ROUND_EXCEEDED still in the registry, the 16-member union, the mapping comment and the allowlist; count comments still say 33 / 6 codes / 16-member
+test/error-code-contract.test.mjs | AC-1/AC-5 (E591): GATE_REGISTRY has exactly 32 entries (35 - QA_ROUND_EXCEEDED - REVIEWER_COMPLETED_TASKS_REJECTED - NON_QA_COMPLETED_TASKS_REJECTED + NON_JUDGE_COMPLETED_TASKS_REJECTED, in REVIEWER_COMPLETED_TASKS_REJECTED's slot, - VISUAL_ROUND_EXCEEDED)
+test/error-code-contract.test.mjs | DR-8 (E591): TransitionRejection["error"] union stays byte-identical at 15 members, all ⊆ ALL_GATE_CODES
+test/error-code-contract.test.mjs | doc-file mapping (c12): gates/registry.ts's errorCode→doc-file mapping comment matches the actual backtick-quote sites
+test/error-code-contract.test.mjs | E591: gates/registry.ts count comments state the 32-gate catalog, the four section ranges and the 5-code / 15-member / 10 handler-side split
+test/error-code-contract.test.mjs | AC3 (c12): every (errorCode, field) pair for triggerEdge/armCondition is either mechanically checked above or explicitly allowlisted as free-text — no silent exemptions
+test/error-code-contract.test.mjs | E308/AC3: the zod rejection message for a bad dispatch_pins tier equals `DISPATCH_PIN_TIER_REJECTED: "<echo>" ` + gate hintStatic byte-for-byte; registry has 32 codes (E591)
+# E591: handoff schema 17; the chain has no v17->v18 step, so visual_round / visual_rounds_total survive
+test/handoff-migration.test.mjs | AC-12(e) (E591): pre-versioning handoff (no schema_version at all) migrates v0→v3 with review_round=0; the v2→v3 visual_round=0 default is dropped again at v17→v18
+test/handoff-migration.test.mjs | AC-12(e) (E591): v2 handoff with explicit review_round=3 migrates to v3 (review_round preserved; the v2→v3 visual_round=0 is dropped at v17→v18)
+test/handoff-migration.test.mjs | AC-7: scope_decision round-trips through writeHandoffState → readback (v18 stamp)
+test/handoff-migration.test.mjs | AC-10(g): future v19 handoff refuses-loud against a v18 server (no silent downgrade)
+test/handoff-migration.test.mjs | AC-1/C9: v6→v10 migration chain stamps version only — external_refs survives, new protocol fields (incl. dispatch_pins, dispatched_at) stay absent, hop_count seeds 0
+test/handoff-migration.test.mjs | AC-1/C9: round-trip — re-running runMigrations on the now-v10 payload is a no-op (applied === [])
+test/handoff-migration.test.mjs | E435 AC4 (E591): the v16→v17 step drops chain_path, qa_round and qa_rounds_total and keeps every other field; v17→v18 then drops only visual_round / visual_rounds_total
+# E591: writes / heals stamp 17 and keep visual_round; refuse-loud text says server max 17
+test/handoff-versioning.test.mjs | AC-1: writeHandoffState stamps schema_version: 18 in YAML and writes no chain_path, qa_round, qa_rounds_total, visual_round or visual_rounds_total (E435, E591)
+test/handoff-versioning.test.mjs | AC-2: readHandoffState heals v0 handoff to CURRENT (v18) on disk (fire-and-forget)
+test/handoff-versioning.test.mjs | AC-2 regression: existing handoff missing schema_version round-trips to CURRENT (v18)
+test/handoff-versioning.test.mjs | E435 AC4 (E591): readHandoffState heals a schema 16 handoff to CURRENT (18) on disk, dropping chain_path, qa_round and qa_rounds_total (and, at v18, visual_round / visual_rounds_total) and keeping every other field
+test/handoff-versioning.test.mjs | AC-4: readHandoffState refuses-loud when on-disk schema_version > CURRENT
+test/handoff-versioning.test.mjs | AC-4: parseHandoff refuses-loud on future schema_version
+test/handoff-versioning.test.mjs | AC-5: sequential second-write swallows freshness error after a healing write (healed to v18)
+# E591: computeNewRound still returns visual_round; validateTransition still returns VISUAL_ROUND_EXCEEDED for prev_visual_round 6
+test/hop-count-transitions.test.mjs | t-compute-pm-no-reset: (pm, In_Progress) landing does NOT reset hop_count — contrast with review_round (DR-6, E435, E591)
+test/hop-count-transitions.test.mjs | t-precedence-visual-round-gone (E591): a stale prev_visual_round >= 6 with prev_hop_count >= 14 -> HOP_CAP_EXCEEDED (no visual cap left to outrank it)
+# E591: computeNewRound still returns visual_round / visual_rounds_total (whole-object compares), VISUAL_ROUND_EXCEEDED still fires, writes stamp schema 17
+test/qa-flow.test.mjs | T-QA-E128-01(e): computeNewRound ticks nothing — including hop_count — on the new Blocked→Blocked edge, for all 8 roles
+test/qa-flow.test.mjs | computeNewRound: no qa_round / qa_rounds_total in the result; a legacy (qa-engineer, FAIL) holds review_round (E435)
+test/qa-flow.test.mjs | computeNewRound: (code-reviewer, PASS) resets review_round — the judge's PASS closes the review cycle (E435)
+test/qa-flow.test.mjs | computeNewRound: (pm, In_Progress) resets both counters (re-entry)
+test/qa-flow.test.mjs | computeNewRound: other writes hold both counters unchanged
+test/qa-flow.test.mjs | writeHandoffState ignores the positional qaRound slot: schema 17 writes and parses no qa_round (E435)
+test/qa-flow.test.mjs | AC-12 (E591): the review_round cap is the only round cap; a stale prev_qa_round=4 or prev_visual_round=6 caps nothing
+test/qa-flow.test.mjs | AC-12 (E591): computeNewRound — (code-reviewer, FAIL) increments review_round and its total; no visual key
+test/qa-flow.test.mjs | AC-12 (E435): computeNewRound — a stale code-reviewer→qa-engineer prev no longer resets review_round (edge gone)
+test/qa-flow.test.mjs | AC-12 (E435): computeNewRound — (qa-engineer, In_Progress) from sr-engineer does NOT reset review_round
+test/qa-flow.test.mjs | AC-12 (E591): computeNewRound — (pm, In_Progress) resets review_round (re-entry); no visual key
+test/qa-flow.test.mjs | T-MATRIX-C13 (E591): computeNewRound holds review_round steady (no visual key) across code-reviewer:PASS → release-engineer:In_Progress
+test/qa-flow.test.mjs | T-MATRIX-C13 (E435): computeNewRound re-zeros both counters on release-engineer:In_Progress → pm:In_Progress
+test/qa-flow.test.mjs | T-E37-01 (E591): computeNewRound holds review_round steady (no visual key) across code-reviewer:PASS → design-auditor:In_Progress
+# E591: migration stops at 17 and keeps visual_round / visual_rounds_total
+test/repro-first-gate.test.mjs | M1 (E435): a hand-written v10 handoff file migrates to v11 on read — dispatch_mode stays absent (no seed), sibling fields preserved; v16 -> v17 drops qa_round / qa_rounds_total
+# E591: CURRENT_VERSIONS.handoff is 17, not 18
+test/schema-versions.test.mjs | CURRENT_VERSIONS exposes the four kinds at their E591 levels (handoff 18; tasks, sqlite, config unchanged)
+test/schema-versions.test.mjs | runMigrations no-op when current === target (handoff at 18, E591)
+test/schema-versions.test.mjs | runMigrations refuses-loud when on-disk version > current (AC-4; server max 18, E591)
+# E591: schema/versions.ts handoff is 17, not 18
+test/skill-evolution-v3.11.test.mjs | AC-10 (E591): schema/versions.ts handoff schema is 18, sqlite stays 2
+# E591: handoff schema 17 (migration target, refuse-loud text, sanity pin)
+test/stale-dispatch-detection.test.mjs | T8 (E591): a v9 handoff (no dispatched_at) migrates to CURRENT 18 on read — field stays undefined, hop_count/sibling fields preserved, qa_round/qa_rounds_total and visual_round/visual_rounds_total dropped (DR-7)
+test/stale-dispatch-detection.test.mjs | T8b (E591): a future v19 handoff refuses-loud against this v18 server (no silent downgrade)
+test/stale-dispatch-detection.test.mjs | T10 (E591): sanity — CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_round/qa_rounds_total, E591 visual_round/visual_rounds_total)
+# E591: computeNewRound / writeHandoffState / emitFeatureMetrics still carry the visual total and the visual one_pass term; schema 17
+test/success-metrics.test.mjs | E8-M1 (E591): registered v11->v12 seeds the totals, v16->v17 drops qa_round/qa_rounds_total, v17->v18 drops visual_round/visual_rounds_total; the review total survives
+test/success-metrics.test.mjs | E8-M2 (E591): a v0 legacy handoff migrates all the way to CURRENT (v18) via readHandoffState/parseHandoff
+test/success-metrics.test.mjs | E8-M3 (E591): a v19 handoff refuses-loud against this v18 server (no silent downgrade)
+test/success-metrics.test.mjs | E8-M4 (E591): the review total is preserved across a same-feature migration-heal write; qa_rounds_total and visual_rounds_total are dropped
+test/success-metrics.test.mjs | E8-C1 (E435): a stale (qa-engineer, FAIL) ticks no review total and returns no qa_rounds_total
+test/success-metrics.test.mjs | E8-C2 (E591): review_rounds_total ticks +1 on (code-reviewer, FAIL); no visual total
+test/success-metrics.test.mjs | E8-C3 (E591): a visual_fail: token no longer ticks anything — with or without it the result has no visual key and the review total holds
+test/success-metrics.test.mjs | E8-C4 (E435): totals SURVIVE the judge's (code-reviewer) PASS — unlike review_round, which resets
+test/success-metrics.test.mjs | E8-C5 (E591): the review total SURVIVES (pm, In_Progress) re-entry — unlike review_round, which resets; no visual keys
+test/success-metrics.test.mjs | E8-C6 (E591): feature_changed=true resets the review total to 0 before applying this write's own increment
+test/success-metrics.test.mjs | E8-C7 (E591): other writes (non-FAIL, non-feature-change) hold the review total steady
+test/success-metrics.test.mjs | E8-C8 (E435): legacy computeNewRound callers omitting the prev-total args (and feature_changed/prev_hop_count) default totals to 0
+test/success-metrics.test.mjs | E8-H1 (E591): writeHandoffState(reviewRoundsTotal=N) round-trips; a passed visualRoundsTotal is ignored; no qa_rounds_total
+test/success-metrics.test.mjs | E8-H2 (E591): writeHandoffState omitting the totals normalises review to 0; no qa_rounds_total or visual_rounds_total
+test/success-metrics.test.mjs | E8-H3 (E591): parseHandoff sanitises negative/NaN hand-edited totals to 0; a v12 qa_rounds_total / visual_rounds_total is dropped
+test/success-metrics.test.mjs | E8-H4 (E591): writeHandoffState ALWAYS serializes the review total into YAML, even when 0; never qa_rounds_total or visual_rounds_total
+test/success-metrics.test.mjs | E8-E1 (E591): full realistic chain — release-engineer terminal-marker write emits exactly one record with the correct shape (no qa_rounds, no visual_rounds)
+test/success-metrics.test.mjs | E8-E2 (E591): one_pass is true when the review prevState total is 0 (no visual term)
+# E591: the visual_round counter, the VISUAL_ROUND_EXCEEDED cap and the stored visual_round still exist
+test/visual-gate-e2e.test.mjs | AC-6 (E591): Round 6 sentinel has no counter to read — prev=5 plus a visual_fail FAIL returns no visual_round
+test/visual-gate-e2e.test.mjs | AC-7 (E591): the positional visual_round slot of writeState is ignored — readback has no visual_round and no qa_round field
+test/visual-gate-e2e.test.mjs | AC-7 (E591): a read+write cycle with the visual_round slot set never brings visual_round back
+test/visual-gate-e2e.test.mjs | AC-10 (E591): handler composition — no visual round cap: an old caller passing prev_visual_round 6 is not rejected
+test/visual-gate-e2e.test.mjs | AC-10 (E591): handler composition — computeNewRound on PM re-entry returns no visual_round (the slot is ignored)
+# E591: SqliteHandoffStorage still reads the visual_round column into the state
+test/visual-round-sqlite.test.mjs | AC-8 (E591): writeState(visualRound=4) → parse(...) has no visual_round; qa_round not read
+test/visual-round-sqlite.test.mjs | AC-8 (E591): writeState omitting visualRound still round-trips, with no visual_round
+test/visual-round-sqlite.test.mjs | AC-8 (E591): subsequent writes update the row; the visual slot never surfaces
+# E591: computeNewRound still returns visual_round, VISUAL_ROUND_CAP_EXPORTED is still exported, the cap still rejects
+test/visual-round-transitions.test.mjs | AC-8 (E591): (qa-engineer, FAIL) + visual_fail: token → no visual_round in the result
+test/visual-round-transitions.test.mjs | AC-8 (E591): a non-zero prev_visual_round slot is ignored on FAIL, PASS, pm re-entry and other writes
+test/visual-round-transitions.test.mjs | AC-8 (E591): VISUAL_ROUND_CAP_EXPORTED is no longer exported
+test/visual-round-transitions.test.mjs | AC-8 (E591): a prev_visual_round at the old cap no longer rejects an sr-engineer transition
+test/visual-round-transitions.test.mjs | AC-11 (E591): callers passing 0 in the visual slot get { review_round, hop_count, review_rounds_total } only
+test/visual-round-transitions.test.mjs | AC-11 (E591): visual_fail tokens with any whitespace no longer change the result
+# E591: writeHandoffState / FileHandoffStorage.writeState still persist visual_round
+test/writestate-options-object.test.mjs | AC-6: writeHandoffState({...options}) writes equivalent state to positional call
+test/writestate-options-object.test.mjs | AC-6: options-object accepts all fields and persists them (no qa_round since E435, no visual_round since E591)
+test/writestate-options-object.test.mjs | AC-10: positional writeHandoffState with 8 args (pre-v3.9.0 baseline) defaults round counters to 0; the qaRound slot is ignored (E435)
+test/writestate-options-object.test.mjs | AC-10: options-object with omitted optional fields defaults to historical defaults (no qa_round, E435)
+test/writestate-options-object.test.mjs | E36: positional writeHandoffState (full 12-arg form; qaRound slot kept and ignored, E435) is byte-identical to the equivalent options-object call
+test/writestate-options-object.test.mjs | E36: FileHandoffStorage.writeState positional (full 11-arg form; qaRound slot kept and ignored, E435) is byte-identical to the equivalent options-object call
+# E591 S1: VISUAL_ROUND_EXCEEDED still in GATE_REGISTRY / TRANSITION_GATE_CODES (33), VISUAL_ROUND_CAP_EXPORTED still exported, the tokens still in sources and dist
+test/e591-retire-visual-round.test.mjs | S1 — The code and the cap are gone
+# E591 S2: CURRENT_VERSIONS.handoff is 17, no v17->v18 drop step
+test/e591-retire-visual-round.test.mjs | S2 — A version-17 handoff migrates to 18 without the visual fields
+# E591 S3: writes stamp schema 17 and carry visual_round
+test/e591-retire-visual-round.test.mjs | S3 — New writes and reads carry no visual fields
+# E591 S4: computeNewRound still returns visual_round / visual_rounds_total
+test/e591-retire-visual-round.test.mjs | S4 — The ignored positional slot keeps the other counters right
+# E591 S5: emitFeatureMetrics still writes visual_rounds; summarize-metrics prints the visual mean
+test/e591-retire-visual-round.test.mjs | S5 — Metrics drop the visual term
+# E591 S6: tw_gate_stats has no NON_QA -> NON_JUDGE rename (NON_QA lands in unregistered)
+test/e591-retire-visual-round.test.mjs | S6 — The old name counts under the new name
+# E591 S7: SqliteHandoffStorage still returns visual_round from the kept column
+test/e591-retire-visual-round.test.mjs | S7 — SQLite mode is unaffected

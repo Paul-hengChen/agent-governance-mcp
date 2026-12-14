@@ -69,10 +69,10 @@ test("E308-AC6: stale 'no gate' wording is gone from the dispatch_pins zod comme
   assert.ok(count(REGISTRY, "DISPATCH_PIN_TIER_REJECTED") >= 3);
 });
 
-test("E303-AC11a: gates/registry.ts keeps the mapping line exactly once and one '(none)', VISUAL_ROUND_EXCEEDED's (NON_REVIEWER_VERDICT_REJECTED mapped, E365; SR_RETURN_CAP_EXCEEDED mapped to its quote sites, E433; VISUAL_ROUND_EXCEEDED unquoted since E434)", () => {
+test("E303-AC11a (E591): gates/registry.ts keeps the mapping line exactly once and no '(none)' row (NON_REVIEWER_VERDICT_REJECTED mapped, E365; SR_RETURN_CAP_EXCEEDED mapped to its quote sites, E433; VISUAL_ROUND_EXCEEDED, the last unquoted code, retired by E591)", () => {
   assert.equal(count(GATES, "DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"), 1);
-  assert.equal(count(GATES, "(none)"), 1);
-  assert.equal(count(GATES, "//   VISUAL_ROUND_EXCEEDED           (none)"), 1);
+  assert.equal(count(GATES, "(none)"), 0);
+  assert.equal(count(GATES, "VISUAL_ROUND_EXCEEDED"), 0);
   assert.equal(count(GATES, "SR_RETURN_CAP_EXCEEDED          (none)"), 0);
   assert.equal(count(GATES, "SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md"), 1);
   assert.equal(count(GATES, 'hintStatic: "is not a model tier; allowed: opus, sonnet, haiku, fable"'), 1);
@@ -91,9 +91,9 @@ test("E303-AC11c: index.ts carries no zod-telemetry emission; it lives in tools/
   assert.ok(REGISTRY.includes("emitZodGateTelemetry"));
 });
 
-test("E303-AC12 (E435): no gate code beyond E435's 33 entries (35 - 3 removed + NON_JUDGE_COMPLETED_TASKS_REJECTED) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
+test("E303-AC12 (E591): no gate code beyond E591's 32 entries (E435's 33 - VISUAL_ROUND_EXCEEDED) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
   const { GATE_REGISTRY } = await import("../dist/gates/registry.js");
-  assert.equal(GATE_REGISTRY.length, 33);
+  assert.equal(GATE_REGISTRY.length, 32);
   const tb = GATE_REGISTRY.filter((g) => g.producer === "tool-boundary").map((g) => g.errorCode);
   assert.deepEqual(tb, ["DISPATCH_PIN_TIER_REJECTED"]);
 });

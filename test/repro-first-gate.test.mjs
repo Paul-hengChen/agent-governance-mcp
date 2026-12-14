@@ -289,7 +289,9 @@ next_role: "sr-engineer"
   assert.equal(state.qa_rounds_total, undefined, "v16->v17 drops qa_rounds_total (E435)");
   assert.equal(state.qa_round, undefined, "v16->v17 drops qa_round (E435)");
   assert.equal(state.review_rounds_total, 0, "v11->v12 seeds review_rounds_total: 0 (e8-success-telemetry)");
-  assert.equal(state.visual_rounds_total, 0, "v11->v12 seeds visual_rounds_total: 0 (e8-success-telemetry)");
+  // E591 (handoff schema 18): the climb continues v17->v18, which drops visual_round and visual_rounds_total.
+  assert.equal(state.visual_rounds_total, undefined, "v17->v18 drops the v11->v12-seeded visual_rounds_total (E591)");
+  assert.equal(state.visual_round, undefined, "v17->v18 drops visual_round (E591)");
   // Re-baselined for the evidence-schema versioning bump (e23-evidence-schema-versioning):
   // the file also climbs v12->v13, seeding NO evidence_schema default (the
   // migration invents no pin; absence is the signal, same posture as
@@ -304,7 +306,7 @@ next_role: "sr-engineer"
   // (absence-is-signal, same posture as cut_approved_source/evidence_schema
   // above).
   assert.equal(state.dispatch_mechanism, undefined, "v14->v15 must NOT seed dispatch_mechanism (absence-is-signal, e123a-lane-layout-migration)");
-  assert.equal(CURRENT_VERSIONS.handoff, 17, "sanity: this server's CURRENT handoff version is 17 (E435)");
+  assert.equal(CURRENT_VERSIONS.handoff, 18, "sanity: this server's CURRENT handoff version is 18 (E591)");
 });
 
 // ============================================================================

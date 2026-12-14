@@ -9,7 +9,6 @@ export interface UpdateStateGateContext {
     readonly prevTuple: TransitionTuple;
     readonly nextTuple: TransitionTuple;
     readonly prev_review_round: number;
-    readonly prev_visual_round: number;
     readonly prev_hop_count: number;
     readonly feature_changed: boolean;
     readonly evidenceSchemaPin: number | undefined;

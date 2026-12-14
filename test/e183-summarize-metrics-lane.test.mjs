@@ -20,7 +20,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = process.env.E183_SCRIPT_UNDER_TEST || path.join(ROOT, "scripts", "summarize-metrics.mjs");
 
 // E435 (OQ (a) drop): new metrics records carry no qa_rounds (qa-engineer never writes FAIL).
-const RECORD = JSON.stringify({ feature: "feat-x", tickets: 2, review_rounds: 1, visual_rounds: 0, hops: 5, one_pass: true });
+// E591: nor visual_rounds (the visual round counter is retired).
+const RECORD = JSON.stringify({ feature: "feat-x", tickets: 2, review_rounds: 1, hops: 5, one_pass: true });
 
 function mkWs(headContent) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e183-ws-"));
@@ -138,15 +139,17 @@ test("AC-E183-6: an existing empty lane file still exits 0 with 'no metrics yet'
   assert.match(r.stdout, /no metrics yet/);
 });
 
-test("AC-E183-7 (E435): qa_rounds is out of the summary — an older record's qa_rounds is ignored, the mean reads review / visual only", () => {
+test("AC-E183-7 (E591): qa_rounds and visual_rounds are out of the summary — an older record's qa_rounds / visual_rounds is ignored, the mean reads review only", () => {
   // WHY: OQ (a) drops qa_rounds with the qa round cap; a qa column or mean would report a
   // counter no live writer fills, and a pre-v5 record's value must not resurface in the retro.
   const ws = mkWs("ref: refs/heads/feat/e999-x\n");
-  const old = JSON.stringify({ feature: "feat-old", tickets: 1, qa_rounds: 3, review_rounds: 1, visual_rounds: 0, hops: 4, one_pass: false });
+  // E591: the older record also carries visual_rounds, which the summary ignores (no visual column or mean).
+  const old = JSON.stringify({ feature: "feat-old", tickets: 1, qa_rounds: 3, review_rounds: 1, visual_rounds: 2, hops: 4, one_pass: false });
   put(ws, ".current/e999/metrics.jsonl", `${old}\n${RECORD}\n`);
   const r = run(ws);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /features: 2/);
-  assert.match(r.stdout, /mean rounds: review 1\.00 \/ visual 0\.00/);
+  assert.match(r.stdout, /mean rounds: review 1\.00, mean hops: 4\.50/);
   assert.doesNotMatch(r.stdout, /qa_rounds|\bqa\b/, `no qa term in the output: ${r.stdout}`);
+  assert.doesNotMatch(r.stdout, /visual/i, `no visual term in the output (E591): ${r.stdout}`);
 });

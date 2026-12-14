@@ -68,6 +68,7 @@ const OLD = {
 // The MIGRATION_HINT string line is no longer pinned: E537 (ruling R16) deletes that sentence on purpose.
 
 // tools/transitions.ts lines 393-396 (the visual-round cap comment next to the HOP_CAP block).
+// E591 retires the visual round cap, so this comment must now be GONE (checked in "AC1 kept text").
 const FROZEN_TR_VISUAL_CAP_COMMENT = [
   "// v3.14.0 — visual_round caps at 6 (5 failed pixel iterations then lock to",
   "// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution",
@@ -76,6 +77,7 @@ const FROZEN_TR_VISUAL_CAP_COMMENT = [
 ];
 
 // gates/registry.ts lines 75-108 (the errorCode -> doc-file mapping comment).
+// E591 removes the VISUAL_ROUND_EXCEEDED row; the live comment is this list without that row.
 const FROZEN_REG_MAPPING_COMMENT = [
   "// errorCode → doc-file mapping, read by test/error-code-contract.test.mjs (specs/c12-registry-field-consumers.md AC2); rows: grep -l '`<CODE>`' content/*.md",
   "//   AGENT_ID_REQUIRED               skill-qa-engineer.md",
@@ -303,7 +305,7 @@ test("AC1 tools/transitions.ts and tools/registry.ts comments name the build-ent
   }
 });
 
-test("AC1 kept text: HOP_CAP comment head and phrases, transitions.ts visual-cap comment, the errorCode mapping comment", () => {
+test("AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone", () => {
   // WHY: other tickets' tests read these exact lines (e431 HOP_CAP phrases, e453 AC9, error-code-contract);
   // the comment sweep must not move them.
   const tr = read("tools", "transitions.ts");
@@ -316,10 +318,13 @@ test("AC1 kept text: HOP_CAP comment head and phrases, transitions.ts visual-cap
   assert.ok(comment.includes("independent brake"), "HOP_CAP comment keeps `independent brake`");
   assert.ok(comment.includes("before or after any round cap"), "HOP_CAP comment keeps `before or after any round cap`");
 
-  assert.ok(tr.includes(FROZEN_TR_VISUAL_CAP_COMMENT.join("\n")), "transitions.ts visual-round cap comment byte-identical to base");
+  // E591: the visual round cap is retired, so its comment goes with it.
+  for (const l of FROZEN_TR_VISUAL_CAP_COMMENT) assert.ok(!tr.includes(l), `transitions.ts visual-round cap comment line gone: ${l}`);
+  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !l.includes("VISUAL_ROUND_EXCEEDED"));
+  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 1, "exactly one row is dropped");
   assert.ok(
-    read("gates", "registry.ts").includes(FROZEN_REG_MAPPING_COMMENT.join("\n")),
-    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base",
+    read("gates", "registry.ts").includes(mapping.join("\n")),
+    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED row",
   );
 });
 
@@ -592,9 +597,10 @@ test("AC4 a known mode gets no unknown-mode note in either message", async () =>
   assert.ok(!t2.includes("is not a known design mode"), t2);
 });
 
-test("AC4 gate count stays 33 and the two visual error codes are unchanged", () => {
+test("AC4 gate count stays 32 (E591) and the two visual error codes are unchanged", () => {
   // WHY: the ticket changes a reported value and adds a hint; no gate is added, removed or renamed.
-  assert.equal(GATE_REGISTRY.length, 33);
+  // E591 later removed VISUAL_ROUND_EXCEEDED (33 -> 32).
+  assert.equal(GATE_REGISTRY.length, 32);
   for (const code of ["VISUAL_BASELINES_REQUIRED", "VISUAL_ASSERTIONS_REQUIRED"]) {
     assert.ok(GATE_REGISTRY.some((g) => g.errorCode === code), `${code} registered`);
   }

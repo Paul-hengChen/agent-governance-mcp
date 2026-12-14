@@ -9,7 +9,6 @@
 //   AGENT_ID_REQUIRED               skill-qa-engineer.md
 //   TRANSITION_REJECTED             coord-02-host-dispatch.md, skill-qa-engineer.md
 //   REVIEW_ROUND_EXCEEDED           skill-code-reviewer.md
-//   VISUAL_ROUND_EXCEEDED           (none)
 //   HOP_CAP_EXCEEDED                coord-01-core-head.md, coord-03-core-fallback.md
 //   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md
 //   SCOPE_DECISION_REQUIRED         const-08-chain-31-mid.md, constitution-rationale.md, skill-pm.md
@@ -39,13 +38,13 @@
 //   AC_EXECUTION_LOG_MISSING        skill-code-reviewer.md
 //   PASS_TASKS_INCOMPLETE           skill-code-reviewer.md
 //   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md
-// The 33-gate catalog, in documentation order, grouped by envelope; the one
+// The 32-gate catalog, in documentation order, grouped by envelope; the one
 // tool-boundary entry (DISPATCH_PIN_TIER_REJECTED, raised by zod before the
 // pipeline) stays last. Array order is DOC order only — it MUST NOT be relied
 // on for evaluation order (DR-5; that lives in handoff-orchestrator.ts as the
 // ordered UPDATE_STATE_GATE_PIPELINE array, E35).
 export const GATE_REGISTRY = [
-    // ---- transition-json (codes 1-6) — producer: validateTransition ----
+    // ---- transition-json (codes 1-5) — producer: validateTransition ----
     {
         errorCode: "AGENT_ID_REQUIRED",
         producer: "validateTransition",
@@ -77,16 +76,6 @@ export const GATE_REGISTRY = [
         documentedInProse: true,
     },
     {
-        errorCode: "VISUAL_ROUND_EXCEEDED",
-        producer: "validateTransition",
-        envelope: "transition-json",
-        triggerEdge: "prev_visual_round >= 6 and next != (pm,In_Progress)",
-        armCondition: "opt-in (counter present)",
-        clearingArtifact: "(pm, In_Progress) rebudget",
-        hintStatic: " exceeds cap. Only (pm, In_Progress) allowed for pixel/widget rebudget.",
-        documentedInProse: false,
-    },
-    {
         errorCode: "HOP_CAP_EXCEEDED",
         producer: "validateTransition",
         envelope: "transition-json",
@@ -115,7 +104,7 @@ export const GATE_REGISTRY = [
         // Quoted in the qa-engineer and sr-engineer SOPs since E433.
         documentedInProse: true,
     },
-    // ---- orchestrator-json (codes 7-12) — producer: orchestrator ----
+    // ---- orchestrator-json (codes 6-11) — producer: orchestrator ----
     {
         errorCode: "SCOPE_DECISION_REQUIRED",
         producer: "orchestrator",
@@ -197,7 +186,7 @@ export const GATE_REGISTRY = [
             "a \"lease-override: <reason>\" note as pending_notes[0].",
         documentedInProse: true,
     },
-    // ---- plain-text (codes 13-32) — producer: orchestrator ----
+    // ---- plain-text (codes 12-31) — producer: orchestrator ----
     {
         errorCode: "MISSING_EVIDENCE",
         producer: "orchestrator",
@@ -500,7 +489,7 @@ export const GATE_REGISTRY = [
             "work) are exempt.",
         documentedInProse: true,
     },
-    // ---- tool-boundary (code 33) — producer: zod at tools/registry.ts ----
+    // ---- tool-boundary (code 32) — producer: zod at tools/registry.ts ----
     {
         // dispatch_pins tier enum (E300): each value must be one of the four tier
         // names. Rejected by zod before UPDATE_STATE_GATE_PIPELINE, so it has no
@@ -535,9 +524,9 @@ export function gate(code) {
     }
     return def;
 }
-// The 6 codes validateTransition's rejection() may emit. For tests + optional
+// The 5 codes validateTransition's rejection() may emit. For tests + optional
 // Extract<> typing of validateTransition's own return — NOT for re-typing the
-// 16-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
+// 15-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
 // that union carries 10 additional handler-side envelope-consistency codes and
 // must stay byte-identical; non-drift is enforced by a test assertion
 // union ⊆ ALL_GATE_CODES, not by re-sourcing from here).
@@ -545,7 +534,6 @@ export const TRANSITION_GATE_CODES = [
     "AGENT_ID_REQUIRED",
     "TRANSITION_REJECTED",
     "REVIEW_ROUND_EXCEEDED",
-    "VISUAL_ROUND_EXCEEDED",
     "HOP_CAP_EXCEEDED",
     "SR_RETURN_CAP_EXCEEDED",
 ];

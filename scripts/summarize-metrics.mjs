@@ -92,20 +92,19 @@ console.table(
     feature: String(r.feature ?? "(unknown)"),
     tickets: num(r.tickets),
     review_rounds: num(r.review_rounds),
-    visual_rounds: num(r.visual_rounds),
     hops: num(r.hops),
     one_pass: r.one_pass === true,
     released_version: r.released_version ?? null,
   })),
 );
 
-// Legend (E52): the round columns are REWORK counts, not rounds-run — only a
-// CHANGES_REQUESTED / visual FAIL increments them (an older record's qa_rounds
-// is ignored, E435), per
+// Legend (E52): the round column is a REWORK count, not rounds-run — only a
+// CHANGES_REQUESTED increments it (an older record's qa_rounds is ignored,
+// E435, and so is its retired visual round count, E591), per
 // specs/e8-success-telemetry.md AC3. Printed with the table because five
 // consecutive readers misread these columns as review effort.
 console.log(
-  "legend — review/visual_rounds count REWORK only (CHANGES_REQUESTED / visual FAIL); " +
+  "legend — review_rounds counts REWORK only (CHANGES_REQUESTED); " +
     "a first-pass-approved round reads 0 by design. one_pass = zero rework.",
 );
 
@@ -115,8 +114,8 @@ const mean = (field) => (records.reduce((sum, r) => sum + num(r[field]), 0) / to
 
 console.log(
   `aggregate — features: ${total}, one-pass rate: ${((onePassCount / total) * 100).toFixed(1)}% ` +
-    `(${onePassCount}/${total}), mean rounds: review ${mean("review_rounds")} / ` +
-    `visual ${mean("visual_rounds")}, mean hops: ${mean("hops")}`,
+    `(${onePassCount}/${total}), mean rounds: review ${mean("review_rounds")}, ` +
+    `mean hops: ${mean("hops")}`,
 );
 
 if (malformed > 0) {

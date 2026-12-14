@@ -76,7 +76,7 @@ tools/storage.ts          HandoffStorage interface + getActiveStorage()/setActiv
 tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)
 tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, ...)
 tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
-                          VISUAL_ROUND_CAP=6, HOP_CAP=14, SR_RETURN_CAP=2)
+                          HOP_CAP=14, SR_RETURN_CAP=2)
 tools/exemptions.ts       per-gate exemption resolution
 tools/evidence-file.ts    file-mode QA evidence write/check + judge-report resolver
 tools/stale-notify.ts     stale in-flight dispatch advisory

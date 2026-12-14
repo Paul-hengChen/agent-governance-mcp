@@ -59,7 +59,9 @@ const COPY = {
   "sr.read_count": "DO first read `sr_return_count` from `tw_get_state` (absent means 0; SQLite/HTTP mode never counts returns, so there the cap is not enforced) and compare it with the `sr_return` cap",
   "sr.cap_tail": "The server checks the cap on qa-engineer's claim of the return edge, not on your write: past it, that claim is rejected with `SR_RETURN_CAP_EXCEEDED` until a `(pm, In_Progress)` write resets the count.",
   "sr.repro_escape": "escalate `status=Blocked` to pm per *Escalation Routes: scenario cannot be built* (the Blocked edge is never gated)",
-  "tr.comment394": "// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution",
+  // E591 re-pin: the "symmetric to REVIEW_ROUND_CAP=4" comment line belonged to the visual-round cap comment,
+  // which E591 removes with the cap; the review cap's own declaration is what transitions.ts keeps.
+  "tr.review_cap_decl": "const REVIEW_ROUND_CAP = 4;",
   "coord01.row_impl": "`sr-engineer`, reached through a pm-stamped opening write and `qa-engineer` (*Cheapest-Compliant-Path Intake* mini-chain)",
   "coord01.row_review": "`code-reviewer`, after `sr-engineer` or alone through the single-role judge dispatch (Constitution §3.1)",
   "coord01.row_test": "`qa-engineer`, reached through a pm-stamped opening write (*Cheapest-Compliant-Path Intake* mini-chain)",
@@ -263,7 +265,14 @@ test("AC9: review_round cap row says 4 (equal to the server cap) with limits.rev
   assert.equal(row[1], COPY["limits.review_round.value"], "value 4");
   assert.equal(Number(row[1]), REVIEW_ROUND_CAP_EXPORTED, "the Limits value equals REVIEW_ROUND_CAP_EXPORTED");
   assert.equal(row[2], COPY["limits.review_round.meaning"], "meaning is limits.review_round.meaning");
-  assert.ok(lines(read("tools", "transitions.ts")).some((l) => l.trim() === COPY["tr.comment394"]), "transitions.ts comment is tr.comment394");
+  // transitions.ts agrees: it declares the cap with the Limits value, and no line there states a different review cap.
+  const trLines = lines(read("tools", "transitions.ts"));
+  assert.ok(trLines.some((l) => l.trim() === COPY["tr.review_cap_decl"]), "transitions.ts declares tr.review_cap_decl");
+  assert.equal(COPY["tr.review_cap_decl"], `const REVIEW_ROUND_CAP = ${COPY["limits.review_round.value"]};`, "the declaration carries the Limits value");
+  for (const l of trLines) {
+    const m = /REVIEW_ROUND_CAP\s*=\s*(\d+)/.exec(l);
+    if (m) assert.equal(m[1], COPY["limits.review_round.value"], `transitions.ts line states a different review cap: ${l.trim()}`);
+  }
   // D6 check-only sites
   assert.ok(lines(served("const-08-chain-31-mid.md")).includes(BASE_C08_LINE10), "const-08 cap line unchanged");
   assert.ok(lines(served("const-12-chain-r10-s4.md")).includes(BASE_C12_LINE17), "const-12 review_round line unchanged");

@@ -31,8 +31,9 @@ The `gate` key is the code's producer in `gates/registry.ts`:
 
 **Success metrics.** At the release engineer's closing write the server
 appends one JSON line per shipped feature to `.current/<lane>/metrics.jsonl`
-(`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `visual_rounds`,
-`hops`, `one_pass` and `released_version`.
+(`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `hops`,
+`one_pass` and `released_version`. Older lines may also carry `visual_rounds`
+(retired by E591); it is ignored.
 
 **The tool.** `tw_gate_stats` (`tools/gate-stats.ts`) reads both sidecars and
 returns, in one read-only call:
@@ -40,12 +41,15 @@ returns, in one read-only call:
 - `fired`: per-code fire counts, ranked, with per-feature and per-agent
   breakdowns;
 - `zero_fire`: every registry code with no fire;
-- `unregistered`: codes in the sidecar that today's registry does not know;
+- `unregistered`: codes in the sidecar that today's registry does not know
+  (a renamed code counts under its new name instead: a
+  `NON_QA_COMPLETED_TASKS_REJECTED` line counts as
+  `NON_JUDGE_COMPLETED_TASKS_REJECTED`; a retired code stays here);
 - `prose_behavioral`: rules that have no gate and so no telemetry (`fires:
   null`, which means "not measured", never "dead"); they are judged by
   sampling transcripts, not by this procedure;
 - `metrics`: the success-metrics summary (one-pass rate, mean review rounds,
-  mean visual rounds, mean hops).
+  mean hops).
 
 It reads every copy of each sidecar in this workspace's `.current/` tree (live
 lanes, closed lanes under `.current/history/`, and a flat pre-lane file) and
@@ -115,15 +119,12 @@ With no argument it reads `.current/<lane>/metrics.jsonl`
 none exists. A file with no valid records prints `no metrics yet`. The script
 does not skip duplicates; for totals across lanes use `tw_gate_stats`.
 
-There are two rework families, review and visual. The round columns count
-rework, not rounds run:
-
-- `review_rounds` grows by one for each code-reviewer `CHANGES_REQUESTED`;
-- `visual_rounds` grows by one for each visual FAIL.
+The round column counts rework, not rounds run: `review_rounds` grows by one
+for each code-reviewer `CHANGES_REQUESTED`.
 
 A feature approved on its first review reads `review_rounds: 0`, the same as a
 feature never reviewed; that is correct, not an off-by-one, and the record is
-not to be corrected. `one_pass: true` means zero rework in both families.
+not to be corrected. `one_pass: true` means zero review rework.
 
 ## Caveats
 

@@ -14,7 +14,9 @@ export class FileHandoffStorage {
     writeState(workspacePathOrOpts, activeFeature, status, completedTasks, pendingNotes, blockingReason, lastAgent, 
     // Ignored since handoff schema v17 (E435); the slot stays so the later
     // positionals do not shift.
-    _qaRound, prdPath, reviewRound, visualRound) {
+    _qaRound, prdPath, reviewRound, 
+    // Ignored since handoff schema v18 (E591); the slot stays like _qaRound.
+    _visualRound) {
         // Dual-dispatch body: "if object → options path; else pack positionals
         // → options → call", targeting the ONE real options-object
         // writeHandoffState implementation directly (not its own positional
@@ -32,7 +34,6 @@ export class FileHandoffStorage {
             lastAgent,
             prdPath,
             reviewRound,
-            visualRound,
         });
     }
     parse(workspacePath) {

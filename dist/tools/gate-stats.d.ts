@@ -30,7 +30,6 @@ export interface FeatureOutcome {
     released_version: string | null;
     tickets: number;
     review_rounds: number;
-    visual_rounds: number;
     hops: number;
     one_pass: boolean;
 }
@@ -61,7 +60,6 @@ export interface GateStatsReport {
         one_pass_count: number;
         one_pass_rate: number | null;
         mean_review_rounds: number | null;
-        mean_visual_rounds: number | null;
         mean_hops: number | null;
         per_feature: FeatureOutcome[];
     };

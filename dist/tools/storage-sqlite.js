@@ -181,17 +181,19 @@ export class SqliteHandoffStorage {
         runSqliteMigrations(this.db);
         this.selectStmt = this.db.prepare("SELECT * FROM handoff_state WHERE workspace_path = ?");
         this.selectLastUpdatedStmt = this.db.prepare("SELECT last_updated FROM handoff_state WHERE workspace_path = ?");
+        // visual_round is left out (E591): the retired column takes its DEFAULT 0,
+        // the qa_round precedent (E435).
         this.upsertStmt = this.db.prepare(`INSERT OR REPLACE INTO handoff_state
-        (workspace_path, active_feature, status, last_updated, blocking_reason, last_agent, completed, pending, prd_path, review_round, visual_round, hop_count, scope_decision, scope_decision_why)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-        this.txUpsert = this.db.transaction((workspacePath, activeFeature, status, now, blockingReason, lastAgent, completed, pending, prdPath, reviewRound, visualRound, hopCount, scopeDecision, scopeDecisionWhy, expectedLastUpdated) => {
+        (workspace_path, active_feature, status, last_updated, blocking_reason, last_agent, completed, pending, prd_path, review_round, hop_count, scope_decision, scope_decision_why)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        this.txUpsert = this.db.transaction((workspacePath, activeFeature, status, now, blockingReason, lastAgent, completed, pending, prdPath, reviewRound, hopCount, scopeDecision, scopeDecisionWhy, expectedLastUpdated) => {
             const row = this.selectLastUpdatedStmt.get(workspacePath);
             const actual = row?.last_updated ?? null;
             if (actual !== expectedLastUpdated) {
                 throw new Error(`⛔ STATE DRIFT: handoff row changed between freshness check and write ` +
                     `(expected last_updated=${expectedLastUpdated}, actual=${actual}). Retry after tw_get_state.`);
             }
-            this.upsertStmt.run(workspacePath, activeFeature, status, now, blockingReason, lastAgent, completed, pending, prdPath, reviewRound, visualRound, hopCount, scopeDecision, scopeDecisionWhy);
+            this.upsertStmt.run(workspacePath, activeFeature, status, now, blockingReason, lastAgent, completed, pending, prdPath, reviewRound, hopCount, scopeDecision, scopeDecisionWhy);
         });
         this.listTasksStmt = this.db.prepare(`SELECT task_id, description, section, completed, note, reverted_reason, sort_order
        FROM tasks WHERE workspace_path = ? ORDER BY sort_order ASC`);
@@ -289,13 +291,9 @@ export class SqliteHandoffStorage {
         const review_round = typeof reviewRoundRaw === "number" && Number.isFinite(reviewRoundRaw) && reviewRoundRaw >= 0
             ? Math.floor(reviewRoundRaw)
             : 0;
-        const visualRoundRaw = row.visual_round;
-        const visual_round = typeof visualRoundRaw === "number" && Number.isFinite(visualRoundRaw) && visualRoundRaw >= 0
-            ? Math.floor(visualRoundRaw)
-            : 0;
         // v9 — hop_count counter. Null (pre-ALTER row read before the column
         // backfilled) and malformed values default to 0, matching the file-mode
-        // parser and the two round counters above.
+        // parser and the review round counter above.
         const hopCountRaw = row.hop_count;
         const hop_count = typeof hopCountRaw === "number" && Number.isFinite(hopCountRaw) && hopCountRaw >= 0
             ? Math.floor(hopCountRaw)
@@ -312,7 +310,6 @@ export class SqliteHandoffStorage {
             completed_tasks: JSON.parse(row.completed),
             pending_notes: JSON.parse(row.pending),
             review_round,
-            visual_round,
             hop_count,
         };
     }
@@ -344,7 +341,9 @@ export class SqliteHandoffStorage {
     // (E36)
     writeState(workspacePathOrOpts, activeFeature, status, completedTasks, pendingNotes, blockingReason, lastAgent, 
     // Ignored since E435; the slot stays so the later positionals do not shift.
-    _qaRound, prdPath, reviewRound, visualRound) {
+    _qaRound, prdPath, reviewRound, 
+    // Ignored since E591; the slot stays like _qaRound.
+    _visualRound) {
         if (typeof workspacePathOrOpts === "object" && !Array.isArray(workspacePathOrOpts)) {
             return this.writeStateCore(workspacePathOrOpts);
         }
@@ -358,7 +357,6 @@ export class SqliteHandoffStorage {
             lastAgent,
             prdPath,
             reviewRound,
-            visualRound,
             // hopCount / scopeDecision / scopeDecisionWhy are NOT part of the
             // legacy positional overload — the positional branch leaves them
             // undefined (normalising to 0/null below).
@@ -386,7 +384,6 @@ export class SqliteHandoffStorage {
         const lastAgent = opts.lastAgent;
         const prdPath = opts.prdPath;
         const reviewRound = opts.reviewRound;
-        const visualRound = opts.visualRound;
         const _activeFeature = opts.activeFeature;
         const _status = opts.status;
         const _completedTasks = opts.completedTasks ?? [];
@@ -396,10 +393,7 @@ export class SqliteHandoffStorage {
         const normalisedReviewRound = Number.isFinite(reviewRound) && reviewRound >= 0
             ? Math.floor(reviewRound)
             : 0;
-        const normalisedVisualRound = Number.isFinite(visualRound) && visualRound >= 0
-            ? Math.floor(visualRound)
-            : 0;
-        // v9 — hop_count normalisation, identical to the two round counters:
+        // v9 — hop_count normalisation, identical to the review round counter:
         // falsy/absent input (incl. the positional overload) normalises to 0.
         const normalisedHopCount = Number.isFinite(hopCount) && hopCount >= 0
             ? Math.floor(hopCount)
@@ -422,7 +416,7 @@ export class SqliteHandoffStorage {
                 effectiveScopeDecisionWhy = existing?.scope_decision_why ?? null;
         }
         const now = new Date().toISOString();
-        this.txUpsert(workspacePath, _activeFeature, _status, now, blockingReason ?? null, lastAgent ?? null, JSON.stringify(_completedTasks), JSON.stringify(_pendingNotes), effectivePrdPath, normalisedReviewRound, normalisedVisualRound, normalisedHopCount, effectiveScopeDecision, effectiveScopeDecisionWhy, currentLastUpdated);
+        this.txUpsert(workspacePath, _activeFeature, _status, now, blockingReason ?? null, lastAgent ?? null, JSON.stringify(_completedTasks), JSON.stringify(_pendingNotes), effectivePrdPath, normalisedReviewRound, normalisedHopCount, effectiveScopeDecision, effectiveScopeDecisionWhy, currentLastUpdated);
         snapshotExtra(workspacePath, SNAPSHOT_KEY, now);
         return Promise.resolve(JSON.stringify({ success: true, storage: "sqlite", updated_at: now }));
     }
