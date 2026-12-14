@@ -1492,8 +1492,10 @@ const STR_USAGE_FEATURE =
   "          .current/<lane>/ into .current/history/<YYYY-MM>/<lane>/, records a\n" +
   "          lane_closed pointer (pr=<n> from --pr, else none) under\n" +
   "          tasks.md's ## Closed Lanes, commits both on --base, git rm-ing in\n" +
-  "          that commit (or one of its own) the tracked qa_reports/ +\n" +
-  "          review_reports/ files named with the ticket id. The specs the\n" +
+  "          that commit (or one of its own) the tracked files directly under\n" +
+  "          qa_reports/ + review_reports/ named with the ticket id plus those\n" +
+  "          the lane's own commits added after its recorded fork point (with\n" +
+  "          no fork point record, name match only). The specs the\n" +
   "          lane added (files directly under specs/ that its own commits\n" +
   "          added after its recorded fork point, never specs/fanout-*.md) are\n" +
   "          deleted with git rm in that same commit; with no fork point\n" +
@@ -1502,8 +1504,10 @@ const STR_USAGE_FEATURE =
   "          worktree and deletes the branch — on origin too when it was pushed\n" +
   "          (no origin / no remote branch: a hint, not a failure); --abandoned\n" +
   "          deletes the lane's tracked qa_reports/ + review_reports/ files\n" +
-  "          named with the ticket id and the specs the lane added (the same\n" +
-  "          rule as --shipped) with git rm in one commit on the branch,\n" +
+  "          named with the ticket id plus those the lane's own commits added\n" +
+  "          after its recorded fork point (name match only with no fork point\n" +
+  "          record), and the specs the lane added (the same rules as\n" +
+  "          --shipped) with git rm in one commit on the branch,\n" +
   "          removes the worktree, and keeps the branch. Git-ignored reports\n" +
   "          and specs are not copied anywhere: they go with the worktree.\n" +
   "          Either way, the lane's committed .current/<lane>/\n" +
@@ -1618,16 +1622,18 @@ function artifactPathsForPrefix(prefix, baseRules = ARTIFACT_EXCLUDE_RULES) {
   });
 }
 
-// Report directories whose ticket-named files (directly under them) finish
-// removes when tracked: on --base for --shipped (E547), in a commit on the
-// kept branch for --abandoned (E565).
+// Report directories whose files (directly under them) finish removes when
+// tracked: on --base for --shipped (E547), in a commit on the kept branch for
+// --abandoned (E565); those named with the ticket id, plus those the lane
+// added after its recorded fork point (E585).
 const ABANDON_EVIDENCE_DIRS = ["qa_reports", "review_reports"];
 
 // Neither verb harvests a report or spec dir into primary (E547, E564, E565):
 // nothing reads a finished lane's reports or specs, so git-ignored ones go
 // with the worktree, and tracked ones are removed: the reports named with the
 // ticket id (planShippedReportRemoval on --base, planAbandonEvidence on the
-// kept branch) and the specs the lane added (planLaneSpecRemoval).
+// kept branch), the reports the lane added (planLaneReportRemoval) and the
+// specs the lane added (planLaneSpecRemoval).
 
 class FeatureError extends Error {
   constructor(message, { exitCode = 1, usage = false } = {}) {
@@ -3340,6 +3346,44 @@ function planShippedReportRemoval(repoRoot, base, ticketId) {
   return rels.sort();
 }
 
+// The reports a lane added (E585), for both modes, read like
+// planLaneSpecRemoval: the files directly under qa_reports/ or
+// review_reports/ that a non-merge commit on the lane branch's first-parent
+// chain added after the recorded fork point, kept only while `base` still
+// tracks them as files. A `qa_reports` committed as a symlink is a single
+// path, never a first-level file, so nothing is removed through it. No fork
+// point, or one git cannot read: [] (the name match alone applies).
+function planLaneReportRemoval({ repoRoot, base, branch, baseSha }) {
+  if (baseSha === "unknown") return [];
+  const dirs = ABANDON_EVIDENCE_DIRS.map((d) => `${d}/`);
+  const log = gitTry(repoRoot, [
+    "log", "--first-parent", "--no-merges", "--diff-filter=A", "--name-only", "--format=", "-z",
+    `${baseSha}..refs/heads/${branch}`, "--", ...dirs,
+  ]);
+  if (log.status !== 0) return [];
+  const firstLevel = (rel) => {
+    const slash = rel.indexOf("/");
+    return slash > 0 && ABANDON_EVIDENCE_DIRS.includes(rel.slice(0, slash)) && !rel.includes("/", slash + 1);
+  };
+  const added = new Set(log.stdout.split("\0").map((p) => p.trim()).filter(firstLevel));
+  if (added.size === 0) return [];
+  const out = git(repoRoot, ["ls-tree", "-z", `${base}^{commit}`, "--", ...dirs]);
+  const rels = [];
+  for (const entry of out.split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [, type] = entry.slice(0, tab).split(" ");
+    const rel = entry.slice(tab + 1);
+    if (type === "blob" && added.has(rel)) rels.push(rel);
+  }
+  return rels.sort();
+}
+
+// Sorted union of two removal lists.
+function unionRels(a, b) {
+  return [...new Set([...a, ...b])].sort();
+}
+
 // The specs a lane added (E564/E565, R13/R18), for `finish --shipped` (on
 // --base) and `finish --abandoned` (base = refs/heads/<branch>, the kept
 // branch's head). Read-only: the files directly under specs/ (never
@@ -4463,11 +4507,16 @@ async function runFeatureFinish(cwd, argv) {
         findings, target: shippedFindingsTarget({ close, findings, repoRoot }), verb: "--shipped",
       });
     // E547: tracked reports named with the ticket id, removed on --base;
-    // E564: with them, the tracked specs the lane added.
-    const specPlan = planLaneSpecRemoval({
-      repoRoot, base, branch, baseSha: readLaneBaseSha(lanePaths, lanePath, ticketId),
-    });
-    const removal = { reports: planShippedReportRemoval(repoRoot, base, ticketId), specs: specPlan.rels };
+    // E585: plus the reports the lane added; E564: the specs the lane added.
+    const baseSha = readLaneBaseSha(lanePaths, lanePath, ticketId);
+    const specPlan = planLaneSpecRemoval({ repoRoot, base, branch, baseSha });
+    const removal = {
+      reports: unionRels(
+        planShippedReportRemoval(repoRoot, base, ticketId),
+        planLaneReportRemoval({ repoRoot, base, branch, baseSha })
+      ),
+      specs: specPlan.rels,
+    };
     const removalRels = [...removal.reports, ...removal.specs];
     if (pending !== null || !close.alreadyClosed || removalRels.length > 0) {
       assertPrimaryWritable(
@@ -4534,10 +4583,11 @@ async function runFeatureFinish(cwd, argv) {
   const currentHarvest = planAbandonCurrentHarvest({
     lanePaths, lanePath, ticketId, branch, now,
   });
-  // E565 (E564 R13/R18): the specs the lane added, read at the branch head.
-  const specPlan = planLaneSpecRemoval({
-    repoRoot, base: `refs/heads/${branch}`, branch, baseSha: readLaneBaseSha(lanePaths, lanePath, ticketId),
-  });
+  // E565 (E564 R13/R18) and E585: the specs and reports the lane added, read
+  // at the branch head.
+  const baseSha = readLaneBaseSha(lanePaths, lanePath, ticketId);
+  const specPlan = planLaneSpecRemoval({ repoRoot, base: `refs/heads/${branch}`, branch, baseSha });
+  const laneReports = planLaneReportRemoval({ repoRoot, base: `refs/heads/${branch}`, branch, baseSha });
   // E447 D6: the same record filter, into <dir>/abandoned/<lane>/ (no spec, E565 R17).
   const knowledgeHarvest = planKnowledgeHarvest({
     knowledge, repoRoot, lanePath, lanePaths, ticketId, verb: "--abandoned",
@@ -4568,7 +4618,8 @@ async function runFeatureFinish(cwd, argv) {
     lane: ticketId,
     ticketId,
   });
-  const reports = plannedReports ?? planAbandonEvidence(lanePath, ticketId);
+  const named = plannedReports ?? planAbandonEvidence(lanePath, ticketId);
+  const reports = { ...named, tracked: unionRels(named.tracked, laneReports) };
   applyAbandonEvidence({ lanePath, ticketId, branch, reports, specs: specPlan.rels });
   if (specPlan.unknown) {
     // Copy / Strings e564.fork-point-unknown-line (reused, E565 S5).
