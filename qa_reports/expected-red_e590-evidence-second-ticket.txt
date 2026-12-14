@@ -1,6 +1,0 @@
-# E590 S1: checkLaneEvidence still scopes by the leading id (ticketToken e578, not e579), so the T-E578 PASS reports land in evidenceWithoutClaim and mismatch is true
-test/e590-evidence-second-ticket.test.mjs | S1 — A lane's second ticket shows no mismatch
-# E590 S2: the same false mismatch puts the lane in rollup.evidenceMismatches; the rendered roll-up prints EVIDENCE MISMATCH and "reconcile before closing"
-test/e590-evidence-second-ticket.test.mjs | S2 — The roll-up of that lane agrees
-# E590 S4: the e177b-e180-x case returns e177b, not e180 (the e486-e2e-tests and e511a-e511b-x cases already pass)
-test/e590-evidence-second-ticket.test.mjs | S4 — Letters and numbers decide the second id
