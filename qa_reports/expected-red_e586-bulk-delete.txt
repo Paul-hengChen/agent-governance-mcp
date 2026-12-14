@@ -1,0 +1,39 @@
+# Expected-red manifest — e586-bulk-delete (T-E586-01, qa-engineer, 2026-12-14).
+# Every entry below is red for ONE reason: scripts/check-bookkeeping.mjs still runs check (3), whose
+# readRequired("docs/v4.0.0-new-tickets.md") exits 2 ("cannot run: docs/v4.0.0-new-tickets.md is unreadable")
+# before checks (1) and (4) run. T-E586-01 removed the queue file from every fixture (R12), so each test that
+# spawns the script now hits that exit 2. All turn green when sr-engineer's T-E586-03 removes check (3).
+
+# e158 bookkeeping fixture no longer writes the queue file (R12, :120/:127 removed): script exits 2 on the missing queue file before base resolution; green after T-E586-03.
+test/e158-range-subject.test.mjs | AC-E158-4: an explicit --base that does not resolve exits 2 with exactly one stderr line, and never falls back to main
+test/e158-range-subject.test.mjs | AC-E158-4 (extension): a --base that resolves but shares no history with HEAD exits 2 with exactly one stderr line
+test/e158-range-subject.test.mjs | AC-E158-4 (control): a resolvable --base keeps working and still reports a late id
+test/e158-range-subject.test.mjs | AC-E158-4b: no --base and neither origin/main nor main resolves exits 2 with exactly one stderr line
+test/e158-range-subject.test.mjs | AC-E158-4b (audit row 8): a base that resolves but holds no docs/backlog.md keeps the note and exits 0
+
+# e299 mkFixture no longer writes the queue file (R12): script exits 2 on it. E586-S3 is the new S3 test; EXIT-0-CLEAN is re-pinned to the two-count OK line and EXIT-2 drops its queue case (S9); the rest are unchanged tests red only via the fixture. Green after T-E586-03.
+test/e299-check-bookkeeping.test.mjs | ID-DUP (AC1): the same id in two ticket-table rows is a violation naming both lines
+test/e299-check-bookkeeping.test.mjs | ID-HEADING-NOT-DUP (AC2): a `## E1 — …` long-form heading beside the E1 table row is not a duplicate — the id-space is table rows only
+test/e299-check-bookkeeping.test.mjs | ID-MONO-LOWER (AC3): a row added below the base's maximum id is a violation naming the id, the maximum and the base sha
+test/e299-check-bookkeeping.test.mjs | ID-MONO-HIGHER (AC3): a row added above the base's maximum id is accepted
+test/e299-check-bookkeeping.test.mjs | ID-MONO-SPLIT (AC3): a suffixed id whose parent is in the base (E10a beside E10) is a split, not an ordering violation
+test/e299-check-bookkeeping.test.mjs | ID-MONO-NO-BASE-NOTE (AC4, re-pinned by E158 AC-E158-4b): when no base ref resolves the check exits 2 with one stderr line instead of silently skipping the id-ordering half
+test/e299-check-bookkeeping.test.mjs | ID-MONO-BASE-FLAG (AC4): `--base <ref>` supplies the base that the default lookup cannot find
+test/e299-check-bookkeeping.test.mjs | E551-S1: with a base docs/backlog.md over 1 MiB, a row added below the base's maximum id is still a violation naming the id, the maximum and the base sha
+test/e299-check-bookkeeping.test.mjs | E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the base's maximum id is accepted and the id order is checked, not skipped
+test/e299-check-bookkeeping.test.mjs | E586-S3: in a repository with docs/backlog.md and no docs/v4.0.0-new-tickets.md, the check runs checks (1) and (4) and never stops with `cannot run` for the queue file
+test/e299-check-bookkeeping.test.mjs | DEC-HEADER (AC10): a Decisions table with the wrong header is a violation quoting the required header
+test/e299-check-bookkeeping.test.mjs | DEC-DATE (AC10): a date cell that is not YYYY-MM-DD is a violation
+test/e299-check-bookkeeping.test.mjs | DEC-DECIDER-EMPTY (AC10): an empty decider cell is a violation
+test/e299-check-bookkeeping.test.mjs | DEC-DECIDER-EXECUTOR (AC10): a decider other than 人類 / 整合者 (an executor role) is a violation telling the author to name who decided; both legal values pass
+test/e299-check-bookkeeping.test.mjs | DEC-SOURCE-EMPTY (AC10): an empty or `—` source cell, and an empty content cell, are violations
+test/e299-check-bookkeeping.test.mjs | DEC-NO-SECTION-OK (AC10): a manifest without a `## Decisions` heading is skipped silently; so is an untracked manifest
+test/e299-check-bookkeeping.test.mjs | DEC-NO-TABLE (AC10): a `## Decisions` heading with no table beneath it is a violation
+test/e299-check-bookkeeping.test.mjs | ROOT-FROM-SCRIPT-LOCATION (AC14): the root is the script's own checkout, not cwd — a `.current/<lane>/` dir present and a foreign cwd change nothing
+test/e299-check-bookkeeping.test.mjs | EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES, E586 re-pin): a clean run exits 0 with no notes block — the OK line with the two counts of checks (1) and (4), empty stderr, and a predicted-archive citation no longer yields a note
+test/e299-check-bookkeeping.test.mjs | EXIT-1 (AC15): violations exit 1 — stderr carries the counted header, two-space `<file>:<line> — ` lines, and a trailing FAILED; stdout has no OK line
+test/e299-check-bookkeeping.test.mjs | EXIT-2 (AC15, E586 re-pin): an unreadable docs/backlog.md, or no git, exits 2 with one `cannot run` stderr line
+
+# e549 mkFixture no longer writes the queue file (R12, :34/:37/:44 removed): script exits 2 on it; green after T-E586-03.
+test/e549-cite-prs-remove-reports.test.mjs | S1 — A dead report citation is no longer a problem: a DONE row citing a missing root report and a missing archived report gives no violation and no note
+test/e549-cite-prs-remove-reports.test.mjs | S2 — The other bookkeeping checks still fire: two rows sharing E900 exit 1 and name the duplicate id
