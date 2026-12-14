@@ -40,3 +40,12 @@ In a scratch copy (dist, content and test, with node_modules linked), a `Red-tes
 
 - Ticket verification lines were NOT updated. SOP step 6 asks for `Verification: test <path> — <title>` on S1 and S2, but `docs/tickets/E593.md` is outside this hop's owned paths. Someone who owns the ticket (pm, coordinator or integrator) should replace S1's and S2's `Verification: automated test` with the test names in the map above, otherwise `scripts/check-scenario-tests.mjs` cannot link them.
 - T-E593-03 (regenerate the golden and re-baseline the teamwork cap) is a later qa hop. This hop did not touch the golden or test/context-budget.test.mjs. Once T-E593-02 lands, the PM probe expects these to go red until T-E593-03: context-budget AC8, skill-manifest t-golden-byte-identity, E517 S3 and E516 S5.
+
+## T-E593-03 — golden regen and exact teamwork cap (qa-engineer, after the T-E593-02 return)
+
+- Test-file placement: the dispatch brief limited this hop to `test/context-budget.test.mjs` and `test/fixtures/compose-golden/skill-coordinator-monolith.txt`. Both files already exist, so they were edited in place. No new test file was created.
+- Golden: `npm run build`, then `node scripts/capture-constitution-golden.mjs`. The script rewrites all 12 fixtures. Only `skill-coordinator-monolith.txt` changed (2 insertions, 1 deletion). The other 11 come out byte-identical (`git status` clean for them).
+- Cap: the teamwork bundle, measured as the test measures it (design-arm constitution + SEP + claude-code coordinator body, both strips, chars/4), is 20213 ~tok, the same figure sr-engineer reported. The test title and the assertion both say 20213. One `// E593 re-baseline:` history line was added after the E574 line (+79, was 20134). The `// E517 re-baseline:` line was not touched. No other cap moved.
+- Manifest: no entry was removed. The context-budget entry now carries the test's new title (`≤ 20213`). A comment records that this hop turns the four T-E593-02 re-baseline entries green.
+- Targeted run: `node --test test/context-budget.test.mjs test/skill-manifest.test.mjs test/e517-coord-batch-stop-lease.test.mjs test/e516-spec-workshop-git-grant.test.mjs test/e453-served-text-v5.test.mjs test/e593-red-test-manifest-brief.test.mjs` gives 112/112 pass, 0 fail. E517 S3 and E516 S5 pass without edits, because they re-measure the bundle and read the cap.
+- S3 / S4 (command scenarios, judge runs): both commands are green at this commit.
