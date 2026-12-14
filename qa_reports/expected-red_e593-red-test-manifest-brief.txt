@@ -1,0 +1,4 @@
+# E593 S1 — red until T-E593-02 adds the `Red-test manifest:` line to the Dispatch Brief Template fence in content/coord-02-host-dispatch.md
+test/e593-red-test-manifest-brief.test.mjs | E593 S1: the template carries the manifest line — a `Red-test manifest:` line in the Dispatch Brief Template fence names both qa_reports files and delete-only tickets
+# E593 S2 — red until T-E593-02 adds the target-conditional sentence naming the `Red-test manifest` line to the prose after the fence
+test/e593-red-test-manifest-brief.test.mjs | E593 S2: the line is for qa-engineer dispatches only — the prose sentence after the fence that names the `Red-test manifest` line contains `ONLY when` and `qa-engineer`
