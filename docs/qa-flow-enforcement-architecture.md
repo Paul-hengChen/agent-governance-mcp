@@ -2,7 +2,7 @@
 
 # Architecture: QA-Flow Enforcement (v3.2.0)
 
-Implementation blueprint for `specs/qa-flow-enforcement.md`. Sr-engineer
+Implementation blueprint for the QA-flow enforcement feature. Sr-engineer
 encodes this verbatim; no judgement calls left open.
 
 > **Status since E435 (handoff schema v17).** The server runs one chain:
@@ -190,7 +190,7 @@ Derived mirror (see the footnote below) — the authoritative source is `ALLOWED
 
 **Round-cap override** (highest precedence): if `prev_review_round >= 4` (`REVIEW_ROUND_CAP`) or `prev_visual_round >= 6` (`VISUAL_ROUND_CAP`), the only allowed transition is `(pm, In_Progress)`. All other entries (including the self-loop fast path) are denied with `REVIEW_ROUND_EXCEEDED` / `VISUAL_ROUND_EXCEEDED`. PM's `(pm, In_Progress)` write resets both counters to 0 (handled by `computeNewRound`). There is no qa round cap since E435: qa-engineer writes tests and never writes FAIL, so there is nothing for such a cap to count.
 
-**Amend-Resume Edge** (conditional precedence rule, originated v3.47.0 — backlog C1, `specs/pm-repair-resume-routing-architecture.md`; mechanism superseded v3.55.0 — backlog C9, `specs/c9-protocol-fields.md`/`specs/c9-protocol-fields-architecture.md`, AC-4; narrowed E435): `(pm, In_Progress) → (code-reviewer, In_Progress)` is accepted ONLY when the incoming `tw_update_state` write carries the **structured** top-level `resume_of` field (`z.enum(["code-reviewer"]).optional()` in `tools/registry.ts`) naming code-reviewer. The orchestrator threads it into `validateTransition` as `TransitionRequest.next_resume_of`. This field is write-scoped: it is emitted to `handoff.md` only on the write that sets it and is never carried forward — `writeHandoffState` deliberately does not join it to the existing-state preserve read, so a later write that omits it drops it. SQLite mode never persists it at all (DR-5). Nothing reads it back off state; `validateTransition` sees only the incoming write's value. There is therefore nothing to re-arm or clear between writes. `(pm, In_Progress) → (qa-engineer, In_Progress)` is an ordinary table edge since E435 (qa-engineer is the build entry), so it needs no `resume_of`; a `resume_of` value naming qa-engineer is rejected at the tool boundary, and an on-disk one is dropped by the parser.
+**Amend-Resume Edge** (conditional precedence rule, originated v3.47.0 — backlog C1; mechanism superseded v3.55.0 — backlog C9; narrowed E435): `(pm, In_Progress) → (code-reviewer, In_Progress)` is accepted ONLY when the incoming `tw_update_state` write carries the **structured** top-level `resume_of` field (`z.enum(["code-reviewer"]).optional()` in `tools/registry.ts`) naming code-reviewer. The orchestrator threads it into `validateTransition` as `TransitionRequest.next_resume_of`. This field is write-scoped: it is emitted to `handoff.md` only on the write that sets it and is never carried forward — `writeHandoffState` deliberately does not join it to the existing-state preserve read, so a later write that omits it drops it. SQLite mode never persists it at all (DR-5). Nothing reads it back off state; `validateTransition` sees only the incoming write's value. There is therefore nothing to re-arm or clear between writes. `(pm, In_Progress) → (qa-engineer, In_Progress)` is an ordinary table edge since E435 (qa-engineer is the build entry), so it needs no `resume_of`; a `resume_of` value naming qa-engineer is rejected at the tool boundary, and an on-disk one is dropped by the parser.
 
 This **replaces** the original v3.47.0 mechanism, which gated the resume edges on a `pending_notes` entry that, trimmed, exactly equalled `resume_of: <role>` (a literal string-grep convention). The former `next_pending_notes` substring grep was removed with no fallback — legacy pending_notes tokens are inert (DR-2/DR-6). A `pending_notes` line reading `resume_of: code-reviewer` today opens no edge; only the structured field does.
 
@@ -585,7 +585,7 @@ modes auto-arm. A design file with an unparseable `## Mode` fails open (`require
 
 ## Scope Decision Gate
 
-> Feature: `server-scope-decision-gate` (v3.30.0 proposed). Spec: `specs/server-scope-decision-gate.md`.
+> Feature: `server-scope-decision-gate` (v3.30.0 proposed).
 > Closes the prior visual rollout retro finding A0 (the "entered build via the routing chain with no recorded
 > scope decision" half only — see Out of Scope below). Adds a server-side transition reject
 > `SCOPE_DECISION_REQUIRED` at the `pm → {architect, sr-engineer}` edge, structurally analogous to
@@ -745,8 +745,7 @@ if (
       "Scope decision missing. Either: (a) create .current/feature-split.md documenting the " +
       "multi-feature split decision, or (b) set scope_decision: single-feature in this " +
       "tw_update_state call with a why field explaining why this feature is appropriately " +
-      "scoped. Gate only fires when design/<feature>.md declares mode != no-design. " +
-      "See specs/server-scope-decision-gate.md.";
+      "scoped. Gate only fires when design/<feature>.md declares mode != no-design.";
     const envelope = {
       error: "SCOPE_DECISION_REQUIRED",
       attempted: {

@@ -1,0 +1,6 @@
+# Expected-red manifest — e588-doc-git-show (E588)
+# No expected reds: zero entries.
+# S1-S4 are ticket `command` verifications, not node --test tests, and test/** is
+# forbidden for this lane, so no new or updated test exists to be red.
+# Pre-build, the S1 and S3 commands exit 1 (see qa_reports/tests_e588-doc-git-show.md);
+# code-reviewer runs S1-S4 verbatim at judge time and records them in the AC Execution Log.
