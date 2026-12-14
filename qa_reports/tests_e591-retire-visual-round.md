@@ -42,7 +42,12 @@ The scenarios leave these details open. The tests pin them as follows; sr-engine
   - The summarize-metrics aggregate line is `... mean rounds: review X.XX, mean hops: Y.YY`. No `visual` appears anywhere in the output (column, legend or mean). An older record's `visual_rounds` is ignored.
   - `tw_gate_stats` drops `mean_visual_rounds` and every per-feature `visual_rounds`.
 - **tw_gate_stats rename table.** Telemetry `NON_QA_COMPLETED_TASKS_REJECTED` counts under `NON_JUDGE_COMPLETED_TASKS_REJECTED`. `VISUAL_ROUND_EXCEEDED` lands in `unregistered`. Coverage equals the registry length, which is 32.
-- **e453.** `test/e453-served-text-v5.test.mjs` (in `allowed paths`) is not edited. Its `BASE_GATE_CODES` is a frozen base list that only filters served text, so it stays green with no change.
+- **e453 (corrected on sr-engineer return 1).** The first pass said `test/e453-served-text-v5.test.mjs` needed no change. That was wrong. Its `BASE_GATE_CODES` is a frozen list that only filters served text and needs no change, but AC9 pinned `COPY["tr.comment394"]`, the line `// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution`. That line is the second line of the visual-round cap comment, which Change 1 / S1 removes, and e462 'AC1 kept text (E591)' requires it gone. AC9 is re-pinned to keep its intent, that transitions.ts agrees with the Limits row. The key is now `tr.review_cap_decl` = `const REVIEW_ROUND_CAP = 4;`, which must be a line in tools/transitions.ts and must carry the Limits value. No line there may state `REVIEW_ROUND_CAP=<n>` with a different n. The test name is unchanged.
+- **error-code-contract AC-5 rename-table allowlist (sr-engineer return 1).** The AC-5 harvest scans tools/*.ts for gate-shaped tokens. It picked up `NON_QA_COMPLETED_TASKS_REJECTED`, the old-name key of the rename table that Change 6 / S6 require in tools/gate-stats.ts. The new `RENAME_TABLE_OLD_NAMES` list exempts such old names from the code-only check. It is narrow on purpose. An entry is skipped only when:
+  - its old name is not registered and its new name is;
+  - the harvest finds it in exactly the named file;
+  - that file holds the literal pair `["OLD", "NEW"]`.
+  An entry the harvest no longer finds fails as stale. Every other token stays under the strict check.
 - **Note for sr-engineer, outside this ticket's test scope.** `docs/qa-flow-enforcement-architecture.md` also names `VISUAL_ROUND_EXCEEDED`. It is not in `allowed paths`, and no test reads it.
 
 ## Red Reasons
@@ -68,4 +73,5 @@ The scenarios leave these details open. The tests pin them as follows; sr-engine
 
 - Every edited file plus the new file, run on base 411d2ec3 dist: 821 tests, 681 pass, 140 fail. The failing names are exactly the 141 manifest entries: 140 tests plus the e509 describe that is red only through its child.
 - Full suite `node scripts/test-lock.mjs -- npm test` at 5146e648, clean tree: 5405 tests, 5262 pass, 140 fail, 3 skipped, 0 cancelled, exit 1. The set of failing names matches the 141 manifest entries exactly, with nothing red off the manifest and no manifest entry green. The pretest build left `dist/` unchanged.
+- sr-engineer return 1: after e60b2418 / 65c50dce the full suite had 2 reds off the manifest, both test collisions (see e453 and error-code-contract above). The two files were re-pinned. Re-run results follow in the next bullet.
 - Headless: no prompts. Scratch dirs go under `os.tmpdir()` and are removed with `fs.rmSync`.

@@ -151,13 +151,35 @@ test("AC-1/AC-5 (E591): GATE_REGISTRY has exactly 32 entries (35 - QA_ROUND_EXCE
 // or vice versa, fails this test.
 // ---------------------------------------------------------------------------
 
+// Rename-table old names (E591): tw_gate_stats counts a fire logged under a renamed code's
+// old name under the new name, so the old name stays in source as a rename-table key. It is
+// not an emitted code, so the parity check skips it — but only in the one named file, only
+// as an `["OLD", "NEW"]` pair whose NEW is registered, and only while the harvest still finds
+// it there (a stale entry fails). Every other gate-shaped token stays under the strict check.
+const RENAME_TABLE_OLD_NAMES = [
+  { code: "NON_QA_COMPLETED_TASKS_REJECTED", renamedTo: "NON_JUDGE_COMPLETED_TASKS_REJECTED", file: "tools/gate-stats.ts", reason: "E435 rename; E591 gate-stats rename table key" },
+];
+
 test("AC-5: ALL_GATE_CODES === code-side shape-rule harvest (registry <-> code source parity)", () => {
   const codeCodes = extractCodeCodes();
   const registrySet = new Set(ALL_GATE_CODES);
   const codeSet = new Set(codeCodes.keys());
 
+  for (const e of RENAME_TABLE_OLD_NAMES) {
+    assert.ok(!registrySet.has(e.code), `rename-table old name ${e.code} must not be a registered code`);
+    assert.ok(registrySet.has(e.renamedTo), `rename-table new name ${e.renamedTo} must be a registered code`);
+    const files = codeCodes.get(e.code);
+    assert.ok(files, `stale RENAME_TABLE_OLD_NAMES entry: ${e.code} is no longer in code source`);
+    assert.deepEqual([...files], [e.file], `${e.code} may appear only in ${e.file} (found in: ${[...files].join(", ")})`);
+    assert.ok(
+      readSource(e.file).includes(`["${e.code}", "${e.renamedTo}"]`),
+      `${e.code} must appear in ${e.file} as the rename pair ["${e.code}", "${e.renamedTo}"]`,
+    );
+  }
+  const renameOld = new Set(RENAME_TABLE_OLD_NAMES.map((e) => e.code));
+
   const registryOnly = [...registrySet].filter((c) => !codeSet.has(c));
-  const codeOnly = [...codeSet].filter((c) => !registrySet.has(c));
+  const codeOnly = [...codeSet].filter((c) => !registrySet.has(c) && !renameOld.has(c));
 
   assert.deepEqual(
     registryOnly,
