@@ -1,0 +1,2 @@
+# Red before T-E581-02: fileAt() runs one `git show <rev>:<file>` per ticket file (23 in the S1 fixture: 20 branch listing reads, 1 merge-base read, 2 more branch reads of TL); the scenario requires none and at most two `cat-file --batch` processes.
+test/e581-fanout-cat-file-batch.test.mjs | S1 — One batch process, no per-file git show
