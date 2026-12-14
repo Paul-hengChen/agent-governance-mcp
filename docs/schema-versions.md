@@ -9,7 +9,7 @@ Four persisted artifacts, each with its own `SchemaKind`:
 
 | Kind      | Location                       | Where `schema_version` lives                | Current |
 | --------- | ------------------------------ | ------------------------------------------- | ------- |
-| `handoff` | `.current/<lane>/handoff.md` (see *Lane layout* below) | YAML frontmatter key `schema_version: N`    | 17 |
+| `handoff` | `.current/<lane>/handoff.md` (see *Lane layout* below) | YAML frontmatter key `schema_version: N`    | 18 |
 | `tasks`   | `.current/<lane>/tasks.md` (the live ledger); root `tasks.md` (if present) is a v2 index read-only to `tw_*` | Leading HTML comment `<!-- schema_version: N -->` | 2 |
 | `sqlite`  | The HTTP-mode database file    | `schema_meta(kind='sqlite').version` row    | 2 |
 | `config`  | `.current/.config.json`        | JSON top-level key `"schema_version": N`    | 2 |
@@ -23,8 +23,9 @@ itself when shipping a new version.
 The tables below are history. Each row records one step of the migration chain
 the runner still runs (vN−1 → vN), in the words used when that version shipped.
 A fact inside a row may no longer be current: for example the v9 row's
-`HOP_CAP = 10` (the cap is now 14), and the v12 row's `qa_round` /
-`qa_rounds_total` (dropped in v17). For current behaviour read the code and
+`HOP_CAP = 10` (the cap is now 14), the v12 row's `qa_round` /
+`qa_rounds_total` (dropped in v17), and the v3 / v12 rows' `visual_round` /
+`visual_rounds_total` (dropped in v18). For current behaviour read the code and
 `docs/architecture.md`, not these rows.
 
 ### Tasks version history
@@ -54,6 +55,7 @@ A fact inside a row may no longer be current: for example the v9 row's
 | v15 | adds optional `dispatch_mechanism?: "task" \| "switch_role" \| "inline"` and `dispatch_mechanism_tier?: string` per-hop attestation fields (e123a-lane-layout-migration, E99 option (i)) — how the acting role was dispatched and the model tier it self-reports, so a pin-vs-actual mismatch is visible in the record (nothing compares it automatically). TRANSIENT, the `next_role`/`review_verdict` per-hop lifetime: absent on any write that omits them, never carried forward. The durable per-hop history is the append-only `.current/<lane>/dispatch.jsonl` sidecar, not the handoff. Recording-only (no gate reads them), file-mode-only (`SqliteHandoffStorage.writeState` ignores them) | v14→v15 stamp-only, seeds nothing — **absence === not attested for this hop**: a historical payload has no hop in flight whose mechanism could truthfully be claimed, so any seeded value would fabricate an attestation. Mirrors the v9→v10 `dispatched_at` / v12→v13 `evidence_schema` stamp-only template. |
 | v16 | adds optional `chain_path?: "test-first"` marker and `sr_return_count?: number` counter (E431, the server half of the test-first chain, where qa-engineer writes the scenario tests before sr-engineer builds and code-reviewer judges). `chain_path` puts a feature on the test-first chain: set on a pm write or on the pm/architect → qa-engineer entry write, permanent for the feature (carried across writes that omit it, never cleared, dropped on `active_feature` change, NOT re-armed on PM re-entry). `sr_return_count` counts sr-engineer → qa-engineer returns on such a feature; it resets on `(pm, In_Progress)` and on `active_feature` change and is capped by `SR_RETURN_CAP_EXCEEDED` (SR_RETURN_CAP = 2). File-mode-only (`SqliteHandoffStorage.writeState` ignores both; the SQLite schema stays at 2) | v15→v16 stamp-only, seeds nothing — **absence of `chain_path` === the old chain** (every pre-v16 feature entered by it) and **absence of `sr_return_count` === 0** (a historical feature has never made a test-first return); seeding either would fabricate state. Mirrors the v14→v15 stamp-only template. |
 | v17 | drops `chain_path`, `qa_round` and `qa_rounds_total` (E435, one chain). Every feature runs `pm → [architect] → qa-engineer → sr-engineer → code-reviewer`, and code-reviewer is the judge, so the marker has nothing to mark and qa-engineer never writes FAIL (no qa round to count). A `chain_path` sent by an old client is stripped at the tool boundary. `sr_return_count` stays and its cap now applies to every file-mode feature. File-mode-only; the SQLite schema stays at 2 (its `qa_round` column is left in place, unread) | v16→v17 drops the three keys and stamps 17, seeds nothing — no other field depends on them. |
+| v18 | drops `visual_round` and `visual_rounds_total` (E591). Since E435 no write reaches `(qa-engineer, FAIL)`, the only state that ticked the visual round, so both stayed 0 and the `VISUAL_ROUND_EXCEEDED` cap could never fire; the cap, its gate code and the metrics field `visual_rounds` go with them. `computeNewRound` keeps its positional `prev_visual_round` slot and the writers keep their `visualRound` slot, both ignored. File-mode-only; the SQLite schema stays at 2 (its `visual_round` column is left in place, unread and no longer written) | v17→v18 drops the two keys and stamps 18, seeds nothing — the v16→v17 template. |
 
 ### Evidence-schema pin values
 
@@ -138,8 +140,8 @@ The SQLite `handoff_state` table holds only these columns: `workspace_path`,
 `active_feature`, `status`, `last_updated`, `blocking_reason`, `last_agent`,
 `completed`, `pending`, `prd_path`, the counters `qa_round`, `review_round`,
 `visual_round` and `hop_count`, and `scope_decision` / `scope_decision_why`
-(`tools/storage-sqlite.ts`). The `qa_round` column is left in place and not
-read. Every other handoff field (for example `cut_approved`, `external_refs`,
+(`tools/storage-sqlite.ts`). The `qa_round` and `visual_round` columns are left
+in place and not read; neither is written (each takes its default 0). Every other handoff field (for example `cut_approved`, `external_refs`,
 `next_role`, `dispatch_pins`, `dispatch_mode`, `evidence_schema`,
 `sr_return_count`, the cumulative totals) lives in the file-mode frontmatter
 only; the gates that use them either read the incoming write arguments or run
@@ -303,7 +305,8 @@ older one is not reported, because the read upgrades it.
 
 - **Drops are explicit**: most steps add a field or only stamp the version. A
   step may drop fields: v16→v17 drops `chain_path`, `qa_round` and
-  `qa_rounds_total`, which nothing reads any more. After the write-back the
+  `qa_rounds_total`, and v17→v18 drops `visual_round` and
+  `visual_rounds_total`, which nothing reads any more. After the write-back the
   dropped values are gone, and there is no reverse step.
 - **Adjacent integers only**: `to === from + 1`. Multi-step jumps are
   composed by the runner, not encoded inside a single migration.
