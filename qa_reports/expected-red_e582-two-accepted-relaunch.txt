@@ -1,3 +1,0 @@
-# Expected-red manifest for e582-two-accepted-relaunch: zero entries.
-# qa-engineer reported the new test E582 S1 green on first run (file run 7/7) and wrote no manifest;
-# sr-engineer re-ran test/e575-relaunch-accepted.test.mjs: 7/7 pass. No test is expected red.
