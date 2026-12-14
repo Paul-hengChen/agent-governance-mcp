@@ -39,6 +39,7 @@ E552's existing test; only its title moved.
 None. No production code change is expected for this feature (title rename plus matching ticket Verification
 line), so there are no red tests and no expected-red manifest (`qa_reports/expected-red_e580-s3a-queued-title.txt`
 is intentionally not written). sr-engineer has nothing to build.
+No-new-test record (SOP step 6): `qa_reports/no-new-test_e580-s3a-queued-title.txt`, one line per scenario (S1, S2).
 
 ## Open Interface Details
 
