@@ -1,5 +1,0 @@
-# E592 expected-red manifest (qa-engineer, rewritten at the T-E592-10..12 commit after the sr-engineer return).
-# The first pass listed 46 entries (T-E592-01..05); all went green once T-E592-06..09 landed (sr-engineer, full
-# suite at 84eb40e1). T-E592-10..12 re-baselined the six goldens, the context-budget AC6 sentinel and three caps,
-# and e425 AC2's frozen CUT_LINE, which cleared the remaining 11 reds.
-# Reds at this commit: none. This manifest has zero entries.
