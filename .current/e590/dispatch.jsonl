@@ -1,2 +1,5 @@
 {"ts":"2026-12-14T09:21:31.999Z","feature":"e590-evidence-second-ticket","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-14T09:26:59.712Z","feature":"e590-evidence-second-ticket","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T09:27:49.581Z","feature":"e590-evidence-second-ticket","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T09:28:05.524Z","feature":"e590-evidence-second-ticket","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T09:29:26.877Z","feature":"e590-evidence-second-ticket","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
