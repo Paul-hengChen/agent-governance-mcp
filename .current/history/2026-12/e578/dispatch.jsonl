@@ -1,0 +1,16 @@
+{"ts":"2026-12-14T02:39:52.408Z","feature":"e578-agent-map-citations","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:40:54.815Z","feature":"e578-agent-map-citations","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:41:15.095Z","feature":"e578-agent-map-citations","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:41:34.723Z","feature":"e578-agent-map-citations","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:43:57.411Z","feature":"e578-agent-map-citations","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:44:41.809Z","feature":"e578-agent-map-citations","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:46:12.364Z","feature":"e578-agent-map-citations","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:49:04.239Z","feature":"e578-agent-map-citations","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:52:01.261Z","feature":"e578-e579-agent-map-lines","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:52:59.986Z","feature":"e578-e579-agent-map-lines","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:53:23.739Z","feature":"e578-e579-agent-map-lines","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:53:49.814Z","feature":"e578-e579-agent-map-lines","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:54:46.739Z","feature":"e578-e579-agent-map-lines","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:55:20.484Z","feature":"e578-e579-agent-map-lines","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:55:51.423Z","feature":"e578-e579-agent-map-lines","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T02:58:39.579Z","feature":"e578-e579-agent-map-lines","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

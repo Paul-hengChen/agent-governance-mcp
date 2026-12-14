@@ -2,7 +2,7 @@
 base: 66d6216c    integration branch: integ/wave1-observations
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：人類核准 2026-12-12（spec-workshop 波次表）；第 1 波（E572、E573、E575、E576）經 PR #352 進 `main`；第 2 波（e574：E574、E577）合進 `integ/wave1-observations`，經本波 PR 進 `main`；下一個要開的是第 3 波（e578：E578、E579）。**
+**狀態：已結案 2026-12-14。人類核准 2026-12-12（spec-workshop 波次表）；第 1 波（E572、E573、E575、E576）經 PR #352 進 `main`（merge `9649ed25`）；第 2 波（e574：E574、E577）經 PR #353 進 `main`（merge `a13e1bc6`）；第 3 波（e578：E578、E579）合進 `integ/wave1-observations`（merge `18e272cb`，自 `main` `e8c8d16c`），經本波 PR 進 `main`。例外：第 3 波開波前清掉上一波 abandoned 的 e578 殘留（見 Decisions 2026-12-14）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-12-wave1-observations.md」，2026-12-13）。票面以 `docs/tickets/E572.md`..`E579.md` 與討論紀錄的裁定 R1–R16（E579 另依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` R2、R5）為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #349 merge `3807ba6a`；E579 併入第 3 波見 PR #350 merge `294858e2`）。每個波次各一個 PR 合進 `main`，不發版。
 
@@ -91,21 +91,21 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 9649ed2
+- 目標分支：main @ e8c8d16
 - 目標分支對 origin：一致
-- git status：乾淨
-- worktree：primary（main ← integ/wave1-observations @ 1d626e5）
-- lane-status：primary（main ← integ/wave1-observations @ 1d626e5）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- git status：5 項： M docs/tickets/E552.md； M docs/tickets/E584.md；?? docs/discussions/2026-12-14-finish-reports-and-e580.md；?? docs/tickets/E580.md；?? docs/tickets/E585.md
+- worktree：primary（main ← integ/wave1-observations @ 727ea66）
+- lane-status：primary（main ← integ/wave1-observations @ 727ea66）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
 ### 已結案
-- 第 1 波：E572、E573、E575、E576 經 PR #352 進 `main`（merge `9649ed25`）。
-- 第 2 波：E574、E577（lane e574）合進 `integ/wave1-observations`（自 `main` `9649ed25` 重開；merge `6bbbba02`），經本波 PR 進 `main`。lane 層 CI run 49152841225 綠。
-- lane e574 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e574/`；finish 配號 E580（lane 發現 E577-NEW-1：E552 票檔在 E577 後過時），列在 `docs/backlog.md` 末尾、本里程碑之後。沒有未配號的發現。
-- 第 3 波（e578：E578、E579）仍在本清單，尚未派工；由調節器開的下一個整合者接手。
+- 第 1 波：E572、E573、E575、E576 經 PR #352 進 `main`（merge `9649ed25`）；第 2 波：E574、E577 經 PR #353 進 `main`（merge `a13e1bc6`）。
+- 第 3 波：E578、E579（lane e578）合進 `integ/wave1-observations`（自 `main` `e8c8d16c` 重開；merge `18e272cb`），經本波 PR 進 `main`。lane 層 CI run 49202192790、49202977102 綠；兩票 S1 經人類驗收（Decisions 2026-12-14 `驗收 E578`、`驗收 E579`）。
+- lane e578 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e578/`；無新發現、無未配號的發現。上一波 abandoned 的殘留改名留在 `.current/history/2026-12/e578-abandoned-20261214/`（git-ignored）。
+- `git status` 的 5 項（`docs/tickets/E552.md`、`E584.md`、`E580.md`、`E585.md`、`docs/discussions/2026-12-14-finish-reports-and-e580.md`）是另一個 session 在 primary 的未提交工作，整合者未動。
 ### 待人類決定
-- 是否發版（E563–E569、E572–E577 為 not yet released）。
-- finish 只刪了 lane e574 以 lane 名與 E574 命名的報告與 spec；E577 的 `qa_reports/review_T-E577-01.md`..`03.md`、`review_reports/review_T-E577-01.md` 仍 tracked。要不要開票修 finish 對多票 lane 的報告刪除，或手動刪這 4 份（整合者未動）。
-- 審查的 recommended 要不要開票（整合者不開）：E577 `run()` 拋錯時已排隊的請求留到下一次同清單 run；當掉留下的請求與寫一半的 `.tmp` 不清；`test/e577-launcher-request-queue.test.mjs` 檔頭 24 行註解。optional：`acquireLaunchLock` 把剛建立未寫內容的鎖當 stale 刪掉。第 1 波留下的兩項（`fanout check` 每票檔一次 `git show`；多票 lane 驗收重開沒有測試）仍未決。
-- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，沿自前幾份清單，照規則只回報、不 sync。
+- 是否發版（E563–E569、E572–E579 為 not yet released）。
+- finish 對多票 lane 只刪以 lane 名與第一張票命名的報告：E579 的 `qa_reports/review_T-E579-01.md`、`02.md`、`review_reports/review_T-E579-01.md` 仍 tracked（同第 2 波 E577 的 4 份）；要不要手動刪或等修 finish 的票。
+- 審查 optional 要不要開票（整合者不開）：E578 commit 訊息 23／49 實為 25／47；地圖 Resume 句未提送回後的 `--relaunch`；E579 引 `scripts/release.mjs:443-452` 未含其後的 `git add --update`。`lane-status --rollup` 對多票 lane 報 EVIDENCE MISMATCH（lane handoff 每票重設 feature）。
+- 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`）的 drift，照規則只回報、不 sync。
 ### 進行中的背景工作
 無
 
@@ -132,3 +132,10 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-14 | 整合者 | e574 問 E577 讓已完成票 E552 的 S3a Verification 標題與 S5 command（及 `docs/tickets/E552.md:92,102` 的 Then 句）過時，該檔不在 lane 擁有範圍：lane 不改 E552.md、不改測試標題（`docs/ticket-format.md` 改名須同一改動改 done 票 Verification 行），改寫 `.current/e574/pending-tickets.md` 發現 block，finish 配號後由整合者排入佇列 | e574 to-integrator#6 |
 | 2026-12-14 | 整合者 | lane 層核對：e574 `00a615bf`（13 commits，43 檔 0 越界、證據 APPROVED：T-E574-01、covers T-E577-01..03、工作目錄乾淨；新發現 E577-NEW-1 已 commit 於 `.current/e574/pending-tickets.md`；共用生成物只動本波歸它的 `content/const-15-core-tail.md`、`content/skill-integrator.md`、11 份 golden、`test/context-budget.test.mjs`；`docs/lane-protocol.md` 177 行），CI run 49152841225 綠，回 `close`。審查 recommended（`run()` 拋錯時已排隊請求留到下一次 run；當掉留下的請求與 `.tmp` 不清；e577 測試檔頭 24 行註解）與 optional（`acquireLaunchLock` 把剛建未寫的鎖當 stale）列入波次報告 | 本檔；e574 to-integrator#4、#7 |
 | 2026-12-14 | 整合者 | 合併：`integ/wave1-observations` 自 `main` `9649ed25` 重開，`--no-ff` e574（`6bbbba02`），無衝突、merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`check:bookkeeping`、`agc check` 都 exit 0；合併後在 primary 跑 capture，golden 無差異。無實質衝突解決，不需 merge 審查；E577 改的是 `scripts/lane-launch.mjs` 用的模組，不在 MCP server 路徑，E574 只改送出的憲法文字，不需重啟。roll-up：e574 兩張票各 hop 4（上限 14）、review_round 0（上限 4） | 本檔 |
+| 2026-12-14 | 人類 | 第 3 波接手：`handoff --check` exit 0（3 MOVED：PR #353 合併後 `main` 前進到 `a13e1bc6`）。上一波 `finish e578 --abandoned` 留下三個殘留擋住重開，人類照整合者建議核准清掉：`git branch -d feat/e578-agent-map-citations`（停在 `9649ed25`、0 獨有 commit）；以 node 從啟動器紀錄刪掉本清單的 e578 一筆（沒有工具指令可做）；git-ignored 的 `.current/history/2026-12/e578/`（只有 base-sha）改名 `e578-abandoned-20261214`。Stage 3 核對 1–3 通過：`docs/agent-map.md`、`docs/tickets/E578.md`、`E579.md` tracked，`beb8be3a:specs/fanout-agent-architecture-map.md` 存在，`check:agent-map` exit 0（48,129 bytes）；信箱 `e578` 建立並 armed（baseline 0）；啟動器開 e578（worktree 自 `a13e1bc6`），由整合者（AskUserQuestion 回覆）執行 | 整合者 session；調節器 to-lane#65 |
+| 2026-12-14 | 整合者 | cut 預審：e578 E578 cut（`31f78c1d`）`fanout check --cut` exit 0（1 token、0 越界）、S1（人判）與 S2（指令）由 T-E578-02 實作、T-E578-01 記無新測試、1 檔、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e578 to-integrator#1 |
+| 2026-12-14 | 整合者 | lane 回報 e578 / E578（`c75fcfaa`，code-reviewer PASS、停在 awaiting manual verification）：多票 lane 非最後一票，不核對不 `close`。cut 預審：e578 E579 cut（`67528cb5`）`fanout check --cut` exit 0（1 token、0 越界）、S1（人判）與 S2、S3（指令）由 T-E579-02 實作、T-E579-01 記無新測試、1 檔、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e578 to-integrator#2、#3 |
+| 2026-12-14 | 整合者 | lane 層核對：e578 `a3c3b270`（14 commits，18 檔 0 越界、證據 APPROVED：covers T-E578-01..02、covers T-E579-01..02、工作目錄乾淨、無新發現檔、共用生成物只動 `docs/agent-map.md`，48,758 bytes），CI run 49202192790 綠，回 `close`。兩票停在 awaiting manual verification，等人類驗收 S1。審查 optional（E578 commit 訊息 23／49 實為 25／47；Resume 句未提送回後的 `--relaunch`；E579 引 `scripts/release.mjs:443-452` 未含其後 `git add --update`）列入波次報告 | 本檔；e578 to-integrator#2、#4 |
+| 2026-12-14 | 人類 | 驗收 E578：S1 通過——地圖指向 E572–E577 改動檔的引用改指合併後同一內容（25 改、47 不動），第 216 行 Resume 句補驗收重開與排隊（lane 分支 `a3c3b270`） | 整合者 session（AskUserQuestion 回覆） |
+| 2026-12-14 | 人類 | 驗收 E579：S1 通過——第 216 行 `--abandoned` 子句、第 130 行 Instance（`git show beb8be3a:` 形式）、第 139 行 release 7a 句與所引程式相符（lane 分支 `a3c3b270`） | 整合者 session（AskUserQuestion 回覆） |
+| 2026-12-14 | 整合者 | 驗收 relaunch 後 lane 回報 e578（`84166cbd`，只改 E578、E579 兩票 status 行為 `done`，0 越界），CI run 49202977102 綠，回 `close`。合併：`integ/wave1-observations` 自 `main` `e8c8d16c`（PR #354 只加票檔）重開，`--no-ff` e578（`18e272cb`），無衝突、merge-invariants PASS；建置後 `dist/` 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`check:bookkeeping`、`agc check` 都 exit 0。無實質衝突解決，不需 merge 審查；只改文件，不需重啟。roll-up：e578 兩張票各 hop 4（上限 14）、review_round 0（上限 4）；`lane-status --rollup` 報 EVIDENCE MISMATCH（lane handoff 只記 E579 的 2 個 task，E578 的 T-E578-01..02 證據在 `review_reports/review_T-E578-01.md`），多票 lane 每票重設 feature 所致，只列報告 | 本檔 |
