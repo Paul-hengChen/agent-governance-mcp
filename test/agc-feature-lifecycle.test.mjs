@@ -505,6 +505,14 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
 
 test("AC22/AC23/AC24: bounded-token report deletion on the kept branch, no move, and the untracked worktree-remove rough edge (E565)", () => {
   const repo = makePrimaryRepo();
+  // Similarly-named DIFFERENT ticket (e22x0) — bounded-token match must
+  // leave this alone (mirrors the spec's e73 vs e730 example). E585: it is
+  // committed on main BEFORE the lane's fork point, so it is not a report the
+  // lane added either; only the bounded token can decide it.
+  fs.mkdirSync(path.join(repo, "qa_reports"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "qa_reports", "review_T-E22X0-01.md"), "different ticket\n");
+  git(repo, ["add", "qa_reports/review_T-E22X0-01.md"]);
+  git(repo, ["commit", "-m", "add decoy evidence on main before the fork"]);
   const lane = path.join(mkTmp("agc-feature-lane22-"), "lane");
   assert.equal(runAgc(repo, ["start", "e22x-evidence", "--path", lane]).status, 0);
 
@@ -516,11 +524,7 @@ test("AC22/AC23/AC24: bounded-token report deletion on the kept branch, no move,
   git(lane, ["commit", "-m", "add tracked evidence"]);
   // Untracked match.
   fs.writeFileSync(path.join(lane, "review_reports", "review_T-E22X-02.md"), "untracked evidence\n");
-  // Similarly-named DIFFERENT ticket (e22x0) — bounded-token match must
-  // leave this alone (mirrors the spec's e73 vs e730 example).
-  fs.writeFileSync(path.join(lane, "qa_reports", "review_T-E22X0-01.md"), "different ticket\n");
-  git(lane, ["add", "qa_reports/review_T-E22X0-01.md"]);
-  git(lane, ["commit", "-m", "add decoy evidence"]);
+  assert.equal(git(lane, ["ls-files", "--", "qa_reports/review_T-E22X0-01.md"]).trim(), "qa_reports/review_T-E22X0-01.md", "fixture: the decoy is tracked in the lane, inherited from main");
 
   const r = runAgc(repo, ["finish", "e22x", "--abandoned"]);
   // The untracked report stays where it is (E565: neither moved nor copied), so the same run's

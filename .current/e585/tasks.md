@@ -1,0 +1,9 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [x] T-E585-01 [P0] qa-engineer: write S1-S4 as tests in test/e585-finish-lane-added-reports.test.mjs (shipped: lane-added E10 reports removed in the same commit as the name-matched ones; pre-fork E11 report stays; no fork-point record -> name match only; abandoned: lane-added report removed on the kept branch, branch kept); rebuild the decoy review_T-E22X0-01.md in test/agc-feature-lifecycle.test.mjs:506-535 so it is not lane-added (e.g. committed on main before the fork), keeping the bounded-token intent; write qa_reports/expected-red_e585-finish-lane-added-reports.txt | depends_on: none
+- [x] T-E585-02 [P0] sr-engineer: in bin/agc-init.mjs, finish --shipped removes, on top of the name match, the first-level qa_reports/ + review_reports/ blobs that the lane's own non-merge first-parent commits added after the recorded fork point (.current/<lane>/base-sha) and that --base still tracks; no fork-point record -> name match only; same git rm commit (S1, S2, S3) | depends_on: T-E585-01
+- [x] T-E585-03 [P0] sr-engineer: in bin/agc-init.mjs, finish --abandoned applies the same lane-added report rule at the kept branch's head, in the one removal commit on the kept branch, branch kept (S4); a lane-committed qa_reports symlink is never removed through, e180/e213 stay green (S5) | depends_on: T-E585-02
+- [x] T-E585-04 [P1] sr-engineer: reword the finish usage text (bin/agc-init.mjs:1495-1496, :1504-1505), docs/lane-protocol.md:44 (still one line, file stays 177 lines) and docs/install.md:290 (--shipped), :301 (--abandoned) to state: reports named with the lane plus those the lane's own commits added after the recorded fork point, name match only without a record (S6, S7); keep e564/e565 usage-text tests green; confirm the S8 command (no E577/E579 report tracked; no report file removed by this ticket) | depends_on: T-E585-02
