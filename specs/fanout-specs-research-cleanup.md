@@ -1,8 +1,8 @@
 # Fan-out: 清理現有的 specs、research 與退役文件（E586–E588，兩個波次）
-base: fda5797e    integration branch: integ/specs-research-cleanup
+base: 1e05b74f    integration branch: integ/specs-research-cleanup
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：人類核准 2026-12-14（spec-workshop 波次表）；第 1 波（E587、E588）派工中；第 2 波（E586，相依 E588）待第 1 波 PR 合併後由調節器開新的整合者。**
+**狀態：人類核准 2026-12-14（spec-workshop 波次表）；第 1 波（E587、E588）合進 `integ/specs-research-cleanup`（e588 merge `ca3f8628`、e587 merge `3233f380`，自 `main` `1e05b74f`），經本波 PR 進 `main`；下一個開的是第 2 波（E586，相依 E588），待本波 PR 合併後由調節器開新的整合者。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-specs-research-cleanup.md」，2026-12-14）。票面以 `docs/tickets/E586.md`..`E588.md` 與討論紀錄的裁定 R1–R13 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #358 merge `fda5797e`）。每個波次各一個 PR 合進 `main`，不發版；v5.2.0 等本清單兩波都合併（`docs/discussions/2026-12-12-release-and-map-leftovers.md` R1、R4）。
 
@@ -86,3 +86,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-14 | 人類 | 波次表（第 1 波 E587、E588；第 2 波 E586 相依 E588）、裁定 R1–R13、票檔 E586–E588 | `docs/discussions/2026-12-14-specs-research-cleanup.md`（*Approval* 列，spec-workshop 核准），commit `811d9e5e`，PR #358 merge `fda5797e` |
 | 2026-12-14 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。三張票各一條 lane，無併 lane、無拆票 | 本檔；`docs/discussions/2026-12-14-specs-research-cleanup.md` |
+| 2026-12-14 | 整合者 | 派工：清單經 PR #359 合進 `main`（merge `1e05b74f`，CI test (20)、test (22) 綠），同一 commit 刪掉狀態行為 `狀態：已結案` 的 `specs/fanout-wave1-observations.md`；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面引用的檔與行在 `fda5797e` 都在（`content/skill-release-engineer.md:108`、`content/constitution-rationale.md:12-13`、`content/skill-design-auditor.md:27,55,62`、`content/skill-pm.md:104`、`tools/registry.ts:676`、`docs/agent-map.md:138-140`、`docs/architecture.md:254,280,285`、`docs/qa-flow-enforcement-architecture.md:5,193,588,749`、`docs/schema-versions.md:4-5`、`docs/lane-protocol-addendum.md:28,38`、`scripts/check-bookkeeping.mjs:38`、`test/agc-adapters.test.mjs:955`；`daa628f2` 的 specs 與 research 共 503 檔；三個 git show sha 皆為各檔最後一次 commit）；完成定義每列都對到票；信箱 `e587`、`e588` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-14 | 整合者 | cut 預審：e588 E588 cut（`90b425c9`）`fanout check --cut` exit 0、S1–S4 由 T-E588-02、T-E588-03 實作、4 檔、無選項與 needs human ruling，同意 `qa-flow:193` 一併拿掉 `AC-4`、`:748` 以 `no-design.";` 收尾（與 `gates/registry.ts:203` 一致），回 `close`；e587 E587 cut（`ca27397a`）`fanout check --cut` exit 0、S1–S4 由 T-E587-02、T-E587-03 實作，回 `close`；接受 E8：刪 `tools/registry.ts:651` 註解中的 `see research/xenova-reachability.md`（tsc 保留到 `dist/tools/registry.js:574`，不刪則 S4 必紅；擁有檔內、行內修改、行號不動）。兩條 lane 照 manifest tier 自行核准 | e588 to-integrator#1、to-lane#1；e587 to-integrator#1、to-lane#1 |
+| 2026-12-14 | 整合者 | 5a：e588 回報核對通過——`feat/e588-doc-git-show` @ `2ce761be`、`fanout check` 0 越界、證據 Round 1 APPROVED（covers T-E588-01..03）、worktree 乾淨、無新發現；CI run 49212999447 綠；回 `close` | e588 to-integrator#2、to-lane#2 |
+| 2026-12-14 | 整合者 | 5a：e587 回報核對通過——`feat/e587-shipped-pointers` @ `28a146dd`、`fanout check` 21 檔 0 越界、證據 Round 1 APPROVED（covers T-E587-01..03）、worktree 乾淨、無新發現；CI run 49213749681 綠；回 `close`。code-reviewer 的 comments advisory（`test/e439-rationale-fenced-stories.test.mjs:1` 檔頭註解 15 行）只列入波次報告、不開票 | e587 to-integrator#3、to-lane#2 |
+| 2026-12-14 | 整合者 | 5b：合併順序偏離清單（清單寫 e587 先）：我的指令串中途失敗，e588 的 `--no-ff` merge 落在本地 `main`（`ca3f8628`，未 push）；不用破壞性操作，改自該 commit 開 `integ/specs-research-cleanup` 再合 e587（`3233f380`），兩次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突。兩條 lane 的改動檔互不重疊，順序不影響結果。本地 `main` 暫時領先 `origin/main`，本波 PR 合併後 `pull --ff-only` 即回到一致。合併後 `npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`npm run agent-map` 後地圖無差異、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 皆 exit 0。E587 改了 `tools/registry.ts`：primary 的 MCP server 需重啟（交人類） | 本檔 |
