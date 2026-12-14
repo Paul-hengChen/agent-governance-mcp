@@ -86,22 +86,23 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ f5401c9
+- 目標分支：main @ 9bd4eed
 - 目標分支對 origin：一致
-- git status：乾淨
-- worktree：primary（main ← integ/e591-e593 @ 01da4b9）
-- lane-status：primary（main ← integ/e591-e593 @ 01da4b9）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- git status：1 項： M .current/_primary/handoff.md
+- worktree：primary（main ← integ/e591-e593 @ be4a56d）
+- lane-status：primary（main ← integ/e591-e593 @ be4a56d）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，dirty
 ### 已結案
-- 第 1 波：E591（e591，merge `476faade`）、E593（e593，merge `5edfd833`）合進 `integ/e591-e593`（自 `main` `f5401c96` 開），經第 1 波 PR 進 `main`。lane 層 CI run 49273546866、49267846862 綠。
-- 兩條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e591/`、`.current/history/2026-12/e593/`；worktree、branch、信箱、視窗已清；無新發現、無未配號的發現。
-- e591 曾停票一次（manifest tier 條件 (5)：schema 17→18、`allowSchemaChange` 未設；整合者 Stage 1 漏看），人類裁定設 `allowSchemaChange: true`（PR #377），併入 lane 後重開；停票時票檔 status 行不是合法 YAML，啟動器 `--resume-ruled` 被拒，改由人類在 lane 視窗貼指示。
-- 批次摘要：E591、E593 done，E592 not started（第 2 波），無停票、無新增情境、無代理決定。
-- 第 2 波（E592）尚未開：本清單狀態行指向它，由調節器開新的整合者以 `接手` 執行，自第 1 波合併後的 `main` 開。
+- 第 1 波：E591（e591，merge `476faade`）、E593（e593，merge `5edfd833`），經 PR #378 進 `main`；lane 層 CI run 49273546866、49267846862 綠。
+- 第 2 波：E592（e592，merge `7a499d87`）合進 `integ/e591-e593`（自 `main` `9bd4eedb` 重開），經第 2 波 PR 進 `main`；lane 層 CI run 49283674000 綠；cut 經整合者預審 `close` 後照 manifest tier 自動核准，sr_return 1 次（計畫內的 golden／cap 重訂），review_round 0。
+- 三條 lane 都已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e591/`、`.current/history/2026-12/e592/`、`.current/history/2026-12/e593/`；worktree、branch、信箱、視窗已清；無新發現、無未配號的發現。
+- 批次摘要：E591、E592、E593 done；無停票、無代理決定；新增情境 3 個（E592 S8–S10，只改基準：`test/e591-retire-visual-round.test.mjs`、`test/e499-batch-rebaseline.test.mjs`、`test/e425-stop-ticket-batch.test.mjs`）。
+- 本清單所有波次已完成，不再有下一個波次。
 ### 待人類決定
-- 是否發版：E591、E593（以及 E589、E590、E580–E585）合進 `main` 後都未發版。
-- 合併後要重啟 primary 的 MCP server，`tw_get_state` 才不再輸出 visual 欄位（handoff schema 18）。
-- 審查 recommended／optional 要不要開票（整合者不開）：`docs/qa-flow-enforcement-architecture.md:313` 仍描述 `visual_round`、Round-6 sentinel 與 `VISUAL_ROUND_EXCEEDED`；`tools/transitions.ts` 的 `TransitionRequest.prev_visual_round?` 仍保留（已註明忽略）；兩個新測試檔頭註解 10 行（`agc check` 建議上限 7）；E593 新句未用 target-conditional 一詞。
-- 工具缺陷要不要開票：lane 停票時寫入不合法 YAML 的 status 行，`lane-launch` 讀不到停票，把停票回報計入 report floor，lane 永遠不被記為 finished、`--resume-ruled` 被拒。
+- 是否發版：E589–E593、E580–E585 合進 `main` 後都未發版。
+- 合併後要重啟 primary 的 MCP server：`GATE_REGISTRY` 30 筆、pipeline 16 步、handoff schema 18。
+- primary 的 `.current/_primary/handoff.md` 在本 session 被改寫且未 commit：schema 17→18（預期，E591 的 migration），但同時少了 `next_role` 與 `dispatched_at` 兩欄；E591 的 17→18 migration 只刪 visual 欄，寫入來源未查明，要不要查。
+- 審查 recommended／optional 要不要開票（整合者不開）：`docs/qa-flow-enforcement-architecture.md:313` 仍寫 `visual_round`、`VISUAL_ROUND_EXCEEDED` 與 17-step；`test/context-budget.test.mjs:1003-1004` 註解仍寫舊 cap 9727／7815（斷言正確）；`test/e453-served-text-v5.test.mjs` 對 `content/constitution-rationale.md` 的特例略放寬檢查；`gates/lease-override.ts:5` 註解偏長；`tools/handoff-orchestrator.ts:341` 註解 9 行、新測試檔頭註解超過 `agc check` 建議的 7 行；`tools/transitions.ts` 的 `TransitionRequest.prev_visual_round?` 仍保留；E593 新句未用 target-conditional 一詞。
+- 工具缺陷要不要開票（第 1 波）：lane 停票時寫入不合法 YAML 的 status 行，`lane-launch` 讀不到停票，`--resume-ruled` 被拒。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或下次 release 加進 `driftBaselineIds`。
 ### 進行中的背景工作
 無
