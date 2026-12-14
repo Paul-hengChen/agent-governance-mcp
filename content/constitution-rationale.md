@@ -88,8 +88,9 @@ deliberately *not* a silent fallback, because a silent fallback is how the late-
 finding A0 — "the oversized → ask-the-human gate never fired". The whole 9-screen setup wizard
 was scoped as one feature and driven in-context, bypassing the PM → feature-split →
 design-auditor path that would have prompted a human to split it. The gate blocks a
-transition *into build* (`pm → architect` or `pm → sr-engineer`) with
-`SCOPE_DECISION_REQUIRED` when a design file is armed but no scope decision is recorded.
+transition *into build* (`pm → architect` or `pm → qa-engineer`) when a design file is
+armed but no scope decision is recorded. The cut-approval gate carries the check: both records
+guard the same edge from the same predecessor, so one cut-approval rejection names both.
 It clears on EITHER `.current/feature-split.md` (a multi-feature split) OR handoff
 `scope_decision: single-feature` (an explicit single-feature attestation). The
 predecessor is pinned to `pm:In_Progress`, so re-entry and self-loops are never

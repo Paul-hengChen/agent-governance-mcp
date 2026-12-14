@@ -44,7 +44,7 @@ transport. The three layers of defense live elsewhere:
    SQLite mode the PRD-derived RAG chunks. `tw_update_state` and `tw_get_state`
    are implemented in `tools/handoff-orchestrator.ts`.
 3. **Guards + gates** — `guards/session.ts` (pre-flight check) and
-   `guards/file-lock.ts` (file lock, mtime freshness check), then the 17-step
+   `guards/file-lock.ts` (file lock, mtime freshness check), then the 16-step
    `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Its predicates
    live in `gates/`; each gate's metadata is declared once in `gates/registry.ts`.
 
@@ -58,7 +58,7 @@ read. `docs/schema-versions.md` explains how to ship a new version.
 index.ts                  MCP server entry: iterates the registries, resolves the
                           workspace path, picks stdio or HTTP transport
 tools/registry.ts         TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS HERE
-tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 17-step
+tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 16-step
                           UPDATE_STATE_GATE_PIPELINE (the write path)
 tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
 tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
