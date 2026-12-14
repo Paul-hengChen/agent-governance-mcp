@@ -1,1 +1,5 @@
 {"ts":"2026-12-14T11:41:40.968Z","feature":"e592-fold-lease-scope-codes","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T11:42:57.429Z","feature":"e592-fold-lease-scope-codes","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T11:43:15.992Z","feature":"e592-fold-lease-scope-codes","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T11:49:21.889Z","feature":"e592-fold-lease-scope-codes","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T11:54:32.531Z","feature":"e592-fold-lease-scope-codes","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
