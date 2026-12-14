@@ -336,8 +336,9 @@ const UpdateStateArgs = z
         .refine((p) => path.isAbsolute(p), { message: "prd_path must be absolute" })
         .optional(),
     // v4 — scope-decision attestation (server-scope-decision-gate). The PM sets
-    // scope_decision: "single-feature" on its pm:In_Progress write to clear the
-    // SCOPE_DECISION_REQUIRED gate; scope_decision_why is optional free text.
+    // scope_decision: "single-feature" on its pm:In_Progress write to record the
+    // scope decision the CUT_APPROVAL_REQUIRED gate requires on a design-armed
+    // build entry; scope_decision_why is optional free text.
     scope_decision: z.enum(["single-feature"]).optional(),
     scope_decision_why: z.string().max(2000).optional(),
     // v5 — cut-approval attestation (pm-cut-approval-gate). PM sets
@@ -760,7 +761,7 @@ export const TOOL_REGISTRY = [
                 scope_decision: {
                     type: "string",
                     enum: ["single-feature"],
-                    description: 'Scope attestation. PM sets "single-feature" on its pm:In_Progress write to clear the SCOPE_DECISION_REQUIRED gate when the feature is appropriately scoped as-is (vs creating .current/feature-split.md for a multi-feature split).',
+                    description: 'Scope attestation. PM sets "single-feature" on its pm:In_Progress write to record the scope decision that CUT_APPROVAL_REQUIRED also requires on a design-armed build entry, when the feature is appropriately scoped as-is (vs creating .current/feature-split.md for a multi-feature split).',
                 },
                 scope_decision_why: {
                     type: "string",
@@ -844,7 +845,7 @@ export const TOOL_REGISTRY = [
                 },
                 lease_override: {
                     type: "boolean",
-                    description: "Human-attested FEATURE_LEASE_HELD bypass (file-mode only, e10-lease-override). Set true ONLY by the context that directly witnessed the human's chat-turn attestation that the incumbent lease is dead (same-context dispatch: the acting role; Task-subagent dispatch: the coordinator — the cut_approved §3.1 trust mechanics, but usable on ANY edge, not build-entry-pinned). The write MUST also carry pending_notes[0] matching /^lease-override:/ with a human-readable reason, or it is rejected with LEASE_OVERRIDE_AUDIT_MISSING. Transient: applies to THIS write only, never persisted, never carried forward — a later write omitting it is evaluated by the normal lease predicate. Ignored in SQLite/HTTP mode.",
+                    description: "Human-attested FEATURE_LEASE_HELD bypass (file-mode only, e10-lease-override). Set true ONLY by the context that directly witnessed the human's chat-turn attestation that the incumbent lease is dead (same-context dispatch: the acting role; Task-subagent dispatch: the coordinator — the cut_approved §3.1 trust mechanics, but usable on ANY edge, not build-entry-pinned). The write MUST also carry pending_notes[0] matching /^lease-override:/ with a human-readable reason; without it the override is ignored and the write gets the ordinary FEATURE_LEASE_HELD rejection, whose hint names the missing note. Transient: applies to THIS write only, never persisted, never carried forward — a later write omitting it is evaluated by the normal lease predicate. Ignored in SQLite/HTTP mode.",
                 },
             },
             required: ["workspace_path", "active_feature", "status"],

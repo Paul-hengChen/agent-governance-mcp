@@ -191,8 +191,9 @@ describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
     assert.equal(entry().armCondition, "isFeatureLeaseHeld(prevState, incoming active_feature, now, LEASE_TTL_MIN)");
   });
 
-  test("R3 — no gate is added or removed (GATE_REGISTRY.length stays 32 since E591)", () => {
-    assert.equal(GATE_REGISTRY.length, 32);
+  test("R3 — no gate is added or removed (GATE_REGISTRY.length stays 30 since E592)", () => {
+    // E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes into their neighbours (32 -> 30).
+    assert.equal(GATE_REGISTRY.length, 30);
   });
 
   test("R4 — triggerEdge names the batch stop as the exception, with no role:Status pair", () => {

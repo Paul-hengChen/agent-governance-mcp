@@ -92,9 +92,9 @@ The rules reach the agents in three ways, from soft to hard.
 |---|---|---|
 | Prompts | 15 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
 | Tools | 13 `tw_*` tools (`tw_get_state`, `tw_update_state`, `tw_complete_task`, …) | the only sanctioned way to change the handoff state and the task list; every argument is schema-checked |
-| Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 17-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
+| Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 16-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
 
-An agent must call `tw_get_state` before any write. Every `tw_update_state` then runs the 17-step pipeline
+An agent must call `tw_get_state` before any write. Every `tw_update_state` then runs the 16-step pipeline
 (`UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`) before anything touches disk. A rejected write
 returns a machine-readable error code and a hint, so the agent can correct itself or escalate. Accepted writes
 are published atomically (temp file, then rename). `tw_detect_drift` compares the handoff with the task list and

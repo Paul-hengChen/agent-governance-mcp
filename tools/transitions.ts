@@ -87,13 +87,6 @@ export interface TransitionRejection {
                                     // visual gate is armed (mode != no-design) but the design
                                     // omits ## Visual Structural Assertions. Hard error, not a
                                     // silent fallback (Codex review #3). Handler-side only.
-    | "SCOPE_DECISION_REQUIRED"     // v3.30.0 — emitted by the index.ts tw_update_state guard at the
-                                    // pm → {architect,qa-engineer}:In_Progress edge when the design is
-                                    // armed (mode != no-design) but neither .current/feature-split.md
-                                    // nor handoff scope_decision === "single-feature" is present. NOT
-                                    // produced by validateTransition (it reads fs + handoff state);
-                                    // union extension is for handler-side narrowing + envelope
-                                    // consistency (mirrors VISUAL_BASELINES_REQUIRED).
     | "PIXEL_GATE_ATTESTATION_MISSING" // v3.42.0 — emitted by the index.ts PASS gate (seventh
                                     // visual sub-gate) when an armed, provenance-bearing visual
                                     // report has a non-carry-forward surface lacking
@@ -102,11 +95,11 @@ export interface TransitionRejection {
                                     // narrowing + envelope consistency (mirrors VISUAL_BASELINES_REQUIRED).
     | "CUT_APPROVAL_REQUIRED"       // v5 — emitted by the index.ts tw_update_state guard at the
                                     // pm → {architect,qa-engineer}:In_Progress edge when the prev
-                                    // handoff state lacks cut_approved === true. Unconditional (not
-                                    // arm-gated); file-storage mode only. NOT produced by
+                                    // handoff state lacks cut_approved === true, or, with an armed
+                                    // design file, a scope decision; file-storage mode only. NOT produced by
                                     // validateTransition (it reads handoff state + storage kind);
                                     // union extension is for handler-side narrowing + envelope
-                                    // consistency (mirrors SCOPE_DECISION_REQUIRED).
+                                    // consistency (mirrors VISUAL_BASELINES_REQUIRED).
     | "EXTERNAL_REFS_UNRESOLVED"    // v6 — emitted by the handoff-orchestrator gate at the
                                     // pm → {architect,qa-engineer}:In_Progress edge when the prev
                                     // handoff state carries >=1 external_refs entry with

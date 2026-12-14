@@ -62,7 +62,8 @@ const PM_CUT_BEFORE =
 const CR_STEP4_BEFORE =
   "4. **Review the tests** against the ticket scenarios: every automatable scenario has one test, on the public interface, whose assertion fails if the scenario's outcome is wrong. A missing scenario, a loose assertion (would pass on a wrong result) or a test of internals is a `required` finding and a rejection reason (test defect). A case no scenario covers that extends behaviour the ticket or existing code already decides is a test defect too (qa-engineer appends it under `## Added during build` and tests it); one that decides new behaviour is a scenario defect. An appended scenario without its `Added:` line or its verification line is a test defect. Accept the open interface details in `qa_reports/tests_<feature>.md` unless one contradicts a scenario or an existing interface. Coverage: ≥ 80% line coverage on new/modified files when tooling measures it; say so when it cannot.";
 const PM_LINES_BEFORE = 120;
-const CONST08_LINES_BEFORE = 13;
+// E592 re-baseline (docs/tickets/E592.md S9): the Scope decision bullet folds into the Cut-Approval Gate bullet, one line fewer.
+const CONST08_LINES_BEFORE = 12;
 
 test("S2 — The batch-lane frozen guards hold: both lp.override anchors are in the cut-base paragraph and the cut-base stop bullet ends with 不停。", () => {
   // WHY: the frozen cut-base lines must still hold the anchors the batch-lane edit is defined against.
