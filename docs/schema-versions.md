@@ -1,8 +1,7 @@
 # Schema Versioning — Author's Guide
 
 How the persisted artifacts are versioned, how the runner upgrades them, and how
-to ship a new version. Design background: `specs/schema-versioning.md` and
-`specs/schema-versioning-architecture.md`.
+to ship a new version.
 
 ## What gets versioned
 
