@@ -16,6 +16,61 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 31 backlog tickets landed on `main` since v5.1.0. Release gate
+`specs/release-cd-v5.2.0.md`. Semver: MINOR, because it adds the opt-in `architectureMap` config
+key, optional judge-report fields on the state-write tool, and new `agc` and lane-launcher
+behaviour; the handoff `schema_version`, the state file formats and the tool set are unchanged. No
+upgrade-blocking changes.
+
+### Evidence and specs are deleted, not archived
+
+E547 to E549, E563 to E565, E567, E568 and E586 to E588:
+
+- `agc feature finish --shipped` and `--abandoned` delete a lane's reports and specs instead of
+  archiving them (E547 to E549).
+- The release removes the root QA and review reports and the release gate's own spec (E548, E567).
+- The integrator deletes closed fan-out manifests (E568).
+- The existing specs, research reports and retired docs are deleted together with the checks that
+  read them, and the shipped role text no longer points at them (E563 to E565, E586 to E588).
+
+### Judge report and review flow
+
+E556, E557 and E576:
+
+- The server writes the judge report from the fields the reviewer passes, and checks them (E556).
+- The report is one line per section, and the batch summary runs per lane (E557).
+- This repository's addendum has the reviewer check the named scenario tests before it approves
+  (E576).
+
+### Agent architecture map
+
+E558 to E562, E569, E578 and E579:
+
+- A generated skeleton of the map, checked before the tests and in CI, plus its hand-written parts
+  (E558 to E561).
+- The opt-in `architectureMap` config key; the map's section index reaches the spec-workshop,
+  ticket-reviewer and pm prompts (E562, E569).
+- spec-workshop cites every claim about current behaviour, and the ticket reviewer checks a
+  ticket's premises against a real instance (E578, E579).
+
+### Lane launcher and batches
+
+E550, E552, E575 and E577:
+
+- A lane the integrator sends back, a stopped ticket the human ruled on, and an accepted stopped
+  ticket each get a session again (E550, E552, E575).
+- A relaunch or resume while another launcher run is active is queued instead of started (E577).
+
+### Fixes and rules
+
+E551, E566 and E572 to E574:
+
+- The bookkeeping check verifies the ticket id order again on a large backlog (E551).
+- The comment rule sends long rationale to a tracked file under docs (E566).
+- `fanout check` reads a lane's ticket files from the lane branch (E572).
+- The compose golden script writes its install-root stand-in (E573).
+- The git rule says to try an edit with `agc trial` (E574).
+
 ## [5.1.0] - 2026-12-08
 
 MINOR release. It ships 99 backlog tickets landed on `main` since v5.0.0. Release gate

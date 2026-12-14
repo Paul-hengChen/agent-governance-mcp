@@ -259,3 +259,8 @@ _(No active tasks — ready for the next feature.)_
 - [x] T-E125A-05 [P0] code-reviewer: adversarial review of T-E125A-01..04 combined diff against specs/e125a-lane-local-ledgers.md AC1-AC13 — focus: any remaining tw_* write path to a legacy/root task file, migration lock ordering + concurrent first access, reverse refusal completeness (nothing touched on refuse), feat-marker round trip on non-contiguous runs, freshness after lazy migration, E123 runner interaction. | depends_on: T-E125A-03, T-E125A-04
 - [x] T-E125A-06 [P0] qa-engineer: new test/e125a-lane-local-ledgers.test.mjs covering AC4-AC11 (fixtures in $TMPDIR only, feat-lane fixtures with a fake .git HEAD on feat/e999-x) + AC1-AC3 additions in test/lane-paths.test.mjs, test/lane-migrate.test.mjs, test/schema-versions.test.mjs. | depends_on: T-E125A-05
 - [x] T-E125A-07 [P0] qa-engineer: triage all 35 test files mentioning tasks.md; update the ones asserting root-tasks.md ledger behaviour (spec Dependencies 'Test impact' list) to the lane-local path / v2 sentinel, list each in the QA report; then commit and run the full npm test with zero untracked files (AC12, AC13). goldens/context-budget must stay untouched — red there = stop and report. | depends_on: T-E125A-06
+
+## release-cd-v5.2.0
+- [x] T-RELCD11-01 [P0] qa-engineer: test report listing AC1-AC9 as command scenarios + no-new-test record, hand off to sr-engineer | depends_on: none
+- [x] T-RELCD11-02 [P0] sr-engineer: confirm nothing to build, hand off to code-reviewer | depends_on: T-RELCD11-01
+- [x] T-RELCD11-03 [P0] code-reviewer: execute every AC proof, verify CHANGELOG entry, PASS, AC9 read-back + post-PASS dry run | depends_on: T-RELCD11-02
