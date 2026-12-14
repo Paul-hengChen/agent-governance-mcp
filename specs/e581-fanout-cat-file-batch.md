@@ -104,4 +104,5 @@ file to read spawns no batch process.
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| T-E581-01 | E581 S1, S2: qa-engineer writes `test/e581-fanout-cat-file-batch.test.mjs` (S2 golden captured pre-change, S1 expected red); sr-engineer reads ticket files through at most one `git cat-file --batch` per revision in `tools/fanout-manifest.ts` and rebuilds `dist/` | none | 6 | `tools/fanout-manifest.ts`, `dist/tools/fanout-manifest.js`, `dist/tools/fanout-manifest.js.map`, `dist/tools/fanout-manifest.d.ts`, `dist/tools/fanout-manifest.d.ts.map`, `test/e581-fanout-cat-file-batch.test.mjs` | — |
+| T-E581-01 | E581 S1, S2: qa-engineer writes `test/e581-fanout-cat-file-batch.test.mjs` (S1 expected red; S2 golden captured from the pre-change build) | none | 1 | `test/e581-fanout-cat-file-batch.test.mjs` | — |
+| T-E581-02 | E581 S1, S2: sr-engineer reads ticket files through at most one `git cat-file --batch` per revision (branch, merge-base) in `tools/fanout-manifest.ts` and rebuilds its `dist/` output | T-E581-01 | 5 | `tools/fanout-manifest.ts`, `dist/tools/fanout-manifest.js`, `dist/tools/fanout-manifest.js.map`, `dist/tools/fanout-manifest.d.ts`, `dist/tools/fanout-manifest.d.ts.map` | — |
