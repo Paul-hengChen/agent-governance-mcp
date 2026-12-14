@@ -1,0 +1,3 @@
+# expected-red manifest — e589-map-resume-relaunch
+# no expected red: no new test file; S1/S2 are command verifications (docs/tickets/E589.md).
+# S1 fails at base until sr-engineer edits docs/agent-map.md:216; S2 passes at base. Neither is a suite test.
