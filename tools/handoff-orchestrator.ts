@@ -311,7 +311,7 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
   },
   {
     name: "FEATURE_LEASE",
-    codes: ["FEATURE_LEASE_HELD", "LEASE_OVERRIDE_AUDIT_MISSING"],
+    codes: ["FEATURE_LEASE_HELD"],
     run: (ctx) => {
       const { parsed, storage, prevState, prevTuple, nextTuple } = ctx;
         // Feature-lease gate: reject a write with a different active_feature while
@@ -344,41 +344,24 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
           // it applies to this write only. The audit check lives inside this
           // lease-held branch on purpose: an override with nothing to bypass
           // does nothing, so an unaudited lease_override on an unheld lease is
-          // never rejected.
+          // never rejected. An unaudited override is never silently accepted:
+          // it gets the ordinary lease rejection, whose hint names the missing
+          // audit note (one lease code to learn).
           const leaseFileMode = storage instanceof FileHandoffStorage;
           const overrideClass = classifyLeaseOverride(parsed);
           if (leaseFileMode && overrideClass === "audited") {
             // BYPASS — fall through to the remaining gates; the lease-held
             // rejection is suppressed for THIS write only.
-          } else if (leaseFileMode && overrideClass === "unaudited") {
-            // AC2 — an unaudited bypass is rejected loud with its own code,
-            // never silently accepted and never silently downgraded to the
-            // plain FEATURE_LEASE_HELD envelope.
-            const hint = gate("LEASE_OVERRIDE_AUDIT_MISSING").hintStatic;
-            const envelope = {
-              error: "LEASE_OVERRIDE_AUDIT_MISSING",
-              attempted_feature: parsed.active_feature,
-              incumbent: {
-                active_feature: leaseFields.active_feature,
-                status: leaseFields.status,
-                last_updated: leaseFields.last_updated,
-                lease_ttl_min: LEASE_TTL_MIN,
-              },
-              hint,
-            };
-            return {
-              content: [{
-                type: "text" as const,
-                text: `⛔ LEASE_OVERRIDE_AUDIT_MISSING\n${JSON.stringify(envelope, null, 2)}`,
-              }],
-              isError: true,
-            };
           } else {
             const hint =
               `Feature lease held by "${leaseFields.active_feature}" ` +
               `(status=${leaseFields.status}, last_updated=${leaseFields.last_updated}, ` +
               `TTL=${LEASE_TTL_MIN}min). ` +
-              gate("FEATURE_LEASE_HELD").hintStatic;
+              gate("FEATURE_LEASE_HELD").hintStatic +
+              (leaseFileMode && overrideClass === "unaudited"
+                ? " lease_override: true was ignored: it needs its human-attested audit line, " +
+                  "a \"lease-override: <reason>\" note as pending_notes[0]."
+                : "");
             const envelope = {
               error: "FEATURE_LEASE_HELD",
               attempted: {
@@ -409,61 +392,33 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
     },
   },
   {
-    name: "SCOPE_DECISION_REQUIRED",
-    codes: ["SCOPE_DECISION_REQUIRED"],
-    run: (ctx) => {
-      const { parsed, prevState, prevTuple, nextTuple } = ctx;
-        // Scope-decision gate: on the build-entry edge (pm:In_Progress →
-        // {architect,qa-engineer}:In_Progress), reject when the design is armed
-        // (mode != no-design) and no scope decision is recorded. Pinning prev=pm
-        // keeps re-entry safe: architect→qa-engineer and the qa-engineer
-        // self-loop are never gated. Kept out of transitions.ts, which stays pure.
-        if (isBuildEntry(prevTuple, nextTuple)) {
-          const arm = hasDesignModeRequiringVisual(parsed.workspace_path, parsed.active_feature);
-          if (arm.required && !hasScopeDecision(parsed.workspace_path, prevState)) {
-            const hint = gate("SCOPE_DECISION_REQUIRED").hintStatic;
-            const envelope = {
-              error: "SCOPE_DECISION_REQUIRED",
-              attempted: {
-                prev_agent: prevTuple.agent,
-                prev_status: prevTuple.status,
-                new_agent: nextTuple.agent,
-                new_status: nextTuple.status,
-              },
-              allowed: allowedSuccessors("pm:In_Progress").map((c) => ({
-                new_agent: c.agent,
-                new_status: c.status,
-              })),
-              hint,
-            };
-            return {
-              content: [{
-                type: "text" as const,
-                text: `⛔ SCOPE_DECISION_REQUIRED\n${JSON.stringify(envelope, null, 2)}`,
-              }],
-              isError: true,
-            };
-          }
-        }
-      return null;
-    },
-  },
-  {
     name: "CUT_APPROVAL_REQUIRED",
     codes: ["CUT_APPROVAL_REQUIRED"],
     run: (ctx) => {
-      const { prevState, prevTuple, nextTuple } = ctx;
-        // Cut-approval gate: same build-entry edge as the scope-decision gate, but
-        // unconditional — a human approves the ticket cut before any build role
-        // gets the handoff. Its own error code, not a merged envelope, so each
-        // hint stays actionable. File mode only: cut_approved lives in the handoff
-        // frontmatter, so under SQLite/HTTP the gate would always fire.
+      const { parsed, prevState, prevTuple, nextTuple } = ctx;
+        // Cut-approval gate: a human approves the ticket cut before any build
+        // role gets the handoff. With an armed design file the same approval
+        // also needs a recorded scope decision; both records clear one edge from
+        // one predecessor, so one rejection names every missing record and the
+        // PM clears the edge in one retry. Pinning prev=pm keeps re-entry and
+        // resume from being re-blocked. File mode only: cut_approved lives in the
+        // handoff frontmatter, so under SQLite/HTTP the gate would always fire.
         if (
           getActiveStorage() instanceof FileHandoffStorage &&
           isBuildEntry(prevTuple, nextTuple)
         ) {
-          if (!hasCutApproval(prevState)) {
-            const hint = gate("CUT_APPROVAL_REQUIRED").hintStatic;
+          const cutMissing = !hasCutApproval(prevState);
+          const scopeMissing =
+            hasDesignModeRequiringVisual(parsed.workspace_path, parsed.active_feature).required &&
+            !hasScopeDecision(parsed.workspace_path, prevState);
+          if (cutMissing || scopeMissing) {
+            const scopeClause =
+              "Scope decision missing (design/<feature>.md declares mode != no-design): " +
+              "either create .current/feature-split.md documenting the multi-feature split, " +
+              "or set scope_decision: single-feature (with scope_decision_why) on the pm:In_Progress write.";
+            const hint = cutMissing
+              ? gate("CUT_APPROVAL_REQUIRED").hintStatic + (scopeMissing ? " " + scopeClause : "")
+              : scopeClause;
             const envelope = {
               error: "CUT_APPROVAL_REQUIRED",
               attempted: {

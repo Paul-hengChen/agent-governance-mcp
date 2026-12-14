@@ -73,11 +73,12 @@ test("AC2: GATE_REGISTRY and UPDATE_STATE_GATE_PIPELINE exclude both retired cod
   }
 });
 
-test("AC2: the registry has 32 gates (E591) and the pipeline 17 steps", () => {
+test("AC2: the registry has 30 gates (E592) and the pipeline 16 steps", () => {
   // E435 removed the two qa-engineer ledger gates (35 -> 33), E591 VISUAL_ROUND_EXCEEDED (33 -> 32);
-  // the pipeline step count did not move.
-  assert.equal(GATE_REGISTRY.length, 32);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17);
+  // E592 folded LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED into their neighbours (32 -> 30)
+  // and removed the scope-decision pipeline step (17 -> 16).
+  assert.equal(GATE_REGISTRY.length, 30);
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16);
 });
 
 test("AC3: a stale same-feature bookkeeping_write:true is dropped at the boundary; the write is accepted with a fresh stamp", async () => {

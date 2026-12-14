@@ -95,7 +95,8 @@ export interface HandoffState {
   prd_path?: string;
   // Scope-decision attestation (handoff schema v4, server-scope-decision-gate).
   // Set to "single-feature" by the PM to attest the feature is appropriately
-  // scoped as-is; satisfies the SCOPE_DECISION_REQUIRED gate in index.ts.
+  // scoped as-is; satisfies the scope-decision part of the CUT_APPROVAL_REQUIRED
+  // gate on a design-armed build entry.
   // ABSENT by default — undefined === "no attestation recorded" === gate may
   // fire. No synthetic default is ever seeded (v3→v4 migration is a no-op).
   scope_decision?: string;

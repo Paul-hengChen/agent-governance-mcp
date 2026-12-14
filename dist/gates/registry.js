@@ -11,12 +11,10 @@
 //   REVIEW_ROUND_EXCEEDED           skill-code-reviewer.md
 //   HOP_CAP_EXCEEDED                coord-01-core-head.md, coord-03-core-fallback.md
 //   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md
-//   SCOPE_DECISION_REQUIRED         const-08-chain-31-mid.md, constitution-rationale.md, skill-pm.md
-//   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md
+//   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md, skill-pm.md
 //   EXTERNAL_REFS_UNRESOLVED        const-15-core-tail.md, coord-03-core-fallback.md, skill-pm.md
 //   SOURCE_CREDIBILITY_UNVERIFIED   coord-03-core-fallback.md, skill-design-auditor.md, skill-pm.md
 //   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-release-engineer.md
-//   LEASE_OVERRIDE_AUDIT_MISSING    const-08-chain-31-mid.md
 //   MISSING_EVIDENCE                skill-code-reviewer.md
 //   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md
 //   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md
@@ -38,7 +36,7 @@
 //   AC_EXECUTION_LOG_MISSING        skill-code-reviewer.md
 //   PASS_TASKS_INCOMPLETE           skill-code-reviewer.md
 //   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md
-// The 32-gate catalog, in documentation order, grouped by envelope; the one
+// The 30-gate catalog, in documentation order, grouped by envelope; the one
 // tool-boundary entry (DISPATCH_PIN_TIER_REJECTED, raised by zod before the
 // pipeline) stays last. Array order is DOC order only — it MUST NOT be relied
 // on for evaluation order (DR-5; that lives in handoff-orchestrator.ts as the
@@ -104,27 +102,14 @@ export const GATE_REGISTRY = [
         // Quoted in the qa-engineer and sr-engineer SOPs since E433.
         documentedInProse: true,
     },
-    // ---- orchestrator-json (codes 6-11) — producer: orchestrator ----
-    {
-        errorCode: "SCOPE_DECISION_REQUIRED",
-        producer: "orchestrator",
-        envelope: "orchestrator-json",
-        triggerEdge: "pm:In_Progress -> {architect,qa-engineer}:In_Progress",
-        armCondition: "hasDesignModeRequiringVisual().required",
-        clearingArtifact: ".current/feature-split.md OR scope_decision: single-feature",
-        hintStatic: "Scope decision missing. Either: (a) create .current/feature-split.md documenting the " +
-            "multi-feature split decision, or (b) set scope_decision: single-feature in this " +
-            "tw_update_state call with a why field explaining why this feature is appropriately " +
-            "scoped. Gate only fires when design/<feature>.md declares mode != no-design.",
-        documentedInProse: true,
-    },
+    // ---- orchestrator-json (codes 6-9) — producer: orchestrator ----
     {
         errorCode: "CUT_APPROVAL_REQUIRED",
         producer: "orchestrator",
         envelope: "orchestrator-json",
         triggerEdge: "pm:In_Progress -> {architect,qa-engineer}:In_Progress (file-mode only)",
-        armCondition: "unconditional; FileHandoffStorage only",
-        clearingArtifact: "cut_approved: true on prev state",
+        armCondition: "unconditional; FileHandoffStorage only; the scope-decision part only when the design file is armed (mode != no-design)",
+        clearingArtifact: "cut_approved: true on prev state; with an armed design file, also .current/feature-split.md OR scope_decision: single-feature",
         hintStatic: "Cut approval missing. PM must present the ticket cut inline in chat and " +
             "obtain human approval before routing to build. Set cut_approved: true on " +
             "the pm:In_Progress write after approval (pm SOP, Cut-Approval Gate).",
@@ -171,22 +156,7 @@ export const GATE_REGISTRY = [
             "in a separate git worktree (distinct workspace_path).",
         documentedInProse: true,
     },
-    {
-        // Lease-override audit gate: fires inside the FEATURE_LEASE_HELD branch (file mode)
-        // when lease_override: true lacks a /^lease-override:/ audit line in pending_notes[0].
-        // An audited override bypasses the lease for this write only; an unaudited one is
-        // rejected here, never downgraded to FEATURE_LEASE_HELD. Spec: specs/e10-lease-override.md.
-        errorCode: "LEASE_OVERRIDE_AUDIT_MISSING",
-        producer: "orchestrator",
-        envelope: "orchestrator-json",
-        triggerEdge: "any write while FEATURE_LEASE_HELD would fire, carrying lease_override:true (file-mode only)",
-        armCondition: "classifyLeaseOverride === unaudited; FileHandoffStorage only",
-        clearingArtifact: "pending_notes[0] matching /^lease-override:/",
-        hintStatic: "A lease_override write must carry its human-attested audit line: prepend " +
-            "a \"lease-override: <reason>\" note as pending_notes[0].",
-        documentedInProse: true,
-    },
-    // ---- plain-text (codes 12-31) — producer: orchestrator ----
+    // ---- plain-text (codes 10-29) — producer: orchestrator ----
     {
         errorCode: "MISSING_EVIDENCE",
         producer: "orchestrator",
@@ -489,7 +459,7 @@ export const GATE_REGISTRY = [
             "work) are exempt.",
         documentedInProse: true,
     },
-    // ---- tool-boundary (code 32) — producer: zod at tools/registry.ts ----
+    // ---- tool-boundary (code 30) — producer: zod at tools/registry.ts ----
     {
         // dispatch_pins tier enum (E300): each value must be one of the four tier
         // names. Rejected by zod before UPDATE_STATE_GATE_PIPELINE, so it has no
@@ -526,8 +496,8 @@ export function gate(code) {
 }
 // The 5 codes validateTransition's rejection() may emit. For tests + optional
 // Extract<> typing of validateTransition's own return — NOT for re-typing the
-// 15-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
-// that union carries 10 additional handler-side envelope-consistency codes and
+// 14-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
+// that union carries 9 additional handler-side envelope-consistency codes and
 // must stay byte-identical; non-drift is enforced by a test assertion
 // union ⊆ ALL_GATE_CODES, not by re-sourcing from here).
 export const TRANSITION_GATE_CODES = [

@@ -602,7 +602,7 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9727 ~tok)", () => {
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9691 ~tok)", () => {
   // WHY: the design arm keeps design-only fenced text, so this floor sits above the non-design one.
   // Each cap is the exact re-measured value (chars/4 estimator), zero headroom; bumps are
   // qa-owned unless noted sr-owned.
@@ -628,14 +628,15 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 9689); was 9594, zero headroom.
   // E499 re-baseline: const.cut, the const-08 Manifest tier condition (3) names a re-baseline report (no coord-* change), +8 ~tok (measured 9697); was 9689, zero headroom.
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change), +30 ~tok (measured 9727); was 9697, zero headroom.
-  assert.ok(stripped <= 9727, `stripped constitution (${stripped} ~tok) must be ≤ 9727 (AC8 design-arm floor, E574 re-baseline, zero headroom)`);
+  // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change), -36 ~tok (measured 9691); was 9727, zero headroom.
+  assert.ok(stripped <= 9691, `stripped constitution (${stripped} ~tok) must be ≤ 9691 (AC8 design-arm floor, E592 re-baseline, zero headroom)`);
   assert.ok(
     raw - stripped >= 240,
     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20213 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20177 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -678,7 +679,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E549 re-baseline: coord03.cite-pr, the coord-03 Evidence-Citation Convention becomes one sentence citing the merged pull request number and its rationale line is deleted (no constitution change), -95 ~tok (measured 20103); was 20198, zero headroom.
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change; constitution side only), +31 ~tok (measured 20134); was 20103, zero headroom.
   // E593 re-baseline: the coord-02 Dispatch Brief Template gains the `Red-test manifest:` line and the qa-engineer-only sentence after the fence (no constitution change), +79 ~tok (measured 20213); was 20134, zero headroom.
-  assert.ok(bundle <= 20213, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20213 (AC8 design-arm floor, E593 re-baseline, zero headroom)`);
+  // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change; constitution side only), -36 ~tok (measured 20177); was 20213, zero headroom.
+  assert.ok(bundle <= 20177, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20177 (AC8 design-arm floor, E592 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -758,7 +760,7 @@ const DESIGN_ONLY_SENTINELS = [
 // finding code is now inside an origin fence (`reconcile<!-- origin:start --> (R10)<!--
 // origin:end -->.**`), stripped unconditionally before this sentinel is checked.
 const ANTI_SWEEP_SENTINELS = [
-  "SCOPE_DECISION_REQUIRED",                          // §3.1 scope-decision gate (v3.30.0), sits BETWEEN two gated visual bullets
+  "also record a scope decision",                     // §3.1 scope decision, folded into the Cut-Approval Gate bullet (E592), sits BETWEEN two gated visual bullets
   "Sequential-context assumption + reconcile",        // §3.2 R10 (tw_sync/reconcile), ends §3.2 — carved OUT of the fence (was "... (R10)")
   "4. Routing Chain",                                 // §4 routing diagram
 ];
@@ -992,7 +994,7 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
 
 // --- rebaseline + pin the new non-design figure (AC8) ----------------------
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7815 ~tok)", () => {
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7779 ~tok)", () => {
   // WHY: the budget win that justified the feature, regression-guarded. Both sides are measured
   // like production (origin tags, then rationale, stripped); the non-design side composes without
   // the design fragments. The cap is the exact measured size (zero headroom) and the design-only
@@ -1021,7 +1023,8 @@ test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is
   // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), lands on both arms (saving stays 1912), +95 ~tok (measured 7777); was 7682, zero headroom.
   // E499 re-baseline: const.cut, the const-08 Manifest tier condition (3) names a re-baseline report (no coord-* change), lands on both arms (saving stays 1912), +8 ~tok (measured 7785); was 7777, zero headroom.
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change), lands on both arms (saving stays 1912), +30 ~tok (measured 7815); was 7785, zero headroom.
-  assert.ok(nonDesign <= 7815, `non-design constitution (${nonDesign} ~tok) must be ≤ 7815 (AC8 non-design floor, E574 re-baseline, zero headroom)`);
+  // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change), lands on both arms (saving stays 1912), -36 ~tok (measured 7779); was 7815, zero headroom.
+  assert.ok(nonDesign <= 7779, `non-design constitution (${nonDesign} ~tok) must be ≤ 7779 (AC8 non-design floor, E592 re-baseline, zero headroom)`);
   assert.ok(
     ratStripped - nonDesign >= 1912,
     `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1912 (E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,

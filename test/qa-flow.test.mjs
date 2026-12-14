@@ -1502,7 +1502,9 @@ test("C1-07/AC-1/AC-8(e)/c9: armed+unattested pm->code-reviewer with resume_of f
   assert.ok(!text.includes("CUT_APPROVAL_REQUIRED"), "Cut-Approval Gate must NOT fire on the resume edge");
 });
 
-test("C1-07/AC-1 positive control (E435): armed+unattested pm->qa-engineer (no resume_of) trips SCOPE_DECISION_REQUIRED — qa-engineer is the build entry", async () => {
+// E592 re-pin (docs/tickets/E592.md S0, rulings R7/R20): the scope-decision check folds into the cut-approval
+// step, so the armed, unattested build entry gets ONE CUT_APPROVAL_REQUIRED rejection naming both records.
+test("C1-07/AC-1 positive control (E435, E592): armed+unattested pm->qa-engineer (no resume_of) trips CUT_APPROVAL_REQUIRED naming the scope decision — qa-engineer is the build entry", async () => {
   // WHY: pm -> qa-engineer stopped being a resume edge; it is the build-entry
   // hop now, so the build-entry gates arm on it like they did on pm -> sr.
   setActiveStorage(new FileHandoffStorage());
@@ -1521,7 +1523,9 @@ test("C1-07/AC-1 positive control (E435): armed+unattested pm->qa-engineer (no r
   });
   const text = result.content[0].text;
   assert.ok(result.isError, `the build-entry edge must be gated; got: ${text}`);
-  assert.ok(text.includes("SCOPE_DECISION_REQUIRED"), `Scope Decision Gate must fire on pm->qa-engineer; got: ${text}`);
+  assert.ok(text.startsWith("⛔ CUT_APPROVAL_REQUIRED\n"), `the folded cut-approval step fires on pm->qa-engineer; got: ${text}`);
+  assert.ok(!text.includes("SCOPE_DECISION_REQUIRED"), "the folded code is never emitted (E592)");
+  assert.ok(text.includes("scope_decision"), `the hint names the missing scope decision; got: ${text}`);
 });
 
 test("C1-07/c9: armed+unattested pm->code-reviewer with ONLY a legacy pending_notes token (no resume_of field) IS rejected — TRANSITION_REJECTED, not a gate", async () => {

@@ -372,8 +372,10 @@ test("v3.16.0 AC-1: empty active_feature → required:false (defensive)", () => 
 
 // ============================================================================
 // v3.30.0 — Scope Decision Gate (specs/server-scope-decision-gate.md)
-// SCOPE_DECISION_REQUIRED fires on pm -> {architect, qa-engineer} when
+// The scope check fires on pm -> {architect, qa-engineer} when
 // hasDesignModeRequiringVisual arms it and hasScopeDecision finds no artifact.
+// E592: it rejects as CUT_APPROVAL_REQUIRED (folded into the cut-approval step);
+// the SCOPE_DECISION_REQUIRED code is gone.
 // E435: the build entry is pm -> {architect, qa-engineer} on every feature (no
 // chain_path marker); pm -> sr-engineer is a removed edge, so sr-engineer is
 // no longer a gated target.
@@ -382,7 +384,7 @@ test("v3.16.0 AC-1: empty active_feature → required:false (defensive)", () => 
 // ============================================================================
 
 // Mirrors the index.ts:741-748 guard predicate verbatim. Returns true iff the
-// handler WOULD emit SCOPE_DECISION_REQUIRED for this (prev,next,ws,feature).
+// handler WOULD reject the missing scope decision (CUT_APPROVAL_REQUIRED since E592) for this (prev,next,ws,feature).
 // WHY a local copy: the handler block is not separately exported; encoding the
 // contract here pins it so a re-order/short-circuit change in index.ts must be
 // reflected (or it breaks these tests), exactly as visual-gate-e2e mirrors the
@@ -429,7 +431,7 @@ test("AC-2: hasScopeDecision true when .current/feature-split.md exists (existen
 
 test("AC-1: hasScopeDecision false when neither artifact present", () => {
   // Why: the gate-fires precondition. No split file + no attestation ⇒ the
-  // handler proceeds to emit SCOPE_DECISION_REQUIRED.
+  // handler rejects (CUT_APPROVAL_REQUIRED naming the scope decision, E592).
   const ws = mkWorkspace();
   assert.equal(hasScopeDecision(ws, { scope_decision: undefined }), false);
 });
@@ -573,69 +575,71 @@ test("Edge: sr-engineer self-loop NOT blocked (non-pm predecessor)", () => {
   assert.equal(gateWouldFire(ws, "feat-x", prev, next), false);
 });
 
-// ---------- rejection envelope + verbatim hint (Copy Audit Gate, AC-4) ----------
+// ---------- rejection envelope + hint (Copy Audit Gate, AC-4) ----------
+// E592 re-pin (docs/tickets/E592.md change point 2, rulings R7/R20): SCOPE_DECISION_REQUIRED is folded into
+// CUT_APPROVAL_REQUIRED. The scope check is now part of the cut-approval step, so the code, its registry entry
+// and its union member are gone; a missing scope decision is a CUT_APPROVAL_REQUIRED rejection whose hint names
+// it. The hint wording is the builder's; it must still tell the PM both ways to clear it, and must not point an
+// adopter at a repo-only spec path.
 
-test("AC-4: SCOPE_DECISION_REQUIRED hint in tools/handoff-orchestrator.ts carries the expected text verbatim", () => {
-  // Why (Copy Audit Gate): AC-4 mandates the hint be a fixed verbatim string.
-  // The handler concatenates the hint across source lines; this test
-  // reconstructs it and asserts it carries the expected text char-for-char,
-  // so a paraphrase in the impl is caught (drift detection).
-  // Relocated by the gate-registry refactor (A10): the SCOPE_DECISION_REQUIRED
-  // hint string is now sourced from gates/registry.ts (gate("...").hintStatic),
-  // so its verbatim text lives there rather than in handoff-orchestrator.ts.
+test("AC-4 (E592): no SCOPE_DECISION_REQUIRED hint is left in gates/registry.ts or tools/handoff-orchestrator.ts, and no repo-only spec path", () => {
+  // Why: a hint for a code that cannot fire is dead copy; the folded hint is the cut-approval rejection's.
   const root = path.resolve(import.meta.dirname, "..");
-  const indexTs = fs.readFileSync(path.join(root, "gates", "registry.ts"), "utf-8");
-
-  // E448 re-pin (E458 item 8): hint.scope_decision_required drops "See specs/server-scope-decision-gate.md."
-  // (a path that does not exist in an adopter workspace); every other byte is unchanged.
-  const expected =
-    "Scope decision missing. Either: (a) create .current/feature-split.md documenting the " +
-    "multi-feature split decision, or (b) set scope_decision: single-feature in this " +
-    "tw_update_state call with a why field explaining why this feature is appropriately " +
-    "scoped. Gate only fires when design/<feature>.md declares mode != no-design.";
-
-  // (2) The impl emits the same text. index.ts assembles the hint via JS string
-  // concatenation across indented source lines, so reconstruct the runtime
-  // literal by collapsing the `" + <newline+ws> "` continuations, then assert
-  // the assembled hint contains the expected verbatim string. This catches a
-  // paraphrase in the impl even though the raw source is not a single literal.
-  const assembled = indexTs.replace(/"\s*\+\s*\n\s*"/g, "");
-  assert.ok(
-    assembled.includes(expected),
-    "index.ts must emit the verbatim hint; impl-vs-spec copy drift detected",
-  );
-  assert.ok(
-    !assembled.includes("See specs/server-scope-decision-gate.md"),
-    "the hint no longer points adopters at a repo-only spec path (E458 item 8)",
-  );
+  for (const rel of [["gates", "registry.ts"], ["tools", "handoff-orchestrator.ts"]]) {
+    const src = fs.readFileSync(path.join(root, ...rel), "utf-8");
+    assert.ok(!src.includes("SCOPE_DECISION_REQUIRED"), `${rel.join("/")} no longer names SCOPE_DECISION_REQUIRED`);
+    assert.ok(
+      !src.includes("See specs/server-scope-decision-gate.md"),
+      `${rel.join("/")}: the hint does not point adopters at a repo-only spec path (E458 item 8)`,
+    );
+  }
 });
 
-test("AC-4: rejection envelope shape — error/attempted/allowed/hint keys present in handler", () => {
-  // Why: AC-4 fixes the envelope to { error, attempted, allowed, hint } with
-  // isError:true, mirroring the VISUAL_* precedent. The handler block builds
-  // these keys literally; pin them so a refactor that drops `allowed` (the
-  // legal-edges echo) or `attempted` is caught.
-  // Relocated by the registry-pattern refactor: see note above.
-  const root = path.resolve(import.meta.dirname, "..");
-  const indexTs = fs.readFileSync(path.join(root, "tools", "handoff-orchestrator.ts"), "utf-8");
-  // Scope the search to the guard block to avoid matching the visual gate's envelope.
-  const block = indexTs.slice(indexTs.indexOf('error: "SCOPE_DECISION_REQUIRED"'));
-  assert.match(block, /error:\s*"SCOPE_DECISION_REQUIRED"/, "error code token");
-  assert.match(block.slice(0, 1200), /attempted:\s*\{/, "attempted tuple");
-  assert.match(block.slice(0, 1200), /allowed:\s*allowedSuccessors\("pm:In_Progress"/, "allowed echoes pm:In_Progress edges");
-  assert.match(block.slice(0, 1200), /hint,/, "hint field");
-  assert.match(block.slice(0, 1600), /isError:\s*true/, "isError:true rejection");
+test("AC-4 (E592): an armed, approved build entry with no scope decision gets the { error, attempted, allowed, hint } envelope as CUT_APPROVAL_REQUIRED, hint naming both ways to clear it", async () => {
+  // Why: AC-4 fixes the envelope to { error, attempted, allowed, hint } with isError:true; the folded scope
+  // check keeps that shape under the cut-approval code, and the hint keeps both clearing artifacts.
+  const { writeHandoffState } = await import("../dist/tools/handoff.js");
+  const { handleUpdateState } = await import("../dist/tools/handoff-orchestrator.js");
+  const { resetSession, markStateRead } = await import("../dist/guards/session.js");
+  const { setActiveStorage, FileHandoffStorage } = await import("../dist/tools/storage.js");
+  const { forceSeedStamp } = await import("./e148-seed-stamp.mjs");
+  setActiveStorage(new FileHandoffStorage());
+  const ws = mkWorkspace();
+  const feature = "e592-ac4";
+  seedArmedDesign(ws, feature);
+  resetSession(ws);
+  markStateRead(ws);
+  await writeHandoffState({
+    workspacePath: ws, activeFeature: feature, status: "In_Progress", completedTasks: [],
+    pendingNotes: ["seed"], lastAgent: "pm", cutApproved: true,
+  });
+  forceSeedStamp(ws);
+  resetSession(ws);
+  markStateRead(ws);
+  const r = await handleUpdateState({
+    workspace_path: ws, active_feature: feature, status: "In_Progress", agent_id: "qa-engineer",
+    completed_tasks: [], pending_notes: ["qa-engineer: writing tests"],
+  });
+  const text = r.content[0].text;
+  assert.equal(r.isError, true, `rejected: ${text}`);
+  assert.ok(text.startsWith("⛔ CUT_APPROVAL_REQUIRED\n"), `CUT_APPROVAL_REQUIRED envelope: ${text}`);
+  const env = JSON.parse(text.slice(text.indexOf("{")));
+  assert.equal(env.error, "CUT_APPROVAL_REQUIRED");
+  assert.deepEqual(env.attempted, { prev_agent: "pm", prev_status: "In_Progress", new_agent: "qa-engineer", new_status: "In_Progress" });
+  assert.ok(Array.isArray(env.allowed) && env.allowed.some((a) => a.new_agent === "qa-engineer"), "allowed echoes pm:In_Progress edges");
+  assert.ok(env.hint.includes(".current/feature-split.md"), `hint names the split file: ${env.hint}`);
+  assert.ok(env.hint.includes("scope_decision: single-feature"), `hint names the single-feature attestation: ${env.hint}`);
+  fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// ---------- the rejection code is a union member raised only by the handler (AC-8) ----------
+// ---------- the folded code left the TransitionRejection.error union (AC-8) ----------
 
-test("AC-8: SCOPE_DECISION_REQUIRED is in the TransitionRejection.error union (transitions.ts)", () => {
-  // Why: AC-8 requires the error token be added to the union for handler-side
-  // narrowing + envelope consistency, commented as handler-side-only (like the
-  // VISUAL_* members). transitions.ts must stay pure — assert no fs import crept in.
+test("AC-8 (E592): SCOPE_DECISION_REQUIRED is no longer in the TransitionRejection.error union (transitions.ts), which stays pure", () => {
+  // Why: E592 removes the code; a union member nothing emits misleads every narrowing site. transitions.ts
+  // must stay pure — assert no fs import crept in.
   const root = path.resolve(import.meta.dirname, "..");
   const transitionsTs = fs.readFileSync(path.join(root, "tools", "transitions.ts"), "utf-8");
-  assert.match(transitionsTs, /\|\s*"SCOPE_DECISION_REQUIRED"/, "union must include the token");
+  assert.doesNotMatch(transitionsTs, /\|\s*"SCOPE_DECISION_REQUIRED"/, "the union no longer includes the token");
   assert.doesNotMatch(
     transitionsTs,
     /from\s+["']node:fs["']|from\s+["']fs["']|require\(["']fs["']\)/,

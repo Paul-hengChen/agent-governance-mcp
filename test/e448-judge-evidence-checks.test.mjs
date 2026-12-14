@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Scenario tests for specs/e448-judge-evidence-checks.md AC1-AC4 (E448) and AC19-AC20 (E458 item 8).
 // Invariant (E448): the judge's PASS is the last line of defence, so the code-review evidence check
-// (MISSING_REVIEW_EVIDENCE, pipeline step 17) arms on the file-mode code-reviewer PASS write itself — not on
+// (MISSING_REVIEW_EVIDENCE, pipeline step 16 since E592, 17 before) arms on the file-mode code-reviewer PASS write itself — not on
 // the code-reviewer -> qa-engineer hand-off v5 removed. A PASS whose review scope has no review_reports/ file
 // is refused, no state is written and the same write's qa_review auto-record is undone. SQLite stays exempt
 // (nothing writes code-review rows there).
@@ -41,10 +41,11 @@ after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: tr
 
 // ---------------------------------------------------------------- Copy / Strings (spec, verbatim)
 
+// E592 re-pin: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING left the registry (folded into
+// CUT_APPROVAL_REQUIRED and FEATURE_LEASE_HELD), so their entries are gone; the two neighbours keep their
+// hintStatic byte-identical (the added clauses are composed at the emit site, qa_reports/tests_e592-*.md).
 const HINT = {
   TRANSITION_REJECTED: " in ALLOWED_TRANSITIONS; pick a next state from the allowed list in this rejection.",
-  SCOPE_DECISION_REQUIRED:
-    "Scope decision missing. Either: (a) create .current/feature-split.md documenting the multi-feature split decision, or (b) set scope_decision: single-feature in this tw_update_state call with a why field explaining why this feature is appropriately scoped. Gate only fires when design/<feature>.md declares mode != no-design.",
   CUT_APPROVAL_REQUIRED:
     "Cut approval missing. PM must present the ticket cut inline in chat and obtain human approval before routing to build. Set cut_approved: true on the pm:In_Progress write after approval (pm SOP, Cut-Approval Gate).",
   EXTERNAL_REFS_UNRESOLVED:
@@ -53,8 +54,6 @@ const HINT = {
     " Every audited row in a fetch-based design (figma/sketch/xd/penpot) must carry credibility: full-page-composite in the ## Source manifest before routing to build (design-auditor SOP, step 2b).",
   FEATURE_LEASE_HELD:
     "A second feature cannot take the workspace slot while the incumbent feature's lease is live (per-workspace mutual exclusion: at most one non-terminal feature per workspace_path). Wait for the incumbent to reach PASS or for its lease to expire, or run the new feature in a separate git worktree (distinct workspace_path).",
-  LEASE_OVERRIDE_AUDIT_MISSING:
-    "A lease_override write must carry its human-attested audit line: prepend a \"lease-override: <reason>\" note as pending_notes[0].",
   QA_COMPLETION_EVIDENCE_MISSING:
     "code-reviewer is the judge: write its report for each newly added id first (qa_review with review_task_ids on a PASS/FAIL write, or qa_reports/review_<id>.md or a covers: file), or drop the unevidenced ids from completed_tasks. No exemption for any edge, status, or review_verdict.",
   REPRO_MANIFEST_MISSING:
@@ -90,9 +89,9 @@ const MRE_ARM_CONDITION =
   "agent_id === resolveJudgeReport().judge && status === PASS && hasCodeReviewEvidence(reviewScopeIds).missing non-empty; FileHandoffStorage only";
 const MRE_CLEARING = "review_reports/review_<id>.md (or a covers: file) for every id in review scope";
 
-// The 17 pipeline step names, in order (unchanged by this cut).
+// The 16 pipeline step names, in order (unchanged by this cut; E592 removed SCOPE_DECISION_REQUIRED).
 const PIPELINE_NAMES = [
-  "TRANSITION_VALIDATION", "FEATURE_LEASE", "SCOPE_DECISION_REQUIRED", "CUT_APPROVAL_REQUIRED",
+  "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
   "EXTERNAL_REFS_UNRESOLVED", "SOURCE_CREDIBILITY_UNVERIFIED", "REPRO_MANIFEST_MISSING",
   "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
   "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
@@ -229,12 +228,12 @@ test("AC2: review scope is review_task_ids when non-empty, else completed_tasks"
 
 // ---------------------------------------------------------------- AC3
 
-test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 32 (E591), pipeline 17 names unchanged, MISSING_REVIEW_EVIDENCE stays step 17", async (t) => {
+test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 30 (E592), pipeline 16 names unchanged, MISSING_REVIEW_EVIDENCE is the last step (16)", async (t) => {
   // Why: nothing writes code-review rows in SQLite mode, so arming the check there would refuse every PASS.
-  assert.equal(GATE_REGISTRY.length, 32);
+  assert.equal(GATE_REGISTRY.length, 30);
   assert.deepEqual(UPDATE_STATE_GATE_PIPELINE.map((s) => s.name), PIPELINE_NAMES);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE[16].name, "MISSING_REVIEW_EVIDENCE", "step 17 is the code-review evidence step");
-  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[16].codes, ["MISSING_REVIEW_EVIDENCE"]);
+  assert.equal(UPDATE_STATE_GATE_PIPELINE[15].name, "MISSING_REVIEW_EVIDENCE", "step 16 is the code-review evidence step");
+  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[15].codes, ["MISSING_REVIEW_EVIDENCE"]);
 
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e448-ac3-sq-")));
@@ -288,10 +287,10 @@ test("AC4: MISSING_REVIEW_EVIDENCE registry entry carries hint.missing_review_ev
 
 // ---------------------------------------------------------------- AC19
 
-test("AC19: the 18 E458 (8) hints equal their Copy / Strings text verbatim", () => {
+test("AC19: the 16 live E458 (8) hints equal their Copy / Strings text verbatim", () => {
   // Why: a rejection hint is what an adopter reads to fix the write; it must not send them to files that
   // exist only in this repo.
-  assert.equal(Object.keys(HINT).length, 18, "the 18 codes of the cut");
+  assert.equal(Object.keys(HINT).length, 16, "the 18 codes of the cut minus the two E592 folded");
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   for (const [code, want] of Object.entries(HINT)) {
     assert.ok(live[code], `${code} registered`);
@@ -300,7 +299,7 @@ test("AC19: the 18 E458 (8) hints equal their Copy / Strings text verbatim", () 
 });
 
 // E556: the two PASS-evidence hints that name the new judge-report fields (spec Copy e556.hint.missing-evidence and
-// e556.hint.er, verbatim). Kept out of HINT so AC19's count of the E458 (8) cut stays 18.
+// e556.hint.er, verbatim). Kept out of HINT so AC19's count of the E458 (8) cut stays 18 (16 live since E592).
 const E556_HINT = {
   MISSING_EVIDENCE:
     "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.",
@@ -338,7 +337,7 @@ test("AC20: no hintStatic in GATE_REGISTRY names a workspace-relative repo path 
     assert.doesNotMatch(s, TICKET_ID_RE, `${code} Copy text`);
   }
 
-  assert.equal(GATE_REGISTRY.length, 32);
+  assert.equal(GATE_REGISTRY.length, 30);
   const offenders = [];
   for (const g of GATE_REGISTRY) {
     const paths = repoPathsIn(g.hintStatic);
