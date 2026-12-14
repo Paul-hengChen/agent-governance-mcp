@@ -5,7 +5,8 @@
   "host": "claude-code",
   "schema_version": 2,
   "cutApprovalAutoTier": {
-    "manifest": true
+    "manifest": true,
+    "allowSchemaChange": true
   },
   "laneProtocolAddendum": "docs/lane-protocol-addendum.md",
   "architectureMap": "docs/agent-map.md",
