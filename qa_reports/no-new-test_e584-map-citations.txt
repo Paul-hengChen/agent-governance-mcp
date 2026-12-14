@@ -1,3 +1,0 @@
-# No new test for e584-map-citations (ticket docs/tickets/E584.md). test/** is forbidden in this lane; the only allowed path is docs/agent-map.md.
-S1 | no test: device-or-person scenario; evidence = qa_reports/citation-audit_e584-map-citations.md, judged by a person / code-reviewer (result: manual)
-S2 | no test: command scenario; code-reviewer runs `npm run check:agent-map && test $(wc -c < docs/agent-map.md) -le 102400` verbatim
