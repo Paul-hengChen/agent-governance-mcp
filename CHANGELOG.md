@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-14
+
 MINOR release. It ships 31 backlog tickets landed on `main` since v5.1.0. Release gate
 `specs/release-cd-v5.2.0.md`. Semver: MINOR, because it adds the opt-in `architectureMap` config
 key, optional judge-report fields on the state-write tool, and new `agc` and lane-launcher
