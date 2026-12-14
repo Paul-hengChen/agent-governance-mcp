@@ -1,8 +1,8 @@
 # Fan-out: E580–E585 合併波次（兩個波次）
-base: ad9433a6    integration branch: integ/e580-e585
+base: f7dfa2ea    integration branch: integ/e580-e585
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E580、E581、E582、E583、E585）待派工；第 2 波（E584）待第 1 波合併。人類核准 2026-12-14（spec-workshop 合併波次表）。**
+**狀態：第 1 波（E580、E581、E582、E583、E585）合進 `integ/e580-e585`，經本波 PR 進 `main`；下一個要開的是第 2 波（e584：E584，相依 e581、e583、e585）。人類核准 2026-12-14（spec-workshop 合併波次表）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-e580-e585-merged-waves.md」，2026-12-14）。票面以 `docs/tickets/E580.md`..`E585.md`、合併紀錄的裁定 R1、R2 與兩份來源紀錄（`docs/discussions/2026-12-14-finish-reports-and-e580.md`、`docs/discussions/2026-12-14-wave1-review-followups.md`）的裁定為準、不重開。每個波次各一個 PR 合進 `main`，不發版。
 
@@ -86,9 +86,39 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ f7dfa2e
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e580-e585 @ 7e222a4）
+- lane-status：primary（main ← integ/e580-e585 @ 7e222a4）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E580（e580，merge `2c51bd5f`）、E581（e581，`e4a1a831`）、E582（e582，`76d60b07`）、E583（e583，`036ff93f`）、E585（e585，`3f0f2fc8`，人類驗收 S6 後）合進 `integ/e580-e585`（自 `main` `f7dfa2ea` 開），經本波 PR 進 `main`。lane 層 CI run 49230427117、49232172356、49230524782、49233246509、49234633857 綠。
+- 五條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/<lane>/`；worktree、branch、信箱已清；無新發現、無未配號的發現。
+### 待人類決定
+- 第 2 波（e584：E584，重指地圖引用 `tools/fanout-manifest.ts`、`tools/lane-launch.ts`、`bin/agc-init.mjs` 的行號）由調節器在本波 PR 合併後開新的整合者；E584 S1 是人工驗證，做完要人類驗收。
+- 審查 recommended／optional 要不要開票（整合者不開）：E581、E585 新測試檔開頭註解超過 7 行（`agc check` 註解長度 advisory）；E585 `--abandoned` 遇到 lane 加的報告有未 commit 改動時以「unrelated」字樣拒絕、沒有測試覆蓋 lane 加了又刪的報告、新 git log 程式與 spec 刪除 helper 重複；E583 S3 提示行不在重取鎖後被別份清單持有的拒絕迴圈印出、`removeDeadRequestTemps` 的非 ENOENT 錯誤未捕捉；E582 fixture 分不出票序與列序。
+- 是否發版：本清單兩波都合併後再決定。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），只回報、未 sync。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-14 | 人類 | 合併波次表（第 1 波 E580、E581、E582、E583、E585；第 2 波 E584 相依 E581、E583、E585）、裁定 R1、R2、票檔 E580–E585 | `docs/discussions/2026-12-14-e580-e585-merged-waves.md`（*Approval* 列，spec-workshop 核准），commit `d9261702`，PR #367 merge `ad9433a6` |
 | 2026-12-14 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（6 張票），核准的 3 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。六張票各一條 lane，無併 lane、無拆票 | 本檔；`docs/discussions/2026-12-14-e580-e585-merged-waves.md` |
+| 2026-12-14 | 整合者 | 派工：清單經 PR #368 合進 `main`（merge `f7dfa2ea`），同一 commit 刪掉狀態行為 `狀態：已結案` 的 `specs/fanout-specs-research-cleanup.md`；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面引用的檔與行在 `f7dfa2ea` 都在（`test/e552-resume-ruled-ticket.test.mjs:427-430`、`docs/tickets/E552.md:94`、`tools/fanout-manifest.ts` 的 `fileAt()`、`tools/lane-launch.ts` 的 `acquireLaunchLock`／`writeLaunchRequest`／`pendingLaunchRequests`／`runLaneLaunch`、`bin/agc-init.mjs:3326,4470`、`docs/lane-protocol.md` 177 行、`test/agc-feature-lifecycle.test.mjs:506`；三個新測試檔尚不存在）；完成定義每列都對到票；信箱 `e580`、`e581`、`e582`、`e583`、`e585` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-14 | 整合者 | cut 預審：e580 E580 cut（`5a6c8235`）、e582 E582 cut（`6088fa60`）`fanout check --cut` 0 越界、純測試票由 qa task 實作、sr-engineer 確認無需實作，回 `close`；e581 E581 cut（`8a58e677`）單一 task 碰 6 檔超過 `task_size`，請拆成 qa（1 檔）與 sr（5 檔）兩個 task，修訂版（`a248cf50`）回 `close`。三條 lane 照 manifest tier 自行核准 | e580、e582 to-integrator#1、to-lane#1；e581 to-integrator#1–2、to-lane#1–2 |
+| 2026-12-14 | 整合者 | 5a：e580 回報核對通過——`feat/e580-s3a-queued-title` @ `7fe2ef2b`、`fanout check` 12 檔 0 越界、證據 APPROVED（T-E580-01）、worktree 乾淨、無新發現；CI run 49230427117 綠；回 `close` | e580 to-integrator#2、to-lane#2 |
+| 2026-12-14 | 整合者 | 5a：e582 回報核對通過——`feat/e582-two-accepted-relaunch` @ `01469563`、`fanout check` 11 檔 0 越界、證據 APPROVED（T-E582-01）、worktree 乾淨、無新發現；CI run 49230524782 綠；回 `close`。optional 意見只列入波次報告、不開票 | e582 to-integrator#2、to-lane#2 |
+| 2026-12-14 | 整合者 | cut 預審：e583 E583 cut（`8f34a41a`）6 個 task、0 越界、S1–S5 各有 sr task、S6（測試檔註解）歸 qa，回 `close`；e585 E585 cut（`5f6eb13b`）4 個 task、0 越界、S1–S8 皆有實作 task，回 `close`，提醒 e564、e565 測試若需改只由 qa 改。兩條 lane 照 manifest tier 自行核准 | e583、e585 to-integrator#1、to-lane#1 |
+| 2026-12-14 | 整合者 | 5a：e581 回報核對通過——`feat/e581-fanout-cat-file-batch` @ `69d8fed3`、`fanout check` 16 檔 0 越界、證據 APPROVED（T-E581-01、T-E581-02）、worktree 乾淨、無新發現；CI run 49232172356 綠；回 `close`。recommended（測試檔頭註解 12 行）與 optional 只列入波次報告、不開票 | e581 to-integrator#4、to-lane#3 |
+| 2026-12-14 | 整合者 | 5a：e583 回報核對通過——`feat/e583-launcher-queue-recovery` @ `d546c0cf`、`fanout check` 21 檔 0 越界、證據 APPROVED（T-E583-01..06）、worktree 乾淨、無新發現；CI run 49233246509 綠；回 `close`。兩項 optional 只列入波次報告、不開票 | e583 to-integrator#3、to-lane#2 |
+| 2026-12-14 | 整合者 | 5a：e585 回報核對通過——`feat/e585-finish-lane-added-reports` @ `6c1c2ebb`、`fanout check` 17 檔 0 越界、證據 APPROVED（T-E585-01..04）、worktree 乾淨、無新發現；CI run 49233933976 綠；回 `close`。票停在 `stopped — awaiting manual verification`（S6），已請人類驗收。四項 recommended／optional 只列入波次報告、不開票 | e585 to-integrator#3、to-lane#2 |
+| 2026-12-14 | 人類 | 驗收 E585：S6 人工驗證通過——`feat/e585-finish-lane-added-reports` @ `6c1c2ebb` 的 finish 使用說明兩段、`docs/lane-protocol.md:44`、`docs/install.md` 的 `--shipped` 第 5 步與 `--abandoned` 第 3 步，都寫明移除的報告是檔名帶 lane 名的加上 lane 自己的 commit 在記錄的 fork point 之後加的，沒有 fork point 記錄只比對檔名 | 整合者 session，2026-12-14 |
+| 2026-12-14 | 整合者 | 5a：e585 驗收後回報（`182eb66b`，只改票檔 `status: done`）核對通過，`fanout check` 0 越界；CI run 49234633857 綠；回 `close` | e585 to-integrator#4、to-lane#3 |
+| 2026-12-14 | 整合者 | 5b：`integ/e580-e585` 自 `main` `f7dfa2ea` 開，`--no-ff` 依序合 e580（`2c51bd5f`）、e581（`e4a1a831`）、e582（`76d60b07`）、e583（`036ff93f`）、e585（`3f0f2fc8`，人類驗收後），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 皆 exit 0。roll-up：e580 1 task、e581 2、e582 1、e583 6、e585 4，每條 hop 4／14、review_round 0／4 | 本檔 |

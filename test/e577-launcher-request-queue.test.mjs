@@ -1,27 +1,9 @@
 // Coded by @qa-engineer
-// Tests (T-E577-01) for docs/tickets/E577.md S1, S1b, S2, S3, S4, S5, S5b (specs/e574-e577-queue.md, Acceptance
-// Criteria, Build notes and Copy / Strings e577.queued): a `--relaunch` or `--resume-ruled` made while another
-// launcher run for the same manifest holds the launch lock is queued for that run, not refused.
-// WHY: one launcher run per git common dir holds `agc-lane-launch.lock`; a second invocation used to be refused at
-// once, so the integrator waited up to an hour for a run to exit before a lane got its new session. The request is
-// now written beside the lock and the second invocation exits 0 saying it is queued; the running run handles it on
-// its next poll exactly as a direct invocation would (same checks, same refusal reasons, the relaunched lane polled
-// until it settles), and never exits with a request still queued. A run of ANOTHER manifest (or an old lock that
-// records no manifest) keeps today's busy refusal and nothing is queued: one run never acts on a lane of a manifest
-// it does not handle.
-// Seams: the shared stand-ins of test/fixtures/e443b/harness.mjs (scripted window driver, fake clock whose poll
-// sleeps run test hooks, temp primary + lane worktrees + mailbox, temp host paths, `alivePids` for pid liveness),
-// imported, not edited. The running run (A) and the second invocation (B) are two in-process `runLaneLaunchCli`
-// calls with their own deps and pids; B is invoked from inside A's poll hook (or, for S4's exit window, from inside
-// each of A's seam calls in turn), so every interleaving is fixed by the test, never by timing.
-//
-// Interface details decided by qa-engineer (see qa_reports/tests_e574-e577-queue.md, Open Interface Details):
-// - the lock JSON gains `manifest`: the absolute (realpath) manifest path of the run holding it, beside `pid` and
-//   `startedAt`; a lock without `manifest` is a different manifest (R16);
-// - a request file is any file in the git common dir under an entry whose name begins `agc-lane-launch` other than
-//   the launch state `agc-lane-launch.json` and the lock `agc-lane-launch.lock` (name and format are the build's);
-// - the queued line (e577.queued) goes to stdout; a queued request's refusal is the direct invocation's refusal
-//   line `lane-launch: refused — <reason>`, printed in the running run's own output (stdout or stderr).
+// Tests (T-E577-01) for docs/tickets/E577.md S1–S5b: a `--relaunch` or `--resume-ruled` made while a launcher run
+// of the same manifest holds the lock is queued for that run, which handles it as a direct invocation would (same
+// checks, same refusal reasons); another manifest's run, or a lock with no manifest, keeps the busy refusal.
+// Seams: test/fixtures/e443b/harness.mjs. Run A and invocation B are in-process `runLaneLaunchCli` calls with
+// their own deps; B runs inside A's poll hook or seam calls, so every interleaving is fixed by the test.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";

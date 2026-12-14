@@ -337,3 +337,59 @@ test("S6 — the lane protocol names the acceptance relaunch", () => {
     assert.ok(LP_ACCEPT.includes(w), `the lane-protocol bullet states: ${w}`);
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// E582 S1 — two accepted tickets relaunch the lane once (docs/tickets/E582.md, specs/e582-two-accepted-relaunch.md)
+// ---------------------------------------------------------------------------------------------------------------
+
+test("E582 S1 — two accepted tickets relaunch the lane once", async () => {
+  // WHY: every other passing case has one stopped ticket, so a launcher that read only the first acceptance row
+  // would pass them all. With T1 and T2 both awaiting manual verification and both accepted, the lane is relaunched
+  // exactly once (one new window, after the old one's /exit), and the one prompt carries BOTH rows' full manifest
+  // lines in ticket order (T1 before T2) — the session marks both tickets `done`, so it must see both acceptances.
+  const L = await loadLaunch();
+  const rowT1 = accept("驗收 T1 S1：通過，外接螢幕上看過。");
+  const rowT2 = accept("驗收 T2 S2：通過，手機上看過。");
+  const f = await acceptedLane(L, {
+    tickets: ["T1", "T2"],
+    statuses: { T1: AWAITING, T2: AWAITING },
+    rows: [rowT1, rowT2],
+  });
+  const h = makeDeps(f.env, {
+    driver: f.driver,
+    maxPolls: 5,
+    onPoll: (n) => {
+      if (n === 2) laneReport(f.env, LANE); // the acceptance session's lane report ends the run
+    },
+  });
+  const r = await runCli(L, relaunchArgv(f.env), h.deps);
+  assert.deepEqual(h.err, [], "no refusal");
+  assert.equal(r.code, 0, `exit 0:\n${h.out.join("\n")}`);
+
+  const wins = f.driver.of(LANE);
+  assert.equal(wins.length, 2, "exactly one new window");
+  const [oldWin, newWin] = wins;
+  assert.equal(oldWin.id, f.oldId);
+  assert.equal(oldWin.exists, false, "the old window is closed");
+  const exitAt = h.timeline.findIndex((e) => e.kind === "write" && e.id === f.oldId && e.text === "/exit");
+  const openAt = h.timeline.findIndex((e) => e.kind === "open" && e.id === newWin.id);
+  assert.ok(exitAt >= 0, "the old window received /exit");
+  assert.ok(openAt > exitAt, "the old window was closed before the new one opened");
+
+  const want = await expectedPrompt(f, "T1, T2", [rowLine(rowT1), rowLine(rowT2)]);
+  const sends = f.driver.writes.filter((w) => w.id === newWin.id && w.text === want);
+  assert.equal(
+    sends.length,
+    1,
+    `exactly one write is byte-equal to the batch render + the acceptance paragraph with both rows in ticket order; sent:\n${f.driver.writes
+      .filter((w) => w.id === newWin.id)
+      .map((w) => JSON.stringify(w.text).slice(-600))
+      .join("\n")}`,
+  );
+  assert.ok(
+    want.includes(`\n${rowLine(rowT1)}\n${rowLine(rowT2)}\n`),
+    "both rows' manifest lines appear byte for byte, T1 before T2",
+  );
+
+  assert.ok(h.out.includes(ACCEPTED(LANE, newWin.id, "T1, T2")), `the accepted line lists both tickets:\n${h.out.join("\n")}`);
+});

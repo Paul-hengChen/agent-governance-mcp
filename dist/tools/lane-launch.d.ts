@@ -56,6 +56,7 @@ export declare const OUT: {
     refusedInvalid: (code: string, message: string) => string;
     refusedBusy: (pid: number) => string;
     queuedRequest: (flag: string, pid: number) => string;
+    queuedBeforeRun: (iso: string) => string;
     refusedIterm: string;
     refusedTrust: string;
     refusedAutocontinue: (file: string) => string;
@@ -246,7 +247,7 @@ export type LockResult = {
     pid: number;
     manifest?: string;
 };
-/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness only (a run polls for hours). */
+/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness, or age past the grace with no pid. */
 export declare function acquireLaunchLock(lockFile: string, pid: number, isPidAlive: (pid: number) => boolean, now: number, manifest?: string): LockResult;
 export declare const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
 export interface LaunchRequest {
@@ -260,6 +261,10 @@ export interface LaunchRequest {
 export declare function launchRequestDir(gitCommonDir: string): string;
 /** Atomic write (tmp + rename); names sort in queue order. Returns the request file. */
 export declare function writeLaunchRequest(dir: string, req: LaunchRequest, now: number, pid: number): string;
+/** Removes request temp files whose writer pid is dead (a crash between write and rename); others stay. */
+export declare function removeDeadRequestTemps(dir: string, isPidAlive: (pid: number) => boolean): void;
+/** The request's write time: the leading 16-digit field of its file name. */
+export declare function launchRequestTime(file: string): number | undefined;
 /** Request files of `manifest`, in queue order. */
 export declare function pendingLaunchRequests(dir: string, manifest: string): string[];
 /** Reads and unlinks one request; undefined when another process unlinked it first (handled or taken back). */
@@ -354,7 +359,10 @@ export declare function shellQuote(s: string): string;
 export declare function launchCommand(worktree: string, lane: string): string;
 /** What the iTerm2 driver types into a new session: `command`, then the shell ends, so the window closes with the session. */
 export declare function sessionOpenCommand(command: string): string;
-/** Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a clock error propagates. */
+/**
+ * Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a run error propagates after
+ * the queued requests are handled, and an error while handling them goes to stderr.
+ */
 export declare function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts?: LaunchOptions): Promise<number>;
 /** Lines of a window's text, leading whitespace and UI glyphs (box drawing, bullets) stripped. */
 export declare function signalLines(contents: string): string[];

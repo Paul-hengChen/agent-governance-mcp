@@ -2266,20 +2266,23 @@ export function checkLane(m: Manifest, laneId: string, opts: CheckOptions = {}):
     };
   }
 
-  const { files: ownTickets, unparsed } = ownTicketFiles(lane, repo);
+  const { files: ownTickets, unparsed, texts: branchTexts } = ownTicketFiles(lane, repo);
+  const outsideOwned = (p: string): boolean => !lane.ownedTokens.some((t) => matchesGlob(p, t)) && !isImplicitBookkeeping(p, lane.lane);
+  // Every own ticket file the loop below compares, read at the merge-base in one batch before the loop.
+  const compared = changed.filter((p) => outsideOwned(p) && !unparsed.has(p) && ownTickets.includes(p));
+  const mergeBaseTexts = compared.length > 0 ? filesAt(mergeBaseOf(base, lane.branch, repo), compared, repo) : new Map<string, string | undefined>();
   const out: { path: string; forbidden?: string; reason?: string }[] = [];
   const rebaseline: string[] = [];
   let rebaselineCtx: RebaselineContext | undefined;
   for (const p of changed) {
-    if (lane.ownedTokens.some((t) => matchesGlob(p, t))) continue;
-    if (isImplicitBookkeeping(p, lane.lane)) continue;
+    if (!outsideOwned(p)) continue;
     const reason = unparsed.get(p);
     if (reason !== undefined) {
       out.push({ path: p, reason, forbidden: lane.forbiddenTokens.find((t) => matchesGlob(p, t)) });
       continue;
     }
-    if (ownTickets.includes(p) && ticketChangeIsBookkeeping(p, base, lane.branch, repo)) continue;
-    rebaselineCtx ??= branchRebaselineContext(ownTickets, lane.branch, repo, opts.manifestFile);
+    if (ownTickets.includes(p) && ticketChangeIsBookkeeping(mergeBaseTexts.get(p), branchTexts.get(p))) continue;
+    rebaselineCtx ??= branchRebaselineContext(ownTickets, branchTexts, repo, opts.manifestFile);
     if (isRebaseline(p, m, lane, rebaselineCtx)) {
       rebaseline.push(p);
       continue;
@@ -2354,6 +2357,8 @@ interface OwnTickets {
   files: string[];
   /** Own ticket files that do not parse, mapped to the lookupTicketFiles message. */
   unparsed: Map<string, string>;
+  /** Every ticket file read on the branch, so later readers need no second branch read. */
+  texts: Map<string, string | undefined>;
 }
 
 /**
@@ -2364,7 +2369,7 @@ interface OwnTickets {
  * never an error, so repos without a ticket directory check exactly as before.
  */
 function ownTicketFiles(lane: DispatchableLane, repo: string): OwnTickets {
-  const none: OwnTickets = { files: [], unparsed: new Map() };
+  const none: OwnTickets = { files: [], unparsed: new Map(), texts: new Map() };
   let top: string;
   let dir: string;
   try {
@@ -2383,12 +2388,12 @@ function ownTicketFiles(lane: DispatchableLane, repo: string): OwnTickets {
     return none;
   }
   const parsed: { file: string; result: TicketParseResult }[] = [];
-  for (const file of branchTicketDirFiles(listing, prefix)) {
-    const text = fileAt(lane.branch, file, repo);
+  const texts = filesAt(lane.branch, branchTicketDirFiles(listing, prefix), repo);
+  for (const [file, text] of texts) {
     if (text !== undefined) parsed.push({ file, result: parseTicketFile(text) });
   }
   const shownDir = relToPrimary(top, dir);
-  const own: OwnTickets = { files: [], unparsed: new Map() };
+  const own: OwnTickets = { files: [], unparsed: new Map(), texts };
   for (const id of ticketIds(lane.ticket)) {
     const match = matchTicketId(parsed, id, shownDir);
     if (match.kind === "ok" && !own.files.includes(match.ticket.file)) own.files.push(match.ticket.file);
@@ -2423,6 +2428,56 @@ function fileAt(rev: string, file: string, repo: string): string | undefined {
     return gitOut(["show", `${rev}:${file}`], repo);
   } catch {
     return undefined;
+  }
+}
+
+const BATCH_HEADER_RE = /^[0-9a-f]+ (\S+) (\d+)$/;
+
+/**
+ * Each file as fileAt reads it, in `files` order, through one
+ * `git cat-file --batch` process (none when `files` is empty). Its stdin is
+ * line-based, so a path holding a line feed, and an object that is not a blob
+ * (`git show` prints a tree as a listing), are read by fileAt instead. A batch
+ * that fails reads every file it carried as absent, as a failing show does.
+ */
+function filesAt(rev: string, files: string[], repo: string): Map<string, string | undefined> {
+  const texts = new Map<string, string | undefined>(files.map((f) => [f, undefined]));
+  const batched = files.filter((f) => !f.includes("\n"));
+  for (const f of files) if (f.includes("\n")) texts.set(f, fileAt(rev, f, repo));
+  if (batched.length === 0) return texts;
+  let stdout: Buffer;
+  try {
+    stdout = execFileSync("git", ["cat-file", "--batch"], {
+      cwd: repo,
+      input: batched.map((f) => `${rev}:${f}\n`).join(""),
+      stdio: ["pipe", "pipe", "pipe"],
+      maxBuffer: GIT_MAX_BUFFER,
+    });
+  } catch {
+    return texts;
+  }
+  let pos = 0;
+  for (const f of batched) {
+    const eol = stdout.indexOf(0x0a, pos);
+    if (eol < 0) break;
+    const header = BATCH_HEADER_RE.exec(stdout.subarray(pos, eol).toString("utf8"));
+    pos = eol + 1;
+    // `<rev>:<path> missing` (or ambiguous): absent, and no content follows.
+    if (header === null) continue;
+    const size = Number(header[2]);
+    if (header[1] === "blob") texts.set(f, stdout.subarray(pos, pos + size).toString("utf8"));
+    else texts.set(f, fileAt(rev, f, repo));
+    pos += size + 1;
+  }
+  return texts;
+}
+
+/** The merge base of `base` and `branch`, or `base` when git cannot name one (the diff already resolved both refs). */
+function mergeBaseOf(base: string, branch: string, repo: string): string {
+  try {
+    return gitOut(["merge-base", base, branch], repo).trim();
+  } catch {
+    return base;
   }
 }
 
@@ -2462,18 +2517,11 @@ function ticketWithoutBookkeeping(text: string): string {
 
 /**
  * True when the lane's change to its own ticket file lies only in the five
- * lane-writable parts (compared at the merge base, as the diff is). A file
- * added or deleted on the branch is never bookkeeping.
+ * lane-writable parts: `before` is its text at the merge base (as the diff
+ * compares), `after` on the branch. A file added or deleted on the branch
+ * (undefined on one side) is never bookkeeping.
  */
-function ticketChangeIsBookkeeping(file: string, base: string, branch: string, repo: string): boolean {
-  let from = base;
-  try {
-    from = gitOut(["merge-base", base, branch], repo).trim();
-  } catch {
-    // keep base: the diff itself already resolved both refs
-  }
-  const before = fileAt(from, file, repo);
-  const after = fileAt(branch, file, repo);
+function ticketChangeIsBookkeeping(before: string | undefined, after: string | undefined): boolean {
   if (before === undefined || after === undefined) return false;
   return ticketWithoutBookkeeping(before) === ticketWithoutBookkeeping(after);
 }
@@ -2574,7 +2622,12 @@ function rawTicketDir(root: string): string {
  * The re-baseline context for `check`: the lane's own ticket files as they are
  * on the lane branch (a file absent there or not parsing adds no scenario).
  */
-function branchRebaselineContext(ownTickets: string[], branch: string, repo: string, manifestFile?: string): RebaselineContext {
+function branchRebaselineContext(
+  ownTickets: string[],
+  branchTexts: Map<string, string | undefined>,
+  repo: string,
+  manifestFile?: string,
+): RebaselineContext {
   let top: string;
   try {
     top = gitOut(["rev-parse", "--show-toplevel"], repo).trim();
@@ -2583,7 +2636,7 @@ function branchRebaselineContext(ownTickets: string[], branch: string, repo: str
   }
   const scenarios: string[][] = [];
   for (const file of ownTickets) {
-    const text = fileAt(branch, file, repo);
+    const text = branchTexts.get(file);
     if (text === undefined || parseTicketFile(text).problems.length > 0) continue;
     scenarios.push(...addedScenarioLines(text));
   }
