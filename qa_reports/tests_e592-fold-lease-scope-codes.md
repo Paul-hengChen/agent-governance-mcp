@@ -94,3 +94,30 @@ commit and turn red when T-E592-08 lands, which is expected and not on this mani
 ## CI Runnability
 
 All tests run headless under `npm test` (temp workspaces under the OS temp dir, no network, no prompt).
+
+## Round 2 — sr-engineer return (T-E592-10..12)
+
+Branch acted on: the dispatch brief's `Test-file placement` line (six goldens, `test/context-budget.test.mjs`,
+`test/e425-stop-ticket-batch.test.mjs`; no other test file).
+
+- T-E592-10/11: `npm run build`, then `node scripts/capture-constitution-golden.mjs`. Exactly the six goldens
+  moved (`constitution-monolith`, `hook-full`, `build-full-{design,design-fd,nondesign,nondesign-fd}`), each by the
+  same three const-08 lines: the Scope decision gate bullet folded into the Cut-Approval Gate bullet, the
+  Lease-Override ELSE clause naming no separate code, the Amend-Resume line naming one gate. The other six
+  fixtures were byte-unchanged.
+- T-E592-12, context-budget AC6: the `SCOPE_DECISION_REQUIRED` anti-sweep sentinel becomes
+  `also record a scope decision` (const-08 Cut-Approval Gate bullet, both arms; still between the gated visual
+  bullets).
+- T-E592-12, caps (measured as e516 S5 / e517 S3 measure them; heading cap = asserted cap = measured, one
+  `// E592 re-baseline:` comment each, the `// E517 re-baseline:` line untouched):
+  - AC8 design-arm constitution `stripped`: 9727 → 9691 (-36)
+  - AC8 teamwork bundle `bundle`: 20213 → 20177 (-36)
+  - AC8 non-design constitution `nonDesign`: 7815 → 7779 (-36); design-only saving stays 1912
+  - Unmoved: AC2 lean 6253 (lite composes no const-08), AC21 spec-workshop 2429.
+- T-E592-12 / S10, e425 AC2: frozen `CUT_LINE` is the served folded Cut-Approval Gate line (taken from the
+  regenerated golden), with an `E592 re-pin` comment; title and other assertions unchanged.
+
+Open interface detail: the AC6 sentinel phrase is the one sr-engineer suggested; it sits on const-08 line 1, served
+on both arms, and is the only phrase in the folded bullet that is specific to the scope decision.
+
+Expected-red manifest rewritten: no reds at this commit (zero entries).
