@@ -83,14 +83,14 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ ca3f862
-- 目標分支對 origin：本機領先 5
+- 目標分支：main @ 315960b
+- 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/specs-research-cleanup @ 5d08ae1）
-- lane-status：primary（main ← integ/specs-research-cleanup @ 5d08ae1）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main）
+- lane-status：primary（main）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E587（e587，merge `3233f380`）、E588（e588，merge `ca3f8628`）合進 `integ/specs-research-cleanup`，經本波 PR 進 `main`；兩條 lane 已 `finish --shipped`，紀錄在 `.current/history/2026-12/e587/`、`.current/history/2026-12/e588/`。沒有未配號的新發現。
-- 本地 `main` 領先 `origin/main` 5 個 commit，是 e588 的 merge 誤落在本地 `main`（見 Decisions 2026-12-14 5b 列）；它們都在本波 PR 裡，PR 合併後 `git -c pull.rebase=false pull --ff-only` 即回到一致，不要 push `main`。
+- 本波 PR #360 合併（merge `315960b1`）；合併前本地 `main` 曾因 e588 的 merge 誤落而領先 5 個 commit（見 Decisions 2026-12-14 5b 列），合併後 `pull --ff-only` 已回到一致。
 ### 待人類決定
 - 第 2 波（E586）由調節器在本波 PR 合併後開新的整合者接手本清單。
 - primary 的 MCP server 要重啟，才會跑 E587 改過的 `tools/registry.ts`。
@@ -98,7 +98,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02` 等），只回報、未 sync。
 - remote 留有 `origin/integ/wave1-observations`，是否刪除。
 ### 進行中的背景工作
-- 未 push 的 commit：main 5
+無
 
 ## Decisions
 
@@ -111,3 +111,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-14 | 整合者 | 5a：e588 回報核對通過——`feat/e588-doc-git-show` @ `2ce761be`、`fanout check` 0 越界、證據 Round 1 APPROVED（covers T-E588-01..03）、worktree 乾淨、無新發現；CI run 49212999447 綠；回 `close` | e588 to-integrator#2、to-lane#2 |
 | 2026-12-14 | 整合者 | 5a：e587 回報核對通過——`feat/e587-shipped-pointers` @ `28a146dd`、`fanout check` 21 檔 0 越界、證據 Round 1 APPROVED（covers T-E587-01..03）、worktree 乾淨、無新發現；CI run 49213749681 綠；回 `close`。code-reviewer 的 comments advisory（`test/e439-rationale-fenced-stories.test.mjs:1` 檔頭註解 15 行）只列入波次報告、不開票 | e587 to-integrator#3、to-lane#2 |
 | 2026-12-14 | 整合者 | 5b：合併順序偏離清單（清單寫 e587 先）：我的指令串中途失敗，e588 的 `--no-ff` merge 落在本地 `main`（`ca3f8628`，未 push）；不用破壞性操作，改自該 commit 開 `integ/specs-research-cleanup` 再合 e587（`3233f380`），兩次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突。兩條 lane 的改動檔互不重疊，順序不影響結果。本地 `main` 暫時領先 `origin/main`，本波 PR 合併後 `pull --ff-only` 即回到一致。合併後 `npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`npm run agent-map` 後地圖無差異、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 皆 exit 0。E587 改了 `tools/registry.ts`：primary 的 MCP server 需重啟（交人類） | 本檔 |
+| 2026-12-14 | 整合者 | 交接段事實更新：PR #360（merge `315960b1`）合併後，交接段的「目標分支對 origin」「未 push 的 commit」仍是合併前本地 `main` 領先 5 的狀態，`handoff --check` 報 DIFF；改成合併後的事實（另一個 docs PR） | 本檔 |
