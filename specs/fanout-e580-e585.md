@@ -86,6 +86,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ f7dfa2e
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e580-e585 @ 7e222a4）
+- lane-status：primary（main ← integ/e580-e585 @ 7e222a4）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E580（e580，merge `2c51bd5f`）、E581（e581，`e4a1a831`）、E582（e582，`76d60b07`）、E583（e583，`036ff93f`）、E585（e585，`3f0f2fc8`，人類驗收 S6 後）合進 `integ/e580-e585`（自 `main` `f7dfa2ea` 開），經本波 PR 進 `main`。lane 層 CI run 49230427117、49232172356、49230524782、49233246509、49234633857 綠。
+- 五條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/<lane>/`；worktree、branch、信箱已清；無新發現、無未配號的發現。
+### 待人類決定
+- 第 2 波（e584：E584，重指地圖引用 `tools/fanout-manifest.ts`、`tools/lane-launch.ts`、`bin/agc-init.mjs` 的行號）由調節器在本波 PR 合併後開新的整合者；E584 S1 是人工驗證，做完要人類驗收。
+- 審查 recommended／optional 要不要開票（整合者不開）：E581、E585 新測試檔開頭註解超過 7 行（`agc check` 註解長度 advisory）；E585 `--abandoned` 遇到 lane 加的報告有未 commit 改動時以「unrelated」字樣拒絕、沒有測試覆蓋 lane 加了又刪的報告、新 git log 程式與 spec 刪除 helper 重複；E583 S3 提示行不在重取鎖後被別份清單持有的拒絕迴圈印出、`removeDeadRequestTemps` 的非 ENOENT 錯誤未捕捉；E582 fixture 分不出票序與列序。
+- 是否發版：本清單兩波都合併後再決定。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），只回報、未 sync。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
