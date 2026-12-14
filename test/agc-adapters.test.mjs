@@ -897,9 +897,9 @@ test("E100 dogfood payoff: agc-init-written host:\"claude-code\" flows through t
 
 // --- research/ tracked-binary advisory (E104 prevention (c)) ----------------
 //
-// Two halves: (i) a fixture repo including a non-ASCII filename (git ls-files without -z C-quotes it
-// and the allowlist regex would miss it), (ii) a standing assertion that this repo tracks no research/
-// binaries, using -z + NUL split and the allowlist regex read out of bin/agc-init.mjs.
+// E104(i): a fixture repo including a non-ASCII filename (git ls-files without -z C-quotes it and the
+// allowlist regex would miss it). The standing assertion on this repo's own research/ (E104(ii)) was
+// deleted by E586 (R7): this repo no longer tracks research/.
 // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
 
 test("E104(i): agc check warns on tracked binaries under research/, INCLUDING a non-ASCII (CJK) filename, and stays silent on a text decoy and on a nested out-of-pathspec binary", () => {
@@ -949,37 +949,6 @@ test("E104(i): agc check warns on tracked binaries under research/, INCLUDING a 
     r.stderr,
     /sub\/research\/deep\.png/,
     "must stay silent on a binary nested under sub/research/ — the pathspec is cwd-anchored to top-level research/ only",
-  );
-});
-
-test("E104(ii): this repo has zero tracked binaries under research/ (the day-one-green ratchet), verified via -z + NUL split so the assertion itself cannot inherit the core.quotePath blind spot", () => {
-  // Contract: THIS repo's research/ tree carries zero files matching the binary allowlist (the
-  // docs/backlog.md ratchet), checked independently of checkResearchBinaries() but via -z + NUL split.
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
-  const src = fs.readFileSync(AGC_INIT, "utf-8");
-  const reLiteralMatch = src.match(/const RESEARCH_BINARY_RE = (\/.*\/i);/);
-  assert.ok(
-    reLiteralMatch,
-    "must find the RESEARCH_BINARY_RE literal in bin/agc-init.mjs — if this fails, the constant was renamed or reshaped and this test needs updating alongside it",
-  );
-  // Reconstructed from the source literal (never retyped) so the allowlist
-  // used here can never silently drift from the one the shipped CLI uses.
-  const RESEARCH_BINARY_RE = new Function(`return ${reLiteralMatch[1]};`)();
-
-  const r = spawnSync("git", ["ls-files", "-z", "--", "research"], {
-    cwd: PROJECT_ROOT,
-    encoding: "utf-8",
-  });
-  assert.equal(r.status, 0, `git ls-files must succeed against the project repo (stderr=${r.stderr})`);
-
-  const trackedResearchFiles = r.stdout.split("\0").filter((line) => line.length > 0);
-  assert.ok(trackedResearchFiles.length > 0, "sanity: research/ must actually have tracked files, or this assertion is vacuous");
-
-  const trackedBinaries = trackedResearchFiles.filter((f) => RESEARCH_BINARY_RE.test(f));
-  assert.deepEqual(
-    trackedBinaries,
-    [],
-    `research/ must carry zero tracked binaries (measured baseline 2026-09-14: 0) — found: ${JSON.stringify(trackedBinaries)}`,
   );
 });
 

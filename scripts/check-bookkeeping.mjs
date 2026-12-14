@@ -1,26 +1,21 @@
 #!/usr/bin/env node
 // Fail the build when the repository's bookkeeping files disagree with each
-// other (E299). Three checks:
+// other (E299). Two checks:
 //   (1) docs/backlog.md ticket ids are unique, and every id added since the
 //       base commit is numerically above the base's maximum (a --base that
 //       does not resolve, or no base at all, is exit 2: never a silent skip);
-//   (3) docs/v4.0.0-new-tickets.md queue rows name tickets that have a
-//       backlog row, and their "✅ DONE" tick agrees with the backlog row;
 //   (4) the Decisions table of every tracked specs/fanout-*.md is complete.
 // Check (2), on report paths cited by closed backlog rows, was removed (E549):
-// a row cites the merged pull request number instead. The numbers (1), (3)
-// and (4) are kept so they still match the tests and earlier notes.
+// a row cites the merged pull request number instead. Check (3), on the
+// retired docs/v4.0.0-new-tickets.md queue, was removed with that file (E586).
+// The numbers (1) and (4) are kept so they still match the tests and earlier
+// notes.
 // Exit 0 = clean (notes allowed), 1 = at least one violation, 2 = cannot run.
 //
 // Id space for (1) is the `id` cell of ticket-table rows only. `## E1 — …`
 // headings are long-form bodies of the same tickets and are never counted.
 // A trailing letter on an id (`E10a`) is a split suffix: the id passes the
 // ordering check when its parent `E10` already exists at the base.
-//
-// Suffixed ids in the queue, generic rule: a `票` cell id `E<n><letter>` with
-// no backlog row of its own passes the existence check when its parent `E<n>`
-// has a row, and is skipped by the tick/mark alignment check (there is no row
-// to compare against). No particular id is special-cased anywhere below.
 //
 // The table and done-mark helpers below are reproduced from
 // scripts/check-md-tables.mjs so this script stays self-contained (it is
@@ -35,7 +30,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 
 const BACKLOG_REL_PATH = "docs/backlog.md";
-const QUEUE_REL_PATH = "docs/v4.0.0-new-tickets.md";
 const TICKET_TABLE_HEADER = ["id", "desc", "priority", "depends_on", "est. files", "design-link"];
 const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"];
 const DECIDERS = new Set(["人類", "整合者"]);
@@ -340,42 +334,6 @@ function checkIds(ticketRows, baseRef) {
 }
 
 // ---------------------------------------------------------------------------
-// Check (3): queue <-> backlog.
-// ---------------------------------------------------------------------------
-
-const QUEUE_ID_RE = /(?<![A-Za-z0-9])E(\d+)([A-Za-z]?)(?![A-Za-z0-9])/g;
-
-function checkQueue(queueLines, ticketRows) {
-  const rowById = new Map(ticketRows.map((r) => [r.id, r]));
-  let checked = 0;
-  for (const t of parseTables(queueLines)) {
-    if (t.headerCells.length < 2 || t.headerCells[0] !== "#" || t.headerCells[1] !== "票") continue;
-    for (const r of t.rows) {
-      if (r.cells.length < 2) continue;
-      if (r.cells[0] === "—") continue;
-      const ids = [...r.cells[1].matchAll(QUEUE_ID_RE)].map((m) => ({ id: m[0], parent: `E${m[1]}`, suffixed: m[2] !== "" }));
-      if (ids.length === 0) continue;
-      checked++;
-      for (const { id, parent, suffixed } of ids) {
-        if (rowById.has(id)) continue;
-        if (suffixed && rowById.has(parent)) continue;
-        violation(QUEUE_REL_PATH, r.lineNo, `${id} has no row in ${BACKLOG_REL_PATH}`);
-      }
-      const first = ids[0];
-      const backlogRow = rowById.get(first.id);
-      if (!backlogRow) continue;
-      const ticked = r.cells[1].includes("✅ DONE");
-      if (ticked && !backlogRow.closed) {
-        violation(QUEUE_REL_PATH, r.lineNo, `${first.id} is ticked DONE here but ${BACKLOG_REL_PATH}:${backlogRow.lineNo} does not lead with a DONE or VOID mark`);
-      } else if (!ticked && backlogRow.closed) {
-        violation(QUEUE_REL_PATH, r.lineNo, `${first.id} is not ticked DONE here but ${BACKLOG_REL_PATH}:${backlogRow.lineNo} is marked ${backlogRow.mark.token}`);
-      }
-    }
-  }
-  return checked;
-}
-
-// ---------------------------------------------------------------------------
 // Check (4): fan-out Decisions rows.
 // ---------------------------------------------------------------------------
 
@@ -435,12 +393,10 @@ function checkDecisions(relPath) {
 
 const { baseRef } = parseArgs(process.argv.slice(2));
 const backlogLines = readRequired(BACKLOG_REL_PATH);
-const queueLines = readRequired(QUEUE_REL_PATH);
 const manifests = listFanoutManifests();
 
 const { ticketRows } = backlogModel(backlogLines);
 checkIds(ticketRows, baseRef);
-const queueChecked = checkQueue(queueLines, ticketRows);
 let decisionRows = 0;
 for (const m of manifests) decisionRows += checkDecisions(m);
 
@@ -457,5 +413,5 @@ if (notes.length > 0) {
 if (violations.length > 0) process.exit(1);
 
 console.log(
-  `check:bookkeeping — OK (${ticketRows.length} ticket row(s), ${queueChecked} queue row(s), ${decisionRows} decision row(s) checked)`
+  `check:bookkeeping — OK (${ticketRows.length} ticket row(s), ${decisionRows} decision row(s) checked)`
 );

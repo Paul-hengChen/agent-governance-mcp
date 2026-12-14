@@ -2,7 +2,7 @@
 base: 1e05b74f    integration branch: integ/specs-research-cleanup
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：人類核准 2026-12-14（spec-workshop 波次表）；第 1 波（E587、E588）合進 `integ/specs-research-cleanup`（e588 merge `ca3f8628`、e587 merge `3233f380`，自 `main` `1e05b74f`），經本波 PR 進 `main`；下一個開的是第 2 波（E586，相依 E588），待本波 PR 合併後由調節器開新的整合者。**
+**狀態：已結案 2026-12-14。人類核准 2026-12-14（spec-workshop 波次表）；第 1 波（E587、E588）經 PR #360 進 `main`（merge `315960b1`）；第 2 波（e586：E586）合進 `integ/specs-research-cleanup`（merge `9a6e0eac`，自 `main` `c0f17ea0` 重開），經本波 PR 進 `main`。例外：第 1 波合併順序偏離清單（見 Decisions 2026-12-14 5b 列）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-specs-research-cleanup.md」，2026-12-14）。票面以 `docs/tickets/E586.md`..`E588.md` 與討論紀錄的裁定 R1–R13 為準、不重開。波次表與裁定在 spec-workshop 核准（討論紀錄 *Approval* 列，PR #358 merge `fda5797e`）。每個波次各一個 PR 合進 `main`，不發版；v5.2.0 等本清單兩波都合併（`docs/discussions/2026-12-12-release-and-map-leftovers.md` R1、R4）。
 
@@ -83,19 +83,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 315960b
+- 目標分支：main @ c0f17ea
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main）
-- lane-status：primary（main）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/specs-research-cleanup @ 263f14d）
+- lane-status：primary（main ← integ/specs-research-cleanup @ 263f14d）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E587（e587，merge `3233f380`）、E588（e588，merge `ca3f8628`）合進 `integ/specs-research-cleanup`，經本波 PR 進 `main`；兩條 lane 已 `finish --shipped`，紀錄在 `.current/history/2026-12/e587/`、`.current/history/2026-12/e588/`。沒有未配號的新發現。
-- 本波 PR #360 合併（merge `315960b1`）；合併前本地 `main` 曾因 e588 的 merge 誤落而領先 5 個 commit（見 Decisions 2026-12-14 5b 列），合併後 `pull --ff-only` 已回到一致。
+- 第 1 波：E587、E588 經 PR #360 進 `main`（merge `315960b1`）。
+- 第 2 波：E586（lane e586）合進 `integ/specs-research-cleanup`（自 `main` `c0f17ea0` 重開；merge `9a6e0eac`），經本波 PR 進 `main`。lane 層 CI run 49217702861 綠；刪 511 檔（`daa628f2` 列出且仍 tracked 的 502 個 specs／research 檔、R9 八份文件、`NEW-TICKETS.md`），`specs/fanout-wave1-observations.md` 已在 PR #359 刪掉。
+- lane e586 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e586/`；無新發現、無未配號的發現。
 ### 待人類決定
-- 第 2 波（E586）由調節器在本波 PR 合併後開新的整合者接手本清單。
-- primary 的 MCP server 要重啟，才會跑 E587 改過的 `tools/registry.ts`。
-- 是否發版：v5.2.0 依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` 等本清單兩波都合併。
-- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02` 等），只回報、未 sync。
+- 是否發版：v5.2.0 依 `docs/discussions/2026-12-12-release-and-map-leftovers.md` 等本清單兩波都合併，本波合併後條件成立。
+- primary 的 MCP server 要重啟，才會跑 E587 改過的 `tools/registry.ts`（第 1 波起未確認）。
+- 審查 recommended／optional 要不要開票（整合者不開）：`scripts/check-bookkeeping.mjs` 的 backlogModel 仍算已無檢查讀取的 closed 狀態（`:235` 註解還寫 closed state）；`test/agc-adapters.test.mjs` 的 `More: specs/e260e-comment-rationale.md` 註解指向已刪的檔（R5，留給 comments 題目）。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），只回報、未 sync。
 - remote 留有 `origin/integ/wave1-observations`，是否刪除。
 ### 進行中的背景工作
 無
@@ -112,3 +113,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-14 | 整合者 | 5a：e587 回報核對通過——`feat/e587-shipped-pointers` @ `28a146dd`、`fanout check` 21 檔 0 越界、證據 Round 1 APPROVED（covers T-E587-01..03）、worktree 乾淨、無新發現；CI run 49213749681 綠；回 `close`。code-reviewer 的 comments advisory（`test/e439-rationale-fenced-stories.test.mjs:1` 檔頭註解 15 行）只列入波次報告、不開票 | e587 to-integrator#3、to-lane#2 |
 | 2026-12-14 | 整合者 | 5b：合併順序偏離清單（清單寫 e587 先）：我的指令串中途失敗，e588 的 `--no-ff` merge 落在本地 `main`（`ca3f8628`，未 push）；不用破壞性操作，改自該 commit 開 `integ/specs-research-cleanup` 再合 e587（`3233f380`），兩次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突。兩條 lane 的改動檔互不重疊，順序不影響結果。本地 `main` 暫時領先 `origin/main`，本波 PR 合併後 `pull --ff-only` 即回到一致。合併後 `npm run build` 無 `dist/` 差異、`npm audit --audit-level=high` exit 0、`npm run agent-map` 後地圖無差異、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 皆 exit 0。E587 改了 `tools/registry.ts`：primary 的 MCP server 需重啟（交人類） | 本檔 |
 | 2026-12-14 | 整合者 | 交接段事實更新：PR #360（merge `315960b1`）合併後，交接段的「目標分支對 origin」「未 push 的 commit」仍是合併前本地 `main` 領先 5 的狀態，`handoff --check` 報 DIFF；改成合併後的事實（另一個 docs PR） | 本檔 |
+| 2026-12-14 | 整合者 | 第 2 波接手：調節器以「接手 specs/fanout-specs-research-cleanup.md，開始第 2 波次」開窗；`handoff --check` exit 0（目標分支 MOVED `315960b`→`c0f17ea`）；Stage 3 核對 1–3 通過（E586 的 15 個檔皆 tracked、票面行號在 `c0f17ea0` 皆在、`check:agent-map` exit 0、`daa628f2` 列出的 503 檔中 `specs/fanout-wave1-observations.md` 已刪）；信箱 `e586` 建立並 armed（baseline 0）；啟動器開 e586 | 本檔 |
+| 2026-12-14 | 整合者 | cut 預審：e586 E586 cut（`cfa532d1`）`fanout check --cut` exit 0、S1–S9 皆有實作 task（S9 為 `test/e299-check-bookkeeping.test.mjs` 的改基準，在擁有欄內）、無選項與 needs human ruling，回 `close`；lane 照 manifest tier 自行核准 | e586 to-integrator#1、to-lane#1 |
+| 2026-12-14 | 整合者 | 5a：e586 回報核對通過——`feat/e586-bulk-delete` @ `57e4e3cf`、`fanout check` 528 檔 0 越界、證據 Round 1 APPROVED（covers T-E586-01..03）、worktree 乾淨、無新發現；CI run 49217702861 綠；回 `close`。code-reviewer 的 recommended／optional 只列入波次報告、不開票 | e586 to-integrator#3、to-lane#2 |
+| 2026-12-14 | 整合者 | 5b：`integ/specs-research-cleanup` 自 `main` `c0f17ea0` 重開（第 1 波的 remote 同名 branch 已是 `main` 的祖先）、`--no-ff` 合 e586（`9a6e0eac`），merge-invariants PASS、無衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`npm run agent-map` 後地圖無差異、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping`（合併後的腳本，無檢查 (3)）皆 exit 0。roll-up：e586 3 task、hop 4／14、review_round 0／4 | 本檔 |
