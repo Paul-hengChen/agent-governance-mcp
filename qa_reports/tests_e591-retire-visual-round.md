@@ -67,5 +67,5 @@ The scenarios leave these details open. The tests pin them as follows; sr-engine
 ## Run
 
 - Every edited file plus the new file, run on base 411d2ec3 dist: 821 tests, 681 pass, 140 fail. The failing names are exactly the 141 manifest entries: 140 tests plus the e509 describe that is red only through its child.
-- The full-suite numbers are in the qa-engineer hand-off note for this run.
+- Full suite `node scripts/test-lock.mjs -- npm test` at 5146e648, clean tree: 5405 tests, 5262 pass, 140 fail, 3 skipped, 0 cancelled, exit 1. The set of failing names matches the 141 manifest entries exactly, with nothing red off the manifest and no manifest entry green. The pretest build left `dist/` unchanged.
 - Headless: no prompts. Scratch dirs go under `os.tmpdir()` and are removed with `fs.rmSync`.
