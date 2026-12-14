@@ -211,6 +211,20 @@ export function featureTicketToken(activeFeature: string | null): string | null 
   return lane === LEGACY_LANE ? null : lane;
 }
 
+const ID_PARTS_RE = /^(\D*)(\d+)/;
+
+/** Evidence token: a larger same-letter second ticket id, else the leading id. */
+function evidenceTicketToken(activeFeature: string | null, lead: string | null): string | null {
+  if (lead === null || activeFeature === null) return lead;
+  const rest = activeFeature.trim().toLowerCase().slice(lead.length + 1);
+  const second = resolveLaneName(rest);
+  if (second === LEGACY_LANE) return lead;
+  const a = ID_PARTS_RE.exec(lead);
+  const b = ID_PARTS_RE.exec(second);
+  if (!a || !b || a[1] !== b[1]) return lead;
+  return Number(b[2]) > Number(a[2]) ? second : lead;
+}
+
 const FEAT_BRANCH_PREFIX = "feat/";
 const REVIEW_FILE_RE = /^review_(.+)\.md$/;
 // A voided ledger row: `- [-] <id> ... (voided: ...)` (tools/tasks-file.ts
@@ -343,8 +357,9 @@ export function checkLaneEvidence(
   const qaDir = resolveJudgeReport(workspacePath).dir;
   const claimed = [...new Set(completedTasks)];
   const claimedSet = new Set(claimed);
-  const token = featureTicketToken(activeFeature);
-  const voided = voidedTaskIds(workspacePath, lane ?? token ?? PRIMARY_LANE);
+  const leadToken = featureTicketToken(activeFeature);
+  const token = evidenceTicketToken(activeFeature, leadToken);
+  const voided = voidedTaskIds(workspacePath, lane ?? leadToken ?? PRIMARY_LANE);
   const inScope = (id: string): boolean => claimedSet.has(id) || (token !== null && idCarriesTicketToken(id, token));
 
   const candidates = passEvidenceIdsIn(qaDir);

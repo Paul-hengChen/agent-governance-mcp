@@ -1,8 +1,8 @@
 # Fan-out: E589、E590（wave1 收尾遺留）
-base: 91c568df    integration branch: integ/e589-e590
+base: ddd4f2b3    integration branch: integ/e589-e590
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E589、E590）待派工。人類核准 2026-12-14（spec-workshop 波次表）。不發版。**
+**狀態：已結案 2026-12-14。第 1 波（E589、E590）合進 `integ/e589-e590`，經本波 PR 進 `main`。人類核准 2026-12-14（spec-workshop 波次表）。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-wave1-review-leftovers.md」，2026-12-14）。票面以 `docs/tickets/E589.md`、`docs/tickets/E590.md` 與討論紀錄的裁定 R1–R11 為準、不重開。一個波次、一個 PR 合進 `main`，不發版。
 
@@ -75,9 +75,35 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ a2fdc0b
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e589-e590 @ 25305d1）
+- lane-status：primary（main ← integ/e589-e590 @ 25305d1）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E589（e589，merge `a5d474d5`）、E590（e590，merge `a94595fd`）合進 `integ/e589-e590`（自 `main` `a2fdc0b6` 開），經本波 PR 進 `main`。lane 層 CI run 49254943439、49256732782 綠。
+- 兩條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e589/`、`.current/history/2026-12/e590/`；worktree、branch、信箱已清；無新發現、無未配號的發現。本清單只有一波，結案。
+- 批次摘要：E589、E590 皆 done，無停票、無新增情境、無代理決定。逐 lane 的 `--reports` 摘要漏在 finish 前跑，worktree 已移除，視為缺。
+### 待人類決定
+- 是否發版：E589、E590 合進 `main` 後由人類決定（目前 E580–E585 也未發版）。
+- 審查 optional 要不要開票（整合者不開）：E589 審查指出 `docs/agent-map.md:216` 的問題型停票恢復沒點名 `--resume-ruled`；E590 審查指出 `evidenceTicketToken` 以 `Number()` 解析數字段、超過 15 位數會失精度；`test/e590-evidence-second-ticket.test.mjs` 檔頭註解 9 行（`agc check` 建議上限 7）。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），討論紀錄 R4 交人類手動或下次 release 加進 `driftBaselineIds`。
+- E591–E593（gate retro 後續，PR #374）的 fan-out 時機。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-14 | 人類 | 波次表（第 1 波 E589、E590，互不依賴）、裁定 R1–R11、票檔 E589、E590 | `docs/discussions/2026-12-14-wave1-review-leftovers.md`（*Approval* 列，spec-workshop 核准），commit `289b590e`，PR #371 merge `91c568df` |
 | 2026-12-14 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。兩張票各一條 lane，無併 lane、無拆票 | 本檔；`docs/discussions/2026-12-14-wave1-review-leftovers.md` |
+| 2026-12-14 | 整合者 | 派工：清單經 PR #372 合進 `main`（merge `ddd4f2b3`），同一 commit 刪掉狀態行為 `狀態：已結案` 的 `specs/fanout-e580-e585.md`；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面引用的檔與行在 `ddd4f2b3` 都在（`docs/agent-map.md:216`、263 行、`check:agent-map` exit 0；`content/skill-integrator.md:165`；`tools/lane-status.ts:209-212,221-224,346-348`；`tools/handoff-write.ts:416`；`test/e177b-lane-status.test.mjs:359`；`test/e590-*.test.mjs` 尚不存在）；完成定義每列都對到票；信箱 `e589`、`e590` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-14 | 整合者 | cut 預審：e589 E589 cut（`97586fb6`）`fanout check --cut` 0 越界、S1、S2 由 T-E589-02 實作、qa 記無新測試，回 `close`；e590 E590 cut（`755d5dfc`）6 路徑 0 越界、取法照 R6、R8、R10、R11，S1–S4 由 T-E590-02、S5–S6 由 T-E590-03 實作，回 `close`。兩條 lane 照 manifest tier 自行核准 | e589、e590 to-integrator#1、to-lane#1 |
+| 2026-12-14 | 整合者 | 5a：e589 回報核對通過——`feat/e589-map-resume-relaunch` @ `8a089665`、`fanout check` 0 越界、證據 APPROVED（T-E589-01、T-E589-02）、worktree 乾淨、無新發現；CI run 49254943439 綠；回 `close`。optional（`:216` 問題型停票未點名 `--resume-ruled`）只列入波次報告、不開票 | e589 to-integrator#5、to-lane#2 |
+| 2026-12-14 | 整合者 | 5a：e590 回報核對通過——`feat/e590-evidence-second-ticket` @ `0cb2e938`、`fanout check` 16 檔 0 越界、證據 APPROVED（T-E590-01..03）、worktree 乾淨、無新發現；票檔只改 status 與 S1–S5 的 Verification 行（綁定測試名）；CI run 49256732782 綠；回 `close`。兩項 optional（`Number()` 解析超長數字段、新測試檔頭註解 9 行）只列入波次報告、不開票 | e590 to-integrator#3、to-lane#2 |
+| 2026-12-14 | 人類 | 5b 暫停：primary 有另一個 session（spec-workshop，gate-retro-followups，E591–E593）未 commit 的改動（`docs/backlog.md`、討論紀錄、票檔 E591–E593），等它 commit 到自己的 docs 分支、primary 回到乾淨的 `main` 後再合併 | 整合者 session，2026-12-14 |
+| 2026-12-14 | 整合者 | 5b：primary 回到乾淨的 `main`（PR #373 merge `a2fdc0b6`，只加 `docs/retro-2026-12-14-gate-fire.md`，`fanout owners --range ddd4f2b3...main` 0 命中）後，`integ/e589-e590` 自 `main` `a2fdc0b6` 開，`--no-ff` 依序合 e589（`a5d474d5`）、e590（`a94595fd`），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check`、`check:bookkeeping` 皆 exit 0。roll-up：e589 2 task、e590 3 task，每條 hop 4／14、review_round 0／4，evidence agrees | 本檔 |
