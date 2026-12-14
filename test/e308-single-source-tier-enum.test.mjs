@@ -91,9 +91,9 @@ test("E303-AC11c: index.ts carries no zod-telemetry emission; it lives in tools/
   assert.ok(REGISTRY.includes("emitZodGateTelemetry"));
 });
 
-test("E303-AC12 (E591): no gate code beyond E591's 32 entries (E435's 33 - VISUAL_ROUND_EXCEEDED) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
+test("E303-AC12 (E592): no gate code beyond E592's 30 entries (E591's 32 - LEASE_OVERRIDE_AUDIT_MISSING - SCOPE_DECISION_REQUIRED) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
   const { GATE_REGISTRY } = await import("../dist/gates/registry.js");
-  assert.equal(GATE_REGISTRY.length, 32);
+  assert.equal(GATE_REGISTRY.length, 30);
   const tb = GATE_REGISTRY.filter((g) => g.producer === "tool-boundary").map((g) => g.errorCode);
   assert.deepEqual(tb, ["DISPATCH_PIN_TIER_REJECTED"]);
 });

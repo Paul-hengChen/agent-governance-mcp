@@ -29,7 +29,7 @@ function mkWs(prefix = "e128orc-") {
 // seedFileState / repro-first-gate.test.mjs's seedSrEngineerBugfixState) —
 // only the edges under test are driven through the real handleUpdateState
 // pipeline. No design/<feature>.md exists in this workspace, so the
-// arm-gated SCOPE_DECISION_REQUIRED gate never fires and cut_approved alone
+// arm-gated scope check (part of the cut-approval step since E592) never fires and cut_approved alone
 // clears CUT_APPROVAL_REQUIRED for the qa-engineer build-entry hop below.
 async function seedCutApprovedPm(ws, feature) {
   resetSession(ws);

@@ -982,8 +982,8 @@ test("XG2: gate clears when prevState is absent/empty/all-resolved (AC-2)", () =
 });
 
 test("XG-both-edges (E435): the build-entry edges are pm->architect and pm->qa-engineer; pm->sr-engineer is no edge (AC-4)", async () => {
-  // WHY: AC-4 — the external-refs gate fires on the SAME build-entry edges CUT_APPROVAL_REQUIRED and
-  // SCOPE_DECISION_REQUIRED gate. Since E435 those are pm -> {architect, qa-engineer}; pm -> sr-engineer
+  // WHY: AC-4 — the external-refs gate fires on the SAME build-entry edges CUT_APPROVAL_REQUIRED gates
+  // (it also carries the design-armed scope check since E592). Since E435 those are pm -> {architect, qa-engineer}; pm -> sr-engineer
   // is not an edge, so it is TRANSITION_REJECTED before any build-entry gate. Driven through the real
   // tw_update_state entry (public interface) instead of grepping compiled source.
   const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");

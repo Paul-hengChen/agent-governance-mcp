@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Pins the order of the checks a state write runs through: the ordered array
 // UPDATE_STATE_GATE_PIPELINE (gates/pipeline.ts + tools/handoff-orchestrator.ts).
-// Pins the step NAME sequence (17 steps) and each step's CODES, so a reorder, rename
+// Pins the step NAME sequence (16 steps since E592) and each step's CODES, so a reorder, rename
 // or dropped/added code fails a test; codes are cross-checked against gates/registry.ts.
 // Imports from dist/ (npm test's prebuild builds it).
 // Rationale: specs/e260g-comment-rationale.md (test/e35-pipeline-order.test.mjs).
@@ -16,18 +16,20 @@ const { ALL_GATE_CODES, TRANSITION_GATE_CODES } = await import(
   "../dist/gates/registry.js"
 );
 
-// The fixed 17-step sequence, copied from tools/handoff-orchestrator.ts
+// The fixed 16-step sequence, copied from tools/handoff-orchestrator.ts
 // (the source of truth). Order matters — this array IS the order pin. (E35)
+// E592: the SCOPE_DECISION_REQUIRED step is gone (its check folds into the
+// cut-approval step) and FEATURE_LEASE emits only FEATURE_LEASE_HELD (an
+// unaudited lease_override is a FEATURE_LEASE_HELD rejection); 17 -> 16 steps.
 const EXPECTED_PIPELINE = [
   { name: "TRANSITION_VALIDATION", codes: TRANSITION_GATE_CODES },
-  { name: "FEATURE_LEASE", codes: ["FEATURE_LEASE_HELD", "LEASE_OVERRIDE_AUDIT_MISSING"] },
-  { name: "SCOPE_DECISION_REQUIRED", codes: ["SCOPE_DECISION_REQUIRED"] },
+  { name: "FEATURE_LEASE", codes: ["FEATURE_LEASE_HELD"] },
   { name: "CUT_APPROVAL_REQUIRED", codes: ["CUT_APPROVAL_REQUIRED"] },
   { name: "EXTERNAL_REFS_UNRESOLVED", codes: ["EXTERNAL_REFS_UNRESOLVED"] },
   { name: "SOURCE_CREDIBILITY_UNVERIFIED", codes: ["SOURCE_CREDIBILITY_UNVERIFIED"] },
   { name: "REPRO_MANIFEST_MISSING", codes: ["REPRO_MANIFEST_MISSING"] },
   { name: "REVIEW_VERDICT_STATUS_MISMATCH", codes: ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_REVIEWER_VERDICT_REJECTED"] },
-  // Step 9 (E435, ruling (b)): one code. It rejects a non-empty completed_tasks
+  // Step 8 since E592, step 9 before (E435, ruling (b)): one code. It rejects a non-empty completed_tasks
   // from any agent_id other than the judge (code-reviewer), qa-engineer
   // included. It replaces REVIEWER_COMPLETED_TASKS_REJECTED and
   // NON_QA_COMPLETED_TASKS_REJECTED and keeps the old step's position: after
@@ -56,13 +58,13 @@ const EXPECTED_PIPELINE = [
   { name: "MISSING_REVIEW_EVIDENCE", codes: ["MISSING_REVIEW_EVIDENCE"] },
 ];
 
-test("UPDATE_STATE_GATE_PIPELINE exists and has exactly 17 steps", () => {
+test("UPDATE_STATE_GATE_PIPELINE exists and has exactly 16 steps", () => {
   assert.ok(Array.isArray(UPDATE_STATE_GATE_PIPELINE), "pipeline must be an array");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17);
-  assert.equal(EXPECTED_PIPELINE.length, 17);
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16);
+  assert.equal(EXPECTED_PIPELINE.length, 16);
 });
 
-test("t-order-exact: step NAME sequence matches the frozen 17-step order exactly", () => {
+test("t-order-exact: step NAME sequence matches the frozen 16-step order exactly", () => {
   const actualNames = UPDATE_STATE_GATE_PIPELINE.map((s) => s.name);
   const expectedNames = EXPECTED_PIPELINE.map((s) => s.name);
   assert.deepEqual(
@@ -106,8 +108,9 @@ test("t-order-exact: TRANSITION_VALIDATION.codes is the registry-exported TRANSI
 
 // E435: validateTransition emits 6 codes (QA_ROUND_EXCEEDED left with the qa
 // round cap); E591: 5 (VISUAL_ROUND_EXCEEDED left with the visual round cap);
-// pinned as a literal so step 1 cannot gain or lose a code unseen.
-test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 9 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the four removed codes are in no step", () => {
+// pinned as a literal so step 1 cannot gain or lose a code unseen. E592: the scope step left, so the
+// NON_JUDGE step moved from index 8 (step 9) to index 7 (step 8), and the two folded codes join the removed set.
+test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 8 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the six removed codes are in no step", () => {
   assert.deepEqual([...TRANSITION_GATE_CODES], [
     "AGENT_ID_REQUIRED",
     "TRANSITION_REJECTED",
@@ -115,10 +118,10 @@ test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 9 is NON_JUDGE
     "HOP_CAP_EXCEEDED",
     "SR_RETURN_CAP_EXCEEDED",
   ]);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE[8].name, "NON_JUDGE_COMPLETED_TASKS_REJECTED");
+  assert.equal(UPDATE_STATE_GATE_PIPELINE[7].name, "NON_JUDGE_COMPLETED_TASKS_REJECTED");
   const flattened = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED"]) {
-    assert.ok(!flattened.includes(gone), `${gone} is removed (E435, E591) and belongs to no step`);
+  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"]) {
+    assert.ok(!flattened.includes(gone), `${gone} is removed (E435, E591, E592) and belongs to no step`);
   }
 });
 

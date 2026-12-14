@@ -320,11 +320,20 @@ test("AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapp
 
   // E591: the visual round cap is retired, so its comment goes with it.
   for (const l of FROZEN_TR_VISUAL_CAP_COMMENT) assert.ok(!tr.includes(l), `transitions.ts visual-round cap comment line gone: ${l}`);
-  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !l.includes("VISUAL_ROUND_EXCEEDED"));
-  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 1, "exactly one row is dropped");
+  // E592: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING leave the registry, so their rows go too.
+  // The CUT_APPROVAL_REQUIRED row's file list may grow (the skill-pm Scope Decision row now names that code;
+  // test/e434-reviewer-visual.test.mjs AC10 checks every row against the real quote sites), so only that
+  // row's code column is pinned here; every other row stays byte-identical.
+  const GONE = ["VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"];
+  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c)));
+  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 3, "exactly three rows are dropped");
+  const CUT_ROW = /^\/\/   CUT_APPROVAL_REQUIRED {11}\S.*$/m;
+  const reg = read("gates", "registry.ts");
+  assert.match(reg, CUT_ROW, "the CUT_APPROVAL_REQUIRED mapping row is still there");
+  const cutFrozen = mapping.find((l) => l.startsWith("//   CUT_APPROVAL_REQUIRED "));
   assert.ok(
-    read("gates", "registry.ts").includes(mapping.join("\n")),
-    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED row",
+    reg.replace(CUT_ROW, cutFrozen).includes(mapping.join("\n")),
+    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED, SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING rows (CUT_APPROVAL_REQUIRED file list free)",
   );
 });
 
@@ -597,10 +606,10 @@ test("AC4 a known mode gets no unknown-mode note in either message", async () =>
   assert.ok(!t2.includes("is not a known design mode"), t2);
 });
 
-test("AC4 gate count stays 32 (E591) and the two visual error codes are unchanged", () => {
+test("AC4 gate count stays 30 (E592) and the two visual error codes are unchanged", () => {
   // WHY: the ticket changes a reported value and adds a hint; no gate is added, removed or renamed.
-  // E591 later removed VISUAL_ROUND_EXCEEDED (33 -> 32).
-  assert.equal(GATE_REGISTRY.length, 32);
+  // E591 later removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes into their neighbours (32 -> 30).
+  assert.equal(GATE_REGISTRY.length, 30);
   for (const code of ["VISUAL_BASELINES_REQUIRED", "VISUAL_ASSERTIONS_REQUIRED"]) {
     assert.ok(GATE_REGISTRY.some((g) => g.errorCode === code), `${code} registered`);
   }

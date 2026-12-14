@@ -953,7 +953,10 @@ test("E10-AC1: an audited lease_override (pending_notes[0] matching /^lease-over
   assert.equal(parseHandoff(ws).active_feature, "flease-b", "the bypassed write must actually claim the new feature's slot");
 });
 
-test("E10-AC2a: lease_override:true with EMPTY pending_notes is rejected LEASE_OVERRIDE_AUDIT_MISSING — never silently accepted, never silently downgraded to the plain FEATURE_LEASE_HELD envelope (spec AC2)", async () => {
+// E592 re-pin (docs/tickets/E592.md S1, rulings R6/R18): LEASE_OVERRIDE_AUDIT_MISSING is folded into
+// FEATURE_LEASE_HELD. An unaudited override is still never accepted; it now gets the ordinary lease rejection,
+// whose hint names the missing lease-override: first note.
+test("E10-AC2a: lease_override:true with EMPTY pending_notes is rejected FEATURE_LEASE_HELD (E592: the audit code is folded) — never silently accepted, and the hint names the missing lease-override: note (spec AC2)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e10ac2a-");
   await seedFileState(ws, "flease-a", "sr-engineer", "In_Progress");
@@ -971,20 +974,17 @@ test("E10-AC2a: lease_override:true with EMPTY pending_notes is rejected LEASE_O
     lease_override: true,
   });
   assert.ok(result.isError, "an unaudited lease_override must be rejected");
-  assert.match(result.content[0].text, /LEASE_OVERRIDE_AUDIT_MISSING/, "must reject with its own distinct error code");
-  assert.doesNotMatch(
-    result.content[0].text,
-    /⛔ FEATURE_LEASE_HELD/,
-    "must NOT silently fall through to the plain FEATURE_LEASE_HELD envelope — LEASE_OVERRIDE_AUDIT_MISSING is a distinct code, not a relabeling",
-  );
+  assert.match(result.content[0].text, /^⛔ FEATURE_LEASE_HELD\n/, "rejected with the ordinary lease code (E592)");
+  assert.doesNotMatch(result.content[0].text, /LEASE_OVERRIDE_AUDIT_MISSING/, "the folded code is never emitted (E592)");
   assert.equal(parseHandoff(ws).active_feature, "flease-a", "the incumbent must remain untouched after the rejected write");
   // E418 hint sufficiency: const-08 states the rule in one line; the rejection hint alone must tell the
-  // writer how to repair (which field slot, which prefix, that a reason is required).
-  assert.match(result.content[0].text, /pending_notes\[0\]/, "hint names the audit-note slot");
-  assert.match(result.content[0].text, /lease-override: <reason>/, "hint names the required note prefix and reason");
+  // writer how to repair (which field slot, which prefix).
+  const hint = JSON.parse(result.content[0].text.slice(result.content[0].text.indexOf("{"))).hint;
+  assert.match(hint, /pending_notes\[0\]/, "hint names the audit-note slot");
+  assert.match(hint, /lease-override:/, "hint names the required note prefix");
 });
 
-test("E10-AC2b: lease_override:true with a MISMATCHED pending_notes[0] (does not match /^lease-override:/) is likewise rejected LEASE_OVERRIDE_AUDIT_MISSING (spec AC2)", async () => {
+test("E10-AC2b: lease_override:true with a MISMATCHED pending_notes[0] (does not match /^lease-override:/) is likewise rejected FEATURE_LEASE_HELD (E592) with the note hint (spec AC2)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e10ac2b-");
   await seedFileState(ws, "flease-a", "sr-engineer", "In_Progress");
@@ -1007,7 +1007,9 @@ test("E10-AC2b: lease_override:true with a MISMATCHED pending_notes[0] (does not
     lease_override: true,
   });
   assert.ok(result.isError, "a mismatched-note lease_override must be rejected");
-  assert.match(result.content[0].text, /LEASE_OVERRIDE_AUDIT_MISSING/);
+  assert.match(result.content[0].text, /^⛔ FEATURE_LEASE_HELD\n/);
+  assert.doesNotMatch(result.content[0].text, /LEASE_OVERRIDE_AUDIT_MISSING/);
+  assert.match(result.content[0].text, /lease-override:/, "the hint names the missing lease-override: note");
   assert.equal(parseHandoff(ws).active_feature, "flease-a");
 });
 
@@ -1185,7 +1187,8 @@ test("E10-AC8a: content/const-08-chain-31-mid.md carries the Lease-Override bull
     const08.includes("`pending_notes[0]`") && const08.includes("/^lease-override:/"),
     "must document the stricter audit-note-format requirement",
   );
-  assert.ok(const08.includes("`LEASE_OVERRIDE_AUDIT_MISSING`"), "must backtick-quote the audit-gate error code");
+  // E592 re-pin (const08.lease-else): the ELSE clause names no separate code; the folded code is gone.
+  assert.ok(!const08.includes("LEASE_OVERRIDE_AUDIT_MISSING"), "must not name the folded audit-gate code (E592)");
   assert.ok(const08.includes("transient"), "must state the transient/write-scoped lifetime");
   // E418 re-pin: the predicate is stated in words (content/** ships to adopters, so it must not cite
   // the repo-only source path gates/feature-lease.ts); pin the stated predicate and the path's absence.

@@ -409,15 +409,30 @@ test("AC24: design-auditor build-entry edge reads pm:In_Progress → {architect,
 
 // ================================================================== cross-cutting
 
+// E592 re-baseline: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING leave the registry and every content
+// file (docs/tickets/E592.md S6). The three files E592 rewrites may name CUT_APPROVAL_REQUIRED where the folded
+// scope check now rejects; skill-pm.md's Scope Decision Gate row must (spec Copy skillpm.scope-row).
+const E592_GONE = ["SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"];
+const E592_CODE_SETS = Object.fromEntries(
+  Object.entries(BASE_CODE_SETS).map(([f, codes]) => [f, codes.filter((c) => !E592_GONE.includes(c))]),
+);
+E592_CODE_SETS["skill-pm.md"] = [...E592_CODE_SETS["skill-pm.md"], "CUT_APPROVAL_REQUIRED"];
+
 test("AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base", () => {
   // WHY: gates/registry.ts maps each error code to the content files that quote it (checked by the error-code
-  // contract tests); a text rewrite must neither add nor drop a quoted code.
+  // contract tests); a text rewrite must neither add nor drop a quoted code. E592 re-baseline: the base sets
+  // minus the two folded codes; CUT_APPROVAL_REQUIRED is free in the rewritten rationale (see E592_CODE_SETS).
   for (const f of BASE_CONTENT_FILES) {
     const p = path.join(ROOT, "content", f);
     if (!fs.existsSync(p)) assert.fail(`content/${f} existed at base and is gone`);
     const t = fs.readFileSync(p, "utf-8");
-    const live = BASE_GATE_CODES.filter((c) => t.includes(`\`${c}\``)).sort();
-    assert.deepEqual(live, [...(BASE_CODE_SETS[f] ?? [])].sort(), `${f}: backtick-quoted gate codes changed`);
+    let live = BASE_GATE_CODES.filter((c) => t.includes(`\`${c}\``)).sort();
+    let want = [...(E592_CODE_SETS[f] ?? [])].sort();
+    if (f === "constitution-rationale.md") {
+      live = live.filter((c) => c !== "CUT_APPROVAL_REQUIRED");
+      want = want.filter((c) => c !== "CUT_APPROVAL_REQUIRED");
+    }
+    assert.deepEqual(live, want, `${f}: backtick-quoted gate codes changed`);
   }
 });
 

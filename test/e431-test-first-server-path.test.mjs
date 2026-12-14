@@ -357,13 +357,17 @@ function writeDesign(ws, body) {
   fs.writeFileSync(path.join(ws, "design", `${F}.md`), body, "utf-8");
 }
 
-test("AC8 (E435): pm -> qa rejected SCOPE_DECISION_REQUIRED with an armed design and no scope decision (no marker)", async () => {
+// E592 re-pin (docs/tickets/E592.md S3): the scope check folds into the cut-approval step, so the code is
+// CUT_APPROVAL_REQUIRED and its hint names the scope decision.
+test("AC8 (E435, E592): pm -> qa rejected CUT_APPROVAL_REQUIRED naming the scope decision with an armed design and no scope decision (no marker)", async () => {
   const ws = mkWs("e431-ac8d-");
   writeDesign(ws, "# design\n\nmode: figma\n\n## Layout / Canvas\n\nx\n");
   await seed(ws, F, "pm", "In_Progress");
   const r = await upd(ws, w("qa-engineer", "In_Progress"));
   assert.ok(rejected(r));
-  assert.match(text(r), /SCOPE_DECISION_REQUIRED/);
+  assert.match(text(r), /^⛔ CUT_APPROVAL_REQUIRED\n/);
+  assert.doesNotMatch(text(r), /SCOPE_DECISION_REQUIRED/);
+  assert.match(envelope(r).hint, /scope_decision/);
 });
 
 test("AC8 (E435): pm -> qa rejected SOURCE_CREDIBILITY_UNVERIFIED with an un-attested fetch-based design (no marker)", async () => {
@@ -796,8 +800,8 @@ test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_retur
 
 // ---------------------------------------------------------------- AC17
 
-test("AC17 (E591): registry has 32 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 17 steps, step 9 renamed; HOP_CAP 14; comment fixed", () => {
-  assert.equal(GATE_REGISTRY.length, 32, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32)");
+test("AC17 (E592): registry has 30 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 16 steps, step 9 renamed, scope step removed; HOP_CAP 14; comment fixed", () => {
+  assert.equal(GATE_REGISTRY.length, 30, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32); E592: two codes folded (32 -> 30)");
   const codes = GATE_REGISTRY.map((g) => g.errorCode);
   for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
     assert.ok(!codes.includes(gone), `${gone} removed`);
@@ -821,7 +825,7 @@ test("AC17 (E591): registry has 32 entries incl. SR_RETURN_CAP_EXCEEDED (shape p
   assert.deepEqual(
     UPDATE_STATE_GATE_PIPELINE.map((s) => s.name),
     [
-      "TRANSITION_VALIDATION", "FEATURE_LEASE", "SCOPE_DECISION_REQUIRED", "CUT_APPROVAL_REQUIRED",
+      "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
       "EXTERNAL_REFS_UNRESOLVED", "SOURCE_CREDIBILITY_UNVERIFIED", "REPRO_MANIFEST_MISSING",
       "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
       "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
