@@ -1,1 +1,6 @@
 {"ts":"2026-12-14T06:58:22.247Z","feature":"e583-launcher-queue-recovery","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T06:59:23.234Z","feature":"e583-launcher-queue-recovery","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T06:59:47.667Z","feature":"e583-launcher-queue-recovery","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T07:02:31.355Z","feature":"e583-launcher-queue-recovery","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T07:03:22.530Z","feature":"e583-launcher-queue-recovery","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-14T07:05:50.934Z","feature":"e583-launcher-queue-recovery","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
