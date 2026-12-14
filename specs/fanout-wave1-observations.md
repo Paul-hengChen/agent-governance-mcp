@@ -91,16 +91,15 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e8c8d16
+- 目標分支：main @ 04d72b0
 - 目標分支對 origin：一致
-- git status：5 項： M docs/tickets/E552.md； M docs/tickets/E584.md；?? docs/discussions/2026-12-14-finish-reports-and-e580.md；?? docs/tickets/E580.md；?? docs/tickets/E585.md
-- worktree：primary（main ← integ/wave1-observations @ 727ea66）
-- lane-status：primary（main ← integ/wave1-observations @ 727ea66）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，dirty
+- git status：乾淨
+- worktree：primary（main）
+- lane-status：primary（main）release-cd-v5.1.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E572、E573、E575、E576 經 PR #352 進 `main`（merge `9649ed25`）；第 2 波：E574、E577 經 PR #353 進 `main`（merge `a13e1bc6`）。
-- 第 3 波：E578、E579（lane e578）合進 `integ/wave1-observations`（自 `main` `e8c8d16c` 重開；merge `18e272cb`），經本波 PR 進 `main`。lane 層 CI run 49202192790、49202977102 綠；兩票 S1 經人類驗收（Decisions 2026-12-14 `驗收 E578`、`驗收 E579`）。
+- 第 3 波：E578、E579（lane e578）合進 `integ/wave1-observations`（自 `main` `e8c8d16c` 重開；merge `18e272cb`），經 PR #355 進 `main`（merge `04d72b03`）。lane 層 CI run 49202192790、49202977102 綠；兩票 S1 經人類驗收（Decisions 2026-12-14 `驗收 E578`、`驗收 E579`）。
 - lane e578 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e578/`；無新發現、無未配號的發現。上一波 abandoned 的殘留改名留在 `.current/history/2026-12/e578-abandoned-20261214/`（git-ignored）。
-- `git status` 的 5 項（`docs/tickets/E552.md`、`E584.md`、`E580.md`、`E585.md`、`docs/discussions/2026-12-14-finish-reports-and-e580.md`）是另一個 session 在 primary 的未提交工作，整合者未動。
 ### 待人類決定
 - 是否發版（E563–E569、E572–E579 為 not yet released）。
 - finish 對多票 lane 只刪以 lane 名與第一張票命名的報告：E579 的 `qa_reports/review_T-E579-01.md`、`02.md`、`review_reports/review_T-E579-01.md` 仍 tracked（同第 2 波 E577 的 4 份）；要不要手動刪或等修 finish 的票。
