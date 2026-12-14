@@ -34,8 +34,14 @@ function mkDb() {
 
 const describe = (name, fn) => SqliteHandoffStorage ? fn() : test(name + " (skipped — no better-sqlite3)", () => {});
 
-describe("AC-8: SQLite visual_round persistence", () => {
-  test("AC-8 (E435): writeState(visualRound=4) → parse(...).visual_round === 4; qa_round not read", async () => {
+// E591 (docs/tickets/E591.md, R17): the visual round is retired. SQLite keeps its
+// visual_round column (no SQLite schema bump; the qa_round precedent) but the
+// server no longer reads it into the state, and the positional visualRound slot
+// of writeState is kept and ignored (R16). These tests pin that: whatever the
+// slot carries, the parsed state has no visual_round; the column stays.
+
+describe("AC-8 (E591): SQLite visual_round column kept, unread", () => {
+  test("AC-8 (E591): writeState(visualRound=4) → parse(...) has no visual_round; qa_round not read", async () => {
     const { dir, db } = mkDb();
     try {
       const storage = new SqliteHandoffStorage(db);
@@ -50,11 +56,11 @@ describe("AC-8: SQLite visual_round persistence", () => {
         0,                          // qaRound slot (ignored since E435)
         undefined,                  // prdPath
         0,                          // reviewRound
-        4,                          // visualRound
+        4,                          // visualRound slot (ignored since E591)
       );
       const state = storage.parse(dir);
       assert.ok(state, "state row must exist");
-      assert.equal(state.visual_round, 4, "visual_round MUST persist in SQLite");
+      assert.equal("visual_round" in state, false, "E591: SQLite parse no longer reads visual_round");
       assert.equal(state.qa_round, undefined, "E435: SQLite parse no longer reads qa_round");
       assert.equal(state.review_round, 0, "review_round unaffected");
     } finally {
@@ -62,7 +68,7 @@ describe("AC-8: SQLite visual_round persistence", () => {
     }
   });
 
-  test("AC-8: writeState omitting visualRound defaults to 0 (backwards-compat)", async () => {
+  test("AC-8 (E591): writeState omitting visualRound still round-trips, with no visual_round", async () => {
     const { dir, db } = mkDb();
     try {
       const storage = new SqliteHandoffStorage(db);
@@ -73,53 +79,51 @@ describe("AC-8: SQLite visual_round persistence", () => {
       );
       const state = storage.parse(dir);
       assert.ok(state);
-      assert.equal(state.visual_round, 0, "omitted visualRound MUST default to 0");
+      assert.equal(state.active_feature, "feat-noVR");
+      assert.equal("visual_round" in state, false, "E591: no visual_round in the state");
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }
   });
 
-  test("AC-8: visual_round updates on subsequent write (round increment)", async () => {
+  test("AC-8 (E591): subsequent writes update the row; the visual slot never surfaces", async () => {
     const { dir, db } = mkDb();
     try {
       const storage = new SqliteHandoffStorage(db);
-      // Initial write at visual_round=1
       await storage.writeState(
         dir, "feat-incr", "FAIL", [], ["visual_fail: pixel"],
-        undefined, "code-reviewer", 0, undefined, 0, 1,
+        undefined, "code-reviewer", 0, undefined, 1, 1,
       );
       let state = storage.parse(dir);
-      assert.equal(state.visual_round, 1);
+      assert.equal(state.review_round, 1);
+      assert.equal("visual_round" in state, false);
 
-      // Second write at visual_round=2
       await storage.writeState(
         dir, "feat-incr", "FAIL", [], ["visual_fail: pixel"],
-        undefined, "code-reviewer", 0, undefined, 0, 2,
+        undefined, "code-reviewer", 0, undefined, 2, 2,
       );
       state = storage.parse(dir);
-      assert.equal(state.visual_round, 2, "row must update, not append");
+      assert.equal(state.review_round, 2, "row must update, not append");
+      assert.equal("visual_round" in state, false);
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }
   });
 
-  test("AC-8 (E435): visual_round resets to 0 on the judge's (code-reviewer) PASS write", async () => {
+  test("AC-8 (E591): the visual_round column stays in the table (no SQLite schema change)", async () => {
     const { dir, db } = mkDb();
     try {
       const storage = new SqliteHandoffStorage(db);
-      await storage.writeState(
-        dir, "feat-pass", "In_Progress", [], [],
-        undefined, "code-reviewer", 0, undefined, 0, 5,
-      );
-      assert.equal(storage.parse(dir).visual_round, 5);
-
-      // Caller (index.ts handler) computes new_visual_round=0 on PASS and
-      // passes that. SQLite storage just writes what it's given.
-      await storage.writeState(
-        dir, "feat-pass", "PASS", ["T01"], [],
-        undefined, "code-reviewer", 0, undefined, 0, 0,
-      );
-      assert.equal(storage.parse(dir).visual_round, 0, "PASS write MUST reset");
+      await storage.writeState(dir, "feat-col", "In_Progress", [], [], undefined, "pm", 0, undefined, 0, 5);
+      try { storage.close(); } catch {}
+      const Database = (await import("better-sqlite3")).default;
+      const conn = new Database(db, { readonly: true });
+      try {
+        const cols = conn.prepare("PRAGMA table_info(handoff_state)").all().map((c) => c.name);
+        assert.ok(cols.includes("visual_round"), "the column is kept (R17)");
+      } finally {
+        conn.close();
+      }
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }

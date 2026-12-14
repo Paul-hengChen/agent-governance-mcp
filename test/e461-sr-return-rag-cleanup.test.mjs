@@ -90,7 +90,7 @@ test("AC5: at the sr_return cap a return that opens a new feature is not rejecte
   assert.ok(!rejected(r), `the write is accepted: ${text(r)}`);
 });
 
-test("AC6: the schema 16 -> 17 read heal keeps sr_return_count on disk, so the cap still holds after the heal", async () => {
+test("AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_count on disk, so the cap still holds after the heal", async () => {
   // A heal that dropped the counter would silently reset the cap and let a third return through.
   const ws = mkWs("e461-ac6-");
   fs.mkdirSync(path.dirname(hpath(ws)), { recursive: true });
@@ -105,14 +105,14 @@ test("AC6: the schema 16 -> 17 read heal keeps sr_return_count on disk, so the c
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
   JSON.parse(readHandoffState(ws));
-  // The heal write is fire-and-forget: wait for the v17 file before reading it.
+  // The heal write is fire-and-forget: wait for the v18 file before reading it (E591: CURRENT is 18).
   let disk = "";
   for (let i = 0; i < 100; i++) {
     disk = fs.readFileSync(hpath(ws), "utf-8");
-    if (/^schema_version: 17$/m.test(disk)) break;
+    if (/^schema_version: 18$/m.test(disk)) break;
     await new Promise((res) => setTimeout(res, 10));
   }
-  assert.match(disk, /^schema_version: 17$/m, "heal write persisted v17");
+  assert.match(disk, /^schema_version: 18$/m, "heal write persisted v18");
   assert.match(disk, /^sr_return_count: 2$/m, "healed file still carries sr_return_count: 2");
   const third = await upd(ws, { active_feature: A, status: "In_Progress", agent_id: "qa-engineer" });
   assert.ok(rejected(third), `a third return on the same feature is rejected: ${text(third)}`);

@@ -8,8 +8,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { enumerateLaneSidecarSources, resolveCurrentLanePaths } from "./lane-paths.js";
 
-// ROUND SEMANTICS: the two *_rounds fields count REWORK ONLY
-// (CHANGES_REQUESTED, visual FAIL), so a review approved first time records
+// ROUND SEMANTICS: review_rounds counts REWORK ONLY (CHANGES_REQUESTED), so
+// a review approved first time records
 // `review_rounds: 0`, the same as no review, by design. Read them as "how much
 // rework", never "how many rounds ran". Why the terminal round is not folded
 // in: specs/e260b-rationale.md (tools/metrics.ts). (E52, E85)
@@ -18,9 +18,8 @@ export interface FeatureMetricRecord {
   feature: string;
   tickets: number;
   review_rounds: number; // rework only — cumulative CHANGES_REQUESTED (prevState.review_rounds_total)
-  visual_rounds: number; // rework only — cumulative visual FAILs (prevState.visual_rounds_total)
   hops: number; // from prevState.hop_count (AC5 — no new field)
-  one_pass: boolean; // zero rework in both families (AC3) — NOT "exactly one round ran"
+  one_pass: boolean; // zero review rework (AC3) — NOT "exactly one round ran". The visual term left with E591.
   released_version: string | null; // package.json version at emit time, null if unreadable (AC7)
 }
 
@@ -44,7 +43,9 @@ export function emitFeatureMetrics(args: {
   workspacePath: string;
   feature: string;
   reviewRoundsTotal: number;
-  visualRoundsTotal: number;
+  // Ignored since E591 (the visual round is retired); accepted so older
+  // callers do not break.
+  visualRoundsTotal?: number;
   hops: number;
 }): void {
   try {
@@ -117,11 +118,10 @@ export function emitFeatureMetrics(args: {
       feature: args.feature,
       tickets,
       review_rounds: args.reviewRoundsTotal,
-      visual_rounds: args.visualRoundsTotal,
       hops: args.hops,
       // Zero rework of any kind (AC3) — see ROUND SEMANTICS above for why a
       // first-pass-APPROVED round is not counted into these totals.
-      one_pass: args.reviewRoundsTotal === 0 && args.visualRoundsTotal === 0,
+      one_pass: args.reviewRoundsTotal === 0,
       released_version,
     };
     fs.mkdirSync(path.dirname(file), { recursive: true });

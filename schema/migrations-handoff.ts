@@ -222,6 +222,19 @@ registerMigration<Record<string, unknown>, Record<string, unknown>>({
   },
 });
 
+// v17 -> v18 (E591): since E435 nothing ticks visual_round (only a
+// qa-engineer FAIL did), so visual_round / visual_rounds_total would stay 0.
+// Drops both keys and seeds nothing, the v16 -> v17 template.
+registerMigration<Record<string, unknown>, Record<string, unknown>>({
+  kind: "handoff",
+  from: 17,
+  to: 18,
+  up: (input) => {
+    const { visual_round: _v, visual_rounds_total: _vt, ...rest } = input;
+    return { ...rest, schema_version: 18 };
+  },
+});
+
 // Compile-time guard: if CURRENT_VERSIONS.handoff is ever bumped without a
 // matching registration added above, the runner's missing-step error fires
 // at read time. This reference makes the dependency explicit for grep.

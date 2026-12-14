@@ -223,12 +223,11 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         name: "TRANSITION_VALIDATION",
         codes: TRANSITION_GATE_CODES,
         run: (ctx) => {
-            const { parsed, prevTuple, nextTuple, prev_review_round, prev_visual_round, prev_hop_count, feature_changed } = ctx;
+            const { parsed, prevTuple, nextTuple, prev_review_round, prev_hop_count, feature_changed } = ctx;
             const rejection = validateTransition({
                 prev: prevTuple,
                 next: nextTuple,
                 prev_review_round,
-                prev_visual_round,
                 // v7 (c9-protocol-fields AC-4) — structured Amend-Resume field.
                 // Replaces the former next_pending_notes token grep; legacy
                 // `resume_of: <role>` pending_notes lines are inert (DR-2).
@@ -1247,7 +1246,6 @@ function effectiveAllowedSuccessors(prev, counters, options = {}) {
                 prev,
                 next: { agent, status },
                 prev_review_round: counters.review_round,
-                prev_visual_round: counters.visual_round,
                 prev_hop_count: counters.hop_count,
                 feature_changed,
                 next_resume_of: assumeResumeOf && agent === "code-reviewer" ? agent : undefined,
@@ -1283,7 +1281,6 @@ async function handleUpdateStateCore(parsed) {
     const storage = getActiveStorage();
     const prevState = storage.parse(parsed.workspace_path);
     const prev_review_round = prevState?.review_round ?? 0;
-    const prev_visual_round = prevState?.visual_round ?? 0;
     // v9 (d2-server-brake-accounting) — hop-cap inputs, derived HERE so
     // transitions.ts stays pure / fs-free (it never reads active_feature
     // itself, only the boolean computed from prevState + the incoming
@@ -1296,7 +1293,6 @@ async function handleUpdateStateCore(parsed) {
     // SqliteHandoffStorage.parse never sets them, so `?? 0` gives SQLite
     // mode a harmless 0 base. (E8, handoff schema v12)
     const prev_review_rounds_total = prevState?.review_rounds_total ?? 0;
-    const prev_visual_rounds_total = prevState?.visual_rounds_total ?? 0;
     const feature_changed = prevState
         ? prevState.active_feature !== parsed.active_feature
         : true;
@@ -1336,7 +1332,6 @@ async function handleUpdateStateCore(parsed) {
         prevTuple,
         nextTuple,
         prev_review_round,
-        prev_visual_round,
         prev_hop_count,
         feature_changed,
         evidenceSchemaPin,
@@ -1357,16 +1352,18 @@ async function handleUpdateStateCore(parsed) {
         undoRecordedEvidence(ctx);
         return pipelineRejection;
     }
-    const { review_round: new_review_round, visual_round: new_visual_round, 
+    const { review_round: new_review_round, 
     // v9 — server-computed hop counter (DR-9: +1 on role transitions
     // only; DR-6: reset only on feature change, pm landing does NOT
     // reset). Persisted via storage.writeState below.
     hop_count: new_hop_count, 
-    // Cumulative per-feature totals. They tick in step with the
-    // per-cycle FAIL branches inside computeNewRound and reset ONLY on a
+    // Cumulative per-feature total. It ticks in step with the
+    // per-cycle FAIL branch inside computeNewRound and reset ONLY on a
     // feature change (the same rule as hop_count). Persisted via
     // storage.writeState below (file-mode frontmatter only). (E8, v12)
-    review_rounds_total: new_review_rounds_total, visual_rounds_total: new_visual_rounds_total, } = computeNewRound(prev_review_round, prev_visual_round, nextTuple, prevTuple, parsed.pending_notes, prev_hop_count, feature_changed, prev_review_rounds_total, prev_visual_rounds_total);
+    review_rounds_total: new_review_rounds_total, } = computeNewRound(prev_review_round, 
+    // The retired visual round's positional slot (E591): ignored.
+    0, nextTuple, prevTuple, parsed.pending_notes, prev_hop_count, feature_changed, prev_review_rounds_total);
     // E431 — the sr -> qa return counter, every feature (written in file
     // mode only, and only when > 0).
     const new_sr_return_count = computeSrReturnCount(prevState?.sr_return_count ?? 0, prevTuple, nextTuple, feature_changed);
@@ -1374,23 +1371,13 @@ async function handleUpdateStateCore(parsed) {
     // v3.15.0 — symmetric cap-cross predicate fix.
     // v3.14.0 used `=== 4 && === 3` which would skip the sentinel when
     // prev_round arrived at the handler at a value already past 3
-    // (migration / hand-edit). v3.14.1 fixed visual_round; v3.15.0 brings
-    // review_round in line. Predicate: `new >= 4 && prev < 4`
+    // (migration / hand-edit). v3.15.0 fixed review_round. Predicate: `new >= 4 && prev < 4`
     // fires exactly once per cap-cross from any prior value.
     if (new_review_round >= 4 && prev_review_round < 4) {
         pending.unshift("⛔ Review Round 4: forced rollback to pm — no further code-review allowed until PM resets.");
     }
-    // v3.14.0 — visual_round Round 6 lock (5 visual FAILs accumulated).
-    // Symmetric to the review_round Round 4 lock.
-    // v3.14.1 — fire on every cap-cross, not only the exact 5→6 step.
-    // Earlier v3.14.0 used `=== 6 && === 5`, which skipped the sentinel
-    // when the prior counter was already at cap due to migration or
-    // hand-edit. `>=6 && <6` is the correct cap-cross predicate.
-    if (new_visual_round >= 6 && prev_visual_round < 6) {
-        pending.unshift("⛔ Visual Round 6: forced rollback to pm — no further pixel iteration allowed until PM rebudgets scope or threshold.");
-    }
     // Hop-cap-cross sentinel, same `new >= cap && prev < cap` predicate as
-    // the round sentinels above. This write is still accepted (the counter
+    // the round sentinel above. This write is still accepted (the counter
     // only reached cap); the next counted role transition trips
     // HOP_CAP_EXCEEDED, which admits only the pm:In_Progress landing, and
     // that landing does not reset hop_count — only a feature change does.
@@ -1429,18 +1416,16 @@ async function handleUpdateStateCore(parsed) {
         lastAgent: parsed.agent_id,
         prdPath: parsed.prd_path,
         reviewRound: new_review_round,
-        visualRound: new_visual_round,
         // v9 — server-computed hop counter; persisted in BOTH storage modes
         // (file frontmatter + sqlite hop_count column, DR-2) unlike the
         // file-mode-only attestation fields below.
         hopCount: new_hop_count,
-        // Cumulative totals, computed by computeNewRound alongside
+        // Cumulative total, computed by computeNewRound alongside
         // hop_count and persisted in file-mode frontmatter only:
-        // SqliteHandoffStorage.writeState ignores both, because their
+        // SqliteHandoffStorage.writeState ignores it, because its
         // only consumer, the release-close metrics emit, runs only under
         // FileHandoffStorage.
         reviewRoundsTotal: new_review_rounds_total,
-        visualRoundsTotal: new_visual_rounds_total,
         scopeDecision: parsed.scope_decision,
         scopeDecisionWhy: parsed.scope_decision_why,
         cutApproved: parsed.cut_approved,
@@ -1531,7 +1516,6 @@ async function handleUpdateStateCore(parsed) {
             workspacePath: parsed.workspace_path,
             feature: parsed.active_feature,
             reviewRoundsTotal: prevState?.review_rounds_total ?? 0,
-            visualRoundsTotal: prevState?.visual_rounds_total ?? 0,
             hops: prevState?.hop_count ?? 0,
         });
     }
@@ -1576,7 +1560,6 @@ async function handleUpdateStateCore(parsed) {
     if (parsed.next_role) {
         const counters = {
             review_round: new_review_round,
-            visual_round: new_visual_round,
             hop_count: new_hop_count,
             sr_return_count: new_sr_return_count,
         };

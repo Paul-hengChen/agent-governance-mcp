@@ -32,10 +32,8 @@ export interface HandoffState {
     completed_tasks: string[];
     pending_notes: string[];
     review_round: number;
-    visual_round: number;
     hop_count: number;
     review_rounds_total?: number;
-    visual_rounds_total?: number;
     prd_path?: string;
     scope_decision?: string;
     scope_decision_why?: string;

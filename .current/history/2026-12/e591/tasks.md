@@ -1,0 +1,14 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## e591-retire-visual-round
+
+- [x] T-E591-01 [P0] qa-engineer: write E591 scenario tests S1–S7 in test/e591-*.test.mjs (S8 is the command npm run check:agent-map) and qa_reports/expected-red_e591-retire-visual-round.txt | depends_on: none
+- [x] T-E591-02 [P0] qa-engineer: re-baseline gate-code pins — registry 33→32 (e26, e308, e419, e424, e431, e432, e433, e434, e448, e453 BASE_GATE_CODES, e462, e509, error-code-contract incl. :29 import and :565-566 allowlist), e35 TRANSITION_GATE_CODES, e26:221-229 removed-name list; add to expected-red manifest | depends_on: T-E591-01
+- [x] T-E591-03 [P0] qa-engineer: re-baseline schema/round/metrics pins — handoff v17→18 pins and 17→18 migration-chain re-registrations (schema-versions, cut-approval-gate, e23, handoff-migration, handoff-versioning, e435, e434 CURRENT_VERSIONS, drift-skew and the rest of the ticket survey), computeNewRound whole-object compares (qa-flow, visual-round-transitions, success-metrics, hop-count-transitions), success-metrics:558 key list, visual-round-sqlite; add to expected-red manifest | depends_on: T-E591-01
+- [x] T-E591-04 [P0] sr-engineer: remove VISUAL_ROUND_EXCEEDED, VISUAL_ROUND_CAP, VISUAL_ROUND_CAP_EXPORTED (gates/registry.ts union/entry/TRANSITION_GATE_CODES/comments; tools/transitions.ts cap branch + union; pipeline ctx field), registry 32 (S1) | depends_on: T-E591-02
+- [x] T-E591-05 [P0] sr-engineer: handoff schema 17→18 + v17→v18 drop-keys migration (schema/versions.ts, schema/migrations-handoff.ts) (S2) | depends_on: T-E591-03, T-E591-04
+- [x] T-E591-06 [P0] sr-engineer: computeNewRound keeps the ignored prev_visual_round slot, deletes trailing prev_visual_rounds_total, returns no visual keys (orchestrator caller + Round-6 visual sentinel removed); storage interface visualRound slot kept ignored; SQLite visual_round column kept unread, SQLite schema stays 2 (S4, S7) | depends_on: T-E591-09
+- [x] T-E591-07 [P0] sr-engineer: metrics drop visual_rounds and the visual one_pass term (tools/metrics.ts, scripts/summarize-metrics.mjs, tools/gate-stats.ts visual mean); tw_gate_stats one-entry rename table NON_QA_COMPLETED_TASKS_REJECTED→NON_JUDGE_COMPLETED_TASKS_REJECTED applied before the registry and unregistered loops (S5, S6) | depends_on: T-E591-06
+- [x] T-E591-08 [P1] sr-engineer: docs — npm run agent-map for generated blocks, hand-fix moved citations (:142,183,207,236), npm run check:agent-map exit 0; docs/schema-versions.md v18 row; docs/architecture.md; docs/gate-retro-procedure.md; CLAUDE.md:79; npm run build and commit dist/ (S8) | depends_on: T-E591-07
+- [x] T-E591-09 [P0] sr-engineer: remove visual_round / visual_rounds_total from tools/handoff-types.ts, tools/handoff-parse.ts, tools/handoff-write.ts, tools/handoff-orchestrator.ts and tw_get_state output; options-object writers ignore extra visualRound/visualRoundsTotal keys (S2, S3) | depends_on: T-E591-05

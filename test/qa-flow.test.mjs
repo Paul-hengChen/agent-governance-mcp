@@ -422,8 +422,8 @@ test("validateTransition: qa-engineer PASS with a stale prev_qa_round=4 is TRANS
   assert.match(r.hint, /code-reviewer is the judge/);
 });
 
-test("T-QA-E128-01(d): both round caps dominate the new Blocked→Blocked self-loop, for all 8 roles", () => {
-  // WHY: the review/visual round caps (the qa cap went in E435) are checked BEFORE step 3 in
+test("T-QA-E128-01(d): the review round cap dominates the new Blocked→Blocked self-loop, for all 8 roles (E591: the visual cap is gone)", () => {
+  // WHY: the review round cap (the qa cap went in E435, the visual cap in E591) is checked BEFORE step 3 in
   // validateTransition's precedence order (see its JSDoc in
   // tools/transitions.ts). Neither an edge-set sweep (which holds every counter
   // at 0) nor the exhaustive matrix sweep exercises a non-zero round counter,
@@ -431,7 +431,6 @@ test("T-QA-E128-01(d): both round caps dominate the new Blocked→Blocked self-l
   // loop past a cap". (T-E53-03(h))
   const caps = [
     { field: "prev_review_round", value: 4, error: "REVIEW_ROUND_EXCEEDED" },
-    { field: "prev_visual_round", value: 6, error: "VISUAL_ROUND_EXCEEDED" },
   ];
   for (const role of EIGHT_ROLES) {
     for (const cap of caps) {
@@ -439,7 +438,6 @@ test("T-QA-E128-01(d): both round caps dominate the new Blocked→Blocked self-l
         prev: { agent: role, status: "Blocked" },
         next: { agent: role, status: "Blocked" },
         prev_review_round: 0,
-        prev_visual_round: 0,
       };
       req[cap.field] = cap.value;
       const r = validateTransition(req);
@@ -465,6 +463,8 @@ test("T-QA-E128-01(e): computeNewRound ticks nothing — including hop_count —
   // accidental increment or reset visible immediately (a bug that ticked
   // review_round would show 3, not 2). E435 signature: the prev_qa_round and
   // prev_qa_rounds_total slots are gone, and so are qa_round / qa_rounds_total.
+  // E591: the visual slot (3) is ignored, the trailing ninth argument (9) is the
+  // deleted prev_visual_rounds_total, and the result has no visual keys.
   for (const role of EIGHT_ROLES) {
     const result = computeNewRound(
       2,
@@ -481,10 +481,8 @@ test("T-QA-E128-01(e): computeNewRound ticks nothing — including hop_count —
       result,
       {
         review_round: 2,
-        visual_round: 3,
         hop_count: 5,
         review_rounds_total: 8,
-        visual_rounds_total: 9,
       },
       `computeNewRound must leave every counter unchanged on ${role}:Blocked -> ${role}:Blocked`,
     );
@@ -535,11 +533,12 @@ test("ALLOWED_TRANSITIONS map has the 22 known keys, code-reviewer:PASS among th
 // ---------- computeNewRound ----------
 // E435 signature (qa slots dropped, OQ (a)):
 //   (prev_review_round, prev_visual_round, next, prev?, next_pending_notes?,
-//    prev_hop_count?, feature_changed?, prev_review_rounds_total?, prev_visual_rounds_total?)
-// returning { review_round, visual_round, hop_count, review_rounds_total,
-// visual_rounds_total }. This section pins that qa_round is gone and the
-// resets; review_round semantics live in the T67 tests below; visual_round
-// semantics live in test/visual-round-transitions.test.mjs.
+//    prev_hop_count?, feature_changed?, prev_review_rounds_total?)
+// returning { review_round, hop_count, review_rounds_total } (E591: the
+// prev_visual_round slot is kept and ignored, prev_visual_rounds_total is
+// deleted, and no visual key is returned). This section pins that qa_round is
+// gone and the resets; review_round semantics live in the T67 tests below; the
+// retired visual counter is pinned in test/visual-round-transitions.test.mjs.
 
 // hop_count note: computeNewRound also returns hop_count next to the three
 // round fields, which it computes the same way as before; every deepEqual
@@ -553,25 +552,25 @@ test("computeNewRound: no qa_round / qa_rounds_total in the result; a legacy (qa
   // WHY: qa-engineer never writes FAIL on the one chain, so a qa counter would
   // stay 0 forever; OQ (a) drops it instead of reporting an always-0 field.
   const r = computeNewRound(1, 0, { agent: "qa-engineer", status: "FAIL" });
-  assert.deepEqual(r, { review_round: 1, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(r, { review_round: 1, hop_count: 1, review_rounds_total: 0 });
   assert.ok(!("qa_round" in r) && !("qa_rounds_total" in r));
 });
 
 test("computeNewRound: (code-reviewer, PASS) resets review_round — the judge's PASS closes the review cycle (E435)", () => {
-  assert.deepEqual(computeNewRound(3, 0, { agent: "code-reviewer", status: "PASS" }), { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(3, 0, { agent: "code-reviewer", status: "PASS" }), { review_round: 0, hop_count: 1, review_rounds_total: 0 });
   // A stale (qa-engineer, PASS) no longer resets anything it does not own.
-  assert.deepEqual(computeNewRound(2, 0, { agent: "qa-engineer", status: "PASS" }), { review_round: 2, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(2, 0, { agent: "qa-engineer", status: "PASS" }), { review_round: 2, hop_count: 1, review_rounds_total: 0 });
 });
 
 test("computeNewRound: (pm, In_Progress) resets both counters (re-entry)", () => {
-  assert.deepEqual(computeNewRound(3, 2, { agent: "pm", status: "In_Progress" }), { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(3, 2, { agent: "pm", status: "In_Progress" }), { review_round: 0, hop_count: 1, review_rounds_total: 0 });
 });
 
 test("computeNewRound: other writes hold both counters unchanged", () => {
-  assert.deepEqual(computeNewRound(1, 2, { agent: "sr-engineer", status: "In_Progress" }), { review_round: 1, visual_round: 2, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(1, 2, { agent: "sr-engineer", status: "In_Progress" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
   // (qa-engineer, In_Progress) never resets review_round now (the code-reviewer -> qa-engineer edge is gone).
-  assert.deepEqual(computeNewRound(1, 2, { agent: "qa-engineer", status: "In_Progress" }, { agent: "code-reviewer", status: "In_Progress" }), { review_round: 1, visual_round: 2, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
-  assert.deepEqual(computeNewRound(1, 2, { agent: "pm", status: "Blocked" }), { review_round: 1, visual_round: 2, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(1, 2, { agent: "qa-engineer", status: "In_Progress" }, { agent: "code-reviewer", status: "In_Progress" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
+  assert.deepEqual(computeNewRound(1, 2, { agent: "pm", status: "Blocked" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
 });
 
 // ---------- v3.15.0 AC-11/AC-12/AC-13 — Round 4 sentinel symmetric `>=` predicate ----------
@@ -704,7 +703,7 @@ test("writeHandoffState ignores the positional qaRound slot: schema 17 writes an
   assert.equal(state.last_agent, "qa-engineer", "the slots before qaRound still land");
   const raw = fs.readFileSync(path.join(ws, ".current", "_primary", "handoff.md"), "utf-8");
   assert.doesNotMatch(raw, /^qa_rounds?(_total)?:/m, "no qa_round line on disk");
-  assert.match(raw, /^schema_version: 17$/m);
+  assert.match(raw, /^schema_version: 18$/m, "E591: the current handoff schema is 18");
 });
 
 test("writeHandoffState with qaRound omitted writes no qa_round either (E435)", async () => {
@@ -907,35 +906,35 @@ test("AC-12: review_round cap exceeded — (pm, In_Progress) is the only accepte
   );
 });
 
-test("AC-12 (E435): review_round and visual_round caps are independent; a stale prev_qa_round=4 caps nothing", () => {
-  // WHY: E435 drops the qa cap (OQ (a)); the two caps left are checked
-  // independently, and neither envelope reports a qa_round any more.
+test("AC-12 (E591): the review_round cap is the only round cap; a stale prev_qa_round=4 or prev_visual_round=6 caps nothing", () => {
+  // WHY: E435 drops the qa cap (OQ (a)) and E591 the visual cap; the review cap
+  // is checked alone, and its envelope reports no qa_round or visual_round.
   const judgeFail = { prev: { agent: "code-reviewer", status: "In_Progress" }, next: { agent: "code-reviewer", status: "FAIL" } };
   assert.equal(validateTransition({ ...judgeFail, prev_qa_round: 4, prev_review_round: 0 }), null, "no qa cap left to fire");
   const review = validateTransition({ ...judgeFail, prev_review_round: 4, prev_visual_round: 0 });
   assert.equal(review?.error, "REVIEW_ROUND_EXCEEDED");
   assert.ok(!("qa_round" in review.attempted), "no attempted.qa_round (E435)");
-  const visual = validateTransition({ ...judgeFail, prev_review_round: 0, prev_visual_round: 6 });
-  assert.equal(visual?.error, "VISUAL_ROUND_EXCEEDED");
-  assert.ok(!("qa_round" in visual.attempted), "no attempted.qa_round (E435)");
+  assert.ok(!("visual_round" in review.attempted), "no attempted.visual_round (E591)");
+  assert.equal(validateTransition({ ...judgeFail, prev_review_round: 0, prev_visual_round: 6 }), null, "no visual cap left to fire (E591)");
 });
 
 // ---------- AC-12(c) — computeNewRound for review_round ----------
 
 // E435: computeNewRound(review, visual, next, prev?, notes?, hop?, featureChanged?,
 // reviewTot?, visualTot?) — no qa slots, no qa_round / qa_rounds_total out.
+// E591: the visual slot is ignored, visualTot is deleted, and no visual key comes out.
 
-test("AC-12 (E435): computeNewRound — (code-reviewer, FAIL) increments review_round and its total; visual_round independent", () => {
-  // Why: a code-reviewer FAIL must increment review_round (AC-3); visual_round
-  // is a separate counter and holds. hop_count is 1 for the reason in the
+test("AC-12 (E591): computeNewRound — (code-reviewer, FAIL) increments review_round and its total; no visual key", () => {
+  // Why: a code-reviewer FAIL must increment review_round (AC-3); the visual
+  // slot is ignored (E591). hop_count is 1 for the reason in the
   // hop_count note above (role change, no feature_changed). (d2-server-brake-accounting)
   assert.deepEqual(
     computeNewRound(0, 0, { agent: "code-reviewer", status: "FAIL" }),
-    { review_round: 1, visual_round: 0, hop_count: 1, review_rounds_total: 1, visual_rounds_total: 0 },
+    { review_round: 1, hop_count: 1, review_rounds_total: 1 },
   );
   assert.deepEqual(
     computeNewRound(2, 3, { agent: "code-reviewer", status: "FAIL" }),
-    { review_round: 3, visual_round: 3, hop_count: 1, review_rounds_total: 1, visual_rounds_total: 0 },
+    { review_round: 3, hop_count: 1, review_rounds_total: 1 },
   );
 });
 
@@ -949,7 +948,7 @@ test("AC-12 (E435): computeNewRound — a stale code-reviewer→qa-engineer prev
       { agent: "qa-engineer", status: "In_Progress" },
       { agent: "code-reviewer", status: "In_Progress" },
     ),
-    { review_round: 2, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 2, hop_count: 1, review_rounds_total: 0 },
   );
 });
 
@@ -963,16 +962,16 @@ test("AC-12 (E435): computeNewRound — (qa-engineer, In_Progress) from sr-engin
       { agent: "qa-engineer", status: "In_Progress" },
       { agent: "sr-engineer", status: "In_Progress" },
     ),
-    { review_round: 2, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 2, hop_count: 1, review_rounds_total: 0 },
   );
 });
 
-test("AC-12 (E435): computeNewRound — (pm, In_Progress) resets review_round and visual_round (re-entry)", () => {
+test("AC-12 (E591): computeNewRound — (pm, In_Progress) resets review_round (re-entry); no visual key", () => {
   // The unified escape valve — PM re-entry clears the whole loop history.
-  // v3.14.0: also resets visual_round.
+  // E591: the visual_round it also reset since v3.14.0 is retired.
   assert.deepEqual(
     computeNewRound(2, 4, { agent: "pm", status: "In_Progress" }),
-    { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 0, hop_count: 1, review_rounds_total: 0 },
   );
 });
 
@@ -2063,7 +2062,7 @@ test("T-MATRIX-C13/E37 (E435): code-reviewer:PASS and the legacy qa-engineer:PAS
 
 // ---------- round counters hold across the release hop (T-MATRIX-C13(e)) ----------
 
-test("T-MATRIX-C13 (E435): computeNewRound holds review_round/visual_round steady across code-reviewer:PASS → release-engineer:In_Progress", () => {
+test("T-MATRIX-C13 (E591): computeNewRound holds review_round steady (no visual key) across code-reviewer:PASS → release-engineer:In_Progress", () => {
   // WHY: next=(release-engineer, In_Progress) matches none of computeNewRound's
   // reset-or-increment branches, so both counters hold from a nonzero prior
   // value — PASS already zeroed them and nothing changes on the release hop.
@@ -2072,12 +2071,12 @@ test("T-MATRIX-C13 (E435): computeNewRound holds review_round/visual_round stead
   const cr_pass = { agent: "code-reviewer", status: "PASS" };
   assert.deepEqual(
     computeNewRound(3, 4, { agent: "release-engineer", status: "In_Progress" }, cr_pass),
-    { review_round: 3, visual_round: 4, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 3, hop_count: 1, review_rounds_total: 0 },
   );
   // Also pin the zero-prior case (the realistic post-PASS state).
   assert.deepEqual(
     computeNewRound(0, 0, { agent: "release-engineer", status: "In_Progress" }, cr_pass),
-    { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 0, hop_count: 1, review_rounds_total: 0 },
   );
 });
 
@@ -2087,7 +2086,7 @@ test("T-MATRIX-C13 (E435): computeNewRound re-zeros both counters on release-eng
   // feature_changed, so hop_count = 1. (spec AC4)
   assert.deepEqual(
     computeNewRound(3, 4, { agent: "pm", status: "In_Progress" }, { agent: "release-engineer", status: "In_Progress" }),
-    { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 0, hop_count: 1, review_rounds_total: 0 },
   );
 });
 
@@ -2157,7 +2156,7 @@ test("T-E37-01 (E435): code-reviewer:FAIL → design-auditor:In_Progress REJECTE
 
 // ---------- round counters hold across the design-auditor hop (T-E37-01(c)) ----------
 
-test("T-E37-01 (E435): computeNewRound holds review_round/visual_round steady across code-reviewer:PASS → design-auditor:In_Progress", () => {
+test("T-E37-01 (E591): computeNewRound holds review_round steady (no visual key) across code-reviewer:PASS → design-auditor:In_Progress", () => {
   // Same expectation as the release-engineer hop test: design-auditor matches
   // no reset or increment branch, so both counters hold from nonzero. A
   // reachable PASS state already has them at zero, but a future edit adding
@@ -2165,12 +2164,12 @@ test("T-E37-01 (E435): computeNewRound holds review_round/visual_round steady ac
   const cr_pass = { agent: "code-reviewer", status: "PASS" };
   assert.deepEqual(
     computeNewRound(3, 4, { agent: "design-auditor", status: "In_Progress" }, cr_pass),
-    { review_round: 3, visual_round: 4, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 3, hop_count: 1, review_rounds_total: 0 },
   );
   // Also pin the zero-prior case (the realistic post-PASS state).
   assert.deepEqual(
     computeNewRound(0, 0, { agent: "design-auditor", status: "In_Progress" }, cr_pass),
-    { review_round: 0, visual_round: 0, hop_count: 1, review_rounds_total: 0, visual_rounds_total: 0 },
+    { review_round: 0, hop_count: 1, review_rounds_total: 0 },
   );
 });
 

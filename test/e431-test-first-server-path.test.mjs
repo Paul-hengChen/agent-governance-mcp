@@ -411,14 +411,14 @@ test("AC9 (E435): pm -> qa with neither marker nor resume_of is accepted; a pm-r
   assert.ok(!hint.includes('resume_of: "qa-engineer"'), `no qa-engineer resume form: ${hint}`);
 });
 
-test("AC9 (E435): an in-flight schema 16 marked feature at pm:In_Progress moves to qa-engineer with no resume_of; the write stores schema 17 with no marker", async () => {
+test("AC9 (E591): an in-flight schema 16 marked feature at pm:In_Progress moves to qa-engineer with no resume_of; the write stores schema 18 with no marker", async () => {
   const ws = mkWs("e431-ac9b-");
   writeV16Marked(ws, "pm", "In_Progress");
   const r = await upd(ws, w("qa-engineer", "In_Progress"));
   assert.ok(!rejected(r), `pm -> qa without resume_of: ${text(r)}`);
   const raw = fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
-  assert.match(raw, /^schema_version: 17$/m);
-  assert.doesNotMatch(raw, /chain_path|qa_round/);
+  assert.match(raw, /^schema_version: 18$/m);
+  assert.doesNotMatch(raw, /chain_path|qa_round|visual_round/);
 });
 
 // ---------------------------------------------------------------- AC10
@@ -539,6 +539,8 @@ const NOTHING_NEW = (s) => {
   assert.equal(s.chain_path, undefined, "no chain_path on any feature");
   assert.equal(s.qa_round, undefined, "qa_round dropped (schema 17)");
   assert.equal(s.qa_rounds_total, undefined, "qa_rounds_total dropped (schema 17)");
+  assert.equal(s.visual_round, undefined, "visual_round dropped (schema 18, E591)");
+  assert.equal(s.visual_rounds_total, undefined, "visual_rounds_total dropped (schema 18, E591)");
 };
 
 test("AC12 (E435): the one chain pm -> qa -> sr -> code-reviewer -> code-reviewer PASS keeps its counters; the old pm -> sr and code-reviewer -> qa steps are rejected with their hints", async () => {
@@ -558,7 +560,6 @@ test("AC12 (E435): the one chain pm -> qa -> sr -> code-reviewer -> code-reviewe
   assert.equal(s.status, "PASS");
   assert.equal(s.last_agent, "code-reviewer");
   assert.equal(s.review_round, 0);
-  assert.equal(s.visual_round, 0);
   NOTHING_NEW(s);
   // The two old-path steps are closed; their hints end at the step hint (E537: no migration-guide pointer).
   const ws2 = mkWs("e431-ac12a2-");
@@ -757,8 +758,8 @@ test("AC15 (E435): a non-empty completed_tasks from sr-engineer or pm is rejecte
 
 // ---------------------------------------------------------------- AC16
 
-test("AC16 (E435): a v15 handoff migrates to schema 17: no chain_path / sr_return_count seeded, qa_round / qa_rounds_total dropped; versions pinned", async () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 17);
+test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_return_count seeded, qa_round / qa_rounds_total and visual_round / visual_rounds_total dropped; versions pinned", async () => {
+  assert.equal(CURRENT_VERSIONS.handoff, 18);
   assert.equal(CURRENT_VERSIONS.sqlite, 2);
   const ws = mkWs("e431-ac16-");
   const p = resolveCurrentLanePaths(ws).handoffPath;
@@ -779,21 +780,24 @@ test("AC16 (E435): a v15 handoff migrates to schema 17: no chain_path / sr_retur
   assert.equal(s.sr_return_count, undefined);
   assert.equal(s.qa_round, undefined, "qa_round dropped on read");
   assert.equal(s.qa_rounds_total, undefined, "qa_rounds_total dropped on read");
+  assert.equal(s.visual_round, undefined, "visual_round dropped on read (E591)");
+  assert.equal(s.visual_rounds_total, undefined, "visual_rounds_total dropped on read (E591)");
   assert.equal(s.active_feature, F);
   // The next real write persists the migrated stamp, unmarked, with the dropped counters gone.
   const r = await upd(ws, w("pm", "In_Progress"));
   assert.ok(!rejected(r), text(r));
   const raw = fs.readFileSync(p, "utf-8");
-  assert.match(raw, /^schema_version: 17$/m);
+  assert.match(raw, /^schema_version: 18$/m);
   assert.doesNotMatch(raw, /^chain_path:/m);
   assert.doesNotMatch(raw, /^sr_return_count:/m);
   assert.doesNotMatch(raw, /^qa_rounds?(_total)?:/m);
+  assert.doesNotMatch(raw, /^visual_rounds?(_total)?:/m);
 });
 
 // ---------------------------------------------------------------- AC17
 
-test("AC17 (E435): registry has 33 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 17 steps, step 9 renamed; HOP_CAP 14; comment fixed", () => {
-  assert.equal(GATE_REGISTRY.length, 33);
+test("AC17 (E591): registry has 32 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 17 steps, step 9 renamed; HOP_CAP 14; comment fixed", () => {
+  assert.equal(GATE_REGISTRY.length, 32, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32)");
   const codes = GATE_REGISTRY.map((g) => g.errorCode);
   for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
     assert.ok(!codes.includes(gone), `${gone} removed`);

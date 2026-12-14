@@ -72,21 +72,24 @@ export interface WriteHandoffStateOptions {
   // Absolute in memory; persisted relative to workspacePath. (E235a)
   prdPath?: string;
   reviewRound?: number;
+  // Ignored since handoff schema v18 (E591): the visual round is retired.
+  // Accepted so older callers do not break; nothing is persisted from it.
   visualRound?: number;
   // v9 — hop_count counter (d2-server-brake-accounting). Server-computed by
   // computeNewRound and threaded through the orchestrator; always emitted to
   // frontmatter (even 0), normalised like the round counters. NOT
   // preserved-if-omitted: an omitting write normalises to 0, matching
-  // reviewRound/visualRound semantics exactly.
+  // reviewRound semantics exactly.
   hopCount?: number;
-  // Cumulative round totals, computed by computeNewRound and passed through
-  // the orchestrator; always written to frontmatter (even 0), normalised
-  // like hopCount. NOT kept when omitted: an omitting write normalises to 0,
-  // exactly like hopCount. Not added to the legacy positional overload (the
-  // heal call site uses this options object instead of growing to 15
-  // positional params). File mode only: SqliteHandoffStorage.writeState
-  // ignores both. (E8, handoff schema v12)
+  // Cumulative review round total, computed by computeNewRound and passed
+  // through the orchestrator; always written to frontmatter (even 0),
+  // normalised like hopCount. NOT kept when omitted: an omitting write
+  // normalises to 0, exactly like hopCount. Not added to the legacy
+  // positional overload (the heal call site uses this options object instead
+  // of growing to 15 positional params). File mode only:
+  // SqliteHandoffStorage.writeState ignores it. (E8, handoff schema v12)
   reviewRoundsTotal?: number;
+  // Ignored since handoff schema v18 (E591), like visualRound.
   visualRoundsTotal?: number;
   // v4 — scope-decision attestation (server-scope-decision-gate). Emitted into
   // frontmatter only when truthy; preserved across writes that omit it.
@@ -197,7 +200,6 @@ async function writeHandoffStateCore(opts: WriteHandoffStateOptions): Promise<st
   const lastAgent = opts.lastAgent;
   const prdPath = opts.prdPath;
   const reviewRound = opts.reviewRound;
-  const visualRound = opts.visualRound;
   const hopCount = opts.hopCount;
   const scopeDecision = opts.scopeDecision;
   const scopeDecisionWhy = opts.scopeDecisionWhy;
@@ -233,11 +235,10 @@ async function writeHandoffStateCore(opts: WriteHandoffStateOptions): Promise<st
   // nothing of a forbidden shape reaches YAML. Not a zod regex at the
   // registry boundary: the value is never rejected, only never persisted.
   const cutApprovedSource = parseCutApprovedSource(opts.cutApprovedSource);
-  // v12 — cumulative round totals. Left undefined by the legacy positional
+  // v12 — cumulative review round total. Left undefined by the legacy positional
   // overload's packing (architecture DR: it deliberately does NOT grow); the
-  // always-emit blocks below normalise undefined to 0.
+  // always-emit block below normalises undefined to 0.
   const reviewRoundsTotal = opts.reviewRoundsTotal;
-  const visualRoundsTotal = opts.visualRoundsTotal;
   // Left undefined by the legacy positional overload's packing (the
   // heal-write call site always uses the options object directly; a
   // positional caller always gets a fresh stamp). (E10)
@@ -560,18 +561,13 @@ async function writeHandoffStateCore(opts: WriteHandoffStateOptions): Promise<st
     // this write supplied it.
     if (dispatchMechanism) frontmatterData.dispatch_mechanism = dispatchMechanism;
     if (dispatchMechanismTier) frontmatterData.dispatch_mechanism_tier = dispatchMechanismTier;
-    // Always emit the round counters (even 0) so the fields are discoverable;
+    // Always emit the round counter (even 0) so the field is discoverable;
     // falsy input (undefined/NaN) normalises to 0.
     const normalisedReviewRound =
       Number.isFinite(reviewRound) && (reviewRound as number) >= 0
         ? Math.floor(reviewRound as number)
         : 0;
     frontmatterData.review_round = normalisedReviewRound;
-    const normalisedVisualRound =
-      Number.isFinite(visualRound) && (visualRound as number) >= 0
-        ? Math.floor(visualRound as number)
-        : 0;
-    frontmatterData.visual_round = normalisedVisualRound;
     // v9 — always emit hop_count (even 0) so the field is discoverable and the
     // v8→v9 migration-heal write persists the seeded counter (closing the 01A
     // stamp-v9-but-drop-hop_count gap). Falsy input normalises to 0.
@@ -580,20 +576,14 @@ async function writeHandoffStateCore(opts: WriteHandoffStateOptions): Promise<st
         ? Math.floor(hopCount as number)
         : 0;
     frontmatterData.hop_count = normalisedHopCount;
-    // v12 — always emit the cumulative totals (even 0) so the fields are
+    // v12 — always emit the cumulative review total (even 0) so the field is
     // discoverable and the v11→v12 migration-heal write persists the seeded
-    // counters (the hop_count v9 emit posture, per field). Falsy input
-    // normalises to 0.
+    // counter (the hop_count v9 emit posture). Falsy input normalises to 0.
     const normalisedReviewRoundsTotal =
       Number.isFinite(reviewRoundsTotal) && (reviewRoundsTotal as number) >= 0
         ? Math.floor(reviewRoundsTotal as number)
         : 0;
     frontmatterData.review_rounds_total = normalisedReviewRoundsTotal;
-    const normalisedVisualRoundsTotal =
-      Number.isFinite(visualRoundsTotal) && (visualRoundsTotal as number) >= 0
-        ? Math.floor(visualRoundsTotal as number)
-        : 0;
-    frontmatterData.visual_rounds_total = normalisedVisualRoundsTotal;
     // v16 — sr_return_count: emit only when > 0 (unlike the always-emitted
     // counters above), so a feature that never made a return never carries
     // the key. Falsy input means 0. (E431)
@@ -660,7 +650,9 @@ export function writeHandoffState(
   _qaRound?: number,
   prdPath?: string,
   reviewRound?: number,
-  visualRound?: number,
+  // Ignored since handoff schema v18 (E591); the slot stays so hopCount does
+  // not shift.
+  _visualRound?: number,
   hopCount?: number,
 ): Promise<string>;
 // Thin ~10-line dispatcher: pick the call shape from the first argument and
@@ -679,7 +671,9 @@ export function writeHandoffState(
   _qaRound?: number,
   prdPath?: string,
   reviewRound?: number,
-  visualRound?: number,
+  // Ignored since handoff schema v18 (E591); the slot stays so hopCount does
+  // not shift.
+  _visualRound?: number,
   hopCount?: number,
 ): Promise<string> {
   if (typeof workspacePathOrOpts === "object" && !Array.isArray(workspacePathOrOpts)) {
@@ -695,7 +689,6 @@ export function writeHandoffState(
     lastAgent,
     prdPath,
     reviewRound,
-    visualRound,
     hopCount,
   });
 }

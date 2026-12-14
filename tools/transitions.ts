@@ -31,18 +31,17 @@ export interface TransitionRequest {
   prev: TransitionTuple;
   next: TransitionTuple;
   prev_review_round: number;
-  // v3.14.0 — pixel-fidelity sub-loop counter. Caller defaults to 0 if absent
-  // for backwards-compat with pre-v3.14 callers (handoff schema v2).
+  // Retired by E591 (handoff schema v18): accepted so older callers still
+  // compile, and ignored — no value rejects anything.
   prev_visual_round?: number;
   // v7 (c9-protocol-fields, AC-4) — structured Amend-Resume declaration from
   // the incoming write (parsed.resume_of at the orchestrator). Replaces the
   // former next_pending_notes substring grep (`resume_of: <target>` line),
   // which was removed with no fallback — legacy pending_notes tokens are
-  // inert (DR-2/DR-6). computeNewRound still takes pending_notes as its own
-  // separate parameter for the visual_fail: check; that path is unrelated.
+  // inert (DR-2/DR-6). computeNewRound keeps its own pending_notes parameter
+  // as an ignored positional slot (E591); that path is unrelated.
   next_resume_of?: "code-reviewer";
-  // v9 (d2-server-brake-accounting) — hop-cap inputs. Opt-in (mirrors
-  // prev_visual_round): a caller that omits them defaults prev_hop_count=0 →
+  // v9 (d2-server-brake-accounting) — hop-cap inputs. Opt-in: a caller that omits them defaults prev_hop_count=0 →
   // the gate stays dormant. The orchestrator derives both from prevState +
   // the incoming active_feature (this module stays pure / fs-free — it never
   // reads active_feature itself, only the boolean the orchestrator computes).
@@ -56,7 +55,6 @@ export interface TransitionRejection {
   error:
     | "TRANSITION_REJECTED"
     | "REVIEW_ROUND_EXCEEDED"
-    | "VISUAL_ROUND_EXCEEDED"
     | "HOP_CAP_EXCEEDED"           // v9 (d2-server-brake-accounting) — produced by
                                     // validateTransition when the feature's persisted
                                     // hop_count has reached HOP_CAP and the incoming
@@ -134,7 +132,6 @@ export interface TransitionRejection {
     prev_status: string | null;
     new_agent: string | null;
     new_status: string | null;
-    visual_round?: number;
   };
   // `requires` appears only on the conditional Amend-Resume entry of a
   // rejected pm:In_Progress -> code-reviewer:In_Progress write: the edge
@@ -384,11 +381,6 @@ export function allowedSuccessors(key: string): AllowedNext {
 }
 
 const REVIEW_ROUND_CAP = 4;
-// v3.14.0 — visual_round caps at 6 (5 failed pixel iterations then lock to
-// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution
-// §3.1 documents the user-visible "5 rounds" framing; cap=6 reflects the
-// off-by-one between "rounds completed" and "next write index".
-const VISUAL_ROUND_CAP = 6;
 // v9 (d2-server-brake-accounting) — const-01 Limits: `hop` cap — max
 // auto-routing role transitions per feature (14 since E295, was 10). An
 // independent brake, not a backstop behind the round caps: it counts every
@@ -436,7 +428,6 @@ function rejection(
       prev_status: req.prev.status,
       new_agent: req.next.agent,
       new_status: req.next.status,
-      ...(req.prev_visual_round !== undefined && { visual_round: req.prev_visual_round }),
     },
     allowed: allowed.map((c) => ({ new_agent: c.agent, new_status: c.status })),
     hint,
@@ -476,23 +467,8 @@ export function validateTransition(req: TransitionRequest): TransitionRejection 
       `review_round=${req.prev_review_round}${gate("REVIEW_ROUND_EXCEEDED").hintStatic}`,
     );
   }
-  // v3.14.0 — visual_round cap. Symmetric to review_round.
-  // Only fires when prev_visual_round is provided AND has reached cap; the
-  // counter is opt-in for callers that pre-date v3.14.0.
-  const prev_visual_round = req.prev_visual_round ?? 0;
-  if (prev_visual_round >= VISUAL_ROUND_CAP) {
-    const onlyAllowed: AllowedNext = [{ agent: "pm", status: "In_Progress" }];
-    const ok = req.next.agent === "pm" && req.next.status === "In_Progress";
-    if (ok) return null;
-    return rejection(
-      req,
-      "VISUAL_ROUND_EXCEEDED",
-      onlyAllowed,
-      `visual_round=${prev_visual_round}${gate("VISUAL_ROUND_EXCEEDED").hintStatic}`,
-    );
-  }
 
-  // 2.5 hop-cap override, after the review/visual overrides (their outputs
+  // 2.5 hop-cap override, after the review override (their outputs
   // stay byte-identical) and before the self-loop fast path. Fires only when
   // persisted hop_count >= HOP_CAP and the write is a counted role transition
   // (next.agent !== prev.agent). Same shape as the round-cap override above
@@ -616,10 +592,11 @@ export function validateTransition(req: TransitionRequest): TransitionRejection 
 /**
  * New round counters from the prior counters and the incoming and prev
  * tuples, returned together so callers persist them as one. The per-cycle
- * review/visual rounds tick on their FAIL (visual only with a `visual_fail:`
- * note) and reset when their cycle closes or on (pm, In_Progress); hop_count
- * ticks on a role change; the *_rounds_total mirrors and hop_count reset only
- * on feature change. No qa round since E435.
+ * review round ticks on its FAIL and resets when its cycle closes or on
+ * (pm, In_Progress); hop_count ticks on a role change; review_rounds_total and
+ * hop_count reset only on feature change. No qa round since E435, no visual
+ * round since E591: the prev_visual_round and next_pending_notes slots stay in
+ * place and are ignored, so positional callers keep working.
  * Full table: specs/e260b-rationale.md (tools/transitions.ts)
  */
 export function computeNewRound(
@@ -631,37 +608,20 @@ export function computeNewRound(
   prev_hop_count = 0,
   feature_changed = false,
   prev_review_rounds_total = 0,
-  prev_visual_rounds_total = 0,
 ): {
   review_round: number;
-  visual_round: number;
   hop_count: number;
   review_rounds_total: number;
-  visual_rounds_total: number;
 } {
+  void prev_visual_round;
+  void next_pending_notes;
   let review_round = prev_review_round;
-  let visual_round = prev_visual_round;
   if (next.agent === "code-reviewer" && next.status === "FAIL") review_round = prev_review_round + 1;
   else if (next.agent === "code-reviewer" && next.status === "PASS") {
     // The judge's PASS closes the review cycle.
     review_round = 0;
   } else if (next.agent === "pm" && next.status === "In_Progress") {
     review_round = 0;
-  }
-
-  // v3.14.0 visual_round logic. Only ticks on qa-engineer FAIL accompanied by
-  // a `visual_fail:` token in pending_notes; pure test-logic FAILs leave the
-  // counter untouched. Since E435 no edge reaches qa-engineer FAIL / PASS, so
-  // these branches are dormant (E420 owns the visual family).
-  const hasVisualFailToken =
-    Array.isArray(next_pending_notes) &&
-    next_pending_notes.some((n) => typeof n === "string" && n.trim().startsWith("visual_fail:"));
-  if (next.agent === "qa-engineer" && next.status === "FAIL" && hasVisualFailToken) {
-    visual_round = prev_visual_round + 1;
-  } else if (next.agent === "qa-engineer" && next.status === "PASS") {
-    visual_round = 0;
-  } else if (next.agent === "pm" && next.status === "In_Progress") {
-    visual_round = 0;
   }
 
   // v9 hop_count logic (DR-6/DR-9). Feature change resets the base; a counted
@@ -674,20 +634,15 @@ export function computeNewRound(
   const hopBase = feature_changed ? 0 : prev_hop_count;
   const hop_count = isRoleTransition ? hopBase + 1 : hopBase;
 
-  // Cumulative totals. Base is `feature_changed ? 0 : prev_total`
-  // (hop_count's reset rule); each FAIL predicate is copied verbatim from
-  // the per-cycle branches above so the two families can never diverge on
-  // which event counts. (E8, v12)
+  // Cumulative total. Base is `feature_changed ? 0 : prev_total`
+  // (hop_count's reset rule); the FAIL predicate is copied verbatim from
+  // the per-cycle branch above so the two can never diverge on which event
+  // counts. (E8, v12)
   const revTotBase = feature_changed ? 0 : prev_review_rounds_total;
   const review_rounds_total =
     next.agent === "code-reviewer" && next.status === "FAIL" ? revTotBase + 1 : revTotBase;
-  const visTotBase = feature_changed ? 0 : prev_visual_rounds_total;
-  const visual_rounds_total =
-    next.agent === "qa-engineer" && next.status === "FAIL" && hasVisualFailToken
-      ? visTotBase + 1
-      : visTotBase;
 
-  return { review_round, visual_round, hop_count, review_rounds_total, visual_rounds_total };
+  return { review_round, hop_count, review_rounds_total };
 }
 
 /**
@@ -715,7 +670,6 @@ export function computeSrReturnCount(
 }
 
 export const REVIEW_ROUND_CAP_EXPORTED = REVIEW_ROUND_CAP;
-export const VISUAL_ROUND_CAP_EXPORTED = VISUAL_ROUND_CAP;
 // v9 (d2-server-brake-accounting) — consumed by the T-D2-01B orchestrator
 // sentinel (hop-cap-cross pending note) and by tests.
 export const HOP_CAP_EXPORTED = HOP_CAP;

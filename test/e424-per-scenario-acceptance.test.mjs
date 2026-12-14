@@ -406,8 +406,8 @@ test("AC10: the ticket check sits inside the PASS_AC_EXECUTION_LOG step's FileHa
 // AC11 — no new gate, step or code; ticket-file exports unchanged (non-regression)
 // ---------------------------------------------------------------------------
 
-test("AC11: GATE_REGISTRY stays 33, the pipeline stays 17 steps, and the tools/ticket-file.ts exports keep their shape", () => {
-  assert.equal(GATE_REGISTRY.length, 33, "no new gate / error code");
+test("AC11: GATE_REGISTRY stays 32 (E591), the pipeline stays 17 steps, and the tools/ticket-file.ts exports keep their shape", () => {
+  assert.equal(GATE_REGISTRY.length, 32, "no new gate / error code (E591 removed VISUAL_ROUND_EXCEEDED: 33 -> 32)");
   assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 17, "no new pipeline step");
   const step = UPDATE_STATE_GATE_PIPELINE.find((s) => s.name === "PASS_AC_EXECUTION_LOG");
   assert.deepEqual([...step.codes], ["AC_EXECUTION_LOG_MISSING"], "the step keeps its single code");

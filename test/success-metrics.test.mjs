@@ -99,7 +99,7 @@ async function dispatch(ws, args) {
 // totals preserved on same-feature heal (AC8).
 // ============================================================================
 
-test("E8-M1 (E435): registered v11->v12 seeds the totals, v16->v17 drops qa_round/qa_rounds_total; review/visual totals survive", () => {
+test("E8-M1 (E591): registered v11->v12 seeds the totals, v16->v17 drops qa_round/qa_rounds_total, v17->v18 drops visual_round/visual_rounds_total; the review total survives", () => {
   // Re-baselined for the lane-layout migration bump (e123a-lane-layout-migration): CURRENT is now 16 (E431), so the
   // manually-registered chain must extend two steps further (v13→v14,
   // cut_approved_source pin, stamp-only, seeds nothing; v14→v15,
@@ -136,13 +136,20 @@ test("E8-M1 (E435): registered v11->v12 seeds the totals, v16->v17 drops qa_roun
     to: 17,
     up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }),
   });
+  // E591: real-shaped v17 -> v18 step (drops visual_round / visual_rounds_total).
+  registerMigration({
+    kind: "handoff",
+    from: 17,
+    to: 18,
+    up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }),
+  });
 
   const result = runMigrations("handoff", { schema_version: 11, active_feature: "seed-feat", qa_round: 2, hop_count: 5 });
-  assert.deepEqual(result.applied, [12, 13, 14, 15, 16, 17], "every step from v11 up to CURRENT 17 runs");
-  assert.equal(result.payload.schema_version, 17);
+  assert.deepEqual(result.applied, [12, 13, 14, 15, 16, 17, 18], "every step from v11 up to CURRENT 18 runs");
+  assert.equal(result.payload.schema_version, 18);
   assert.equal("qa_rounds_total" in result.payload, false, "E435 — v16->v17 drops the seeded qa_rounds_total");
   assert.equal(result.payload.review_rounds_total, 0, "AC8 — stale rows migrate in with review_rounds_total = 0");
-  assert.equal(result.payload.visual_rounds_total, 0, "AC8 — stale rows migrate in with visual_rounds_total = 0");
+  assert.equal("visual_rounds_total" in result.payload, false, "E591 — v17->v18 drops the seeded visual_rounds_total");
   assert.equal(result.payload.evidence_schema, undefined, "v12->v13 seeds no evidence_schema default (e23-evidence-schema-versioning D1 — migration invents no pin)");
   assert.equal(result.payload.cut_approved_source, undefined, "v13->v14 seeds no cut_approved_source default (e114-cut-approval-inheritance — migration invents no claim)");
   assert.equal(result.payload.dispatch_mechanism, undefined, "v14->v15 seeds no dispatch_mechanism default (e123a-lane-layout-migration — migration invents no attestation)");
@@ -151,7 +158,7 @@ test("E8-M1 (E435): registered v11->v12 seeds the totals, v16->v17 drops qa_roun
   assert.equal(result.payload.hop_count, 5, "hop_count untouched by this step (sibling, unrelated counter)");
 });
 
-test("E8-M2 (E435): a v0 legacy handoff migrates all the way to CURRENT (v17) via readHandoffState/parseHandoff", async () => {
+test("E8-M2 (E591): a v0 legacy handoff migrates all the way to CURRENT (v18) via readHandoffState/parseHandoff", async () => {
   const ws = mkWs("e8-legacy-");
   resetSession(ws);
   fs.writeFileSync(
@@ -170,19 +177,20 @@ test("E8-M2 (E435): a v0 legacy handoff migrates all the way to CURRENT (v17) vi
   await new Promise((resolve) => setTimeout(resolve, 30));
   const state = parseHandoff(ws);
   assert.equal(state.schema_version ?? CURRENT_VERSIONS.handoff, CURRENT_VERSIONS.handoff, "sanity: server CURRENT is what we migrate to");
-  assert.equal(CURRENT_VERSIONS.handoff, 17, "sanity: CURRENT is 17 (E435 drops chain_path/qa_round/qa_rounds_total)");
+  assert.equal(CURRENT_VERSIONS.handoff, 18, "sanity: CURRENT is 18 (E591 drops visual_round/visual_rounds_total)");
   assert.equal(state.qa_rounds_total, undefined, "E435 — v0 legacy chain lands with no qa_rounds_total");
   assert.equal(state.review_rounds_total, 0, "v0 legacy chain lands with review_rounds_total seeded 0");
-  assert.equal(state.visual_rounds_total, 0, "v0 legacy chain lands with visual_rounds_total seeded 0");
+  assert.equal(state.visual_rounds_total, undefined, "E591 — v0 legacy chain lands with no visual_rounds_total");
   assert.equal(state.evidence_schema, undefined, "v0 legacy chain lands with evidence_schema NOT seeded (e23-evidence-schema-versioning D1 — absence-is-signal)");
   // readHandoffState above is what triggers the own-workspace migration (AC3) — the
   // flat fixture seeded above has already moved to the lane-scoped path.
   const raw = fs.readFileSync(currentHandoffPath(ws), "utf-8");
-  assert.match(raw, /schema_version:\s*17/, "on-disk heal lands at v17");
+  assert.match(raw, /schema_version:\s*18/, "on-disk heal lands at v18");
   assert.doesNotMatch(raw, /^qa_round(s_total)?:/m, "E435 — healed file carries no qa_round / qa_rounds_total line");
+  assert.doesNotMatch(raw, /^visual_round(s_total)?:/m, "E591 — healed file carries no visual_round / visual_rounds_total line");
 });
 
-test("E8-M3 (E435): a v18 handoff refuses-loud against this v17 server (no silent downgrade)", () => {
+test("E8-M3 (E591): a v19 handoff refuses-loud against this v18 server (no silent downgrade)", () => {
   // Re-baselined for the lane-layout migration bump (coupled bump, not a bare
   // constant swap): CURRENT is now 16 (E431), so "the future" this test probes must
   // move to 16 or the payload/assertion pair collapses to the incoherent
@@ -193,7 +201,7 @@ test("E8-M3 (E435): a v18 handoff refuses-loud against this v17 server (no silen
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     `---
-schema_version: 18
+schema_version: 19
 active_feature: "from-the-future"
 status: "In_Progress"
 last_updated: "2099-01-01T00:00:00.000Z"
@@ -208,12 +216,12 @@ qa_round: 0
   );
   assert.throws(
     () => parseHandoff(ws),
-    /on-disk version 18 > server max 17/,
-    "a v17 server must refuse-loud, never silently downgrade",
+    /on-disk version 19 > server max 18/,
+    "a v18 server must refuse-loud, never silently downgrade",
   );
 });
 
-test("E8-M4 (E435): review/visual totals are preserved across a same-feature migration-heal write; qa_rounds_total is dropped", async () => {
+test("E8-M4 (E591): the review total is preserved across a same-feature migration-heal write; qa_rounds_total and visual_rounds_total are dropped", async () => {
   // WHY: mirrors the architecture's DR on migration-heal write-back threading
   // (handoff.ts:511-542) — a hand-migrated v11 file that already carries
   // nonzero totals (e.g. hand-edited during a version skip) must not have
@@ -245,12 +253,12 @@ hop_count: 4
   await new Promise((resolve) => setTimeout(resolve, 30));
   // readHandoffState above is what triggers the own-workspace migration (AC3).
   const healed = fs.readFileSync(currentHandoffPath(ws), "utf-8");
-  assert.match(healed, /schema_version:\s*17/, "heal lands at CURRENT (v17)");
+  assert.match(healed, /schema_version:\s*18/, "heal lands at CURRENT (v18)");
   // v11 file had no totals at all (pre-e8 shape) -> migration seeds 0, and the
   // heal write must persist that seeded 0 (not silently drop the fields).
   assert.doesNotMatch(healed, /^qa_round(s_total)?:/m, "E435 — heal write persists no qa_round / qa_rounds_total");
   assert.match(healed, /review_rounds_total:\s*0/, "heal write persists the seeded review_rounds_total");
-  assert.match(healed, /visual_rounds_total:\s*0/, "heal write persists the seeded visual_rounds_total");
+  assert.doesNotMatch(healed, /^visual_round(s_total)?:/m, "E591 — heal write persists no visual_round / visual_rounds_total");
   assert.match(healed, /hop_count:\s*4/, "sibling hop_count survives the heal write untouched");
   // Re-baselined for the lane-layout migration bump: the v11->v12->v13->v14->v15
   // heal also climbs the new v14->v15 step, which seeds NO
@@ -270,7 +278,9 @@ hop_count: 4
 
 // E435: computeNewRound(review, visual, next, prev, notes, hop, featureChanged,
 // reviewTot, visualTot) — the qa slots and qa_rounds_total are gone (one judge,
-// qa-engineer never writes FAIL). Visual branches unchanged (E420).
+// qa-engineer never writes FAIL). E591: the visual slot stays positional but is
+// ignored, the trailing visualTot parameter is deleted (an old caller's ninth
+// argument is ignored by JavaScript), and the result carries no visual key.
 test("E8-C1 (E435): a stale (qa-engineer, FAIL) ticks no review total and returns no qa_rounds_total", () => {
   const r = computeNewRound(
     1, 0,
@@ -283,10 +293,10 @@ test("E8-C1 (E435): a stale (qa-engineer, FAIL) ticks no review total and return
   assert.equal("qa_rounds_total" in r, false, "no qa_rounds_total in the result");
   assert.equal("qa_round" in r, false, "no qa_round in the result");
   assert.equal(r.review_rounds_total, 1, "review_rounds_total holds");
-  assert.equal(r.visual_rounds_total, 0, "visual_rounds_total holds (no visual_fail token)");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
-test("E8-C2 (E435): review_rounds_total ticks +1 on (code-reviewer, FAIL); visual holds", () => {
+test("E8-C2 (E591): review_rounds_total ticks +1 on (code-reviewer, FAIL); no visual total", () => {
   const r = computeNewRound(
     2, 0,
     { agent: "code-reviewer", status: "FAIL" },
@@ -296,10 +306,10 @@ test("E8-C2 (E435): review_rounds_total ticks +1 on (code-reviewer, FAIL); visua
     2, 1,
   );
   assert.equal(r.review_rounds_total, 3, "review_rounds_total ticks 2 -> 3");
-  assert.equal(r.visual_rounds_total, 1, "visual_rounds_total holds");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
-test("E8-C3 (E435): visual_rounds_total ticks +1 ONLY when the FAIL carries a visual_fail: token (visual branch unchanged)", () => {
+test("E8-C3 (E591): a visual_fail: token no longer ticks anything — with or without it the result has no visual key and the review total holds", () => {
   const withToken = computeNewRound(
     0, 5,
     { agent: "qa-engineer", status: "FAIL" },
@@ -308,7 +318,9 @@ test("E8-C3 (E435): visual_rounds_total ticks +1 ONLY when the FAIL carries a vi
     2, false,
     0, 5,
   );
-  assert.equal(withToken.visual_rounds_total, 6, "visual_rounds_total ticks 5 -> 6 with the token");
+  assert.equal("visual_rounds_total" in withToken, false, "E591: the token ticks no visual total; there is none");
+  assert.equal("visual_round" in withToken, false, "E591: no visual_round in the result");
+  assert.equal(withToken.review_rounds_total, 0, "review_rounds_total holds");
   assert.equal("qa_rounds_total" in withToken, false, "no qa_rounds_total in the result");
 
   const withoutToken = computeNewRound(
@@ -319,7 +331,7 @@ test("E8-C3 (E435): visual_rounds_total ticks +1 ONLY when the FAIL carries a vi
     2, false,
     0, 5,
   );
-  assert.equal(withoutToken.visual_rounds_total, 5, "visual_rounds_total holds without the token");
+  assert.deepEqual(withoutToken, withToken, "E591: the token makes no difference");
 });
 
 test("E8-C4 (E435): totals SURVIVE the judge's (code-reviewer) PASS — unlike review_round, which resets", () => {
@@ -333,10 +345,10 @@ test("E8-C4 (E435): totals SURVIVE the judge's (code-reviewer) PASS — unlike r
   );
   assert.equal(r.review_round, 0, "cycle review_round resets on the judge's PASS");
   assert.equal(r.review_rounds_total, 1, "review_rounds_total does NOT reset on PASS — it's a feature-lifetime total");
-  assert.equal(r.visual_rounds_total, 0, "visual_rounds_total likewise survives (here already 0)");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
-test("E8-C5 (E435): totals SURVIVE (pm, In_Progress) re-entry — unlike review_round/visual_round, which reset", () => {
+test("E8-C5 (E591): the review total SURVIVES (pm, In_Progress) re-entry — unlike review_round, which resets; no visual keys", () => {
   // WHY: this is the load-bearing asymmetry the architecture calls out
   // explicitly (AC3/AC8) — the whole point of the new counters is to survive
   // exactly the event that already zeros the pre-existing cycle counters.
@@ -349,12 +361,12 @@ test("E8-C5 (E435): totals SURVIVE (pm, In_Progress) re-entry — unlike review_
     4, 3, // prior accumulated totals
   );
   assert.equal(r.review_round, 0, "cycle review_round resets on pm re-entry");
-  assert.equal(r.visual_round, 0, "cycle visual_round resets on pm re-entry");
   assert.equal(r.review_rounds_total, 4, "review_rounds_total does NOT reset on pm re-entry");
-  assert.equal(r.visual_rounds_total, 3, "visual_rounds_total does NOT reset on pm re-entry");
+  assert.equal("visual_round" in r, false, "E591: no visual_round in the result");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
-test("E8-C6 (E435): feature_changed=true resets both totals to 0 before applying this write's own increment", () => {
+test("E8-C6 (E591): feature_changed=true resets the review total to 0 before applying this write's own increment", () => {
   const r = computeNewRound(
     0, 0,
     { agent: "code-reviewer", status: "FAIL" },
@@ -364,10 +376,10 @@ test("E8-C6 (E435): feature_changed=true resets both totals to 0 before applying
     8, 7, // stale totals from the OLD feature — must not survive
   );
   assert.equal(r.review_rounds_total, 1, "base resets to 0 on feature change, then this write's own FAIL ticks it to 1");
-  assert.equal(r.visual_rounds_total, 0, "base resets to 0 on feature change; no visual FAIL this write");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
-test("E8-C7 (E435): other writes (non-FAIL, non-feature-change) hold both totals steady", () => {
+test("E8-C7 (E591): other writes (non-FAIL, non-feature-change) hold the review total steady", () => {
   const r = computeNewRound(
     1, 0,
     { agent: "sr-engineer", status: "In_Progress" },
@@ -376,11 +388,8 @@ test("E8-C7 (E435): other writes (non-FAIL, non-feature-change) hold both totals
     7, false,
     2, 1,
   );
-  assert.deepEqual(
-    [r.review_rounds_total, r.visual_rounds_total],
-    [2, 1],
-    "no FAIL predicate matched -> both totals hold at their prior value",
-  );
+  assert.equal(r.review_rounds_total, 2, "no FAIL predicate matched -> the review total holds at its prior value");
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
 test("E8-C8 (E435): legacy computeNewRound callers omitting the prev-total args (and feature_changed/prev_hop_count) default totals to 0", () => {
@@ -388,7 +397,7 @@ test("E8-C8 (E435): legacy computeNewRound callers omitting the prev-total args 
   // visual_round/hop_count (AC-10/AC-11) — the same widen-additively-defaulted contract.
   const r = computeNewRound(0, 0, { agent: "code-reviewer", status: "FAIL" });
   assert.equal(r.review_rounds_total, 1, "with prev-totals defaulted to 0, a code-reviewer FAIL ticks 0 -> 1");
-  assert.equal(r.visual_rounds_total, 0);
+  assert.equal("visual_rounds_total" in r, false, "E591: no visual_rounds_total in the result");
 });
 
 // ============================================================================
@@ -396,7 +405,7 @@ test("E8-C8 (E435): legacy computeNewRound callers omitting the prev-total args 
 // (mirror the hop_count test patterns in test/hop-count-transitions.test.mjs)
 // ============================================================================
 
-test("E8-H1 (E435): writeHandoffState(reviewRoundsTotal/visualRoundsTotal=N) round-trips; no qa_rounds_total", async () => {
+test("E8-H1 (E591): writeHandoffState(reviewRoundsTotal=N) round-trips; a passed visualRoundsTotal is ignored; no qa_rounds_total", async () => {
   const ws = mkWs("e8-rt-");
   resetSession(ws);
   markStateRead(ws);
@@ -413,10 +422,10 @@ test("E8-H1 (E435): writeHandoffState(reviewRoundsTotal/visualRoundsTotal=N) rou
   const state = parseHandoff(ws);
   assert.equal(state.qa_rounds_total, undefined);
   assert.equal(state.review_rounds_total, 3);
-  assert.equal(state.visual_rounds_total, 2);
+  assert.equal(state.visual_rounds_total, undefined, "E591: the old visualRoundsTotal option is accepted and ignored");
 });
 
-test("E8-H2 (E435): writeHandoffState omitting the totals normalises review/visual to 0; no qa_rounds_total", async () => {
+test("E8-H2 (E591): writeHandoffState omitting the totals normalises review to 0; no qa_rounds_total or visual_rounds_total", async () => {
   const ws = mkWs("e8-rt2-");
   resetSession(ws);
   markStateRead(ws);
@@ -431,10 +440,10 @@ test("E8-H2 (E435): writeHandoffState omitting the totals normalises review/visu
   const state = parseHandoff(ws);
   assert.equal(state.qa_rounds_total, undefined);
   assert.equal(state.review_rounds_total, 0);
-  assert.equal(state.visual_rounds_total, 0);
+  assert.equal(state.visual_rounds_total, undefined, "E591: no visual_rounds_total");
 });
 
-test("E8-H3 (E435): parseHandoff sanitises negative/NaN hand-edited totals to 0; a v12 qa_rounds_total is dropped", () => {
+test("E8-H3 (E591): parseHandoff sanitises negative/NaN hand-edited totals to 0; a v12 qa_rounds_total / visual_rounds_total is dropped", () => {
   const ws = mkWs("e8-neg-");
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
@@ -463,10 +472,10 @@ visual_rounds_total: not-a-number
   const state = parseHandoff(ws);
   assert.equal(state.qa_rounds_total, undefined, "E435 — the v16->v17 step drops the hand-edited qa_rounds_total");
   assert.equal(state.review_rounds_total, 0, "NaN sanitises to 0");
-  assert.equal(state.visual_rounds_total, 0, "non-numeric sanitises to 0");
+  assert.equal(state.visual_rounds_total, undefined, "E591 — the v17->v18 step drops the hand-edited visual_rounds_total");
 });
 
-test("E8-H4 (E435): writeHandoffState ALWAYS serializes review/visual totals into YAML, even when 0; never qa_rounds_total", async () => {
+test("E8-H4 (E591): writeHandoffState ALWAYS serializes the review total into YAML, even when 0; never qa_rounds_total or visual_rounds_total", async () => {
   const ws = mkWs("e8-always-");
   resetSession(ws);
   markStateRead(ws);
@@ -483,7 +492,7 @@ test("E8-H4 (E435): writeHandoffState ALWAYS serializes review/visual totals int
   const raw = fs.readFileSync(currentHandoffPath(ws), "utf-8");
   assert.doesNotMatch(raw, /^qa_round(s_total)?:/m, "E435 — no qa_round / qa_rounds_total line is emitted");
   assert.match(raw, /review_rounds_total:\s*0/, "review_rounds_total: 0 is emitted, not omitted");
-  assert.match(raw, /visual_rounds_total:\s*0/, "visual_rounds_total: 0 is emitted, not omitted");
+  assert.doesNotMatch(raw, /^visual_round(s_total)?:/m, "E591 — no visual_round / visual_rounds_total line is emitted");
 });
 
 // ============================================================================
@@ -500,7 +509,7 @@ function seedTasksAndPackage(ws, { code, checked = 2, unchecked = 1, version = "
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version }));
 }
 
-test("E8-E1 (E435): full realistic chain — release-engineer terminal-marker write emits exactly one record with the correct shape (no qa_rounds)", async () => {
+test("E8-E1 (E591): full realistic chain — release-engineer terminal-marker write emits exactly one record with the correct shape (no qa_rounds, no visual_rounds)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-e2e-");
   const feature = "e8metrics-full-feat";
@@ -546,7 +555,7 @@ test("E8-E1 (E435): full realistic chain — release-engineer terminal-marker wr
   assert.equal(record.tickets, 2, "tickets counts only the 2 checked T-E8METRICS-* lines");
   assert.equal("qa_rounds" in record, false, "E435 — new records carry no qa_rounds");
   assert.equal(record.review_rounds, 1, "review_rounds read from prevState.review_rounds_total");
-  assert.equal(record.visual_rounds, 0, "visual_rounds read from prevState.visual_rounds_total");
+  assert.equal("visual_rounds" in record, false, "E591 — new records carry no visual_rounds");
   // hop_count 9 (seed) -> 10 after the OPENING write (qa-engineer ->
   // release-engineer IS a counted role transition, DR-9); the CLOSING write
   // is a same-agent self-loop (no further bump), so prevState read at the
@@ -555,10 +564,10 @@ test("E8-E1 (E435): full realistic chain — release-engineer terminal-marker wr
   assert.equal(record.one_pass, false, "one_pass is false — review_rounds was nonzero at some point");
   assert.equal(record.released_version, "9.9.1", "released_version read from package.json at emit time");
   assert.ok(typeof record.ts === "string" && !Number.isNaN(Date.parse(record.ts)), "ts is a valid ISO-8601 timestamp");
-  assert.equal(Object.keys(record).sort().join(","), "feature,hops,one_pass,released_version,review_rounds,tickets,ts,visual_rounds", "record carries exactly the AC1 shape, no stray keys");
+  assert.equal(Object.keys(record).sort().join(","), "feature,hops,one_pass,released_version,review_rounds,tickets,ts", "record carries exactly the AC1 shape minus visual_rounds (E591), no stray keys");
 });
 
-test("E8-E2 (E435): one_pass is true when the review and visual prevState totals are both 0", async () => {
+test("E8-E2 (E591): one_pass is true when the review prevState total is 0 (no visual term)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-onepass-");
   const feature = "e8onepass-feat";
@@ -573,10 +582,10 @@ test("E8-E2 (E435): one_pass is true when the review and visual prevState totals
   await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
   await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
   const [record] = readMetricsLines(ws);
-  assert.equal(record.one_pass, true, "review and visual totals 0 at emit time -> one_pass true");
+  assert.equal(record.one_pass, true, "review total 0 at emit time -> one_pass true");
   assert.equal("qa_rounds" in record, false, "E435 — no qa_rounds field");
   assert.equal(record.review_rounds, 0);
-  assert.equal(record.visual_rounds, 0);
+  assert.equal("visual_rounds" in record, false, "E591 — no visual_rounds field");
 });
 
 test("E8-E3: NO emit on any write where agent_id !== release-engineer, even with next_role=\"pm\"", async () => {

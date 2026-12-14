@@ -101,7 +101,7 @@ next_role: "sr-engineer"
   assert.equal(state.next_role, "sr-engineer", "sibling v7 field preserved across v7→v8");
 });
 
-test("M1b (E435): readHandoffState's fire-and-forget write-back heals the v7 file to CURRENT (17) on disk", async () => {
+test("M1b (E591): readHandoffState's fire-and-forget write-back heals the v7 file to CURRENT (18) on disk", async () => {
   // Re-baselined for the lane-layout migration (e123a, qa-owned): CURRENT_VERSIONS.handoff
   // is now 15 (v14→v15 added dispatch_mechanism/dispatch_mechanism_tier,
   // stamp-only, seeds nothing). A v7 file heals all the way to v16 in one
@@ -129,14 +129,14 @@ qa_round: 0
   readHandoffState(ws);
   await new Promise((resolve) => setTimeout(resolve, 30));
   const healed = readRaw(ws);
-  assert.match(healed, /schema_version:\s*17/, "fire-and-forget heal lands the file at CURRENT (v17)");
+  assert.match(healed, /schema_version:\s*18/, "fire-and-forget heal lands the file at CURRENT (v18)");
   assert.match(healed, /hop_count:\s*0/, "the v8→v9 step's seeded hop_count: 0 survives the heal write");
   assert.doesNotMatch(healed, /^qa_round(s_total)?:/m, "v16→v17 drops qa_round and the v11→v12-seeded qa_rounds_total (E435 ruling (a))");
   assert.match(healed, /review_rounds_total:\s*0/, "the v11→v12 step's seeded review_rounds_total: 0 survives the heal write");
-  assert.match(healed, /visual_rounds_total:\s*0/, "the v11→v12 step's seeded visual_rounds_total: 0 survives the heal write");
+  assert.doesNotMatch(healed, /^visual_round(s_total)?:/m, "v17→v18 drops the v11→v12-seeded visual_rounds_total (E591)");
 });
 
-test("M2 (E435): future v18 handoff refuses-loud against a v17 server (no silent downgrade)", () => {
+test("M2 (E591): future v19 handoff refuses-loud against a v18 server (no silent downgrade)", () => {
   // WHY: forward-compat safety, mirroring the AC-10(g) protocol-fields (c9)
   // precedent (v7 file against a v6 server; here v17 against v16 — re-baselined
   // for E431 (chain_path/sr_return_count moved CURRENT 15 -> 16), since v16 is now CURRENT and no
@@ -147,7 +147,7 @@ test("M2 (E435): future v18 handoff refuses-loud against a v17 server (no silent
   writeRaw(
     ws,
     `---
-schema_version: 18
+schema_version: 19
 active_feature: "from-the-future"
 status: "In_Progress"
 last_updated: "2099-01-01T00:00:00.000Z"
@@ -162,12 +162,12 @@ qa_round: 0
   );
   assert.throws(
     () => readHandoffState(ws),
-    /handoff on-disk version 18 > server max 17/,
-    "v18 file must refuse-loud against a v17 server",
+    /handoff on-disk version 19 > server max 18/,
+    "v19 file must refuse-loud against a v18 server",
   );
   assert.throws(
     () => parseHandoff(ws),
-    /on-disk version 18 > server max 17/,
+    /on-disk version 19 > server max 18/,
   );
 });
 
@@ -193,6 +193,8 @@ test("M3 (E435): registry-level v7→v8→v9→v10 steps are pure, stamp-only/se
   registerMigration({ kind: "handoff", from: 14, to: 15, up: (i) => ({ ...i, schema_version: 15 }) });
   registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
   registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
+  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
+  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
 
   const v7Payload = {
     schema_version: 7,
@@ -201,15 +203,15 @@ test("M3 (E435): registry-level v7→v8→v9→v10 steps are pure, stamp-only/se
     next_role: "qa-engineer",
   };
   const result = runMigrations("handoff", v7Payload);
-  assert.deepEqual(result.applied, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17], "every step from v7→v8 through v16→v17 runs when on-disk version is ten behind CURRENT");
-  assert.equal(result.payload.schema_version, 17, "schema_version bumped to CURRENT (17)");
+  assert.deepEqual(result.applied, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "every step from v7→v8 through v17→v18 runs when on-disk version is eleven behind CURRENT");
+  assert.equal(result.payload.schema_version, 18, "schema_version bumped to CURRENT (18)");
   assert.equal(result.payload.dispatch_pins, undefined, "v7→v8 seeds no dispatch_pins default (AC-1)");
   assert.equal(result.payload.hop_count, 0, "v8→v9 seeds hop_count: 0 (DR-3)");
   assert.equal(result.payload.dispatched_at, undefined, "v9→v10 seeds no dispatched_at default (d5 DR-7 — absence-is-signal, not hop_count's seed-0)");
   assert.equal(result.payload.dispatch_mode, undefined, "v10→v11 seeds no dispatch_mode default (e2-bugfix-repro-gate — absence-is-signal, same posture as dispatched_at)");
   assert.equal("qa_rounds_total" in result.payload, false, "v11→v12 seeds qa_rounds_total: 0, v16→v17 drops it (E435 ruling (a))");
   assert.equal(result.payload.review_rounds_total, 0, "v11→v12 seeds review_rounds_total: 0 (e8-success-telemetry)");
-  assert.equal(result.payload.visual_rounds_total, 0, "v11→v12 seeds visual_rounds_total: 0 (e8-success-telemetry)");
+  assert.equal("visual_rounds_total" in result.payload, false, "v11→v12 seeds visual_rounds_total: 0, v17→v18 drops it (E591)");
   assert.equal(result.payload.evidence_schema, undefined, "v12→v13 seeds no evidence_schema default (e23-evidence-schema-versioning D1 — absence-is-signal, same posture as dispatched_at/dispatch_mode)");
   assert.equal(result.payload.cut_approved_source, undefined, "v13→v14 seeds no cut_approved_source default (e114-cut-approval-inheritance — absence-is-signal, same posture as dispatched_at/dispatch_mode/evidence_schema)");
   assert.equal(result.payload.dispatch_mechanism, undefined, "v14→v15 seeds no dispatch_mechanism default (e123a-lane-layout-migration — absence-is-signal, same posture as dispatched_at/dispatch_mode/evidence_schema/cut_approved_source)");
@@ -842,8 +844,8 @@ test("Z7: tw_update_state ACCEPTS an empty dispatch_pins object ({} clears, per 
 // (dispatch_mechanism/dispatch_mechanism_tier, stamp-only, seeds nothing);
 // was 13 -> 14 under the cut-approval inheritance change, e114 (cut_approved_source,
 // stamp-only, seeds nothing).
-test("sanity (E435): CURRENT_VERSIONS.handoff is 17 (drops chain_path/qa_round/qa_rounds_total)", () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 17);
+test("sanity (E591): CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_round/qa_rounds_total, E591 visual_round/visual_rounds_total)", () => {
+  assert.equal(CURRENT_VERSIONS.handoff, 18);
 });
 
 // ============================================================================

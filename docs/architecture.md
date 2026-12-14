@@ -74,8 +74,8 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │      be in ALLOWED_TRANSITIONS, or qualify for the same-agent   │
 │      In_Progress→In_Progress self-loop fast path. Also applies  │
 │      the cap overrides:                                         │
-│        review_round ≥ 4 (REVIEW_ROUND_CAP) ┐ matrix collapses   │
-│        visual_round ≥ 6 (VISUAL_ROUND_CAP) ┘ to (pm,In_Progress)│
+│        review_round ≥ 4 (REVIEW_ROUND_CAP): matrix collapses    │
+│          to (pm,In_Progress)                                    │
 │        sr_return_count ≥ 2 (SR_RETURN_CAP): sr→qa return → pm   │
 │        hop_count ≥ 14 (HOP_CAP_EXCEEDED): role change → pm      │
 │  2 FEATURE_LEASE                  (gates/feature-lease.ts)      │
@@ -120,7 +120,7 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
                                   handoff state updated
 ```
 
-Gate metadata (error code, owning role, exemptions) is declared once per gate in `gates/registry.ts` — 33 entries covering the pipeline gates plus the read-path and task-tool gates. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
+Gate metadata (error code, owning role, exemptions) is declared once per gate in `gates/registry.ts` — 32 entries covering the pipeline gates plus the read-path and task-tool gates. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
 
 ---
 
@@ -257,18 +257,17 @@ Each template carries only `name` + `model` + `description` frontmatter; the SOP
 
 ## Round counters
 
-Four counters brake a feature. Each is computed server-side on every accepted write (`tools/transitions.ts`):
+Three counters brake a feature. Each is computed server-side on every accepted write (`tools/transitions.ts`):
 
 | Counter | Cap | Increments on | Resets on | At the cap |
 |---|---|---|---|---|
 | `review_round` | 4 (`REVIEW_ROUND_CAP`) | `(code-reviewer, FAIL)` (`CHANGES_REQUESTED`) | `(code-reviewer, PASS)` or `(pm, In_Progress)` | only `(pm, In_Progress)` is accepted |
-| `visual_round` | 6 (`VISUAL_ROUND_CAP`) | `(qa-engineer, FAIL)` with a `visual_fail:` note | `(qa-engineer, PASS)` or `(pm, In_Progress)` | only `(pm, In_Progress)` is accepted |
 | `hop_count` | 14 (`HOP_CAP`) | every role change (a write whose `agent_id` differs from the previous one) | feature change only (not on pm re-entry) | a role change goes only to pm (`HOP_CAP_EXCEEDED`) |
 | `sr_return_count` | 2 (`SR_RETURN_CAP`) | `sr-engineer:In_Progress → qa-engineer:In_Progress` | `(pm, In_Progress)`, feature change | the third return is rejected (`SR_RETURN_CAP_EXCEEDED`); only pm may take it |
 
-`visual_round` is dormant: qa-engineer writes the tests and never writes PASS or FAIL, so no accepted write reaches `(qa-engineer, FAIL)` and the counter stays 0. code-reviewer is the judge, and there is no qa round.
+code-reviewer is the judge, and there is no qa round (E435) and no visual round (E591): qa-engineer writes the tests and never writes PASS or FAIL.
 
-Two cumulative totals, `review_rounds_total` and `visual_rounds_total`, tick with the FAIL branch of their round counter but reset only when `active_feature` changes; they feed the release-time metrics. In file mode all counters are persisted in `handoff.md`. The SQLite row holds `review_round`, `visual_round` and `hop_count`; `sr_return_count` and the totals are file-mode only, so the SQLite mode does not enforce the `sr_return` cap.
+One cumulative total, `review_rounds_total`, ticks with the FAIL branch of `review_round` but resets only when `active_feature` changes; it feeds the release-time metrics. In file mode all counters are persisted in `handoff.md`. The SQLite row holds `review_round` and `hop_count` (its `visual_round` column is kept, unread); `sr_return_count` and the total are file-mode only, so the SQLite mode does not enforce the `sr_return` cap.
 
 ---
 

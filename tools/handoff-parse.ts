@@ -527,27 +527,19 @@ function readAndMigrate(workspacePath: string): HandoffReadResult | null {
   const reviewRoundRaw = Number(frontmatter.review_round);
   const review_round =
     Number.isFinite(reviewRoundRaw) && reviewRoundRaw >= 0 ? Math.floor(reviewRoundRaw) : 0;
-  const visualRoundRaw = Number(frontmatter.visual_round);
-  const visual_round =
-    Number.isFinite(visualRoundRaw) && visualRoundRaw >= 0 ? Math.floor(visualRoundRaw) : 0;
   // v9 — hop_count counter (d2-server-brake-accounting). Defaults missing /
   // malformed to 0, the true pre-feature value (DR-3) — identical defensive
   // posture to the round counters above.
   const hopCountRaw = Number(frontmatter.hop_count);
   const hop_count =
     Number.isFinite(hopCountRaw) && hopCountRaw >= 0 ? Math.floor(hopCountRaw) : 0;
-  // Cumulative round totals. Missing or malformed values default to 0, the
-  // true value before the fields existed (the v11→v12 migration also seeds
-  // 0) — the same defensive handling as hop_count, per field. (E8, v12)
+  // Cumulative review round total. A missing or malformed value defaults to
+  // 0, the true value before the field existed (the v11→v12 migration also
+  // seeds 0) — the same defensive handling as hop_count. (E8, v12)
   const reviewRoundsTotalRaw = Number(frontmatter.review_rounds_total);
   const review_rounds_total =
     Number.isFinite(reviewRoundsTotalRaw) && reviewRoundsTotalRaw >= 0
       ? Math.floor(reviewRoundsTotalRaw)
-      : 0;
-  const visualRoundsTotalRaw = Number(frontmatter.visual_rounds_total);
-  const visual_rounds_total =
-    Number.isFinite(visualRoundsTotalRaw) && visualRoundsTotalRaw >= 0
-      ? Math.floor(visualRoundsTotalRaw)
       : 0;
 
   const state: HandoffState = {
@@ -575,10 +567,8 @@ function readAndMigrate(workspacePath: string): HandoffReadResult | null {
     completed_tasks,
     pending_notes,
     review_round,
-    visual_round,
     hop_count,
     review_rounds_total,
-    visual_rounds_total,
   };
 
   // One-shot stderr warning on v1→v2 migration when an in-flight ticket sits at
@@ -679,7 +669,6 @@ export function readHandoffState(workspacePath: string): string {
       lastAgent: state.last_agent,
       prdPath: state.prd_path,
       reviewRound: state.review_round,
-      visualRound: state.visual_round,
       // v9 — carry the (possibly migration-seeded) hop_count through the heal
       // write. Without this the v8→v9 heal stamped schema_version: 9 but
       // DROPPED the seeded counter, and the always-emit block below would
@@ -690,11 +679,10 @@ export function readHandoffState(workspacePath: string): string {
       // omitting write, so the heal must pass it like hopCount or a real
       // count would be dropped. (E431)
       srReturnCount: state.sr_return_count,
-      // v12 — same forward-safety for the cumulative totals: a future
-      // v12→v13 heal must not stamp the new version while dropping real
-      // accumulated totals (the v9 hop_count 12th-arg gap, closed at birth).
+      // v12 — same forward-safety for the cumulative total: a future
+      // heal must not stamp the new version while dropping a real
+      // accumulated total (the v9 hop_count 12th-arg gap, closed at birth).
       reviewRoundsTotal: state.review_rounds_total,
-      visualRoundsTotal: state.visual_rounds_total,
       // The heal-write always preserves last_updated: a schema heal is not a
       // real state transition, so it must keep the pre-heal last_updated
       // exactly instead of extending a lease that may be dead.

@@ -67,7 +67,7 @@ async function write(ws, opts) {
 // AC1 — archive captures the outgoing ledger verbatim on feature change
 // ============================================================================
 
-test("AC1 (E435): archive captures the outgoing ledger verbatim on feature change (schema 17: no qa_round line)", async () => {
+test("AC1 (E591): archive captures the outgoing ledger verbatim on feature change (schema 18: no qa_round or visual_round line)", async () => {
   const ws = mkWs();
 
   await write(ws, {
@@ -122,7 +122,7 @@ test("AC1 (E435): archive captures the outgoing ledger verbatim on feature chang
   assert.equal(archived.hop_count, 5);
   assert.equal(archived.qa_round, undefined, "schema 17 writes no qa_round, so the verbatim archive carries none (E435 ruling (a))");
   assert.equal(archived.review_round, 1);
-  assert.equal(archived.visual_round, 3);
+  assert.equal(archived.visual_round, undefined, "schema 18 writes no visual_round (the visualRound option is ignored), so the verbatim archive carries none (E591)");
   assert.equal(archived.last_updated, preState.last_updated, "archived last_updated must match the pre-overwrite value exactly");
   assert.deepEqual(preState.completed_tasks, ["T-1", "T-2"], "sanity: parseHandoff confirms the pre-write completed_tasks");
   assert.deepEqual(preState.pending_notes, ["note-a", "note-b"], "sanity: parseHandoff confirms the pre-write pending_notes");
@@ -183,7 +183,7 @@ test("AC2 (E435): live handoff still resets on feature change — six feature-sc
   assert.equal(sameFeatureState.hop_count, 0);
   assert.equal(sameFeatureState.qa_round, undefined, "schema 17 has no qa_round (E435 ruling (a))");
   assert.equal(sameFeatureState.review_round, 0);
-  assert.equal(sameFeatureState.visual_round, 0);
+  assert.equal(sameFeatureState.visual_round, undefined, "schema 18 has no visual_round (E591)");
 
   // Write 3: re-arm the six fields (same feature, still), THEN change
   // active_feature on write 4 and confirm they drop live — this is AC2's
@@ -215,7 +215,7 @@ test("AC2 (E435): live handoff still resets on feature change — six feature-sc
   assert.equal(liveState.hop_count, 0, "hop_count must reset to 0 on feature change");
   assert.equal(liveState.qa_round, undefined, "schema 17 has no qa_round on either side of a feature change (E435 ruling (a))");
   assert.equal(liveState.review_round, 0, "review_round must reset to 0 on feature change");
-  assert.equal(liveState.visual_round, 0, "visual_round must reset to 0 on feature change");
+  assert.equal(liveState.visual_round, undefined, "schema 18 has no visual_round on either side of a feature change (E591)");
   assert.equal(liveState.cut_approved, undefined, "cut_approved must DROP on feature change — the archive is additive, it must not weaken this reset");
   assert.equal(liveState.external_refs, undefined, "external_refs must DROP on feature change");
   assert.equal(liveState.dispatch_pins, undefined, "dispatch_pins must DROP on feature change");

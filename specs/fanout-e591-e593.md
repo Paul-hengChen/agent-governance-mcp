@@ -1,8 +1,8 @@
 # Fan-out: E591、E592、E593（gate 觸發檢討後續）
-base: 99080673    integration branch: integ/e591-e593
+base: c9b5df02    integration branch: integ/e591-e593
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E591、E593）派工中；下一個要開的是第 2 波（E592）。**
+**狀態：第 1 波（E591、E593）已合進 `integ/e591-e593`，經第 1 波 PR 進 `main`；下一個要開的是第 2 波（E592）。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-gate-retro-followups.md」，2026-12-14）。票面以 `docs/tickets/E591.md`、`docs/tickets/E592.md`、`docs/tickets/E593.md` 與討論紀錄的裁定 R1–R21 為準、不重開。兩個波次，每波一個 PR 合進 `main`，不發版。
 
@@ -83,9 +83,40 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ f5401c9
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e591-e593 @ 01da4b9）
+- lane-status：primary（main ← integ/e591-e593 @ 01da4b9）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E591（e591，merge `476faade`）、E593（e593，merge `5edfd833`）合進 `integ/e591-e593`（自 `main` `f5401c96` 開），經第 1 波 PR 進 `main`。lane 層 CI run 49273546866、49267846862 綠。
+- 兩條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e591/`、`.current/history/2026-12/e593/`；worktree、branch、信箱、視窗已清；無新發現、無未配號的發現。
+- e591 曾停票一次（manifest tier 條件 (5)：schema 17→18、`allowSchemaChange` 未設；整合者 Stage 1 漏看），人類裁定設 `allowSchemaChange: true`（PR #377），併入 lane 後重開；停票時票檔 status 行不是合法 YAML，啟動器 `--resume-ruled` 被拒，改由人類在 lane 視窗貼指示。
+- 批次摘要：E591、E593 done，E592 not started（第 2 波），無停票、無新增情境、無代理決定。
+- 第 2 波（E592）尚未開：本清單狀態行指向它，由調節器開新的整合者以 `接手` 執行，自第 1 波合併後的 `main` 開。
+### 待人類決定
+- 是否發版：E591、E593（以及 E589、E590、E580–E585）合進 `main` 後都未發版。
+- 合併後要重啟 primary 的 MCP server，`tw_get_state` 才不再輸出 visual 欄位（handoff schema 18）。
+- 審查 recommended／optional 要不要開票（整合者不開）：`docs/qa-flow-enforcement-architecture.md:313` 仍描述 `visual_round`、Round-6 sentinel 與 `VISUAL_ROUND_EXCEEDED`；`tools/transitions.ts` 的 `TransitionRequest.prev_visual_round?` 仍保留（已註明忽略）；兩個新測試檔頭註解 10 行（`agc check` 建議上限 7）；E593 新句未用 target-conditional 一詞。
+- 工具缺陷要不要開票：lane 停票時寫入不合法 YAML 的 status 行，`lane-launch` 讀不到停票，把停票回報計入 report floor，lane 永遠不被記為 finished、`--resume-ruled` 被拒。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或下次 release 加進 `driftBaselineIds`。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-14 | 人類 | 波次表（第 1 波 E591、E593，第 2 波 E592 依賴兩者，排在 E589 合進 `main` 之後）、裁定 R1–R21、票檔 E591、E592、E593 | `docs/discussions/2026-12-14-gate-retro-followups.md`（*Approval* 列，spec-workshop 核准），commit `8bb4e3e8`，PR #374 merge `758f72da` |
 | 2026-12-14 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 2 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。三張票各一條 lane，無併 lane、無拆票 | 本檔；`docs/discussions/2026-12-14-gate-retro-followups.md` |
+| 2026-12-14 | 整合者 | 派工：清單經 PR #376 合進 `main`（merge `c9b5df02`），同一 commit 刪掉狀態行為 `狀態：已結案` 的 `specs/fanout-e589-e590.md`；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：票面引用的檔在 `c9b5df02` 都在（`tools/transitions.ts:391,627,634`、`schema/versions.ts:8` = 17、registry 33 筆、`docs/agent-map.md` 263 行且 `check:agent-map` exit 0、`content/coord-02-host-dispatch.md:3-17`）；票面的 `test/context-budget.test.mjs:682` 實際在 `:680`、`tools/handoff-orchestrator.ts:1512` 是 `computeNewRound(` 呼叫的下一行附近，由 lane PM 以實際行為準；`test/e591-*`、`test/e593-*` 尚不存在；完成定義每列都對到票；信箱 `e591`、`e593` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-14 | 整合者 | cut 預審：e593 E593 cut（`74fe1b83`）0 越界、S1/S2 由 T-E593-02、S3/S4 由 T-E593-03（qa 重產 golden、cap 剛好等於重量，多一次 sr→qa 回退）實作，回 `close`；e591 第一版 cut（`db6d861b`）T-E591-05 碰 6 個原始碼檔超過 `task_size`，要求拆分，新版（`8d3a4db8`）拆成 05＋09 後回 `close` | e591 to-integrator#1–#2、to-lane#1–#2；e593 to-integrator#1、to-lane#1 |
+| 2026-12-14 | 人類 | 裁決 E591：在 `main` 的 `.current/.config.json` 設 `cutApprovalAutoTier.allowSchemaChange: true`（常設，之後含 schema 變更的 cut 也可在整合者預審 `close` 後照 manifest tier 自動核准），經 PR 合進 `main` 後併入 e591，lane 重開並沿用已預審 `close` 的 cut（`8d3a4db8`）；e591 停票原因是 manifest tier 條件 (5)（schema 17→18、`allowSchemaChange` 未設），整合者 Stage 1 漏看 | 整合者 session，2026-12-14（e591 to-integrator#3–#4） |
+| 2026-12-14 | 整合者 | 中途修 base：設定改動經 PR #377 合進 `main`（merge `f5401c96`）；e591 五個條件皆成立——`merge-base --is-ancestor` 0、`fanout owners --range` 0 命中、lane 已停且 worktree 乾淨（`1f509741`）、`merge-tree` exit 0（git 2.39）；`merge --no-ff origin/main` 得 `3004b044`，merge-invariants PASS、`npm run build` 無差異、`npm audit --audit-level=high` exit 0 | 本檔；e591 worktree |
+| 2026-12-14 | 人類 | e591 重開改由人類在 lane 視窗（window 16992）直接貼指示：lane 停票時寫的 `docs/tickets/E591.md` status 行值含「: 」不是合法 YAML，啟動器讀不到停票、把兩封停票回報計入 report floor，`--resume-ruled e591 E591` 被拒（`not recorded finished`）。指示內容：status 改回 `not started` 並 commit、沿用 cut `8d3a4db8` 照 manifest tier 核准、跑 v5 鏈到 PASS、收工寄 lane report。啟動器的 floor 行為列入波次報告 | 整合者 session，2026-12-14 |
+| 2026-12-14 | 整合者 | 5a：e593 回報核對通過——`feat/e593-red-test-manifest-brief` @ `2a1268ed`、`fanout check` 15 檔 0 越界、證據 APPROVED（T-E593-01..03）、worktree 乾淨、無新發現；teamwork cap 20134→20213；CI run 49267846862 綠；回 `close`。optional（新句未用 target-conditional 一詞、新測試檔頭註解 10 行）只列入波次報告 | e593 to-integrator#2、to-lane#2 |
+| 2026-12-14 | 整合者 | 5a：e591 回報核對通過——`feat/e591-retire-visual-round` @ `55884e3d`、`fanout check` 117 檔 0 越界、證據 APPROVED（T-E591-01..09）、worktree 乾淨、無新發現；sr_return 1 次（e453 AC9、error-code-contract AC-5 與票面衝突，qa 在允許路徑內重釘）；CI run 49273546866 綠；回 `close`。recommended（`docs/qa-flow-enforcement-architecture.md:313` 仍寫 visual_round）與 optional 只列入波次報告、不開票 | e591 to-integrator#5–#7、to-lane#5 |
+| 2026-12-14 | 整合者 | 5b：`integ/e591-e593` 自 `main` `f5401c96` 開，`--no-ff` 依序合 e593（`5edfd833`）、e591（`476faade`），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0。roll-up：e591 9 task、e593 3 task，每條 hop 6／14、review_round 0／4，evidence agrees | 本檔 |
