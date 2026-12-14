@@ -300,12 +300,18 @@ test("AC-P7 artifact allowlist", () => {
 
 // ---------------------------------------------------------------- AC-P8
 
-test("AC-P8 no sha, no version, one history pointer", () => {
+// [E587 re-pin, R6] the SOP ships to every adopter, whose repository has no specs/release-sop-history.md (and E586
+// deletes it here), so the history pointer is gone and the SOP ends on its last Escalation Routes row.
+test("E587 S2: AC-P8 no sha, no version, no history pointer — the release SOP ends on the last Escalation Routes row", () => {
   assert.ok(!/\b[0-9a-f]{7,40}\b/.test(SOP), `a hex token: ${/\b[0-9a-f]{7,40}\b/.exec(SOP)?.[0]}`);
   assert.ok(!/\bv\d+\.\d+\.\d+\b/.test(SOP), `a version literal: ${/\bv\d+\.\d+\.\d+\b/.exec(SOP)?.[0]}`);
-  const pointers = SOP.split("\n").filter((l) => l.includes("specs/release-sop-history.md"));
-  assert.equal(pointers.length, 1, "one pointer line");
-  assert.equal(SOP.trimEnd().split("\n").pop(), pointers[0], "the pointer is the last line");
+  const pointers = SOP.split("\n").filter((l) => l.includes("release-sop-history"));
+  assert.deepEqual(pointers, [], "no line names release-sop-history");
+  const last = SOP.trimEnd().split("\n").pop();
+  assert.ok(last.startsWith("| host-killed phase at the `fix_try` cap |") && last.endsWith("|"), `the last line is the last Escalation Routes row: ${last}`);
+  const routes = section("Escalation Routes").trimEnd().split("\n");
+  assert.equal(routes.pop(), last, "that row closes the Escalation Routes table");
+  assert.ok(SOP.endsWith(`${last}\n`) && !SOP.endsWith(`${last}\n\n`), "the file ends with that row and one newline");
 });
 
 // ---------------------------------------------------------------- AC-L1

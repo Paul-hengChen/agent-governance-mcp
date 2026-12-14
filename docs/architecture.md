@@ -251,7 +251,7 @@ cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/a
 - **`@lite <task>`** — Haiku solo-doer for single-file / doc / Q&A work.
 - **`@pm` / `@sr-engineer` / `@qa-engineer` / `@code-reviewer` / …** — invoke one role directly, each at its tier.
 
-Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. Full design: [specs/subagent-dispatch.md](../specs/subagent-dispatch.md), [specs/subagent-short-names.md](../specs/subagent-short-names.md). The README's *Install* section carries the same copy step.
+Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. The README's *Install* section carries the same copy step.
 
 ---
 
@@ -281,8 +281,6 @@ The server manages PRD-to-RAG indexing and garbage collection automatically:
 - **PASS cleanup**: When `tw_update_state(status=PASS)` succeeds, all `prd_chunks` rows for that workspace are deleted. In-flight reindexing is awaited first to prevent INSERT-after-DELETE races.
 - **Tombstone sweep**: On first RAG operation per process, workspaces whose directories no longer exist on disk have their chunks purged.
 - **Manual escape hatch**: `tw_clear_prd_chunks(workspace_path)` for ops.
-
-Full design: `specs/rag-lifecycle-automation.md`.
 
 ---
 

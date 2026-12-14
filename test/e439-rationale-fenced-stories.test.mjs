@@ -7,7 +7,11 @@
 //   AC-E439-1  dispatch bundle: story absent, rule present verbatim, one assertion per site;
 //   AC-E439-2  full-detail bundle: the story is still there, between the markers (site 5 punctuation aside);
 //   AC-E439-3  fence shape: no new asymmetric span (render-structure.test.mjs owns the sweep; the block-style
-//              sites 3 and 8 are pinned here so the fence placement cannot regress to the glue shape).
+//              site 3 is pinned here so the fence placement cannot regress to the glue shape, and site 8's
+//              rule line is pinned to run straight into the next bullet now that its fence is gone).
+// E587 (R6): sites 6 and 7 keep their story without the research/ citation and §四# section reference, site 8's
+// pointer-only fence (`research/figma-baselines.md`) is deleted with its rule left standing, and skill-pm's
+// Geometric-Density fence keeps its story without the research/ origin fragment (scenario S3).
 // Spec: specs/e437-prompt-content-hygiene.md (E439 table, Fence placement constraint).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -40,14 +44,12 @@ const SITES = [
     "Closes the gap where PM-only widget enumeration relied on free-form judgement.",
     "Design-auditor is the upstream owner because the design source carries the component names"],
   [6, "skill-design-auditor.md",
-    "(`research/mode-feature-process-retrospective.md` §四#7: toggle ON had two Figma variants but was compressed into one, producing an incorrect implementation)",
+    "(toggle ON had two Figma variants but was compressed into one, producing an incorrect implementation)", // E587 re-pin: no citation
     "Collapsing a context-dependent property into one answer bakes a wrong spec."],
   [7, "skill-design-auditor.md",
-    "P2 was saved by this behaviour; P1 was reopened for lack of it (see `research/mode-feature-process-retrospective.md` §四#2).",
+    "P2 was saved by this behaviour; P1 was reopened for lack of it.", // E587 re-pin: no citation
     "Do NOT transcribe values from the wrong node type; the guardrail fires BEFORE any values are written to the audit artifact. `image`/`pdf`/`paper`/`no-design` modes skip this gate"],
-  [8, "skill-design-auditor.md",
-    "(Method and rationale: `research/figma-baselines.md`.)",
-    "Empty-shell guard from step 4 still applies to every selected node."],
+  // site 8 (E587 re-pin): its fence held only a research/ pointer and is deleted; see the site-8 test below.
   [9, "skill-sr-engineer.md",
     "(a prior rollout invented boxed-chips + copy)",
     "**Inventing a layout/row style is a scope violation, not a default**."],
@@ -79,6 +81,37 @@ for (const [site, file, story, rule] of SITES) {
   });
 }
 
+test("AC-E439-1/2 site 8 [E587 re-pin]: skill-design-auditor.md's figma-baselines fence is gone and the rule it followed still stands", () => {
+  const source = src("skill-design-auditor.md");
+  assert.ok(!source.includes("research/figma-baselines.md"), "no pointer to research/figma-baselines.md");
+  assert.ok(!source.includes("Method and rationale:"), "the pointer-only fence is deleted, not emptied");
+  const rule = "Empty-shell guard from step 4 still applies to every selected node.";
+  assert.ok(source.includes(rule), "the rule stays in source");
+  assert.ok(squash(dispatch(source)).includes(squash(rule)), "the rule stays in the dispatch bundle");
+});
+
+test("E587 S3: the design-auditor and pm rationale stories keep their text without the research/ citation, and site 8's figma-baselines fence is gone", () => {
+  const fencesOf = (text) => [...text.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => m[1]);
+  const auditor = src("skill-design-auditor.md");
+  const auditorFences = fencesOf(auditor);
+  for (const story of [
+    "(toggle ON had two Figma variants but was compressed into one, producing an incorrect implementation)",
+    "P2 was saved by this behaviour; P1 was reopened for lack of it.",
+  ]) {
+    const fence = auditorFences.find((f) => squash(f).includes(squash(story)));
+    assert.ok(fence, `story kept inside a rationale fence: ${story.slice(0, 60)}`);
+    assert.ok(!fence.includes("research/") && !fence.includes("§四#"), `no research/ citation or §四# reference in: ${fence.trim().slice(0, 80)}`);
+  }
+  assert.ok(!auditor.includes("research/mode-feature-process-retrospective.md") && !auditor.includes("§四#"), "no citation of the retrospective anywhere in the design-auditor SOP");
+  assert.ok(!auditor.includes("research/figma-baselines.md"), "site 8's figma-baselines fence is gone");
+  assert.ok(auditor.includes("Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS"), "site 8's rule runs straight into the next bullet");
+  const pm = src("skill-pm.md");
+  const geo = fencesOf(pm).find((f) => f.includes("layered geometry defects mask each other"));
+  assert.ok(geo, "skill-pm.md Geometric-Density story is still inside a rationale fence");
+  assert.ok(geo.includes("(a layered-geometry root cause)."), `story ends with the root-cause sentence, no origin fragment: ${geo.trim().slice(-80)}`);
+  assert.ok(!geo.includes("research/"), "no research/ citation in the Geometric-Density fence");
+});
+
 test("AC-E439-1/2 site 5: the story ends in '.' (not ';') and the rule starts 'Design-auditor' (capital D) — the one punctuation exception", () => {
   const source = src("skill-design-auditor.md");
   assert.ok(source.includes(`${RS} Closes the gap where PM-only widget enumeration relied on free-form judgement.${RE} Design-auditor is the upstream owner`), "site 5 exact shape");
@@ -103,10 +136,14 @@ test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — abse
   assert.ok(fs.readFileSync(path.join(ROOT, "content", "constitution-rationale.md"), "utf-8").includes("false-PASS"), "story kept in constitution-rationale.md");
 });
 
-test("AC-E439-3: the block-style fences (sites 3 and 8) do not glue the next line onto the rule in the dispatch bundle", () => {
-  // Site 8 is block-style: marker alone on its own line, so the stripped bundle keeps the next bullet on its own line.
-  const da = dispatch(src("skill-design-auditor.md"));
-  assert.ok(da.includes("Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS"), "site 8: next bullet starts its own line");
+test("AC-E439-3: the block-style fence (site 3) and site 8's fence-free rule line do not glue the next line onto the rule in the dispatch bundle", () => {
+  // Site 8 (E587 re-pin): its fence is deleted, so the rule line is followed directly by the next bullet, in source
+  // and in the dispatch bundle alike.
+  const SITE8 = "Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS";
+  const auditor = src("skill-design-auditor.md");
+  assert.ok(auditor.includes(SITE8), "site 8: no fence between the rule and the next bullet in source");
+  const da = dispatch(auditor);
+  assert.ok(da.includes(SITE8), "site 8: next bullet starts its own line");
   // Site 3 keeps a non-newline character after rationale:end, so no fusion with the following block either.
   const ar = dispatch(src("skill-architect.md"));
   assert.ok(ar.includes("block back to PM.\n\n  #### Baseline Reachability Matrix"), "site 3: blank line + next heading preserved");

@@ -571,7 +571,7 @@ const EMBEDDING_MODEL_RE = /^[A-Za-z0-9._\-]+\/[A-Za-z0-9._\-]+$/;
 // Explicit allowlist on top of the format regex (v3.14.1): regex-only
 // validation let any HF Hub repo through, and a crafted .onnx parsed by
 // onnxruntime-web -> protobufjs is an RCE (CVE-2026-41242). Only
-// Xenova-org-hosted models are trusted; see research/xenova-reachability.md.
+// Xenova-org-hosted models are trusted.
 // Adding a model means a PR plus an .onnx provenance spot-check.
 const ALLOWED_EMBEDDING_MODELS = new Set([
     "Xenova/all-MiniLM-L6-v2", // DEFAULT — small, English, 384-d
@@ -592,7 +592,7 @@ const IndexPrdArgs = z
         .refine((m) => ALLOWED_EMBEDDING_MODELS.has(m), {
         message: "embedding_model must be one of: " +
             [...ALLOWED_EMBEDDING_MODELS].join(", ") +
-            ". Open an issue to request additions (the allowlist guards against the protobufjs RCE chain — see research/xenova-reachability.md).",
+            ". Open an issue to request additions (the allowlist guards against the protobufjs RCE chain).",
     })
         .optional(),
 })

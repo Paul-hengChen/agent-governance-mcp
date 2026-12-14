@@ -1362,11 +1362,13 @@ test("E17-S1 [E394 re-pin AC-P6]: the SOP carries the Record-integrity Hard rule
   );
 });
 
-test("E17-S2 [E394 re-pin AC-P10]: the release SOP keeps its pointer to the record-integrity incident narrative", () => {
+// [E587 re-pin, R6] the SOP ships to adopters, whose repository has no specs/release-sop-history.md, so the pointer
+// to the incident narrative is gone; the record-integrity rule itself stays in the Hard rules (E17-S1).
+test("E17-S2 [E394 re-pin AC-P10, E587 re-pin S2]: the release SOP no longer points at specs/release-sop-history.md", () => {
   const skill = readContentFile("skill-release-engineer.md");
   assert.ok(
-    skill.includes("`specs/release-sop-history.md`"),
-    "the SOP must point at the history file where the incident narrative now lives",
+    !skill.includes("specs/release-sop-history.md"),
+    "the shipped SOP must not point at a history file an adopter's repository does not have",
   );
 });
 
