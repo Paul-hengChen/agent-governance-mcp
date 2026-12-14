@@ -1,2 +1,0 @@
-S1 | no new test: command verification — the ticket's S1 Verification command (docs/tickets/E580.md) checks the S3a title; the renamed S3a test remains in test/e552-resume-ruled-ticket.test.mjs
-S2 | no new test: command verification — the ticket's S2 Verification command (docs/tickets/E580.md) checks docs/tickets/E552.md's S3a Verification line against that title
