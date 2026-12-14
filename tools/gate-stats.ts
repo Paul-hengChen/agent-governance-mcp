@@ -56,7 +56,6 @@ export interface FeatureOutcome {
   released_version: string | null;
   tickets: number;
   review_rounds: number;
-  visual_rounds: number;
   hops: number;
   one_pass: boolean;
 }
@@ -101,7 +100,6 @@ export interface GateStatsReport {
     one_pass_count: number;
     one_pass_rate: number | null; // null when zero features (no fake 0%)
     mean_review_rounds: number | null;
-    mean_visual_rounds: number | null;
     mean_hops: number | null;
     per_feature: FeatureOutcome[];
   };
@@ -257,6 +255,13 @@ interface FireAccumulator {
   lastTs: string | null;
 }
 
+// Renamed gate codes: a fire logged under the old name counts under the new
+// one, so a live gate does not look dead (or unknown) to the gate retro.
+// Retired codes are not listed here; they stay `unregistered`. (E591)
+const GATE_CODE_RENAMES: ReadonlyMap<string, string> = new Map([
+  ["NON_QA_COMPLETED_TASKS_REJECTED", "NON_JUDGE_COMPLETED_TASKS_REJECTED"], // E435
+]);
+
 function round2(x: number): number {
   return Math.round(x * 100) / 100;
 }
@@ -273,11 +278,12 @@ export function computeGateStats(workspacePath: string): GateStatsReport {
   let windowLast: string | null = null;
 
   for (const rec of tel.records) {
-    const code = str(rec.error_code);
-    if (!code) {
+    const rawCode = str(rec.error_code);
+    if (!rawCode) {
       // A JSON object without an error_code is not a gate-fire event.
       continue;
     }
+    const code = GATE_CODE_RENAMES.get(rawCode) ?? rawCode;
     totalFires++;
     const feature = str(rec.feature) ?? "(none)";
     const agent = str(rec.agent_id) ?? "(none)";
@@ -365,8 +371,8 @@ export function computeGateStats(workspacePath: string): GateStatsReport {
       released_version: releasedVersion,
       tickets: num(rec.tickets),
       // A pre-E435 record's qa_rounds is ignored (the qa round is gone).
+      // So is a pre-E591 record's visual_rounds (the visual round is gone).
       review_rounds: num(rec.review_rounds),
-      visual_rounds: num(rec.visual_rounds),
       hops: num(rec.hops),
       one_pass: rec.one_pass === true,
     });
@@ -374,7 +380,7 @@ export function computeGateStats(workspacePath: string): GateStatsReport {
 
   const featureCount = perFeature.length;
   const onePassCount = perFeature.filter((f) => f.one_pass).length;
-  const mean = (field: "review_rounds" | "visual_rounds" | "hops"): number | null =>
+  const mean = (field: "review_rounds" | "hops"): number | null =>
     featureCount === 0
       ? null
       : round2(perFeature.reduce((sum, f) => sum + f[field], 0) / featureCount);
@@ -425,7 +431,6 @@ export function computeGateStats(workspacePath: string): GateStatsReport {
       one_pass_count: onePassCount,
       one_pass_rate: featureCount === 0 ? null : round2(onePassCount / featureCount),
       mean_review_rounds: mean("review_rounds"),
-      mean_visual_rounds: mean("visual_rounds"),
       mean_hops: mean("hops"),
       per_feature: perFeature,
     },

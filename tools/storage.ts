@@ -60,7 +60,8 @@ export interface HandoffStorage {
     _qaRound?: number,
     prdPath?: string,
     reviewRound?: number,
-    visualRound?: number,
+    // Ignored since handoff schema v18 (E591); the slot stays like _qaRound.
+    _visualRound?: number,
   ): Promise<string>;
   parse(workspacePath: string): HandoffState | null;
 
@@ -135,7 +136,8 @@ export class FileHandoffStorage implements HandoffStorage {
     _qaRound?: number,
     prdPath?: string,
     reviewRound?: number,
-    visualRound?: number,
+    // Ignored since handoff schema v18 (E591); the slot stays like _qaRound.
+    _visualRound?: number,
   ): Promise<string>;
   writeState(
     workspacePathOrOpts: string | WriteHandoffStateOptions,
@@ -150,7 +152,8 @@ export class FileHandoffStorage implements HandoffStorage {
     _qaRound?: number,
     prdPath?: string,
     reviewRound?: number,
-    visualRound?: number,
+    // Ignored since handoff schema v18 (E591); the slot stays like _qaRound.
+    _visualRound?: number,
   ): Promise<string> {
     // Dual-dispatch body: "if object → options path; else pack positionals
     // → options → call", targeting the ONE real options-object
@@ -169,7 +172,6 @@ export class FileHandoffStorage implements HandoffStorage {
       lastAgent,
       prdPath,
       reviewRound,
-      visualRound,
     });
   }
 

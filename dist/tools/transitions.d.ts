@@ -19,13 +19,12 @@ export interface TransitionRequest {
     prev_sr_return_count?: number;
 }
 export interface TransitionRejection {
-    error: "TRANSITION_REJECTED" | "REVIEW_ROUND_EXCEEDED" | "VISUAL_ROUND_EXCEEDED" | "HOP_CAP_EXCEEDED" | "SR_RETURN_CAP_EXCEEDED" | "VISUAL_WIDGETS_UNVERIFIED" | "VISUAL_BASELINES_REQUIRED" | "VISUAL_REPORT_INCOMPLETE" | "VISUAL_ASSERTIONS_REQUIRED" | "SCOPE_DECISION_REQUIRED" | "PIXEL_GATE_ATTESTATION_MISSING" | "CUT_APPROVAL_REQUIRED" | "EXTERNAL_REFS_UNRESOLVED" | "SOURCE_CREDIBILITY_UNVERIFIED" | "FEATURE_LEASE_HELD" | "AGENT_ID_REQUIRED";
+    error: "TRANSITION_REJECTED" | "REVIEW_ROUND_EXCEEDED" | "HOP_CAP_EXCEEDED" | "SR_RETURN_CAP_EXCEEDED" | "VISUAL_WIDGETS_UNVERIFIED" | "VISUAL_BASELINES_REQUIRED" | "VISUAL_REPORT_INCOMPLETE" | "VISUAL_ASSERTIONS_REQUIRED" | "SCOPE_DECISION_REQUIRED" | "PIXEL_GATE_ATTESTATION_MISSING" | "CUT_APPROVAL_REQUIRED" | "EXTERNAL_REFS_UNRESOLVED" | "SOURCE_CREDIBILITY_UNVERIFIED" | "FEATURE_LEASE_HELD" | "AGENT_ID_REQUIRED";
     attempted: {
         prev_agent: string | null;
         prev_status: string | null;
         new_agent: string | null;
         new_status: string | null;
-        visual_round?: number;
     };
     allowed: Array<{
         new_agent: AgentName;
@@ -74,18 +73,17 @@ export declare function validateTransition(req: TransitionRequest): TransitionRe
 /**
  * New round counters from the prior counters and the incoming and prev
  * tuples, returned together so callers persist them as one. The per-cycle
- * review/visual rounds tick on their FAIL (visual only with a `visual_fail:`
- * note) and reset when their cycle closes or on (pm, In_Progress); hop_count
- * ticks on a role change; the *_rounds_total mirrors and hop_count reset only
- * on feature change. No qa round since E435.
+ * review round ticks on its FAIL and resets when its cycle closes or on
+ * (pm, In_Progress); hop_count ticks on a role change; review_rounds_total and
+ * hop_count reset only on feature change. No qa round since E435, no visual
+ * round since E591: the prev_visual_round and next_pending_notes slots stay in
+ * place and are ignored, so positional callers keep working.
  * Full table: specs/e260b-rationale.md (tools/transitions.ts)
  */
-export declare function computeNewRound(prev_review_round: number, prev_visual_round: number, next: TransitionTuple, prev?: TransitionTuple, next_pending_notes?: ReadonlyArray<string>, prev_hop_count?: number, feature_changed?: boolean, prev_review_rounds_total?: number, prev_visual_rounds_total?: number): {
+export declare function computeNewRound(prev_review_round: number, prev_visual_round: number, next: TransitionTuple, prev?: TransitionTuple, next_pending_notes?: ReadonlyArray<string>, prev_hop_count?: number, feature_changed?: boolean, prev_review_rounds_total?: number): {
     review_round: number;
-    visual_round: number;
     hop_count: number;
     review_rounds_total: number;
-    visual_rounds_total: number;
 };
 /**
  * New sr_return_count (E431): sr-engineer:In_Progress -> qa-engineer:In_Progress
@@ -94,7 +92,6 @@ export declare function computeNewRound(prev_review_round: number, prev_visual_r
  */
 export declare function computeSrReturnCount(prev_sr_return_count: number, prev: TransitionTuple, next: TransitionTuple, feature_changed: boolean): number;
 export declare const REVIEW_ROUND_CAP_EXPORTED = 4;
-export declare const VISUAL_ROUND_CAP_EXPORTED = 6;
 export declare const HOP_CAP_EXPORTED = 14;
 export declare const SR_RETURN_CAP_EXPORTED = 2;
 //# sourceMappingURL=transitions.d.ts.map
