@@ -1,6 +1,6 @@
 // Coded by @sr-engineer
-// Scope-decision gate predicate: when the design mode is not no-design, entering
-// build from pm:In_Progress needs a recorded scope decision, either
+// Scope-decision predicate, read by the cut-approval gate: when the design mode is
+// not no-design, entering build from pm:In_Progress needs a recorded scope decision, either
 // .current/feature-split.md (a multi-feature split) or scope_decision ===
 // "single-feature" on the previous handoff state. Existence and equality only:
 // never parses the file, never throws. Spec: specs/server-scope-decision-gate.md.
