@@ -2,7 +2,7 @@
 base: ddd4f2b3    integration branch: integ/e589-e590
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E589、E590）執行中。人類核准 2026-12-14（spec-workshop 波次表）。不發版。**
+**狀態：已結案 2026-12-14。第 1 波（E589、E590）合進 `integ/e589-e590`，經本波 PR 進 `main`。人類核准 2026-12-14（spec-workshop 波次表）。不發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-14-wave1-review-leftovers.md」，2026-12-14）。票面以 `docs/tickets/E589.md`、`docs/tickets/E590.md` 與討論紀錄的裁定 R1–R11 為準、不重開。一個波次、一個 PR 合進 `main`，不發版。
 
@@ -74,6 +74,26 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - e589、e590：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
 （整合者提案，沿用前幾波人類的選擇。）
+
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ a2fdc0b
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e589-e590 @ 25305d1）
+- lane-status：primary（main ← integ/e589-e590 @ 25305d1）release-cd-v5.2.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E589（e589，merge `a5d474d5`）、E590（e590，merge `a94595fd`）合進 `integ/e589-e590`（自 `main` `a2fdc0b6` 開），經本波 PR 進 `main`。lane 層 CI run 49254943439、49256732782 綠。
+- 兩條 lane 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e589/`、`.current/history/2026-12/e590/`；worktree、branch、信箱已清；無新發現、無未配號的發現。本清單只有一波，結案。
+- 批次摘要：E589、E590 皆 done，無停票、無新增情境、無代理決定。逐 lane 的 `--reports` 摘要漏在 finish 前跑，worktree 已移除，視為缺。
+### 待人類決定
+- 是否發版：E589、E590 合進 `main` 後由人類決定（目前 E580–E585 也未發版）。
+- 審查 optional 要不要開票（整合者不開）：E589 審查指出 `docs/agent-map.md:216` 的問題型停票恢復沒點名 `--resume-ruled`；E590 審查指出 `evidenceTicketToken` 以 `Number()` 解析數字段、超過 15 位數會失精度；`test/e590-evidence-second-ticket.test.mjs` 檔頭註解 9 行（`agc check` 建議上限 7）。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），討論紀錄 R4 交人類手動或下次 release 加進 `driftBaselineIds`。
+- E591–E593（gate retro 後續，PR #374）的 fan-out 時機。
+### 進行中的背景工作
+無
 
 ## Decisions
 
