@@ -15,7 +15,13 @@ import {
   SKILL_SEGMENTS,
 } from "../prompts/skill-manifest.js";
 import { loadConfig } from "./config.js";
-import { ARCHITECTURE_MAP_SKILL_FILES, loadStackPack, renderArchitectureMapBlock } from "../prompts/build.js";
+import {
+  ARCHITECTURE_MAP_SKILL_FILES,
+  loadStackPack,
+  renderArchitectureMapBlock,
+  resolveTicketStack,
+} from "../prompts/build.js";
+import { getActiveStorage } from "./storage.js";
 import type { ToolResult, SwitchRoleInput } from "./registry.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -61,6 +67,14 @@ type SwitchRoleResponse = {
   // config sets architectureMap and the role's skill file takes the index.
   architecture_map_index?: string;
 };
+
+function activeFeatureOf(workspacePath: string): string | undefined {
+  try {
+    return getActiveStorage().parse(workspacePath)?.active_feature;
+  } catch {
+    return undefined;
+  }
+}
 
 export function switchRole(role: RoleName, workspacePath: string): string {
   const skillFile = ROLE_SKILL_MAP[role];
@@ -109,7 +123,7 @@ export function switchRole(role: RoleName, workspacePath: string): string {
   // Stack expansion (E594), same step and place as on the prompt path: after
   // the partials, before the frontmatter parse.
   const stacked = expandStack(expandPartials(raw, loadFile), skillFile, {
-    stackName: () => loadConfig(workspacePath).defaultStack,
+    stackName: () => resolveTicketStack(workspacePath, activeFeatureOf(workspacePath)) ?? loadConfig(workspacePath).defaultStack,
     loadPack: (f) => loadStackPack(f, workspacePath),
   });
   const { frontmatter, body: taggedBody } = parseSkillFile(stacked.text);

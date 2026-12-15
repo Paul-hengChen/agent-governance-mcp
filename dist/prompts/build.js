@@ -12,11 +12,12 @@ import { parseSkillFile } from "../tools/skill-frontmatter.js";
 import { hasDesignModeRequiringVisual } from "../gates/visual.js";
 import { CONSTITUTION_SEGMENTS, includeSegment } from "./constitution-manifest.js";
 import { composeSkill, hostCapabilitiesFor } from "./skill-manifest.js";
-import { loadConfig, resolveArchitectureMap } from "../tools/config.js";
+import { loadConfig, resolveArchitectureMap, resolveTicketDir } from "../tools/config.js";
+import { parseTicketFile } from "../tools/ticket-file.js";
 import { expandPartials } from "./partials-manifest.js";
 import { expandStack, withStackWarning } from "./stack-manifest.js";
 import { applyTextTransforms } from "./text-transforms.js";
-import { resolveCurrentLanePaths, resolveFlatLanePaths } from "../tools/lane-paths.js";
+import { LEGACY_LANE, resolveCurrentLanePaths, resolveFlatLanePaths, resolveLaneName, } from "../tools/lane-paths.js";
 import { renderDataBlock } from "../lib/render-boundary.js";
 import { fillInstallRoot } from "./install-root.js";
 const __filename = fileURLToPath(import.meta.url);
@@ -47,6 +48,38 @@ export function loadStackPack(packFile, workspacePath) {
             return fs.readFileSync(candidate, "utf-8");
     }
     return null;
+}
+/**
+ * The active ticket's `stack:` value, or undefined when there is none.
+ *
+ * The active ticket is the ticket file whose `id` matches, ignoring case, the
+ * ticket id at the start of `activeFeature`. Never throws: a missing ticket
+ * directory, an unreadable or unparseable file, or no match gives undefined.
+ * Shared with tools/role.ts switchRole(), the second render path.
+ */
+export function resolveTicketStack(workspacePath, activeFeature) {
+    const id = resolveLaneName(activeFeature);
+    if (id === LEGACY_LANE)
+        return undefined;
+    try {
+        const dir = resolveTicketDir(workspacePath);
+        const names = fs.readdirSync(dir)
+            .filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md")
+            .sort();
+        for (const name of names) {
+            const file = path.join(dir, name);
+            if (!fs.statSync(file).isFile())
+                continue;
+            const { fields } = parseTicketFile(fs.readFileSync(file, "utf-8"));
+            if (typeof fields.id !== "string" || fields.id.toLowerCase() !== id)
+                continue;
+            return typeof fields.stack === "string" && fields.stack !== "" ? fields.stack : undefined;
+        }
+    }
+    catch {
+        return undefined;
+    }
+    return undefined;
 }
 // Assemble the constitution additively from the fragment manifest: a fragment
 // ships iff its tag's predicate holds (`chain` = non-lite dispatch, `design` =
@@ -441,7 +474,7 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     // parse. Text without a token reads no config and no pack. tools/role.ts
     // switchRole() is the mirror call site.
     const stacked = expandStack(expandedSkill, skillFile, {
-        stackName: () => loadConfig(workspacePath).defaultStack,
+        stackName: () => resolveTicketStack(workspacePath, state?.active_feature) ?? loadConfig(workspacePath).defaultStack,
         loadPack: (f) => loadStackPack(f, workspacePath),
     });
     const { frontmatter, body: taggedBody } = parseSkillFile(stacked.text);

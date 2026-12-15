@@ -10,7 +10,8 @@ import { applyTextTransforms } from "../prompts/text-transforms.js";
 import { fillInstallRoot } from "../prompts/install-root.js";
 import { composeSkill, hostCapabilitiesFor, SKILL_SEGMENTS, } from "../prompts/skill-manifest.js";
 import { loadConfig } from "./config.js";
-import { ARCHITECTURE_MAP_SKILL_FILES, loadStackPack, renderArchitectureMapBlock } from "../prompts/build.js";
+import { ARCHITECTURE_MAP_SKILL_FILES, loadStackPack, renderArchitectureMapBlock, resolveTicketStack, } from "../prompts/build.js";
+import { getActiveStorage } from "./storage.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -40,6 +41,14 @@ export const ROLE_SKILL_MAP = {
     // Ticket reviewer: loadable here for its subagent template; not a chain role (no agent_id, no transition).
     "ticket-reviewer": "skill-ticket-reviewer.md",
 };
+function activeFeatureOf(workspacePath) {
+    try {
+        return getActiveStorage().parse(workspacePath)?.active_feature;
+    }
+    catch {
+        return undefined;
+    }
+}
 export function switchRole(role, workspacePath) {
     const skillFile = ROLE_SKILL_MAP[role];
     // Workspace-override-aware loader (workspace .current/ override > server
@@ -75,7 +84,7 @@ export function switchRole(role, workspacePath) {
     // Stack expansion (E594), same step and place as on the prompt path: after
     // the partials, before the frontmatter parse.
     const stacked = expandStack(expandPartials(raw, loadFile), skillFile, {
-        stackName: () => loadConfig(workspacePath).defaultStack,
+        stackName: () => resolveTicketStack(workspacePath, activeFeatureOf(workspacePath)) ?? loadConfig(workspacePath).defaultStack,
         loadPack: (f) => loadStackPack(f, workspacePath),
     });
     const { frontmatter, body: taggedBody } = parseSkillFile(stacked.text);
