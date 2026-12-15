@@ -182,6 +182,8 @@ Semantics:
 - **Who reads it.** The sr-engineer, qa-engineer and code-reviewer prompts and `tw_switch_role` for those roles, only while the guide holds a slot.
 - **Whole-file overrides.** A whole-file `.current/skill-<role>.md` override (see [Role guides](#currentskill-rolemd--role-guides)) without slot tokens takes no pack and gets no warning; one that keeps slot tokens has them filled as above.
 - **Usable value.** Any JSON string is kept; anything else reads as absent.
+- **A ticket's stack wins.** When the active ticket (the ticket file whose `id` matches the ticket id at the start of `active_feature`) has a `stack:` field, its stack is used instead of `defaultStack`; with no such field, no such ticket, or a ticket file that cannot be parsed, `defaultStack` applies.
+- **New lanes.** `agc feature start` copies the primary checkout's `.current/stack-*.md` files into a new lane under the same condition as `.current/.config.json`: only when the lane's `.current/` is git-ignored, and never over an existing file. A later edit in the primary reaches an existing lane only by hand.
 
 ### `cutApprovalAutoTier` — cut-approval auto-tier threshold (opt-in)
 
