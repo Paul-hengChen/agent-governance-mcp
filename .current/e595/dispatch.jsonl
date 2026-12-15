@@ -1,2 +1,4 @@
 {"ts":"2026-12-15T13:02:35.501Z","feature":"e595-ticket-stack-field","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-15T13:14:14.399Z","feature":"e595-ticket-stack-field","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-15T13:15:27.263Z","feature":"e595-ticket-stack-field","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-15T13:15:51.228Z","feature":"e595-ticket-stack-field","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
