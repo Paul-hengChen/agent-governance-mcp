@@ -7,6 +7,7 @@ allowed paths: [path/to/file-this-ticket-may-change]
 needs device or person: no
 status: not started
 source:
+stack:
 ---
 
 <!--
@@ -19,6 +20,7 @@ verification forms are explained in the ticket format document.
 - status: not started, done, or stopped — <reason>.
 - source: leave empty unless the ticket was cut from an issue-tracker item;
   then [<item number> rev <revision>]. Never a URL.
+- stack: leave empty to use the workspace's defaultStack; otherwise the name of a stack pack (built in, or .current/stack-<name>.md).
 -->
 
 ## Context

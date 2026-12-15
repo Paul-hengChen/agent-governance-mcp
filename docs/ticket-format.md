@@ -48,6 +48,7 @@ status: 'stopped — vendor''s firmware: late'
 | `needs device or person` | yes | `yes` or `no`; any other value, such as `Yes` or `maybe`, is refused. It is `yes` exactly when at least one scenario is verified by `device-or-person` (see below), so a reader can tell at a glance that the ticket cannot be finished by automation alone. |
 | `status` | yes | One of the status values below. |
 | `source` | no | Leave it out or empty, unless the ticket was cut from an issue-tracker item. Then it is a list of `<item number> rev <revision>` entries, for example `[1234 rev 7]`: the tracker's item number and the item's revision when the ticket was written. Write the number only, never a link. Leave it empty in a public repository. |
+| `stack` | no | Leave it out or empty to use the workspace's `defaultStack`. Otherwise the name of the stack pack whose text fills the stack-specific steps of the build and judge guides for this ticket: lower-case letters, digits and `-`, first a letter or digit. The checker refuses a name with no pack, built in or in the workspace's `.current/`. One ticket, one stack: split a ticket that would need two. |
 
 A required field written with no value counts as missing.
 

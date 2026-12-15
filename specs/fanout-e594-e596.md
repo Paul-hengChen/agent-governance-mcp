@@ -2,7 +2,7 @@
 base: 8ea7111c    integration branch: integ/e594-e596
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E594）已合進 `integ/e594-e596`（merge `91c0932e`），經第 1 波 PR 進 `main`；下一個要開的是第 2 波（E595），之後第 3 波（E596）。**
+**狀態：第 1 波（E594）經 PR #386 進 `main`；第 2 波（E595）已合進 `integ/e594-e596`（merge `b1c41b4`），經第 2 波 PR 進 `main`；下一個要開的是第 3 波（E596）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-15-stack-pack.md」，2026-12-15）。票面以 `docs/tickets/E594.md`、`docs/tickets/E595.md`、`docs/tickets/E596.md` 與討論紀錄的裁定 R1–R23 為準、不重開。三個波次，每波一個 PR 合進 `main`，不發版。
 
@@ -87,21 +87,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 8ea7111
+- 目標分支：main @ 87b2476
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e594-e596 @ 3ff98bc）
-- lane-status：primary（main ← integ/e594-e596 @ 3ff98bc）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e594-e596 @ 620c38d）
+- lane-status：primary（main ← integ/e594-e596 @ 620c38d）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E594（e594，merge `91c0932e`）合進 `integ/e594-e596`，經第 1 波 PR 進 `main`；lane 層 CI run 49536193103 綠；cut 經整合者預審 `close` 後照 manifest tier 自動核准，sr_return 0、review_round 0、hop 4／14。
-- e594 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e594/`；worktree、branch、信箱、視窗已清；無新發現、無未配號的發現。
-- 批次摘要：E594 done；E595、E596 未開始（第 2、3 波）；無停票；agent 決定 4 筆（PM 在 cut 定下 pack 語法、槽範圍與中性句、`references` 前導空白、不走 architect）。per-lane 摘要漏在 finish 前跑，lane 報告已隨 finish 從整合分支移除，視為缺漏、非失敗。
-- 第 2 波（E595）、第 3 波（E596）尚待開；由調節器開新的整合者照 `接手` 執行。
+- 第 1 波：E594 經 PR #386 進 `main`（紀錄 `.current/history/2026-12/e594/`）。
+- 第 2 波：E595（e595，merge `b1c41b4`）合進 `integ/e594-e596`，經第 2 波 PR 進 `main`；lane 層 CI run 49552267606 綠；cut 經整合者預審 `close` 後照 manifest tier 自動核准，sr_return 0、review_round 0、hop 4／14。
+- e595 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e595/`；worktree、branch（本地與 remote）、信箱、視窗已清；無新發現、無未配號的發現。
+- 批次摘要：E594、E595 done；E596 未開始（第 3 波）；無停票；e595 per-lane 摘要在 finish 前跑過，無 agent 決定、qa 介面決定 10 行（測試 fixture 寫法）。
+- 第 3 波（E596）尚待開；由調節器開新的整合者照 `接手` 執行。
 ### 待人類決定
-- 是否發版：E594 合進 `main` 後未發版。
-- 第 3 波開工前提（裁定 R21）：人類 commit 去除專案名與內部細節的 `docs/drafts/stack-apple-source.md`；不存在，E596 不開工。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），新的 `{{STACK:}}` 展開才會生效。
-- 審查 recommended／optional 要不要開票（整合者不開）：`docs/config.md:180` 的 pack 格式說明未寫 `render-self-check` 槽停在 SOP 收尾的括號內；`scripts/measure-context-cost.mjs:57,64` 重複 `loadPack`。
+- 是否發版：E594、E595 合進 `main` 後未發版。
+- 第 3 波開工前提（裁定 R21）：人類 commit 去除專案名與內部細節的 `docs/drafts/stack-apple-source.md`；第 2 波收尾時 `git ls-files` 仍無此檔，E596 不開工。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），票檔 `stack:` 查找與 `{{STACK:}}` 展開才會生效。
+- 審查 recommended／optional 要不要開票（整合者不開）：第 1 波 `docs/config.md` pack 格式說明未寫 `render-self-check` 槽停在 SOP 收尾的括號內、`scripts/measure-context-cost.mjs` 重複 `loadPack`；第 2 波 `test/e595-ticket-stack-field.test.mjs` 開頭註解 18 行（agc check 也列 advisory）、`bin/agc-init.mjs` primary 有壞掉的 `stack-*.md` symlink 時整批 pack 都不複製、`tools/ticket-file.ts` 兩個新路徑常數插在 section 名常數中間。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或下次 release 加進 `driftBaselineIds`。
 ### 進行中的背景工作
 無
@@ -116,3 +117,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-15 | 整合者 | cut 預審：e594 E594 cut（`730e32a4`，T-E594-01..08）`fanout check --cut` exit 0、0 越界；S1–S10 每條都有實作 task、每個 task 在 `task_size` 內、無 schema 變更、非 design-armed、Gate Summary 無選項或 needs human ruling 項，回 `close`。接受 PM 註記：e118、e557 的 code-reviewer 原始檔位元組上限重訂為實測大小（served text 依 S1 逐字不變，e557 S6 的「小於 E557 前」仍成立）；step 6 的「verify all three」字樣留在範圍外 | e594 to-integrator#2、to-lane#1 |
 | 2026-12-15 | 整合者 | 5a：e594 回報核對通過——`feat/e594-stack-pack-slots` @ `f2975219`、`fanout check` 58 檔 0 越界、證據 APPROVED（T-E594-01..08）、worktree 乾淨、無新發現；sr_return 0、review_round 0；CI run 49536193103 綠；回 `close`。recommended（`docs/config.md:180` 未說明 `render-self-check` 槽停在 SOP 收尾的括號內）與 optional（`scripts/measure-context-cost.mjs` 重複 `loadPack`）只列入波次報告、不開票 | e594 to-integrator#6、to-lane#2 |
 | 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `8ea7111c` 開，`--no-ff` 合 e594（`91c0932e`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0（`agc check` 有 8 則註解長度建議，advisory）。roll-up：e594 8 task、hop 4／14、review_round 0／4、sr_return 0。backlog：E594 標 done | 本檔 |
+| 2026-12-15 | 整合者 | 接手第 2 波：`fanout.mjs handoff --check` exit 0（0 DIFF、3 MOVED，皆為 PR #386 合併）。Stage 3 核對 1–3 通過：e595 擁有欄的既有檔在 `main` `87b24766` 都在，票面行號只有 `resolveTicketDir` 由 `tools/config.ts:580` 移到 `:589`（E594 所致，不影響票意）；整段比對的測試只有允許路徑內的 `e422-ticket-file`、`e422-ticket-format-doc`；`check:agent-map` exit 0；信箱 `e595` 建立並 armed（baseline 0）；由啟動器自 `main` `87b24766` 開 | 本檔 |
+| 2026-12-15 | 整合者 | cut 預審：e595 E595 cut（`48dd84a6`，T-E595-01..03、-05、-06；-04 void）`fanout check --cut` exit 0、0 越界；S1–S7 每條都有實作 task、每個 task 在 `task_size` 內、無 schema 變更、非 design-armed、Gate Summary 無選項或 needs human ruling 項，回 `close`。接受 PM 的放置決定：`resolveTicketStack` 放 `prompts/build.ts`（放 `tools/ticket-file.ts` 會讓禁止欄的兩個測試變紅，PM 試跑查證） | e595 to-integrator#1、to-lane#1 |
+| 2026-12-15 | 整合者 | 5a：e595 回報核對通過——`feat/e595-ticket-stack-field` @ `da7c3a43`、`fanout check` 33 檔 0 越界、證據 APPROVED（T-E595-01、-02、-03、-05、-06）、worktree 乾淨、無新發現、共享生成物未動；sr_return 0、review_round 0；CI run 49552267606 綠；回 `close`。recommended（`test/e595-ticket-stack-field.test.mjs` 開頭註解過長）與 optional（`bin/agc-init.mjs` 壞 symlink 時整批 pack 不複製；`tools/ticket-file.ts` 常數位置）只列入波次報告、不開票 | e595 to-integrator#3、to-lane#2 |
+| 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `87b24766` 重開，`--no-ff` 合 e595（`b1c41b4`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0。roll-up：e595 5 task（1 void）、hop 4／14、review_round 0／4、sr_return 0。backlog：E595 標 done，E594 改記 PR #386 | 本檔 |

@@ -2091,6 +2091,40 @@ function bootstrapLaneEnv(repoRoot, lanePath, nmLinks) {
     }
   }
 
+  // Workspace stack packs: same snapshot condition as the config above, one
+  // file at a time, so a lane composes the same role guides as the primary.
+  const primaryCurrent = path.join(repoRoot, ".current");
+  let stackPackNames = [];
+  try {
+    stackPackNames = fs.readdirSync(primaryCurrent)
+      .filter((name) => /^stack-.*\.md$/.test(name))
+      .filter((name) => fs.statSync(path.join(primaryCurrent, name)).isFile())
+      .sort();
+  } catch {
+    stackPackNames = [];
+  }
+  for (const name of stackPackNames) {
+    const packRel = `.current/${name}`;
+    const lanePack = path.join(lanePath, ".current", name);
+    if (lstatOrNull(lanePack) || gitTry(lanePath, ["check-ignore", "-q", "--", packRel]).status !== 0) continue;
+    try {
+      fs.mkdirSync(path.dirname(lanePack), { recursive: true });
+      fs.copyFileSync(path.join(primaryCurrent, name), lanePack, fs.constants.COPYFILE_EXCL);
+      out.push(
+        `agc feature start — copied ${packRel} from the primary checkout ` +
+          "(a snapshot; later changes there do not reach this lane)"
+      );
+    } catch (err) {
+      if (!err || err.code !== "EEXIST") {
+        warn.push(
+          `agc feature start — warning: could not copy ${packRel} into the lane ` +
+            `(${err && err.message ? err.message : String(err)}) — the lane uses the built-in pack ` +
+            `until it is copied by hand`
+        );
+      }
+    }
+  }
+
   // CLAUDE.local.md (`agc init --adapter=local`): the agc adapter block lives
   // in this untracked file, so a fresh worktree lacks it and the lane would
   // load no governance block. Byte copy from the repo root, like .env, only
