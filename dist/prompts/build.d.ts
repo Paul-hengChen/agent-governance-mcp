@@ -1,4 +1,5 @@
 import type { HandoffState } from "../tools/handoff.js";
+export declare function loadStackPack(packFile: string, workspacePath: string): string | null;
 export declare function composeConstitution(opts: {
     chain: boolean;
     design: boolean;
