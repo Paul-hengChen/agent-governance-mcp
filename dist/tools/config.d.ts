@@ -13,6 +13,7 @@ export interface WorkspaceConfig {
     driftBaselineIds?: string[];
     tokenBudgetPerFeature?: number;
     host?: string;
+    defaultStack?: string;
     cutApprovalAutoTier?: CutApprovalAutoTier;
     staleDispatchNotifyFile?: string;
     artifacts?: WorkspaceArtifactsMode;

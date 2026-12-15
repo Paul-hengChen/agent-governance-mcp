@@ -45,8 +45,24 @@ function read(rel) {
   return fs.readFileSync(path.join(CONTENT, rel), "utf-8");
 }
 
+// E594: the sr-engineer, qa-engineer and code-reviewer files hold
+// {{STACK:<slot>}} tokens; expand them with the built-in default pack so the
+// figures measure the text a workspace with no defaultStack is served.
+const { expandStack } = await import(
+  pathToFileURL(path.join(ROOT, "dist", "prompts", "stack-manifest.js")).href
+);
+function readStacked(rel) {
+  return expandStack(read(rel), rel, {
+    stackName: () => undefined,
+    loadPack: (f) => (fs.existsSync(path.join(CONTENT, f)) ? read(f) : null),
+  }).text;
+}
+
 function readSkill(rel) {
-  return composeSkill(rel, hostCapabilitiesFor("claude-code"), read);
+  return expandStack(composeSkill(rel, hostCapabilitiesFor("claude-code"), read), rel, {
+    stackName: () => undefined,
+    loadPack: (f) => (fs.existsSync(path.join(CONTENT, f)) ? read(f) : null),
+  }).text;
 }
 
 // Compose the constitution for a given dispatch mode. `collapse` mirrors the
@@ -109,7 +125,7 @@ printTable(
   [
     row("constitution (composed, all fragments)", constitution),
     row("skill-coordinator.md (composed, full capability)", readSkill("skill-coordinator.md")),
-    ...skillFiles.map((f) => row(f, read(f))),
+    ...skillFiles.map((f) => row(f, readStacked(f))),
   ],
 );
 

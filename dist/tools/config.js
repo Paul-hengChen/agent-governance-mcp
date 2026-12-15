@@ -283,6 +283,12 @@ function loadConfigEntry(workspacePath) {
         result.host = host;
     }
     // Additive-optional field (no schema_version bump — same precedent as
+    // host). Kept whenever it is a string, so an unusable name still reaches
+    // the stack resolver, which reports it as a stack with no pack.
+    const defaultStack = migration.payload.defaultStack;
+    if (typeof defaultStack === "string")
+        result.defaultStack = defaultStack;
+    // Additive-optional field (no schema_version bump — same precedent as
     // driftBaselineIds/tokenBudgetPerFeature). Opt-in arming key for the §3.1
     // cut-approval auto-tier: the key's PRESENCE as a JSON object (even {})
     // arms the tier; absence disables it. Non-fatal per-field filter: an
