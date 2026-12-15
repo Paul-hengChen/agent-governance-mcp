@@ -70,9 +70,11 @@
 - 2026-12-15，ticket-reviewer 子代理，兩輪：第 1 輪 4 項 blocking（2 項事實錯誤由 spec-workshop 修正：E594 補 e469、e478 兩測試，S2 改為按角色檢查；2 項交人類裁定為 R20、R21）與 8 項建議（已處理）；第 2 輪 1 項 blocking（E594 S7 測試資料 `../x` 不會跳出目錄、驗不到 R19，屬事實錯誤，spec-workshop 改為 `a/../../x`，E595 S5 一併改）與 4 項建議（已處理或不需改）。無留待人類的質疑。
 - 2026-12-15，審票後人類重開 R10，新增 R22、R23（10 個槽，`references` 預設與缺槽皆為空）；E594 隨之更新（change 1、5，S2、S4、S6，新增 S10，allowed paths 加 `test/e426-ticket-scenarios-fixed.test.mjs`），E596 改為十槽。此變更交 ticket-reviewer 第 3 輪複核。
 - 2026-12-15，ticket-reviewer 第 3 輪（僅複核差異）：close，0 項 blocking；3 項建議由 spec-workshop 寫入票面（E594 寫明 `references` token 的放法並補記 phase-0-5、e433 測試；E596 寫明 `references` 依底稿，底稿未列則留空）。
+- 2026-12-15，核可後另一個 session 審閱，6 點：第 1 點（E594 S2 未檢查 `playwright`，E596 S2 卻檢查且改不到 sr-engineer SOP）成立，修正 E594 change 1 與 S2；第 5 點（整檔覆蓋 skill 時 pack 不生效）於 E594 change 4 補 `docs/config.md` 說明；第 2–4 點為時程與操作提醒、第 6 點（Python pack）不需改，未改票。
 
 ## 核可
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-15 | human | 核可裁定 R1–R23、票檔 E594、E595、E596 與波次表（第 1 波 E594、第 2 波 E595、第 3 波 E596）；backlog 新增 E594–E598 | 本 session（spec-workshop） |
+| 2026-12-15 | human | 核可 E594 修正：change 1 寫明 `:23` 的 playwright 方法搬入 `render-self-check`、規則留 core；S2 加檢查 `playwright`；change 4 補整檔覆蓋不吃 pack 的說明 | 本 session（spec-workshop） |
