@@ -1,8 +1,8 @@
 # Fan-out: E594、E595、E596（stack pack）
-base: 61807415    integration branch: integ/e594-e596
+base: 8ea7111c    integration branch: integ/e594-e596
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E594）派工中；下一個要開的是第 2 波（E595），之後第 3 波（E596）。**
+**狀態：第 1 波（E594）已合進 `integ/e594-e596`（merge `91c0932e`），經第 1 波 PR 進 `main`；下一個要開的是第 2 波（E595），之後第 3 波（E596）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-15-stack-pack.md」，2026-12-15）。票面以 `docs/tickets/E594.md`、`docs/tickets/E595.md`、`docs/tickets/E596.md` 與討論紀錄的裁定 R1–R23 為準、不重開。三個波次，每波一個 PR 合進 `main`，不發版。
 
@@ -90,3 +90,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-15 | 人類 | 波次表（第 1 波 E594、第 2 波 E595 依賴 E594、第 3 波 E596 依賴 E595）、裁定 R1–R23、票檔 E594、E595、E596；E594 修正（playwright 方法搬入 `render-self-check`、S2 加檢查 `playwright`、整檔覆蓋不吃 pack 的說明） | `docs/discussions/2026-12-15-stack-pack.md`（*核可* 兩列，spec-workshop 核准），PR #383 merge `9917028a`、PR #384 merge `61807415` |
 | 2026-12-15 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 2 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）。三張票各一條 lane，無併 lane、無拆票 | 本檔；`docs/discussions/2026-12-15-stack-pack.md` |
+| 2026-12-15 | 整合者 | 派工：清單經 PR #385 合進 `main`（merge `8ea7111c`），同一 commit 刪掉狀態行為 `狀態：已結案` 的 `specs/fanout-e591-e593.md`；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過（第 1 波）：e594 擁有欄的既有檔在 `8ea7111c` 都在（`prompts/stack-manifest.ts`、`content/stack-default.md`、`test/e594-*`、`test/fixtures/e594/*`、`specs/e594-*` 為新檔），票面行號（`content/skill-sr-engineer.md:19-38`、`content/skill-qa-engineer.md:33,51`、`content/skill-code-reviewer.md:71-82`、`prompts/build.ts:540`、`tools/role.ts:108`）與現況一致，`check:agent-map` exit 0；完成定義每列都對到票；信箱 `e594` 建立並 armed（baseline 0）；第 1 波由啟動器開 | 本檔 |
+| 2026-12-15 | 整合者 | cut 預審：e594 E594 cut（`730e32a4`，T-E594-01..08）`fanout check --cut` exit 0、0 越界；S1–S10 每條都有實作 task、每個 task 在 `task_size` 內、無 schema 變更、非 design-armed、Gate Summary 無選項或 needs human ruling 項，回 `close`。接受 PM 註記：e118、e557 的 code-reviewer 原始檔位元組上限重訂為實測大小（served text 依 S1 逐字不變，e557 S6 的「小於 E557 前」仍成立）；step 6 的「verify all three」字樣留在範圍外 | e594 to-integrator#2、to-lane#1 |
+| 2026-12-15 | 整合者 | 5a：e594 回報核對通過——`feat/e594-stack-pack-slots` @ `f2975219`、`fanout check` 58 檔 0 越界、證據 APPROVED（T-E594-01..08）、worktree 乾淨、無新發現；sr_return 0、review_round 0；CI run 49536193103 綠；回 `close`。recommended（`docs/config.md:180` 未說明 `render-self-check` 槽停在 SOP 收尾的括號內）與 optional（`scripts/measure-context-cost.mjs` 重複 `loadPack`）只列入波次報告、不開票 | e594 to-integrator#6、to-lane#2 |
+| 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `8ea7111c` 開，`--no-ff` 合 e594（`91c0932e`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0（`agc check` 有 8 則註解長度建議，advisory）。roll-up：e594 8 task、hop 4／14、review_round 0／4、sr_return 0。backlog：E594 標 done | 本檔 |
