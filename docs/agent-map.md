@@ -257,3 +257,6 @@ The Rulings index is hand-curated by topic; spec-workshop adds a line when a rul
 The map is capped at 100 KB (102,400 bytes), a ceiling, not a target; it grows only by what the rulings require — docs/discussions/2026-12-11-agent-map-release-and-reading.md R1
 The checker runs in `pretest` and CI, not `postbuild` — docs/discussions/2026-12-10-agent-architecture-map.md R12
 The map goes to the lane of the wave that owns a generator source; that lane regenerates it — docs/discussions/2026-12-10-agent-architecture-map.md R14
+Roles stay fixed positions; three role SOPs carry named stack slots filled per stack at compose time, in both render paths — docs/discussions/2026-12-15-stack-pack.md R1
+One ticket, one stack: the ticket field `stack:`, else `defaultStack`, else `default`, whose pack reproduces today's text — docs/discussions/2026-12-15-stack-pack.md R3
+Built-in packs are `content/stack-<name>.md`; a workspace `.current/stack-<name>.md` replaces or adds one — docs/discussions/2026-12-15-stack-pack.md R16
