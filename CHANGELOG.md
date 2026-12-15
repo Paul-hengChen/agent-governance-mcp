@@ -16,6 +16,55 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 11 backlog tickets landed on `main` since v5.2.0. Release gate
+`specs/release-cd-v5.3.0.md`. Semver: MINOR, because the changes are backwards-compatible fixes and
+behaviour changes to the lane launcher, fan-out, lane finish and gate reporting; no tool is removed.
+The handoff `schema_version` rises from 17 to 18 (see *Upgrade notes*).
+
+### Upgrade notes — read before upgrading (handoff schema 17 → 18)
+
+- The handoff `schema_version` goes from 17 to 18. The migration runs lazily on first read and only
+  drops the dead `visual_round` and `visual_rounds_total` counters; nothing is seeded.
+- A server at v5.2.0 or older refuses a handoff written at 18 as one written by a newer server.
+  Upgrade every server that shares a workspace before the first write.
+
+### Handoff schema 18 and gate codes
+
+E591 and E592:
+
+- The dead visual round counters are retired, together with the `VISUAL_ROUND_EXCEEDED` cap that
+  could never fire (E591).
+- The gate statistics tool counts a renamed gate code under its new name (E591).
+- The lease-override audit code and the scope-decision code fold into the lease rejection and the
+  cut-approval rejection (E592).
+
+### Lane launcher and batches
+
+E580, E582 and E583:
+
+- The launcher handles queued requests after an error, cleans up what a crash left behind and keeps
+  a lock it has just created (E583).
+- A test covers the acceptance relaunch of a lane with two stopped tickets (E582).
+- The queued-resume test is named for what it checks (E580).
+
+### Fan-out and lane finish
+
+E581, E585 and E590:
+
+- `fanout check` reads every lane ticket file through one `git cat-file --batch` process (E581).
+- `agc feature finish` removes the reports a multi-ticket lane added, not only those named after
+  the lane (E585).
+- The lane status report no longer flags an evidence mismatch for a lane's second ticket (E590).
+
+### Agent map and coordinator brief
+
+E584, E589 and E593:
+
+- The agent map's citations into the files changed by the fan-out, launcher and finish fixes point at
+  the merged lines (E584), and its Resume clause names the relaunch after a send-back (E589).
+- The coordinator's dispatch brief tells qa-engineer to leave a red-test manifest or a no-new-test
+  record (E593).
+
 ## [5.2.0] - 2026-12-14
 
 MINOR release. It ships 31 backlog tickets landed on `main` since v5.1.0. Release gate

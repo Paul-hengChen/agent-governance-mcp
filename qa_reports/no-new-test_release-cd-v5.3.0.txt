@@ -1,0 +1,10 @@
+# release-cd-v5.3.0 — no new test: evidence-only release gate (dispatch brief: no test file created or edited). code-reviewer runs each proof: from specs/release-cd-v5.3.0.md at T-RELCD12-03.
+AC1 | no automated test — command scenario (backlog grep pipeline); the judge runs the proof command
+AC2 | no automated test — command scenario (checkPreMarks/applyDoneMarks one-liner); the judge runs the proof command
+AC3 | no automated test — command scenario (merge-base ancestry loop under bash); the judge runs the proof command
+AC4 | no automated test — command scenario (check-version, release branch absence, schema/versions.ts diff); the judge runs the proof command
+AC5 | no automated test — covered by the existing full suite (npm test) plus the CI run lookup; the judge runs the proof command
+AC6 | no automated test — command scenario (npm audit, live advisory data); the judge runs the proof command
+AC7 | no automated test — command scenario (release.mjs start --dry-run, pre- and post-PASS tree); the judge runs the proof command
+AC8 | no automated test — command scenario (unreleasedEntry on the coordinator-written CHANGELOG entry) plus judge reading; the judge runs the proof command
+AC9 | no automated test — tw_get_state read-back after the judge's own PASS write; the judge runs the proof command
