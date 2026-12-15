@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-15
+
 MINOR release. It ships 11 backlog tickets landed on `main` since v5.2.0. Release gate
 `specs/release-cd-v5.3.0.md`. Semver: MINOR, because the changes are backwards-compatible fixes and
 behaviour changes to the lane launcher, fan-out, lane finish and gate reporting; no tool is removed.
