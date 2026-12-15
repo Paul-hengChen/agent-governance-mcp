@@ -2,7 +2,7 @@
 base: 8ea7111c    integration branch: integ/e594-e596
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E594）已合進 `integ/e594-e596`（merge `91c0932e`），經第 1 波 PR 進 `main`；下一個要開的是第 2 波（E595），之後第 3 波（E596）。**
+**狀態：第 1 波（E594）經 PR #386 進 `main`；第 2 波（E595）已合進 `integ/e594-e596`（merge `b1c41b4`），經第 2 波 PR 進 `main`；下一個要開的是第 3 波（E596）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-15-stack-pack.md」，2026-12-15）。票面以 `docs/tickets/E594.md`、`docs/tickets/E595.md`、`docs/tickets/E596.md` 與討論紀錄的裁定 R1–R23 為準、不重開。三個波次，每波一個 PR 合進 `main`，不發版。
 
@@ -116,3 +116,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-15 | 整合者 | cut 預審：e594 E594 cut（`730e32a4`，T-E594-01..08）`fanout check --cut` exit 0、0 越界；S1–S10 每條都有實作 task、每個 task 在 `task_size` 內、無 schema 變更、非 design-armed、Gate Summary 無選項或 needs human ruling 項，回 `close`。接受 PM 註記：e118、e557 的 code-reviewer 原始檔位元組上限重訂為實測大小（served text 依 S1 逐字不變，e557 S6 的「小於 E557 前」仍成立）；step 6 的「verify all three」字樣留在範圍外 | e594 to-integrator#2、to-lane#1 |
 | 2026-12-15 | 整合者 | 5a：e594 回報核對通過——`feat/e594-stack-pack-slots` @ `f2975219`、`fanout check` 58 檔 0 越界、證據 APPROVED（T-E594-01..08）、worktree 乾淨、無新發現；sr_return 0、review_round 0；CI run 49536193103 綠；回 `close`。recommended（`docs/config.md:180` 未說明 `render-self-check` 槽停在 SOP 收尾的括號內）與 optional（`scripts/measure-context-cost.mjs` 重複 `loadPack`）只列入波次報告、不開票 | e594 to-integrator#6、to-lane#2 |
 | 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `8ea7111c` 開，`--no-ff` 合 e594（`91c0932e`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0（`agc check` 有 8 則註解長度建議，advisory）。roll-up：e594 8 task、hop 4／14、review_round 0／4、sr_return 0。backlog：E594 標 done | 本檔 |
+| 2026-12-15 | 整合者 | 接手第 2 波：`fanout.mjs handoff --check` exit 0（0 DIFF、3 MOVED，皆為 PR #386 合併）。Stage 3 核對 1–3 通過：e595 擁有欄的既有檔在 `main` `87b24766` 都在，票面行號只有 `resolveTicketDir` 由 `tools/config.ts:580` 移到 `:589`（E594 所致，不影響票意）；整段比對的測試只有允許路徑內的 `e422-ticket-file`、`e422-ticket-format-doc`；`check:agent-map` exit 0；信箱 `e595` 建立並 armed（baseline 0）；由啟動器自 `main` `87b24766` 開 | 本檔 |
+| 2026-12-15 | 整合者 | cut 預審：e595 E595 cut（`48dd84a6`，T-E595-01..03、-05、-06；-04 void）`fanout check --cut` exit 0、0 越界；S1–S7 每條都有實作 task、每個 task 在 `task_size` 內、無 schema 變更、非 design-armed、Gate Summary 無選項或 needs human ruling 項，回 `close`。接受 PM 的放置決定：`resolveTicketStack` 放 `prompts/build.ts`（放 `tools/ticket-file.ts` 會讓禁止欄的兩個測試變紅，PM 試跑查證） | e595 to-integrator#1、to-lane#1 |
+| 2026-12-15 | 整合者 | 5a：e595 回報核對通過——`feat/e595-ticket-stack-field` @ `da7c3a43`、`fanout check` 33 檔 0 越界、證據 APPROVED（T-E595-01、-02、-03、-05、-06）、worktree 乾淨、無新發現、共享生成物未動；sr_return 0、review_round 0；CI run 49552267606 綠；回 `close`。recommended（`test/e595-ticket-stack-field.test.mjs` 開頭註解過長）與 optional（`bin/agc-init.mjs` 壞 symlink 時整批 pack 不複製；`tools/ticket-file.ts` 常數位置）只列入波次報告、不開票 | e595 to-integrator#3、to-lane#2 |
+| 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `87b24766` 重開，`--no-ff` 合 e595（`b1c41b4`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0。roll-up：e595 5 task（1 void）、hop 4／14、review_round 0／4、sr_return 0。backlog：E595 標 done，E594 改記 PR #386 | 本檔 |
