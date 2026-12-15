@@ -87,21 +87,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 8ea7111
+- 目標分支：main @ 87b2476
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e594-e596 @ 3ff98bc）
-- lane-status：primary（main ← integ/e594-e596 @ 3ff98bc）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e594-e596 @ 620c38d）
+- lane-status：primary（main ← integ/e594-e596 @ 620c38d）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E594（e594，merge `91c0932e`）合進 `integ/e594-e596`，經第 1 波 PR 進 `main`；lane 層 CI run 49536193103 綠；cut 經整合者預審 `close` 後照 manifest tier 自動核准，sr_return 0、review_round 0、hop 4／14。
-- e594 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e594/`；worktree、branch、信箱、視窗已清；無新發現、無未配號的發現。
-- 批次摘要：E594 done；E595、E596 未開始（第 2、3 波）；無停票；agent 決定 4 筆（PM 在 cut 定下 pack 語法、槽範圍與中性句、`references` 前導空白、不走 architect）。per-lane 摘要漏在 finish 前跑，lane 報告已隨 finish 從整合分支移除，視為缺漏、非失敗。
-- 第 2 波（E595）、第 3 波（E596）尚待開；由調節器開新的整合者照 `接手` 執行。
+- 第 1 波：E594 經 PR #386 進 `main`（紀錄 `.current/history/2026-12/e594/`）。
+- 第 2 波：E595（e595，merge `b1c41b4`）合進 `integ/e594-e596`，經第 2 波 PR 進 `main`；lane 層 CI run 49552267606 綠；cut 經整合者預審 `close` 後照 manifest tier 自動核准，sr_return 0、review_round 0、hop 4／14。
+- e595 已 `agc feature finish --shipped`，紀錄在 `.current/history/2026-12/e595/`；worktree、branch（本地與 remote）、信箱、視窗已清；無新發現、無未配號的發現。
+- 批次摘要：E594、E595 done；E596 未開始（第 3 波）；無停票；e595 per-lane 摘要在 finish 前跑過，無 agent 決定、qa 介面決定 10 行（測試 fixture 寫法）。
+- 第 3 波（E596）尚待開；由調節器開新的整合者照 `接手` 執行。
 ### 待人類決定
-- 是否發版：E594 合進 `main` 後未發版。
-- 第 3 波開工前提（裁定 R21）：人類 commit 去除專案名與內部細節的 `docs/drafts/stack-apple-source.md`；不存在，E596 不開工。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），新的 `{{STACK:}}` 展開才會生效。
-- 審查 recommended／optional 要不要開票（整合者不開）：`docs/config.md:180` 的 pack 格式說明未寫 `render-self-check` 槽停在 SOP 收尾的括號內；`scripts/measure-context-cost.mjs:57,64` 重複 `loadPack`。
+- 是否發版：E594、E595 合進 `main` 後未發版。
+- 第 3 波開工前提（裁定 R21）：人類 commit 去除專案名與內部細節的 `docs/drafts/stack-apple-source.md`；第 2 波收尾時 `git ls-files` 仍無此檔，E596 不開工。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），票檔 `stack:` 查找與 `{{STACK:}}` 展開才會生效。
+- 審查 recommended／optional 要不要開票（整合者不開）：第 1 波 `docs/config.md` pack 格式說明未寫 `render-self-check` 槽停在 SOP 收尾的括號內、`scripts/measure-context-cost.mjs` 重複 `loadPack`；第 2 波 `test/e595-ticket-stack-field.test.mjs` 開頭註解 18 行（agc check 也列 advisory）、`bin/agc-init.mjs` primary 有壞掉的 `stack-*.md` symlink 時整批 pack 都不複製、`tools/ticket-file.ts` 兩個新路徑常數插在 section 名常數中間。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或下次 release 加進 `driftBaselineIds`。
 ### 進行中的背景工作
 無
