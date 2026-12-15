@@ -264,7 +264,7 @@ test("AC6 - example report gains exactly one AC Completeness section (second, af
 // (spec AC2): 12691 -> 13090 bytes, so the cap moves 12800 -> 13190 (the expected size plus ~100 bytes of slack).
 // E424 re-baseline: step 8 gains the per-scenario record line format and the ticket rule (Copy sop.step8, spec AC13):
 // 13090 -> 13663 bytes (+573), cap 13190 -> 13760. E425: step 4a (Copy C-CR) 13663 -> 13991, cap = measured size.
-test("AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 bytes)", () => {
+test("AC7 - token discipline: file grows by at most 5138 bytes over BASE (9525 bytes)", () => {
   const size = fs.statSync(SKILL_PATH).size;
   const BASE_SIZE = 9525;
   const growth = size - BASE_SIZE;
@@ -275,5 +275,8 @@ test("AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 b
   // E499 re-baseline: cr.rebaseline appended after one space at the end of step 4 (339 bytes + 1 space), 14345 -> 14685 bytes (+340), cap = measured size.
   // E557 re-baseline: cr.schema (schema section 2836 -> 2736 bytes) + cr.rounds (+61), 14679 -> 14640 bytes; the cap is
   // lowered to the new size (S6).
-  assert.ok(size <= 14640, `size ${size} exceeds the AC7 cap of 14640 (BASE ${BASE_SIZE} + 5115)`);
+  // E594 re-baseline: three stack slot tokens (specs/e594-stack-pack-slots.md, Interface Contracts 1): `{{STACK:references}}`
+  // appended to step 3 (+20), `when tooling measures it` -> `{{STACK:coverage}}` (-6), `headlessly` -> `{{STACK:suite-run}}`
+  // (+9): 14640 -> 14663 bytes (+23), cap = that size.
+  assert.ok(size <= 14663, `size ${size} exceeds the AC7 cap of 14663 (BASE ${BASE_SIZE} + 5138)`);
 });

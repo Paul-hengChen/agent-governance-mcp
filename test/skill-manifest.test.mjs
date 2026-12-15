@@ -33,6 +33,8 @@ const { applyTextTransforms } = await import(path.join(ROOT, "dist", "prompts", 
 const { fillInstallRoot } = await import(path.join(ROOT, "dist", "prompts", "install-root.js"));
 const { parseSkillFile } = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
 const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "partials-manifest.js"));
+// E594 (T-E594-03): the stack-expansion step with the default pack, read from the documented pack format.
+const { expandDefaultStack } = await import(path.join(ROOT, "test", "fixtures", "e594", "stack-pack.mjs"));
 
 // The 9 per-role keys of ROLE_SKILL_MAP (tools/role.ts) whose skill file is
 // `skill-<role>.md` on disk. ROLE_SKILL_MAP also holds a 10th key, `coordinator`
@@ -408,7 +410,8 @@ test("t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextT
     const skillFile = `skill-${role}.md`;
     const loadFile = (f) => readContent(f);
     const composed = composeSkill(skillFile, hostCapabilitiesFor(undefined), loadFile, () => false);
-    const { body } = parseSkillFile(expandPartials(composed, loadFile));
+    // E594: stack slots expand after partial expansion and before frontmatter parsing (no stack chosen = default pack).
+    const { body } = parseSkillFile(expandDefaultStack(expandPartials(composed, loadFile), skillFile, ROOT));
     const expected = fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
     const { sop } = JSON.parse(switchRole(role, ws));
     assert.equal(sop, expected, `switchRole("${role}") must render through the shared text-transform pass, byte-for-byte`);

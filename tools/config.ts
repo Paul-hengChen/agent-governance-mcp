@@ -54,6 +54,10 @@ export interface WorkspaceConfig {
   // absent/empty/unrecognized ⇒ the lean no-capability profile
   // ({ taskTool: false }) — host-tagged skill fragments are excluded.
   host?: string;
+  // Stack pack name for the slotted role SOPs (prompts/stack-manifest.ts).
+  // Surfaced verbatim whenever it is a string; absent means "default". The
+  // name check (and its no-file-read rule) lives in the stack resolver.
+  defaultStack?: string;
   // §3.1 Cut-Approval Auto-Tier arming key. PRESENCE of the key in
   // .config.json (any JSON object, even {}) arms the tier; absence =
   // disabled — every cut halts for human approval. When returned here it is
@@ -420,6 +424,11 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   if (typeof host === "string" && host.length > 0) {
     result.host = host;
   }
+  // Additive-optional field (no schema_version bump — same precedent as
+  // host). Kept whenever it is a string, so an unusable name still reaches
+  // the stack resolver, which reports it as a stack with no pack.
+  const defaultStack = migration.payload.defaultStack;
+  if (typeof defaultStack === "string") result.defaultStack = defaultStack;
   // Additive-optional field (no schema_version bump — same precedent as
   // driftBaselineIds/tokenBudgetPerFeature). Opt-in arming key for the §3.1
   // cut-approval auto-tier: the key's PRESENCE as a JSON object (even {})

@@ -6,6 +6,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { parseSkillFile, type ModelTier } from "./skill-frontmatter.js";
 import { expandPartials } from "../prompts/partials-manifest.js";
+import { expandStack, withStackWarning } from "../prompts/stack-manifest.js";
 import { applyTextTransforms } from "../prompts/text-transforms.js";
 import { fillInstallRoot } from "../prompts/install-root.js";
 import {
@@ -14,7 +15,7 @@ import {
   SKILL_SEGMENTS,
 } from "../prompts/skill-manifest.js";
 import { loadConfig } from "./config.js";
-import { ARCHITECTURE_MAP_SKILL_FILES, renderArchitectureMapBlock } from "../prompts/build.js";
+import { ARCHITECTURE_MAP_SKILL_FILES, loadStackPack, renderArchitectureMapBlock } from "../prompts/build.js";
 import type { ToolResult, SwitchRoleInput } from "./registry.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -105,14 +106,24 @@ export function switchRole(role: RoleName, workspacePath: string): string {
   // this call tw_switch_role would leak raw {{PARTIAL:…}} tokens for every
   // partial-adopting role. The loader mirrors the skill override resolution
   // above (workspace .current/ override > server content/ default).
-  const { frontmatter, body: taggedBody } = parseSkillFile(expandPartials(raw, loadFile));
+  // Stack expansion (E594), same step and place as on the prompt path: after
+  // the partials, before the frontmatter parse.
+  const stacked = expandStack(expandPartials(raw, loadFile), skillFile, {
+    stackName: () => loadConfig(workspacePath).defaultStack,
+    loadPack: (f) => loadStackPack(f, workspacePath),
+  });
+  const { frontmatter, body: taggedBody } = parseSkillFile(stacked.text);
   // Same second-path reasoning for the strip passes: without
   // applyTextTransforms, every SOP delivered via tw_switch_role would leak raw
   // origin/rationale markers to the acting agent. fullDetail: false because
   // tw_switch_role IS a dispatch; body only, since recommended_model is read
   // from the frontmatter parsed off above. (E51) The install-root fill runs
   // after the transforms, as on the prompt path. (E478)
-  const body = fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail: false }));
+  // A stack with no pack: its warning is the first line of the sop field.
+  const body = withStackWarning(
+    fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail: false })),
+    stacked.warning,
+  );
 
   let instruction =
     `Context-loading only: the server is returning the "${role}" SOP for you to follow. ` +

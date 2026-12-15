@@ -44,6 +44,7 @@ How the file is read:
 | `driftBaselineIds` | array of strings | `tw_detect_drift` |
 | `tokenBudgetPerFeature` | positive number | the usage hook and the coordinator |
 | `host` | string | every role prompt and `tw_switch_role` |
+| `defaultStack` | string (stack name) | the sr-engineer, qa-engineer and code-reviewer prompts and `tw_switch_role` |
 | `cutApprovalAutoTier` | object | the coordinator and PM; the lane launcher and the conductor (`manifest` field) |
 | `staleDispatchNotifyFile` | string (path) | `tw_get_state` |
 | `artifacts` | `"local"` or `"repo"` | `agc init`, `agc check` |
@@ -156,6 +157,31 @@ Semantics:
 - **Only `claude-code` is recognised.** Only the exact value `claude-code` loads the parts written for Claude Code. An absent key, an empty string or any other value leaves them out; it is never an error.
 - **Who reads it.** Every role prompt, where it is composed, and `tw_switch_role`. The optional SessionStart hook also reads it, but with the key absent it includes the Claude Code parts, since it runs only under Claude Code.
 - **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see [Role guides](#currentskill-rolemd--role-guides)) is served as written, without this filtering.
+
+### `defaultStack` — the stack pack the build and judge guides use (optional)
+
+Names the stack pack that fills the toolchain-specific steps of the sr-engineer, qa-engineer and code-reviewer guides: the type and lint commands, the injection checks, how the geometry check reads the layout, the render self-check, the test command, how coverage is measured, how the suite is run, and the documents each role reads first for this stack.
+
+```json
+{
+  "defaultStack": "default"
+}
+```
+
+| Value | The three guides get |
+|---|---|
+| absent | the `default` pack: the web-toolchain text the guides have always carried |
+| a name with a pack | that pack's text in every step it fills, a stack-neutral sentence in every step it leaves out, and nothing in a reading-step slot it leaves out |
+| a name with no pack, or a name that is not lower-case letters, digits and `-` (first character a letter or digit) | a stack-neutral sentence in every step, nothing in the reading steps, and one warning line at the top of the guide naming the stack |
+
+Semantics:
+
+- **Where a pack lives.** A pack for stack `<name>` is `.current/stack-<name>.md` in the workspace, else the bundled `content/stack-<name>.md`. A workspace pack replaces the bundled pack of the same name, so `.current/stack-default.md` changes what the guides say with no `defaultStack` key at all. A name that fails the name check is never turned into a file path: no file is read for it.
+- **Pack format.** Markdown. A line `## <role>` (`sr-engineer`, `qa-engineer` or `code-reviewer`) opens that role's section; inside it a line `### <slot>` opens a slot, whose text runs to the next `### ` or `## ` line. Blank lines around a slot's text are dropped; the other lines are kept as written, indentation included. A `### <slot>` heading with nothing under it fills the slot with nothing. Text before the first `## ` line is ignored. The slots are `references`, `geometry-read`, `render-self-check`, `build-check` and `security-checks` for sr-engineer; `references` and `test-runner` for qa-engineer; `references`, `coverage` and `suite-run` for code-reviewer. A `references` slot holds whole sentences; the guide adds the space before them.
+- **Only the method changes.** The rules around each slot (the geometry assertion, the coverage threshold, the first two security checks, the step headings) stay in the guide whatever the pack says.
+- **Who reads it.** The sr-engineer, qa-engineer and code-reviewer prompts and `tw_switch_role` for those roles, only while the guide holds a slot.
+- **Whole-file overrides.** A whole-file `.current/skill-<role>.md` override (see [Role guides](#currentskill-rolemd--role-guides)) without slot tokens takes no pack and gets no warning; one that keeps slot tokens has them filled as above.
+- **Usable value.** Any JSON string is kept; anything else reads as absent.
 
 ### `cutApprovalAutoTier` — cut-approval auto-tier threshold (opt-in)
 
@@ -557,7 +583,7 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 - **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and every other prompt reads the file of its own name) and `tw_switch_role` for the roles it serves. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
 - **`skill-reviewer-visual.md`** has no prompt of its own: the code-reviewer's guide tells the agent to read `.current/skill-reviewer-visual.md` when the workspace has one, else the bundled file, for a feature with visual baselines.
 - **`skill-coordinator.md`** is not a bundled file: the coordinator's guide is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
-- **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it.
+- **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it. It takes a stack pack only where it keeps the `{{STACK:<slot>}}` tokens of the bundled guide (see [`defaultStack`](#defaultstack--the-stack-pack-the-build-and-judge-guides-use-optional)).
 
 Use cases:
 
