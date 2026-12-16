@@ -55,6 +55,8 @@
 | R36 | 2026-12-16 | 波次調整 | E604 改依賴 E603，四波依序：E601 → E602 → E603 → E604。理由：E603 與 E604 都改 `docs/agent-map.md`、`test/context-budget.test.mjs`、`test/e516-*`、`test/e517-*`、`test/e269-*`，並行必衝突 | R33（部分：E604 不再與 E603 並行） |
 | R37 | 2026-12-16 | Q30 — Constitution 引用被移走的步驟 | 在 E604 把 `content/const-04-design-surgical.md:2` 的「(the whole-surface Scoped Render Self-Check — see skill-sr-engineer)」改為「, when its role guide has one」；`content/constitution-rationale.md:49,180` 一併改為不點名 sr-engineer 檔案 | — |
 | R38 | 2026-12-16 | Q31 — host 載入時的資料夾行 | craft 由 Claude Code 載入（R29）時，craft 標題下仍保留 R24 的資料夾路徑行 | — |
+| R39 | 2026-12-16 | 6.0.0 發布時機 | 所有要切 core／craft 的角色都切完，才發 6.0.0；sr-engineer 這批（E601–E604）合併後不單獨發版 | R18（部分：「下一個 major」改為全部角色切完後的 major） |
+| R40 | 2026-12-16 | Q32 — 切分範圍 | 要切 core／craft 的角色：sr-engineer（E603）與 pm、researcher、design-auditor、architect、qa-engineer、code-reviewer（連同 reviewer-visual）、release-engineer、doc-writer，每個角色另開討論；編排角色 coordinator、coordinator-lite、integrator、conductor、spec-workshop、ticket-reviewer 不切，保留整檔覆蓋 | R5（部分：範圍明定） |
 
 ## Waves
 
@@ -74,3 +76,4 @@
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-16 | human | Rulings R1–R38, the wave table (wave 1 E601; wave 2 E602 depends on E601; wave 3 E603 depends on E602; wave 4 E604 depends on E603), ticket files E601, E602, E603, E604; backlog rows E596–E600 closed and E601–E604 added; E596 marked abandoned; agent-map Rulings index lines | this record; `docs/tickets/E601.md`, `docs/tickets/E602.md`, `docs/tickets/E603.md`, `docs/tickets/E604.md` |
+| 2026-12-16 | human | Rulings R39 (6.0.0 only after every role in R40 is split) and R40 (roles to split; orchestration roles keep whole-file overrides) | this record |
