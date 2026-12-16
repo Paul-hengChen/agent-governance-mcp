@@ -87,11 +87,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 05d2e55
+- 目標分支：main @ 87c21f8
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（docs/2026-12-16-e596-defer）
-- lane-status：primary（docs/2026-12-16-e596-defer）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main）
+- lane-status：primary（main）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E594 經 PR #386 進 `main`（紀錄 `.current/history/2026-12/e594/`）。
 - 第 2 波：E595 經 PR #387 進 `main`（merge `05d2e55b`，紀錄 `.current/history/2026-12/e595/`）；lane 層 CI run 49552267606、整合層 CI run 49553511476 皆綠。
