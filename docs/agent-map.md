@@ -262,3 +262,4 @@ With no role guide set, only the core SOP is served; agc ships no role guide of 
 A role guide is a standard `SKILL.md` named per role in the `roleGuides` config key; `.current/skill-<role>.md` is not read for such a role — docs/discussions/2026-12-16-stack-pack-portability.md R23
 Under Claude Code, a role guide in `.claude/skills/<dir>/SKILL.md` is loaded by the host through the Skill tool, not pasted — docs/discussions/2026-12-16-stack-pack-portability.md R29
 On conflict the core SOP wins over the role guide — docs/discussions/2026-12-16-stack-pack-portability.md R10
+code-reviewer's visual sub-skill is all core and is read only from the agc install; `.current/skill-reviewer-visual.md` is not read — docs/discussions/2026-12-16-role-guide-code-reviewer.md R3
