@@ -263,3 +263,4 @@ A role guide is a standard `SKILL.md` named per role in the `roleGuides` config 
 Under Claude Code, a role guide in `.claude/skills/<dir>/SKILL.md` is loaded by the host through the Skill tool, not pasted — docs/discussions/2026-12-16-stack-pack-portability.md R29
 On conflict the core SOP wins over the role guide — docs/discussions/2026-12-16-stack-pack-portability.md R10
 code-reviewer's visual sub-skill is all core and is read only from the agc install; `.current/skill-reviewer-visual.md` is not read — docs/discussions/2026-12-16-role-guide-code-reviewer.md R3
+The pm cut table has no `design-link` column; `check --cut` accepts only the five-column header — docs/discussions/2026-12-16-role-guide-pm.md R8
