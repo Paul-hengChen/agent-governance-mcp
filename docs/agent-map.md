@@ -269,3 +269,7 @@ design-auditor is deleted; spec-workshop writes `design/<name>.md` with the huma
 The baseline-selection gates (source credibility, baseline manifest, provenance) are deleted; the visual verdict gates stay — docs/discussions/2026-12-17-role-guide-design-auditor.md R3
 researcher is deleted; the coordinator does research work itself, and a role guide for research is the user's own skill — docs/discussions/2026-12-17-role-guide-researcher.md R1
 No transition reaches or leaves researcher, and no exit is kept for a handoff left at researcher — docs/discussions/2026-12-17-role-guide-researcher.md R3
+agc does not govern releases; release-engineer, its prompt, SOP, template and agent id are removed, and how to open pull requests and ship is the user's own — docs/discussions/2026-12-17-role-guide-release-engineer.md R7
+A handoff left at release-engineer keeps one exit, to `pm:In_Progress`; no other transition reaches or leaves it — docs/discussions/2026-12-17-role-guide-release-engineer.md R10
+The metrics record is written at the judge's PASS, with the field `version` — docs/discussions/2026-12-17-role-guide-release-engineer.md R9
+Constitution §6 governs the git operations of agc roles; a human-defined skill run outside an agc role follows its own rules — docs/discussions/2026-12-17-role-guide-release-engineer.md R17
