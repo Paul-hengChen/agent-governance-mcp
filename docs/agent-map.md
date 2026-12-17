@@ -267,3 +267,5 @@ The pm cut table has no `design-link` column; `check --cut` accepts only the fiv
 architect does not own visual test infrastructure; qa-engineer builds the capture and diff checks, and architect keeps only the Baseline Reachability Matrix — docs/discussions/2026-12-16-role-guide-architect.md R6
 design-auditor is deleted; spec-workshop writes `design/<name>.md` with the human and the ticket's `design` field names it — docs/discussions/2026-12-17-role-guide-design-auditor.md R2
 The baseline-selection gates (source credibility, baseline manifest, provenance) are deleted; the visual verdict gates stay — docs/discussions/2026-12-17-role-guide-design-auditor.md R3
+researcher is deleted; the coordinator does research work itself, and a role guide for research is the user's own skill — docs/discussions/2026-12-17-role-guide-researcher.md R1
+No transition reaches or leaves researcher, and no exit is kept for a handoff left at researcher — docs/discussions/2026-12-17-role-guide-researcher.md R3
