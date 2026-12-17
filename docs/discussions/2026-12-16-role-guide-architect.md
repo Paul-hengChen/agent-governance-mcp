@@ -109,6 +109,7 @@
 | R11 | 2026-12-17 | Q12 — Matrix 的版面 | 刪 `:20`、`:28`（空行）與 `:29` 小標題，Artifact Schema 清單改放一個項目 ``- **Baseline Reachability Matrix** (MANDATORY when `design/<feature>.md` exists with a `## Visual Baselines` H2; OMIT entirely otherwise; precondition to the hand-off to qa-engineer) — for every frozen baseline, a table mapping it to the deterministic mechanism that drives the UI into its capture state:``，其下接原 `:30-36`（縮排不變）；Matrix 各條內容不變，`:35` 的「Visual Harness Gate」仍照 R6 改為「the hand-off to qa-engineer」 | R6（部分：第 (2) 點的 `:20` 段首與 `:29` 改字） |
 | R12 | 2026-12-17 | Q13 — harness 工具細項搬去哪裡（ticket-reviewer 第 1 輪建議 A3） | A13–A18（`:21-26`）不搬進 `agc-architect` role guide，改原文附加到本 repo `.claude/skills/agc-qa-engineer/SKILL.md`（E605 建立）檔尾，前面空一行；其餘 R1 移走的段落照 R7 搬進 `agc-architect`。理由：R6 認定 harness 由 qa 4g 負責（`content/skill-qa-engineer.md:44`） | R7（部分：`:21-26` 的去處） |
 | R13 | 2026-12-17 | Q14 — 新路由要有步驟指向它（ticket-reviewer 第 1 輪建議 A2） | `:35` 句尾「block back to PM rather than hand off to qa-engineer」改為「escalate per *Escalation Routes: baseline unreachable* rather than hand off to qa-engineer」，與 R6 的前半句改字同一行 | — |
+| R14 | 2026-12-17 | Q15 — E610 的範圍 | E610 除了各角色的 core，也檢視不切的編排角色 SOP（`content/coord-*.md`、`content/skill-coordinator-lite.md`、`content/skill-integrator.md`、`content/skill-conductor.md`、`content/skill-spec-workshop.md`、`content/skill-ticket-reviewer.md`）與 Constitution（`content/const-*.md`）。已切完的 sr-engineer、qa-engineer、code-reviewer、pm 在 R10 之前切分，沒有累積清單，E610 從頭檢視。例：coordinator 的 intake 表把「design, architecture」派給 architect（`content/coord-01-core-head.md:20`），pm 只依複雜度決定是否走 architect（`content/skill-pm.md:91`） | R9（部分：檢視範圍） |
 
 ## 留給檢視（R10）
 
@@ -139,3 +140,4 @@
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-17 | human | Rulings R1–R13 (R1–R5, R7–R13 matched the recommendation; R6 came from the human's challenge to the first Q6, which was withdrawn), the wave table (waves 1–8 E601–E608 as approved; wave 9 E609 depends on E608), ticket file E609, backlog rows E609 and E610, agent-map Rulings index line for R6 | this record; `docs/tickets/E609.md` |
+| 2026-12-17 | human | Ruling R14 (E610 also reviews the orchestration-role SOPs and the Constitution; matched the recommendation) and the widened backlog row E610 | this record; `docs/backlog.md` |
