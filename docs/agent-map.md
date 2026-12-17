@@ -273,3 +273,5 @@ agc does not govern releases; release-engineer, its prompt, SOP, template and ag
 A handoff left at release-engineer keeps one exit, to `pm:In_Progress`; no other transition reaches or leaves it — docs/discussions/2026-12-17-role-guide-release-engineer.md R10
 The metrics record is written at the judge's PASS, with the field `version` — docs/discussions/2026-12-17-role-guide-release-engineer.md R9
 Constitution §6 governs the git operations of agc roles; a human-defined skill run outside an agc role follows its own rules — docs/discussions/2026-12-17-role-guide-release-engineer.md R17
+doc-writer is removed; doc edits belong in the ticket's allowed paths, and doc work after PASS is the user's own — docs/discussions/2026-12-17-role-guide-doc-writer.md R1
+The PASS open-task check exempts no role's rows — docs/discussions/2026-12-17-role-guide-doc-writer.md R3
