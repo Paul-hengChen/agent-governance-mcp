@@ -275,3 +275,16 @@ The metrics record is written at the judge's PASS, with the field `version` — 
 Constitution §6 governs the git operations of agc roles; a human-defined skill run outside an agc role follows its own rules — docs/discussions/2026-12-17-role-guide-release-engineer.md R17
 doc-writer is removed; doc edits belong in the ticket's allowed paths, and doc work after PASS is the user's own — docs/discussions/2026-12-17-role-guide-doc-writer.md R1
 The PASS open-task check exempts no role's rows — docs/discussions/2026-12-17-role-guide-doc-writer.md R3
+The coordinator routes design and architecture requests to pm, which decides whether architect runs — docs/discussions/2026-12-17-post-split-process-review.md R7
+The coordinator executes research, investigation, comparison and feasibility requests directly — docs/discussions/2026-12-17-post-split-process-review.md R8
+Work the coordinator executes directly, without the Complexity Scope Gate, ends with no `tw_update_state` — docs/discussions/2026-12-17-post-split-process-review.md R10
+coordinator-lite escalates at two or more source files and stops to recommend `/teamwork` when the work needs a cut — docs/discussions/2026-12-17-post-split-process-review.md R13
+The integrator has no Stage 0; scope drafts and cross-repo handoff notes go to spec-workshop — docs/discussions/2026-12-17-post-split-process-review.md R36
+The integrator's merge review and golden regeneration are rows of the code-reviewer and qa-engineer cores; its brief names the row — docs/discussions/2026-12-17-post-split-process-review.md R37
+sr-engineer claims the task with an `In_Progress` write before it changes any file — docs/discussions/2026-12-17-post-split-process-review.md R27
+spec-workshop fetches a design source at ticket cut and exports the baseline images and assets; links are written to no file, and downstream roles read only the ticket, the design file and the exported images — docs/discussions/2026-12-17-post-split-process-review.md R43
+Exported baseline images and assets live in `design/<name>/` and `design/<name>/assets/`; sr-engineer copies the assets it uses into the product — docs/discussions/2026-12-17-post-split-process-review.md R78
+A design file a ticket's `design` field names counts as a fetched external reference; `design: ignored` marks a source the human ruled ignorable — docs/discussions/2026-12-17-post-split-process-review.md R48
+A design defect found in review stops to the human through code-reviewer's design-defect route, to reopen spec-workshop — docs/discussions/2026-12-17-post-split-process-review.md R80
+Visual tests skip with a printed reason when `design/<feature>.md` does not exist — docs/discussions/2026-12-17-post-split-process-review.md R76
+`check-tickets` checks that a design file's baseline and asset files exist; `agc feature start` checks the design files of open tickets on the base — docs/discussions/2026-12-17-post-split-process-review.md R89
