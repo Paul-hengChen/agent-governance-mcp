@@ -1,0 +1,9 @@
+<!-- schema_version: 2 -->
+# Tasks
+
+## Active
+
+- [ ] T-E605-01 [P0] qa-engineer: write E605 S1-S4, S6-S8 as red tests in test/e605-*.test.mjs with fixtures in test/fixtures/e605/ (incl. role-guide-body.txt for S9); re-baseline pins per ticket changes 6-7 and Test impact (e329 AC-E327-1, e602 S7 -> ticket-reviewer, e603 S2 / e604 S3 roleGuides+docs expectations, skill-manifest/e469/e478 if not registry-derived) and S10 (test/e178a-integrator-role.test.mjs AC16); list reds in qa_reports/expected-red_e605-qa-engineer-core.txt; S5/S9 command-verified, no test | depends_on: none
+- [ ] T-E605-02 [P0] sr-engineer: register qa-engineer (load step 4) in prompts/role-guide.ts; edit content/skill-qa-engineer.md per ticket changes 2-4 and 8-15 (remove five blocks, Role guide checks bullet, REPRO_MANIFEST_MISSING / manifest / Visual Checks / design read / 4g threshold+reach+skip text, ## Integrator dispatch section); npm run build, commit dist/prompts/* | depends_on: T-E605-01
+- [ ] T-E605-03 [P1] sr-engineer: create .claude/skills/agc-qa-engineer/SKILL.md (front matter name agc-qa-engineer + description; body = the five removed blocks verbatim, file order, one blank line apart; S9 awk|diff must pass), add roleGuides qa-engineer entry to .current/.config.json, add qa-engineer where docs/config.md, docs/install.md, CLAUDE.md name the core-plus-role-guide roles (change 5-6) | depends_on: T-E605-02
+- [ ] T-E605-04 [P1] sr-engineer: docs/agent-map.md (shared artifact, owned by e605 in wave 5) — move content/skill-qa-engineer.md citations to the lines now holding the same text, drop CI Runnability / add Visual Checks in tests-report readers, design-file readers name qa's reading step, qa role entry REPRO_MANIFEST_MISSING on sr-engineer's first write after the hand-off; no Rulings index line; npm run check:agent-map exit 0 | depends_on: T-E605-02
