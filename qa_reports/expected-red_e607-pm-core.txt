@@ -1,0 +1,33 @@
+# expected-red manifest — e607-pm-core (qa-engineer, T-E607-01/02/03/04/07/08)
+# Format: <relative test file path> | <exact test name>
+
+# T-E607-01 — E607 S1-S7: content/skill-pm.md is not yet cut (S1, S4-S7) and pm is not yet registered in prompts/role-guide.ts nor has .claude/skills/agc-pm/SKILL.md + roleGuides entry (S2, S3).
+test/e607-pm-core.test.mjs | E607 S1: content/skill-pm.md keeps only process — 89 lines, the kept parts with unchanged text, the R4 Spec Schema head, the R3 step 6, steps 1 to 8, none of the five removed blocks
+test/e607-pm-core.test.mjs | E607 S2: with no roleGuides key, the pm prompt and tw_switch_role("pm") each serve the core heading, the core sentence and the pm core text, with no role guide heading and no warning, identical on both paths
+test/e607-pm-core.test.mjs | E607 S3: composing tw_switch_role("pm") in this repository serves the core, then a role guide block with the host-load line naming step 2 and agc-pm
+test/e607-pm-core.test.mjs | E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes section; every pm stop names its row as *Escalation Routes: <situation>*; no tw_update_state(status=Blocked and no next_role="design-auditor" is left
+test/e607-pm-core.test.mjs | E607 S5: the Resource Audit Gate holds the **Design sources** text; the Visual Widgets bullet stops on a design file with no ## Visual Widgets section; Copy / Strings, Visual Tokens and Visual Widgets name the design file's `source node` and no Figma
+test/e607-pm-core.test.mjs | E607 S6: no *Integrator Stage 0 cut* row and no Deferred-surface gate; `.current/feature-split.md` only in the sentence that says pm never writes it; the Parallel-Lane Cut clearing action is the change 9 text; the Cut-Approval same-context parenthesis has no lite
+test/e607-pm-core.test.mjs | E607 S7: the Output rule, step 2's first sentence, step 7's task cut, step 8's counters sentence, Bugfix mode without (AC1) and AC4, and the Cut bullet's *Batch summary* parenthesis hold the change 9 text
+
+# T-E607-02 — line-count / line-index re-pins: skill-pm.md still has 119 lines (89 after change 2, 9, 10); step 2 still at line 85 (43 after); Question Batch / Cut-Approval rows still at index 108 / 110 (66 / 68 after); Cut bullet still carries the old batch-rule parenthesis (P4).
+test/e426-ticket-scenarios-fixed.test.mjs | AC3: skill-pm carries C-PM2 once, between C-PM1's `does not apply.` and `**No ticket file**: `, on the same line; the file has 89 lines
+
+test/e499-batch-rebaseline.test.mjs | S4 — The PM adds the scenario before the cut check: the Spec Schema **Cut** bullet ends with pm.rebaseline, and the file has as many lines as before
+
+test/e562-agent-map-index.test.mjs | S6: the spec-workshop, ticket-reviewer and pm SOPs each end their fixed line with the read-the-matching-section sentence, served once, naming no repository path
+
+test/e413-pm-question-batch-inline.test.mjs | AC2/AC6: Question Batch Gate action text is exactly the specified string
+test/e413-pm-question-batch-inline.test.mjs | AC6: line 109 has no AskUserQuestion and carries the inline-batch contract
+test/e413-pm-question-batch-inline.test.mjs | AC6: trigger cell and rationale block are unchanged
+test/e413-pm-question-batch-inline.test.mjs | AC6: pm line 111 keeps the cut-approval prohibition on AskUserQuestion
+
+# T-E607-03 — served-output re-pins: pm is expected served as the core heading block + core text once registered (change 1); not registered yet.
+test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextTransforms(body, {fullDetail:false}) over the same composed input
+
+test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
+
+test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
+
+# T-E607-08 / S10 — git ls-files .claude does not list .claude/skills/agc-pm/SKILL.md yet (sr-engineer T-E607-06 creates and commits it).
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide
