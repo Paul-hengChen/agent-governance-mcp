@@ -12,3 +12,5 @@
 {"ts":"2026-12-18T16:00:09.784Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T16:00:46.369Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T16:03:54.713Z","feature":"e601-remove-stack-packs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:04:22.903Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:12:37.243Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
