@@ -25,6 +25,9 @@ function runChecker(text, name) {
 
 test("AC8 templates/ticket.md, written to a temp file, passes the checker with exit 0", () => {
   const tpl = fs.readFileSync(path.join(ROOT, "templates", "ticket.md"), "utf8");
+  // E611 change 2: the template carries an empty `design:` line after `source:` and its comment entry.
+  assert.ok(tpl.includes("\nsource:\ndesign:\n"), "an empty design: line follows source:");
+  assert.ok(tpl.includes("\n- design: leave empty unless the work has a design source; then design/<name>.md, or ignored when the human ruled the source ignorable.\n"), "the comment's design entry");
   const r = runChecker(tpl, "template.md");
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /\(1 scenarios\)/);

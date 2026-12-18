@@ -489,7 +489,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5141 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5236 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -512,10 +512,11 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5141 cap", () => {
   // E562 re-baseline: pm.map-read, appended to SOP step 2 (read the matching section of a supplied architecture map index), +41 ~tok (measured 5330); was 5289, zero headroom.
   // E607 re-baseline (R7): the pm core cut to process — Persona, Problem Statement / User Stories / Out of Scope bullets and the example spec move to the role guide; the change 9 process fixes, the Resource Audit **Design sources** insert and the ## Escalation Routes table are added; +8 ~tok (measured 5338 on test/fixtures/e607/expected-core.md, the ticket's expected file); was 5330, zero headroom.
   // E608 re-baseline (R8): the Cut-Approval row loses the `design-link` rule passage and the cut table header its sixth cell `design-link`, -197 ~tok (measured 5141 on a scratch copy of content/skill-pm.md with the ticket's two edits applied, byte-equal to test/fixtures/e607/expected-core.md); was 5338, zero headroom.
-  assert.ok(toks <= 5141, `skill-pm stripped body (${toks} ~tok) must be ≤ 5141 (AC9, E608 re-baseline, zero headroom)`);
+  // E611 re-baseline: change 3 — the Visual Structural Assertions bullet names the design file, step 2 names the ticket's `design` field and gains the no-design-value sentence and its STOP, step 8 gains the `design` field sentence, Bugfix mode drops design-auditor, +95 ~tok (measured 5236 on a scratch copy of content/skill-pm.md with the ticket's change 3 text applied); was 5141, zero headroom.
+  assert.ok(toks <= 5236, `skill-pm stripped body (${toks} ~tok) must be ≤ 5236 (AC9, E611 re-baseline, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2429 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2526 cap", () => {
   // WHY: the spec-workshop prompt is prompt-only and human-started, but its SOP body still loads in full
   // on every invocation; a cap stops it growing unnoticed. Same measurement as the pm cap: the body is
   // measured as production composes it, stripRationale(stripOriginTags(expandSkill(body))), frontmatter
@@ -534,7 +535,8 @@ test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2
   // E497 re-baseline: raw-text test-impact sentence in step 2 (sop.sw), +50 ~tok (measured 2172); was 2122, zero headroom.
   // E516 re-baseline: sop.sw-outputs-last, the last Outputs bullet names the commit, docs/* branch, pull-request and auto-merge steps, +180 ~tok (measured 2352); was 2172, zero headroom.
   // E562 re-baseline: sw.map-read (step 2) and sw.cite-every-reply (step 3), the map-index read rule and the every-reply sourcing rule, +77 ~tok (measured 2429); was 2352, zero headroom.
-  assert.ok(toks <= 2429, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2429 (AC21, E562 re-baseline, zero headroom)`);
+  // E611 re-baseline: sw.design-bullet, the Design file Outputs bullet after Ticket files (change 6), +97 ~tok (measured 2526 on a scratch copy with the ticket's change 6 text applied); was 2429, zero headroom.
+  assert.ok(toks <= 2526, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2526 (AC21, E611 re-baseline, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {
@@ -642,7 +644,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20222 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20235 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -687,7 +689,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E593 re-baseline: the coord-02 Dispatch Brief Template gains the `Red-test manifest:` line and the qa-engineer-only sentence after the fence (no constitution change), +79 ~tok (measured 20213); was 20134, zero headroom.
   // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change; constitution side only), -36 ~tok (measured 20177); was 20213, zero headroom.
   // E604 re-baseline: brief.role-guide, the coord-02 Dispatch Brief Template gains the invariant `Role guide:` line (+46 ~tok), plus the design-arm constitution change above (-1 ~tok), +45 ~tok (measured 20222); was 20177, zero headroom.
-  assert.ok(bundle <= 20222, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20222 (AC8 design-arm floor, E604 re-baseline, zero headroom)`);
+  // E611 re-baseline: coord.row18 and coord.detection, the coord-01 routing row and the merged Design-source detection paragraph route a design source by the ticket's `design` field (change 5; no constitution change), +13 ~tok (measured 20235 on a scratch copy with the ticket's change 5 text applied); was 20222, zero headroom.
+  assert.ok(bundle <= 20235, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20235 (AC8 design-arm floor, E611 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {

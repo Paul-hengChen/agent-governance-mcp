@@ -335,7 +335,9 @@ const PLACEMENT = [
 ];
 // Line counts on the cut base: append-only placement keeps every line number (the map cites them).
 // E607 re-pin (docs/tickets/E607.md changes 2, 9, 10): skill-pm.md goes from 119 lines to 89.
-const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 44, "skill-ticket-reviewer.md": 42, "skill-pm.md": 89 };
+// E611 re-pin (docs/tickets/E611.md change 6): the Design file Outputs bullet takes skill-spec-workshop.md from 44
+// lines to 45, below the two placement lines (18, 19), which keep their numbers.
+const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 45, "skill-ticket-reviewer.md": 42, "skill-pm.md": 89 };
 
 /** Generic-text rules for content/**: no repository path, no ticket id, no `/` inside a code span. */
 function assertGeneric(sentence, id) {

@@ -390,11 +390,11 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   // E603, E605, E606, E607 and E609 track this repository's sr-engineer, qa-engineer, code-reviewer, pm and architect
   // role guides; nothing else may be tracked under .claude/ (re-baselined by E605 S10, E606 S11, E607 S10 and E609
   // S6: one more expected path each, same exact-list check; the title is kept because E603 S8, E605 S10, E606 S11
-  // and E607 S10 quote it).
+  // and E607 S10 quote it). E611 S9 adds this repository's design-extract skill (E611 change 8), same check.
   assert.equal(
     lsFiles.trim(),
-    ".claude/skills/agc-architect/SKILL.md\n.claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-pm/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
-    "git ls-files .claude must list exactly .claude/skills/agc-architect/SKILL.md, .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-pm/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
+    ".claude/skills/agc-architect/SKILL.md\n.claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-design-extract/SKILL.md\n.claude/skills/agc-pm/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
+    "git ls-files .claude must list exactly .claude/skills/agc-architect/SKILL.md, .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-design-extract/SKILL.md, .claude/skills/agc-pm/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
   );
 });
 

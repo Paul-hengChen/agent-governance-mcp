@@ -1,0 +1,62 @@
+# expected-red manifest for e611-design-file (qa-engineer, 2026-12-19). Format: <test file> | <exact test name>.
+# Every entry is red at the qa commit and goes green once sr-engineer builds T-E611-08..11.
+
+# E611 S9 (T-E611-04): AC16 expects .claude/skills/agc-design-extract/SKILL.md tracked; red until change 8 is committed
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide
+
+# E611 change 2 (T-E611-06): TICKET_FIELDS gains optional design after source; red until tools/ticket-file.ts is built
+test/e422-ticket-file.test.mjs | AC1 the exported field list names the eight documented fields and only source is optional
+
+# E611 change 2 (T-E611-06): templates/ticket.md carries the empty design: line and its comment entry; red until the template is edited
+test/e422-ticket-format-doc.test.mjs | AC8 templates/ticket.md, written to a temp file, passes the checker with exit 0
+
+# E611 change 5 (T-E611-05): coord-01 If >= 1 hit paragraph and no-design-file stop reply; red until coord-01 is edited
+test/e423-spec-workshop.test.mjs | AC13: composed coordinator SOP matches local prototype exports; no ticket file -> hint only; ticket file -> design-auditor
+
+# E611 change 4 (T-E611-05): FROZEN.SR_ESCALATION row names human; red until the sr row is edited
+test/e426-ticket-scenarios-fixed.test.mjs | AC5: skill-sr-engineer step 4c carries C-SR1 directly before ` ELSE build to the tests.`; its Escalation Routes are unchanged
+
+# E611 changes 5/6 (T-E611-06): re-pinned spec-workshop and coord-01 base hashes (measured on a scratch copy with the ticket text applied); red until both files are edited
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it
+test/e428-tracker-mirror.test.mjs | AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file paragraph and before `## Auto-Routing`; served teamwork carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# E611 change 6 (T-E611-06): BASE_SOP holds the Design file Outputs bullet; red until spec-workshop is edited
+test/e445-spec-workshop-questioning.test.mjs | AC10 (unchanged sections): frontmatter, Purpose, step 1, step 6, Short form, Outputs, Governance state are byte-identical to base
+
+# E611 change 6 (T-E611-06): FROZEN_SW_SOP holds the Design file Outputs bullet; red until spec-workshop is edited
+test/e462-stale-comments-wording.test.mjs | AC6 no other line of the SOP changes and no backtick-quoted error code is gained or lost
+
+# E611 changes 5/6 (T-E611-07): S3 Outputs section holds the Design file bullet; S5 context caps (pm 5236, spec-workshop 2526, bundle 20235) equal the measured size only after the content edits
+test/e516-spec-workshop-git-grant.test.mjs | S3: The spec-workshop SOP names the commit, branch and pull-request steps — the last Outputs bullet is sop.sw-outputs-last and the rest of the section is unchanged
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# E611 change 5 (T-E611-07, self-measuring): teamwork bundle cap re-set to 20235 in test/context-budget.test.mjs; equals the measure only after coord-01 is edited
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+
+# E611 change 6 (T-E611-07): skill-spec-workshop.md line count 45; red until the Design file bullet is added
+test/e562-agent-map-index.test.mjs | S6: the spec-workshop, ticket-reviewer and pm SOPs each end their fixed line with the read-the-matching-section sentence, served once, naming no repository path
+
+# E611 change 5 (T-E611-07, self-measuring): recaptured skill-coordinator-monolith.txt differs from the re-captured golden until coord-01 is edited
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# E611 S7 (T-E611-04): expected core row `visual structure unspecified` names human; red until change 4
+test/e603-sr-engineer-core.test.mjs | E603 S1: content/skill-sr-engineer.md holds only the kept process — kept steps and sections with revision changes 1-8, the role guide checks line as step 5, no Persona, no step 6, no step 7a, no removed 3a items
+
+# E611 S8 (T-E611-04): expected-core.md and the Bugfix string hold the change 3 text; red until change 3
+test/e607-pm-core.test.mjs | E607 S1: content/skill-pm.md keeps only process — 89 lines, the kept parts with unchanged text, the R4 Spec Schema head, the R3 step 6, steps 1 to 8, none of the five removed blocks
+test/e607-pm-core.test.mjs | E607 S7: the Output rule, step 2's first sentence, step 7's task cut, step 8's counters sentence, Bugfix mode without (AC1) and AC4, and the Cut bullet's *Batch summary* parenthesis hold the change 9 text
+
+# E611 S1/S3/S4 (T-E611-03): S1 red until change 2 (tools/ticket-file.ts design field + listed-file checks); S3 red until changes 3-6 (pm, sr row, coord-01, spec-workshop); S4 red until change 7 (reviewer-visual Step A.0)
+test/e611-design-file.test.mjs | S1 — check-tickets checks the design field and the files the design file lists
+test/e611-design-file.test.mjs | S3 — Design gaps stop to the human and the design file is named by the ticket
+test/e611-design-file.test.mjs | S4 — reviewer-visual takes its baselines from Visual Baselines
+
+# E611 change 7 (T-E611-05): Step A.0 names ## Visual Baselines, no Source manifest, re-derivation from the design source; red until Step A.0 is edited
+test/qa-visual-skill-split.test.mjs | AC-2: skill-qa-visual.md Step A.0 requires copying the frozen baseline manifest, no URL re-derivation
+
+# E611 change 3 (T-E611-05): pm Bugfix mode `with architect skipped`; red until pm is edited
+test/repro-first-gate.test.mjs | S1: content/skill-pm.md carries the Bugfix mode guidance (dispatch_mode="bugfix", AC1 default chain, AC4 opt-back-in, Task Format example)
+
+# E611 change 5 (T-E611-07): golden skill-coordinator-monolith.txt re-captured with the change 5 text on a scratch copy; red until coord-01 is edited
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
