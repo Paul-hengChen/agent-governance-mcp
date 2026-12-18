@@ -1,3 +1,0 @@
-# E601 no-new-test record (re-cut round: T-E601-15 / scenario S3).
-# S1 and S2 tests were handled in the earlier round; see qa_reports/expected-red_e601-remove-stack-packs.txt (unchanged).
-S3 — no new test: the scenario's verification is a command, run by the judge: git diff --quiet --exit-code -I '^status: ' d21b35f6 -- docs/tickets/E594.md docs/tickets/E595.md && grep -qx 'status: stopped — done, then removed by E601' docs/tickets/E594.md && grep -qx 'status: stopped — done, then removed by E601' docs/tickets/E595.md && node scripts/test-lock.mjs -- node scripts/check-scenario-tests.mjs --run
