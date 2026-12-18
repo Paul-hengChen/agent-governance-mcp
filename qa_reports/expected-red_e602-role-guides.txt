@@ -13,3 +13,8 @@ test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byt
 test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
 test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
 test/skill-frontmatter.test.mjs | switchRole surfaces recommended_model and strips frontmatter from sop
+# sr_return 1 (qa-engineer): test/e478-switch-role-install.test.mjs | S3: prompts/install-root exports INSTALL_ROOT and
+# fillInstallRoot, and buildPromptForRole's module uses it instead of a private copy — re-baselined to the one-composer
+# structure (role.js -> role-guide.js -> install-root.js; build.js -> install-root.js + role-guide.js; no-private-copy
+# checks on all three, extended to INSTALL_ROOT / fillInstallRoot bindings and literal <agc install> replaces). Green at
+# the qa commit (sr-engineer's build already has the structure), so it is not listed as an entry.

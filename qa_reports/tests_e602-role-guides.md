@@ -74,3 +74,24 @@ Headless; temp workspaces under os.tmpdir(); symlinks via `fs.symlinkSync` (POSI
 - `docs/tickets/E602.md` Verification lines for S1–S7 filled in per docs/ticket-format.md *Filling in the test
   name later* (verification lines only); `qa_reports/` files are protocol artifacts. Neither is in the ticket's
   `allowed paths`; both are edits the ticket format / qa SOP require of the test author.
+
+## sr_return 1 — e478 S3 re-baseline
+
+Return reason (sr-engineer): `test/e478-switch-role-install.test.mjs` "S3: prompts/install-root exports INSTALL_ROOT and
+fillInstallRoot, and buildPromptForRole's module uses it instead of a private copy" pinned a direct
+`install-root.js` import in `dist/tools/role.js`; under the spec's one-shared-composer design the role SOP of both
+render paths is composed by `prompts/role-guide.ts`, which does the install-root fill.
+
+Judgement: a real defect in the test (it pinned the import graph, not the property), not a scenario defect. The
+E478 intent (ruling Q2: one install-root definition, both render paths use it, no private copy) still holds and is
+kept. Re-baselined assertions:
+- `dist/prompts/role-guide.js` is built and imports `install-root.js`;
+- `dist/prompts/build.js` imports `install-root.js` (constitution) and `role-guide.js` (role SOP);
+- `dist/tools/role.js` imports `role-guide.js`;
+- no private copy in any of the three: no `function fillInstallRoot(`, no `const|let|var fillInstallRoot =`, no
+  `const|let|var INSTALL_ROOT =`, no `.replace(All)("<agc install>"…)` / `.replace(/<agc install>/…)` (strengthened,
+  not weakened: the old check covered only the function declaration in two files).
+- The `install-root.js` export checks above them are unchanged. Test name unchanged (E478 ticket verification line).
+
+Status at the qa commit: green (the structure is already built), so no manifest entry; noted in the manifest as a
+comment. Run: `node --test test/e478-switch-role-install.test.mjs test/e602-role-guides.test.mjs` — 10/10 pass.
