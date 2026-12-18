@@ -472,6 +472,20 @@ rm -rf ~/.npm/_npx
 
 [CHANGELOG.md](../CHANGELOG.md) records breaking changes per version.
 
+### Upgrading to 6.0.0
+
+From 6.0.0 some roles are served in two parts: agc's core SOP (its process, always served) and your own role guide, a standard Agent Skills `SKILL.md` named by the `roleGuides` key in `.current/.config.json` (see [`roleGuides`](config.md#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional)). Today that is `sr-engineer`. For such a role a whole-file `.current/skill-<role>.md` override is no longer read. If you had one:
+
+1. Cut it down to your role guide: keep your own craft (stack, conventions, checks) and drop the process steps, which the core SOP now serves.
+2. Save the result as a `SKILL.md` anywhere in the repository, for example `.claude/skills/<name>/SKILL.md`.
+3. Point `roleGuides` at it, e.g. `"roleGuides": { "sr-engineer": ".claude/skills/<name>/SKILL.md" }`, and delete the old `.current/skill-<role>.md`.
+
+Notes for Claude Code:
+
+- **A subagent's own role guide wins.** If your subagent definition (`~/.claude/agents/<role>.md`) carries a role guide of its own, that guide takes precedence over the one `roleGuides` names. The core SOP still wins over both.
+- **No need to list it in `skills:`.** agc already serves the `roleGuides` skill, so the subagent's `skills:` list need not name it; listing it there loads it twice.
+- **Three costs when Claude Code loads the skill.** When `host` is `"claude-code"` and the path is `.claude/skills/<name>/SKILL.md`, agc tells the agent to invoke the skill instead of pasting its body. Then: the agent must actually invoke the skill, which the server does not check; whether the skill's `allowed-tools` applies when the agent invokes it is not stated by Claude Code's docs; and a personal `~/.claude/skills/` skill of the same name is the one loaded, not the file `roleGuides` names.
+
 ---
 
 ## PostToolUse usage hook (Claude Code only, opt-in)

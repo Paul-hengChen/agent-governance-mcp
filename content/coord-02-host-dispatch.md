@@ -11,6 +11,7 @@ Test-file placement: <named target test file(s) for this round, or "create as ne
 Red-test manifest: before handing off to sr-engineer, write `qa_reports/expected-red_<feature>.txt` (every test red at its commit) or `qa_reports/no-new-test_<feature>.txt` — delete-only and no-new-test tickets included.
 Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = the `dispatch_pins` entry above if it names your role, else your frontmatter default).
 On your own `tw_update_state` write(s) this hop, set `dispatch_mechanism: "task"` and `dispatch_mechanism_tier` to the SAME `<tier>` as the Watermark line above — never a different value.
+Role guide: after `tw_get_state`, call `tw_switch_role("<role>")` and follow the SOP it returns; where it has a core SOP section, that section wins over any role guide of your own.
 
 Assignment: <per-hop delta — feature, task id(s), scope, upstream `pending_notes` summary>.
 ````

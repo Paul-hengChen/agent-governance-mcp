@@ -253,6 +253,8 @@ cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/a
 
 Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. The README's *Install* section carries the same copy step.
 
+A role served as agc's core SOP plus your role guide (named by `roleGuides` in `.current/.config.json`; today `sr-engineer`) gets the core SOP only through `tw_switch_role`, which the templates and every coordinator dispatch brief tell the subagent to call. If you edit a template to carry a role guide of its own, that guide takes precedence over the `roleGuides` one, and the core SOP still wins over both. Do not list the `roleGuides` skill in the template's `skills:`: agc already serves it. See [Upgrading to 6.0.0](install.md#upgrading-to-600) for the host-loading costs.
+
 ---
 
 ## Round counters
