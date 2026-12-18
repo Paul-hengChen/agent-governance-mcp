@@ -152,10 +152,12 @@ const JUDGE_TERM = /status=PASS|\bPASS\b(?!_)|tw_complete_task|completed_tasks/;
 const QA_ACTOR = /qa-engineer(?!'s)/;
 const NEGATED = /\b(never|not|no|cannot|can't|don't|nor|must not)\b/i;
 const JUDGE_NAMED = /code-reviewer|the chain's judge/;
+// A comma followed by a backticked name continues a list of names under the same verb, so it does not end the
+// clause (E605: "never call `tw_update_state`, `tw_complete_task` or `tw_rollback_task`" is one negated clause).
 function clauses(text) {
   return text
     .split(/(?<=[.;!?])\s+|\n+/)
-    .flatMap((s) => s.split(/, | — |: |(?= then )/))
+    .flatMap((s) => s.split(/, (?!`)| — |: |(?= then )/))
     .filter((c) => c.trim() !== "");
 }
 // everyClauseIsQa: the raw qa SOP addresses qa-engineer as "you", so every clause there has the qa actor.

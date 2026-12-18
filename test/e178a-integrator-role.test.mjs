@@ -376,7 +376,7 @@ test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's pr
   assert.ok(!provenanceComment.includes(".claude/commands/integrator.md"), "the provenance comment must not cite .claude/commands/integrator.md");
 });
 
-test("AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide", () => {
+test("AC16: interim `.claude/commands/integrator.md` retired; the only paths tracked under .claude/ are the E603 sr-engineer and E605 qa-engineer role guides", () => {
   assert.ok(
     !fs.existsSync(path.join(ROOT, ".claude", "commands", "integrator.md")),
     ".claude/commands/integrator.md must be deleted",
@@ -387,11 +387,12 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   } catch {
     lsFiles = "";
   }
-  // E603 tracks this repository's sr-engineer role guide; nothing else may be tracked under .claude/.
+  // E603 and E605 track this repository's sr-engineer and qa-engineer role guides; nothing else may be tracked
+  // under .claude/ (re-baselined by E605 S10: one more expected path, same exact-list check).
   assert.equal(
     lsFiles.trim(),
-    ".claude/skills/agc-sr-engineer/SKILL.md",
-    "git ls-files .claude must list exactly .claude/skills/agc-sr-engineer/SKILL.md",
+    ".claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
+    "git ls-files .claude must list exactly .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
   );
 });
 
