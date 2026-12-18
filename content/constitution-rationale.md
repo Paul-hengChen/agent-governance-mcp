@@ -46,7 +46,7 @@ the scope baseline. A gap versus the design is therefore a *fidelity defect to b
 flagged under §7*, never silently dropped as "MVP".
 
 > Cross-reference: this is the policy half of the implementation gate in
-> `content/skill-sr-engineer.md` (the Scoped Render Self-Check) and the schema half in
+> sr-engineer's role guide (a Scoped Render Self-Check, when it has one) and the schema half in
 > `content/skill-pm.md` (the `## Visual Widgets` table).
 
 ---
@@ -177,7 +177,7 @@ execution desync `tasks.md` from the authoritative `handoff.completed_tasks`
 (bookkeeping only — it mirrors the ledger onto `tasks.md`, never writes handoff, never
 promotes a `tasks.md`-only `[x]`). Tasks-ahead "vibe drift" is reported, not reconciled.
 
-> Note on the self-converge relaxation (§1 v3.31.0, see also `content/skill-sr-engineer.md`).
+> Note on the self-converge relaxation (§1 v3.31.0; the loop itself lives in sr-engineer's role guide, when it has one).
 > The process-retrospective found 55.6% of the Language-step tokens went to four visual
 > rework rounds, partly because the coordinator framed each round as "fix one property,
 > don't touch adjacent". The relaxation lets sr fix all VSA-detected deviations in one
