@@ -56,6 +56,7 @@ How the file is read:
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop |
 | `prAutoMerge` | boolean | the integrator |
+| `roleGuides` | object (role name to path) | the `sr-engineer` prompt and `tw_switch_role` for `sr-engineer` |
 
 ### `taskPattern` — task-line pattern (optional)
 
@@ -488,6 +489,35 @@ Semantics:
 - **Read on every prompt.** The map file is read when the prompt is built (and on each `tw_switch_role` call for `pm` and `ticket-reviewer`), so an edit to the map shows up on the next call.
 - **No other role.** No other prompt and no other `tw_switch_role` role carries the index.
 
+### `roleGuides` — your own role guide on top of agc's core SOP (optional)
+
+Some roles are served in two parts: agc's **core SOP** (its process, always served) and your **role guide** (your own craft for that role), a standard Agent Skills `SKILL.md`. Today one role is served this way: `sr-engineer`. `roleGuides` maps a role name to the path of its `SKILL.md`, relative to the workspace root; the file can sit anywhere in the repository.
+
+```json
+{
+  "roleGuides": { "sr-engineer": "guides/go-craft/SKILL.md" }
+}
+```
+
+The role's guide then reads, in order: the core heading `## Core SOP (agc)` and one sentence saying the core wins where your role guide disagrees with it; the core SOP; then `## Role guide`, a `Compatibility:` line when the front matter has `compatibility`, a line naming the role guide's folder (the agent reads the files your guide names from there; agc does not paste `references/`, `scripts/` or `assets/`), and your file's body with its front matter removed.
+
+| Value | The role is served with |
+|---|---|
+| absent, or no entry for the role | the core SOP only |
+| a path to a readable file inside the workspace | the core SOP, then your role guide |
+| a path that is absolute, leads outside the workspace (with `..` or through a symlink), or names no readable file | a first line `Warning: role guide <path> could not be read; ...`, then the core SOP only; the chain keeps running |
+
+Semantics:
+
+- **Optional.** A value that is not an object whose values are all strings reads as absent. An entry for a role not served in two parts is ignored.
+- **No `.current/` file for these roles.** A role served in two parts never reads `.current/skill-<role>.md`; your craft comes only from the file `roleGuides` names, and with no entry the role gets the core SOP only. You choose the path; agc does not require `.claude/skills/`. Every other role keeps its whole-file override (see [`.current/skill-<role>.md`](#currentskill-rolemd--role-guides)).
+- **A whole old guide warns.** When your role guide contains `tw_update_state(`, it looks like a whole old role SOP (agc's process twice, the two copies disagreeing); the guide gets a warning line before the core heading and is still served. Keep only your craft in it.
+- **Model hint.** `metadata.recommended_model` (`opus`, `sonnet`, `haiku` or `fable`) in your role guide's front matter sets the role's model hint; otherwise the core SOP's own value applies. A top-level `recommended_model` in a role guide is not read.
+- **Write a clear `description`.** Say in the skill's `description` which work the guide covers. On Claude Code a personal skill (`~/.claude/skills/`) with the same name wins over a project skill, so the skill Claude Code finds by name can differ from the file agc reads by path.
+- **Do not also list it in a subagent's `skills:`.** agc already serves the role guide; listing the same skill in the subagent's `skills:` loads it twice. The server cannot see subagent definitions and does not detect this. If your subagent definition carries a role guide of its own, that guide takes precedence over the one `roleGuides` names.
+- **Loaded by Claude Code.** When [`host`](#host--the-agent-host-role-guides-are-composed-for-optional) is `"claude-code"` and the path is exactly `.claude/skills/<name>/SKILL.md`, agc does not paste the body: the role guide block gives the folder line and an instruction to invoke the skill (its front matter `name`, else `<name>`) with the Skill tool before the core step it belongs to, and Claude Code handles the skill's own fields. Three costs: the agent must actually invoke it (the server does not check); whether `allowed-tools` applies when the agent invokes a skill itself is not documented by Claude Code; and a personal `~/.claude/skills/` skill of the same name is loaded instead of the file `roleGuides` names. In every other case the body is pasted.
+- **Host-run fields get no warning.** agc reads only `name` (for the Skill tool instruction), `compatibility` and `metadata.recommended_model`, and never checks `name` or `description` against the Agent Skills format. Fields the host runs, such as `allowed-tools`, `hooks` or `model`, get no warning. When the body is pasted, none of them takes effect (agc serves text only). When Claude Code loads the skill, Claude Code handles them, with the `allowed-tools` caveat above.
+
 ### The conductor — what it reads (no key of its own)
 
 The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
@@ -557,6 +587,7 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 - **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and every other prompt reads the file of its own name) and `tw_switch_role` for the roles it serves. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
 - **`skill-reviewer-visual.md`** has no prompt of its own: the code-reviewer's guide tells the agent to read `.current/skill-reviewer-visual.md` when the workspace has one, else the bundled file, for a feature with visual baselines.
 - **`skill-coordinator.md`** is not a bundled file: the coordinator's guide is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
+- **Not for `sr-engineer`.** `sr-engineer` is served as agc's core SOP plus the role guide named in [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional); `.current/skill-sr-engineer.md` is not read.
 - **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it.
 
 Use cases:
