@@ -132,12 +132,14 @@ test("AC4 - SKIP branch logs the exact literal and forbids STOP/block/request-ch
 // Summary one line, drops the per-bullet "Cite file:line" from Correctness, Quality and Performance (the five
 // review sections share one `<tier> — <where> — <finding>` rule line) and gives Verdict "with one sentence";
 // Architecture and Security keep their BASE hashes. New hashes: sha256 of each cr.schema bullet line.
+// E603 re-pin: the Security bullet loses " (mirrors the sr-engineer security checklist; you are the second pair of
+// eyes)" (the checklist moved to the repository's role guide); new hash = sha256 of the line ending "unvalidated boundaries.".
 const BASE_BULLET_SHA256 = {
   "Summary": "da911982b9258b23cfb641cf18b609b2002b51208d2aa8efc0a059ecaff7ded5",
   "Correctness": "ae150860aa0d7a1f1cb98b7aca08a7c8205166c177e6f4d0893c4d07b5a57141",
   "Quality": "580fe270e3ebce4e2cd5904ff81ed94a592f6e161ef7859c18318e971b48a3c3",
   "Architecture": "130482434a0c3533123106ea51f4ceda1d6a28616a494ad2eedc3d9e2cac16d3",
-  "Security": "adc3ed573d4b94e5abad62ab9668c0a0f18b50ec97b3f889274eae72623b9068",
+  "Security": "5a9da88da40ed6817d132cb876a345b6fd95731ba2230a91c4896922b883c93f",
   "Performance": "06fd5932a4d1a2c1a444715a65cef494b9385c099ebc711e9834ec637772b752",
   "Verdict": "9fdfad52ea76c3f55cff0e69006cfe008f9fe7c2e4a6b0b2bc715b2b6bf97fe3",
 };

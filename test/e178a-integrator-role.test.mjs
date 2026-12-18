@@ -376,7 +376,7 @@ test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's pr
   assert.ok(!provenanceComment.includes(".claude/commands/integrator.md"), "the provenance comment must not cite .claude/commands/integrator.md");
 });
 
-test("AC16: interim `.claude/commands/integrator.md` retired; nothing tracked under .claude/", () => {
+test("AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide", () => {
   assert.ok(
     !fs.existsSync(path.join(ROOT, ".claude", "commands", "integrator.md")),
     ".claude/commands/integrator.md must be deleted",
@@ -387,7 +387,12 @@ test("AC16: interim `.claude/commands/integrator.md` retired; nothing tracked un
   } catch {
     lsFiles = "";
   }
-  assert.equal(lsFiles.trim(), "", "git ls-files .claude must be empty");
+  // E603 tracks this repository's sr-engineer role guide; nothing else may be tracked under .claude/.
+  assert.equal(
+    lsFiles.trim(),
+    ".claude/skills/agc-sr-engineer/SKILL.md",
+    "git ls-files .claude must list exactly .claude/skills/agc-sr-engineer/SKILL.md",
+  );
 });
 
 test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero glue findings); skill-file count updated to 15", async () => {

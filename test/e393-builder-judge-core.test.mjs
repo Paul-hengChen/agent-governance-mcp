@@ -79,7 +79,6 @@ test("AC-B: every builder ≠ judge citation resolves in each composition that l
     ["coord-05-core-visual-drift.md", "§3 builder ≠ judge", (o) => o.chain],
     ["coord-07-core-sop.md", "§3 builder ≠ judge", (o) => o.chain],
     ["skill-integrator.md", "§3 builder ≠ judge", (o) => o.chain],
-    ["skill-sr-engineer.md", "(§3 builder ≠ judge)", (o) => o.chain],
     ["skill-reviewer-visual.md", "§3 builder ≠ judge", (o) => o.chain && o.design],
   ];
   const stale = [/§3\.2 builder/, /builder≠judge/, /builder ≠ judge, §3\.2/, /builder \(§3\.2\)/];
@@ -91,6 +90,9 @@ test("AC-B: every builder ≠ judge citation resolves in each composition that l
       assert.equal(count(composeConstitution(o), ANCHOR), 1, `${file} loads in ${label(o)}, whose constitution must carry the rule`);
     }
   }
+  // E603 re-baseline: skill-sr-engineer's citation sat in the whole-surface loop, which moved to this repository's
+  // role guide; the core must carry no stale §3.2 builder form either.
+  for (const re of stale) assert.doesNotMatch(C("skill-sr-engineer.md"), re);
   // skill-qa-engineer cites the rule through its escalation prose rather than the anchor; it must at
   // least not carry a stale §3.2 builder form.
   for (const re of stale) assert.doesNotMatch(C("skill-qa-engineer.md"), re);
@@ -137,7 +139,13 @@ test("AC-C (E435): named sites restate no bare round number", () => {
   assert.ok(!rv.includes("visual_round"), "C12/C13 no visual_round cap in the visual sub-skill");
   const sr = C("skill-sr-engineer.md");
   assert.ok(!sr.includes("visual_split"), "C14/C15 split route retired");
-  assert.ok(sr.includes("only tries that do not shrink it count toward the `fix_try` cap"), "C14 the fix_try cap named");
+  // E603 re-baseline: the fix_try sentence moved with the whole-surface loop to this repository's role guide, whose
+  // expected body is the E603 fixture; the core names no fix_try cap of its own.
+  assert.ok(!sr.includes("fix_try"), "C14 the sr-engineer core no longer carries the pixel-progress rule");
+  assert.ok(
+    fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8").includes("only tries that do not shrink it count toward the `fix_try` cap"),
+    "C14 the fix_try cap named in the sr-engineer role guide body",
+  );
   for (const f of ["skill-sr-engineer.md", "skill-reviewer-visual.md", "skill-qa-engineer.md"]) {
     assert.doesNotMatch(C(f), /visual_round >= 3|Round 3|Round 4|Round 6|visual round 6/, `${f} has a bare cap number`);
   }
