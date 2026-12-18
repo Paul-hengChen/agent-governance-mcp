@@ -33,6 +33,11 @@ const { parseSkillFile } = await imp("dist/tools/skill-frontmatter.js");
 
 const PLACEHOLDER = "<agc install>";
 const STAND_IN = "<AGC_INSTALL_ROOT>";
+// E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer.
+const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md"]);
+const E602_CORE_BLOCK =
+  "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 
 // tw_switch_role's role enum -> the skill file switchRole composes (tools/role.ts ROLE_SKILL_MAP; coordinator is
 // the coord-*.md fragment set composed under the logical key skill-coordinator.md).
@@ -87,7 +92,8 @@ function rawSop(skillFile, host) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const raw = composeSkill(skillFile, hostCapabilitiesFor(host), load, () => false);
   const { body } = parseSkillFile(expandPartials(raw, load));
-  return applyTextTransforms(body, { fullDetail: false });
+  const sop = applyTextTransforms(body, { fullDetail: false });
+  return E602_REGISTERED_SKILLS.has(skillFile) ? E602_CORE_BLOCK + sop : sop;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -200,9 +206,24 @@ test("S3: prompts/install-root exports INSTALL_ROOT and fillInstallRoot, and bui
   );
   assert.equal(mod.fillInstallRoot("no placeholder here"), "no placeholder here", "text without the placeholder is unchanged");
 
-  for (const rel of ["dist/prompts/build.js", "dist/tools/role.js"]) {
-    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
-    assert.match(src, /from\s+["'](?:\.\/|\.\.\/prompts\/)install-root\.js["']/, `${rel} imports the shared install-root module`);
+  // Re-baselined by E602 (T-E602-01, sr_return 1): the role SOP of both render paths is now composed by the one
+  // shared composer prompts/role-guide.ts (docs/tickets/E602.md, spec planner note), so each path reaches the
+  // install-root module through it; build.js also imports it directly for the constitution. The property stays the
+  // same: one install-root definition, every render path uses it, and no module carries a private copy.
+  const IMPORTS_INSTALL_ROOT = /from\s+["'](?:\.\/|\.\.\/prompts\/)install-root\.js["']/;
+  const IMPORTS_ROLE_GUIDE = /from\s+["'](?:\.\/|\.\.\/prompts\/)role-guide\.js["']/;
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  assert.ok(fs.existsSync(path.join(ROOT, "dist", "prompts", "role-guide.js")), "dist/prompts/role-guide.js is built");
+  assert.match(read("dist/prompts/role-guide.js"), IMPORTS_INSTALL_ROOT, "the shared role SOP composer imports the shared install-root module");
+  assert.match(read("dist/prompts/build.js"), IMPORTS_INSTALL_ROOT, "dist/prompts/build.js imports the shared install-root module (constitution)");
+  assert.match(read("dist/prompts/build.js"), IMPORTS_ROLE_GUIDE, "dist/prompts/build.js composes the role SOP through the shared composer");
+  assert.match(read("dist/tools/role.js"), IMPORTS_ROLE_GUIDE, "dist/tools/role.js composes the role SOP through the shared composer");
+
+  for (const rel of ["dist/prompts/build.js", "dist/tools/role.js", "dist/prompts/role-guide.js"]) {
+    const src = read(rel);
     assert.doesNotMatch(src, /function\s+fillInstallRoot\s*\(/, `${rel} defines no private fillInstallRoot`);
+    assert.doesNotMatch(src, /(?:const|let|var)\s+fillInstallRoot\s*=/, `${rel} binds no private fillInstallRoot`);
+    assert.doesNotMatch(src, /(?:const|let|var)\s+INSTALL_ROOT\s*=/, `${rel} defines no private INSTALL_ROOT`);
+    assert.doesNotMatch(src, /\.replace(?:All)?\(\s*(?:["'`]<agc install>["'`]|\/<agc install>\/)/, `${rel} does no private <agc install> replacement`);
   }
 });

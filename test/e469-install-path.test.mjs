@@ -37,6 +37,12 @@ const STAND_IN = "<AGC_INSTALL_ROOT>";
 const LITE_SKILL = "skill-coordinator-lite.md";
 const SEP = "\n\n---\n\n";
 const FEATURE = "e469-golden-feat";
+// E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer.
+const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md"]);
+const E602_CORE_BLOCK =
+  "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
+
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e469-install-")));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -84,7 +90,8 @@ function rawComposed(skillFile, ws, design, fullDetail) {
   const constitution = transform(composeConstitution({ chain: skillFile !== LITE_SKILL, design }, ws));
   const skillRaw = composeSkill(skillFile, hostCapabilitiesFor(undefined), load, () => false);
   const { body } = parseSkillFile(expandPartials(skillRaw, load));
-  return { constitution, skill: transform(body) };
+  const skill = transform(body);
+  return { constitution, skill: E602_REGISTERED_SKILLS.has(skillFile) ? E602_CORE_BLOCK + skill : skill };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

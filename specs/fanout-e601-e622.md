@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E601）經 `integ/e601-e622` 合併；下一個要開的是第 2 波（E602）。**
+**狀態：第 1 波（E601）、第 2 波（E602）經 `integ/e601-e622` 合併；下一個要開的是第 3 波（E603）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -96,17 +96,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 6a8b19a
+- 目標分支：main @ 13f1524
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ a8a3fb1）
-- lane-status：primary（main ← integ/e601-e622 @ a8a3fb1）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ 28167db）
+- lane-status：primary（main ← integ/e601-e622 @ 28167db）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
-- 第 1 波：E601 合進 `integ/e601-e622`（merge `51e4e879`），紀錄 `.current/history/2026-12/e601/`；lane 層 CI run 50335470086 綠；code-reviewer 第 1 輪 CHANGES_REQUESTED（done 票 E594、E595 指名被刪的測試），人類裁定 R104–R106 後恢復，第 2 輪 APPROVED。E594、E595 票檔 status 改為 `stopped — done, then removed by E601`，backlog 兩列已補註記。
-- 新發現：無。審查無 recommended／optional 意見。
+- 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
+- 第 2 波：E602 合進 `integ/e601-e622`（merge `3be015ad`），紀錄 `.current/history/2026-12/e602/`；lane 層 CI run 50344253888 綠；code-reviewer 第 0 輪 APPROVED；sr_return 1（`test/e478-switch-role-install.test.mjs` 的 import 檢查改由 qa re-baseline）。
+- 新發現：無。審查意見只列入報告、不開票：recommended — `prompts/role-guide.ts:139` 貼上的 body 以空行開頭時 folder 行後多一個空行；optional — 警告行直接插入設定的路徑（含換行的路徑會多出行）、「非字串物件視為缺席」沒有測試釘住。
+- 給後續波次：E605–E609 等註冊新角色的票，要在 `test/skill-manifest`、`e469`、`e478`、`skill-frontmatter` 的固定清單 `{sr-engineer}` 加入各自角色；已核對 E604–E607、E609、E611、E612 的允許路徑含這些檔，E603、E608 不註冊新角色。
 ### 待人類決定
-- 第 2 波（E602）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工；開工前先確認啟動器讀到的 `base:` 是當時 `main` 的 sha（第 1 波曾因 `base:` 落後而要中途修 base）。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），stack pack 的移除才會在 served prompt 生效。
+- 第 3 波（E603）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），`roleGuides` 的 role guide 機制才會在 served prompt 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
@@ -128,3 +130,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-18 | 整合者 | cut 預審（恢復後）：e601 re-cut（`dbc2834e`，新增 T-E601-15 為 S3）lane 上清單 `check --cut` exit 0、29 token、0 越界；S1–S3 每條都有實作 task、Gate Summary 無選項或 needs human ruling 項，回 `close` | e601 to-integrator#5、to-lane#5 |
 | 2026-12-19 | 整合者 | 5a：e601 回報核對通過——`feat/e601-remove-stack-packs` @ `19e426ea`、`fanout check --base origin/main` 79 檔 0 越界、證據 `review_reports/review_T-E601-01.md` Round 2 APPROVED（covers T-E601-01..15）、worktree 乾淨、無新發現、共享生成物未動；CI run 50335470086 綠；回 `close`。無 recommended／optional 意見 | e601 to-integrator#6、to-lane#6 |
 | 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `6a8b19a5` 開，`--no-ff` 合 e601（`51e4e879`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e601 15 task、hop 8／14、review_rounds_total 1、sr_return 0。backlog：E594、E595 兩列補「Stopped — removed by E601」註記（人類裁定） | 本檔 |
+| 2026-12-19 | 整合者 | 第 2 波接手與派工：`接手` 的 `handoff --check` exit 0（3 個 MOVED、0 DIFF）。Stage 3 核對 1–3 通過：e602 擁有欄既有檔在 `13f15244` 都在、`prompts/role-guide.ts`、`test/e602-*`、`test/fixtures/e602/**` 為新檔；`validate`、`check:agent-map` exit 0；完成定義每列都對到票；信箱 `e602` 建立並 armed（baseline 0）。第 2 波非最低波次，啟動器自 `main` `13f15244` 開 e602（window 10877），`base:` 不需改 | 本檔 |
+| 2026-12-19 | 整合者 | cut 預審：e602 E602 cut（`83f7039c`，T-E602-01..04）lane 上清單 `check --cut` exit 0、16 token、0 越界；S1–S8 每條都有實作 task、共享生成物在 T-E602-04、Gate Summary 無選項或 needs human ruling 項，回 `close` | e602 to-integrator#1、to-lane#1 |
+| 2026-12-19 | 整合者 | 5a：e602 回報核對通過——`feat/e602-role-guides` @ `6d2e8860`、`fanout check` 51 檔 0 越界、證據 `review_reports/review_T-E602-01.md` Round 0 APPROVED（covers T-E602-01..04）、worktree 乾淨、無新發現、共享生成物 `docs/agent-map.md` 由本 lane 手修行號、`check:agent-map` exit 0；CI run 50344253888 綠；回 `close`。lane 提醒 E605–E609 註冊新角色時要 re-baseline `test/skill-manifest`、`e469`、`e478`、`skill-frontmatter`：已核 E604–E607、E609、E611、E612 的允許路徑含這些檔，E603、E608 不註冊新角色。recommended（`prompts/role-guide.ts:139` 貼上 body 以空行開頭時多一個空行）與兩個 optional 只列入報告、不開票 | e602 to-integrator#2、to-lane#2 |
+| 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `13f15244` 開，`--no-ff` 合 e602（`3be015a`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e602 4 task、hop 6／14、review_rounds_total 0、sr_return 1 | 本檔 |

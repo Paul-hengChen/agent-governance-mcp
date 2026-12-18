@@ -8,16 +8,14 @@ import { fileURLToPath } from "url";
 import { getActiveStorage } from "../tools/storage.js";
 import { buildPrdChunks, CHUNKER_VERSION, DEFAULT_EMBEDDING_MODEL, } from "../tools/rag.js";
 import { getInflightKey, getInflight, setInflight, deleteInflight, } from "../tools/rag-coalesce.js";
-import { parseSkillFile } from "../tools/skill-frontmatter.js";
 import { hasDesignModeRequiringVisual } from "../gates/visual.js";
 import { CONSTITUTION_SEGMENTS, includeSegment } from "./constitution-manifest.js";
-import { composeSkill, hostCapabilitiesFor } from "./skill-manifest.js";
-import { loadConfig, resolveArchitectureMap } from "../tools/config.js";
-import { expandPartials } from "./partials-manifest.js";
+import { resolveArchitectureMap } from "../tools/config.js";
 import { applyTextTransforms } from "./text-transforms.js";
 import { resolveCurrentLanePaths, resolveFlatLanePaths } from "../tools/lane-paths.js";
 import { renderDataBlock } from "../lib/render-boundary.js";
 import { fillInstallRoot } from "./install-root.js";
+import { composeRoleSop } from "./role-guide.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -412,30 +410,18 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
         const assembled = composeConstitution({ chain: !isLite, design: isDesignFeature }, workspacePath);
         constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
     }
-    // Compose the skill from its fragment registry, filtered by the workspace's
-    // declared host capabilities. Unsplit skills pass through whole; a whole-file
-    // .current/ override bypasses composition. With no config `host`, GetPrompt
-    // uses the lean profile { taskTool: false }.
-    const hostCaps = hostCapabilitiesFor(loadConfig(workspacePath).host);
-    const rawSkill = composeSkill(skillFile, hostCaps, (f) => loadContent(f, workspacePath), (f) => fs.existsSync(path.join(workspacePath, ".current", f)));
-    // Partial expansion (ticket A12, DR-3/DR-4): resolve {{PARTIAL:<token>}}
-    // registry tokens BEFORE frontmatter parsing so downstream passes see the
-    // canonical text. The partial bodies carry no origin/rationale fences, so
-    // stripOriginTags/stripRationale below are no-ops over the expanded text —
-    // composed output stays byte-identical to the pre-refactor hand-authored
-    // lines (AC2). tools/role.ts switchRole() is the mirror call site.
-    const expandedSkill = expandPartials(rawSkill, (f) => loadContent(f, workspacePath));
-    const { frontmatter, body: taggedBody } = parseSkillFile(expandedSkill);
-    // Same transform pass as the constitution above: unconditional origin strip,
-    // then rationale strip unless fullDetail (DR-5, v3.31.0). Frontmatter is parsed
-    // off first — origin fences live in body prose, never in YAML. Default
-    // fullDetail=false = strip on every buildPromptForRole dispatch, including the
-    // full teamwork coordinator — lossless because the fences hold no rule text
-    // (no-marker passthrough on un-fenced files). tools/role.ts switchRole() is the
-    // mirror call site (E51), passing fullDetail: false.
-    // Placeholder filled after the transforms; the state block below is
-    // reported data and is never substituted.
-    const skill = fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail }));
+    // Role SOP part: prompts/role-guide.ts composes it (fragments filtered by the
+    // config host, partial expansion, text transforms, install-root fill, and for
+    // a registered role the core block plus its role guide). tools/role.ts
+    // switchRole() calls the same composer, so both paths serve the same part.
+    const { sop: skill, recommendedModel } = composeRoleSop({
+        skillFile,
+        workspacePath,
+        fullDetail,
+        load: (f) => loadContent(f, workspacePath),
+        loadServed: (f) => loadContent(f),
+        hasOverride: (f) => fs.existsSync(path.join(workspacePath, ".current", f)),
+    });
     // Fail-loud footer, one rendering per situation:
     //   state parsed non-null -> JSON state block
     //   parse threw           -> S02 (path + error text; NOT a fresh project)
@@ -472,8 +458,8 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
                     `this is a workspace_path resolution mismatch — verify workspace_path resolution; ` +
                     `otherwise call \`tw_get_state\` to initialize.`;
     }
-    const modelHint = frontmatter.recommended_model
-        ? `\n\nRecommended model for this role: ${frontmatter.recommended_model}.`
+    const modelHint = recommendedModel
+        ? `\n\nRecommended model for this role: ${recommendedModel}.`
         : "";
     const mapBlock = ARCHITECTURE_MAP_SKILL_FILES.has(skillFile)
         ? renderArchitectureMapBlock(workspacePath)
