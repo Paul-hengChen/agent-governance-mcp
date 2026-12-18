@@ -93,6 +93,26 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 6a8b19a
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e601-e622 @ a8a3fb1）
+- lane-status：primary（main ← integ/e601-e622 @ a8a3fb1）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E601 合進 `integ/e601-e622`（merge `51e4e879`），紀錄 `.current/history/2026-12/e601/`；lane 層 CI run 50335470086 綠；code-reviewer 第 1 輪 CHANGES_REQUESTED（done 票 E594、E595 指名被刪的測試），人類裁定 R104–R106 後恢復，第 2 輪 APPROVED。E594、E595 票檔 status 改為 `stopped — done, then removed by E601`，backlog 兩列已補註記。
+- 新發現：無。審查無 recommended／optional 意見。
+### 待人類決定
+- 第 2 波（E602）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工；開工前先確認啟動器讀到的 `base:` 是當時 `main` 的 sha（第 1 波曾因 `base:` 落後而要中途修 base）。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），stack pack 的移除才會在 served prompt 生效。
+- `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
+- 不發版：E601–E622 隨 6.0.0 一起發。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
