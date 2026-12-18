@@ -22,6 +22,7 @@ import { fillInstallRoot } from "./install-root.js";
 export const ROLE_GUIDE_REGISTRY: Readonly<Record<string, number>> = {
   "sr-engineer": 4,
   "qa-engineer": 4,
+  "code-reviewer": 4,
 };
 
 export const CORE_HEADING = "## Core SOP (agc)";
