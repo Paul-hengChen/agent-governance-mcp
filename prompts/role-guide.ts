@@ -24,6 +24,7 @@ export const ROLE_GUIDE_REGISTRY: Readonly<Record<string, number>> = {
   "qa-engineer": 4,
   "code-reviewer": 4,
   "pm": 2,
+  "architect": 2,
 };
 
 export const CORE_HEADING = "## Core SOP (agc)";
