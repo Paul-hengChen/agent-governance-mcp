@@ -1,2 +1,6 @@
 {"ts":"2026-12-18T14:40:11.419Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T14:46:48.665Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:48:30.926Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:48:50.974Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:49:38.282Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:50:17.670Z","feature":"e601-remove-stack-packs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

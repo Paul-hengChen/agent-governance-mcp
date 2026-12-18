@@ -1,14 +1,4 @@
 import type { HandoffState } from "../tools/handoff.js";
-export declare function loadStackPack(packFile: string, workspacePath: string): string | null;
-/**
- * The active ticket's `stack:` value, or undefined when there is none.
- *
- * The active ticket is the ticket file whose `id` matches, ignoring case, the
- * ticket id at the start of `activeFeature`. Never throws: a missing ticket
- * directory, an unreadable or unparseable file, or no match gives undefined.
- * Shared with tools/role.ts switchRole(), the second render path.
- */
-export declare function resolveTicketStack(workspacePath: string, activeFeature: string | undefined): string | undefined;
 export declare function composeConstitution(opts: {
     chain: boolean;
     design: boolean;
