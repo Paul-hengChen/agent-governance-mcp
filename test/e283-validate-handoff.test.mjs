@@ -258,7 +258,7 @@ test("AC-E283-9 validate-only", () => {
   const open = manifest({ status: OPEN, tail: bad });
   const specFile = tmpFile(
     "spec.md",
-    "# x\n\n## Cut\n\n| id | desc | depends_on | est. files | touches | design-link |\n|---|---|---|---|---|---|\n| T-X-01 | x | none | 1 | `tools/a.ts` | — |\n",
+    "# x\n\n## Cut\n\n| id | desc | depends_on | est. files | touches |\n|---|---|---|---|---|\n| T-X-01 | x | none | 1 | `tools/a.ts` |\n",
   );
   const pathsFile = tmpFile("paths.txt", "tools/a.ts\nREADME.md\n");
   const c = tmpFile("m.md", closedBad);

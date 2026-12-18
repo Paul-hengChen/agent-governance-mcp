@@ -615,15 +615,18 @@ test("C2: S02 — verbatim hint string in dist/index.js", async () => {
 test("C3: S03 — inline cut draft table header present verbatim in skill-pm.md", () => {
   // WHY: S03 is the exact table header PM must present inline; drift shows the reviewer a different
   // layout than the spec mandates. Re-baselined for the parallel-lane PM template (e110, AC8): the
-  // 6-column header adds `touches` before `design-link`. More: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
+  // 6-column header adds `touches` before `design-link`. E608 re-pin (R8): the `design-link` column is dropped,
+  // so the header is the five-column one, quoted with its closing backtick so the old six-column header (whose
+  // first five cells are the same) cannot satisfy it. More: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
   const SKILL_PM = fs.readFileSync(
     path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "content", "skill-pm.md"),
     "utf-8",
   );
   assert.ok(
-    SKILL_PM.includes("id | desc | depends_on | est. files | touches | design-link"),
-    "skill-pm.md must contain verbatim S03 table header (id | desc | depends_on | est. files | touches | design-link)",
+    SKILL_PM.includes("`id | desc | depends_on | est. files | touches`"),
+    "skill-pm.md must contain verbatim S03 table header (`id | desc | depends_on | est. files | touches`)",
   );
+  assert.ok(!SKILL_PM.includes("design-link"), "skill-pm.md must not name the dropped design-link column (E608)");
 });
 
 test("C4: S04 — cut-approval gate stop-condition present in skill-coordinator.md Auto-Routing section", async () => {

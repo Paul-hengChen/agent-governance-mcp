@@ -71,9 +71,9 @@ const SPEC = [
   "",
   "## Cut",
   "",
-  "| id | desc | depends_on | est. files | touches | design-link |",
-  "|---|---|---|---|---|---|",
-  "| T-E9-01 | x | none | 1 | `src/a.ts` | — |",
+  "| id | desc | depends_on | est. files | touches |",
+  "|---|---|---|---|---|",
+  "| T-E9-01 | x | none | 1 | `src/a.ts` |",
   "",
 ].join("\n");
 

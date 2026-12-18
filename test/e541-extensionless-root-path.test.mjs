@@ -155,9 +155,9 @@ const spec = (touches) =>
     "",
     "## Cut",
     "",
-    "| id | desc | depends_on | est. files | touches | design-link |",
-    "|---|---|---|---|---|---|",
-    `| T-TL-01 | x | none | 1 | ${touches} | — |`,
+    "| id | desc | depends_on | est. files | touches |",
+    "|---|---|---|---|---|",
+    `| T-TL-01 | x | none | 1 | ${touches} |`,
     "",
   ].join("\n");
 
