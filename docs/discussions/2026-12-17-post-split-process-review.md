@@ -377,6 +377,8 @@ R43 之後派 subagent 對照 R43 的流程查 Constitution、coordinator core �
 | R102 | 2026-12-18 | Q86 — R100 的落點 | 併入 E622（allowed paths 已含兩份 SOP、`docs/agent-map.md` 與 e481、e559、e462 測試，`docs/tickets/E622.md:6`）；波次表不變 | — |
 | R103 | 2026-12-18 | Q87 — R100 的範圍 | 只改現行文件：`content/skill-ticket-reviewer.md:36`、`content/skill-spec-workshop.md:21`、`docs/agent-map.md:210` 與釘住這些字句的測試；已完成的 `docs/tickets/E481.md`、`docs/backlog.md` E481 列不改 | — |
 | R104 | 2026-12-18 | Q88 — E601 刪掉 e594、e595 測試後，`status: done` 的 E594、E595 仍列 15 條被刪的測試，`node scripts/check-scenario-tests.mjs`（只讀 `done` 票，`scripts/check-scenario-tests.mjs:154`、`docs/ticket-format.md:219`）exit 1；修正需動 E601 允許路徑外的兩份票檔（第 1 波 lane e601 code-reviewer 第 1 輪退回後提出） | `docs/tickets/E594.md`、`docs/tickets/E595.md` 加進 E601 的允許路徑；E601 lane 把兩票改為 `status: stopped — removed by E601`，其餘不動（同 `docs/tickets/E596.md:8` 的先例）；E601 Context 改寫「治理紀錄留作歷史」一句，兩份票檔除外；整合者把兩檔加進清單 e601 擁有欄並補 `人類` Decisions 列 | E601 Context「E594、E595 的治理紀錄（含票檔）留作歷史，不在本票」 |
+| R105 | 2026-12-18 | Q89 — R104 的效果沒有落在 E601 任何情境（S1 的路徑不含 `docs/tickets/`，S2 的 `npm test` 不跑 `check-scenario-tests`，只有 CI 跑，`.github/workflows/ci.yml:38`；ticket-reviewer 指出） | E601 加 S3：兩票改為 stopped、其餘行與 `d21b35f6` 相同、`node scripts/check-scenario-tests.mjs --run` 通過 | — |
+| R106 | 2026-12-18 | Q90 — E594、E595 的 stopped 原因字句（`docs/ticket-format.md:61` stopped 指未完成即停；兩票是完成後被移除） | 用 `status: stopped — done, then removed by E601` | R104 的狀態字句 `stopped — removed by E601` |
 
 ## 交給切票場的事項
 
@@ -431,6 +433,8 @@ Waves 1–15 are the chain E601→E616 approved in the earlier records, unchange
 
 - 2026-12-18 — ticket-reviewer, subagent mode, one round, reviewing R100–R103 and E622 change 16, its test impact and S10. 0 blocking; 3 advice: the agent-map step shared by changes 15 and 16 and the unstated check for E481 in S10, both fixed by spec-workshop; `content/skill-ticket-reviewer.md:28` "count no round" left unchanged as the reviewer suggested. Reply: `close`.
 
+- 2026-12-18 — ticket-reviewer, subagent mode, three rounds, reviewing the E601 amendment (R104–R106). Round 1: 1 blocking (R104 landed in no scenario) ruled by the human (R105); 2 advice — status wording ruled (R106), E594/E595 backlog rows left for the integrator's close-out. Round 2: S3's verification did not check that no other line changed — fixed by spec-workshop (git diff -I plus exact-status grep); one long line rewrapped. Round 3: closed. Reply: `close`.
+
 ## Approval
 
 | date | decided by | content | source |
@@ -438,6 +442,7 @@ Waves 1–15 are the chain E601→E616 approved in the earlier records, unchange
 | 2026-12-18 | human | Rulings R1–R99 (R90–R99 matched the recommendation; the human confirmed they are theirs); ticket files E603, E605–E613 revised and E610, E617–E622 new; the wave table (waves 1–15 the E601→E616 chain as approved, waves 16–20 E610, E621, E617, E620, E622, E618, E619); backlog rows E610 and E617–E622; agent-map Rulings index lines | this session |
 | 2026-12-18 | human | Rulings R100–R103 (R101–R103 matched the recommendation; the human confirmed they are theirs); E622 amended (change 16, its test impact, S10); the wave table unchanged; backlog row E622; agent-map Rulings index line for R100 | this session |
 | 2026-12-18 | human | Ruling R104 (matched the recommendation; the human confirmed it is theirs by asking for the change); E601 amended (allowed paths gain `docs/tickets/E594.md` and `docs/tickets/E595.md`; Context sentence on E594/E595 records); the wave table unchanged | this session |
+| 2026-12-18 | human | Rulings R105–R106 (both matched the recommendation; the human answered yes to Q89–Q90); E601 amended (S3; status wording in Context) | this session |
 
 ## 延後到 6.0.0 之後
 
