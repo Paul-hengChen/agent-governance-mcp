@@ -117,6 +117,11 @@ export interface WorkspaceConfig {
   // only when isValidArchitectureMapPath accepts it; an unusable value is a
   // per-key rejection (resolveArchitectureMap names it), never a config error.
   architectureMap?: string;
+  // Role guides (E602): role name -> path of a SKILL.md relative to the
+  // workspace root. Surfaced only when the value is an object whose values
+  // are all strings; anything else reads as absent. Paths are checked where
+  // they are read (prompts/role-guide.ts), not here.
+  roleGuides?: Record<string, string>;
 }
 
 // One sisterRepos entry. `path` is relative to the repo root; `backlog` and
@@ -516,6 +521,10 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   if (typeof prAutoMerge === "boolean") {
     result.prAutoMerge = prAutoMerge;
   }
+  const roleGuides = parseRoleGuides(migration.payload.roleGuides);
+  if (roleGuides !== null) {
+    result.roleGuides = roleGuides;
+  }
   const payload = migration.payload;
   let waveDoneAtRejected: { value: unknown } | undefined;
   if (Object.hasOwn(payload, "waveDoneAt")) {
@@ -537,6 +546,18 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   if (architectureMapRejected !== undefined) entry.architectureMapRejected = architectureMapRejected;
   configCache.set(workspacePath, entry);
   return entry;
+}
+
+// roleGuides filter: an object of strings, else null (absent). One non-string
+// value drops the whole key, so a half-valid map never serves part of itself.
+function parseRoleGuides(value: unknown): Record<string, string> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const out: Record<string, string> = {};
+  for (const [role, rel] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof rel !== "string") return null;
+    out[role] = rel;
+  }
+  return out;
 }
 
 /**

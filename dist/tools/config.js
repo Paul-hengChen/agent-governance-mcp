@@ -376,6 +376,10 @@ function loadConfigEntry(workspacePath) {
     if (typeof prAutoMerge === "boolean") {
         result.prAutoMerge = prAutoMerge;
     }
+    const roleGuides = parseRoleGuides(migration.payload.roleGuides);
+    if (roleGuides !== null) {
+        result.roleGuides = roleGuides;
+    }
     const payload = migration.payload;
     let waveDoneAtRejected;
     if (Object.hasOwn(payload, "waveDoneAt")) {
@@ -403,6 +407,19 @@ function loadConfigEntry(workspacePath) {
         entry.architectureMapRejected = architectureMapRejected;
     configCache.set(workspacePath, entry);
     return entry;
+}
+// roleGuides filter: an object of strings, else null (absent). One non-string
+// value drops the whole key, so a half-valid map never serves part of itself.
+function parseRoleGuides(value) {
+    if (value === null || typeof value !== "object" || Array.isArray(value))
+        return null;
+    const out = {};
+    for (const [role, rel] of Object.entries(value)) {
+        if (typeof rel !== "string")
+            return null;
+        out[role] = rel;
+    }
+    return out;
 }
 /**
  * Typed workspace config view. Absent file OR any unusable config file
