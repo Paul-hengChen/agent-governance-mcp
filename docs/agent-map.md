@@ -288,3 +288,4 @@ A design file a ticket's `design` field names counts as a fetched external refer
 A design defect found in review stops to the human through code-reviewer's design-defect route, to reopen spec-workshop — docs/discussions/2026-12-17-post-split-process-review.md R80
 Visual tests skip with a printed reason when `design/<feature>.md` does not exist — docs/discussions/2026-12-17-post-split-process-review.md R76
 `check-tickets` checks that a design file's baseline and asset files exist; `agc feature start` checks the design files of open tickets on the base — docs/discussions/2026-12-17-post-split-process-review.md R89
+ticket-reviewer has no round limit: it reviews round after round until `close`, and spec-workshop asks for approval only after `close` — docs/discussions/2026-12-17-post-split-process-review.md R100
