@@ -30,8 +30,6 @@ const { composeSkill, hostCapabilitiesFor } = await imp("dist/prompts/skill-mani
 const { expandPartials } = await imp("dist/prompts/partials-manifest.js");
 const { applyTextTransforms } = await imp("dist/prompts/text-transforms.js");
 const { parseSkillFile } = await imp("dist/tools/skill-frontmatter.js");
-// E594 (T-E594-03): the stack-expansion step with the default pack, read from the documented pack format.
-const { expandDefaultStack } = await imp("test/fixtures/e594/stack-pack.mjs");
 
 const PLACEHOLDER = "<agc install>";
 const STAND_IN = "<AGC_INSTALL_ROOT>";
@@ -88,8 +86,7 @@ function workspace(host) {
 function rawSop(skillFile, host) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const raw = composeSkill(skillFile, hostCapabilitiesFor(host), load, () => false);
-  // E594: stack slots expand after partial expansion and before frontmatter parsing (no stack chosen = default pack).
-  const { body } = parseSkillFile(expandDefaultStack(expandPartials(raw, load), skillFile, ROOT));
+  const { body } = parseSkillFile(expandPartials(raw, load));
   return applyTextTransforms(body, { fullDetail: false });
 }
 
