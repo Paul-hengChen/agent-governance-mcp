@@ -8,3 +8,6 @@
 {"ts":"2026-12-18T18:25:08.902Z","feature":"e604-core-sop-wins","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T18:25:41.658Z","feature":"e604-core-sop-wins","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T19:16:08.644Z","feature":"e604-core-sop-wins","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T19:16:35.456Z","feature":"e604-core-sop-wins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T19:17:04.873Z","feature":"e604-core-sop-wins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T19:20:45.331Z","feature":"e604-core-sop-wins","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
