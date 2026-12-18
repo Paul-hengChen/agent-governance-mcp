@@ -13,7 +13,6 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const AUDITOR_PATH = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
-const PM_PATH = path.join(PROJECT_ROOT, "content", "skill-pm.md");
 
 test("AC-1: design-auditor Source manifest schema is exhaustive + source-agnostic + status-tagged", () => {
   // Why: Phase 1's whole purpose. If the manifest schema regresses to "list each
@@ -62,29 +61,15 @@ test("AC-3: no-design mode skips multi-pass + manifest entirely", () => {
   assert.match(body, /no-design.*mode skips multi-pass and manifest/i, "no-design must explicitly skip new gates");
 });
 
-test("AC-4: PM SOP step 2 carries the Deferred-surface gate", () => {
-  // Why: A2's downstream half. Without this gate the auditor's `deferred`
-  // tagging is invisible to architect / sr-engineer / qa-engineer, and the
-  // team ships without knowing which surfaces are uncovered. PM is the only
-  // role positioned to surface this in the spec.
-  const body = fs.readFileSync(PM_PATH, "utf-8");
-
-  assert.match(body, /Deferred-surface gate/, "gate must be named in SOP");
-  assert.match(body, /Source manifest.*contains rows with.*status:\s*deferred/is, "gate must trigger on manifest deferred rows");
-  assert.match(body, /Dependencies\s*\/\s*Prerequisites/, "gate must route enumeration to Dependencies section");
-  assert.match(body, /pointer\s*\+\s*reason/i, "gate must require pointer + reason per deferred row");
-});
-
-test("AC-5: backwards-compat clauses exist in both auditor and PM skills", () => {
-  // Why: AC-5 promises pre-Phase-1 audits keep working. If either skill loses
+// E607 re-pin (docs/tickets/E607.md change 9, P10): the pm Deferred-surface gate (AC-4) and the pm Backwards-compat
+// clause (the pm half of AC-5) are deleted from content/skill-pm.md; the design-auditor half stays (E612's).
+test("AC-5: backwards-compat clause exists in the auditor skill", () => {
+  // Why: AC-5 promises pre-Phase-1 audits keep working. If the auditor loses
   // the explicit "no retroactive migration" clause, downstream roles may
   // mis-classify older artifacts and either block PM (false drift) or
-  // silently drop unknown surfaces. Both halves of the contract must be
-  // declared verbatim.
+  // silently drop unknown surfaces.
   const auditor = fs.readFileSync(AUDITOR_PATH, "utf-8");
-  const pm = fs.readFileSync(PM_PATH, "utf-8");
 
   assert.match(auditor, /Backwards-compat[^\n]*pre-Phase-1[^\n]*no retroactive migration/is, "auditor must declare backwards-compat + no-migration");
   assert.match(auditor, /unknown.*for the rest/i, "auditor must specify fallback for unlisted surfaces");
-  assert.match(pm, /Backwards-compat[^\n]*older.*design[^\n]*requires no action/is, "PM must declare no-action fallback");
 });

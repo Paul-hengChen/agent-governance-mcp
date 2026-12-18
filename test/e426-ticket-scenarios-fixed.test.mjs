@@ -116,9 +116,10 @@ test("AC2: a spec with no ticket file keeps today's rules — the BDD-through-pr
 
 // ------------------------------------------------------------------ AC3
 
-test("AC3: skill-pm carries C-PM2 once, between C-PM1's `does not apply.` and `**No ticket file**: `, on the same line; the file keeps 119 lines", () => {
+test("AC3: skill-pm carries C-PM2 once, between C-PM1's `does not apply.` and `**No ticket file**: `, on the same line; the file has 89 lines", () => {
   const raw = read("content/skill-pm.md");
-  assert.equal(raw.replace(/\n$/, "").split("\n").length, 119, "skill-pm keeps its 119 lines (line-number pins elsewhere)");
+  // E607 re-pin (docs/tickets/E607.md change 2, 9, 10): 119 - 42 - 1 + 13 = 89 lines.
+  assert.equal(raw.replace(/\n$/, "").split("\n").length, 89, "skill-pm has its 89 lines (line-number pins elsewhere)");
   for (const [form, text] of bothForms("content/skill-pm.md")) {
     assert.equal(count(text, C["C-PM2"]), 1, `${form}: C-PM2 once`);
     const l = acLine(text);

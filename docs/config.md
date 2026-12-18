@@ -56,7 +56,7 @@ How the file is read:
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop |
 | `prAutoMerge` | boolean | the integrator |
-| `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer` and `code-reviewer` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer` and `code-reviewer` |
+| `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer` and `pm` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer` and `pm` |
 
 ### `taskPattern` — task-line pattern (optional)
 
@@ -491,7 +491,7 @@ Semantics:
 
 ### `roleGuides` — your own role guide on top of agc's core SOP (optional)
 
-Some roles are served in two parts: agc's **core SOP** (its process, always served) and your **role guide** (your own craft for that role), a standard Agent Skills `SKILL.md`. Today three roles are served this way: `sr-engineer`, `qa-engineer` and `code-reviewer`. `roleGuides` maps a role name to the path of its `SKILL.md`, relative to the workspace root; the file can sit anywhere in the repository.
+Some roles are served in two parts: agc's **core SOP** (its process, always served) and your **role guide** (your own craft for that role), a standard Agent Skills `SKILL.md`. Today four roles are served this way: `sr-engineer`, `qa-engineer`, `code-reviewer` and `pm`. `roleGuides` maps a role name to the path of its `SKILL.md`, relative to the workspace root; the file can sit anywhere in the repository.
 
 ```json
 {
@@ -586,7 +586,7 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 - **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and every other prompt reads the file of its own name) and `tw_switch_role` for the roles it serves. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
 - **`skill-reviewer-visual.md`** has no prompt of its own and no whole-file override: the code-reviewer's guide tells the agent to read the bundled file for a feature with visual baselines; a workspace `.current/skill-reviewer-visual.md` is not read.
 - **`skill-coordinator.md`** is not a bundled file: the coordinator's guide is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
-- **Not for `sr-engineer`, `qa-engineer` or `code-reviewer`.** Each is served as agc's core SOP plus the role guide named in [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional); `.current/skill-sr-engineer.md`, `.current/skill-qa-engineer.md` and `.current/skill-code-reviewer.md` are not read.
+- **Not for `sr-engineer`, `qa-engineer`, `code-reviewer` or `pm`.** Each is served as agc's core SOP plus the role guide named in [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional); `.current/skill-sr-engineer.md`, `.current/skill-qa-engineer.md`, `.current/skill-code-reviewer.md` and `.current/skill-pm.md` are not read.
 - **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it.
 
 Use cases:

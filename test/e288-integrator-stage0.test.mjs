@@ -1,6 +1,8 @@
 // Coded by @qa-engineer
 // Tests (T-E288-02) for specs/e288-integrator-stage0-and-test-hygiene.md AC-E288-1..6: the integrator's
-// optional Stage 0 (ticket cut) in content/skill-integrator.md and the PM row in content/skill-pm.md.
+// optional Stage 0 (ticket cut) in content/skill-integrator.md. E607 re-pin (docs/tickets/E607.md change 9, R36): the
+// PM row in content/skill-pm.md is deleted, so AC-E288-6, its check and its negative-control mutations are gone;
+// the integrator checks stay until E620 deletes this file.
 // Content-structure assertions only: section-bounded slices, ordering by index (never line number), Copy
 // literals verbatim. No git, no fixed sha, no real specs/fanout-*.md content (E323 hygiene). Each check is a
 // pure function of the SOP text so the negative control can run it on a mutated in-memory copy and see it fail.
@@ -14,7 +16,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const SOP = read("content/skill-integrator.md");
-const PM = read("content/skill-pm.md");
 
 const count = (text, needle) => text.split(needle).length - 1;
 /** Slice from the first `start` occurrence up to (excluding) the next `end` after it; "" when absent. */
@@ -29,8 +30,6 @@ const bodyRows = (section) => section.split("\n").filter((l) => l.startsWith("|"
 const H0 = "## Stage 0 — Ticket cut (optional)";
 const ROW0 = "| 0. Ticket cut (optional) | Only when the human gives a scope draft or a cross-repo hand-off note: dispatch PM to write the ticket-cut file only; skipped when tickets are already cut |";
 const PERM_ROW = "| Stage 0 only: dispatch PM to write the ticket-cut file — no `tasks.md`, no write-type `tw_*` | Dispatch PM for anything else (spec, tasks, state writes) |";
-const PM_ROW = "| **Integrator Stage 0 cut** | The integrator's brief dispatches you for its Stage 0. | Write only the cut file the brief names: one row per ticket under the Cut-Approval header below (`id` = the backlog id, else `NEW-<n>`), then each open question as a `needs human ruling` item. No spec, no `tasks.md`, no write-type `tw_*` (reads stay). Do not halt for approval — the human approves the file with the integrator's manifest. Final reply: the file path. |";
-const CUT_HEADER = "`id | desc | depends_on | est. files | touches | design-link`";
 
 // Each check returns an array of failure strings (empty = holds).
 function checkAC1(sop) {
@@ -90,18 +89,6 @@ function checkAC5(sop) {
   if (!/`出處` naming the sending repo and the note's repo-relative path \(never an absolute path\)/.test(s)) f.push("出處 must name sending repo + repo-relative path, never absolute");
   return f;
 }
-function checkAC6(pm) {
-  const gs = slice(pm, "## Gate Summary", "Cut-Approval inline cut table header");
-  const f = [];
-  const rows = gs.split("\n").filter((l) => l.startsWith("| **Integrator Stage 0 cut** |"));
-  if (rows.length !== 1) f.push(`exactly one **Integrator Stage 0 cut** row (got ${rows.length})`);
-  if (count(gs, PM_ROW) !== 1) f.push("PM row must match the Copy literal verbatim");
-  const attest = gs.indexOf("| **Manifest-Tier Self-Attestation** |");
-  const stage0 = gs.indexOf("| **Integrator Stage 0 cut** |");
-  if (!(attest >= 0 && stage0 > attest)) f.push("row must come after Manifest-Tier Self-Attestation");
-  if (count(pm, CUT_HEADER) !== 1) f.push("Cut-Approval header literal must stay present exactly once");
-  return f;
-}
 
 test("AC-E288-1: Stage 0 heading, Work overview row, Lifecycle row and invocation stages 0–3 are placed correctly", () => {
   assert.deepEqual(checkAC1(SOP), []);
@@ -118,9 +105,6 @@ test("AC-E288-4: Permissions gains exactly one Stage 0 PM row (5 body rows); the
 });
 test("AC-E288-5: the cross-repo hand-off note (D3) has four ordered parts, the human carries the path, repo-relative 出處", () => {
   assert.deepEqual(checkAC5(SOP), []);
-});
-test("AC-E288-6: skill-pm Gate Summary has exactly one Integrator Stage 0 cut row after Manifest-Tier Self-Attestation", () => {
-  assert.deepEqual(checkAC6(PM), []);
 });
 
 test("AC-E288 negative control: each structural check fails on a mutated in-memory copy", () => {
@@ -142,9 +126,4 @@ test("AC-E288 negative control: each structural check fails on a mutated in-memo
   assert.notDeepEqual(checkAC4(mutate(SOP, PERM_ROW + "\n", PERM_ROW + "\n" + PERM_ROW + "\n")), []);
   // AC5: parts out of order
   assert.notDeepEqual(checkAC5(mutate(SOP, "**Current state**, **To do**", "**To do**, **Current state**")), []);
-  // AC6: PM row missing, and placed before the attestation row
-  assert.notDeepEqual(checkAC6(mutate(PM, PM_ROW + "\n", "")), []);
-  const attestLine = PM.split("\n").find((l) => l.startsWith("| **Manifest-Tier Self-Attestation** |"));
-  assert.ok(attestLine);
-  assert.notDeepEqual(checkAC6(mutate(mutate(PM, PM_ROW + "\n", ""), attestLine, PM_ROW + "\n" + attestLine)), []);
 });

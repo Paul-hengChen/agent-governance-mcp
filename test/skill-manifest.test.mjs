@@ -42,8 +42,8 @@ const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "part
 // prompts/build.ts, not switchRole roles. The coordinator switchRole path is
 // covered by test/e392-subagent-templates.test.mjs.
 // E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
-// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606).
-const E602_REGISTERED_ROLES = new Set(["sr-engineer", "qa-engineer", "code-reviewer"]);
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606), pm (E607).
+const E602_REGISTERED_ROLES = new Set(["sr-engineer", "qa-engineer", "code-reviewer", "pm"]);
 const E602_CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 
@@ -479,10 +479,12 @@ test("t-e51-frontmatter-survives-strip: switchRole still surfaces recommended_mo
 test("t-e51-override-is-stripped: a workspace whole-file override carrying fences is delivered marker-free via switchRole", () => {
   const ws = mkWorkspace();
   fs.writeFileSync(
-    path.join(ws, ".current", "skill-pm.md"),
-    "# Skill: pm\n\nOverride rule<!-- origin:start --> (vX)<!-- origin:end -->.\n<!-- rationale:start -->Reason: because.<!-- rationale:end -->\nTail.\n",
+    path.join(ws, ".current", "skill-ticket-reviewer.md"),
+    "# Skill: ticket-reviewer\n\nOverride rule<!-- origin:start --> (vX)<!-- origin:end -->.\n<!-- rationale:start -->Reason: because.<!-- rationale:end -->\nTail.\n",
   );
-  const { sop } = JSON.parse(switchRole("pm", ws));
+  // E607 change 7: a registered role (pm since E607) never reads its .current/ override, so the override role is
+  // ticket-reviewer, which R40 never splits.
+  const { sop } = JSON.parse(switchRole("ticket-reviewer", ws));
   assert.match(sop, /Override rule/, "override text must still be used");
   assert.ok(!sop.includes(ORIGIN_MARKER) && !sop.includes("(vX)"), "override origin fences are stripped, same as on the buildPromptForRole path");
   assert.ok(!sop.includes(RATIONALE_MARKER) && !sop.includes("because"), "override rationale fences are stripped too");
