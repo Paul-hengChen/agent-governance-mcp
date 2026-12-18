@@ -64,7 +64,7 @@ const WRAP = [
   [37, "skill-reviewer-visual.md", "### Step A.0 — Baseline Source-of-Truth", " (v3.39.0)", ["v3.39.0"]],
   [38, "skill-reviewer-visual.md", "### Actual-Capture Output Convention", " (E30)", ["E30"]],
   // Site 41 ("the step 7a format" + " (C15)") removed by E603: step 7a is deleted and 3b names "the format qa-engineer uses".
-  [43, "skill-architect.md", "the visual gate", " (R1)", ["R1"]],
+  // Site 43 ("the visual gate" + " (R1)") removed by E609: step 4a of skill-architect.md is deleted.
   [44, "skill-pm.md", "blurs role ownership", " (A10)", ["A10"]],
 ];
 
@@ -128,8 +128,12 @@ test("AC-E438-3 renames: the four renamed references use the new names and the o
   assert.ok(srGuide.includes("(Constitution §1 Design-sourced assets.)"), "site 39 rename (v3.28.0 dropped), now in the sr role guide");
   assert.ok(srGuide.includes("(Constitution §1 Visual Widgets exception)"), "site 40 rename, now in the sr role guide");
   assert.ok(!src("skill-sr-engineer.md").includes("Design-sourced assets") && !src("skill-sr-engineer.md").includes("Visual Widgets exception"), "sites 39/40 left the sr core");
-  assert.ok(src("skill-architect.md").includes("consumed by the sr-engineer render self-check, when its role guide has one, and by the code-reviewer/reviewer-visual verdict"), "site 42 reworded (E603)");
-  assert.ok(!src("skill-architect.md").includes("(skill-sr-engineer *Scoped Render Self-Check*)"), "site 42 no longer cites the removed sr step");
+  // E609 re-pin: site 42's Per-region structural numbers line left the architect core for this repository's
+  // qa-engineer role guide (a tracked document tests may not read; expected tail: the E609 fixture).
+  const qaTail = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e609", "qa-guide-tail.txt"), "utf-8");
+  assert.ok(qaTail.includes("consumed by the sr-engineer render self-check, when its role guide has one, and by the code-reviewer/reviewer-visual verdict"), "site 42 reworded (E603), now in the qa role guide tail");
+  assert.ok(!src("skill-architect.md").includes("**Per-region structural numbers"), "site 42 left the architect core (E609)");
+  assert.ok(!src("skill-architect.md").includes("(skill-sr-engineer *Scoped Render Self-Check*)") && !qaTail.includes("(skill-sr-engineer *Scoped Render Self-Check*)"), "site 42 no longer cites the removed sr step");
   for (const old of ["§1 v3.14.0 exception", "§1 v3.28.0", "Design-sourced assets v3.28.0", "sr-engineer R5"]) {
     assert.ok(!all.includes(old), `old name "${old}" must not remain in content/**`);
   }

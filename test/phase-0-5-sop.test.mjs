@@ -95,41 +95,43 @@ test("AC-4: SOP step ordering — Task-Size Check (3) BEFORE Phase 0.5 (3a) BEFO
   assert.ok(implementIdx > phase05Idx, "Implement (step 4) must come AFTER Phase 0.5 (3a)");
 });
 
-// ---------- AC-3: skill-architect Visual Harness companion (closely related to Phase 0.5) ----------
+// ---------- AC-3: skill-architect Baseline Reachability Matrix (E609 re-baseline) ----------
+// E609 (docs/tickets/E609.md changes 2-4, R6, R12): the Visual Harness section, its six sub-fields, the Task ordering
+// rule and step 4a leave the architect core. The harness is qa-engineer's work; the sub-fields move to this
+// repository's qa-engineer role guide (a tracked document, which tests may not read; E609 S5 checks it by command).
+// The Matrix stays as one conditional-MANDATORY Artifact Schema bullet whose precondition is the hand-off to
+// qa-engineer.
 
-test("AC-3: skill-architect declares Visual Harness as conditional MANDATORY schema section", () => {
+test("AC-3: skill-architect declares the Baseline Reachability Matrix as a conditional MANDATORY schema bullet", () => {
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
-  assert.match(body, /\*\*Visual Harness\*\*.*v3\.14\.0.*MANDATORY when.*design\/<feature>\.md/i, "Visual Harness must be conditional-mandatory");
+  assert.match(body, /\*\*Baseline Reachability Matrix\*\* \(MANDATORY when architect runs and `design\/<feature>\.md` has a `## Visual Baselines` H2/, "the Matrix must be conditional-mandatory");
   assert.match(body, /OMIT entirely otherwise/, "non-UI features must omit the section entirely");
+  assert.doesNotMatch(body, /\*\*Visual Harness\*\*/, "the Visual Harness section has left the architect core (E609 R6)");
 });
 
-test("AC-3: skill-architect Visual Harness lists the 6 required sub-fields", () => {
-  // Why: the architecture spec enumerates exactly what the harness section
-  // must specify. Each sub-field is load-bearing for the qa-engineer
-  // Phase 1.5 PASS gate to function.
+test("AC-3: skill-architect no longer carries the Visual Harness sub-fields or the Task ordering rule", () => {
+  // Why: the harness is qa-engineer's work (E609 R6); the sub-fields live in the qa-engineer role guide and the Task
+  // ordering rule is deleted, so the architect core names none of them.
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
   for (const field of [
     /\*\*Test runner\*\*/,
     /\*\*Viewport list\*\*/,
     /\*\*Diff library \+ threshold\*\*/,
+    /\*\*Per-region structural numbers/,
     /\*\*CI command\*\*/,
     /\*\*Font \/ rendering pinning\*\*/,
     /\*\*Task ordering rule\*\*/,
   ]) {
-    assert.match(body, field, `Visual Harness must declare ${field}`);
+    assert.doesNotMatch(body, field, `the architect core must not declare ${field}`);
   }
 });
 
-test("AC-3: skill-architect Visual Harness Gate (4a) blocks back to PM if harness task missing", () => {
-  // Why: without this gate, PM could skip enumerating the harness task and
-  // sr-engineer would have nothing to build. The architect's job is to
-  // *verify* PM did the task-list work, not to add the task itself.
-  // The routing back to PM is checked in the first-class `next_role=pm`
-  // form, not as a pending_notes token. (c9-protocol-fields, T-C9-14)
+test("AC-3: skill-architect has no Visual Harness Gate (4a) and no visual harness task missing route", () => {
+  // Why: architect only runs when pm routes a complex feature to it, so its harness-task check was never a reliable
+  // guard (E609 R6); the step and its escalation row are deleted.
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
-  assert.match(body, /4a\.\s+\*\*Visual Harness Gate\*\*/, "step 4a Visual Harness Gate must exist");
-  assert.match(body, /visual harness task missing/i, "block message must name the missing task");
-  assert.match(body, /next_role\s*=\s*["']?pm/, "block must route back to PM via the first-class next_role field");
+  assert.doesNotMatch(body, /4a\.\s+\*\*Visual Harness Gate\*\*/, "step 4a Visual Harness Gate is deleted");
+  assert.doesNotMatch(body, /visual harness task missing/i, "the visual harness task missing route is deleted");
 });
 
 // ---------- orientation-reach-matrix: Baseline Reachability Matrix (AC-01, AC-02, AC-03) ----------
@@ -153,50 +155,42 @@ test("ORM AC-01: Baseline Reachability Matrix requires exactly the 4 specified c
   assert.match(body, /paper-verifiable \(yes\/no\)/, "column 4 (paper-verifiable yes/no) must be present");
 });
 
-test("ORM AC-01: Baseline Reachability Matrix is stated as precondition to the Visual Harness Gate", () => {
-  // Why: the gate must not open when any baseline lacks a paper-verifiable
-  // reach mechanism. The precondition must be explicit so QA and architect
-  // know which check gates which deliverable.
+test("ORM AC-01: Baseline Reachability Matrix is stated as precondition to the hand-off to qa-engineer", () => {
+  // Why: the hand-off must not happen while any baseline lacks a paper-verifiable reach mechanism; E609 (change 4,
+  // R20) makes architect design the missing mechanism itself and escalate only when none could ship.
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
   assert.match(
     body,
-    /Visual Harness Gate may not pass until every row has `paper-verifiable: yes`/i,
-    "precondition wording must state the gate blocks on paper-verifiable: yes"
+    /hand-off to qa-engineer may not pass until every row has `paper-verifiable: yes`/i,
+    "precondition wording must state the hand-off blocks on paper-verifiable: yes"
   );
+  assert.match(body, /design the reach mechanism yourself/, "architect designs a missing reach mechanism itself");
+  assert.match(body, /\*Escalation Routes: baseline unreachable\*/, "an unreachable baseline escalates per its own route");
 });
 
 test("ORM AC-02: reach-hook co-location rule mandates shipping hooks in the SAME task as the surface", () => {
   // Why: deferred reach-hook tasks are the root cause of the Orientation
   // incident (~529k tokens). The rule must forbid the deferred-task pattern
-  // to prevent recurrence.
+  // to prevent recurrence. E609 (change 4, A4): architect lists the hooks in
+  // its artifact; pm cuts the tasks.
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
   assert.match(body, /Reach-hook co-location rule/i, "co-location rule heading must exist");
   assert.match(
     body,
-    /SAME task as the surface being built/i,
+    /so it ships in the same task as the surface it reaches/i,
     "co-location rule must require hooks in the same task as the surface"
   );
   assert.match(
     body,
-    /NOT a reactive second task/i,
+    /NOT as a reactive second task/i,
     "rule must explicitly forbid the reactive second-task pattern"
   );
 });
 
-test("ORM AC-03: cheap pre-build reachability self-check instruction is present", () => {
-  // Why: moving discovery cost from the expensive QA playwright stage to the
-  // inexpensive pre-build stage is the concrete saving this governance rule
-  // provides. The instruction must name BOTH stages to clarify the tradeoff.
+test("ORM AC-03: the pre-build reachability self-check has left the architect core", () => {
+  // Why: E609 (change 2, R7) moves the self-check to this repository's architect role guide (a tracked document,
+  // which tests may not read; E609 S5 checks it by command). The core names it no more.
   const body = fs.readFileSync(SKILL_ARCHITECT, "utf-8");
-  assert.match(body, /Pre-build reachability self-check/i, "pre-build self-check heading must exist");
-  assert.match(
-    body,
-    /BEFORE the full visual build/i,
-    "instruction must require the check BEFORE the full visual build"
-  );
-  assert.match(
-    body,
-    /QA playwright stage/i,
-    "instruction must name the QA playwright stage as the expensive stage to avoid"
-  );
+  assert.doesNotMatch(body, /Pre-build reachability self-check/i, "pre-build self-check is not in the architect core");
+  assert.doesNotMatch(body, /BEFORE the full visual build/i, "its wording is not in the architect core");
 });
