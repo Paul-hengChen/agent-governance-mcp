@@ -119,6 +119,8 @@ lib/                      small shared helpers: render-boundary.ts (renderDataBl
                           the one labelled, fenced path for reported data into prompt
                           text), watermark-check.ts, tsconfig-source-dirs.ts
 prompts/build.ts          buildPromptForRole() — composeConstitution() + role SOP + state
+prompts/role-guide.ts     composeRoleSop() — the role SOP part both render paths serve;
+                          core SOP + roleGuides role guide for registered roles
 prompts/text-transforms.ts  stripOriginTags / stripRationale passes
 prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment()
 prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged

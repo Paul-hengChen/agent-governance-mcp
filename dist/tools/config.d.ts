@@ -26,6 +26,7 @@ export interface WorkspaceConfig {
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;
     architectureMap?: string;
+    roleGuides?: Record<string, string>;
 }
 export interface SisterRepo {
     name: string;

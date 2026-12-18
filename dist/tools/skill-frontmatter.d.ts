@@ -8,4 +8,14 @@ export interface ParsedSkillFile {
     body: string;
 }
 export declare function parseSkillFile(text: string): ParsedSkillFile;
+export interface RoleGuideFrontmatter {
+    name?: string;
+    compatibility?: string;
+    recommended_model?: ModelTier;
+}
+export interface ParsedRoleGuideFile {
+    frontmatter: RoleGuideFrontmatter;
+    body: string;
+}
+export declare function parseRoleGuideFile(text: string): ParsedRoleGuideFile;
 //# sourceMappingURL=skill-frontmatter.d.ts.map
