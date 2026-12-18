@@ -11,7 +11,8 @@
   "laneProtocolAddendum": "docs/lane-protocol-addendum.md",
   "architectureMap": "docs/agent-map.md",
   "roleGuides": {
-    "sr-engineer": ".claude/skills/agc-sr-engineer/SKILL.md"
+    "sr-engineer": ".claude/skills/agc-sr-engineer/SKILL.md",
+    "qa-engineer": ".claude/skills/agc-qa-engineer/SKILL.md"
   },
   "driftBaselineIds": [
     "T-E137-01",
