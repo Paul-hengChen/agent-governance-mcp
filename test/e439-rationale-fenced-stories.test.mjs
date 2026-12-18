@@ -6,9 +6,9 @@
 // not fenced (§3.x stays rationale-free; the story lives in content/constitution-rationale.md).
 //   AC-E439-1  dispatch bundle: story absent, rule present verbatim, one assertion per site;
 //   AC-E439-2  full-detail bundle: the story is still there, between the markers (site 5 punctuation aside);
-//   AC-E439-3  fence shape: no new asymmetric span (render-structure.test.mjs owns the sweep; the block-style
-//              site 3 is pinned here so the fence placement cannot regress to the glue shape, and site 8's
-//              rule line is pinned to run straight into the next bullet now that its fence is gone).
+//   AC-E439-3  fence shape: no new asymmetric span (render-structure.test.mjs owns the sweep; site 8's rule
+//              line is pinned to run straight into the next bullet now that its fence is gone; site 3 was
+//              dropped by E609 with the architect Task ordering rule).
 // E587 (R6): sites 6 and 7 keep their story without the research/ citation and §四# section reference, site 8's
 // pointer-only fence (`research/figma-baselines.md`) is deleted with its rule left standing, and skill-pm's
 // Geometric-Density fence keeps its story without the research/ origin fragment (scenario S3).
@@ -34,9 +34,8 @@ const SITES = [
   [2, "skill-pm.md",
     'This section closes the gap where a column-scroller widget was never enumerated → primitive `<input type="date">` shipped → no role had grounds to reject.',
     "**Cross-reference to Constitution §1**: when a widget is listed here, sr-engineer substituting an HTML primitive constitutes scope violation, not MVP compliance. If `design/<feature>.md` exists and contains a `## Visual Widgets` section"],
-  [3, "skill-architect.md",
-    "Closes the gap where `design/<feature>.md` carried Visual Baselines but no role owned building the comparator",
-    "The architect's job here is to make sure PM did this — if the spec's task list omits the harness task, block back to PM."],
+  // site 3 (E609 re-pin): skill-architect.md's Task ordering rule, with its fence, is deleted (docs/tickets/E609.md
+  // change 3); no site pins the Matrix rationale fence it kept.
   [4, "skill-design-auditor.md",
     '(a prior audit "resolved" baselines to the wrong frames by name)',
     "Name- or number-matching alone is INSUFFICIENT."],
@@ -148,7 +147,7 @@ test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — abse
   assert.ok(fs.readFileSync(path.join(ROOT, "content", "constitution-rationale.md"), "utf-8").includes("false-PASS"), "story kept in constitution-rationale.md");
 });
 
-test("AC-E439-3: the block-style fence (site 3) and site 8's fence-free rule line do not glue the next line onto the rule in the dispatch bundle", () => {
+test("AC-E439-3: site 8's fence-free rule line does not glue the next line onto the rule in the dispatch bundle", () => {
   // Site 8 (E587 re-pin): its fence is deleted, so the rule line is followed directly by the next bullet, in source
   // and in the dispatch bundle alike.
   const SITE8 = "Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS";
@@ -156,7 +155,6 @@ test("AC-E439-3: the block-style fence (site 3) and site 8's fence-free rule lin
   assert.ok(auditor.includes(SITE8), "site 8: no fence between the rule and the next bullet in source");
   const da = dispatch(auditor);
   assert.ok(da.includes(SITE8), "site 8: next bullet starts its own line");
-  // Site 3 keeps a non-newline character after rationale:end, so no fusion with the following block either.
-  const ar = dispatch(src("skill-architect.md"));
-  assert.ok(ar.includes("block back to PM.\n\n  #### Baseline Reachability Matrix"), "site 3: blank line + next heading preserved");
+  // Site 3 (E609 re-pin): the Task ordering rule, the blank line and the Matrix heading it pinned are deleted
+  // (docs/tickets/E609.md changes 3 and 4), so the site is dropped.
 });

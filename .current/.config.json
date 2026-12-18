@@ -14,7 +14,8 @@
     "sr-engineer": ".claude/skills/agc-sr-engineer/SKILL.md",
     "qa-engineer": ".claude/skills/agc-qa-engineer/SKILL.md",
     "code-reviewer": ".claude/skills/agc-code-reviewer/SKILL.md",
-    "pm": ".claude/skills/agc-pm/SKILL.md"
+    "pm": ".claude/skills/agc-pm/SKILL.md",
+    "architect": ".claude/skills/agc-architect/SKILL.md"
   },
   "driftBaselineIds": [
     "T-E137-01",
