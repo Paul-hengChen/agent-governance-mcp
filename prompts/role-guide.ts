@@ -21,6 +21,7 @@ import { fillInstallRoot } from "./install-root.js";
 // Role -> the core step its role guide is loaded before.
 export const ROLE_GUIDE_REGISTRY: Readonly<Record<string, number>> = {
   "sr-engineer": 4,
+  "qa-engineer": 4,
 };
 
 export const CORE_HEADING = "## Core SOP (agc)";

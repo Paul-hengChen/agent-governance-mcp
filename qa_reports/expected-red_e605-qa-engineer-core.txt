@@ -1,0 +1,24 @@
+# E605 red-test manifest (qa-engineer, T-E605-01, T-E605-05, T-E605-06). Format: <relative test file path> | <exact test name>
+
+# T-E605-01 — content/skill-qa-engineer.md not cut yet (five blocks present, changes 4 and 8-15 not applied; whole file != test/fixtures/e605/expected-core.md)
+test/e605-qa-engineer-core.test.mjs | E605 S1: content/skill-qa-engineer.md keeps only process — the kept parts with changes 8-15, the role guide checks bullet in place of CI Runnability, step 4 lettered a, b, c, e, g, h, top-level steps 1 to 8, none of the five removed blocks
+# T-E605-01 — qa-engineer not in ROLE_GUIDE_REGISTRY (prompts/role-guide.ts): served without the core heading block
+test/e605-qa-engineer-core.test.mjs | E605 S2: with no roleGuides key, the qa-engineer prompt and tw_switch_role("qa-engineer") each serve the core heading, the core sentence and the qa-engineer core text, with no role guide heading and no warning, identical on both paths
+# T-E605-01 — no registry entry, no .current/.config.json roleGuides qa-engineer entry, no .claude/skills/agc-qa-engineer/SKILL.md
+test/e605-qa-engineer-core.test.mjs | E605 S3: composing tw_switch_role("qa-engineer") in this repository serves the core, then a role guide block with the host-load line naming step 4 and agc-qa-engineer
+# T-E605-01 — changes 8, 9, 10 not applied (old REPRO_MANIFEST_MISSING / bug-fix gate / sr append wording still present)
+test/e605-qa-engineer-core.test.mjs | E605 S6: the qa core says where the manifest check lands and who appends to it — step 4e's tail, the step 6 manifest parenthesis and the No new test needed sentence; the three old claims are gone
+# T-E605-01 — changes 11, 12, 13, 14 not applied (Artifact, step 3, step 4g)
+test/e605-qa-engineer-core.test.mjs | E605 S7: the qa core reads the design file and states the visual checks' threshold, reach mechanism and skip rule — Artifact names ## Visual Checks, step 3 ends with the design read, step 4g holds the threshold, reach and skip sentences, and names no CI
+# T-E605-01 — change 15 not applied (no ## Integrator dispatch section)
+test/e605-qa-engineer-core.test.mjs | E605 S8: the qa core has the Integrator regeneration row — a ## Integrator dispatch section between step 8 and ## Escalation Routes with the sentence and the one-row table verbatim, and the Escalation Routes table keeps its two data rows
+
+# T-E605-05 — re-baseline: step 4f still in the qa core (moves to the role guide, change 2)
+test/e329-integrator-sop-followups.test.mjs | AC-E327-1: the hygiene literal left the qa core (E605) and is kept exactly once, verbatim, in this repository's qa role guide body
+
+# T-E605-06 — re-baseline: whole-served-output tests now expect the core heading block for qa-engineer (registry has sr-engineer only)
+test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextTransforms(body, {fullDetail:false}) over the same composed input
+test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
+test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
+# T-E605-06 — S10 re-baseline: .claude/skills/agc-qa-engineer/SKILL.md not tracked yet
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide

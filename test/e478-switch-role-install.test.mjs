@@ -34,8 +34,8 @@ const { parseSkillFile } = await imp("dist/tools/skill-frontmatter.js");
 const PLACEHOLDER = "<agc install>";
 const STAND_IN = "<AGC_INSTALL_ROOT>";
 // E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
-// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer.
-const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md"]);
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605).
+const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md", "skill-qa-engineer.md"]);
 const E602_CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 

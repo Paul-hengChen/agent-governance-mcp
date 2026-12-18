@@ -108,11 +108,15 @@ test("AC-E334-3: Stage 6 findings sub-bullet; e246-pinned fragments intact", () 
   }
 });
 
-test("AC-E327-1: qa SOP item f equals the hygiene literal, exactly once", () => {
-  // WHY: one rule on historical shas; the single allowed shape is named, the E323 rule is otherwise kept.
-  const f = QA.split("\n").find((l) => l.trim().startsWith("f. **Resident-test hygiene**")) ?? "";
+test("AC-E327-1: the hygiene literal left the qa core (E605) and is kept exactly once, verbatim, in this repository's qa role guide body", () => {
+  // WHY: one rule on historical shas; the single allowed shape is named, the E323 rule is otherwise kept. E605 moved
+  // item f out of agc's qa core into this repository's role guide, whose body test/fixtures/e605/role-guide-body.txt
+  // freezes (the guide itself is a tracked document tests may not read; E605 S9 diffs it against that fixture).
+  assert.equal(count(QA, "f. **Resident-test hygiene**"), 0, "the qa core no longer holds item f");
+  const body = read("test/fixtures/e605/role-guide-body.txt");
+  const f = body.split("\n").find((l) => l.trim().startsWith("f. **Resident-test hygiene**")) ?? "";
   assert.equal(f.trim(), QA_HYGIENE);
-  assert.equal(count(QA, "f. **Resident-test hygiene**"), 1);
+  assert.equal(count(body, "f. **Resident-test hygiene**"), 1);
 });
 
 test("AC-E327-2: qa SOP within byte cap", () => {
