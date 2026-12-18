@@ -1,0 +1,16 @@
+{"ts":"2026-12-18T14:40:11.419Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:46:48.665Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:48:30.926Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:48:50.974Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:49:38.282Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:50:17.670Z","feature":"e601-remove-stack-packs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:53:25.406Z","feature":"e601-remove-stack-packs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:54:02.126Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:54:22.699Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T14:57:31.762Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T15:58:36.624Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:00:09.784Z","feature":"e601-remove-stack-packs","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:00:46.369Z","feature":"e601-remove-stack-packs","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:03:54.713Z","feature":"e601-remove-stack-packs","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:04:22.903Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:12:37.243Z","feature":"e601-remove-stack-packs","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

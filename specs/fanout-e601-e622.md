@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：清單建立，下一個要開的是第 1 波（E601）。**
+**狀態：第 1 波（E601）經 `integ/e601-e622` 合併；下一個要開的是第 2 波（E602）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -93,6 +93,26 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 6a8b19a
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e601-e622 @ a8a3fb1）
+- lane-status：primary（main ← integ/e601-e622 @ a8a3fb1）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E601 合進 `integ/e601-e622`（merge `51e4e879`），紀錄 `.current/history/2026-12/e601/`；lane 層 CI run 50335470086 綠；code-reviewer 第 1 輪 CHANGES_REQUESTED（done 票 E594、E595 指名被刪的測試），人類裁定 R104–R106 後恢復，第 2 輪 APPROVED。E594、E595 票檔 status 改為 `stopped — done, then removed by E601`，backlog 兩列已補註記。
+- 新發現：無。審查無 recommended／optional 意見。
+### 待人類決定
+- 第 2 波（E602）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工；開工前先確認啟動器讀到的 `base:` 是當時 `main` 的 sha（第 1 波曾因 `base:` 落後而要中途修 base）。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），stack pack 的移除才會在 served prompt 生效。
+- `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
+- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
+- 不發版：E601–E622 隨 6.0.0 一起發。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -103,4 +123,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-18 | 整合者 | 中途修 base：啟動器照當時的 `base: 9bd051ee` 開 e601（`base:` 在啟動後才改），lane branch 沒有本清單，manifest tier 條件 (2) 不成立。e601 暫停並 ack（HEAD `40cf0c42`）；五個條件都成立（`d21b35f6` 在 `origin/main`；`owners --range` 1 檔 0 命中；worktree 乾淨、sha 與 ack 相同；`merge-tree` exit 0，git 2.54）；`merge --no-ff origin/main` → `530fdd42`，merge-invariants PASS，build、audit exit 0、無 `dist/` 差異；回 `close`。之後的波次啟動前先確認 `base:` 已是清單合併後的 sha | e601 to-lane#1、to-integrator#2、to-lane#2 |
 | 2026-12-18 | 整合者 | cut 預審：e601 E601 cut（`40cf0c42`，T-E601-01..14）lane 上清單跑 `check --cut` exit 0、0 越界；S1、S2 每條都有實作 task、每個 task 在 `task_size` 內、Gate Summary 無選項或 needs human ruling 項，回 `close` | e601 to-integrator#1、to-lane#3 |
 | 2026-12-18 | 人類 | 核准裁定 R104–R106 與 E601 修訂：允許路徑加 `docs/tickets/E594.md`、`docs/tickets/E595.md`；新增 S3（兩票只改 status 行為 `status: stopped — done, then removed by E601`，其餘行與 `d21b35f6` 相同，驗證為 `git diff -I '^status: '` 加兩個 `grep -qx`，再跑 `node scripts/test-lock.mjs -- node scripts/check-scenario-tests.mjs --run`）；清單 e601 擁有欄加這兩檔；收尾時在 `docs/backlog.md` 的 E594、E595 兩列補「stopped — removed by E601」註記 | `docs/discussions/2026-12-17-post-split-process-review.md` R104–R106 與 `## Approval` 末兩列，PR #405 merge `d08834d0`、PR #406 merge `9db3223b`；整合者 session（第 1 波 e601 停票後的裁定） |
-| 2026-12-18 | 人類 | 裁定 E601：恢復 e601。先把 `docs/tickets/E601.md` 的 status 改回 `not started`、刪掉 lane 加的 `## Open question`（其餘照 `main` 上 PR #406 後的票面）；PM 重新 cut，為新的 S3 補實作 task；然後照 S3 只改 `docs/tickets/E594.md`、`docs/tickets/E595.md` 的 status 行為 `status: stopped — done, then removed by E601`，跑 S3 的驗證；已完成的還原（S1、S2）不重做 | 整合者 session；e601 to-integrator#4 |
+| 2026-12-18 | 人類 | 裁決 E601：恢復 e601。先把 `docs/tickets/E601.md` 的 status 改回 `not started`、刪掉 lane 加的 `## Open question`（其餘照 `main` 上 PR #406 後的票面）；PM 重新 cut，為新的 S3 補實作 task；然後照 S3 只改 `docs/tickets/E594.md`、`docs/tickets/E595.md` 的 status 行為 `status: stopped — done, then removed by E601`，跑 S3 的驗證；已完成的還原（S1、S2）不重做 | 整合者 session；e601 to-integrator#4 |
+| 2026-12-18 | 整合者 | e601 停票後恢復：清單修訂經 PR #407（merge `6a8b19a5`）進 `main`。中途修 base 第二次：lane 的 session 已以停票回報結束（to-integrator#4，HEAD `113c938d`、worktree 乾淨，視同暫停）；`6a8b19a5` 在 `origin/main`；`owners --range` 3 檔 0 命中；`merge-tree` exit 0；`merge --no-ff origin/main` → `e84656f2`，merge-invariants PASS，build、audit exit 0、無 `dist/` 差異。to-lane#4 回覆裁定，`lane-launch.mjs --resume-ruled e601 E601` 開新 session（window 10773）。裁決列的開頭原誤寫為「裁定 E601：」，啟動器拒絕，已在 primary 改為「裁決 E601：」（記帳 commit 時一起 commit） | e601 to-integrator#4、to-lane#4 |
+| 2026-12-18 | 整合者 | cut 預審（恢復後）：e601 re-cut（`dbc2834e`，新增 T-E601-15 為 S3）lane 上清單 `check --cut` exit 0、29 token、0 越界；S1–S3 每條都有實作 task、Gate Summary 無選項或 needs human ruling 項，回 `close` | e601 to-integrator#5、to-lane#5 |
+| 2026-12-19 | 整合者 | 5a：e601 回報核對通過——`feat/e601-remove-stack-packs` @ `19e426ea`、`fanout check --base origin/main` 79 檔 0 越界、證據 `review_reports/review_T-E601-01.md` Round 2 APPROVED（covers T-E601-01..15）、worktree 乾淨、無新發現、共享生成物未動；CI run 50335470086 綠；回 `close`。無 recommended／optional 意見 | e601 to-integrator#6、to-lane#6 |
+| 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `6a8b19a5` 開，`--no-ff` 合 e601（`51e4e879`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e601 15 task、hop 8／14、review_rounds_total 1、sr_return 0。backlog：E594、E595 兩列補「Stopped — removed by E601」註記（人類裁定） | 本檔 |

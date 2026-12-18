@@ -12,12 +12,10 @@ import { parseSkillFile } from "../tools/skill-frontmatter.js";
 import { hasDesignModeRequiringVisual } from "../gates/visual.js";
 import { CONSTITUTION_SEGMENTS, includeSegment } from "./constitution-manifest.js";
 import { composeSkill, hostCapabilitiesFor } from "./skill-manifest.js";
-import { loadConfig, resolveArchitectureMap, resolveTicketDir } from "../tools/config.js";
-import { parseTicketFile } from "../tools/ticket-file.js";
+import { loadConfig, resolveArchitectureMap } from "../tools/config.js";
 import { expandPartials } from "./partials-manifest.js";
-import { expandStack, withStackWarning } from "./stack-manifest.js";
 import { applyTextTransforms } from "./text-transforms.js";
-import { LEGACY_LANE, resolveCurrentLanePaths, resolveFlatLanePaths, resolveLaneName, } from "../tools/lane-paths.js";
+import { resolveCurrentLanePaths, resolveFlatLanePaths } from "../tools/lane-paths.js";
 import { renderDataBlock } from "../lib/render-boundary.js";
 import { fillInstallRoot } from "./install-root.js";
 const __filename = fileURLToPath(import.meta.url);
@@ -38,48 +36,6 @@ function loadContent(filename, workspacePath) {
         return `[ERROR: ${filename} not found at ${filePath}]`;
     }
     return fs.readFileSync(filePath, "utf-8");
-}
-// A stack pack's text: workspace `.current/<file>` first, then `content/<file>`
-// (the skill-override resolution), or null when neither exists. Shared with
-// tools/role.ts switchRole(), the second render path.
-export function loadStackPack(packFile, workspacePath) {
-    for (const candidate of [path.join(workspacePath, ".current", packFile), path.join(CONTENT_DIR, packFile)]) {
-        if (fs.existsSync(candidate))
-            return fs.readFileSync(candidate, "utf-8");
-    }
-    return null;
-}
-/**
- * The active ticket's `stack:` value, or undefined when there is none.
- *
- * The active ticket is the ticket file whose `id` matches, ignoring case, the
- * ticket id at the start of `activeFeature`. Never throws: a missing ticket
- * directory, an unreadable or unparseable file, or no match gives undefined.
- * Shared with tools/role.ts switchRole(), the second render path.
- */
-export function resolveTicketStack(workspacePath, activeFeature) {
-    const id = resolveLaneName(activeFeature);
-    if (id === LEGACY_LANE)
-        return undefined;
-    try {
-        const dir = resolveTicketDir(workspacePath);
-        const names = fs.readdirSync(dir)
-            .filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md")
-            .sort();
-        for (const name of names) {
-            const file = path.join(dir, name);
-            if (!fs.statSync(file).isFile())
-                continue;
-            const { fields } = parseTicketFile(fs.readFileSync(file, "utf-8"));
-            if (typeof fields.id !== "string" || fields.id.toLowerCase() !== id)
-                continue;
-            return typeof fields.stack === "string" && fields.stack !== "" ? fields.stack : undefined;
-        }
-    }
-    catch {
-        return undefined;
-    }
-    return undefined;
 }
 // Assemble the constitution additively from the fragment manifest: a fragment
 // ships iff its tag's predicate holds (`chain` = non-lite dispatch, `design` =
@@ -469,15 +425,7 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     // composed output stays byte-identical to the pre-refactor hand-authored
     // lines (AC2). tools/role.ts switchRole() is the mirror call site.
     const expandedSkill = expandPartials(rawSkill, (f) => loadContent(f, workspacePath));
-    // Stack expansion (E594): fill the {{STACK:<slot>}} tokens from the
-    // workspace's stack pack, after the partials and before the frontmatter
-    // parse. Text without a token reads no config and no pack. tools/role.ts
-    // switchRole() is the mirror call site.
-    const stacked = expandStack(expandedSkill, skillFile, {
-        stackName: () => resolveTicketStack(workspacePath, state?.active_feature) ?? loadConfig(workspacePath).defaultStack,
-        loadPack: (f) => loadStackPack(f, workspacePath),
-    });
-    const { frontmatter, body: taggedBody } = parseSkillFile(stacked.text);
+    const { frontmatter, body: taggedBody } = parseSkillFile(expandedSkill);
     // Same transform pass as the constitution above: unconditional origin strip,
     // then rationale strip unless fullDetail (DR-5, v3.31.0). Frontmatter is parsed
     // off first — origin fences live in body prose, never in YAML. Default
@@ -487,9 +435,7 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     // mirror call site (E51), passing fullDetail: false.
     // Placeholder filled after the transforms; the state block below is
     // reported data and is never substituted.
-    // A stack with no pack puts its warning on the first line of the role SOP
-    // part, after the transforms so the frontmatter parse above is untouched.
-    const skill = withStackWarning(fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail })), stacked.warning);
+    const skill = fillInstallRoot(applyTextTransforms(taggedBody, { fullDetail }));
     // Fail-loud footer, one rendering per situation:
     //   state parsed non-null -> JSON state block
     //   parse threw           -> S02 (path + error text; NOT a fresh project)

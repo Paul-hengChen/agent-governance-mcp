@@ -31,8 +31,6 @@ const { composeSkill, hostCapabilitiesFor } = await imp("dist/prompts/skill-mani
 const { expandPartials } = await imp("dist/prompts/partials-manifest.js");
 const { parseSkillFile } = await imp("dist/tools/skill-frontmatter.js");
 const { parseManifest, renderPrompt } = await imp("dist/tools/fanout-manifest.js");
-// E594 (T-E594-03): the stack-expansion step with the default pack, read from the documented pack format.
-const { expandDefaultStack } = await imp("test/fixtures/e594/stack-pack.mjs");
 
 const PLACEHOLDER = "<agc install>";
 const STAND_IN = "<AGC_INSTALL_ROOT>";
@@ -85,8 +83,7 @@ function rawComposed(skillFile, ws, design, fullDetail) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const constitution = transform(composeConstitution({ chain: skillFile !== LITE_SKILL, design }, ws));
   const skillRaw = composeSkill(skillFile, hostCapabilitiesFor(undefined), load, () => false);
-  // E594: stack slots expand after partial expansion and before frontmatter parsing (no stack chosen = default pack).
-  const { body } = parseSkillFile(expandDefaultStack(expandPartials(skillRaw, load), skillFile, ROOT));
+  const { body } = parseSkillFile(expandPartials(skillRaw, load));
   return { constitution, skill: transform(body) };
 }
 
