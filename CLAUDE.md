@@ -123,8 +123,6 @@ prompts/text-transforms.ts  stripOriginTags / stripRationale passes
 prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment()
 prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
 prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
-prompts/stack-manifest.ts  {{STACK:<slot>}} slots in three role SOPs, filled from a
-                          stack pack (content/stack-*.md, .current/stack-*.md)
 prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
 prompts/coordinator.ts    coordinator role (prompt id "teamwork")
 prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
@@ -138,7 +136,6 @@ content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§
 content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
 content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
 content/partial-*.md      shared prompt partials
-content/stack-*.md        stack packs; stack-default.md holds the default slot text
 templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
 templates/claude-code-agents/ model-pinned Claude Code subagent templates
 specs/                    feature specs and design docs

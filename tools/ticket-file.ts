@@ -6,12 +6,10 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import * as yaml from "js-yaml";
 import { resolveTicketDir } from "./config.js";
-import { isStackName, stackPackFile } from "../prompts/stack-manifest.js";
 
-export type TicketFieldKind = "text" | "id-list" | "path-list" | "yes-no" | "status" | "source" | "stack";
+export type TicketFieldKind = "text" | "id-list" | "path-list" | "yes-no" | "status" | "source";
 
 export interface TicketFieldDef {
   name: string;
@@ -29,7 +27,6 @@ export const TICKET_FIELDS: readonly TicketFieldDef[] = [
   { name: "needs device or person", required: true, kind: "yes-no" },
   { name: "status", required: true, kind: "status" },
   { name: "source", required: false, kind: "source" },
-  { name: "stack", required: false, kind: "stack" },
 ];
 
 /** Field names that belong to orchestration tooling, never to a ticket. */
@@ -75,12 +72,6 @@ const KEYWORD_RE = /^(Given|When|Then|And)(\s|$)/;
 const SCENARIO_ID_RE = /^[A-Za-z][A-Za-z0-9-]*$/;
 const FENCE_RE = /^(```|~~~)/;
 const SCENARIO_SECTION = "## Scenarios";
-const STACK_NAME_RULE = "lower-case letters, digits and -, first a letter or digit";
-
-const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONTENT_DIR = fs.existsSync(path.join(MODULE_ROOT, "content"))
-  ? path.join(MODULE_ROOT, "content")
-  : path.join(MODULE_ROOT, "..", "content");
 const ADDED_SECTION = "## Added during build";
 
 function words(name: string): string {
@@ -134,9 +125,6 @@ function checkFields(block: Record<string, unknown>, problems: string[]): Record
       problems.push(`unknown status "${value.trim()}" (expected not started, done, or stopped — <reason>)`);
     } else if (def.kind === "yes-no" && value.trim() !== "yes" && value.trim() !== "no") {
       problems.push(`field "${def.name}" must be yes or no, not "${value.trim()}"`);
-    } else if (def.kind === "stack" && !isStackName(value.trim())) {
-      problems.push(`stack ${JSON.stringify(value.trim())} is not a stack name (${STACK_NAME_RULE})`);
-      fields[def.name] = value.trim();
     } else {
       fields[def.name] = value.trim();
     }
@@ -298,14 +286,6 @@ function reason(err: unknown): string {
   return ((err as Error).message ?? String(err)).split(", ")[0];
 }
 
-/** The no-pack problem for a valid stack name with no workspace or built-in pack, else null. */
-function stackPackProblem(stack: string | string[] | undefined, cwd: string): string | null {
-  if (typeof stack !== "string" || !isStackName(stack)) return null;
-  const file = stackPackFile(stack);
-  if (fs.existsSync(path.join(cwd, ".current", file)) || fs.existsSync(path.join(CONTENT_DIR, file))) return null;
-  return `stack ${JSON.stringify(stack)} has no pack (no .current/stack-${stack}.md in the workspace, no content/stack-${stack}.md in the agc install)`;
-}
-
 function ticketFilesIn(dir: string): string[] {
   return fs.readdirSync(dir)
     .filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md")
@@ -348,8 +328,6 @@ export function runCheckTicketsCli(argv: readonly string[], cwd: string): CheckT
   let problemCount = 0;
   for (const { shown, text } of files) {
     const result = parseTicketFile(text);
-    const noPack = stackPackProblem(result.fields.stack, cwd);
-    if (noPack !== null) result.problems.push(noPack);
     scenarioCount += result.scenarios.length;
     problemCount += result.problems.length;
     if (result.problems.length === 0) out.push(`check-tickets: ok ${shown} (${result.scenarios.length} scenarios)`);

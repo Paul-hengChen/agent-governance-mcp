@@ -133,9 +133,7 @@ const OLD_EXAMPLE =
 // Size of content/skill-code-reviewer.md before this ticket (post-E556) and after cr.schema + cr.rounds applied
 // byte for byte: 14679 - 100 (schema section 2836 -> 2736) + 61 (cr.rounds) = 14640.
 const SIZE_BEFORE = 14679;
-// E594 re-baseline: three stack slot tokens in the raw file (references +20, coverage -6, suite-run +9), 14640 -> 14663;
-// still below SIZE_BEFORE, the cap = that size.
-const SIZE_AFTER = 14663;
+const SIZE_AFTER = 14640;
 
 const INT_SUMMARY =
   "   - **Batch summary**: for a batch, the final report carries the output of `node <agc install>/scripts/batch-summary.mjs <the batch's ticket files>`, the only run that shows a ticket never dispatched, then each lane's output of `node <agc install>/scripts/batch-summary.mjs --reports <lane worktree>/qa_reports <the ticket files the manifest's Lanes table gives that lane>`, run before that lane's `agc feature finish` (step 1) for a merged lane and at the final report for a stopped lane, which is not merged and keeps its worktree. In both runs read a stopped lane's ticket files from its kept worktree and every other ticket file from the integration branch. After a takeover, run the per-lane summary only for lanes whose worktree is still present; mark each other lane's output missing, which is not a failure. This is where the human steps in for the batch, besides the rulings recorded mid-batch to resume a stopped ticket (5a); the script reads ticket files and reports and writes nothing.";

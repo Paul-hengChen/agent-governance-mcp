@@ -1,0 +1,23 @@
+# E601 expected-red manifest. Each test is red because the source it checks still carries E594/E595 changes;
+# sr-engineer's restore of those sources to 8ea7111c (T-E601-06..13) turns each one green.
+
+# content/skill-code-reviewer.md still carries the E594 {{STACK:}} slot text: 14663 bytes > cap 14640 (T-E601-09)
+test/e118-reviewer-ac-completeness.test.mjs | AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 bytes)
+
+# tools/ticket-file.ts still exports the E595 `stack` field in the ticket field list (T-E601-11)
+test/e422-ticket-file.test.mjs | AC1 the exported field list names the eight documented fields and only source is optional
+
+# prompts/build.ts still fills {{STACK:}} slots, so the served sr-engineer skill is not the raw skill with only the install-root substitution (T-E601-06, -09)
+test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
+
+# tools/role.ts still fills {{STACK:}} slots in the tw_switch_role SOP (T-E601-07, -09)
+test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
+
+# content/skill-code-reviewer.md step 4 text still carries the E594 slot, so step 4 does not end with cr.rebaseline as pinned (T-E601-09)
+test/e499-batch-rebaseline.test.mjs | S5 — The code reviewer checks the three conditions: step 4 ends with cr.rebaseline and step 4a follows it directly
+
+# content/skill-code-reviewer.md still carries the E594 slot text: 14663 bytes > lowered cap 14640 (T-E601-09)
+test/e557-short-review-report.test.mjs | S6: content/skill-code-reviewer.md is smaller than before this ticket, at or under its lowered byte cap
+
+# tools/role.ts still runs the stack-slot fill before the shared text pass, so the sop differs from applyTextTransforms over the composed input (T-E601-07, -09)
+test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextTransforms(body, {fullDetail:false}) over the same composed input
