@@ -41,6 +41,12 @@ const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "part
 // that file does not exist. `teamwork` / `teamwork-lite` are prompt ids served by
 // prompts/build.ts, not switchRole roles. The coordinator switchRole path is
 // covered by test/e392-subagent-templates.test.mjs.
+// E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer.
+const E602_REGISTERED_ROLES = new Set(["sr-engineer"]);
+const E602_CORE_BLOCK =
+  "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
+
 const ALL_SWITCHROLE_ROLES = [
   "pm",
   "researcher",
@@ -409,7 +415,8 @@ test("t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextT
     const loadFile = (f) => readContent(f);
     const composed = composeSkill(skillFile, hostCapabilitiesFor(undefined), loadFile, () => false);
     const { body } = parseSkillFile(expandPartials(composed, loadFile));
-    const expected = fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
+    const core = fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
+    const expected = E602_REGISTERED_ROLES.has(role) ? E602_CORE_BLOCK + core : core;
     const { sop } = JSON.parse(switchRole(role, ws));
     assert.equal(sop, expected, `switchRole("${role}") must render through the shared text-transform pass, byte-for-byte`);
   }

@@ -136,8 +136,10 @@ test("switchRole surfaces recommended_model and strips frontmatter from sop", ()
   assert.equal(out.role, "sr-engineer");
   assert.equal(out.recommended_model, "opus", "sr-engineer tier per Tier Mapping");
   assert.ok(
-    out.sop.startsWith("# Skill: sr-engineer"),
-    "sop must be the frontmatter-stripped body",
+    out.sop.startsWith(
+      "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n# Skill: sr-engineer",
+    ),
+    "sop must be the core heading block (E602: sr-engineer is a registered role) then the frontmatter-stripped body",
   );
   assert.ok(
     out.instruction.includes("Recommended model for this role: opus"),
