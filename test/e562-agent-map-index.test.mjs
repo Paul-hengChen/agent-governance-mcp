@@ -330,10 +330,12 @@ const PLACEMENT = [
   { id: "sw.map-read", file: "skill-spec-workshop.md", line: 18, text: SW_MAP_READ, before: "take the failure list as the answer." },
   { id: "sw.cite-every-reply", file: "skill-spec-workshop.md", line: 19, text: SW_CITE_EVERY_REPLY, before: "not a ruling until the human answers it." },
   { id: "tr.map-read", file: "skill-ticket-reviewer.md", line: 12, text: TR_MAP_READ, before: "ask the human for a fresh session." },
-  { id: "pm.map-read", file: "skill-pm.md", line: 85, text: PM_MAP_READ, before: "Parallel-Lane Cut → Scope Decision Gate." },
+  // E607 re-pin (docs/tickets/E607.md change 2): the five removed blocks move pm step 2 from line 85 to line 43.
+  { id: "pm.map-read", file: "skill-pm.md", line: 43, text: PM_MAP_READ, before: "Parallel-Lane Cut → Scope Decision Gate." },
 ];
 // Line counts on the cut base: append-only placement keeps every line number (the map cites them).
-const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 44, "skill-ticket-reviewer.md": 42, "skill-pm.md": 119 };
+// E607 re-pin (docs/tickets/E607.md changes 2, 9, 10): skill-pm.md goes from 119 lines to 89.
+const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 44, "skill-ticket-reviewer.md": 42, "skill-pm.md": 89 };
 
 /** Generic-text rules for content/**: no repository path, no ticket id, no `/` inside a code span. */
 function assertGeneric(sentence, id) {

@@ -37,8 +37,10 @@ function onlyLine(text, prefix, label) {
 const LP_OVERRIDE_CLAUSE = "§2 第一條的「只改派工 prompt『你擁有的檔案』」（只對本節停票規則的更新比對基準例外）、";
 const INT_REBASELINE =
   "For a batch lane, the exception is a marked test whose fix is only a re-baseline (agc's `docs/ticket-format.md`, *Batch summary*), that no other lane of the same wave owns, that the lane's forbidden cell does not name exactly and that is not a shared generated file: do not send it back and do not add it to the lane's owned set; write `需要更新基準：<path>` in that lane's scope-cut cell, so the lane names it in an added scenario before its cut. When two lanes of one wave re-baseline the same file, merge them in turn; where the second conflicts on it, have qa redo the re-baseline once on the merged tree. No manifest needs a standing rule of its own for this.";
+// E607 re-pin (docs/tickets/E607.md change 9, P4): the parenthesis names the ticket format's *Batch summary* and who
+// writes the note.
 const PM_REBASELINE =
-  "When the cut names a test that only needs a re-baseline (the ticket format's batch rule: a `需要更新基準` note in the lane's scope-cut cell, or a red test you find), first add a scenario under `## Added during build` that names its full path in backticks, then run `check --cut`.";
+  "When the cut names a test that only needs a re-baseline (`<agc install>/docs/ticket-format.md`, *Batch summary*: a `需要更新基準` note the integrator writes in the lane's scope-cut cell, or a red test you find), first add a scenario under `## Added during build` that names its full path in backticks, then run `check --cut`.";
 const CR_REBASELINE =
   "A file the lane changed outside its ticket's allowed paths that an added scenario names (the fan-out check lists these as re-baselines) passes only when it is a test, fixture or golden file, all three conditions of the ticket format's re-baseline exception hold, and it is not a shared generated file; otherwise it is a `required` finding.";
 const CONST_CUT_OLD = "(every file the cut names is in that row's owned set)";
@@ -63,7 +65,8 @@ const PM_CUT_BEFORE =
 // the role guide checks sentence takes its place.
 const CR_STEP4_BEFORE =
   "4. **Review the tests** against the ticket scenarios: every automatable scenario has one test, on the public interface, whose assertion fails if the scenario's outcome is wrong. A missing scenario, a loose assertion (would pass on a wrong result) or a test of internals is a `required` finding and a rejection reason (test defect). A case no scenario covers that extends behaviour the ticket or existing code already decides is a test defect too (qa-engineer appends it under `## Added during build` and tests it); one that decides new behaviour is a scenario defect. An appended scenario without its `Added:` line or its verification line is a test defect. Accept the open interface details in `qa_reports/tests_<feature>.md` unless one contradicts a scenario or an existing interface. Role guide checks: run every check your role guide lists on the tests and the diff; each failed check is a finding at the tier the role guide gives it, `required` when it gives none; if it lists none, skip this.";
-const PM_LINES_BEFORE = 120;
+// E607 re-pin (docs/tickets/E607.md changes 2, 9, 10): skill-pm.md goes from 119 lines to 89 (split length 90).
+const PM_LINES_BEFORE = 90;
 // E592 re-baseline (docs/tickets/E592.md S9): the Scope decision bullet folds into the Cut-Approval Gate bullet, one line fewer.
 const CONST08_LINES_BEFORE = 12;
 
