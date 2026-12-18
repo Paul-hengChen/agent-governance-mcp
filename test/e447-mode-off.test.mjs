@@ -155,7 +155,7 @@ test("AC10: mode off -> check --cut in a lane never reports MANIFEST_CHANGED; ou
     "| 2026-11-20 | 人類 | 核准 | 整合者 session |",
     "",
   ].join("\n");
-  const SPEC = "# s\n\n## Cut\n\n| id | desc | depends_on | est. files | touches | design-link |\n|---|---|---|---|---|---|\n| T-E9-01 | x | none | 1 | `src/a.ts` | — |\n";
+  const SPEC = "# s\n\n## Cut\n\n| id | desc | depends_on | est. files | touches |\n|---|---|---|---|---|\n| T-E9-01 | x | none | 1 | `src/a.ts` |\n";
 
   // In a lane of a mode-off repo where the manifest is tracked and the primary copy then differs.
   const repo = makeRepo();
@@ -220,7 +220,7 @@ test("AC10 (amended): mode off -> check --cut in a lane prints the same stdout/s
     "",
   ].join("\n");
   const spec = (touches) =>
-    `# s\n\n## Cut\n\n| id | desc | depends_on | est. files | touches | design-link |\n|---|---|---|---|---|---|\n| T-E9-01 | x | none | 1 | \`${touches}\` | — |\n`;
+    `# s\n\n## Cut\n\n| id | desc | depends_on | est. files | touches |\n|---|---|---|---|---|\n| T-E9-01 | x | none | 1 | \`${touches}\` |\n`;
   const OPERANDS = ["specs/fanout-x.md", "e9", "specs/e9-spec.md"];
   const cut = (cwd) => spawnSync(process.execPath, [FANOUT, "check", "--cut", ...OPERANDS], { cwd, encoding: "utf-8" });
 

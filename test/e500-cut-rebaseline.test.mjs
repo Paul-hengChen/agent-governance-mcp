@@ -73,9 +73,9 @@ const spec = (touches) =>
     "",
     "## Cut",
     "",
-    "| id | desc | depends_on | est. files | touches | design-link |",
-    "|---|---|---|---|---|---|",
-    `| T-TL-01 | x | none | 2 | ${touches} | — |`,
+    "| id | desc | depends_on | est. files | touches |",
+    "|---|---|---|---|---|",
+    `| T-TL-01 | x | none | 2 | ${touches} |`,
     "",
   ].join("\n");
 /** S8's cut: names src/a.ts (owned) and test/x.test.mjs (in no lane's owned set). */

@@ -109,9 +109,9 @@ const outLines = (r) => r.stdout.split("\n").filter((l) => l.startsWith("OUT "))
 
 const BT = "`";
 const q = (s) => BT + s + BT;
-const HDR = "| id | desc | depends_on | est. files | touches | design-link |";
-const SEP = "|---|---|---|---|---|---|";
-const row = (id, touches) => `| ${id} | x | none | 1 | ${touches} | — |`;
+const HDR = "| id | desc | depends_on | est. files | touches |";
+const SEP = "|---|---|---|---|---|";
+const row = (id, touches) => `| ${id} | x | none | 1 | ${touches} |`;
 const R2 = row("T-X-02", q("tools/registry.ts"));
 const mk = (rows, { pre = "", post = "", sep = SEP, hdr = HDR } = {}) =>
   `# x\n\n## Cut\n\n${pre}${hdr}\n${sep}\n${rows.join("\n")}\n${post}`;
@@ -392,7 +392,7 @@ test("AC11: spec-side format errors are exit 2 with their own code", () => {
     ["CUT_TABLE_ABSENT", "# x\n\n## Cut\n\n"],
     ["CUT_HEADER_DIFFERS", mk([row("T-X-01", C)], { hdr: "| id | desc | depends_on | est. files | touches | link |" })],
     ["CUT_SECTION_DUPLICATE", oneRow(C) + "\n## Cut\n\n" + HDR + "\n" + SEP + "\n" + row("T-X-02", C) + "\n"],
-    ["CUT_ROW_MALFORMED", mk(["| T-X-01 | x | none | 1 | " + C + " |"])],
+    ["CUT_ROW_MALFORMED", mk(["| T-X-01 | x | none | " + C + " |"])],
     ["CUT_TOUCHES_EMPTY", oneRow("")],
     ["CUT_TOUCHES_UNQUOTED_PATH", oneRow("tools/config.ts")],
     ["CUT_TOUCHES_MALFORMED_PATH", oneRow(q("Dockerfile"))],
@@ -448,7 +448,7 @@ test("AC15 C5: any line outside the one table is exit 2 CUT_ROW_MALFORMED naming
     "prose after valid table": mk([r1], { post: "\nNotes: none.\n" }),
     "prose before valid table": mk([r1], { pre: "Intro prose.\n\n" }),
     "missing separator row": mk([r1], { sep: R2 }),
-    "separator with 5 cells": mk([r1], { sep: "|---|---|---|---|---|" }),
+    "separator with 4 cells": mk([r1], { sep: "|---|---|---|---|" }),
     "prose-only section": "# x\n\n## Cut\n\nNothing to cut.\n",
   };
   for (const [name, text] of Object.entries(cases)) {

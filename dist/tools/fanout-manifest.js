@@ -40,7 +40,7 @@ const LIST_SEPARATOR_RE = /\s*[,，、]\s*/;
 /** The `相依` value that names no dependency. */
 const DEPS_NONE = "無";
 /** Exact header of a spec's `## Cut` table (= skill-pm's inline cut table header). */
-export const CUT_HEADER = ["id", "desc", "depends_on", "est. files", "touches", "design-link"];
+export const CUT_HEADER = ["id", "desc", "depends_on", "est. files", "touches"];
 /**
  * A line a Markdown renderer shows as a Cut heading: up to three leading
  * spaces, `##`, a space or tab, `cut` in any case, optional closing `#`s.
