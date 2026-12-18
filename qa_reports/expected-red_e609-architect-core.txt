@@ -1,0 +1,19 @@
+# E609 S1-S3 (T-E609-01): content/skill-architect.md not yet cut, architect not registered, no .claude/skills/agc-architect/SKILL.md
+test/e609-architect-core.test.mjs | E609 S1: content/skill-architect.md keeps only process — 46 lines, the kept parts with unchanged text, the change 4, 5, 10 and 11 text, steps 1 to 7 with no 4a, the baseline unreachable row, none of the text of changes 2 and 3
+test/e609-architect-core.test.mjs | E609 S2: with no roleGuides key, the architect prompt and tw_switch_role("architect") each serve the core heading, the core sentence and the architect core text, with no role guide heading and no warning, identical on both paths
+test/e609-architect-core.test.mjs | E609 S3: composing tw_switch_role("architect") in this repository serves the core, then a role guide block with the host-load line naming step 2 and agc-architect
+# T-E609-02 re-pins: architect Visual Harness / 4a / Pre-build self-check still in the core; Matrix bullet, Gate precondition and co-location wording not yet changed
+test/phase-0-5-sop.test.mjs | AC-3: skill-architect declares the Baseline Reachability Matrix as a conditional MANDATORY schema bullet
+test/phase-0-5-sop.test.mjs | AC-3: skill-architect no longer carries the Visual Harness sub-fields or the Task ordering rule
+test/phase-0-5-sop.test.mjs | AC-3: skill-architect has no Visual Harness Gate (4a) and no visual harness task missing route
+test/phase-0-5-sop.test.mjs | ORM AC-01: Baseline Reachability Matrix is stated as precondition to the hand-off to qa-engineer
+test/phase-0-5-sop.test.mjs | ORM AC-02: reach-hook co-location rule mandates shipping hooks in the SAME task as the surface
+test/phase-0-5-sop.test.mjs | ORM AC-03: the pre-build reachability self-check has left the architect core
+# T-E609-02 re-pin: site 42 (Per-region structural numbers line) still in the architect core
+test/e438-origin-fenced-labels.test.mjs | AC-E438-3 renames: the four renamed references use the new names and the old id-as-name forms are gone from content and templates
+# T-E609-03 re-pins: architect expected as a registered role (core heading block) but not yet in ROLE_GUIDE_REGISTRY
+test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
+test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
+test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextTransforms(body, {fullDetail:false}) over the same composed input
+# E609 S6 (T-E609-03): .claude/skills/agc-architect/SKILL.md not yet tracked
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide

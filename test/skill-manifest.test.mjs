@@ -42,8 +42,8 @@ const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "part
 // prompts/build.ts, not switchRole roles. The coordinator switchRole path is
 // covered by test/e392-subagent-templates.test.mjs.
 // E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
-// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606), pm (E607).
-const E602_REGISTERED_ROLES = new Set(["sr-engineer", "qa-engineer", "code-reviewer", "pm"]);
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606), pm (E607), architect (E609).
+const E602_REGISTERED_ROLES = new Set(["sr-engineer", "qa-engineer", "code-reviewer", "pm", "architect"]);
 const E602_CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 

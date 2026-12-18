@@ -1,2 +1,5 @@
 {"ts":"2026-12-18T22:32:15.284Z","feature":"e609-architect-core","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-18T22:35:25.408Z","feature":"e609-architect-core","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T22:36:28.977Z","feature":"e609-architect-core","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T22:36:46.305Z","feature":"e609-architect-core","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T22:42:52.661Z","feature":"e609-architect-core","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -93,8 +93,6 @@ const SR_CALL = 'tw_update_state(status=In_Progress, agent_id="sr-engineer", nex
 const OVERSIZED_ROW = "| task oversized | Blocked | `sr-engineer: task oversized — <id>: recommend PM split` | pm |";
 const ROUND_REPLY_2 =
   "2. Address each CHANGES_REQUESTED finding in code only; write nothing in the review report. A note code-reviewer's round needs goes in your own `pending_notes` in step 3.";
-const ARCHITECT_NEW =
-  "consumed by the sr-engineer render self-check, when its role guide has one, and by the code-reviewer/reviewer-visual verdict (skill-reviewer-visual Steps B/C)";
 const SECURITY_LINE = "- **Security** — injection vectors, hardcoded secrets, unvalidated boundaries.";
 
 // E602 render strings, verbatim (docs/tickets/E602.md strings table).
@@ -180,14 +178,9 @@ test("E603 S2: composing tw_switch_role(\"sr-engineer\") in this repository serv
 test("E603 S3: the architect line names the sr-engineer render self-check only when its role guide has one, and the code-reviewer Security line ends after \"unvalidated boundaries\"", () => {
   // WHY: the core no longer has a Scoped Render Self-Check or a security checklist (R34, R35), so other role SOPs
   // must not cite them as if every adopter's sr-engineer ran them.
-  const arch = content("skill-architect.md");
-  const line = arch.split("\n").find((l) => l.includes("**Per-region structural numbers"));
-  assert.ok(line, "architect per-region structural numbers line present");
-  assert.ok(line.includes(ARCHITECT_NEW), "architect names the render self-check only when the role guide has one");
-  assert.ok(!line.includes("whole-surface self-converge self-check"), "old self-converge wording gone");
-  assert.ok(!line.includes("*Scoped Render Self-Check*"), "no citation of the removed sr-engineer step");
-  assert.ok(line.startsWith("  - **Per-region structural numbers<!-- origin:start --> (v3.31.0)<!-- origin:end -->** — the harness MUST emit"), "line start unchanged");
-  assert.ok(line.endsWith("do not invent a parallel format."), "line end unchanged");
+  // E609 re-pin (docs/tickets/E609.md Test impact, R12): the architect Per-region structural numbers line left
+  // content/skill-architect.md for this repository's qa-engineer role guide, a tracked document tests may not read;
+  // E609 S5 checks it by command against test/fixtures/e609/qa-guide-tail.txt. Only the code-reviewer half stays.
   const cr = content("skill-code-reviewer.md");
   assert.equal(lineStarting(cr, "- **Security** —"), SECURITY_LINE, "code-reviewer Security line ends after unvalidated boundaries");
   assert.ok(!cr.includes("sr-engineer security checklist"), "no citation of the removed security checklist");
