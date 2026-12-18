@@ -11,6 +11,7 @@ Ticket: docs/tickets/E601.md
 
 - S1 — Files are back to their state before E594
 - S2 — The full suite passes
+- S3 — Tickets E594 and E595 no longer name deleted tests as done
 
 ## Copy / Strings
 | string id | exact text (quote verbatim) | source |
@@ -28,7 +29,8 @@ Ticket: docs/tickets/E601.md
 | N/A | — | feature has no non-primitive widgets |
 
 ## Out of Scope
-- The governance records of E594 and E595 (ticket files, discussion record, `specs/fanout-e594-e596.md`, specs, reports, `.current/history/**`): they stay as history.
+- The governance records of E594 and E595 (discussion record, `specs/fanout-e594-e596.md`, specs, reports, `.current/history/**`): they stay as history. The two ticket files `docs/tickets/E594.md` and `docs/tickets/E595.md` are the exception (S3, rulings R104–R106): only their `status:` line changes; every other line stays as at `d21b35f6`.
+- The `docs/backlog.md` note on E594/E595 ("stopped — removed by E601"): the integrator adds it at close-out (manifest Decisions 2026-12-18), not this lane.
 - `docs/agent-map.md`, `docs/backlog.md`, `CHANGELOG.md`, `specs/fanout-*.md` (forbidden by the lane row). If `npm run check:agent-map` goes red, the ticket stops and reports.
 - The role-guide replacement (E602, E603).
 
@@ -49,6 +51,9 @@ Ticket: docs/tickets/E601.md
 - `test/skill-manifest.test.mjs`, `test/e469-install-path.test.mjs` and `test/e478-switch-role-install.test.mjs` import `test/fixtures/e594/stack-pack.mjs` at load time: T-E601-02 (their restore) runs before T-E601-04/05 (fixture deletion), all in the same qa hop and commit.
 - Ordering of sr tasks: `prompts/build.ts`, `tools/role.ts` and `scripts/measure-context-cost.mjs` stop importing the stack manifest (T-E601-06, -07, -12) before `prompts/stack-manifest.ts` is deleted (T-E601-08), so every intermediate `npm run build` compiles.
 
+- Re-cut 2026-12-18 (human ruling, `specs/fanout-e601-e622.md` Decisions, last row): code-reviewer round 1 (`review_reports/review_T-E601-01.md`) found S1 and S2 hold but `node scripts/check-scenario-tests.mjs` exits 1 because done tickets E594/E595 name 15 tests in the deleted files. The restore work (T-E601-01..14) is already on the branch and is NOT redone; T-E601-15 adds S3 only.
+- S3 needs no new test: its verification is a command (`git diff -I '^status: '` against `d21b35f6`, two `grep -qx`, then `check-scenario-tests.mjs --run`). The qa hop records no new test for S3 (`qa_reports/no-new-test_e601-remove-stack-packs.txt` naming S3 and its verification command); the existing expected-red manifest keeps its seven entries (all already green) and gains no entry. The judge re-runs S1, S2 and S3 after T-E601-15.
+
 ## Tasks
 - [ ] T-E601-01 [P0] qa-engineer: restore `test/e118-reviewer-ac-completeness.test.mjs`, `test/e422-ticket-file.test.mjs`, `test/e499-batch-rebaseline.test.mjs`, `test/e557-short-review-report.test.mjs` to `8ea7111c`; write `qa_reports/expected-red_e601-remove-stack-packs.txt` with the seven expected-red tests above (S2) | depends_on: none
 - [ ] T-E601-02 [P0] qa-engineer: restore `test/skill-manifest.test.mjs`, `test/e469-install-path.test.mjs`, `test/e478-switch-role-install.test.mjs` to `8ea7111c` (drops the E594 fixture import) (S1, S2) | depends_on: none
@@ -64,9 +69,10 @@ Ticket: docs/tickets/E601.md
 - [ ] T-E601-12 [P0] sr-engineer: restore `CLAUDE.md`, `docs/config.md`, `docs/ticket-format.md`, `templates/ticket.md`, `scripts/measure-context-cost.mjs` to `8ea7111c` (S1) | depends_on: T-E601-05
 - [ ] T-E601-13 [P0] sr-engineer: restore `bin/agc-init.mjs` to `8ea7111c` (S1) | depends_on: T-E601-05
 - [ ] T-E601-14 [P0] sr-engineer: final `npm run build`; confirm S1 (`git diff --exit-code 8ea7111c -- CLAUDE.md bin content dist docs/config.md docs/ticket-format.md prompts scripts/measure-context-cost.mjs templates test tools` exits 0) and S2 (`node scripts/test-lock.mjs -- npm test` passes); no file edits (S1, S2) | depends_on: T-E601-06..T-E601-13
+- [ ] T-E601-15 [P0] sr-engineer: in `docs/tickets/E594.md` and `docs/tickets/E595.md` change only the `status:` line from `status: done` to `status: stopped — done, then removed by E601` (no other byte changes); run S3's verification command verbatim and confirm exit 0; then re-run S1's `git diff --exit-code 8ea7111c -- …` (S3) | depends_on: T-E601-14
 
 ## Cut
 
 | id | desc | depends_on | est. files | touches | design-link |
 |---|---|---|---|---|---|
-| E601 | Remove stack packs: restore the 35 files E594/E595 changed to `8ea7111c`, delete the files they added (T-E601-01..14) | none | 52 | `CLAUDE.md`, `bin/agc-init.mjs`, `content/skill-code-reviewer.md`, `content/skill-qa-engineer.md`, `content/skill-sr-engineer.md`, `content/stack-default.md`, `docs/config.md`, `docs/ticket-format.md`, `prompts/build.ts`, `prompts/stack-manifest.ts`, `scripts/measure-context-cost.mjs`, `templates/ticket.md`, `tools/config.ts`, `tools/role.ts`, `tools/ticket-file.ts`, `dist/prompts/*`, `dist/tools/*`, `test/e118-reviewer-ac-completeness.test.mjs`, `test/e422-ticket-file.test.mjs`, `test/e469-install-path.test.mjs`, `test/e478-switch-role-install.test.mjs`, `test/e499-batch-rebaseline.test.mjs`, `test/e557-short-review-report.test.mjs`, `test/e594-stack-pack.test.mjs`, `test/e595-ticket-stack-field.test.mjs`, `test/fixtures/e594/*`, `test/skill-manifest.test.mjs` | — |
+| E601 | Remove stack packs: restore the 35 files E594/E595 changed to `8ea7111c`, delete the files they added (T-E601-01..14); set E594/E595 ticket status to stopped (T-E601-15, S3) | none | 54 | `CLAUDE.md`, `bin/agc-init.mjs`, `content/skill-code-reviewer.md`, `content/skill-qa-engineer.md`, `content/skill-sr-engineer.md`, `content/stack-default.md`, `docs/config.md`, `docs/ticket-format.md`, `prompts/build.ts`, `prompts/stack-manifest.ts`, `scripts/measure-context-cost.mjs`, `templates/ticket.md`, `tools/config.ts`, `tools/role.ts`, `tools/ticket-file.ts`, `dist/prompts/*`, `dist/tools/*`, `test/e118-reviewer-ac-completeness.test.mjs`, `test/e422-ticket-file.test.mjs`, `test/e469-install-path.test.mjs`, `test/e478-switch-role-install.test.mjs`, `test/e499-batch-rebaseline.test.mjs`, `test/e557-short-review-report.test.mjs`, `test/e594-stack-pack.test.mjs`, `test/e595-ticket-stack-field.test.mjs`, `test/fixtures/e594/*`, `test/skill-manifest.test.mjs`, `docs/tickets/E594.md`, `docs/tickets/E595.md` | — |
