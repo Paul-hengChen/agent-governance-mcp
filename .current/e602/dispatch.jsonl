@@ -1,1 +1,14 @@
 {"ts":"2026-12-18T16:33:11.039Z","feature":"e602-role-guides","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:33:36.634Z","feature":"e602-role-guides","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:34:09.683Z","feature":"e602-role-guides","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:34:31.101Z","feature":"e602-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:38:23.088Z","feature":"e602-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:41:56.055Z","feature":"e602-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:46:35.002Z","feature":"e602-role-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:49:26.741Z","feature":"e602-role-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:50:05.760Z","feature":"e602-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:50:56.369Z","feature":"e602-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:51:36.248Z","feature":"e602-role-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:54:28.671Z","feature":"e602-role-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:54:55.809Z","feature":"e602-role-guides","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-18T16:55:37.822Z","feature":"e602-role-guides","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
