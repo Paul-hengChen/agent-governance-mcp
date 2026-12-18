@@ -16,7 +16,7 @@ export declare const APPROVAL_VALUES: readonly ["human", "—", ""];
  */
 export declare const WAVE_COLUMN: "\u6CE2\u6B21";
 /** Exact header of a spec's `## Cut` table (= skill-pm's inline cut table header). */
-export declare const CUT_HEADER: readonly ["id", "desc", "depends_on", "est. files", "touches", "design-link"];
+export declare const CUT_HEADER: readonly ["id", "desc", "depends_on", "est. files", "touches"];
 /** `touches` value for a ticket that writes only governance bookkeeping. */
 export declare const CUT_TOUCHES_NONE = "\u2014";
 /** Exact header of the `## Decisions…` table, in order. */

@@ -489,7 +489,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5338 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5141 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -511,7 +511,8 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5338 cap", () => {
   // E543 re-baseline: pm.cut-path-root, the Cut bullet names the extensionless tracked root file case, +24 ~tok (measured 5289); was 5265, zero headroom.
   // E562 re-baseline: pm.map-read, appended to SOP step 2 (read the matching section of a supplied architecture map index), +41 ~tok (measured 5330); was 5289, zero headroom.
   // E607 re-baseline (R7): the pm core cut to process — Persona, Problem Statement / User Stories / Out of Scope bullets and the example spec move to the role guide; the change 9 process fixes, the Resource Audit **Design sources** insert and the ## Escalation Routes table are added; +8 ~tok (measured 5338 on test/fixtures/e607/expected-core.md, the ticket's expected file); was 5330, zero headroom.
-  assert.ok(toks <= 5338, `skill-pm stripped body (${toks} ~tok) must be ≤ 5338 (AC9, E607 re-baseline, zero headroom)`);
+  // E608 re-baseline (R8): the Cut-Approval row loses the `design-link` rule passage and the cut table header its sixth cell `design-link`, -197 ~tok (measured 5141 on a scratch copy of content/skill-pm.md with the ticket's two edits applied, byte-equal to test/fixtures/e607/expected-core.md); was 5338, zero headroom.
+  assert.ok(toks <= 5141, `skill-pm stripped body (${toks} ~tok) must be ≤ 5141 (AC9, E608 re-baseline, zero headroom)`);
 });
 
 test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2429 cap", () => {

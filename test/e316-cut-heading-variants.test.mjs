@@ -53,9 +53,9 @@ const MANIFEST = tmpFile(
 const CUT = [
   "## Cut",
   "",
-  "| id | desc | depends_on | est. files | touches | design-link |",
-  "|---|---|---|---|---|---|",
-  "| T-X-01 | x | none | 1 | `tools/a.ts` | — |",
+  "| id | desc | depends_on | est. files | touches |",
+  "|---|---|---|---|---|",
+  "| T-X-01 | x | none | 1 | `tools/a.ts` |",
   "",
 ].join("\n");
 const spec = (extra) => `# x\n\n${CUT}\n${extra}\n`;

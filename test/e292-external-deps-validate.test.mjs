@@ -242,9 +242,9 @@ function wave(name) {
 const CUT_SPEC = [
   "# spec",
   "## Cut",
-  "| id | desc | depends_on | est. files | touches | design-link |",
-  "|---|---|---|---|---|---|",
-  "| T-1 | do it | none | 1 | `tools/a.ts` | — |",
+  "| id | desc | depends_on | est. files | touches |",
+  "|---|---|---|---|---|",
+  "| T-1 | do it | none | 1 | `tools/a.ts` |",
   "",
 ].join("\n");
 
