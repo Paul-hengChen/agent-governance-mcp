@@ -15,6 +15,10 @@ const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const SKILL_SR = path.join(PROJECT_ROOT, "content", "skill-sr-engineer.md");
 const SKILL_ARCHITECT = path.join(PROJECT_ROOT, "content", "skill-architect.md");
+// E603: the 3a craft items (render self-checks, the Visual Widgets paragraph, the pixel-progress rule) moved from
+// the sr-engineer core to this repository's role guide; tests may not read that tracked file, so its expected body
+// is the E603 fixture.
+const SR_GUIDE = path.join(PROJECT_ROOT, "test", "fixtures", "e603", "role-guide-body.txt");
 
 test("AC-4: skill-sr-engineer SOP contains a Phase 0.5 Design-Aware Pre-Flight step", () => {
   const body = fs.readFileSync(SKILL_SR, "utf-8");
@@ -42,15 +46,21 @@ test("AC-4: Phase 0.5 enumerates the 3 things to Read (design file, Visual Widge
 test("AC-4: Phase 0.5 skips silently when no design file (non-UI work)", () => {
   // Backwards-compat AC-13: a server/CLI workspace must NOT pay the
   // pre-flight cost. Skip silently when design file is absent.
+  // E603 re-pin: the core's 3a opening is conditional on the design file (no design file, no pre-flight); the
+  // explicit "Skip silently" sentence moved with the Visual Widgets paragraph to the role guide.
   const body = fs.readFileSync(SKILL_SR, "utf-8");
-  assert.match(body, /Skip silently when no `?design\/<active_feature>\.md`?/i, "must declare silent skip on absent design");
+  assert.match(body, /3a\. \*\*Design-Aware Pre-Flight\*\*.*: if `design\/<active_feature>\.md` exists, BEFORE any file edit you MUST:/, "core 3a runs only when the design file exists");
+  const guide = fs.readFileSync(SR_GUIDE, "utf-8");
+  assert.match(guide, /Skip silently when no `?design\/<active_feature>\.md`?/i, "the role guide declares silent skip on absent design");
 });
 
 test("AC-4: Phase 0.5 references the Constitution §1 Visual Widgets exception", () => {
   // Why: the cross-reference ensures sr-engineer reads the rule, not just
   // the procedural step. Without it the directive is unmoored — operators
   // would not know WHY they have to read the design.
-  const body = fs.readFileSync(SKILL_SR, "utf-8");
+  // E603 re-pin: the cross-reference moved with the Visual Widgets paragraph to the sr-engineer role guide.
+  const body = fs.readFileSync(SR_GUIDE, "utf-8");
+  assert.ok(!fs.readFileSync(SKILL_SR, "utf-8").includes("Visual Widgets exception"), "the paragraph left the sr core");
   assert.match(body, /Constitution\s*§1\s*Visual Widgets\s*exception/i, "must reference the §1 Visual Widgets exception by name (E438 renamed the id-as-name form)");
   assert.match(body, /scope violation/i, "must restate the scope-violation framing");
 });
@@ -60,7 +70,9 @@ test("AC-4: Phase 0.5 references the Constitution §1 Visual Widgets exception",
 // progress, only non-shrinking tries count toward the `fix_try` cap, and at the cap sr-engineer hands the
 // surface to the judge instead of asking pm for a split.
 test("AC-4: Phase 0.5 wires the pixel-progress rule (shrinking difference = progress; fix_try cap hands the surface to the judge), no visual split", () => {
-  const body = fs.readFileSync(SKILL_SR, "utf-8");
+  // E603 re-pin: sr.progress moved with the whole-surface loop to the sr-engineer role guide.
+  assert.ok(!fs.readFileSync(SKILL_SR, "utf-8").includes("fix_try"), "the pixel-progress rule left the sr core");
+  const body = fs.readFileSync(SR_GUIDE, "utf-8");
   assert.ok(
     body.includes("A pixel difference that shrinks on every try is progress, not the same failure; only tries that do not shrink it count toward the `fix_try` cap. At that cap, stop fixing that surface and hand off with it named in your hand-off note; `reviewer-visual` judges it (Constitution §3.1)."),
     "sr.progress verbatim",

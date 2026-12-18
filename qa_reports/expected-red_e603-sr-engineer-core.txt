@@ -1,0 +1,28 @@
+# E603 qa-engineer (T-E603-01): every test red at the qa-engineer commit, before sr-engineer builds T-E603-02..04.
+
+# New scenario tests: content/skill-sr-engineer.md is not cut yet (S1, S5), .claude/skills/agc-sr-engineer/SKILL.md and the roleGuides entry do not exist (S2), skill-architect / skill-code-reviewer lines not reworded (S3).
+test/e603-sr-engineer-core.test.mjs | E603 S1: content/skill-sr-engineer.md holds only the kept process — kept steps and sections with revision changes 1-8, the role guide checks line as step 5, no Persona, no step 6, no step 7a, no removed 3a items
+test/e603-sr-engineer-core.test.mjs | E603 S2: composing tw_switch_role("sr-engineer") in this repository serves the core, then a role guide block with the host-load line naming step 4 and agc-sr-engineer
+test/e603-sr-engineer-core.test.mjs | E603 S3: the architect line names the sr-engineer render self-check only when its role guide has one, and the code-reviewer Security line ends after "unvalidated boundaries"
+test/e603-sr-engineer-core.test.mjs | E603 S5: the core's process fixes — step 1a claim after the partial, agent_id on the three hand-off calls, the 3b rewording, no impl path, step 4 reads Added during build, Round Reply step 2 writes nothing in the report, the task oversized note
+
+# Re-baselined pins (Test impact): they now expect the cut sr-engineer core (no rationale fence, steps 1a and 5 new, craft moved to the role guide fixture) and are red until content/skill-sr-engineer.md is cut.
+test/context-budget.test.mjs | AC9: every operative rule/gate/SOP marker survives stripRationale in skill-sr-engineer.md
+test/e20-e21-crash-resilience.test.mjs | SR-E21-3: skill-sr-engineer.md's step 4a sits strictly between step 4 (Implement) and step 5 (role guide checks)
+test/e393-builder-judge-core.test.mjs | AC-C (E435): named sites restate no bare round number
+test/e426-ticket-scenarios-fixed.test.mjs | AC5: skill-sr-engineer step 4c carries C-SR1 directly before ` ELSE build to the tests.`; its Escalation Routes are unchanged
+test/e434-reviewer-visual.test.mjs | AC4: qa SOP step 4 has a Visual checks sub-step (capture check, diff check, isolation captures, sr passes both); sr's whole-surface loop runs qa-engineer's checks
+test/e434-reviewer-visual.test.mjs | AC9 (E591): (a) a visual code-reviewer rejection counts in review_round and there is no visual_round at all; (b) the visual counter / split rule text leaves served content
+test/e438-origin-fenced-labels.test.mjs | AC-E438-1/2 site 41 [E603 re-pin]: skill-sr-engineer carries no 'the step 7a format' and no 'C15' label
+test/e438-origin-fenced-labels.test.mjs | AC-E438-3 renames: the four renamed references use the new names and the old id-as-name forms are gone from content and templates
+test/e438-origin-fenced-labels.test.mjs | AC-E438-3: each new reference name matches a heading that exists in the dispatch bundle (design arm)
+test/e439-rationale-fenced-stories.test.mjs | AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr-engineer.md and stay fenced in the sr role guide body
+test/phase-0-5-sop.test.mjs | AC-4: Phase 0.5 references the Constitution §1 Visual Widgets exception
+test/phase-0-5-sop.test.mjs | AC-4: Phase 0.5 wires the pixel-progress rule (shrinking difference = progress; fix_try cap hands the surface to the judge), no visual split
+
+# Re-baselined code-reviewer Security bullet (Test impact): expects the parenthesis deleted (R35); red until content/skill-code-reviewer.md:29 is edited.
+test/e118-reviewer-ac-completeness.test.mjs | AC5 - the six pre-existing schema bullets plus Verdict are byte-identical to their pinned text (BASE 11fcd6b, E557 re-pin), pinned by sha256
+test/e557-short-review-report.test.mjs | S1: the composed code-reviewer prompt's schema lists the eight sections in order, Summary one line, the five review sections one line ok or one `<tier> — <where> — <finding>` line per finding, Verdict one value with one sentence
+
+# Downstream (not edited): runs the context-budget suite in a subprocess, so it is red while context-budget AC9 (sr) is red.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes

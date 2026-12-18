@@ -63,7 +63,7 @@ const WRAP = [
   // E434 re-pin: path only (the visual sub-skill is now skill-reviewer-visual.md).
   [37, "skill-reviewer-visual.md", "### Step A.0 — Baseline Source-of-Truth", " (v3.39.0)", ["v3.39.0"]],
   [38, "skill-reviewer-visual.md", "### Actual-Capture Output Convention", " (E30)", ["E30"]],
-  [41, "skill-sr-engineer.md", "the step 7a format", " (C15)", ["C15"]],
+  // Site 41 ("the step 7a format" + " (C15)") removed by E603: step 7a is deleted and 3b names "the format qa-engineer uses".
   [43, "skill-architect.md", "the visual gate", " (R1)", ["R1"]],
   [44, "skill-pm.md", "blurs role ownership", " (A10)", ["A10"]],
 ];
@@ -97,6 +97,14 @@ test("AC-E438-1/2 site 35: skill-qa-engineer carries no 'v3.14.0' label and no P
   assert.ok(!s.includes("Phase 1.5"), "the visual compare phase left the qa SOP (E434 owns the visual judge)");
 });
 
+// E603 re-pin: step 7a is deleted and the 3b line names the format qa-engineer uses, so the site-41 label goes with it.
+test("AC-E438-1/2 site 41 [E603 re-pin]: skill-sr-engineer carries no 'the step 7a format' and no 'C15' label", () => {
+  const s = src("skill-sr-engineer.md");
+  assert.ok(!s.includes("the step 7a format"), "the step 7a reference left the sr SOP");
+  assert.ok(!s.includes("C15"), "no C15 label anywhere in the source");
+  assert.ok(s.includes("per line, the format qa-engineer uses)"), "3b names the format qa-engineer uses");
+});
+
 // --- deletions and renames: sites 17, 36, 39, 40, 42, 45 ---
 
 test("AC-E438-1/2 site 36: skill-qa-engineer carries no 'Visual Widgets shape checklist' sentence and no version label before it", () => {
@@ -114,9 +122,14 @@ test("AC-E438-3 renames: the four renamed references use the new names and the o
   const files = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md") && f !== "constitution-rationale.md");
   const all = files.map((f) => src(f)).join("\n");
   assert.ok(src("skill-design-auditor.md").includes("(Constitution §1 *Design-sourced assets*)"), "site 17 rename");
-  assert.ok(src("skill-sr-engineer.md").includes("(Constitution §1 Design-sourced assets.)"), "site 39 rename (v3.28.0 dropped)");
-  assert.ok(src("skill-sr-engineer.md").includes("(Constitution §1 Visual Widgets exception)"), "site 40 rename");
-  assert.ok(src("skill-architect.md").includes("(skill-sr-engineer *Scoped Render Self-Check*)"), "site 42 rename");
+  // E603 re-pin: sites 39 and 40 moved from the sr-engineer core to this repository's role guide (expected body:
+  // the E603 fixture); site 42's architect reference to the removed step is reworded to the role guide's self-check.
+  const srGuide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
+  assert.ok(srGuide.includes("(Constitution §1 Design-sourced assets.)"), "site 39 rename (v3.28.0 dropped), now in the sr role guide");
+  assert.ok(srGuide.includes("(Constitution §1 Visual Widgets exception)"), "site 40 rename, now in the sr role guide");
+  assert.ok(!src("skill-sr-engineer.md").includes("Design-sourced assets") && !src("skill-sr-engineer.md").includes("Visual Widgets exception"), "sites 39/40 left the sr core");
+  assert.ok(src("skill-architect.md").includes("consumed by the sr-engineer render self-check, when its role guide has one, and by the code-reviewer/reviewer-visual verdict"), "site 42 reworded (E603)");
+  assert.ok(!src("skill-architect.md").includes("(skill-sr-engineer *Scoped Render Self-Check*)"), "site 42 no longer cites the removed sr step");
   for (const old of ["§1 v3.14.0 exception", "§1 v3.28.0", "Design-sourced assets v3.28.0", "sr-engineer R5"]) {
     assert.ok(!all.includes(old), `old name "${old}" must not remain in content/**`);
   }
@@ -129,7 +142,12 @@ test("AC-E438-3: each new reference name matches a heading that exists in the di
   const constitution = dispatch(composeConstitution({ chain: true, design: true }));
   assert.match(constitution, /\*\*Visual Widgets exception\*\*:/, "Constitution §1 Visual Widgets exception heading");
   assert.match(constitution, /\*\*Design-sourced assets\*\*/, "Constitution §1 Design-sourced assets heading");
-  assert.match(dispatch(src("skill-sr-engineer.md")), /\*\*Scoped Render Self-Check\*\*/, "skill-sr-engineer Scoped Render Self-Check heading survives (its label is fenced)");
+  // E603 re-pin: no content file cites *Scoped Render Self-Check* any more (site 42 reworded), and the heading itself
+  // moved to the sr role guide, where its label is still fenced.
+  const files = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md"));
+  for (const f of files) assert.ok(!src(f).includes("*Scoped Render Self-Check*"), `${f} cites no removed sr step`);
+  const srGuide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
+  assert.match(dispatch(srGuide), /\*\*Scoped Render Self-Check\*\*/, "sr role guide Scoped Render Self-Check heading survives (its label is fenced)");
 });
 
 // E435 rewrites these lines in place (marker clause, judge label, PASS restriction); the rewrite must keep each

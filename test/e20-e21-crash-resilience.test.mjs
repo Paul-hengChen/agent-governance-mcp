@@ -120,11 +120,12 @@ test("SR-E21-2: skill-sr-engineer.md's step 4a fires before any long-running bui
   assert.ok(lineMatch[0].includes('agent_id="sr-engineer"'), "the checkpoint write must stamp agent_id=\"sr-engineer\"");
 });
 
-test("SR-E21-3: skill-sr-engineer.md's step 4a sits strictly between step 4 (Implement) and step 5 (type/lint)", () => {
+// E603 re-baseline: step 5 is now the role guide checks line (type/lint moved to the repository's role guide).
+test("SR-E21-3: skill-sr-engineer.md's step 4a sits strictly between step 4 (Implement) and step 5 (role guide checks)", () => {
   const sopStart = SKILL_SR.indexOf("## SOP");
   const step4Idx = SKILL_SR.indexOf("4. Read the relevant", sopStart);
   const step4aIdx = SKILL_SR.indexOf("4a. **Crash checkpoint", sopStart);
-  const step5Idx = SKILL_SR.indexOf("5. Run type/lint", sopStart);
+  const step5Idx = SKILL_SR.indexOf("5. **Role guide checks**", sopStart);
   assert.ok(step4Idx > 0 && step4aIdx > 0 && step5Idx > 0, "all three anchors must exist in the SOP");
   assert.ok(step4Idx < step4aIdx && step4aIdx < step5Idx, "4a must sit strictly between step 4 and step 5");
 });
