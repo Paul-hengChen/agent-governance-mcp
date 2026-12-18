@@ -34,3 +34,9 @@ PM's prediction exactly (one red per file, same tests).
 ## CI Runnability
 
 All seven files run headlessly under `node --test`; no interaction.
+
+## Re-cut round (T-E601-15 / S3)
+
+- S3 is a `command` scenario: no test written; the judge runs its verification command (recorded in `qa_reports/no-new-test_e601-remove-stack-packs.txt`).
+- Current state before T-E601-15: `docs/tickets/E594.md` and `docs/tickets/E595.md` both read `status: done`, so the S3 command fails until sr-engineer edits the two status lines.
+- Expected-red manifest unchanged; all seven entries checked to still name existing tests in their files.
