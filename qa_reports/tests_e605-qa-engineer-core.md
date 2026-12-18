@@ -17,7 +17,7 @@ which is in the ticket's allowed paths; see Open Interface Details 4).
 | S7 | test/e605-qa-engineer-core.test.mjs | E605 S7: the qa core reads the design file and states the visual checks' threshold, reach mechanism and skip rule — Artifact names ## Visual Checks, step 3 ends with the design read, step 4g holds the threshold, reach and skip sentences, and names no CI |
 | S8 | test/e605-qa-engineer-core.test.mjs | E605 S8: the qa core has the Integrator regeneration row — a ## Integrator dispatch section between step 8 and ## Escalation Routes with the sentence and the one-row table verbatim, and the Escalation Routes table keeps its two data rows |
 | S9 | — (command) | judge runs `awk 'n>=2{print} /^---$/{n++}' .claude/skills/agc-qa-engineer/SKILL.md \| diff - test/fixtures/e605/role-guide-body.txt` |
-| S10 | test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only paths tracked under .claude/ are the E603 sr-engineer and E605 qa-engineer role guides |
+| S10 | test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide |
 
 Re-baselines (ticket changes 6-7, Test impact, S10):
 
@@ -28,7 +28,7 @@ Re-baselines (ticket changes 6-7, Test impact, S10):
 | test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass | `E602_REGISTERED_ROLES` gains qa-engineer |
 | test/e469-install-path.test.mjs | S1 (rawComposed) | `E602_REGISTERED_SKILLS` gains skill-qa-engineer.md |
 | test/e478-switch-role-install.test.mjs | S1 (rawSop) | `E602_REGISTERED_SKILLS` gains skill-qa-engineer.md |
-| test/e178a-integrator-role.test.mjs | AC16 (S10) | title per S10's Verification line; expected `git ls-files .claude` = the qa and sr role guides |
+| test/e178a-integrator-role.test.mjs | AC16 (S10, title kept) | original title kept byte-identical to `docs/tickets/E603.md:213` (integrator ruling, mailbox to-lane#4); only the expected `git ls-files .claude` changes = the qa and sr role guides |
 | test/e433-test-first-rules.test.mjs | AC3 (E435) | clause splitter: `, ` followed by a backtick no longer ends a clause (see Open Interface Details 4) |
 | test/e603-*.test.mjs, test/e604-*.test.mjs | — | no change needed: neither reads the docs nor expects the roleGuides object's contents beyond sr-engineer (E604 S3 and E603 S6/S7 are command-verified); E603 S2 composes sr-engineer only, unaffected by a qa-engineer entry |
 
@@ -53,12 +53,10 @@ Re-baselines (ticket changes 6-7, Test impact, S10):
    are three negated lists (this cell, and the "never call `tw_update_state`, `tw_add_task`, `tw_complete_task`..."
    lines of skill-spec-workshop and skill-ticket-reviewer); no affirmative clause is hidden. AC3 is green before and
    after the build. Code-reviewer: please judge whether this is acceptable as a test-parsing fix.
-5. **NEEDS A RULING — S10 rename vs done ticket E603.** S10's Verification line fixes the new AC16 title. Done ticket
-   `docs/tickets/E603.md:213` names the old title, so CI's `node scripts/check-scenario-tests.mjs` will report
-   "E603 ... test not found" once this lands, unless E603.md:213 is synced to the new title in the same change
-   (docs/ticket-format.md: "A change that renames such a test therefore updates the ticket's verification line in the
-   same change"). `docs/tickets/E603.md` is not in E605's allowed paths. Not changed here; routed to the coordinator
-   (pm amendment of allowed paths, or integrator bookkeeping). `npm test` (S5) is not affected.
+5. **RULED — AC16 keeps its original title.** Integrator ruling (mailbox to-lane#4): AC16's title stays
+   byte-identical to the one `docs/tickets/E603.md:213` cites, so `node scripts/check-scenario-tests.mjs` still finds
+   E603's test; only the assertion's expected value changes (both role guides). The coordinator syncs S10's
+   Verification line in `docs/tickets/E605.md` to the original title.
 
 ## Red Reasons
 

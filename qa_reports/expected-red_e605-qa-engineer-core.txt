@@ -21,4 +21,4 @@ test/skill-manifest.test.mjs | t-e51-switchRole-uses-the-shared-pass: sop is byt
 test/e469-install-path.test.mjs | S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout
 test/e478-switch-role-install.test.mjs | S1: every role tw_switch_role serves (no config and host claude-code) holds no <agc install>; every site names this checkout
 # T-E605-06 — S10 re-baseline: .claude/skills/agc-qa-engineer/SKILL.md not tracked yet
-test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only paths tracked under .claude/ are the E603 sr-engineer and E605 qa-engineer role guides
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide

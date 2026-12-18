@@ -376,7 +376,7 @@ test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's pr
   assert.ok(!provenanceComment.includes(".claude/commands/integrator.md"), "the provenance comment must not cite .claude/commands/integrator.md");
 });
 
-test("AC16: interim `.claude/commands/integrator.md` retired; the only paths tracked under .claude/ are the E603 sr-engineer and E605 qa-engineer role guides", () => {
+test("AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide", () => {
   assert.ok(
     !fs.existsSync(path.join(ROOT, ".claude", "commands", "integrator.md")),
     ".claude/commands/integrator.md must be deleted",
