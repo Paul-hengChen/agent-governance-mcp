@@ -26,3 +26,6 @@ test/e557-short-review-report.test.mjs | S1: the composed code-reviewer prompt's
 
 # Downstream (not edited): runs the context-budget suite in a subprocess, so it is red while context-budget AC9 (sr) is red.
 test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# sr-engineer return (2026-12-19), S8/S9 batch-lane re-baselines of test/e178a-integrator-role.test.mjs AC16 and
+# test/release-staging.test.mjs Partition (E66): green at the qa-engineer commit (implementation in at e436f98c), so no entry is added.

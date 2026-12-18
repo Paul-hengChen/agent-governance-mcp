@@ -14,6 +14,8 @@ Ticket: docs/tickets/E603.md. Placement branch: the dispatch brief's `Test-file 
 | S5 | test | test/e603-sr-engineer-core.test.mjs — E603 S5: the core's process fixes — step 1a claim after the partial, agent_id on the three hand-off calls, the 3b rewording, no impl path, step 4 reads Added during build, Round Reply step 2 writes nothing in the report, the task oversized note |
 | S6 | command (judge runs) | `! grep -nE 'Figma\|get_figma_data\|impl path\|auditor.s asset manifest' .claude/skills/agc-sr-engineer/SKILL.md` |
 | S7 | command (judge runs) | `awk 'n>=2{print} /^---$/{n++}' .claude/skills/agc-sr-engineer/SKILL.md \| diff - test/fixtures/e603/role-guide-body.txt` |
+| S8 (Added during build) | test | test/e178a-integrator-role.test.mjs — AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide |
+| S9 (Added during build) | test | test/release-staging.test.mjs — Partition (E66, T-E66-02): every top-level repo directory is classified in exactly one of FEATURE_DIRS / NON_SOURCE_DIRS |
 
 Ticket `Verification:` lines were NOT rewritten to `test <path> — <title>`: docs/tickets/E603.md is outside both the
 ticket's allowed paths and this hop's placement list. The coordinator / integrator should apply the four lines above
@@ -50,6 +52,24 @@ A candidate build made from the ticket's exact edits (cut sr core, architect/cod
 fixture body, `roleGuides` entry) was applied in the worktree, the full suite run green (5420 pass, 0 fail, via
 `node --test test/*.test.mjs`; agent-map not updated so `pretest` was bypassed), S6 and S7 commands passed, then every
 implementation file was restored. Nothing of it is committed: sr-engineer builds T-E603-02..04.
+
+## sr-engineer return (2026-12-19): two batch-lane re-baselines
+
+sr-engineer returned two reds off the manifest, both caused only by E603 tracking
+`.claude/skills/agc-sr-engineer/SKILL.md` (the validation run above left SKILL.md untracked, so it missed them).
+Placement branch: the dispatch brief's `Test-file placement` line (coordinator ruling, batch lane, docs/ticket-format.md
+*Batch summary*, docs/lane-protocol.md §3): only these two test files change, same kind of assertion, new expected
+value exactly what the ticket produces. Appended as S8 and S9 under the ticket's `## Added during build`.
+
+- S8 — `test/e178a-integrator-role.test.mjs` AC16: keeps the `.claude/commands/integrator.md` absence check and the
+  `git ls-files .claude` equality; the expected value changes from empty to exactly
+  `.claude/skills/agc-sr-engineer/SKILL.md`. Title and message adjusted to match.
+- S9 — `test/release-staging.test.mjs`: `".claude/"` added to `NON_SOURCE_DIRS` with a one-line reason, replacing the
+  removed-entry comment that said to re-add it when a tracked path lands under `.claude/` again. No other list change;
+  the Partition test itself is unchanged.
+
+Both are green at the qa-engineer commit (the implementation is already in at e436f98c), so the manifest gains no
+entries; a comment line records that.
 
 ## Red Reasons
 
