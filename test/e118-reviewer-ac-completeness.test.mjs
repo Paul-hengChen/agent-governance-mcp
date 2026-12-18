@@ -134,13 +134,15 @@ test("AC4 - SKIP branch logs the exact literal and forbids STOP/block/request-ch
 // Architecture and Security keep their BASE hashes. New hashes: sha256 of each cr.schema bullet line.
 // E603 re-pin: the Security bullet loses " (mirrors the sr-engineer security checklist; you are the second pair of
 // eyes)" (the checklist moved to the repository's role guide); new hash = sha256 of the line ending "unvalidated boundaries.".
+// E606 re-pin (docs/tickets/E606.md change 4, R7): the Performance bullet loses " — micro-benchmarking is qa-engineer
+// scope"; new hash = sha256 of the line ending "This is review for *obvious* regressions only.".
 const BASE_BULLET_SHA256 = {
   "Summary": "da911982b9258b23cfb641cf18b609b2002b51208d2aa8efc0a059ecaff7ded5",
   "Correctness": "ae150860aa0d7a1f1cb98b7aca08a7c8205166c177e6f4d0893c4d07b5a57141",
   "Quality": "580fe270e3ebce4e2cd5904ff81ed94a592f6e161ef7859c18318e971b48a3c3",
   "Architecture": "130482434a0c3533123106ea51f4ceda1d6a28616a494ad2eedc3d9e2cac16d3",
   "Security": "5a9da88da40ed6817d132cb876a345b6fd95731ba2230a91c4896922b883c93f",
-  "Performance": "06fd5932a4d1a2c1a444715a65cef494b9385c099ebc711e9834ec637772b752",
+  "Performance": "19d2a4237e6edeece22e0906ba7177eb85ec692a7a7f1b8c5216321fbfffc0b1",
   "Verdict": "9fdfad52ea76c3f55cff0e69006cfe008f9fe7c2e4a6b0b2bc715b2b6bf97fe3",
 };
 
@@ -277,5 +279,9 @@ test("AC7 - token discipline: file grows by at most 5115 bytes over BASE (9525 b
   // E499 re-baseline: cr.rebaseline appended after one space at the end of step 4 (339 bytes + 1 space), 14345 -> 14685 bytes (+340), cap = measured size.
   // E557 re-baseline: cr.schema (schema section 2836 -> 2736 bytes) + cr.rounds (+61), 14679 -> 14640 bytes; the cap is
   // lowered to the new size (S6).
-  assert.ok(size <= 14640, `size ${size} exceeds the AC7 cap of 14640 (BASE ${BASE_SIZE} + 5115)`);
+  // E606 re-baseline (docs/tickets/E606.md Test impact): the cut removes the Persona section, the Recommended bullet
+  // and the coverage sentence; changes 3, 4, 5, 9 and 10 add the role guide checks sentence, the process fixes and the
+  // Integrator dispatch section. The cap is the byte size of the expected file test/fixtures/e606/expected-core.md
+  // (the current file with exactly those changes applied; E606 S1 asserts byte equality with it): 14562 -> 16466.
+  assert.ok(size <= 16466, `size ${size} exceeds the AC7 cap of 16466 (BASE ${BASE_SIZE} + 6941)`);
 });

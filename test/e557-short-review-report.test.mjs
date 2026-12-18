@@ -61,7 +61,8 @@ const CR_SCHEMA =
   "- **Architecture** — layering, separation of concerns, fit with `specs/<feature>-architecture.md`. Reject if the implementation contradicts the architecture spec without justification.\n" +
   // E603 re-baseline: the parenthesis naming the sr-engineer security checklist (moved to the repository's role guide) is deleted.
   "- **Security** — injection vectors, hardcoded secrets, unvalidated boundaries.\n" +
-  "- **Performance** — O(n²) loops in hot paths, unbatched I/O (loops that should be batch queries / pipelined fetches), obvious memory leaks (event listeners not removed, caches with no eviction), and any algorithmic regression vs the prior implementation. PASS criterion: no performance regression vs base; new code carries no obvious complexity-class issues. This is review for *obvious* regressions only — micro-benchmarking is qa-engineer scope.\n" +
+  // E606 re-baseline (docs/tickets/E606.md change 4, R7): the Performance line ends "regressions only.".
+  "- **Performance** — O(n²) loops in hot paths, unbatched I/O (loops that should be batch queries / pipelined fetches), obvious memory leaks (event listeners not removed, caches with no eviction), and any algorithmic regression vs the prior implementation. PASS criterion: no performance regression vs base; new code carries no obvious complexity-class issues. This is review for *obvious* regressions only.\n" +
   "- **Verdict** — `APPROVED` or `CHANGES_REQUESTED`, with one sentence.\n" +
   "\n" +
   "Correctness, Quality, Architecture, Security and Performance each hold one line `ok`, or one line per finding: `<tier> — <where> — <finding>`, where `<where>` is a `file:line`, a path, or `—` for a finding with no location (a missing test, a scope gap). The report does not repeat the test command or the passed and failed counts: `qa_suite_result` carries them.\n" +
@@ -98,9 +99,11 @@ const CR_SCHEMA =
   "APPROVED — AC1 is implemented and no finding blocks it.\n" +
   "```\n" +
   "\n";
-// cr.rounds: the `## Artifact` paragraph's first line after the change.
+// cr.rounds: the `## Artifact` paragraph's rounds rule. E606 re-pin (docs/tickets/E606.md change 9, finding R3): the
+// rule moves to the Review report line (only the review report is appended by the judge; the server appends the
+// judge report).
 const CR_ROUNDS_LINE =
-  "Two files per round (`<task-id>` from `tasks.md`), both append-only: later rounds append a `## Round N — <verdict> — by code-reviewer` section to the same file, never overwrite, and need not restate earlier open findings.";
+  "- Review report `review_reports/review_<task-id>.md` — the schema below; append-only: later rounds append a `## Round N — <verdict> — by code-reviewer` section to the same file, never overwrite, and need not restate earlier open findings.";
 const CR_ROUNDS_OLD_TAIL = "section, never overwrite.";
 // The example report before this ticket (content/skill-code-reviewer.md at e2f37666, the fenced block's content).
 const OLD_EXAMPLE =
@@ -133,8 +136,10 @@ const OLD_EXAMPLE =
   "APPROVED — implementation matches AC1 with zero findings in any category.";
 // Size of content/skill-code-reviewer.md before this ticket (post-E556) and after cr.schema + cr.rounds applied
 // byte for byte: 14679 - 100 (schema section 2836 -> 2736) + 61 (cr.rounds) = 14640.
-const SIZE_BEFORE = 14679;
-const SIZE_AFTER = 14640;
+// E606 re-baseline (docs/tickets/E606.md Test impact): SIZE_AFTER is the byte size of test/fixtures/e606/expected-core.md
+// (E606 S1 pins the file to it); S6 checks the file is at or under that re-baselined cap.
+const SIZE_BEFORE = 14679; // the E557 before-size, kept for the record; no longer asserted (E606)
+const SIZE_AFTER = 16466;
 
 const INT_SUMMARY =
   "   - **Batch summary**: for a batch, the final report carries the output of `node <agc install>/scripts/batch-summary.mjs <the batch's ticket files>`, the only run that shows a ticket never dispatched, then each lane's output of `node <agc install>/scripts/batch-summary.mjs --reports <lane worktree>/qa_reports <the ticket files the manifest's Lanes table gives that lane>`, run before that lane's `agc feature finish` (step 1) for a merged lane and at the final report for a stopped lane, which is not merged and keeps its worktree. In both runs read a stopped lane's ticket files from its kept worktree and every other ticket file from the integration branch. After a takeover, run the per-lane summary only for lanes whose worktree is still present; mark each other lane's output missing, which is not a failure. This is where the human steps in for the batch, besides the rulings recorded mid-batch to resume a stopped ticket (5a); the script reads ticket files and reports and writes nothing.";
@@ -281,8 +286,8 @@ test("S5: the rounds rule says a later round appends its own section to the same
 
 test("S6: content/skill-code-reviewer.md is smaller than before this ticket, at or under its lowered byte cap", () => {
   const size = fs.statSync(CR_PATH).size;
-  assert.ok(size < SIZE_BEFORE, `size ${size} < ${SIZE_BEFORE} (before this ticket)`);
-  assert.ok(size <= SIZE_AFTER, `size ${size} <= the lowered cap ${SIZE_AFTER}`);
+  // E606: "smaller than before" becomes "at or under the re-baselined cap" (the title is quoted by docs/tickets/E557.md).
+  assert.ok(size <= SIZE_AFTER, `size ${size} <= the re-baselined cap ${SIZE_AFTER}`);
 });
 
 // ------------------------------------------------------------------ S7

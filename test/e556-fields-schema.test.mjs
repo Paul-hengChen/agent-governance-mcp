@@ -264,7 +264,9 @@ const SKILL = fs.readFileSync(new URL("../content/skill-code-reviewer.md", impor
 
 // Spec Copy / Strings e556.sop.*, verbatim.
 const SOP = {
-  artifact: "- Judge report `qa_reports/review_<task-id>.md` — the server writes it from the fields of your PASS / FAIL write (steps 7, 8); never by hand.",
+  // E606 re-pin (docs/tickets/E606.md change 9, finding R3): the Judge report line says the server appends a section
+  // for each PASS / FAIL write.
+  artifact: "- Judge report `qa_reports/review_<task-id>.md` — the server appends a section to it for each PASS / FAIL write, from the fields of that write (steps 7, 8); never by hand.",
   step7: "7. **Expected-Red Diff**<!-- origin:start --> (v3.57.0, C15)<!-- origin:end -->: diff the suite's actual reds against `qa_reports/expected-red_<feature>.txt` (`<test file> | <test name>`; blank and `#` lines ignored) and pass `expected_red_diff`: `\"skipped-no-manifest\"` with no manifest, else `{ manifest_entries, still_red: [{ test, disposition }], red_off_manifest: [...] }`, exceptions only (a manifest test now green is not listed). A scenario test still red is an unmet scenario; an actual red not on the manifest with no innocent disposition is a regression — both are rejections, never dispositioned away.",
   step7server: "   - The server writes the `## Expected-Red Diff` section. PASS is rejected `EXPECTED_RED_DIFF_MISSING` while the manifest exists and the field is missing or its `manifest_entries` is not the manifest's entry count, and `REVIEW_VERDICT_STATUS_MISMATCH` unless `still_red` is empty and the run is clean (`exit_code` 0, `failed` 0) or `failed` equals the `red_off_manifest` rows (bugfix: no rows).",
   step8: "8. **AC Execution**<!-- origin:start --> (v3.77.0, E3)<!-- origin:end -->: pass `ac_execution_log`, one `{ scenario_id, ran, outcome, result }` per ticket scenario (per spec AC with no ticket file, `proof:` lines included): command or test, outcome / exit code, `pass` / `fail` / `manual`. A scenario you cannot run is logged with a one-line reason, never skipped. Any fail is a rejection. ONE log per round covers every id. The server writes each entry under `## AC Execution Log` as `- <scenario id> — <ran> — <outcome> — <result>`. When the spec has a `proof:` line or a line `Ticket: <path to the ticket file>`, PASS without the field is rejected `AC_EXECUTION_LOG_MISSING`, and with a ticket file also while a scenario verified by a test or a command (added-during-build ones included) has no `pass` entry; device-or-person scenarios never block. The server runs nothing.",
@@ -305,7 +307,8 @@ test("S18: the served code-reviewer text tells the judge to pass the fields, not
     assert.ok(!SKILL.includes(old), `the skill file no longer says: ${old}`);
   }
   const size = Buffer.byteLength(SKILL, "utf-8");
-  assert.ok(size <= 14685, `content/skill-code-reviewer.md is ${size} bytes, over the 14685 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
+  // E606 re-baseline: the cap is the byte size of test/fixtures/e606/expected-core.md (E606 S1 pins the file to it).
+  assert.ok(size <= 16466, `content/skill-code-reviewer.md is ${size} bytes, over the 16466 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
 });
 
 test("S1/S18 (source hygiene): this file carries no raw U+0085, U+2028 or U+2029 character", () => {

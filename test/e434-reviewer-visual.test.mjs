@@ -55,8 +55,13 @@ const COPY = {
     "description: code-reviewer's visual sub-dispatch — the judge context for the visual verdict on a design-armed feature with Visual Baselines; reads images only over threshold.",
   tplWatermark:
     "CRITICAL: End every reply with `— @reviewer-visual (<the model tier you were actually invoked with>)` per Constitution §1 (watermark).",
+  // The E434-era step 6a: kept for the closed-range blob check at LANE_END_SHA (AC2), which reads E434's end commit.
   crVisualStep:
     "6a. **Visual verdict**: WHEN `design/<feature>.md` declares `## Visual Baselines` → DO read the workspace's `.current/skill-reviewer-visual.md` when it has one, else `<agc install>/content/skill-reviewer-visual.md`, and follow it on the visual checks' output from step 6; it writes `qa_reports/visual_<task-id>.md` and reads an image only for a surface over its threshold → ELSE do not read it.",
+  // E606 re-pin (docs/tickets/E606.md change 5, R3): the live step 6a reads only the bundled sub-skill; a workspace
+  // `.current/skill-reviewer-visual.md` is no longer read.
+  crVisualStepE606:
+    "6a. **Visual verdict**: WHEN `design/<feature>.md` declares `## Visual Baselines` → DO read `<agc install>/content/skill-reviewer-visual.md` and follow it on the visual checks' output from step 6; it writes `qa_reports/visual_<task-id>.md` and reads an image only for a surface over its threshold → ELSE do not read it.",
   coord05Dispatch:
     "When dispatching `reviewer-visual` (subagent-dispatch tool only; `tw_switch_role` has no `reviewer-visual` role, so that fallback switches to `code-reviewer`, whose SOP loads the visual rules) — picked over `code-reviewer` for the judge hop when the feature is design-armed and `design/<feature>.md` has `## Visual Baselines` — the brief MAY",
   qaVisualLabel: "**Visual checks**",
@@ -420,12 +425,10 @@ test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP 
   const lines = cr.split("\n");
   const i6 = lines.findIndex((l) => l.startsWith("6. **Run the full suite**"));
   assert.ok(i6 > 0, "step 6 present");
-  assert.equal(lines[i6 + 1], COPY.crVisualStep, "step 6a is cr.visual_step, directly after step 6");
+  assert.equal(lines[i6 + 1], COPY.crVisualStepE606, "step 6a is cr.visual_step (E606 re-pin), directly after step 6");
   assert.ok(lines[i6 + 2].startsWith("7. **Expected-Red Diff**"), "step 7 directly after step 6a");
-  assert.equal(count(cr, COPY.crVisualStep), 1, "step 6a appears once");
-  const iOverride = COPY.crVisualStep.indexOf("`.current/skill-reviewer-visual.md`");
-  const iInstall = COPY.crVisualStep.indexOf("`<agc install>/content/skill-reviewer-visual.md`");
-  assert.ok(iOverride > 0 && iInstall > iOverride, "workspace override named first, install path second (D5)");
+  assert.equal(count(cr, COPY.crVisualStepE606), 1, "step 6a appears once");
+  // E606: the workspace-override check (D5) is dropped; step 6a names only the install path.
 
   // qa SOP: no instruction to load the visual sub-skill, no visual verdict or report ownership.
   const qa = content("skill-qa-engineer.md");
@@ -446,7 +449,7 @@ test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP 
   // Non-design composed code-reviewer prompt: carries step 6a once (no fence strips it) ...
   // E469: the composed prompt names the serving install root where the SOP says `<agc install>`; compared
   // through the one fixed stand-in.
-  assert.equal(count(standInInstall(CR_NON_DESIGN), standInPlaceholder(COPY.crVisualStep)), 1, "the composed non-design code-reviewer prompt carries step 6a once");
+  assert.equal(count(standInInstall(CR_NON_DESIGN), standInPlaceholder(COPY.crVisualStepE606)), 1, "the composed non-design code-reviewer prompt carries step 6a once");
   // ... and the SOP it composes is the base SOP plus that one line: removing it gives back the base blob.
   const skip = endShaSkipReason();
   if (skip) return t.skip(skip);
@@ -551,7 +554,8 @@ test("AC5: skill-reviewer-visual.md is code-reviewer's sub-skill, reads images o
   assert.ok(someUnit(rv, /\bwithin\b/, "`pass`", /image/i), "a within-threshold surface is recorded `pass` with no image read");
   assert.ok(someUnit(rv, /Widget Shape/, /Canonical State/, /Structural Assertions/, /check/i),
     "R2 (a): within-threshold Widget Shape / Canonical State / Structural Assertions rows come from the checks");
-  assert.ok(someUnit(rv, /\bover\b/, "`baseline path`", "`impl path`"), "only an over-threshold surface has its baseline / impl paths read");
+  // E606 re-pin (change 11, X1): the over-threshold read is the baseline image and the actual image (no `impl path`).
+  assert.ok(someUnit(rv, /\bover\b/, "`baseline path`", "actual image"), "only an over-threshold surface has its baseline image and actual image read");
   assert.ok(someUnit(rv, "`accepted`", "## Allowed Differences", /reason/i), "an accepted surface is listed under ## Allowed Differences with its reason");
   assert.ok(someUnit(rv, "## Allowed Differences", /surface id/i, /metric/i, /reason/i), "the entry names surface id, metric and reason");
   assert.match(rv, /no human stop/i, "accepting an over-threshold difference needs no human stop");
@@ -560,8 +564,9 @@ test("AC5: skill-reviewer-visual.md is code-reviewer's sub-skill, reads images o
   assert.ok(someUnit(rv, /CHANGES_REQUESTED/, "`review_round`"), "each rejection counts once in review_round");
   assert.ok(someUnit(rv, /sr-engineer/, /widget shape/i, /material drift/i), "implementation defects (widget shape, material drift) route to sr-engineer");
   assert.ok(someUnit(rv, /qa-engineer/, /check defect/i, /(wrong|canonical) state|region/i), "check defects (wrong state / region) route to qa-engineer");
-  assert.ok(someUnit(rv, /Blocked/, /\bpm\b/, /design defect/i), "design defects go Blocked to pm");
-  assert.ok(someUnit(rv, /design defect|Blocked/, /baseline/i, /manifest/i, /scale/i), "design defect = baseline missing, manifest absent, wrong export scale");
+  // E606 re-pin (change 11, R80): a design defect goes Blocked with no next_role (the human reopens spec-workshop).
+  assert.ok(someUnit(rv, /Blocked/, "no `next_role`", /design defect/i), "design defects go Blocked with no next_role");
+  assert.ok(someUnit(rv, /design defect|Blocked/, /baseline/i, /scale/i), "design defect = baseline missing, wrong export scale");
   assert.ok(someUnit(rv, /skill-code-reviewer/, /5c/), "contract-defect pointer names skill-code-reviewer step 5c");
 
   for (const gone of ["Phase 1.5", "visual_round", "visual_fail:", "VISUAL_ROUND_EXCEEDED", "qa-visual", 'agent_id="qa-engineer"']) {
@@ -575,7 +580,8 @@ test("AC5: skill-reviewer-visual.md is code-reviewer's sub-skill, reads images o
   assert.ok(rv.includes("| surface | result |"), "Region Diff result table");
   assert.ok(rv.includes("`pass` / `accepted` / `fail`"), "result vocabulary");
   for (const label of ["`baseline:`", "`diff-metric:`", "`pixel_gate_complete:`"]) assert.ok(rv.includes(label), `provenance matrix label ${label}`);
-  assert.ok(rv.includes("pass (carried forward — git diff confirms source untouched)"), "carry-forward annotation (em dash)");
+  // E606 re-pin (change 11, R34): Step B0 is removed, so the sub-skill carries no carry-forward annotation.
+  assert.ok(!rv.includes("carried forward"), "no carry-forward annotation (Step B0 removed)");
   assert.ok(rv.includes("B1 tool unavailable — LLM fallback"), "B1 fallback token (em dash)");
   assert.match(rv, /PASS sub-verdict/, "PASS sub-verdict rule");
 });
