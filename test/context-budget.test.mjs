@@ -489,7 +489,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5330 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5338 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -510,7 +510,8 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5330 cap", () => {
   // E499 re-baseline: pm.rebaseline, appended to the Spec Schema **Cut** bullet (add the re-baseline scenario before check --cut), +69 ~tok (measured 5265); was 5196, zero headroom.
   // E543 re-baseline: pm.cut-path-root, the Cut bullet names the extensionless tracked root file case, +24 ~tok (measured 5289); was 5265, zero headroom.
   // E562 re-baseline: pm.map-read, appended to SOP step 2 (read the matching section of a supplied architecture map index), +41 ~tok (measured 5330); was 5289, zero headroom.
-  assert.ok(toks <= 5330, `skill-pm stripped body (${toks} ~tok) must be ≤ 5330 (AC9, E562 re-baseline, zero headroom)`);
+  // E607 re-baseline (R7): the pm core cut to process — Persona, Problem Statement / User Stories / Out of Scope bullets and the example spec move to the role guide; the change 9 process fixes, the Resource Audit **Design sources** insert and the ## Escalation Routes table are added; +8 ~tok (measured 5338 on test/fixtures/e607/expected-core.md, the ticket's expected file); was 5330, zero headroom.
+  assert.ok(toks <= 5338, `skill-pm stripped body (${toks} ~tok) must be ≤ 5338 (AC9, E607 re-baseline, zero headroom)`);
 });
 
 test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2429 cap", () => {

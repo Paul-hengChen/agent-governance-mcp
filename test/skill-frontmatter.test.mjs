@@ -151,11 +151,13 @@ test("switchRole on a workspace-override skill without frontmatter omits recomme
   // Backwards-compat AC2: legacy / partial-install skills with no frontmatter
   // must not break and must not surface a `recommended_model: null`.
   const ws = mkWorkspace();
-  const overridePath = path.join(ws, ".current", "skill-pm.md");
-  fs.writeFileSync(overridePath, `# Skill: pm\n\nLegacy body, no frontmatter.\n`);
+  // E607 change 7: a registered role (pm since E607) never reads its .current/ override, so the override role is
+  // ticket-reviewer, which R40 never splits.
+  const overridePath = path.join(ws, ".current", "skill-ticket-reviewer.md");
+  fs.writeFileSync(overridePath, `# Skill: ticket-reviewer\n\nLegacy body, no frontmatter.\n`);
 
-  const out = JSON.parse(switchRole("pm", ws));
-  assert.equal(out.role, "pm");
+  const out = JSON.parse(switchRole("ticket-reviewer", ws));
+  assert.equal(out.role, "ticket-reviewer");
   assert.ok(
     !("recommended_model" in out),
     "recommended_model must be OMITTED (not null) when frontmatter absent",
@@ -164,7 +166,7 @@ test("switchRole on a workspace-override skill without frontmatter omits recomme
     !out.instruction.includes("Recommended model for this role"),
     "S02 must NOT be appended when frontmatter absent",
   );
-  assert.ok(out.sop.startsWith("# Skill: pm"));
+  assert.ok(out.sop.startsWith("# Skill: ticket-reviewer"));
 });
 
 // E308: DISPATCH_PIN_TIER_VALUES is the same reference as MODEL_TIERS (single source).

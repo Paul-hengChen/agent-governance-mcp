@@ -34,8 +34,8 @@ const { parseSkillFile } = await imp("dist/tools/skill-frontmatter.js");
 const PLACEHOLDER = "<agc install>";
 const STAND_IN = "<AGC_INSTALL_ROOT>";
 // E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
-// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606).
-const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md", "skill-qa-engineer.md", "skill-code-reviewer.md"]);
+// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606), pm (E607).
+const E602_REGISTERED_SKILLS = new Set(["skill-sr-engineer.md", "skill-qa-engineer.md", "skill-code-reviewer.md", "skill-pm.md"]);
 const E602_CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 
@@ -137,11 +137,13 @@ test("S1: every role tw_switch_role serves (no config and host claude-code) hold
   assert.equal(count(viaHandler.sop, PLACEHOLDER), 0, "tw_switch_role handler: pm SOP holds no placeholder");
   assert.ok(countRoot(viaHandler.sop, ROOT) > 0, "tw_switch_role handler: pm SOP names this checkout");
 
-  // A whole-file .current/ override passes through the fill too (as on the prompt path).
+  // A whole-file .current/ override passes through the fill too (as on the prompt path). E607 change 7: a registered
+  // role (pm since E607) never reads its .current/ override, so the override role is ticket-reviewer, which R40 never
+  // splits.
   const ovr = workspace(undefined);
   fs.mkdirSync(path.join(ovr, ".current"), { recursive: true });
-  fs.writeFileSync(path.join(ovr, ".current", "skill-pm.md"), `# Skill: pm\n\nRun ${PLACEHOLDER}/scripts/x.mjs and ${PLACEHOLDER}/docs/y.md.\n`);
-  const ovrSop = JSON.parse(switchRole("pm", ovr)).sop;
+  fs.writeFileSync(path.join(ovr, ".current", "skill-ticket-reviewer.md"), `# Skill: ticket-reviewer\n\nRun ${PLACEHOLDER}/scripts/x.mjs and ${PLACEHOLDER}/docs/y.md.\n`);
+  const ovrSop = JSON.parse(switchRole("ticket-reviewer", ovr)).sop;
   assert.equal(count(ovrSop, PLACEHOLDER), 0, "override: no placeholder survives");
   assert.ok(
     replaceRoot(ovrSop, ROOT, STAND_IN).includes(`Run ${STAND_IN}/scripts/x.mjs and ${STAND_IN}/docs/y.md.`),
