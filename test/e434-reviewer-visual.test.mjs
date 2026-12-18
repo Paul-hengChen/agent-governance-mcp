@@ -524,9 +524,12 @@ test("AC4: qa SOP step 4 has a Visual checks sub-step (capture check, diff check
   }
   assert.ok(someUnit(vc, /sr-engineer/, /hand-?off/i), "sr-engineer passes the checks before hand-off");
 
+  // E603 re-baseline: the whole-surface loop left the sr-engineer core for this repository's role guide, whose
+  // expected body is the E603 fixture (tests may not read the tracked role guide file itself).
   const sr = content("skill-sr-engineer.md");
-  const loop = sr.split("\n").find((l) => l.includes("**Whole-surface self-converge loop"));
-  assert.ok(loop, "the whole-surface self-converge loop is still there");
+  assert.ok(!sr.includes("Whole-surface self-converge loop"), "the loop is no longer in the sr-engineer core");
+  const loop = read("test/fixtures/e603/role-guide-body.txt").split("\n").find((l) => l.includes("**Whole-surface self-converge loop"));
+  assert.ok(loop, "the whole-surface self-converge loop is in the sr-engineer role guide body");
   assert.match(loop, /capture check/i, "the loop runs qa-engineer's capture check");
   assert.match(loop, /diff check/i, "the loop runs qa-engineer's diff check");
   assert.match(loop, /qa-engineer/, "the checks are qa-engineer's");
@@ -670,8 +673,10 @@ test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round an
     `<!-- design-only:start -->\n${COPY.const09Body}\n<!-- design-only:end -->`,
     "const-09 is exactly const09.body inside its design-only fence",
   );
+  // E603 re-baseline: sr.progress moved with the whole-surface loop to this repository's role guide (E603 fixture).
   const sr = content("skill-sr-engineer.md");
-  assert.ok(sr.includes(COPY.srProgress), "sr SOP carries sr.progress");
+  assert.ok(!sr.includes(COPY.srProgress), "the sr-engineer core no longer carries sr.progress");
+  assert.ok(read("test/fixtures/e603/role-guide-body.txt").includes(COPY.srProgress), "the sr-engineer role guide body carries sr.progress");
   assert.ok(!sr.split("\n").some((l) => l.startsWith("|") && /visual split requested/i.test(l)), "no 'visual split requested' Escalation Routes row");
   assert.ok(content("constitution-rationale.md").includes(COPY.rationalePixel), "rationale carries rationale.pixel");
 });

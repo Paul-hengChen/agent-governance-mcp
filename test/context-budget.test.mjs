@@ -86,11 +86,11 @@ const SR_RULE_MARKERS = [
   "2. **Clarification Gate**",
   "3. **Task-Size Check**",
   "3a. **Design-Aware Pre-Flight**",
-  "6. **Security Checklist**",
-  // Sub-step protocol headings
-  "Scoped Render Self-Check",
-  "Whole-surface self-converge loop",
-  "Flag, don't assume",
+  // E603 re-baseline: the security checklist (step 6) and the 3a craft items (Scoped Render Self-Check,
+  // Whole-surface self-converge loop, Flag, don't assume) moved to this repository's role guide; the core
+  // gained the step 1a claim and the step 5 role guide checks line.
+  "1a. **Claim**",
+  "5. **Role guide checks**",
   // Reply-round headings
   "Code-Review Round Reply",
   "4c. **Return routes**", // E433: the QA Round Reply section is gone; the return routes replace it
@@ -480,7 +480,9 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   const SKILL_SR = fs.readFileSync(path.join(ROOT, "content", "skill-sr-engineer.md"), "utf-8");
   const expanded = expandSkill(SKILL_SR);
   const stripped = stripRationale(expanded);
-  assert.ok(stripped.length < expanded.length, "stripped skill-sr must be shorter than the partial-expanded body");
+  // E603 re-baseline: the core's only rationale fences sat in the 3a craft items that moved to the role guide, so
+  // stripping leaves the core unchanged; the markers below must still all survive.
+  assert.equal(stripped, expanded, "skill-sr core carries no rationale fence (E603: the fenced craft moved to the role guide)");
   for (const m of SR_RULE_MARKERS) {
     assert.ok(stripped.includes(m), `skill-sr stripped must still contain rule marker: ${JSON.stringify(m)}`);
   }

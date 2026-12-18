@@ -50,12 +50,8 @@ const SITES = [
     "P2 was saved by this behaviour; P1 was reopened for lack of it.", // E587 re-pin: no citation
     "Do NOT transcribe values from the wrong node type; the guardrail fires BEFORE any values are written to the audit artifact. `image`/`pdf`/`paper`/`no-design` modes skip this gate"],
   // site 8 (E587 re-pin): its fence held only a research/ pointer and is deleted; see the site-8 test below.
-  [9, "skill-sr-engineer.md",
-    "(a prior rollout invented boxed-chips + copy)",
-    "**Inventing a layout/row style is a scope violation, not a default**."],
-  [10, "skill-sr-engineer.md",
-    "(a prior rollout shipped grey `#333` primary buttons while accent `#3C5AAA` sat unused)",
-    "A declared focus/selected/accent token that renders nowhere is a **build-gate failure** — fix before handoff."],
+  // Sites 9 and 10 moved by E603 with the 3a craft items to this repository's sr-engineer role guide; see the E603
+  // re-pin below.
   [11, "skill-reviewer-visual.md", // E434 re-pin: path only (renamed from skill-qa-visual.md)
     "(this once cost a full pixelmatch forensics round to clear a false alarm)",
     "Actuals written next to committed baselines dirty git status on every run, making a real visual regression indistinguishable from routine overwrite at a glance."],
@@ -80,6 +76,22 @@ for (const [site, file, story, rule] of SITES) {
     assert.ok(spans.some((s) => s.includes(squash(story))), `story kept inside the fence in full-detail: ${story.slice(0, 60)}`);
   });
 }
+
+// E603 re-pin: sites 9 and 10 left the sr-engineer core with the 3a craft items; the role guide body (the E603
+// fixture, tests may not read the tracked role guide file) keeps each story inside its rationale fence.
+test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr-engineer.md and stay fenced in the sr role guide body", () => {
+  const core = src("skill-sr-engineer.md");
+  const guide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
+  const fences = [...guide.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => squash(m[1]));
+  for (const [story, rule] of [
+    ["(a prior rollout invented boxed-chips + copy)", "**Inventing a layout/row style is a scope violation, not a default**."],
+    ["(a prior rollout shipped grey `#333` primary buttons while accent `#3C5AAA` sat unused)", "A declared focus/selected/accent token that renders nowhere is a **build-gate failure** — fix before handoff."],
+  ]) {
+    assert.ok(!core.includes(story) && !squash(core).includes(squash(rule)), `left the sr core: ${story.slice(0, 50)}`);
+    assert.ok(fences.some((f) => f.includes(squash(story))), `story inside a rationale fence in the sr role guide: ${story.slice(0, 50)}`);
+    assert.ok(squash(dispatch(guide)).includes(squash(rule)), `rule stands outside the fence: ${rule.slice(0, 50)}`);
+  }
+});
 
 test("AC-E439-1/2 site 8 [E587 re-pin]: skill-design-auditor.md's figma-baselines fence is gone and the rule it followed still stands", () => {
   const source = src("skill-design-auditor.md");

@@ -26,7 +26,7 @@ Every review report MUST contain these eight H2 sections in order:
 - **Correctness** — logic errors, off-by-one, race conditions, missing edge cases.
 - **Quality** — naming, dead code, duplication, convention drift vs the surrounding codebase.
 - **Architecture** — layering, separation of concerns, fit with `specs/<feature>-architecture.md`. Reject if the implementation contradicts the architecture spec without justification.
-- **Security** — injection vectors, hardcoded secrets, unvalidated boundaries (mirrors the sr-engineer security checklist; you are the second pair of eyes).
+- **Security** — injection vectors, hardcoded secrets, unvalidated boundaries.
 - **Performance** — O(n²) loops in hot paths, unbatched I/O (loops that should be batch queries / pipelined fetches), obvious memory leaks (event listeners not removed, caches with no eviction), and any algorithmic regression vs the prior implementation. PASS criterion: no performance regression vs base; new code carries no obvious complexity-class issues. This is review for *obvious* regressions only — micro-benchmarking is qa-engineer scope.
 - **Verdict** — `APPROVED` or `CHANGES_REQUESTED`, with one sentence.
 

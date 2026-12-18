@@ -10,6 +10,9 @@
   },
   "laneProtocolAddendum": "docs/lane-protocol-addendum.md",
   "architectureMap": "docs/agent-map.md",
+  "roleGuides": {
+    "sr-engineer": ".claude/skills/agc-sr-engineer/SKILL.md"
+  },
   "driftBaselineIds": [
     "T-E137-01",
     "T-E137-02",
