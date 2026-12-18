@@ -48,6 +48,7 @@ status: 'stopped — vendor''s firmware: late'
 | `needs device or person` | yes | `yes` or `no`; any other value, such as `Yes` or `maybe`, is refused. It is `yes` exactly when at least one scenario is verified by `device-or-person` (see below), so a reader can tell at a glance that the ticket cannot be finished by automation alone. |
 | `status` | yes | One of the status values below. |
 | `source` | no | Leave it out or empty, unless the ticket was cut from an issue-tracker item. Then it is a list of `<item number> rev <revision>` entries, for example `[1234 rev 7]`: the tracker's item number and the item's revision when the ticket was written. Write the number only, never a link. Leave it empty in a public repository. |
+| `design` | no | Leave it out or empty when the work has no design source. When it has one, the path `design/<name>.md` of its design file (format: `docs/design-format.md`), relative to the repository root like `allowed paths`; `<name>` has no `/`. Write `ignored` when the human ruled the design source ignorable; the ticket is then handled as one with no design. The checker refuses any other value, a design file that does not exist, and a design file whose `## Visual Baselines` `baseline path` or `## Asset manifest` `exported file path` names a file that does not exist. |
 
 A required field written with no value counts as missing.
 
@@ -342,7 +343,9 @@ In this repository, `node scripts/check-tickets.mjs [<file or directory> ...]` (
 checks ticket files against this format. With no argument it checks every `.md` file directly inside the
 ticket directory, except `README.md`; the directory is the `ticketDir` key of `.current/.config.json`, default
 `docs/tickets`. It prints one line per problem, or `check-tickets: ok <file> (<n> scenarios)` per valid file,
-then a summary line. Exit status: 0 when every file is valid, 1 when any problem is found, 2 when it cannot run.
+then a summary line. The paths of a `design` field and of the design file it names are resolved from the
+directory the checker runs in, the repository root. Exit status: 0 when every file is valid, 1 when any problem is
+found, 2 when it cannot run.
 
 The CI check of named tests is `node scripts/check-scenario-tests.mjs (--results <file>
 [--adapter <module>] | --run) [--tickets <dir>]`. It reads the same ticket directory, and reads the results through the default

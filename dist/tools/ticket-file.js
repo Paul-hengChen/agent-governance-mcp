@@ -17,6 +17,7 @@ export const TICKET_FIELDS = [
     { name: "needs device or person", required: true, kind: "yes-no" },
     { name: "status", required: true, kind: "status" },
     { name: "source", required: false, kind: "source" },
+    { name: "design", required: false, kind: "design" },
 ];
 /** Field names that belong to orchestration tooling, never to a ticket. */
 export const FORBIDDEN_FIELD_NAMES = [
@@ -26,6 +27,8 @@ export const FORBIDDEN_FIELD_NAMES = [
 export const TICKET_STATUSES = ["not started", "done", "stopped"];
 const STOPPED_RE = /^stopped\s+—\s+\S/;
 const SOURCE_ENTRY_RE = /^[0-9]+ rev [0-9]+$/;
+const DESIGN_PATH_RE = /^design\/[^/]+\.md$/;
+const DESIGN_IGNORED = "ignored";
 const ADDED_RE = /^Added:\s*(\S[^,]*),\s*(\d{4}-\d{2}-\d{2}),\s*(\S.*)$/;
 const KEYWORD_RE = /^(Given|When|Then|And)(\s|$)/;
 const SCENARIO_ID_RE = /^[A-Za-z][A-Za-z0-9-]*$/;
@@ -88,6 +91,9 @@ function checkFields(block, problems) {
         }
         else if (def.kind === "status" && !isKnownStatus(value.trim())) {
             problems.push(`unknown status "${value.trim()}" (expected not started, done, or stopped — <reason>)`);
+        }
+        else if (def.kind === "design" && value.trim() !== DESIGN_IGNORED && !DESIGN_PATH_RE.test(value.trim())) {
+            problems.push(`design "${value.trim()}" is not empty, ${DESIGN_IGNORED} or design/<name>.md`);
         }
         else if (def.kind === "yes-no" && value.trim() !== "yes" && value.trim() !== "no") {
             problems.push(`field "${def.name}" must be yes or no, not "${value.trim()}"`);
@@ -252,6 +258,56 @@ export function parseTicketFile(text) {
     }
     return { fields, scenarios, problems };
 }
+/** Splits one Markdown table row into its trimmed cells, without the outer pipes. */
+function tableCells(line) {
+    return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+/**
+ * Returns every cell of the column headed `column` in the first table of the
+ * `## <section>` section, one pair of backticks removed; [] when the section,
+ * its table or the column is missing.
+ */
+function sectionColumn(lines, section, column) {
+    const start = lines.findIndex((l) => l.trimEnd() === `## ${section}`);
+    if (start < 0)
+        return [];
+    let i = start + 1;
+    while (i < lines.length && !/^#{1,2} /.test(lines[i]) && !lines[i].trim().startsWith("|"))
+        i++;
+    if (i >= lines.length || !lines[i].trim().startsWith("|"))
+        return [];
+    const at = tableCells(lines[i]).indexOf(column);
+    if (at < 0)
+        return [];
+    const cells = [];
+    for (i++; i < lines.length && lines[i].trim().startsWith("|"); i++) {
+        const row = tableCells(lines[i]);
+        if (row.every((c) => /^:?-+:?$/.test(c)))
+            continue;
+        cells.push((row[at] ?? "").replace(/^`(.*)`$/, "$1"));
+    }
+    return cells;
+}
+/**
+ * Checks a ticket's `design` path from `cwd`: the design file exists, and every
+ * `## Visual Baselines` baseline path and `## Asset manifest` exported file
+ * path it lists names a file that exists. Existence only; reads no other file.
+ */
+function checkDesignFile(design, cwd) {
+    const abs = path.resolve(cwd, design);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
+        return [`design file ${design} does not exist`];
+    const lines = fs.readFileSync(abs, "utf-8").split(/\r?\n/);
+    const problems = [];
+    for (const [section, column] of [["Visual Baselines", "baseline path"], ["Asset manifest", "exported file path"]]) {
+        for (const listed of sectionColumn(lines, section, column)) {
+            if (listed === "" || !fs.existsSync(path.resolve(cwd, listed))) {
+                problems.push(`design file ${design}: ${column} ${listed} does not exist`);
+            }
+        }
+    }
+    return problems;
+}
 function display(cwd, abs, given) {
     const rel = path.relative(cwd, abs);
     return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : given;
@@ -302,6 +358,9 @@ export function runCheckTicketsCli(argv, cwd) {
     let problemCount = 0;
     for (const { shown, text } of files) {
         const result = parseTicketFile(text);
+        const design = result.fields.design;
+        if (typeof design === "string" && design !== DESIGN_IGNORED)
+            result.problems.push(...checkDesignFile(design, cwd));
         scenarioCount += result.scenarios.length;
         problemCount += result.problems.length;
         if (result.problems.length === 0)

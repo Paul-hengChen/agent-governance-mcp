@@ -30,7 +30,7 @@ Call shape: Constitution §3 *Escalation call format* (`agent_id="sr-engineer"`;
 |---|---|---|---|
 | awaiting clarification | Blocked | `sr-engineer: awaiting clarification — <question>` | human |
 | task oversized | Blocked | `sr-engineer: task oversized — <id>: recommend PM split` | pm |
-| visual structure unspecified | Blocked | `sr-engineer: visual structure unspecified — <surface/state>` | design-auditor |
+| visual structure unspecified | Blocked | `sr-engineer: visual structure unspecified — <surface/state>` | human |
 | test contradicts a scenario or existing code (return route 1) | In_Progress | `sr-engineer: return to qa-engineer — <test>: <concrete reason>` | qa-engineer |
 | `sr_return` cap reached (`sr_return_count` at the cap) | Blocked | `sr-engineer: sr_return cap reached — <test>: <reason>` | pm |
 | scenario cannot be built (return route 2) | Blocked | `sr-engineer: scenario cannot be built — <scenario id>: <reason>` | pm |
