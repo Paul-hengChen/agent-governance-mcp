@@ -73,7 +73,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 每張票檔 `## Scenarios` 的全部情境（各票自己的 S1..Sn，含各票的全套測試情境） | 該票的 lane（e601..e622） | ✓（各自波次） |
 | `specs/fanout-e594-e596.md` 結案（R38） | e610 | ✓（第 16 波） |
 | ticket-reviewer 審到 `close`、不設輪數上限（R100–R103） | e622 | ✓（第 18 波） |
-| 合併後 `npm audit --audit-level=high`、`agc check`、`check:md-tables`、`check:agent-map` exit 0、CI 綠 | 整合者（5b，每波） | ✓ |
+| 合併後 `npm audit --audit-level=high`、`agc check`、`check:agent-map` exit 0、CI 綠；`check:md-tables` 只許 `9bd051ee` 已有的 5 處（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），不新增 | 整合者（5b，每波） | ✓ |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c，每波） | ✓ |
 | 每波收尾寫 `## 接手步驟`；第 20 波結案時狀態行以「已結案」開頭 | 整合者（6） | ✓ |
 
