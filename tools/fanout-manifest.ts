@@ -50,7 +50,7 @@ const LIST_SEPARATOR_RE = /\s*[,，、]\s*/;
 const DEPS_NONE = "無";
 
 /** Exact header of a spec's `## Cut` table (= skill-pm's inline cut table header). */
-export const CUT_HEADER = ["id", "desc", "depends_on", "est. files", "touches", "design-link"] as const;
+export const CUT_HEADER = ["id", "desc", "depends_on", "est. files", "touches"] as const;
 
 /**
  * A line a Markdown renderer shows as a Cut heading: up to three leading
