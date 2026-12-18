@@ -118,7 +118,8 @@ test("AC-6: the visual contract (per-row paths, 6 categories, routes, v3.14.0 ad
 
   // E433: the qa-engineer hook and its skip log line are gone; the rest of the contract lives in qa-visual.
   // Per-row mechanics (in qa-visual) — v3.8.2 contract preserved
-  assert.match(combined, /baseline path.*impl path/is, "per-row paths must be named");
+  // E606 re-pin (docs/tickets/E606.md change 11, finding R10): the baseline path image and the actual image.
+  assert.match(combined, /baseline path.*actual image/is, "per-row paths must be named");
   // All 6 categories — v3.8.2 contract preserved
   for (const category of [/\(i\).*layout/i, /\(ii\).*spacing/i, /\(iii\).*element/i, /\(iv\).*color/i, /\(v\).*text/i, /\(vi\).*image/i]) {
     assert.match(combined, category, `combined surface must enumerate ${category}`);
@@ -154,9 +155,12 @@ test("AC-2: skill-qa-visual.md Step A.0 requires copying the frozen baseline man
 // text, so a silent em-dash swap fails CI (specs/qa-visual-consolidation.md S15/S16).
 test("AC-3 (qa-visual-consolidation S15/S16): carry-forward and B1-fallback annotation tokens are byte-exact (em-dash, not hyphen)", () => {
   const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
+  // E606 re-pin (docs/tickets/E606.md change 11, R34): Step B0 is removed from the SOP, so the carry-forward
+  // annotation is no longer SOP text; it stays pinned where the server parses it (test/evidence-provenance.test.mjs,
+  // test/pixel-gate-attestation.test.mjs). S15 here now checks the SOP no longer tells the judge to write it.
   assert.ok(
-    body.includes("pass (carried forward — git diff confirms source untouched)"),
-    "S15: carry-forward annotation must be byte-exact, including U+2014 em-dash",
+    !body.includes("carried forward"),
+    "S15 (E606): the SOP carries no carry-forward annotation",
   );
   assert.ok(
     body.includes("B1 tool unavailable — LLM fallback"),

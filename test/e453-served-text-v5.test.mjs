@@ -46,9 +46,11 @@ const COPY = {
   // E556 re-pin: the FAIL write also carries expected_red_diff and ac_execution_log (spec Copy e556.sop.reject-row).
   "cr.reject_head": "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, expected_red_diff, ac_execution_log, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
   "cr.reject_rollback": "A task is marked `[x]` only after PASS, so a rejected id normally has nothing to roll back; only for a rejected id the task list already shows `[x]`, run `tw_rollback_task(<task-id>, <reason>)` first.",
-  "rv.row_widget": "Implementation defect: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<task-id>], qa_review=<missing widgets>, next_role=\"sr-engineer\")`. STOP.",
-  "rv.row_drift": "Implementation defect: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<task-id>], qa_review=<diff>, next_role=\"sr-engineer\")`. STOP.",
-  "rv.row_check": "Check defect: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<task-id>], qa_review=<check + defect>, next_role=\"qa-engineer\")`. STOP.",
+  // E606 re-pin (docs/tickets/E606.md change 11, R35 / finding R14): the visual sub-skill records each finding in
+  // the visual report and writes no state; code-reviewer step 9 writes the rejection.
+  "rv.row_widget": "Implementation defect: record the missing widgets in the visual report; code-reviewer step 9 writes the rejection with `next_role=\"sr-engineer\"`.",
+  "rv.row_drift": "Implementation defect: record the difference in the visual report; code-reviewer step 9 writes the rejection with `next_role=\"sr-engineer\"`.",
+  "rv.row_check": "Check defect: record the check and its defect in the visual report; code-reviewer step 9 writes the rejection with `next_role=\"qa-engineer\"`.",
   "limits.review_round.value": "4",
   "limits.review_round.meaning": "After the 4th code-reviewer CHANGES_REQUESTED, only pm may take the feature.",
   "limits.sr_return.meaning": "Max sr-engineer returns to qa-engineer between two `(pm, In_Progress)` writes; past it only that return is rejected. File mode only: SQLite/HTTP mode counts no returns.",
@@ -417,6 +419,9 @@ const E592_CODE_SETS = Object.fromEntries(
   Object.entries(BASE_CODE_SETS).map(([f, codes]) => [f, codes.filter((c) => !E592_GONE.includes(c))]),
 );
 E592_CODE_SETS["skill-pm.md"] = [...E592_CODE_SETS["skill-pm.md"], "CUT_APPROVAL_REQUIRED"];
+// E606 re-baseline (docs/tickets/E606.md change 9, R32): code-reviewer step 2 backtick-quotes REPRO_MANIFEST_MISSING
+// (the claim rejection on a bug ticket with no manifest); the reviewer-visual set is unchanged.
+E592_CODE_SETS["skill-code-reviewer.md"] = [...E592_CODE_SETS["skill-code-reviewer.md"], "REPRO_MANIFEST_MISSING"];
 
 test("AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base", () => {
   // WHY: gates/registry.ts maps each error code to the content files that quote it (checked by the error-code

@@ -407,17 +407,19 @@ test("AC6: AC Execution step routes a failed proof into the rejection rows and i
     /\*\*AC Execution\*\*[^\n]*Any fail is a rejection/,
     "the AC Execution step must say a failed scenario/proof is a rejection (the existing rejection route, no new outcome type)",
   );
-  // The Escalation Routes table is pinned at its current row count (5: PASS, test defect,
-  // implementation only, scenario defect, contract defect) so an accidental add or removal
+  // The Escalation Routes table is pinned at its current row count (6: PASS, test defect,
+  // implementation only, scenario defect, contract defect, design defect) so an accidental add or removal
   // fails this test; AC execution failures add no row of their own.
+  // E606 re-baseline (docs/tickets/E606.md change 9, R80): the design defect row is added after the contract defect
+  // row; the ## Integrator dispatch table sits before the ## Escalation Routes heading and is not counted.
   const tableStart = body.indexOf("## Escalation Routes");
   assert.ok(tableStart > 0, "## Escalation Routes section must exist");
   const tableBody = body.slice(tableStart);
   const rows = tableBody.split("\n").filter((l) => l.startsWith("|") && !l.includes("---") && !l.includes("situation"));
   assert.equal(
     rows.length,
-    5,
-    `Escalation Routes table must stay at 5 data rows (no new row for AC-execution failures), got ${rows.length}:\n${rows.join("\n")}`,
+    6,
+    `Escalation Routes table must stay at 6 data rows (no new row for AC-execution failures), got ${rows.length}:\n${rows.join("\n")}`,
   );
 });
 
