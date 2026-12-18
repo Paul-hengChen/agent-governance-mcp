@@ -15,6 +15,7 @@ import { fillInstallRoot } from "./install-root.js";
 // Role -> the core step its role guide is loaded before.
 export const ROLE_GUIDE_REGISTRY = {
     "sr-engineer": 4,
+    "qa-engineer": 4,
 };
 export const CORE_HEADING = "## Core SOP (agc)";
 export const CORE_SENTENCE = "This section is agc's process. Where the role guide below disagrees with it, this section wins. " +

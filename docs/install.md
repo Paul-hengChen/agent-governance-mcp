@@ -474,7 +474,7 @@ rm -rf ~/.npm/_npx
 
 ### Upgrading to 6.0.0
 
-From 6.0.0 some roles are served in two parts: agc's core SOP (its process, always served) and your own role guide, a standard Agent Skills `SKILL.md` named by the `roleGuides` key in `.current/.config.json` (see [`roleGuides`](config.md#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional)). Today that is `sr-engineer`. For such a role a whole-file `.current/skill-<role>.md` override is no longer read. If you had one:
+From 6.0.0 some roles are served in two parts: agc's core SOP (its process, always served) and your own role guide, a standard Agent Skills `SKILL.md` named by the `roleGuides` key in `.current/.config.json` (see [`roleGuides`](config.md#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional)). Today those are `sr-engineer` and `qa-engineer`. For such a role a whole-file `.current/skill-<role>.md` override is no longer read. If you had one:
 
 1. Cut it down to your role guide: keep your own craft (stack, conventions, checks) and drop the process steps, which the core SOP now serves.
 2. Save the result as a `SKILL.md` anywhere in the repository, for example `.claude/skills/<name>/SKILL.md`.
