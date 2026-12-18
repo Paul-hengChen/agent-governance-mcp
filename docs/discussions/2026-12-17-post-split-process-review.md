@@ -372,6 +372,10 @@ R43 之後派 subagent 對照 R43 的流程查 Constitution、coordinator core �
 | R97 | 2026-12-18 | Q81 — architect role guide 的 Example（切票場，E609） | E609 維持逐字搬移 `### Example`，不改其中過時字句 | — |
 | R98 | 2026-12-18 | Q82 — integrator 其餘「PM 切票」字句（切票場，E620，ticket-reviewer 第 1 輪） | `content/skill-integrator.md:11`「PM cuts tickets」改「spec-workshop cuts tickets」；`:25`「send the cut back to PM」改「send the cut back to the human」；`:46`「PM decides what the tickets are」改「spec-workshop and the human decide what the tickets are」；併入 E620 | — |
 | R99 | 2026-12-18 | Q83 — done-mark 引用與 coord-03 Evidence-Citation Convention 衝突（切票場，E618，ticket-reviewer 第 1 輪） | `content/coord-03-core-fallback.md:65` 原句不動，其後接一句：integrator 的 done-mark 在 PR 存在之前寫，改引用 lane 在 `integ/<feature>` 的 merge sha 與清單路徑；併入 E618 | I2（補充：coord-03 加例外） |
+| R100 | 2026-12-18 | Q84 — ticket-reviewer 的輪數上限（`content/skill-ticket-reviewer.md:36`、`content/skill-spec-workshop.md:21`；本紀錄第二次審查兩輪截斷後，第 3–5 輪抓到 B6、B7） | 取消兩輪上限：ticket-reviewer 一直審到回 `close` 為止；spec-workshop 只在 `close` 之後請人類核准 | — |
+| R101 | 2026-12-18 | Q85 — R100 是否設硬上限或定期詢問 | 不設硬上限，也不每 N 輪詢問人類；收斂靠「每個 blocking 都可由人類裁定關閉」與「人類維持的裁定無新證據不得再提」（`content/skill-ticket-reviewer.md:30-36`） | — |
+| R102 | 2026-12-18 | Q86 — R100 的落點 | 併入 E622（allowed paths 已含兩份 SOP、`docs/agent-map.md` 與 e481、e559、e462 測試，`docs/tickets/E622.md:6`）；波次表不變 | — |
+| R103 | 2026-12-18 | Q87 — R100 的範圍 | 只改現行文件：`content/skill-ticket-reviewer.md:36`、`content/skill-spec-workshop.md:21`、`docs/agent-map.md:210` 與釘住這些字句的測試；已完成的 `docs/tickets/E481.md`、`docs/backlog.md` E481 列不改 | — |
 
 ## 交給切票場的事項
 
@@ -424,11 +428,14 @@ Waves 1–15 are the chain E601→E616 approved in the earlier records, unchange
 
 - 2026-12-18 — ticket-reviewer, subagent mode, three rounds, reviewing the ticket cut (E603, E605–E613 revised; E610, E617–E622 new; trial manifest). Round 1: 6 factual errors fixed by spec-workshop (E622 missing e423; E609 test reads of a role-guide SKILL.md; E620 S8 command not runnable; E618 S7 and E622 S7 unverified clauses; four stale descriptions in E610, E617, E618); 1 challenge ruled by the human (R98, R99). Round 2: all closed; 1 new factual error (E618 change 16 breaks the e549 section-body pin) and 1 advice (E618 S7 grep spacing), both fixed. Round 3: both closed; 1 advice (E618 test-impact listed e549 as unchanged) fixed. Reply: `close`.
 
+- 2026-12-18 — ticket-reviewer, subagent mode, one round, reviewing R100–R103 and E622 change 16, its test impact and S10. 0 blocking; 3 advice: the agent-map step shared by changes 15 and 16 and the unstated check for E481 in S10, both fixed by spec-workshop; `content/skill-ticket-reviewer.md:28` "count no round" left unchanged as the reviewer suggested. Reply: `close`.
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-18 | human | Rulings R1–R99 (R90–R99 matched the recommendation; the human confirmed they are theirs); ticket files E603, E605–E613 revised and E610, E617–E622 new; the wave table (waves 1–15 the E601→E616 chain as approved, waves 16–20 E610, E621, E617, E620, E622, E618, E619); backlog rows E610 and E617–E622; agent-map Rulings index lines | this session |
+| 2026-12-18 | human | Rulings R100–R103 (R101–R103 matched the recommendation; the human confirmed they are theirs); E622 amended (change 16, its test impact, S10); the wave table unchanged; backlog row E622; agent-map Rulings index line for R100 | this session |
 
 ## 延後到 6.0.0 之後
 
