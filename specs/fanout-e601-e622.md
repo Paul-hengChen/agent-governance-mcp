@@ -96,25 +96,27 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 1237f9c
+- 目標分支：main @ b9460c3
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ cacc81f）
-- lane-status：primary（main ← integ/e601-e622 @ cacc81f）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ e9586c3）
+- lane-status：primary（main ← integ/e601-e622 @ e9586c3）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
 - 第 2 波：E602 經 PR #409 合進 `main`，紀錄 `.current/history/2026-12/e602/`。
 - 第 3 波：E603 經 PR #410 合進 `main`（merge `75b3c64b`），紀錄 `.current/history/2026-12/e603/`。
 - 第 4 波：E604 經 PR #411 合進 `main`（merge `1237f9c4`），紀錄 `.current/history/2026-12/e604/`；lane 層 CI run 50370479238 綠；code-reviewer 第一輪 APPROVED；hop 4／14、sr_return 0。停票一次：qa 把 S3 的驗證由 automated test 改成 command（測試不得讀文件），整合者判定屬改既有情境，人類裁決核准該 command（Decisions「裁決 E604：」列），`--resume-ruled` 恢復。
-- 第 5 波：E605 合進 `integ/e601-e622`（merge `7e201f97`），紀錄 `.current/history/2026-12/e605/`；lane 層 CI run 50378414307 綠；code-reviewer 第一輪 APPROVED；hop 4／14、sr_return 0。cut 預審退回一次（qa task 超出 `task_size`，拆成三個）。S10 re-baseline `test/e178a-integrator-role.test.mjs` AC16，測試名沿用原名，讓 `docs/tickets/E603.md:213` 的引用仍有效。
+- 第 5 波：E605 經 PR #412 合進 `main`（merge `7e201f97`），紀錄 `.current/history/2026-12/e605/`；lane 層 CI run 50378414307 綠；code-reviewer 第一輪 APPROVED；hop 4／14、sr_return 0。cut 預審退回一次（qa task 超出 `task_size`，拆成三個）。S10 re-baseline `test/e178a-integrator-role.test.mjs` AC16，測試名沿用原名，讓 `docs/tickets/E603.md:213` 的引用仍有效。
+- 第 6 波：E606 合進 `integ/e601-e622`（merge `e3842803`），紀錄 `.current/history/2026-12/e606/`；lane 層 CI run 50386400028 綠；code-reviewer 第一輪 APPROVED；hop 4／14、sr_return 0。S11 re-baseline `test/e178a-integrator-role.test.mjs` AC16（期望清單加 `.claude/skills/agc-code-reviewer/SKILL.md`，測試名不變）。
 - 第 4 波新發現：無。審查意見只列入報告、不開票：optional — `docs/install.md`「loads it twice」與 `docs/architecture.md`「Do not list」比 R27（need not be listed）說得多；`docs/config.md` 既有的 `.current/skill-sr-engineer.md` 列舉（E604 之前就有）。
 - 第 5 波新發現：無。審查意見只列入報告、不開票：recommended — `docs/architecture.md:256` 仍只寫 sr-engineer 是 core＋role guide（不在 E605 允許路徑；E612、E613 擁有該檔）；recommended — e433 AC3 子句切分放寬；optional — e602 S7 測試標題與變數名仍寫 qa-engineer、實測 ticket-reviewer；optional — 兩處測試檔頭註解長度 advisory。
+- 第 6 波新發現：無。審查意見只列入報告、不開票：recommended — `docs/config.md:531` 整檔 override 警語仍以 `skill-code-reviewer.md` 為例（本票後該 override 不再讀取，不在 E606 改動 8 點名處）；optional — e118 AC7 標題仍寫「at most 5115 bytes」；optional — diff 內 4 處 `agc check` comments 長度 advisory；optional — sr 與 reviewer 同為 opus。
 - 給後續波次：cut 預審時確認既有測試、cap 與 golden 的 re-baseline 都派給 qa-engineer（Constitution §2），不派給 sr-engineer；票上驗證文件內容的情境不能寫成 automated test（測試不得讀文件），cut 前發現就由 PM 在 `## Added during build` 或以 command 驗證處理。
-- 給後續波次：E603 起 `.claude/skills/agc-sr-engineer/SKILL.md` 是 git 追蹤的檔，`test/e178a-integrator-role.test.mjs` AC16 期望 `git ls-files .claude` 只列這一檔，`test/release-staging.test.mjs` 的 `NON_SOURCE_DIRS` 已含 `.claude/`。之後在 `.claude/skills/` 新增追蹤檔的 lane（E606、E607、E609、E613、E614）要把 AC16 的期望清單一起改；e178a 不在這些票的允許路徑時，照批次 lane 的 re-baseline 規則在票檔 `## Added during build` 補情境。AC16 的測試名不要改（E603 S8、E605 S10 都逐字引用它），只改期望值。
+- 給後續波次：E603 起 `.claude/skills/agc-sr-engineer/SKILL.md` 是 git 追蹤的檔，`test/e178a-integrator-role.test.mjs` AC16 期望 `git ls-files .claude` 只列這一檔，`test/release-staging.test.mjs` 的 `NON_SOURCE_DIRS` 已含 `.claude/`。之後在 `.claude/skills/` 新增追蹤檔的 lane（E607、E609、E613、E614）要把 AC16 的期望清單一起改；e178a 不在這些票的允許路徑時，照批次 lane 的 re-baseline 規則在票檔 `## Added during build` 補情境。AC16 的測試名不要改（E603 S8、E605 S10 都逐字引用它），只改期望值。
 ### 待人類決定
-- 第 6 波（E606）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
-- `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是兩個 role guide，之後每註冊一個角色就更落後；改名要同時改 `docs/tickets/E603.md` S8 與 `docs/tickets/E605.md` S10 的 Verification 行（已收工的票檔）。整合者建議等 E614 之後一次改名並同步票檔，或交 spec-workshop 處理。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），qa-engineer 的 core＋role guide 才會在 served prompt 生效。
+- 第 7 波（E607）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
+- `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是三個 role guide；改名要同時改 `docs/tickets/E603.md` S8、`docs/tickets/E605.md` S10 與 `docs/tickets/E606.md` S11 的 Verification 行（已收工的票檔）。整合者建議等 E614 之後一次改名並同步票檔，或交 spec-workshop 處理。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），code-reviewer 的 core＋role guide 才會在 served prompt 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
