@@ -387,12 +387,13 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   } catch {
     lsFiles = "";
   }
-  // E603 and E605 track this repository's sr-engineer and qa-engineer role guides; nothing else may be tracked
-  // under .claude/ (re-baselined by E605 S10: one more expected path, same exact-list check).
+  // E603, E605 and E606 track this repository's sr-engineer, qa-engineer and code-reviewer role guides; nothing else
+  // may be tracked under .claude/ (re-baselined by E605 S10 and E606 S11: one more expected path each, same
+  // exact-list check; the title is kept because E603 S8 and E605 S10 quote it).
   assert.equal(
     lsFiles.trim(),
-    ".claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
-    "git ls-files .claude must list exactly .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
+    ".claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
+    "git ls-files .claude must list exactly .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
   );
 });
 

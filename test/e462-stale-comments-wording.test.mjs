@@ -96,7 +96,8 @@ const FROZEN_REG_MAPPING_COMMENT = [
   "//   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md",
   "//   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md",
   "//   EXPECTED_RED_DIFF_MISSING       skill-code-reviewer.md",
-  "//   REPRO_MANIFEST_MISSING          skill-qa-engineer.md, skill-sr-engineer.md",
+  // E606 re-pin (docs/tickets/E606.md change 12, R32): code-reviewer step 2 quotes the code too.
+  "//   REPRO_MANIFEST_MISSING          skill-code-reviewer.md, skill-qa-engineer.md, skill-sr-engineer.md",
   "//   VISUAL_BASELINES_REQUIRED       const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-design-auditor.md",
   "//   VISUAL_EVIDENCE_MISSING         const-07-design-chain-gates.md, skill-reviewer-visual.md",
   "//   VISUAL_WIDGETS_UNVERIFIED       skill-reviewer-visual.md",

@@ -99,7 +99,9 @@ test("AC-E437-1: the three paths an agent must open carry the <agc install>/ pre
 // E434 re-pin: path only (skill-qa-visual.md -> skill-reviewer-visual.md); the guard's note text is kept.
 test("AC-E437-3: skill-reviewer-visual multi-value guard FAIL note is exactly the repo-path-free text", () => {
   const src = read("content", "skill-reviewer-visual.md");
-  assert.ok(src.includes('FAIL it with note: "context-dependent property requires per-context baseline". Per Constitution §3.2'), "note text exact, quote closes right after 'baseline'");
+  // E606 re-pin (docs/tickets/E606.md change 11, R54 as replaced by R80): the guard records the surface as a design
+  // defect with the same note; the note text is kept.
+  assert.ok(src.includes('record the surface in the visual report as a design defect with the note "context-dependent property requires per-context baseline" (error table: missing baseline). Per Constitution §3.2'), "note text exact, quote closes right after 'baseline'");
   for (const bundle of [src, dispatch(src)]) {
     assert.ok(!bundle.includes("research/"), "no research/ citation anywhere in skill-reviewer-visual after E437+E438+E439 sites");
     assert.ok(!bundle.includes("§四#7"), "no retrospective section cite");

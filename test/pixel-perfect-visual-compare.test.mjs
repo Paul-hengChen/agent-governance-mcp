@@ -62,7 +62,9 @@ test("AC-3: per-row compare contract reads both PNGs and emits 6-category diff (
   const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
 
   // Read both files via Read tool (E434: only for a surface over its threshold)
-  assert.match(body, /Read both.*baseline path.*impl path.*via the Read tool/is, "both PNGs must be Read via the Read tool");
+  // E606 re-pin (docs/tickets/E606.md change 11, finding R10): the second image is the actual image the diff check's
+  // record names (no `impl path` column).
+  assert.match(body, /Read both.*baseline path.*actual image.*via the Read tool/is, "both PNGs must be Read via the Read tool");
   // 6 enumerated categories (preserved from v3.8.2)
   for (const category of [
     /\(i\).*layout.*position/i,
@@ -112,7 +114,8 @@ test("AC-5: gating logic is source-agnostic (no Figma-only assumptions) — pres
   // pixel-diff bullet ("via multimodal vision against a user-supplied
   // baseline"). The literal phrase "Source-agnostic" was retired in favour
   // of the more specific multimodal-vision wording.
-  assert.match(qaVisual, /multimodal vision against a user-supplied baseline/i, "reviewer-visual must declare multimodal vision contract");
+  // E606 re-pin (docs/tickets/E606.md change 11, W8f): the baseline is the one exported when the ticket was cut.
+  assert.match(qaVisual, /multimodal vision against the baseline exported when the ticket was cut/i, "reviewer-visual must declare multimodal vision contract");
 });
 
 test("AC-6: backwards-compat — the qa SOP has no visual arm at all, so v3.8.1 audits + non-UI workspaces still skip silently (E433 re-pin)", () => {
