@@ -32,8 +32,11 @@ const CONST15 = fs.readFileSync(
 
 // E394 (T-E394-12): the release mechanics moved out of the SOP into scripts/release.mjs. Mechanism lessons
 // are asserted on the script's exports and source, rule lessons on the rewritten SOP.
-const REL = await import(pathToFileURL(path.join(ROOT, "scripts", "release.mjs")).href);
-const RELEASE_SRC = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
+// E614: the runner moved into this repository's release skill (R16). A missing module fails each test that reads it
+// with the load error instead of failing the file before any test registers.
+const RELEASE_PATH = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs");
+const REL = await import(pathToFileURL(RELEASE_PATH).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
+const RELEASE_SRC = fs.existsSync(RELEASE_PATH) ? fs.readFileSync(RELEASE_PATH, "utf-8") : "";
 // Source text of `function <name>(` up to its closing brace at column 0.
 const fnSrc = (name) => {
   const i = RELEASE_SRC.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
@@ -64,7 +67,7 @@ const NON_SOURCE_DIRS = [
   "dist/", // build output; already enumerated in METADATA_PATHS below (staged via `npm run build` only per the release-engineer Artifact allowlist, never hand-edited or staged as feature source)
   "node_modules/", // gitignored dependency tree (repo .gitignore); never tracked, never staged, never appears in a release diff
   ".current/", // only .current/.config.json ships — one of the five E65_METADATA_PATHS below, staged separately as a metadata path, not as this directory; the rest of the tree (handoff.md, telemetry.jsonl, metrics.jsonl, ...) is session bookkeeping committed outside the release commit (skill-release-engineer.md:173, citing commits cc3e0df/53a6392)
-  ".claude/", // re-added (E603): holds only this repo's sr-engineer role guide (.claude/skills/agc-sr-engineer/SKILL.md), host-loaded agent config, never shipped feature source
+  ".claude/", // re-added (E603): this repo's host-loaded skills — the role guides and, since E614, the release skill with its scripts (.claude/skills/agc-release-engineer/) — never shipped feature source
 ];
 
 // The non-directory metadata paths staged by the same git-add line (AC1,
@@ -172,7 +175,7 @@ function simulatePostCommitCheck(
 // Phase 1 — Content assertion tests (AC1–AC5)
 // ---------------------------------------------------------------------------
 
-test("AC1: the staging list lives in scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
+test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
   const sp = REL.STAGE_PATHS;
   assert.deepEqual([...sp.featureDirs].sort(), [...FEATURE_DIRS].sort(), "STAGE_PATHS.featureDirs must equal FEATURE_DIRS");
   assert.deepEqual(
@@ -963,11 +966,14 @@ test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable
   assert.equal(exitRow(14, "GH_UNAVAILABLE")[1], "Blocked");
 });
 
-test("E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
+test("E53/E163 [E614 re-pin]: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
   const exitRows = SOP_ROWS.filter((c) => /^exit \d+ /.test(c[0]));
+  // E614 (R22): the SOP keeps its close-out-only rows (50, 52-56) until E615 deletes it; the runner no longer has those
+  // classes, and 51 LANE_UNRESOLVED keeps its row although start is now its only phase.
+  const E614_DELETED = new Set(["50", "52", "53", "54", "55", "56"]);
   assert.deepEqual(
-    exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")),
-    REL.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish", "close-out"].includes(p))).map((c) => `${c.code} ${c.id}`),
+    exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")).filter((r) => !E614_DELETED.has(r.split(" ")[0])),
+    REL.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish"].includes(p)) || c.id === "LANE_UNRESOLVED").map((c) => `${c.code} ${c.id}`),
     "one row per manual-phase exit class (runner-only classes live in docs/release-cd.md, AC-R10 / AC-D3), ascending by code — a dropped, duplicated or reordered row fails",
   );
   const firstSituation = SOP_ROWS.findIndex((c) => !/^exit \d+ /.test(c[0]) && c[0] !== "situation" && !/^-+$/.test(c[0]));
@@ -1249,7 +1255,9 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
   }), "exactly the 5 existing paths, in STAGE_PATHS order, none of the 29 missing ones");
   // Negative control: without the existence filter a missing member would be planned and `git add` would abort.
   assert.deepEqual(REL.planStage({ changed: ["schema/x.ts"], exists: () => false }), [], "a changed path whose member is absent is not planned");
-  assert.ok(RELEASE_SRC.includes('["add", "--", ...plan]'), "git add takes the plan as one argv array");
+  // E614: the close-out stager (`["add", "--", ...plan]`) is deleted; the prepare-phase stager keeps both adds as argv arrays.
+  assert.ok(RELEASE_SRC.includes('["add", "--update", "--", ...plan]'), "git add takes the plan as one argv array");
+  assert.ok(RELEASE_SRC.includes('["add", "--", ...paths]'), "git add takes the named untracked paths as one argv array");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC) && !/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "the script never spawns a shell");
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell is on the allow-list");
 });

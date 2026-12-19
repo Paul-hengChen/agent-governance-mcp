@@ -13,7 +13,10 @@ import { fileURLToPath } from "node:url";
 import { spawnSync, execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const REAL_SCRIPT = fs.readFileSync(path.join(ROOT, "scripts", "verify-release.mjs"), "utf-8");
+// E614: verify-release.mjs lives in this repository's release skill (R16); fixtures place it at the same depth.
+const SKILL_SCRIPTS = path.join(".claude", "skills", "agc-release-engineer", "scripts");
+const REAL_PATH = path.join(ROOT, SKILL_SCRIPTS, "verify-release.mjs");
+const REAL_SCRIPT = fs.existsSync(REAL_PATH) ? fs.readFileSync(REAL_PATH, "utf-8") : "";
 const GIT_ENV = {
   ...process.env,
   GIT_AUTHOR_NAME: "QA Fixture",
@@ -45,8 +48,9 @@ function mkFixture({ detach = false } = {}) {
   git(["init", "-q"], root);
   git(["checkout", "-q", "-b", "main"], root);
   git(["config", "commit.gpgsign", "false"], root);
-  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
-  fs.writeFileSync(path.join(root, "scripts", "verify-release.mjs"), REAL_SCRIPT);
+  assert.ok(REAL_SCRIPT, `verify-release.mjs exists at ${REAL_PATH}`);
+  fs.mkdirSync(path.join(root, SKILL_SCRIPTS), { recursive: true });
+  fs.writeFileSync(path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), REAL_SCRIPT);
   fs.writeFileSync(path.join(root, "README.md"), "base\n");
   git(["add", "-A"], root);
   git(["commit", "-q", "-m", "init"], root);
@@ -97,7 +101,7 @@ function mkGh(responses) {
 
 function run(root, ghDir, tools, args, waitSeconds = "0") {
   const pathValue = [ghDir, tools.dir].filter(Boolean).join(":");
-  return spawnSync(process.execPath, [path.join(root, "scripts", "verify-release.mjs"), ...args], {
+  return spawnSync(process.execPath, [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), ...args], {
     cwd: root,
     encoding: "utf-8",
     env: { ...process.env, PATH: pathValue, AGC_VERIFY_CI_WAIT_SECONDS: waitSeconds },

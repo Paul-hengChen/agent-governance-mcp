@@ -16,6 +16,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed — release tooling moves into this repository's release skill (E614, 6.0.0)
+
+- The release scripts and the release guide moved out of agc's own scripts and docs into this
+  repository's release skill: `.claude/skills/agc-release-engineer/scripts/release.mjs`,
+  `.claude/skills/agc-release-engineer/scripts/verify-release.mjs`,
+  `.claude/skills/agc-release-engineer/scripts/gh-compat.mjs` and
+  `.claude/skills/agc-release-engineer/references/release-cd.md`, with the manual in
+  `.claude/skills/agc-release-engineer/SKILL.md`. `.github/workflows/release.yml` runs the moved runner.
+  They are this repository's release tooling, not agc governance.
+- The release runner no longer writes governed state: `start` still reads the judge's (code-reviewer, PASS)
+  handoff but makes no opening write, and the record and close-out phases (with the close-out mode of
+  verify-release and their exit classes) are deleted. The workflow runs start, prepare and publish.
+
 ### Removed — researcher (E613, 6.0.0)
 
 - The `researcher` role is deleted: its prompt (13 prompts remain), its `tw_switch_role` role, its

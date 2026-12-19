@@ -13,6 +13,10 @@
 // test/e394-release-script.test.mjs and extended with failure injection and `gh --version`), for the pull-request
 // lookups. No real `gh`, no network. The helper scripts/gh-compat.mjs is imported lazily inside the tests that
 // need it, so a missing helper reds only those tests.
+//
+// E614 re-pin: the release scripts live in .claude/skills/agc-release-engineer/scripts/ (R16) and the close-out
+// phase is gone (R22): its lookup tests are deleted, the phase-start checks cover start, prepare and publish, and
+// the too-old-gh stop names the moved guide.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -23,9 +27,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync, execFileSync } from "node:child_process";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SCRIPT = path.join(REPO, "scripts", "release.mjs");
-const HELPER = path.join(REPO, "scripts", "gh-compat.mjs");
-const rel = await import(pathToFileURL(SCRIPT).href);
+const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
+const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
+const HELPER = path.join(REPO, SKILL_SCRIPTS, "gh-compat.mjs");
+// A missing module fails each test with the load error instead of failing the file before any test registers.
+const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const helper = () => import(pathToFileURL(HELPER).href);
 
 const cleanup = [];
@@ -40,9 +46,9 @@ const STUB = `import fs from "node:fs"; import path from "node:path";
 const name = path.basename(process.argv[1]), args = process.argv.slice(2);
 if (process.env.STUB_LOG) fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ name, args }) + "\\n");
 const cfg = process.env.STUB_CFG && fs.existsSync(process.env.STUB_CFG) ? JSON.parse(fs.readFileSync(process.env.STUB_CFG, "utf8")) : {};
-const key = name === "verify-release.mjs" ? (args.includes("--ci-check") ? "ci" : args.includes("--close-out") ? "closeout" : "self") : name;
+const key = name === "verify-release.mjs" ? (args.includes("--ci-check") ? "ci" : "self") : name;
 const c = cfg[key] ?? {};
-const defaults = { ci: "CI-CHECK PASSED\\n", closeout: "CLOSE-OUT PASSED\\n" };
+const defaults = { ci: "CI-CHECK PASSED\\n" };
 if (c.stderrBytes) process.stderr.write(("x".repeat(79) + "\\n").repeat(Math.ceil(c.stderrBytes / 80)));
 if (c.stderr) process.stderr.write(c.stderr);
 process.stdout.write(c.stdout ?? defaults[key] ?? "OK\\n");
@@ -135,15 +141,15 @@ function buildTemplate({ baseVersion, version }) {
   put("content/foo.md", "base\n");
   put(".current/lane1/handoff.md", "---\nlast_agent: qa-engineer\nstatus: PASS\n---\n# Handoff\n\n## Pending & Handoff Notes\n- QA PASS\n");
   put(".current/lane1/events.jsonl", "{\"n\":1}\n");
-  put("scripts/release.mjs", fs.readFileSync(SCRIPT, "utf-8"));
-  for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", "scripts/verify-release.mjs", "bin/agc-init.mjs"]) put(s, STUB);
+  put(`${SKILL_SCRIPTS}/release.mjs`, fs.readFileSync(SCRIPT, "utf-8"));
+  for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", `${SKILL_SCRIPTS}/verify-release.mjs`, "bin/agc-init.mjs"]) put(s, STUB);
   const g = (...a) => git(fx, ...a);
   g("init", "-q", "-b", "main"); g("config", "commit.gpgsign", "false"); g("add", "-A"); g("commit", "-q", "-m", "init"); g("tag", `v${baseVersion}`);
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", fx.origin], { env: fx.env });
   g("remote", "add", "origin", fx.origin); g("push", "-q", "-u", "origin", "main", `v${baseVersion}`);
   return base;
 }
-// onMain: false leaves the fixture on release/v1.2.4 (publish, prepare); true stays on main (close-out).
+// onMain: false leaves the fixture on release/v1.2.4 (publish, prepare); true stays on main.
 function mkFixture({ onMain = false } = {}) {
   const [baseVersion, version] = ["1.2.3", "1.2.4"];
   if (!templates.has("t")) templates.set("t", buildTemplate({ baseVersion, version }));
@@ -202,11 +208,6 @@ async function prepared(fx) {
   assert.equal(r.code, 0, `prepare must succeed on the good fixture: ${r.err}`);
   return r;
 }
-function closeOutTree(fx) {
-  fx.put(".current/lane1/handoff.md", `---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n# Handoff\n\n## Pending & Handoff Notes\n- Released v${fx.version}\n- tag: deadbeef\n`);
-  fx.put(".current/lane1/events.jsonl", "{\"n\":1}\n{\"n\":2}\n");
-}
-
 // The stop text of stop.lookup_failed, and the retry log line of log.lookup_retry.
 const lookupStop = (branch, phase, last = FAIL_ERR) => `RELEASE_STOP GH_UNAVAILABLE: gh pr view ${branch} failed 3 times (last: exit 1 — ${last}) — a failed lookup, not a missing pull request; re-run ${phase} once gh answers`;
 const retryLine = (step, branch, n, seconds = 10) => `release: [${step}] gh pr view ${branch} failed (exit 1); attempt ${n} of 3, retrying in ${seconds}s`;
@@ -238,18 +239,6 @@ test("E463-AC1 a pr view that says `no pull requests found` is one call, no retr
   }
 });
 
-test("E463-AC1 not found at close-out goes on to open the bookkeeping pull request (unchanged)", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assert.equal(r.code, 0, r.err);
-  assert.ok(r.cmds.some((c) => c.startsWith("gh pr create ")), "the bookkeeping pull request was created");
-  const first = r.cmds.findIndex((c) => c.startsWith(`gh pr view ${fx.bk} `));
-  assert.ok(first >= 0 && !r.cmds[first + 1].startsWith("gh pr view "), "the pre-check lookup is one call");
-  assert.deepEqual(r.sleeps, [], "no sleep");
-  assert.ok(!r.out.includes("retrying in"), "no retry log line");
-});
-
 for (const dry of [false, true]) {
   test(`E463-AC2 every lookup fails: publish${dry ? " --dry-run" : ""} makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further`, async () => {
     // WHY: a transient GitHub error must not read as "no pull request" (issue #190); the stop names gh's own error.
@@ -279,15 +268,6 @@ for (const failures of [1, 2]) {
   });
 }
 
-test("E463-AC4 close-out pre-check: a failed lookup of the bookkeeping branch retries 3 times then stops 14", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  failLookups(fx, fx.bk);
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assertLookupStop(r, { branch: fx.bk, phase: "close-out", step: "pre-3", views: 3 });
-  assert.ok(!r.cmds.some((c) => c.startsWith("gh pr create ")), "no bookkeeping pull request was created on a failed lookup");
-});
-
 test("E463-AC4 prepare step 8a-6 lookup before gh pr create: 3 attempts then stop 14, no pull request created", async () => {
   const fx = mkFixture();
   workTree(fx);
@@ -307,15 +287,6 @@ test("E463-AC4 prepare step 8a-6 lookup after gh pr create: 3 attempts then stop
   assert.equal(r.cmds.filter((c) => c.startsWith("gh pr create ")).length, 1, "the pull request was created once, before the failing lookup");
 });
 
-test("E463-AC4 close-out step 13a-5 lookup after gh pr create: 3 attempts then stop 14", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  ghState(fx, (s) => { s.armAfterCreate = { branch: fx.bk, remaining: -1, err: FAIL_ERR }; });
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assertLookupStop(r, { branch: fx.bk, phase: "close-out", step: "13a-5", views: 4 });
-  assert.equal(r.cmds.filter((c) => c.startsWith("gh pr create ")).length, 1);
-});
-
 test("E463-AC4 publish merge wait (8c-2): a failed lookup after the merge request retries 3 times then stops 14", async () => {
   const fx = mkFixture();
   await prepared(fx);
@@ -325,21 +296,13 @@ test("E463-AC4 publish merge wait (8c-2): a failed lookup after the merge reques
   assert.ok(r.cmds.some((c) => c.startsWith("gh pr merge ")), "the merge was requested before the wait");
 });
 
-test("E463-AC4 close-out merge wait (13a-6): a failed lookup after the merge request retries 3 times then stops 14", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  ghState(fx, (s) => { s.armAfterMerge = { branch: fx.bk, remaining: -1, err: FAIL_ERR }; });
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assertLookupStop(r, { branch: fx.bk, phase: "close-out", step: "13a-6", views: 5 });
-  assert.ok(r.cmds.some((c) => c.startsWith("gh pr merge ")));
-});
-
-test("E463-AC4 a deferred lookup under --dry-run is still not run and still returns not observed", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  const r = await runMain(fx, ["close-out", "--version", fx.version, "--dry-run"]);
+test("E463-AC4 [E614 re-pin] a deferred lookup under --dry-run is still not run and still returns not observed (publish merge wait)", async () => {
+  // E614: close-out carried this case before; publish's 8c-2 merge-wait lookup is the deferred lookup left.
+  const fx = mkFixture();
+  await prepared(fx);
+  const r = await runMain(fx, ["publish", "--version", fx.version, "--dry-run"]);
   assert.equal(r.code, 0, r.err);
-  assert.equal(prViews(r, fx.bk).length, 1, "only the pre-check lookup ran; the 13a-5 and 13a-6 lookups were not run");
+  assert.equal(prViews(r, fx.relBranch).length, 1, "only the pre-check lookup ran; the 8c-2 lookup was not run");
   assert.deepEqual(r.sleeps, []);
 });
 
@@ -377,6 +340,7 @@ const PHASE_ARGS = (a) => ({
   prepare: ["prepare", "--version", "1.2.4", "--state", a.state, "--tickets", "none", "--message-file", a.msg],
   publish: ["publish", "--version", "1.2.4"], "close-out": ["close-out", "--version", "1.2.4"], record: ["record", "--version", "1.2.4"],
 });
+// E614: record and close-out stay in PHASE_ARGS only to show that naming them is a usage stop with no gh call.
 async function runBare(phase, version, { dry = false } = {}) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e463-bare-")));
   cleanup.push(base);
@@ -394,11 +358,11 @@ async function runBare(phase, version, { dry = false } = {}) {
   return { code, out: outs.join(""), err: errs.join(""), calls, orch };
 }
 const ghCalls = (r) => r.calls.filter((c) => c.bin === "gh");
-const FOUR = ["start", "prepare", "publish", "close-out"];
+const THREE = ["start", "prepare", "publish"];
 const stopOf = (r) => lastLine(r.err);
 
-test("E464-AC2 each of start, prepare, publish, close-out runs `gh --version` first and once, before gh auth status (with and without --dry-run); record makes no gh call", async () => {
-  for (const phase of FOUR) for (const dry of [false, true]) {
+test("E464-AC2 [E614 re-pin] each of start, prepare, publish runs `gh --version` first and once, before gh auth status (with and without --dry-run); record and close-out are usage stops with no gh call", async () => {
+  for (const phase of THREE) for (const dry of [false, true]) {
     const r = await runBare(phase, GH_OK, { dry });
     const label = `${phase}${dry ? " --dry-run" : ""}`, gh = ghCalls(r);
     assert.deepEqual(gh[0]?.args, ["--version"], `${label}: the first gh call is gh --version`);
@@ -406,21 +370,25 @@ test("E464-AC2 each of start, prepare, publish, close-out runs `gh --version` fi
     assert.deepEqual(gh[1]?.args, ["auth", "status"], `${label}: gh auth status follows`);
     assert.ok(!/GH_UNAVAILABLE/.test(r.err), `${label}: a 2.40.0 gh does not stop the phase (${stopOf(r)})`);
   }
-  for (const dry of [false, true]) assert.deepEqual(ghCalls(await runBare("record", GH_OK, { dry })), [], "record makes no gh call");
+  for (const phase of ["record", "close-out"]) for (const dry of [false, true]) {
+    const r = await runBare(phase, GH_OK, { dry });
+    assert.equal(r.code, 2, `${phase}: USAGE (${stopOf(r)})`);
+    assert.deepEqual(r.calls, [], `${phase}: no child call at all`);
+  }
 });
 
-test("E464-AC3 gh 2.39.2 stops every phase 14 stop.gh_too_old with no child call after gh --version", async () => {
+test("E464-AC3 [E614 re-pin] gh 2.39.2 stops every phase 14 stop.gh_too_old with no child call after gh --version; the hint names the moved guide", async () => {
   const old = { status: 0, stdout: "gh version 2.39.2 (2023-11-15)\nhttps://github.com/cli/cli/releases/tag/v2.39.2\n", stderr: "" };
-  for (const phase of FOUR) {
+  for (const phase of THREE) {
     const r = await runBare(phase, old);
     assert.equal(r.code, 14, `${phase}: ${stopOf(r)}`);
-    assert.equal(stopOf(r), "RELEASE_STOP GH_UNAVAILABLE: gh 2.39.2 is older than 2.40.0, the minimum the release scripts need (gh run list --commit) — upgrade gh; see docs/release-cd.md, Manual fallback");
+    assert.equal(stopOf(r), "RELEASE_STOP GH_UNAVAILABLE: gh 2.39.2 is older than 2.40.0, the minimum the release scripts need (gh run list --commit) — upgrade gh; see .claude/skills/agc-release-engineer/references/release-cd.md, Manual fallback");
     assert.deepEqual(r.calls.map((c) => [c.bin, ...c.args]), [["gh", "--version"]], `${phase}: nothing follows gh --version (no auth status, repository or state call)`);
     assert.equal(r.orch.loads, 0, `${phase}: no state call`);
   }
 });
 
-test("E464-AC4 gh --version failing, unspawnable, or printing no version stops 14 with its own string", async () => {
+test("E464-AC4 [E614 re-pin] gh --version failing, unspawnable, or printing no version stops 14 with its own string", async () => {
   const failed = [
     [{ status: 1, stdout: "", stderr: "boom\n" }, "gh --version exited 1 — boom"],
     [{ status: null, stdout: "", stderr: "", error: new Error("spawn gh ENOENT") }, "gh --version exited -1 — spawn gh ENOENT"],
@@ -430,7 +398,7 @@ test("E464-AC4 gh --version failing, unspawnable, or printing no version stops 1
     [{ status: 0, stdout: "gh version DEV (2023-01-01)\n", stderr: "" }, 'gh --version printed no version (first line: "gh version DEV (2023-01-01)") — need gh 2.40.0 or newer'],
     [{ status: 0, stdout: "", stderr: "" }, 'gh --version printed no version (first line: "") — need gh 2.40.0 or newer'],
   ];
-  for (const phase of FOUR) for (const [res, detail] of [...failed, ...unparsed]) {
+  for (const phase of THREE) for (const [res, detail] of [...failed, ...unparsed]) {
     const r = await runBare(phase, res);
     assert.equal(r.code, 14, `${phase}: ${stopOf(r)}`);
     assert.equal(stopOf(r), `RELEASE_STOP GH_UNAVAILABLE: ${detail}`, phase);
@@ -459,8 +427,8 @@ test("E464-AC5 versions compare numerically per component; the first `gh version
   assert.ok(!tooOld(lead) && !unverified(lead), "a leading notice line is skipped");
 });
 
-test("E464-AC6 scripts/gh-compat.mjs exports the constants and pure functions, imports no child_process; gh --version is an allowed read; verify-release.mjs does not import the helper", async () => {
-  assert.ok(fs.existsSync(HELPER), "scripts/gh-compat.mjs exists");
+test("E464-AC6 [E614 re-pin] gh-compat.mjs exports the constants and pure functions, imports no child_process; gh --version is an allowed read; verify-release.mjs does not import the helper", async () => {
+  assert.ok(fs.existsSync(HELPER), `${SKILL_SCRIPTS}/gh-compat.mjs exists`);
   const h = await helper(), src = fs.readFileSync(HELPER, "utf-8");
   assert.equal(h.MIN_GH_VERSION, "2.40.0");
   assert.equal(h.GH_LOOKUP_ATTEMPTS, 3);
@@ -476,16 +444,16 @@ test("E464-AC6 scripts/gh-compat.mjs exports the constants and pure functions, i
   assert.throws(() => runner.mutate("gh", ["--version"], { step: "pre-2" }), (e) => e.classId === "INTERNAL", "not a mutation");
   // verify-release.mjs stays standalone: it never imports the helper (its byte-identity to the base is the judge's
   // `git diff` proof in X-AC1; a test may not read repository history as a fixture, test/render-structure.test.mjs).
-  assert.ok(!/gh-compat/.test(fs.readFileSync(path.join(REPO, "scripts", "verify-release.mjs"), "utf-8")), "scripts/verify-release.mjs does not import the helper");
+  assert.ok(!/gh-compat/.test(fs.readFileSync(path.join(REPO, SKILL_SCRIPTS, "verify-release.mjs"), "utf-8")), "verify-release.mjs does not import the helper");
 });
 
 // ---------------------------------------------------------------- both tickets
 
-test("X-AC1 no exit class is added or changed: GH_UNAVAILABLE stays code 14 in start, prepare, publish, close-out; the viewPr argv literal is intact", () => {
+test("X-AC1 [E614 re-pin] no exit class is added: GH_UNAVAILABLE stays code 14 in start, prepare, publish; the viewPr argv literal is intact", () => {
   const row = rel.EXIT_CLASSES.find((c) => c.id === "GH_UNAVAILABLE");
   assert.equal(row.code, 14);
-  assert.deepEqual([...row.phases], ["start", "prepare", "publish", "close-out"]);
-  assert.equal(rel.EXIT_CLASSES.length, 41, "E548 retired exit 20 EMPTY_BASELINE; no other class is added or changed");
+  assert.deepEqual([...row.phases], ["start", "prepare", "publish"]);
+  assert.equal(rel.EXIT_CLASSES.length, 33, "E548 retired exit 20 EMPTY_BASELINE; E614 deleted 50, 52-56, 61 and 62; no class is added");
   const src = fs.readFileSync(SCRIPT, "utf-8");
   assert.equal((src.match(/"--json", "number,state,mergeable,mergeStateStatus,statusCheckRollup,mergeCommit,headRefOid"/g) ?? []).length, 1, "the viewPr argv literal, once");
 });

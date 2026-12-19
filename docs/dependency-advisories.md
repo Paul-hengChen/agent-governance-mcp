@@ -9,9 +9,7 @@ advisory id has an entry here, recorded before the finding was passed, whose
 re-review trigger has not fired. A note in a pull request or commit
 description is never a waiver.
 
-The release script reads this file at release time (`scripts/release.mjs`,
-`classifyAdvisories`): an advisory counts as recorded when its `GHSA-…` id
-occurs in this file as a whole token. Keep every id written out in full.
+Keep every id written out in full.
 Advisory pages are at `https://github.com/advisories/<id>`.
 
 ## How to use this record

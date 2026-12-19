@@ -392,11 +392,16 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   // S6: one more expected path each, same exact-list check; the title is kept because E603 S8, E605 S10, E606 S11
   // and E607 S10 quote it). E611 S9 adds this repository's design-extract skill (E611 change 8), same check.
   // E613 adds this repository's research skill (docs/tickets/E613.md change 2), same check.
-  assert.equal(
-    lsFiles.trim(),
-    ".claude/skills/agc-architect/SKILL.md\n.claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-design-extract/SKILL.md\n.claude/skills/agc-pm/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-research/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
-    "git ls-files .claude must list exactly .claude/skills/agc-architect/SKILL.md, .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-design-extract/SKILL.md, .claude/skills/agc-pm/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md, .claude/skills/agc-research/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
-  );
+  // E614 S8 adds this repository's release skill: its manual, its guide and the three release scripts (changes 1
+  // and 5), same check.
+  const expected = [
+    ".claude/skills/agc-architect/SKILL.md", ".claude/skills/agc-code-reviewer/SKILL.md", ".claude/skills/agc-design-extract/SKILL.md",
+    ".claude/skills/agc-pm/SKILL.md", ".claude/skills/agc-qa-engineer/SKILL.md", ".claude/skills/agc-release-engineer/SKILL.md",
+    ".claude/skills/agc-release-engineer/references/release-cd.md", ".claude/skills/agc-release-engineer/scripts/gh-compat.mjs",
+    ".claude/skills/agc-release-engineer/scripts/release.mjs", ".claude/skills/agc-release-engineer/scripts/verify-release.mjs",
+    ".claude/skills/agc-research/SKILL.md", ".claude/skills/agc-sr-engineer/SKILL.md",
+  ];
+  assert.equal(lsFiles.trim(), expected.join("\n"), `git ls-files .claude must list exactly ${expected.join(", ")}`);
 });
 
 test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero glue findings); skill-file count updated to 15", async () => {

@@ -35,7 +35,7 @@ export function ghVersionProblem(res, required = MIN_GH_VERSION) {
     return `gh --version printed no version (first line: ${JSON.stringify(first)}) — need gh ${required} or newer`;
   }
   if (compareVersions(installed, required) < 0) {
-    return `gh ${installed} is older than ${required}, the minimum the release scripts need (gh run list --commit) — upgrade gh; see docs/release-cd.md, Manual fallback`;
+    return `gh ${installed} is older than ${required}, the minimum the release scripts need (gh run list --commit) — upgrade gh; see .claude/skills/agc-release-engineer/references/release-cd.md, Manual fallback`;
   }
   return null;
 }

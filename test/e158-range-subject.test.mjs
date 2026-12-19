@@ -18,6 +18,9 @@ import { spawnSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = (name) => fs.readFileSync(path.join(ROOT, "scripts", name), "utf-8");
+// E614: verify-release.mjs moved into this repository's release skill (R16); check-version.mjs stays in scripts/.
+const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
+const SKILL_SCRIPT = (name) => fs.readFileSync(path.join(ROOT, SKILL_SCRIPTS, name), "utf-8");
 const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e158-qa-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -54,7 +57,7 @@ function mkReleaseFixture() {
   const root = mkdir("vr-");
   const remote = mkdir("vr-remote-");
   git(root, "init", "-q", "-b", "main");
-  put(root, "scripts/verify-release.mjs", SCRIPT("verify-release.mjs"));
+  put(root, `${SKILL_SCRIPTS}/verify-release.mjs`, SKILL_SCRIPT("verify-release.mjs"));
   put(root, "scripts/check-version.mjs", SCRIPT("check-version.mjs"));
   put(root, "package.json", JSON.stringify({ name: "agent-governance-mcp", version: VERSION }, null, 2));
   put(root, "index.ts", `new Server({ name: "agent-governance-mcp", version: "${VERSION}" });\n`);
@@ -69,7 +72,7 @@ function mkReleaseFixture() {
   return root;
 }
 const verify = (root) =>
-  spawnSync(process.execPath, [path.join(root, "scripts", "verify-release.mjs"), `v${VERSION}`], { cwd: root, encoding: "utf8" });
+  spawnSync(process.execPath, [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), `v${VERSION}`], { cwd: root, encoding: "utf8" });
 
 test("AC-E158-1: a commit that lists no changed path is an offender; Check 1 FAILs naming its 12-char sha and prints no tolerance NOTE", () => {
   // WHY: an `--allow-empty` commit has badPaths = [], so the old for-all counted it as bookkeeping-only and passed.
