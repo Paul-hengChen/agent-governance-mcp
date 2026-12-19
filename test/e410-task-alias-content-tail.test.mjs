@@ -44,6 +44,8 @@ test("AC1 control: the rule is occurrence-level (flags tasks.md lines; skips the
 
 // [file, old span, new span]. Each site is found by a search of the whole file for its new span, not by a
 // line number, so an unrelated insert elsewhere in the file moves no row (the rule is the span, not its line).
+// E620 re-pin (docs/tickets/E620.md change 1): the three Stage 0 PM rows of skill-integrator.md are deleted with
+// Stage 0.
 const ROWS = [
   ["const-01-core-head.md", "Task-spawned with `model:` pinned by the parent (`Task(subagent_type=…)`)", "Subagent-dispatched with `model:` pinned by the parent"],
   ["const-05-core-standards.md", "Task-dispatched with a silent brief", "dispatched with a silent brief"],
@@ -53,9 +55,6 @@ const ROWS = [
   ["skill-coordinator-lite.md", "After `Task(subagent_type=…)`,", "After a subagent dispatch,"],
   ["skill-coordinator-lite.md", "ONLY after `Task(…)`;", "ONLY after subagents;"],
   ["skill-integrator.md", "Dispatch code-reviewer / qa-engineer (Task) for", "Dispatch code-reviewer / qa-engineer for"],
-  ["skill-integrator.md", "dispatch PM (Task) to write", "dispatch PM to write"],
-  ["skill-integrator.md", "**Dispatch PM via Task**", "**Subagent-dispatch PM**"],
-  ["skill-integrator.md", "re-dispatch PM via Task to revise", "re-dispatch PM to revise"],
   ["skill-integrator.md", "dispatch `code-reviewer` via Task on", "subagent-dispatch `code-reviewer` on"],
   ["skill-integrator.md", "dispatch `qa-engineer` via Task to", "subagent-dispatch `qa-engineer` to"],
   ["skill-integrator.md", "is not Task-spawned,", "is not a subagent,"],

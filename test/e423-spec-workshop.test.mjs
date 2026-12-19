@@ -280,7 +280,8 @@ test("AC12: integrator Stage 2 carries the wave-table exception with both Decisi
   assert.ok(!l.includes("the conversion changed nothing"), "the old 整合者 row wording is gone");
   // pre-existing Stage 2 sentences remain on the same line
   assert.ok(l.includes("Without the human's explicit yes in this session, do not enter stage 3."));
-  assert.ok(l.includes("When Stage 0 ran, present the cut file with the manifest; one approval covers both."));
+  // E620 re-pin (docs/tickets/E620.md change 4): the Stage 0 sentence is replaced in place by the Dispatch pins sentence.
+  assert.ok(l.includes("Show the manifest's `## Dispatch pins` section with the tables; one approval covers the lanes and their pins."));
   // the SOP never mentions a later relaxation
   assert.ok(!/E443|relax/i.test(l));
 });
