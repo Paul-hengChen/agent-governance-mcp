@@ -4,7 +4,7 @@
 - **Visual verdict is reviewer-visual-owned.** ONLY `reviewer-visual`, code-reviewer's visual sub-skill, may define
   visual PASS criteria, accepted-diff tolerance, or pre-excused divergence classes — and only inside the
   `## Allowed Differences` section of `qa_reports/visual_<task-id>.md` (or PM/spec, before implementation).
-  The coordinator and every other role MAY pass context (baseline paths, Figma node ids, route,
+  The coordinator and every other role MAY pass context (baseline paths, `source node` ids, route,
   canonical-state setup) but MUST NOT define, override, relax, or pre-accept any visual difference.
   **Enforcement:** allowed-diffs are the judge's *by construction* — the visual report is consulted only on
   the judge's PASS, and `status=PASS` is server-restricted to
