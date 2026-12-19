@@ -1,1 +1,3 @@
 {"ts":"2026-12-19T13:05:47.647Z","feature":"e617-hook-install-root","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:07:09.141Z","feature":"e617-hook-install-root","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:08:22.892Z","feature":"e617-hook-install-root","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
