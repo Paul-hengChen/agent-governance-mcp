@@ -76,6 +76,9 @@ test("S2 — The other bookkeeping checks still fire: two rows sharing E900 exit
 // Exact strings fixed by specs/e549-cite-prs-remove-reports.md ## Copy / Strings.
 const COORD03_CITE_PR =
   "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path.";
+// E618 re-pin (docs/tickets/E618.md change 16): coord-03 says what the integrator's done-marks cite.
+const COORD03_INTEGRATOR_DONE_MARKS =
+  "The integrator's done-marks, written before that pull request exists, cite the lane's merge sha on `integ/<feature>` and the manifest path instead.";
 // E620 re-pin (docs/tickets/E620.md change 8): the integrator's done-marks cite the lane's merge sha and the manifest path; was "citing the merged pull request number (coord-03 *Evidence-Citation Convention*)".
 const INTEGRATOR_DONE_MARKS =
   "3. **Done-marks** on the backlog rows, citing the lane's merge sha on `integ/<feature>` and the manifest path. Before the bookkeeping commit, run the repo's bookkeeping check when the addendum names one, and require exit 0.";
@@ -91,8 +94,10 @@ test("S3 — The coordinator rule cites pull requests: coord-03's Evidence-Citat
   assert.equal(count(coord03, COORD03_CITE_PR), 1, "coord03.cite-pr appears exactly once");
   assert.ok(section.includes(COORD03_CITE_PR), "coord03.cite-pr sits under the Evidence-Citation Convention heading");
   // The section is exactly: heading line, blank, the sentence, blank (the :66 rationale is deleted).
+  // E618 re-pin (docs/tickets/E618.md change 16): the kept sentence is followed by one space and the integrator
+  // done-mark sentence on the same line.
   const body = section.slice(section.indexOf("\n") + 1);
-  assert.equal(body, `\n${COORD03_CITE_PR}\n\n`, "the section body is the one sentence, followed by one blank line");
+  assert.equal(body, `\n${COORD03_CITE_PR} ${COORD03_INTEGRATOR_DONE_MARKS}\n\n`, "the section body is the cite-pr sentence, one space and the integrator done-mark sentence, followed by one blank line");
   assert.ok(!coord03.includes("as it exists at write time"), "no write-time report-path rule remains");
   assert.ok(!coord03.includes("<tree>/archive/<dir>/<file>"), "no archived-path template remains");
   assert.ok(!coord03.includes("Release-engineer's step 7a moves the file"), "the stale :66 rationale is removed");

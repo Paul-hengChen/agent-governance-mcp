@@ -33,7 +33,8 @@ const WRAP = [
   [3, "const-15-core-tail.md", "isolation/set-aside tool", "; E25", ["E25"]],
   [4, "coord-02-host-dispatch.md", "rather than rejected on read", " (E300)", ["E300"]],
   [5, "coord-03-core-fallback.md", "the mismatch signal", " (E99)", ["E99"]],
-  [6, "coord-03-core-fallback.md", "**Feature-Scope Gate**", " (E1)", ["(E1)"]],
+  // Site 6 re-pinned by E618 (docs/tickets/E618.md change 3): the coord-03 lease paragraph is labelled `**Feature lease**`.
+  [6, "coord-03-core-fallback.md", "**Feature lease**", " (E1)", ["(E1)"]],
   [7, "coord-03-core-fallback.md", "**Lane findings are numbered at finish time**", " (E179)", ["E179"]],
   [8, "coord-03-core-fallback.md", "**Bookkeeping never lands on local `main`**", " (E297)", ["E297"]],
   // Site 9 ("inside its own tree" + " (E301)") removed by E549: the sentence and its label left coord-03.

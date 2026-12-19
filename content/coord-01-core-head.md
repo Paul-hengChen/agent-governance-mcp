@@ -16,11 +16,11 @@ Trigger phrase → candidate role. **Scope gate (below) overrides** — if all g
 |---|---|
 | **design source detected** with no ticket, or a ticket whose `design` field is empty (see *Design-source detection* below) | stop (see *Design-source detection*) |
 | plan, spec, break down, create tasks | `pm` |
-| design, architecture, interface contract | `architect` |
+| design, architecture, interface contract | `pm`, which decides whether the chain goes through `architect` (Constitution §4) |
 | implement, fix, refactor, add feature | `sr-engineer`, reached through a pm-stamped opening write and `qa-engineer` (*Cheapest-Compliant-Path Intake* mini-chain) |
 | review, code review, judge diff, verify, validate, rollback | `code-reviewer`, after `sr-engineer` or alone through the single-role judge dispatch (Constitution §3.1) |
 | test, write tests, test authoring | `qa-engineer`, reached through a pm-stamped opening write (*Cheapest-Compliant-Path Intake* mini-chain) |
-| Q&A, status check, doc tweak | execute directly |
+| Q&A, status check, doc tweak, research, investigate, compare, feasibility | execute directly |
 
 ## Complexity Scope Gate
 
@@ -28,7 +28,7 @@ Switch to a role only if **any one** of these is true:
 
 - Touches ≥ 2 source files, **or** adds a new public interface/export.
 - Requires writing or updating tests (qa-engineer authors tests; on a bug ticket where qa-engineer recorded no new test, sr-engineer writes the reproduction test — §2).
-- Requires a design decision (data model, API shape, migration, cross-module contract).
+- Requires a design decision the build depends on (data model, API shape, migration, cross-module contract).
 - User explicitly says `plan` / `design` / `spec` / `feature` / `architecture`.
 - Estimated > ~50 LoC net change, or spans multiple commits.
 
@@ -42,21 +42,21 @@ On an incoming PRD/ticket of non-trivial size, AFTER state-sync, BEFORE Design-s
 - **single-feature** → continue to Design-source detection + routing.
 - **multi-feature** (separable units) → STOP, write `.current/feature-split.md` (below, every row `status: pending`), surface a one-line rec + hint, wait.
 
-**Existing `.current/feature-split.md`** (resume) → do NOT re-assess or regenerate. First **reconcile**: if the handoff `active_feature` matches a row and its status is PASS, flip that row to `status: done`. Then take the next `pending` row — or, if the human named one (e.g. "do F0" / a feature id), that row — and **hydrate** it (scope + figma link + widgets + notes) as the feature input before routing. Never re-run a `done` row.
+**Existing `.current/feature-split.md`** (resume) → do NOT re-assess or regenerate. First **reconcile**: if the handoff `active_feature` matches a row and its status is PASS, flip that row to `status: done`. Then take the next `pending` row — or, if the human named one (e.g. "do F0" / a feature id), that row — and **hydrate** it (scope + ticket file + notes) as the feature input before routing. Never re-run a `done` row.
 
-`.current/feature-split.md` — coordinator pre-fills every column except `figma link` + `notes / 注意事項` (human-owned); `status` starts `pending`:
+`.current/feature-split.md` — coordinator pre-fills every column except `ticket file` + `notes / 注意事項` (human-owned); `status` starts `pending`:
 
 ````markdown
 # Feature Split Plan: <PRD>   (text-only assessment — no design read)
 ## Assessment
 - verdict: multi-feature (<N> units) — signals: <which fired>
 ## Split Table
-| order | feature id | scope | touches | figma link | depends_on | key visual widgets | notes / 注意事項 | status |
-|---|---|---|---|---|---|---|---|---|
-| 0 | <shared-foundation> | <scope> | <paths> |  | none | <widget/—> |  | pending |
-| 1 | <feature> | <scope> | <paths> |  | F0 | <widget/—> |  | pending |
+| order | feature id | scope | touches | ticket file | depends_on | notes / 注意事項 | status |
+|---|---|---|---|---|---|---|---|
+| 0 | <shared-foundation> | <scope> | <paths> |  | none |  | pending |
+| 1 | <feature> | <scope> | <paths> |  | F0 |  | pending |
 ## How to proceed
-Fill blanks (use a **frame-scoped** Figma link per row, not the whole-file link) → build order 0 (shared) first → re-invoke /teamwork per row in `order` (or say "do F<n>"); rows sharing an `order` integer are one parallel stage (equal `order` = parallel). Coordinator flips each row to `done` on PASS; resume skips `done`.
+Fill blanks (each row's `ticket file` is the ticket file a `spec-workshop` session cut for it) → build order 0 (shared) first → re-invoke /teamwork per row in `order` (or say "do F<n>"); rows sharing an `order` integer are one parallel stage (equal `order` = parallel). Coordinator flips each row to `done` on PASS; resume skips `done`.
 ````
 
 ## Design-source detection

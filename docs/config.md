@@ -54,8 +54,8 @@ How the file is read:
 | `ticketDir` | string (path) | the ticket checker, the server's AC-execution PASS check, the lane launcher, `fanout.mjs`, `scripts/batch-summary.mjs`, `scripts/check-scenario-tests.mjs` |
 | `laneLaunchLimit` | positive integer | the lane launcher |
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
-| `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop |
-| `prAutoMerge` | boolean | the integrator, spec-workshop |
+| `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
+| `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
 ### `taskPattern` — task-line pattern (optional)
@@ -440,6 +440,7 @@ Semantics:
 - **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Running `agc init` again without the flag keeps a key already set and prints no host line.
 - **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
 - **spec-workshop** reads the key (else the origin URL) before opening the pull request for its discussion record: it runs `gh pr create` only when the host is `github`, and otherwise asks the human to open or merge the pull request.
+- **The coordinator** reads the key the same way for the pull request of its `docs/*` bookkeeping branch, opened when no fan-out wave is open.
 
 ### `prAutoMerge` — whether the integrator and spec-workshop arm auto-merge (optional)
 
@@ -462,7 +463,7 @@ Semantics:
 - **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
 - **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says. spec-workshop does not read `waveDoneAt`.
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
-- **Who reads it.** The integrator and spec-workshop, from the primary checkout's `.current/.config.json`.
+- **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`.
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
@@ -626,7 +627,7 @@ The hook prints nothing unless the workspace contains **any of** `.current/`, `t
 | `TEAMWORK_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when `AGC_SERVER_ROOT` is not set. |
 | `SDD_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when neither of the two above is set. |
 | `AGC_DEFAULT_SKILL` | the SessionStart hook | Set to `full` to inject the full coordinator (`/teamwork`) and the full constitution. Any other value or unset: the lite coordinator (`teamwork-lite`). |
-| `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits for the human to dispatch it. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's guide tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
+| `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits until the human tells it to continue or starts that role's prompt. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's guide tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
 | `TW_AUTH_TOKEN` | the server, HTTP mode only | When set, every HTTP request must carry it as a bearer token. When not set, the server prints a warning and serves requests without authentication. See [docs/http-mode.md](http-mode.md). |
 | `TW_ALLOWED_ORIGINS` | the server, HTTP mode only | Comma-separated list of allowed request origins. See [docs/http-mode.md](http-mode.md). |
 | `AGC_HYGIENE_KEYWORDS` | `agc check` | Names the keyword-list file the information-hygiene scan reads for its `keyword` category. A path under the workspace's `.current/` is refused. See [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo). |
