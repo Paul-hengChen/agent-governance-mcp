@@ -17,14 +17,8 @@ import { getTsConfigSourceDirs } from "../dist/lib/tsconfig-source-dirs.js";
 import { composeConstitution } from "../dist/prompts/build.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SKILL = fs.readFileSync(
-  path.join(ROOT, "content", "skill-release-engineer.md"),
-  "utf-8",
-);
-const SHIM = fs.readFileSync(
-  path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-  "utf-8",
-);
+// E615: content/skill-release-engineer.md and its template are deleted (agc no longer governs releases); the
+// assertions on their text are gone and the script assertions below stay (R12).
 const CONST15 = fs.readFileSync(
   path.join(ROOT, "content", "const-15-core-tail.md"),
   "utf-8",
@@ -43,10 +37,6 @@ const fnSrc = (name) => {
   assert.ok(i >= 0, `scripts/release.mjs defines function ${name}`);
   return RELEASE_SRC.slice(i, RELEASE_SRC.indexOf("\n}\n", i) + 3);
 };
-// SOP table rows as trimmed cell arrays (the SOP carries no escaped pipe: see the E53 caveat test).
-const SOP_ROWS = SKILL.split("\n").filter((l) => l.startsWith("| ")).map((l) => l.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim()));
-const exitRow = (code, id) => SOP_ROWS.find((c) => c[0].startsWith(`exit ${code} ${id}`));
-const sopRow = (re) => SOP_ROWS.find((c) => re.test(c[0]));
 
 // ---------------------------------------------------------------------------
 // Content-assertion helpers (mirror the SOP logic in pure JS so fixtures
@@ -186,10 +176,6 @@ test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts
   // Every member is actually stageable: a change under it yields it in the plan.
   const everyChange = [...sp.featureDirs.map((d) => `${d}x.txt`), ...sp.metadataPaths];
   assert.deepEqual([...REL.planStage({ changed: everyChange, exists: () => true })].sort(), [...sp.featureDirs, ...sp.metadataPaths].sort());
-  // The SOP delegates: no hand-run `git add`, no abstract phrasing, and prepare owns the staging checks.
-  assert.ok(!/^\s+git add /m.test(SKILL), "the SOP must not carry an executable git-add line — staging is the script's (AC-S6)");
-  assert.ok(!SKILL.includes("git add <touched files"), "the old abstract 'git add <touched files' phrasing must not return (AC1)");
-  assert.match(SKILL, /staging and citation checks/, "SOP step 12 must name the staging checks as part of prepare");
 });
 
 test("AC2: the pre-commit staging verify is the script's checkStagingCompleteness — metadata-only staging FAILs for every FEATURE_DIR with pending edits (AC-S6)", () => {
@@ -200,8 +186,6 @@ test("AC2: the pre-commit staging verify is the script's checkStagingCompletenes
     const ok = REL.checkStagingCompleteness({ changed: [`${dir}a.txt`, "package.json"], staged: [`${dir}a.txt`, "package.json"] });
     assert.equal(ok.pass, true, `complete staging must pass for ${dir}`);
   }
-  // The stop is its own exit class and an Escalation row; the script says "stage them and re-run".
-  assert.ok(exitRow(30, "STAGING_INCOMPLETE"), "SOP Escalation Routes must carry the STAGING_INCOMPLETE row");
   assert.match(RELEASE_SRC, /\$\{verdict\.problems\.join\("; "\)\} — stage them and re-run/);
 });
 
@@ -283,16 +267,12 @@ test("AC2 (E94): root-file completeness — the script's two leftover commands, 
 });
 
 test("AC3: failure-mode wording is inverted — source dirs are EXPECTED, only UNRELATED paths STOP, with the verbatim message (AC-S6, UNRELATED_CHANGES)", () => {
-  assert.ok(!SKILL.includes("release-artifact whitelist"), "the old 'release-artifact whitelist' framing must not return");
   for (const dir of FEATURE_DIRS) assert.equal(REL.checkScope([`${dir}some-file`]), null, `a change under ${dir} is EXPECTED, never a STOP`);
   assert.equal(
     REL.checkScope(["stray/file.txt"]),
     "Pre-existing uncommitted changes found in stray/file.txt — this path is unrelated to the active feature. Commit or stash it first.",
     "the verbatim AC3 stop-condition string, with the path filled in",
   );
-  const row = exitRow(13, "UNRELATED_CHANGES");
-  assert.ok(row, "SOP Escalation Routes carries the UNRELATED_CHANGES row");
-  assert.deepEqual(row.slice(1), ["Blocked", "`<stop>` (path verbatim)", "—"]);
 });
 
 test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape — REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE, evaluated by the script BEFORE the commit over PREV_TAG..HEAD plus the stage plan, with the REQUIRE remedy 'Stage the missing files and re-run.' (AC-S4, AC-S6)", () => {
@@ -329,24 +309,6 @@ test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape �
   assert.match(RELEASE_SRC, /`\$\{prevTag\}\.\.HEAD`/, "the range is PREV_TAG..HEAD");
   const stepOrder = RELEASE_SRC.match(/const PHASES = \{\s*prepare: \[([^\]]*)\]/)[1].split(",").map((x) => x.trim());
   assert.ok(stepOrder.indexOf("step8aSpecs") > -1 && stepOrder.indexOf("step8aSpecs") < stepOrder.indexOf("step8aCommitPushPr"), "AC4 classes are evaluated before the commit");
-  // SOP: both stop classes are Escalation rows.
-  assert.ok(exitRow(32, "SPEC_REQUIRE") && exitRow(33, "SPEC_UNCLASSIFIABLE"), "SOP Escalation Routes carries both spec-class rows");
-});
-
-test("AC5 [E404 re-pin]: release-engineer.md shim carries no staging reinforcement hint (staging lives in the SOP / prepare phase); watermark and invocation preserved", () => {
-  // Why: E404 slimmed the shim; the staging hint is no longer restated there.
-  assert.ok(!/ALL uncommitted upstream work/.test(SHIM), "shim must not restate the staging-scope hint (AC5)");
-  assert.ok(!/not just files you edited this turn/.test(SHIM), "shim must not restate the staging-scope hint (AC5)");
-  assert.ok(!/Staging scope/.test(SHIM), "shim must carry no staging-scope line (AC5)");
-  // Watermark line must be preserved verbatim
-  assert.match(
-    SHIM,
-    /CRITICAL: End every reply with `— @release-engineer \(<the model tier you were actually invoked with>\)` per Constitution §1 \(watermark\)\./,
-    "shim watermark line must be preserved verbatim (AC5)",
-  );
-  // tw_get_state / tw_switch_role invocations must be preserved
-  assert.match(SHIM, /tw_get_state/, "shim must preserve tw_get_state instruction (AC5)");
-  assert.match(SHIM, /tw_switch_role/, "shim must preserve tw_switch_role instruction (AC5)");
 });
 
 // ---------------------------------------------------------------------------
@@ -809,48 +771,6 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
 // We pin load-bearing substrings, not paragraphs, so rewording passes but
 // removal fails.
 
-test("C13-AC5: the SOP's STOP-on-⛔ rule survives (hand-edit ban included) (AC-P4, AC-P10)", () => {
-  assert.match(SKILL, /\*\*STOP on ⛔\*\*: any ⛔ rejection from a `tw_\*` call STOPs \(Constitution §3\)/, "the rule opens with the STOP");
-  assert.match(SKILL, /never hand-edit `\.current\/<lane>\/handoff\.md` or `tasks\.md` to work around one/, "the hand-edit ban names both files");
-  assert.ok(sopRow(/^⛔ rejection from any `tw_\*` call/), "SOP Escalation Routes carries the ⛔ row");
-});
-
-test("C13-AC5: skill-release-engineer.md no longer contains the old stamp-as-upstream-caller workaround language", () => {
-  // Contract: AC5 requires the "Side-channel constraint" bullet to be
-  // REPLACED — release-engineer now stamps agent_id="release-engineer"
-  // directly, not "the upstream caller's identifier".
-  assert.ok(
-    !SKILL.includes("the upstream caller's identifier"),
-    "skill-release-engineer.md must NOT retain the old stamp-as-upstream-caller workaround phrasing (C13-AC5)",
-  );
-});
-
-test("C13-AC6/AC7 [E404 re-pin]: release-engineer.md shim no longer restates the STOP-on-⛔ hint (the SOP Hard rule holds it)", () => {
-  // Why: E404 slimmed the shim; the SOP is the only normative source for the STOP rule.
-  assert.ok(!SHIM.includes("On any ⛔ rejection"), "shim must not restate the STOP-on-⛔ hint (C13-AC6/AC7)");
-  assert.ok(!SHIM.includes("⛔"), "shim must carry no ⛔ text (C13-AC6/AC7)");
-});
-
-test("C13-AC6/AC7 [E404 re-pin]: release-engineer.md shim no longer restates the driftBaselineIds hint", () => {
-  assert.ok(!SHIM.includes("driftBaselineIds"), "shim must not restate the driftBaselineIds append hint (C13-AC6/AC7)");
-});
-
-test("C13-AC6: shim watermark and tw_get_state/tw_switch_role invocation lines are unaltered by the new hints", () => {
-  // Contract: AC6 explicitly forbids altering the watermark line or the
-  // tw_get_state / tw_switch_role instruction while adding the two hints.
-  // Watermark line is now tier-agnostic (v3.58.0, C5a re-baseline).
-  assert.match(
-    SHIM,
-    /CRITICAL: End every reply with `— @release-engineer \(<the model tier you were actually invoked with>\)` per Constitution §1 \(watermark\)\./,
-    "shim watermark line must be preserved verbatim (C13-AC6)",
-  );
-  assert.match(
-    SHIM,
-    /call `tw_get_state` then `tw_switch_role\("release-engineer"\)`/,
-    "shim tw_get_state/tw_switch_role invocation line must be preserved verbatim (C13-AC6)",
-  );
-});
-
 // ---------------------------------------------------------------------------
 // Phase 5 — release-engineer git-stop rule (specs/d10-release-engineer-git-stop-rule.md)
 // ---------------------------------------------------------------------------
@@ -859,58 +779,13 @@ test("C13-AC6: shim watermark and tw_get_state/tw_switch_role invocation lines a
 // Substrings are pinned, as above, so rewording passes but removal fails.
 
 test("D10-AC1: a push rejection or collision STOPs and the allow-list refuses destructive git recovery (reset, rebase, checkout --force, clean) (AC-P4, AC-S3)", () => {
-  assert.match(SKILL, /Never force-push; tags are immutable/);
-  assert.match(SKILL, /A push rejection, collision or any `RELEASE_STOP` is a Blocked write carrying the branch and local sha, never a recovery command\./);
   for (const args of [["reset", "--hard", "HEAD~1"], ["rebase", "main"], ["checkout", "--force", "main"], ["clean", "-fd"]]) {
     assert.equal(REL.isAllowed("git", args, { branch: "release/v1.0.0" }), false, `git ${args.join(" ")} must be refused by the script's allow-list`);
   }
 });
 
 test("D10-AC2: a rejected push is a Blocked write with the branch and local sha, handing back (never self-recovery); the script names both in its stop (AC-P4, AC-P6)", () => {
-  const row = exitRow(34, "PUSH_REJECTED");
-  assert.ok(row, "SOP Escalation Routes carries the PUSH_REJECTED row");
-  assert.deepEqual(row.slice(1), ["Blocked", "`<stop>` + branch, local sha", "—"]);
-  assert.match(SKILL, /`—` in `next_role` = omit the field: the status hands back to the human/);
   assert.match(fnSrc("failedAt"), /on \$\{ctx\.runner\.branch\} at \$\{head\}/, "the script's stop names the branch and the local head sha");
-});
-
-test("D10-AC1/AC2: the worked pending_notes example and the incident-reason clause are not inline in the SOP; the SOP keeps a compact pending-note per exit class (AC-P10)", () => {
-  assert.ok(!SKILL.includes("haiku-tier"), "the incident narrative is not inline in the SOP");
-  assert.match(SKILL, /`<stop>` = `release-engineer: <CLASS_ID> \(exit <code>\) — <detail>`/, "the SOP defines the pending-note shape once");
-});
-
-test("D10-AC3: the Escalation Routes table has the push-rejection / collision row (Blocked, branch + local sha note, hand back to the human) (AC-P6)", () => {
-  const push = exitRow(34, "PUSH_REJECTED");
-  assert.ok(push);
-  assert.equal(push[1], "Blocked");
-  assert.match(push[2], /branch, local sha/);
-  assert.equal(push[3], "—", "next_role omitted = the status hands back to the human");
-  const mut = exitRow(35, "MUTATION_FAILED");
-  assert.ok(mut && mut[1] === "Blocked" && /branch, local sha/.test(mut[2]), "a failed mutation carries the same note");
-});
-
-test("D10-AC4 [E404 re-pin]: release-engineer.md shim no longer restates the D10 push-rejection hint (the SOP Hard rule holds it)", () => {
-  // Why: E404 slimmed the shim; recovery commands and the push-rejection STOP live only in the SOP.
-  assert.ok(!SHIM.includes("non-fast-forward"), "shim must not restate the push-rejection hint (D10-AC4)");
-  assert.ok(!SHIM.includes("git reset"), "shim must not list forbidden recovery commands (D10-AC4)");
-});
-
-test("D10-AC4: shim watermark and tw_get_state/tw_switch_role invocation lines are unaltered by the D10 hint", () => {
-  // Contract: AC4 explicitly forbids altering the watermark line or the
-  // tw_get_state/tw_switch_role instruction while adding the D10 hint —
-  // same non-regression guard as the C13 hints above, re-asserted here so a
-  // future edit specifically to the D10 hint region can't silently clobber
-  // either anchor line.
-  assert.match(
-    SHIM,
-    /CRITICAL: End every reply with `— @release-engineer \(<the model tier you were actually invoked with>\)` per Constitution §1 \(watermark\)\./,
-    "shim watermark line must be preserved verbatim (D10-AC4)",
-  );
-  assert.match(
-    SHIM,
-    /call `tw_get_state` then `tw_switch_role\("release-engineer"\)`/,
-    "shim tw_get_state/tw_switch_role invocation line must be preserved verbatim (D10-AC4)",
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -921,67 +796,13 @@ test("D10-AC4: shim watermark and tw_get_state/tw_switch_role invocation lines a
 // and removed the SOP's "unreachable" claims. These tests cover the content side.
 // Background: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
 
-test("E53: zero remaining claims that release-engineer:Blocked is unreachable", () => {
-  // Contract: both pre-E53 falsehoods must be gone. Pinned as exact substrings
-  // (not a generic /unreachable/i sweep) so a legitimate FUTURE use of the
-  // word "unreachable" elsewhere in the file (e.g. describing an unrelated
-  // dead code path) can't make this test an accidental trip-wire.
-  assert.ok(
-    !SKILL.includes("is not a reachable transition into this role on any edge"),
-    "skill-release-engineer.md must NOT retain the :84-area claim that release-engineer:Blocked is unreachable (E53)",
-  );
-  assert.ok(
-    !SKILL.includes("Step 7a's empty-baseline hazard is NOT a row in this table"),
-    "skill-release-engineer.md must NOT retain the former :159 claim that the guard cannot be a table row (E53)",
-  );
-  assert.ok(
-    !/release-engineer:Blocked.{0,40}unreachable|unreachable.{0,40}release-engineer:Blocked/is.test(SKILL),
-    "skill-release-engineer.md must not pair 'release-engineer:Blocked' with 'unreachable' anywhere, even under reworded phrasing (E53)",
-  );
-});
-
 test("E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)", () => {
   // WHY (E548, R14): the baseline only guarded the retired <CODES> derivation. The removal needs none, so
   // the stop, its exit code and its Escalation Routes row go together, and 20 is not reused by another class.
   assert.equal(REL.EXIT_CLASSES.find((c) => c.id === "EMPTY_BASELINE"), undefined, "EMPTY_BASELINE leaves the stop table");
   assert.equal(REL.EXIT_CLASSES.find((c) => c.code === 20), undefined, "exit status 20 is retired, not reused");
-  assert.equal(SOP_ROWS.find((c) => /^exit 20 /.test(c[0])), undefined, "SOP Escalation Routes has no exit-20 row");
   assert.ok(!RELEASE_SRC.includes("EMPTY_BASELINE"), "scripts/release.mjs names EMPTY_BASELINE nowhere");
   assert.ok(!RELEASE_SRC.includes("no membership baseline"), "the old stop text is gone");
-});
-
-test("E53: pending-note escaping caveat — no SOP table cell carries an unescaped pipe", () => {
-  // A markdown table cell must escape `|` as `\|`. The rewritten rows carry `<stop>` instead of the message, so
-  // no row needs an escape; the check below catches the next row that forgets one (a stray pipe adds a cell).
-  for (const cells of SOP_ROWS) assert.equal(cells.length, 4, `table row has exactly 4 cells: ${cells.join(" | ")}`);
-  assert.ok(!SKILL.includes("\\|"), "the SOP carries no escaped pipe: the messages moved out of the table");
-});
-
-test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable rows are present with their routing (AC-P6)", () => {
-  assert.deepEqual(exitRow(13, "UNRELATED_CHANGES").slice(1), ["Blocked", "`<stop>` (path verbatim)", "—"]);
-  assert.deepEqual(sopRow(/^test regression or hardcoded version literal/).slice(1), ["Blocked", "`release-engineer: npm test regression — <test file>: <test name>`", "qa-engineer"]);
-  assert.equal(exitRow(40, "TAG_EXISTS")[0], "exit 40 TAG_EXISTS — never delete a tag");
-  assert.equal(exitRow(40, "TAG_EXISTS")[1], "Blocked");
-  assert.equal(exitRow(14, "GH_UNAVAILABLE")[0], "exit 14 GH_UNAVAILABLE — authenticate, never work around");
-  assert.equal(exitRow(14, "GH_UNAVAILABLE")[1], "Blocked");
-});
-
-test("E53/E163 [E614 re-pin]: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
-  const exitRows = SOP_ROWS.filter((c) => /^exit \d+ /.test(c[0]));
-  // E614 (R22): the SOP keeps its close-out-only rows (50, 52-56) until E615 deletes it; the runner no longer has those
-  // classes, and 51 LANE_UNRESOLVED keeps its row although start is now its only phase.
-  const E614_DELETED = new Set(["50", "52", "53", "54", "55", "56"]);
-  assert.deepEqual(
-    exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")).filter((r) => !E614_DELETED.has(r.split(" ")[0])),
-    REL.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish"].includes(p)) || c.id === "LANE_UNRESOLVED").map((c) => `${c.code} ${c.id}`),
-    "one row per manual-phase exit class (runner-only classes live in docs/release-cd.md, AC-R10 / AC-D3), ascending by code — a dropped, duplicated or reordered row fails",
-  );
-  const firstSituation = SOP_ROWS.findIndex((c) => !/^exit \d+ /.test(c[0]) && c[0] !== "situation" && !/^-+$/.test(c[0]));
-  assert.ok(firstSituation > exitRows.length - 1, "situation rows follow the exit rows");
-  assert.ok(sopRow(/^pre-flight CI red \(step 4\)/), "E163's pre-flight CI row is present");
-  assert.ok(exitRow(41, "CI_GATE_FAILED"), "E163's CI gate row is present");
-  assert.ok(exitRow(42, "PR_CANNOT_MERGE"), "E297's pull-request-cannot-merge row is present");
-  assert.equal(exitRow(20, "EMPTY_BASELINE"), undefined, "E548: the exit-20 EMPTY_BASELINE row left the table with its class");
 });
 
 test("Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's checkScope accepts every FEATURE_DIR including gates/ and stops on a stray top-level path (AC-S6)", () => {
@@ -1003,10 +824,12 @@ test("E7-AC1: content/const-15-core-tail.md §6 carries the sanctioned-git-ops w
   assert.ok(bulletMatch, "must carry the 'Sanctioned git operations (ALL roles)' bullet in const-15-core-tail.md §6");
   const bullet = bulletMatch[0];
 
-  // Sanctioned verbs: the bullet must whitelist each one (load-bearing, AC1)
-  for (const verb of ["`git add`", "`git commit`", "`git tag`", "fast-forward `git push`"]) {
+  // Sanctioned verbs: the bullet must whitelist each one (load-bearing, AC1). E615: `git tag` left the base list
+  // with release-engineer (agc no longer governs releases).
+  for (const verb of ["`git add`", "`git commit`", "fast-forward `git push`"]) {
     assert.ok(bullet.includes(verb), `sanctioned-git-ops bullet must whitelist ${verb} (E7-AC1)`);
   }
+  assert.ok(!bullet.includes("`git tag`"), "E615: the sanctioned-git-ops bullet no longer whitelists `git tag`");
 
   // Forbidden verbs: the bullet must name each one as off-limits (load-bearing, AC1)
   for (const verb of ["`git reset`", "`git rebase`", "`git clean`", "force-push (`git push --force`)", "`git checkout --force`"]) {
@@ -1062,11 +885,6 @@ test("E7-AC1/AC3: the sanctioned-git-ops bullet reaches the COMPOSED (not raw) c
   );
 });
 
-test("E7-AC2: the SOP's Git rule points at Constitution §6 Sanctioned git operations by name, pointer-only (AC-P4)", () => {
-  assert.match(SKILL, /\*\*Git\*\*: Constitution §6 \*Sanctioned git operations\*/, "the Git rule cites the general §6 whitelist by section and name");
-  assert.ok(!/\bgit (reset|rebase|clean)\b/.test(SKILL.split("## Escalation Routes")[0].replace(/never run[^.]*\./gi, "")), "the SOP does not restate the whitelist's verbs");
-});
-
 // ---------------------------------------------------------------------------
 // Phase 6.5 — dependency-audit waiver escape stays closed (E59, re-baselined by E48)
 // ---------------------------------------------------------------------------
@@ -1101,40 +919,17 @@ test("E59: the abolished 'waived' dependency-audit escape does not reappear anyw
 });
 
 test("E59: all 4 live §6 dependency-audit normative sites carry the disposition-channel replacement text (structural, per-site enumeration, re-baselined 2026-08-17 per review_T-E48-02.md round 1/2 C2)", () => {
+  // E615: the three content/skill-release-engineer.md sites went with that file; the Constitution source bullet is
+  // the one live site left.
   const sites = [
     {
       body: CONST15,
       anchor: /- \*\*Dependency audit at build gate\*\*:.*$/m,
       label: "content/const-15-core-tail.md:11 (source bullet)",
     },
-    {
-      body: SKILL,
-      anchor: /\*\*Dependency-audit disposition\*\*.*$/m,
-      label: "content/skill-release-engineer.md:56 (§6a disposition heading)",
-    },
-    {
-      body: SKILL,
-      // Widened to include the :56 heading: the bullet's own text names
-      // neither "disposition" nor "dependency-advisory record" verbatim
-      // (verified directly — a single-line anchor at the bullet lead alone
-      // would false-fail the presence assertion below), but the bullet is
-      // meaningless detached from the "6a. Dependency-audit disposition"
-      // heading that introduces it, so the excerpt legitimately includes it.
-      anchor: /\*\*Dependency-audit disposition\*\*[\s\S]*?- \*\*Already recorded\*\*.*$/m,
-      label: "content/skill-release-engineer.md:57 (Already-recorded disposition bullet)",
-    },
-    {
-      body: SKILL,
-      // Same widening as :57, for the same reason.
-      anchor: /\*\*Dependency-audit disposition\*\*[\s\S]*?- \*\*Not recorded, or recorded but its re-review trigger has since fired\*\*.*$/m,
-      label: "content/skill-release-engineer.md:58 (Not-recorded disposition bullet)",
-    },
   ];
 
-  // 4 sites: E48 deleted docs/skills/ (8 of the original 9 sites), and a
-  // re-derivation from the tree found 3 unpinned live sites in
-  // content/skill-release-engineer.md (history: see the Phase 6.5 header).
-  assert.equal(sites.length, 4, "this enumeration must itself stay at 4 sites (re-baselined 2026-08-17, E48 + review_T-E48-02.md round 1/2 C2: -8 docs/skills/ mirror sites deleted by E48, +3 previously-unpinned live content/skill-release-engineer.md:56-58 sites added) — update it deliberately, not by accident, if the site set changes");
+  assert.equal(sites.length, 1, "this enumeration must itself stay at 1 site (E615: the three skill-release-engineer.md sites were deleted with the file) — update it deliberately, not by accident, if the site set changes");
 
   for (const { body, anchor, label } of sites) {
     const match = body.match(anchor);
@@ -1199,8 +994,6 @@ test("E65: the adapter-stamp step names all three deployed adapter files and req
   const s7d = fnSrc("step7d");
   assert.ok(s7d.includes('["bin/agc-init.mjs", "check"]'), "step 7d runs `agc check`");
   assert.match(s7d, /res\.status !== 0\) \{\s*throw new ReleaseStop\("ADAPTER_STAMP"/, "a non-zero agc check is an ADAPTER_STAMP stop");
-  assert.ok(exitRow(24, "ADAPTER_STAMP"), "SOP Escalation Routes carries the ADAPTER_STAMP row");
-  assert.match(SKILL, /adapter stamps and `agc check`/, "SOP step 12 names the stamps and agc check as part of prepare");
 });
 
 test("E65: step 7b (driftBaselineIds), 7c (backlog done-marking) and 7d (adapter-stamp bump) all run before the release commit, in that relative order — order is the whole defect (AC-S5, L:E65)", () => {
@@ -1209,15 +1002,6 @@ test("E65: step 7b (driftBaselineIds), 7c (backlog done-marking) and 7d (adapter
   for (const n of ["step7a", "step7b", "step7c", "step7d", "step8aStage", "step8aCommitPushPr"]) assert.ok(at(n) > -1, `prepare runs ${n}`);
   assert.ok(at("step7a") < at("step7b") && at("step7b") < at("step7c") && at("step7c") < at("step7d"), "7a, 7b, 7c, 7d in their numbering order");
   assert.ok(at("step7d") < at("step8aStage") && at("step8aStage") < at("step8aCommitPushPr"), "all bookkeeping lands before the stage and the commit");
-});
-
-test("E55: the terminal handback names pm's post-release backlog intake as the expected next action, described AFTER the closing write whose next_role hands off to it (AC-P4)", () => {
-  const closing = SKILL.indexOf("Closing write: `tw_update_state(");
-  const handback = SKILL.indexOf("The `next_role=\"pm\"` handback is pm's backlog intake");
-  assert.ok(closing > -1 && handback > -1, "locate the closing write and the handback sentence");
-  assert.ok(closing < handback, "the handback is described after the closing write");
-  assert.match(SKILL.slice(closing, SKILL.indexOf("\n", closing)), /next_role="pm"/, "the closing write names next_role=\"pm\"");
-  assert.match(SKILL.slice(handback), /the expected next action, not optional/, "intake is expected, not optional");
 });
 
 // ---------------------------------------------------------------------------
@@ -1267,7 +1051,6 @@ test("E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell
   // spaces and quotes are data (driven end to end in test/e394-release-script.test.mjs, L:E71b L:E76).
   assert.equal(REL.planArchiveMoves, undefined, "the covers: sweep is gone with the archive");
   assert.ok(!/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "no shell child anywhere: zsh NOMATCH cannot occur");
-  assert.ok(!/-name '\*\.md'/.test(SKILL), "the historical single-quoted glob does not reappear in the SOP");
 });
 
 test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS staged) and tasks.md as non-STOP exclusions (AC-S6, L:E71c)", () => {
@@ -1278,9 +1061,6 @@ test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS st
 });
 
 test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — the SOP says so and the script's done-mark check enforces it (AC-S5, AC-P4, L:E71d)", () => {
-  assert.match(SKILL, /amend a pre-mark in place/, "SOP step 10 tells the agent to amend a pre-mark");
-  assert.match(SKILL, /no longer says "not yet released"/);
-  assert.match(SKILL, /Touch no other row/, "no duplicate row for the same feature");
   const row = "| E7 | **DONE (not yet released)** — thing | x |";
   const probs = REL.checkDoneMarks({ backlogText: row, diffLines: [], tickets: ["E7"], version: "1.2.3" });
   assert.ok(probs.some((p) => /not yet released/.test(p)), "a pre-marked row is a DONE_MARK problem until it names the version");
@@ -1302,7 +1082,6 @@ test("T-E76-02 (class assertion, closes F1): step 7a is ONE function in ONE proc
   assert.ok(!/\bprocess\.env\b/.test(s7a), "step 7a reads no ambient environment variable (the old F1 shape: a var left in the outer shell)");
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell command is on the allow-list");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC), "spawn never uses a shell");
-  assert.ok(!SKILL.includes("STEP7A"), "the SOP no longer assembles a heredoc script");
 });
 
 test("T-E76-02 [E548 re-pin] (class assertion, fragment 3 retired): step 7a derives no code set at all, so the empty-derivation hazard the single call guarded cannot return (AC-S6, L:E76)", () => {
