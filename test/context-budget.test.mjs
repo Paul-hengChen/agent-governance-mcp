@@ -513,7 +513,8 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5103 cap", () => {
   // E608 re-baseline (R8): the Cut-Approval row loses the `design-link` rule passage and the cut table header its sixth cell `design-link`, -197 ~tok (measured 5141 on a scratch copy of content/skill-pm.md with the ticket's two edits applied, byte-equal to test/fixtures/e607/expected-core.md); was 5338, zero headroom.
   // E611 re-baseline: change 3 — the Visual Structural Assertions bullet names the design file, step 2 names the ticket's `design` field and gains the no-design-value sentence and its STOP, step 8 gains the `design` field sentence, Bugfix mode drops design-auditor, +95 ~tok (measured 5236 on a scratch copy of content/skill-pm.md with the ticket's change 3 text applied); was 5141, zero headroom.
   // E612 re-baseline: change 6 — the Gate Summary row **Source-Credibility Gate** is deleted, -133 ~tok (measured 5103 on a scratch copy of content/skill-pm.md with the row deleted, byte-equal to test/fixtures/e607/expected-core.md); was 5236, zero headroom.
-  assert.ok(toks <= 5103, `skill-pm stripped body (${toks} ~tok) must be ≤ 5103 (AC9, E612 re-baseline, zero headroom)`);
+  // E615 re-baseline: change 8 — the **Release-bookkeeping ownership rule** paragraph is deleted, -93 ~tok (measured 5010 on a scratch copy of content/skill-pm.md with change 8 applied, byte-equal to test/fixtures/e607/expected-core.md); was 5103, zero headroom.
+  assert.ok(toks <= 5010, `skill-pm stripped body (${toks} ~tok) must be ≤ 5010 (AC9, E615 re-baseline, zero headroom)`);
 });
 
 test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2526 cap", () => {
@@ -646,7 +647,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 19807 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 19725 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -694,7 +695,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E611 re-baseline: coord.row18 and coord.detection, the coord-01 routing row and the merged Design-source detection paragraph route a design source by the ticket's `design` field (change 5; no constitution change), +13 ~tok (measured 20235 on a scratch copy with the ticket's change 5 text applied); was 20222, zero headroom.
   // E612 re-baseline: the design-arm constitution change above (-277) plus the coord-01 multi-feature `pass_budget` clause and the coord-03 Source-credibility gate row deleted (change 6), -406 ~tok (measured 19829 on a scratch copy with the ticket's changes 5 and 6 applied); was 20235, zero headroom.
   // E613 re-baseline: the design-arm constitution change above (-6) plus the coord-01 research routing row deleted (change 5), -22 ~tok (measured 19807 on a scratch copy with the ticket's change 5 applied); was 19829, zero headroom.
-  assert.ok(bundle <= 19807, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 19807 (AC8 design-arm floor, E613 re-baseline, zero headroom)`);
+  // E615 re-baseline: the design-arm constitution change above (+31, const-15 change 7) plus the coord-03 lease, PASS-row, intake-trigger and intake-loop wording without releases (change 8), -82 ~tok (measured 19725 on a scratch copy with the ticket's changes 7 and 8 applied); was 19807, zero headroom.
+  assert.ok(bundle <= 19725, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 19725 (AC8 design-arm floor, E615 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
