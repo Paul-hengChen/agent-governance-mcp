@@ -10,3 +10,5 @@
 {"ts":"2026-12-18T23:44:16.300Z","feature":"e611-design-file","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T03:46:07.376Z","feature":"e611-design-file","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T03:46:31.607Z","feature":"e611-design-file","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T03:47:33.887Z","feature":"e611-design-file","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T03:50:58.368Z","feature":"e611-design-file","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
