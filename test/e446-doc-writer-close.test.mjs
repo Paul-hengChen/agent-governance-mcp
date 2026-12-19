@@ -49,17 +49,21 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 // Copy / Strings of the spec, frozen verbatim (authored-here, human Q3 (a)).
 const C_DW1 =
   "- **Side-channel constraint**: doc-writer is NOT in `ALLOWED_TRANSITIONS` and never calls `tw_update_state`. It runs after `(code-reviewer, PASS)`, and from that tuple the server accepts no further write under the judge's `agent_id`; `agent_id=\"doc-writer\"` is rejected too, because it never appears in the transition matrix. Record what you changed in your commit and your final reply (Output rule); the state stays at the judge's PASS for the next role.";
+// E615 re-pin (docs/tickets/E615.md change 8, doc-writer.32): the bullet no longer names release-engineer.
 const C_DW2 =
-  "   - `CHANGELOG.md`: confirm the release entry the release-engineer authored (or will author) covers every AC. Flag gaps in your final reply, above its Output rule line; do NOT silently amend an existing entry the release-engineer signed.";
+  "   - `CHANGELOG.md`: confirm the entry covers every AC. Flag gaps in your final reply, above its Output rule line; do NOT silently amend an existing entry.";
+// E615 (docs/tickets/E615.md change 8, doc-writer.33): the README bullet loses the install-pin clause and the
+// release-notes parenthesis.
+const C_DW4 = "   - `README.md`: correct any prose that drifted from code.";
 const C_DW3 =
   "6. Commit the doc updates with a message naming the shipped feature, then reply with the Output rule line naming every file you changed (no change: no commit, and `<files>` is `none`). Do NOT call `tw_update_state`: the state stays at `(code-reviewer, PASS)`.";
+// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the map with its part of this comment, so
+// the comment ends after the doc-writer clause (four lines).
 const C_RT1 = [
   "  // Post-chain roles. doc-writer is intentionally absent from tools/transitions.ts",
   "  // AgentName + ALLOWED_TRANSITIONS: it runs after code-reviewer:PASS, never calls",
   "  // tw_update_state, and records its doc updates in its commit and final reply",
-  "  // (skill-doc-writer.md \"Side-channel constraint\" clause). release-engineer is in",
-  "  // AgentName and opens on the code-reviewer:PASS -> release-engineer:In_Progress",
-  "  // edge there (the chain's judge).",
+  "  // (skill-doc-writer.md \"Side-channel constraint\" clause).",
 ];
 
 // Base text of content/skill-doc-writer.md (36 lines), frozen before this feature. Only lines 15,
@@ -102,7 +106,7 @@ const BASE = [
   "5. Re-build is NOT required (doc-writer touches only Markdown). If `dist/` has stale doc strings embedded, surface it — do not rebuild.",
   "6. `tw_update_state(status=In_Progress, agent_id=\"<upstream-caller>\", next_role=\"<caller>\", pending_notes=[\"doc-writer: updated <file-list>\"])`.",
 ];
-const CHANGED = new Map([[15, C_DW1], [32, C_DW2], [36, C_DW3]]); // 1-based line -> new text
+const CHANGED = new Map([[15, C_DW1], [32, C_DW2], [33, C_DW4], [36, C_DW3]]); // 1-based line -> new text (33: E615)
 
 test("AC1: no line of the doc-writer SOP instructs a state write (raw file and both served texts); the only tw_update_state mentions are the two prohibitions", () => {
   // WHY: doc-writer runs after (code-reviewer, PASS), where every state write it could make is
@@ -167,7 +171,7 @@ test("AC4: SOP step 6 is exactly C-DW3 (commit + Output rule line, no state writ
   }
 });
 
-test("AC5: every line but 15, 32 and 36 is byte-identical to the frozen base; 36 lines; step 1, headings and the empty error-code set are kept", () => {
+test("AC5: every line but 15, 32, 33 (E615) and 36 is byte-identical to the frozen base; 36 lines; step 1, headings and the empty error-code set are kept", () => {
   // WHY: the ruling changes the close only; step 1 carries the (code-reviewer, PASS) precondition other
   // suites pin, and the five headings are the SOP shape every role file shares.
   const lines = rawLines();
@@ -200,7 +204,7 @@ test("AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_i
   const req = (next) => ({ prev, next, prev_review_round: 0 });
   const EXPECTED_ALLOWED = [
     { new_agent: "pm", new_status: "In_Progress" },
-    { new_agent: "release-engineer", new_status: "In_Progress" },
+    // E615 re-pin (docs/tickets/E615.md change 3): release-engineer is no longer a code-reviewer:PASS exit.
     // E612 re-pin (docs/tickets/E612.md change 3): design-auditor is no longer a code-reviewer:PASS exit.
     // E613 re-pin (docs/tickets/E613.md change 4): nor is researcher.
   ];
@@ -211,7 +215,7 @@ test("AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_i
   assert.deepEqual(
     [...old.allowed].sort((a, b) => sortKey(a).localeCompare(sortKey(b))),
     [...EXPECTED_ALLOWED].sort((a, b) => sortKey(a).localeCompare(sortKey(b))),
-    "allowed is exactly pm, release-engineer (each In_Progress)",
+    "allowed is exactly pm:In_Progress (E615)",
   );
   for (const status of ["PASS", "FAIL", "Blocked"]) {
     const r = validateTransition(req({ agent: "code-reviewer", status }));
@@ -227,17 +231,18 @@ test("AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_i
   assert.ok(!read("dist", "tools", "transitions.js").includes("doc-writer"), "dist/tools/transitions.js does not mention doc-writer");
 });
 
-test("AC7: the ROLE_SKILL_MAP comment above \"doc-writer\" is exactly the six C-RT1 lines, in tools/role.ts and in the rebuilt dist/tools/role.js", () => {
+test("AC7 (E615): the ROLE_SKILL_MAP comment above \"doc-writer\" is exactly the four C-RT1 lines, in tools/role.ts and in the rebuilt dist/tools/role.js", () => {
   // WHY: the source comment is where a maintainer reads why doc-writer is absent from the transition
   // matrix; it must describe the new close (no state write), not callers writing state on its behalf.
   const src = read("tools", "role.ts");
   const block = C_RT1.join("\n");
-  assert.equal(count(src, block), 1, "six C-RT1 lines present contiguously, once");
+  assert.equal(count(src, block), 1, "four C-RT1 lines present contiguously, once");
   assert.ok(src.includes(`${block}\n  "doc-writer": "skill-doc-writer.md",`), "C-RT1 sits directly above the doc-writer map entry");
   const srcLines = src.split("\n");
   const entry = srcLines.indexOf('  "doc-writer": "skill-doc-writer.md",');
-  assert.ok(entry >= 7, "doc-writer map entry found");
-  assert.ok(!/^\s*\/\//.test(srcLines[entry - 7]), "the comment above doc-writer is exactly six lines (no seventh comment line)");
+  assert.ok(entry >= 5, "doc-writer map entry found");
+  assert.ok(!/^\s*\/\//.test(srcLines[entry - 5]), "the comment above doc-writer is exactly four lines (no fifth comment line)");
+  assert.ok(!src.includes("release-engineer"), "tools/role.ts names no release-engineer (E615)");
   assert.ok(!src.includes("callers set agent_id"), "old 'callers set agent_id' wording gone");
   assert.ok(!src.includes("on its behalf"), "comment no longer says callers write state on doc-writer's behalf");
   // dist is tsc output (re-indented): compare the comment lines with leading whitespace dropped.
@@ -245,7 +250,7 @@ test("AC7: the ROLE_SKILL_MAP comment above \"doc-writer\" is exactly the six C-
   const want = C_RT1.map((l) => l.trim());
   const at = distLines.indexOf(want[0]);
   assert.ok(at >= 0, "dist/tools/role.js carries the C-RT1 first line");
-  assert.deepEqual(distLines.slice(at, at + want.length), want, "dist/tools/role.js carries the six C-RT1 lines contiguously");
+  assert.deepEqual(distLines.slice(at, at + want.length), want, "dist/tools/role.js carries the four C-RT1 lines contiguously");
   assert.equal(distLines[at + want.length], '"doc-writer": "skill-doc-writer.md",', "dist: C-RT1 sits directly above the doc-writer entry");
 });
 
@@ -257,7 +262,7 @@ test("AC8: every line changed in skill-doc-writer.md is shippable text (no URL, 
   for (let i = 0; i < Math.max(lines.length, BASE.length); i++) {
     if (lines[i] !== BASE[i]) changed.push(i + 1);
   }
-  assert.deepEqual(changed, [15, 32, 36], "the lines that differ from base are exactly 15, 32 and 36");
+  assert.deepEqual(changed, [15, 32, 33, 36], "the lines that differ from base are exactly 15, 32, 33 (E615) and 36");
   for (const n of changed) {
     const l = lines[n - 1];
     assert.equal(l, CHANGED.get(n), `line ${n} is its Copy text`);
