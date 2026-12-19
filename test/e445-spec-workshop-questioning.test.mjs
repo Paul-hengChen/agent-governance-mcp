@@ -40,7 +40,9 @@ const BASE_SOP = [
   "1. **Entry check** — this role fits:",
   "   - a spec or design source to break down into tickets;",
   "   - an idea that needs several rounds of questions before it can be cut;",
-  "   - an issue-tracker item that has no ticket file, whatever its size.",
+  // E622 re-pin (docs/tickets/E622.md change 1): the third bullet ends with ";" and the hand-off bullet follows it.
+  "   - an issue-tracker item that has no ticket file, whatever its size;",
+  "   - a scope draft, or a cross-repo hand-off note written in the sending repository in four parts in this order — **Background** (the settled contract and its sources), **Current state**, **To do**, **Not to do**. The human carries its path; no repository reads another on its own. Record the note in the discussion record, naming the sending repository and the note's repository-relative path (never an absolute path): the human settled the contract and carries the note here; you only record it.",
   "",
   "   One run may take several item numbers. Work only on the items the human names; never pull items from the tracker yourself. One item may become several tickets, and several items may become one. Work that fits one or two files and is not a tracker item goes to the ordinary coordinator intake: say so and stop.",
   "2. **Check what exists first** — before the first question, read the current code and docs and tell the human what already exists that bears on the request. With no source document, the code and docs are the source.",
@@ -52,7 +54,8 @@ const BASE_SOP = [
   "## Short form",
   "",
   // E480 re-pin: the short form also finds the tests that compare a changed output whole (its first sentence).
-  "For a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, or an item that needs a split, goes back to the full steps.",
+  // E622 re-pin (change 7): an item with any design source goes back to the full steps.
+  "For a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.",
   "",
   "## Outputs",
   "",
@@ -60,10 +63,14 @@ const BASE_SOP = [
   "- **Ticket files** — written only by this role, in the ticket format: `<agc install>/docs/ticket-format.md` and `<agc install>/templates/ticket.md` (`<agc install>` = agc's install directory, not the workspace). They go in the ticket directory (`ticketDir` in `.current/.config.json`, default `docs/tickets/`). `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository, where the tracker map holds the item instead (*Tracker mirror*). Describe internal URLs, codenames and people by class, never by name. When the project keeps a backlog, add one index line per ticket.",
   // E611 re-pin: the Design file Outputs bullet (sw.design-bullet, change 6) follows Ticket files.
   "- **Design file** — when the work has a design source, write `design/<name>.md` in the design format `<agc install>/docs/design-format.md` once the human has ruled the baseline surfaces, and set the ticket's `design` field to it; when the human rules the design source ignorable, set the field to `ignored` and write no design file. It is committed as the last bullet of this section says.",
+  // E622 re-pin (changes 8 and 9): two bullets follow the Design file bullet.
+  "- **Exported design files** — when the work has a design source, dispatch a subagent at ticket cut to export the image of each baseline surface into `design/<name>/` (in `prototype` mode, one screenshot per state) and each asset into `design/<name>/assets/`, then fill the design file's `baseline path` column and Asset manifest from what it exported; how a design tool is fetched and exported is the workspace's own method, not this SOP's. In the allowed paths of each ticket that uses an asset, list the product path the asset will be copied to, one file per entry (by the repository's convention, for example `src/assets/<name>/logo.svg`), never a whole directory. Write no design-source link into any file: the record, the tickets and the design file name a source by its class and its `source node` ids. Downstream roles take design values and rulings only from the ticket and the design file, so every design value a ruling settles goes into one of them; a ticket's Context may cite the record as background only.",
+  "- **Design change for a running lane** — when this run changes a design file whose ticket is already in a lane, tell the human how the change reaches the lane: with `\"knowledge\": \"local\"` in `.current/.config.json`, `agc feature reseed` in the lane; otherwise the integrator's *Mid-wave base fix*. Once it has arrived, the role that stopped on the defect resumes from its own `Blocked` (for example `code-reviewer:Blocked` → `code-reviewer:In_Progress`).",
   "- **Wave table** — `| wave | ticket | depends on |`, one row per ticket.",
   "- **Approval table** — `| date | decided by | content | source |`; the human's approval is a row with `decided by` = `human`, written only after the human approves in this session.",
   // E516 re-pin: the last Outputs bullet is sop.sw-outputs-last (commit, docs/* branch, pull request, auto-merge).
-  "- After the approval row is written, commit the record and the ticket files together per the repository's commit rules, so the commit can be cited. Where the main branch is protected, do it without asking again — the approval is the human's consent — but only from `main` brought up to date with `git -c pull.rebase=false pull --ff-only`; on any other branch, ask the human. Then `git switch -c docs/<YYYY-MM-DD>-<topic>`, named after the record's file, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL), run `gh pr create` and `gh pr merge --auto --merge`; on any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request. Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.",
+  // E622 re-pin (change 10): the commit names the design file, exported files and backlog lines; prAutoMerge decides auto-merge.
+  "- After the approval row is written, commit together, per the repository's commit rules, the record, the ticket files, the design file with everything exported under `design/<name>/`, and the backlog lines, so the commit can be cited; the commit holds no product code. With `\"knowledge\": \"local\"` in `.current/.config.json`, commit only the record, with one line in it saying that the ticket files, the design file, the exported files and the backlog stay in the primary checkout. Where the main branch is protected, do it without asking again — the approval is the human's consent — but only from `main` brought up to date with `git -c pull.rebase=false pull --ff-only`; on any other branch, ask the human. Then `git switch -c docs/<YYYY-MM-DD>-<topic>`, named after the record's file, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL), run `gh pr create` and, unless `prAutoMerge` in `.current/.config.json` is `false`, `gh pr merge --auto --merge`; when it is `false`, ask the human to merge the pull request. On any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request. Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.",
   "",
   "## Tracker mirror",
   "",
@@ -128,10 +135,12 @@ const B = {
   operator: "Address every question to the operator in this session; a tracker item's author is not here.",
   ruling: "Write each ruling to the record the moment it is made, with its date; a ruling that replaces an earlier one names the one it replaces.",
   // E462 re-pin (sw.done): the done condition also excludes an open `needs prototype` question.
-  done: "the work is ready to cut when every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, and no `needs prototype` question is open.",
+  // E622 re-pin (change 4): the done condition also covers design references and the design file.
+  done: "the work is ready to cut when every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, no `needs prototype` question is open, every design reference has been fetched and exported or ruled ignorable by the human, and, when the work has a design source, the design file is written and every row of its `## Visual Baselines` traces to a ruling.",
   verification:
     "Verification is one of: automated test, command, device-or-person; a ticket with any device-or-person scenario sets `needs device or person: yes`.",
-  figma: "Each divergence between a Figma file and a prototype is a conflict.",
+  // E622 re-pin (change 5): a design-tool file, named by class (the key name is kept).
+  figma: "Each divergence between a design-tool file and a prototype is a conflict.",
 };
 
 const HEADINGS = [

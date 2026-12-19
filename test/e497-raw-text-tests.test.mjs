@@ -110,10 +110,13 @@ test("S1 — spec-workshop step 2 holds sop.sw once, right before the survey sen
   const step2 = lineStarting(text, "2. **Check what exists first**", "spec-workshop step 2");
   // E562 re-baseline: sw.map-read (specs/e562-agent-map-index.md) is appended after one space at the end of step 2.
   const E562_SW_MAP_READ = "When the prompt carries an architecture map index, read the section that matches the question before you state how the project works.";
-  assert.equal(step2, [SW_HEAD, SOP_SW, SW_TAIL, E562_SW_MAP_READ].join(" "), "step 2 is the base line with only sop.sw inserted before the survey sentence, one space on each side (and E562's sw.map-read appended after one space at the end)");
+  // E622 re-baseline (docs/tickets/E622.md change 2): the stale-documents sentence sits between the callers and the
+  // ready-diff sentences, one space on each side.
+  const E622_SW_STALE = "List in the allowed paths, too, every user document whose text the change makes stale.";
+  assert.equal(step2, [SW_HEAD, SOP_SW, SW_LOOKUP, SW_CALLERS, E622_SW_STALE, SW_RUN, E562_SW_MAP_READ].join(" "), "step 2 is the base line with only sop.sw inserted before the survey sentence, one space on each side (and E562's sw.map-read appended after one space at the end, E622's stale-documents sentence before the ready-diff sentence)");
   assert.equal(count(text, SOP_SW), 1, "sop.sw is served exactly once");
   assert.ok(step2.includes(`${SOP_SW} ${SW_LOOKUP}`), "sop.sw sits right before the sentence starting `Keep this survey short`");
-  assert.ok(step2.endsWith(` ${SW_LOOKUP} ${SW_CALLERS} ${SW_RUN} ${E562_SW_MAP_READ}`), "step 2 still ends with the lookup, callers and ready-diff sentences, then E562's sw.map-read");
+  assert.ok(step2.endsWith(` ${SW_LOOKUP} ${SW_CALLERS} ${E622_SW_STALE} ${SW_RUN} ${E562_SW_MAP_READ}`), "step 2 still ends with the lookup, callers and ready-diff sentences (E622's stale-documents sentence before the last), then E562's sw.map-read");
 });
 
 // ---------------------------------------------------------------------------

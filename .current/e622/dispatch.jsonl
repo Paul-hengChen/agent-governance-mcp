@@ -1,0 +1,10 @@
+{"ts":"2026-12-19T13:54:48.435Z","feature":"e622-spec-workshop-design-export","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:56:01.469Z","feature":"e622-spec-workshop-design-export","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:56:22.163Z","feature":"e622-spec-workshop-design-export","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:04:09.930Z","feature":"e622-spec-workshop-design-export","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:11:13.410Z","feature":"e622-spec-workshop-design-export","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:19:40.652Z","feature":"e622-spec-workshop-design-export","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:22:43.899Z","feature":"e622-spec-workshop-design-export","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:25:43.339Z","feature":"e622-spec-workshop-design-export","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:26:17.981Z","feature":"e622-spec-workshop-design-export","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T14:29:36.694Z","feature":"e622-spec-workshop-design-export","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -2344,6 +2344,70 @@ function laneHooksPathWarning(repoRoot, lanePath) {
   }
 }
 
+// The ticket-file parser, loaded from dist/ like loadLanePaths.
+async function loadTicketFile() {
+  try {
+    return await import(new URL("../dist/tools/ticket-file.js", import.meta.url).href);
+  } catch (err) {
+    throw new FeatureError(
+      `agc feature: cannot load dist/tools/ticket-file.js from the agc install ` +
+        `(${err && err.message ? err.message : String(err)}) — run \`npm run build\``
+    );
+  }
+}
+
+// A parse result whose field block could not be read at all: the only case
+// treated as "cannot be parsed" (scenario-level problems leave the fields usable).
+function ticketFieldBlockUnreadable(parsed) {
+  return parsed.problems.some((p) => p.startsWith("no field block") || p.startsWith("field block is not valid YAML"));
+}
+
+// E622 change 13: with knowledge not "local", every ticket file in the ticket
+// directory at the base commit whose status is not done and whose design field
+// names design/<name>.md must have that file in the base commit. A ticket file
+// that cannot be read or parsed is skipped with one warning line. Throws a
+// FeatureError naming each missing file; prints nothing when all are present.
+async function checkDesignFilesOnBase(repoRoot, base, baseCommit) {
+  const mode = readKnowledgeMode(repoRoot);
+  if (mode.local) return;
+  const ticketDir = knowledgeTicketDir(readDeclaredKnowledge(path.join(repoRoot, ".current", ".config.json")).ticketDir);
+  const listing = gitTry(repoRoot, ["ls-tree", "-z", `${baseCommit}^{commit}`, "--", `${ticketDir}/`]);
+  if (listing.status !== 0) return;
+  const rels = [];
+  for (const entry of listing.stdout.split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [, type] = entry.slice(0, tab).split(" ");
+    const rel = entry.slice(tab + 1);
+    if (type === "blob" && rel.endsWith(".md")) rels.push(rel);
+  }
+  if (rels.length === 0) return;
+  const { parseTicketFile } = await loadTicketFile();
+  const missing = [];
+  for (const rel of rels.sort()) {
+    let parsed = null;
+    try {
+      const text = readBlob(repoRoot, baseCommit, rel);
+      if (text !== null) parsed = parseTicketFile(text);
+    } catch {
+      parsed = null;
+    }
+    if (parsed === null || ticketFieldBlockUnreadable(parsed)) {
+      process.stderr.write(`warning: ${rel} at ${base} could not be parsed; its design file was not checked\n`);
+      continue;
+    }
+    const { status, design, id } = parsed.fields;
+    if (typeof design !== "string" || design === "" || design === "ignored") continue;
+    if (typeof status === "string" && status === "done") continue;
+    if (gitTry(repoRoot, ["cat-file", "-e", `${baseCommit}:${design}`]).status === 0) continue;
+    const ticketId = typeof id === "string" && id !== "" ? id : path.posix.basename(rel, ".md");
+    missing.push(`${ticketId}: ${design} not on the base`);
+  }
+  if (missing.length > 0) {
+    throw new FeatureError(`agc feature start: ${missing.join("\n")} — nothing created`);
+  }
+}
+
 async function runFeatureStart(cwd, argv) {
   const { positionals, opts } = parseFeatureArgs(argv, ["base", "path"], []);
   if (positionals.length !== 1) {
@@ -2396,6 +2460,10 @@ async function runFeatureStart(cwd, argv) {
         `(run \`git worktree prune\`) — nothing created`
     );
   }
+
+  // E622 — every open ticket's design file must be in the base commit, or the
+  // lane would be cut without it. Refuses before any mutation.
+  await checkDesignFilesOnBase(repoRoot, base, baseCommit);
 
   // E291 D4 — the node_modules link locations, resolved before any mutation.
   const nmLinks = await resolveNodeModulesLinks(repoRoot);

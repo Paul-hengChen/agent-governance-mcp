@@ -1,0 +1,45 @@
+# Expected-red manifest for e622-spec-workshop-design-export (docs/tickets/E622.md), written by qa-engineer before the build.
+# Every entry is red at this commit and turns green once T-E622-07..11 land.
+
+# New scenario tests: the spec-workshop SOP lacks changes 1, 2, 4-10, 16 (content/skill-spec-workshop.md not built yet).
+test/e622-spec-workshop.test.mjs | S1: the composed spec-workshop prompt holds the hand-off bullet, the stale-documents sentence, the design done condition, fallback, conflict and dispatch sentences, the short form, the two Outputs bullets after the design-file bullet and both commit-bullet replacements
+test/e622-spec-workshop.test.mjs | S2: the spec-workshop SOP cites no repository-only path, names no design tool by product name, and quotes no gate code
+
+# New scenario tests: the ticket-reviewer SOP lacks changes 11 and 16, the spec-workshop SOP lacks change 16.
+test/e622-ticket-reviewer-docs.test.mjs | S3: tw_switch_role and the ticket-reviewer prompt both hold the design read list then the fresh-session sentence, and exactly seven checks with checks 2, 5 and 6 reworded and 1, 3, 4 and 7 unchanged
+test/e622-ticket-reviewer-docs.test.mjs | S10: the served ticket-reviewer and spec-workshop SOPs hold no two-round limit; the reviewer SOP says there is no round limit and spec-workshop step 5 asks for approval only after close
+
+# New scenario tests: runFeatureStart has no design-file check yet (bin/agc-init.mjs change 13 not built).
+test/e622-feature-start-design.test.mjs | S5: agc feature start exits 1, names the open ticket and its design file on the first line, and creates nothing when the design file is not in the base commit
+test/e622-feature-start-design.test.mjs | S5: design/demo.md absent
+test/e622-feature-start-design.test.mjs | S5: design/demo.md present only as an uncommitted file in the primary checkout
+test/e622-feature-start-design.test.mjs | S9: agc feature start creates the lane and prints exactly one warning naming a ticket file it cannot parse at the base
+
+# Re-pinned spec-workshop pins: they now hold the SOP text as E622 leaves it (changes 1, 2, 4-10, 16).
+test/e423-spec-workshop.test.mjs | AC10: done condition (one verification, device-or-person flag, conflict rulings) and the no-filing ends
+test/e428-tracker-mirror.test.mjs | AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+test/e445-spec-workshop-questioning.test.mjs | AC1: six step headings in the composed prompt, exactly six numbered steps, short form byte-identical to base
+test/e445-spec-workshop-questioning.test.mjs | AC9: step 5 keeps its three base sentences in order, then the one-time accept-all reminder
+test/e445-spec-workshop-questioning.test.mjs | AC10 (unchanged sections): frontmatter, Purpose, step 1, step 6, Short form, Outputs, Governance state are byte-identical to base
+test/e462-stale-comments-wording.test.mjs | AC6 step 5's first sentence is sw.done (no open `needs prototype` question)
+test/e462-stale-comments-wording.test.mjs | AC6 no other line of the SOP changes and no backtick-quoted error code is gained or lost
+test/e480-spec-workshop-sourcing.test.mjs | S2: served step 2 requires finding the tests that compare a changed output whole, listing them in allowed paths, and a real test run on a ready diff
+test/e480-spec-workshop-sourcing.test.mjs | S3: served short form also requires finding the tests that compare a changed output, as step 2 does
+test/e480-spec-workshop-sourcing.test.mjs | S5: served step 5 runs the ticket checker and the fan-out wave checker (trial manifest, never committed) before asking for approval
+test/e497-raw-text-tests.test.mjs | S1 — spec-workshop step 2 holds sop.sw once, right before the survey sentence, and still ends with its three prior sentences
+test/e516-spec-workshop-git-grant.test.mjs | S3: The spec-workshop SOP names the commit, branch and pull-request steps — the last Outputs bullet is sop.sw-outputs-last and the rest of the section is unchanged
+test/e516-spec-workshop-git-grant.test.mjs | S4: The served SOP stays safe for other workspaces — the spec-workshop prompt carries the new bullet and its SOP cites no bare ticket id, gate code or repository-only path
+test/e562-agent-map-index.test.mjs | S6: the spec-workshop, ticket-reviewer and pm SOPs each end their fixed line with the read-the-matching-section sentence, served once, naming no repository path
+test/e562-agent-map-index.test.mjs | S7: spec-workshop step 3 ends with the every-reply sourcing sentence, served once, naming no repository path
+
+# Re-measured AC21 cap (3339, zero headroom): e516 S5 checks the cap equals the measured size, 2526 until the SOP is built.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# Re-pinned ticket-reviewer pins (changes 6, 7, 11, 16; S6 also reads spec-workshop step 5 and the short form).
+test/e481-ticket-reviewer.test.mjs | S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP
+test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks seven things, writes nothing, never approves, and asks for a fresh session
+test/e481-ticket-reviewer.test.mjs | S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open
+test/e481-ticket-reviewer.test.mjs | S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line
+test/e559-premise-check.test.mjs | S4: content/skill-ticket-reviewer.md is its cut-base text byte for byte apart from the opening count and the new item 7

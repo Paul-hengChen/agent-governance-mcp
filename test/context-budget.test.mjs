@@ -519,7 +519,7 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5010 cap", () => {
   assert.ok(toks <= 5010, `skill-pm stripped body (${toks} ~tok) must be ≤ 5010 (AC9, E615 re-baseline, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2526 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 3339 cap", () => {
   // WHY: the spec-workshop prompt is prompt-only and human-started, but its SOP body still loads in full
   // on every invocation; a cap stops it growing unnoticed. Same measurement as the pm cap: the body is
   // measured as production composes it, stripRationale(stripOriginTags(expandSkill(body))), frontmatter
@@ -539,7 +539,8 @@ test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2
   // E516 re-baseline: sop.sw-outputs-last, the last Outputs bullet names the commit, docs/* branch, pull-request and auto-merge steps, +180 ~tok (measured 2352); was 2172, zero headroom.
   // E562 re-baseline: sw.map-read (step 2) and sw.cite-every-reply (step 3), the map-index read rule and the every-reply sourcing rule, +77 ~tok (measured 2429); was 2352, zero headroom.
   // E611 re-baseline: sw.design-bullet, the Design file Outputs bullet after Ticket files (change 6), +97 ~tok (measured 2526 on a scratch copy with the ticket's change 6 text applied); was 2429, zero headroom.
-  assert.ok(toks <= 2526, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 2526 (AC21, E611 re-baseline, zero headroom)`);
+  // E622 re-baseline: the step 1 hand-off bullet, the step 2 stale-documents sentence, the step 5 design done condition, fetch fallback, design-tool conflict and dispatch list, the short form, the exported-design-files and running-lane Outputs bullets, and the commit bullet's design/knowledge/prAutoMerge text, less the shorter no-round-limit sentence (changes 1, 2, 4-10, 16), +813 ~tok (measured 3339 on a scratch copy with the ticket's text applied); was 2526, zero headroom.
+  assert.ok(toks <= 3339, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 3339 (AC21, E622 re-baseline, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {
