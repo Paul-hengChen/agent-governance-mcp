@@ -32,7 +32,7 @@ function readSkillFile(f) {
 // v3.21.0: 12 templates — `coordinator-lite` renamed to `lite`, NEW `teamwork`.
 const EXPECTED_ROLES = [
   "pm",
-  "researcher",
+  // "researcher" — deleted by E613 (docs/tickets/E613.md change 1): 11 templates.
   "architect",
   // "design-auditor" — deleted by E612 (docs/tickets/E612.md change 2): 12 templates.
   "sr-engineer",
@@ -55,7 +55,6 @@ const EXPECTED_ROLES = [
 // coordinator; see readSkillFile above), not a file on disk.
 const ROLE_TO_SKILL = {
   "pm": "skill-pm.md",
-  "researcher": "skill-researcher.md",
   "architect": "skill-architect.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
@@ -89,7 +88,7 @@ function readTemplateRaw(role) {
 // Templates exist with the expected file names (AC1, v3.20.0; AC1/AC2, v3.21.0)
 // ---------------------------------------------------------------------------
 
-test("AC1: templates/claude-code-agents/ contains the expected 12 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 11 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {

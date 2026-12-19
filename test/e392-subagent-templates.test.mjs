@@ -110,17 +110,19 @@ for (const [label, config, host] of [
 // AC4 — both enums accept `coordinator`
 // ---------------------------------------------------------------------------
 
-test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 10-value set", async () => {
+test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 9-value set", async () => {
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): ticket-reviewer joins the role enum (was a 10-value set).
   // Re-pinned by E612 (docs/tickets/E612.md change 2): design-auditor leaves the role enum (11 -> 10).
+  // Re-pinned by E613 (docs/tickets/E613.md change 3): researcher leaves the role enum (10 -> 9).
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
   assert.ok(enumVals.includes("coordinator"), "inputSchema enum must contain coordinator");
   assert.ok(enumVals.includes("ticket-reviewer"), "inputSchema enum must contain ticket-reviewer");
   assert.ok(!enumVals.includes("design-auditor"), "inputSchema enum no longer contains design-auditor (E612)");
-  assert.equal(enumVals.length, 10, "8 existing roles + coordinator + ticket-reviewer");
-  assert.equal(new Set(enumVals).size, 10, "no duplicates");
+  assert.ok(!enumVals.includes("researcher"), "inputSchema enum no longer contains researcher (E613)");
+  assert.equal(enumVals.length, 9, "7 existing roles + coordinator + ticket-reviewer");
+  assert.equal(new Set(enumVals).size, 9, "no duplicates");
 
   // Registry entries expose inputSchema + run (not zodSchema): zod acceptance is
   // observed through run(). Every inputSchema value must pass zod; an outsider must not.
@@ -155,8 +157,8 @@ test("AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role 
   const props = update.inputSchema.properties;
   assert.ok(!props.next_role.enum.includes("coordinator"), "next_role enum must not include coordinator");
   assert.ok(!Object.keys(props.dispatch_pins.properties).includes("coordinator"), "dispatch_pins must not include coordinator");
-  // E612 re-pin: design-auditor leaves dispatch_pins, 8 -> 7.
-  assert.equal(Object.keys(props.dispatch_pins.properties).length, 7, "dispatch_pins keeps its 7 role names");
+  // E612 re-pin: design-auditor leaves dispatch_pins, 8 -> 7. E613 re-pin: researcher leaves it, 7 -> 6.
+  assert.equal(Object.keys(props.dispatch_pins.properties).length, 6, "dispatch_pins keeps its 6 role names");
 });
 
 // ---------------------------------------------------------------------------

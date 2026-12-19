@@ -15,9 +15,9 @@ How the three layers fit together, what gates a state write, and how the routing
 │  + .current/<lane>/handoff.md state                        │
 │  (Fragment selection per dispatch mode via manifest)       │
 │                                                            │
-│  14 registered prompts (tools/registry.ts):                │
-│    teamwork, teamwork-lite, pm, architect, researcher,     │
-│    sr-engineer, code-reviewer, qa-engineer, doc-writer,    │
+│  13 registered prompts (tools/registry.ts):                │
+│    teamwork, teamwork-lite, pm, architect, sr-engineer,    │
+│    code-reviewer, qa-engineer, doc-writer,                 │
 │    release-engineer, integrator, spec-workshop, conductor  │
 │    and ticket-reviewer                                     │
 ├── Layer 2: Tools (13 tw_* MCP tools) ──────────────────────┤
@@ -127,7 +127,6 @@ Gate metadata (error code, owning role, exemptions) is declared once per gate in
 
 ```
 USER → coordinator
-         ├─ "research / compare / feasibility"        → researcher
          ├─ "design source detected (Figma / 設計稿)"  → pm (ticket's design file), else stop: spec-workshop first
          ├─ "plan / spec / create tasks"              → pm
          ├─ "design / architecture / contract"        → architect
@@ -137,7 +136,7 @@ USER → coordinator
          └─ "Q&A / 1-file edit / status check"        → direct reply
 
 specialist chain (full mode):
-  researcher? → pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
+  pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
 
 side-channel roles (post-PASS, manual):
   doc-writer       — updates README / CHANGELOG / docs

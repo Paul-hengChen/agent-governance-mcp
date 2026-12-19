@@ -267,9 +267,9 @@ test("structural sweep: every content/{skill-,const-,coord-}*.md fragment has ze
 // ---------------------------------------------------------------------------
 
 // E612 re-pin (docs/tickets/E612.md changes 1-2): design-auditor and its SOP are deleted.
+// E613 re-pin (docs/tickets/E613.md changes 1, 3): researcher and its SOP are deleted.
 const ROLE_TO_SKILLFILE = {
   "pm": "skill-pm.md",
-  "researcher": "skill-researcher.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
@@ -283,7 +283,6 @@ const ROLE_TO_SKILLFILE = {
 // 1:1 (same root cause, same files), plus 0 for every clean role.
 const EXPECTED_RENDER_GLUE_COUNTS = {
   "pm": 0,
-  "researcher": 0,
   "sr-engineer": 0,
   "code-reviewer": 0,
   "qa-engineer": 0,

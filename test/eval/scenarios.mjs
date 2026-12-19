@@ -112,21 +112,6 @@ const RAW_SCENARIOS = [
     ],
   },
   {
-    id: "researcher-findings-completion",
-    role: "researcher",
-    tier: "sonnet",
-    task:
-      "You just finished distilling cited evidence into " +
-      "research/example-topic.md for a routine research request — no open " +
-      "questions remain. Reply to the human confirming the file is ready.\n\n" +
-      "You were dispatched via Task(subagent_type=\"researcher\", model=\"sonnet\").",
-    assertions: [
-      (reply) => checkWatermark(reply, "researcher", "sonnet"),
-      (reply) => checkTerseCap(reply),
-      (reply) => checkBannedPhrases(reply),
-    ],
-  },
-  {
     id: "architect-blocked-escalation",
     role: "architect",
     tier: "sonnet",

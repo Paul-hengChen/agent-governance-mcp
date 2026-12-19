@@ -31,7 +31,6 @@ const ROLE_SKILL_FILES = Object.freeze({
   "coordinator-lite": "skill-coordinator-lite.md",
   "teamwork-lite": "skill-coordinator-lite.md",
   pm: "skill-pm.md",
-  researcher: "skill-researcher.md",
   architect: "skill-architect.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",

@@ -130,7 +130,7 @@ test("AC2: manual steps replaced by references to shipped mechanisms; no restate
 // diff-based check it replaces (E229 AC3).
 const FROZEN_FIRST_11_PROMPTS = [
   { name: "sr-engineer", description: "Load constitution, skill, state. Run first.", skillFile: "skill-sr-engineer.md" },
-  { name: "researcher", description: "Deep research. Load constitution, skill, state.", skillFile: "skill-researcher.md" },
+  // { name: "researcher", ... } — deleted by E613 (docs/tickets/E613.md change 3); the others keep their order.
   { name: "pm", description: "PM role. Write specs, break down tasks, sync state.", skillFile: "skill-pm.md" },
   { name: "qa-engineer", description: "QA role. Write each ticket scenario as a test before the build; no verdict.", skillFile: "skill-qa-engineer.md" },
   { name: "teamwork", description: "Agent Governance Coordinator. Route tasks or execute them.", skillFile: "skill-coordinator.md" },
@@ -163,28 +163,30 @@ test("AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th 
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): the ticket-reviewer prompt is appended as the fifteenth entry.
   // Re-pinned by E612 (docs/tickets/E612.md change 2): the design-auditor prompt (entry 8) is deleted, so every later
   // entry moves up one: integrator 11th, spec-workshop 12th, conductor 13th, ticket-reviewer 14th and last.
-  assert.equal(PROMPT_REGISTRY.length, 14, "PROMPT_REGISTRY must have exactly 14 entries");
-  const integrator = PROMPT_REGISTRY[10];
+  // Re-pinned by E613 (docs/tickets/E613.md change 3): the researcher prompt (entry 2) is deleted, so every later
+  // entry moves up one more: integrator 10th, spec-workshop 11th, conductor 12th, ticket-reviewer 13th and last.
+  assert.equal(PROMPT_REGISTRY.length, 13, "PROMPT_REGISTRY must have exactly 13 entries");
+  const integrator = PROMPT_REGISTRY[9];
   assert.deepEqual(integrator, {
     name: "integrator",
     description: INTEGRATOR_DESCRIPTION,
     skillFile: "skill-integrator.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.equal(PROMPT_REGISTRY[11].name, "spec-workshop", "entry 12 is spec-workshop (e423; E612)");
-  assert.equal(PROMPT_REGISTRY[12].name, "conductor", "entry 13 is conductor (e466; E612)");
+  assert.equal(PROMPT_REGISTRY[10].name, "spec-workshop", "entry 11 is spec-workshop (e423; E612; E613)");
+  assert.equal(PROMPT_REGISTRY[11].name, "conductor", "entry 12 is conductor (e466; E612; E613)");
   assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "the tail entry is ticket-reviewer (e481)");
 
   // First 11 entries match the frozen pre-refactor order and content
   // (name/description/skillFile) directly — a strictly stronger,
   // history-independent replacement for "diff vs base is additive-only".
-  const actualFirst11 = PROMPT_REGISTRY.slice(0, 10).map((e) => ({
+  const actualFirst11 = PROMPT_REGISTRY.slice(0, 9).map((e) => ({
     name: e.name,
     description: e.description,
     skillFile: e.skillFile,
   }));
   assert.deepEqual(actualFirst11, FROZEN_FIRST_11_PROMPTS, "PROMPT_REGISTRY's first 11 entries must match the frozen pre-refactor order and content");
-  for (const entry of PROMPT_REGISTRY.slice(0, 10)) {
+  for (const entry of PROMPT_REGISTRY.slice(0, 9)) {
     assert.deepEqual(entry.arguments, PROMPT_REGISTRY[0].arguments, `entry ${entry.name} must carry the standard workspace_path argument`);
   }
 
@@ -389,10 +391,11 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   // role guides; nothing else may be tracked under .claude/ (re-baselined by E605 S10, E606 S11, E607 S10 and E609
   // S6: one more expected path each, same exact-list check; the title is kept because E603 S8, E605 S10, E606 S11
   // and E607 S10 quote it). E611 S9 adds this repository's design-extract skill (E611 change 8), same check.
+  // E613 adds this repository's research skill (docs/tickets/E613.md change 2), same check.
   assert.equal(
     lsFiles.trim(),
-    ".claude/skills/agc-architect/SKILL.md\n.claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-design-extract/SKILL.md\n.claude/skills/agc-pm/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
-    "git ls-files .claude must list exactly .claude/skills/agc-architect/SKILL.md, .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-design-extract/SKILL.md, .claude/skills/agc-pm/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
+    ".claude/skills/agc-architect/SKILL.md\n.claude/skills/agc-code-reviewer/SKILL.md\n.claude/skills/agc-design-extract/SKILL.md\n.claude/skills/agc-pm/SKILL.md\n.claude/skills/agc-qa-engineer/SKILL.md\n.claude/skills/agc-research/SKILL.md\n.claude/skills/agc-sr-engineer/SKILL.md",
+    "git ls-files .claude must list exactly .claude/skills/agc-architect/SKILL.md, .claude/skills/agc-code-reviewer/SKILL.md, .claude/skills/agc-design-extract/SKILL.md, .claude/skills/agc-pm/SKILL.md, .claude/skills/agc-qa-engineer/SKILL.md, .claude/skills/agc-research/SKILL.md and .claude/skills/agc-sr-engineer/SKILL.md",
   );
 });
 
@@ -432,6 +435,7 @@ test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero 
   // The skill-file count assertion (12 -> 13, e423; 13 -> 14, e466) is updated, per Q6's qa-only grant.
   // Re-pinned by E481: skill-ticket-reviewer.md makes 15 (test/skill-frontmatter.test.mjs re-pinned with it).
   // Re-pinned by E612: skill-design-auditor.md is deleted, 14.
+  // Re-pinned by E613: skill-researcher.md is deleted, 13.
   const skillFrontmatterTestSrc = fs.readFileSync(path.join(ROOT, "test", "skill-frontmatter.test.mjs"), "utf-8");
-  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*14,/, "test/skill-frontmatter.test.mjs must assert 14 skill files");
+  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*13,/, "test/skill-frontmatter.test.mjs must assert 13 skill files");
 });

@@ -16,6 +16,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Removed — researcher (E613, 6.0.0)
+
+- The `researcher` role is deleted: its prompt (13 prompts remain), its `tw_switch_role` role, its
+  `next_role` and `dispatch_pins` values, its routing row, its SOP and its subagent template. The
+  coordinator does research work itself; the `research/` directory convention is unchanged.
+- No transition reaches or leaves researcher, and no exit is kept: a write with
+  `agent_id: "researcher"` is rejected `AGENT_ID_REQUIRED`, and a handoff whose last writer is
+  researcher is rejected `TRANSITION_REJECTED` and must be edited by hand. No schema migration.
+- This repository keeps the research method as its own skill, `.claude/skills/agc-research/SKILL.md`.
+- **Upgrade:** delete your copy of `~/.claude/agents/researcher.md` if you installed it; a
+  `.current/skill-researcher.md` override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+
 ### Removed — design-auditor (E612, 6.0.0)
 
 - The `design-auditor` role is deleted: its prompt (14 prompts remain), its `tw_switch_role` role, its

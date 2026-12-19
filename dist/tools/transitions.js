@@ -24,17 +24,6 @@ const ALLOWED = new Map([
     ["null:null", [
             { agent: "pm", status: "In_Progress" },
             { agent: "pm", status: "Blocked" },
-            { agent: "researcher", status: "In_Progress" },
-            { agent: "researcher", status: "Blocked" },
-        ]],
-    ["researcher:In_Progress", [
-            { agent: "pm", status: "In_Progress" },
-            { agent: "pm", status: "Blocked" },
-            { agent: "researcher", status: "Blocked" },
-        ]],
-    ["researcher:Blocked", [
-            { agent: "researcher", status: "In_Progress" },
-            { agent: "pm", status: "In_Progress" },
         ]],
     // E612 — design-auditor was deleted in 6.0.0: no edge reaches these two
     // keys and isAgent rejects the name, so they are only the exit for a
@@ -50,7 +39,6 @@ const ALLOWED = new Map([
     // is the build entry; pm/architect -> sr-engineer is gone.
     ["pm:In_Progress", [
             { agent: "architect", status: "In_Progress" },
-            { agent: "researcher", status: "In_Progress" },
             { agent: "pm", status: "Blocked" },
             { agent: "pm", status: "In_Progress" },
             { agent: "qa-engineer", status: "In_Progress" },
@@ -98,7 +86,6 @@ const ALLOWED = new Map([
     // The judge's PASS: same openers as the legacy qa-engineer:PASS key below.
     ["code-reviewer:PASS", [
             { agent: "pm", status: "In_Progress" },
-            { agent: "researcher", status: "In_Progress" },
             { agent: "release-engineer", status: "In_Progress" },
         ]],
     ["qa-engineer:In_Progress", [
@@ -123,7 +110,6 @@ const ALLOWED = new Map([
         ]],
     ["qa-engineer:PASS", [
             { agent: "pm", status: "In_Progress" },
-            { agent: "researcher", status: "In_Progress" },
             // v3.49.0 (C13) — release-engineer's legal opening write. Closes the
             // wedge where post-PASS release work had no entry edge and subagents
             // fell back to mis-stamping agent_id="pm" or hand-editing handoff.md.
@@ -154,7 +140,6 @@ const ALLOWED = new Map([
         ]],
     ["release-engineer:PASS", [
             { agent: "pm", status: "In_Progress" },
-            { agent: "researcher", status: "In_Progress" },
         ]],
 ]);
 export const ALLOWED_TRANSITIONS = ALLOWED;
@@ -211,7 +196,6 @@ function isStatus(s) {
 }
 function isAgent(a) {
     return (a === "pm" ||
-        a === "researcher" ||
         a === "architect" ||
         a === "sr-engineer" ||
         a === "code-reviewer" ||

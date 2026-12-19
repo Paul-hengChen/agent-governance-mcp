@@ -86,7 +86,7 @@ async function main() {
     t.slice(0, 120),
   );
 
-  // Test 2: fresh workspace, sr-engineer claiming start → TRANSITION_REJECTED (must start at pm/researcher)
+  // Test 2: fresh workspace, sr-engineer claiming start → TRANSITION_REJECTED (must start at pm)
   r = await callTool("tw_update_state", {
     workspace_path: ws,
     active_feature: "smoke",
