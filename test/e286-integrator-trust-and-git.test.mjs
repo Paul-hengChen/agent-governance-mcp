@@ -91,8 +91,9 @@ test("AC2: Decision rights gains the base-fix row; the pinned rows and header ar
   need(dr, [
     "| integrator decides alone | always the human |",
     "| accepting a mechanical out-of-bounds edit | cut approval |",
-    "| post-milestone queue placement of a new ticket | policy rulings |",
-    "| folding a finding into an existing row | whether a new ticket enters the current milestone |",
+    // E620 re-pin (docs/tickets/E620.md change 13): no queue and no milestone.
+    "| a new backlog row's priority and depends-on | policy rulings |",
+    "| folding a finding into an existing row | whether a new ticket enters a wave of this manifest |",
     "| sending a lane back | relaxing a definition of done |",
     "| | any git operation outside this role's §6 grant |",
   ], "decision rights");
