@@ -62,7 +62,8 @@ const FROZEN = {
     "| situation | status | pending note | next_role |",
     "|---|---|---|---|",
     "| last `tw_update_state` wrote `status: Blocked` | Blocked (observed) | surface the blocking reason in one sentence | human |",
-    "| last write is `status: PASS` | PASS (terminal) | terminal success — the release is a deliberate human decision via the project's release process (agc role: release-engineer), never an auto-hop; after surfacing, run the *Backlog Intake Loop* below for the NEXT ticket | human |",
+    // E615 re-pin (docs/tickets/E615.md change 8, coord-03:26): the PASS row names no release decision.
+    "| last write is `status: PASS` | PASS (terminal) | terminal success — after surfacing, run the *Backlog Intake Loop* below for the NEXT ticket | human |",
     "| the `next_role` field is absent but `pending_notes` prose asks for a human decision (the enum has no `human` value — omitting the field IS the escalate-to-human signal) | — | relay the prior role's note | human |",
     "| the `next_role` field is absent with no escalation prose | — | surface as ambiguous — the prior role forgot or finished without nominating a successor | human |",
     "| `hop_count` from `tw_get_state` ≥ the `hop` cap for the active feature, or a write was rejected with `HOP_CAP_EXCEEDED` (server-enforced) | — | surface the hop cap (`hop_count={n}`) — autonomous dispatch is frozen at PM until a human re-scopes into a new feature or overrides. The human's only shortcut is a same-lane continuation, allowed only under the conditions in agc's `docs/lane-protocol.md` §3 | human |",
