@@ -21,7 +21,7 @@ const imp = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const { TOOL_REGISTRY, PROMPT_REGISTRY } = await imp("dist/tools/registry.js");
 const { PIN_ROLES } = await imp("dist/tools/fanout-manifest.js");
 const { ALLOWED_TRANSITIONS } = await imp("dist/tools/transitions.js");
-const { composeConstitution } = await imp("dist/prompts/constitution-manifest.js");
+const { composeConstitution } = await imp("dist/prompts/build.js");
 const { setActiveStorage, FileHandoffStorage } = await imp("dist/tools/storage.js");
 const { writeHandoffState } = await imp("dist/tools/handoff.js");
 const { markStateRead, resetSession } = await imp("dist/guards/session.js");
@@ -173,7 +173,10 @@ test("S3 — Routing and the chain no longer name the role", () => {
   // The composed constitution's chain line, on every arm.
   for (const design of [false, true]) {
     const lines = composeConstitution({ chain: true, design }).split("\n");
-    const chain = lines.filter((l) => l.includes("→ qa-engineer → sr-engineer → code-reviewer"));
+    // The chain line is the one unindented line that ends with the chain's tail; indented lines below it (the
+    // rejection routes) also contain "→ qa-engineer → sr-engineer → code-reviewer" and are not the chain line.
+    const chain = lines.filter((l) => /^\S/.test(l) && l.endsWith("→ qa-engineer → sr-engineer → code-reviewer"));
     assert.deepEqual(chain, [CHAIN_LINE], `design=${design}: the chain line reads ${CHAIN_LINE}`);
+    assert.ok(!lines.some((l) => l.includes(ROLE)), `design=${design}: the composed constitution names no ${ROLE}`);
   }
 });

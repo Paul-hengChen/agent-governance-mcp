@@ -527,9 +527,11 @@ test("rejection envelope carries attempted + allowed + hint, and no attempted.qa
 
 // ---------- ALLOWED_TRANSITIONS map exposed ----------
 
-test("ALLOWED_TRANSITIONS map has the 22 known keys, code-reviewer:PASS among them (E435)", () => {
+// E613 re-pin (docs/tickets/E613.md change 4): researcher:In_Progress and researcher:Blocked are deleted, 22 -> 20.
+test("ALLOWED_TRANSITIONS map has the 20 known keys, code-reviewer:PASS among them (E435, E613)", () => {
   assert.ok(ALLOWED_TRANSITIONS instanceof Map);
-  assert.equal(ALLOWED_TRANSITIONS.size, 22, "E435 table: the 21 base keys + code-reviewer:PASS");
+  assert.equal(ALLOWED_TRANSITIONS.size, 20, "E435 table: the 21 base keys + code-reviewer:PASS, minus E613's two researcher keys");
+  assert.ok(!ALLOWED_TRANSITIONS.has("researcher:In_Progress") && !ALLOWED_TRANSITIONS.has("researcher:Blocked"), "no researcher key (E613)");
   assert.ok(ALLOWED_TRANSITIONS.has("null:null"));
   assert.ok(ALLOWED_TRANSITIONS.has("sr-engineer:In_Progress"));
   assert.ok(ALLOWED_TRANSITIONS.has("qa-engineer:In_Progress"));
