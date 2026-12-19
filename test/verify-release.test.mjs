@@ -1,6 +1,8 @@
 // Coded by @qa-engineer
-// Tests for scripts/verify-release.mjs (specs/e9-release-self-check.md and its
-// follow-ups). Each test copies the real script into a temp root and runs it
+// Tests for verify-release.mjs (specs/e9-release-self-check.md and its
+// follow-ups). E614 re-pin: the script lives in .claude/skills/agc-release-engineer/scripts/
+// (R16) and its --close-out mode is gone (R22); check-version.mjs stays in scripts/, so
+// each fixture places both at their repository depths. Each test copies the real script into a temp root and runs it
 // against a real git repo with a local bare "origin", so the shipped git logic
 // is exercised, not a reimplementation; Check 6 swaps only `gh` for a PATH shim.
 // SOP-wording tests grep content/skill-release-engineer.md.
@@ -16,10 +18,10 @@ import { spawn, spawnSync, execFileSync } from "node:child_process";
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
-const REAL_VERIFY_SCRIPT = fs.readFileSync(
-  path.join(ROOT, "scripts", "verify-release.mjs"),
-  "utf-8",
-);
+const SKILL_SCRIPTS = path.join(".claude", "skills", "agc-release-engineer", "scripts");
+const VERIFY_PATH = path.join(ROOT, SKILL_SCRIPTS, "verify-release.mjs");
+// E614: read lazily-safe — a missing script leaves "" so every test fails on its own, not the file at load.
+const REAL_VERIFY_SCRIPT = fs.existsSync(VERIFY_PATH) ? fs.readFileSync(VERIFY_PATH, "utf-8") : "";
 const REAL_CHECK_VERSION_SCRIPT = fs.readFileSync(
   path.join(ROOT, "scripts", "check-version.mjs"),
   "utf-8",
@@ -30,10 +32,10 @@ const SKILL = fs.readFileSync(
 );
 
 // Sanity: fail loudly (not silently skip) if the real script's shape drifts
-// out from under this fixture builder.
-assert.ok(
+// out from under this fixture builder. E614: checked per fixture, so a missing script reds each test.
+const assertFixtureShape = () => assert.ok(
   REAL_VERIFY_SCRIPT.includes('name:\\s*"agent-governance-mcp",\\s*version:\\s*"([^"]+)"'),
-  "fixture assumes verify-release.mjs's committed-dist Server() literal regex; update fixtures if this changes",
+  `fixture assumes verify-release.mjs's committed-dist Server() literal regex at ${VERIFY_PATH}; update fixtures if this changes`,
 );
 
 const GIT_ENV = {
@@ -50,8 +52,10 @@ function git(args, cwd) {
 }
 
 function writeFixtureFiles(root, { version, indexVersion, distVersion, distContent, changelog }) {
+  assertFixtureShape();
   fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
-  fs.writeFileSync(path.join(root, "scripts", "verify-release.mjs"), REAL_VERIFY_SCRIPT);
+  fs.mkdirSync(path.join(root, SKILL_SCRIPTS), { recursive: true });
+  fs.writeFileSync(path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), REAL_VERIFY_SCRIPT);
   fs.writeFileSync(path.join(root, "scripts", "check-version.mjs"), REAL_CHECK_VERSION_SCRIPT);
   fs.writeFileSync(
     path.join(root, "package.json"),
@@ -313,7 +317,7 @@ function mkFixtureRepo({
 function runVerify(root, args = []) {
   return spawnSync(
     process.execPath,
-    [path.join(root, "scripts", "verify-release.mjs"), ...args],
+    [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), ...args],
     { cwd: root, encoding: "utf-8" },
   );
 }
@@ -375,7 +379,7 @@ function noGhSystemPath() {
 function runVerifyWithPath(root, pathValue, args = [], extraEnv = {}) {
   return spawnSync(
     process.execPath,
-    [path.join(root, "scripts", "verify-release.mjs"), ...args],
+    [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), ...args],
     { cwd: root, encoding: "utf-8", env: { ...process.env, PATH: pathValue, ...extraEnv } },
   );
 }
@@ -1115,49 +1119,6 @@ test("VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-po
 });
 
 // ---------------------------------------------------------------------------
-// VR-9c: step 13a's non-empty-stage check catches a total staging failure
-// only, not partial under-staging; this pins exactly that. Known gap: if
-// `find` under-reports (BSD `find` does not follow a symlinked `.current/`), the
-// `.jsonl` sidecars are silently left out. `tasks.md` is staged by step 8, not
-// 13a (E143). Details: specs/e260h-comment-rationale.md (test/verify-release.test.mjs).
-// ---------------------------------------------------------------------------
-test("VR-9c [E394 re-pin AC-S8] (N11): the close-out phase's non-empty-stage assertion (scripts/release.mjs) is scoped to catching a fully-empty stage, not partial under-staging", () => {
-  const RELEASE_SCRIPT = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
-  const start = RELEASE_SCRIPT.indexOf("async function openBookkeepingPr(");
-  assert.ok(start > -1, "the close-out bookkeeping-PR function must exist in scripts/release.mjs");
-  const end = RELEASE_SCRIPT.indexOf("\n}\n", start);
-  const block = RELEASE_SCRIPT.slice(start, end);
-
-  // The enumerate-then-stage pattern (N9 fix) — sidecars are listed, never a raw shell glob — under the
-  // derived lane dir (E174a), staging the lane handoff explicitly alongside them.
-  assert.match(block, /readdirSync\(path\.join\(root, dir\)[\s\S]*?\.endsWith\("\.jsonl"\)/, "close-out must enumerate .jsonl sidecars under the derived lane dir, never a raw glob (E174a)");
-  assert.match(block, /\["add", "--", \.\.\.plan\]/, "close-out must stage the explicit plan (lane handoff + enumerated sidecars) with git add --");
-  assert.match(block, /const plan = \[handoff, \.\.\.sidecars\]/, "the plan must be the lane-scoped handoff plus the sidecars (E174a)");
-  assert.doesNotMatch(block, /tasks\.md/, "E143: close-out must NOT stage tasks.md — the release commit (prepare) owns staging it");
-  // The lane is derived via the compiled resolver, never hardcoded to _primary (E174a cut decision i).
-  const laneFn = RELEASE_SCRIPT.slice(RELEASE_SCRIPT.indexOf("resolveCurrentLane"), RELEASE_SCRIPT.indexOf("resolveCurrentLane") + 400);
-  assert.ok(RELEASE_SCRIPT.includes("dist/tools/lane-paths.js"), "the lane must come from the compiled dist/tools/lane-paths.js resolver");
-  assert.ok(laneFn.length > 0, "resolveCurrentLane must be used");
-  assert.match(RELEASE_SCRIPT, /LANE_UNRESOLVED[\s\S]{0,200}does not exist/, "close-out must STOP (LANE_UNRESOLVED) if the derived lane dir does not exist (E174a)");
-
-  // The guaranteed property: the stage is checked for emptiness — catches a TOTAL staging failure. It does NOT
-  // verify every named path individually landed (N11) — do not strengthen this test without changing the script.
-  assert.match(
-    block,
-    /if \(staged\.length === 0\) throw new ReleaseStop\("EMPTY_STAGE"/,
-    "close-out must assert the cached diff is non-empty before the commit — the total-staging-failure guard",
-  );
-  assert.match(block, /nothing staged after git add/, "the empty-stage STOP message must be present");
-  // The throw precedes the commit, so a failure never reaches git commit (closes the vacuous-13b-PASS class).
-  assert.ok(
-    block.indexOf('"EMPTY_STAGE", `nothing staged after git add') < block.indexOf('["commit", "-m", title]'),
-    "the empty-stage STOP must come before git commit",
-  );
-  // SOP side: the EMPTY_STAGE class is an Escalation row.
-  assert.match(SKILL, /\| exit 52 EMPTY_STAGE \| Blocked \|/, "the SOP must carry the EMPTY_STAGE Escalation row");
-});
-
-// ---------------------------------------------------------------------------
 // A tw_get_state read-back follows the closing write (VR-10, AC10)
 // ---------------------------------------------------------------------------
 test("VR-10 [E394 re-pin AC-P5] (AC10): skill-release-engineer.md requires a tw_get_state read-back immediately after the closing write, before the final reply", () => {
@@ -1232,8 +1193,8 @@ test("VR-SEC-4: oversized version argument -> rejected by regex validation, exit
 });
 
 // ---------------------------------------------------------------------------
-// The 480s default poll budget and the --close-out mode, per
-// specs/e82-e84-release-verify-tooling.md AC1/AC3/AC4 (T-E8284-02, E82/E84).
+// The 480s default poll budget, per specs/e82-e84-release-verify-tooling.md AC1 (T-E8284-02, E82).
+// E614 (R22): the --close-out mode (AC3/AC4, VR-24..VR-26) is deleted with the close-out phase.
 // ---------------------------------------------------------------------------
 
 // VR-23 (E82): with AGC_VERIFY_CI_WAIT_SECONDS unset the budget defaults to 480s,
@@ -1256,7 +1217,7 @@ test("VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line repo
 
   const child = spawn(
     process.execPath,
-    [path.join(root, "scripts", "verify-release.mjs"), "v10.0.12"],
+    [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), "v10.0.12"],
     { cwd: root, env },
   );
 
@@ -1297,120 +1258,6 @@ test("VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line repo
     remainingSeconds >= 470 && remainingSeconds <= 480,
     `expected the default poll budget to be ~480s (the E82 fix), never ~600s (the pre-fix default); observed ~${remainingSeconds}s left after the first gh call`,
   );
-});
-
-// ---------------------------------------------------------------------------
-// VR-24 (E84): --close-out FAILs when HEAD is ahead of @{u}, names the ahead
-// count and never runs Check 1. The fixture adds one local commit on top of
-// the pushed one, so a reversed `HEAD..@{u}` range would be empty and pass;
-// only the correct `@{u}..HEAD` fails, so the test discriminates direction.
-// ---------------------------------------------------------------------------
-test("VR-24 (AC3, E84): --close-out FAILs when HEAD is ahead of upstream, names the ahead count, never runs tag-at-HEAD", () => {
-  const { root } = mkFixtureRepo({ version: "10.0.13", tag: "at-head", origin: "not-pushed" });
-  const headSha = git(["rev-parse", "HEAD"], root);
-  const upstreamSha = git(["rev-parse", "@{u}"], root);
-  assert.notEqual(headSha, upstreamSha, "sanity: HEAD must have moved past the pushed upstream");
-  const aheadCount = Number(git(["rev-list", "--count", "@{u}..HEAD"], root));
-  assert.equal(aheadCount, 1, "sanity: fixture must carry exactly one unpushed local commit");
-
-  const result = runVerify(root, ["--close-out"]);
-
-  assert.notEqual(
-    result.status,
-    0,
-    `expected --close-out to FAIL when HEAD is ahead of upstream; stdout: ${result.stdout}`,
-  );
-  assert.match(
-    result.stderr,
-    /FAIL: HEAD is 1 commit\(s\) ahead of upstream origin\/main — not pushed/,
-    "failure line must name the ahead commit count",
-  );
-  assert.match(
-    result.stderr,
-    /check:release — FAILED \(1 check\(s\) failed\)/,
-    "close-out's own failure summary must report exactly one failed check",
-  );
-  assert.equal(
-    result.stdout,
-    "",
-    "the ahead-of-upstream check is single-shot (no progress lines) and must not run any other check quietly",
-  );
-  assert.ok(
-    !result.stdout.includes("OK: tag-at-HEAD"),
-    "--close-out must never run Check 1 (tag-at-HEAD), pass or fail",
-  );
-  assert.ok(
-    !result.stdout.includes("target version"),
-    "--close-out must never resolve a version, even on the FAIL path",
-  );
-  assert.ok(
-    !result.stderr.includes("CLOSE-OUT PASSED") && !result.stdout.includes("ALL CHECKS PASSED"),
-    "a FAILing close-out run must not print either PASSED summary line",
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Close-out success (VR-25; AC4, E84): --close-out exits 0 with a distinct
-// CLOSE-OUT PASSED line when HEAD == upstream, and demonstrably never runs Checks 1/3/4/5/6
-// — asserted on the ABSENCE of their `OK:`/check-name output, not merely on
-// exit 0 (an exit-0-only pin would equally pass a build that silently
-// skipped every check for the wrong reason).
-// ---------------------------------------------------------------------------
-test("VR-25 (AC4, E84): --close-out exits 0, prints CLOSE-OUT PASSED, and skips Checks 1/3/4/5/6 (absence asserted, not just exit 0)", () => {
-  const { root } = mkFixtureRepo({ version: "10.0.14", tag: "at-head", origin: "pushed" });
-  const headSha = git(["rev-parse", "HEAD"], root);
-  const upstreamSha = git(["rev-parse", "@{u}"], root);
-  assert.equal(headSha, upstreamSha, "sanity: HEAD must equal its pushed upstream");
-
-  const result = runVerify(root, ["--close-out"]);
-
-  assert.equal(result.status, 0, `expected exit 0; stderr: ${result.stderr}`);
-  assert.match(result.stdout, /check:release — CLOSE-OUT PASSED/);
-  assert.equal(result.stderr, "", "a passing close-out run must not print to stderr");
-  assert.ok(
-    !result.stdout.includes("ALL CHECKS PASSED"),
-    "must print the distinct close-out summary line, not the normal-mode one",
-  );
-
-  for (const [checkLabel, okLine] of [
-    ["Check 1 (tag-at-HEAD)", "OK: tag-at-HEAD"],
-    ["Check 3 (check-version)", "OK: check-version"],
-    ["Check 4 (CHANGELOG entry)", "OK: CHANGELOG entry"],
-    ["Check 5 (dist committed+parity)", "OK: dist committed+parity"],
-    ["Check 6 (CI ground-truth)", "OK: CI ground-truth"],
-  ]) {
-    assert.ok(!result.stdout.includes(okLine), `${checkLabel} must not run in --close-out mode`);
-  }
-  assert.ok(
-    !result.stdout.includes("target version"),
-    "--close-out must not resolve or require a version argument",
-  );
-  assert.ok(
-    result.stdout.includes("OK: ahead-of-upstream"),
-    "close-out's own single check must still report OK when HEAD == upstream",
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Close-out never resolves a version (VR-26; AC4, E84): strengthens the
-// close-out success test VR-25 — --close-out must not even ATTEMPT to resolve a version. A deliberately-corrupt package.json (invalid JSON)
-// would throw if the version-resolution code path executed at all; since
-// that code sits OUTSIDE the runCheck wrapper, an uncaught throw there would
-// crash the process (a stack trace + non-zero exit), never CLOSE-OUT PASSED.
-// ---------------------------------------------------------------------------
-test("VR-26 (AC4, E84): --close-out still passes against a fixture whose package.json is invalid JSON — version is never read", () => {
-  const { root } = mkFixtureRepo({ version: "10.0.15", tag: "at-head", origin: "pushed" });
-  fs.writeFileSync(path.join(root, "package.json"), "{ this is not valid JSON");
-
-  const result = runVerify(root, ["--close-out"]);
-
-  assert.equal(
-    result.status,
-    0,
-    `a corrupt package.json must not matter in --close-out mode; stderr: ${result.stderr}`,
-  );
-  assert.match(result.stdout, /check:release — CLOSE-OUT PASSED/);
-  assert.equal(result.stderr, "");
 });
 
 // ---------------------------------------------------------------------------

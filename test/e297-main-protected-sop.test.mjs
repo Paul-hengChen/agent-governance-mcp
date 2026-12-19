@@ -48,7 +48,9 @@ test("AC2: no sentence in the integrator SOP still says main is fast-forwarded o
   assert.equal(INTEGRATOR.split("6. Bookkeeping, main, teardown").length - 1, 1, "the stage-table row is renamed exactly once");
 });
 
-const RELEASE_SCRIPT = read("scripts", "release.mjs");
+// E614: the runner moved into this repository's release skill (R16); a missing file reds each reader, not the file.
+const RELEASE_SCRIPT_PATH = [".claude", "skills", "agc-release-engineer", "scripts", "release.mjs"];
+const RELEASE_SCRIPT = fs.existsSync(path.join(ROOT, ...RELEASE_SCRIPT_PATH)) ? read(...RELEASE_SCRIPT_PATH) : "";
 
 test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + scripts/release.mjs)", () => {
   // SOP: the branch is cut by the agent, push/PR/merge/pull are phases of the script.
@@ -86,11 +88,13 @@ test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first
   assert.ok(at("autoMerge(ctx, rel, pr") < at('["tag", "-a", tag'), "the merge must precede the tag");
 });
 
-test("AC5 [E394 re-pin AC-S8/AC-P4]: close-out lands bookkeeping by pull request on release/vX.Y.Z-bookkeeping and ends CLOSE-OUT PASSED (SOP + script)", () => {
+test("AC5 [E614 re-pin]: the SOP still describes close-out (E615 deletes the SOP), but the script has no close-out: no bookkeeping branch, no CLOSE-OUT PASSED", () => {
   assert.ok(RELEASE.includes("release/vX.Y.Z-bookkeeping"));
   assert.ok(RELEASE.includes("CLOSE-OUT PASSED"));
-  assert.ok(RELEASE_SCRIPT.includes("`release/v${opts.version}-bookkeeping`"), "the script must name the bookkeeping branch");
-  assert.ok(RELEASE_SCRIPT.includes("CLOSE-OUT PASSED"), "the script must require/print CLOSE-OUT PASSED");
+  // E614 (R22): close-out only committed the runner's governed writes, which are gone (R8).
+  assert.ok(RELEASE_SCRIPT.length > 0, "the release skill's release.mjs exists");
+  assert.ok(!RELEASE_SCRIPT.includes("-bookkeeping`"), "the script names no bookkeeping branch");
+  assert.ok(!RELEASE_SCRIPT.includes("CLOSE-OUT PASSED"), "the script neither requires nor prints CLOSE-OUT PASSED");
   // D10 row kept: a push rejection / merge-blocked bookkeeping branch is a Blocked stop, not a recovery.
   assert.match(RELEASE, /exit 34 PUSH_REJECTED \| Blocked \|/);
 });

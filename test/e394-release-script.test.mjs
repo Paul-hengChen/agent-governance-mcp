@@ -1,5 +1,7 @@
 // Coded by @qa-engineer
-// T-E394-11: contract tests for scripts/release.mjs (specs/e394-release-sop-rewrite.md AC-S1..S9, AC-L1 S-class).
+// T-E394-11: contract tests for the release runner (specs/e394-release-sop-rewrite.md AC-S1..S9, AC-L1 S-class).
+// E614 re-pin: the runner and its siblings live in .claude/skills/agc-release-engineer/scripts/ (R16); the close-out
+// phase and its classes are gone (R22), so its tests are deleted and the manual phases are prepare and publish.
 //
 // WHY: the release mechanics moved out of SOP prose into one script, so the script's contract (one exit
 // code per failure class, a last-stderr-line stop record, no mutation under --dry-run, a closed git/gh verb
@@ -21,9 +23,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SCRIPT = path.join(REPO, "scripts", "release.mjs");
-const rel = await import(pathToFileURL(SCRIPT).href);
-const MANUAL_PHASES = ["prepare", "publish", "close-out"];
+// E614: the release scripts' directory, relative to a repository root (this one, or a fixture's).
+const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
+const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
+// A missing module fails each test with the load error instead of failing the file before any test registers.
+const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
+const readScript = () => fs.readFileSync(SCRIPT, "utf-8");
+const MANUAL_PHASES = ["prepare", "publish"];
+// E614 (R8, R22): the classes the runner no longer has.
+const E614_DELETED = [50, 52, 53, 54, 55, 56, 61, 62];
 
 // ---------------------------------------------------------------- fixture
 
@@ -31,9 +39,9 @@ const STUB = `import fs from "node:fs"; import path from "node:path";
 const name = path.basename(process.argv[1]), args = process.argv.slice(2);
 if (process.env.STUB_LOG) fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ name, args }) + "\\n");
 const cfg = process.env.STUB_CFG && fs.existsSync(process.env.STUB_CFG) ? JSON.parse(fs.readFileSync(process.env.STUB_CFG, "utf8")) : {};
-const key = name === "verify-release.mjs" ? (args.includes("--ci-check") ? "ci" : args.includes("--close-out") ? "closeout" : "self") : name;
+const key = name === "verify-release.mjs" ? (args.includes("--ci-check") ? "ci" : "self") : name;
 const c = cfg[key] ?? {};
-const defaults = { ci: "CI-CHECK PASSED\\n", closeout: "CLOSE-OUT PASSED\\n" };
+const defaults = { ci: "CI-CHECK PASSED\\n" };
 if (c.stderrBytes) process.stderr.write(("x".repeat(79) + "\\n").repeat(Math.ceil(c.stderrBytes / 80)));
 if (c.stderr) process.stderr.write(c.stderr);
 process.stdout.write(c.stdout ?? defaults[key] ?? "OK\\n");
@@ -126,10 +134,11 @@ function buildTemplate({ baseVersion, version, spec }) {
   put("content/foo.md", "base\n");
   put(".current/lane1/handoff.md", "---\nlast_agent: qa-engineer\nstatus: PASS\n---\n# Handoff\n\n## Pending & Handoff Notes\n- QA PASS\n");
   put(".current/lane1/events.jsonl", "{\"n\":1}\n");
-  put("scripts/release.mjs", fs.readFileSync(SCRIPT, "utf-8"));
+  // E614: the runner sits in the release skill at the depth it has here, so a real child resolves the fixture as its root.
+  put(`${SKILL_SCRIPTS}/release.mjs`, readScript());
   // E463: release.mjs imports its one allowed sibling, the gh compatibility helper; a real-child run needs it beside the script.
-  put("scripts/gh-compat.mjs", fs.readFileSync(path.join(REPO, "scripts", "gh-compat.mjs"), "utf-8"));
-  for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", "scripts/verify-release.mjs", "bin/agc-init.mjs"]) put(s, STUB);
+  put(`${SKILL_SCRIPTS}/gh-compat.mjs`, fs.readFileSync(path.join(REPO, SKILL_SCRIPTS, "gh-compat.mjs"), "utf-8"));
+  for (const s of ["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs", `${SKILL_SCRIPTS}/verify-release.mjs`, "bin/agc-init.mjs"]) put(s, STUB);
   if (spec) put("specs/feat.md", "# feat\n");
   const g = (...a) => git(fx, ...a);
   g("init", "-q", "-b", "main"); g("config", "commit.gpgsign", "false"); g("add", "-A"); g("commit", "-q", "-m", "init"); g("tag", `v${baseVersion}`);
@@ -209,14 +218,6 @@ async function prepared(fx, o = {}) {
   assert.equal(r.code, 0, `prepare must succeed on the good fixture: ${r.err}`);
   return r;
 }
-function closeOutTree(fx, o = {}) {
-  if (o.closing !== false) {
-    fx.put(".current/lane1/handoff.md", `---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n# Handoff\n\n## Pending & Handoff Notes\n- Released v${fx.version}\n- tag: deadbeef\n`);
-    fx.put(".current/lane1/events.jsonl", "{\"n\":1}\n{\"n\":2}\n");
-  }
-  fx.put(".current/lane1/scratch.txt", "not a jsonl\n");
-}
-
 function snapshot(fx) {
   const files = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === ".git") continue; const p = path.join(d, e.name); e.isDirectory() ? walk(p) : files.push([path.relative(fx.root, p), sha(fs.readFileSync(p))]); } };
@@ -230,14 +231,16 @@ function snapshot(fx) {
 
 // ---------------------------------------------------------------- AC-S2 contract
 
-test("AC-R10 exit table: 41 distinct codes and ids (E548: exit 20 EMPTY_BASELINE retired, not reused), none exits 0, rows frozen, runner phases start and record (AC-S2)", () => {
-  assert.equal(rel.EXIT_CLASSES.length, 41, "E548 retired exit 20 EMPTY_BASELINE");
-  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.code)).size, 41, "codes are distinct");
-  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.id)).size, 41, "ids are distinct");
+test("AC-R10 [E614 re-pin] exit table: 33 distinct codes and ids (E548 retired 20; E614 deleted 50, 52-56, 61, 62), none exits 0, rows frozen, runner phase start only (AC-S2)", () => {
+  assert.equal(rel.EXIT_CLASSES.length, 33, "E548 retired exit 20 EMPTY_BASELINE; E614 deleted eight classes");
+  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.code)).size, 33, "codes are distinct");
+  assert.equal(new Set(rel.EXIT_CLASSES.map((c) => c.id)).size, 33, "ids are distinct");
+  assert.deepEqual(rel.EXIT_CLASSES.filter((c) => E614_DELETED.includes(c.code)), [], "no deleted class is left");
+  assert.ok(rel.EXIT_CLASSES.every((c) => c.phases.length > 0 && c.phases.every((p) => ["start", "prepare", "publish"].includes(p))), "every class names only start, prepare or publish");
   assert.ok(!rel.EXIT_CLASSES.some((c) => c.code === 20 || c.id === "EMPTY_BASELINE"), "code 20 is not reused");
   assert.ok(rel.EXIT_CLASSES.every((c) => c.code > 0 && Object.isFrozen(c)), "no class exits 0; rows are frozen");
   assert.ok(Object.isFrozen(rel.EXIT_CLASSES));
-  assert.deepEqual([...rel.RUNNER_PHASES], ["start", "record"]);
+  assert.deepEqual([...rel.RUNNER_PHASES], ["start"]);
 });
 
 // One trigger per failure class: [phase, setup(fx) -> run options]. Each runs on its own fixture.
@@ -277,17 +280,6 @@ const TRIGGERS = {
     return runMain(fx, ["publish", "--version", fx.version]);
   } },
   SELF_CHECK_FAILED: { phase: "publish", run: async (fx) => { await prepared(fx); stubCfg(fx, { self: { status: 1, stderr: "FAIL: tag not on origin\n" } }); return runMain(fx, ["publish", "--version", fx.version]); } },
-  CLOSING_WRITE_ABSENT: { phase: "close-out", run: async (fx) => { closeOutTree(fx, { closing: false }); return runMain(fx, ["close-out", "--version", fx.version]); }, opts: { onMain: true } },
-  LANE_UNRESOLVED: { phase: "close-out", run: async (fx) => { closeOutTree(fx); return runMain(fx, ["close-out", "--version", fx.version], { importLanePaths: async () => { throw new Error("no lane"); } }); }, opts: { onMain: true } },
-  EMPTY_STAGE: { phase: "close-out", run: async (fx) => {
-    fx.put(".current/lane1/handoff.md", `---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n# Handoff\n\n## Pending & Handoff Notes\n- Released v${fx.version}\n`);
-    git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "handoff"); git(fx, "push", "-q", "origin", "main");
-    return runMain(fx, ["close-out", "--version", fx.version]);
-  }, opts: { onMain: true } },
-  BRANCH_EXISTS: { phase: "close-out", run: async (fx) => { closeOutTree(fx); divergeOriginBranch(fx, `${fx.relBranch}-bookkeeping`); return runMain(fx, ["close-out", "--version", fx.version]); }, opts: { onMain: true } },
-  CLOSE_OUT_NO_UPSTREAM: { phase: "close-out", run: async (fx) => { closeOutTree(fx); stubCfg(fx, { closeout: { status: 1, stderr: "FAIL: no upstream tracking branch configured\n" } }); return runMain(fx, ["close-out", "--version", fx.version]); }, opts: { onMain: true } },
-  CLOSE_OUT_AHEAD: { phase: "close-out", run: async (fx) => { closeOutTree(fx); stubCfg(fx, { closeout: { status: 1, stderr: "FAIL: HEAD is 1 commit(s) ahead of upstream origin/main\n" } }); return runMain(fx, ["close-out", "--version", fx.version]); }, opts: { onMain: true } },
-  CLOSE_OUT_UNVERIFIED: { phase: "close-out", run: async (fx) => { closeOutTree(fx); stubCfg(fx, { closeout: { status: 1, stderr: "FAIL: git fetch failed\n" } }); return runMain(fx, ["close-out", "--version", fx.version]); }, opts: { onMain: true } },
 };
 
 function advanceOrigin(fx) {
@@ -304,10 +296,10 @@ function divergeOriginBranch(fx, branch) {
   for (const a of [["add", "-A"], ["commit", "-q", "-m", "diverge"], ["push", "-q", "origin", branch]]) execFileSync("git", a, { cwd: tmp, env: fx.env });
 }
 
-test("AC-R10 one exit code per manual-phase failure class (AC-S2)", async () => {
-  // WHY (AC-R10): these triggers drive the three manual phases; the 11 runner-only classes are driven by test/e405-release-runner.test.mjs.
+test("AC-R10 [E614 re-pin] one exit code per manual-phase failure class (AC-S2)", async () => {
+  // WHY (AC-R10): these triggers drive the two manual phases; the runner-only classes are driven by test/e405-release-runner.test.mjs.
   const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => MANUAL_PHASES.includes(p)));
-  assert.equal(manual.length, 30, "E548: EMPTY_BASELINE left the manual phases");
+  assert.equal(manual.length, 23, "E548: EMPTY_BASELINE left the manual phases; E614: close-out's seven classes left them");
   assert.deepEqual(Object.keys(TRIGGERS).sort(), manual.map((c) => c.id).sort(), "every manual-phase class has a trigger");
   for (const cls of manual) {
     const t = TRIGGERS[cls.id];
@@ -330,13 +322,13 @@ test("AC-S2 --help and a good run exit 0 and print no stop record", async () => 
   assert.ok(!/RELEASE_STOP/.test(r.err));
 });
 
-test("AC-S2 the stop record is the last stderr line through a real child with piped stderr (R2)", async () => {
+test("AC-S2 [E614 re-pin] the stop record is the last stderr line through a real child with piped stderr (R2)", async () => {
   // WHY: a CLI whose final RELEASE_STOP line can be cut by process.exit when stderr is a pipe is not
   // a contract. A large child stderr is forwarded first and the reader is slow, forcing backpressure.
   const fx = mkFixture();
   workTree(fx, { noBump: true });
   stubCfg(fx, { "check-version.mjs": { status: 1, stderrBytes: 3_000_000, stderr: "lockfile drift\n" } });
-  const child = spawn(process.execPath, [path.join(fx.root, "scripts", "release.mjs"), ...prepareArgs(fx)], { cwd: fx.root, env: fx.env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [path.join(fx.root, SKILL_SCRIPTS, "release.mjs"), ...prepareArgs(fx)], { cwd: fx.root, env: fx.env, stdio: ["ignore", "pipe", "pipe"] });
   const chunks = [];
   child.stdout.resume();
   child.stderr.pause();
@@ -348,10 +340,11 @@ test("AC-S2 the stop record is the last stderr line through a real child with pi
   assert.match(lastLine(err), /^RELEASE_STOP VERSION_INCOHERENT: /, `last stderr line; tail was ${JSON.stringify(err.slice(-120))}`);
 });
 
-test("AC-S2 every non-zero path through a real child prints the stop record last", () => {
+test("AC-S2 [E614 re-pin] every non-zero path through a real child prints the stop record last", () => {
   const fx = mkFixture();
-  for (const argv of [["nope"], ["prepare"], ["publish", "--version", "1.x"], ["close-out", "--version", fx.version, "--bogus"]]) {
-    const r = spawnSync(process.execPath, [path.join(fx.root, "scripts", "release.mjs"), ...argv], { cwd: fx.root, env: fx.env, encoding: "utf-8" });
+  // E614: close-out and record are no longer phases, so naming them is a usage stop like any unknown phase.
+  for (const argv of [["nope"], ["prepare"], ["publish", "--version", "1.x"], ["close-out", "--version", fx.version], ["record", "--version", fx.version]]) {
+    const r = spawnSync(process.execPath, [path.join(fx.root, SKILL_SCRIPTS, "release.mjs"), ...argv], { cwd: fx.root, env: fx.env, encoding: "utf-8" });
     assert.equal(r.status, 2, argv.join(" "));
     assert.match(lastLine(r.stderr), /^RELEASE_STOP USAGE: /, argv.join(" "));
   }
@@ -404,21 +397,18 @@ test("E521-S5 prepare stops VERSION_INCOHERENT when docs/install.md still pins t
 const ORDER = {
   prepare: ["pre-2", "pre-3", "pre-4", "pre-5", "pre-6", "7a", "7b", "7c", "7d", "8a-1", "8a-2", "8a-3", "8a-4", "8a-5", "8a-6"],
   publish: ["pre-2", "pre-3", "8b-1", "8b-2", "8c-1", "8c-2", "8c-3", "8c-4", "8c-5", "8c-6", "9", "9a"],
-  "close-out": ["pre-2", "pre-3", "13a-1", "13a-3", "13a-4", "13a-5", "13a-6", "13b"],
 };
 const MUTATING = {
   prepare: ["7a", "7b", "7d", "8a-1", "8a-4", "8a-5", "8a-6"],
   publish: ["8c-1", "8c-4", "8c-5", "8c-6", "9"],
-  "close-out": ["13a-4", "13a-5", "13a-6"],
 };
 
-test("AC-S1 dry-run mutates nothing, per phase", async () => {
-  for (const phase of ["prepare", "publish", "close-out"]) {
-    const fx = mkFixture({ onMain: phase === "close-out" });
+test("AC-S1 [E614 re-pin] dry-run mutates nothing, per phase", async () => {
+  for (const phase of MANUAL_PHASES) {
+    const fx = mkFixture();
     let argv;
     if (phase === "prepare") { workTree(fx); argv = prepareArgs(fx, ["--dry-run"]); }
-    else if (phase === "publish") { await prepared(fx); argv = ["publish", "--version", fx.version, "--dry-run"]; }
-    else { closeOutTree(fx); argv = ["close-out", "--version", fx.version, "--dry-run"]; }
+    else { await prepared(fx); argv = ["publish", "--version", fx.version, "--dry-run"]; }
     const before = snapshot(fx);
     const r = await runMain(fx, argv);
     assert.equal(r.code, 0, `${phase}: ${r.err}`);
@@ -461,22 +451,22 @@ const ALLOW = [
   /^git push origin v\d+\.\d+\.\d+$/, /^git switch -c release\/\S+$/, /^git switch main$/, /^git branch -d release\/\S+$/,
   /^git -c pull\.rebase=false pull --ff-only$/, /^git (fetch|diff|log|status|show|ls-tree|ls-files|rev-parse|rev-list|describe|ls-remote)( |$)/,
   /^gh --version$/, /^gh auth status$/, /^gh release view /, /^gh pr create /, /^gh pr merge \d+ --auto --merge$/, /^gh pr view /, /^gh run (list|view)/, /^gh release create /,
-  /^node (scripts\/(check-version|verify-release|check-bookkeeping)\.mjs|bin\/agc-init\.mjs)/,
+  /^node (scripts\/(check-version|check-bookkeeping)\.mjs|\.claude\/skills\/agc-release-engineer\/scripts\/verify-release\.mjs|bin\/agc-init\.mjs)/,
 ];
 const FORBIDDEN = [
   /^git (reset|rebase|clean|stash|update-ref|merge|checkout)\b/, /^git push .*(--force|\s-f\b|--force-with-lease)/, /^git push .*\bmain\b/, /^git tag .*\s-f\b/,
   /^git branch -D\b/, /--squash|--rebase|--admin|--amend/, /^(bash|sh|zsh|npm)\b/,
 ];
 
-test("AC-S3 verb allow-list and array argv", async () => {
+test("AC-S3 [E614 re-pin] verb allow-list and array argv", async () => {
   // Static: one spawn call site, never a shell.
-  const src = fs.readFileSync(SCRIPT, "utf-8");
+  const src = readScript();
   assert.equal((src.match(/spawn\(bin, argv/g) ?? []).length, 1, "exactly one child-process call site (the runner)");
   assert.ok(!/shell\s*:\s*true/.test(src), "no shell: true");
   assert.ok(!/\b(execSync|execFileSync|execFile)\(/.test(src), "no string exec");
   assert.deepEqual([...src.matchAll(/import \{([^}]*)\} from "node:child_process"/g)].map((m) => m[1].trim()), ["spawnSync"], "only spawnSync is imported");
 
-  // Dynamic: enumerate every child call across all three phases (resume re-runs included).
+  // Dynamic: enumerate every child call across both manual phases (resume re-runs included).
   const all = [];
   const feed = (r) => all.push(...r.calls.map((c, i) => ({ c, cmd: r.cmds[i] })));
   const fx = mkFixture();
@@ -484,8 +474,6 @@ test("AC-S3 verb allow-list and array argv", async () => {
   feed(await runMain(fx, prepareArgs(fx)));
   feed(await runMain(fx, ["publish", "--version", fx.version]));
   feed(await runMain(fx, ["publish", "--version", fx.version]));
-  closeOutTree(fx);
-  feed(await runMain(fx, ["close-out", "--version", fx.version]));
   assert.ok(all.length > 40, `enumerated ${all.length} calls`);
   for (const { c, cmd } of all) {
     assert.ok(Array.isArray(c.args) && c.args.every((a) => typeof a === "string"), `array argv: ${cmd}`);
@@ -499,7 +487,7 @@ test("AC-S3 verb allow-list and array argv", async () => {
   assert.ok(!all.some(({ cmd }) => /^git commit .*--amend/.test(cmd)));
 });
 
-test("AC-R11 isAllowed admits the allow-list, the six new shapes, and refuses every absent verb (AC-S3)", () => {
+test("AC-R11 [E614 re-pin] isAllowed admits the allow-list, the six new shapes, and refuses every absent verb (AC-S3)", () => {
   const yes = [
     ["git", ["add", "--", "a.txt"]], ["git", ["add", "--update", "--", "docs/"]], ["git", ["commit", "-F", "/m"]], ["git", ["commit", "-m", "msg --amend text"]], ["git", ["tag", "-a", "v1.2.3", "-m", "t"]],
     ["git", ["push", "-u", "origin", "release/v1.2.3"]], ["git", ["push", "origin", "v1.2.3"]], ["git", ["switch", "-c", "release/v1.2.3"]], ["git", ["switch", "main"]],
@@ -508,7 +496,9 @@ test("AC-R11 isAllowed admits the allow-list, the six new shapes, and refuses ev
     ["gh", ["pr", "merge", "7", "--auto", "--merge"]], ["gh", ["pr", "view", "release/v1.2.3"]], ["gh", ["run", "list"]], ["gh", ["run", "view", "1"]], ["gh", ["release", "create", "v1.2.3", "--title", "t"]],
     // AC-R11: the six exact shapes E405 adds for SOP steps 3-4 and 7-9.
     ["npm", ["install", "--package-lock-only"]], ["npm", ["test"]], ["npm", ["audit", "--audit-level=high", "--json"]], ["npx", ["tsc"]],
-    ["node", ["scripts/check-transitions-sync.mjs"]], ["node", ["scripts/verify-release.mjs", "--ci-check"]],
+    ["node", ["scripts/check-transitions-sync.mjs"]], ["node", [`${SKILL_SCRIPTS}/verify-release.mjs`, "--ci-check"]],
+    // E614: verify-release.mjs is admitted at its new path, in its three remaining shapes.
+    ["node", [`${SKILL_SCRIPTS}/verify-release.mjs`, "--ci-check", "--strict", "--sha", "0123456789abcdef0123456789abcdef01234567"]], ["node", [`${SKILL_SCRIPTS}/verify-release.mjs`, "v1.2.3"]],
   ];
   for (const [cmd, args] of yes) assert.ok(rel.isAllowed(cmd, args, { branch: "release/v1.2.3" }), `${cmd} ${args.join(" ")}`);
   assert.ok(rel.isAllowed("git", ["-c", "pull.rebase=false", "pull", "--ff-only"], { branch: "main" }));
@@ -526,6 +516,8 @@ test("AC-R11 isAllowed admits the allow-list, the six new shapes, and refuses ev
     ["npm", ["ci"]], ["npm", ["install", "x"]], ["npm", ["install"]], ["npm", ["install", "--package-lock-only", "x"]], ["npm", ["publish"]], ["npm", ["run", "build"]],
     ["npm", ["test", "--", "x"]], ["npm", ["audit"]], ["npm", ["audit", "fix"]], ["npm", ["audit", "--audit-level=high"]], ["npx", ["eslint"]], ["npx", ["--yes", "tsc"]], ["npx", ["tsc", "--watch"]],
     ["node", ["scripts/check-transitions-sync.mjs", "x"]], ["node", ["scripts/release.mjs"]], ["node", ["-e", "1"]],
+    // E614: the old path is off the allow-list, and --close-out is gone with the close-out phase.
+    ["node", ["scripts/verify-release.mjs", "--ci-check"]], ["node", [`${SKILL_SCRIPTS}/verify-release.mjs`, "--close-out"]], ["node", ["scripts/verify-release.mjs", "--close-out"]],
   ];
   for (const [cmd, args] of no) assert.ok(!rel.isAllowed(cmd, args, { branch: "main" }), `${cmd} ${args.join(" ")} must be refused`);
   assert.ok(Object.isFrozen(rel.ALLOWED));
@@ -669,7 +661,7 @@ const subsequence = (cmds, pats) => {
   }
 };
 
-test("AC-S7 publish order and stops", async () => {
+test("AC-S7 [E614 re-pin] publish order and stops", async () => {
   const fx = mkFixture();
   await prepared(fx);
   const headBefore = git(fx, "rev-parse", "HEAD");
@@ -678,9 +670,9 @@ test("AC-S7 publish order and stops", async () => {
   const mergeOid = JSON.parse(fs.readFileSync(fx.env.GH_STATE, "utf8")).prs[fx.relBranch].mergeCommit.oid;
   assert.match(lastLine(r.out), new RegExp(`^release: publish OK \\(${fx.tag.replace(/\./g, "\\.")}\\) — tag at ${mergeOid}$`));
   subsequence(r.cmds, [
-    /^git ls-remote --tags origin/, new RegExp(`^node scripts/verify-release\\.mjs --ci-check --strict --sha ${headBefore}$`), /^gh pr merge 1 --auto --merge$/,
+    /^git ls-remote --tags origin/, new RegExp(`^node \\.claude/skills/agc-release-engineer/scripts/verify-release\\.mjs --ci-check --strict --sha ${headBefore}$`), /^gh pr merge 1 --auto --merge$/,
     /^git switch main$/, /^git -c pull\.rebase=false pull --ff-only$/, new RegExp(`^git tag -a ${fx.tag} -m `), new RegExp(`^git push origin ${fx.tag}$`),
-    new RegExp(`^git branch -d ${fx.relBranch}$`), new RegExp(`^gh release create ${fx.tag} `), new RegExp(`^node scripts/verify-release\\.mjs ${fx.tag}$`),
+    new RegExp(`^git branch -d ${fx.relBranch}$`), new RegExp(`^gh release create ${fx.tag} `), new RegExp(`^node \\.claude/skills/agc-release-engineer/scripts/verify-release\\.mjs ${fx.tag}$`),
   ]);
   assert.equal(git(fx, "rev-parse", "HEAD"), mergeOid, "main is at the merge commit");
   assert.equal(git(fx, "rev-parse", `${fx.tag}^{commit}`), mergeOid, "the tag is on the merge commit");
@@ -757,88 +749,21 @@ test("AC-S7 a rejected tag push is PUSH_REJECTED and a re-run resumes without re
   assert.ok(gitOrigin(fx, "tag", "--list").includes(fx.tag));
 });
 
-// ---------------------------------------------------------------- AC-S8 close-out
-
-test("AC-S8 close-out", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  const names = [];
-  const r = await runMain(fx, ["close-out", "--version", fx.version], { importLanePaths: async () => ({ resolveCurrentLane: (root) => { names.push(root); return "lane1"; } }) });
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(names, [fx.root], "the lane comes from the resolver, called with the root");
-  assert.match(lastLine(r.out), new RegExp(`^release: close-out OK \\(${fx.tag.replace(/\./g, "\\.")}\\) — CLOSE-OUT PASSED$`));
-  const bk = `${fx.relBranch}-bookkeeping`;
-  subsequence(r.cmds, [
-    new RegExp(`^git switch -c ${bk}$`), /^git add -- \.current\/lane1\/handoff\.md \.current\/lane1\/events\.jsonl$/, /^git commit -m chore\(governance\): post-release bookkeeping/,
-    new RegExp(`^git push -u origin ${bk}$`), /^gh pr create /, /^gh pr merge 1 --auto --merge$/, /^git switch main$/, /^git -c pull\.rebase=false pull --ff-only$/,
-    new RegExp(`^git branch -d ${bk}$`), /^node scripts\/verify-release\.mjs --close-out$/,
-  ]);
-  const add = r.calls.find((c) => c.args[0] === "add").args;
-  assert.ok(!add.some((a) => /[*?]/.test(a)), "enumerated paths, no glob");
-  const merged = git(fx, "show", "--name-only", "--format=", "HEAD^2").split("\n");
-  assert.deepEqual(merged.sort(), [".current/lane1/events.jsonl", ".current/lane1/handoff.md"], "the bookkeeping commit holds the handoff and the jsonl only");
-  assert.equal(git(fx, "status", "--porcelain=v1", "-uall"), "?? .current/lane1/scratch.txt", "a non-jsonl sidecar is left alone");
-  // A different lane name is honoured (nothing hardcoded).
-  const fy = mkFixture({ onMain: true });
-  fy.put(".current/other/handoff.md", "---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n## Pending & Handoff Notes\n- Released v" + fy.version + "\n");
-  const o = await runMain(fy, ["close-out", "--version", fy.version], { importLanePaths: lane("other") });
-  assert.equal(o.code, 0, o.err);
-  assert.ok(o.cmds.some((c) => c === "git add -- .current/other/handoff.md"), o.cmds.join("\n"));
-  // Re-run after completion: the merged PR is not opened or merged again.
-  const again = await runMain(fy, ["close-out", "--version", fy.version], { importLanePaths: lane("other") });
-  assert.ok(!again.cmds.some((c) => /gh pr create|gh pr merge|switch -c/.test(c)), again.cmds.join("\n"));
-});
-
-test("AC-S8 an empty stage stops before commit and a bookkeeping branch with no PR is never reused", async () => {
-  const fx = mkFixture({ onMain: true });
-  const closing = `---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n## Pending & Handoff Notes\n- Released v${fx.version}\n`;
-  fx.put(".current/lane1/handoff.md", closing);
-  git(fx, "add", "-A"); git(fx, "commit", "-q", "-m", "handoff"); git(fx, "push", "-q", "origin", "main");
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assert.equal(r.code, 52);
-  assert.ok(!r.cmds.some((c) => /^git commit|^git switch -c/.test(c)));
-  const fy = mkFixture({ onMain: true });
-  closeOutTree(fy);
-  git(fy, "branch", `${fy.relBranch}-bookkeeping`);
-  const b = await runMain(fy, ["close-out", "--version", fy.version]);
-  assert.equal(b.code, 53, "a local-only bookkeeping branch also counts");
-});
-
-test("AC-S8 the two close-out FAILs are two distinct classes, any other FAIL a third", async () => {
-  const codes = {};
-  for (const [id, stderr] of [["CLOSE_OUT_NO_UPSTREAM", "FAIL: no upstream tracking branch configured\n"], ["CLOSE_OUT_AHEAD", "FAIL: HEAD is 2 commit(s) ahead of upstream origin/main\n"], ["CLOSE_OUT_UNVERIFIED", "FAIL: something else\n"]]) {
-    const fx = mkFixture({ onMain: true });
-    closeOutTree(fx);
-    stubCfg(fx, { closeout: { status: 1, stderr } });
-    codes[id] = (await runMain(fx, ["close-out", "--version", fx.version])).code;
-    assert.equal(rel.classifyCloseOut(stderr), id);
-  }
-  assert.equal(new Set(Object.values(codes)).size, 3);
-});
-
-test("AC-S8 the closing write must be on disk before anything is committed", () => {
-  const w = rel.readClosingWrite("---\nlast_agent: release-engineer\nstatus: In_Progress\nnext_role: pm\n---\n# H\n\n## Pending & Handoff Notes\n- Released v1.2.3\n- tag: x\n");
-  assert.deepEqual(w, { lastAgent: "release-engineer", status: "In_Progress", nextRole: "pm", firstNote: "Released v1.2.3" });
-  assert.equal(rel.readClosingWrite("# nothing").firstNote, null);
-});
-
 // ---------------------------------------------------------------- AC-S9 absorption
 
-test("AC-S9 absorbed checks are delegated", async () => {
-  const src = fs.readFileSync(SCRIPT, "utf-8");
+test("AC-S9 [E614 re-pin] absorbed checks are delegated", async () => {
+  const src = readScript();
   // E463: the one relative import release.mjs may have is the gh compatibility helper; every other relative import (check-*, verify-*, anything else) stays refused.
   const relImports = [...src.matchAll(/^import .*from "(\.\.?\/[^"]*)"/gm)].map((m) => m[1]);
   assert.ok(relImports.every((i) => i === "./gh-compat.mjs") && !/import\("\.\.?\//.test(src) && !/from "\.\/(check|verify)/.test(src), "release.mjs imports none of the three scripts (only ./gh-compat.mjs is admitted)");
   const fx = mkFixture();
   await prepared(fx);
   await runMain(fx, ["publish", "--version", fx.version]);
-  closeOutTree(fx, {});
-  await runMain(fx, ["close-out", "--version", fx.version]);
   const log = stubLog(fx).map((l) => `${l.name} ${l.args.join(" ")}`.trim());
   assert.ok(log.some((l) => l === "check-version.mjs"), "version coherence: check-version.mjs");
   assert.ok(log.some((l) => /^verify-release\.mjs --ci-check --strict --sha [0-9a-f]{40}$/.test(l)), "CI ground truth: verify-release --ci-check --strict");
   assert.ok(log.some((l) => l === `verify-release.mjs ${fx.tag}`), "self-check: verify-release vX.Y.Z");
-  assert.ok(log.some((l) => l === "verify-release.mjs --close-out"), "close-out: verify-release --close-out");
+  assert.ok(!log.some((l) => /--close-out/.test(l)), "E614: no phase runs verify-release --close-out");
   assert.ok(log.some((l) => l === "check-bookkeeping.mjs"), "backlog validation: check-bookkeeping.mjs");
   // A stub verdict is the verdict: the script re-implements none of these checks.
   for (const [key, id] of [["check-version.mjs", "VERSION_INCOHERENT"], ["check-bookkeeping.mjs", "BOOKKEEPING_CHECK"]]) {
@@ -848,7 +773,7 @@ test("AC-S9 absorbed checks are delegated", async () => {
     const r = await runMain(fy, prepareArgs(fy));
     assert.equal(r.err.includes(`RELEASE_STOP ${id}`), true, id);
   }
-  for (const f of ["scripts/check-version.mjs", "scripts/verify-release.mjs", "scripts/check-bookkeeping.mjs"]) {
+  for (const f of ["scripts/check-version.mjs", `${SKILL_SCRIPTS}/verify-release.mjs`, "scripts/check-bookkeeping.mjs"]) {
     assert.doesNotMatch(fs.readFileSync(path.join(REPO, f), "utf-8"), /from "\.\/|from '\.\/|import\("\.\//, `${f} stays self-contained`);
   }
 });
@@ -896,46 +821,23 @@ test("L:E163 publish gate is --ci-check --strict", async () => {
   assert.ok(!r.cmds.some((c) => /verify-release\.mjs --ci-check(?! --strict)/.test(c)), "never the lenient form");
 });
 
-test("L:E297 no push to main; PR merge is --auto --merge", async () => {
+test("L:E297 [E614 re-pin] no push to main; PR merge is --auto --merge", async () => {
   const fx = mkFixture();
   await prepared(fx);
   const a = await runMain(fx, ["publish", "--version", fx.version]);
-  closeOutTree(fx);
-  const b = await runMain(fx, ["close-out", "--version", fx.version]);
-  for (const c of [...a.cmds, ...b.cmds]) {
+  for (const c of a.cmds) {
     assert.ok(!/^git push\b.*\b(main|HEAD:main)\b/.test(c), c);
     if (/^gh pr merge/.test(c)) assert.match(c, / --auto --merge$/);
   }
-  assert.ok(a.cmds.some((c) => /^gh pr merge/.test(c)) && b.cmds.some((c) => /^gh pr merge/.test(c)));
+  assert.ok(a.cmds.some((c) => /^gh pr merge/.test(c)));
   assert.equal(rel.isAllowed("git", ["push", "origin", "main"], { branch: "main" }), false);
   assert.ok(gitOrigin(fx, "log", "--merges", "--format=%s", "main").includes("Merge pull request #1"), "main moved by PR merge only");
 });
 
-test("L:E141 L:E143 close-out stages only handoff + jsonl; the ledger rides the release commit", async () => {
+test("L:E141 L:E143 [E614 re-pin] the ledger rides the release commit: tasks.md and .current/_primary/tasks.md are on its staging plan", () => {
+  // WHY: with close-out gone (R22) the release commit is the only commit that carries the task ledger.
   assert.ok(rel.STAGE_PATHS.metadataPaths.includes("tasks.md"), "tasks.md is on the release commit's plan");
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  fx.put("tasks.md", "# Tasks\n- [x] T-E7-01\n- [x] T-E7-02\n");
-  fx.put(".current/_primary/tasks.md", "x\n");
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  assert.equal(r.code, 0, r.err);
-  const add = r.cmds.find((c) => c.startsWith("git add --"));
-  assert.ok(!/tasks\.md/.test(add), add);
-  assert.ok(git(fx, "status", "--porcelain=v1", "-uall").includes("tasks.md"), "ledger changes stay uncommitted by close-out");
-});
-
-test("L:E144 close-out FAILs map to two classes", () => {
-  assert.equal(rel.classifyCloseOut("FAIL: no upstream tracking branch configured\n"), "CLOSE_OUT_NO_UPSTREAM");
-  assert.equal(rel.classifyCloseOut("FAIL: HEAD is 3 commit(s) ahead of upstream origin/main\n"), "CLOSE_OUT_AHEAD");
-  assert.notEqual(rel.EXIT_CLASSES.find((c) => c.id === "CLOSE_OUT_NO_UPSTREAM").code, rel.EXIT_CLASSES.find((c) => c.id === "CLOSE_OUT_AHEAD").code);
-});
-
-test("L:E84 close-out merges the bookkeeping PR before --close-out", async () => {
-  const fx = mkFixture({ onMain: true });
-  closeOutTree(fx);
-  const r = await runMain(fx, ["close-out", "--version", fx.version]);
-  const merge = r.cmds.findIndex((c) => /^gh pr merge/.test(c)), verify = r.cmds.findIndex((c) => /--close-out/.test(c)), pull = r.cmds.findIndex((c) => /pull --ff-only/.test(c));
-  assert.ok(merge > -1 && merge < pull && pull < verify, r.cmds.join("\n"));
+  assert.ok(rel.STAGE_PATHS.metadataPaths.includes(".current/_primary/tasks.md"), ".current/_primary/tasks.md is on the release commit's plan");
 });
 
 test("L:E179 done-mark check rejects an added row", () => {

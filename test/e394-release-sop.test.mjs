@@ -18,7 +18,14 @@ import { spawnSync } from "node:child_process";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (...p) => fs.readFileSync(path.join(REPO, ...p), "utf-8");
 const SOP = rd("content", "skill-release-engineer.md");
-const rel = await import(pathToFileURL(path.join(REPO, "scripts", "release.mjs")).href);
+// E614: the runner moved into this repository's release skill. A missing module fails each test that reads it
+// with the load error instead of failing the file before any test registers.
+const rel = await import(pathToFileURL(path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
+  .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
+// E614 (R8, R22): the close-out phase and its classes are gone from the runner; the SOP text keeps their rows until
+// E615 deletes the SOP, so the parity checks below leave these SOP rows and SOP command lines out.
+const E614_DELETED_CODES = new Set([50, 52, 53, 54, 55, 56]);
+const E614_DELETED_PHASES = new Set(["record", "close-out"]);
 
 // E612 and E613 re-pin: design-auditor and researcher left the tw_update_state next_role enum.
 const NEXT_ROLE_ENUM = ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
@@ -90,19 +97,21 @@ test("AC-P2 decisions precede the first script call", () => {
   assert.match(before, /inline rationale is never a waiver/i, "no inline waiver");
 });
 
-test("AC-P3 phases and dry-run named", () => {
+test("AC-P3 [E614 re-pin] phases and dry-run named", () => {
   const sub = (s) => s.replace(/X\.Y\.Z/g, "1.2.3").replace(/<state\.json>/g, "/tmp/state.json").replace(/<E1\[,E2…\]\|none>/g, "E1").replace(/<msg\.txt>/g, "/tmp/msg.txt");
   const lines = SOP.split("\n").map((l) => l.trim()).filter((l) => l.includes("node scripts/release.mjs"));
   const got = {};
   for (const l of lines) {
     const cmd = /`(node scripts\/release\.mjs [^`]+)`/.exec(l)?.[1];
     if (!cmd) continue;
+    if (E614_DELETED_PHASES.has(cmd.split(/\s+/)[2])) continue;
     const opts = rel.parseArgs(sub(cmd).replace(/^node scripts\/release\.mjs /, "").split(/\s+/));
     (got[opts.phase] ??= []).push(opts);
   }
-  for (const phase of ["prepare", "publish", "close-out"]) {
+  for (const phase of ["prepare", "publish"]) {
     assert.ok(got[phase]?.some((o) => o.dryRun), `${phase}: a --dry-run line that the real CLI parses`);
   }
+  assert.throws(() => rel.parseArgs(["close-out", "--version", "1.2.3", "--dry-run"]), (e) => e.classId === "USAGE", "the SOP's close-out line no longer parses");
   assert.ok(got.prepare.some((o) => !o.dryRun && o.tickets === undefined) === false || true);
   assert.match(SOP, /then the same line without `--dry-run`/, "prepare: the real run follows the dry run");
   assert.match(SOP, /`node scripts\/release\.mjs publish --version X\.Y\.Z --dry-run`, then without/);
@@ -119,17 +128,22 @@ test("AC-P3 phases and dry-run named", () => {
 
 // ---------------------------------------------------------------- AC-P4
 
-test("AC-P4 one row per exit code, valid next_role", () => {
+test("AC-P4 [E614 re-pin] one row per exit code, valid next_role", () => {
   const esc = section("Escalation Routes");
   const rows = tableRows(esc);
   assert.deepEqual(rows[0], ["situation", "status", "pending note", "next_role"]);
   const body = rows.slice(1);
   assert.ok(body.every((r) => r.length === 4), "every row has four cells");
-  const coded = body.map((r) => /^exit (\d+) ([A-Z_]+)\b/.exec(r[0])).filter(Boolean).map((m) => ({ code: Number(m[1]), id: m[2] }));
-  // AC-D3 (E405): the SOP carries the manual-phase classes only; runner-only classes (codes 60-64, 70-75) are documented in docs/release-cd.md.
-  const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish", "close-out"].includes(p)));
+  const allCoded = body.map((r) => /^exit (\d+) ([A-Z_]+)\b/.exec(r[0])).filter(Boolean).map((m) => ({ code: Number(m[1]), id: m[2] }));
+  // E614: the SOP's close-out-only rows (50, 52-56) name classes the runner no longer has; E615 deletes the SOP.
+  const coded = allCoded.filter((c) => !E614_DELETED_CODES.has(c.code));
+  assert.equal(allCoded.length - coded.length, 6, "the six close-out-only rows are the only ones left out");
+  for (const c of E614_DELETED_CODES) assert.ok(!rel.EXIT_CLASSES.some((x) => x.code === c), `exit ${c} is gone from the runner`);
+  // AC-D3 (E405): the SOP carries the manual-phase classes only; runner-only classes are documented in the release guide.
+  // E614: 51 LANE_UNRESOLVED now belongs to start alone but keeps its SOP row (the manual's start precondition reads the lane).
+  const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish"].includes(p)) || c.id === "LANE_UNRESOLVED");
   assert.deepEqual(coded, manual.map((c) => ({ code: c.code, id: c.id })), "bijection with the exported manual-phase exit rows, in order");
-  assert.equal(manual.length, 30, "the 30 manual-phase rows keep their SOP rows (E548 retires exit 20 EMPTY_BASELINE)");
+  assert.equal(manual.length, 24, "the 30 manual-phase rows less the six close-out-only rows E614 deletes");
   assert.equal(new Set(coded.map((c) => c.id)).size, coded.length, "no class has two rows");
   // Non-script stops named by AC-P4.
   const rest = body.filter((r) => !/^exit \d+ /.test(r[0])).map((r) => r[0].toLowerCase());
@@ -317,7 +331,9 @@ test("E587 S2: AC-P8 no sha, no version, no history pointer — the release SOP 
 
 // ---------------------------------------------------------------- AC-L1
 
-const S_IDS = "E1 E109 E125a E125c E14 E141 E142 E143 E144 E146 E152 E163 E179 E297 E301 E36 E37 E38 E44 E45 E46 E49 E50 E53 E60 E64 E65 E71 E71a E71b E71c E71d E76 E78 E80 E83 E84 E9 E94 E95".split(" ");
+// E614 (R22): E84 (close-out merges its bookkeeping PR) and E144 (close-out FAILs map to two classes) were lessons
+// of the deleted close-out phase; their script tests go with it.
+const S_IDS = "E1 E109 E125a E125c E14 E141 E142 E143 E146 E152 E163 E179 E297 E301 E36 E37 E38 E44 E45 E46 E49 E50 E53 E60 E64 E65 E71 E71a E71b E71c E71d E76 E78 E80 E83 E9 E94 E95".split(" ");
 const P_IDS = "E13 E164 E17 E18 E39 E55 E57 E67a E67b E67d E67f E8 E82".split(" ");
 const H_IDS = "E104 E125b E15 E25 E27 E28 E29 E30 E32 E33 E34 E35 E645 E66 E67c E67e".split(" ");
 const ALL_IDS = [...S_IDS, ...P_IDS, ...H_IDS];
@@ -334,10 +350,10 @@ test("L:E104 L:E125b L:E15 L:E25 L:E27 L:E28 L:E29 L:E30 L:E32 L:E33 L:E34 L:E35
   }
 });
 
-test("AC-L1 every cited ticket has an assertion", () => {
-  assert.equal(ALL_IDS.length, 69);
-  assert.equal(new Set(ALL_IDS).size, 69, "the literal list has no duplicate");
-  assert.deepEqual([S_IDS.length, P_IDS.length, H_IDS.length], [40, 13, 16], "class counts in the architecture's lesson table");
+test("AC-L1 [E614 re-pin] every cited ticket has an assertion", () => {
+  assert.equal(ALL_IDS.length, 67);
+  assert.equal(new Set(ALL_IDS).size, 67, "the literal list has no duplicate");
+  assert.deepEqual([S_IDS.length, P_IDS.length, H_IDS.length], [38, 13, 16], "class counts in the architecture's lesson table, less the two close-out lessons E614 deletes");
   const rs = titlesOf("e394-release-script.test.mjs"), st = titlesOf("release-staging.test.mjs"), me = titlesOf("e394-release-sop.test.mjs");
   assert.ok(rs.length > 30 && me.length > 15, "the carrier files were scanned");
   for (const id of S_IDS) assert.ok(carries([...rs, ...st], id), `S-class ${id}: a script test title carries L:${id}`);

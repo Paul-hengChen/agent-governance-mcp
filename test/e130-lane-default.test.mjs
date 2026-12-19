@@ -237,13 +237,13 @@ test("AC10: coord-01's Split Table \"How to proceed\" prose states equal `order`
 
 // ---------------------------------------------------------------------------
 // AC11: the release staging list stages .current/_primary/tasks.md both in the
-// plan and through the existence pre-filter (now scripts/release.mjs STAGE_PATHS /
-// planStage, E394), and the SOP Artifact bullet names it (rationale in
+// plan and through the existence pre-filter (now the release skill's release.mjs STAGE_PATHS /
+// planStage, E394; moved to .claude/skills/agc-release-engineer/scripts/ by E614), and the SOP Artifact bullet names it (rationale in
 // specs/release-sop-history.md).
 // ---------------------------------------------------------------------------
 
 test("AC11 [E394 re-pin AC-S6]: the release script's staging list (STAGE_PATHS) includes .current/_primary/tasks.md and the plan stages it when changed", async () => {
-  const { STAGE_PATHS, planStage } = await import("../scripts/release.mjs");
+  const { STAGE_PATHS, planStage } = await import("../.claude/skills/agc-release-engineer/scripts/release.mjs");
   assert.ok(
     STAGE_PATHS.metadataPaths.includes(".current/_primary/tasks.md"),
     "the script's staging list must include .current/_primary/tasks.md",
@@ -254,7 +254,7 @@ test("AC11 [E394 re-pin AC-S6]: the release script's staging list (STAGE_PATHS) 
 });
 
 test("AC11 [E394 re-pin AC-S6]: the script's existence pre-filter drops a missing .current/_primary/tasks.md instead of planning a pathspec that would stage nothing", async () => {
-  const { planStage } = await import("../scripts/release.mjs");
+  const { planStage } = await import("../.claude/skills/agc-release-engineer/scripts/release.mjs");
   const changed = [".current/_primary/tasks.md", "CHANGELOG.md"];
   const plan = planStage({ changed, exists: (m) => m !== ".current/_primary/tasks.md" });
   assert.ok(!plan.includes(".current/_primary/tasks.md"), "a pathspec that does not exist must be filtered out of the plan");

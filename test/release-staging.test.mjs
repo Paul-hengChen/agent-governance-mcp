@@ -32,8 +32,11 @@ const CONST15 = fs.readFileSync(
 
 // E394 (T-E394-12): the release mechanics moved out of the SOP into scripts/release.mjs. Mechanism lessons
 // are asserted on the script's exports and source, rule lessons on the rewritten SOP.
-const REL = await import(pathToFileURL(path.join(ROOT, "scripts", "release.mjs")).href);
-const RELEASE_SRC = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
+// E614: the runner moved into this repository's release skill (R16). A missing module fails each test that reads it
+// with the load error instead of failing the file before any test registers.
+const RELEASE_PATH = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs");
+const REL = await import(pathToFileURL(RELEASE_PATH).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
+const RELEASE_SRC = fs.existsSync(RELEASE_PATH) ? fs.readFileSync(RELEASE_PATH, "utf-8") : "";
 // Source text of `function <name>(` up to its closing brace at column 0.
 const fnSrc = (name) => {
   const i = RELEASE_SRC.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
@@ -64,7 +67,7 @@ const NON_SOURCE_DIRS = [
   "dist/", // build output; already enumerated in METADATA_PATHS below (staged via `npm run build` only per the release-engineer Artifact allowlist, never hand-edited or staged as feature source)
   "node_modules/", // gitignored dependency tree (repo .gitignore); never tracked, never staged, never appears in a release diff
   ".current/", // only .current/.config.json ships — one of the five E65_METADATA_PATHS below, staged separately as a metadata path, not as this directory; the rest of the tree (handoff.md, telemetry.jsonl, metrics.jsonl, ...) is session bookkeeping committed outside the release commit (skill-release-engineer.md:173, citing commits cc3e0df/53a6392)
-  ".claude/", // re-added (E603): holds only this repo's sr-engineer role guide (.claude/skills/agc-sr-engineer/SKILL.md), host-loaded agent config, never shipped feature source
+  ".claude/", // re-added (E603): this repo's host-loaded skills — the role guides and, since E614, the release skill with its scripts (.claude/skills/agc-release-engineer/) — never shipped feature source
 ];
 
 // The non-directory metadata paths staged by the same git-add line (AC1,
@@ -963,11 +966,14 @@ test("E53: the unrelated-changes, test-regression, tag-exists and gh-unavailable
   assert.equal(exitRow(14, "GH_UNAVAILABLE")[1], "Blocked");
 });
 
-test("E53/E163: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
+test("E53/E163 [E614 re-pin]: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)", () => {
   const exitRows = SOP_ROWS.filter((c) => /^exit \d+ /.test(c[0]));
+  // E614 (R22): the SOP keeps its close-out-only rows (50, 52-56) until E615 deletes it; the runner no longer has those
+  // classes, and 51 LANE_UNRESOLVED keeps its row although start is now its only phase.
+  const E614_DELETED = new Set(["50", "52", "53", "54", "55", "56"]);
   assert.deepEqual(
-    exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")),
-    REL.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish", "close-out"].includes(p))).map((c) => `${c.code} ${c.id}`),
+    exitRows.map((c) => c[0].match(/^exit (\d+) ([A-Z_]+)/).slice(1, 3).join(" ")).filter((r) => !E614_DELETED.has(r.split(" ")[0])),
+    REL.EXIT_CLASSES.filter((c) => c.phases.some((p) => ["prepare", "publish"].includes(p)) || c.id === "LANE_UNRESOLVED").map((c) => `${c.code} ${c.id}`),
     "one row per manual-phase exit class (runner-only classes live in docs/release-cd.md, AC-R10 / AC-D3), ascending by code — a dropped, duplicated or reordered row fails",
   );
   const firstSituation = SOP_ROWS.findIndex((c) => !/^exit \d+ /.test(c[0]) && c[0] !== "situation" && !/^-+$/.test(c[0]));

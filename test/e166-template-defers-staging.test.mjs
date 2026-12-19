@@ -64,7 +64,8 @@ test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template de
   );
   assert.match(SKILL, /\| exit 30 STAGING_INCOMPLETE \| Blocked \|/, "an incomplete stage must be a Blocked escalation row (STOP on any missing path)");
 
-  const script = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
+  // E614: the runner moved into this repository's release skill (R16).
+  const script = fs.readFileSync(path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts",  "release.mjs"), "utf-8");
   // "Stage explicitly": one normative, existence-pre-filtered list, staged by explicit pathspec, never from memory.
   assert.match(script, /export const STAGE_PATHS = Object\.freeze\(/, "the script must hold the single normative staging list (T-E166-01)");
   assert.match(script, /export function planStage\(\{ changed, exists \}\)[\s\S]*?exists\(m\)/, "the list must be existence-pre-filtered (T-E166-01)");

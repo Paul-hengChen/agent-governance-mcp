@@ -1,16 +1,17 @@
 // Coded by @qa-engineer
-// T-E405-09: runner-path tests for scripts/release.mjs `start` and `record` plus the E401 dry-run CI gate
+// T-E405-09: runner-path tests for the release runner's `start` plus the E401 dry-run CI gate
 // (specs/e405-release-cd.md AC-R1..R9, R11, R13, R14, E1; specs/e405-release-cd-architecture.md *Test seams*).
+// E614 re-pin: the runner lives in .claude/skills/agc-release-engineer/scripts/ (R16) and makes no governed state
+// write (R8): the opening-write, `record`, read-back and close-out tests are deleted; the orchestrator stub stays so
+// the tests that keep it can show it is never loaded.
 //
-// WHY: these two phases run on GitHub Actions with no agent watching. Each stop class, each ordering rule
-// (nothing written before the PASS tuple is checked; the opening write lands before the first git mutation;
-// close-out only after a read-back match) and the dry-run guarantee (nothing changes, no state write) is a
+// WHY: start runs on GitHub Actions with no agent watching. Each stop class, each ordering rule (nothing
+// written before the PASS tuple is checked) and the dry-run guarantee (nothing changes, no state write) is a
 // contract the workflow depends on, so each is pinned here against the real script.
 //
 // Harness: real git in a throwaway repo under os.tmpdir() with a local bare `origin`. `spawn` is injected: gh,
 // npm, npx and the absorbed node scripts are canned per argv (no network, no real GitHub API, no real npm);
-// git runs for real. The orchestrator is a recording fake, except the single O1 test, which drives the real
-// compiled dist/tools/handoff-orchestrator.js in a scratch workspace.
+// git runs for real. The orchestrator is a recording fake that no phase may load.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,8 +23,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SCRIPT = path.join(REPO, "scripts", "release.mjs");
-const rel = await import(pathToFileURL(SCRIPT).href);
+const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
+const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
+// A missing module fails each test with the load error instead of failing the file before any test registers.
+const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
+// The verify-release.mjs path the runner passes to node, relative to the repository root.
+const VR = `${SKILL_SCRIPTS}/verify-release.mjs`;
 const parseMod = await import(pathToFileURL(path.join(REPO, "dist", "tools", "handoff-parse.js")).href);
 
 const cleanup = [];
@@ -173,12 +178,12 @@ function mkOrch(fx, mode = "accept", initial = { active_feature: "feat", last_ag
   return o;
 }
 
-async function run(fx, argv, { orch = mkOrch(fx), env = {}, noStopFile = false } = {}) {
+async function run(fx, argv, { orch = mkOrch(fx), env = {}, noStopFile = false, lanePaths = async () => ({ resolveCurrentLane: () => "_primary" }) } = {}) {
   const out = [], err = [];
   const code = await rel.main(argv, {
     root: fx.root, spawn: mkSpawn(fx), out: (s) => out.push(s), err: (s) => err.push(s), sleep: async () => { fx.sleeps++; },
     env: { ...process.env, ...(noStopFile ? {} : { AGC_RELEASE_STOP_FILE: fx.stopFile }), AGC_VERIFY_CI_WAIT_SECONDS: "900", AGC_RELEASE_MERGE_WAIT_SECONDS: "0", ...env },
-    importLanePaths: async () => ({ resolveCurrentLane: () => "_primary" }), importHandoffParse: async () => parseMod,
+    importLanePaths: lanePaths, importHandoffParse: async () => parseMod,
     importOrchestrator: orch.load, now: () => new Date("2026-11-04T08:00:00Z"),
   });
   return { code, out: out.join(""), err: err.join(""), orch, stop: fs.existsSync(fx.stopFile) ? fs.readFileSync(fx.stopFile, "utf-8") : null,
@@ -267,7 +272,7 @@ test("AC-R8 (E435) commitMessage: derived summary (OQ2), body lines, no trailer,
   assert.match(m(["E7"]), /Release gate: feat \(code-reviewer PASS committed to main\)\.\nTickets: E7\.\nBump: patch from v1\.2\.3\./);
 });
 
-test("AC-E1 classifyCiState and AC-R9 readBackMismatch: the verdict tables", () => {
+test("AC-E1 [E614 re-pin] classifyCiState: the verdict table", () => {
   assert.equal(rel.classifyCiState(CI.passed), "passed");
   assert.equal(rel.classifyCiState(CI.pending), "pending");
   assert.equal(rel.classifyCiState(CI.red), "red");
@@ -275,14 +280,8 @@ test("AC-E1 classifyCiState and AC-R9 readBackMismatch: the verdict tables", () 
   assert.equal(rel.classifyCiState({ status: 0, stdout: "all fine\n", stderr: "" }), "unverified", "a silent exit 0 is not passed");
   assert.equal(rel.classifyCiState({}), "unverified");
   // The two FAIL phrasings classifyCiState keys on must still be what verify-release.mjs prints.
-  const src = fs.readFileSync(path.join(REPO, "scripts", "verify-release.mjs"), "utf-8");
+  const src = fs.readFileSync(path.join(REPO, VR), "utf-8");
   assert.ok(src.includes('concluded "${conclusion}"') && src.includes("no completed CI run for "), "verify-release.mjs still prints the phrasings the dry-run gate classifies");
-  const wrote = { agent_id: "release-engineer", status: "In_Progress", next_role: "pm", pending_notes: ["Released v1.2.4", "tag: abc"] };
-  const read = { last_agent: "release-engineer", status: "In_Progress", next_role: "pm", pending_notes: ["Released v1.2.4", "tag: abc"], extra: 1 };
-  assert.equal(rel.readBackMismatch({ wrote, read }), null);
-  for (const [k, v] of [["last_agent", "pm"], ["status", "Blocked"], ["next_role", "architect"], ["pending_notes", ["Released v1.2.4"]]]) {
-    assert.match(rel.readBackMismatch({ wrote, read: { ...read, [k]: v } }), new RegExp(`^${k}: wrote .*, read `), k);
-  }
 });
 
 // ---------------------------------------------------------------- AC-R1
@@ -323,92 +322,30 @@ test("AC-R1 (E435) the main handoff must be (code-reviewer, PASS) before anythin
   assert.match(stopOf(await run(fx, startArgs(fx))), /is \(code-reviewer, Blocked\), expected \(code-reviewer, PASS\)/);
 });
 
-test("AC-R1 given PASS the handoff is copied byte for byte outside the root before the opening write and handed to prepare as --state", async () => {
+test("AC-R1 [E614 re-pin] given PASS the handoff is copied byte for byte outside the root and handed to prepare as --state; no state call follows", async () => {
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx, { dry: true }));
   assert.equal(r.code, 0, r.err);
   const copy = path.join(fx.work, "state.md");
   assert.ok(path.relative(fx.root, copy).startsWith(".."), "outside the repository root");
   assert.deepEqual(fs.readFileSync(copy), fs.readFileSync(path.join(fx.root, ".current/_primary/handoff.md")), "byte for byte");
-  const wrote = r.out.indexOf("[s1] wrote"), opening = r.out.indexOf("[s2] tw_get_state");
-  assert.ok(wrote >= 0 && opening > wrote, "state.md is written before the opening write");
+  assert.ok(r.out.indexOf("[s1] wrote") >= 0, "state.md is written at s1");
+  assert.ok(!/tw_(get|update)_state/.test(r.out), "E614: no state call is planned or made after the copy");
   // A work dir inside the repository is refused, and is never created.
   const bad = await run(fx, ["start", "--bump", "patch", "--tickets", "E7", "--work-dir", path.join(fx.root, "inside")]);
   assert.equal(bad.code, 2);
 });
 
-// ---------------------------------------------------------------- AC-R2
-
-test("AC-R2 opening write through the compiled server, before any git mutation", async () => {
-  const fx = mkFixture(), orch = mkOrch(fx);
-  const r = await run(fx, startArgs(fx), { orch });
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(orch.calls.map(([op]) => op), ["get", "update"], "get first, for the pre-flight guard and freshness snapshot");
-  assert.deepEqual(orch.calls[0][1], { workspace_path: fx.root });
-  assert.deepEqual(orch.calls[1][1], {
-    workspace_path: fx.root, agent_id: "release-engineer", status: "In_Progress", active_feature: "feat", completed_tasks: [],
-    pending_notes: ["release-engineer: starting release for feat"],
-  }, "active_feature unchanged, the SOP step-2 note, no next_role");
-  const update = fx.events.findIndex((e) => e.kind === "orch" && e.op === "update");
-  const firstMutation = fx.events.findIndex((e) => e.kind === "spawn" && isMutatingCall(fx.calls[e.index]));
-  assert.ok(update >= 0 && firstMutation > update, "the opening write lands before the first git mutation (fetch at s5)");
-  assert.equal(fx.calls[fx.events[firstMutation].index].args.join(" "), "fetch origin");
-});
-
-test("AC-R2 a rejected or throwing opening write stops STATE_WRITE_REJECTED with the server's code; a dry run makes no update call", async () => {
-  for (const [mode, re] of [
-    ["reject", /^RELEASE_STOP STATE_WRITE_REJECTED: FEATURE_LEASE_HELD: another feature holds the lease$/],
-    ["throw", /^RELEASE_STOP STATE_WRITE_REJECTED: tw_update_state threw — boom$/],
-    ["load-fail", /^RELEASE_STOP STATE_WRITE_REJECTED: cannot load dist\/tools\/handoff-orchestrator\.js \(run npm run build\) — Cannot find module$/],
-  ]) {
-    const fx = mkFixture(), before = snapshot(fx);
-    const r = await run(fx, startArgs(fx), { orch: mkOrch(fx, mode) });
-    assert.equal(r.code, code("STATE_WRITE_REJECTED"), mode);
-    assert.match(stopOf(r), re, mode);
-    assert.ok(!fx.calls.some(isMutatingCall), `${mode}: no git mutation after a refused opening write`);
-    assert.equal(snapshot(fx).head, before.head);
-  }
-  const fx = mkFixture(), orch = mkOrch(fx);
-  const d = await run(fx, startArgs(fx, { dry: true }), { orch });
-  assert.equal(d.code, 0, d.err);
-  assert.equal(orch.imports, 0, "the orchestrator is not even loaded under --dry-run");
-  assert.deepEqual(orch.calls, []);
-  assert.match(d.out, /^release: DRY-RUN \[s2\] tw_update_state agent_id=release-engineer status=In_Progress active_feature=feat pending_notes=\["release-engineer: starting release for feat"\]$/m);
-});
-
-test("AC-R2 O1: a real-run start drives the real compiled orchestrator through the opening write", async () => {
-  // WHY: the fake orchestrator cannot catch a server-side gate (transition, lease, stamp provenance) rejecting the
-  // runner's opening write. This drives the real dist/tools/handoff-orchestrator.js in a scratch workspace.
-  const orchMod = await import(pathToFileURL(path.join(REPO, "dist", "tools", "handoff-orchestrator.js")).href);
-  const fx = mkFixture();
-  fx.put("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-10-01\n\n- older\n"); // s3 stops right after s2
-  G(fx.root, "add", "-A"); G(fx.root, "commit", "-q", "-m", "empty unreleased"); G(fx.root, "push", "-q", "origin", "main");
-  const r = await run(fx, startArgs(fx), { orch: { imports: 0, calls: [], load: async () => orchMod } });
-  assert.equal(r.code, code("CHANGELOG_ENTRY_MISSING"), `s3 stop after the opening write: ${stopOf(r)}`);
-  assert.match(r.out, /^release: \[s2\] \$ tw_update_state agent_id=release-engineer status=In_Progress active_feature=feat /m);
-  const onDisk = fx.read(".current/_primary/handoff.md");
-  const state = (await import(pathToFileURL(path.join(REPO, "dist", "tools", "handoff-parse.js")).href)).parseHandoff;
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "e405-rn-parse-"));
-  cleanup.push(tmp);
-  fs.mkdirSync(path.join(tmp, ".current")); fs.writeFileSync(path.join(tmp, ".current", "handoff.md"), onDisk);
-  const parsed = state(tmp);
-  assert.equal(parsed.last_agent, "release-engineer");
-  assert.equal(parsed.status, "In_Progress");
-  assert.equal(parsed.active_feature, "feat");
-  assert.ok(parsed.pending_notes.includes("release-engineer: starting release for feat"), "the opening note landed in handoff.md");
-  assert.deepEqual(fs.readFileSync(path.join(fx.work, "state.md"), "utf-8"), PASS_HANDOFF, "state.md is the pre-write PASS copy");
-});
-
 // ---------------------------------------------------------------- AC-R3
 
-test("AC-R3 lenient pre-flight CI: red stops, a warning continues", async () => {
+test("AC-R3 [E614 re-pin] lenient pre-flight CI: red stops, a warning continues", async () => {
   const fx = mkFixture();
   fx.cfg.ci = CI.red;
   const red = await run(fx, startArgs(fx));
   assert.equal(red.code, code("PREFLIGHT_CI_RED"));
   assert.match(stopOf(red), /^RELEASE_STOP PREFLIGHT_CI_RED: .*concluded "failure"/);
-  const ci = fx.calls.find((c) => c.args[0] === "scripts/verify-release.mjs");
-  assert.deepEqual(ci.args, ["scripts/verify-release.mjs", "--ci-check"], "lenient: no --strict, no --sha");
+  const ci = fx.calls.find((c) => c.args[0] === VR);
+  assert.deepEqual(ci.args, [VR, "--ci-check"], "lenient: no --strict, no --sha");
   assert.ok(!fx.calls.some((c) => c.args[0] === "fetch" || c.args[0] === "switch"), "no git mutation after a red pre-flight");
 
   const fy = mkFixture();
@@ -417,10 +354,10 @@ test("AC-R3 lenient pre-flight CI: red stops, a warning continues", async () => 
   assert.equal(warn.code, 0, warn.err);
   assert.match(warn.out, /WARN: CI ground-truth/);
   // The real run keeps the runner's wait budget; a dry run never waits (wait budget 0 for that child only).
-  assert.equal(fy.calls.find((c) => c.args[0] === "scripts/verify-release.mjs").env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
+  assert.equal(fy.calls.find((c) => c.args[0] === VR).env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
   const fz = mkFixture();
   await run(fz, startArgs(fz, { dry: true }));
-  assert.equal(fz.calls.find((c) => c.args[0] === "scripts/verify-release.mjs").env.AGC_VERIFY_CI_WAIT_SECONDS, "0");
+  assert.equal(fz.calls.find((c) => c.args[0] === VR).env.AGC_VERIFY_CI_WAIT_SECONDS, "0");
   assert.equal(fz.sleeps, 0);
 });
 
@@ -611,61 +548,9 @@ test("AC-R8 commit message file outside the root, derived summary, no trailer", 
   assert.deepEqual(status, ["CHANGELOG.md", "README.md", "docs/backlog.md", "docs/install.md", "index.ts", "package-lock.json", "package.json"], "start leaves exactly the bumps and the done-mark in the tree (the fake server writes no handoff)");
 });
 
-// ---------------------------------------------------------------- AC-R9
+// ---------------------------------------------------------------- AC-R14 and the three phases
 
-function tagged(fx) { G(fx.root, "tag", "-a", "v1.2.4", "-m", "v1.2.4 — feat"); return G(fx.root, "rev-parse", "v1.2.4^{commit}"); }
-
-test("AC-R9 closing triple, read-back match gates close-out", async () => {
-  const fx = mkFixture(), tip = tagged(fx), orch = mkOrch(fx), before = snapshot(fx);
-  const r = await run(fx, ["record", "--version", "1.2.4"], { orch });
-  assert.equal(r.code, 0, r.err);
-  assert.equal(lastLine(r.out), "release: record OK (v1.2.4) — read-back matches the closing write");
-  assert.deepEqual(orch.calls.map(([op]) => op), ["get", "update", "get"], "get (guard + active_feature), closing write, read-back");
-  assert.deepEqual(orch.calls[1][1], {
-    workspace_path: fx.root, agent_id: "release-engineer", status: "In_Progress", active_feature: "feat", completed_tasks: [],
-    next_role: "pm", pending_notes: ["Released v1.2.4", `tag: ${tip}`],
-  });
-  assert.deepEqual(snapshot(fx), before, "record changes no file, ref or remote itself");
-
-  for (const field of ["status", "next_role", "last_agent", "pending_notes"]) {
-    const f = mkFixture(); tagged(f);
-    const m = await run(f, ["record", "--version", "1.2.4"], { orch: mkOrch(f, `mismatch-${field}`) });
-    assert.equal(m.code, code("READBACK_MISMATCH"), field);
-    assert.match(stopOf(m), new RegExp(`^RELEASE_STOP READBACK_MISMATCH: ${field}: wrote .*, read .* — the closing write did not land as written; do not run close-out$`), field);
-    assert.ok(!/record OK/.test(m.out), `${field}: no OK line, so the workflow never reaches close-out`);
-  }
-  const rj = mkFixture(); tagged(rj);
-  const rejected = await run(rj, ["record", "--version", "1.2.4"], { orch: mkOrch(rj, "reject") });
-  assert.equal(rejected.code, code("STATE_WRITE_REJECTED"));
-  assert.match(stopOf(rejected), /^RELEASE_STOP STATE_WRITE_REJECTED: FEATURE_LEASE_HELD: another feature holds the lease$/);
-  assert.ok(!rejected.out.includes("[r15]"), "no read-back after a rejected write");
-  // No tag yet: record runs after publish.
-  const nt = mkFixture();
-  const none = await run(nt, ["record", "--version", "1.2.4"]);
-  assert.equal(none.code, 2);
-  assert.match(stopOf(none), /^RELEASE_STOP USAGE: record runs after publish: v1\.2\.4 has no tag$/);
-  // record runs on main only.
-  const wb = mkFixture(); tagged(wb); G(wb.root, "switch", "-q", "-c", "side");
-  assert.equal((await run(wb, ["record", "--version", "1.2.4"])).code, code("WRONG_BRANCH"));
-});
-
-test("AC-R14 record --dry-run: no state call, no load, nothing changed, no tag needed", async () => {
-  for (const withTag of [true, false]) {
-    const fx = mkFixture(); if (withTag) tagged(fx);
-    const before = snapshot(fx), orch = mkOrch(fx);
-    const d = await run(fx, ["record", "--version", "1.2.4", "--dry-run"], { orch });
-    assert.equal(d.code, 0, d.err);
-    assert.equal(lastLine(d.out), "release: record DRY-RUN OK (v1.2.4) — nothing changed");
-    assert.equal(orch.imports, 0); assert.deepEqual(orch.calls, []);
-    for (const step of ["r14", "r15"]) assert.match(d.out, new RegExp(`^release: DRY-RUN \\[${step}\\] tw_`, "m"));
-    assert.match(d.out, /tw_update_state agent_id=release-engineer status=In_Progress active_feature=<unchanged> next_role=pm pending_notes=\["Released v1\.2\.4","tag: /);
-    assert.deepEqual(snapshot(fx), before);
-  }
-});
-
-// ---------------------------------------------------------------- AC-R14 and the five phases
-
-test("AC-R14 runner dry run mutates nothing and writes no state", async () => {
+test("AC-R14 [E614 re-pin] runner dry run mutates nothing and writes no state", async () => {
   const fx = mkFixture(), before = snapshot(fx), orch = mkOrch(fx);
   const r = await run(fx, startArgs(fx, { dry: true }), { orch });
   assert.equal(r.code, 0, r.err);
@@ -675,14 +560,15 @@ test("AC-R14 runner dry run mutates nothing and writes no state", async () => {
   assert.deepEqual(orch.calls, [], "no get or update call reaches the orchestrator");
   assert.ok(!fx.calls.some(isMutatingCall), "no mutating child call was executed");
   for (const c of fx.calls) assert.ok(!(c.bin === "npm" && c.args[0] === "test") && !(c.bin === "npx"), "build and test are deferred, never run, under a dry run");
-  for (const re of [/\[s2\] tw_update_state/, /\[s5\] git fetch origin/, /\[s6\] git switch -c release\/v1\.2\.4/, /\[s7\] npm install --package-lock-only/, /\[s10\] write docs\/backlog\.md/]) {
+  assert.ok(!/tw_(get|update)_state/.test(r.out), "E614: no state call is even planned");
+  for (const re of [/\[s5\] git fetch origin/, /\[s6\] git switch -c release\/v1\.2\.4/, /\[s7\] npm install --package-lock-only/, /\[s10\] write docs\/backlog\.md/]) {
     assert.match(r.out, new RegExp(`^release: DRY-RUN ${re.source}`, "m"), `planned: ${re}`);
   }
   assert.ok(fs.existsSync(path.join(fx.work, "version")), "only the out-of-repo work dir is written");
 });
 
-test("AC-R14 no mutate or state action is executed under --dry-run, for all five phases", async () => {
-  // WHY: the dry-run guarantee is per phase. start and record are driven above; prepare, publish and close-out run on
+test("AC-R14 [E614 re-pin] no mutate or state action is executed under --dry-run, for all three phases", async () => {
+  // WHY: the dry-run guarantee is per phase. start is driven above and again below; prepare and publish run on
   // a tree a real start produced, so the whole chain is exercised end to end.
   const phases = {};
   const fx = mkFixture();
@@ -696,7 +582,7 @@ test("AC-R14 no mutate or state action is executed under --dry-run, for all five
   fx.ghPrs["release/v1.2.4"] = { number: 9, state: "OPEN", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", statusCheckRollup: [{ conclusion: "SUCCESS" }], mergeCommit: null, headRefOid: head };
   const dryArgs = {
     start: () => startArgs(fx, { dry: true }), prepare: () => ["prepare", "--version", "1.2.4", "--state", path.join(fx.work, "state.md"), "--tickets", "E7", "--message-file", path.join(fx.work, "message.txt"), "--dry-run"],
-    publish: () => ["publish", "--version", "1.2.4", "--dry-run"], record: () => ["record", "--version", "1.2.4", "--dry-run"], "close-out": () => ["close-out", "--version", "1.2.4", "--dry-run"],
+    publish: () => ["publish", "--version", "1.2.4", "--dry-run"],
   };
   for (const phase of ["prepare", "publish"]) {
     const before = snapshot(fx); fx.calls.length = 0; fx.ghLog.length = 0;
@@ -709,16 +595,11 @@ test("AC-R14 no mutate or state action is executed under --dry-run, for all five
     assert.ok(!fx.calls.some(isMutatingCall), `${phase}: no mutating child call executed`);
     assert.equal(orch.imports, 0, `${phase}: no state call`);
   }
-  // record and close-out need main with the tag / the closing write; the tree after a real publish is simulated on a fresh fixture.
-  const fm = mkFixture(); tagged(fm);
-  fm.put(".current/_primary/handoff.md", '---\nschema_version: 15\nactive_feature: "feat"\nstatus: "In_Progress"\nlast_updated: "2026-11-04T00:00:00.000Z"\nlast_agent: "release-engineer"\nnext_role: "pm"\n---\n# H\n\n## Pending & Handoff Notes\n- Released v1.2.4\n- tag: abc\n');
-  fm.put(".current/_primary/events.jsonl", "{\"n\":1}\n{\"n\":2}\n");
-  for (const phase of ["start", "record", "close-out"]) {
-    const f = phase === "start" ? mkFixture() : fm;
+  for (const phase of ["start"]) {
+    const f = mkFixture();
     const before = snapshot(f); f.calls.length = 0;
     const orch = mkOrch(f);
-    const argv = phase === "start" ? startArgs(f, { dry: true }) : dryArgs[phase]();
-    const r = await run(f, argv, { orch });
+    const r = await run(f, startArgs(f, { dry: true }), { orch });
     assert.equal(r.code, 0, `${phase}: ${r.err}`);
     assert.equal(lastLine(r.out), `release: ${phase} DRY-RUN OK (v1.2.4) — nothing changed`);
     assert.deepEqual(snapshot(f), before, `${phase}: nothing changed`);
@@ -743,7 +624,7 @@ async function openPrFixture() {
   return fx;
 }
 
-test("AC-E1 publish --dry-run reports the CI state without waiting", async () => {
+test("AC-E1 [E614 re-pin] publish --dry-run reports the CI state without waiting", async () => {
   // WHY (E401): a dry run that polls CI for minutes is mistaken for the real gate. It polls once (wait budget 0 for the
   // gate child only), prints one line naming the state, and continues; only a completed red run stops.
   const line = (fx, text) => `release: DRY-RUN [8b-2] CI state of ${fx.head}: ${text} — not waited for under --dry-run`;
@@ -757,11 +638,11 @@ test("AC-E1 publish --dry-run reports the CI state without waiting", async () =>
     assert.equal(ci.length, 1, `${state}: exactly one CI-state line`);
     if (state === "unverified") assert.ok(ci[0].startsWith(line(fx, text).split(" — not waited")[0]), ci[0]); else assert.equal(ci[0], line(fx, text));
     assert.match(ci[0], /not waited for under --dry-run$/);
-    const gate = fx.calls.filter((c) => c.args[0] === "scripts/verify-release.mjs" && c.args.includes("--strict"));
+    const gate = fx.calls.filter((c) => c.args[0] === VR && c.args.includes("--strict"));
     assert.equal(gate.length, 1, `${state}: the gate is polled once`);
-    assert.deepEqual(gate[0].args, ["scripts/verify-release.mjs", "--ci-check", "--strict", "--sha", fx.head], "argv unchanged");
+    assert.deepEqual(gate[0].args, [VR, "--ci-check", "--strict", "--sha", fx.head], "argv unchanged");
     assert.equal(gate[0].env.AGC_VERIFY_CI_WAIT_SECONDS, "0", `${state}: no child receives a non-zero wait budget`);
-    for (const c of fx.calls.filter((x) => x.args[0] === "scripts/verify-release.mjs")) assert.equal(c.env.AGC_VERIFY_CI_WAIT_SECONDS, "0", "every verify-release child in a dry-run publish has wait 0");
+    for (const c of fx.calls.filter((x) => x.args[0] === VR)) assert.equal(c.env.AGC_VERIFY_CI_WAIT_SECONDS, "0", "every verify-release child in a dry-run publish has wait 0");
     assert.equal(fx.sleeps, 0, `${state}: the script never sleeps`);
     assert.deepEqual(snapshot(fx), before, `${state}: nothing changed`);
   }
@@ -774,14 +655,14 @@ test("AC-E1 publish --dry-run reports the CI state without waiting", async () =>
   assert.ok(!r.out.includes("CI state of"), "a red run prints no CI-state line");
 });
 
-test("AC-E1 the real run keeps --ci-check --strict --sha with its wait budget and stops on anything but CI-CHECK PASSED", async () => {
+test("AC-E1 [E614 re-pin] the real run keeps --ci-check --strict --sha with its wait budget and stops on anything but CI-CHECK PASSED", async () => {
   for (const [state, cfg] of [["pending", CI.pending], ["unverified", CI.unverified], ["red", CI.red], ["silent", { status: 0, stdout: "all fine\n", stderr: "" }]]) {
     const fx = await openPrFixture();
     fx.cfg.ciStrict = cfg;
     const r = await run(fx, ["publish", "--version", "1.2.4"]);
     assert.equal(r.code, code("CI_GATE_FAILED"), state);
-    const gate = fx.calls.find((c) => c.args[0] === "scripts/verify-release.mjs" && c.args.includes("--strict"));
-    assert.deepEqual(gate.args, ["scripts/verify-release.mjs", "--ci-check", "--strict", "--sha", fx.head]);
+    const gate = fx.calls.find((c) => c.args[0] === VR && c.args.includes("--strict"));
+    assert.deepEqual(gate.args, [VR, "--ci-check", "--strict", "--sha", fx.head]);
     assert.equal(gate.env.AGC_VERIFY_CI_WAIT_SECONDS, "900", `${state}: the real run's wait budget is untouched`);
     assert.ok(!fx.calls.some((c) => c.bin === "gh" && c.args[0] === "pr" && c.args[1] === "merge"), `${state}: no merge after a failed gate`);
   }
@@ -815,7 +696,7 @@ test("AC-R11 only the enumerated npm and npx shapes are admitted", async () => {
   assert.ok(!/shell\s*:\s*true/.test(src));
 });
 
-test("AC-R11 npm and npx children lose GH_TOKEN, GITHUB_TOKEN and every AGC_* key; node children keep what they need", async () => {
+test("AC-R11 [E614 re-pin] npm and npx children lose GH_TOKEN, GITHUB_TOKEN and every AGC_* key; node children keep what they need", async () => {
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx), { env: { GH_TOKEN: "placeholder-a", GITHUB_TOKEN: "placeholder-b", AGC_SOMETHING: "1" } });
   assert.equal(r.code, 0, r.err);
@@ -825,7 +706,7 @@ test("AC-R11 npm and npx children lose GH_TOKEN, GITHUB_TOKEN and every AGC_* ke
     for (const k of Object.keys(c.env)) assert.ok(k !== "GH_TOKEN" && k !== "GITHUB_TOKEN" && !k.startsWith("AGC_"), `${c.bin} ${c.args[0]} sees ${k}`);
     assert.ok("PATH" in c.env, "the rest of the env is kept");
   }
-  const ci = fx.calls.find((c) => c.args[0] === "scripts/verify-release.mjs");
+  const ci = fx.calls.find((c) => c.args[0] === VR);
   assert.equal(ci.env.GH_TOKEN, "placeholder-a", "verify-release.mjs still gets the token its gh calls need");
   assert.equal(ci.env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
 });
@@ -868,12 +749,12 @@ test("AC-R13 the stop line the workflow reads equals the last stderr line", asyn
   assert.equal(fs.readFileSync(fc.stopFile, "utf-8"), `${lastLine(child.stderr)}\n`);
 });
 
-test("AC-R10 one exit code per runner class (the eleven new rows)", async () => {
-  // WHY: the table's manual rows are driven by the E394 release-script test; the eleven runner-only rows are driven here.
+test("AC-R10 [E614 re-pin] one exit code per runner class (the ten runner-only rows)", async () => {
+  // WHY: the table's manual rows are driven by the E394 release-script test; the runner-only rows are driven here.
+  // E614: 61 and 62 are gone with the state writes; 51 LANE_UNRESOLVED now belongs to start alone (close-out is gone).
   const t = {
     PRECONDITION_NOT_PASS: async () => { const fx = mkFixture(); fx.put(".current/_primary/handoff.md", PASS_HANDOFF.replace('status: "PASS"', 'status: "Blocked"')); return run(fx, startArgs(fx)); },
-    STATE_WRITE_REJECTED: async () => { const fx = mkFixture(); return run(fx, startArgs(fx), { orch: mkOrch(fx, "reject") }); },
-    READBACK_MISMATCH: async () => { const fx = mkFixture(); tagged(fx); return run(fx, ["record", "--version", "1.2.4"], { orch: mkOrch(fx, "mismatch-status") }); },
+    LANE_UNRESOLVED: async () => { const fx = mkFixture(); return run(fx, startArgs(fx), { lanePaths: async () => { throw new Error("no lane"); } }); },
     PREFLIGHT_CI_RED: async () => { const fx = mkFixture(); fx.cfg.ci = CI.red; return run(fx, startArgs(fx)); },
     RELEASE_BRANCH_EXISTS: async () => { const fx = mkFixture(); G(fx.root, "branch", "release/v1.2.4"); return run(fx, startArgs(fx)); },
     CHANGELOG_ENTRY_MISSING: async () => { const fx = mkFixture(); fx.put("CHANGELOG.md", "# C\n\n## [Unreleased]\n"); return run(fx, startArgs(fx)); },

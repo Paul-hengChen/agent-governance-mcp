@@ -22,7 +22,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const rel = await import(pathToFileURL(path.join(REPO, "scripts", "release.mjs")).href);
+// E614: the release runner moved into this repository's release skill (R16). A missing module fails each test that
+// reads it with the load error instead of failing the file before any test registers.
+const rel = await import(pathToFileURL(path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
+  .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const SOP = fs.readFileSync(path.join(REPO, "content", "skill-release-engineer.md"), "utf-8");
 
 const cleanup = [];

@@ -1,0 +1,313 @@
+# Expected-red manifest — feature e614-release-skill (qa-engineer, T-E614-01..06, 2026-12-19).
+# Format: <relative test file path> | <exact test name>. Every entry is red at the qa commit and turns green once
+# sr-engineer lands T-E614-07..13 (the moved scripts, no governed writes, record and close-out gone, workflow, SKILL.md).
+
+# E614 S1-S4 (T-E614-01): the release skill scripts do not exist yet (module not found); S1 also sees the old paths, S2 the opening write, S3 the record/close-out phases (T-E614-07..10)
+test/e614-release-skill.test.mjs | S1 — The release tooling lives in the release skill
+test/e614-release-skill.test.mjs | S2 — The start phase writes no governed state
+test/e614-release-skill.test.mjs | S3 — The record and close-out phases are gone
+test/e614-release-skill.test.mjs | S4 — A whole release still runs start, prepare and publish
+
+# T-E614-02 retarget: every test reads .claude/skills/agc-release-engineer/scripts/release.mjs, not built yet (T-E614-07); the re-pinned ones also need T-E614-08/09 (no state write, 51 start-only)
+test/e405-release-runner.test.mjs | AC-R4 deriveVersion: patch, minor and major from main's version; a non x.y.z version stops
+test/e405-release-runner.test.mjs | AC-R5 pure bump helpers: CHANGELOG move, version targets found exactly once, lockfile parity
+test/e405-release-runner.test.mjs | AC-R6 pure advisory and AC-R7 pure done-mark helpers
+test/e405-release-runner.test.mjs | AC-R8 (E435) commitMessage: derived summary (OQ2), body lines, no trailer, the judge is code-reviewer by default
+test/e405-release-runner.test.mjs | AC-E1 [E614 re-pin] classifyCiState: the verdict table
+test/e405-release-runner.test.mjs | AC-R1 (E435) the main handoff must be (code-reviewer, PASS) before anything is written; a qa-engineer PASS is not a release gate
+test/e405-release-runner.test.mjs | AC-R1 [E614 re-pin] given PASS the handoff is copied byte for byte outside the root and handed to prepare as --state; no state call follows
+test/e405-release-runner.test.mjs | AC-R3 [E614 re-pin] lenient pre-flight CI: red stops, a warning continues
+test/e405-release-runner.test.mjs | AC-R4 version derivation per bump kind and an existing release branch stops
+test/e405-release-runner.test.mjs | AC-R5 bumps, CHANGELOG Unreleased becomes the version entry, lockfile parity
+test/e405-release-runner.test.mjs | E521-S2 start rewrites every whole-token #v<old> pin in docs/install.md and leaves it among the bumped files
+test/e405-release-runner.test.mjs | E521-S3 start stops VERSION_INCOHERENT naming docs/install.md when it has no #v<old> pin, before any bumped file is written
+test/e405-release-runner.test.mjs | AC-R6 build, test and advisory stops, each its own class
+test/e405-release-runner.test.mjs | AC-R7 automatic done-mark amends only the named pre-marked rows
+test/e405-release-runner.test.mjs | AC-R8 commit message file outside the root, derived summary, no trailer
+test/e405-release-runner.test.mjs | AC-R14 [E614 re-pin] runner dry run mutates nothing and writes no state
+test/e405-release-runner.test.mjs | AC-R14 [E614 re-pin] no mutate or state action is executed under --dry-run, for all three phases
+test/e405-release-runner.test.mjs | AC-E1 [E614 re-pin] publish --dry-run reports the CI state without waiting
+test/e405-release-runner.test.mjs | AC-E1 [E614 re-pin] the real run keeps --ci-check --strict --sha with its wait budget and stops on anything but CI-CHECK PASSED
+test/e405-release-runner.test.mjs | AC-R11 only the enumerated npm and npx shapes are admitted
+test/e405-release-runner.test.mjs | AC-R11 [E614 re-pin] npm and npx children lose GH_TOKEN, GITHUB_TOKEN and every AGC_* key; node children keep what they need
+test/e405-release-runner.test.mjs | AC-R13 the stop line the workflow reads equals the last stderr line
+test/e405-release-runner.test.mjs | AC-R10 [E614 re-pin] one exit code per runner class (the ten runner-only rows)
+test/e405-release-runner.test.mjs | AC-R1 start usage: every flag is required and checked, USAGE exits 2 with the stop line last
+
+# T-E614-02: RUNNER_PHASES ["start"] and runner-only codes 51,60,63,64,70-75 need the moved runner without record/close-out (T-E614-07..09)
+test/e405-release-docs.test.mjs | AC-D2 [E614 re-pin] the runner-only classes are the 10 codes 51, 60, 63, 64 and 70–75
+
+# T-E614-02: release.yml still runs scripts/release.mjs and has Record / Close out steps and the old PHASE expression (T-E614-10); AC-R12 needs the moved script (T-E614-07)
+test/e405-release-workflow.test.mjs | AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue
+test/e405-release-workflow.test.mjs | AC-W5 [E614 re-pin] phase order and state continuity across the run
+test/e405-release-workflow.test.mjs | AC-W8 [E614 re-pin] one failure-only issue step with the stop line, run link and inputs
+test/e405-release-workflow.test.mjs | AC-W3 [E614 re-pin] step names and order are the architecture's
+test/e405-release-workflow.test.mjs | AC-R12 [E614 re-pin] every flag the workflow passes exists in release.mjs --help
+
+# T-E614-03 retarget: every test reads the moved release.mjs / gh-compat.mjs (T-E614-07); re-pins need 33 classes, no close-out, new verify-release path (T-E614-08/09)
+test/e394-release-script.test.mjs | AC-R10 [E614 re-pin] exit table: 33 distinct codes and ids (E548 retired 20; E614 deleted 50, 52-56, 61, 62), none exits 0, rows frozen, runner phase start only (AC-S2)
+test/e394-release-script.test.mjs | AC-R10 [E614 re-pin] one exit code per manual-phase failure class (AC-S2)
+test/e394-release-script.test.mjs | AC-S2 --help and a good run exit 0 and print no stop record
+test/e394-release-script.test.mjs | AC-S2 [E614 re-pin] the stop record is the last stderr line through a real child with piped stderr (R2)
+test/e394-release-script.test.mjs | AC-S2 [E614 re-pin] every non-zero path through a real child prints the stop record last
+test/e394-release-script.test.mjs | AC-S2 VERSION_INCOHERENT stops a stale README pin, not a correct bump whose version extends the old one (R3)
+test/e394-release-script.test.mjs | E521-S4 prepare stops VERSION_INCOHERENT when docs/install.md has no #vX.Y.Z install pin
+test/e394-release-script.test.mjs | E521-S5 prepare stops VERSION_INCOHERENT when docs/install.md still pins the previous tag
+test/e394-release-script.test.mjs | AC-S1 [E614 re-pin] dry-run mutates nothing, per phase
+test/e394-release-script.test.mjs | AC-S1 a real run changes what the dry-run said it would (prepare)
+test/e394-release-script.test.mjs | AC-S1 runner records mutations without spawning under dry-run, and refuses a call off the allow-list
+test/e394-release-script.test.mjs | AC-S3 [E614 re-pin] verb allow-list and array argv
+test/e394-release-script.test.mjs | AC-R11 [E614 re-pin] isAllowed admits the allow-list, the six new shapes, and refuses every absent verb (AC-S3)
+test/e394-release-script.test.mjs | AC-S5 drift baseline, done-mark, adapter stamps
+test/e394-release-script.test.mjs | AC-S5 done-mark rules: row, version token, no stray rows, bookkeeping stop
+test/e394-release-script.test.mjs | AC-S6 commit, push, PR
+test/e394-release-script.test.mjs | AC-S6 REQUIRE remedy is stage-and-re-run, UNCLASSIFIABLE is the base string, and neither leaves a commit
+test/e394-release-script.test.mjs | AC-S6 a Multi-feature release note in --state makes the named feature's spec mandatory
+test/e394-release-script.test.mjs | AC-S6 staging stops: leftover root files, unstaged feature dirs, an unrelated path
+test/e394-release-script.test.mjs | AC-S7 [E614 re-pin] publish order and stops
+test/e394-release-script.test.mjs | AC-S7 TAG_EXISTS stops before any merge, locally or on origin
+test/e394-release-script.test.mjs | AC-S7 only CI-CHECK PASSED continues; a red or silent gate stops before the merge
+test/e394-release-script.test.mjs | AC-S7 a PR that cannot merge is its own class: conflicting, behind, red check, closed
+test/e394-release-script.test.mjs | AC-S7 a rejected tag push is PUSH_REJECTED and a re-run resumes without re-merging or re-tagging
+test/e394-release-script.test.mjs | AC-S9 [E614 re-pin] absorbed checks are delegated
+test/e394-release-script.test.mjs | L:E1 STALE_BASE when origin/main is not an ancestor
+test/e394-release-script.test.mjs | L:E9 SELF_CHECK_FAILED on verify-release non-zero, after the release exists
+test/e394-release-script.test.mjs | L:E14 L:E78 L:E80 CI ground truth is delegated to verify-release.mjs
+test/e394-release-script.test.mjs | L:E163 publish gate is --ci-check --strict
+test/e394-release-script.test.mjs | L:E297 [E614 re-pin] no push to main; PR merge is --auto --merge
+test/e394-release-script.test.mjs | L:E141 L:E143 [E614 re-pin] the ledger rides the release commit: tasks.md and .current/_primary/tasks.md are on its staging plan
+test/e394-release-script.test.mjs | L:E179 done-mark check rejects an added row
+test/e394-release-script.test.mjs | L:E71d not-yet-released pre-mark must be amended
+test/e394-release-script.test.mjs | L:E301 report-removal step never writes docs/backlog.md
+test/e394-release-script.test.mjs | L:E125c write set stays inside the Artifact allowlist (E548: root reports only ever leave)
+test/e394-release-script.test.mjs | L:E53 [E548] no baseline is not a stop: root reports with no archive baseline, and with no previous tag, prepare and remove them
+test/e394-release-script.test.mjs | L:E60 lockfile drift stops as VERSION_INCOHERENT
+test/e394-release-script.test.mjs | L:E65 prepare runs 7a, 7b, 7c, 7d before the commit
+test/e394-release-script.test.mjs | L:E71b L:E76 array argv, no shell child, one process for 7a (globs and spaces in names)
+test/e394-release-script.test.mjs | L:E71c scope rule ignores .current and tasks.md
+test/e394-release-script.test.mjs | L:E83 L:E95 citation check
+test/e394-release-script.test.mjs | L:E109 L:E146 multi-feature names strip a trailing parenthetical
+test/e394-release-script.test.mjs | L:E44 AC4 branches: REQUIRE, SKIP, UNCLASSIFIABLE, MULTI-FEATURE are exhaustive
+test/e394-release-script.test.mjs | L:E152 range-derived spec set does not weaken the active feature's own check
+test/e394-release-script.test.mjs | L:E142 [E548] expected-red files are removed like any root report, never filed per feature, and citations see PREV_TAG..HEAD
+test/e394-release-script.test.mjs | L:E36 [E548] untracked-at-root reports are removed, not left orphaned at the root
+test/e394-release-script.test.mjs | L:E37 L:E38 [E548] two-file shape: a tracked root report in each tree is removed from its own tree in the release commit, never cross-filed
+test/e394-release-script.test.mjs | L:E45 L:E46 [E548] committed-in-range reports are removed in the release commit
+test/e394-release-script.test.mjs | L:E49 [E548] every first-level file goes, whatever its name or age — a report shipped at the previous tag and a prose note included — and archive subfolders are untouched
+test/e394-release-script.test.mjs | L:E50 [E548] two parallel trees: the same basename in both trees is removed from each, with no per-tree guard and no covers: sweep left
+test/e394-release-script.test.mjs | L:E50 [E548] an existing archive/<feature>/ file is left as it is, and no <CODES> line is logged, even with nothing to remove
+test/e394-release-script.test.mjs | L:E64 L:E71 L:E71a staging plan: feature dirs incl. gates/, existence pre-filter
+test/e394-release-script.test.mjs | L:E125a STAGE_PATHS holds .current/_primary/tasks.md
+test/e394-release-script.test.mjs | L:E94 root-file completeness: four workspace shapes
+test/e394-release-script.test.mjs | L:E71b a status path with spaces survives (NUL-separated, never word-split)
+test/e394-release-script.test.mjs | E406 AC-E406-1 an unplanned untracked file under docs/ is warned by path, left out of the commit, still untracked, exit 0
+test/e394-release-script.test.mjs | E406 AC-E406-2 step 8a-1 stages tracked changes by one `add --update` and plan-named untracked paths by one exact-path `add`
+test/e394-release-script.test.mjs | E406 AC-E406-3 every plan-named untracked kind lands in the release commit and 8a-3 finds the specs
+test/e394-release-script.test.mjs | E406 AC-E406-4 checkStagingCompleteness returns unplanned paths as warnings and never lets them affect pass
+test/e394-release-script.test.mjs | E406 AC-E406-6 dry-run records the two add shapes, prints the same warning, and changes nothing
+test/e394-release-script.test.mjs | E406 AC-E406-7 pre-6 still stops on an untracked root stray file (exit 13)
+test/e394-release-script.test.mjs | AC-S1 (E435) prepare takes only a (code-reviewer, PASS) --state: a qa-engineer PASS is a USAGE stop, with or without the old marker
+
+# T-E614-03: AC-P3 / AC-P4 parse the SOP against the moved runner without close-out and its classes (T-E614-07..09)
+test/e394-release-sop.test.mjs | AC-P3 [E614 re-pin] phases and dry-run named
+test/e394-release-sop.test.mjs | AC-P4 [E614 re-pin] one row per exit code, valid next_role
+
+# T-E614-03 retarget: every test reads the moved release.mjs / gh-compat.mjs (T-E614-07); re-pins need no close-out, 33 classes and the gh-compat hint naming references/release-cd.md (T-E614-07/09)
+test/e463-release-gh-checks.test.mjs | E463-AC1 a pr view that says `no pull requests found` is one call, no retry, and reads as no pull request (publish)
+test/e463-release-gh-checks.test.mjs | E463-AC2 every lookup fails: publish makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further
+test/e463-release-gh-checks.test.mjs | E463-AC2 every lookup fails: publish --dry-run makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further
+test/e463-release-gh-checks.test.mjs | E463-AC3 1 failed lookup(s) then success: publish proceeds as if the first lookup had succeeded
+test/e463-release-gh-checks.test.mjs | E463-AC3 2 failed lookup(s) then success: publish proceeds as if the first lookup had succeeded
+test/e463-release-gh-checks.test.mjs | E463-AC4 prepare step 8a-6 lookup before gh pr create: 3 attempts then stop 14, no pull request created
+test/e463-release-gh-checks.test.mjs | E463-AC4 prepare step 8a-6 lookup after gh pr create: 3 attempts then stop 14
+test/e463-release-gh-checks.test.mjs | E463-AC4 publish merge wait (8c-2): a failed lookup after the merge request retries 3 times then stops 14
+test/e463-release-gh-checks.test.mjs | E463-AC4 [E614 re-pin] a deferred lookup under --dry-run is still not run and still returns not observed (publish merge wait)
+test/e463-release-gh-checks.test.mjs | E463-AC5 the wait between attempts is AGC_RELEASE_GH_RETRY_SECONDS when a number >= 0, else 10s, as milliseconds through deps.sleep
+test/e463-release-gh-checks.test.mjs | E463-AC5 the helper exports GH_LOOKUP_ATTEMPTS (3) and GH_LOOKUP_RETRY_SECONDS (10)
+test/e463-release-gh-checks.test.mjs | E464-AC1 MIN_GH_VERSION is 2.40.0
+test/e463-release-gh-checks.test.mjs | E464-AC2 [E614 re-pin] each of start, prepare, publish runs `gh --version` first and once, before gh auth status (with and without --dry-run); record and close-out are usage stops with no gh call
+test/e463-release-gh-checks.test.mjs | E464-AC3 [E614 re-pin] gh 2.39.2 stops every phase 14 stop.gh_too_old with no child call after gh --version; the hint names the moved guide
+test/e463-release-gh-checks.test.mjs | E464-AC4 [E614 re-pin] gh --version failing, unspawnable, or printing no version stops 14 with its own string
+test/e463-release-gh-checks.test.mjs | E464-AC5 versions compare numerically per component; the first `gh version X.Y.Z` on the output is the one parsed
+test/e463-release-gh-checks.test.mjs | E464-AC6 [E614 re-pin] gh-compat.mjs exports the constants and pure functions, imports no child_process; gh --version is an allowed read; verify-release.mjs does not import the helper
+test/e463-release-gh-checks.test.mjs | X-AC1 [E614 re-pin] no exit class is added: GH_UNAVAILABLE stays code 14 in start, prepare, publish; the viewPr argv literal is intact
+
+# T-E614-03: the AC10 release tests import the moved release.mjs (T-E614-07)
+test/e432-judge-report-checks.test.mjs | AC10 (E435): release s1 accepts (code-reviewer, PASS) with or without a stale schema 16 marker; (qa-engineer, PASS) stops naming the judge
+test/e432-judge-report-checks.test.mjs | AC10 (E435): the --state pre-input check follows the same judge rule
+test/e432-judge-report-checks.test.mjs | AC10 (E435): the release-gate line names code-reviewer by default
+
+# T-E614-04 retarget: fixtures copy .claude/skills/agc-release-engineer/scripts/verify-release.mjs (absent until T-E614-07), which must run scripts/check-version.mjs from the repository root
+test/verify-release.test.mjs | VR-1 (AC1): tag does not exist -> exit non-zero, failure line names the tag and says it does not exist
+test/verify-release.test.mjs | VR-2 (AC2/AC3): tag exists but HEAD moved on with a REAL (non-bookkeeping) commit -> exit non-zero, failure line names both commits, sha, and offending path; no tolerance note fires
+test/verify-release.test.mjs | VR-3 (AC3): no upstream tracking branch configured -> exit non-zero, reports 'no upstream tracking branch configured'
+test/verify-release.test.mjs | VR-3 (AC3): local commits not pushed -> exit non-zero, reports both SHAs and 'local commits not pushed'
+test/verify-release.test.mjs | VR-3 (AC3): git fetch origin failure (unreachable remote) is itself a FAIL, not silently skipped
+test/verify-release.test.mjs | VR-3 (AC3): no origin remote configured at all -> exit non-zero (fetch fails, no push check silently skipped)
+test/verify-release.test.mjs | VR-4 (AC4): check-version.mjs failing (package.json/index.ts mismatch) -> non-zero exit, its stderr surfaced verbatim, not re-implemented
+test/verify-release.test.mjs | VR-5 (AC5): CHANGELOG.md missing entirely -> exit non-zero, failure line names the missing version
+test/verify-release.test.mjs | VR-5 (AC5): CHANGELOG.md present but has no heading for the target version -> exit non-zero, names the missing version
+test/verify-release.test.mjs | VR-6 (AC6): dist/ has uncommitted changes -> exit non-zero, says dist must be rebuilt and committed; AC7 sub-check still runs independently and reports OK
+test/verify-release.test.mjs | VR-7 (AC7): committed dist/index.js at HEAD has a stale version -> exit non-zero, failure line names both versions
+test/verify-release.test.mjs | VR-7 (AC7): dist/index.js absent at HEAD (never committed) -> exit non-zero, distinct message
+test/verify-release.test.mjs | VR-8 (AC8): all 6 checks report OK -> one OK line per check, final ALL CHECKS PASSED line, exit 0
+test/verify-release.test.mjs | VR-8 (AC8): multi-cause failure surfaces every FAIL in one run (no short-circuit)
+test/verify-release.test.mjs | VR-11 (E14): shimmed gh reports a red completed run AT the release commit -> exit non-zero, FAIL names conclusion+headSha+url, other 5 checks still OK
+test/verify-release.test.mjs | VR-12 (E14): shimmed gh reports a successful completed run AT the release commit -> OK line, exit 0, no WARN emitted, empty stderr
+test/verify-release.test.mjs | VR-17 (E78): shimmed gh reports a green completed run at a DIFFERENT commit -> WARN (stale-green, v3.102.2 regression), never OK, exit 0, empty stderr
+test/verify-release.test.mjs | VR-18 (E78): shimmed gh reports a red completed run at a DIFFERENT commit -> WARN, does not block, exit 0, empty stderr
+test/verify-release.test.mjs | VR-19 (E78): a matching red run found deep in the 10-run window (position 8 of 10) still FAILs
+test/verify-release.test.mjs | VR-20 (E80): sha absent on the first gh call, present+success on a later call -> OK, no WARN, exit 0
+test/verify-release.test.mjs | VR-21 (E80): poll budget expires with the sha still absent -> byte-identical pre-E80 WARN text, check green, exit 0
+test/verify-release.test.mjs | VR-22 (E80): AGC_VERIFY_CI_WAIT_SECONDS=0 performs exactly one gh call and no wall-clock wait
+test/verify-release.test.mjs | VR-13 (E14 degradation): gh binary not on PATH -> WARN on stdout naming gh unavailability, check still OK, exit 0
+test/verify-release.test.mjs | VR-14 (E14 degradation): gh exits non-zero (API/auth error) -> WARN on stdout with gh's error surfaced, exit 0
+test/verify-release.test.mjs | VR-15 (E14 degradation): zero completed CI runs on main -> WARN on stdout, never a FAIL, exit 0
+test/verify-release.test.mjs | VR-16 (E14 degradation, bonus): unparseable gh output -> WARN on stdout, never a FAIL, exit 0
+test/verify-release.test.mjs | VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-poll-budget text carries no hardcoded duration literal and sources it from the named knob/constant; DEFAULT_WAIT_SECONDS is still a real constant
+test/verify-release.test.mjs | VR-SEC-1: no version argument -> defaults to package.json's version, still runs all checks
+test/verify-release.test.mjs | VR-SEC-2: empty-string version argument -> falsy CLI arg falls back to package.json's version (same branch as omitted), not a crash or an injection surface
+test/verify-release.test.mjs | VR-SEC-3: version argument with shell metacharacters -> rejected by regex validation, never reaches a shell (execFileSync/spawnSync array-argv, no injection)
+test/verify-release.test.mjs | VR-SEC-4: oversized version argument -> rejected by regex validation, exits cleanly without crashing
+test/verify-release.test.mjs | VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line reports ~480s left in budget, never ~600s
+test/verify-release.test.mjs | VR-27 (AC2, E141): one post-tag commit touching only .current/handoff.md + .current/*.jsonl + tasks.md -> Check 1 OK with tolerance NOTE, exit 0 (v3.111.0 shape)
+test/verify-release.test.mjs | VR-28 (AC1, E141): tag == HEAD -> plain 'OK: tag-at-HEAD', no tolerance note, byte-identical to pre-E141 behaviour
+test/verify-release.test.mjs | VR-29 (AC4, E141): tag is NOT an ancestor of HEAD (diverged branch) -> original FAIL preserved, no range enumeration, no tolerance note
+test/verify-release.test.mjs | VR-30 (AC5, E141): genuinely unpushed bookkeeping commit -> Check 1 tolerates it (OK+NOTE) but Check 2 still FAILs 'local commits not pushed'
+test/verify-release.test.mjs | VR-31 (E141, observation 4 pin): a post-tag commit deleting an allowlisted bookkeeping file is tolerated -> Check 1 OK with tolerance NOTE
+test/verify-release.test.mjs | VR-32 (E141, observation 5 pin): a non-ASCII allowlisted filename fails CLOSED -> Check 1 FAIL naming the offending (quoted) path, no tolerance note
+test/verify-release.test.mjs | VR-39 (E174a): a post-tag commit touching only .current/_primary/{handoff.md,telemetry.jsonl} + .current/e174a/{dispatch.jsonl,usage.jsonl} -> Check 1 OK with tolerance NOTE
+test/verify-release.test.mjs | VR-40 (E174a): a lane literally named 'archived' is tolerated (distinct from the excluded 'archive' directory)
+test/verify-release.test.mjs | VR-41 (E174a): a post-tag commit touching .current/archive/... is NOT tolerated -> Check 1 FAIL
+test/verify-release.test.mjs | VR-42 (E174a): a post-tag commit touching .current/history/... is NOT tolerated -> Check 1 FAIL
+test/verify-release.test.mjs | VR-43 (A1): .current/a/b/handoff.md (two-segment path, never a lane) is NOT tolerated -> Check 1 FAIL
+test/verify-release.test.mjs | VR-44 (A1): .current/.x/handoff.md (dot-prefixed lane name, not a safe path segment) is NOT tolerated -> Check 1 FAIL
+test/verify-release.test.mjs | VR-45 (A1): .current/.config.json is NOT tolerated -> Check 1 FAIL (it is explicitly not a lane file)
+test/verify-release.test.mjs | VR-46 (A1): .current/_primary/feature-split.md is NOT tolerated -> Check 1 FAIL (not a LANE_FILES entry)
+test/verify-release.test.mjs | VR-47 (A2): verify-release.mjs's LANE_SEGMENT_RE_SRC + archive/history exclusion stay mirrored to dist/tools/lane-paths.js isSafeLaneName / NON_LANE_DIRS
+test/verify-release.test.mjs | VR-33 (AC1, E147): tag at commit A, bookkeeping-only commit B on top (HEAD) -> Check 6 resolves/matches against A, never polls or matches B
+test/verify-release.test.mjs | VR-34 (AC2, E147): no tag exists yet -> Check 6's releaseSha falls back to HEAD (unchanged), matches a green run recorded against HEAD's own sha
+test/verify-release.test.mjs | VR-35 (E165): non-main fixture branch -> gh run list receives --branch <that branch> AND --workflow CI
+test/verify-release.test.mjs | VR-36 (E165): detached HEAD, lenient -> gh is NEVER invoked, WARN on stdout, exit 0, empty stderr
+test/verify-release.test.mjs | VR-37 (E165): detached HEAD, --ci-check --strict -> gh is NEVER invoked, FAIL on stderr, exit 1
+test/verify-release.test.mjs | VR-38 (E165): no upstream tracking configured -> falls back to the current local branch name for the CI query
+test/verify-release.test.mjs | VR-48 (E126 AC10): a post-tag commit touching only .current/_primary/tasks.md -> Check 1 OK with tolerance NOTE
+test/verify-release.test.mjs | VR-49 (E126 AC10): a post-tag commit touching only .current/<lane>/tasks.md -> Check 1 OK with tolerance NOTE
+test/verify-release.test.mjs | E326 AC-E326-7: Check 6 with [] and a non-zero budget polls (>= 2 gh calls), then the unchanged WARN, exit 0
+test/verify-release.test.mjs | E326 AC-E326-7: Check 6 with [] and budget 0 makes exactly one gh call
+
+# T-E614-04 retarget: REL / RELEASE_SRC read the moved release.mjs (T-E614-07); the E53/E163 row parity needs close-out classes gone (T-E614-09)
+test/release-staging.test.mjs | AC1: the staging list lives in scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)
+test/release-staging.test.mjs | AC2: the pre-commit staging verify is the script's checkStagingCompleteness — metadata-only staging FAILs for every FEATURE_DIR with pending edits (AC-S6)
+test/release-staging.test.mjs | AC2 (E94): root-file completeness — the script's two leftover commands, EXECUTED, discriminate the v3.104.2 escape from a correct release across four workspace shapes (adopter repo with no .current/, source outside FEATURE_DIRS, .current/ dirty, escape/PASS pair) (AC-S6)
+test/release-staging.test.mjs | AC3: failure-mode wording is inverted — source dirs are EXPECTED, only UNRELATED paths STOP, with the verbatim message (AC-S6, UNRELATED_CHANGES)
+test/release-staging.test.mjs | AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape — REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE, evaluated by the script BEFORE the commit over PREV_TAG..HEAD plus the stage plan, with the REQUIRE remedy 'Stage the missing files and re-run.' (AC-S4, AC-S6)
+test/release-staging.test.mjs | Fixture C (AC4/REQUIRE, AC6): REQUIRE branch fires with verbatim AC4 error when spec exists in tree but is absent from the commit
+test/release-staging.test.mjs | Fixture D (AC4/REQUIRE, AC6): REQUIRE branch passes silently when spec file exists in tree and is present in the commit
+test/release-staging.test.mjs | Fixture E (AC4/SKIP, AC6): SKIP branch passes when no spec exists in the tree and scope_decision_why records a mini-chain
+test/release-staging.test.mjs | Fixture F (AC4/UNCLASSIFIABLE, AC6): UNCLASSIFIABLE branch fires with the verbatim string when scope_decision_why is empty
+test/release-staging.test.mjs | Fixture G (AC4/UNCLASSIFIABLE, AC6): UNCLASSIFIABLE branch also fires when scope_decision_why is non-empty but does not record a mini-chain
+test/release-staging.test.mjs | Fixture H (AC4/REQUIRE non-weakening, F6): spec-in-tree wins over SKIP even when scope_decision_why records a mini-chain
+test/release-staging.test.mjs | Fixture I (AC4/MULTI-FEATURE, AC5): named features with no spec file are logged-and-skipped by design (E142(b) Decision) — the real v3.113.0 shape passes
+test/release-staging.test.mjs | Fixture J (AC4/MULTI-FEATURE, AC5): a named feature whose spec DOES exist but is absent from the range STOPs, naming that feature's spec path
+test/release-staging.test.mjs | Fixture K (AC4/MULTI-FEATURE non-weakening): MULTI-FEATURE fires regardless of the active feature's own specExistsInTree or scope_decision_why
+test/release-staging.test.mjs | Fixture L (AC-E152-2, the E152 defect): two feature specs in the range and NO pending_notes line -> MULTI-FEATURE, both specs reported, pass
+test/release-staging.test.mjs | Fixture M (AC-E152-3, R without M): active spec in tree but absent from the range -> STOP with the byte-identical REQUIRE string
+test/release-staging.test.mjs | Fixture N (AC-E152-3, R without M): no active spec and no mini-chain record -> STOP with the verbatim UNCLASSIFIABLE string
+test/release-staging.test.mjs | Fixture O (AC-E152-3, R without M): no active spec and a mini-chain record -> pass
+test/release-staging.test.mjs | Fixture P (AC-E152-6): fanout-*, *-architecture and nested specs are excluded from the derived set, so R is false and the check stays single-feature
+test/release-staging.test.mjs | AC4 branch exhaustiveness: exactly one of REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE fires for every (specExistsInTree x recordsMultiFeature x rangeCarriesOtherSpec x recordsMiniChain) combination (16)
+test/release-staging.test.mjs | D10-AC1: a push rejection or collision STOPs and the allow-list refuses destructive git recovery (reset, rebase, checkout --force, clean) (AC-P4, AC-S3)
+test/release-staging.test.mjs | D10-AC2: a rejected push is a Blocked write with the branch and local sha, handing back (never self-recovery); the script names both in its stop (AC-P4, AC-P6)
+test/release-staging.test.mjs | E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)
+test/release-staging.test.mjs | E53/E163 [E614 re-pin]: the Escalation Routes table is one row per exit class, in exit-code order, then the situation rows (pre-flight CI step 4, CI gate exit 41; E548: no exit-20 empty-baseline row) (AC-P6)
+test/release-staging.test.mjs | Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's checkScope accepts every FEATURE_DIR including gates/ and stops on a stray top-level path (AC-S6)
+test/release-staging.test.mjs | E548 step 7a (L:E49 L:E50 superseded): no archive derivation is left — no classifyArchiveTree, planArchiveMoves, deriveCodes or codeFromBasename export, no <CODES>, no PREV_TAG membership read, no archive destination (AC-S6)
+test/release-staging.test.mjs | E548 step-order pin (L:E65): in `prepare`, step 7a runs before the stage and the commit, so its removals land IN the release commit, and it reads nothing of that commit
+test/release-staging.test.mjs | E65: the five newly-staged metadata paths are STAGE_PATHS members (AC-S6, L:E65)
+test/release-staging.test.mjs | E65: the adapter-stamp step names all three deployed adapter files and requires `agc check` to exit 0 (AC-S5, L:E65)
+test/release-staging.test.mjs | E65: step 7b (driftBaselineIds), 7c (backlog done-marking) and 7d (adapter-stamp bump) all run before the release commit, in that relative order — order is the whole defect (AC-S5, L:E65)
+test/release-staging.test.mjs | E71(a): STAGE_PATHS holds exactly 34 paths (19 directories + 15 metadata), set-equal to FEATURE_DIRS/METADATA_PATHS/E65_METADATA_PATHS/E94_METADATA_PATHS/E198B_METADATA_PATHS (AC-S6)
+test/release-staging.test.mjs | E71(a): the existence pre-filter stages exactly the existing paths, and the script's `git add` is an argv array, so no shell can swallow a missing pathspec (AC-S3, AC-S6, L:E71a)
+test/release-staging.test.mjs | E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell, no glob, and no covers: sweep left to mis-match a name (AC-S3, AC-S6, L:E71b)
+test/release-staging.test.mjs | E71(c): the scope rule treats .current/** (incl. .config.json, which IS staged) and tasks.md as non-STOP exclusions (AC-S6, L:E71c)
+test/release-staging.test.mjs | E71(d): a DONE-but-unreleased pre-marked row must be amended in place — the SOP says so and the script's done-mark check enforces it (AC-S5, AC-P4, L:E71d)
+test/release-staging.test.mjs | T-E76-02 (class assertion, closes F1): step 7a is ONE function in ONE process — no fragment can reach for an outer-shell variable, and no child shell exists (AC-S3, L:E76)
+test/release-staging.test.mjs | T-E76-02 [E548 re-pin] (class assertion, fragment 3 retired): step 7a derives no code set at all, so the empty-derivation hazard the single call guarded cannot return (AC-S6, L:E76)
+test/release-staging.test.mjs | T-E76-02 (single-invocation property, F2 regression guard): every process call is an argv array through one runner — no `bash -c`, no heredoc, nothing a quote can break (AC-S3, L:E76)
+
+# T-E614-04: the fixture copies the moved verify-release.mjs (T-E614-07)
+test/e158-range-subject.test.mjs | AC-E158-1: a commit that lists no changed path is an offender; Check 1 FAILs naming its 12-char sha and prints no tolerance NOTE
+test/e158-range-subject.test.mjs | AC-E158-1: one empty commit among bookkeeping commits still FAILs, and only the empty one is named
+test/e158-range-subject.test.mjs | AC-E158-1 (control): a range made only of bookkeeping-path commits is still tolerated with the NOTE, exit 0
+
+# T-E614-04: the fixture copies the moved verify-release.mjs (T-E614-07)
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-1/3: green run on another branch -> queried by --commit <full sha>, no --branch, PASSED
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-2: red run for the sha -> exit 1, FAIL names conclusion + 12-char sha, never PASSED
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-4: empty list, budget 0 -> FAIL 'no completed CI run', no E14 WARN, never PASSED
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-4: only runs for other shas also FAIL (not WARN) once the budget is spent
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-4: empty list is POLLED within the budget, then a success on a later call -> PASSED
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-4: empty list keeps polling until the budget is exhausted (>1 gh call), then FAILs
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-5: abbreviated --sha resolves to the full sha (query, match, and the stdout CI-only line)
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-5: unresolvable --sha deadbee -> exit 1, message names the value, gh never called
+test/e320-ci-check-sha.test.mjs | E320 boundary: --sha "" -> exit 1 (base silently fell back to HEAD), gh never called
+test/e320-ci-check-sha.test.mjs | E320 boundary: --sha -x (single dash) -> exit 1 without ever handing it to git or gh
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-6: --sha + gh non-array JSON -> lenient WARN (unchanged), exit 0
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-6: --sha + gh exits non-zero -> lenient WARN exit 0; with --strict FAIL exit 1
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-6: --sha + gh not on PATH -> lenient WARN exit 0
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-9: detached HEAD + --sha -> no detached-HEAD WARN, verdict follows the sha's run
+test/e320-ci-check-sha.test.mjs | E320 AC-E320-7: no --sha path unchanged — queries the checkout branch with --branch, no --commit
+
+# T-E614-04: the fixture copies the moved verify-release.mjs (T-E614-07)
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-1: strict, [] then success for HEAD within the budget -> polls (progress line), exit 0, CI-CHECK PASSED
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-2: strict, [] and budget 0 -> exit 1, unchanged reason, exactly one gh call
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-2: strict, [] throughout a small budget -> >= 2 gh calls before the same FAIL
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-3: lenient, [] and budget 0 -> exit 0 and the byte-identical WARN, one gh call
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-3: lenient, [] throughout a small budget -> polls, then the same WARN, exit 0
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-5: gh non-zero exit degrades on the FIRST call without polling (strict FAIL, lenient WARN)
+test/e326-empty-branch-run-poll.test.mjs | E326 AC-E326-5: unparseable gh output degrades on the first call without polling
+
+# T-E614-05: imports the moved release.mjs (T-E614-07)
+test/e548-release-removes-reports.test.mjs | E548 S1: prepare removes the root reports of both trees in the release commit, makes no archive folder, and leaves qa_reports/archive/ untouched
+test/e548-release-removes-reports.test.mjs | E548 S1a: with no archive left, the removal of the only two reports is still staged — the release commit removes them and prepare does not stop STAGING_INCOMPLETE
+test/e548-release-removes-reports.test.mjs | E548 S2: with no previous tag and root reports, a prepare dry-run does not stop EMPTY_BASELINE and step 7a plans their removal
+test/e548-release-removes-reports.test.mjs | E548 S3: with no file directly under qa_reports/ or review_reports/ (absent folders, or only subfolders), a prepare dry-run plans nothing in step 7a and continues
+test/e548-release-removes-reports.test.mjs | E548 S1a (CI git): with no archive left, prepare never hands `git add --update` a report-folder pathspec that matches no tracked file — the release commit removes both reports and prepare does not stop
+
+# T-E614-05: imports the moved release.mjs (T-E614-07)
+test/e567-release-spec-removal.test.mjs | E567 S1: prepare's release commit deletes the tracked release spec specs/<active_feature>.md together with the root report
+test/e567-release-spec-removal.test.mjs | E567 S2: after Step 7a removes the tracked release spec, step 8a-3 does not stop SPEC_UNCLASSIFIABLE and prepare continues to the release commit
+test/e567-release-spec-removal.test.mjs | E567 S3: the removed spec is named from active_feature, not from the version — release-cd-v1.2.4-r2 at version 1.2.4
+test/e567-release-spec-removal.test.mjs | E567 S4: a prepare dry-run lists the removal of the tracked release spec with the report removals in step 7a, and changes nothing
+test/e567-release-spec-removal.test.mjs | E567 S5: an untracked release spec on disk is handled as today — 7a removes the reports only, the release commit adds the spec, and 8a-3 passes
+test/e567-release-spec-removal.test.mjs | E567 S7: a prepare re-run after the release commit makes no second commit and Step 7a removes no spec — the spec removed by the first run (S1 shape) and the spec added by it (S5 shape)
+test/e567-release-spec-removal.test.mjs | E567 S8: a tracked release spec outside the release range still stops SPEC_REQUIRE — Step 7a's own removal of it does not put it in the range
+test/e567-release-spec-removal.test.mjs | E567 S10: a prepare re-run after a post-7a stop (S1 shape) reaches the release commit, which deletes the tracked release spec; 8a-3 does not stop SPEC_UNCLASSIFIABLE
+test/e567-release-spec-removal.test.mjs | E567 S11: the SPEC_REQUIRE stop for the release spec Step 7a removed says to commit a change to it on the release branch and re-run, staging alone is not enough — on the first run and on a plain re-run
+test/e567-release-spec-removal.test.mjs | E567 S12: after a committed change to the out-of-range release spec, the prepare re-run exits 0 and the release commit deletes the spec with the report
+
+# T-E614-05: AC11 imports the moved release.mjs (T-E614-07)
+test/e130-lane-default.test.mjs | AC11 [E394 re-pin AC-S6]: the release script's staging list (STAGE_PATHS) includes .current/_primary/tasks.md and the plan stages it when changed
+test/e130-lane-default.test.mjs | AC11 [E394 re-pin AC-S6]: the script's existence pre-filter drops a missing .current/_primary/tasks.md instead of planning a pathspec that would stage nothing
+
+# T-E614-05: AC4 scans the moved release.mjs (T-E614-07)
+test/e435-remove-old-path.test.mjs | AC4 [E614 re-pin]: no source under tools/, gates/, schema/ (outside the migration step), the release skill's release.mjs or content/ names chain_path
+
+# T-E614-06: reads the moved release.mjs / verify-release.mjs (T-E614-07)
+test/e164-e167-content.test.mjs | AC1 [E394 re-pin AC-P4/AC-P10]: a hung run ends in a printed strict FAIL, not another silent kill (the script's bounded poll prints CI-CHECK FAILED)
+test/e164-e167-content.test.mjs | AC4 (E297 re-pin) [E394 re-pin AC-S7/AC-P10]: the tag follows the merge on the pulled merge commit (SOP publish step + script order)
+test/e164-e167-content.test.mjs | AC4 [E394 re-pin AC-S7/AC-P10]: the tag push is gated strictly on CI-CHECK PASSED (SOP + script order)
+
+# T-E614-06: reads the moved release.mjs (T-E614-07)
+test/e166-template-defers-staging.test.mjs | T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, scripts/release.mjs holds the single normative list and the pre-commit verify
+
+# T-E614-06: reads the moved release.mjs (T-E614-07); AC5 also needs close-out gone from it (T-E614-09)
+test/e297-main-protected-sop.test.mjs | AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + scripts/release.mjs)
+test/e297-main-protected-sop.test.mjs | AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first attempt normal, lower only after a kill) and no pre-gate tag exists: the script tags only after the CI gate and merge
+test/e297-main-protected-sop.test.mjs | AC5 [E614 re-pin]: the SOP still describes close-out (E615 deletes the SOP), but the script has no close-out: no bookkeeping branch, no CLOSE-OUT PASSED
+
+# T-E614-06: reads the moved release.mjs (T-E614-07)
+test/e336-portable-pull.test.mjs | AC-E336-1 [E394 re-pin AC-S3]: scripts/release.mjs pulls main only through the portable array-argv form (every pull site carries -c pull.rebase=false)
+
+# E614 S8 (T-E614-06): AC16 expects the release skill files tracked under .claude/ (T-E614-07, T-E614-11)
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide
