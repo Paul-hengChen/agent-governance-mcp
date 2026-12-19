@@ -103,10 +103,10 @@ const SR_RULE_MARKERS = [
 // leak a raw {{PARTIAL:...}} token or drop the line.
 // Spec: specs/a12-partials-limits-registry-architecture.md.
 const STEP1_LINE = "1. `tw_get_state` → `tw_detect_drift`.";
+// E612 re-pin (docs/tickets/E612.md change 1): skill-design-auditor.md is deleted, four partial-adopting roles remain.
 const PARTIAL_ADOPTING_SKILLS = [
   "skill-architect.md",
   "skill-pm.md",
-  "skill-design-auditor.md",
   "skill-researcher.md",
   "skill-sr-engineer.md",
 ];
@@ -142,7 +142,7 @@ for (const skillFile of PARTIAL_ADOPTING_SKILLS) {
   });
 }
 
-test("AC2/DR-4: tools/role.ts switchRole (the second render path) also expands the step-1 partial for all 5 roles", async () => {
+test("AC2/DR-4: tools/role.ts switchRole (the second render path) also expands the step-1 partial for all 4 roles", async () => {
   // WHY: switchRole does NOT flow through buildPromptForRole (the wiring decision, architecture DR-4) — a
   // separate wiring site that, if missed, would leak the raw token specifically on the
   // tw_switch_role tool path while buildPromptForRole looked fine. Exercise both to close
@@ -153,7 +153,6 @@ test("AC2/DR-4: tools/role.ts switchRole (the second render path) also expands t
     const roleFor = {
       "skill-architect.md": "architect",
       "skill-pm.md": "pm",
-      "skill-design-auditor.md": "design-auditor",
       "skill-researcher.md": "researcher",
       "skill-sr-engineer.md": "sr-engineer",
     };
@@ -187,7 +186,7 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any 
 
 // --- reduction (AC2) -------------------------------------------------------
 
-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6252 ~tok)", () => {
+test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6227 ~tok)", () => {
   // Cap rule: each raise is a re-measure (qa-owned unless noted sr-owned), and the cap is the
   // exact measured size (zero headroom).
   // Bump history: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
@@ -210,7 +209,8 @@ test("AC2: lean always-on bundle is below the raw baseline and within target (<=
   // E514 re-baseline: const6.computed-path-rm, the const-15 section 6 Computed-path rm bullet (no coord-* change), +95 ~tok (measured 6222); was 6127, zero headroom.
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change), +31 ~tok (measured 6253); was 6222, zero headroom.
   // E604 re-baseline: const.document-priority and const04.self-converge, the const-15 Document Priority line ranks the core SOP above the role guide (+36 chars) and the design-only const-04 Self-converge relaxation drops its skill-sr-engineer pointer (-40 chars; no coord-* change), -1 ~tok (measured 6252); was 6253, zero headroom.
-  assert.ok(lean <= 6252, `lean always-on (${lean} ~tok) must meet the <= 6252 target (E604 re-baseline, zero headroom)`);
+  // E612 re-baseline: the const-01 `pass_budget` Limits row is deleted (no coord-* change), -25 ~tok (measured 6227 on a scratch copy with the ticket's changes 5 and 6 applied); was 6252, zero headroom.
+  assert.ok(lean <= 6227, `lean always-on (${lean} ~tok) must meet the <= 6227 target (E612 re-baseline, zero headroom)`);
 });
 
 // --- enforcement preserved (AC3) ------------------------------------------
@@ -489,7 +489,7 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5236 cap", () => {
+test("AC1/AC2: skill-pm stripped token count meets ≤ 5103 cap", () => {
   // WHY: the stripped pm skill must stay within its reduction budget, bounding each pm dispatch.
   // Cap rule: a qa-owned re-measure sets the cap to the exact measured size (zero headroom). The
   // body is measured as production composes it: stripRationale(stripOriginTags(expandSkill(body))).
@@ -513,7 +513,8 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5236 cap", () => {
   // E607 re-baseline (R7): the pm core cut to process — Persona, Problem Statement / User Stories / Out of Scope bullets and the example spec move to the role guide; the change 9 process fixes, the Resource Audit **Design sources** insert and the ## Escalation Routes table are added; +8 ~tok (measured 5338 on test/fixtures/e607/expected-core.md, the ticket's expected file); was 5330, zero headroom.
   // E608 re-baseline (R8): the Cut-Approval row loses the `design-link` rule passage and the cut table header its sixth cell `design-link`, -197 ~tok (measured 5141 on a scratch copy of content/skill-pm.md with the ticket's two edits applied, byte-equal to test/fixtures/e607/expected-core.md); was 5338, zero headroom.
   // E611 re-baseline: change 3 — the Visual Structural Assertions bullet names the design file, step 2 names the ticket's `design` field and gains the no-design-value sentence and its STOP, step 8 gains the `design` field sentence, Bugfix mode drops design-auditor, +95 ~tok (measured 5236 on a scratch copy of content/skill-pm.md with the ticket's change 3 text applied); was 5141, zero headroom.
-  assert.ok(toks <= 5236, `skill-pm stripped body (${toks} ~tok) must be ≤ 5236 (AC9, E611 re-baseline, zero headroom)`);
+  // E612 re-baseline: change 6 — the Gate Summary row **Source-Credibility Gate** is deleted, -133 ~tok (measured 5103 on a scratch copy of content/skill-pm.md with the row deleted, byte-equal to test/fixtures/e607/expected-core.md); was 5236, zero headroom.
+  assert.ok(toks <= 5103, `skill-pm stripped body (${toks} ~tok) must be ≤ 5103 (AC9, E612 re-baseline, zero headroom)`);
 });
 
 test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 2526 cap", () => {
@@ -609,7 +610,7 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9690 ~tok)", () => {
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9413 ~tok)", () => {
   // WHY: the design arm keeps design-only fenced text, so this floor sits above the non-design one.
   // Each cap is the exact re-measured value (chars/4 estimator), zero headroom; bumps are
   // qa-owned unless noted sr-owned.
@@ -637,14 +638,15 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change), +30 ~tok (measured 9727); was 9697, zero headroom.
   // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change), -36 ~tok (measured 9691); was 9727, zero headroom.
   // E604 re-baseline: const.document-priority and const04.self-converge, the const-15 Document Priority line ranks the core SOP above the role guide (+36 chars) and the const-04 Self-converge relaxation drops its skill-sr-engineer pointer (-40 chars; no coord-* change), -1 ~tok (measured 9690); was 9691, zero headroom.
-  assert.ok(stripped <= 9690, `stripped constitution (${stripped} ~tok) must be ≤ 9690 (AC8 design-arm floor, E604 re-baseline, zero headroom)`);
+  // E612 re-baseline: change 5 — the const-01 `pass_budget` row and the const-07 Baseline manifest gate bullet are deleted, const-07 names spec-workshop, const-12 drops design-auditor from the chain and const-13 says spec-workshop writes the design file (no coord-* change), -277 ~tok (measured 9413 on a scratch copy with the ticket's changes 5 and 6 applied); was 9690, zero headroom.
+  assert.ok(stripped <= 9413, `stripped constitution (${stripped} ~tok) must be ≤ 9413 (AC8 design-arm floor, E612 re-baseline, zero headroom)`);
   assert.ok(
     raw - stripped >= 240,
     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20235 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 19829 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -690,7 +692,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change; constitution side only), -36 ~tok (measured 20177); was 20213, zero headroom.
   // E604 re-baseline: brief.role-guide, the coord-02 Dispatch Brief Template gains the invariant `Role guide:` line (+46 ~tok), plus the design-arm constitution change above (-1 ~tok), +45 ~tok (measured 20222); was 20177, zero headroom.
   // E611 re-baseline: coord.row18 and coord.detection, the coord-01 routing row and the merged Design-source detection paragraph route a design source by the ticket's `design` field (change 5; no constitution change), +13 ~tok (measured 20235 on a scratch copy with the ticket's change 5 text applied); was 20222, zero headroom.
-  assert.ok(bundle <= 20235, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20235 (AC8 design-arm floor, E611 re-baseline, zero headroom)`);
+  // E612 re-baseline: the design-arm constitution change above (-277) plus the coord-01 multi-feature `pass_budget` clause and the coord-03 Source-credibility gate row deleted (change 6), -406 ~tok (measured 19829 on a scratch copy with the ticket's changes 5 and 6 applied); was 20235, zero headroom.
+  assert.ok(bundle <= 19829, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 19829 (AC8 design-arm floor, E612 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -788,8 +791,9 @@ const P2_S4_VISUAL_SENTINELS = [
   "VISUAL_BASELINES_REQUIRED",                                   // S4 — the v3.16.0 baselines code
   "VISUAL_ASSERTIONS_REQUIRED",                                  // S5 — assertions code
   "VISUAL_REPORT_INCOMPLETE",                                    // S5 — report-incomplete code
-  "`design-auditor` fires when the coordinator detects",         // P-AUDITOR paragraph opener
-  "Tasks with no design reference skip the auditor entirely",    // P-AUDITOR closing sentence
+  // E612 re-pin (docs/tickets/E612.md change 5): the P-AUDITOR paragraph says spec-workshop writes the design file.
+  "spec-workshop writes `design/<name>.md` in the design format", // P-AUDITOR paragraph opener
+  "Work with no design file skips the design chain",             // P-AUDITOR closing sentence
 ];
 
 // §1 Span B: the three feature-inert bullets, absent on non-design, present on design.
@@ -810,7 +814,7 @@ const P2_S1_ANTISWEEP_SENTINELS = ["**MVP strict**", "**Surgical changes**"];
 // Anti-sweep §4 non-visual rule sentences — PRESENT byte-for-byte on BOTH arms.
 // DIAGRAM, S1 (review_round), S2 (qa_round loop), S6 (Each role finishes…).
 const P2_S4_ANTISWEEP_SENTINELS = [
-  "researcher (optional) → design-auditor",                      // DIAGRAM
+  "researcher (optional) → pm → architect (if complex)",         // DIAGRAM (E612: design-auditor leaves the chain)
   "Each code-reviewer rejection (`(code-reviewer, FAIL)`) counts once in `review_round`", // S1 review_round mechanics (E433: test-first chain wording)
   "Each sr-engineer return to qa-engineer counts toward the `sr_return` cap",             // S2 sr_return mechanics (E433: replaces the qa_round loop)
   "Each role finishes with `tw_update_state`",                   // S6 universal handoff convention
@@ -1004,11 +1008,11 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
 
 // --- rebaseline + pin the new non-design figure (AC8) ----------------------
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7788 ~tok)", () => {
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7756 ~tok)", () => {
   // WHY: the budget win that justified the feature, regression-guarded. Both sides are measured
   // like production (origin tags, then rationale, stripped); the non-design side composes without
   // the design fragments. The cap is the exact measured size (zero headroom) and the design-only
-  // saving must stay at least 1902 ~tok (measured, re-baselined like the cap), since core and chain edits land on both arms.
+  // saving must stay at least 1657 ~tok (measured, re-baselined like the cap), since core and chain edits land on both arms.
   // Rationale: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
   const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));         // design-arm path: 9727 (E574 re-baseline, zero headroom)
   const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false })))); // non-design path: 7815 (E574 re-baseline, zero headroom)
@@ -1035,14 +1039,15 @@ test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is
   // E574 re-baseline: const15.trial, the const-15 section 6 Sanctioned git operations bullet ends with a sentence naming `agc trial` for trying and discarding an edit (no coord-* change), lands on both arms (saving stays 1912), +30 ~tok (measured 7815); was 7785, zero headroom.
   // E592 re-baseline: const08.cut-bullet, the const-08 Scope decision gate bullet folds into the Cut-Approval Gate bullet and the Lease-Override / Amend-Resume bullets name no separate code (no coord-* change), lands on both arms (saving stays 1912), -36 ~tok (measured 7779); was 7815, zero headroom.
   // E604 re-baseline: const.document-priority, the const-15 Document Priority line ranks the core SOP above the role guide, lands on both arms, while const04.self-converge shortens only the design-only const-04 (no coord-* change), so the design-only saving drops to 1902, +9 ~tok (measured 7788); was 7779, zero headroom.
-  assert.ok(nonDesign <= 7788, `non-design constitution (${nonDesign} ~tok) must be ≤ 7788 (AC8 non-design floor, E604 re-baseline, zero headroom)`);
+  // E612 re-baseline: the const-01 `pass_budget` row and the const-12 chain line land on both arms, the const-07 Baseline manifest gate bullet, the const-07 writer clause and the const-13 design-file paragraph are design-only, so the design-only saving drops to 1657, -32 ~tok (measured 7756 on a scratch copy with the ticket's changes 5 and 6 applied); was 7788, zero headroom.
+  assert.ok(nonDesign <= 7756, `non-design constitution (${nonDesign} ~tok) must be ≤ 7756 (AC8 non-design floor, E612 re-baseline, zero headroom)`);
   assert.ok(
-    ratStripped - nonDesign >= 1902,
-    `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1902 (E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
+    ratStripped - nonDesign >= 1657,
+    `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
   );
 });
 
-test("AC8/AC-P2-7: chain-role non-design bundle is ~1830 ~tok lighter than the design-armed bundle", () => {
+test("AC8/AC-P2-7: chain-role non-design bundle is ~1784 ~tok lighter than the design-armed bundle", () => {
   // WHY: end-to-end budget confirmation at the BUNDLE level (constitution + skill body), the
   // thing actually injected per dispatch. The non-design sr-engineer bundle must be materially
   // lighter than the design-armed one by the design-only span size — proving the saving lands
@@ -1059,9 +1064,12 @@ test("AC8/AC-P2-7: chain-role non-design bundle is ~1830 ~tok lighter than the d
   // axis exclusion, expressed as fragment selection instead of a regex strip.
   const designBundle = approxTokens(stripRationale(CONSTITUTION) + SEP + skillBody);
   const nonDesignBundle = approxTokens(stripRationale(composeConstitution({ chain: true, design: false })) + SEP + skillBody);
+  // E612 re-baseline (docs/tickets/E612.md Test impact, Caps): deleting the design-only const-07 Baseline manifest gate
+  // bullet and rewording const-07 / const-13 shrink the design-only spans, so the floor is re-set to the measured delta
+  // (design 11603 − non-design 9819 = 1784 on a scratch copy with the ticket's changes 5 and 6 applied); was 1830.
   assert.ok(
-    designBundle - nonDesignBundle >= 1830,
-    `non-design bundle must be ≥ 1830 ~tok lighter (design ${designBundle} − non-design ${nonDesignBundle})`,
+    designBundle - nonDesignBundle >= 1784,
+    `non-design bundle must be ≥ 1784 ~tok lighter (design ${designBundle} − non-design ${nonDesignBundle})`,
   );
 });
 
@@ -1143,7 +1151,7 @@ test("AC-P2-5: §4 reflow is REORDER-ONLY — every §4 rule sentence is byte-pr
   // sentence ⇒ the reflow dropped/reworded none; the diff is position-only.)
   const S4_SENTENCE_ANCHORS = [
     // DIAGRAM (non-visual)
-    "researcher (optional) → design-auditor (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer", // E433: test-first main chain
+    "researcher (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer", // E433: test-first main chain; E612: design-auditor leaves it (content edit, not the reflow)
     // S1 (non-visual) — review_round
     "Each code-reviewer rejection (`(code-reviewer, FAIL)`) counts once in `review_round`", // E433: was the sr ↔ code-reviewer loop sentence
     // S2 (non-visual) — sr_return
@@ -1167,8 +1175,8 @@ test("AC-P2-5: §4 reflow is REORDER-ONLY — every §4 rule sentence is byte-pr
     "is blocked at PASS with `VISUAL_BASELINES_REQUIRED` rather than",
     // S5 (visual) — VISUAL_ASSERTIONS_REQUIRED / VISUAL_REPORT_INCOMPLETE
     "rejects PASS with `VISUAL_ASSERTIONS_REQUIRED`",
-    // P-AUDITOR (visual/design-only)
-    "`design-auditor` fires when the coordinator detects a design source",
+    // P-AUDITOR (visual/design-only); E612 re-pin: reworded by the E612 content edit (spec-workshop writes the design file)
+    "spec-workshop writes `design/<name>.md` in the design format with the",
   ];
   for (const s of S4_SENTENCE_ANCHORS) {
     assert.ok(CONSTITUTION.includes(s), `§4 reflow must keep sentence byte-identical (reorder-only): ${JSON.stringify(s.slice(0, 60))}`);
@@ -1177,7 +1185,7 @@ test("AC-P2-5: §4 reflow is REORDER-ONLY — every §4 rule sentence is byte-pr
   // byte-equal — extract the post-reflow §4 visual paragraph from source and assert containment.
   const design = await buildOnFixture({ mode: "figma" });
   const visStart = CONSTITUTION.indexOf("Visual checks arm only when");
-  const visEnd = CONSTITUTION.indexOf("skip the auditor entirely.") + "skip the auditor entirely.".length;
+  const visEnd = CONSTITUTION.indexOf("skips the design chain\nentirely.") + "skips the design chain\nentirely.".length;
   assert.ok(visStart > -1 && visEnd > visStart, "§4 visual block anchors must resolve in source");
   // governance-tag-strip (T-GTS-04/05): the raw slice still carries the S3 origin fence
   // around "v3.14.0" (see anchor above); `design` came through buildPromptForRole, which
