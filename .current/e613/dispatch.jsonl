@@ -3,3 +3,4 @@
 {"ts":"2026-12-19T05:22:51.762Z","feature":"e613-delete-researcher","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T05:23:12.035Z","feature":"e613-delete-researcher","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T05:37:27.965Z","feature":"e613-delete-researcher","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T05:38:05.831Z","feature":"e613-delete-researcher","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
