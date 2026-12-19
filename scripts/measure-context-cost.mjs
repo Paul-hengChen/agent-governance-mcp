@@ -60,14 +60,13 @@ function composeConstitution({ chain, design }, collapse = false) {
   return collapse ? text.replace(/\n{3,}/g, "\n\n") : text;
 }
 
-// The 7 registered prompts → their skill file (mirrors index.ts / prompts/*.ts).
+// The 6 registered prompts → their skill file (mirrors index.ts / prompts/*.ts).
 const ROLE_PROMPTS = [
   ["teamwork", "skill-coordinator.md"],
   ["teamwork-lite", "skill-coordinator-lite.md"],
   ["sr-engineer", "skill-sr-engineer.md"],
   ["pm", "skill-pm.md"],
   ["architect", "skill-architect.md"],
-  ["researcher", "skill-researcher.md"],
   ["qa-engineer", "skill-qa-engineer.md"],
 ];
 
