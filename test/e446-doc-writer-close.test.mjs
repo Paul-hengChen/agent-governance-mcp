@@ -202,7 +202,7 @@ test("AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_i
     { new_agent: "pm", new_status: "In_Progress" },
     { new_agent: "researcher", new_status: "In_Progress" },
     { new_agent: "release-engineer", new_status: "In_Progress" },
-    { new_agent: "design-auditor", new_status: "In_Progress" },
+    // E612 re-pin (docs/tickets/E612.md change 3): design-auditor is no longer a code-reviewer:PASS exit.
   ];
   const sortKey = (a) => `${a.new_agent}:${a.new_status}`;
   const old = validateTransition(req({ agent: "code-reviewer", status: "In_Progress" }));
@@ -211,7 +211,7 @@ test("AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_i
   assert.deepEqual(
     [...old.allowed].sort((a, b) => sortKey(a).localeCompare(sortKey(b))),
     [...EXPECTED_ALLOWED].sort((a, b) => sortKey(a).localeCompare(sortKey(b))),
-    "allowed is exactly pm, researcher, release-engineer, design-auditor (each In_Progress)",
+    "allowed is exactly pm, researcher, release-engineer (each In_Progress)",
   );
   for (const status of ["PASS", "FAIL", "Blocked"]) {
     const r = validateTransition(req({ agent: "code-reviewer", status }));

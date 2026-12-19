@@ -669,10 +669,10 @@ test("AC13: the resolver is exported from exactly one module and every consumer 
 
 // ---------------------------------------------------------------- AC14 (counts unchanged)
 
-test("AC14 (E592): registry 30, pipeline 16 (base names and order, step 9 renamed, scope step removed), evidence schema 4 (E556), handoff 18, sqlite 2", async () => {
-  assert.equal(CUR.gates.GATE_REGISTRY.length, 30, "E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes (32 -> 30)");
+test("AC14 (E612): registry 27, pipeline 15 (base names and order, step 9 renamed, scope and source-credibility steps removed), evidence schema 4 (E556), handoff 18, sqlite 2", async () => {
+  assert.equal(CUR.gates.GATE_REGISTRY.length, 27, "E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes (32 -> 30); E612 removed three (30 -> 27)");
   const pipe = CUR.orchestrator.UPDATE_STATE_GATE_PIPELINE;
-  assert.equal(pipe.length, 16);
+  assert.equal(pipe.length, 15);
   if (BASE) {
     const want = BASE.orchestrator.UPDATE_STATE_GATE_PIPELINE.map((s) => s.name);
     assert.equal(want[8], "REVIEWER_COMPLETED_TASKS_REJECTED", "base step 9");
@@ -680,7 +680,11 @@ test("AC14 (E592): registry 30, pipeline 16 (base names and order, step 9 rename
     // E592: the SCOPE_DECISION_REQUIRED step folds into CUT_APPROVAL_REQUIRED, so it leaves the order.
     assert.equal(want[2], "SCOPE_DECISION_REQUIRED", "base step 3");
     want.splice(2, 1);
-    assert.deepEqual(pipe.map((s) => s.name), want, "base step names and order, step 9 renamed (Ruling (b)), scope step removed (E592)");
+    // E612: the SOURCE_CREDIBILITY_UNVERIFIED step is deleted with design-auditor (docs/tickets/E612.md change 3).
+    const sc = want.indexOf("SOURCE_CREDIBILITY_UNVERIFIED");
+    assert.ok(sc > -1, "base has the source-credibility step");
+    want.splice(sc, 1);
+    assert.deepEqual(pipe.map((s) => s.name), want, "base step names and order, step 9 renamed (Ruling (b)), scope step removed (E592), source-credibility step removed (E612)");
   } else {
     console.warn(`[WARN] e432 AC14: step-name comparison against base skipped: ${baseSkipReason}`);
   }

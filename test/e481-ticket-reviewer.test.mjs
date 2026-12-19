@@ -60,13 +60,15 @@ const SW_DESCRIPTION =
   "Spec workshop — turn specs, design sources, issue-tracker items or an idea into dated rulings, ticket files and a wave table, in rounds with the human. Human-started; writes no handoff state.";
 
 // The prompts registered before this ticket, in order (E466 left conductor as the fourteenth).
+// E612 re-pin (docs/tickets/E612.md change 2): the design-auditor prompt is deleted; the rest keep their order.
+// The test titles keep their original counts because docs/tickets/E481.md cites them verbatim.
 const FIRST_14 = [
-  "sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "design-auditor",
+  "sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect",
   "code-reviewer", "doc-writer", "release-engineer", "integrator", "spec-workshop", "conductor",
 ];
-// tw_switch_role's role enum before this ticket, in order.
+// tw_switch_role's role enum before this ticket, in order (E612 re-pin: design-auditor is deleted).
 const ROLES_BEFORE = [
-  "pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer",
+  "pm", "researcher", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer",
   "release-engineer", "coordinator",
 ];
 
@@ -309,8 +311,9 @@ function between(text, start, end, label) {
 test("S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP", async () => {
   // WHY: an append keeps every adopter's existing prompt list where it was; the human starts this prompt in a
   // fresh session when the host has no subagents, so it must carry the constitution and the reviewer SOP.
-  assert.equal(PROMPT_REGISTRY.length, 15, "fifteen prompts registered");
-  assert.deepEqual(PROMPT_REGISTRY.slice(0, 14).map((e) => e.name), FIRST_14, "the fourteen earlier prompts keep their order");
+  // E612 re-pin: fourteen prompts, ticket-reviewer still last.
+  assert.equal(PROMPT_REGISTRY.length, 14, "fourteen prompts registered (E612)");
+  assert.deepEqual(PROMPT_REGISTRY.slice(0, 13).map((e) => e.name), FIRST_14, "the thirteen earlier prompts keep their order");
   assert.deepEqual(PROMPT_REGISTRY.at(-1), {
     name: "ticket-reviewer",
     description: TR_DESCRIPTION,
@@ -368,7 +371,7 @@ test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with r
   assert.ok(!sop.includes("<agc install>"), "the install placeholder is filled");
   assert.ok(sop.includes(standInPlaceholder(S4.checks[4])), "check 5 names the checkers by the serving install path");
 
-  // Both enum forms: the ten earlier roles in their order, ticket-reviewer appended.
+  // Both enum forms: the nine earlier roles in their order (E612: design-auditor deleted), ticket-reviewer appended.
   const sw = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.deepEqual(sw.inputSchema.properties.role.enum, [...ROLES_BEFORE, "ticket-reviewer"], "JSON Schema enum: earlier roles kept in order, ticket-reviewer last");
   for (const role of ROLES_BEFORE) {
@@ -493,9 +496,10 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
 test("S7: the registry holds 15 prompts, with 13 subagent templates and 15 single-file role SOPs on disk", () => {
   // WHY: counts are fixed numbers (ruling Q18), checked against the registry and the files on disk.
   const nPrompts = PROMPT_REGISTRY.length;
-  assert.equal(nPrompts, 15, "fifteen prompts registered");
+  // E612 re-pin (docs/tickets/E612.md changes 1-2): the design-auditor prompt, template and SOP are deleted.
+  assert.equal(nPrompts, 14, "fourteen prompts registered");
   const nTemplates = fs.readdirSync(path.join(ROOT, "templates", "claude-code-agents")).filter((f) => f.endsWith(".md")).length;
-  assert.equal(nTemplates, 13, "thirteen templates on disk");
+  assert.equal(nTemplates, 12, "twelve templates on disk");
   const nSkills = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.startsWith("skill-") && f.endsWith(".md")).length;
-  assert.equal(nSkills, 15, "fifteen single-file role SOPs on disk");
+  assert.equal(nSkills, 14, "fourteen single-file role SOPs on disk");
 });

@@ -8,9 +8,8 @@ workspace also rejects PASS with `VISUAL_ASSERTIONS_REQUIRED` (design omits
 `## Visual Structural Assertions`) or `VISUAL_REPORT_INCOMPLETE` (the report
 fails the required-section / row / verdict schema) — see §3.1.
 
-`design-auditor` fires when the coordinator detects a design source
-(Figma / Sketch / XD / Penpot / mockup attachment / 設計稿 keyword) in the
-incoming PRD / ticket / prompt. It extracts Copy / Strings + Visual
-Tokens tables into `design/<feature>.md`; PM then copies those verbatim
-into the spec. Tasks with no design reference skip the auditor entirely.
+spec-workshop writes `design/<name>.md` in the design format with the
+human, and the ticket's `design` field names it; PM then copies its tables
+verbatim into the spec. Work with no design file skips the design chain
+entirely.
 <!-- design-only:end -->

@@ -14,7 +14,6 @@ export type GateErrorCode =
   | "SR_RETURN_CAP_EXCEEDED"
   | "CUT_APPROVAL_REQUIRED"
   | "EXTERNAL_REFS_UNRESOLVED"
-  | "SOURCE_CREDIBILITY_UNVERIFIED"
   | "FEATURE_LEASE_HELD"
   | "MISSING_EVIDENCE"
   | "QA_COMPLETION_EVIDENCE_MISSING"
@@ -27,8 +26,6 @@ export type GateErrorCode =
   | "VISUAL_ASSERTIONS_REQUIRED"
   | "VISUAL_REPORT_INCOMPLETE"
   | "VISUAL_PROVENANCE_MISSING"
-  | "BASELINE_MANIFEST_MISSING"
-  | "BASELINE_PROVENANCE_INCOMPLETE"
   | "PIXEL_GATE_ATTESTATION_MISSING"
   | "REVIEW_VERDICT_STATUS_MISMATCH"
   | "NON_JUDGE_COMPLETED_TASKS_REJECTED"
@@ -76,21 +73,18 @@ export interface GateDefinition {
 //   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md
 //   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md, skill-pm.md
 //   EXTERNAL_REFS_UNRESOLVED        const-15-core-tail.md, coord-03-core-fallback.md, skill-pm.md
-//   SOURCE_CREDIBILITY_UNVERIFIED   coord-03-core-fallback.md, skill-design-auditor.md, skill-pm.md
 //   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-release-engineer.md
 //   MISSING_EVIDENCE                skill-code-reviewer.md
 //   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md
 //   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md
 //   EXPECTED_RED_DIFF_MISSING       skill-code-reviewer.md
 //   REPRO_MANIFEST_MISSING          skill-code-reviewer.md, skill-qa-engineer.md, skill-sr-engineer.md
-//   VISUAL_BASELINES_REQUIRED       const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-design-auditor.md
+//   VISUAL_BASELINES_REQUIRED       const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md
 //   VISUAL_EVIDENCE_MISSING         const-07-design-chain-gates.md, skill-reviewer-visual.md
 //   VISUAL_WIDGETS_UNVERIFIED       skill-reviewer-visual.md
 //   VISUAL_ASSERTIONS_REQUIRED      const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md
 //   VISUAL_REPORT_INCOMPLETE        const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-reviewer-visual.md
 //   VISUAL_PROVENANCE_MISSING       skill-reviewer-visual.md
-//   BASELINE_MANIFEST_MISSING       const-07-design-chain-gates.md, skill-design-auditor.md, skill-reviewer-visual.md
-//   BASELINE_PROVENANCE_INCOMPLETE  const-07-design-chain-gates.md, skill-design-auditor.md, skill-reviewer-visual.md
 //   PIXEL_GATE_ATTESTATION_MISSING  skill-reviewer-visual.md
 //   REVIEW_VERDICT_STATUS_MISMATCH  const-05-core-standards.md, const-08-chain-31-mid.md, skill-code-reviewer.md
 //   NON_JUDGE_COMPLETED_TASKS_REJECTED  const-08-chain-31-mid.md
@@ -100,7 +94,7 @@ export interface GateDefinition {
 //   PASS_TASKS_INCOMPLETE           skill-code-reviewer.md
 //   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md
 
-// The 30-gate catalog, in documentation order, grouped by envelope; the one
+// The 27-gate catalog, in documentation order, grouped by envelope; the one
 // tool-boundary entry (DISPATCH_PIN_TIER_REJECTED, raised by zod before the
 // pipeline) stays last. Array order is DOC order only — it MUST NOT be relied
 // on for evaluation order (DR-5; that lives in handoff-orchestrator.ts as the
@@ -171,7 +165,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     // Quoted in the qa-engineer and sr-engineer SOPs since E433.
     documentedInProse: true,
   },
-  // ---- orchestrator-json (codes 6-9) — producer: orchestrator ----
+  // ---- orchestrator-json (codes 6-8) — producer: orchestrator ----
   {
     errorCode: "CUT_APPROVAL_REQUIRED",
     producer: "orchestrator",
@@ -200,25 +194,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // Design-source credibility gate: the fourth build-entry attestation gate. Unlike the
-    // three before it, it reads design/<feature>.md via fs, so it runs in every storage
-    // mode; it arms on the fetch-based modes listed in checkSourceCredibility. hintStatic
-    // starts with a space: the emit site adds a dynamic prefix ending in `.`.
-    // Design: specs/e4-design-source-credibility-gate-architecture.md.
-    errorCode: "SOURCE_CREDIBILITY_UNVERIFIED",
-    producer: "orchestrator",
-    envelope: "orchestrator-json",
-    triggerEdge: "pm:In_Progress -> {architect,qa-engineer}:In_Progress",
-    armCondition: "checkSourceCredibility (fetch-based modes figma/sketch/xd/penpot only)",
-    clearingArtifact:
-      "every audited ## Source row carries credibility: full-page-composite, or design is non-fetch-mode / has no ## Source section / no design file",
-    hintStatic:
-      " Every audited row in a fetch-based design (figma/sketch/xd/penpot) must carry " +
-      "credibility: full-page-composite in the ## Source manifest before routing to build " +
-      "(design-auditor SOP, step 2b).",
-    documentedInProse: true,
-  },
-  {
     errorCode: "FEATURE_LEASE_HELD",
     producer: "orchestrator",
     envelope: "orchestrator-json",
@@ -234,7 +209,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "in a separate git worktree (distinct workspace_path).",
     documentedInProse: true,
   },
-  // ---- plain-text (codes 10-29) — producer: orchestrator ----
+  // ---- plain-text (codes 9-26) — producer: orchestrator ----
   {
     errorCode: "MISSING_EVIDENCE",
     producer: "orchestrator",
@@ -343,7 +318,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     armCondition: "armCheck.required && !visualGate.present",
     clearingArtifact: "add ## Visual Baselines to design",
     hintStatic:
-      "Add the Visual Baselines section (design-auditor SOP §Artifact Schema) before retrying PASS.",
+      "Add the Visual Baselines section to the design file (`docs/design-format.md`; spec-workshop writes it) before retrying PASS.",
     documentedInProse: true,
   },
   {
@@ -376,8 +351,8 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     armCondition: "armCheck.required && !designDeclaresStructuralAssertions",
     clearingArtifact: "add design section",
     hintStatic:
-      "The design-auditor MUST emit it (skill-design-auditor " +
-      "§Artifact Schema) and PM copy it into the spec; reviewer-visual marks each row pass/fail. " +
+      "spec-workshop MUST write it in the design file " +
+      "(`docs/design-format.md`) and PM copy it into the spec; reviewer-visual marks each row pass/fail. " +
       "Add the section before retrying PASS.",
     documentedInProse: true,
   },
@@ -415,30 +390,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "Carry-forward surfaces (annotated \"pass (carried forward — git diff " +
       "confirms source untouched)\") are exempt; \"B1 tool unavailable — LLM " +
       "fallback\" satisfies the diff-metric requirement.",
-    documentedInProse: true,
-  },
-  {
-    errorCode: "BASELINE_MANIFEST_MISSING",
-    producer: "orchestrator",
-    envelope: "plain-text",
-    triggerEdge: "PASS, armed, ## Source present, 0 audited rows",
-    armCondition: "checkBaselineManifest.code",
-    clearingArtifact: "freeze >=1 audited node-id",
-    // Fully static (no interpolation): hintStatic holds the whole emitted string
-    // including the ⛔ prefix; the emit site is `gate(code).hintStatic`.
-    hintStatic:
-      "⛔ BASELINE_MANIFEST_MISSING: design/<feature>.md declares mode != no-design but the Source manifest (## Source section) contains no audited baseline rows. The design-auditor must complete step 2c (Mechanical baseline selection) — run the deterministic structural filter, freeze the resulting node-id list with status: audited in the Source manifest, and record filter-conditions + exclusion-reasons in a ## Baseline Selection Provenance section (required for multi-surface selections).",
-    documentedInProse: true,
-  },
-  {
-    errorCode: "BASELINE_PROVENANCE_INCOMPLETE",
-    producer: "orchestrator",
-    envelope: "plain-text",
-    triggerEdge: "PASS, armed, >=2 audited rows, provenance section absent/incomplete",
-    armCondition: "checkBaselineManifest.code",
-    clearingArtifact: "add ## Baseline Selection Provenance",
-    hintStatic:
-      "⛔ BASELINE_PROVENANCE_INCOMPLETE: design/<feature>.md has a multi-surface Source manifest (>=2 audited rows) but the ## Baseline Selection Provenance section is absent or incomplete (requires both filter-conditions: and exclusion-reasons: lines). Record the filter criteria used to select the baseline set per design-auditor SOP step 2c.",
     documentedInProse: true,
   },
   {
@@ -574,7 +525,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "work) are exempt.",
     documentedInProse: true,
   },
-  // ---- tool-boundary (code 30) — producer: zod at tools/registry.ts ----
+  // ---- tool-boundary (code 27) — producer: zod at tools/registry.ts ----
   {
     // dispatch_pins tier enum (E300): each value must be one of the four tier
     // names. Rejected by zod before UPDATE_STATE_GATE_PIPELINE, so it has no
@@ -616,8 +567,8 @@ export function gate(code: GateErrorCode): GateDefinition {
 
 // The 5 codes validateTransition's rejection() may emit. For tests + optional
 // Extract<> typing of validateTransition's own return — NOT for re-typing the
-// 14-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
-// that union carries 9 additional handler-side envelope-consistency codes and
+// 13-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
+// that union carries 8 additional handler-side envelope-consistency codes and
 // must stay byte-identical; non-drift is enforced by a test assertion
 // union ⊆ ALL_GATE_CODES, not by re-sourcing from here).
 export const TRANSITION_GATE_CODES: readonly GateErrorCode[] = [

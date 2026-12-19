@@ -36,18 +36,8 @@ const SITES = [
     "**Cross-reference to Constitution §1**: when a widget is listed here, sr-engineer substituting an HTML primitive constitutes scope violation, not MVP compliance. If `design/<feature>.md` exists and contains a `## Visual Widgets` section"],
   // site 3 (E609 re-pin): skill-architect.md's Task ordering rule, with its fence, is deleted (docs/tickets/E609.md
   // change 3); no site pins the Matrix rationale fence it kept.
-  [4, "skill-design-auditor.md",
-    '(a prior audit "resolved" baselines to the wrong frames by name)',
-    "Name- or number-matching alone is INSUFFICIENT."],
-  [5, "skill-design-auditor.md",
-    "Closes the gap where PM-only widget enumeration relied on free-form judgement.",
-    "Design-auditor is the upstream owner because the design source carries the component names"],
-  [6, "skill-design-auditor.md",
-    "(toggle ON had two Figma variants but was compressed into one, producing an incorrect implementation)", // E587 re-pin: no citation
-    "Collapsing a context-dependent property into one answer bakes a wrong spec."],
-  [7, "skill-design-auditor.md",
-    "P2 was saved by this behaviour; P1 was reopened for lack of it.", // E587 re-pin: no citation
-    "Do NOT transcribe values from the wrong node type; the guardrail fires BEFORE any values are written to the audit artifact. `image`/`pdf`/`paper`/`no-design` modes skip this gate"],
+  // Sites 4-7 (content/skill-design-auditor.md) are deleted with the file by E612 (docs/tickets/E612.md change 1);
+  // the E612 re-pin test below pins the file gone.
   // site 8 (E587 re-pin): its fence held only a research/ pointer and is deleted; see the site-8 test below.
   // Sites 9 and 10 moved by E603 with the 3a craft items to this repository's sr-engineer role guide; see the E603
   // re-pin below.
@@ -92,41 +82,21 @@ test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr
   }
 });
 
-test("AC-E439-1/2 site 8 [E587 re-pin]: skill-design-auditor.md's figma-baselines fence is gone and the rule it followed still stands", () => {
-  const source = src("skill-design-auditor.md");
-  assert.ok(!source.includes("research/figma-baselines.md"), "no pointer to research/figma-baselines.md");
-  assert.ok(!source.includes("Method and rationale:"), "the pointer-only fence is deleted, not emptied");
-  const rule = "Empty-shell guard from step 4 still applies to every selected node.";
-  assert.ok(source.includes(rule), "the rule stays in source");
-  assert.ok(squash(dispatch(source)).includes(squash(rule)), "the rule stays in the dispatch bundle");
+test("AC-E439-1/2 sites 4-8 [E612 re-pin]: content/skill-design-auditor.md, which held sites 4 to 8, is deleted", () => {
+  // E612 (docs/tickets/E612.md change 1): the design-auditor SOP is deleted, so its stories and rules leave content/
+  // with it; the two past-incident stories in content/constitution-rationale.md are not among these sites.
+  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
 });
 
 test("E587 S3: the design-auditor and pm rationale stories keep their text without the research/ citation, and site 8's figma-baselines fence is gone", () => {
+  // E612 re-pin: the design-auditor half of this test read content/skill-design-auditor.md, deleted by E612 (see the
+  // sites 4-8 test above); the pm half stands.
   const fencesOf = (text) => [...text.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => m[1]);
-  const auditor = src("skill-design-auditor.md");
-  const auditorFences = fencesOf(auditor);
-  for (const story of [
-    "(toggle ON had two Figma variants but was compressed into one, producing an incorrect implementation)",
-    "P2 was saved by this behaviour; P1 was reopened for lack of it.",
-  ]) {
-    const fence = auditorFences.find((f) => squash(f).includes(squash(story)));
-    assert.ok(fence, `story kept inside a rationale fence: ${story.slice(0, 60)}`);
-    assert.ok(!fence.includes("research/") && !fence.includes("§四#"), `no research/ citation or §四# reference in: ${fence.trim().slice(0, 80)}`);
-  }
-  assert.ok(!auditor.includes("research/mode-feature-process-retrospective.md") && !auditor.includes("§四#"), "no citation of the retrospective anywhere in the design-auditor SOP");
-  assert.ok(!auditor.includes("research/figma-baselines.md"), "site 8's figma-baselines fence is gone");
-  assert.ok(auditor.includes("Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS"), "site 8's rule runs straight into the next bullet");
   const pm = src("skill-pm.md");
   const geo = fencesOf(pm).find((f) => f.includes("layered geometry defects mask each other"));
   assert.ok(geo, "skill-pm.md Geometric-Density story is still inside a rationale fence");
   assert.ok(geo.includes("(a layered-geometry root cause)."), `story ends with the root-cause sentence, no origin fragment: ${geo.trim().slice(-80)}`);
   assert.ok(!geo.includes("research/"), "no research/ citation in the Geometric-Density fence");
-});
-
-test("AC-E439-1/2 site 5: the story ends in '.' (not ';') and the rule starts 'Design-auditor' (capital D) — the one punctuation exception", () => {
-  const source = src("skill-design-auditor.md");
-  assert.ok(source.includes(`${RS} Closes the gap where PM-only widget enumeration relied on free-form judgement.${RE} Design-auditor is the upstream owner`), "site 5 exact shape");
-  assert.ok(!source.includes("free-form judgement; design-auditor"), "old ';' + lowercase form gone");
 });
 
 test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — absent from source, both bundles, and the heading is followed directly by the first bullet", () => {
@@ -148,13 +118,8 @@ test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — abse
 });
 
 test("AC-E439-3: site 8's fence-free rule line does not glue the next line onto the rule in the dispatch bundle", () => {
-  // Site 8 (E587 re-pin): its fence is deleted, so the rule line is followed directly by the next bullet, in source
-  // and in the dispatch bundle alike.
-  const SITE8 = "Empty-shell guard from step 4 still applies to every selected node.\n   - **Server-enforced at PASS";
-  const auditor = src("skill-design-auditor.md");
-  assert.ok(auditor.includes(SITE8), "site 8: no fence between the rule and the next bullet in source");
-  const da = dispatch(auditor);
-  assert.ok(da.includes(SITE8), "site 8: next bullet starts its own line");
+  // E612 re-pin: site 8 sat in content/skill-design-auditor.md, deleted by E612, so no site 8 line is left to glue.
   // Site 3 (E609 re-pin): the Task ordering rule, the blank line and the Matrix heading it pinned are deleted
   // (docs/tickets/E609.md changes 3 and 4), so the site is dropped.
+  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "site 8's file is deleted");
 });

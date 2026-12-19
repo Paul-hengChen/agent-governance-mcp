@@ -22,7 +22,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf-8");
 const imp = (...p) => import(path.join(ROOT, ...p));
 
-const { hasDesignModeRequiringVisual, checkSourceCredibility } = await imp("dist", "gates", "visual.js");
+// E612 re-pin (docs/tickets/E612.md change 3): checkSourceCredibility is deleted with its gate, so the mode is
+// read from hasDesignModeRequiringVisual alone.
+const { hasDesignModeRequiringVisual } = await imp("dist", "gates", "visual.js");
 const { writeHandoffState } = await imp("dist", "tools", "handoff.js");
 const { markStateRead, resetSession } = await imp("dist", "guards", "session.js");
 const { setActiveStorage, FileHandoffStorage } = await imp("dist", "tools", "storage.js");
@@ -242,15 +244,13 @@ const frontmatter = (ws) => {
   return m[1];
 };
 
-// The design-mode readers, both: AC4 asks for the same reported value from each.
+// The design-mode reader. AC4 asked for the same reported value from both readers; E612 deleted
+// checkSourceCredibility, so hasDesignModeRequiringVisual is the only one left.
 function modeOf(designBody) {
   const ws = mkWs("e462-mode-");
   const feature = "e462-mode";
   put(ws, path.join("design", `${feature}.md`), designBody);
-  const arm = hasDesignModeRequiringVisual(ws, feature);
-  const cred = checkSourceCredibility(ws, feature);
-  assert.equal(cred.mode, arm.mode, "checkSourceCredibility reports the same mode as hasDesignModeRequiringVisual");
-  return arm;
+  return hasDesignModeRequiringVisual(ws, feature);
 }
 
 // A judge PASS on `feature` whose design file is `designBody`; returns the rejection text.
@@ -327,16 +327,19 @@ test("AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapp
   // The CUT_APPROVAL_REQUIRED row's file list may grow (the skill-pm Scope Decision row now names that code;
   // test/e434-reviewer-visual.test.mjs AC10 checks every row against the real quote sites), so only that
   // row's code column is pinned here; every other row stays byte-identical.
-  const GONE = ["VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"];
-  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c)));
-  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 3, "exactly three rows are dropped");
+  // E612 (docs/tickets/E612.md changes 1, 3): SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* rows go with their
+  // gates, and the VISUAL_BASELINES_REQUIRED row loses the deleted skill-design-auditor.md from its file list.
+  const GONE = ["VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", "SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
+  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c))).map((l) => l.replace(", skill-design-auditor.md", ""));
+  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 6, "exactly six rows are dropped");
+  assert.ok(!mapping.some((l) => l.includes("skill-design-auditor.md")), "no row names the deleted SOP");
   const CUT_ROW = /^\/\/   CUT_APPROVAL_REQUIRED {11}\S.*$/m;
   const reg = read("gates", "registry.ts");
   assert.match(reg, CUT_ROW, "the CUT_APPROVAL_REQUIRED mapping row is still there");
   const cutFrozen = mapping.find((l) => l.startsWith("//   CUT_APPROVAL_REQUIRED "));
   assert.ok(
     reg.replace(CUT_ROW, cutFrozen).includes(mapping.join("\n")),
-    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED, SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING rows (CUT_APPROVAL_REQUIRED file list free)",
+    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED, SCOPE_DECISION_REQUIRED, LEASE_OVERRIDE_AUDIT_MISSING and the three E612 rows, without skill-design-auditor.md (CUT_APPROVAL_REQUIRED file list free)",
   );
 });
 
@@ -609,10 +612,11 @@ test("AC4 a known mode gets no unknown-mode note in either message", async () =>
   assert.ok(!t2.includes("is not a known design mode"), t2);
 });
 
-test("AC4 gate count stays 30 (E592) and the two visual error codes are unchanged", () => {
+test("AC4 gate count stays 27 (E612) and the two visual error codes are unchanged", () => {
   // WHY: the ticket changes a reported value and adds a hint; no gate is added, removed or renamed.
-  // E591 later removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes into their neighbours (32 -> 30).
-  assert.equal(GATE_REGISTRY.length, 30);
+  // E591 later removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes into their neighbours (32 -> 30);
+  // E612 removed SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* codes (30 -> 27).
+  assert.equal(GATE_REGISTRY.length, 27);
   for (const code of ["VISUAL_BASELINES_REQUIRED", "VISUAL_ASSERTIONS_REQUIRED"]) {
     assert.ok(GATE_REGISTRY.some((g) => g.errorCode === code), `${code} registered`);
   }
@@ -719,14 +723,15 @@ test("AC9 tools/handoff-orchestrator.ts no longer calls the completion-evidence 
   }
 });
 
-test("AC9 gates/visual.ts source-credibility comment names the pm to architect or qa-engineer build entry", () => {
+// E612 re-pin (docs/tickets/E612.md change 3): the source-credibility check and its comment block are deleted, so
+// the old edge is still absent and no `Source-credibility gate` comment remains to name a build entry.
+test("AC9 gates/visual.ts no longer carries the source-credibility comment or the pm to architect or sr-engineer hop", () => {
   // WHY: the build-entry edge is pm -> {architect, qa-engineer}; a comment naming pm -> sr-engineer describes
   // a hop the transition table no longer has, so a reader would misplace where the gate fires.
   const src = read("gates", "visual.ts");
   const old = "pm to architect or sr-engineer hop";
   assert.ok(!src.includes(old), `old edge still in the file: ${old}`);
   assert.ok(!commentText(src).includes(old), `old edge still in the comment text (re-wrapped): ${old}`);
-  const block = commentBlockAt(src, "Source-credibility gate");
-  assert.ok(block !== null, "the `Source-credibility gate` comment block exists");
-  assert.ok(block.includes("qa-engineer"), `the source-credibility comment names qa-engineer: ${block}`);
+  assert.equal(commentBlockAt(src, "Source-credibility gate"), null, "the `Source-credibility gate` comment block is gone (E612)");
+  assert.ok(!/checkSourceCredibility/.test(src), "checkSourceCredibility is gone (E612)");
 });

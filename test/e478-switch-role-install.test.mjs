@@ -44,7 +44,7 @@ const E602_CORE_BLOCK =
 const ROLES = {
   "pm": "skill-pm.md",
   "researcher": "skill-researcher.md",
-  "design-auditor": "skill-design-auditor.md",
+  // "design-auditor" — removed from tw_switch_role by E612 (docs/tickets/E612.md change 2).
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",

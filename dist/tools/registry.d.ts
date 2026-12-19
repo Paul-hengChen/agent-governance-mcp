@@ -90,7 +90,6 @@ declare const UpdateStateArgs: z.ZodObject<{
     next_role: z.ZodOptional<z.ZodEnum<{
         pm: "pm";
         researcher: "researcher";
-        "design-auditor": "design-auditor";
         architect: "architect";
         "sr-engineer": "sr-engineer";
         "code-reviewer": "code-reviewer";
@@ -112,12 +111,6 @@ declare const UpdateStateArgs: z.ZodObject<{
             fable: "fable";
         }>>;
         researcher: z.ZodOptional<z.ZodEnum<{
-            opus: "opus";
-            sonnet: "sonnet";
-            haiku: "haiku";
-            fable: "fable";
-        }>>;
-        "design-auditor": z.ZodOptional<z.ZodEnum<{
             opus: "opus";
             sonnet: "sonnet";
             haiku: "haiku";
@@ -195,7 +188,6 @@ declare const SwitchRoleArgs: z.ZodObject<{
     role: z.ZodEnum<{
         pm: "pm";
         researcher: "researcher";
-        "design-auditor": "design-auditor";
         architect: "architect";
         "sr-engineer": "sr-engineer";
         "code-reviewer": "code-reviewer";

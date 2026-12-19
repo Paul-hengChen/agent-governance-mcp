@@ -66,7 +66,8 @@ const PM_CUT_BEFORE =
 const CR_STEP4_BEFORE =
   "4. **Review the tests** against the ticket scenarios: every automatable scenario has one test, on the public interface, whose assertion fails if the scenario's outcome is wrong. A missing scenario, a loose assertion (would pass on a wrong result) or a test of internals is a `required` finding and a rejection reason (test defect). A case no scenario covers that extends behaviour the ticket or existing code already decides is a test defect too (qa-engineer appends it under `## Added during build` and tests it); one that decides new behaviour is a scenario defect. An appended scenario without its `Added:` line or its verification line is a test defect. Accept the open interface details in `qa_reports/tests_<feature>.md` unless one contradicts a scenario or an existing interface. Role guide checks: run every check your role guide lists on the tests and the diff; each failed check is a finding at the tier the role guide gives it, `required` when it gives none; if it lists none, skip this.";
 // E607 re-pin (docs/tickets/E607.md changes 2, 9, 10): skill-pm.md goes from 119 lines to 89 (split length 90).
-const PM_LINES_BEFORE = 90;
+// E612 re-pin (docs/tickets/E612.md change 6): the Source-Credibility Gate row is deleted, 88 lines (split length 89).
+const PM_LINES_BEFORE = 89;
 // E592 re-baseline (docs/tickets/E592.md S9): the Scope decision bullet folds into the Cut-Approval Gate bullet, one line fewer.
 const CONST08_LINES_BEFORE = 12;
 

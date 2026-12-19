@@ -370,7 +370,9 @@ test("AC8 (E435, E592): pm -> qa rejected CUT_APPROVAL_REQUIRED naming the scope
   assert.match(envelope(r).hint, /scope_decision/);
 });
 
-test("AC8 (E435): pm -> qa rejected SOURCE_CREDIBILITY_UNVERIFIED with an un-attested fetch-based design (no marker)", async () => {
+// E612 re-pin (docs/tickets/E612.md change 3): the source-credibility gate is deleted, so the same un-attested
+// fetch-based design no longer blocks pm -> qa-engineer.
+test("AC8 (E435, E612 re-pin): pm -> qa with an un-attested fetch-based design is accepted, no SOURCE_CREDIBILITY_UNVERIFIED (no marker)", async () => {
   const ws = mkWs("e431-ac8e-");
   writeDesign(
     ws,
@@ -381,8 +383,8 @@ test("AC8 (E435): pm -> qa rejected SOURCE_CREDIBILITY_UNVERIFIED with an un-att
   );
   await seed(ws, F, "pm", "In_Progress", { scopeDecision: "single-feature" });
   const r = await upd(ws, w("qa-engineer", "In_Progress", { scope_decision: "single-feature" }));
-  assert.ok(rejected(r));
-  assert.match(text(r), /SOURCE_CREDIBILITY_UNVERIFIED/);
+  assert.ok(!rejected(r), `the source-credibility gate is gone (E612): ${text(r)}`);
+  assert.doesNotMatch(text(r), /SOURCE_CREDIBILITY_UNVERIFIED/);
 });
 
 test("AC8 (E435): unapproved pm -> qa carrying resume_of: qa-engineer is rejected at the tool boundary (the hand-back exemption is gone), no state written", async () => {
@@ -466,8 +468,9 @@ test("AC10 (E435): chain_path carried mid-chain is ignored: sr -> code-reviewer 
 
 // ---------------------------------------------------------------- AC11
 
-test("AC11 (E435): code-reviewer:PASS exits to pm, researcher, release-engineer and design-auditor (no marker)", async () => {
-  for (const next of ["pm", "researcher", "release-engineer", "design-auditor"]) {
+// E612 re-pin (docs/tickets/E612.md change 2): design-auditor is no longer an exit; three remain.
+test("AC11 (E435): code-reviewer:PASS exits to pm, researcher and release-engineer (no marker)", async () => {
+  for (const next of ["pm", "researcher", "release-engineer"]) {
     const ws = mkWs("e431-ac11-");
     await seed(ws, F, "code-reviewer", "PASS");
     const r = await upd(ws, w(next, "In_Progress"));
@@ -496,9 +499,10 @@ test("AC11 (E435): code-reviewer PASS with no marker is accepted (was rejected u
 // Feature change: the next step after a PASS almost always opens a different
 // active_feature (next ticket, release feature). The exit is judged on the
 // code-reviewer:PASS key itself; no marker is read or written (E435).
-const EXIT_ROLES = ["pm", "researcher", "release-engineer", "design-auditor"];
+// E612 re-pin: design-auditor is deleted, so three exits remain.
+const EXIT_ROLES = ["pm", "researcher", "release-engineer"];
 
-test("AC11 (E435): validateTransition accepts all four exits from code-reviewer:PASS on a feature change, no marker", () => {
+test("AC11 (E435): validateTransition accepts all three exits from code-reviewer:PASS on a feature change, no marker", () => {
   for (const next of EXIT_ROLES) {
     const r = validateTransition({
       prev: { agent: "code-reviewer", status: "PASS" },
@@ -522,7 +526,7 @@ for (const next of EXIT_ROLES) {
   });
 }
 
-test("AC11 (E435): feature-change write out of code-reviewer:PASS that carries chain_path is accepted for all four roles, the marker stripped", async () => {
+test("AC11 (E435): feature-change write out of code-reviewer:PASS that carries chain_path is accepted for all three roles, the marker stripped", async () => {
   // Why: the marker no longer means anything, so carrying it can neither open nor close an exit;
   // each role's exit is decided by the code-reviewer:PASS row alone, and nothing is stored.
   for (const role of EXIT_ROLES) {
@@ -800,8 +804,8 @@ test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_retur
 
 // ---------------------------------------------------------------- AC17
 
-test("AC17 (E592): registry has 30 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 16 steps, step 9 renamed, scope step removed; HOP_CAP 14; comment fixed", () => {
-  assert.equal(GATE_REGISTRY.length, 30, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32); E592: two codes folded (32 -> 30)");
+test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 15 steps, step 9 renamed, scope and source-credibility steps removed; HOP_CAP 14; comment fixed", () => {
+  assert.equal(GATE_REGISTRY.length, 27, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32); E592: two codes folded (32 -> 30); E612: three codes removed (30 -> 27)");
   const codes = GATE_REGISTRY.map((g) => g.errorCode);
   for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
     assert.ok(!codes.includes(gone), `${gone} removed`);
@@ -826,7 +830,7 @@ test("AC17 (E592): registry has 30 entries incl. SR_RETURN_CAP_EXCEEDED (shape p
     UPDATE_STATE_GATE_PIPELINE.map((s) => s.name),
     [
       "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
-      "EXTERNAL_REFS_UNRESOLVED", "SOURCE_CREDIBILITY_UNVERIFIED", "REPRO_MANIFEST_MISSING",
+      "EXTERNAL_REFS_UNRESOLVED", "REPRO_MANIFEST_MISSING", // E612: SOURCE_CREDIBILITY_UNVERIFIED step removed
       "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
       "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
       "PASS_VISUAL_SUBGATES", "PASS_EXPECTED_RED_DIFF", "PASS_AC_EXECUTION_LOG", "MISSING_REVIEW_EVIDENCE",
@@ -905,26 +909,28 @@ test("AC18 (E435): SQLite/HTTP mode runs the one chain: pm -> qa accepted withou
 // ---------------------------------------------------------------- one table, doc mirror (blueprint OQ9; E435)
 
 // E435 architecture "New ALLOWED_TRANSITIONS (22 keys)", frozen: the old marked effective table, entry for entry, in order.
+// E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves every destination list; its two keys stay as
+// exits to pm only, so an old handoff left by design-auditor can still move on. Still 22 keys.
 const TABLE_22 = `
-null:null = pm:In_Progress pm:Blocked researcher:In_Progress researcher:Blocked design-auditor:In_Progress design-auditor:Blocked
-researcher:In_Progress = pm:In_Progress pm:Blocked researcher:Blocked design-auditor:In_Progress
+null:null = pm:In_Progress pm:Blocked researcher:In_Progress researcher:Blocked
+researcher:In_Progress = pm:In_Progress pm:Blocked researcher:Blocked
 researcher:Blocked = researcher:In_Progress pm:In_Progress
-design-auditor:In_Progress = pm:In_Progress design-auditor:Blocked
-design-auditor:Blocked = design-auditor:In_Progress pm:In_Progress
-pm:In_Progress = architect:In_Progress researcher:In_Progress design-auditor:In_Progress pm:Blocked pm:In_Progress qa-engineer:In_Progress
-pm:Blocked = pm:In_Progress pm:Blocked design-auditor:In_Progress
+design-auditor:In_Progress = pm:In_Progress
+design-auditor:Blocked = pm:In_Progress
+pm:In_Progress = architect:In_Progress researcher:In_Progress pm:Blocked pm:In_Progress qa-engineer:In_Progress
+pm:Blocked = pm:In_Progress pm:Blocked
 architect:In_Progress = architect:Blocked pm:In_Progress qa-engineer:In_Progress
 architect:Blocked = pm:In_Progress architect:In_Progress
 sr-engineer:In_Progress = code-reviewer:In_Progress sr-engineer:Blocked pm:In_Progress qa-engineer:In_Progress
-sr-engineer:Blocked = sr-engineer:In_Progress pm:In_Progress design-auditor:In_Progress
+sr-engineer:Blocked = sr-engineer:In_Progress pm:In_Progress
 code-reviewer:In_Progress = code-reviewer:FAIL code-reviewer:Blocked code-reviewer:PASS
 code-reviewer:FAIL = sr-engineer:In_Progress pm:In_Progress qa-engineer:In_Progress
 code-reviewer:Blocked = code-reviewer:In_Progress pm:In_Progress
-code-reviewer:PASS = pm:In_Progress researcher:In_Progress release-engineer:In_Progress design-auditor:In_Progress
+code-reviewer:PASS = pm:In_Progress researcher:In_Progress release-engineer:In_Progress
 qa-engineer:In_Progress = qa-engineer:Blocked sr-engineer:In_Progress
 qa-engineer:Blocked = sr-engineer:In_Progress qa-engineer:In_Progress pm:In_Progress
 qa-engineer:FAIL = sr-engineer:In_Progress pm:In_Progress
-qa-engineer:PASS = pm:In_Progress researcher:In_Progress release-engineer:In_Progress design-auditor:In_Progress
+qa-engineer:PASS = pm:In_Progress researcher:In_Progress release-engineer:In_Progress
 release-engineer:In_Progress = pm:In_Progress release-engineer:Blocked
 release-engineer:Blocked = release-engineer:In_Progress pm:In_Progress qa-engineer:In_Progress
 release-engineer:PASS = pm:In_Progress researcher:In_Progress`

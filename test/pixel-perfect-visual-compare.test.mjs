@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
+// Deleted by E612; kept so AC-1 can assert the file is gone.
 const AUDITOR_PATH = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
 const QA_PATH = path.join(PROJECT_ROOT, "content", "skill-qa-engineer.md");
 // v3.8.3 split: Phase 1.5 SOP body moved to skill-qa-visual.md. The QA
@@ -25,24 +26,13 @@ const QA_VISUAL_PATH = path.join(PROJECT_ROOT, "content", "skill-reviewer-visual
 const OLD_QA_VISUAL_PATH = path.join(PROJECT_ROOT, "content", "skill-qa-visual.md");
 
 test("AC-1: design-auditor Artifact Schema declares Visual Baselines H2 with 4-col schema (v3.16.0: MANDATORY when mode != no-design)", () => {
-  // Without a declared home and columns for baselines, QA Phase 1.5 has nothing
-  // to read and the gate skips forever. Surface id must reference the Source
-  // manifest so deferred rows cannot pose as baselines. Since v3.16.0 the
-  // section is mandatory unless mode is no-design: the gate arms on mode, and
-  // a missing section blocks PASS (VISUAL_BASELINES_REQUIRED).
-  const body = fs.readFileSync(AUDITOR_PATH, "utf-8");
-
-  // Section heading present + marked MANDATORY when mode != no-design (v3.16.0)
-  assert.match(body, /\*\*Visual Baselines\*\*\s*\*\(MANDATORY when mode/i, "Visual Baselines must be MANDATORY when mode != no-design (v3.16.0)");
-  // v3.26.0: extended schema — surface id + source node + baseline/impl paths +
-  // viewport + route + canonical state + compare region + notes.
-  assert.match(body, /surface id\s*\|\s*source node\s*\|\s*baseline path\s*\|\s*impl path\s*\|\s*viewport\s*\|\s*route\s*\|\s*canonical state\s*\|\s*compare region\s*\|\s*notes/i, "extended (v3.26.0) Visual Baselines header must be present");
-  // Surface id foreign-keys to Source manifest
-  assert.match(body, /surface id.*MUST match.*Source manifest/is, "surface id must FK to Source manifest");
-  // v3.16.0: absence is only legitimate for mode = no-design; other modes block at server
-  assert.match(body, /Absence.*legitimate ONLY when.*mode\s*=\s*no-design/is, "absence must be legitimate ONLY for mode=no-design");
-  // v3.16.0: absent + non-no-design mode blocks PASS via VISUAL_BASELINES_REQUIRED
-  assert.match(body, /VISUAL_BASELINES_REQUIRED/i, "server blocks PASS with VISUAL_BASELINES_REQUIRED when baselines absent and mode != no-design");
+  // E612 re-pin (docs/tickets/E612.md changes 1 and 4): the design-auditor SOP that declared the section is deleted;
+  // spec-workshop writes it in the design file (docs/design-format.md), and the server still blocks an armed PASS
+  // without it (VISUAL_BASELINES_REQUIRED), its hint now naming the design file instead of the deleted SOP.
+  assert.ok(!fs.existsSync(AUDITOR_PATH), "content/skill-design-auditor.md is deleted");
+  const c7 = fs.readFileSync(path.join(PROJECT_ROOT, "content", "const-07-design-chain-gates.md"), "utf-8");
+  assert.ok(c7.includes("`VISUAL_BASELINES_REQUIRED` (spec-workshop must add the section to the design file — it is NOT a silent pass-through)"),
+    "Constitution names spec-workshop as the writer of the missing section");
 });
 
 test("AC-2: QA SOP carries no Phase 1.5 visual step, so non-UI and UI workspaces alike pay no overhead in it (E433 re-pin)", () => {
@@ -84,8 +74,7 @@ test("AC-3: per-row compare contract reads both PNGs and emits 6-category diff (
 
 // E434 re-pin: the visual rejections are code-reviewer `CHANGES_REQUESTED` writes counted in `review_round`
 // (no `visual_fail:` token, no visual counter); implementation defects route to sr-engineer, check defects to
-// qa-engineer, design defects (missing baseline included) go Blocked to pm, which routes to design-auditor
-// (code-reviewer:FAIL has no design-auditor edge, D13).
+// qa-engineer, design defects (missing baseline included) go Blocked to pm (E612: design-auditor is deleted).
 test("AC-4: visual failure routes are code-reviewer rejections — implementation → sr-engineer, check defect → qa-engineer, design defect → Blocked pm (E434)", () => {
   const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
   assert.ok(!body.includes("visual_fail:"), "no visual_fail: token (the visual counter left the served rules)");
@@ -103,13 +92,8 @@ test("AC-5: gating logic is source-agnostic (no Figma-only assumptions) — pres
   // use Figma get a half-feature. v3.14.0: source-agnostic claim moved
   // into the Rationale H3 section of skill-qa-visual.md (was a trailing
   // paragraph in v3.8.3).
-  const auditor = fs.readFileSync(AUDITOR_PATH, "utf-8");
+  // E612 re-pin: the auditor half (its Visual Baselines source list) is deleted with content/skill-design-auditor.md.
   const qaVisual = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
-
-  // Auditor Visual Baselines lists multiple sources (unchanged)
-  for (const source of ["Figma", "Sketch", "XD", "Penpot", "PDF", "mockup", "photo"]) {
-    assert.ok(auditor.includes(source), `Visual Baselines must mention ${source}`);
-  }
   // v3.14.0 visual sub-skill (skill-reviewer-visual since E434): source-agnostic claim now in Rationale's
   // pixel-diff bullet ("via multimodal vision against a user-supplied
   // baseline"). The literal phrase "Source-agnostic" was retired in favour

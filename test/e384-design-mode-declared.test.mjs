@@ -1,10 +1,11 @@
 // Coded by @qa-engineer
 // Tests (T-E384-02) for specs/e384-design-mode-and-handoff-target.md AC-E384-1..3, 5, 6: the Mode a design file
-// DECLARES decides the mode; explanatory prose on the same line (`code (not from Figma)`) must not arm a Figma-only
-// gate. Every case asserts through BOTH exported entry points over the unexported parseDesignMode:
-// checkSourceCredibility (mode + ok) and hasDesignModeRequiringVisual (mode + required). The design file always
-// carries an audited `figma` Source row WITHOUT `full-page-composite`, so a wrongly-armed figma mode shows up as
-// ok:false (the SOURCE_CREDIBILITY_UNVERIFIED misfire E384 reports). Fixtures: temp workspaces under os.tmpdir().
+// DECLARES decides the mode; explanatory prose on the same line (`code (not from Figma)`) must not be read as a
+// Figma mode. Every case asserts through the exported entry point over the unexported parseDesignMode:
+// hasDesignModeRequiringVisual (mode + required). E612 deleted the Figma-only source-credibility check
+// (checkSourceCredibility), the second entry point these cases also asserted through; the design file still
+// carries an audited `figma` Source row so a Source table never changes the mode. Fixtures: temp workspaces under
+// os.tmpdir().
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { checkSourceCredibility, hasDesignModeRequiringVisual } from "../dist/gates/visual.js";
+import { hasDesignModeRequiringVisual } from "../dist/gates/visual.js";
 
 const made = [];
 after(() => {
@@ -34,38 +35,28 @@ function ws(modeBlock) {
   return dir;
 }
 
-/** Both entry points must agree on the mode; returns it plus the derived verdicts. */
+/** The mode the entry point reads, plus whether the visual checks arm (E612: the credibility entry point is gone). */
 function both(modeBlock) {
   const dir = ws(modeBlock);
-  const c = checkSourceCredibility(dir, "feat");
   const a = hasDesignModeRequiringVisual(dir, "feat");
-  assert.equal(c.mode, a.mode, "the two entry points disagree on the mode");
-  return { mode: c.mode, ok: c.ok, required: a.required };
+  return { mode: a.mode, required: a.required };
 }
 
-// Mirrors the credibility gate's fetch-based modes (a stable product contract; pdf/image/paper are not fetched).
-const FETCH_MODES = ["figma", "sketch", "xd", "penpot"];
-
 const expectNull = (block) => {
-  // WHY: an undeclared mode leaves both gates dormant (the fail-closed misfire is gone).
+  // WHY: an undeclared mode leaves the visual gates dormant (the fail-closed misfire is gone).
   const r = both(block);
   assert.equal(r.mode, null, block);
-  assert.equal(r.ok, true, `${block}: credibility must not fire`);
   assert.equal(r.required, false, `${block}: visual gates must not arm`);
 };
 const expectUnknown = (block, token) => {
-  // WHY (E423 D3): a declared-but-unrecognised mode arms the visual checks and names the value, but must never
-  // arm the Figma-only credibility check (E384 protection: FETCH_BASED_MODES is unchanged).
+  // WHY (E423 D3): a declared-but-unrecognised mode arms the visual checks and names the value as written.
   const r = both(block);
   assert.equal(r.mode, token, block);
-  assert.equal(r.ok, true, `${block}: credibility must not fire for an unrecognised mode`);
   assert.equal(r.required, true, `${block}: visual gates must arm`);
 };
 const expectMode = (block, mode) => {
   const r = both(block);
   assert.equal(r.mode, mode, block);
-  // BAD_ROW fires the credibility gate for every fetch-based mode only.
-  assert.equal(r.ok, !FETCH_MODES.includes(mode), block);
   assert.equal(r.required, mode !== "no-design", block);
 };
 

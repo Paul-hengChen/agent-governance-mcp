@@ -84,7 +84,8 @@ test("S1 — The code and the cap are gone", () => {
   assert.ok(!ALL_GATE_CODES.includes("VISUAL_ROUND_EXCEEDED"), "not in ALL_GATE_CODES");
   assert.ok(!TRANSITION_GATE_CODES.includes("VISUAL_ROUND_EXCEEDED"), "not in TRANSITION_GATE_CODES");
   // E592 re-baseline (docs/tickets/E592.md S8): two more codes folded into their neighbours, 32 -> 30.
-  assert.equal(GATE_REGISTRY.length, 30, "GATE_REGISTRY goes from 33 to 32 entries (E591), then to 30 (E592)");
+  // E612 re-baseline (docs/tickets/E612.md change 4): three codes leave with design-auditor, 30 -> 27.
+  assert.equal(GATE_REGISTRY.length, 27, "GATE_REGISTRY goes from 33 to 32 entries (E591), then to 30 (E592), then to 27 (E612)");
   assert.equal("VISUAL_ROUND_CAP_EXPORTED" in T, false, "transitions no longer exports VISUAL_ROUND_CAP_EXPORTED");
 
   // The transition rejection union (tools/transitions.ts, TransitionRejection["error"]) has no such member.

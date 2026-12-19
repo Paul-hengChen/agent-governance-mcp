@@ -215,7 +215,7 @@ function completedTaskIdRoundTripIssue(id, i) {
 const DISPATCH_PIN_TIER_HINT = `is not a model tier; allowed: ${DISPATCH_PIN_TIER_VALUES.join(", ")}`;
 const DISPATCH_PIN_TIER_ECHO_MAX = 100;
 // JSON Schema for one dispatch_pins value in the tw_update_state inputSchema.
-// A fresh array per call so the eight role entries never share a mutable
+// A fresh array per call so the seven role entries never share a mutable
 // reference. (E308)
 function dispatchPinTierJsonSchema() {
     return { type: "string", enum: [...DISPATCH_PIN_TIER_VALUES] };
@@ -369,7 +369,6 @@ const UpdateStateArgs = z
         .enum([
         "pm",
         "researcher",
-        "design-auditor",
         "architect",
         "sr-engineer",
         "code-reviewer",
@@ -384,7 +383,7 @@ const UpdateStateArgs = z
     // review_verdict: code-reviewer verdict; checked against status by the
     // REVIEW_VERDICT_STATUS_MISMATCH orchestrator gate (AC-5).
     review_verdict: z.enum(["APPROVED", "CHANGES_REQUESTED"]).optional(),
-    // v8 dispatch_pins map: CLOSED KEYS (the 8 AgentName literals; `.strict()`
+    // v8 dispatch_pins map: CLOSED KEYS (the 7 pinnable role names; `.strict()`
     // rejects an unknown key here), CLOSED VALUES (E300: one of the four tier
     // names in DISPATCH_PIN_TIER_VALUES; any other value is rejected here,
     // before the pipeline, with DISPATCH_PIN_TIER_REJECTED — the zod issue
@@ -398,7 +397,6 @@ const UpdateStateArgs = z
         .object({
         pm: dispatchPinTier,
         researcher: dispatchPinTier,
-        "design-auditor": dispatchPinTier,
         architect: dispatchPinTier,
         "sr-engineer": dispatchPinTier,
         "code-reviewer": dispatchPinTier,
@@ -563,7 +561,7 @@ const AddTaskArgs = z
 });
 const SwitchRoleArgs = z.object({
     workspace_path: absoluteWorkspacePath,
-    role: z.enum(["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"]),
+    role: z.enum(["pm", "researcher", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"]),
 });
 // Model name allowlist regex: HuggingFace-style "namespace/model-name" with
 // alphanumerics, dot, underscore, dash, slash. Bounds user-supplied input
@@ -791,7 +789,6 @@ export const TOOL_REGISTRY = [
                     enum: [
                         "pm",
                         "researcher",
-                        "design-auditor",
                         "architect",
                         "sr-engineer",
                         "code-reviewer",
@@ -815,7 +812,6 @@ export const TOOL_REGISTRY = [
                     properties: {
                         pm: dispatchPinTierJsonSchema(),
                         researcher: dispatchPinTierJsonSchema(),
-                        "design-auditor": dispatchPinTierJsonSchema(),
                         architect: dispatchPinTierJsonSchema(),
                         "sr-engineer": dispatchPinTierJsonSchema(),
                         "code-reviewer": dispatchPinTierJsonSchema(),
@@ -823,7 +819,7 @@ export const TOOL_REGISTRY = [
                         "release-engineer": dispatchPinTierJsonSchema(),
                     },
                     additionalProperties: false,
-                    description: "Human model-tier pins per role (file-mode only). Object whose keys are the 8 role names (unknown keys rejected) and whose values are one of the four tier names \"opus\", \"sonnet\", \"haiku\", \"fable\" — a tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is NOT accepted. Any other value is rejected at the tool boundary (before any gate) with DISPATCH_PIN_TIER_REJECTED naming the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by tw_get_state as dispatch_pins_advisory, not rejected on read. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only. Replaces the legacy 'dispatch_pins: <role>=<model>' pending_notes convention (handoff schema v8).",
+                    description: "Human model-tier pins per role (file-mode only). Object whose keys are the 7 role names (unknown keys rejected) and whose values are one of the four tier names \"opus\", \"sonnet\", \"haiku\", \"fable\" — a tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is NOT accepted. Any other value is rejected at the tool boundary (before any gate) with DISPATCH_PIN_TIER_REJECTED naming the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by tw_get_state as dispatch_pins_advisory, not rejected on read. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only. Replaces the legacy 'dispatch_pins: <role>=<model>' pending_notes convention (handoff schema v8).",
                 },
                 dispatch_mode: {
                     type: "string",
@@ -1037,7 +1033,7 @@ export const TOOL_REGISTRY = [
                 },
                 role: {
                     type: "string",
-                    enum: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"],
+                    enum: ["pm", "researcher", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"],
                     description: "Target role to switch into",
                 },
             },
@@ -1150,12 +1146,6 @@ export const PROMPT_REGISTRY = [
         description: "Architect role. Write system design, interface contracts.",
         arguments: [PROMPT_WORKSPACE_ARG],
         skillFile: "skill-architect.md",
-    },
-    {
-        name: "design-auditor",
-        description: "Design audit. Extract Copy / Visual tokens from any design source.",
-        arguments: [PROMPT_WORKSPACE_ARG],
-        skillFile: "skill-design-auditor.md",
     },
     {
         name: "code-reviewer",

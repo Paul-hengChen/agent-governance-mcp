@@ -108,6 +108,8 @@ function registryDigest(registry) {
   return sha256(JSON.stringify(canon));
 }
 
+// E612 (docs/tickets/E612.md change 4): the three baseline-selection codes leave the registry and its mapping.
+const E612_GONE = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
 // Mapping rows that named skill-qa-visual.md at base (they must name skill-reviewer-visual.md now).
 const BASE_QA_VISUAL_MAPPED = [
   "VISUAL_EVIDENCE_MISSING",
@@ -414,7 +416,8 @@ test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visu
   const tplDir = path.join(ROOT, "templates", "claude-code-agents");
   const files = fs.readdirSync(tplDir).filter((f) => f.endsWith(".md"));
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13 (was 12).
-  assert.equal(files.length, 13, `13 templates: ${files.join(", ")}`);
+  // Re-pinned by E612 (docs/tickets/E612.md change 1): the design-auditor template is deleted, 12.
+  assert.equal(files.length, 12, `12 templates: ${files.join(", ")}`);
   assert.equal(frontmatter(read(RV_TPL)).model, frontmatter(rv).recommended_model, "reviewer-visual template model = SOP recommended_model");
 });
 
@@ -692,10 +695,15 @@ test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round an
 test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED retired (no entry, no mapping.vround row), mapping rows name skill-reviewer-visual.md and match the quote sites, field comment, 30 entries (E592), 16 steps, every other field frozen (D21)", async (t) => {
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   assert.equal(live.VISUAL_EVIDENCE_MISSING.hintStatic, COPY.hintVisualEvidence, "hint.visual_evidence");
+  // E612 re-pin (docs/tickets/E612.md change 4, spec Copy hint.visual-assertions-required): the hint stops naming the
+  // deleted design-auditor SOP; the E434 substitution (reviewer-visual) and the closing sentence stay.
   assert.equal(
     live.VISUAL_ASSERTIONS_REQUIRED.hintStatic,
-    BASE_HINT_ASSERTIONS_REQUIRED.replace("qa-visual marks each row pass/fail. ", "reviewer-visual marks each row pass/fail. "),
-    "hint.assertions_required = base with exactly the one substitution",
+    BASE_HINT_ASSERTIONS_REQUIRED
+      .replace("qa-visual marks each row pass/fail. ", "reviewer-visual marks each row pass/fail. ")
+      .replace("The design-auditor MUST emit it (skill-design-auditor §Artifact Schema) and PM copy it into the spec;",
+        "spec-workshop MUST write it in the design file (`docs/design-format.md`) and PM copy it into the spec;"),
+    "hint.assertions_required = base with the E434 substitution and the E612 writer",
   );
   // E448 re-pin (E452): hint.visual_report_incomplete = E434's two substitutions plus E452's one added v3 sentence.
   assert.equal(
@@ -722,18 +730,18 @@ test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EX
   const mapLines = src.slice(header, endAt).split("\n");
   assert.equal(mapLines.filter((l) => l === COPY.mappingVround).length, 0, "E591: the mapping.vround row is gone");
   const rows = new Map(mapLines.map((l) => /^\/\/   ([A-Z_]+)\s+(.+)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim()]));
-  assert.equal(rows.size, 30, "one mapping row per code (E591: 32; E592: 30)");
+  assert.equal(rows.size, 27, "one mapping row per code (E591: 32; E592: 30; E612: 27)");
   assert.equal(rows.get("NON_JUDGE_COMPLETED_TASKS_REJECTED"), "const-08-chain-31-mid.md", "E435: NON_JUDGE row names const-08");
   assert.deepEqual(
     [...rows.keys()].slice([...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH"), [...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH") + 2),
     ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED"],
     "E435: the NON_JUDGE row sits directly after REVIEW_VERDICT_STATUS_MISMATCH",
   );
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"]) {
-    assert.ok(!rows.has(gone), `E435/E591/E592: no mapping row for the removed ${gone}`);
+  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", ...E612_GONE]) {
+    assert.ok(!rows.has(gone), `E435/E591/E592/E612: no mapping row for the removed ${gone}`);
   }
   assert.ok(![...rows.values()].some((v) => v.includes("skill-qa-visual.md")), "no mapping row names skill-qa-visual.md");
-  for (const code of BASE_QA_VISUAL_MAPPED) {
+  for (const code of BASE_QA_VISUAL_MAPPED.filter((c) => !E612_GONE.includes(c))) {
     assert.ok(rows.get(code).split(", ").includes("skill-reviewer-visual.md"), `${code} mapping row names skill-reviewer-visual.md`);
   }
   // Each row equals the actual backtick-quote sites in content/*.md ((none) = quoted nowhere).
@@ -758,8 +766,8 @@ test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EX
   assert.ok(!comment.includes("E420 owns the visual family"), "the E435 reason for the retired exception is gone");
   assert.ok(!comment.includes("only the old path still emits"), "the old-path reason is gone");
 
-  assert.equal(GATE_REGISTRY.length, 30, "30 entries (E592)");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16, "16 pipeline steps (E592)");
+  assert.equal(GATE_REGISTRY.length, 27, "27 entries (E592: 30; E612: 27)");
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "15 pipeline steps (E592: 16; E612: 15)");
 
   // D21: every other field of every entry equals base (the compiled registry at LANE_END_SHA once it is set).
   const skip = endShaSkipReason();
@@ -784,8 +792,8 @@ test("AC11: eval bundle maps reviewer-visual (offline load)", async () => {
 
 test("AC13 (E592): 30 gates (E592), 16 steps, CURRENT_VERSIONS = E591's (handoff 18); transitions / schema / prompts / CLAUDE.md byte-identical to base; dist outside the four rebuilt groups unchanged", (t) => {
   // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 30, "E435 removed two ledger gates, E591 VISUAL_ROUND_EXCEEDED, E592 the two folded codes");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16, "E592 removed the scope-decision step");
+  assert.equal(GATE_REGISTRY.length, 27, "E435 removed two ledger gates, E591 VISUAL_ROUND_EXCEEDED, E592 the two folded codes, E612 the three baseline-selection codes");
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "E592 removed the scope-decision step, E612 the source-credibility step");
   assert.deepEqual({ ...CURRENT_VERSIONS }, E591_CURRENT_VERSIONS, "only E435's handoff 16 -> 17 and E591's 17 -> 18 moved since E434's base");
 
   const skip = endShaSkipReason();

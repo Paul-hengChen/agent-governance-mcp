@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests for specs/pixel-perfect-fixes-v3.14.md — the Visual Widgets schema and extraction contract (AC-1, AC-2).
-// Asserts the SOP markdown for skill-pm + skill-design-auditor carries
-// the Visual Widgets schema contract. Server enforcement of widget content
+// Asserts the SOP markdown for skill-pm carries the Visual Widgets schema contract (the skill-design-auditor
+// half is deleted with that SOP, E612). Server enforcement of widget content
 // is deferred to v3.15.0 (architecture §A); these tests lint the SOPs.
 
 import { test } from "node:test";
@@ -14,6 +14,7 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const SKILL_PM = path.join(PROJECT_ROOT, "content", "skill-pm.md");
+// Deleted by E612; kept so the AC-2 re-pin can assert the file is gone.
 const SKILL_DESIGN_AUDITOR = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
 // E434 re-pin: path only — the visual sub-skill is now code-reviewer's skill-reviewer-visual.md.
 const SKILL_QA_VISUAL = path.join(PROJECT_ROOT, "content", "skill-reviewer-visual.md");
@@ -63,55 +64,15 @@ test("AC-1: skill-pm cross-references Constitution §1 Visual Widgets exception"
   assert.match(body, /scope violation/i, "must declare primitive substitution = scope violation");
 });
 
-// ---------- design-auditor declares its extraction contract (AC-2) ----------
-
-test("AC-2: skill-design-auditor declares Visual Widgets in Artifact Schema", () => {
-  const body = fs.readFileSync(SKILL_DESIGN_AUDITOR, "utf-8");
-  assert.match(body, /-\s+\*\*Visual Widgets\*\*<!-- origin:start --> \(v3\.14\.0\)<!-- origin:end -->/, "design-auditor must list Visual Widgets as a schema bullet, v3.14.0 tag kept in an origin fence (E438)");
-});
-
-test("AC-2: widget-shape heuristics table enumerates the 8 known cases", () => {
-  // Why: the heuristics list is what turns "look at the Figma layer names"
-  // into a deterministic extraction step. Each row must name a match
-  // pattern, the widget shape, and the primitive to AVOID.
-  const body = fs.readFileSync(SKILL_DESIGN_AUDITOR, "utf-8");
-  for (const pattern of [
-    /Picker.*column-scroller/i,
-    /Keyboard.*virtual/i,
-    /Segmented.*segmented/i,
-    /Scrollbar.*scrollbar/i,
-    /Stepper.*stepper/i,
-    /Accordion.*accordion/i,
-    /Slider.*slider/i,
-    /Toggle.*toggle/i,
-  ]) {
-    assert.match(body, pattern, `heuristics must cover ${pattern}`);
-  }
-});
-
-test("AC-2: heuristics include 'verify with PM' tag for uncertain matches", () => {
-  // Why: a heuristic that's too strict over-fires; one that's too lax
-  // under-fires. The "verify with PM" escape valve lets the auditor surface
-  // edge cases instead of swallowing them.
-  const body = fs.readFileSync(SKILL_DESIGN_AUDITOR, "utf-8");
-  assert.match(body, /verify with PM/i, "auditor must have an explicit uncertainty escape route");
-});
-
-test("AC-2: heuristics distinguish widget from styled primitive (out-of-scope clause)", () => {
-  // Why: without this, the heuristics would over-flag (e.g. every styled
-  // <button> would become a "widget"). The carve-out keeps Visual Tokens
-  // and Visual Widgets non-overlapping.
-  const body = fs.readFileSync(SKILL_DESIGN_AUDITOR, "utf-8");
-  assert.match(body, /Out-of-scope.*restyled CSS/i, "must declare restyled primitives as Visual Token, not Visual Widget");
-});
+// ---------- design-auditor declared its extraction contract (AC-2) — deleted by E612 ----------
+// E612 re-pin (docs/tickets/E612.md change 1): content/skill-design-auditor.md is deleted; spec-workshop writes the
+// design file and PM still copies its Visual Widgets table into the spec.
 
 test("AC-2: PM copies Visual Widgets verbatim from design-auditor output", () => {
-  // Round-trip: design-auditor produces the table, PM consumes it. The
-  // copy-verbatim instruction lives in skill-pm; the spec also asks the
-  // auditor side to declare its output is meant to be copied (AC-2).
-  const auditorBody = fs.readFileSync(SKILL_DESIGN_AUDITOR, "utf-8");
+  // Round-trip: the design file carries the table, PM consumes it. The copy-verbatim instruction lives in skill-pm;
+  // the auditor side that declared it is gone with its SOP.
+  assert.ok(!fs.existsSync(SKILL_DESIGN_AUDITOR), "content/skill-design-auditor.md is deleted");
   const pmBody = fs.readFileSync(SKILL_PM, "utf-8");
-  assert.match(auditorBody, /PM copies this verbatim into `specs\/<feature>\.md`/, "auditor must declare verbatim copy contract");
   assert.match(pmBody, /design\/<feature>\.md.*Visual Widgets/i, "PM must reference design/<feature>.md Visual Widgets");
 });
 

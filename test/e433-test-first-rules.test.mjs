@@ -37,7 +37,8 @@ const { PROMPT_TEMPLATE_3B } = await import(path.join(ROOT, "dist", "tools", "fa
 // ------------------------------------------------------------------ Copy / Strings (spec, verbatim)
 
 const COPY = {
-  chainMain: "researcher (optional) → design-auditor (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
+  // E612 re-pin (docs/tickets/E612.md change 5): design-auditor leaves the const-12 chain line.
+  chainMain: "researcher (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
   forbidden: [
     "sr-engineer ↔ code-reviewer → qa-engineer",
     'require `agent_id="qa-engineer"`',
@@ -477,10 +478,11 @@ test("AC8: templates pin qa-engineer opus (tpl.qa_desc), code-reviewer opus (tpl
 
 // ------------------------------------------------------------------ AC9
 
-test("AC9 (E592): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 30 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped", async (t) => {
+test("AC9 (E612): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 27 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped", async (t) => {
   // E435: two ledger codes and QA_ROUND_EXCEEDED leave, NON_JUDGE_COMPLETED_TASKS_REJECTED joins → 33; E591: VISUAL_ROUND_EXCEEDED leaves → 32;
   // E592: LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED fold into their neighbours → 30.
-  assert.equal(GATE_REGISTRY.length, 30, "the live registry has 30 entries");
+  // E612: SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* codes leave with design-auditor → 27.
+  assert.equal(GATE_REGISTRY.length, 27, "the live registry has 27 entries");
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   const cr = content("skill-code-reviewer.md");
 
@@ -541,10 +543,10 @@ test("AC9 (E592): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
 
 // ------------------------------------------------------------------ AC12
 
-test("AC12 (E592): counts and hygiene — 30 gates, 16 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
+test("AC12 (E612): counts and hygiene — 27 gates, 15 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
   // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 30, "GATE_REGISTRY 30 entries (E592)");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16, "UPDATE_STATE_GATE_PIPELINE 16 steps (E592)");
+  assert.equal(GATE_REGISTRY.length, 27, "GATE_REGISTRY 27 entries (E612)");
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "UPDATE_STATE_GATE_PIPELINE 15 steps (E612)");
 
   if (rangeSkipReason) return t.skip(rangeSkipReason);
   // Closed range base..last content commit: byte-identical means "not in the diff".

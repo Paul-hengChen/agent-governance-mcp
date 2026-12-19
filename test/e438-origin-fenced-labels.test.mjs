@@ -38,12 +38,8 @@ const WRAP = [
   [8, "coord-03-core-fallback.md", "**Bookkeeping never lands on local `main`**", " (E297)", ["E297"]],
   // Site 9 ("inside its own tree" + " (E301)") removed by E549: the sentence and its label left coord-03.
   [10, "coord-05-core-visual-drift.md", "*Sequential-context assumption + reconcile*", " (R10)", ["R10"]],
-  [11, "skill-design-auditor.md", "**Design = scope baseline (Constitution §1", ", v3.27.0", ["v3.27.0"]],
-  [12, "skill-design-auditor.md", "`credibility` column", " (E4)", ["(E4)"]],
-  [13, "skill-design-auditor.md", "- **Visual Widgets**", " (v3.14.0)", ["v3.14.0"]],
-  [14, "skill-design-auditor.md", "**Visual Structural Assertions** *(MANDATORY when mode ≠ no-design", "; v3.26.0, R3/R-VIS", ["v3.26.0", "R-VIS"]],
-  [15, "skill-design-auditor.md", "**Record the attestation", " (E4)", ["(E4)"]],
-  [16, "skill-design-auditor.md", "**Mechanical baseline selection", " (v3.39.0)", ["v3.39.0"]],
+  // Sites 11-16 (content/skill-design-auditor.md) and 34 (the skill-pm.md Source-Credibility Gate row) are
+  // deleted by E612 (docs/tickets/E612.md changes 1 and 6); the E612 site test below pins them gone.
   [18, "skill-integrator.md", "## Governance state", " (D11)", ["D11"]],
   [19, "skill-integrator.md", "accepts", " (E177a)", ["E177a"]],
   [20, "skill-integrator.md", "as the Monitor command", " (E177b)", ["E177b"]],
@@ -59,7 +55,6 @@ const WRAP = [
   [30, "skill-integrator.md", "It allocates ticket ids", " (E124)", ["E124"]],
   [31, "skill-integrator.md", "moves `.current/<lane>/` to history", " (E125)", ["E125"]],
   [33, "skill-pm.md", "- **Visual Widgets**", " (v3.14.0)", ["v3.14.0"]],
-  [34, "skill-pm.md", "**Source-Credibility Gate**", " (E4)", ["(E4)"]],
   // E434 re-pin: path only (the visual sub-skill is now skill-reviewer-visual.md).
   [37, "skill-reviewer-visual.md", "### Step A.0 — Baseline Source-of-Truth", " (v3.39.0)", ["v3.39.0"]],
   [38, "skill-reviewer-visual.md", "### Actual-Capture Output Convention", " (E30)", ["E30"]],
@@ -84,9 +79,11 @@ for (const [site, file, anchor, span, labels] of WRAP) {
   });
 }
 
-test("AC-E438-1/2 site 14: R3/R-VIS and v3.26.0 leave the dispatch bundle and the parenthesis stays well-formed", () => {
-  const l = dispatch(src("skill-design-auditor.md")).split("\n").find((x) => x.includes("**Visual Structural Assertions**"));
-  assert.ok(l.includes("*(MANDATORY when mode ≠ no-design)*"), "stripped form is '*(MANDATORY when mode ≠ no-design)*'");
+test("AC-E438-1/2 sites 11-16 and 34 [E612 re-pin]: the design-auditor SOP and the pm Source-Credibility Gate row are deleted", () => {
+  // E612 (docs/tickets/E612.md changes 1 and 6): the files and the row these sites fenced are gone, so no
+  // label of theirs can reach a dispatch bundle.
+  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
+  assert.ok(!src("skill-pm.md").includes("**Source-Credibility Gate**"), "the pm Source-Credibility Gate row is deleted");
 });
 
 // E433: qa-engineer is the test author; its Phase 1.5 (site 35), the Visual Widgets checklist line (site 36)
@@ -121,7 +118,7 @@ test("AC-E438-1/2 site 45: skill-qa-engineer carries no '(pre-E3)' label", () =>
 test("AC-E438-3 renames: the four renamed references use the new names and the old id-as-name forms are gone from content and templates", () => {
   const files = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md") && f !== "constitution-rationale.md");
   const all = files.map((f) => src(f)).join("\n");
-  assert.ok(src("skill-design-auditor.md").includes("(Constitution §1 *Design-sourced assets*)"), "site 17 rename");
+  // E612 re-pin: site 17 sat in content/skill-design-auditor.md, deleted by E612; the old name stays absent below.
   // E603 re-pin: sites 39 and 40 moved from the sr-engineer core to this repository's role guide (expected body:
   // the E603 fixture); site 42's architect reference to the removed step is reworded to the role guide's self-check.
   const srGuide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");

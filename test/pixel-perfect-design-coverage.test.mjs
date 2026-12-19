@@ -14,62 +14,16 @@ const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const AUDITOR_PATH = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
 
+// E612 re-pin (docs/tickets/E612.md changes 1 and 5): the design-auditor SOP whose Source manifest, multi-pass rule,
+// no-design exemption and backwards-compat clause AC-1, AC-2, AC-3 and AC-5 pinned is deleted, and so is the
+// `pass_budget` Limits row AC-2 read; spec-workshop writes the design file (docs/design-format.md). The tests below
+// pin that the deleted pieces stay gone.
 test("AC-1: design-auditor Source manifest schema is exhaustive + source-agnostic + status-tagged", () => {
-  // Why: Phase 1's whole purpose. If the manifest schema regresses to "list each
-  // surface" without the status column, downstream PM can no longer distinguish
-  // deferred vs out-of-scope, and frames silently drop again (the failure mode
-  // research/pixel-perfect-and-design-coverage.md was filed to close).
-  const body = fs.readFileSync(AUDITOR_PATH, "utf-8");
-
-  // Heading still present
-  assert.match(body, /\*\*Source manifest\*\*/, "Source manifest heading must exist");
-  // Exhaustiveness language
-  assert.match(body, /exhaustive list of every surface/i, "manifest must require exhaustive listing");
-  // Status column with all three values
-  assert.match(body, /status:\s*audited\s*\\\|\s*deferred\s*\\\|\s*out-of-scope/i, "status column must enumerate all three states");
-  // Source-agnostic: at least Figma / Sketch / XD / Penpot / PDF / image referenced
-  for (const surface of ["Figma", "Sketch", "XD", "Penpot", "PDF", "image"]) {
-    assert.ok(body.includes(surface), `manifest must mention ${surface} surface`);
-  }
+  assert.ok(!fs.existsSync(AUDITOR_PATH), "content/skill-design-auditor.md is deleted (E612)");
 });
 
 test("AC-2: multi-pass Hard rule has line cap, pass ceiling, and forced manifest progress", () => {
-  // The multi-pass audit's anti-abuse limits: a per-pass line cap (no token
-  // blow-up), a pass ceiling (the anti-loop rule) and forced progress (no no-op
-  // passes). The skill names `pass_budget` and the Limits table in
-  // content/const-01-core-head.md holds the numbers, so both are checked.
-  const body = fs.readFileSync(AUDITOR_PATH, "utf-8");
   const limits = fs.readFileSync(path.join(PROJECT_ROOT, "content", "const-01-core-head.md"), "utf-8");
-
-  assert.match(body, /Token-frugal multi-pass/, "Hard rule must be renamed to multi-pass");
-  assert.match(body, /`pass_budget`/, "per-pass line cap / pass ceiling must be sourced from the named `pass_budget` limit");
-  assert.match(limits, /\|\s*`pass_budget`\s*\|\s*250 lines × 5 passes\s*\|/, "Limits table must define pass_budget as the exact 250-line / 5-pass value");
-  assert.match(body, /flip.*≥\s*1.*manifest.*row.*from.*deferred.*→.*audited/is, "follow-up pass must require manifest progress");
-  assert.match(body, /constitution\s*§5/i, "anti-loop cite must point at constitution §5");
-});
-
-test("AC-3: no-design mode skips multi-pass + manifest entirely", () => {
-  // Why: backwards-compatible safety valve. When the coordinator hands a task
-  // with zero design source, the auditor must still be a fast no-op — otherwise
-  // every PM hop pays manifest-construction tax. The empty-manifest / single-pass
-  // exemption preserves the zero-cost guarantee.
-  const body = fs.readFileSync(AUDITOR_PATH, "utf-8");
-
-  // Original no-design Hard rule still present
-  assert.match(body, /No design = explicit no-op/, "no-design Hard rule must remain");
-  // Explicit exemption from multi-pass + manifest
-  assert.match(body, /no-design.*mode skips multi-pass and manifest/i, "no-design must explicitly skip new gates");
-});
-
-// E607 re-pin (docs/tickets/E607.md change 9, P10): the pm Deferred-surface gate (AC-4) and the pm Backwards-compat
-// clause (the pm half of AC-5) are deleted from content/skill-pm.md; the design-auditor half stays (E612's).
-test("AC-5: backwards-compat clause exists in the auditor skill", () => {
-  // Why: AC-5 promises pre-Phase-1 audits keep working. If the auditor loses
-  // the explicit "no retroactive migration" clause, downstream roles may
-  // mis-classify older artifacts and either block PM (false drift) or
-  // silently drop unknown surfaces.
-  const auditor = fs.readFileSync(AUDITOR_PATH, "utf-8");
-
-  assert.match(auditor, /Backwards-compat[^\n]*pre-Phase-1[^\n]*no retroactive migration/is, "auditor must declare backwards-compat + no-migration");
-  assert.match(auditor, /unknown.*for the rest/i, "auditor must specify fallback for unlisted surfaces");
+  assert.doesNotMatch(limits, /pass_budget/, "the pass_budget Limits row is deleted with its only reader (E612)");
+  assert.match(limits, /\|\s*`fix_try` cap\s*\|/, "the other §5 anti-loop limits stay");
 });

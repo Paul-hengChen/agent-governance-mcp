@@ -28,7 +28,8 @@ const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 // Copy / Strings prompt.description (verbatim).
 const DESCRIPTION =
   "Conductor — open a fresh integrator session for each wave of an approved fan-out manifest, check its wave-done report, close it. Human-started; writes no handoff state.";
-const FIRST_12 = ["sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "design-auditor", "code-reviewer", "doc-writer", "release-engineer", "integrator"];
+// E612 re-pin (docs/tickets/E612.md change 2): the design-auditor prompt is deleted; the rest keep their order.
+const FIRST_12 = ["sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "doc-writer", "release-engineer", "integrator"];
 
 const made = [];
 after(() => {
@@ -107,21 +108,22 @@ test("S1: the prompt list holds fifteen prompts with conductor appended fourteen
 
   // Registry: an append, the first thirteen untouched in order.
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): ticket-reviewer is appended after conductor, so conductor is no longer last.
-  assert.equal(PROMPT_REGISTRY.length, 15, "fifteen prompts");
+  // Re-pinned by E612: the design-auditor prompt is deleted, so conductor is thirteenth of fourteen.
+  assert.equal(PROMPT_REGISTRY.length, 14, "fourteen prompts");
   assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "ticket-reviewer follows conductor");
-  assert.deepEqual(PROMPT_REGISTRY.slice(0, 13).map((e) => e.name), [...FIRST_12, "spec-workshop"], "the first thirteen untouched, in order");
-  assert.deepEqual(PROMPT_REGISTRY[13], {
+  assert.deepEqual(PROMPT_REGISTRY.slice(0, 12).map((e) => e.name), [...FIRST_12, "spec-workshop"], "the first twelve untouched, in order");
+  assert.deepEqual(PROMPT_REGISTRY[12], {
     name: "conductor",
     description: DESCRIPTION,
     skillFile: "skill-conductor.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.deepEqual(PROMPT_REGISTRY[13].arguments.map((a) => a.name), ["workspace_path"]);
+  assert.deepEqual(PROMPT_REGISTRY[12].arguments.map((a) => a.name), ["workspace_path"]);
 
   // The prompt list a client requests over stdio.
   const list = await spawnAndAwait([INIT, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "prompts/list" }], 2);
   assert.ok(list && list.result, `received prompts/list response: ${JSON.stringify(list).slice(0, 200)}`);
-  assert.equal(list.result.prompts.length, 15, "prompts/list returns fifteen prompts");
+  assert.equal(list.result.prompts.length, 14, "prompts/list returns fourteen prompts");
   const entry = list.result.prompts.find((x) => x.name === "conductor");
   assert.ok(entry, "conductor listed");
   assert.equal(entry.description, DESCRIPTION);

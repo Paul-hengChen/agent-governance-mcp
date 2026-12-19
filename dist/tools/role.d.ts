@@ -2,7 +2,6 @@ import type { ToolResult, SwitchRoleInput } from "./registry.js";
 export declare const ROLE_SKILL_MAP: {
     readonly pm: "skill-pm.md";
     readonly researcher: "skill-researcher.md";
-    readonly "design-auditor": "skill-design-auditor.md";
     readonly "sr-engineer": "skill-sr-engineer.md";
     readonly "code-reviewer": "skill-code-reviewer.md";
     readonly "qa-engineer": "skill-qa-engineer.md";
