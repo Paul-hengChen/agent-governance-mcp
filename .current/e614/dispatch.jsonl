@@ -17,3 +17,4 @@
 {"ts":"2026-12-19T06:44:42.732Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T06:45:29.262Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T06:48:14.999Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T06:48:31.260Z","feature":"e614-release-skill","agent_id":"sr-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
