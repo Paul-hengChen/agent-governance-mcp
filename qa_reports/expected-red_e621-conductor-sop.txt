@@ -1,0 +1,6 @@
+# S1: content/skill-conductor.md's Tool calls line still holds the laneProtocolAddendum call-form clause (ticket Context 1 not applied)
+test/e621-conductor-sop.test.mjs | S1 — The Tool calls line gives one call form
+# S2: Loop step 3 still lists only the waveDoneAt fact and the handoff check (ticket Context 2 not applied)
+test/e621-conductor-sop.test.mjs | S2 — Loop step 3 lists every fact wave-done checks
+# S3: no Hand-over line quotes the fresh conductor's start line (ticket Context 3 not applied)
+test/e621-conductor-sop.test.mjs | S3 — The hand-over line is explained
