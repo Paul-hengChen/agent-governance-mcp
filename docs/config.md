@@ -47,7 +47,7 @@ How the file is read:
 | `cutApprovalAutoTier` | object | the coordinator and PM; the lane launcher and the conductor (`manifest` field) |
 | `staleDispatchNotifyFile` | string (path) | `tw_get_state` |
 | `artifacts` | `"local"` or `"repo"` | `agc init`, `agc check` |
-| `knowledge` | `"local"` or `"repo"` | `agc init`, `agc feature`, `fanout.mjs check --cut` |
+| `knowledge` | `"local"` or `"repo"` | `agc init`, `agc feature`, `fanout.mjs check --cut`, spec-workshop |
 | `nodeModulesLinks` | array of strings | `agc feature start` |
 | `laneProtocolAddendum` | string (path) | `fanout.mjs render` |
 | `sisterRepos` | array of objects | the integrator, `fanout.mjs handoff --check` |
@@ -55,7 +55,7 @@ How the file is read:
 | `laneLaunchLimit` | positive integer | the lane launcher |
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop |
-| `prAutoMerge` | boolean | the integrator |
+| `prAutoMerge` | boolean | the integrator, spec-workshop |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
 ### `taskPattern` — task-line pattern (optional)
@@ -258,7 +258,7 @@ Records whether the knowledge files (`specs/`, `design/`, `research/`, the ticke
 Semantics:
 
 - **Needs `"artifacts": "local"`.** Each lane's seed record lives in the git-ignored `.current/`, so `agc init --knowledge=local` with any other artifacts mode exits 2 and writes nothing.
-- **Who reads it.** `agc init`, `agc feature start`, `agc feature reseed`, `agc feature finish` and `fanout.mjs check --cut` read the key as raw JSON from the primary checkout's `.current/.config.json`. With the key absent or `"repo"`, none of them does anything extra.
+- **Who reads it.** `agc init`, `agc feature start`, `agc feature reseed`, `agc feature finish` and `fanout.mjs check --cut` read the key as raw JSON from the primary checkout's `.current/.config.json`; spec-workshop reads it before its commit and, with `"local"`, commits only the discussion record. With the key absent or `"repo"`, none of the commands does anything extra, except that `agc feature start` first checks that the design file of every open ticket is on the base (see docs/install.md); with `"local"` it skips that check.
 - **Lanes see a snapshot.** `agc feature start` copies the primary checkout's untracked knowledge files into the new lane and records each file's content hash in `.current/<lane>/knowledge-seed.json`. A later edit in the primary checkout reaches a running lane only through `agc feature reseed`; `agc feature finish` copies back only the files the lane created or changed, except that on `--shipped` a spec the lane created directly under `specs/` (not in its seed record, not a `specs/fanout-*.md` manifest) is not copied back and is deleted with the worktree.
 - **Switching back.** `agc init --knowledge=repo` records `"repo"` and leaves the exclude rules in place (as `--artifacts=repo` does); running `agc init` again without the flag keeps the declared value.
 
@@ -441,9 +441,9 @@ Semantics:
 - **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
 - **spec-workshop** reads the key (else the origin URL) before opening the pull request for its discussion record: it runs `gh pr create` only when the host is `github`, and otherwise asks the human to open or merge the pull request.
 
-### `prAutoMerge` — whether the integrator arms auto-merge (optional)
+### `prAutoMerge` — whether the integrator and spec-workshop arm auto-merge (optional)
 
-Says whether a wave's pull request may merge without a person. It is a property of the repository, not of its host, so the key is the same whatever `prHost` resolves to. It is written only by `agc init --pr-auto-merge=<true|false>`; agc never writes it on its own.
+Says whether a wave's pull request, and spec-workshop's pull request for its discussion record, may merge without a person. It is a property of the repository, not of its host, so the key is the same whatever `prHost` resolves to. It is written only by `agc init --pr-auto-merge=<true|false>`; agc never writes it on its own.
 
 ```json
 {
@@ -451,18 +451,18 @@ Says whether a wave's pull request may merge without a person. It is a property 
 }
 ```
 
-| Value | At a wave's pull request, the integrator |
-|---|---|
-| `true` | arms auto-merge |
-| `false` | does not arm auto-merge |
-| absent (or not usable) | asks the human, and prints the `agc init --pr-auto-merge=<true\|false>` command that keeps the answer |
+| Value | At a wave's pull request, the integrator | At its discussion record's pull request, spec-workshop |
+|---|---|---|
+| `true` | arms auto-merge | arms auto-merge |
+| `false` | does not arm auto-merge | does not arm auto-merge, and asks the human to merge |
+| absent (or not usable) | asks the human, and prints the `agc init --pr-auto-merge=<true\|false>` command that keeps the answer | arms auto-merge |
 
 Semantics:
 
 - **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
-- **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says.
+- **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says. spec-workshop does not read `waveDoneAt`.
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
-- **Who reads it.** The integrator, from the primary checkout's `.current/.config.json`.
+- **Who reads it.** The integrator and spec-workshop, from the primary checkout's `.current/.config.json`.
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 

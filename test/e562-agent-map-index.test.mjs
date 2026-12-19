@@ -327,8 +327,10 @@ test("S5: with the key absent, loadConfig returns no architectureMap property at
 
 // Each sentence is appended, after one space, to the END of an existing line (no line inserted or removed).
 const PLACEMENT = [
-  { id: "sw.map-read", file: "skill-spec-workshop.md", line: 18, text: SW_MAP_READ, before: "take the failure list as the answer." },
-  { id: "sw.cite-every-reply", file: "skill-spec-workshop.md", line: 19, text: SW_CITE_EVERY_REPLY, before: "not a ruling until the human answers it." },
+  // E622 re-pin (docs/tickets/E622.md change 1): the step 1 hand-off bullet moves spec-workshop steps 2 and 3 from
+  // lines 18 and 19 to 19 and 20.
+  { id: "sw.map-read", file: "skill-spec-workshop.md", line: 19, text: SW_MAP_READ, before: "take the failure list as the answer." },
+  { id: "sw.cite-every-reply", file: "skill-spec-workshop.md", line: 20, text: SW_CITE_EVERY_REPLY, before: "not a ruling until the human answers it." },
   { id: "tr.map-read", file: "skill-ticket-reviewer.md", line: 12, text: TR_MAP_READ, before: "ask the human for a fresh session." },
   // E607 re-pin (docs/tickets/E607.md change 2): the five removed blocks move pm step 2 from line 85 to line 43.
   // E615 re-pin (docs/tickets/E615.md change 8, S14): two lines above step 2 are deleted, 43 -> 41.
@@ -340,7 +342,9 @@ const PLACEMENT = [
 // lines to 45, below the two placement lines (18, 19), which keep their numbers.
 // E612 re-pin (docs/tickets/E612.md change 6): the pm Gate Summary row **Source-Credibility Gate** is deleted, 88.
 // E615 re-pin (docs/tickets/E615.md change 8, S14): the pm Release-bookkeeping paragraph and its blank line go, 86.
-const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 45, "skill-ticket-reviewer.md": 42, "skill-pm.md": 86 };
+// E622 re-pin (docs/tickets/E622.md changes 1, 8, 9): the step 1 hand-off bullet and two Outputs bullets take
+// skill-spec-workshop.md from 45 lines to 48; skill-ticket-reviewer.md stays 42 (change 11 rewrites lines in place).
+const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 48, "skill-ticket-reviewer.md": 42, "skill-pm.md": 86 };
 
 /** Generic-text rules for content/**: no repository path, no ticket id, no `/` inside a code span. */
 function assertGeneric(sentence, id) {
