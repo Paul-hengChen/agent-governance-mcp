@@ -36,9 +36,7 @@ const SITES = [
   ["const-15-core-tail.md", 1],
   ["coord-03-core-fallback.md", 1],
   ["skill-integrator.md", 4],
-  // E394 re-pin (AC-P6): the rewritten SOP keeps two prose sites (Git Hard rule, step 5); the other
-  // former sites (8c, 13a, 3a-adjacent recovery) now run inside scripts/release.mjs, pinned below.
-  ["skill-release-engineer.md", 2],
+  // E615: skill-release-engineer.md (two sites) is deleted; the release script's pull sites are pinned below.
 ];
 
 for (const [file, n] of SITES) {
@@ -80,7 +78,8 @@ test("AC-E336-3: Git operations in the integrator SOP states why the override ex
 });
 
 test("AC-E336-3: no reason clause leaks into the three borrowed files (only command-form mentions)", () => {
-  for (const f of ["const-15-core-tail.md", "coord-03-core-fallback.md", "skill-release-engineer.md"]) {
+  // E615: skill-release-engineer.md is deleted, so two borrowed files remain.
+  for (const f of ["const-15-core-tail.md", "coord-03-core-fallback.md"]) {
     const t = read(f);
     assert.equal(count(t, "pull.rebase"), count(t, PORTABLE), `${f}: every pull.rebase mention is a command site`);
   }

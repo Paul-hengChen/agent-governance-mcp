@@ -2,8 +2,8 @@
 // Tests for specs/d5-server-side-stale-dispatch-detection.md: the dispatch stamp
 // is persisted, staleness is surfaced on read and never enforced on write, and
 // detection works from a fresh context, so T4/T4b hand-write fixtures with `fs`
-// and rely on no in-process memory. The E97 tests pin isReleaseClosingWrite,
-// shared with the feature-lease gate, directly and through readHandoffState.
+// and rely on no in-process memory. The E97 tests (re-pinned by E615) pin that the
+// release-closing exclusion is gone, directly and through readHandoffState.
 // Spec-to-test map: specs/e260h-comment-rationale.md (test/stale-dispatch-detection.test.mjs).
 
 import { test } from "node:test";
@@ -19,7 +19,7 @@ import {
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
 import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
-import { isReleaseClosingWrite } from "../dist/gates/feature-lease.js";
+import * as featureLease from "../dist/gates/feature-lease.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
 // SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip T9
@@ -511,84 +511,16 @@ qa_round: 0
 });
 
 // ============================================================================
-// isReleaseClosingWrite — the single-owner release-closing predicate,
-// pinned directly (A-series) and end-to-end through the stale-dispatch
-// advisory guard it now gates (B-series) (E97, T-E97-01).
+// E615 re-pin (R11) of E97: the release-closing predicate isReleaseClosingWrite is
+// deleted with the release-engineer role, so a handoff left in the former closing
+// shape is an ordinary dispatch to pm and reads as stale like any other.
 // ============================================================================
 
-test('E97-A1: isReleaseClosingWrite — disjunct 1 (next_role === "pm") matches regardless of pending_notes content', () => {
-  assert.equal(
-    isReleaseClosingWrite({
-      last_agent: "release-engineer",
-      status: "In_Progress",
-      next_role: "pm",
-      pending_notes: ["Released v3.105.0", "tag: abc123"],
-    }),
-    true,
-    "the documented E1A closing-write triple must match disjunct 1",
-  );
+test("E97-A1 [E615 re-pin]: gates/feature-lease.js no longer exports isReleaseClosingWrite", () => {
+  assert.equal(featureLease.isReleaseClosingWrite, undefined, "the release-closing predicate is deleted (E615)");
 });
 
-test('E97-A2: isReleaseClosingWrite — disjunct 2 (pending_notes[0] matches /^Released v/) matches even with next_role absent (the heal-write incident class E13 names)', () => {
-  assert.equal(
-    isReleaseClosingWrite({
-      last_agent: "release-engineer",
-      status: "In_Progress",
-      next_role: undefined,
-      pending_notes: ["Released v3.105.0", "tag: abc123"],
-    }),
-    true,
-    "a closing write whose next_role was dropped by a migration heal-write must still match via the durable pending_notes signature (E13)",
-  );
-});
-
-test('E97-A3: isReleaseClosingWrite — disjunct 2 also fires when next_role is present but not "pm" (the second E13 incident class: a stale/incorrect next_role alongside a correct closing pending_notes signature)', () => {
-  assert.equal(
-    isReleaseClosingWrite({
-      last_agent: "release-engineer",
-      status: "In_Progress",
-      next_role: "sr-engineer",
-      pending_notes: ["Released v3.105.0"],
-    }),
-    true,
-    "pending_notes[0] matching /^Released v/ must satisfy the predicate independent of next_role's value — this is what makes disjunct 2 a genuine OR, not a next_role-gated variant of disjunct 1",
-  );
-});
-
-test("E97-A4 (non-regression): isReleaseClosingWrite returns false for the release OPENING write — matches neither disjunct, per feature-lease's own D9/D10 non-regression clause", () => {
-  // Same fixture shape as test/feature-lease.test.mjs's E13-AC3 (pending_notes
-  // carries the OPENING signature, "release-engineer: starting release for
-  // ...", which never begins with "Released v"; next_role absent, exactly as
-  // SOP step 2's opening write leaves it) — exercised here directly against
-  // the exported predicate itself, since handoff-parse.ts's advisory guard
-  // and gates/feature-lease.ts's isFeatureLeaseHeld now share this one
-  // function; a regression here would silently break BOTH consumers at once.
-  assert.equal(
-    isReleaseClosingWrite({
-      last_agent: "release-engineer",
-      status: "In_Progress",
-      next_role: undefined,
-      pending_notes: ["release-engineer: starting release for feat-x"],
-    }),
-    false,
-    "the opening write's pending_notes never matches /^Released v/ and next_role is absent — must NOT be classified as a closing write (in-flight release stays lease-held, and stays eligible for a stale-dispatch advisory if it later stalls)",
-  );
-});
-
-test("E97-A5: isReleaseClosingWrite returns false for an ordinary stale dispatch merely authored by release-engineer — last_agent alone is not sufficient", () => {
-  assert.equal(
-    isReleaseClosingWrite({
-      last_agent: "release-engineer",
-      status: "In_Progress",
-      next_role: "qa-engineer",
-      pending_notes: ["release-engineer: found hardcoded version literal — qa-engineer must retarget or relax it"],
-    }),
-    false,
-    "last_agent === 'release-engineer' alone must not suppress — only the exact disjuncts (next_role==='pm', or the Released-v pending_notes signature) do",
-  );
-});
-
-test('E97-B1: a stale E1A-triple closing write (next_role="pm") surfaces NO stale_dispatch key at all, at any elapsed', () => {
+test('E97-B1 [E615 re-pin]: a stale former closing write (next_role="pm", "Released v" first note) now surfaces stale_dispatch for pm', () => {
   const ws = mkWs();
   resetSession();
   const staleStamp = isoMinutesAgo(999); // absurdly stale — "at any elapsed" per the task row
@@ -615,11 +547,8 @@ dispatched_at: "${staleStamp}"
 `,
   );
   const parsed = JSON.parse(readHandoffState(ws));
-  assert.equal(
-    parsed.stale_dispatch,
-    undefined,
-    "the E1A closing write must never read as a stale dispatch, however much wall-clock time has passed (E97)",
-  );
+  assert.ok(parsed.stale_dispatch, "the former closing write is no longer excluded from the stale-dispatch advisory (E615)");
+  assert.equal(parsed.stale_dispatch.role, "pm");
 });
 
 test('E97-B2: a genuine stale dispatch authored by release-engineer (next_role="qa-engineer", ordinary notes) still surfaces stale_dispatch normally — the E97 suppression is precise, not last_agent-keyed', () => {
@@ -652,11 +581,9 @@ dispatched_at: "${staleStamp}"
   assert.equal(parsed.stale_dispatch.role, "qa-engineer");
 });
 
-test('E97-B3 (C2, pinned as intended): a release-engineer -> pm write that is an ESCALATION rather than the closing write also suppresses stale_dispatch and the E22 watch-file emit — accepted strict-superset consequence, not a defect', () => {
-  // isReleaseClosingWrite matches any release-engineer -> pm In_Progress write,
-  // including an escalation that did not ship. That is intentional: narrowing
-  // it would recreate the two-owner divergence with the lease gate. This test
-  // makes a later narrowing loud.
+test('E97-B3 [E615 re-pin]: a stale release-engineer -> pm write surfaces stale_dispatch and fires the E22 watch-file emit', () => {
+  // E615 (R11): with the release-closing exclusion gone, next_role==="pm" no longer suppresses the
+  // advisory or the watch-file emit nested inside it.
   const ws = mkWs();
   resetSession();
   fs.writeFileSync(
@@ -687,14 +614,11 @@ dispatched_at: "${staleStamp}"
 `,
   );
   const parsed = JSON.parse(readHandoffState(ws));
-  assert.equal(
-    parsed.stale_dispatch,
-    undefined,
-    'C2: next_role==="pm" alone suppresses, independent of pending_notes — pinned as the intended (accepted) widening',
-  );
+  assert.ok(parsed.stale_dispatch, 'next_role==="pm" no longer suppresses the advisory (E615)');
+  assert.equal(parsed.stale_dispatch.role, "pm");
   assert.ok(
-    !fs.existsSync(path.join(ws, ".current", "stale-dispatch.notify")),
-    "the E22 watch-file emit is nested inside the same suppressed branch and must not fire either",
+    fs.existsSync(path.join(ws, ".current", "stale-dispatch.notify")),
+    "the E22 watch-file emit fires with the advisory (E615)",
   );
 });
 

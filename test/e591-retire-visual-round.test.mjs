@@ -203,7 +203,8 @@ test("S4 — The ignored positional slot keeps the other counters right", () => 
     [[2, 4, { agent: "sr-engineer", status: "In_Progress" }, { agent: "sr-engineer", status: "In_Progress" }, ["visual_fail: pixel"], 5, false, 1, 4],
       { review_round: 2, hop_count: 5, review_rounds_total: 1 }],
     // feature change resets hop and total bases.
-    [[0, 2, { agent: "pm", status: "In_Progress" }, { agent: "release-engineer", status: "In_Progress" }, [], 12, true, 4, 1],
+    // E615: the prior writer is the judge's PASS (release-engineer is no longer a writer).
+    [[0, 2, { agent: "pm", status: "In_Progress" }, { agent: "code-reviewer", status: "PASS" }, [], 12, true, 4, 1],
       { review_round: 0, hop_count: 1, review_rounds_total: 0 }],
   ];
   for (const [args, want] of cases) {
@@ -234,6 +235,8 @@ test("S5 — Metrics drop the visual term", (t) => {
   assert.ok(!("visual_rounds" in rec), "the new record has no visual_rounds key");
   assert.equal(rec.review_rounds, 0);
   assert.equal(rec.one_pass, true, "zero review rework is one pass");
+  assert.equal(rec.version, "9.9.9", "E615: the record carries version");
+  assert.ok(!("released_version" in rec), "E615: the record carries no released_version");
 
   const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "summarize-metrics.mjs"), file], { encoding: "utf-8" });
   assert.equal(r.status, 0, `summarize-metrics exits 0: ${r.stderr}`);

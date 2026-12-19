@@ -426,7 +426,8 @@ test("AC6 (E435): pm routes architect or qa-engineer with no marker, bugfix mode
 // ------------------------------------------------------------------ AC7
 
 test("AC7: release-engineer / doc-writer / integrator name the judge's PASS; PROMPT_TEMPLATE_3B scope line; PROMPT_REGISTRY descriptions", () => {
-  for (const f of ["skill-release-engineer.md", "skill-doc-writer.md", "skill-integrator.md"]) {
+  // E615: skill-release-engineer.md is deleted, so only doc-writer and integrator are checked.
+  for (const f of ["skill-doc-writer.md", "skill-integrator.md"]) {
     const t = content(f);
     assert.ok(t.includes("(code-reviewer, PASS)"), `${f} names (code-reviewer, PASS)`);
     assert.ok(!t.includes("(qa-engineer, PASS)"), `${f} has no (qa-engineer, PASS)`);

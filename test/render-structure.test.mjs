@@ -117,48 +117,8 @@ test("detector soundness: both detectors reproduce exactly the 2 known ffa4082 g
   assert.ok(glued.some((f) => f.line.includes("MUST NOT be touched.7b.")), "must find the exact glued string the round-1 review grepped for");
 });
 
-// ---------------------------------------------------------------------------
-// Release-engineer render check (T-E69-02): content/skill-release-engineer.md — the file this ticket fixed
-// — is clean through BOTH real render paths. Positive assertions (each
-// bullet/header DOES begin its own rendered line), not just "0 findings",
-// per the ticket's literal wording.
-// ---------------------------------------------------------------------------
-
-// E394 re-pin (AC-P9): the rewritten SOP has no rationale/origin fences at all (narratives moved to
-// specs/release-sop-history.md), so the base anchors (the mkdir-p bullet, the 7b header) are gone. The
-// positive assertions now pin that the rewritten SOP's own list bullets and numbered steps each begin
-// their own rendered line.
-const RELEASE_RENDER_ANCHORS = [
-  ["the Artifact list's first bullet", "- `package.json` `version`"],
-  ["the Artifact list's staging bullet", "- `.current/.config.json` `driftBaselineIds`"],
-  ["step 12 (prepare)", "12. Prepare ("],
-  ["step 13 (publish)", "13. Publish:"],
-  ["step 16 (close-out)", "16. Close-out ("],
-];
-function assertReleaseAnchorsOwnLines(lines) {
-  for (const [what, prefix] of RELEASE_RENDER_ANCHORS) {
-    assert.ok(lines.some((l) => l.startsWith(prefix)), `${what} must begin its own rendered line`);
-  }
-}
-
-test("T-E69-02 AC [E394 re-pin AC-P9]: content/skill-release-engineer.md renders glue-free via tw_switch_role (tools/role.ts)", () => {
-  const resp = JSON.parse(switchRole("release-engineer", ROOT));
-  const findings = findLineGlueFindings(resp.sop);
-  assert.deepEqual(findings, [], "tw_switch_role(release-engineer) dispatch text must have zero glue findings");
-
-  const lines = resp.sop.split("\n").map((l) => l.trim());
-  assertReleaseAnchorsOwnLines(lines);
-  assert.equal((resp.sop.match(/rationale:start|rationale:end|origin:start|origin:end/g) || []).length, 0, "the rewritten SOP must render with zero raw fence markers");
-});
-
-test("T-E69-02 AC [E394 re-pin AC-P9]: content/skill-release-engineer.md renders glue-free via buildPromptForRole (MCP prompt path)", () => {
-  const text = buildPromptForRole("skill-release-engineer.md", "probe", ROOT, false).messages[0].content.text;
-  const findings = findLineGlueFindings(text);
-  assert.deepEqual(findings, [], "buildPromptForRole(skill-release-engineer.md) dispatch text must have zero glue findings");
-
-  const lines = text.split("\n").map((l) => l.trim());
-  assertReleaseAnchorsOwnLines(lines);
-});
+// The release-engineer render checks (T-E69-02, E394 re-pin AC-P9) are deleted by E615
+// (docs/tickets/E615.md change 1): content/skill-release-engineer.md is deleted.
 
 // ---------------------------------------------------------------------------
 // Behavioural pin for the Evidence-Citation Convention and the CHANGELOG citation check (E87, E95).
@@ -194,39 +154,18 @@ test("T-E8795-02 AC [E549 re-pin]: coord-03 Evidence-Citation Convention (E87) r
   assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "origin markers strip unconditionally, even at fullDetail=true");
 });
 
-test("T-E8795-02 AC [E394 re-pin AC-P9/AC-P10]: skill-release-engineer.md record-integrity citation rule (E95) renders at fullDetail=false, worked example absent, zero raw markers", () => {
-  // The E95 citation check is now the SOP's Record integrity rule (checked by the script's CHANGELOG
-  // citation check, exit 31); the v3.104.2 worked example moved to specs/release-sop-history.md.
-  const text = applyTextTransforms(composedSkillBody("skill-release-engineer.md"), { fullDetail: false });
-  assert.ok(text.includes("**Record integrity**: describe the diff, not the brief."), "release-engineer bundle must carry the record-integrity (E95) rule");
-  assert.ok(text.includes("CHANGELOG_CITATION"), "release-engineer bundle must carry the CHANGELOG_CITATION escalation row");
-  assert.ok(
-    !text.includes("didn't ship until the v3.104.3 corrective patch"),
-    "the bundle must not carry the E95 worked example (history only)",
-  );
-  assert.equal((text.match(/rationale:start|rationale:end/g) || []).length, 0, "zero raw rationale markers may survive fullDetail=false");
-  assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "zero raw origin markers may survive fullDetail=false");
-});
-
-test("T-E8795-02 AC [E394 re-pin AC-P9/AC-P10]: skill-release-engineer.md record-integrity citation rule (E95) renders at fullDetail=true, no fence needed", () => {
-  const text = applyTextTransforms(composedSkillBody("skill-release-engineer.md"), { fullDetail: true });
-  assert.ok(text.includes("**Record integrity**: describe the diff, not the brief."), "release-engineer bundle must carry the record-integrity (E95) rule at fullDetail=true");
-  assert.equal((text.match(/rationale:start|rationale:end/g) || []).length, 0, "the rewritten SOP carries no rationale fences");
-  assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "origin markers strip unconditionally, even at fullDetail=true");
-});
+// The two skill-release-engineer.md record-integrity (E95) render tests are deleted by E615 (docs/tickets/E615.md
+// change 1): the SOP is deleted.
 
 test("T-E8795-02 AC: the E87 fence is block-style, not asymmetric — no glue findings in either dispatch path (regression guard)", () => {
-  // switchRole is the actual tw_switch_role dispatch path for release-engineer;
-  // the coordinator has no switchRole entry (teamwork is a buildPromptForRole-only
+  // E615: the release-engineer half of this guard is deleted with its SOP (docs/tickets/E615.md change 1).
+  // The coordinator has no switchRole entry (teamwork is a buildPromptForRole-only
   // prompt id — ALL_SWITCHROLE_ROLES above deliberately excludes it), so the
   // coordinator side is exercised via composedSkillBody + applyTextTransforms,
   // exactly mirroring what buildPromptForRole does internally, minus the live
   // state-block concatenation this file's other tests already avoid depending on.
   const coordText = applyTextTransforms(composedSkillBody("skill-coordinator.md"), { fullDetail: false });
   assert.deepEqual(findLineGlueFindings(coordText), [], "coord-03's E87 fence must not glue any line in the coordinator bundle");
-
-  const releaseResp = JSON.parse(switchRole("release-engineer", ROOT));
-  assert.deepEqual(findLineGlueFindings(releaseResp.sop), [], "skill-release-engineer.md's E95 fence must not glue any line via tw_switch_role");
 });
 
 // ---------------------------------------------------------------------------
@@ -268,6 +207,7 @@ test("structural sweep: every content/{skill-,const-,coord-}*.md fragment has ze
 
 // E612 re-pin (docs/tickets/E612.md changes 1-2): design-auditor and its SOP are deleted.
 // E613 re-pin (docs/tickets/E613.md changes 1, 3): researcher and its SOP are deleted.
+// E615 re-pin (docs/tickets/E615.md changes 1-2): release-engineer and its SOP are deleted.
 const ROLE_TO_SKILLFILE = {
   "pm": "skill-pm.md",
   "sr-engineer": "skill-sr-engineer.md",
@@ -275,7 +215,6 @@ const ROLE_TO_SKILLFILE = {
   "qa-engineer": "skill-qa-engineer.md",
   "architect": "skill-architect.md",
   "doc-writer": "skill-doc-writer.md",
-  "release-engineer": "skill-release-engineer.md",
 };
 
 // Expected glue-finding counts through the RENDERED (post-strip) dispatch
@@ -288,7 +227,6 @@ const EXPECTED_RENDER_GLUE_COUNTS = {
   "qa-engineer": 0,
   "architect": 0,
   "doc-writer": 0,
-  "release-engineer": 0,
 };
 
 test("cross-SOP render sweep (tw_switch_role): glue-finding counts match the tracked debt list exactly, for every role", () => {

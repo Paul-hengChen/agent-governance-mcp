@@ -436,7 +436,7 @@ If (2) produces no output:
 
 In Claude Code, MCP prompts are namespaced slash commands:
 
-All 13 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
+All 12 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 
 - `/mcp__agent-governance-mcp__teamwork` — Coordinator (auto-routes to specialists)
 - `/mcp__agent-governance-mcp__teamwork-lite` — Coordinator (lite): solo-dev direct execution
@@ -446,7 +446,6 @@ All 13 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 - `/mcp__agent-governance-mcp__code-reviewer`
 - `/mcp__agent-governance-mcp__qa-engineer`
 - `/mcp__agent-governance-mcp__doc-writer`
-- `/mcp__agent-governance-mcp__release-engineer`
 - `/mcp__agent-governance-mcp__integrator` — cross-lane fan-out planning + fan-in integration (prompt-only)
 - `/mcp__agent-governance-mcp__spec-workshop` — rounds of rulings with the human into ticket files and a wave table (prompt-only)
 - `/mcp__agent-governance-mcp__conductor` — opens a fresh integrator session for each wave of an approved manifest (prompt-only)
@@ -487,6 +486,8 @@ Notes for Claude Code:
 **design-auditor is deleted.** 6.0.0 removes the `design-auditor` role: its prompt, its `tw_switch_role` role, its subagent template, and the `SOURCE_CREDIBILITY_UNVERIFIED`, `BASELINE_MANIFEST_MISSING` and `BASELINE_PROVENANCE_INCOMPLETE` gates. The design file is now written by `spec-workshop` with you, in the design format (`docs/design-format.md`), and the ticket's `design` field names it. If you installed the subagent template, delete your copy of `~/.claude/agents/design-auditor.md`; a `.current/skill-design-auditor.md` override is no longer read. A handoff a design-auditor wrote before 6.0.0 can still move on to pm.
 
 **researcher is deleted.** 6.0.0 removes the `researcher` role: its prompt, its `tw_switch_role` role, its `next_role` and `dispatch_pins` values, its routing row and its subagent template. The coordinator does research work itself. If you installed the subagent template, delete your copy of `~/.claude/agents/researcher.md`; a `.current/skill-researcher.md` override is no longer read. No exit is kept: a handoff whose last writer is researcher is rejected and must be edited by hand.
+
+**release-engineer is deleted; agc no longer governs releases.** 6.0.0 removes the `/release-engineer` prompt and `tw_switch_role("release-engineer")`: how you open pull requests and ship a version is yours to define, so use your own process. If you installed the subagent template, delete your copy of `~/.claude/agents/release-engineer.md`; a `.current/skill-release-engineer.md` override is no longer read. `agent_id: "release-engineer"` is removed, so a script that writes state under it is rejected. A handoff left at release-engineer leaves only by a `pm:In_Progress` write. Metrics are recorded at the judge's PASS, and the metrics field `released_version` is now `version`. The Constitution no longer grants a `release/*` branch namespace or `git tag`. No cleanup command is added.
 
 ---
 

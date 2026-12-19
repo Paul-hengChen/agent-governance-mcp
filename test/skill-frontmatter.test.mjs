@@ -107,7 +107,8 @@ test("every content/skill-*.md carries a valid recommended_model frontmatter", (
   // Re-pinned by E481: the ticket-reviewer role added content/skill-ticket-reviewer.md, 14 -> 15.
   // Re-pinned by E612: content/skill-design-auditor.md is deleted, 15 -> 14.
   // Re-pinned by E613: content/skill-researcher.md is deleted, 14 -> 13.
-  assert.equal(files.length, 13, "expected 13 skill files in content/ (skill-coordinator.md retired — see coord-NN-*.md fragments; skill-integrator.md added — e178a; skill-spec-workshop.md added — e423; skill-conductor.md added — e466; skill-ticket-reviewer.md added — e481; skill-design-auditor.md deleted — E612; skill-researcher.md deleted — E613)");
+  // Re-pinned by E615: content/skill-release-engineer.md is deleted, 13 -> 12.
+  assert.equal(files.length, 12, "expected 12 skill files in content/ (skill-coordinator.md retired — see coord-NN-*.md fragments; skill-integrator.md added — e178a; skill-spec-workshop.md added — e423; skill-conductor.md added — e466; skill-ticket-reviewer.md added — e481; skill-design-auditor.md deleted — E612; skill-researcher.md deleted — E613; skill-release-engineer.md deleted — E615)");
 
   const tiers = new Set(MODEL_TIERS);
   for (const f of files) {

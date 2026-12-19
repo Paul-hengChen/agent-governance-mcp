@@ -564,14 +564,14 @@ function writeMetricsFixture(ws, lane, rows) {
   fs.writeFileSync(path.join(dir, "metrics.jsonl"), rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
 }
 
-test('AC5 (e125b): in-place active_feature change preserves a shipped predecessor via metrics.jsonl — _primary\'s handoff.md names the CURRENT feature only, but a release-engineer shipped close left one metrics.jsonl row for the predecessor, and getLaneFeatureHistory recovers both, oldest first', () => {
+test('AC5 (e125b): in-place active_feature change preserves a shipped predecessor via metrics.jsonl — _primary\'s handoff.md names the CURRENT feature only, but the judge\'s PASS left one metrics.jsonl row for the predecessor, and getLaneFeatureHistory recovers both, oldest first', () => {
   const ws = mkWs();
   // _primary changed active_feature IN PLACE — handoff.md only ever names the
   // current feature ("feat-b"); the earlier "feat-a" left no trace in
   // handoff.md at all (J2-NEW-4's exact gap).
   writeLiveLaneFixture(ws, "_primary", "feat-b", 'last_updated: "2026-03-01T00:00:00.000Z"\n');
-  // The release-engineer shipped close for feat-a (emitFeatureMetrics's call
-  // site) left this durable row BEFORE feat-b started.
+  // The judge's PASS for feat-a (emitFeatureMetrics's call site since E615)
+  // left this durable row BEFORE feat-b started.
   writeMetricsFixture(ws, "_primary", [{ feature: "feat-a", ts: "2026-01-01T00:00:00.000Z" }]);
 
   const result = getLaneFeatureHistory(ws);
@@ -594,7 +594,7 @@ test("AC5 (e125b): within ONE lane dir, the handoff entry wins over a metrics.js
   assert.deepEqual(result.featureHistory, ["feat-current"], "the handoff entry must win; the metrics row for the same feature must not duplicate it");
 });
 
-test("AC5 (e125b): repeated metrics.jsonl rows for the SAME feature (e.g. two released_version values) collapse to the EARLIEST ts, not one row per line", () => {
+test("AC5 (e125b): repeated metrics.jsonl rows for the SAME feature (e.g. two version values) collapse to the EARLIEST ts, not one row per line", () => {
   const ws = mkWs();
   writeLiveLaneFixture(ws, "_primary", "feat-current", 'last_updated: "2026-05-01T00:00:00.000Z"\n');
   writeMetricsFixture(ws, "_primary", [

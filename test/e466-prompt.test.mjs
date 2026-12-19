@@ -30,7 +30,8 @@ const DESCRIPTION =
   "Conductor — open a fresh integrator session for each wave of an approved fan-out manifest, check its wave-done report, close it. Human-started; writes no handoff state.";
 // E612 re-pin (docs/tickets/E612.md change 2): the design-auditor prompt is deleted; the rest keep their order.
 // E613 re-pin (docs/tickets/E613.md change 3): the researcher prompt is deleted too.
-const FIRST_12 = ["sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "doc-writer", "release-engineer", "integrator"];
+// E615 re-pin (docs/tickets/E615.md change 2): the release-engineer prompt is deleted too.
+const FIRST_12 = ["sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "doc-writer", "integrator"];
 
 const made = [];
 after(() => {
@@ -111,21 +112,22 @@ test("S1: the prompt list holds fifteen prompts with conductor appended fourteen
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): ticket-reviewer is appended after conductor, so conductor is no longer last.
   // Re-pinned by E612: the design-auditor prompt is deleted, so conductor is thirteenth of fourteen.
   // Re-pinned by E613: the researcher prompt is deleted, so conductor is twelfth of thirteen.
-  assert.equal(PROMPT_REGISTRY.length, 13, "thirteen prompts");
+  // Re-pinned by E615: the release-engineer prompt is deleted, so conductor is eleventh of twelve.
+  assert.equal(PROMPT_REGISTRY.length, 12, "twelve prompts");
   assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "ticket-reviewer follows conductor");
-  assert.deepEqual(PROMPT_REGISTRY.slice(0, 11).map((e) => e.name), [...FIRST_12, "spec-workshop"], "the first eleven untouched, in order");
-  assert.deepEqual(PROMPT_REGISTRY[11], {
+  assert.deepEqual(PROMPT_REGISTRY.slice(0, 10).map((e) => e.name), [...FIRST_12, "spec-workshop"], "the first ten untouched, in order");
+  assert.deepEqual(PROMPT_REGISTRY[10], {
     name: "conductor",
     description: DESCRIPTION,
     skillFile: "skill-conductor.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.deepEqual(PROMPT_REGISTRY[11].arguments.map((a) => a.name), ["workspace_path"]);
+  assert.deepEqual(PROMPT_REGISTRY[10].arguments.map((a) => a.name), ["workspace_path"]);
 
   // The prompt list a client requests over stdio.
   const list = await spawnAndAwait([INIT, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "prompts/list" }], 2);
   assert.ok(list && list.result, `received prompts/list response: ${JSON.stringify(list).slice(0, 200)}`);
-  assert.equal(list.result.prompts.length, 13, "prompts/list returns thirteen prompts");
+  assert.equal(list.result.prompts.length, 12, "prompts/list returns twelve prompts (E615)");
   const entry = list.result.prompts.find((x) => x.name === "conductor");
   assert.ok(entry, "conductor listed");
   assert.equal(entry.description, DESCRIPTION);

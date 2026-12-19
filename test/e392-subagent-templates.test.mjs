@@ -110,10 +110,11 @@ for (const [label, config, host] of [
 // AC4 — both enums accept `coordinator`
 // ---------------------------------------------------------------------------
 
-test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 9-value set", async () => {
+test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 8-value set", async () => {
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): ticket-reviewer joins the role enum (was a 10-value set).
   // Re-pinned by E612 (docs/tickets/E612.md change 2): design-auditor leaves the role enum (11 -> 10).
   // Re-pinned by E613 (docs/tickets/E613.md change 3): researcher leaves the role enum (10 -> 9).
+  // Re-pinned by E615 (docs/tickets/E615.md change 2): release-engineer leaves the role enum (9 -> 8).
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
@@ -121,8 +122,9 @@ test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator 
   assert.ok(enumVals.includes("ticket-reviewer"), "inputSchema enum must contain ticket-reviewer");
   assert.ok(!enumVals.includes("design-auditor"), "inputSchema enum no longer contains design-auditor (E612)");
   assert.ok(!enumVals.includes("researcher"), "inputSchema enum no longer contains researcher (E613)");
-  assert.equal(enumVals.length, 9, "7 existing roles + coordinator + ticket-reviewer");
-  assert.equal(new Set(enumVals).size, 9, "no duplicates");
+  assert.ok(!enumVals.includes("release-engineer"), "inputSchema enum no longer contains release-engineer (E615)");
+  assert.equal(enumVals.length, 8, "6 existing roles + coordinator + ticket-reviewer");
+  assert.equal(new Set(enumVals).size, 8, "no duplicates");
 
   // Registry entries expose inputSchema + run (not zodSchema): zod acceptance is
   // observed through run(). Every inputSchema value must pass zod; an outsider must not.
@@ -158,7 +160,8 @@ test("AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role 
   assert.ok(!props.next_role.enum.includes("coordinator"), "next_role enum must not include coordinator");
   assert.ok(!Object.keys(props.dispatch_pins.properties).includes("coordinator"), "dispatch_pins must not include coordinator");
   // E612 re-pin: design-auditor leaves dispatch_pins, 8 -> 7. E613 re-pin: researcher leaves it, 7 -> 6.
-  assert.equal(Object.keys(props.dispatch_pins.properties).length, 6, "dispatch_pins keeps its 6 role names");
+  // E615 re-pin: release-engineer leaves it, 6 -> 5.
+  assert.equal(Object.keys(props.dispatch_pins.properties).length, 5, "dispatch_pins keeps its 5 role names");
 });
 
 // ---------------------------------------------------------------------------
@@ -193,15 +196,9 @@ test("AC7: FILE_PATH_DELEGATES.teamwork regex matches the new line 9 and rejects
 // AC8 / AC9 — release-engineer leaves the haiku tier
 // ---------------------------------------------------------------------------
 
-test("AC8 [E404 re-pin]: release-engineer template has no example reply suffix and no (haiku) text; ends with the RELAY paragraph", () => {
-  const raw = readRepo("templates", "claude-code-agents", "release-engineer.md");
-  assert.ok(!raw.includes("Example reply suffix:"));
-  assert.ok(!raw.includes("(haiku)"));
-  assert.ok(raw.endsWith("\n"), "file ends with a newline");
-  const lines = raw.replace(/\n$/, "").split("\n");
-  assert.equal(lines.length, 13, "file ends at line 13");
-  assert.ok(lines[12].startsWith("CRITICAL: If this session has no MCP tool-invocation path at all"), "last line is the RELAY paragraph");
-  assert.ok(lines[12].trim() !== "", "no trailing blank line");
+// AC8 deleted by E615 (docs/tickets/E615.md change 1): templates/claude-code-agents/release-engineer.md is deleted.
+test("AC8 [E615 re-pin]: the release-engineer template is deleted", () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md")));
 });
 
 test("AC9 [E418 re-pin]: no haiku-tier list names @release-engineer in coord-04 or the claude-code composition; the tier comes from dispatch_pins/model frontmatter", () => {

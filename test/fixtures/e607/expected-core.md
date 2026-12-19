@@ -35,8 +35,6 @@ Reason: stylistic ACs ("font 32 sp / 700 / `#FFFFFF`") only catch what the spec 
 ```
 `P0` = critical/blocking · `P1` = high · `P2` = normal. One task = one sr-engineer session (the `task_size` budget). Cut qa-engineer test tasks before the sr-engineer tasks that build to them.
 
-**Release-bookkeeping ownership rule**<!-- origin:start --> (v3.58.0, C10)<!-- origin:end -->: any ticket-cut line item describing release bookkeeping — version bump, CHANGELOG entry, `docs/backlog.md` done-marking — MUST be assigned to release-engineer (post-PASS), never cut onto a qa-engineer or sr-engineer task by default. Cutting release chores onto the role that happens to hold the PASS context blurs role ownership<!-- origin:start --> (A10)<!-- origin:end -->.
-
 ## SOP
 
 {{PARTIAL:step1-preflight}}

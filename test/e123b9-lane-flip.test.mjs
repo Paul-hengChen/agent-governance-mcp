@@ -67,7 +67,7 @@ function mkFullFlatFixture(prefix = "e123b9-ac8-full-") {
   fs.writeFileSync(path.join(ws, ".current", "telemetry.jsonl"), '{"ts":"2026-01-01T00:00:00.000Z","gate":"orchestrator","error_code":"TRANSITION_REJECTED","agent_id":"sr-engineer","feature":"e123b9-flip-fixture"}\n');
   fs.writeFileSync(
     path.join(ws, ".current", "metrics.jsonl"),
-    '{"ts":"2026-01-01T00:00:00.000Z","feature":"e123b9-flip-fixture","tickets":1,"qa_rounds":0,"review_rounds":0,"visual_rounds":0,"hops":1,"one_pass":true,"released_version":"1.0.0"}\n',
+    '{"ts":"2026-01-01T00:00:00.000Z","feature":"e123b9-flip-fixture","tickets":1,"qa_rounds":0,"review_rounds":0,"visual_rounds":0,"hops":1,"one_pass":true,"version":"1.0.0"}\n',
   );
   fs.writeFileSync(
     path.join(ws, ".current", "usage.jsonl"),

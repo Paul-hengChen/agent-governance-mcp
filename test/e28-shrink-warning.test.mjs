@@ -5,6 +5,8 @@
 // them (tools/handoff-orchestrator.ts; E28, T-E28-01; backlog row is the spec). Warn-only:
 // never rejects, no schema bump. Ids: W warns, S/F silent, J envelope, P1a/P1b swap (E33).
 // Rationale: specs/e260f-comment-rationale.md (test/e28-shrink-warning.test.mjs).
+// E615 re-pin (docs/tickets/E615.md change 2): release-engineer is no longer a dispatch_pins key, so the probe pin
+// that gets dropped is architect.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -66,10 +68,10 @@ async function runUpdate(ws, args) {
 
 test("W1: a dispatch_pins write that drops entries vs on-disk prior state warns, naming the dropped role(s)", async () => {
   const ws = await seedAndRead({
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {
-    dispatch_pins: { "sr-engineer": "fable" }, // dropped release-engineer
+    dispatch_pins: { "sr-engineer": "fable" }, // dropped architect
   });
   assert.ok(!result.isError, `write must still succeed (warn-only); got: ${result.content?.[0]?.text}`);
   const envelope = JSON.parse(result.content[0].text);
@@ -77,7 +79,7 @@ test("W1: a dispatch_pins write that drops entries vs on-disk prior state warns,
   assert.ok(Array.isArray(envelope.warnings), "a shrink write must carry a warnings array");
   assert.equal(envelope.warnings.length, 1);
   assert.match(envelope.warnings[0], /dispatch_pins/, "warning must name the field");
-  assert.match(envelope.warnings[0], /release-engineer/, "warning must name the DROPPED entry");
+  assert.match(envelope.warnings[0], /architect/, "warning must name the DROPPED entry");
   assert.doesNotMatch(envelope.warnings[0], /sr-engineer/, "warning must not name the entry that was KEPT");
 });
 
@@ -105,7 +107,7 @@ test("W2: an external_refs write that drops entries vs on-disk prior state warns
 test("W1b: a single write that shrinks BOTH fields at once produces two warnings, one per field", async () => {
   const ws = await seedAndRead({
     seed: {
-      dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" },
+      dispatchPins: { "sr-engineer": "fable", "architect": "opus" },
       externalRefs: [
         { ref: "JIRA-1", state: "indexed" },
         { ref: "JIRA-2", state: "unresolved" },
@@ -127,7 +129,7 @@ test("W1b: a single write that shrinks BOTH fields at once produces two warnings
 
 test("S1: omitting dispatch_pins entirely on a same-feature write is silent (carry-forward, not a shrink)", async () => {
   const ws = await seedAndRead({
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {}); // dispatch_pins omitted
   assert.ok(!result.isError);
@@ -154,7 +156,7 @@ test("S2: omitting external_refs entirely on a same-feature write is silent (car
 test("F1: switching active_feature while supplying a SMALLER dispatch_pins map is silent (feature-scoped drop is legitimate)", async () => {
   const ws = await seedAndRead({
     activeFeature: "e28-feat-a",
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await UPDATE_STATE_ENTRY.run({
     workspace_path: ws,
@@ -204,7 +206,7 @@ test("F2: switching active_feature while supplying a SMALLER external_refs ledge
 
 test("J1: a shrink-write envelope keeps success/path/updated_at intact AND additively gains warnings", async () => {
   const ws = await seedAndRead({
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, { dispatch_pins: { "sr-engineer": "fable" } });
   const envelope = JSON.parse(result.content[0].text);
@@ -223,7 +225,7 @@ test("J2: a non-shrink write's envelope carries NO warnings key at all (byte-ide
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable" } },
   });
-  const result = await runUpdate(ws, { dispatch_pins: { "sr-engineer": "fable", "release-engineer": "opus" } }); // grows, not shrinks
+  const result = await runUpdate(ws, { dispatch_pins: { "sr-engineer": "fable", "architect": "opus" } }); // grows, not shrinks
   const envelope = JSON.parse(result.content[0].text);
   assert.deepEqual(
     Object.keys(envelope).sort(),
@@ -240,17 +242,17 @@ test("J2: a non-shrink write's envelope carries NO warnings key at all (byte-ide
 
 test("P1a (probe 1, post-E33): a same-count dispatch_pins SWAP drops an entry and WARNS, naming it", async () => {
   const ws = await seedAndRead({
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {
-    dispatch_pins: { "sr-engineer": "fable", "qa-engineer": "sonnet" }, // release-engineer swapped for qa-engineer, same count (2)
+    dispatch_pins: { "sr-engineer": "fable", "qa-engineer": "sonnet" }, // architect swapped for qa-engineer, same count (2)
   });
   assert.ok(!result.isError);
   const envelope = JSON.parse(result.content[0].text);
   assert.ok(Array.isArray(envelope.warnings) && envelope.warnings.length === 1, "post-E33: an equal-cardinality swap must warn (entry-identity diff, not cardinality)");
   assert.match(envelope.warnings[0], /dispatch_pins REPLACES wholesale/);
   assert.match(envelope.warnings[0], /kept 1 of 2/);
-  assert.match(envelope.warnings[0], /dropped: release-engineer/);
+  assert.match(envelope.warnings[0], /dropped: architect/);
 });
 
 test("P1b (probe 1, post-E33): a same-count external_refs SWAP drops an entry and WARNS, naming it", async () => {

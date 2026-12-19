@@ -20,7 +20,7 @@ const CONST01 = rd("content/const-01-core-head.md");
 const COORD02 = rd("content/coord-02-host-dispatch.md");
 const COORD03 = rd("content/coord-03-core-fallback.md");
 const INTEGRATOR = rd("content/skill-integrator.md");
-const RELEASE = rd("content/skill-release-engineer.md");
+// E615: content/skill-release-engineer.md is deleted, so AC12 no longer reads it.
 const REGISTRY = rd("gates/registry.ts");
 
 test("AC1: const-01 Limits row and HOP_CAP are both 14 (feature-scoped reset rationale intact)", () => {
@@ -120,5 +120,4 @@ test("AC12 [E549 re-pin]: Evidence-Citation Convention cites the merged pull req
     1,
   );
   assert.equal(count(COORD03, "as it exists at write time"), 0);
-  assert.ok(count(RELEASE, "check:bookkeeping") >= 1);
 });

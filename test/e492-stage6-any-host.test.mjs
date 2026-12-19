@@ -62,9 +62,14 @@ const TWO_NAMESPACES = "Two namespaces sit beside it:";
 // E516 re-pin: E516's const.sw-namespace clause and the closing clause it replaced on line 15.
 const E516_CLAUSE = "; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.";
 const E516_WAS = "; every other role stays on the base list.";
+// E615 re-pin (docs/tickets/E615.md change 7): the namespace sentence now opens "One namespace sits beside it: the
+// coordinator, limited to `docs/*`, shares"; swap it back too, so this test still checks only what E492 changed.
+const E615_HEAD = "One namespace sits beside it: the coordinator, limited to `docs/*`, shares";
+const E615_WAS = "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share";
 function swapE516Clause(line) {
   assert.equal(line.split(E516_CLAUSE).length - 1, 1, "line 15 carries E516's const.sw-namespace clause once");
-  return line.replace(E516_CLAUSE, () => E516_WAS);
+  assert.equal(line.split(E615_HEAD).length - 1, 1, "line 15 carries E615's one-namespace opening once");
+  return line.replace(E516_CLAUSE, () => E516_WAS).replace(E615_HEAD, () => E615_WAS);
 }
 
 /** Lines of the `## <name>` section (heading included), up to the next `## ` heading. */
@@ -218,7 +223,7 @@ test("S7: the command each host uses to arm auto-merge on an open pull request i
   assert.ok(hosts.includes("on a pull request already open, where those rules arm it after the question, use " + AZ_ARM), "azure-devops arms an open pull request with az repos pr update --auto-complete true");
 
   // Each is named in the constitution's integrator grant (the clause before the two-namespace sentence).
-  const grant = const15Line();
+  const grant = swapE516Clause(const15Line());
   const integratorClause = grant.slice(0, grant.indexOf(TWO_NAMESPACES));
   assert.ok(integratorClause.includes("**Integrator-only grant**"), "line 15 is the integrator-only grant");
   for (const cmd of [GH_ARM, AZ_ARM]) {

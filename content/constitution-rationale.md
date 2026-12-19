@@ -234,7 +234,7 @@ comments); that exemption was dropped once the repo was headed for public reader
 not run this tooling.
 
 **Why the git list is a hard list (D10, generalized).** A destructive "fix" under
-push-rejection pressure once discarded a committed release — recovery is coordinator-owned,
+push-rejection pressure once discarded committed work — recovery is coordinator-owned,
 never agent-improvised.
 
 ---

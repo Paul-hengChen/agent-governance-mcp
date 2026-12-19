@@ -470,13 +470,17 @@ test("AC10 (E435): chain_path carried mid-chain is ignored: sr -> code-reviewer 
 
 // E612 re-pin (docs/tickets/E612.md change 2): design-auditor is no longer an exit; three remain.
 // E613 re-pin (docs/tickets/E613.md change 4): researcher is no longer an exit; two remain.
-test("AC11 (E435): code-reviewer:PASS exits to pm and release-engineer (no marker)", async () => {
-  for (const next of ["pm", "release-engineer"]) {
-    const ws = mkWs("e431-ac11-");
-    await seed(ws, F, "code-reviewer", "PASS");
-    const r = await upd(ws, w(next, "In_Progress"));
-    assert.ok(!rejected(r), `code-reviewer:PASS -> ${next} accepted: ${text(r)}`);
-  }
+// E615 re-pin (docs/tickets/E615.md change 3): release-engineer is no longer an exit nor an agent_id; pm remains.
+test("AC11 (E435, E615): code-reviewer:PASS exits to pm only (no marker); a release-engineer write is rejected AGENT_ID_REQUIRED", async () => {
+  const ws = mkWs("e431-ac11-");
+  await seed(ws, F, "code-reviewer", "PASS");
+  const r = await upd(ws, w("pm", "In_Progress"));
+  assert.ok(!rejected(r), `code-reviewer:PASS -> pm accepted: ${text(r)}`);
+  const ws2 = mkWs("e431-ac11-re-");
+  await seed(ws2, F, "code-reviewer", "PASS");
+  const re = await upd(ws2, w("release-engineer", "In_Progress"));
+  assert.ok(rejected(re), `code-reviewer:PASS -> release-engineer rejected: ${text(re)}`);
+  assert.match(text(re), /AGENT_ID_REQUIRED/);
 });
 
 test("AC11 (E435): code-reviewer PASS with no marker is accepted (was rejected unmarked); the legacy qa-engineer:PASS / qa-engineer:FAIL keys still exit (DR-3)", async () => {
@@ -488,22 +492,29 @@ test("AC11 (E435): code-reviewer PASS with no marker is accepted (was rejected u
   assert.equal(state(ws).last_agent, "code-reviewer");
 
   // Legacy exit keys: a handoff left at qa-engineer:PASS / :FAIL by the pre-v5 chain can still leave it.
-  for (const [status, next] of [["PASS", "pm"], ["PASS", "release-engineer"], ["FAIL", "sr-engineer"], ["FAIL", "pm"]]) {
+  for (const [status, next] of [["PASS", "pm"], ["FAIL", "sr-engineer"], ["FAIL", "pm"]]) {
     const v = validateTransition({
       prev: { agent: "qa-engineer", status }, next: { agent: next, status: "In_Progress" },
       prev_review_round: 0, feature_changed: status === "PASS",
     });
     assert.equal(v, null, `qa-engineer:${status} -> ${next} stays open as a legacy exit`);
   }
+  // E615: qa-engineer:PASS -> release-engineer is gone with the role.
+  const gone = validateTransition({
+    prev: { agent: "qa-engineer", status: "PASS" }, next: { agent: "release-engineer", status: "In_Progress" },
+    prev_review_round: 0, feature_changed: true,
+  });
+  assert.equal(gone?.error, "AGENT_ID_REQUIRED", "qa-engineer:PASS -> release-engineer is rejected (E615)");
 });
 
 // Feature change: the next step after a PASS almost always opens a different
 // active_feature (next ticket, release feature). The exit is judged on the
 // code-reviewer:PASS key itself; no marker is read or written (E435).
 // E612 re-pin: design-auditor is deleted, so three exits remain. E613 re-pin: researcher is deleted, two remain.
-const EXIT_ROLES = ["pm", "release-engineer"];
+// E615 re-pin: release-engineer is deleted as an exit, pm remains.
+const EXIT_ROLES = ["pm"];
 
-test("AC11 (E435): validateTransition accepts both exits from code-reviewer:PASS on a feature change, no marker", () => {
+test("AC11 (E435, E615): validateTransition accepts the pm exit from code-reviewer:PASS on a feature change, no marker", () => {
   for (const next of EXIT_ROLES) {
     const r = validateTransition({
       prev: { agent: "code-reviewer", status: "PASS" },
@@ -527,7 +538,7 @@ for (const next of EXIT_ROLES) {
   });
 }
 
-test("AC11 (E435): feature-change write out of code-reviewer:PASS that carries chain_path is accepted for both roles, the marker stripped", async () => {
+test("AC11 (E435, E615): feature-change write out of code-reviewer:PASS that carries chain_path is accepted for the pm exit, the marker stripped", async () => {
   // Why: the marker no longer means anything, so carrying it can neither open nor close an exit;
   // each role's exit is decided by the code-reviewer:PASS row alone, and nothing is stored.
   for (const role of EXIT_ROLES) {
@@ -914,6 +925,8 @@ test("AC18 (E435): SQLite/HTTP mode runs the one chain: pm -> qa accepted withou
 // exits to pm only, so an old handoff left by design-auditor can still move on. Still 22 keys.
 // E613 re-pin (docs/tickets/E613.md change 4): the researcher:In_Progress and researcher:Blocked keys are deleted (no
 // exit key) and researcher leaves every destination list. 20 keys; the constant keeps its name.
+// E615 re-pin (docs/tickets/E615.md change 3): release-engineer leaves every destination list; its three keys stay
+// as exits to pm only, so a handoff left at release-engineer before 6.0.0 can still move on. Still 20 keys.
 const TABLE_22 = `
 null:null = pm:In_Progress pm:Blocked
 design-auditor:In_Progress = pm:In_Progress
@@ -927,17 +940,17 @@ sr-engineer:Blocked = sr-engineer:In_Progress pm:In_Progress
 code-reviewer:In_Progress = code-reviewer:FAIL code-reviewer:Blocked code-reviewer:PASS
 code-reviewer:FAIL = sr-engineer:In_Progress pm:In_Progress qa-engineer:In_Progress
 code-reviewer:Blocked = code-reviewer:In_Progress pm:In_Progress
-code-reviewer:PASS = pm:In_Progress release-engineer:In_Progress
+code-reviewer:PASS = pm:In_Progress
 qa-engineer:In_Progress = qa-engineer:Blocked sr-engineer:In_Progress
 qa-engineer:Blocked = sr-engineer:In_Progress qa-engineer:In_Progress pm:In_Progress
 qa-engineer:FAIL = sr-engineer:In_Progress pm:In_Progress
-qa-engineer:PASS = pm:In_Progress release-engineer:In_Progress
-release-engineer:In_Progress = pm:In_Progress release-engineer:Blocked
-release-engineer:Blocked = release-engineer:In_Progress pm:In_Progress qa-engineer:In_Progress
+qa-engineer:PASS = pm:In_Progress
+release-engineer:In_Progress = pm:In_Progress
+release-engineer:Blocked = pm:In_Progress
 release-engineer:PASS = pm:In_Progress`
   .trim().split("\n").map((l) => l.split(" = ")).map(([k, v]) => [k, v.split(" ")]);
 
-test("OVERLAY (E435, E613): one 20-key ALLOWED_TRANSITIONS equals the frozen contract table in order; no TEST_FIRST_OVERLAY", () => {
+test("OVERLAY (E435, E613, E615): one 20-key ALLOWED_TRANSITIONS equals the frozen contract table in order; no TEST_FIRST_OVERLAY", () => {
   // Why: the old matrix plus overlay collapsed into one table; a second table anywhere would let the paths drift apart again.
   assert.equal(TEST_FIRST_OVERLAY, undefined, "TEST_FIRST_OVERLAY no longer exported");
   const src = [...T.ALLOWED_TRANSITIONS.entries()].map(([k, v]) => [k, v.map((e) => `${e.agent}:${e.status}`)]);

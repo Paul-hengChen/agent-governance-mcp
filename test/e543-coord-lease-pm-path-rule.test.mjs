@@ -69,22 +69,18 @@ function leaseParagraphs(text) {
 // S1
 // ---------------------------------------------------------------------------
 
+// E615 re-pin (docs/tickets/E615.md change 4, coord-03:11): agc no longer governs releases; the server no longer frees
+// the lease on a release-engineer closing write, so the served paragraph drops coord.lease-release-close and the
+// batch-stop exception closes the parenthesis. The titles keep their E543 wording.
 test("E543 S1 — The served coordinator names the release closing write: the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-release-close and keeps PASS, the batch stop, FEATURE_LEASE_HELD, 30-min TTL and separate git worktree", () => {
-  // WHY: the coordinator acts on the SOP it is served. The server frees the lease on the release-engineer closing
-  // write; a paragraph that does not say so leaves the coordinator waiting out the TTL on a free lease.
-  // The clause must name only handoff field conditions: content/** ships to every adopter, where this repo's
-  // paths and ticket ids mean nothing.
-  assert.ok(!REPO_PATH.test(COORD_CLAUSE), "fixture: coord.lease-release-close holds no repository path");
-  assert.ok(!TICKET_ID.test(COORD_CLAUSE), "fixture: coord.lease-release-close holds no ticket id");
-  for (const cond of ["`last_agent=release-engineer`", "`status=In_Progress`", "`next_role=pm`", "`Released v`"]) {
-    assert.ok(COORD_CLAUSE.includes(cond), `fixture: the clause names the field condition ${cond}`);
-  }
-
+  // WHY: the coordinator acts on the SOP it is served; a paragraph naming a lease release the server no longer makes
+  // would send the coordinator past a held lease.
   const para = leaseParagraphs(served("teamwork"));
   assert.equal(para.length, 1, "one Feature-Scope Gate lease paragraph is served");
   const p = para[0];
-  assert.ok(p.includes(COORD_CLAUSE), "the paragraph holds coord.lease-release-close byte for byte");
-  assert.ok(p.includes(BATCH_STOP + COORD_CLAUSE + ")"), "the clause follows the batch-stop exception and closes the parenthesis");
+  assert.ok(!p.includes(COORD_CLAUSE), "the paragraph no longer holds coord.lease-release-close (E615)");
+  assert.ok(!p.includes("release-engineer"), "the paragraph names no release-engineer (E615)");
+  assert.ok(p.includes(BATCH_STOP + ") and fresh"), "the batch-stop exception closes the parenthesis (E615)");
   assert.ok(p.includes("`status != PASS`"), "the paragraph still names the PASS release");
   assert.ok(p.includes(BATCH_STOP), "the paragraph still names the batch-stop exception");
   for (const kept of ["`FEATURE_LEASE_HELD`", "30-min TTL", "separate git worktree"]) {
@@ -97,12 +93,12 @@ test("E543 S1 — The served coordinator names the release closing write: the te
 // ---------------------------------------------------------------------------
 
 test("E543 S2 — The paragraph appears once: coord.lease-release-close occurs exactly once in the served teamwork prompt, inside the Feature-Scope Gate paragraph", () => {
-  // WHY: a second copy elsewhere in the coordinator would double the context cost and let the two drift apart.
+  // WHY (E615 re-pin): the clause is gone from the whole served coordinator, not moved elsewhere.
   const text = served("teamwork");
-  assert.equal(count(text, COORD_CLAUSE), 1, "the served teamwork prompt holds coord.lease-release-close exactly once");
+  assert.equal(count(text, COORD_CLAUSE), 0, "the served teamwork prompt no longer holds coord.lease-release-close (E615)");
+  assert.equal(count(text, "a release-engineer closing write"), 0, "no other copy of the release closing write (E615)");
   const para = leaseParagraphs(text);
   assert.equal(para.length, 1, "one Feature-Scope Gate lease paragraph is served");
-  assert.equal(count(para[0], COORD_CLAUSE), 1, "that one occurrence is inside the Feature-Scope Gate paragraph");
 });
 
 // ---------------------------------------------------------------------------

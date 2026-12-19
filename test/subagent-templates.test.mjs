@@ -40,7 +40,7 @@ const EXPECTED_ROLES = [
   "qa-engineer",
   "reviewer-visual",
   "doc-writer",
-  "release-engineer",
+  // "release-engineer" — deleted by E615 (docs/tickets/E615.md change 1): 10 templates.
   "lite",
   "teamwork",
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13.
@@ -61,7 +61,6 @@ const ROLE_TO_SKILL = {
   "qa-engineer": "skill-qa-engineer.md",
   "reviewer-visual": "skill-reviewer-visual.md",
   "doc-writer": "skill-doc-writer.md",
-  "release-engineer": "skill-release-engineer.md",
   "lite": "skill-coordinator-lite.md",
   "teamwork": "skill-coordinator.md",
   // Re-pinned by E481: ticket-reviewer loads its SOP through tw_switch_role("ticket-reviewer").
@@ -88,7 +87,7 @@ function readTemplateRaw(role) {
 // Templates exist with the expected file names (AC1, v3.20.0; AC1/AC2, v3.21.0)
 // ---------------------------------------------------------------------------
 
-test("AC1: templates/claude-code-agents/ contains the expected 11 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 10 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {
@@ -431,37 +430,12 @@ test("AC8: package.json + index.ts versions match", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The release-engineer.md dispatch template carries the no-MCP-path relay
-// paragraph (stamp integrity, e9a-stamp-integrity AC2) forward into the dispatch context itself
-// (not only the skill SOP loaded later via tw_switch_role).
+// e9a AC2 (the release-engineer.md relay paragraph) re-pinned by E615 (docs/tickets/E615.md change 1): the template
+// is deleted, so the test pins its absence.
 // ---------------------------------------------------------------------------
 
-test("e9a AC2: templates/claude-code-agents/release-engineer.md carries the no-MCP-path relay paragraph", () => {
-  const raw = readTemplateRaw("release-engineer");
-  assert.match(
-    raw,
-    /CRITICAL: If this session has no MCP tool-invocation path at all \(no `tw_\*` tools reachable\)/,
-    "release-engineer.md must carry the CRITICAL no-MCP-path paragraph opening verbatim",
-  );
-  assert.match(
-    raw,
-    /NEVER hand-edit `\.current\/<lane>\/handoff\.md` or `tasks\.md` to simulate a `tw_update_state` write/,
-    "paragraph must forbid hand-editing to simulate a tw_update_state write",
-  );
-  assert.match(
-    raw,
-    /marked with a `RELAY REQUIRED:` prefix/,
-    "paragraph must instruct marking the relay payload with the RELAY REQUIRED: prefix",
-  );
-  assert.ok(
-    raw.includes("exact literal `tw_update_state` call — every argument, verbatim values"),
-    "paragraph must require the exact literal call with every argument / verbatim values",
-  );
-  assert.match(
-    raw,
-    /Emit `Done\. Released <tag>\.` only after a confirmed write/,
-    "paragraph must carry the amended Output-rule gate on a confirmed write",
-  );
+test("e9a AC2 [E615 re-pin]: templates/claude-code-agents/release-engineer.md is deleted", () => {
+  assert.ok(!fs.existsSync(path.join(TEMPLATE_DIR, "release-engineer.md")), "the release-engineer template is gone");
 });
 
 test("AC6: no persisted-state schema_version bumped (content-only feature)", () => {

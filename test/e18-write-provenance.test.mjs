@@ -306,8 +306,8 @@ sqliteDescribe("QAEV-SQL (E435): SQLite mode — an unevidenced judge self-loop 
 });
 
 // ===========================================================================
-// Content pins — const-08 origin tags + skill-release-engineer.md's
-// COORDINATOR-RELAYED hard line (docs/backlog.md E18 Fix (a) closing clause).
+// Content pins — const-08 origin tags (E615: the skill-release-engineer.md
+// COORDINATOR-RELAYED pin went with that file).
 // ===========================================================================
 
 function readContentFile(f) {
@@ -315,7 +315,6 @@ function readContentFile(f) {
 }
 
 const CONST08 = readContentFile("const-08-chain-31-mid.md");
-const SKILL_RELEASE_ENGINEER = readContentFile("skill-release-engineer.md");
 
 test("CONTENT-2: const-08 QA Completion-Evidence bullet carries the (v3.86.0, E18) origin tag and the QA_COMPLETION_EVIDENCE_MISSING code", () => {
   assert.match(
@@ -327,23 +326,5 @@ test("CONTENT-2: const-08 QA Completion-Evidence bullet carries the (v3.86.0, E1
     CONST08,
     /\*\*QA Completion-Evidence[\s\S]*?`QA_COMPLETION_EVIDENCE_MISSING`/,
     "the QA Completion-Evidence bullet must backtick-quote its own error code",
-  );
-});
-
-test("CONTENT-3 [E394 re-pin AC-P6/AC-P10]: the SOP carries the coordinator-relayed rule (no brief overrides)", () => {
-  // Rule: one condensed Hard-rule bullet in the rewritten SOP.
-  const ruleMatch = SKILL_RELEASE_ENGINEER.match(/^-\s+\*\*No-MCP-path sessions relay\*\*.*$/m);
-  assert.ok(ruleMatch, "must locate the No-MCP-path relay Hard rule bullet");
-  assert.ok(
-    ruleMatch[0].includes("the coordinator makes it"),
-    "the rule must state the coordinator makes the relayed write",
-  );
-  assert.ok(
-    ruleMatch[0].includes("No dispatch brief overrides this rule"),
-    "the rule must state it outranks any dispatch brief instructing otherwise",
-  );
-  assert.ok(
-    !ruleMatch[0].includes("STAMP_PROVENANCE_SUSPECT"),
-    "the retired stamp gate is no longer cited as a backstop",
   );
 });

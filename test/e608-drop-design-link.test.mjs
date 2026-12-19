@@ -37,7 +37,8 @@ const DISPATCH_BRANCH =
 // content/skill-pm.md line count measured before the change (E607 baseline, ticket Context 1: "The line count does
 // not change"); the same count e413, e426, e499 and e562 pin.
 // E612 re-pin (docs/tickets/E612.md change 6): the Source-Credibility Gate row is deleted, 89 -> 88.
-const PM_LINES = 88;
+// E615 re-pin (docs/tickets/E615.md change 8, S15): the Release-bookkeeping paragraph and its blank line go, 88 -> 86.
+const PM_LINES = 86;
 
 test("S1 — The pm guide has no design-link column", () => {
   // WHY: a design-tool URL in the cut table carries a file key into the durable spec; the column and the rule that

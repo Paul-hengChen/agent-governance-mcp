@@ -418,7 +418,8 @@ test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visu
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13 (was 12).
   // Re-pinned by E612 (docs/tickets/E612.md change 1): the design-auditor template is deleted, 12.
   // Re-pinned by E613 (docs/tickets/E613.md change 1): the researcher template is deleted, 11.
-  assert.equal(files.length, 11, `11 templates: ${files.join(", ")}`);
+  // Re-pinned by E615 (docs/tickets/E615.md change 1): the release-engineer template is deleted, 10.
+  assert.equal(files.length, 10, `10 templates: ${files.join(", ")}`);
   assert.equal(frontmatter(read(RV_TPL)).model, frontmatter(rv).recommended_model, "reviewer-visual template model = SOP recommended_model");
 });
 
