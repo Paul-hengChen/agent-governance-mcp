@@ -102,9 +102,10 @@ test("AC1 the parser returns the fields and scenarios of a valid ticket with no 
 
 test("AC1 the exported field list names the eight documented fields and only source is optional", () => {
   assert.deepEqual(TICKET_FIELDS.map((f) => f.name), [
-    "id", "title", "priority", "depends on", "allowed paths", "needs device or person", "status", "source",
+    // E611 change 2: the optional `design` field follows `source`.
+    "id", "title", "priority", "depends on", "allowed paths", "needs device or person", "status", "source", "design",
   ]);
-  assert.deepEqual(TICKET_FIELDS.filter((f) => !f.required).map((f) => f.name), ["source"]);
+  assert.deepEqual(TICKET_FIELDS.filter((f) => !f.required).map((f) => f.name), ["source", "design"]);
 });
 
 test("AC1 values stay text: no, 007 and a bare date are not coerced", () => {

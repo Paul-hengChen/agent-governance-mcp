@@ -358,8 +358,11 @@ function sendPromptRequests(spawnOpts, requests, waitMs = 20000) {
       resolve(byId);
     };
 
+    // Decode stdout as one UTF-8 stream: a per-chunk d.toString() splits a multi-byte character that straddles a
+    // pipe-chunk boundary (E611 S10).
+    p.stdout.setEncoding("utf8");
     p.stdout.on("data", (d) => {
-      stdout += d.toString();
+      stdout += d;
       for (const line of stdout.split("\n")) {
         if (!line.trim()) continue;
         try {

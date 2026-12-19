@@ -15,7 +15,7 @@ Trigger phrase → candidate role. **Scope gate (below) overrides** — if all g
 | Trigger phrase | Candidate role |
 |---|---|
 | research, investigate, compare, feasibility | `researcher` |
-| **design source detected** (see *Design-source detection* below) | `design-auditor` |
+| **design source detected** with no ticket, or a ticket whose `design` field is empty (see *Design-source detection* below) | stop (see *Design-source detection*) |
 | plan, spec, break down, create tasks | `pm` |
 | design, architecture, interface contract | `architect` |
 | implement, fix, refactor, add feature | `sr-engineer`, reached through a pm-stamped opening write and `qa-engineer` (*Cheapest-Compliant-Path Intake* mini-chain) |
@@ -71,9 +71,7 @@ Match any of:
 - Keywords (any language): `mockup`, `wireframe`, `whiteboard photo`, `paper sketch`, `attached design`, `Figma URL`, `設計稿`, `設計圖`, `モックアップ`.
 - Local prototype exports: a local directory or `.html` page exported from a design tool as a prototype (a single-screen prototype page or a runnable demo app), or local files the prose calls a `prototype`, `原型` or `プロトタイプ` of the design.
 
-If ≥ 1 hit → route to `design-auditor` *before* PM. The auditor produces `design/<feature>.md`, PM copies its tables into `specs/<feature>.md`. If 0 hits → skip the auditor entirely; the per-prompt cost is zero (the skill is never loaded). This is the token-frugal default.
-
-A local prototype export with no ticket file → reply only with "No ticket file for this design prototype — start the `spec-workshop` prompt first." and stop (no chain). With a ticket file → route to `design-auditor` as above. A ticket file is a Markdown file in the ticket format, by default under `docs/tickets/` (`ticketDir` in `.current/.config.json`).
+If ≥ 1 hit: when the ticket's `design` field points to a design file, route to PM as usual (PM copies its tables into `specs/<feature>.md`); when it is `ignored`, the human ruled the design source ignorable, so continue as with 0 hits; with no ticket file, or a ticket whose `design` field is empty, reply only with "No design file for this design source — start the `spec-workshop` prompt first." and stop (no chain). If 0 hits, nothing changes; the per-prompt cost is zero. A ticket file is a Markdown file in the ticket format, by default under `docs/tickets/` (`ticketDir` in `.current/.config.json`).
 
 A tracker number (an issue or work-item id) with no ticket file → reply only with "No ticket file for <tracker id> — start the `spec-workshop` prompt first." and stop (no chain); never write the ticket's scenarios yourself.
 

@@ -573,8 +573,8 @@ test("S1: content/skill-pm.md carries the Bugfix mode guidance (dispatch_mode=\"
   assert.match(skill, /\*\*Bugfix mode\*\*/, "must carry the named Bugfix mode heading");
   assert.ok(skill.includes('dispatch_mode: "bugfix"'), "must instruct setting dispatch_mode=\"bugfix\" at cut time");
   assert.ok(
-    skill.includes("architect and design-auditor skipped"),
-    "must state the AC1 default chain (architect/design-auditor skipped)",
+    skill.includes("with architect skipped"),
+    "must state the AC1 default chain (architect skipped)",
   );
   assert.ok(
     skill.includes('dispatch_mode: "feature"'),
