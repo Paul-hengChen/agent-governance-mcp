@@ -1,4 +1,4 @@
-export type TicketFieldKind = "text" | "id-list" | "path-list" | "yes-no" | "status" | "source";
+export type TicketFieldKind = "text" | "id-list" | "path-list" | "yes-no" | "status" | "source" | "design";
 export interface TicketFieldDef {
     name: string;
     required: boolean;

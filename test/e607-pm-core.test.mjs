@@ -317,7 +317,7 @@ test("E607 S7: the Output rule, step 2's first sentence, step 7's task cut, step
   assert.ok(step8.endsWith(` ${STEP8_COUNTERS}`), "step 8 ends with the change 9 counters sentence");
   assert.ok(step8.includes("Decide architect vs qa-engineer based on complexity (≥ 3 modules, new data model, or cross-cutting API → architect)."), "step 8 routing criterion unchanged (P8)");
   const bugfix = lineStarting(pm, "**Bugfix mode**");
-  assert.ok(bugfix.includes("with architect and design-auditor skipped. Bugfix mode"), "(AC1) is deleted");
+  assert.ok(bugfix.includes("with architect skipped. Bugfix mode"), "(AC1) is deleted");
   assert.ok(bugfix.includes("**Opt back in**:") && !bugfix.includes("AC4"), "**AC4 opt-back-in** is **Opt back in**");
   assert.ok(!bugfix.includes("(AC1)"), "no (AC1)");
   const cutBullet = lineStarting(pm, "- **Cut** — ");

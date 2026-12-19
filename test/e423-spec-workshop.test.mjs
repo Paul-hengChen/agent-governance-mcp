@@ -294,13 +294,14 @@ test("AC13: composed coordinator SOP matches local prototype exports; no ticket 
   assert.ok(sec.includes(bullet), "coord.match-prototype");
   // the new bullet joins the existing match list, before the "If ≥ 1 hit" paragraph; the existing bullets remain
   const iBullet = sec.indexOf(bullet);
-  const iHit = sec.indexOf("If ≥ 1 hit → route to `design-auditor` *before* PM.");
+  // E611 change 5: the "If ≥ 1 hit" paragraph routes by the ticket's `design` field and never to design-auditor.
+  const iHit = sec.indexOf("If ≥ 1 hit: when the ticket's `design` field points to a design file, route to PM as usual");
   assert.ok(iHit > iBullet, "existing 'If ≥ 1 hit' paragraph follows the match list");
   for (const old of ["- Host patterns: `figma.com`", "- File extensions referenced as design:", "- Keywords (any language): `mockup`"]) {
     assert.ok(sec.indexOf(old) !== -1 && sec.indexOf(old) < iBullet, `existing bullet kept ahead of the new one: ${old}`);
   }
-  assert.ok(sec.includes("reply only with \"No ticket file for this design prototype — start the `spec-workshop` prompt first.\" and stop (no chain)"));
-  assert.ok(sec.includes("With a ticket file → route to `design-auditor` as above."));
+  assert.ok(sec.includes("reply only with \"No design file for this design source — start the `spec-workshop` prompt first.\" and stop (no chain)"));
+  assert.ok(!sec.includes("route to `design-auditor`"), "E611 change 5: no route to design-auditor");
   assert.ok(sec.includes("A ticket file is a Markdown file in the ticket format, by default under `docs/tickets/` (`ticketDir` in `.current/.config.json`)."));
 });
 

@@ -7,6 +7,7 @@ allowed paths: [path/to/file-this-ticket-may-change]
 needs device or person: no
 status: not started
 source:
+design:
 ---
 
 <!--
@@ -19,6 +20,7 @@ verification forms are explained in the ticket format document.
 - status: not started, done, or stopped — <reason>.
 - source: leave empty unless the ticket was cut from an issue-tracker item;
   then [<item number> rev <revision>]. Never a URL.
+- design: leave empty unless the work has a design source; then design/<name>.md, or ignored when the human ruled the source ignorable.
 -->
 
 ## Context

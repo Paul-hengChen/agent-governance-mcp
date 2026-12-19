@@ -144,9 +144,15 @@ test("AC-2: skill-qa-visual.md Step A.0 requires copying the frozen baseline man
   const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
   const block = body.slice(body.indexOf("Baseline Source-of-Truth"));
   assert.match(body, /### Step A\.0 — Baseline Source-of-Truth(?:<!-- origin:start --> \(v3\.39\.0\)<!-- origin:end -->)?\n/, "Step A.0 must be present (version label origin-fenced since E438)");
-  assert.match(block, /Source manifest/, "must cite the Source manifest as authoritative");
-  assert.match(block, /\*\*verbatim\*\*/, "must require verbatim copy");
-  assert.match(block, /MUST NOT re-derive the baseline set from the Figma URL/, "must forbid URL re-derivation");
+  // E611 change 7: the frozen list is the design file's `## Visual Baselines` table, ruled by the human at the cut;
+  // the Step A.0 paragraph no longer names the Source manifest or a design tool (the error table below it keeps
+  // its Source manifest rows until design-auditor is deleted), so these checks read the Step A.0 section only.
+  const next = block.indexOf("\n### ", 1);
+  const stepA0 = next < 0 ? block : block.slice(0, next);
+  assert.match(stepA0, /The authoritative source is the `## Visual Baselines` table of `design\/<feature>\.md`/, "must cite Visual Baselines as authoritative");
+  assert.doesNotMatch(stepA0, /Source manifest/, "Step A.0 no longer names the Source manifest");
+  assert.match(stepA0, /\*\*verbatim\*\*/, "must require verbatim copy");
+  assert.match(stepA0, /MUST NOT re-derive the baseline set from the design source/, "must forbid re-derivation from the design source");
 });
 
 // Two annotation tokens in the visual sub-skill must stay byte-exact, em-dash

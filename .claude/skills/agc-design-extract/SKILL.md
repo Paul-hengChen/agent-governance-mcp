@@ -1,0 +1,27 @@
+---
+name: agc-design-extract
+description: This repository's design-extraction method (agent-governance-mcp), used by spec-workshop's extraction subagents when they extract a design source into design/<name>.md.
+---
+
+   - `figma`: prefer the `figma` MCP tool if available (`get_figma_data` + `download_figma_images`). Fall back to user-pasted JSON / screenshots.
+   - `sketch` / `xd` / `penpot`: use the corresponding MCP if available; else ask the user to export Copy / Visual values manually.
+   - `pdf` / `image` / `paper`: OCR is brittle. Ask the user to confirm every value before recording — these become `authored-here` with the source filename as justification.
+   - `prototype`: open the exported page or run the demo app locally; capture each state as a screenshot for *Visual Baselines*; record each state's behaviour (transitions, inputs) from the prototype's own logic.
+   **Node-scoped fetch**: scope every fetch to the specific node/frame id(s) you are auditing this pass — pass node ids to `get_figma_data` (and `download_figma_images` per node), never pull the whole document when a frame-scoped id is available. Bounds the fetch payload alongside the Volume Gate.
+
+   **Widget-shape heuristics<!-- origin:start --> (v3.14.0)<!-- origin:end -->** — for the *Visual Widgets* table, emit a row whenever any of the following match on a layer / component / frame:
+   | Match pattern (component name OR layer name, case-insensitive) | Likely widget shape | Primitive that must NOT be substituted |
+   |---|---|---|
+   | `Picker`, `Wheel`, `ColumnScroller`, `DateTimePicker`, `TimeWheel` | column-scroller picker | `<input type="date">`, `<input type="time">`, `<select>` |
+   | `Keyboard`, `Virtual Keyboard`, `OnScreen Keyboard`, `OSK` | virtual on-screen keyboard | hardware keyboard reliance, plain `<input>` |
+   | `Segmented`, `SegmentedControl`, `TabSwitch` | custom segmented control | `<select>`, `<input type="radio">` group with default styling |
+   | `Scrollbar`, `CustomScroll`, `ScrollIndicator` | custom scrollbar | browser default scrollbar |
+   | `Stepper`, `WizardStepper`, `Progress` (animated) | animated stepper | `<progress>`, static dots |
+   | `Accordion`, `Collapsible`, `ExpansionPanel` | accordion card | `<details>` |
+   | `Slider` (custom track), `RangeBar`, `RotaryDial` | custom slider / dial | `<input type="range">` |
+   | `Toggle` (custom shape), `SwitchPill` | custom toggle | `<input type="checkbox">` |
+   For uncertain matches, list the widget and tag the description `verify with PM` — let PM decide whether it stays. Out-of-scope: pure primitives with restyled CSS (a `<button>` with brand color is NOT a widget — it's a Visual Token).
+
+   **Asset export + manifest<!-- origin:start --> (v3.28.0)<!-- origin:end -->** — for fetch-based modes (`figma`/`sketch`/`xd`/`penpot`), during extraction you MUST export the design's raster/vector assets (icons, logos, illustrations) via the export MCP call (Figma: `download_figma_images`, scoped per asset node id), saving each file into `design/<name>/assets/`. Record an **asset manifest** table in `design/<feature>.md` mapping `source node | exported file path | usage/widget` — one paper-verifiable row per asset. `image`/`pdf`/`paper`: record the human-supplied file path; `no-design`: no manifest. Upstream half of source-don't-redraw (Constitution §1 *Design-sourced assets*); sr-engineer imports from this manifest instead of hand-authoring SVG.
+
+   **Geometric-density flag (<!-- origin:start -->v3.31.0, <!-- origin:end -->awareness-only)** — while auditing a surface's `## Layout / Canvas` structure, count its **independently-constrained geometry layers** (stacked container constraints, asymmetric padding, nested components with independent fill/sizing rules) — distinct from canonical state-count. When a single surface has **≥ 3 independently-constrained geometry layers**, note it in the surface's *Source manifest* `reason` (or *Out of Scope* note) and flag it so PM can apply the authoritative **Geometric-Density Split Gate** (`skill-pm` Gate Summary). Design-auditor only **flags**; PM owns the split decision and writes `.current/feature-split.md`. This does not change the 8–10 state-count threshold.
