@@ -91,18 +91,20 @@ function remedyOf(warning) {
 // used researcher, which is likewise off the code-reviewer:FAIL row and on the code-reviewer:PASS row.
 // E613 re-pin (docs/tickets/E613.md change 3): researcher leaves the enum too; the probes use release-engineer, the
 // one other role off the code-reviewer:FAIL row and on the code-reviewer:PASS row.
-test("L1 (E435): code-reviewer:FAIL + next_role=release-engineer warns, remedy names pm, sr-engineer and qa-engineer In_Progress", async () => {
+// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the enum too. The off-row probes use
+// architect (off the code-reviewer:FAIL row); the silent code-reviewer:PASS probes use pm, its one successor.
+test("L1 (E435, E615): code-reviewer:FAIL + next_role=architect warns, remedy names pm, sr-engineer and qa-engineer In_Progress", async () => {
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 3 });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "FAIL",
     blocking_reason: "e38 L1 probe FAIL",
-    next_role: "release-engineer",
+    next_role: "architect",
   });
   const envelope = envelopeOf(result);
   assert.ok(Array.isArray(envelope.warnings) && envelope.warnings.length === 1, "exactly one warning expected");
   const warning = envelope.warnings[0];
-  assert.match(warning, /next_role="release-engineer"/);
+  assert.match(warning, /next_role="architect"/);
   assert.match(warning, /code-reviewer:FAIL/, "warning must name the state just written");
   const remedy = remedyOf(warning);
   assert.match(remedy, /pm:In_Progress/, "remedy must name pm:In_Progress");
@@ -111,27 +113,27 @@ test("L1 (E435): code-reviewer:FAIL + next_role=release-engineer warns, remedy n
 });
 
 // ============================================================================
-// S-E37-lo / S-E37-hi: silent on the legal code-reviewer:PASS -> release-engineer (design-auditor before E612,
-// researcher before E613)
+// S-E37-lo / S-E37-hi: silent on the legal code-reviewer:PASS -> pm (design-auditor before E612,
+// researcher before E613, release-engineer before E615)
 // edge (E435: the judge's PASS; was qa-engineer:PASS), at hop 2 AND hop 10. Hop 10 matters most: a hardcoded
 // feature_changed:false computed a SMALLER allowed set at the hop cap and
 // warned wrongly on exactly this edge, repeating as a warning the false
 // rejection that making this edge legal had just removed. (E37)
 // ============================================================================
 
-test("S-E37-lo (E435): code-reviewer:PASS + next_role=release-engineer is silent at hop_count=2", async () => {
+test("S-E37-lo (E435, E615): code-reviewer:PASS + next_role=pm is silent at hop_count=2", async () => {
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 2 });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "PASS",
     qa_review: undefined,
-    next_role: "release-engineer",
+    next_role: "pm",
   });
   const envelope = envelopeOf(result);
   assert.equal(envelope.warnings, undefined, "E37 edge must stay silent below hop cap");
 });
 
-test("S-E37-hi (ROUND-1 REGRESSION PIN, E435): code-reviewer:PASS + next_role=release-engineer is silent at hop_count=10 (HOP_CAP)", async () => {
+test("S-E37-hi (ROUND-1 REGRESSION PIN, E435, E615): code-reviewer:PASS + next_role=pm is silent at hop_count=10 (HOP_CAP)", async () => {
   // PASS from code-reviewer:In_Progress is a same-agent status change, not a
   // role transition (DR-9) — hop_count does NOT increment on this write, so
   // seeding hopCount=10 reproduces new_hop_count=10 exactly, the counters
@@ -140,13 +142,13 @@ test("S-E37-hi (ROUND-1 REGRESSION PIN, E435): code-reviewer:PASS + next_role=re
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "PASS",
-    next_role: "release-engineer",
+    next_role: "pm",
   });
   const envelope = envelopeOf(result);
   assert.equal(
     envelope.warnings,
     undefined,
-    "at hop cap, release-engineer is still reachable via the feature_changed=true branch (E37's opening edge) — " +
+    "at hop cap, pm is still reachable via the feature_changed=true branch (E37's opening edge) — " +
       "a warning here is exactly the round-1 hardcoded-feature_changed:false regression",
   );
 });
@@ -271,7 +273,7 @@ test("N-NEVERREJECT (E435): a write carrying a bogus next_role still succeeds an
     agent_id: "code-reviewer",
     status: "FAIL",
     blocking_reason: "e38 never-reject probe",
-    next_role: "release-engineer", // not in {sr-engineer, pm, qa-engineer} — the actual allowed set
+    next_role: "architect", // not in {sr-engineer, pm, qa-engineer} — the actual allowed set (E615: was release-engineer)
   });
   assert.ok(!result.isError, "the write itself must never be rejected by the advisory");
   const envelope = JSON.parse(result.content[0].text);
@@ -297,23 +299,23 @@ test("C-E28COEXIST (E435): a single write triggering both a shrink warning and a
   const ws = await seedAndRead({
     lastAgent: "code-reviewer",
     status: "In_Progress",
-    seed: { dispatchPins: { "sr-engineer": "fable", "release-engineer": "opus" } },
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } }, // E615: architect replaces release-engineer
   });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "FAIL",
     blocking_reason: "e38/e28 coexistence probe",
-    dispatch_pins: { "sr-engineer": "fable" }, // drops release-engineer -> shrink warning (E28)
-    next_role: "release-engineer", // not in {sr-engineer, pm, qa-engineer} for code-reviewer:FAIL -> lookahead warning (E38); E612: was design-auditor; E613: was researcher
+    dispatch_pins: { "sr-engineer": "fable" }, // drops architect -> shrink warning (E28)
+    next_role: "architect", // not in {sr-engineer, pm, qa-engineer} for code-reviewer:FAIL -> lookahead warning (E38); E612: was design-auditor; E613: was researcher; E615: was release-engineer
   });
   const envelope = envelopeOf(result);
   assert.ok(Array.isArray(envelope.warnings), "warnings array must be present");
   assert.equal(envelope.warnings.length, 2, "both the shrink warning and the lookahead advisory must be present");
   const shrink = envelope.warnings.find((w) => /dispatch_pins/.test(w));
-  const lookahead = envelope.warnings.find((w) => /next_role="release-engineer"/.test(w));
+  const lookahead = envelope.warnings.find((w) => /next_role="architect"/.test(w));
   assert.ok(shrink, "E28 shrink warning must be present");
   assert.ok(lookahead, "E38 lookahead advisory must be present");
-  assert.match(shrink, /release-engineer/, "shrink warning must still name the dropped pin");
+  assert.match(shrink, /architect/, "shrink warning must still name the dropped pin");
   const remedy = remedyOf(lookahead);
   assert.match(remedy, /pm:In_Progress/);
   assert.match(remedy, /sr-engineer:In_Progress/);

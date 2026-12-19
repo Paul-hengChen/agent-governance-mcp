@@ -114,8 +114,20 @@ test("AC2 (E435): a code-reviewer PASS lands when every open id is in this write
   assert.ok(!r.isError, `(d) ${r.text}`);
 });
 
-test("AC3 (E435): code-reviewer PASS — post-PASS role rows never block; mentions later in the text and near-miss prefixes still block", async () => {
+// E615 re-pin (docs/tickets/E615.md change 4, R13): only doc-writer rows are exempt; a release-engineer row is an
+// ordinary open task and blocks the PASS.
+test("AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; release-engineer rows, mentions later in the text and near-miss prefixes block", async () => {
   let ws = mkWs({
+    ledger: [
+      "- [ ] T-1 [P0] qa (first)",
+      "- [ ] T-3 [P2] doc-writer: docs",
+    ],
+  });
+  await seed(ws);
+  let r = await pass(ws, ["T-1"]);
+  assert.ok(!r.isError, r.text);
+
+  ws = mkWs({
     ledger: [
       "- [ ] T-1 [P0] qa (first)",
       "- [ ] T-2 release-engineer (bump)",
@@ -124,8 +136,8 @@ test("AC3 (E435): code-reviewer PASS — post-PASS role rows never block; mentio
     ],
   });
   await seed(ws);
-  let r = await pass(ws, ["T-1"]);
-  assert.ok(!r.isError, r.text);
+  r = await pass(ws, ["T-1"]);
+  assert.ok(r.isError && r.text.includes("PASS_TASKS_INCOMPLETE: T-2, T-4."), `release-engineer rows block (E615): ${r.text}`);
 
   for (const [row, label] of [
     ["- [ ] T-2 [P1] qa-engineer: verify release-engineer notes", "later mention"],
@@ -144,7 +156,7 @@ test("AC3 (E435): code-reviewer PASS — post-PASS role rows never block; mentio
     { id: "C", completed: false, description: "qa (x)" },
     { id: "C", completed: false, description: "qa (dup)" },
   ];
-  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["C"], "pure predicate: exempt rows skipped, ids once");
+  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["B", "C"], "pure predicate: doc-writer rows skipped (E615: release-engineer is not), ids once");
 });
 
 test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, token mismatch, non-PASS writes and non-file storage", async () => {
