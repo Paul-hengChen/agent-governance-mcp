@@ -116,7 +116,7 @@ Semantics:
 
 - **Optional.** An array of task-id strings. Entries that are not strings are dropped; an array with no string entry counts as absent. Absent means an empty list.
 - **What it changes.** `tw_detect_drift` leaves the listed ids out of its "completed in the task list but absent from the handoff" check and out of the `tasksCompleted` array it returns. Every other drift check still covers them (for example, a task the handoff calls complete while the task list shows it open).
-- **Who writes it.** The release-engineer role adds the ids of the tasks it has just released; editing the list by hand is also fine.
+- **Who writes it.** The user adds the ids of the tasks just shipped; editing the list by hand is the only writer.
 - **Who reads it.** Only `tw_detect_drift`.
 
 ### `tokenBudgetPerFeature` — token budget per feature (opt-in)
@@ -575,7 +575,6 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 .current/skill-integrator.md
 .current/skill-pm.md
 .current/skill-qa-engineer.md
-.current/skill-release-engineer.md
 .current/skill-spec-workshop.md
 .current/skill-sr-engineer.md
 .current/skill-ticket-reviewer.md
