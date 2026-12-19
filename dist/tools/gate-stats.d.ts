@@ -27,7 +27,7 @@ export interface ProseBehavioralRule {
 }
 export interface FeatureOutcome {
     feature: string;
-    released_version: string | null;
+    version: string | null;
     tickets: number;
     review_rounds: number;
     hops: number;

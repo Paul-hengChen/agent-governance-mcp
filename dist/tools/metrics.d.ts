@@ -5,7 +5,7 @@ export interface FeatureMetricRecord {
     review_rounds: number;
     hops: number;
     one_pass: boolean;
-    released_version: string | null;
+    version: string | null;
 }
 export declare function deriveTicketCode(feature: string): string;
 export declare function emitFeatureMetrics(args: {

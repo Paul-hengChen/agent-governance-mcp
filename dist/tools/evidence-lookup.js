@@ -38,9 +38,9 @@ function safeIsDirectory(p) {
         return false;
     }
 }
-// Every per-feature subdirectory under qa_reports/archive/ (release-engineer
-// SOP step 7a names each one after `active_feature` at release time). Absent
-// or unreadable archive root yields [] — never throws.
+// Every per-feature subdirectory under qa_reports/archive/ (each one named
+// after an `active_feature`). Absent or unreadable archive root yields [] —
+// never throws.
 function archivedFeatureDirs(workspacePath) {
     const archiveRoot = path.join(resolveJudgeReport(workspacePath).dir, "archive");
     return safeReaddir(archiveRoot)
