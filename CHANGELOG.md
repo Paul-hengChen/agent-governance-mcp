@@ -32,6 +32,11 @@ write naming one of them is now rejected. No handoff or other schema version cha
   `git tag`, and how you ship a version is your own process.
 - The pm cut table has five columns: the `design-link` column is dropped and `fanout check --cut`
   accepts only the five-column header (E608).
+- Whole-file role SOP overrides stop applying for five roles (E602, E604): `sr-engineer`,
+  `qa-engineer`, `code-reviewer`, `pm` and `architect` are now served as agc's core SOP plus your
+  role guide, and a `.current/skill-<role>.md` (context, not changed) override for one of them is no
+  longer read. Upgrade action: cut it down to your own craft, save it as a skill file
+  and name its path in the `roleGuides` key (`docs/config.md`).
 - Upgrade action: delete the removed roles' copies under `~/.claude/agents/` if you installed them,
   and re-cut any open cut table that still has the `design-link` column. See `docs/install.md`,
   *Upgrading to 6.0.0*.
@@ -96,7 +101,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
 
 ### Removed — doc-writer (E616, 6.0.0)
 
-- The `/doc-writer` prompt (11 prompts remain), `tw_switch_role("doc-writer")`, its SOP and its subagent
+- The `/doc-writer` prompt, `tw_switch_role("doc-writer")`, its SOP and its subagent
   template are removed. Doc edits that belong to a change go in the ticket's allowed paths, so they are made
   inside the chain; doc work after PASS is your own process.
 - The open-task check at PASS exempts no role's rows: an open ledger row whose description starts with
@@ -109,14 +114,13 @@ write naming one of them is now rejected. No handoff or other schema version cha
 
 ### Removed — release-engineer; agc no longer governs releases (E615, 6.0.0)
 
-- The `/release-engineer` prompt (12 prompts remain), `tw_switch_role("release-engineer")`, its SOP and its
+- The `/release-engineer` prompt, `tw_switch_role("release-engineer")`, its SOP and its
   subagent template are removed. agc governs only the development workflow: how you open pull requests and
   ship a version is yours to define — use your own process.
 - `agent_id: "release-engineer"` is removed (a write carrying it, e.g. from a script, is rejected
   `AGENT_ID_REQUIRED`), and so are its `next_role` and `dispatch_pins` values and every edge into it. A handoff
   left at release-engineer leaves only by a `pm:In_Progress` write. No schema migration.
-- A former release closing write no longer frees the feature lease, and only `doc-writer` rows stay exempt from
-  the open-task check at PASS.
+- A former release closing write no longer frees the feature lease.
 - Metrics are recorded at the judge's PASS (code-reviewer, file mode), and the metrics field `released_version`
   is now `version`; older lines' `released_version` is still read as their version.
 - The Constitution no longer grants a `release/*` branch namespace or `git tag`; §6 *Sanctioned git operations*
@@ -141,7 +145,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
 
 ### Removed — researcher (E613, 6.0.0)
 
-- The `researcher` role is deleted: its prompt (13 prompts remain), its `tw_switch_role` role, its
+- The `researcher` role is deleted: its prompt, its `tw_switch_role` role, its
   `next_role` and `dispatch_pins` values, its routing row, its SOP and its subagent template. The
   coordinator does research work itself; the `research/` (context, not changed) directory convention is unchanged.
 - No transition reaches or leaves researcher, and no exit is kept: a write with
@@ -153,7 +157,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
 
 ### Removed — design-auditor (E612, 6.0.0)
 
-- The `design-auditor` role is deleted: its prompt (14 prompts remain), its `tw_switch_role` role, its
+- The `design-auditor` role is deleted: its prompt, its `tw_switch_role` role, its
   `next_role` and `dispatch_pins` values, its SOP and its subagent template.
 - `spec-workshop` now writes the design file `design/<name>.md` with the human, in the design format
   (`docs/design-format.md`); the ticket's `design` field names it and PM copies its tables into the spec.
