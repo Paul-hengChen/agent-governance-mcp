@@ -217,7 +217,8 @@ const NON_QA_SELF_LOOP_IDENTITIES = [
   ["pm", "FM7"],
   ["architect", "FM8"],
   ["researcher", "FM9"],
-  ["design-auditor", "FM10"],
+  // ["design-auditor", "FM10"] — removed by E612 (docs/tickets/E612.md change 3): isAgent rejects design-auditor
+  // as an agent_id (AGENT_ID_REQUIRED, an earlier gate), so it can no longer reach this gate.
   ["release-engineer", "FM11"],
   ["qa-engineer", "FM12"],
 ];

@@ -55,13 +55,14 @@ function staticPmList() {
   return row.map((c) => ({ new_agent: c.agent, new_status: c.status }));
 }
 
-test("AC9 (E435): allowed = six static pm:In_Progress entries (qa-engineer the build entry, no sr-engineer) then the one code-reviewer conditional entry", () => {
+// E612 re-pin (docs/tickets/E612.md change 3): design-auditor leaves the pm:In_Progress row, six -> five.
+test("AC9 (E435): allowed = five static pm:In_Progress entries (qa-engineer the build entry, no sr-engineer) then the one code-reviewer conditional entry", () => {
   // WHY: the writer sees the edge exists and what field opens it, without the static table changing.
   const r = validateTransition(req(PM, { agent: "code-reviewer", status: "In_Progress" }));
   assert.ok(r);
   assert.equal(r.error, "TRANSITION_REJECTED");
   const stat = staticPmList();
-  assert.equal(stat.length, 6);
+  assert.equal(stat.length, 5);
   assert.ok(stat.some((e) => e.new_agent === "qa-engineer" && e.new_status === "In_Progress"), "pm -> qa-engineer is a table edge (AC1)");
   assert.ok(!stat.some((e) => e.new_agent === "sr-engineer"), "pm -> sr-engineer is not an edge (AC1)");
   assert.deepEqual(r.allowed, [...stat, ...CONDITIONAL]);
