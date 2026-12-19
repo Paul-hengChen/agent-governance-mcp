@@ -177,7 +177,6 @@ declare const SwitchRoleArgs: z.ZodObject<{
         "sr-engineer": "sr-engineer";
         "code-reviewer": "code-reviewer";
         "qa-engineer": "qa-engineer";
-        "doc-writer": "doc-writer";
         coordinator: "coordinator";
         "ticket-reviewer": "ticket-reviewer";
     }>;

@@ -147,11 +147,7 @@ const FROZEN_FIRST_11_PROMPTS = [
     description: "Code review role — the chain's judge: reviews tests and implementation, writes PASS.",
     skillFile: "skill-code-reviewer.md",
   },
-  {
-    name: "doc-writer",
-    description: "Documentation maintainer — keeps README / CHANGELOG / docs in sync after PASS.",
-    skillFile: "skill-doc-writer.md",
-  },
+  // { name: "doc-writer", ... } — deleted by E616 (docs/tickets/E616.md change 2); the others keep their order.
   // { name: "release-engineer", ... } — deleted by E615 (docs/tickets/E615.md change 2); the others keep their order.
 ];
 
@@ -164,28 +160,30 @@ test("AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th 
   // entry moves up one more: integrator 10th, spec-workshop 11th, conductor 12th, ticket-reviewer 13th and last.
   // Re-pinned by E615 (docs/tickets/E615.md change 2): the release-engineer prompt (entry 9) is deleted: integrator
   // 9th, spec-workshop 10th, conductor 11th, ticket-reviewer 12th and last.
-  assert.equal(PROMPT_REGISTRY.length, 12, "PROMPT_REGISTRY must have exactly 12 entries");
-  const integrator = PROMPT_REGISTRY[8];
+  // Re-pinned by E616 (docs/tickets/E616.md change 2): the doc-writer prompt (entry 8) is deleted: integrator 8th,
+  // spec-workshop 9th, conductor 10th, ticket-reviewer 11th and last.
+  assert.equal(PROMPT_REGISTRY.length, 11, "PROMPT_REGISTRY must have exactly 11 entries");
+  const integrator = PROMPT_REGISTRY[7];
   assert.deepEqual(integrator, {
     name: "integrator",
     description: INTEGRATOR_DESCRIPTION,
     skillFile: "skill-integrator.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.equal(PROMPT_REGISTRY[9].name, "spec-workshop", "entry 10 is spec-workshop (e423; E612; E613; E615)");
-  assert.equal(PROMPT_REGISTRY[10].name, "conductor", "entry 11 is conductor (e466; E612; E613; E615)");
+  assert.equal(PROMPT_REGISTRY[8].name, "spec-workshop", "entry 9 is spec-workshop (e423; E612; E613; E615; E616)");
+  assert.equal(PROMPT_REGISTRY[9].name, "conductor", "entry 10 is conductor (e466; E612; E613; E615; E616)");
   assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "the tail entry is ticket-reviewer (e481)");
 
   // First 11 entries match the frozen pre-refactor order and content
   // (name/description/skillFile) directly — a strictly stronger,
   // history-independent replacement for "diff vs base is additive-only".
-  const actualFirst11 = PROMPT_REGISTRY.slice(0, 8).map((e) => ({
+  const actualFirst11 = PROMPT_REGISTRY.slice(0, 7).map((e) => ({
     name: e.name,
     description: e.description,
     skillFile: e.skillFile,
   }));
   assert.deepEqual(actualFirst11, FROZEN_FIRST_11_PROMPTS, "PROMPT_REGISTRY's first 11 entries must match the frozen pre-refactor order and content");
-  for (const entry of PROMPT_REGISTRY.slice(0, 8)) {
+  for (const entry of PROMPT_REGISTRY.slice(0, 7)) {
     assert.deepEqual(entry.arguments, PROMPT_REGISTRY[0].arguments, `entry ${entry.name} must carry the standard workspace_path argument`);
   }
 
@@ -444,6 +442,7 @@ test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero 
   // Re-pinned by E612: skill-design-auditor.md is deleted, 14.
   // Re-pinned by E613: skill-researcher.md is deleted, 13.
   // Re-pinned by E615: skill-release-engineer.md is deleted, 12.
+  // Re-pinned by E616: skill-doc-writer.md is deleted, 11.
   const skillFrontmatterTestSrc = fs.readFileSync(path.join(ROOT, "test", "skill-frontmatter.test.mjs"), "utf-8");
-  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*12,/, "test/skill-frontmatter.test.mjs must assert 12 skill files");
+  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*11,/, "test/skill-frontmatter.test.mjs must assert 11 skill files");
 });

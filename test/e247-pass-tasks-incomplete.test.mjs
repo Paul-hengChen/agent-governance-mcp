@@ -114,9 +114,9 @@ test("AC2 (E435): a code-reviewer PASS lands when every open id is in this write
   assert.ok(!r.isError, `(d) ${r.text}`);
 });
 
-// E615 re-pin (docs/tickets/E615.md change 4, R13): only doc-writer rows are exempt; a release-engineer row is an
-// ordinary open task and blocks the PASS.
-test("AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; release-engineer rows, mentions later in the text and near-miss prefixes block", async () => {
+// E615 re-pin (docs/tickets/E615.md change 4, R13): a release-engineer row is an ordinary open task and blocks the PASS.
+// E616 re-pin (docs/tickets/E616.md change 3, R3): no row is exempt; a doc-writer row blocks the PASS too.
+test("AC3 (E435, E615, E616): code-reviewer PASS — doc-writer rows, release-engineer rows, mentions later in the text and near-miss prefixes block", async () => {
   let ws = mkWs({
     ledger: [
       "- [ ] T-1 [P0] qa (first)",
@@ -125,7 +125,7 @@ test("AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; rele
   });
   await seed(ws);
   let r = await pass(ws, ["T-1"]);
-  assert.ok(!r.isError, r.text);
+  assert.ok(r.isError && r.text.includes("PASS_TASKS_INCOMPLETE: T-3."), `a doc-writer row blocks (E616): ${r.text}`);
 
   ws = mkWs({
     ledger: [
@@ -137,7 +137,7 @@ test("AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; rele
   });
   await seed(ws);
   r = await pass(ws, ["T-1"]);
-  assert.ok(r.isError && r.text.includes("PASS_TASKS_INCOMPLETE: T-2, T-4."), `release-engineer rows block (E615): ${r.text}`);
+  assert.ok(r.isError && r.text.includes("PASS_TASKS_INCOMPLETE: T-2, T-3, T-4."), `release-engineer (E615) and doc-writer (E616) rows block: ${r.text}`);
 
   for (const [row, label] of [
     ["- [ ] T-2 [P1] qa-engineer: verify release-engineer notes", "later mention"],
@@ -156,7 +156,7 @@ test("AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; rele
     { id: "C", completed: false, description: "qa (x)" },
     { id: "C", completed: false, description: "qa (dup)" },
   ];
-  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["B", "C"], "pure predicate: doc-writer rows skipped (E615: release-engineer is not), ids once");
+  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["A", "B", "C"], "pure predicate: no role row skipped (E615, E616), ids once");
 });
 
 test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, token mismatch, non-PASS writes and non-file storage", async () => {

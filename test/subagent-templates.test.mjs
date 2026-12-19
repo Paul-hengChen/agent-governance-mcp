@@ -39,7 +39,7 @@ const EXPECTED_ROLES = [
   "code-reviewer",
   "qa-engineer",
   "reviewer-visual",
-  "doc-writer",
+  // "doc-writer" — deleted by E616 (docs/tickets/E616.md change 1): 9 templates.
   // "release-engineer" — deleted by E615 (docs/tickets/E615.md change 1): 10 templates.
   "lite",
   "teamwork",
@@ -60,7 +60,6 @@ const ROLE_TO_SKILL = {
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
   "reviewer-visual": "skill-reviewer-visual.md",
-  "doc-writer": "skill-doc-writer.md",
   "lite": "skill-coordinator-lite.md",
   "teamwork": "skill-coordinator.md",
   // Re-pinned by E481: ticket-reviewer loads its SOP through tw_switch_role("ticket-reviewer").
@@ -87,7 +86,7 @@ function readTemplateRaw(role) {
 // Templates exist with the expected file names (AC1, v3.20.0; AC1/AC2, v3.21.0)
 // ---------------------------------------------------------------------------
 
-test("AC1: templates/claude-code-agents/ contains the expected 10 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 9 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {
@@ -361,7 +360,8 @@ test("v3.21.2 AC1: every template body's FIRST non-blank line is the CRITICAL: w
 // v3.21.2 AC2: haiku templates must contain an example reply suffix block
 // ---------------------------------------------------------------------------
 
-const HAIKU_ROLES = ["lite", "doc-writer"];
+// E616 (docs/tickets/E616.md change 1): the doc-writer template is deleted; lite is the only haiku template left.
+const HAIKU_ROLES = ["lite"];
 
 test("v3.21.2 AC2: haiku templates each contain an example reply suffix line preceded by a blank line", () => {
   // Contract: a one-shot output-shape example is required for haiku-tier templates

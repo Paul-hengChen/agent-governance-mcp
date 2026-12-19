@@ -110,11 +110,12 @@ for (const [label, config, host] of [
 // AC4 — both enums accept `coordinator`
 // ---------------------------------------------------------------------------
 
-test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 8-value set", async () => {
+test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 7-value set", async () => {
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): ticket-reviewer joins the role enum (was a 10-value set).
   // Re-pinned by E612 (docs/tickets/E612.md change 2): design-auditor leaves the role enum (11 -> 10).
   // Re-pinned by E613 (docs/tickets/E613.md change 3): researcher leaves the role enum (10 -> 9).
   // Re-pinned by E615 (docs/tickets/E615.md change 2): release-engineer leaves the role enum (9 -> 8).
+  // Re-pinned by E616 (docs/tickets/E616.md change 2): doc-writer leaves the role enum (8 -> 7).
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
@@ -123,8 +124,9 @@ test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator 
   assert.ok(!enumVals.includes("design-auditor"), "inputSchema enum no longer contains design-auditor (E612)");
   assert.ok(!enumVals.includes("researcher"), "inputSchema enum no longer contains researcher (E613)");
   assert.ok(!enumVals.includes("release-engineer"), "inputSchema enum no longer contains release-engineer (E615)");
-  assert.equal(enumVals.length, 8, "6 existing roles + coordinator + ticket-reviewer");
-  assert.equal(new Set(enumVals).size, 8, "no duplicates");
+  assert.ok(!enumVals.includes("doc-writer"), "inputSchema enum no longer contains doc-writer (E616)");
+  assert.equal(enumVals.length, 7, "5 existing roles + coordinator + ticket-reviewer");
+  assert.equal(new Set(enumVals).size, 7, "no duplicates");
 
   // Registry entries expose inputSchema + run (not zodSchema): zod acceptance is
   // observed through run(). Every inputSchema value must pass zod; an outsider must not.

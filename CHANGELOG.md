@@ -16,6 +16,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Removed — doc-writer (E616, 6.0.0)
+
+- The `/doc-writer` prompt (11 prompts remain), `tw_switch_role("doc-writer")`, its SOP and its subagent
+  template are removed. Doc edits that belong to a change go in the ticket's allowed paths, so they are made
+  inside the chain; doc work after PASS is your own process.
+- The open-task check at PASS exempts no role's rows: an open ledger row whose description starts with
+  `doc-writer` now blocks the judge's PASS until it is completed or voided, and the `PASS_TASKS_INCOMPLETE`
+  hint drops its sentence about exempt rows.
+- Handoffs are not affected: doc-writer never wrote state. No schema migration.
+- **Upgrade:** delete your copy of `~/.claude/agents/doc-writer.md` if you installed it; a
+  `.current/skill-doc-writer.md` override is no longer read. No cleanup command is added. See
+  `docs/install.md`, *Upgrading to 6.0.0*.
+
 ### Removed — release-engineer; agc no longer governs releases (E615, 6.0.0)
 
 - The `/release-engineer` prompt (12 prompts remain), `tw_switch_role("release-engineer")`, its SOP and its

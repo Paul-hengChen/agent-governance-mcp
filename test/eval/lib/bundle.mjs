@@ -22,8 +22,8 @@ export const FIXTURE_WORKSPACE = path.resolve(
 // Scenario role -> content/skill-*.md file. Mirrors the prompt registrations
 // in index.ts ("teamwork" -> skill-coordinator.md, "teamwork-lite" ->
 // skill-coordinator-lite.md, role prompts -> matching file names) plus the
-// tw_switch_role-only roles (code-reviewer, doc-writer, reviewer-visual), whose SOP
-// text ships from the same files. E615 removes release-engineer (its SOP is deleted).
+// tw_switch_role-only roles (code-reviewer, reviewer-visual), whose SOP
+// text ships from the same files. E615 removes release-engineer and E616 doc-writer (their SOPs are deleted).
 const ROLE_SKILL_FILES = Object.freeze({
   coordinator: "skill-coordinator.md",
   teamwork: "skill-coordinator.md",
@@ -36,7 +36,6 @@ const ROLE_SKILL_FILES = Object.freeze({
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
   "reviewer-visual": "skill-reviewer-visual.md",
-  "doc-writer": "skill-doc-writer.md",
 });
 
 /** Roles the loader knows how to bundle (for scenario validation/messages). */

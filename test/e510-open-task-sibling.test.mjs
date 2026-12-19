@@ -29,8 +29,9 @@ const LEDGER_REL = path.join(".current", "e900", "tasks.md");
 
 // The PASS_TASKS_INCOMPLETE hint as pinned in test/e448-judge-evidence-checks.test.mjs. E510 must not change it.
 // E615 re-pin (docs/tickets/E615.md change 4): release-engineer rows are no longer exempt.
+// E616 re-pin (docs/tickets/E616.md change 3, R3): no row is exempt, so the hint's last sentence is deleted.
 const PINNED_HINT =
-  "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS. Rows whose description starts with doc-writer (post-PASS work) are exempt.";
+  "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS.";
 
 const workspaces = [];
 after(() => {
@@ -152,9 +153,9 @@ test("S5 — the ticket part matches whole parts only", async () => {
   assert.ok(!r.isError, `e90 is not a whole part of e900-e902-fix (only a prefix of e900), so T-E90-01 is skipped: ${r.text}`);
 });
 
-test("E510 context — the two-argument listOpenFeatureTasks call returns what it returns today (e247; E615: release-engineer rows listed)", () => {
+test("E510 context — the two-argument listOpenFeatureTasks call returns what it returns today (e247; E615, E616: role rows listed)", () => {
   // Without the feature argument nothing is skipped by ticket part: sibling-shaped ids are all listed,
-  // doc-writer rows stay exempt (E615: a release-engineer row is listed), ids appear once in ledger order.
+  // release-engineer (E615) and doc-writer (E616) rows are listed like any other, ids appear once in ledger order.
   const rows = [
     { id: "T-1", completed: false, description: "[P0] qa (first)" },
     { id: "T-E901-01", completed: false, description: "[P0] qa (sibling)" },
@@ -165,8 +166,8 @@ test("E510 context — the two-argument listOpenFeatureTasks call returns what i
     { id: "A", completed: false, description: "[P2] doc-writer: docs" },
     { id: "C", completed: false, description: "qa (x)" },
   ];
-  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["T-1", "T-E901-01", "T-E90-01", "T-E902-02", "C"]);
-  assert.deepEqual(listOpenFeatureTasks(rows, new Set(["C"])), ["T-1", "T-E901-01", "T-E90-01", "T-E902-02"]);
+  assert.deepEqual(listOpenFeatureTasks(rows, new Set()), ["T-1", "T-E901-01", "T-E90-01", "T-E902-02", "A", "C"]);
+  assert.deepEqual(listOpenFeatureTasks(rows, new Set(["C"])), ["T-1", "T-E901-01", "T-E90-01", "T-E902-02", "A"]);
 });
 
 test("E510 context — the PASS_TASKS_INCOMPLETE hint stays byte for byte as pinned (e448)", () => {
