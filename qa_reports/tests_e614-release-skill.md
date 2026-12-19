@@ -38,7 +38,7 @@ verify-release — VR-9c, VR-24, VR-25, VR-26.
   the manual set; the SOP's 50, 52–56 rows are left out until E615 deletes the SOP.
 - Exit table size: 41 − 8 = 33 classes; every class's phases ⊆ {start, prepare, publish}.
 - Allow-list: `node .claude/skills/agc-release-engineer/scripts/verify-release.mjs` with `--ci-check`,
-  `--ci-check --strict --sha <sha>` or `vX.Y.Z`; the old `scripts/verify-release.mjs` path and `--close-out` are refused.
+  `--ci-check --strict --sha <sha>` or `vX.Y.Z`; the old top-level verify script path and `--close-out` are refused.
 - gh too-old stop hint (change 1, `gh-compat.mjs:38`): `… — upgrade gh; see .claude/skills/agc-release-engineer/references/release-cd.md, Manual fallback`.
 - verify-release.mjs runs `scripts/check-version.mjs` from the repository root (it stays in `scripts/`); fixtures place
   check-version at `scripts/` and verify-release at the skill depth.

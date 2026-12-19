@@ -53,7 +53,7 @@ test("T-E166-01b [E404 re-pin]: the template carries no staging line and no step
   assert.ok(!TEMPLATE.includes("Pre-commit verify"), 'template must not name the "Pre-commit verify" anchor');
 });
 
-test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, scripts/release.mjs holds the single normative list and the pre-commit verify", () => {
+test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, .claude/skills/agc-release-engineer/scripts/release.mjs holds the single normative list and the pre-commit verify", () => {
   // The rewritten SOP no longer has step 8a: the explicit list and the pre-commit verify run inside `prepare`.
   const prepareStep = SKILL.match(/^12\. Prepare \(.*$/m);
   assert.ok(prepareStep, "content/skill-release-engineer.md must contain the prepare step (12) (T-E166-01)");
@@ -69,7 +69,10 @@ test("T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template de
   // "Stage explicitly": one normative, existence-pre-filtered list, staged by explicit pathspec, never from memory.
   assert.match(script, /export const STAGE_PATHS = Object\.freeze\(/, "the script must hold the single normative staging list (T-E166-01)");
   assert.match(script, /export function planStage\(\{ changed, exists \}\)[\s\S]*?exists\(m\)/, "the list must be existence-pre-filtered (T-E166-01)");
-  assert.match(script, /\["add", "--", \.\.\.plan\]/, "staging must be by explicit pathspec list (T-E166-01)");
+  // E614: the close-out stager (the only `["add", "--", ...plan]` site) is deleted; the surviving prepare-phase stager
+  // adds the existence-pre-filtered plan with `--update` and the named untracked paths, both as argv arrays.
+  assert.match(script, /\["add", "--update", "--", \.\.\.plan\]/, "staging must be by explicit pathspec list (T-E166-01)");
+  assert.match(script, /\["add", "--", \.\.\.paths\]/, "named untracked paths must be staged by explicit pathspec list (T-E166-01)");
   // "Pre-commit verify": the staged set is checked for completeness before the commit; a miss stops.
   assert.match(script, /export function checkStagingCompleteness\(/, "the pre-commit verify must exist as checkStagingCompleteness (T-E166-01)");
   assert.match(script, /throw new ReleaseStop\("STAGING_INCOMPLETE", `\$\{verdict\.problems\.join/, "an incomplete stage must STOP before the commit (T-E166-01)");

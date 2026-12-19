@@ -37,7 +37,7 @@ test/e405-release-runner.test.mjs | AC-R1 start usage: every flag is required an
 # T-E614-02: RUNNER_PHASES ["start"] and runner-only codes 51,60,63,64,70-75 need the moved runner without record/close-out (T-E614-07..09)
 test/e405-release-docs.test.mjs | AC-D2 [E614 re-pin] the runner-only classes are the 10 codes 51, 60, 63, 64 and 70–75
 
-# T-E614-02: release.yml still runs scripts/release.mjs and has Record / Close out steps and the old PHASE expression (T-E614-10); AC-R12 needs the moved script (T-E614-07)
+# T-E614-02: release.yml still runs the old top-level release script path and has Record / Close out steps and the old PHASE expression (T-E614-10); AC-R12 needs the moved script (T-E614-07)
 test/e405-release-workflow.test.mjs | AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue
 test/e405-release-workflow.test.mjs | AC-W5 [E614 re-pin] phase order and state continuity across the run
 test/e405-release-workflow.test.mjs | AC-W8 [E614 re-pin] one failure-only issue step with the stop line, run link and inputs
@@ -197,7 +197,7 @@ test/verify-release.test.mjs | E326 AC-E326-7: Check 6 with [] and a non-zero bu
 test/verify-release.test.mjs | E326 AC-E326-7: Check 6 with [] and budget 0 makes exactly one gh call
 
 # T-E614-04 retarget: REL / RELEASE_SRC read the moved release.mjs (T-E614-07); the E53/E163 row parity needs close-out classes gone (T-E614-09)
-test/release-staging.test.mjs | AC1: the staging list lives in scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)
+test/release-staging.test.mjs | AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)
 test/release-staging.test.mjs | AC2: the pre-commit staging verify is the script's checkStagingCompleteness — metadata-only staging FAILs for every FEATURE_DIR with pending edits (AC-S6)
 test/release-staging.test.mjs | AC2 (E94): root-file completeness — the script's two leftover commands, EXECUTED, discriminate the v3.104.2 escape from a correct release across four workspace shapes (adopter repo with no .current/, source outside FEATURE_DIRS, .current/ dirty, escape/PASS pair) (AC-S6)
 test/release-staging.test.mjs | AC3: failure-mode wording is inverted — source dirs are EXPECTED, only UNRELATED paths STOP, with the verbatim message (AC-S6, UNRELATED_CHANGES)
@@ -299,15 +299,15 @@ test/e164-e167-content.test.mjs | AC4 (E297 re-pin) [E394 re-pin AC-S7/AC-P10]: 
 test/e164-e167-content.test.mjs | AC4 [E394 re-pin AC-S7/AC-P10]: the tag push is gated strictly on CI-CHECK PASSED (SOP + script order)
 
 # T-E614-06: reads the moved release.mjs (T-E614-07)
-test/e166-template-defers-staging.test.mjs | T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, scripts/release.mjs holds the single normative list and the pre-commit verify
+test/e166-template-defers-staging.test.mjs | T-E166-01c [E394 re-pin AC-S6/AC-P3]: the staging contract the template defers to now lives in the `prepare` phase — SOP step 12 delegates it, .claude/skills/agc-release-engineer/scripts/release.mjs holds the single normative list and the pre-commit verify
 
 # T-E614-06: reads the moved release.mjs (T-E614-07); AC5 also needs close-out gone from it (T-E614-09)
-test/e297-main-protected-sop.test.mjs | AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + scripts/release.mjs)
+test/e297-main-protected-sop.test.mjs | AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + .claude/skills/agc-release-engineer/scripts/release.mjs)
 test/e297-main-protected-sop.test.mjs | AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first attempt normal, lower only after a kill) and no pre-gate tag exists: the script tags only after the CI gate and merge
 test/e297-main-protected-sop.test.mjs | AC5 [E614 re-pin]: the SOP still describes close-out (E615 deletes the SOP), but the script has no close-out: no bookkeeping branch, no CLOSE-OUT PASSED
 
 # T-E614-06: reads the moved release.mjs (T-E614-07)
-test/e336-portable-pull.test.mjs | AC-E336-1 [E394 re-pin AC-S3]: scripts/release.mjs pulls main only through the portable array-argv form (every pull site carries -c pull.rebase=false)
+test/e336-portable-pull.test.mjs | AC-E336-1 [E394 re-pin AC-S3]: .claude/skills/agc-release-engineer/scripts/release.mjs pulls main only through the portable array-argv form (every pull site carries -c pull.rebase=false)
 
 # E614 S8 (T-E614-06): AC16 expects the release skill files tracked under .claude/ (T-E614-07, T-E614-11)
 test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide

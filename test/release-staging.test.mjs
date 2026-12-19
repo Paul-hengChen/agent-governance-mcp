@@ -175,7 +175,7 @@ function simulatePostCommitCheck(
 // Phase 1 — Content assertion tests (AC1–AC5)
 // ---------------------------------------------------------------------------
 
-test("AC1: the staging list lives in scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
+test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
   const sp = REL.STAGE_PATHS;
   assert.deepEqual([...sp.featureDirs].sort(), [...FEATURE_DIRS].sort(), "STAGE_PATHS.featureDirs must equal FEATURE_DIRS");
   assert.deepEqual(
@@ -1255,7 +1255,9 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
   }), "exactly the 5 existing paths, in STAGE_PATHS order, none of the 29 missing ones");
   // Negative control: without the existence filter a missing member would be planned and `git add` would abort.
   assert.deepEqual(REL.planStage({ changed: ["schema/x.ts"], exists: () => false }), [], "a changed path whose member is absent is not planned");
-  assert.ok(RELEASE_SRC.includes('["add", "--", ...plan]'), "git add takes the plan as one argv array");
+  // E614: the close-out stager (`["add", "--", ...plan]`) is deleted; the prepare-phase stager keeps both adds as argv arrays.
+  assert.ok(RELEASE_SRC.includes('["add", "--update", "--", ...plan]'), "git add takes the plan as one argv array");
+  assert.ok(RELEASE_SRC.includes('["add", "--", ...paths]'), "git add takes the named untracked paths as one argv array");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC) && !/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "the script never spawns a shell");
   assert.ok(!REL.ALLOWED.some((r) => ["bash", "zsh", "sh"].includes(r.cmd)), "no shell is on the allow-list");
 });

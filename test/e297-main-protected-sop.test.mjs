@@ -52,7 +52,7 @@ test("AC2: no sentence in the integrator SOP still says main is fast-forwarded o
 const RELEASE_SCRIPT_PATH = [".claude", "skills", "agc-release-engineer", "scripts", "release.mjs"];
 const RELEASE_SCRIPT = fs.existsSync(path.join(ROOT, ...RELEASE_SCRIPT_PATH)) ? read(...RELEASE_SCRIPT_PATH) : "";
 
-test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + scripts/release.mjs)", () => {
+test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + .claude/skills/agc-release-engineer/scripts/release.mjs)", () => {
   // SOP: the branch is cut by the agent, push/PR/merge/pull are phases of the script.
   for (const pattern of [
     "git switch -c release/vX.Y.Z",

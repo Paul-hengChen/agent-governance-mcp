@@ -49,7 +49,7 @@ for (const [file, n] of SITES) {
   });
 }
 
-test("AC-E336-1 [E394 re-pin AC-S3]: scripts/release.mjs pulls main only through the portable array-argv form (every pull site carries -c pull.rebase=false)", () => {
+test("AC-E336-1 [E394 re-pin AC-S3]: .claude/skills/agc-release-engineer/scripts/release.mjs pulls main only through the portable array-argv form (every pull site carries -c pull.rebase=false)", () => {
   // E614: the runner moved into this repository's release skill (R16).
   const script = fs.readFileSync(path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts",  "release.mjs"), "utf-8");
   const PORTABLE_ARGV = '["-c", "pull.rebase=false", "pull", "--ff-only"]';
