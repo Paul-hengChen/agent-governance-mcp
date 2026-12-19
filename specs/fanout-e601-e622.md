@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）經 `integ/e601-e622` 合併；下一個要開的是第 11 波（E612）。**
+**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）經 `integ/e601-e622` 合併；下一個要開的是第 12 波（E613）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -96,11 +96,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 3af4ad8
+- 目標分支：main @ d9c1536
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ ad7f8af）
-- lane-status：primary（main ← integ/e601-e622 @ ad7f8af）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ 60b55c4）
+- lane-status：primary（main ← integ/e601-e622 @ 60b55c4）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
 - 第 2 波：E602 經 PR #409 合進 `main`，紀錄 `.current/history/2026-12/e602/`。
@@ -121,15 +121,17 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 第 10 波新發現：無。審查意見只列入報告、不開票：recommended — `docs/design-format.md:52`「Design-auditor is the upstream owner…」照改動 1 保留，E612 刪 design-auditor 後會失真（見待人類決定）；spec 的 AC 清單止於 S9（寫於裁決前），S10 在票檔與 review log。
 - 給後續波次：cut 預審時確認既有測試、cap 與 golden 的 re-baseline 都派給 qa-engineer（Constitution §2），不派給 sr-engineer；票上驗證文件內容的情境不能寫成 automated test（測試不得讀文件），cut 前發現就由 PM 在 `## Added during build` 或以 command 驗證處理。
 - 給後續波次：E603 起 `.claude/skills/agc-sr-engineer/SKILL.md` 是 git 追蹤的檔，`test/e178a-integrator-role.test.mjs` AC16 期望 `git ls-files .claude` 列出的檔（E611 後為 architect、code-reviewer、pm、qa-engineer、sr-engineer 五個 role guide 加 `agc-design-extract`），`test/release-staging.test.mjs` 的 `NON_SOURCE_DIRS` 已含 `.claude/`。之後在 `.claude/skills/` 新增追蹤檔的 lane（E613、E614）要把 AC16 的期望清單一起改；e178a 不在這些票的允許路徑時，照批次 lane 的 re-baseline 規則在票檔 `## Added during build` 補情境。AC16 的測試名不要改（E603 S8、E605 S10 都逐字引用它），只改期望值。
+- 第 11 波：E612 合進 `integ/e601-e622`（merge `d59a66cb`），紀錄 `.current/history/2026-12/e612/`；lane 層 CI run 50446659450 綠；code-reviewer 第一輪 APPROVED；hop 4／14、review_round 0。cut 預審一次通過。S6 re-baseline `test/fixtures/e607/expected-core.md`（pm 88 行）、S7 `test/e606-code-reviewer-core.test.mjs` 的 reviewer-visual 碼集合、S8 `test/e426-ticket-scenarios-fixed.test.mjs`（qa 新增）。design-auditor 刪除：14 個 prompt、15 步 pipeline、27 個 gate；`design-auditor:In_Progress`／`Blocked` 兩個 key 留作舊 handoff 往 pm 的出口。
+- 第 11 波新發現：E623（人類裁決，P3）——`docs/design-format.md` 與 `.claude/skills/agc-design-extract/SKILL.md`（連同 `test/fixtures/e611/design-extract-body.txt`）的 design-auditor 殘留。審查意見只列入報告、不開票：recommended — 兩條視覺 hint 的 `docs/design-format.md` 沒有 `<agc install>/` 前綴（照票面文字）；optional — E606 S8 多改一條檢查、S3 build-hop 檢查改前也會過、spec AC 清單未列 S8、`tools/registry.ts:908` 縮排、新測試檔頭註解超 1 行、舊 handoff 的 design-auditor `dispatch_pin` 讀取時丟棄且無測試；CHANGELOG `[Unreleased]` 目前只有 E612 條目，6.0.0 發版時整併。
 ### 待人類決定
-- 第 11 波（E612）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
-- `docs/design-format.md:52` 的「Design-auditor is the upstream owner…」一句在 E612 刪 design-auditor 後失真，但 E612 的允許路徑不含 `docs/design-format.md`。整合者建議在第 11 波 Stage 3 核對時把它交回票的作者（spec-workshop）補進 E612 的允許路徑與改動，或另開後續票。
+- 第 12 波（E613）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
 - `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是五個 role guide 加 `agc-design-extract`；改名要同時改 `docs/tickets/E603.md` S8、`docs/tickets/E605.md` S10、`docs/tickets/E606.md` S11、`docs/tickets/E607.md` S10、`docs/tickets/E609.md` S6 與 `docs/tickets/E611.md` S9 的 Verification 行（已收工的票檔）。整合者建議等 E614 之後一次改名並同步票檔，或交 spec-workshop 處理。
 - `docs/architecture.md:256` 仍只寫 sr-engineer 是 core＋role guide（E605–E607 的審查都提過；E609 後 architect 也是 core＋role guide，不在這些票的允許路徑），要不要交後續票一併改。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），pm、architect 的 core＋role guide 與 E608 的五欄 cut 表頭才會在 served prompt 生效。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），pm、architect 的 core＋role guide、E608 的五欄 cut 表頭與 E612 刪除 design-auditor 後的 enum、gate 與 prompt 清單才會在 served prompt 與 `tw_*` 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
+- E623（design-auditor 殘留，P3）何時排入：整合者建議排在 E601–E622 之後，或交 spec-workshop 切成票檔後併入後續波次。
 ### 進行中的背景工作
 無
 
@@ -189,3 +191,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-19 | 人類 | 裁決 E611：核准 S10——`test/prompt-state-footer.test.mjs` 的 harness 修正（`p.stdout.setEncoding("utf8")`，`stdout += d`；測試名與所有斷言不變）納入本票，視同本票的允許修改，不另開票。恢復 e611：先把 `docs/tickets/E611.md` 的 status 改回 `not started`、刪掉 `## Open question`，在 `## Decisions made during the work` 記下這次裁決（S10 保留在 `## Added during build`）；已完成的 qa（`9538f4ab`）與 sr（`628a8ab7`）工作不重做，接著派 code-reviewer 審 | 整合者 session；e611 to-integrator#2、#3 |
 | 2026-12-19 | 整合者 | 5a：e611 回報核對通過——`feat/e611-design-file` @ `b8ec8953`（8 commits）、`fanout check` 63 檔 0 越界（S7–S9 re-baseline `test/e603-sr-engineer-core.test.mjs`、`test/e607-pm-core.test.mjs`、`test/fixtures/e607/expected-core.md`、`test/e178a-integrator-role.test.mjs`，S10 `test/prompt-state-footer.test.mjs` 依「裁決 E611」）、證據 `review_reports/review_T-E611-01.md` APPROVED（covers T-E611-01..11）、worktree 乾淨、無新發現、共享生成物只在本 lane 擁有範圍；CI run 50440018624 綠；回 `close`。recommended：`docs/design-format.md:52`「Design-auditor is the upstream owner…」照改動 1 保留，E612 刪 design-auditor 後失真，但不在 E612 允許路徑——列入待人類決定，不開票 | e611 to-integrator#4、to-lane#5 |
 | 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `3af4ad8d` 開，`--no-ff` 合 e611，merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e611 11 task、hop 4／14、review_rounds_total 0、sr_return 0；停票一次（S10 harness 修正在允許路徑外，人類裁決核准後以 `--resume-ruled` 恢復） | 本檔 |
+| 2026-12-19 | 人類 | 第 11 波照核准票面先派 E612；E612 刪 design-auditor 後失真、但不在其允許路徑的兩處——`docs/design-format.md:52`「Design-auditor is the upstream owner…」與 `.claude/skills/agc-design-extract/SKILL.md:27`「Design-auditor only flags」（後者被 `test/fixtures/e611/design-extract-body.txt` 逐字鎖住，要一起改）——在收尾時另開後續票，不改 E612 | 整合者 session（第 11 波 Stage 3 核對時的提問，調節器信箱 to-lane#14） |
+| 2026-12-19 | 整合者 | 第 11 波接手與派工：`接手` 的 `handoff --check` exit 0（3 個 MOVED、0 DIFF）；drift 仍是已知的 6 個舊 release task。Stage 3 核對 1–3 通過：E612 票面以文字指名的改動點在 `d9c15366` 都只出現一次（const-07 括號句、const-12 鏈、coord-01 `pass_budget` 句、pm **Source-Credibility Gate** 列、reviewer-visual 三列錯誤表與兩處換字、`Every visual rejection is a code-reviewer` 段）；擁有欄既有檔都在；`git grep` design-auditor 等字樣在允許路徑外的命中只有註解、歷史文件、`test/e394-release-sop.test.mjs` 的 `includes` 超集（刪值不會紅）與 `test/qa-visual-skill-split.test.mjs`（只讀 Step A.0 段），以及整檔比對 `content/skill-pm.md` 的 `test/fixtures/e607/expected-core.md`（`test/e607-pm-core.test.mjs:188`）——批次 lane 的 re-baseline（同波無其他 lane、禁止欄未點名、非共享生成物），to-lane#1 提醒 lane 在票檔 `## Added during build` 補情境、派給 qa（E611 S8 先例）；`validate`、`check:agent-map` exit 0；完成定義每列都對到票；信箱 `e612` 建立並 armed（baseline 0）。啟動器自 `main` `d9c15366` 開 e612（視窗 11083） | 本檔；e612 to-lane#1 |
+| 2026-12-19 | 整合者 | cut 預審：e612 E612 cut（`9e99392a`，T-E612-01..24，不派 architect）lane 上清單 `check --cut` exit 0、24 ticket、106 token、0 越界、re-baseline `test/e606-code-reviewer-core.test.mjs`、`test/e607-pm-core.test.mjs`、`test/fixtures/e607/expected-core.md`（S6、S7）；S1–S7 每條都有實作 task，既有 pin、cap、golden 的 re-baseline 全派 qa（T-01..16），sr（T-17..24）不碰測試檔，各 task 在 `task_size` 內，Gate Summary 無選項或 needs human ruling 項；回 `close` | e612 to-integrator#1、to-lane#2 |
+| 2026-12-19 | 整合者 | 5a：e612 回報核對通過——`feat/e612-delete-design-auditor` @ `a2723861`（20 commits）、`fanout check` 168 檔，唯一 OUT `test/e608-drop-design-link.test.mjs` 在票的 `test/e60[2-9]-*.test.mjs` 允許路徑內（checker 不讀方括號 glob，機械性、接受），`test/fixtures/e607/expected-core.md`、`test/e426-ticket-scenarios-fixed.test.mjs` 為 S6、S8 re-baseline；證據 `review_reports/review_T-E612-01.md` Round 1 APPROVED（covers T-E612-01..24）；worktree 乾淨、重 build 無差異；無新發現；CI run 50446659450 綠；回 `close`。recommended／optional 意見（兩條視覺 hint 的 `docs/design-format.md` 無 `<agc install>/` 前綴，照票面文字；E606 S8 多改一條檢查；S3 build-hop 檢查改前也會過；spec AC 清單未列 S8；`tools/registry.ts:908` 縮排；新測試檔頭註解超 1 行；舊 handoff 的 design-auditor `dispatch_pin` 讀取時丟棄、無測試）只列入報告、不開票 | e612 to-integrator#2、to-lane#3 |
+| 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `d9c15366` 開，`--no-ff` 合 e612（`d59a66cb`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e612 24 task、hop 4／14、review_rounds_total 0。5c：照人類裁決開後續票 E623（`docs/design-format.md` 與 `.claude/skills/agc-design-extract/SKILL.md` 的 design-auditor 殘留，連同 `test/fixtures/e611/design-extract-body.txt`），P3，排在 E601–E622 之後 | 本檔 |
