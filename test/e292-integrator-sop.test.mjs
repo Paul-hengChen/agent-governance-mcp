@@ -40,8 +40,9 @@ const COPY = {
     "for every instruction the prompt and the lane rules it points at give (agc's generic `docs/lane-protocol.md`, plus the repo addendum named by `laneProtocolAddendum` in `.current/.config.json` when that key is set), confirm by command against the repo's current state",
   renderLayers:
     "Shared rules live in two layers only — agc's generic `docs/lane-protocol.md` and, when `laneProtocolAddendum` is set in `.current/.config.json`, the repo addendum it names (`render` points the lane at both); the prompt carries lane-specific fields only.",
+  // E620 re-pin (docs/tickets/E620.md change 3): the lane protocol is named as agc's generic one.
   stage4Layers:
-    "Message format, lane-side rules and the report format: `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`.",
+    "Message format, lane-side rules and the report format: agc's generic `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`.",
   statusSister:
     "When `.current/.config.json` declares `sisterRepos`, also read each sister repo, read-only: `node <agc install>/scripts/lane-status.mjs --repo <path>` for its in-flight lanes and their branches, and `git -C <path> rev-parse --short <branch>` for each branch's sha (`<path>` resolved against primary).",
   takeoverSister:

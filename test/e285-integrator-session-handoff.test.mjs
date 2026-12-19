@@ -49,7 +49,8 @@ test("AC-E285-2: final report drops 'next-step recommendation', never proposes t
 });
 
 test("AC-E285-3: four modes in Invocation, Take-over section placed directly before Status, Work overview row", () => {
-  need("## Lifecycle", "`fan-out <feature or wave>` (stages 0–3)", "`fan-in` (stages 4–6)", "`status` (read-only)", "`接手 <manifest>`");
+  // E620 re-pin (docs/tickets/E620.md change 1): Stage 0 is deleted, the fan-out mode covers stages 1–3; was "(stages 0–3)".
+  need("## Lifecycle", "`fan-out <feature or wave>` (stages 1–3)", "`fan-in` (stages 4–6)", "`status` (read-only)", "`接手 <manifest>`");
   assert.ok(count(SOP, "`接手 <manifest>`") >= 3, "mode named in Invocation, Work overview row and the section heading");
   need("## Take-over", "## 接手步驟", "Decisions", "handoff --check <manifest>", "MOVED", "DIFF", "watch baseline", "stop");
   const headings = SOP.split("\n").filter((l) => l.startsWith("## "));
@@ -114,8 +115,9 @@ test("AC-E285-7: every fanout.mjs handoff mention matches the shipped usage; --c
 
 const IDLE_RESUME =
   "Resuming — the human says so in this session, or a `接手 <manifest>` session takes over — re-arms the mailbox watch from that section's `watch baseline` line, never the current count, and simply restarts `node <agc install>/scripts/lane-status.mjs --watch` with the same options (it has no baseline in the handoff).";
+// E620 re-pin (docs/tickets/E620.md change 10): no queue entries and no plan document; was "(queue entries, backlog rows and done-marks, the plan document)".
 const HANDOFF_TIMING =
-  "Run it after the last lane's finish while none of the other bookkeeping edits (queue entries, backlog rows and done-marks, the plan document) is uncommitted — before making them, or after committing them: the tool records every uncommitted path except the manifest in its `git status` fact and marks the primary `lane-status` row `dirty`, so a bookkeeping edit left uncommitted then is gone from both facts once the pull request merges, and a later `handoff --check <manifest>` (step 7 continue, *Take-over*) reports both as `DIFF` and stops; a file that stays uncommitted across the merge, such as primary's own `.current/` working files, leaves both facts unchanged.";
+  "Run it after the last lane's finish while none of the other bookkeeping edits (backlog rows and done-marks) is uncommitted — before making them, or after committing them: the tool records every uncommitted path except the manifest in its `git status` fact and marks the primary `lane-status` row `dirty`, so a bookkeeping edit left uncommitted then is gone from both facts once the pull request merges, and a later `handoff --check <manifest>` (step 7 continue, *Take-over*) reports both as `DIFF` and stops; a file that stays uncommitted across the merge, such as primary's own `.current/` working files, leaves both facts unchanged.";
 
 test("AC-E344-1: the Two-hour idle stop sub-bullet ends with sop.idle-resume, exactly once inside Stage 4", () => {
   assert.equal(count(sec("## Stage 4"), IDLE_RESUME), 1);

@@ -30,8 +30,9 @@ const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "
 // FROZEN: Copy / Strings of docs/tickets/E486.md, verbatim.
 const INSERTION_LANE =
   "When you propose an insertion lane, say whether it blocks this wave's pull request, and why; the human rules on that classification when approving the lane, and a Decisions row records it with its reason. A lane that blocks it takes this wave's `波次` and runs in this session, however long it takes. Under a conductor, a lane that does not block it takes a later `波次`: record it in the manifest and do not launch it; the conductor opens a fresh integrator for that wave after this wave's pull request merges. Without a conductor, a later `波次` follows Stage 6 step 7. A lane this wave takes never lists another lane of this wave in `相依`: its base is the integration branch, which already holds them.";
+// E620 re-pin (docs/tickets/E620.md change 9): the 5c-5 close box is gone; was "(the 5c-5 close box, in the bookkeeping commit)".
 const CLOSE_MANIFEST =
-  "- **Close the manifest** (the 5c-5 close box, in the bookkeeping commit) only when no later `波次` in it remains to open; otherwise its status line names the next wave to open and never reads `已結案`. When closing, its status line reads";
+  "- **Close the manifest** (in the bookkeeping commit) only when no later `波次` in it remains to open; otherwise its status line names the next wave to open and never reads `已結案`. When closing, its status line reads";
 // The sentence sop.insertion-lane follows on the same line, separated by one space.
 const HUMAN_DECISION = "Opening an insertion lane (or any other vehicle for the fix) is the human's decision.";
 // The Stage 6 step 1 close sub-bullet's head before this ticket (replaced by sop.close-manifest).
