@@ -1,0 +1,12 @@
+# expected-red manifest for e623-design-auditor-leftovers (qa-engineer, 2026-12-20). Format: <test file or command> | <exact test or scenario name>.
+# S1-S3 are command scenarios (docs/tickets/E623.md); no new test/*.test.mjs file. Each entry is red at the qa commit.
+# S4 (npm test) is green at the qa commit (5262 pass, 0 fail, 2 skipped): no test reads the fixture or either sentence.
+
+# S1 (T-E623-02): docs/design-format.md still names design-auditor as upstream owner; red until sr-engineer edits it
+command: docs/tickets/E623.md S1 Verification line | S1 — The design format names spec-workshop's design file as the upstream owner
+
+# S2 (T-E623-03): the skill's geometric-density item still names design-auditor, feature-split.md, Source manifest / Out of Scope; red until sr-engineer edits the skill
+command: docs/tickets/E623.md S2 Verification line | S2 — The design-extract skill's geometric-density flag names the extraction, not the deleted role
+
+# S3 (T-E623-03): fixture line 22 now carries the S2 text; tail -n +6 of the unedited skill differs on that one line (diff exit 1); red until the skill matches the fixture byte for byte
+command: tail -n +6 .claude/skills/agc-design-extract/SKILL.md | diff - test/fixtures/e611/design-extract-body.txt | S3 — The frozen skill body still matches the skill
