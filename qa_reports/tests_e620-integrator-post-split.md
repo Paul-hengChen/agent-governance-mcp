@@ -15,6 +15,7 @@ Ticket: docs/tickets/E620.md. Placement: the dispatch brief's `Test-file placeme
 | S7 | test/e620-integrator-post-split.test.mjs — S7 — agc's documents are named as agc's |
 | S8 | command (no test; the judge runs the ticket's Verification command) |
 | S9 | command `node scripts/test-lock.mjs -- npm test` (no test) |
+| S10 (added during build) | test/e407-restatement-citations.test.mjs — AC7: integrator Permissions first data row cites §6, and §6 still enumerates the grant |
 
 Re-pins (Test impact): e329 (AC-E328-1/2 and their STAGE0 / DECIDER / REVISE literals deleted; STAGE6_CLOSE change 9), e410 (three Stage 0 rows deleted; AC3's row count 16 → 13), e423 and e443a (change 4 Stage 2 sentence), e285 (change 1 "(stages 1–3)", change 10), e486 (change 9), e178a (changes 3, 13), e292 (change 3), e286 (change 13), e447 (change 3, C_IN_R4), e416 (change 7), e549 S3a (change 8; title gains "[E620 re-pin]" and the new citation; E549.md references no title), e482 STEP4_RULES and e499 INT_STEP4 (change 14). `test/e288-integrator-stage0.test.mjs` deleted.
 
@@ -31,6 +32,8 @@ Every entry in `qa_reports/expected-red_e620-integrator-post-split.txt` (24) is 
 
 ## Simulated build (verification of the tests only, reverted)
 
-A scratch script applied ticket changes 1–14 verbatim to `content/skill-integrator.md`. The full suite then ran (5242 tests), and the file was restored byte-for-byte (`git status` clean). Every manifest entry went green. One test outside the allowed paths turned red:
+A scratch script applied ticket changes 1–14 verbatim to `content/skill-integrator.md`. The full suite then ran (5242 tests), and the file was restored byte-for-byte (`git status` clean). Every manifest entry went green. One test outside the ticket's Test impact survey turned red: `test/e407-restatement-citations.test.mjs` AC7 (`rows.length >= 7`, "rows 2-5 remain"). After change 1 the Permissions table has a header, a separator and four body rows: 6 lines.
 
-- `test/e407-restatement-citations.test.mjs` — "AC7: integrator Permissions first data row cites §6, and §6 still enumerates the grant": `assert.ok(rows.length >= 7, "rows 2-5 remain")`. Change 1 deletes the Stage 0 Permissions row (header + separator + 4 body rows = 6), so S9 cannot pass without editing this file, and the ticket's allowed paths and Test impact leave it out. Fix it needs: `rows.length >= 6` ("rows 2-4 remain").
+## Batch-lane re-baseline (S10)
+
+The coordinator ruled this a batch-lane re-baseline (lane protocol §3, ticket format *Batch summary*), not a stop. Only the test file changes. The assertion kind stays the same, and the new value is exactly one fewer row. No other wave-17 lane owns the file, the lane's forbidden paths don't name it, and it is not a shared generated file. Added as S10 under `## Added during build` in docs/tickets/E620.md. Re-baselined to `rows.length >= 6`, "rows 2-4 remain". It is green now and green on the simulated build, so it has no expected-red entry.
