@@ -5,7 +5,6 @@ export declare const ROLE_SKILL_MAP: {
     readonly "code-reviewer": "skill-code-reviewer.md";
     readonly "qa-engineer": "skill-qa-engineer.md";
     readonly architect: "skill-architect.md";
-    readonly "doc-writer": "skill-doc-writer.md";
     readonly coordinator: "skill-coordinator.md";
     readonly "ticket-reviewer": "skill-ticket-reviewer.md";
 };
