@@ -72,7 +72,8 @@ const QA_JUDGE_HINT =
   "qa-engineer writes tests and never writes PASS or FAIL: code-reviewer is the judge and writes them from code-reviewer:In_Progress.";
 
 test("AC-E139-1: every non-reviewer role's write carrying review_verdict is rejected, envelope exact, handoff byte-unchanged", async () => {
-  const roles = ["pm", "researcher", "design-auditor", "architect", "sr-engineer", "qa-engineer", "release-engineer"];
+  // E612 re-pin (docs/tickets/E612.md change 3): isAgent no longer accepts design-auditor, so it can write nothing.
+  const roles = ["pm", "researcher", "architect", "sr-engineer", "qa-engineer", "release-engineer"];
   for (const role of roles) {
     for (const verdict of ["APPROVED", "CHANGES_REQUESTED"]) {
       const feature = `e139-1-${role}`;

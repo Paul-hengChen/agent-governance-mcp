@@ -266,10 +266,10 @@ test("structural sweep: every content/{skill-,const-,coord-}*.md fragment has ze
 // produce a symptom in the real dispatch text, through both paths the shared-render-path work (E51) unified.
 // ---------------------------------------------------------------------------
 
+// E612 re-pin (docs/tickets/E612.md changes 1-2): design-auditor and its SOP are deleted.
 const ROLE_TO_SKILLFILE = {
   "pm": "skill-pm.md",
   "researcher": "skill-researcher.md",
-  "design-auditor": "skill-design-auditor.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
@@ -284,7 +284,6 @@ const ROLE_TO_SKILLFILE = {
 const EXPECTED_RENDER_GLUE_COUNTS = {
   "pm": 0,
   "researcher": 0,
-  "design-auditor": 0,
   "sr-engineer": 0,
   "code-reviewer": 0,
   "qa-engineer": 0,
