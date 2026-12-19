@@ -443,6 +443,7 @@ test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero 
   // Re-pinned by E481: skill-ticket-reviewer.md makes 15 (test/skill-frontmatter.test.mjs re-pinned with it).
   // Re-pinned by E612: skill-design-auditor.md is deleted, 14.
   // Re-pinned by E613: skill-researcher.md is deleted, 13.
+  // Re-pinned by E615: skill-release-engineer.md is deleted, 12.
   const skillFrontmatterTestSrc = fs.readFileSync(path.join(ROOT, "test", "skill-frontmatter.test.mjs"), "utf-8");
-  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*13,/, "test/skill-frontmatter.test.mjs must assert 13 skill files");
+  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*12,/, "test/skill-frontmatter.test.mjs must assert 12 skill files");
 });
