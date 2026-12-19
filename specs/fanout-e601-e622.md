@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）、第 14 波（E615）、第 15 波（E616）、第 16 波（E610、E621）經 `integ/e601-e622` 合併；下一個要開的是第 17 波（E617、E620）。**
+**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）、第 14 波（E615）、第 15 波（E616）、第 16 波（E610、E621）、第 17 波（E617、E620）經 `integ/e601-e622` 合併；下一個要開的是第 18 波（E622）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -96,11 +96,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ dfdec6f
+- 目標分支：main @ 0ba074c
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ 189449d）
-- lane-status：primary（main ← integ/e601-e622 @ 189449d）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ 5be4284）
+- lane-status：primary（main ← integ/e601-e622 @ 5be4284）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
 - 第 2 波：E602 經 PR #409 合進 `main`，紀錄 `.current/history/2026-12/e602/`。
@@ -136,12 +136,15 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 第 15 波新發現：無。審查意見只列入報告、不開票：recommended — `docs/tickets/E615.md:174` 的 S5 Then 行仍寫 "naming the release-engineer row only"，測試實際斷言兩列都被點名（依裁決「其他行不動」未改，見待人類決定）；optional — CHANGELOG `[Unreleased]` 的 E615 條目「only `doc-writer` rows stay exempt」已被 E616 條目取代，6.0.0 發版時整併。
 - 第 16 波：E610 與 E621 合進 `integ/e601-e622`（merge `b283ec3b`、`761f7836`，依序 e610 先），紀錄 `.current/history/2026-12/e610/`、`.current/history/2026-12/e621/`；lane 層 CI run 50489518027（e610 @ `a7986e7e`）、50488334496（e621 @ `f16efef8`）綠；兩條都是 code-reviewer 第一輪 APPROVED、hop 4／14、review_round 0。cut 預審：e621 一次通過；e610 退回一次（T-E610-02 估 26 檔、T-E610-03 估 13 檔超出 `task_size`，拆成 T-E610-05..14，T-E610-02、03 作廢）。合併無衝突、無需 code-reviewer 審的解衝突。e610 一次重生 12 個 compose golden，`test/context-budget.test.mjs` 四個上限移到量測值（lean 6485、design-arm 9624、teamwork 20001、non-design 7935）；依 R38 把 `specs/fanout-e594-e596.md` 結案。E621 只改 `content/skill-conductor.md` 三行。
 - 第 16 波新發現：無。審查意見只列入報告、不開票：optional — 結案後的 `specs/fanout-e594-e596.md` 跑 `fanout.mjs handoff --check` exit 1（其「核對 primary」改成「不適用」，5 項事實缺；`validate` 與 `check:bookkeeping` exit 0；該檔會在下一份新清單寫入時依 Stage 1 刪除）；advisory — `agc check` comments 長度（`test/e610-post-split-wording.test.mjs:1` 8 行、`test/e621-conductor-sop.test.mjs:1` 15 行，上限 7）。
+- 第 17 波：E617 與 E620 合進 `integ/e601-e622`（merge `eddabce0`、`da9de4af`，依序 e617 先），紀錄 `.current/history/2026-12/e617/`、`.current/history/2026-12/e620/`；lane 層 CI run 50493126440（e617 @ `5803a805`）、50493694923（e620 @ `baa5ca26`）綠；兩條都是 code-reviewer 第一輪 APPROVED、hop 4／14、review_round 0、sr_return 0。cut 預審：e620 一次通過；e617 退回一次（T-E617-02 估 7 檔超出 `task_size`，拆成 T-E617-02..04）。e620 一次 re-baseline 判定：`test/e407-restatement-citations.test.mjs` AC7 下限 7→6（S10，不停票）。合併無衝突。E617：hook 對 constitution 與 coordinator 文字套 `fillInstallRoot`，`hook-full.txt` 一處 `<agc install>` → `<AGC_INSTALL_ROOT>`，六處 `- Watermark:` 行改指 Constitution §1 表。E620：integrator SOP 刪 Stage 0（`test/e288-integrator-stage0.test.mjs` 刪除）、去掉 queue 與 plan document 記帳、done-mark 改引 lane merge sha 與清單、寫並呈現 `## Dispatch pins`、加放棄 lane／波次一步、收窄 teardown grant。
+- 第 17 波新發現：無。審查意見只列入報告、不開票：optional — E620 的 CHANGELOG 比票面四點多兩條準確的 bullet（teardown／dispatch 列、lane protocol）；advisory — `agc check` comments 長度（`test/e617-hook-install-root.test.mjs:1` 12 行、`test/e620-integrator-post-split.test.mjs:1` 11 行，上限 7；`test/e499-batch-rebaseline.test.mjs` 註解比例 36.9%）。
+- 給後續波次：E620 起整合者 SOP 已無 Stage 0（合併並重啟 MCP server 後生效）；done-mark 改引 lane 的 merge sha 與清單路徑，不再引 PR 編號；之後的 lane 在 `content/skill-integrator.md` 定位改動時以 E620 後的文字為準。
 ### 待人類決定
-- 第 17 波（E617、E620）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
+- 第 18 波（E622）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
 - `docs/tickets/E615.md:174` 的 S5 Then 行（"naming the release-engineer row only"）與 E616 後的行為不符（測試斷言兩列都被點名）；要不要改、由哪張票改。整合者建議交 spec-workshop 和 AC16 測試名一併處理。
 - `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是五個 role guide 加 `agc-design-extract`、`agc-research` 與 release skill 的 5 個檔；改名要同時改 `docs/tickets/E603.md` S8、`E605.md` S10、`E606.md` S11、`E607.md` S10、`E609.md` S6、`E611.md` S9 與 `E614.md` S8 的 Verification 行（已收工的票檔）。整合者建議交 spec-workshop 一次處理。
 - `docs/architecture.md:254` 仍只寫 sr-engineer 是 core＋role guide（E609 後 pm、architect、qa-engineer、code-reviewer 也是），要不要交後續票一併改。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E616、E610、E621 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E616、E610、E621、E617、E620 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
@@ -236,3 +239,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-19 | 整合者 | cut 預審：e621 @ `5d2d5ac8` close；e610 @ `5e8d1442` 退回（T-E610-02 估 26 檔、T-E610-03 估 13 檔超出 `task_size`），@ `ee9df8ff` 重拆為 T-E610-05..14 後 close；兩條都走 manifest tier | mailbox e610 to-lane#1–#2、e621 to-lane#1 |
 | 2026-12-19 | 整合者 | 5a：e621 回報核對通過——`feat/e621-conductor-sop` @ `f16efef8`（6 commits）、`fanout check` 13 檔 0 越界、證據 APPROVED、worktree 乾淨、無 pending-tickets，lane 層 CI run 50488334496 綠；e610 回報核對通過——`feat/e610-post-split-wording` @ `a7986e7e`（11 commits）、57 檔 0 越界、證據 APPROVED（`covers:` 12 個 task）、worktree 乾淨、無 pending-tickets，lane 層 CI run 50489518027 綠 | mailbox e621 to-lane#2、e610 to-lane#3 |
 | 2026-12-19 | 整合者 | 5b：`--no-ff` 依序合 e610（`b283ec3b`）、e621（`761f7836`），merge-invariants 兩次 PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high` exit 0（0 high、0 critical）、`check:agent-map`、`check:bookkeeping` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e610 12 task（2 作廢）、hop 4／14、review_round 0；e621 2 task、hop 4／14、review_round 0。5c：無新票；兩次 `agc feature finish --shipped` 無待配號的發現；批次摘要 done 2、stopped 0、added scenarios 0 | 本檔 |
+| 2026-12-19 | 整合者 | 第 17 波接手：`handoff --check` exit 0（3 項 MOVED、0 DIFF）；Stage 3 核對 1–3 通過：e617、e620 擁有欄的既有檔都在 `0ba074c2`，`test/e617-*`、`test/e620-*`、兩個 fixtures 目錄為新檔；票面改動以引文定位，引文在 `content/skill-integrator.md`、hook 與 adapter 都找得到；E605／E606 的 `## Integrator dispatch` 兩列存在；`validate`、`check:agent-map` exit 0；完成定義每列都對到票；信箱 `e617`、`e620` 建立並 armed（baseline 0）；啟動器自 `main` `0ba074c2` 開 e617（window 11342）、e620（window 11343） | 本檔 |
+| 2026-12-19 | 整合者 | cut 預審：e620 @ `d38cf8cd`（T-E620-01..06）close；e617 @ `75d8ce7e` 退回（T-E617-02 估 7 檔超出 `task_size`），@ `886b2c36` 拆為 T-E617-02..04 後 close；兩條都走 manifest tier | mailbox e617 to-lane#1–#2、e620 to-lane#1 |
+| 2026-12-19 | 整合者 | e620 qa 以 Blocked 停下：`test/e407-restatement-citations.test.mjs` AC7（`rows.length >= 7`）在允許路徑外，改動 1 刪 Stage 0 權限列後變紅。整合者判定為 re-baseline、不停票（`docs/lane-protocol.md` §3 例外與 `docs/ticket-format.md` *Batch summary* 三條件：只改該測試檔、斷言種類不變、新值 `>= 6` 正是改動 1 的結果；同波 e617 不擁有、禁止欄無正好是它的 token、非共享生成物）。lane 在票檔 `## Added during build` 加 S10，qa 改測試（`1003a70f`），`fanout check` 列為 re-baseline | mailbox e620 to-lane#2、to-integrator#2 |
+| 2026-12-19 | 整合者 | 5a：e617 回報核對通過——`feat/e617-hook-install-root` @ `5803a805`（6 commits）、`fanout check` 23 檔 0 越界、證據 `review_reports/review_T-E617-01.md` APPROVED（covers T-E617-01..04）、worktree 乾淨、無 pending-tickets，lane 層 CI run 50493126440 綠；e620 回報核對通過——`feat/e620-integrator-post-split` @ `baa5ca26`（10 commits）、36 檔 0 越界（`test/e407-restatement-citations.test.mjs` 列為 re-baseline）、證據 `review_reports/review_T-E620-01.md` APPROVED（covers T-E620-01..06）、worktree 乾淨、無 pending-tickets，lane 層 CI run 50493694923 綠 | mailbox e617 to-lane#3、e620 to-lane#3 |
+| 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `0ba074c2` 開，`--no-ff` 依序合 e617（`eddabce0`）、e620（`da9de4af`），merge-invariants 兩次 PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e617 4 task、hop 4／14、review_round 0、sr_return 0；e620 6 task、hop 4／14、review_round 0、sr_return 0。5c：無新票；兩次 `agc feature finish --shipped` 無待配號的發現 | 本檔 |
