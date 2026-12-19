@@ -46,14 +46,14 @@ test("AC1 control: the rule is occurrence-level (flags tasks.md lines; skips the
 // line number, so an unrelated insert elsewhere in the file moves no row (the rule is the span, not its line).
 // E620 re-pin (docs/tickets/E620.md change 1): the three Stage 0 PM rows of skill-integrator.md are deleted with
 // Stage 0.
+// E619 re-pin (docs/tickets/E619.md change 4): the two skill-coordinator-lite.md rows are deleted with the lite
+// Subagent Reply Watermark Validation section.
 const ROWS = [
   ["const-01-core-head.md", "Task-spawned with `model:` pinned by the parent (`Task(subagent_type=…)`)", "Subagent-dispatched with `model:` pinned by the parent"],
   ["const-05-core-standards.md", "Task-dispatched with a silent brief", "dispatched with a silent brief"],
   ["const-08-chain-31-mid.md", "under Task-subagent dispatch — where", "under subagent dispatch — where"],
   ["const-08-chain-31-mid.md", "under Task-subagent dispatch it is", "under subagent dispatch it is"],
   ["const-12-chain-r10-s4.md", "Background/parallel `Task` fan-out", "Background/parallel subagents"],
-  ["skill-coordinator-lite.md", "After `Task(subagent_type=…)`,", "After a subagent dispatch,"],
-  ["skill-coordinator-lite.md", "ONLY after `Task(…)`;", "ONLY after subagents;"],
   ["skill-integrator.md", "Dispatch code-reviewer / qa-engineer (Task) for", "Dispatch code-reviewer / qa-engineer for"],
   ["skill-integrator.md", "dispatch `code-reviewer` via Task on", "subagent-dispatch `code-reviewer` on"],
   ["skill-integrator.md", "dispatch `qa-engineer` via Task to", "subagent-dispatch `qa-engineer` to"],
@@ -76,7 +76,8 @@ test("AC3: no span grows (per-row new <= old; WHY: budget caps are not raised)",
   const pm109New = "Batch them upfront, inline, numbered, ≤ 4 (2 batches if more), each with a recommended answer; end the turn (as a subagent: via the coordinator). Answers go in **Dependencies / Prerequisites**.";
   const all = [...ROWS.map(([, o, n]) => [o, n]), [pm109Old, pm109New]];
   // E620 re-pin (docs/tickets/E620.md change 1): three Stage 0 rows left ROWS; was 16.
-  assert.equal(all.length, 13);
+  // E619 re-pin (docs/tickets/E619.md change 4): the two lite watermark-section rows left ROWS; was 13.
+  assert.equal(all.length, 11);
   let sum = 0;
   for (const [o, n] of all) { assert.ok(n.length <= o.length, `grew: ${n}`); sum += n.length - o.length; }
   assert.ok(sum <= 0);

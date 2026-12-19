@@ -52,20 +52,13 @@ test("AC4 [E394 re-pin AC-S7/AC-P10]: the tag push is gated strictly on CI-CHECK
 });
 
 // ---------------------------------------------------------------------------
-// AC6: content/skill-coordinator-lite.md contains no `id | desc |` column list
-// and points to skill-pm's Cut-Approval Gate.
+// AC6: content/skill-coordinator-lite.md contains no `id | desc |` column list.
+// E619 re-pin (docs/tickets/E619.md change 3): lite no longer presents a cut inline, so the
+// "header per skill-pm *Cut-Approval Gate*" pin is deleted.
 // ---------------------------------------------------------------------------
 
 test("AC6: skill-coordinator-lite.md no longer inlines an `id | desc |` cut-header column list", () => {
   assert.ok(!COORDINATOR_LITE.includes("id | desc |"), "lite must not restate a stale inline cut-header column list");
-});
-
-test("AC6: skill-coordinator-lite.md points at skill-pm's Cut-Approval Gate for the cut header", () => {
-  assert.match(
-    COORDINATOR_LITE,
-    /header per skill-pm \*Cut-Approval Gate\*/,
-    "lite's cut-approval halt bullet must point at skill-pm's Cut-Approval Gate rather than restate the header",
-  );
 });
 
 // ---------------------------------------------------------------------------
