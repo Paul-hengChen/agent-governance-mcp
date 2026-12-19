@@ -405,7 +405,8 @@ test("AC23: served content names no qa verdict and no awaiting independent QA; B
 });
 
 test("AC24: design-auditor build-entry edge reads pm:In_Progress → {architect,qa-engineer}:In_Progress; no served file names {architect,sr-engineer}", () => {
-  assert.ok(served("skill-design-auditor.md").includes(COPY["da.edge"]), "design-auditor carries da.edge");
+  // E612 re-pin (docs/tickets/E612.md change 1): the design-auditor SOP that carried da.edge is deleted.
+  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
   for (const f of CONTENT_FILES()) assert.ok(!served(f).includes("{architect,sr-engineer}"), `${f}: no {architect,sr-engineer}`);
 });
 
@@ -422,6 +423,13 @@ E592_CODE_SETS["skill-pm.md"] = [...E592_CODE_SETS["skill-pm.md"], "CUT_APPROVAL
 // E606 re-baseline (docs/tickets/E606.md change 9, R32): code-reviewer step 2 backtick-quotes REPRO_MANIFEST_MISSING
 // (the claim rejection on a bug ticket with no manifest); the reviewer-visual set is unchanged.
 E592_CODE_SETS["skill-code-reviewer.md"] = [...E592_CODE_SETS["skill-code-reviewer.md"], "REPRO_MANIFEST_MISSING"];
+// E612 re-baseline (docs/tickets/E612.md changes 1, 4-6): content/skill-design-auditor.md is deleted, and the three
+// deleted gate codes leave every content file that quoted them (const-07 baseline manifest gate, coord-03 row, pm
+// Source-Credibility row, the three reviewer-visual error-table rows).
+const E612_GONE_CODES = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
+const E612_GONE_FILES = ["skill-design-auditor.md"];
+for (const f of Object.keys(E592_CODE_SETS)) E592_CODE_SETS[f] = E592_CODE_SETS[f].filter((c) => !E612_GONE_CODES.includes(c));
+for (const f of E612_GONE_FILES) delete E592_CODE_SETS[f];
 
 test("AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base", () => {
   // WHY: gates/registry.ts maps each error code to the content files that quote it (checked by the error-code
@@ -429,6 +437,10 @@ test("AC25: each content/*.md quotes the same set of GateErrorCode names in back
   // minus the two folded codes; CUT_APPROVAL_REQUIRED is free in the rewritten rationale (see E592_CODE_SETS).
   for (const f of BASE_CONTENT_FILES) {
     const p = path.join(ROOT, "content", f);
+    if (E612_GONE_FILES.includes(f)) {
+      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612)`);
+      continue;
+    }
     if (!fs.existsSync(p)) assert.fail(`content/${f} existed at base and is gone`);
     const t = fs.readFileSync(p, "utf-8");
     let live = BASE_GATE_CODES.filter((c) => t.includes(`\`${c}\``)).sort();
@@ -453,7 +465,8 @@ test("AC26: the content lines this feature changes cite no repo-only path and no
     ["coord-01-core-head.md", "coord01.row_impl"], ["coord-01-core-head.md", "coord01.row_review"], ["coord-01-core-head.md", "coord01.row_test"],
     ["skill-integrator.md", "integ.builder"], ["coord-05-core-visual-drift.md", "coord05.dispatch"], ["coord-05-core-visual-drift.md", "coord05.void"],
     ["const-05-core-standards.md", "c05.builder_judge"], ["coord-03-core-fallback.md", "coord03.row39_note"],
-    ["constitution-rationale.md", "rat.builder_judge"], ["skill-design-auditor.md", "da.edge"],
+    ["constitution-rationale.md", "rat.builder_judge"],
+    // ["skill-design-auditor.md", "da.edge"] — deleted with the file by E612.
   ];
   const REPO_ONLY = /(?<![\w/.<>-])(?:specs|research|tools|gates|test|docs|scripts|prompts|schema|bin|dist|templates|lib)\/[\w.<>*-]*/;
   const TICKET = /\bE\d+\b/;
@@ -495,5 +508,13 @@ test("AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base
     if (p === "ac_execution_log[].result") assert.deepEqual([...e].sort(), ["fail", "manual", "pass"]);
     delete upd.enums[p];
   }
-  assert.deepEqual(shape, BASE_TOOL_SHAPE);
+  // E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the next_role enum, the dispatch_pins
+  // properties and the tw_switch_role role enum; every other name, key, order and enum value is the base's.
+  const e612Shape = structuredClone(BASE_TOOL_SHAPE);
+  const e612Upd = e612Shape.find((t) => t.name === "tw_update_state");
+  e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "design-auditor");
+  delete e612Upd.enums["dispatch_pins.design-auditor"];
+  const e612Sw = e612Shape.find((t) => t.name === "tw_switch_role");
+  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "design-auditor");
+  assert.deepEqual(shape, e612Shape);
 });
