@@ -652,7 +652,7 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20001 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20052 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -702,7 +702,8 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E613 re-baseline: the design-arm constitution change above (-6) plus the coord-01 research routing row deleted (change 5), -22 ~tok (measured 19807 on a scratch copy with the ticket's change 5 applied); was 19829, zero headroom.
   // E615 re-baseline: the design-arm constitution change above (+31, const-15 change 7) plus the coord-03 lease, PASS-row, intake-trigger and intake-loop wording without releases (change 8), -82 ~tok (measured 19725 on a scratch copy with the ticket's changes 7 and 8 applied); was 19807, zero headroom.
   // E610 re-baseline: the design-arm constitution change above (+186) plus the coord-01 Feature-Scope Gate skip, coord-03 External-refs row, coord-05 `source node` ids and coord-07 step 4 (changes 7, 8b, 9), +276 ~tok (measured 20001 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 19725, zero headroom.
-  assert.ok(bundle <= 20001, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20001 (AC8 design-arm floor, E610 re-baseline, zero headroom)`);
+  // E618 re-baseline: coord-01 design/research routing rows, design-decision bullet and ticket-file Split Table, coord-02 reviewer-visual Role guide line, coord-03 Feature lease label, roll-up obligation deleted, inline attestation, Opt-out, intake item 0, host-aware `docs/*` pull request and integrator done-mark sentence, coord-06 usage-hook path, coord-07 step 4b and step 5 (changes 1–13 and 16; no constitution change), +51 ~tok (measured 20052 on a scratch copy with the ticket's changes 1–13 and 16 applied); was 20001, zero headroom.
+  assert.ok(bundle <= 20052, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20052 (AC8 design-arm floor, E618 re-baseline, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {

@@ -63,9 +63,12 @@ test("AC3: verdict branches — single→continue, multi→STOP+ask", () => {
 });
 
 test("AC4: split schema keeps human-owned figma link + notes columns", () => {
+  // E618 re-pin (docs/tickets/E618.md change 5): the human-owned column is now `ticket file` (the ticket file a
+  // spec-workshop session cut for the row); the frame-scoped Figma link column is gone. The title keeps its wording.
   const sec = gateSection();
   assert.match(sec, /# Feature Split Plan/, "schema must carry its title verbatim");
-  assert.match(sec, /figma link/, "schema must have a figma link column");
+  assert.match(sec, /\| ticket file \|/, "schema must have a ticket file column");
+  assert.doesNotMatch(sec, /figma link/, "schema no longer has a figma link column");
   assert.match(sec, /notes \/ 注意事項/, "schema must have the bilingual notes column verbatim");
   assert.match(sec, /## Assessment[\s\S]*## Split Table[\s\S]*## How to proceed/, "schema must have Assessment + Split Table + How to proceed");
 });

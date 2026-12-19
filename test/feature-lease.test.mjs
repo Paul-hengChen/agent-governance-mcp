@@ -385,7 +385,8 @@ function readContentFile(f) {
 
 test("S5: content/coord-03-core-fallback.md carries the Feature-Scope Gate note (T-E1-03)", () => {
   const coord = readContentFile("coord-03-core-fallback.md");
-  assert.match(coord, /\*\*Feature-Scope Gate\*\*<!-- origin:start --> \(E1\)<!-- origin:end -->:/, "must carry the Feature-Scope Gate note heading (E1 label origin-fenced since E438)");
+  // E618 re-baseline (docs/tickets/E618.md change 3, S9): the lease note is labelled `**Feature lease**`. Title kept.
+  assert.match(coord, /\*\*Feature lease\*\*<!-- origin:start --> \(E1\)<!-- origin:end -->:/, "must carry the Feature lease note heading (E1 label origin-fenced since E438)");
   assert.ok(coord.includes("`FEATURE_LEASE_HELD`"), "must backtick-quote the error code");
   assert.ok(coord.includes("30-min TTL"), "must document the 30-min TTL");
   assert.ok(

@@ -67,12 +67,12 @@ test("E517 S1: the served coordinator SOP names the batch-stop exception — the
   assert.equal(count(served, NEW_PAREN), 1, "the served teamwork prompt holds coord.lease-batch-stop exactly once");
   assert.equal(count(served, OLD_PAREN), 0, "the served teamwork prompt no longer holds the old parenthesis");
   assert.equal(count(served, OLD_TAIL), 0, "no `Blocked` counts as held) without the exception remains");
-  // The parenthesis sits in the Feature-Scope Gate paragraph, the one that names FEATURE_LEASE_HELD. The label alone
-  // is not unique: coord-07's SOP step 4 also reads `**Feature-Scope Gate**`, so the lease paragraph is the line
-  // holding both the label and the lease error code.
-  const para = served.split("\n").filter((l) => l.includes("**Feature-Scope Gate**") && l.includes("`FEATURE_LEASE_HELD`"));
-  assert.equal(para.length, 1, "one Feature-Scope Gate lease paragraph is served");
-  assert.equal(count(para[0], NEW_PAREN), 1, "the Feature-Scope Gate paragraph holds coord.lease-batch-stop");
+  // The parenthesis sits in the lease paragraph, the one that names FEATURE_LEASE_HELD: the line holding both the
+  // label and the lease error code. E618 re-pin (docs/tickets/E618.md change 3): that paragraph is labelled
+  // `**Feature lease**`; `**Feature-Scope Gate**` stays the coordinator's split gate (coord-07 SOP step 4).
+  const para = served.split("\n").filter((l) => l.includes("**Feature lease**") && l.includes("`FEATURE_LEASE_HELD`"));
+  assert.equal(para.length, 1, "one Feature lease paragraph is served");
+  assert.equal(count(para[0], NEW_PAREN), 1, "the Feature lease paragraph holds coord.lease-batch-stop");
   assert.ok(para[0].includes("`FEATURE_LEASE_HELD`"), "the paragraph still names FEATURE_LEASE_HELD");
   // The composed coordinator skill (what the compose golden pins) carries it too.
   const skill = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), (f) => read("content", f));
