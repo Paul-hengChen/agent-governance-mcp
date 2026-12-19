@@ -16,11 +16,6 @@ import { MODEL_TIERS } from "./skill-frontmatter.js";
 import { getLaneRegistrySummary } from "./lane-registry.js";
 import { notifyStaleDispatch } from "./stale-notify.js";
 import type { StaleDispatchAdvisory } from "./stale-notify.js";
-// gates/feature-lease.ts has ZERO imports (runtime leaf) — importing it here
-// adds no cycle. The release-closing-write terminal-marker predicate has
-// exactly one definition, shared by the feature-lease gate and this module's
-// stale-dispatch advisory. (E97)
-import { isReleaseClosingWrite } from "../gates/feature-lease.js";
 // Type-only import (erased at compile): the runtime graph stays one-directional
 // (transitions.ts never imports handoff.ts / handoff-parse.ts / handoff-write.ts).
 import type { AgentName } from "./transitions.js";
@@ -283,7 +278,6 @@ const NEXT_ROLE_VALUES: readonly string[] = [
   "sr-engineer",
   "code-reviewer",
   "qa-engineer",
-  "release-engineer",
 ];
 // Since E435 (v17) only code-reviewer: a stale on-disk `resume_of: qa-engineer`
 // is dropped here like any other malformed value.
@@ -722,10 +716,8 @@ export function readHandoffState(workspacePath: string): string {
   // dispatched_at and the clock, so a fresh session with no memory of the
   // dispatch gets the same signal. Informational; adds no key when a field is
   // missing, the stamp is unparsable or still in the window; never throws.
-  // A release-engineer closing write is terminal, not a dispatch awaiting a
-  // reply, so it is excluded and never reads as stale.
   let staleDispatch: Record<string, unknown> | undefined;
-  if (state.next_role && state.dispatched_at && !isReleaseClosingWrite(state)) {
+  if (state.next_role && state.dispatched_at) {
     const stampedMs = Date.parse(state.dispatched_at);
     if (Number.isFinite(stampedMs)) {
       // malformed stamp ⇒ no signal, never throw
