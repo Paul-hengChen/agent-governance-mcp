@@ -72,11 +72,12 @@ test("AC1: content/skill-integrator.md — frontmatter, purpose, work-overview, 
   assert.match(SOP, /\| can \| cannot \|/);
 
   // (e) "you are not" list: not a builder, not a judge substitute, not any
-  // lane's session (§3.2), not release-engineer
+  // lane's session (§3.2). E615 re-pin (docs/tickets/E615.md change 8): the release-engineer bullet is deleted.
   assert.match(SOP, /\*\*You are not\*\*:/);
-  for (const item of ["a builder", "a judge substitute", "any lane's session", "release-engineer"]) {
+  for (const item of ["a builder", "a judge substitute", "any lane's session"]) {
     assert.ok(SOP.includes(item), `"you are not" list missing: ${item}`);
   }
+  assert.ok(!SOP.includes("- **release-engineer** —"), "the release-engineer bullet is gone (E615)");
   // E393: builder != judge moved from §3.2 to §3; skill-integrator cites "§3 builder ≠ judge".
   assert.ok(SOP.includes("§3 builder ≠ judge"), "the any-lane's-session item must cite §3 builder ≠ judge");
 
@@ -151,11 +152,7 @@ const FROZEN_FIRST_11_PROMPTS = [
     description: "Documentation maintainer — keeps README / CHANGELOG / docs in sync after PASS.",
     skillFile: "skill-doc-writer.md",
   },
-  {
-    name: "release-engineer",
-    description: "Release engineer — owns version bumps, CHANGELOG, git tag, and gh release after PASS.",
-    skillFile: "skill-release-engineer.md",
-  },
+  // { name: "release-engineer", ... } — deleted by E615 (docs/tickets/E615.md change 2); the others keep their order.
 ];
 
 test("AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th is spec-workshop, e423; 14th is conductor, e466; 15th is ticket-reviewer, e481); prompts/integrator.ts matches the pm.ts pattern", () => {
@@ -165,28 +162,30 @@ test("AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th 
   // entry moves up one: integrator 11th, spec-workshop 12th, conductor 13th, ticket-reviewer 14th and last.
   // Re-pinned by E613 (docs/tickets/E613.md change 3): the researcher prompt (entry 2) is deleted, so every later
   // entry moves up one more: integrator 10th, spec-workshop 11th, conductor 12th, ticket-reviewer 13th and last.
-  assert.equal(PROMPT_REGISTRY.length, 13, "PROMPT_REGISTRY must have exactly 13 entries");
-  const integrator = PROMPT_REGISTRY[9];
+  // Re-pinned by E615 (docs/tickets/E615.md change 2): the release-engineer prompt (entry 9) is deleted: integrator
+  // 9th, spec-workshop 10th, conductor 11th, ticket-reviewer 12th and last.
+  assert.equal(PROMPT_REGISTRY.length, 12, "PROMPT_REGISTRY must have exactly 12 entries");
+  const integrator = PROMPT_REGISTRY[8];
   assert.deepEqual(integrator, {
     name: "integrator",
     description: INTEGRATOR_DESCRIPTION,
     skillFile: "skill-integrator.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.equal(PROMPT_REGISTRY[10].name, "spec-workshop", "entry 11 is spec-workshop (e423; E612; E613)");
-  assert.equal(PROMPT_REGISTRY[11].name, "conductor", "entry 12 is conductor (e466; E612; E613)");
+  assert.equal(PROMPT_REGISTRY[9].name, "spec-workshop", "entry 10 is spec-workshop (e423; E612; E613; E615)");
+  assert.equal(PROMPT_REGISTRY[10].name, "conductor", "entry 11 is conductor (e466; E612; E613; E615)");
   assert.equal(PROMPT_REGISTRY.at(-1).name, "ticket-reviewer", "the tail entry is ticket-reviewer (e481)");
 
   // First 11 entries match the frozen pre-refactor order and content
   // (name/description/skillFile) directly — a strictly stronger,
   // history-independent replacement for "diff vs base is additive-only".
-  const actualFirst11 = PROMPT_REGISTRY.slice(0, 9).map((e) => ({
+  const actualFirst11 = PROMPT_REGISTRY.slice(0, 8).map((e) => ({
     name: e.name,
     description: e.description,
     skillFile: e.skillFile,
   }));
   assert.deepEqual(actualFirst11, FROZEN_FIRST_11_PROMPTS, "PROMPT_REGISTRY's first 11 entries must match the frozen pre-refactor order and content");
-  for (const entry of PROMPT_REGISTRY.slice(0, 9)) {
+  for (const entry of PROMPT_REGISTRY.slice(0, 8)) {
     assert.deepEqual(entry.arguments, PROMPT_REGISTRY[0].arguments, `entry ${entry.name} must carry the standard workspace_path argument`);
   }
 
@@ -212,8 +211,10 @@ test("AC4: D11 holds — tools/role.ts and tools/transitions.ts contain no menti
 });
 
 test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN entries unchanged", () => {
-  // base sanctioned-mutations sentence, and FORBIDDEN list, both untouched in substance
-  assert.ok(CONST15.includes("the only sanctioned git mutations are `git add`, `git commit`, `git tag`, fast-forward `git push`, and `git stash` / `git stash pop`"));
+  // base sanctioned-mutations sentence, and FORBIDDEN list, both untouched in substance.
+  // E615 re-pin (docs/tickets/E615.md change 7): the sentence opens with a capital "The" after the new scope
+  // sentence, and `git tag` leaves the list.
+  assert.ok(CONST15.includes("The only sanctioned git mutations are `git add`, `git commit`, fast-forward `git push`, and `git stash` / `git stash pop`"));
   for (const forbidden of [
     "`git reset`",
     "`git rebase`",
@@ -235,10 +236,11 @@ test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN ent
   );
   assert.ok(
     CONST15.includes(
-      "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.",
+      "One namespace sits beside it: the coordinator, limited to `docs/*`, shares `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.",
     ),
     // E516 re-pin: the sentence ends with const.sw-namespace (spec-workshop shares the docs/* namespace).
-    "const-15 must carry the exact second grant sentence (release-engineer release/* and coordinator docs/* namespaces, spec-workshop sharing docs/*)",
+    // E615 re-pin (docs/tickets/E615.md change 7): the release-engineer release/* namespace is gone.
+    "const-15 must carry the exact second grant sentence (coordinator docs/* namespace, spec-workshop sharing docs/*)",
   );
 });
 
@@ -254,7 +256,7 @@ test("AC6 (terse grant): the integrator-only grant is one paragraph", () => {
       grantLines[0].includes("when `skill-integrator` says."),
     "the whole grant clause must sit on that one line (not split across lines)",
   );
-  for (const marker of ["Two namespaces sit beside it", "**Tool-internal ops**"]) {
+  for (const marker of ["One namespace sits beside it", "**Tool-internal ops**"]) {
     assert.equal(CONST15.split(marker).length - 1, 1, `${marker} must occur exactly once in const-15`);
   }
 });
@@ -441,6 +443,7 @@ test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero 
   // Re-pinned by E481: skill-ticket-reviewer.md makes 15 (test/skill-frontmatter.test.mjs re-pinned with it).
   // Re-pinned by E612: skill-design-auditor.md is deleted, 14.
   // Re-pinned by E613: skill-researcher.md is deleted, 13.
+  // Re-pinned by E615: skill-release-engineer.md is deleted, 12.
   const skillFrontmatterTestSrc = fs.readFileSync(path.join(ROOT, "test", "skill-frontmatter.test.mjs"), "utf-8");
-  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*13,/, "test/skill-frontmatter.test.mjs must assert 13 skill files");
+  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*12,/, "test/skill-frontmatter.test.mjs must assert 12 skill files");
 });

@@ -121,13 +121,15 @@ test("AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_co
 
 test("AC7: at sr_return_count 2 the next_role lookahead marks qa-engineer:In_Progress as legal only on a new feature; at 1 it does not", async () => {
   // The lookahead must see the live count: advertising the return as legal at the cap sends the chain into a rejection.
+  // E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the next_role enum; architect is off the
+  // sr-engineer:In_Progress row too.
   const warningsAt = async (count) => {
     const ws = mkWs(`e461-ac7-${count}-`);
     await seed(ws, "sr-engineer", "In_Progress", count);
-    const r = await upd(ws, { active_feature: A, status: "In_Progress", agent_id: "sr-engineer", next_role: "release-engineer" });
+    const r = await upd(ws, { active_feature: A, status: "In_Progress", agent_id: "sr-engineer", next_role: "architect" });
     assert.ok(!rejected(r), `next_role is advisory, the write is accepted: ${text(r)}`);
     const warnings = JSON.parse(text(r)).warnings ?? [];
-    const lookahead = warnings.find((w) => w.startsWith('next_role="release-engineer"'));
+    const lookahead = warnings.find((w) => w.startsWith('next_role="architect"'));
     assert.ok(lookahead, `the lookahead warning fires: ${JSON.stringify(warnings)}`);
     return lookahead;
   };

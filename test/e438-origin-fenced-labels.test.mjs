@@ -60,7 +60,8 @@ const WRAP = [
   [38, "skill-reviewer-visual.md", "### Actual-Capture Output Convention", " (E30)", ["E30"]],
   // Site 41 ("the step 7a format" + " (C15)") removed by E603: step 7a is deleted and 3b names "the format qa-engineer uses".
   // Site 43 ("the visual gate" + " (R1)") removed by E609: step 4a of skill-architect.md is deleted.
-  [44, "skill-pm.md", "blurs role ownership", " (A10)", ["A10"]],
+  // Site 44 ("blurs role ownership" + " (A10)") removed by E615: the Release-bookkeeping ownership rule paragraph of
+  // skill-pm.md, the only line carrying the anchor, is deleted (docs/tickets/E615.md change 8, S12).
 ];
 
 for (const [site, file, anchor, span, labels] of WRAP) {

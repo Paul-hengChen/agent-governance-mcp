@@ -86,7 +86,6 @@ const ALLOWED = new Map([
     // The judge's PASS: same openers as the legacy qa-engineer:PASS key below.
     ["code-reviewer:PASS", [
             { agent: "pm", status: "In_Progress" },
-            { agent: "release-engineer", status: "In_Progress" },
         ]],
     ["qa-engineer:In_Progress", [
             { agent: "qa-engineer", status: "Blocked" },
@@ -110,33 +109,15 @@ const ALLOWED = new Map([
         ]],
     ["qa-engineer:PASS", [
             { agent: "pm", status: "In_Progress" },
-            // v3.49.0 (C13) — release-engineer's legal opening write. Closes the
-            // wedge where post-PASS release work had no entry edge and subagents
-            // fell back to mis-stamping agent_id="pm" or hand-editing handoff.md.
-            { agent: "release-engineer", status: "In_Progress" },
         ]],
-    // v3.49.0 (C13) — release-engineer's legal closing write. Hands back to pm
-    // ONLY (its SOP routes nowhere else); same-agent multi-step progress is
-    // covered by the generic self-loop fast path in validateTransition.
+    // E615 — release-engineer was deleted in 6.0.0: no edge reaches these three
+    // keys and isAgent rejects the name, so they are only the exit for a
+    // handoff written before 6.0.0. Each leads to pm alone.
     ["release-engineer:In_Progress", [
             { agent: "pm", status: "In_Progress" },
-            // Entry edge into release-engineer:Blocked.
-            // content/skill-release-engineer.md has several Blocked escalation rows
-            // (including step 7a's empty-baseline guard) that tell the role to halt
-            // via exactly this write, and every role needs a :Blocked entry edge for
-            // its own escalations. Mirrored in
-            // docs/qa-flow-enforcement-architecture.md. (E53)
-            { agent: "release-engineer", status: "Blocked" },
         ]],
-    // release-engineer's :Blocked key, opened by the entry edge above. Targets
-    // follow skill-release-engineer.md's Blocked rows: the self-loop resumes a
-    // halt, pm takes recovery (e.g. a rejected push), and qa-engineer takes an
-    // `npm test` regression, routing to the role that must fix it. Mirrored in
-    // docs/qa-flow-enforcement-architecture.md. (E53)
     ["release-engineer:Blocked", [
-            { agent: "release-engineer", status: "In_Progress" },
             { agent: "pm", status: "In_Progress" },
-            { agent: "qa-engineer", status: "In_Progress" },
         ]],
     ["release-engineer:PASS", [
             { agent: "pm", status: "In_Progress" },
@@ -199,8 +180,7 @@ function isAgent(a) {
         a === "architect" ||
         a === "sr-engineer" ||
         a === "code-reviewer" ||
-        a === "qa-engineer" ||
-        a === "release-engineer");
+        a === "qa-engineer");
 }
 function rejection(req, error, allowed, hint) {
     return {

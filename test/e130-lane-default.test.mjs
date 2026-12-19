@@ -25,7 +25,7 @@ const COORD_03 = fs.readFileSync(path.join(ROOT, "content", "coord-03-core-fallb
 const COORD_01 = fs.readFileSync(path.join(ROOT, "content", "coord-01-core-head.md"), "utf-8");
 const CONST_05 = fs.readFileSync(path.join(ROOT, "content", "const-05-core-standards.md"), "utf-8");
 const CONST_15 = fs.readFileSync(path.join(ROOT, "content", "const-15-core-tail.md"), "utf-8");
-const RELEASE_ENGINEER = fs.readFileSync(path.join(ROOT, "content", "skill-release-engineer.md"), "utf-8");
+// E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
 
 // History-independent scope tests (E229): a permanent test must not assert on a historical
 // commit SHA unless the assertion is about a historical diff, and then must guard the
@@ -259,11 +259,6 @@ test("AC11 [E394 re-pin AC-S6]: the script's existence pre-filter drops a missin
   const plan = planStage({ changed, exists: (m) => m !== ".current/_primary/tasks.md" });
   assert.ok(!plan.includes(".current/_primary/tasks.md"), "a pathspec that does not exist must be filtered out of the plan");
   assert.ok(plan.includes("CHANGELOG.md"), "existing changed members are still planned");
-});
-
-test("AC11 [E394 re-pin AC-P7/AC-P10]: the SOP Artifact bullet names .current/_primary/tasks.md (staged, never edited)", () => {
-  const bulletMatch = RELEASE_ENGINEER.match(/`tasks\.md` and `\.current\/_primary\/tasks\.md` \(staged by the release commit, never edited\)/);
-  assert.ok(bulletMatch, "the SOP Artifact list must name both tasks.md and .current/_primary/tasks.md as staged, never edited");
 });
 
 // ---------------------------------------------------------------------------

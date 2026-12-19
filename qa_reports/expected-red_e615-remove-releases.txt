@@ -1,0 +1,206 @@
+# Expected-red manifest for e615-remove-releases (qa-engineer, before the build). One line per red test.
+
+# compose goldens re-captured from changes 7-8 (const-15 section 6, coord-03 lines 11/26/48/61); red until content is edited
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-lite-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-lite-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-lite-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-lite-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (lite/default env) is byte-identical to pre-refactor golden hook-lite.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt
+test/compose-equivalence.test.mjs | compose-equivalence: cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith (DR-1 Option R invariant)
+
+# pm and teamwork caps lowered to their measured size after changes 7-8 (5010, 19725); red until content is edited
+test/context-budget.test.mjs | AC1/AC2: skill-pm stripped token count meets ≤ 5010 cap
+test/context-budget.test.mjs | AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 19725 ~tok)
+
+# dispatch_pins inputSchema keys 6 -> 5 (change 2)
+test/dispatch-pins.test.mjs | E308-S1: the five dispatch_pins inputSchema enums deep-equal MODEL_TIERS and are five distinct array objects (no shared mutable reference)
+
+# release-engineer Blocked self-loop now AGENT_ID_REQUIRED (change 3)
+test/e128-blocked-self-loop-repro.test.mjs | E128 repro (E615): sr-engineer:Blocked -> sr-engineer:Blocked is accepted; the incident pair release-engineer:Blocked -> release-engineer:Blocked is rejected AGENT_ID_REQUIRED
+
+# prompt count 13 -> 12 and order (change 2), const-15 section 6 sentences (change 7), integrator you-are-not list without release-engineer (change 8)
+test/e178a-integrator-role.test.mjs | AC1: content/skill-integrator.md — frontmatter, purpose, work-overview, permission table, you-are-not list, no-tier watermark
+test/e178a-integrator-role.test.mjs | AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th is spec-workshop, e423; 14th is conductor, e466; 15th is ticket-reviewer, e481); prompts/integrator.ts matches the pm.ts pattern
+test/e178a-integrator-role.test.mjs | AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN entries unchanged
+test/e178a-integrator-role.test.mjs | AC6 (terse grant): the integrator-only grant is one paragraph
+
+# release-engineer rows are no longer exempt from the open-task check (change 5)
+test/e247-pass-tasks-incomplete.test.mjs | AC3 (E435, E615): code-reviewer PASS — doc-writer rows never block; release-engineer rows, mentions later in the text and near-miss prefixes block
+
+# tw_gate_stats per_feature[].version and the old-line released_version fallback (change 6)
+test/e26-gate-stats.test.mjs | DE2 (E615): version:null is a distinct, stable key value (not a wildcard) — a second null-version emit for the same feature also dedupes
+test/e26-gate-stats.test.mjs | DE3b (E615): an older line's released_version is read as its version — it dedupes against a new line with the same (feature, version) and is listed with that version
+
+# const-15 base list without git tag and the one-namespace sentence (change 7)
+test/e297-main-protected-sop.test.mjs | AC7: Constitution section 6 — grant names gh pr create/merge, namespaces, pinned sentence and FORBIDDEN list unchanged
+
+# tw_switch_role 9 -> 8 roles, dispatch_pins 6 -> 5, release-engineer template deleted (changes 1-2)
+test/e392-subagent-templates.test.mjs | AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 8-value set
+test/e392-subagent-templates.test.mjs | AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role enum, dispatch_pins properties)
+test/e392-subagent-templates.test.mjs | AC8 [E615 re-pin]: the release-engineer template is deleted
+
+# tools/role.ts comment and map without release-engineer (change 2)
+test/e408-core-task-alias-tail.test.mjs | AC6 (E435, E615): role.ts comment names only doc-writer's close; map carries doc-writer, no release-engineer
+
+# S10: pm Gate Summary rows at indexes 63/65 (change 8)
+test/e413-pm-question-batch-inline.test.mjs | AC2/AC6: Question Batch Gate action text is exactly the specified string
+test/e413-pm-question-batch-inline.test.mjs | AC6: line 109 has no AskUserQuestion and carries the inline-batch contract
+test/e413-pm-question-batch-inline.test.mjs | AC6: trigger cell and rationale block are unchanged
+test/e413-pm-question-batch-inline.test.mjs | AC6: pm line 111 keeps the cut-approval prohibition on AskUserQuestion
+
+# prompt registry 13 -> 12, order without release-engineer (change 2)
+test/e423-spec-workshop.test.mjs | AC1: PROMPT_REGISTRY has 14 entries, spec-workshop twelfth (conductor then ticket-reviewer appended after it), the first 11 untouched in order
+
+# coord-03 PASS row without the release sentence (change 8)
+test/e425-stop-ticket-batch.test.mjs | AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unchanged; step 6 ends with C-CO7
+
+# S11: skill-pm 86 lines (change 8)
+test/e426-ticket-scenarios-fixed.test.mjs | AC3: skill-pm carries C-PM2 once, between C-PM1's `does not apply.` and `**No ticket file**: `, on the same line; the file has 88 lines
+
+# code-reviewer:PASS exits to pm only; release-engineer write AGENT_ID_REQUIRED; 20-key table with pm-only release-engineer exits (change 3)
+test/e431-test-first-server-path.test.mjs | AC11 (E435, E615): code-reviewer:PASS exits to pm only (no marker); a release-engineer write is rejected AGENT_ID_REQUIRED
+test/e431-test-first-server-path.test.mjs | AC11 (E435): code-reviewer PASS with no marker is accepted (was rejected unmarked); the legacy qa-engineer:PASS / qa-engineer:FAIL keys still exit (DR-3)
+test/e431-test-first-server-path.test.mjs | OVERLAY (E435, E613, E615): one 20-key ALLOWED_TRANSITIONS equals the frozen contract table in order; no TEST_FIRST_OVERLAY
+
+# templates 11 -> 10 (change 1)
+test/e434-reviewer-visual.test.mjs | AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 13 templates; template model = SOP recommended_model
+
+# doc-writer lines 32/33 (change 8), role.ts comment without release-engineer (change 2), code-reviewer:PASS allowed set = pm only (change 3)
+test/e446-doc-writer-close.test.mjs | AC3: the step-4 CHANGELOG.md bullet is exactly C-DW2 and sends gaps to the final reply, not pending_notes
+test/e446-doc-writer-close.test.mjs | AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_id doc-writer are rejected by validateTransition; transitions.ts never names doc-writer
+test/e446-doc-writer-close.test.mjs | AC7 (E615): the ROLE_SKILL_MAP comment above "doc-writer" is exactly the four C-RT1 lines, in tools/role.ts and in the rebuilt dist/tools/role.js
+test/e446-doc-writer-close.test.mjs | AC8: every line changed in skill-doc-writer.md is shippable text (no URL, repo-only path, bare ticket id, version label, or backtick error code)
+
+# PASS_TASKS_INCOMPLETE hint names doc-writer only (change 5)
+test/e448-judge-evidence-checks.test.mjs | AC19: the 13 live E458 (8) hints equal their Copy / Strings text verbatim
+
+# skill-release-engineer.md deleted; tool enums without release-engineer (changes 1-2)
+test/e453-served-text-v5.test.mjs | AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base
+test/e453-served-text-v5.test.mjs | AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base (descriptions are the only registry change)
+
+# gates/registry.ts FEATURE_LEASE_HELD mapping row without skill-release-engineer.md (change 9)
+test/e462-stale-comments-wording.test.mjs | AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone
+
+# prompt list 13 -> 12 (change 2)
+test/e466-prompt.test.mjs | S1: the prompt list holds fifteen prompts with conductor appended fourteenth, and tw_switch_role rejects conductor as a role
+
+# prompts 13 -> 12, tw_switch_role roles without release-engineer, templates 11 -> 10, skill files 13 -> 12 (changes 1-2)
+test/e481-ticket-reviewer.test.mjs | S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP
+test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+test/e481-ticket-reviewer.test.mjs | S7: the registry holds 15 prompts, with 13 subagent templates and 15 single-file role SOPs on disk
+
+# const-15 namespace sentence re-pinned to change 7
+test/e492-stage6-any-host.test.mjs | S4: const-15 line 15 holds const.grant as its integrator clause and the two-namespace sentence is byte-identical to before
+test/e492-stage6-any-host.test.mjs | S7: the command each host uses to arm auto-merge on an open pull request is gh pr merge --auto --merge for github and az repos pr update --auto-complete true for azure-devops, and the integrator grant names each
+
+# S13: skill-pm 86 lines (change 8)
+test/e499-batch-rebaseline.test.mjs | S4 — The PM adds the scenario before the cut check: the Spec Schema **Cut** bullet ends with pm.rebaseline, and the file has as many lines as before
+
+# coord-03 intake-loop Bounds without the release-engineer clause (change 8)
+test/e5-intake-tiering.test.mjs | T-E5-01 content: Backlog Intake Loop is explicitly bounded — never auto-hops to release-engineer
+
+# release-engineer rows listed by listOpenFeatureTasks; PASS_TASKS_INCOMPLETE hint names doc-writer only (change 5)
+test/e510-open-task-sibling.test.mjs | S2 — the passed ticket's own open row still blocks
+test/e510-open-task-sibling.test.mjs | E510 context — the two-argument listOpenFeatureTasks call returns what it returns today (e247; E615: release-engineer rows listed)
+test/e510-open-task-sibling.test.mjs | E510 context — the PASS_TASKS_INCOMPLETE hint stays byte for byte as pinned (e448)
+
+# S1: namespace sentence re-pinned to change 7 (One namespace sits beside it); S5: caps equal measured size (stays red after the build until the open question on the three rising caps is ruled)
+test/e516-spec-workshop-git-grant.test.mjs | S1: Section 6 grants spec-workshop the docs namespace — the namespace line holds const.sw-namespace once, after the shared commands, and is otherwise unchanged
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# coord-03:11 lease paragraph without the release closing write (change 4) and the teamwork cap at its measured size
+test/e517-coord-batch-stop-lease.test.mjs | E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once and the old parenthesis nowhere
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+
+# coord.lease-release-close is gone from the served coordinator (change 4)
+test/e543-coord-lease-pm-path-rule.test.mjs | E543 S1 — The served coordinator names the release closing write: the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-release-close and keeps PASS, the batch stop, FEATURE_LEASE_HELD, 30-min TTL and separate git worktree
+test/e543-coord-lease-pm-path-rule.test.mjs | E543 S2 — The paragraph appears once: coord.lease-release-close occurs exactly once in the served teamwork prompt, inside the Feature-Scope Gate paragraph
+
+# S14: skill-pm 86 lines, pm.map-read on line 41 (change 8)
+test/e562-agent-map-index.test.mjs | S6: the spec-workshop, ticket-reviewer and pm SOPs each end their fixed line with the read-the-matching-section sentence, served once, naming no repository path
+
+# compares the re-captured goldens with a fresh capture; red until content changes 7-8 land
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# the metrics record carries version, not released_version (change 6)
+test/e591-retire-visual-round.test.mjs | S5 — Metrics drop the visual term
+
+# S8: qa core fixture without the No release bookkeeping bullet (change 8)
+test/e605-qa-engineer-core.test.mjs | E605 S1: content/skill-qa-engineer.md keeps only process — the kept parts with changes 8-15, the role guide checks bullet in place of CI Runnability, step 4 lettered a, b, c, e, g, h, top-level steps 1 to 8, none of the five removed blocks
+
+# S9: pm core fixture without the Release-bookkeeping paragraph, 86 lines (change 8)
+test/e607-pm-core.test.mjs | E607 S1: content/skill-pm.md keeps only process — 89 lines, the kept parts with unchanged text, the R4 Spec Schema head, the R3 step 6, steps 1 to 8, none of the five removed blocks
+
+# S15: PM_LINES 86 (change 8)
+test/e608-drop-design-link.test.mjs | S1 — The pm guide has no design-link column
+
+# prompt list 13 -> 12 (change 2)
+test/e612-delete-design-auditor.test.mjs | S1 — design-auditor is gone from the served surface
+
+# prompt list 13 -> 12 (change 2)
+test/e613-delete-researcher.test.mjs | S1 — researcher is gone from the served surface
+
+# new E615 scenario tests S1-S6: red until changes 1-10 are built (prompt, SOP, template deleted; enums, transitions, lease, open tasks, metrics, content)
+test/e615-remove-releases.test.mjs | S1 — release-engineer is gone from the served surface
+test/e615-remove-releases.test.mjs | S2 — An old handoff left at release-engineer can still move on, and nothing new reaches it
+test/e615-remove-releases.test.mjs | S3 — A former release closing state no longer frees the lease
+test/e615-remove-releases.test.mjs | S4 — The metrics record is written at the judge's PASS
+test/e615-remove-releases.test.mjs | S5 — Only doc-writer rows are exempt from the open-task check
+test/e615-remove-releases.test.mjs | S6 — The Constitution and the content no longer mention releasing
+
+# the former release closing write no longer frees the lease (change 4)
+test/feature-lease.test.mjs | E1A-1 [E615 re-pin]: the former release CLOSING-write signal (last_agent=release-engineer, status=In_Progress, next_role=pm) HOLDS the lease for a DIFFERENT feature
+test/feature-lease.test.mjs | E13-R1 [E615 re-pin]: heal-drop class — the former closing write carried the full triple, then a heal-style re-persist preserved pending_notes verbatim but dropped the transient next_role; the lease stays HELD before and after the heal
+test/feature-lease.test.mjs | E13-AC1 [E615 re-pin]: first-occurrence class — next_role never set, "Released v" first note present — the lease stays HELD
+
+# transitions: release-engineer destinations removed, its three keys lead only to pm:In_Progress, isAgent rejects it; edge sweep 56 -> 49 (change 3)
+test/qa-flow.test.mjs | AC-12 (E435): code-reviewer rows in ALLOWED_TRANSITIONS include the code-reviewer:PASS exit row
+test/qa-flow.test.mjs | T-MATRIX-C13 (E435, E615): code-reviewer:PASS → release-engineer:In_Progress REJECTED AGENT_ID_REQUIRED
+test/qa-flow.test.mjs | T-MATRIX-C13: release-engineer:In_Progress → sr-engineer:In_Progress REJECTED with non-empty allowed set
+test/qa-flow.test.mjs | T-MATRIX-C13: release-engineer:In_Progress row is present in ALLOWED_TRANSITIONS and non-empty (wedge regression)
+test/qa-flow.test.mjs | T-MATRIX-C13/E37 (E435, E612, E613, E615): code-reviewer:PASS and the legacy qa-engineer:PASS exit key both list exactly {pm}
+test/qa-flow.test.mjs | T-E53-03(a) (E615): release-engineer:In_Progress → release-engineer:Blocked REJECTED AGENT_ID_REQUIRED (the entry edge is gone)
+test/qa-flow.test.mjs | T-E53-03(b) (E615): release-engineer:Blocked → release-engineer:In_Progress REJECTED AGENT_ID_REQUIRED (no self-resume)
+test/qa-flow.test.mjs | T-E53-03(d) (E615): release-engineer:Blocked → qa-engineer:In_Progress REJECTED (the npm-test-regression route is gone)
+test/qa-flow.test.mjs | T-E53-03(f) (E615): release-engineer:Blocked row equals exactly {pm:In_Progress}
+test/qa-flow.test.mjs | T-E53-03(h) (E435, E612, E613, E615): exhaustive matrix sweep — accepted edge set is EXACTLY the 49 tuples E53+E58+E128+E435+E612+E613+E615 leave standing (durable form of the reviewer's 1056-tuple differential; extended by T-E39-03 for E58's pm:Blocked -> design-auditor:In_Progress edge, and by T-QA-E128-01 for the 7 Blocked->Blocked self-loops)
+test/qa-flow.test.mjs | T-QA-E128-01(f) (E435, E612, E613, E615): differential — accepted-edge-set minus the E53 baseline equals EXACTLY the 4 surviving Blocked self-loops plus the 7 surviving E435 edges, and the only removals are the 5 E435 old-path edges, the E612 design-auditor edges, the E613 researcher edges and the E615 release-engineer edges
+
+# const-15 base list no longer includes git tag (change 7)
+test/release-staging.test.mjs | E7-AC1: content/const-15-core-tail.md §6 carries the sanctioned-git-ops whitelist bullet — sanctioned verbs, forbidden verbs, and the STOP/Blocked/hand-back phrase, all in the same bullet (spec AC1)
+
+# release-engineer leaves ROLE_SKILL_MAP, the enums, PROMPT_REGISTRY and the SOP file (changes 1-2)
+test/skill-evolution-v3.11.test.mjs | AC-10: ROLE_SKILL_MAP contains doc-writer and release-engineer, and their files exist
+test/skill-evolution-v3.11.test.mjs | AC-10/11: tw_switch_role logic and registry registration
+
+# skill files 13 -> 12 (change 1)
+test/skill-frontmatter.test.mjs | every content/skill-*.md carries a valid recommended_model frontmatter
+
+# skill-coordinator-monolith golden re-captured from change 8 (coord-03); red until coord-03 is edited
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+
+# isReleaseClosingWrite deleted; the former closing write reads as a stale dispatch (change 4)
+test/stale-dispatch-detection.test.mjs | E97-A1 [E615 re-pin]: gates/feature-lease.js no longer exports isReleaseClosingWrite
+test/stale-dispatch-detection.test.mjs | E97-B1 [E615 re-pin]: a stale former closing write (next_role="pm", "Released v" first note) now surfaces stale_dispatch for pm
+test/stale-dispatch-detection.test.mjs | E97-B3 [E615 re-pin]: a stale release-engineer -> pm write surfaces stale_dispatch and fires the E22 watch-file emit
+
+# templates 11 -> 10, release-engineer template deleted (change 1)
+test/subagent-templates.test.mjs | AC1: templates/claude-code-agents/ contains the expected 10 subagent files
+test/subagent-templates.test.mjs | e9a AC2 [E615 re-pin]: templates/claude-code-agents/release-engineer.md is deleted
+
+# metrics emit at the judge's PASS, field version, key (feature, version), old-line fallback (change 6)
+test/success-metrics.test.mjs | E8-E1 (E591, E615): full realistic chain — the judge's PASS emits exactly one record with the correct shape (version, no released_version, no qa_rounds, no visual_rounds)
+test/success-metrics.test.mjs | E8-E2 (E591, E615): one_pass is true when the review prevState total is 0 (no visual term)
+test/success-metrics.test.mjs | E8-E7 (AC7/AC2, E615): a missing package.json degrades ONLY version to null — the rest of the record still emits
+test/success-metrics.test.mjs | E12-D1 (AC7, E615): two judge PASS writes for the same feature+package.json version append exactly ONE metrics line
+test/success-metrics.test.mjs | E12-D2 (AC8, E615): changing package.json's version between two judge PASS writes for the same feature yields TWO lines
+test/success-metrics.test.mjs | E12-D3 (AC10, E615): a pre-existing malformed line in .current/metrics.jsonl does not crash the dedupe read — the judge's PASS still succeeds and appends correctly
+test/success-metrics.test.mjs | E12-U1 (AC9, E615): version resolving to null is a REAL dedupe key, not a wildcard — a second null-version emit for the same feature is skipped
+test/success-metrics.test.mjs | E12-U2 (E615): two DIFFERENT features emitted with the SAME version never collide — dedupe key is the (feature, version) pair, not version alone
+test/success-metrics.test.mjs | E12-U4 (E615): an older line's released_version counts as its version for the (feature, version) key — no second line for the same pair
+test/success-metrics.test.mjs | E8-S5 (E615): summarizer reads version, taking an older line's released_version as its version

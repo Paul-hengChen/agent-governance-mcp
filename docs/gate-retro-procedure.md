@@ -1,9 +1,8 @@
 # Gate Retro Procedure
 
 The gate retro is the periodic human review that finds gates whose rules no
-longer earn their cost and proposes them for retirement. The release engineer
-runs it about every five releases (`content/skill-release-engineer.md`, the
-closing-write step). It is analysis only: it changes no code and no rule.
+longer earn their cost and proposes them for retirement. A maintainer runs it
+about every five releases. It is analysis only: it changes no code and no rule.
 Retiring a rule is an ordinary ticket afterwards.
 
 ## Inputs
@@ -29,11 +28,12 @@ The `gate` key is the code's producer in `gates/registry.ts`:
 | `tool-boundary` | the input-schema check in `tools/registry.ts`, before the pipeline runs |
 | `unknown` | the code was not in `GATE_REGISTRY` when it was written (a gate added or removed during the window): investigate it, do not count it |
 
-**Success metrics.** At the release engineer's closing write the server
-appends one JSON line per shipped feature to `.current/<lane>/metrics.jsonl`
+**Success metrics.** At the judge's PASS write the server appends one JSON
+line per finished feature to `.current/<lane>/metrics.jsonl`
 (`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `hops`,
-`one_pass` and `released_version`. Older lines may also carry `visual_rounds`
-(retired by E591); it is ignored.
+`one_pass` and `version` (the `package.json` version at that moment). Lines
+written before E615 name it `released_version`; it is read as their `version`.
+Older lines may also carry `visual_rounds` (retired by E591); it is ignored.
 
 **The tool.** `tw_gate_stats` (`tools/gate-stats.ts`) reads both sidecars and
 returns, in one read-only call:
@@ -104,7 +104,7 @@ a window. It does not read sibling worktrees.
 ## Reading the success metrics
 
 `tw_gate_stats` returns the summary in its `metrics` block, with duplicate
-records on the same `(feature, released_version)` key dropped. Without the
+records on the same `(feature, version)` key dropped. Without the
 server:
 
 ```bash

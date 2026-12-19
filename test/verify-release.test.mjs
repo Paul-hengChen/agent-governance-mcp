@@ -5,7 +5,7 @@
 // each fixture places both at their repository depths. Each test copies the real script into a temp root and runs it
 // against a real git repo with a local bare "origin", so the shipped git logic
 // is exercised, not a reimplementation; Check 6 swaps only `gh` for a PATH shim.
-// SOP-wording tests grep content/skill-release-engineer.md.
+// E615: content/skill-release-engineer.md is deleted, so its SOP-wording tests are gone (R12).
 // Spec-to-test map (VR-1..VR-34): specs/e260h-comment-rationale.md (test/verify-release.test.mjs).
 
 import { test } from "node:test";
@@ -24,10 +24,6 @@ const VERIFY_PATH = path.join(ROOT, SKILL_SCRIPTS, "verify-release.mjs");
 const REAL_VERIFY_SCRIPT = fs.existsSync(VERIFY_PATH) ? fs.readFileSync(VERIFY_PATH, "utf-8") : "";
 const REAL_CHECK_VERSION_SCRIPT = fs.readFileSync(
   path.join(ROOT, "scripts", "check-version.mjs"),
-  "utf-8",
-);
-const SKILL = fs.readFileSync(
-  path.join(ROOT, "content", "skill-release-engineer.md"),
   "utf-8",
 );
 
@@ -1036,121 +1032,20 @@ test("VR-16 (E14 degradation, bonus): unparseable gh output -> WARN on stdout, n
 });
 
 // ---------------------------------------------------------------------------
-// The release-engineer SOP step and its Escalation Routes row (content/skill-release-engineer.md) (VR-9, AC9)
-// ---------------------------------------------------------------------------
-test("VR-9 [E394 re-pin AC-P4/AC-P5]: skill-release-engineer.md has the publish step (which runs verify-release.mjs) before the closing write, and a matching SELF_CHECK_FAILED Escalation Routes row; the script forbids no-FAIL-skip by exit code", () => {
-  // The self-check is the tail of the `publish` phase (SOP step 13); the closing write is step 14.
-  const step13 = SKILL.match(/^13\. Publish:.*$/m);
-  assert.ok(step13, "SOP step 13 (publish) must be present");
-  assert.match(
-    step13[0],
-    /runs `node scripts\/verify-release\.mjs vX\.Y\.Z`/,
-    "SOP step 13 must say publish runs node scripts/verify-release.mjs vX.Y.Z",
-  );
-  assert.match(
-    step13[0],
-    /creates the GitHub release and runs `node scripts\/verify-release\.mjs vX\.Y\.Z`\. Success ends `release: publish OK/,
-    "the self-check must come after the GitHub release inside publish, and only publish OK ends the step",
-  );
-  const idxStep13 = SKILL.search(/^13\. Publish:/m);
-  const idxStep14 = SKILL.search(/^14\. Closing write:/m);
-  assert.ok(idxStep13 > -1 && idxStep14 > -1, "both anchor steps must be present");
-  assert.ok(idxStep13 < idxStep14, "the self-check (inside step 13) must come before the closing write (step 14)");
-
-  assert.match(
-    SKILL,
-    /\| exit 45 SELF_CHECK_FAILED \| Blocked \| `<stop>` \(failed checks\) \| — \|/,
-    "Escalation Routes must have a matching SELF_CHECK_FAILED row with status=Blocked and the failed checks in the note",
-  );
-  assert.match(
-    SKILL,
-    /Success ends `release: publish OK \(vX\.Y\.Z\) — tag at <merge-sha>`/,
-    "only the publish OK line is success; a non-zero exit is a stop row, never a done-report",
-  );
-  assert.match(
-    SKILL,
-    /Never claim it speculatively/,
-    "the Output rule must forbid the done-report without the confirmations",
-  );
-  // The CI-poll budget is cited by knob name in the SOP (E80/E82), never by a restated duration.
-  assert.match(
-    SKILL,
-    /set `AGC_VERIFY_CI_WAIT_SECONDS` and `AGC_RELEASE_MERGE_WAIT_SECONDS` below the host timeout/,
-    "the SOP must name the CI-poll budget knob so a host kill is retried with a lower budget (E80/E82)",
-  );
-});
-
-// ---------------------------------------------------------------------------
 // VR-9b (E82): an earlier step 9a wording hardcoded "~10 minutes" and went stale
 // when the default changed. This pins the property instead: the poll-budget
 // sentence has no duration literal, and the constant it names exists in
 // scripts/verify-release.mjs.
 // ---------------------------------------------------------------------------
 test("VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-poll-budget text carries no hardcoded duration literal and sources it from the named knob/constant; DEFAULT_WAIT_SECONDS is still a real constant", () => {
-  const idxStep13 = SKILL.search(/^13\. Publish:/m);
-  const idxStep14 = SKILL.search(/^14\. Closing write:/m);
-  const idxHostKill = SKILL.indexOf("**Host kill**");
-  const idxEscalation = SKILL.indexOf("## Escalation Routes");
-  assert.ok(idxStep13 > -1 && idxStep14 > idxStep13, "publish step 13 must precede step 14");
-  assert.ok(idxHostKill > -1 && idxEscalation > idxHostKill, "the Host kill paragraph must sit before Escalation Routes");
-  // (a) The OPERATIONAL text that carries the poll budget: the publish step and the Host kill paragraph.
-  const operational = SKILL.slice(idxStep13, idxStep14) + "\n" + SKILL.slice(idxHostKill, idxEscalation);
 
-  // (a) No hardcoded duration literal for the CI poll budget — the staleness class E82 was filed against.
-  assert.doesNotMatch(
-    operational,
-    /~?\d+\s*(seconds?|secs?|minutes?|mins?)\b/i,
-    "the SOP's poll-budget text must not carry a hardcoded duration literal — name the knob instead (E82(ii))",
-  );
 
-  // (b) Names the budget knobs by identifier.
-  assert.match(
-    operational,
-    /`AGC_VERIFY_CI_WAIT_SECONDS`/,
-    "the SOP must cite AGC_VERIFY_CI_WAIT_SECONDS by name as the poll-budget knob",
-  );
 
   // (c) The named constant must be a real numeric constant in the script (value deliberately not pinned; VR-23 pins behaviour).
   assert.match(
     REAL_VERIFY_SCRIPT,
     /const\s+DEFAULT_WAIT_SECONDS\s*=\s*\d+\s*;/,
     "scripts/verify-release.mjs must still define DEFAULT_WAIT_SECONDS as a numeric constant — if this fails, the history's citation now points at nothing",
-  );
-});
-
-// ---------------------------------------------------------------------------
-// A tw_get_state read-back follows the closing write (VR-10, AC10)
-// ---------------------------------------------------------------------------
-test("VR-10 [E394 re-pin AC-P5] (AC10): skill-release-engineer.md requires a tw_get_state read-back immediately after the closing write, before the final reply", () => {
-  const idxClosing = SKILL.search(/^14\. Closing write:/m);
-  const idxReadBack = SKILL.search(/^15\. Read-back:/m);
-  const idxReply = SKILL.search(/^17\. Reply/m);
-  assert.ok(idxClosing > -1 && idxReadBack > -1 && idxReply > -1, "the closing write, read-back and reply steps must be present");
-  assert.ok(idxClosing < idxReadBack, "the read-back step must come after the closing write step");
-  assert.ok(idxReadBack < idxReply, "the read-back must come before the final reply");
-
-  const step15 = SKILL.match(/^15\. Read-back:.*$/m)[0];
-  assert.match(step15, /`tw_get_state`/, "step 15 must instruct calling tw_get_state after the closing write");
-  for (const field of ["last_agent", "status", "next_role", "pending_notes"]) {
-    assert.ok(
-      step15.includes(field),
-      `step 15 must name the '${field}' field to confirm against the closing write`,
-    );
-  }
-  assert.match(
-    step15,
-    /A rejection or mismatch STOPs\./,
-    "a read-back mismatch must STOP the agent rather than let it claim success",
-  );
-  assert.match(
-    SKILL,
-    /\| closing write rejected or read-back mismatch \(steps 14–15\) \| Blocked \| `release-engineer: closing write unconfirmed — <field>: wrote <a>, read <b>` \|/,
-    "a read-back mismatch must have its Escalation Routes row naming the field and both values",
-  );
-  assert.match(
-    SKILL,
-    /only after BOTH \(a\) the step 15 read-back matched the closing write/,
-    "the Output rule must gate the done-report on the read-back",
   );
 });
 

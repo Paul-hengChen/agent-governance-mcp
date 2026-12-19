@@ -16,6 +16,25 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Removed — release-engineer; agc no longer governs releases (E615, 6.0.0)
+
+- The `/release-engineer` prompt (12 prompts remain), `tw_switch_role("release-engineer")`, its SOP and its
+  subagent template are removed. agc governs only the development workflow: how you open pull requests and
+  ship a version is yours to define — use your own process.
+- `agent_id: "release-engineer"` is removed (a write carrying it, e.g. from a script, is rejected
+  `AGENT_ID_REQUIRED`), and so are its `next_role` and `dispatch_pins` values and every edge into it. A handoff
+  left at release-engineer leaves only by a `pm:In_Progress` write. No schema migration.
+- A former release closing write no longer frees the feature lease, and only `doc-writer` rows stay exempt from
+  the open-task check at PASS.
+- Metrics are recorded at the judge's PASS (code-reviewer, file mode), and the metrics field `released_version`
+  is now `version`; older lines' `released_version` is still read as their version.
+- The Constitution no longer grants a `release/*` branch namespace or `git tag`; §6 *Sanctioned git operations*
+  now says it governs the git operations an agc role performs. The role SOPs and the coordinator no longer
+  mention releasing.
+- **Upgrade:** delete your copy of `~/.claude/agents/release-engineer.md` if you installed it; a
+  `.current/skill-release-engineer.md` override is no longer read. No cleanup command is added. See
+  `docs/install.md`, *Upgrading to 6.0.0*.
+
 ### Changed — release tooling moves into this repository's release skill (E614, 6.0.0)
 
 - The release scripts and the release guide moved out of agc's own scripts and docs into this

@@ -374,60 +374,14 @@ sqliteDescribe("SQLite mode: FEATURE_LEASE_HELD gate matrix", () => {
 });
 
 // ============================================================================
-// Skill-text pinning: the release SOP and the coordinator's escalation row
-// must keep describing the lease, so an edit to the prose cannot silently
+// Skill-text pinning: the coordinator's escalation row (E615: the release SOP
+// and its pins are deleted) must keep describing the lease, so an edit to the prose cannot silently
 // drop it. Same grep-based style as the other skill-text pins. (T-E1-02, T-E1-03)
 // ============================================================================
 
 function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 }
-
-function releaseSopStep(skill, n) {
-  const m = skill.match(new RegExp(`^${n}\\. .*$`, "m"));
-  assert.ok(m, `must locate numbered SOP step ${n}`);
-  return m[0];
-}
-
-test("S1 [E394 re-pin AC-P3/AC-P6]: the release SOP re-baselines off a freshly fetched main (fetch, portable ff-only pull, version derived at HEAD + bump) (T-E1-02)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const step5 = releaseSopStep(skill, 5);
-  assert.ok(step5.includes("git fetch origin"), "step 5 must instruct git fetch origin before any version bump");
-  assert.ok(
-    step5.includes("git -c pull.rebase=false pull --ff-only"),
-    "step 5 must move local main only by the portable fast-forward pull",
-  );
-  assert.ok(
-    /derive `X\.Y\.Z` from the version at HEAD/.test(step5),
-    "step 5 must derive the target version from the version at HEAD (not the PASS-time baseline)",
-  );
-  assert.ok(skill.indexOf("\n5. ") < skill.indexOf("\n7. "), "re-baseline (5) must precede the bumps (7)");
-});
-
-test("S3 [E394 re-pin AC-P4/AC-P10]: the re-baseline step is still the Blocked-recovery FIRST step (STALE_BASE row restarts at step 5)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  assert.ok(
-    /exit 11 STALE_BASE — recovery restarts at step 5 on a new branch/.test(skill),
-    "the STALE_BASE escalation row must restart recovery at the re-baseline step (5)",
-  );
-});
-
-test("S4 [E404 re-pin]: templates/claude-code-agents/release-engineer.md carries one re-baseline hint pointing at SOP step 5 (<=2 sentences)", () => {
-  const template = fs.readFileSync(
-    path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-    "utf-8",
-  );
-  const hintLines = template.split("\n").filter((l) => l.includes("SOP step 5"));
-  assert.equal(hintLines.length, 1, "exactly one line must point at SOP step 5");
-  const hintLine = hintLines[0];
-  assert.ok(hintLine.includes("git fetch origin"), "template hint must mention git fetch origin");
-  assert.ok(
-    hintLine.includes("`git -c pull.rebase=false pull --ff-only`"),
-    "template hint must name the ff-only pull form",
-  );
-  const hintSentences = (hintLine.match(/[.!?](?:\s|$)/g) || []).length;
-  assert.ok(hintSentences <= 2, `re-baseline hint must be <=2 sentences (C13 pattern), found ${hintSentences}`);
-});
 
 test("S5: content/coord-03-core-fallback.md carries the Feature-Scope Gate note (T-E1-03)", () => {
   const coord = readContentFile("coord-03-core-fallback.md");
@@ -449,16 +403,14 @@ test("S6: content/coord-03-core-fallback.md carries the FEATURE_LEASE_HELD Escal
   );
 });
 
-// E1A: a release closing write releases the lease, and a future-dated last_updated never holds
-// it (a negative age must not count as fresh). Spec: specs/e1-feature-scoped-state-design.md,
+// E1A: a future-dated last_updated never holds the lease (a negative age must not count as fresh).
+// E615 re-pin (R11): the release closing write no longer releases the lease — agc no longer governs
+// releases, so that state is an ordinary fresh non-terminal incumbent and HOLDS like any other. Spec: specs/e1-feature-scoped-state-design.md,
 // "Amendment (2026-07-12)" (AC-E1A-1..7).
 
-test("E1A-1: release-engineer's CLOSING-write signal (last_agent=release-engineer, status=In_Progress, next_role=pm) releases the lease for a DIFFERENT feature (AC-E1A-1)", () => {
-  // WHY: this is the root fix — pre-amendment, this exact post-release state
-  // stayed lease-held for up to LEASE_TTL_MIN minutes even though the feature
-  // had genuinely shipped (v3.72.0 incident). The closing write is the ONLY
-  // state that carries this triple, so recognizing it lets the NEXT feature
-  // start immediately instead of waiting out a TTL cooldown after every release.
+test("E1A-1 [E615 re-pin]: the former release CLOSING-write signal (last_agent=release-engineer, status=In_Progress, next_role=pm) HOLDS the lease for a DIFFERENT feature", () => {
+  // WHY (E615, R11): the release-closing exception is deleted with the role. Only PASS, a batch stop
+  // or the TTL release the lease; a fresh handoff left in this shape holds it like any other.
   const prev = {
     active_feature: "feat-x",
     status: "In_Progress",
@@ -466,7 +418,7 @@ test("E1A-1: release-engineer's CLOSING-write signal (last_agent=release-enginee
     last_agent: "release-engineer",
     next_role: "pm",
   };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
+  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
 });
 
 test("E1A-2: release-engineer's OPENING write (no next_role set) still HOLDS the lease (AC-E1A-2)", () => {
@@ -607,42 +559,6 @@ test("E1A-6: a SQLite-shaped prevState (no next_role field at all) can NEVER sat
   assert.equal(isFeatureLeaseHeld(staleSqliteShaped, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
 
-test("S7 [E394 re-pin AC-P5]: the closing write (SOP step 14) pins agent_id=\"release-engineer\" and never instructs agent_id=\"pm\" there (AC-E1A-7)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const step12Line = releaseSopStep(skill, 14);
-  assert.ok(step12Line.startsWith("14. Closing write:"), "step 14 must be the closing write");
-
-  // The corrected closing-write call must open with agent_id="release-engineer".
-  assert.ok(
-    step12Line.includes('tw_update_state(agent_id="release-engineer"'),
-    "the closing tw_update_state call must open with agent_id=\"release-engineer\" (self-loop)",
-  );
-  assert.ok(
-    step12Line.includes('next_role="pm"'),
-    "the closing tw_update_state call must still carry next_role=\"pm\" as the routing/terminal signal",
-  );
-
-  // The OLD, incorrect instruction (agent_id="pm" as part of the actual call)
-  // must be gone. The corrected prose still discusses the forbidden case in
-  // running text (e.g. "an agent_id=\"pm\" write would..."), so this assertion
-  // targets the specific old CALL shape, not every occurrence of the substring.
-  assert.ok(
-    !skill.includes('tw_update_state(status=In_Progress, agent_id="pm", next_role="pm"'),
-    "the old closing-write call instructing agent_id=\"pm\" must no longer be present verbatim",
-  );
-
-  // Explicit "NEVER agent_id=\"pm\"" guard language should accompany the fix.
-  assert.ok(
-    !/tw_update_state\([^)]*agent_id="pm"/.test(skill),
-    "no tw_update_state call in the SOP may stamp agent_id=\"pm\"",
-  );
-  // The never-stamp-another-role's-id guard lives in the Hard rules (first-class citizen).
-  assert.ok(
-    /opening and closing writes are `agent_id="release-engineer"`; never stamp another role's id/.test(skill),
-    "the Hard rules must state both writes are agent_id=\"release-engineer\", never another role's id",
-  );
-});
-
 // ============================================================================
 // S8: the release SOP's informational success-metrics note (step 11b) must
 // sit alongside the unchanged step-12 lease-release contract; adding one
@@ -650,33 +566,13 @@ test("S7 [E394 re-pin AC-P5]: the closing write (SOP step 14) pins agent_id=\"re
 // (e8-success-telemetry, T-E8-05/T-E8-07)
 // ============================================================================
 
-test("S8 [E394 re-pin AC-P5/AC-P10]: the SOP closing-write step says the success-metrics emit is automatic, never hand-authored, never a release failure", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const step14Line = releaseSopStep(skill, 14);
-
-  assert.ok(
-    /success-metrics emit is automatic/i.test(step14Line),
-    "step 14 must describe the success-metrics emit as automatic (no manual action required)",
-  );
-  assert.ok(
-    /never hand-author a metrics record/i.test(step14Line),
-    "step 14 must instruct release-engineer NEVER to hand-author metrics records",
-  );
-  assert.ok(
-    /failed emit is not a release failure/i.test(step14Line),
-    "step 14 must state a failed emit is not a release failure (never a blocker)",
-  );
-});
-
 // E13: the release-closing marker must survive a later heal-write that drops next_role, so a
 // durable closing signature in pending_notes still releases the lease. E13-R1 reproduces the
 // original bug and failed against the old predicate. Spec: specs/e13-terminal-marker-advisory.md.
 
-test("E13-R1: heal-drop class — closing write carried the full terminal triple, then a heal-style re-persist preserved pending_notes verbatim but dropped the transient next_role; the lease must be RELEASED (spec AC2, second occurrence)", async () => {
-  // WHY: readHandoffState's migration heal-write keeps pending_notes but drops the transient
-  // next_role, so a marker relying only on next_role === "pm" would treat a shipped feature's
-  // lease as held and stall the next PM start for the TTL. The closing signature
-  // (pending_notes[0] =~ /^Released v/) survives the heal, so the marker must accept it.
+test("E13-R1 [E615 re-pin]: heal-drop class — the former closing write carried the full triple, then a heal-style re-persist preserved pending_notes verbatim but dropped the transient next_role; the lease stays HELD before and after the heal", async () => {
+  // WHY (E615, R11): neither the next_role triple nor the "Released v" first note frees the lease any
+  // more; the state before and after the heal is an ordinary fresh non-terminal incumbent.
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e13r1-");
   resetSession(ws);
@@ -697,8 +593,8 @@ test("E13-R1: heal-drop class — closing write carried the full terminal triple
   assert.equal(atWrite.next_role, "pm", "sanity: the closing write carried the full terminal triple");
   assert.equal(
     isFeatureLeaseHeld(atWrite, "feat-y", Date.now(), LEASE_TTL_MIN),
-    false,
-    "sanity: the pre-heal closing state is already terminal under the existing marker",
+    true,
+    "the pre-heal former closing state holds the lease (E615: no release-closing exception)",
   );
 
   // Step 2 — heal-style re-persist, mirroring readHandoffState's migration
@@ -720,21 +616,15 @@ test("E13-R1: heal-drop class — closing write carried the full terminal triple
   assert.equal(postHeal.last_agent, "release-engineer", "sanity: last_agent preserved by the heal-style re-persist");
   assert.equal(postHeal.pending_notes[0], "Released v3.77.0", "sanity: pending_notes preserved verbatim by the heal-style re-persist");
 
-  // THE BUG this reproduces: the feature genuinely shipped, but the post-heal
-  // state no longer matches the exact triple, so a triple-only predicate
-  // reports the lease HELD and the next feature stalls out the TTL window.
   assert.equal(
     isFeatureLeaseHeld(postHeal, "feat-y", Date.now(), LEASE_TTL_MIN),
-    false,
-    "post-heal closing state must release the lease — the durable pending_notes closing signature must satisfy the terminal marker (E13)",
+    true,
+    "the post-heal former closing state holds the lease — the \"Released v\" note is no terminal marker (E615)",
   );
 });
 
-test("E13-AC1: first-occurrence class — next_role never set on the closing write ITSELF (no heal involved), closing-signature pending_notes present — lease released (spec AC1)", () => {
-  // WHY: distinct from E13-R1 (AC2), which needs a two-step heal-drop to
-  // reach the shape. Here release-engineer's closing write omits next_role
-  // from the start — there is no prior "full triple" write and no heal step.
-  // The durable pending_notes signature alone must be enough.
+test("E13-AC1 [E615 re-pin]: first-occurrence class — next_role never set, \"Released v\" first note present — the lease stays HELD", () => {
+  // WHY (E615, R11): the pending_notes closing signature no longer frees the lease.
   const prev = {
     active_feature: "feat-x",
     status: "In_Progress",
@@ -747,8 +637,8 @@ test("E13-AC1: first-occurrence class — next_role never set on the closing wri
   assert.ok(!("next_role" in prev), "sanity: fixture must not carry a next_role key at all");
   assert.equal(
     isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN),
-    false,
-    "a closing write that never set next_role must still release the lease via the durable pending_notes signature (AC1)",
+    true,
+    "a \"Released v\" first note no longer releases the lease (E615)",
   );
 });
 
@@ -792,24 +682,6 @@ test("E13-AC5: Blocked status WITH closing-signature pending_notes still HOLDS �
     isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN),
     true,
     "Blocked status must still gate the lease held regardless of pending_notes content — the disjunct is inside the status==='In_Progress' AND, not a bypass (AC5)",
-  );
-});
-
-test("E13-AC6 [E394 re-pin AC-P5/AC-P10]: the SOP closing/read-back steps keep the E13 exact-triple contract and 'no licence to omit next_role' (spec AC6)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const step14 = releaseSopStep(skill, 14);
-  const step15 = releaseSopStep(skill, 15);
-  assert.ok(
-    step14.includes('tw_update_state(agent_id="release-engineer", status="In_Progress"') && step14.includes('next_role="pm"'),
-    "step 14 must write the exact closing triple in full",
-  );
-  assert.ok(
-    /`last_agent`, `status`, `next_role` and `pending_notes` must equal step 14 exactly/.test(step15),
-    "step 15's read-back must verify the exact closing write verbatim, next_role included",
-  );
-  assert.ok(
-    /feature-lease terminal marker/.test(step14) && /no licence to omit `next_role`/.test(step14),
-    "step 14 must name the terminal marker and state the server fallback is no licence to omit next_role",
   );
 });
 
@@ -910,21 +782,6 @@ sqliteDescribe("SQLite mode: E13 closing-signature pending_notes are inert (AC4)
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }
   });
-});
-
-test("S8b [E394 re-pin AC-P5]: the metrics note rides inside the closing-write step (14), before the read-back (15), and the closing call shape stays byte-intact alongside it (regression guard vs S7)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const step14Idx = skill.search(/^14\. Closing write:/m);
-  const step15Idx = skill.search(/^15\. Read-back:/m);
-  assert.ok(step14Idx >= 0, "step 14 (closing write) must be present");
-  assert.ok(step15Idx >= 0, "step 15 (read-back) must be present");
-  assert.ok(step14Idx < step15Idx, "the closing write (14) must precede the read-back (15)");
-
-  const step14Line = releaseSopStep(skill, 14);
-  assert.ok(/success-metrics emit is automatic/i.test(step14Line), "the metrics note must sit in step 14 itself, next to the closing call");
-  // The exact S7-pinned closing-call substrings must still be present verbatim.
-  assert.ok(step14Line.includes('tw_update_state(agent_id="release-engineer"'), "step 14's corrected call shape must remain byte-intact");
-  assert.ok(step14Line.includes('next_role="pm"'), "step 14's next_role=\"pm\" routing signal must remain byte-intact");
 });
 
 // E10: `lease_override` is a human-attested bypass of FEATURE_LEASE_HELD on any edge. It is file-mode
@@ -1196,242 +1053,3 @@ test("E10-AC8a: content/const-08-chain-31-mid.md carries the Lease-Override bull
   assert.ok(!const08.includes("gates/feature-lease.ts"), "must not cite a repo-only source path from adopter-served content");
 });
 
-// Release-engineer without an MCP connection must never hand-edit the handoff; it relays the
-// state write. Pins the Hard rule and the amended Output rule by grep on the load-bearing phrases
-// (never hand-edit, RELAY REQUIRED: prefix, exact-literal payload), like S1-S7 above. (E9A)
-
-// E394 re-pin: the relay rule is one condensed Hard-rule bullet in the rewritten SOP (relay for steps 2 and 14,
-// never hand-edit, no brief override); its forensics narrative lives in specs/release-sop-history.md.
-function relayHardRule() {
-  const skill = readContentFile("skill-release-engineer.md");
-  const m = skill.match(/^-\s+\*\*No-MCP-path sessions relay\*\*.*$/m);
-  assert.ok(m, "must locate the No-MCP-path relay Hard rule bullet");
-  return m[0];
-}
-
-test("E9A-S1 [E394 re-pin AC-P6]: the SOP carries the no-MCP-path relay Hard rule, never hand-edit state to simulate a write", () => {
-  const ruleLine = relayHardRule();
-  assert.ok(
-    ruleLine.includes("with no `tw_*` tool reachable"),
-    "must state the triggering condition: no tw_* tool reachable",
-  );
-  assert.ok(
-    /Never hand-edit state to simulate a write/.test(ruleLine),
-    "must state the load-bearing never-hand-edit prohibition",
-  );
-  assert.ok(
-    ruleLine.includes("No dispatch brief overrides this rule"),
-    "must state that no dispatch brief overrides the prohibition",
-  );
-  // The named files forbidden to hand-edit are pinned by the STOP-on-⛔ Hard rule.
-  const skill = readContentFile("skill-release-engineer.md");
-  assert.ok(
-    skill.includes("never hand-edit `.current/<lane>/handoff.md` or `tasks.md` to work around one"),
-    "the STOP-on-⛔ rule must name both files forbidden to hand-edit (E174a: lane-scoped handoff path)",
-  );
-});
-
-test("E9A-S2 [E394 re-pin AC-P6]: the relay Hard rule requires the exact literal tw_update_state call, verbatim values, RELAY REQUIRED: prefix, for both writes", () => {
-  const ruleLine = relayHardRule();
-  assert.ok(
-    ruleLine.includes("the exact literal `tw_update_state` call"),
-    "must require the exact literal tw_update_state call",
-  );
-  assert.ok(
-    ruleLine.includes("every argument verbatim"),
-    "must require every argument verbatim — not a paraphrase",
-  );
-  assert.ok(
-    ruleLine.includes("after a `RELAY REQUIRED:` prefix"),
-    "must mark the payload with the exact RELAY REQUIRED: prefix",
-  );
-  assert.ok(
-    ruleLine.includes("(steps 2 and 14)"),
-    "must name both writes (opening step 2 / closing step 14) a no-MCP-path session cannot make directly",
-  );
-  assert.ok(
-    ruleLine.includes("No dispatch brief overrides this rule"),
-    "the relay rule must outrank any dispatch brief (E18)",
-  );
-});
-
-test("E9A-S3 [E394 re-pin AC-P5/AC-P6]: the Output rule gates 'Done. Released <tag>.' on a confirmed write, never speculative from an unverified relay", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const outputSection = skill.match(/^## Output rule\n(.+)$/m);
-  assert.ok(outputSection, "must locate the ## Output rule section");
-  const outputLine = outputSection[1];
-
-  assert.ok(
-    outputLine.includes("`Done. Released <tag>.` — only after BOTH"),
-    "must gate the Done. Released <tag>. line on both confirmations",
-  );
-  assert.ok(
-    outputLine.includes("the step 15 read-back matched the closing write"),
-    "must name the own-read-back confirmation path (a)",
-  );
-  assert.ok(
-    /in a no-MCP-path session, the coordinator confirmed the relayed write landed/.test(outputLine),
-    "must name the coordinator-relay-confirmation path (b)",
-  );
-  assert.ok(
-    /Never claim it speculatively/.test(outputLine),
-    "must explicitly forbid speculative assertion",
-  );
-  assert.ok(
-    /ends its reply with that payload and claims nothing/.test(outputLine) && outputLine.includes("`RELAY REQUIRED:`"),
-    "a no-MCP-path session ending on a RELAY REQUIRED: payload must claim nothing",
-  );
-});
-
-test("E9A-S4: templates/claude-code-agents/release-engineer.md carries the matching no-MCP-path relay paragraph (dispatch-context copy)", () => {
-  const tpl = fs.readFileSync(
-    path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-    "utf-8",
-  );
-  assert.ok(
-    /CRITICAL: If this session has no MCP tool-invocation path at all/.test(tpl),
-    "template must carry the CRITICAL no-MCP-path paragraph, byte-identifiable opening",
-  );
-  assert.ok(
-    /NEVER hand-edit `\.current\/<lane>\/handoff\.md` or `tasks\.md` to simulate a `tw_update_state` write/.test(tpl),
-    "template paragraph must carry the never-hand-edit-to-simulate clause verbatim",
-  );
-  assert.ok(
-    tpl.includes("marked with a `RELAY REQUIRED:` prefix"),
-    "template paragraph must carry the RELAY REQUIRED: prefix instruction",
-  );
-  assert.ok(
-    tpl.includes("exact literal `tw_update_state` call — every argument, verbatim values"),
-    "template paragraph must carry the exact-literal-payload requirement verbatim",
-  );
-  assert.ok(
-    /Emit `Done\. Released <tag>\.` only after a confirmed write/.test(tpl),
-    "template paragraph must carry the amended Output-rule gate on a confirmed write",
-  );
-});
-
-test("E9A-S5 (regression guard): the pre-existing pinned template blocks survive alongside the new E9A paragraph", () => {
-  const tpl = fs.readFileSync(
-    path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-    "utf-8",
-  );
-  // v3.21.2 AC1: CRITICAL watermark reminder is still the first non-blank body line.
-  const body = tpl.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
-  const firstNonBlank = body.split(/\r?\n/).find((l) => l.trim().length > 0);
-  assert.equal(
-    firstNonBlank,
-    "CRITICAL: End every reply with `— @release-engineer (<the model tier you were actually invoked with>)` per Constitution §1 (watermark).",
-    "watermark reminder must remain the first non-blank body line, unshifted by the new E9A paragraph",
-  );
-  // [E404 re-pin] The push-rejection paragraph is no longer restated in the template (the SOP Hard rule holds it).
-  assert.ok(
-    !tpl.includes("non-fast-forward push rejection"),
-    "the D10 push-rejection paragraph must not be restated in the template",
-  );
-});
-
-// Release records must describe only what happened. Pins the record-integrity Hard rule in
-// content/skill-release-engineer.md and the release-engineer template by four phrases: file lists
-// from git diff --stat, cited files exist, never written from memory of the brief, no invented
-// review or QA rounds. (E17, e17-release-record-integrity)
-
-test("E17-S1 [E394 re-pin AC-P6]: the SOP carries the Record-integrity Hard rule (diff-membership, on-disk existence, never from the brief, no fabricated review/QA round)", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  const ruleMatch = skill.match(/^-\s+\*\*Record integrity\*\*: describe the diff, not the brief\..*$/m);
-  assert.ok(ruleMatch, "must locate the Record integrity Hard rule bullet, byte-identifiable heading");
-  const ruleLine = ruleMatch[0];
-
-  assert.ok(
-    ruleLine.includes("must be in the release diff (`PREV_TAG..HEAD` plus the stage)"),
-    "(i) must pin the diff-derived file lists requirement",
-  );
-  assert.ok(
-    ruleLine.includes("exist on disk"),
-    "(ii) must pin the exists-on-disk requirement",
-  );
-  assert.ok(
-    ruleLine.includes("not from memory"),
-    "(iii) must pin the never-from-memory prohibition",
-  );
-  // [E548 re-pin, R7] the reports are deleted, so a claimed round cites the ticket's merged pull request number.
-  assert.ok(
-    ruleLine.includes("code-review or QA round") && ruleLine.includes("merged pull request number"),
-    "(iv) must pin the no-fabricated-review/QA-rounds rule: a claimed round cites the merged pull request number",
-  );
-  assert.ok(!ruleLine.includes("without its report under"), "(iv) no longer points at a report file");
-  assert.ok(
-    ruleLine.includes("`(context, not changed)`") && /exempts diff membership, never on-disk existence/.test(ruleLine),
-    "the context-citation exemption (E83) must stay scoped to diff membership only",
-  );
-});
-
-// [E587 re-pin, R6] the SOP ships to adopters, whose repository has no specs/release-sop-history.md, so the pointer
-// to the incident narrative is gone; the record-integrity rule itself stays in the Hard rules (E17-S1).
-test("E17-S2 [E394 re-pin AC-P10, E587 re-pin S2]: the release SOP no longer points at specs/release-sop-history.md", () => {
-  const skill = readContentFile("skill-release-engineer.md");
-  assert.ok(
-    !skill.includes("specs/release-sop-history.md"),
-    "the shipped SOP must not point at a history file an adopter's repository does not have",
-  );
-});
-
-test("E17-S3 [E404 re-pin]: templates/claude-code-agents/release-engineer.md no longer restates the record-integrity paragraph (the SOP Hard rule holds it; E17-S1)", () => {
-  const tpl = fs.readFileSync(
-    path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-    "utf-8",
-  );
-  assert.ok(!tpl.includes("Record integrity"), "template must not restate the record-integrity paragraph");
-  assert.ok(!tpl.includes("git diff --stat"), "template must not restate the diff-stat file-list rule");
-  assert.ok(!/never from memory of the dispatch brief/.test(tpl), "template must not restate the never-from-the-brief rule");
-});
-
-test("E17-S4 (regression guard) [E394 re-pin AC-P6] [E404 re-pin]: the template keeps the watermark first and the RELAY paragraph and restates no push-rejection / driftBaselineIds text; the skill Hard rules survive", () => {
-  const tpl = fs.readFileSync(
-    path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md"),
-    "utf-8",
-  );
-  // v3.21.2 AC1: CRITICAL watermark reminder is still the first non-blank body line.
-  const body = tpl.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
-  const firstNonBlank = body.split(/\r?\n/).find((l) => l.trim().length > 0);
-  assert.equal(
-    firstNonBlank,
-    "CRITICAL: End every reply with `— @release-engineer (<the model tier you were actually invoked with>)` per Constitution §1 (watermark).",
-    "watermark reminder must remain the first non-blank body line, unshifted by the new E17 paragraph",
-  );
-  // [E404 re-pin] The push-rejection paragraph is no longer restated in the template. (D10)
-  assert.ok(
-    !tpl.includes("non-fast-forward push rejection"),
-    "the D10 push-rejection paragraph must not be restated in the template",
-  );
-  // The pre-existing no-MCP-path relay paragraph is still present verbatim. (E9A)
-  assert.ok(
-    /CRITICAL: If this session has no MCP tool-invocation path at all/.test(tpl),
-    "pre-existing E9A no-MCP-path relay CRITICAL paragraph must still be present",
-  );
-  // [E404 re-pin] The driftBaselineIds paragraph is no longer restated in the template.
-  assert.ok(
-    !tpl.includes("driftBaselineIds"),
-    "the driftBaselineIds paragraph must not be restated in the template",
-  );
-
-  // Skill-side regression [E394 re-pin AC-P6]: the push-rejection, relay and commit-message rules survive the
-  // rewrite alongside the record-integrity bullet. (D10, E9A, E17)
-  const skill = readContentFile("skill-release-engineer.md");
-  assert.ok(
-    /Never force-push; tags are immutable/.test(skill) &&
-      /A push rejection, collision or any `RELEASE_STOP` is a Blocked write carrying the branch and local sha, never a recovery command/.test(skill),
-    "the D10 push-rejection rule (Blocked with branch + sha, never a recovery command) must still be present",
-  );
-  assert.ok(
-    skill.includes("**No-MCP-path sessions relay**"),
-    "the E9A relay Hard rule must still be present",
-  );
-  assert.ok(
-    /exit 34 PUSH_REJECTED \| Blocked \| `<stop>` \+ branch, local sha/.test(skill),
-    "the PUSH_REJECTED escalation row (Blocked, branch + local sha) must still be present",
-  );
-  assert.ok(
-    /^11\. Commit message file, outside the repository root:/m.test(skill),
-    "the commit-message-by-file step (replaces the HEREDOC rule; no shell-quoted multi-line message) must still be present",
-  );
-});

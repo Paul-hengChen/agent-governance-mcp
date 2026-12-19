@@ -26,7 +26,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // reads it with the load error instead of failing the file before any test registers.
 const rel = await import(pathToFileURL(path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
   .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
-const SOP = fs.readFileSync(path.join(REPO, "content", "skill-release-engineer.md"), "utf-8");
+// E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
 
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
@@ -188,27 +188,6 @@ test("E548 S3: with no file directly under qa_reports/ or review_reports/ (absen
     assert.ok(!r.out.includes("<CODES>"), `${name}: no <CODES> set is derived`);
     assert.match(r.out, /^release: (DRY-RUN )?\[7b\] /m, `${name}: the run continues to step 7b`);
     assert.match(lastLine(r.out), new RegExp(`^release: prepare DRY-RUN OK \\(v${NEW_V.replace(/\./g, "\\.")}\\)`), `${name}: prepare runs to the end`);
-  }
-});
-
-test("E548 S4: the release-engineer SOP cites the merged pull request number for a claimed review or QA round, and names no report archive or EMPTY_BASELINE", () => {
-  // WHY (R7): the reports are deleted, so a release record can no longer point at one; the ticket's merged
-  // pull request number is what keeps a claimed round checkable. Any leftover archive wording would send the
-  // release-engineer looking for files that no longer exist.
-  const bullet = SOP.split("\n").find((l) => l.startsWith("- **Record integrity**: describe the diff, not the brief."));
-  assert.ok(bullet, "the Record integrity bullet keeps its first sentence");
-  assert.match(bullet, /code-review or QA round/, "the bullet still rules on a claimed code-review or QA round");
-  assert.match(bullet, /merged pull request number/, "a claimed round cites the merged pull request number of that ticket");
-  assert.ok(!/report under `review_reports\/` or `qa_reports\/`/.test(bullet), "the bullet no longer requires a report file");
-  for (const [what, re] of [
-    ["`qa_reports/archive/**`", /qa_reports\/archive\/\*\*/],
-    ["`review_reports/archive/**`", /review_reports\/archive\/\*\*/],
-    ["\"archive evidence\"", /archive evidence/i],
-    ["\"evidence archive\"", /evidence archive/i],
-    ["`EMPTY_BASELINE`", /EMPTY_BASELINE/],
-  ]) {
-    const hit = SOP.split("\n").find((l) => re.test(l));
-    assert.equal(hit, undefined, `no SOP line names ${what}: ${hit}`);
   }
 });
 

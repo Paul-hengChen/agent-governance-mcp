@@ -769,7 +769,8 @@ test("Z5: tw_update_state rejects a non-object (string) dispatch_pins shape — 
 
 // E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the dispatch_pins enum, so 7 keys.
 // E613 re-pin (docs/tickets/E613.md change 3): researcher leaves it too, so 6 keys.
-test("Z6: tw_update_state ACCEPTS a valid dispatch_pins map for all 6 pinnable role keys (positive control)", async () => {
+// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves it too, so 5 keys.
+test("Z6: tw_update_state ACCEPTS a valid dispatch_pins map for all 5 pinnable role keys (positive control)", async () => {
   // Positive control for Z1-Z5 above — proves the schema isn't accidentally
   // rejecting everything. Exercises a real self-loop write
   // (pm:In_Progress -> pm:In_Progress) so no build-entry gate interferes.
@@ -802,10 +803,9 @@ test("Z6: tw_update_state ACCEPTS a valid dispatch_pins map for all 6 pinnable r
       "sr-engineer": "fable",
       "code-reviewer": "opus",
       "qa-engineer": "sonnet",
-      "release-engineer": "haiku",
     },
   });
-  assert.ok(!result.isError, `a valid 6-key dispatch_pins map must not be rejected; got: ${result.content?.[0]?.text}`);
+  assert.ok(!result.isError, `a valid 5-key dispatch_pins map must not be rejected; got: ${result.content?.[0]?.text}`);
 });
 
 test("Z7: tw_update_state ACCEPTS an empty dispatch_pins object ({} clears, per AC-3/AC-4)", async () => {
@@ -855,11 +855,11 @@ test("sanity (E591): CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_ro
 test("E300-Z8: every one of the four tiers is accepted at the zod boundary, for every role key (positive control)", () => {
   for (const tier of ["opus", "sonnet", "haiku", "fable"]) {
     const pins = Object.fromEntries(
-      // E612 re-pin: design-auditor is no longer a dispatch_pins key. E613 re-pin: nor is researcher.
-      ["pm", "architect", "sr-engineer", "qa-engineer", "code-reviewer", "release-engineer"]
+      // E612 re-pin: design-auditor is no longer a dispatch_pins key. E613 re-pin: nor is researcher. E615: nor release-engineer.
+      ["pm", "architect", "sr-engineer", "qa-engineer", "code-reviewer"]
         .map((r) => [r, tier]),
     );
-    assert.equal(zodIssuesFor(pins), null, `tier ${tier} must be accepted for all 6 roles`);
+    assert.equal(zodIssuesFor(pins), null, `tier ${tier} must be accepted for all 5 roles`);
   }
 });
 
@@ -978,20 +978,21 @@ test("E300-R3: tw_get_state with no pins emits NO advisory and text identical to
 
 // E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the dispatch_pins properties, eight -> seven.
 // E613 re-pin (docs/tickets/E613.md change 3): researcher leaves them, seven -> six.
-test("E308-S1: the six dispatch_pins inputSchema enums deep-equal MODEL_TIERS and are six distinct array objects (no shared mutable reference)", async () => {
+// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves them, six -> five.
+test("E308-S1: the five dispatch_pins inputSchema enums deep-equal MODEL_TIERS and are five distinct array objects (no shared mutable reference)", async () => {
   // WHY: the tier list is one constant; a hand-copied literal in one role entry
   // would let the tool description drift from the zod enum. Distinct arrays
   // stop a client mutation of one role's enum from leaking into the others.
   const { MODEL_TIERS } = await import("../dist/tools/skill-frontmatter.js");
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
   const props = entry.inputSchema.properties.dispatch_pins.properties;
-  const roles = ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
+  const roles = ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer"];
   assert.deepEqual(Object.keys(props).sort(), [...roles].sort());
   const arrays = roles.map((r) => props[r].enum);
   for (const [i, arr] of arrays.entries()) {
     assert.deepEqual(arr, [...MODEL_TIERS], `${roles[i]} enum must deep-equal MODEL_TIERS`);
   }
-  assert.equal(arrays.length, 6);
-  assert.equal(new Set(arrays).size, 6, "six distinct array objects");
+  assert.equal(arrays.length, 5);
+  assert.equal(new Set(arrays).size, 5, "five distinct array objects");
   for (const arr of arrays) assert.notEqual(arr, MODEL_TIERS, "must be a copy, not the constant itself");
 });

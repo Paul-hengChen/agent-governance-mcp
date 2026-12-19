@@ -203,7 +203,7 @@ export function computeGateStats(workspacePath) {
     }
     unregistered.sort((a, b) => b.fires - a.fires);
     // ---- metrics.jsonl (every lane copy) → per-feature outcomes ----
-    // The (feature, released_version) dedupe below runs over the
+    // The (feature, version) dedupe below runs over the
     // CONCATENATION of every source, so it also heals the same shipped-feature
     // record appearing in two copies. (E12)
     const met = readJsonlSidecar(workspacePath, "metrics");
@@ -212,11 +212,12 @@ export function computeGateStats(workspacePath) {
     let duplicatesSkipped = 0;
     for (const rec of met.records) {
         const feature = str(rec.feature) ?? "(unknown)";
-        const releasedVersion = str(rec.released_version); // non-string → null (E12 normalization)
-        // Read-time dedupe on the (feature, released_version) idempotency key:
+        // An older line names it released_version (E615); non-string → null (E12 normalization).
+        const version = str("version" in rec ? rec.version : rec.released_version);
+        // Read-time dedupe on the (feature, version) idempotency key:
         // JSON.stringify of the tuple is collision-safe (a raw
         // `${feature}|${version}` join is not — "a|b"+null vs "a"+"b|null").
-        const key = JSON.stringify([feature, releasedVersion]);
+        const key = JSON.stringify([feature, version]);
         if (seenOutcomes.has(key)) {
             duplicatesSkipped++;
             continue;
@@ -224,7 +225,7 @@ export function computeGateStats(workspacePath) {
         seenOutcomes.add(key);
         perFeature.push({
             feature,
-            released_version: releasedVersion,
+            version,
             tickets: num(rec.tickets),
             // A pre-E435 record's qa_rounds is ignored (the qa round is gone).
             // So is a pre-E591 record's visual_rounds (the visual round is gone).

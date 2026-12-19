@@ -94,7 +94,8 @@ console.table(
     review_rounds: num(r.review_rounds),
     hops: num(r.hops),
     one_pass: r.one_pass === true,
-    released_version: r.released_version ?? null,
+    // An older line names it released_version (E615).
+    version: ("version" in r ? r.version : r.released_version) ?? null,
   })),
 );
 

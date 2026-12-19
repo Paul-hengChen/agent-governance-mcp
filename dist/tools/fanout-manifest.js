@@ -52,14 +52,13 @@ export const CUT_TOUCHES_NONE = "—";
 export const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"];
 /** Allowed `裁決者` values. */
 export const DECIDERS = ["人類", "整合者"];
-/** The 6 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
+/** The 5 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
 export const PIN_ROLES = [
     "pm",
     "architect",
     "sr-engineer",
     "code-reviewer",
     "qa-engineer",
-    "release-engineer",
 ];
 export const LANE_ID_RE = /^[A-Za-z0-9_.-]+$/;
 const PATH_TOKEN_RE = /^[A-Za-z0-9_.\-*/{},]+$/;

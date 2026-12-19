@@ -15,12 +15,6 @@ const count = (text, s) => text.split(s).length - 1;
 
 const C = (f) => read(`content/${f}`);
 
-test("AC-G2-02: release-engineer names GATE_REGISTRY, no gate count", () => {
-  const t = C("skill-release-engineer.md");
-  assert.equal(count(t, "33 gate definitions"), 0);
-  assert.equal(count(t, "`gates/registry.ts` (`GATE_REGISTRY`)"), 1);
-});
-
 test("AC-G2-04: rationale names fix_try/read/hop caps, no numbers", () => {
   const t = C("constitution-rationale.md");
   assert.doesNotMatch(t, /max 10 role transitions|max 2 consecutive auto-fix|max 3 reads per target/);

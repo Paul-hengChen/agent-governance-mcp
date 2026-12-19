@@ -58,9 +58,12 @@ function metricRecord({
   visual_rounds = 0,
   hops = 4,
   one_pass = true,
-  released_version = "3.88.0",
+  version = "3.88.0",
+  released_version, // E615: new records carry `version`; pass this only to model a pre-E615 record
 }) {
-  const rec = { ts, feature, tickets, review_rounds, visual_rounds, hops, one_pass, released_version };
+  const rec = { ts, feature, tickets, review_rounds, visual_rounds, hops, one_pass };
+  if (released_version !== undefined) rec.released_version = released_version;
+  else rec.version = version;
   return qa_rounds === undefined ? rec : { ...rec, qa_rounds };
 }
 
@@ -371,38 +374,54 @@ test("D2: only metrics.jsonl present (telemetry absent) -> telemetry side degrad
 // DE1-DE5 — metrics dedupe + coercion + null-safe aggregates
 // ============================================================================
 
-test("DE1: an exact duplicate (feature, released_version) pair is deduped at read time; duplicates_skipped counts it", () => {
+test("DE1 (E615): an exact duplicate (feature, version) pair is deduped at read time; duplicates_skipped counts it", () => {
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
-    metricRecord({ feature: "e8-dup", released_version: "3.50.0" }),
-    metricRecord({ feature: "e8-dup", released_version: "3.50.0" }), // exact duplicate key
+    metricRecord({ feature: "e8-dup", version: "3.50.0" }),
+    metricRecord({ feature: "e8-dup", version: "3.50.0" }), // exact duplicate key
   ]);
   const report = computeGateStats(ws);
   assert.equal(report.metrics.features, 1, "the duplicate pair must collapse to one feature outcome");
   assert.equal(report.metrics.duplicates_skipped, 1);
 });
 
-test("DE2: released_version:null is a distinct, stable key value (not a wildcard) — a second null-version emit for the same feature also dedupes", () => {
+test("DE2 (E615): version:null is a distinct, stable key value (not a wildcard) — a second null-version emit for the same feature also dedupes", () => {
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
-    metricRecord({ feature: "unreleased-feat", released_version: null }),
-    metricRecord({ feature: "unreleased-feat", released_version: null }),
+    metricRecord({ feature: "unreleased-feat", version: null }),
+    metricRecord({ feature: "unreleased-feat", version: null }),
   ]);
   const report = computeGateStats(ws);
   assert.equal(report.metrics.features, 1);
   assert.equal(report.metrics.duplicates_skipped, 1);
-  assert.equal(report.metrics.per_feature[0].released_version, null);
+  assert.equal(report.metrics.per_feature[0].version, null);
+  assert.ok(!("released_version" in report.metrics.per_feature[0]), "the outcome carries version, not released_version (E615)");
 });
 
 test("DE3: the dedupe key is collision-safe — JSON.stringify([feature,version]) must not conflate a raw string-join collision (\"a|b\"+null vs \"a\"+\"b|null\")", () => {
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
-    metricRecord({ feature: "a|b", released_version: null }),
-    metricRecord({ feature: "a", released_version: "b|null" }),
+    metricRecord({ feature: "a|b", version: null }),
+    metricRecord({ feature: "a", version: "b|null" }),
   ]);
   const report = computeGateStats(ws);
   assert.equal(report.metrics.features, 2, "a raw '|'-joined key would collide these two distinct (feature, version) pairs; the tuple-safe key must not");
   assert.equal(report.metrics.duplicates_skipped, 0);
+});
+
+test("DE3b (E615): an older line's released_version is read as its version — it dedupes against a new line with the same (feature, version) and is listed with that version", () => {
+  const ws = mkWorkspace();
+  writeLines(metricsPath(ws), [
+    metricRecord({ feature: "old-feat", released_version: "1.0.0" }),
+    metricRecord({ feature: "old-feat", version: "1.0.0" }),
+    metricRecord({ feature: "other-old-feat", released_version: "0.9.0" }),
+  ]);
+  const report = computeGateStats(ws);
+  assert.equal(report.metrics.features, 2, "the old and new line for (old-feat, 1.0.0) collapse to one outcome");
+  assert.equal(report.metrics.duplicates_skipped, 1);
+  const byFeature = Object.fromEntries(report.metrics.per_feature.map((p) => [p.feature, p]));
+  assert.equal(byFeature["old-feat"].version, "1.0.0");
+  assert.equal(byFeature["other-old-feat"].version, "0.9.0", "an older line alone is listed with its released_version as version");
 });
 
 test("DE4: one_pass is strict-boolean-true only — a truthy non-boolean value (e.g. the string \"true\") must read as false, no truthy coercion", () => {
@@ -425,7 +444,7 @@ test("DE5 (E591): mean_* and one_pass_rate are null (not 0 or NaN) when zero fea
 
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
-    metricRecord({ feature: "f1", review_rounds: 0, visual_rounds: 0, hops: 4, one_pass: true, released_version: "1.0.0" }),
+    metricRecord({ feature: "f1", review_rounds: 0, visual_rounds: 0, hops: 4, one_pass: true, version: "1.0.0" }),
     // a pre-E435 record still carrying qa_rounds: read, but the field is ignored
     metricRecord({ feature: "f2", qa_rounds: 2, review_rounds: 1, visual_rounds: 0, hops: 8, one_pass: false, released_version: "1.0.1" }),
   ]);

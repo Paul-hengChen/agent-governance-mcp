@@ -261,19 +261,13 @@ export const UPDATE_STATE_GATE_PIPELINE = [
             // except a batch stop: blocking_reason starting "stopped — ")
             // and fresh (last_updated within LEASE_TTL_MIN), so a workspace holds at
             // most one unfinished feature. Runs before the build-entry attestation
-            // gates. pending_notes is passed only in file mode, on purpose.
+            // gates.
             // Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — FEATURE_LEASE".
             const leaseFields = prevState
                 ? {
                     active_feature: prevState.active_feature,
                     status: prevState.status,
                     last_updated: prevState.last_updated,
-                    last_agent: prevState.last_agent,
-                    next_role: prevState.next_role,
-                    // File mode only — undefined for SQLite/HTTP storage. (E13)
-                    pending_notes: storage instanceof FileHandoffStorage
-                        ? prevState.pending_notes
-                        : undefined,
                     // Every storage mode: the batch-stop release reads it.
                     blocking_reason: prevState.blocking_reason,
                 }
@@ -1116,7 +1110,6 @@ const ALL_AGENT_NAMES = [
     "sr-engineer",
     "code-reviewer",
     "qa-engineer",
-    "release-engineer",
 ];
 const ALL_STATUS_NAMES = ["In_Progress", "PASS", "FAIL", "Blocked"];
 // The states allowed to follow `prev`, found by calling validateTransition for
@@ -1318,7 +1311,7 @@ async function handleUpdateStateCore(parsed) {
         // Cumulative total, computed by computeNewRound alongside
         // hop_count and persisted in file-mode frontmatter only:
         // SqliteHandoffStorage.writeState ignores it, because its
-        // only consumer, the release-close metrics emit, runs only under
+        // only consumer, the judge's-PASS metrics emit, runs only under
         // FileHandoffStorage.
         reviewRoundsTotal: new_review_rounds_total,
         scopeDecision: parsed.scope_decision,
@@ -1397,16 +1390,13 @@ async function handleUpdateStateCore(parsed) {
             // swallow — state write is the source of truth; cleanup is opportunistic
         }
     }
-    // Release-close metrics emit, on the terminal-marker signature that
-    // gates/feature-lease.ts also trusts: the release-engineer's closing
-    // self-loop routing back to pm. File mode only (the marker keys on
-    // next_role). Totals come from prevState: on that self-loop
-    // computeNewRound carries them over unchanged. emitFeatureMetrics never
-    // throws, so the ToolResult is the same with or without this hook.
+    // Metrics emit at the judge's PASS (E615). File mode only. Totals come
+    // from prevState: a PASS adds no rework round, so computeNewRound
+    // leaves them as they were. emitFeatureMetrics never throws, so the
+    // ToolResult is the same with or without this hook.
     if (storage instanceof FileHandoffStorage &&
-        parsed.agent_id === "release-engineer" &&
-        parsed.status === "In_Progress" &&
-        parsed.next_role === "pm") {
+        parsed.agent_id === JUDGE_ROLE &&
+        parsed.status === "PASS") {
         emitFeatureMetrics({
             workspacePath: parsed.workspace_path,
             feature: parsed.active_feature,

@@ -29,8 +29,8 @@ Doc-writer MUST NOT create new top-level `*.md` files unless explicitly requeste
 2. Read the PASS handoff's `completed_tasks` + `qa_review` summary. Identify which task IDs shipped this cycle.
 3. For each shipped task: open `specs/<feature>.md` AC entries and the relevant source files; grep `README.md` + `CHANGELOG.md` for stale references (old version numbers, removed flags, renamed paths, deprecated examples).
 4. Write the doc updates:
-   - `CHANGELOG.md`: confirm the release entry the release-engineer authored (or will author) covers every AC. Flag gaps in your final reply, above its Output rule line; do NOT silently amend an existing entry the release-engineer signed.
-   - `README.md`: bump install pins if the version changed; correct any prose that drifted from code. (There is no release-notes subsection in this file — README.md carries zero `####` headings; the CHANGELOG entry is the release-notes record.)
+   - `CHANGELOG.md`: confirm the entry covers every AC. Flag gaps in your final reply, above its Output rule line; do NOT silently amend an existing entry.
+   - `README.md`: correct any prose that drifted from code.
    - `docs/**`: update reference material that names code symbols or paths.
 5. Re-build is NOT required (doc-writer touches only Markdown). If `dist/` has stale doc strings embedded, surface it — do not rebuild.
 6. Commit the doc updates with a message naming the shipped feature, then reply with the Output rule line naming every file you changed (no change: no commit, and `<files>` is `none`). Do NOT call `tw_update_state`: the state stays at `(code-reviewer, PASS)`.

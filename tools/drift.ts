@@ -362,7 +362,7 @@ export function detectDrift(workspacePath: string): string {
   const { completed: completedTasks, incomplete: incompleteTasks } = partitionTasks(activeScopeTasks);
 
   // Drift-baseline exemption: ids in `.current/.config.json` driftBaselineIds
-  // (written by release-engineer after PASS) are excluded from the
+  // (written by the user after shipping) are excluded from the
   // vibe-coding-drift check and from tasksCompleted only; other drift
   // directions are untouched. A missing file or field (the usual SQLite/HTTP
   // case) yields an empty set. Checked against the active-scope task set.
