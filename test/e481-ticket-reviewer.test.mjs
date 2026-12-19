@@ -7,7 +7,8 @@
 // appended so no earlier prompt moves; (S2) tw_switch_role serves its SOP (opus) so its subagent template loads it
 // like every other template, while it stays outside the routing chain; (S3) the template pins opus and loads the
 // SOP that way; (S4) the reviewer reads only sources, never the conversation, checks seven things and writes nothing;
-// (S5) a blocking challenge closes only on a fix, re-run evidence or the human's ruling, in at most two rounds;
+// (S5) a blocking challenge closes only on a fix, re-run evidence or the human's ruling, with no round limit (E622 re-pin;
+// was "in at most two rounds");
 // (S6) spec-workshop dispatches it before approval and records the review; (S7) the registry and disk hold
 // 15 prompts, 13 templates and 15 single-file role SOPs.
 // Served text is read as an agent receives it: prompts over stdio, the SOP through tw_switch_role, the composed
@@ -90,19 +91,22 @@ const SOP_COPY = [
   "## What you read",
   "",
   // E562 re-pin: tr.map-read is appended to the end of this line; was the line without it.
-  "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
+  // E622 re-pin (docs/tickets/E622.md change 11): the read list adds the design source and the design file.
+  "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
   "",
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
-  "2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.",
+  // E622 re-pin (change 11): check 2 also covers the design file.
+  "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
   // E497 re-pin: check 3 gains sop.tr (raw-text test-impact sentence) at its end; was the line without it.
   "3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.",
   "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
-  "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.",
-  "6. No internal URL or codename.",
+  "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
+  // E622 re-pin (change 11): check 6 lists the information-hygiene classes.
+  "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
   // E559 re-pin: the opening says seven and check 7 (premises against a real instance) follows check 6.
   "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   "",
@@ -116,7 +120,7 @@ const SOP_COPY = [
   "- **refuted** — the workshop answers with a `file:line` or a command output, and you re-run it; an argument alone never closes a challenge;",
   "- **ruled by the human** — the human rules on it.",
   "",
-  "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There are at most two rounds; whatever is still open after the second goes to the human.",
+  "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There is no round limit: review round after round until you reply `close`.",
   "",
   "Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.",
   "",
@@ -142,17 +146,20 @@ const TEMPLATE_COPY = [
 
 // The S4 / S5 sentences of the SOP, in source (placeholder) form.
 const S4 = {
-  readOnly: "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them.",
+  // E622 re-pin (docs/tickets/E622.md change 11): the read list adds the design source and the design file.
+  readOnly: "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them.",
   freshSession: "When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
   why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   checks: [
     "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
-    "2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.",
+    // E622 re-pin (change 11): check 2 also covers the design file.
+    "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
     // E497 re-pin: check 3 gains sop.tr (raw-text test-impact sentence) at its end; was the line without it.
     "3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.",
     "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
-    "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.",
-    "6. No internal URL or codename.",
+    "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
+    // E622 re-pin (change 11): check 6 lists the information-hygiene classes.
+    "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
     // E559 re-pin: check 7, premises confirmed against a real instance.
     "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   ],
@@ -167,8 +174,10 @@ const S5 = {
   fixed: "- **fixed** — the ticket or the record was changed, and you re-check it;",
   refuted: "- **refuted** — the workshop answers with a `file:line` or a command output, and you re-run it; an argument alone never closes a challenge;",
   ruled: "- **ruled by the human** — the human rules on it.",
+  // E622 re-pin (docs/tickets/E622.md change 16): no round limit; was "There are at most two rounds; whatever is still
+  // open after the second goes to the human.".
   rulingAndRounds:
-    "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There are at most two rounds; whatever is still open after the second goes to the human.",
+    "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There is no round limit: review round after round until you reply `close`.",
   close:
     "Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.",
 };
@@ -177,17 +186,21 @@ const S5 = {
 const SW = {
   anchor:
     "Verification is one of: automated test, command, device-or-person; a ticket with any device-or-person scenario sets `needs device or person: yes`.",
+  // E622 re-pin (docs/tickets/E622.md change 6): the dispatch names the reviewer's read list.
   dispatch:
-    "Before asking for approval, in the full steps and the short form alike (there on the drafted ticket, before its one confirmation), dispatch the `ticket-reviewer` subagent once the checkers named below pass; on a host without subagents, ask the human to start the `ticket-reviewer` prompt in a fresh session and paste its result back.",
+    "Before asking for approval, in the full steps and the short form alike (there on the drafted ticket, before its one confirmation), dispatch the `ticket-reviewer` subagent once the checkers named below pass, naming in the dispatch the source, the design source, the discussion record, the ticket files, the design file, and the manifest or trial manifest the wave-table checker ran on; on a host without subagents, ask the human to start the `ticket-reviewer` prompt in a fresh session with the same list and paste its result back.",
   findings: "Fix a factual error it finds yourself and tell the human; a challenge to a ruling becomes the next question batch, never a defence.",
-  close: "Ask for approval only after it replies `close`, or after its second round with everything left ruled by the human.",
+  // E622 re-pin (change 16): no round limit.
+  close: "Ask for approval only after it replies `close`; there is no round limit.",
   record: "Before the approval row, write one record line with the review's date, mode, number of challenges and how each was closed.",
-  next: "Each divergence between a Figma file and a prototype is a conflict.",
+  // E622 re-pin (change 5): a design-tool file, named by class.
+  next: "Each divergence between a design-tool file and a prototype is a conflict.",
   pushback:
     "Before asking for approval, if the human accepted every recommendation unchanged, say so once and ask them to confirm the rulings are theirs; a confirmation continues, and a changed answer is never required.",
-  // The short form as E480 left it; this ticket keeps it byte-identical.
+  // The short form as E480 left it; this ticket keeps it byte-identical. E622 re-pin (change 7): an item with any
+  // design source goes back to the full steps.
   shortForm:
-    "## Short form\n\nFor a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, or an item that needs a split, goes back to the full steps.\n\n",
+    "## Short form\n\nFor a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.\n\n",
 };
 const SW_NEW = [SW.dispatch, SW.findings, SW.close, SW.record];
 
@@ -453,13 +466,15 @@ test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticke
 
 test("S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open", async () => {
   // WHY: without a closing rule a review either rubber-stamps (an argument closes it) or loops (a ruling is
-  // re-argued forever); evidence the reviewer re-runs, the human's word and a two-round cap prevent both.
+  // re-argued forever); evidence the reviewer re-runs and the human's word prevent both.
+  // E622 re-pin (docs/tickets/E622.md change 16): rounds have no limit now; the title keeps "caps rounds at two"
+  // because docs/tickets/E481.md, a done ticket the scenario-test check reads, cites it verbatim.
   const served = await servedSop();
   const prompt = composed("skill-ticket-reviewer.md", TR_DESCRIPTION);
   for (const [where, text] of [["tw_switch_role", served], ["composed prompt", prompt]]) {
     assert.ok(text.includes(S5.blocking), `${where}: what blocks; wording and format notes are advice and count no round`);
     assert.ok(text.includes(`${S5.closeWays}\n\n${S5.fixed}\n${S5.refuted}\n${S5.ruled}\n`), `${where}: exactly three ways to close, as a list`);
-    assert.ok(text.includes(S5.rulingAndRounds), `${where}: a ruling challenge goes to the human, not raised again; at most two rounds`);
+    assert.ok(text.includes(S5.rulingAndRounds), `${where}: a ruling challenge goes to the human, not raised again; no round limit`);
     assert.ok(text.includes(S5.close), `${where}: reply close only when no blocking challenge is open`);
     const sec = between(text, "## Blocking and closing", "## Governance state", `${where} blocking section`);
     assert.equal(count(sec, "\n- **"), 3, `${where}: no fourth way to close`);
@@ -477,7 +492,7 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
   const s5 = between(text, "5. **Done condition**", "6. **End without filing**", "step 5");
   assert.ok(
     s5.includes([SW.anchor, ...SW_NEW, SW.next].join(" ")),
-    "the four sentences sit after the verification sentence and directly before the Figma sentence, one space apart",
+    "the four sentences sit after the verification sentence and directly before the design-tool conflict sentence, one space apart",
   );
   assert.ok(s5.trimEnd().endsWith(SW.pushback), "the accept-all sentence stays the closing sentence of step 5");
   assert.ok(SW.dispatch.includes("in the full steps and the short form alike"), "sanity: the dispatch sentence covers the short form");

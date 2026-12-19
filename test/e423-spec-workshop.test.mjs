@@ -219,10 +219,13 @@ test("AC9: outputs — rulings table, dated/replacing rulings, ticket format, wa
 
 test("AC10: done condition (one verification, device-or-person flag, conflict rulings) and the no-filing ends", () => {
   // E462 re-pin: the done condition also excludes an open `needs prototype` question (sw.done).
-  assert.ok(SOP.includes("every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, and no `needs prototype` question is open."));
+  // E622 re-pin (docs/tickets/E622.md change 4): the done condition also needs every design reference fetched and
+  // exported or ruled ignorable, and the design file written with every baseline row traced to a ruling.
+  assert.ok(SOP.includes("every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, no `needs prototype` question is open, every design reference has been fetched and exported or ruled ignorable by the human, and, when the work has a design source, the design file is written and every row of its `## Visual Baselines` traces to a ruling."));
   assert.ok(SOP.includes("automated test, command, device-or-person"));
   assert.ok(SOP.includes("`needs device or person: yes`"));
-  assert.ok(SOP.includes("Each divergence between a Figma file and a prototype is a conflict."));
+  // E622 re-pin (change 5): a design tool is named by its class, not by product.
+  assert.ok(SOP.includes("Each divergence between a design-tool file and a prototype is a conflict."));
   assert.ok(SOP.includes("`not doing`") && SOP.includes("`not ready to cut`"));
   assert.ok(/list the open questions/.test(SOP));
   assert.ok(/file nothing/.test(SOP));

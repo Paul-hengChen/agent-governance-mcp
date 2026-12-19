@@ -50,7 +50,9 @@ const TR_DESCRIPTION =
 // The opening line and the anchor line on the cut base (what this ticket replaces and inserts after).
 const BASE_OPENING =
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:";
-const CHECK6 = "6. No internal URL or codename.";
+// E622 re-pin (docs/tickets/E622.md change 11): check 6 lists the information-hygiene classes; was "6. No internal URL
+// or codename.".
+const CHECK6 = "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.";
 
 // content/skill-ticket-reviewer.md on the cut base, frozen byte for byte (one trailing newline). A frozen copy, not
 // a git lookup, so the test needs no history and does not drift when a later ticket rebases this lane.
@@ -67,18 +69,20 @@ const BASE_SOP = [
   "## What you read",
   "",
   // E562 re-pin: tr.map-read (specs/e562-agent-map-index.md) is appended to the end of this line; was the line without it.
-  "Read only the source, the discussion record, the ticket files and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
+  // E622 re-pin (docs/tickets/E622.md changes 11 and 16): the read list, checks 2, 5 and 6 and the rounds sentence are
+  // as that ticket leaves them.
+  "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
   "",
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
-  "2. Every ruling lands in a scenario, and every scenario traces to a source or a ruling.",
+  "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
   "3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.",
   "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
-  "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop ran it with.",
-  "6. No internal URL or codename.",
+  "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
+  "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
   "",
   "## Blocking and closing",
   "",
@@ -90,7 +94,7 @@ const BASE_SOP = [
   "- **refuted** — the workshop answers with a `file:line` or a command output, and you re-run it; an argument alone never closes a challenge;",
   "- **ruled by the human** — the human rules on it.",
   "",
-  "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There are at most two rounds; whatever is still open after the second goes to the human.",
+  "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There is no round limit: review round after round until you reply `close`.",
   "",
   "Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.",
   "",

@@ -60,7 +60,8 @@ const COPY = {
     "Each current-state fact in a question, its recommendation or its example carries a `file:line` or a command that was run; a fact with no source is looked up before it goes into a question, never guessed.",
   s1ScopeAnchor: "When an answer shows an earlier ruling should change, reopen that question in the next batch.",
   s1Scope: "When a ruling widens the scope, check the new scope again before the next batch.",
-  s5Anchor: "Each divergence between a Figma file and a prototype is a conflict.",
+  // E622 re-pin (docs/tickets/E622.md change 5): the anchor names a design-tool file by class.
+  s5Anchor: "Each divergence between a design-tool file and a prototype is a conflict.",
   s5Checkers:
     "Before asking for approval, run every checker the next reader of your outputs runs and take its result as the answer: `node <agc install>/scripts/check-tickets.mjs <ticket files>` on the ticket files and `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>` on the wave table, with a trial manifest when none exists; a trial manifest is scratch work, never committed.",
   shortWas:
@@ -77,7 +78,8 @@ const BASE = {
   prototypeEnd: "A `needs prototype` question still open when the run ends makes the run end `not ready to cut`.",
   pushback:
     "Before asking for approval, if the human accepted every recommendation unchanged, say so once and ask them to confirm the rulings are theirs; a confirmation continues, and a changed answer is never required.",
-  shortRest: "The short form writes no wave table. Anything unclear, or an item that needs a split, goes back to the full steps.",
+  // E622 re-pin (change 7): an item with any design source also goes back to the full steps.
+  shortRest: "The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.",
 };
 
 // The new sentences this ticket adds to served text.
@@ -129,7 +131,9 @@ test("S2: served step 2 requires finding the tests that compare a changed output
   const s2 = step(SW_SERVED, 2);
   // E562 re-baseline: sw.map-read (specs/e562-agent-map-index.md) is appended after sw.s2.run, one space apart.
   const E562_SW_MAP_READ = "When the prompt carries an architecture map index, read the section that matches the question before you state how the project works.";
-  assert.ok(s2.trimEnd().endsWith(`${COPY.s2Anchor} ${COPY.s2Callers} ${COPY.s2Run} ${E562_SW_MAP_READ}`), "step 2 ends: lookup sentence, sw.s2.callers, sw.s2.run, then E562's sw.map-read, one space apart");
+  // E622 re-baseline (docs/tickets/E622.md change 2): the stale-documents sentence sits between sw.s2.callers and sw.s2.run.
+  const E622_SW_STALE = "List in the allowed paths, too, every user document whose text the change makes stale.";
+  assert.ok(s2.trimEnd().endsWith(`${COPY.s2Anchor} ${COPY.s2Callers} ${E622_SW_STALE} ${COPY.s2Run} ${E562_SW_MAP_READ}`), "step 2 ends: lookup sentence, sw.s2.callers, E622's stale-documents sentence, sw.s2.run, then E562's sw.map-read, one space apart");
   assert.ok(COPY.s2Callers.includes("a grep for the changed string alone does not complete this check"), "sanity: the grep-is-not-enough clause is in the Copy");
   assert.equal(SW_SERVED.split(COPY.s2Callers).length - 1, 1, "the callers rule is served exactly once");
   assert.equal(SW_SERVED.split(COPY.s2Run).length - 1, 1, "the ready-diff rule is served exactly once");
