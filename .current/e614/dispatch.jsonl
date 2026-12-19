@@ -1,3 +1,6 @@
 {"ts":"2026-12-19T06:06:07.103Z","feature":"e614-release-skill","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T06:10:51.338Z","feature":"e614-release-skill","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T06:11:57.942Z","feature":"e614-release-skill","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T06:12:16.878Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T06:23:04.962Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T06:25:14.931Z","feature":"e614-release-skill","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
