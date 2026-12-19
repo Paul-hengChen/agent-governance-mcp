@@ -1,8 +1,8 @@
 # Fan-out: E623（design format 與 design-extract skill 不再提已刪除的 design-auditor）
-base: e1e835d6    integration branch: integ/e623
+base: fe9c41fd    integration branch: integ/e623
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波待派工。**
+**狀態：已結案 2026-12-20。第 1 波（E623）經 `integ/e623` 合進 `main`；本清單只有這一波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-20-e623-design-auditor-leftovers.md」，2026-12-20）。票面以 `docs/tickets/E623.md` 與討論紀錄的裁定 R1–R2 為準、不重開。一張票、一條 lane、一個波次，一個 PR 合進 `main`，不發版。
 
@@ -67,9 +67,29 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ fe9c41f
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e623 @ 043d29a）
+- lane-status：primary（main ← integ/e623 @ 043d29a）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E623 經 `integ/e623` 合進 `main`（lane merge `8ecf6eae`），紀錄 `.current/history/2026-12/e623/`；lane 層 CI run 50515043912 綠；code-reviewer 第一輪 APPROVED；hop 4／14、review_round 0。無新發現、無配號。
+### 待人類決定
+- 是否發 6.0.0（E601–E623 都已合進 `main`、未發版）。
+- 其他未結項目：E420（E612 之後可能已過時）、stale-test audit、drift baseline 的 R4 id。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-20 | 人類 | 票檔 E623、裁定 R1–R2 | `docs/discussions/2026-12-20-e623-design-auditor-leftovers.md`（`## Approval`，spec-workshop 核准），PR #428 merge `e1e835d6` |
 | 2026-12-20 | 人類 | 核准本清單（lane e623、第 1 波、target `main`、Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier）；同一 commit 刪除已結案的 `specs/fanout-e594-e596.md`、`specs/fanout-e601-e622.md` | 本整合者 session（Stage 2，回覆「核准」） |
+| 2026-12-20 | 整合者 | 派工：清單經 PR #429 合進 `main`（merge `fe9c41fd`），同一 commit 刪掉兩份已結案清單；`base:` 改為該 sha（記帳 commit 時一起 commit）。Stage 3 核對 1–3 通過：擁有欄三檔與票檔、`docs/lane-protocol.md`、補充規則、`scripts/lane-launch.mjs` 都在 `fe9c41fd` tracked；完成定義每列都對到票；信箱 `e623` 建好、監看 baseline 0；`lane-launch.mjs` 啟動 e623 | 本檔 |
+| 2026-12-20 | 整合者 | cut 預審：e623 E623 cut（`58e3412a`，spec `specs/e623-design-auditor-leftovers.md`，T-E623-01..03）`check --cut` exit 0、3 token、0 越界；S1 由 T-E623-02、S2 由 T-E623-03、S3 由 T-E623-01 與 T-E623-03 實作，S4 由 T-E623-03 跑、judge 再跑；Gate Summary 無選項或 needs human ruling 項，回 `close`，manifest tier 自動核准 | e623 to-integrator#1 |
+| 2026-12-20 | 整合者 | 5a：e623 回報核對通過——`feat/e623-design-auditor-leftovers` @ `94ea3fd7`（`main` 之上 7 個 commit）、`fanout check` 15 檔 0 越界、證據 `review_reports/review_T-E623-01.md` APPROVED（covers T-E623-01..03）、worktree 乾淨、無 `pending-tickets.md`、共享生成物未動；CI run 50515043912 綠；回 `close` | e623 to-integrator#5 |
+| 2026-12-20 | 整合者 | 5b：`integ/e623` 自 `main` `fe9c41fd` 開，`--no-ff` 合 e623（`8ecf6eae`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0。roll-up：e623 3 task、hop 4／14、review_round 0。記帳：backlog E623 done-mark | 本檔 |
