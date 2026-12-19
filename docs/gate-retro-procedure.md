@@ -31,7 +31,10 @@ The `gate` key is the code's producer in `gates/registry.ts`:
 **Success metrics.** At the judge's PASS write the server appends one JSON
 line per finished feature to `.current/<lane>/metrics.jsonl`
 (`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `hops`,
-`one_pass` and `version` (the `package.json` version at that moment). Lines
+`one_pass` and `version` (the `package.json` version at that moment).
+`version` is the `package.json` version at the moment of that PASS write —
+the version the work was built on, not a release it shipped in; it is `null`
+when `package.json` cannot be read. Lines
 written before E615 name it `released_version`; it is read as their `version`.
 Older lines may also carry `visual_rounds` (retired by E591); it is ignored.
 

@@ -128,11 +128,11 @@ Gate metadata (error code, owning role, exemptions) is declared once per gate in
 USER → coordinator
          ├─ "design source detected (Figma / 設計稿)"  → pm (ticket's design file), else stop: spec-workshop first
          ├─ "plan / spec / create tasks"              → pm
-         ├─ "design / architecture / contract"        → architect
+         ├─ "design / architecture / contract"        → pm (pm decides on architect)
          ├─ "implement / fix / refactor"              → sr-engineer
          ├─ "review / verify / rollback"              → code-reviewer
          ├─ "test / write tests"                      → qa-engineer
-         └─ "Q&A / 1-file edit / status check"        → direct reply
+         └─ "Q&A / research / 1-file edit / status check" → direct reply
 
 specialist chain (full mode):
   pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS

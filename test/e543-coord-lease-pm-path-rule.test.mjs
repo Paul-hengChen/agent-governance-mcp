@@ -60,9 +60,10 @@ function served(name) {
   return buildPromptForRole(entry.skillFile, entry.description, ws).messages[0].content.text;
 }
 
-/** The Feature-Scope Gate lease paragraph: the one line holding both the label and the lease error code. */
+/** The lease paragraph: the one line holding both the label and the lease error code. E618 re-pin
+ * (docs/tickets/E618.md change 3): the label is `**Feature lease**`. */
 function leaseParagraphs(text) {
-  return text.split("\n").filter((l) => l.includes("**Feature-Scope Gate**") && l.includes("`FEATURE_LEASE_HELD`"));
+  return text.split("\n").filter((l) => l.includes("**Feature lease**") && l.includes("`FEATURE_LEASE_HELD`"));
 }
 
 // ---------------------------------------------------------------------------

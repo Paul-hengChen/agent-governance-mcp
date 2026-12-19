@@ -170,7 +170,8 @@ const BASE = {
   // Re-pinned by E612 (docs/tickets/E612.md change 6): the base now drops the multi-feature clause "or coverage would blow the design-auditor `pass_budget`" (the bullet reads "(separable units)"); was b23ec9134e9cbadf36d9317c79affc88a7b26cb34f1d3f78bffab03dc9a65378.
   // Re-pinned by E613 (docs/tickets/E613.md change 5): the base now drops the routing row "| research, investigate, compare, feasibility | `researcher` |" (deleted, not replaced); was ceadf5db753fa3dff2f0db61f0c9b6320e0f21ed353a65f553c01dc1509c19b3.
   // Re-pinned by E610 (docs/tickets/E610.md change 9): the base now includes the Feature-Scope Gate sentence "A design-source hit with no ticket `design` field skips this gate: give *Design-source detection*'s stop reply instead."; was fc3629861644a9f8051b91cdc143c329e988be804f1c3273f1b1b4ad94be91e0.
-  [CO_FILE]: { sha: "c7768277c577a7f0ee638b4834dc7d4b5930f4d0833f947762dea813476c89fb", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
+  // Re-pinned by E618 (docs/tickets/E618.md changes 1, 2, 5): the base now includes the routing row naming `pm` and Constitution §4, the execute-directly row listing research, the design-decision bullet "the build depends on" and the Feature-Scope Gate ticket-file hydrate, pre-fill, 8-column Split Table and How to proceed text; was c7768277c577a7f0ee638b4834dc7d4b5930f4d0833f947762dea813476c89fb.
+  [CO_FILE]: { sha: "659203a487512805752c8934febd3bc270b5f376accecb138df22d6fc4e156c3", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
