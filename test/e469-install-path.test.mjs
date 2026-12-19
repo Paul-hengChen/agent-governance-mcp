@@ -101,7 +101,8 @@ function rawComposed(skillFile, ws, design, fullDetail) {
 test("S1: every registered role prompt (chain and lite, design and non-design, fullDetail both ways) holds no <agc install>; every site names this checkout", async () => {
   // WHY: an agent reading a served prompt must open the script or document that really exists; a placeholder it
   // has to guess at is how the conductor resolved the wrong checkout and stopped.
-  assert.ok(PROMPT_REGISTRY.length >= 13, "the prompt registry lists every role prompt");
+  // E615 re-pin (docs/tickets/E615.md change 2): the release-engineer prompt is deleted, twelve remain.
+  assert.ok(PROMPT_REGISTRY.length >= 12, "the prompt registry lists every role prompt");
   assert.ok(PROMPT_REGISTRY.some((p) => p.skillFile === LITE_SKILL), "the lite prompt is in the registry");
   const workspaces = { true: await makeWorkspace({ design: true }), false: await makeWorkspace({ design: false }) };
   let totalRaw = 0;
