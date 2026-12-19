@@ -1233,7 +1233,6 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
 // GATE_REGISTRY entry. (E38)
 const ALL_AGENT_NAMES: readonly AgentName[] = [
   "pm",
-  "researcher",
   "architect",
   "sr-engineer",
   "code-reviewer",

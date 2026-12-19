@@ -279,7 +279,6 @@ function parseExternalRefs(raw: unknown): ExternalRef[] | undefined {
 // parse-time filtering (c9-protocol-fields).
 const NEXT_ROLE_VALUES: readonly string[] = [
   "pm",
-  "researcher",
   "architect",
   "sr-engineer",
   "code-reviewer",

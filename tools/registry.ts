@@ -274,7 +274,7 @@ const DISPATCH_PIN_TIER_HINT = `is not a model tier; allowed: ${DISPATCH_PIN_TIE
 const DISPATCH_PIN_TIER_ECHO_MAX = 100;
 
 // JSON Schema for one dispatch_pins value in the tw_update_state inputSchema.
-// A fresh array per call so the seven role entries never share a mutable
+// A fresh array per call so the six role entries never share a mutable
 // reference. (E308)
 function dispatchPinTierJsonSchema(): { type: "string"; enum: string[] } {
   return { type: "string", enum: [...DISPATCH_PIN_TIER_VALUES] };
@@ -436,7 +436,6 @@ const UpdateStateArgs = z
     next_role: z
       .enum([
         "pm",
-        "researcher",
         "architect",
         "sr-engineer",
         "code-reviewer",
@@ -464,7 +463,6 @@ const UpdateStateArgs = z
     dispatch_pins: z
       .object({
         pm: dispatchPinTier,
-        researcher: dispatchPinTier,
         architect: dispatchPinTier,
         "sr-engineer": dispatchPinTier,
         "code-reviewer": dispatchPinTier,
@@ -636,7 +634,7 @@ const AddTaskArgs = z
 
 const SwitchRoleArgs = z.object({
   workspace_path: absoluteWorkspacePath,
-  role: z.enum(["pm", "researcher", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"]),
+  role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"]),
 });
 
 // Model name allowlist regex: HuggingFace-style "namespace/model-name" with
@@ -904,7 +902,6 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           type: "string",
           enum: [
             "pm",
-            "researcher",
                 "architect",
             "sr-engineer",
             "code-reviewer",
@@ -930,7 +927,6 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           type: "object",
           properties: {
             pm: dispatchPinTierJsonSchema(),
-            researcher: dispatchPinTierJsonSchema(),
             architect: dispatchPinTierJsonSchema(),
             "sr-engineer": dispatchPinTierJsonSchema(),
             "code-reviewer": dispatchPinTierJsonSchema(),
@@ -1166,7 +1162,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
         },
         role: {
           type: "string",
-          enum: ["pm", "researcher", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"],
+          enum: ["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"],
           description: "Target role to switch into",
         },
       },
@@ -1248,12 +1244,6 @@ export const PROMPT_REGISTRY: PromptRegistryEntry[] = [
     description: "Load constitution, skill, state. Run first.",
     arguments: [PROMPT_WORKSPACE_ARG],
     skillFile: "skill-sr-engineer.md",
-  },
-  {
-    name: "researcher",
-    description: "Deep research. Load constitution, skill, state.",
-    arguments: [PROMPT_WORKSPACE_ARG],
-    skillFile: "skill-researcher.md",
   },
   {
     name: "pm",
