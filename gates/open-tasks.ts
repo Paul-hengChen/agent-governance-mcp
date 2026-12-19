@@ -12,9 +12,9 @@ export interface FeatureLaneLedger {
   readonly ledgerPath: string | null;
 }
 
-// Rows of roles that act after the sign-off (release, docs) never count as open:
-// their work cannot exist yet. Anchored role prefix after an optional [Pn] tag.
-const POST_PASS_ROW_RE = /^(?:\[P\d\]\s+)?(?:release-engineer|doc-writer)(?=[\s:(]|$)/;
+// Rows of doc-writer, which acts after the sign-off, never count as open: its
+// work cannot exist yet. Anchored role prefix after an optional [Pn] tag.
+const POST_PASS_ROW_RE = /^(?:\[P\d\]\s+)?doc-writer(?=[\s:(]|$)/;
 
 // A `T-<ticket>-NN` row id: letters, a digit, then letters or digits.
 const TICKET_ROW_ID_RE = /^T-([a-z]+\d[a-z\d]*)-\d+$/i;

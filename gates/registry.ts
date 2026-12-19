@@ -73,7 +73,7 @@ export interface GateDefinition {
 //   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md
 //   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md, skill-pm.md
 //   EXTERNAL_REFS_UNRESOLVED        const-15-core-tail.md, coord-03-core-fallback.md, skill-pm.md
-//   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-release-engineer.md
+//   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md
 //   MISSING_EVIDENCE                skill-code-reviewer.md
 //   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md
 //   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md
@@ -521,8 +521,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "A code-reviewer PASS must account for every open task in the feature's lane " +
       "ledger: add each listed id to completed_tasks with its QA evidence (a covers: " +
       "line counts), or void a dropped task with tw_void_task, then retry the PASS. " +
-      "Rows whose description starts with release-engineer or doc-writer (post-PASS " +
-      "work) are exempt.",
+      "Rows whose description starts with doc-writer (post-PASS work) are exempt.",
     documentedInProse: true,
   },
   // ---- tool-boundary (code 27) — producer: zod at tools/registry.ts ----
