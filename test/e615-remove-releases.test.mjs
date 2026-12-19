@@ -6,7 +6,8 @@
 // release-engineer role leaves agc entirely: nothing served may offer it (S1), no write may carry its agent id and no
 // edge may reach it, while a handoff left there by an older server keeps one pm exit so the workspace is not stranded
 // (S2, R10); its closing write no longer frees the feature lease (S3, R11); the metrics record moves to the judge's PASS
-// under the field `version` (S4, R9); only doc-writer rows stay exempt from the open-task check (S5, R11); and the
+// under the field `version` (S4, R9); release-engineer rows are not exempt from the open-task check (S5, R11; E616
+// removed the doc-writer exemption too); and the
 // Constitution and the role SOPs stop talking about releasing (S6, R15, R17).
 
 import { test, after } from "node:test";
@@ -96,10 +97,11 @@ function walk(rel) {
 // ================================================================== S1
 
 test("S1 — release-engineer is gone from the served surface", async () => {
-  // The prompt list: 12 prompts, none of them release-engineer, none loading the deleted SOP.
+  // The prompt list: 11 prompts (E616 re-pin: doc-writer left too), none of them release-engineer, none loading the
+  // deleted SOP.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
-  assert.equal(prompts.length, 12, `12 prompts: ${prompts.join(", ")}`);
+  assert.equal(prompts.length, 11, `11 prompts: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-release-engineer.md"), "no prompt loads the deleted SOP");
 
   // tw_switch_role: the JSON schema enum, and the zod boundary refuses the role.
@@ -249,7 +251,8 @@ test("S4 — The metrics record is written at the judge's PASS", async () => {
 
 // ================================================================== S5
 
-test("S5 — Only doc-writer rows are exempt from the open-task check", async () => {
+// E616 re-pin (docs/tickets/E616.md S2, R3): the doc-writer exemption is gone too, so no row is exempt.
+test("S5 — No role row is exempt from the open-task check", async () => {
   const F = "e900-x";
   const ws = mkWs("e615-s5-");
   // A feature lane: branch feat/e900-x, lane ledger .current/e900/tasks.md (the open-task gate is armed).
@@ -278,8 +281,7 @@ test("S5 — Only doc-writer rows are exempt from the open-task check", async ()
     qa_review: "ok", pending_notes: ["code-reviewer: PASS"],
   });
   assert.ok(rejected(r), `the PASS is rejected: ${text(r)}`);
-  assert.ok(text(r).includes("PASS_TASKS_INCOMPLETE: T-2."), `the open-task check names the release-engineer row only: ${text(r)}`);
-  assert.ok(!/PASS_TASKS_INCOMPLETE:[^.]*T-3/.test(text(r)), "the doc-writer row is exempt");
+  assert.ok(text(r).includes("PASS_TASKS_INCOMPLETE: T-2, T-3."), `the open-task check names the release-engineer and doc-writer rows: ${text(r)}`);
   assert.notEqual(state(ws).status, "PASS", "no state written");
 });
 

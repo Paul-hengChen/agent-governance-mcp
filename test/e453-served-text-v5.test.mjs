@@ -429,7 +429,8 @@ E592_CODE_SETS["skill-code-reviewer.md"] = [...E592_CODE_SETS["skill-code-review
 const E612_GONE_CODES = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
 // E613 re-baseline (docs/tickets/E613.md change 1): content/skill-researcher.md is deleted (it quoted no gate code).
 // E615 (docs/tickets/E615.md change 1): skill-release-engineer.md is deleted too.
-const E612_GONE_FILES = ["skill-design-auditor.md", "skill-researcher.md", "skill-release-engineer.md"];
+// E616 (docs/tickets/E616.md change 1): skill-doc-writer.md is deleted too.
+const E612_GONE_FILES = ["skill-design-auditor.md", "skill-researcher.md", "skill-release-engineer.md", "skill-doc-writer.md"];
 for (const f of Object.keys(E592_CODE_SETS)) E592_CODE_SETS[f] = E592_CODE_SETS[f].filter((c) => !E612_GONE_CODES.includes(c));
 for (const f of E612_GONE_FILES) delete E592_CODE_SETS[f];
 
@@ -440,7 +441,7 @@ test("AC25: each content/*.md quotes the same set of GateErrorCode names in back
   for (const f of BASE_CONTENT_FILES) {
     const p = path.join(ROOT, "content", f);
     if (E612_GONE_FILES.includes(f)) {
-      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612, E613, E615)`);
+      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612, E613, E615, E616)`);
       continue;
     }
     if (!fs.existsSync(p)) assert.fail(`content/${f} existed at base and is gone`);
@@ -526,5 +527,8 @@ test("AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base
   e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "release-engineer");
   delete e612Upd.enums["dispatch_pins.release-engineer"];
   e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "release-engineer");
+  // E616 re-pin (docs/tickets/E616.md change 2): doc-writer leaves the tw_switch_role role enum (it was never a
+  // next_role value or a dispatch_pins key).
+  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "doc-writer");
   assert.deepEqual(shape, e612Shape);
 });

@@ -49,7 +49,7 @@ const ROLES = {
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
   "architect": "skill-architect.md",
-  "doc-writer": "skill-doc-writer.md",
+  // "doc-writer" — removed from tw_switch_role by E616 (docs/tickets/E616.md change 2).
   // "release-engineer" — removed from tw_switch_role by E615 (docs/tickets/E615.md change 2).
   "coordinator": "skill-coordinator.md",
   // Added by E481 (specs/e480-e481-ticket-reviewer.md S2): the ticket-reviewer role joins tw_switch_role.

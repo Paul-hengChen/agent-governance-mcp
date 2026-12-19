@@ -5,10 +5,10 @@ project itself, an MCP server. The *rules of conduct* the server hands to agents
 live elsewhere: the constitution in `content/const-*.md` (15 ordered fragments,
 composed per dispatch mode by `prompts/constitution-manifest.ts`), the coordinator
 SOP in `content/coord-*.md`, and the role SOPs in `content/skill-*.md`. An agent
-receives them by invoking one of the 12 registered prompts (`teamwork`,
+receives them by invoking one of the 11 registered prompts (`teamwork`,
 `teamwork-lite`, `pm`, `architect`, `sr-engineer`, `code-reviewer`,
-`qa-engineer`, `doc-writer`, `integrator`, `spec-workshop`, `conductor`,
-`ticket-reviewer`), or through the opt-in SessionStart hook.
+`qa-engineer`, `integrator`, `spec-workshop`, `conductor`, `ticket-reviewer`),
+or through the opt-in SessionStart hook.
 
 This repo is both the server's source **and** a managed workspace: it dogfoods
 itself (`.current/<lane>/handoff.md` and `tasks.md` exist), so the Pre-Flight
@@ -34,7 +34,7 @@ transport. The three layers of defense live elsewhere:
    `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev lite mode
    (`prompts/coordinator-lite.ts` plus `content/skill-coordinator-lite.md`); it is
    server-read-only by design and has no `agent_id` in the routing chain. The other
-   ten prompts each load the matching `content/skill-<role>.md`. `integrator`,
+   nine prompts each load the matching `content/skill-<role>.md`. `integrator`,
    `spec-workshop` and `conductor` are prompt-only (not `tw_switch_role` roles, not
    `agent_id` roles); `ticket-reviewer` loads through `tw_switch_role` but is not an
    `agent_id` role.
@@ -127,7 +127,7 @@ prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
 prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
 prompts/coordinator.ts    coordinator role (prompt id "teamwork")
 prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
-prompts/<role>.ts         the other ten role prompts
+prompts/<role>.ts         the other nine role prompts
 bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
 bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
 bin/agent-governance-usage-hook.mjs  opt-in PostToolUse token-usage sidecar hook

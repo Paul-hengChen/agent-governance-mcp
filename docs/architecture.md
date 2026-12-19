@@ -15,10 +15,10 @@ How the three layers fit together, what gates a state write, and how the routing
 │  + .current/<lane>/handoff.md state                        │
 │  (Fragment selection per dispatch mode via manifest)       │
 │                                                            │
-│  12 registered prompts (tools/registry.ts):                │
+│  11 registered prompts (tools/registry.ts):                │
 │    teamwork, teamwork-lite, pm, architect, sr-engineer,    │
-│    code-reviewer, qa-engineer, doc-writer, integrator,     │
-│    spec-workshop, conductor and ticket-reviewer            │
+│    code-reviewer, qa-engineer, integrator, spec-workshop,  │
+│    conductor and ticket-reviewer                           │
 ├── Layer 2: Tools (13 tw_* MCP tools) ──────────────────────┤
 │  tw_get_state           tw_update_state                    │
 │  tw_get_next_task       tw_add_task                        │
@@ -137,9 +137,6 @@ USER → coordinator
 specialist chain (full mode):
   pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
 
-side-channel roles (post-PASS, manual):
-  doc-writer       — updates README / CHANGELOG / docs
-
 prompt-only roles (registered prompts, not agent_ids in the chain):
   spec-workshop    — turns an idea into ticket files with the human
   integrator       — splits approved tickets into lanes, merges them
@@ -241,7 +238,7 @@ mkdir -p ~/.claude/agents
 cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
 ```
 
-10 templates ship pre-pinned: `pm` and `teamwork` on `sonnet`, `doc-writer` and `lite` on `haiku`, the rest on `opus`. After install:
+9 templates ship pre-pinned: `pm` and `teamwork` on `sonnet`, `lite` on `haiku`, the rest on `opus`. After install:
 
 - **`@teamwork <task>`** — Sonnet coordinator in a fresh context; dispatches each downstream role at its own tier.
 - **`@lite <task>`** — Haiku solo-doer for single-file / doc / Q&A work.

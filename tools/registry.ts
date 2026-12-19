@@ -632,7 +632,7 @@ const AddTaskArgs = z
 
 const SwitchRoleArgs = z.object({
   workspace_path: absoluteWorkspacePath,
-  role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "coordinator", "ticket-reviewer"]),
+  role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer"]),
 });
 
 // Model name allowlist regex: HuggingFace-style "namespace/model-name" with
@@ -1158,7 +1158,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
         },
         role: {
           type: "string",
-          enum: ["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "coordinator", "ticket-reviewer"],
+          enum: ["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer"],
           description: "Target role to switch into",
         },
       },
@@ -1276,12 +1276,6 @@ export const PROMPT_REGISTRY: PromptRegistryEntry[] = [
     description: "Code review role — the chain's judge: reviews tests and implementation, writes PASS.",
     arguments: [PROMPT_WORKSPACE_ARG],
     skillFile: "skill-code-reviewer.md",
-  },
-  {
-    name: "doc-writer",
-    description: "Documentation maintainer — keeps README / CHANGELOG / docs in sync after PASS.",
-    arguments: [PROMPT_WORKSPACE_ARG],
-    skillFile: "skill-doc-writer.md",
   },
   {
     name: "integrator",
