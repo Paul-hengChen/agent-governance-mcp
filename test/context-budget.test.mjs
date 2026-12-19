@@ -185,7 +185,7 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any 
 
 // --- reduction (AC2) -------------------------------------------------------
 
-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6485 ~tok)", () => {
+test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6277 ~tok)", () => {
   // Cap rule: each raise is a re-measure (qa-owned unless noted sr-owned), and the cap is the
   // exact measured size (zero headroom).
   // Bump history: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
@@ -211,7 +211,8 @@ test("AC2: lean always-on bundle is below the raw baseline and within target (<=
   // E612 re-baseline: the const-01 `pass_budget` Limits row is deleted (no coord-* change), -25 ~tok (measured 6227 on a scratch copy with the ticket's changes 5 and 6 applied); was 6252, zero headroom.
   // E615 re-baseline (human ruling (a), docs/tickets/E615.md ## Decisions made during the work): change 7 — const-15 section 6 Sanctioned git operations opens with the R17 scope sentence (no coord-* change on this measure), +30 ~tok (measured 6257 on a scratch copy with the ticket's changes 7 and 8 applied); was 6227, zero headroom.
   // E610 re-baseline: the lite constitution's const-01 Terse example, const-02 design-file baseline and assets, const-04 judge, const-05 tool list and labels, const-15 path, namespace and §7 design-file sentences, plus the skill-coordinator-lite visual example (change 10), +228 ~tok (measured 6485 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 6257, zero headroom.
-  assert.ok(lean <= 6485, `lean always-on (${lean} ~tok) must meet the <= 6485 target (E610 re-baseline, zero headroom)`);
+  // E619 re-baseline: skill-coordinator-lite step 3 two-source-file threshold, repo-neutral config-option example, the Hard-rules bullet "Ticket cuts go to `/teamwork`.", the Subagent Reply Watermark Validation section deleted and a `## Watermark` section in its place (no constitution change), -208 ~tok (measured 6277 on a scratch copy with the ticket's changes 1–5 applied); was 6485, zero headroom.
+  assert.ok(lean <= 6277, `lean always-on (${lean} ~tok) must meet the <= 6277 target (E619 re-baseline, zero headroom)`);
 });
 
 // --- enforcement preserved (AC3) ------------------------------------------

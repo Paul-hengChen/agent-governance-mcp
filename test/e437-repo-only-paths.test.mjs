@@ -66,15 +66,7 @@ test("AC-E437-1 site 3: coord-02 prefixes the templates path with <agc install>/
   assert.ok(!/[^>]\btemplates\/claude-code-agents\//.test(src.replace(/`<agc install>\/templates\/claude-code-agents\/`/g, "")), "no bare templates/ path left");
 });
 
-test("AC-E437-1 site 11: lite SOP names validateWatermark under <agc install>/dist/lib with the inline prefix definition", () => {
-  const src = read("content", "skill-coordinator-lite.md");
-  const l = lineOf(src, "call `validateWatermark`");
-  assert.ok(
-    l.includes(`call \`validateWatermark\` from \`<agc install>/dist/lib/watermark-check.js\` ${INSTALL_DEF}; relay \`corrected\`.`),
-    "prefixed path + inline definition, verbatim (spec Copy/Strings e437.lite-watermark-path)",
-  );
-  assert.ok(!/from `dist\/lib\//.test(src), "no bare dist/lib path");
-});
+// Site 11 (the lite SOP's validateWatermark line) is deleted with its section by E619 (docs/tickets/E619.md change 4).
 
 test("AC-E437-1/2 sites 12-13 + AC-E437-2: lite.md line 9 carries the <agc install> SOP path with its definition and no spec citation; line 7 CRITICAL is untouched", () => {
   const raw = read("templates", "claude-code-agents", "lite.md");
@@ -94,9 +86,9 @@ test("AC-E437-1/2 sites 12-13 + AC-E437-2: lite.md line 9 carries the <agc insta
   );
 });
 
-test("AC-E437-1: the three paths an agent must open carry the <agc install>/ prefix", () => {
+// E619 re-pin (docs/tickets/E619.md change 4): the lite SOP's watermark-check.js path is deleted; two paths remain.
+test("AC-E437-1: the two paths an agent must open carry the <agc install>/ prefix", () => {
   assert.ok(read("content", "coord-02-host-dispatch.md").includes("`<agc install>/templates/claude-code-agents/`"));
-  assert.ok(read("content", "skill-coordinator-lite.md").includes("`<agc install>/dist/lib/watermark-check.js`"));
   assert.ok(read("templates", "claude-code-agents", "lite.md").includes("`<agc install>/content/skill-coordinator-lite.md`"));
 });
 
