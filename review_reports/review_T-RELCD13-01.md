@@ -42,3 +42,38 @@ ok — no code change.
 
 ## Verdict
 CHANGES_REQUESTED — every machine proof passes and the suite is clean, but the BREAKING list leaves out the silently ignored `.current/skill-<role>.md` override for the five role-guide roles. Add the one bullet above and re-dispatch the judge.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-RELCD13-01, T-RELCD13-02, T-RELCD13-03
+
+## Summary
+Re-review at f92b857b. Since cbcc3eda the only non-bookkeeping change is CHANGELOG.md: it adds the round-1 BREAKING bullet word for word, drops the interim "12/13/14 prompts remain" counts and removes the stale doc-writer exemption clause from the E615 section. I re-ran every proof (AC1–AC8) and the full suite at this HEAD and read the whole `## [Unreleased]` entry again.
+
+## AC Completeness
+AC1 — implemented — the pipeline prints the 25-id list exactly; `wc -l` 25; 27 rows carry `not yet released`
+AC2 — implemented — `checkPreMarks` -> `[]`, `applyDoneMarks` (6.0.0) -> `ok`
+AC3 — implemented — the bash loop prints nothing; `v5.3.0` ancestor exit=0
+AC4 — implemented — `check:version — OK (5.3.0)`; no `release/v6.0.0` on origin or locally; `schema/versions.ts` diff since v5.3.0 is empty
+AC5 — implemented — `npm test` at f92b857b: 5262/5264 passed, 2 skipped, 0 failed, exit 0; CI on main head 59e9a8f3 (= origin/main) `success`
+AC6 — implemented — `npm audit --audit-level=high` exit=0
+AC7 — implemented (pre-PASS half) — a scratch clone of main at 59e9a8f3 (= origin/main) ends `RELEASE_STOP PRECONDITION_NOT_PASS ... (release-engineer, In_Progress), expected (code-reviewer, PASS)`; the post-merge DRY-RUN OK half is `manual` by the spec
+AC8 — implemented — the proof prints `present`, `all-ids-cited`, `citations-ok`. The entry names MAJOR, 25 tickets and the spec. BREAKING now covers E612/E613/E615/E616, E608 and the E602/E604 override break, each with an upgrade action. "11 prompts remain" matches `PROMPT_REGISTRY.length` = 11. The round-1 self-contradiction (doc-writer exemption) is gone.
+
+## Correctness
+ok — the round-1 required finding is resolved; the recommended and optional findings were applied as well.
+
+## Quality
+ok
+
+## Architecture
+ok — no code change.
+
+## Security
+ok
+
+## Performance
+ok — no code change.
+
+## Verdict
+APPROVED — every AC proof passes at f92b857b, the suite is clean, and the CHANGELOG entry now states every upgrade break it ships.
