@@ -62,15 +62,17 @@ const SW_DESCRIPTION =
 // The prompts registered before this ticket, in order (E466 left conductor as the fourteenth).
 // E612 re-pin (docs/tickets/E612.md change 2): the design-auditor prompt is deleted; the rest keep their order.
 // E613 re-pin (docs/tickets/E613.md change 3): the researcher prompt is deleted too.
+// E615 re-pin (docs/tickets/E615.md change 2): the release-engineer prompt is deleted too.
 // The test titles keep their original counts because docs/tickets/E481.md cites them verbatim.
 const FIRST_14 = [
   "sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect",
-  "code-reviewer", "doc-writer", "release-engineer", "integrator", "spec-workshop", "conductor",
+  "code-reviewer", "doc-writer", "integrator", "spec-workshop", "conductor",
 ];
-// tw_switch_role's role enum before this ticket, in order (E612 re-pin: design-auditor is deleted; E613: researcher).
+// tw_switch_role's role enum before this ticket, in order (E612 re-pin: design-auditor is deleted; E613: researcher;
+// E615: release-engineer).
 const ROLES_BEFORE = [
   "pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer",
-  "release-engineer", "coordinator",
+  "coordinator",
 ];
 
 // content/skill-ticket-reviewer.md, the spec's Copy block byte for byte (one trailing newline).
@@ -312,9 +314,9 @@ function between(text, start, end, label) {
 test("S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP", async () => {
   // WHY: an append keeps every adopter's existing prompt list where it was; the human starts this prompt in a
   // fresh session when the host has no subagents, so it must carry the constitution and the reviewer SOP.
-  // E612 re-pin: fourteen prompts, ticket-reviewer still last. E613 re-pin: thirteen prompts.
-  assert.equal(PROMPT_REGISTRY.length, 13, "thirteen prompts registered (E613)");
-  assert.deepEqual(PROMPT_REGISTRY.slice(0, 12).map((e) => e.name), FIRST_14, "the twelve earlier prompts keep their order");
+  // E612 re-pin: fourteen prompts, ticket-reviewer still last. E613 re-pin: thirteen prompts. E615 re-pin: twelve.
+  assert.equal(PROMPT_REGISTRY.length, 12, "twelve prompts registered (E615)");
+  assert.deepEqual(PROMPT_REGISTRY.slice(0, 11).map((e) => e.name), FIRST_14, "the eleven earlier prompts keep their order");
   assert.deepEqual(PROMPT_REGISTRY.at(-1), {
     name: "ticket-reviewer",
     description: TR_DESCRIPTION,
@@ -499,9 +501,10 @@ test("S7: the registry holds 15 prompts, with 13 subagent templates and 15 singl
   const nPrompts = PROMPT_REGISTRY.length;
   // E612 re-pin (docs/tickets/E612.md changes 1-2): the design-auditor prompt, template and SOP are deleted.
   // E613 re-pin (docs/tickets/E613.md change 1): the researcher prompt, template and SOP are deleted.
-  assert.equal(nPrompts, 13, "thirteen prompts registered");
+  // E615 re-pin (docs/tickets/E615.md changes 1-2): the release-engineer prompt, template and SOP are deleted.
+  assert.equal(nPrompts, 12, "twelve prompts registered");
   const nTemplates = fs.readdirSync(path.join(ROOT, "templates", "claude-code-agents")).filter((f) => f.endsWith(".md")).length;
-  assert.equal(nTemplates, 11, "eleven templates on disk");
+  assert.equal(nTemplates, 10, "ten templates on disk");
   const nSkills = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.startsWith("skill-") && f.endsWith(".md")).length;
-  assert.equal(nSkills, 13, "thirteen single-file role SOPs on disk");
+  assert.equal(nSkills, 12, "twelve single-file role SOPs on disk");
 });

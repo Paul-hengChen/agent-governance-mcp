@@ -330,9 +330,12 @@ test("AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapp
   // E612 (docs/tickets/E612.md changes 1, 3): SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* rows go with their
   // gates, and the VISUAL_BASELINES_REQUIRED row loses the deleted skill-design-auditor.md from its file list.
   const GONE = ["VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", "SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
-  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c))).map((l) => l.replace(", skill-design-auditor.md", ""));
+  // E615 (docs/tickets/E615.md change 9): the FEATURE_LEASE_HELD row loses the deleted skill-release-engineer.md.
+  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c)))
+    .map((l) => l.replace(", skill-design-auditor.md", "").replace(", skill-release-engineer.md", ""));
   assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 6, "exactly six rows are dropped");
   assert.ok(!mapping.some((l) => l.includes("skill-design-auditor.md")), "no row names the deleted SOP");
+  assert.ok(!mapping.some((l) => l.includes("skill-release-engineer.md")), "no row names the deleted release SOP (E615)");
   const CUT_ROW = /^\/\/   CUT_APPROVAL_REQUIRED {11}\S.*$/m;
   const reg = read("gates", "registry.ts");
   assert.match(reg, CUT_ROW, "the CUT_APPROVAL_REQUIRED mapping row is still there");
