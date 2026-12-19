@@ -56,7 +56,7 @@ const ALL_SWITCHROLE_ROLES = [
   "qa-engineer",
   "architect",
   "doc-writer",
-  "release-engineer",
+  // "release-engineer" — deleted by E615 (docs/tickets/E615.md changes 1-2): tw_switch_role no longer serves it.
 ];
 
 function readContent(f) {
