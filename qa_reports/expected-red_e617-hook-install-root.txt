@@ -1,0 +1,10 @@
+# E617 S2 (re-baselined golden): hook-full.txt now holds <AGC_INSTALL_ROOT>; the hook still injects raw <agc install> until T-E617-02 fills it
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt
+# E617 S2 (owned e573 test, not edited): the scratch-copy capture of the unfilled hook writes 0 stand-ins in hook-full.txt where the committed golden now has 1; green once T-E617-02 fills the root
+test/e573-capture-stand-in.test.mjs | S2: a capture run through a symlinked checkout writes <AGC_INSTALL_ROOT> where the root was and no absolute path of the checkout
+# E617 S2 (owned e573 test, not edited): the recaptured hook-full.txt differs from the re-baselined golden until T-E617-02 fills the root
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+# E617 S1: the hook does not yet pass the constitution or coordinator text through fillInstallRoot (T-E617-02)
+test/e617-hook-install-root.test.mjs | E617 S1: the full-mode hook injects no <agc install> and names this checkout's absolute scripts/fanout.mjs in Manifest-tier condition (3)
+# E617 S3: the three adapter templates still carry the old - Watermark: lines with (<model-tier>) / (<model>) (T-E617-03)
+test/e617-hook-install-root.test.mjs | E617 S3: each adapter template has exactly one - Watermark: line, the one change 3 gives, and no (<model-tier>) or (<model>)

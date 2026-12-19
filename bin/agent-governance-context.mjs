@@ -46,6 +46,15 @@ function loadContent(filename) {
   return readSafe(path.join(SERVER_ROOT, "content", filename));
 }
 
+// Like both prompt render paths, the composed text names the install the hook
+// loads from: fillInstallRoot replaces every `<agc install>` (E617).
+async function loadFillInstallRoot() {
+  const mod = await import(
+    pathToFileURL(path.join(SERVER_ROOT, "dist", "prompts", "install-root.js")).href
+  );
+  return mod.fillInstallRoot;
+}
+
 // Compose-not-strip (ticket A9): the constitution is assembled from the ordered
 // fragment manifest in dist/prompts/constitution-manifest.js, the one source
 // shared with prompts/build.ts and scripts/measure-context-cost.mjs (DR-4).
@@ -58,11 +67,12 @@ async function composeConstitution(wantChain) {
     const mod = await import(
       pathToFileURL(path.join(SERVER_ROOT, "dist", "prompts", "constitution-manifest.js")).href
     );
+    const fillInstallRoot = await loadFillInstallRoot();
     const text = mod.CONSTITUTION_SEGMENTS
       .filter((s) => mod.includeSegment(s.tag, { chain: wantChain, design: true }))
       .map((s) => loadContent(s.file))
       .join("");
-    return wantChain ? text : text.replace(/\n{3,}/g, "\n\n");
+    return fillInstallRoot(wantChain ? text : text.replace(/\n{3,}/g, "\n\n"));
   } catch {
     return "";
   }
@@ -73,7 +83,8 @@ async function composeConstitution(wantChain) {
 // The hook is Claude-Code-only, so with no "host" in .current/.config.json it
 // defaults to the full profile { taskTool: true }; an explicit host still
 // overrides. Unsplit skills and a whole-file .current/ override pass through
-// as-is. Fail-loud: on import failure return "", same as composeConstitution.
+// as-is, then the install root is filled. Fail-loud: on import failure
+// return "", same as composeConstitution.
 async function composeSkillText(skillFile) {
   try {
     const mod = await import(
@@ -89,8 +100,11 @@ async function composeSkillText(skillFile) {
       // Malformed/absent config: fall through to the structural CC default.
     }
     const caps = host ? mod.hostCapabilitiesFor(host) : { taskTool: true };
-    return mod.composeSkill(skillFile, caps, loadContent, (f) =>
-      fs.existsSync(path.join(workspace, ".current", f))
+    const fillInstallRoot = await loadFillInstallRoot();
+    return fillInstallRoot(
+      mod.composeSkill(skillFile, caps, loadContent, (f) =>
+        fs.existsSync(path.join(workspace, ".current", f))
+      )
     );
   } catch {
     return "";
