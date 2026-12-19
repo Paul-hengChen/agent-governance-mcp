@@ -45,14 +45,14 @@
   - task 帳本：`.current/<lane>/` 被 ignore 時，linked worktree 裡的 lane 只要 worktree 裡沒有舊帳本檔（`.current/tasks.md`、root `tasks.md`、`TODO.md`，或 `taskPaths` 指定的檔；git 追蹤中的檔不算），帳本照樣是 `.current/<lane>/tasks.md`，finish 收割 `.current/<lane>/` 時一併帶走。worktree 裡已有舊帳本檔時，`tw_*` 仍把它當帳本（`tw_get_next_task` 的 advisory 會點名它），finish 不會收割它：它若被 ignore，lane 在收工回報前把它移到 `.current/<lane>/tasks.md`。
   - 證據目錄不 symlink：沒有 tracked 的 `qa_reports/`、`review_reports/`、`specs/` 在 worktree 裡一律是真目錄，**不要** symlink 回 primary —— 用 `EnterWorktree` 隔離的 session 不能寫到 worktree 外，code-reviewer 與 qa-engineer 的證據寫不進連回 primary 的 symlink，APPROVED／PASS 就會卡住。證據寫在 worktree 裡（被 ignore 的 `specs/` 檔隨 worktree 刪掉，不帶進 primary）；所以 lane 的 worktree 只能由 `agc feature finish` 拆掉，不要手動 `git worktree remove`。`agc check` 看到連到 worktree 外、或解析不到的證據目錄 symlink 會警告。
   - **知識檔也留本機的 repo**（`.current/.config.json` 的 `knowledge` 是 `local`）：`specs/`、`design/`、`research/`、票檔目錄（`ticketDir`，預設 `docs/tickets/`）與 `docs/backlog.md` 也被 git exclude，lane 不 commit 這些路徑。`feature start` 把 primary 當下的這些檔複製進 worktree（快照：之後 primary 的修改不會自動進來）並記下每個檔的內容雜湊；`agc feature finish --shipped` 只把 lane 新建或改過的檔複製回 primary 的同一路徑（不 commit），沒改過的複本直接丟掉；lane 在 `specs/` 第一層新建、不在 seed 記錄裡的 spec（`specs/fanout-*.md` 除外）不複製回去，隨 worktree 刪掉；primary 也改了同一個檔時 finish 拒絕、什麼都不動。要讓 lane 跟上 primary 改過的檔，在 worktree 裡跑 `agc feature reseed <路徑>`；lane 改過的檔不能 re-seed。
-- **lane 的 task id 一律是 `T-<ticket>-NN`**（票號大寫、兩位數序號，例如 `T-E178A-01`）。理由：證據檔名是 `review_<task id>.md`，在發版流程刪除證據之前，各 lane 的證據會合進同一個 `qa_reports/`／`review_reports/`，不帶票號的 id 會在 lane 之間撞名、互相覆蓋。
+- **lane 的 task id 一律是 `T-<ticket>-NN`**（票號大寫、兩位數序號，例如 `T-E178A-01`）。理由：證據檔名是 `review_<task id>.md`，在證據被刪除之前，各 lane 的證據會合進同一個 `qa_reports/`／`review_reports/`，不帶票號的 id 會在 lane 之間撞名、互相覆蓋。
 - **lane 自己的票檔也是 lane bookkeeping**：派工清單裡這條 lane 的票，在票檔目錄（`ticketDir`，預設 `docs/tickets/`）裡的票檔，lane 可以改，但只限五個部分：`status:` 行、`Verification:` 行、`## Open question` 一節、`## Decisions made during the work` 一節、`## Added during build` 一節（`fanout.mjs check` 與 `fanout.mjs waves` 都照這條，清單的擁有欄不必列票檔）。改到這個票檔的其他任何一行，或改到別條 lane 的票檔，仍算越界。
 - **每個 commit 的標題都要帶票號**（例如 `feat(e900): E900 T-E900-01 — …`）。lane 收掉之後，要找回它的 task 列，通用的後備做法是 `git log -i --grep <票號>`；標題沒寫票號，這個後備就找不到。一定要加 `-i`：指標裡的 lane 名是小寫，commit 標題裡的票號是大寫。
 - **root `tasks.md` 遷移成 lane 版面之後是索引**（檔頭有 `tasks_role: index` 註記，`tw_*` 不寫它）：lane 也不寫它。root 已經是索引時，lane 的帳本一開始是空的，task 列在自己的 worktree 用 `tw_add_task` 建（`workspace_path` 傳 worktree）。看到 `TASKS_LEDGER_ABSENT` 或 `TASKS_MIGRATION_BUSY` → 停下來回報，不要手動建檔。
 - **qa 的全套測試必須在 commit 之後、工作區沒有未追蹤檔案時跑。** 有些檢查只看已追蹤的檔案，未 commit 的檔案會被靜默跳過，結果看起來全綠（實例見補充規則）。
 - **常駐測試不要釘死歷史 commit SHA**，除非斷言本質上就是在測一個歷史 diff（例如某條已收工 lane 自己的 scope-containment 檢查）——這種情況下，SHA 查找必須用 `git rev-parse --verify <sha>^{commit}` 之類的 guard 包住，SHA 不存在時要大聲跳過（`t.skip(...)` + 明顯的警告訊息），絕不能靜默通過。
 - **hop 用完（`HOP_CAP_EXCEEDED`）先 escalate**：寫信箱 `type: escalate`，不要自己開續作 feature。同 lane 接續只在**全部**條件成立、且人類在你這個 session 親手打字裁決時才允許：(a) `review_round` 還沒到上限（是 hop cap 先到）；(b) 剩餘工作有界、且由最後一次 code-reviewer 的 verdict 點名；(c) 人類在 lane session 裁決，裁決記進 fan-out 清單的 Decisions 表；(d) 新 `active_feature` 叫 `<feature>-r<n>-fix`，`scope_decision_why` 引用原 feature；(e) 不等 lease 到期 —— 第一次寫入帶 `lease_override: true`，`pending_notes[0]` 是 `lease-override: hop-cap continuation of <feature>`，由該人類見證；(f) 每個 feature 只能接續一次，第二次用完 → 回 pm 重切。改名後的 `-r<n>-fix` 系列不會被 feature roll-up 合併計算。
-- 不要 push、不要 merge、不要發版、不要刪 worktree —— 那些是整合者的事。
+- 不要 push、不要 merge、不要刪 worktree —— 那些是整合者的事。
 
 ### 批次 lane
 
@@ -71,7 +71,7 @@
 
 ## 4. 新發現
 
-- **門檻**：只有兩種發現寫成 block —— 確認會讓使用者出錯的缺陷，或人類要求開票的。本票自己造成的缺陷（包括本票修正規格本身的錯）在本 lane merge 前修掉，不寫成 block；review / QA 的 `recommended` / `optional` 意見只在最終回報列一次。
+- **門檻**：只有兩種發現寫成 block —— 確認會讓使用者出錯的缺陷，或人類要求開票的。本票自己造成的缺陷（包括本票修正規格本身的錯）在本 lane merge 前修掉，不寫成 block；code-reviewer 的 `recommended` / `optional` 意見只在最終回報列一次。
 - 寫進 **`.current/<lane>/pending-tickets.md`**，隨你的 branch commit。每筆一個 `pending-ticket` fenced block，**不寫 `id`**：
   ````
   ```pending-ticket
@@ -161,7 +161,7 @@ hop: <lane 寫：目前 hop_count/上限，例如 7/14；integrator 寫 —>
 - 需要其他 lane 或共享生成物處理的事：<列出>
 - （票面有接線介面時）給接線票的介面：<匯出簽章與呼叫點>
 - 新發現：`.current/<lane>/pending-tickets.md` 裡本 lane 的 block（`lane_local_id` + title；只寫過 §4 門檻的）
-- review / QA 的 `recommended` / `optional` 意見：<列出，不開票>
+- code-reviewer 的 `recommended` / `optional` 意見：<列出，不開票>
 - 未解決或有疑慮的地方
 ```
 

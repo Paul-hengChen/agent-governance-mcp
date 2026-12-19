@@ -16,6 +16,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed — integrator session after the role splits (E620)
+
+- The integrator no longer has a ticket-cut stage of its own (Stage 0) and never asks PM to cut tickets. Give
+  scope drafts and cross-repo hand-off notes to spec-workshop instead; the integrator starts from tickets that
+  are already cut.
+- Done-marks on backlog rows cite the lane's merge commit on the integration branch and the fan-out manifest,
+  in place of the pull request number; the integrator no longer keeps a queue file or a plan document.
+- The integrator writes the manifest's `## Dispatch pins` section (the model tier pinned per lane) and shows it
+  with the manifest, so one approval covers the lanes and their pins.
+- A lane or wave the human abandons is torn down with `agc feature finish <lane> --abandoned`: its worktree is
+  removed, its branch kept, and the manifest closes when nothing else remains to open.
+- The integrator's own git teardown is narrowed to deleting the integration branch; merge reviews and golden
+  regenerations go to code-reviewer and qa-engineer with briefs that follow their integrator-dispatch rows.
+- The lane protocol lists code-reviewer's `recommended` / `optional` findings in the final report, and no
+  longer mentions releases.
+
 ### Removed — doc-writer (E616, 6.0.0)
 
 - The `/doc-writer` prompt (11 prompts remain), `tw_switch_role("doc-writer")`, its SOP and its subagent
