@@ -34,6 +34,7 @@ Ticket: docs/tickets/E615.md
 - S13 — The batch re-baseline test expects the pm core's new line count (`## Added during build`)
 - S14 — The agent-map index test expects the pm core's new line count and map-read line (`## Added during build`)
 - S15 — The design-link test expects the pm core's new line count (`## Added during build`)
+- S16 — Ticket E587 no longer names a deleted test as done (human ruling (d), 2026-12-19)
 
 ## Copy / Strings
 | string id | exact text (quote verbatim) | source |
@@ -66,7 +67,7 @@ Ticket: docs/tickets/E615.md
 | N/A | — | feature has no non-primitive widgets |
 
 ## Out of Scope
-- `docs/prompt-audit-2026-11-02.md`, discussion records, ticket files (except this ticket's `## Added during build`), `docs/backlog.md`, released CHANGELOG entries, `index.ts:3` (kept as history / stale count, per the ticket).
+- `docs/prompt-audit-2026-11-02.md`, discussion records, ticket files (except this ticket's `## Added during build` and the status line of `docs/tickets/E587.md`, ruling (d)), `docs/backlog.md`, released CHANGELOG entries, `index.ts:3` (kept as history / stale count, per the ticket).
 - `tools/lane-registry.ts` (reads only `feature` and `ts`; unchanged). No schema migration; `AgentName` keeps the value.
 - `.claude/skills/agc-release-engineer/**`, `.github/workflows/release.yml`, `docs/lane-protocol-addendum.md`, `docs/backlog-refactor-report.md`, `docs/retro-2026-07-13-gate-fire.md` — they name the repository skill folder or are history, not the agc role; untouched.
 - A cleanup command; a version bump; release.
@@ -82,6 +83,8 @@ Ticket: docs/tickets/E615.md
 - Decisions left to the role doing the work (record in the ticket's batch summary): blank-line handling where a paragraph or bullet is deleted (the pm core goes 88 → 86 lines if the blank after the deleted paragraph goes too); exact wording of the transitions exit comment and the upgrade notice prose.
 - Tasks (`.current/e615/tasks.md`, each within `task_size` ≤ 5 files / 300 lines). qa-engineer T-E615-01..21 come first; sr-engineer T-E615-23..28 touch no test file (Constitution §2). Measured values (context-budget caps, compose goldens, e462 frozen lines, counts) are computed by qa-engineer from the ticket's verbatim change text applied to a scratch copy (`agc trial`), as earlier lanes did.
 - No open question for the human.
+- Amendment 2026-12-19 (pm re-entry after code-reviewer FAIL round 1, `review_reports/review_T-E615-01.md`): the human ruled option (d) on the second stop (manifest `specs/fanout-e601-e622.md` Decisions, second "裁決 E615" row). `docs/tickets/E587.md` joins the allowed paths and the lane's owned set; its status line only becomes `status: stopped — done, then its S2 test removed by E615`, every other line equal to `d909732e`. New scenario S16 (command-verified, after the R105 / E601 S3 precedent). The ticket's open question is removed and its Context gains the E587 exception. Accepted cost: E587's other named tests leave the `check-scenario-tests` list (still run by `npm test`).
+- Amendment routing: T-E615-01..28 are not redone. T-E615-29 adds no test: S16's Verification is a command, so qa-engineer writes no test and adds no expected-red entry (the manifest `qa_reports/expected-red_e615-remove-releases.txt` is unchanged; the qa hop records "S16: command-verified, no new test" in its hand-off note). sr-engineer makes the one-line edit and runs S16's command. code-reviewer re-reviews the whole ticket, S1–S16.
 
 ## Cut
 | id | desc | depends_on | est. files | touches |
@@ -114,3 +117,4 @@ Ticket: docs/tickets/E615.md
 | T-E615-26 | sr-engineer: changes 7–8 (part) — `content/const-15-core-tail.md` (:12 no `git tag` + scope sentence, :15 namespace sentence), `content/constitution-rationale.md` :237, `content/coord-03-core-fallback.md` (:11, :26, :47, :60), `content/skill-pm.md` paragraph, `content/skill-qa-engineer.md` bullet; no test file | T-E615-01, T-E615-03, T-E615-04, T-E615-05, T-E615-15, T-E615-17, T-E615-18, T-E615-19, T-E615-20, T-E615-21 | 5 | `content/const-15-core-tail.md`, `content/constitution-rationale.md`, `content/coord-03-core-fallback.md`, `content/skill-pm.md`, `content/skill-qa-engineer.md` |
 | T-E615-27 | sr-engineer: changes 8–10 (part) — `content/skill-doc-writer.md` :32-33, `content/skill-integrator.md` :30, :52, :66, :222; `docs/config.md` :119, :577; `CONTRIBUTING.md` :133, :240; `CLAUDE.md` prompt count and list, "the other … " → ten, :215-216; no test file | T-E615-01, T-E615-05, T-E615-19 | 5 | `content/skill-doc-writer.md`, `content/skill-integrator.md`, `docs/config.md`, `CONTRIBUTING.md`, `CLAUDE.md` |
 | T-E615-28 | sr-engineer: change 10 rest + build — `docs/install.md` (count, prompt line, upgrade section notice), `docs/architecture.md` (:18-22, :145, :248, :324), `CHANGELOG.md` `[Unreleased]` notice (no version bump), `npm run agent-map` + hand edits to `docs/agent-map.md` (`npm run check:agent-map` exit 0); `npm run build`, remove `dist/prompts/release-engineer.*`; full suite green (S7); no test file | T-E615-22, T-E615-23, T-E615-24, T-E615-25, T-E615-26, T-E615-27 | 4 | `docs/install.md`, `docs/architecture.md`, `CHANGELOG.md`, `docs/agent-map.md`, `dist/prompts/*`, `dist/tools/*`, `dist/gates/*` |
+| T-E615-29 | sr-engineer: ruling (d) / S16 — in `docs/tickets/E587.md` change only the status line to `status: stopped — done, then its S2 test removed by E615`, no other line; run S16's command (exit 0); no test file (qa hop: S16 command-verified, no new test) | T-E615-02 | 1 | `docs/tickets/E587.md` |
