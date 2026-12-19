@@ -256,7 +256,6 @@ function parseExternalRefs(raw) {
 // parse-time filtering (c9-protocol-fields).
 const NEXT_ROLE_VALUES = [
     "pm",
-    "researcher",
     "architect",
     "sr-engineer",
     "code-reviewer",

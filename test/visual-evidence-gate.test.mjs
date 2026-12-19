@@ -534,13 +534,13 @@ test("AC-5: gate SILENT when design mode === no-design — transition allowed", 
 test("AC-6 (E435): gate SILENT for non-build transition target even when design armed", () => {
   // Why: condition 1 of the arm check fails for any next-agent outside
   // {architect,qa-engineer} — e.g. pm→sr-engineer (a removed edge since E435,
-  // rejected by the transition table first) or pm→researcher — so the whole
+  // rejected by the transition table first) or pm→pm (E613: was pm→researcher, a deleted role) — so the whole
   // guard block is skipped regardless of design presence + missing decision.
   const ws = mkWorkspace();
   seedArmedDesign(ws, "feat-x");
   const prev = { last_agent: "pm", status: "In_Progress", scope_decision: undefined };
   assert.equal(gateWouldFire(ws, "feat-x", prev, { agent: "sr-engineer", status: "In_Progress" }), false);
-  assert.equal(gateWouldFire(ws, "feat-x", prev, { agent: "researcher", status: "In_Progress" }), false);
+  assert.equal(gateWouldFire(ws, "feat-x", prev, { agent: "pm", status: "In_Progress" }), false);
 });
 
 test("AC-6: gate SILENT when build target status is not In_Progress (e.g. PASS/FAIL)", () => {

@@ -60,7 +60,7 @@ export interface HandoffState {
 }
 
 // tools/transitions.ts — new
-export type AgentName = "pm" | "researcher" | "architect" | "sr-engineer" | "qa-engineer";
+export type AgentName = "pm" | "architect" | "sr-engineer" | "qa-engineer";
 export type StatusName = "In_Progress" | "PASS" | "FAIL" | "Blocked";
 
 export interface TransitionTuple {
@@ -161,12 +161,10 @@ Derived mirror (see the footnote below) — the authoritative source is `ALLOWED
 
 | prev_agent | prev_status | allowed new (agent, status) |
 |---|---|---|
-| null | null | (pm, In_Progress), (pm, Blocked), (researcher, In_Progress), (researcher, Blocked) |
-| researcher | In_Progress | (pm, In_Progress), (pm, Blocked), (researcher, Blocked) |
-| researcher | Blocked | (researcher, In_Progress), (pm, In_Progress) |
+| null | null | (pm, In_Progress), (pm, Blocked) |
 | design-auditor | In_Progress | (pm, In_Progress) |
 | design-auditor | Blocked | (pm, In_Progress) |
-| pm | In_Progress | (architect, In_Progress), (researcher, In_Progress), (pm, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
+| pm | In_Progress | (architect, In_Progress), (pm, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
 | pm | Blocked | (pm, In_Progress), (pm, Blocked) |
 | architect | In_Progress | (architect, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
 | architect | Blocked | (pm, In_Progress), (architect, In_Progress) |
@@ -175,16 +173,16 @@ Derived mirror (see the footnote below) — the authoritative source is `ALLOWED
 | code-reviewer | In_Progress | (code-reviewer, FAIL), (code-reviewer, Blocked), (code-reviewer, PASS) |
 | code-reviewer | FAIL | (sr-engineer, In_Progress), (pm, In_Progress), (qa-engineer, In_Progress) |
 | code-reviewer | Blocked | (code-reviewer, In_Progress), (pm, In_Progress) |
-| code-reviewer | PASS | (pm, In_Progress), (researcher, In_Progress), (release-engineer, In_Progress) |
+| code-reviewer | PASS | (pm, In_Progress), (release-engineer, In_Progress) |
 | qa-engineer | In_Progress | (qa-engineer, Blocked), (sr-engineer, In_Progress) |
 | qa-engineer | Blocked | (sr-engineer, In_Progress), (qa-engineer, In_Progress), (pm, In_Progress) |
 | qa-engineer | FAIL | (sr-engineer, In_Progress), (pm, In_Progress) |
-| qa-engineer | PASS | (pm, In_Progress), (researcher, In_Progress), (release-engineer, In_Progress) |
+| qa-engineer | PASS | (pm, In_Progress), (release-engineer, In_Progress) |
 | release-engineer | In_Progress | (pm, In_Progress), (release-engineer, Blocked) |
 | release-engineer | Blocked | (release-engineer, In_Progress), (pm, In_Progress), (qa-engineer, In_Progress) |
-| release-engineer | PASS | (pm, In_Progress), (researcher, In_Progress) |
+| release-engineer | PASS | (pm, In_Progress) |
 
-*(E612, 6.0.0: design-auditor was deleted. No edge reaches it any more; its two keys stay, each leading only to `(pm, In_Progress)`, as the exit for a handoff written before 6.0.0, and `isAgent` rejects `agent_id: "design-auditor"`. 22 keys since E435, which folded the old matrix and the second, opt-in edge table into this one table: `code-reviewer:PASS` added, `qa-engineer:FAIL` / `qa-engineer:PASS` kept as legacy exit keys. Earlier: 21 keys — mechanically re-derived from `ALLOWED_TRANSITIONS` in `tools/transitions.ts`/`dist/tools/transitions.js`, E39+E58. Previously this table carried 16 rows — 12 correct, 4 wrong (`null:null` missing both `design-auditor` entries; `researcher:In_Progress` and `pm:In_Progress` each missing exactly `(design-auditor, In_Progress)`; `sr-engineer:In_Progress` naming `(qa-engineer, In_Progress)` — correct when the table was authored, but silently invalidated at v3.9.0 (`7e81cf7`), which extracted the code-reviewer role and changed the source to `(code-reviewer, In_Progress)` without updating this mirror), and 5 missing entirely (`design-auditor:{In_Progress,Blocked}`, `code-reviewer:{In_Progress,FAIL,Blocked}`) — found by code-reviewer during E37 round 1, 2026-07-27. `scripts/check-transitions-sync.mjs` now pins this table against the compiled source so it cannot silently re-drift.)*
+*(E613, 6.0.0: researcher was deleted with no exit kept: its keys `researcher:In_Progress` and `researcher:Blocked` and every `(researcher, …)` destination are gone, so the table has 20 keys, and a handoff whose last writer is researcher is rejected and must be edited by hand. E612, 6.0.0: design-auditor was deleted. No edge reaches it any more; its two keys stay, each leading only to `(pm, In_Progress)`, as the exit for a handoff written before 6.0.0, and `isAgent` rejects `agent_id: "design-auditor"`. 22 keys since E435, which folded the old matrix and the second, opt-in edge table into this one table: `code-reviewer:PASS` added, `qa-engineer:FAIL` / `qa-engineer:PASS` kept as legacy exit keys. Earlier: 21 keys — mechanically re-derived from `ALLOWED_TRANSITIONS` in `tools/transitions.ts`/`dist/tools/transitions.js`, E39+E58. Previously this table carried 16 rows — 12 correct, 4 wrong (`null:null` missing both `design-auditor` entries; `researcher:In_Progress` and `pm:In_Progress` each missing exactly `(design-auditor, In_Progress)`; `sr-engineer:In_Progress` naming `(qa-engineer, In_Progress)` — correct when the table was authored, but silently invalidated at v3.9.0 (`7e81cf7`), which extracted the code-reviewer role and changed the source to `(code-reviewer, In_Progress)` without updating this mirror), and 5 missing entirely (`design-auditor:{In_Progress,Blocked}`, `code-reviewer:{In_Progress,FAIL,Blocked}`) — found by code-reviewer during E37 round 1, 2026-07-27. `scripts/check-transitions-sync.mjs` now pins this table against the compiled source so it cannot silently re-drift.)*
 
 **Self-loops** for the *same* agent are allowed implicitly via two explicit named `(prev, next)` status pairs — NOT a `prev.status === next.status` wildcard: `In_Progress→In_Progress` (e.g. sr-engineer doing a multi-step task; `prev.agent === next.agent && prev.status === "In_Progress" && next.status === "In_Progress"`) and, since E128, `Blocked→Blocked` (`prev.agent === next.agent && prev.status === "Blocked" && next.status === "Blocked"`), letting a role in `Blocked` correct its own malformed record — the gap that stranded release-engineer's self-correcting write during the 2026-09-15 E111 release (`TRANSITION_REJECTED — No edge release-engineer:Blocked -> release-engineer:Blocked`). Either pair matching skips the table lookup and accepts. `PASS→PASS` and `FAIL→FAIL` are deliberately excluded: PASS is terminal by design (a `qa-engineer:PASS→PASS` correction is correctly rejected — see E86), and naming the two pairs explicitly keeps that terminality structurally unreachable by this fast path rather than merely untested. This avoids forcing agents to ping-pong through other roles for internal progress writes.
 
@@ -780,7 +778,7 @@ model, not a copy change.
 | **Re-entry / resume into build after a decision was recorded** | Never re-blocks. | (a) Once recorded, `scope_decision: single-feature` persists in handoff.md and is read on every subsequent `prevState`, so `hasScopeDecision` stays true. (b) The `architect → sr-engineer` and `sr-engineer → sr-engineer` (self-loop) edges have a non-`pm` predecessor, so condition 2 of the arm check is false — the gate is structurally skipped on every build-internal hop. A FAIL→pm→build re-route re-arms (predecessor is `pm` again), which is correct: a fresh `pm:In_Progress` had the chance to re-attest or split, and the persisted attestation still satisfies the gate. |
 | **Non-design workspaces** (`design/<feature>.md` absent OR `## Mode` = `no-design`) | Gate silent, pass-through (AC-5). | `hasDesignModeRequiringVisual().required === false` short-circuits before `hasScopeDecision` is even consulted. Identical fail-open semantics to the visual gate (unparseable Mode → `required:false`). |
 | **Non-build transition target** (any `next` other than `{architect,sr-engineer}:In_Progress`) | Gate silent (AC-6). | Condition 1 false; the whole guard block is skipped regardless of design-file presence. |
-| **Lite-mode / researcher-direct / in-context paths** | No effect. | These paths emit no `tw_update_state` call into a build role via the routing chain, so the handler hook never runs (documented Out of Scope; not an architectural gap to close here). |
+| **Lite-mode / in-context paths** | No effect. | These paths emit no `tw_update_state` call into a build role via the routing chain, so the handler hook never runs (documented Out of Scope; not an architectural gap to close here). |
 | **Interaction with the visual gate** | Fully independent. | Different trigger (build-entry `In_Progress` vs `PASS`), different handler region (post-`validateTransition` vs PASS-evidence block), different artifact (`feature-split.md`/`scope_decision` vs `## Visual Baselines`/`visual_<id>.md`). They share only the `hasDesignModeRequiringVisual` arm helper. No ordering dependency; both can be armed in the same feature without coupling. |
 
 ### Out of Scope (carried from spec, architecturally relevant)

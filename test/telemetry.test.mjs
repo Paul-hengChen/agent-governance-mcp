@@ -217,7 +217,7 @@ test("INT1: a real TRANSITION_REJECTED fired via handleUpdateState lands exactly
   resetSession(ws);
   markStateRead(ws);
   // Fresh workspace: prev = (null, null). null -> (sr-engineer, In_Progress)
-  // is an illegal edge (must start at pm/researcher/design-auditor) — see
+  // is an illegal edge (must start at pm) — see
   // test/qa-flow.test.mjs's identical scenario for the underlying
   // validateTransition contract this reuses.
   const result = await handleUpdateState({

@@ -56,7 +56,9 @@ const EIGHT_ROLES = [
 // E612 re-pin (docs/tickets/E612.md change 3): isAgent no longer accepts design-auditor, so the per-role sweeps
 // that write as each role run over the seven roles left. The exhaustive matrix sweep keeps all eight in its
 // universe, so it still proves no edge reaches design-auditor and its two legacy exit keys still lead to pm.
-const AGENT_ROLES = EIGHT_ROLES.filter((r) => r !== "design-auditor");
+// E613 re-pin (docs/tickets/E613.md change 4): isAgent no longer accepts researcher either, so six roles write; the
+// matrix sweep keeps researcher in its universe too, so it proves no edge reaches or leaves researcher.
+const AGENT_ROLES = EIGHT_ROLES.filter((r) => r !== "design-auditor" && r !== "researcher");
 
 // E435 copy texts (specs/e435-remove-old-path-architecture.md, Copy / Strings),
 // frozen here so a wording drift in the server shows up as a red test.
@@ -118,14 +120,14 @@ test("validateTransition: null→(pm, In_Progress) accepted", () => {
   assert.equal(r, null);
 });
 
-test("validateTransition: null→(researcher, In_Progress) accepted", () => {
-  assert.equal(
-    validateTransition({
-      prev: { agent: null, status: null },
-      next: { agent: "researcher", status: "In_Progress" },
-    }),
-    null,
-  );
+// E613 re-pin (docs/tickets/E613.md change 4): isAgent no longer accepts researcher.
+test("validateTransition: null→(researcher, In_Progress) REJECTED AGENT_ID_REQUIRED — researcher is no longer a role (E613)", () => {
+  const r = validateTransition({
+    prev: { agent: null, status: null },
+    next: { agent: "researcher", status: "In_Progress" },
+  });
+  assert.ok(r);
+  assert.equal(r.error, "AGENT_ID_REQUIRED");
 });
 
 // E612 re-pin (docs/tickets/E612.md change 3): isAgent no longer accepts design-auditor.
@@ -177,7 +179,7 @@ test("validateTransition: pm→design-auditor REJECTED AGENT_ID_REQUIRED — des
   assert.equal(r.error, "AGENT_ID_REQUIRED");
 });
 
-test("validateTransition: null→(sr-engineer, In_Progress) REJECTED — must start at pm/researcher", () => {
+test("validateTransition: null→(sr-engineer, In_Progress) REJECTED — must start at pm", () => {
   const r = validateTransition({
     prev: { agent: null, status: null },
     next: { agent: "sr-engineer", status: "In_Progress" },
@@ -525,9 +527,11 @@ test("rejection envelope carries attempted + allowed + hint, and no attempted.qa
 
 // ---------- ALLOWED_TRANSITIONS map exposed ----------
 
-test("ALLOWED_TRANSITIONS map has the 22 known keys, code-reviewer:PASS among them (E435)", () => {
+// E613 re-pin (docs/tickets/E613.md change 4): researcher:In_Progress and researcher:Blocked are deleted, 22 -> 20.
+test("ALLOWED_TRANSITIONS map has the 20 known keys, code-reviewer:PASS among them (E435, E613)", () => {
   assert.ok(ALLOWED_TRANSITIONS instanceof Map);
-  assert.equal(ALLOWED_TRANSITIONS.size, 22, "E435 table: the 21 base keys + code-reviewer:PASS");
+  assert.equal(ALLOWED_TRANSITIONS.size, 20, "E435 table: the 21 base keys + code-reviewer:PASS, minus E613's two researcher keys");
+  assert.ok(!ALLOWED_TRANSITIONS.has("researcher:In_Progress") && !ALLOWED_TRANSITIONS.has("researcher:Blocked"), "no researcher key (E613)");
   assert.ok(ALLOWED_TRANSITIONS.has("null:null"));
   assert.ok(ALLOWED_TRANSITIONS.has("sr-engineer:In_Progress"));
   assert.ok(ALLOWED_TRANSITIONS.has("qa-engineer:In_Progress"));
@@ -1067,7 +1071,7 @@ test("AC-12 (E435): code-reviewer rows in ALLOWED_TRANSITIONS include the code-r
   assert.ok(ALLOWED_TRANSITIONS.has("code-reviewer:Blocked"));
   assert.deepEqual(
     (ALLOWED_TRANSITIONS.get("code-reviewer:PASS") ?? []).map((c) => `${c.agent}:${c.status}`),
-    ["pm:In_Progress", "researcher:In_Progress", "release-engineer:In_Progress"], // E612: design-auditor is no longer an exit
+    ["pm:In_Progress", "release-engineer:In_Progress"], // E612: design-auditor is no longer an exit; E613: nor researcher
   );
 });
 
@@ -1109,23 +1113,21 @@ test("T-MATRIX-A5: release-engineer:PASS → pm:In_Progress accepted", () => {
   );
 });
 
-test("T-MATRIX-A5: release-engineer:PASS → researcher:In_Progress accepted", () => {
-  // WHY: mirrors code-reviewer:PASS → researcher:In_Progress (next-feature
-  // research path directly from release gate).
-  assert.equal(
-    validateTransition({
-      prev: { agent: "release-engineer", status: "PASS" },
-      next: { agent: "researcher", status: "In_Progress" },
-      prev_review_round: 0,
-    }),
-    null,
-  );
+// E613 re-pin (docs/tickets/E613.md change 4): the release-engineer:PASS → researcher:In_Progress edge is deleted.
+test("T-MATRIX-A5: release-engineer:PASS → researcher:In_Progress REJECTED AGENT_ID_REQUIRED (E613)", () => {
+  const r = validateTransition({
+    prev: { agent: "release-engineer", status: "PASS" },
+    next: { agent: "researcher", status: "In_Progress" },
+    prev_review_round: 0,
+  });
+  assert.ok(r);
+  assert.equal(r.error, "AGENT_ID_REQUIRED");
 });
 
 // ---------- rejected edge from release-engineer:PASS (T-MATRIX-A5(c)) ----------
 
 test("T-MATRIX-A5: release-engineer:PASS → sr-engineer:In_Progress REJECTED", () => {
-  // WHY: the row only grants (pm, In_Progress) and (researcher, In_Progress).
+  // WHY: the row only grants (pm, In_Progress) (E613: researcher is deleted).
   // Jumping back to sr-engineer would bypass PM triage, which the matrix
   // forbids. The rejection envelope's allowed list must NOT contain sr-engineer.
   const r = validateTransition({
@@ -1139,14 +1141,14 @@ test("T-MATRIX-A5: release-engineer:PASS → sr-engineer:In_Progress REJECTED", 
     !r.allowed.some((a) => a.new_agent === "sr-engineer"),
     `allowed list must NOT contain sr-engineer; got ${JSON.stringify(r.allowed)}`,
   );
-  // Positive assertion: the two valid targets must appear in the allowed list.
+  // Positive assertion: the valid target must appear in the allowed list; researcher no longer does (E613).
   assert.ok(
     r.allowed.some((a) => a.new_agent === "pm" && a.new_status === "In_Progress"),
     "allowed list must contain (pm, In_Progress)",
   );
   assert.ok(
-    r.allowed.some((a) => a.new_agent === "researcher" && a.new_status === "In_Progress"),
-    "allowed list must contain (researcher, In_Progress)",
+    !r.allowed.some((a) => a.new_agent === "researcher"),
+    "allowed list must not contain researcher (E613)",
   );
 });
 
@@ -1373,7 +1375,7 @@ test("C1-07: next status Blocked (not In_Progress) does NOT open the edge even w
 const PRE_EXISTING_PM_TARGETS = [
   { agent: "architect", status: "In_Progress" },
   { agent: "qa-engineer", status: "In_Progress" },
-  { agent: "researcher", status: "In_Progress" },
+  // { agent: "researcher", status: "In_Progress" } — removed by E613 (docs/tickets/E613.md change 4).
   // { agent: "design-auditor", status: "In_Progress" } — removed by E612 (docs/tickets/E612.md change 3).
   { agent: "pm", status: "Blocked" },
   { agent: "pm", status: "In_Progress" },
@@ -2026,7 +2028,7 @@ test("T-MATRIX-C13: release-engineer:In_Progress row is present in ALLOWED_TRANS
   );
 });
 
-// ---------- the judge's PASS keeps the pm/researcher successors (T-MATRIX-C13(d)) ----------
+// ---------- the judge's PASS keeps the pm successor (T-MATRIX-C13(d); E613 drops researcher) ----------
 
 test("T-MATRIX-C13 (E435): code-reviewer:PASS → pm:In_Progress accepted (the next feature opens from the judge's PASS)", () => {
   // WHY: AC1 is additive — release-engineer as a successor of the PASS row
@@ -2041,18 +2043,18 @@ test("T-MATRIX-C13 (E435): code-reviewer:PASS → pm:In_Progress accepted (the n
   );
 });
 
-test("T-MATRIX-C13 (E435): code-reviewer:PASS → researcher:In_Progress accepted", () => {
-  assert.equal(
-    validateTransition({
-      prev: { agent: "code-reviewer", status: "PASS" },
-      next: { agent: "researcher", status: "In_Progress" },
-      prev_review_round: 0,
-    }),
-    null,
-  );
+// E613 re-pin (docs/tickets/E613.md change 4): the code-reviewer:PASS → researcher:In_Progress edge is deleted.
+test("T-MATRIX-C13 (E435, E613): code-reviewer:PASS → researcher:In_Progress REJECTED AGENT_ID_REQUIRED", () => {
+  const r = validateTransition({
+    prev: { agent: "code-reviewer", status: "PASS" },
+    next: { agent: "researcher", status: "In_Progress" },
+    prev_review_round: 0,
+  });
+  assert.ok(r);
+  assert.equal(r.error, "AGENT_ID_REQUIRED");
 });
 
-test("T-MATRIX-C13/E37 (E435, E612): code-reviewer:PASS and the legacy qa-engineer:PASS exit key both list exactly {pm, researcher, release-engineer}", () => {
+test("T-MATRIX-C13/E37 (E435, E612, E613): code-reviewer:PASS and the legacy qa-engineer:PASS exit key both list exactly {pm, release-engineer}", () => {
   // WHY: a direct spot-check of the static rows, complementing the behavioural
   // accept tests above. deepEqual pins identity, count and order, so swapping
   // one successor for another is still caught (E37). E435: code-reviewer:PASS
@@ -2060,7 +2062,7 @@ test("T-MATRIX-C13/E37 (E435, E612): code-reviewer:PASS and the legacy qa-engine
   // workspace upgraded at a closed qa PASS can still open its next feature (DR-3).
   const expected = [
     { agent: "pm", status: "In_Progress" },
-    { agent: "researcher", status: "In_Progress" },
+    // E613: researcher:In_Progress left both rows (docs/tickets/E613.md change 4).
     { agent: "release-engineer", status: "In_Progress" },
     // E612: design-auditor:In_Progress left both rows (docs/tickets/E612.md change 3).
   ];
@@ -2644,27 +2646,46 @@ const E612_REMOVED_12 = [
   "sr-engineer:Blocked -> design-auditor:In_Progress",
 ].sort();
 
-test("T-E53-03(h) (E435, E612): exhaustive matrix sweep — accepted edge set is EXACTLY the 69 tuples E53+E58+E128+E435+E612 leave standing (durable form of the reviewer's 1056-tuple differential; extended by T-E39-03 for E58's pm:Blocked -> design-auditor:In_Progress edge, and by T-QA-E128-01 for the 7 Blocked->Blocked self-loops)", () => {
+// E613 (docs/tickets/E613.md change 4): every edge into or out of researcher goes — its two keys are deleted and isAgent
+// rejects it as a next agent; no exit key is kept. 13 edges. 69 - 13 = 56.
+const E613_REMOVED_13 = [
+  "code-reviewer:PASS -> researcher:In_Progress",
+  "null:null -> researcher:Blocked",
+  "null:null -> researcher:In_Progress",
+  "pm:In_Progress -> researcher:In_Progress",
+  "qa-engineer:PASS -> researcher:In_Progress",
+  "release-engineer:PASS -> researcher:In_Progress",
+  "researcher:Blocked -> pm:In_Progress",
+  "researcher:Blocked -> researcher:Blocked",
+  "researcher:Blocked -> researcher:In_Progress",
+  "researcher:In_Progress -> pm:Blocked",
+  "researcher:In_Progress -> pm:In_Progress",
+  "researcher:In_Progress -> researcher:Blocked",
+  "researcher:In_Progress -> researcher:In_Progress",
+].sort();
+
+test("T-E53-03(h) (E435, E612, E613): exhaustive matrix sweep — accepted edge set is EXACTLY the 56 tuples E53+E58+E128+E435+E612+E613 leave standing (durable form of the reviewer's 1056-tuple differential; extended by T-E39-03 for E58's pm:Blocked -> design-auditor:In_Progress edge, and by T-QA-E128-01 for the 7 Blocked->Blocked self-loops)", () => {
   // Builds all 1056 (prev, next) tuples from source and pins the accepted set as
   // a literal, so opening or closing any edge fails with a diff. Pinning the
   // accepted set is exhaustive by construction; a list of rejected tuples covers
-  // only the ones someone wrote down. 69 = 69 baseline + 7 Blocked self-loops
-  // - 5 E435 old-path edges + 10 E435 new-chain edges - 12 E612 design-auditor edges.
+  // only the ones someone wrote down. 56 = 69 baseline + 7 Blocked self-loops
+  // - 5 E435 old-path edges + 10 E435 new-chain edges - 12 E612 design-auditor edges - 13 E613 researcher edges.
   const EXPECTED = [...E53_BASELINE_69, ...E128_NEW_EDGES_7, ...E435_ADDED_10]
-    .filter((e) => !E435_REMOVED_5.includes(e) && !E612_REMOVED_12.includes(e))
+    .filter((e) => !E435_REMOVED_5.includes(e) && !E612_REMOVED_12.includes(e) && !E613_REMOVED_13.includes(e))
     .sort();
-  assert.equal(EXPECTED.length, 69, "69 + 7 - 5 + 10 - 12 must equal 69");
+  assert.equal(EXPECTED.length, 56, "69 + 7 - 5 + 10 - 12 - 13 must equal 56");
+  assert.ok(!EXPECTED.some((e) => e.includes("researcher")), "no expected edge reaches or leaves researcher (E613)");
 
   const sortedAccepted = sweepAcceptedEdges();
-  assert.equal(sortedAccepted.length, 69, `expected exactly 69 accepted edges, got ${sortedAccepted.length}`);
+  assert.equal(sortedAccepted.length, 56, `expected exactly 56 accepted edges, got ${sortedAccepted.length}`);
   assert.deepEqual(
     sortedAccepted,
     EXPECTED,
-    "accepted edge set must match the E53+E58+E128+E435+E612 set exactly — any diff here is either an unintended edge opened or an unintended edge closed",
+    "accepted edge set must match the E53+E58+E128+E435+E612+E613 set exactly — any diff here is either an unintended edge opened or an unintended edge closed",
   );
 });
 
-test("T-QA-E128-01(f) (E435, E612): differential — accepted-edge-set minus the E53 baseline equals EXACTLY the 6 surviving Blocked self-loops plus the 9 surviving E435 edges, and the only removals are the 5 E435 old-path edges and the E612 design-auditor edges", () => {
+test("T-QA-E128-01(f) (E435, E612, E613): differential — accepted-edge-set minus the E53 baseline equals EXACTLY the 5 surviving Blocked self-loops plus the 8 surviving E435 edges, and the only removals are the 5 E435 old-path edges, the E612 design-auditor edges and the E613 researcher edges", () => {
   // A length-only check misses an edit that swaps one edge for another at 81.
   // This checks the shape of the change by set subtraction both ways: the fast
   // path only ever adds same-agent Blocked self-loops, and E435 removes exactly
@@ -2678,12 +2699,16 @@ test("T-QA-E128-01(f) (E435, E612): differential — accepted-edge-set minus the
   // the other 10 E612 edges were in the E53 baseline, so they show up as removals.
   assert.deepEqual(
     added,
-    [...E128_NEW_EDGES_7, ...E435_ADDED_10].filter((e) => !E612_REMOVED_12.includes(e)).sort(),
-    "accepted-set minus the E53 baseline must equal exactly the 6 surviving Blocked->Blocked self-loops plus the 9 surviving E435 edges",
+    [...E128_NEW_EDGES_7, ...E435_ADDED_10].filter((e) => !E612_REMOVED_12.includes(e) && !E613_REMOVED_13.includes(e)).sort(),
+    "accepted-set minus the E53 baseline must equal exactly the 5 surviving Blocked->Blocked self-loops plus the 8 surviving E435 edges",
   );
   assert.deepEqual(
     removed,
-    [...E435_REMOVED_5, ...E612_REMOVED_12.filter((e) => E53_BASELINE_69.includes(e))].sort(),
-    "the only edges removed from the E53 baseline are E435's 5 old-path steps and E612's design-auditor edges",
+    [
+      ...E435_REMOVED_5,
+      ...E612_REMOVED_12.filter((e) => E53_BASELINE_69.includes(e)),
+      ...E613_REMOVED_13.filter((e) => E53_BASELINE_69.includes(e)),
+    ].sort(),
+    "the only edges removed from the E53 baseline are E435's 5 old-path steps, E612's design-auditor edges and E613's researcher edges",
   );
 });

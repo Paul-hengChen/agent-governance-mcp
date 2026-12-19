@@ -102,10 +102,10 @@ function walk(rel) {
 // ================================================================== S1
 
 test("S1 — design-auditor is gone from the served surface", async () => {
-  // The prompt list: 14 prompts, none of them design-auditor.
+  // The prompt list: 13 prompts (E613 re-pin: researcher is deleted too), none of them design-auditor.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
-  assert.equal(prompts.length, 14, `14 prompts: ${prompts.join(", ")}`);
+  assert.equal(prompts.length, 13, `13 prompts: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-design-auditor.md"), "no prompt loads the deleted SOP");
 
   // tw_switch_role: the JSON schema enum and the zod boundary.

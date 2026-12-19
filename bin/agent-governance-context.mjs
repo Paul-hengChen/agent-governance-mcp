@@ -220,7 +220,7 @@ const headerLines = [
   "The following constitution and SOP are now in effect for this session.",
   skillVariant === "skill-coordinator-lite.md"
     ? "You are in Coordinator-Lite mode (solo-dev direct-execute). For cross-module work or multi-role chain, the user should invoke `/teamwork` (full mode). Set AGC_DEFAULT_SKILL=full to make full mode the default."
-    : "You are currently in Coordinator mode. You can execute simple tasks, or advise the user to switch roles via `/pm`, `/architect`, `/researcher`, `/sr-engineer`, or `/qa-engineer`.",
+    : "You are currently in Coordinator mode. You can execute simple tasks, or advise the user to switch roles via `/pm`, `/architect`, `/sr-engineer`, or `/qa-engineer`.",
   "Call `tw_get_state` before any state-modifying tool.",
 ];
 if (modelHintLine) headerLines.push(modelHintLine);

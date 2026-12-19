@@ -9,7 +9,7 @@
 ## 4. Routing Chain (multi-phase work)
 
 ```
-researcher (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer
+pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer
   code-reviewer rejection → qa-engineer → sr-engineer → code-reviewer (test defect) | sr-engineer → code-reviewer (implementation only) | pm (scenario defect)
   sr-engineer return → qa-engineer → sr-engineer (a test contradicts a scenario or collides with existing code)
 ```

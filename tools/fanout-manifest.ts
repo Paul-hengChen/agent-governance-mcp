@@ -67,10 +67,9 @@ export const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"] as c
 /** Allowed `裁決者` values. */
 export const DECIDERS = ["人類", "整合者"] as const;
 
-/** The 7 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
+/** The 6 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
 export const PIN_ROLES = [
   "pm",
-  "researcher",
   "architect",
   "sr-engineer",
   "code-reviewer",

@@ -576,7 +576,6 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 .current/skill-pm.md
 .current/skill-qa-engineer.md
 .current/skill-release-engineer.md
-.current/skill-researcher.md
 .current/skill-spec-workshop.md
 .current/skill-sr-engineer.md
 .current/skill-ticket-reviewer.md
@@ -592,7 +591,6 @@ Use cases:
 
 - A stricter PM gate for a regulated codebase (extra ambiguity checks).
 - A domain-specific QA checklist (for example, a project where accessibility is mandatory).
-- Custom researcher rules (preferred sources for your domain).
 
 ### `.current/coord-*.md` and `.current/partial-*.md` — parts of role guides
 

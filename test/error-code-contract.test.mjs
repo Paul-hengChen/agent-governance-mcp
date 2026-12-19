@@ -394,7 +394,7 @@ function extractPredicateNames(text) {
 }
 
 const EDGE_RE =
-  /\b(pm|architect|sr-engineer|qa-engineer|code-reviewer|release-engineer|doc-writer|researcher):(In_Progress|PASS|FAIL|Blocked)\b/g;
+  /\b(pm|architect|sr-engineer|qa-engineer|code-reviewer|release-engineer|doc-writer):(In_Progress|PASS|FAIL|Blocked)\b/g;
 function extractEdgePairs(text) {
   return [...new Set([...text.matchAll(EDGE_RE)].map((m) => `${m[1]}:${m[2]}`))];
 }

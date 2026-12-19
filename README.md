@@ -60,7 +60,7 @@ Install is further down: [Install](#install).
 ```
 
 Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
-each role in turn (`researcher` and `architect` join when a feature needs them).
+each role in turn (`architect` joins when a feature needs it).
 
 ## Five things that make it work
 
@@ -90,7 +90,7 @@ The rules reach the agents in three ways, from soft to hard.
 
 | layer | what it is | what it does |
 |---|---|---|
-| Prompts | 14 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
+| Prompts | 13 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
 | Tools | 13 `tw_*` tools (`tw_get_state`, `tw_update_state`, `tw_complete_task`, …) | the only sanctioned way to change the handoff state and the task list; every argument is schema-checked |
 | Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 15-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
 
@@ -155,7 +155,7 @@ prompt, so a session that never does pays nothing for them.
 | `teamwork` | coordinator for a single-session chain |
 | `teamwork-lite` | direct one-file work, no chain |
 | `pm` | writes the spec and cuts a ticket into tasks |
-| `researcher`, `architect` | optional: evidence, architecture |
+| `architect` | optional: architecture |
 | `qa-engineer` | writes the scenario tests before the build |
 | `sr-engineer` | builds to those tests |
 | `code-reviewer` | the judge: reviews tests and code, writes PASS or FAIL |
