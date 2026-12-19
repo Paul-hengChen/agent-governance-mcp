@@ -4,3 +4,6 @@
 {"ts":"2026-12-19T13:09:15.788Z","feature":"e617-hook-install-root","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T13:09:36.345Z","feature":"e617-hook-install-root","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T13:10:34.346Z","feature":"e617-hook-install-root","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:13:50.380Z","feature":"e617-hook-install-root","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:14:23.483Z","feature":"e617-hook-install-root","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T13:15:00.607Z","feature":"e617-hook-install-root","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

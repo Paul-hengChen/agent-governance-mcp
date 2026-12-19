@@ -9,5 +9,5 @@ This project is managed by agent-governance-mcp. Before acting:
 ## Execution Profile — Antigravity
 
 - Subagent dispatch: unverified — fall back to `tw_switch_role` for same-context role switching.
-- Watermark: required. End every chat response with a role watermark containing the active skill/role and model (e.g., `— @<role> (<model>)`).
+- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
 - .antigravityrules layering: global .antigravityrules holds personal preferences only; this file holds project governance.
