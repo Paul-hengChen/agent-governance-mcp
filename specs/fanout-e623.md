@@ -67,6 +67,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ fe9c41f
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e623 @ 043d29a）
+- lane-status：primary（main ← integ/e623 @ 043d29a）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+### 已結案
+- 第 1 波：E623 經 `integ/e623` 合進 `main`（lane merge `8ecf6eae`），紀錄 `.current/history/2026-12/e623/`；lane 層 CI run 50515043912 綠；code-reviewer 第一輪 APPROVED；hop 4／14、review_round 0。無新發現、無配號。
+### 待人類決定
+- 是否發 6.0.0（E601–E623 都已合進 `main`、未發版）。
+- 其他未結項目：E420（E612 之後可能已過時）、stale-test audit、drift baseline 的 R4 id。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
