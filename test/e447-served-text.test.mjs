@@ -25,8 +25,9 @@ const C_C08K =
   "  - **Local knowledge files**: in a workspace whose `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), the lane branch carries no manifest, so the lane's seeded copy of `specs/fanout-<id>.md` — the copy `agc feature start` made — meets condition (2) in place of the branch copy, provided the `check --cut` of condition (3) also found it byte-identical to the primary checkout's current copy. In that mode the fresh `人類` row a mid-wave manifest change needs reaches the lane by `agc feature reseed`, not by a merge.";
 const C_CO3K =
   " When `.current/.config.json` sets `\"knowledge\": \"local\"` (`docs/config.md`), the backlog, ticket files and fan-out manifests are git-ignored: edit them in the primary checkout with no commit, branch or pull request, and a running lane sees a manifest edit only after `agc feature reseed`.";
+// E620 re-pin (docs/tickets/E620.md change 3): the integrator names agc's `docs/config.md` as agc's.
 const C_IN_R4 =
-  " When `.current/.config.json` sets `\"knowledge\": \"local\"` (`docs/config.md`), B fans out only after `agc feature finish --shipped` has run for every lane B needs, not merely after their merge: each lane starts from a snapshot of the primary checkout, and a lane's specs, design, research and ticket edits reach the primary checkout only through that finish. In that mode the manifest is git-ignored too: edit it in the primary checkout, uncommitted.";
+  " When `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), B fans out only after `agc feature finish --shipped` has run for every lane B needs, not merely after their merge: each lane starts from a snapshot of the primary checkout, and a lane's specs, design, research and ticket edits reach the primary checkout only through that finish. In that mode the manifest is git-ignored too: edit it in the primary checkout, uncommitted.";
 
 // Adopter-portability checks on an SOP text (AC11): no repo-only path, no bare ticket id, no
 // backticked gate-style error code.

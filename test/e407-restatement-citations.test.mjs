@@ -78,6 +78,7 @@ test("AC7: integrator Permissions first data row cites §6, and §6 still enumer
     rows[2],
     "| Constitution §6: the base list plus the integrator-only grant (enumerated there, not here), and pushing the integration branch | Pushing `main` directly (protected: it moves only by pull request merge) and every git verb Constitution §6 forbids |",
   );
-  assert.ok(rows.length >= 7, "rows 2-5 remain");
+  // E620 re-baseline (docs/tickets/E620.md S10): change 1 deletes the Stage 0 Permissions row; was >= 7, "rows 2-5 remain".
+  assert.ok(rows.length >= 6, "rows 2-4 remain");
   assert.ok(read("const-15-core-tail.md").includes("gh pr merge --auto --merge"), "§6 enumerates the grant the row now points to");
 });

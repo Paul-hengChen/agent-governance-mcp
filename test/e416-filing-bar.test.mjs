@@ -38,7 +38,8 @@ test("integrator 5c-1: full bar inline, reviewer/QA notes listed not filed", () 
   assert.match(s, /clear the filing bar/);
   assert.match(s, /confirmed defect that will make users go wrong, or one the human asks for/);
   assert.match(s, /introduces?d? goes back to that lane, never filed|introduced goes back to that lane, never filed/);
-  assert.match(s, /`recommended` \/ `optional` items are listed in the wave report, not filed/);
+  // E620 re-pin (docs/tickets/E620.md change 7): code-reviewer's findings, not "a reviewer's or QA's items".
+  assert.match(s, /code-reviewer's `recommended` \/ `optional` findings are listed in the wave report, not filed/);
 });
 
 test("integrator: a red / CHANGES_REQUESTED fix goes to the owning lane, never a new ticket (5b-5, 5b-8, stage 6)", () => {

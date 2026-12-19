@@ -55,7 +55,8 @@ const STEP1_LINE = [ANCHOR, FIND, "Also find the tests that read the file's raw 
 const STEP1_PREFIX = "1. **Full file surface per ticket**";
 const STEP4_PREFIX = "4. **On conflict**";
 // The rule in.s1.back points at: Stage 1 step 4 sends a ticket change back and never lets the integrator edit it.
-const STEP4_RULES = ["goes back to PM or to the human", "you never edit a ticket yourself"];
+// E620 re-pin (docs/tickets/E620.md change 14): a ticket change goes back to the human, who reopens spec-workshop; was "goes back to PM or to the human".
+const STEP4_RULES = ["goes back to the human, who reopens spec-workshop", "you never edit a ticket yourself"];
 
 // Served-text rules (the new sentences ship to every adopter). Same repo-only patterns as the spec-workshop
 // served-text scan, plus a bare ticket id and a URL.

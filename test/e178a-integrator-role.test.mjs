@@ -314,14 +314,16 @@ test("AC10: SOP execution stage — mailbox + cut pre-review formalized", () => 
   assert.ok(SOP.includes("lane-status.mjs --watch"));
   assert.ok(SOP.includes("--mailbox-root"));
   // format referenced, not copied
-  assert.ok(SOP.includes("Message format, lane-side rules and the report format: `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`."));
+  // E620 re-pin (docs/tickets/E620.md change 3): the lane protocol is named as agc's generic one.
+  assert.ok(SOP.includes("Message format, lane-side rules and the report format: agc's generic `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`."));
 });
 
 test("AC12: SOP decision-rights table — integrator-alone vs always-the-human, with the recommendation rule", () => {
   assert.ok(SOP.includes("| integrator decides alone | always the human |"));
   assert.ok(SOP.includes("| accepting a mechanical out-of-bounds edit | cut approval |"));
-  assert.ok(SOP.includes("| post-milestone queue placement of a new ticket | policy rulings |"));
-  assert.ok(SOP.includes("| folding a finding into an existing row | whether a new ticket enters the current milestone |"));
+  // E620 re-pin (docs/tickets/E620.md change 13): no queue and no milestone.
+  assert.ok(SOP.includes("| a new backlog row's priority and depends-on | policy rulings |"));
+  assert.ok(SOP.includes("| folding a finding into an existing row | whether a new ticket enters a wave of this manifest |"));
   assert.ok(SOP.includes("| sending a lane back | relaxing a definition of done |"));
   assert.ok(SOP.includes("any git operation outside this role's §6 grant"));
   assert.ok(SOP.includes('On the human\'s column you give only a recommendation, marked **"needs human ruling"**, and the lane presents it.'));
