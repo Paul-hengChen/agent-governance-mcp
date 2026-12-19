@@ -2,7 +2,7 @@
 schema_version: 18
 active_feature: "e613-delete-researcher"
 status: "In_Progress"
-last_updated: "2026-12-19T05:20:36.658Z"
+last_updated: "2026-12-19T05:21:58.505Z"
 last_agent: "pm"
 dispatch_pins:
   pm: "opus"
@@ -12,7 +12,7 @@ dispatch_pins:
   qa-engineer: "opus"
 evidence_schema: 4
 next_role: "qa-engineer"
-dispatched_at: "2026-12-19T05:20:36.658Z"
+dispatched_at: "2026-12-19T05:21:58.505Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
@@ -25,8 +25,9 @@ review_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- Spec: specs/e613-delete-researcher.md (Ticket: docs/tickets/E613.md, S1–S5). Tasks T-E613-01..15 in .current/e613/tasks.md; qa-engineer T-E613-01..09 first, sr-engineer T-E613-10..15 touch no test file.
-- fanout check --cut specs/fanout-e601-e622.md e613 specs/e613-delete-researcher.md: exit 0, 15 tickets, 64 tokens, 0 out of bounds.
+- Amendment (integrator pre-review, task_size): T-E613-03 (10 files) split — T-E613-03 now the 5 constitution/hook/build goldens; new T-E613-16 = build-full-nondesign-fd + skill-coordinator-monolith goldens, context-budget, skill-manifest, compose-equivalence (5 files). T-E613-10 depends_on gains T-E613-16. Spec ## Cut updated.
+- Spec: specs/e613-delete-researcher.md (Ticket: docs/tickets/E613.md, S1–S5). Tasks T-E613-01..16 in .current/e613/tasks.md; qa-engineer T-E613-01..09 and T-E613-16 first, sr-engineer T-E613-10..15 touch no test file.
+- fanout check --cut specs/fanout-e601-e622.md e613 specs/e613-delete-researcher.md: exit 0, 16 tickets, 70 tokens, 0 out of bounds.
 - Batch lane: manifest tier; cut_approved NOT set by pm (coordinator attests). No needs-human-ruling item; no option choice.
 - Routed to qa-engineer (no architect): deletion across registrations, no new module/data model/API. Non-design.
 - Cut-time survey found no re-baseline outside allowed paths; e178a AC16 gains .claude/skills/agc-research/SKILL.md; S4 fixture test/fixtures/e613/research-body.txt from content/skill-researcher.md 6-7,13-16,18-36,41-42 (unchanged since 693fbf4c).
