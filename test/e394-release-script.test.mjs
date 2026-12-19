@@ -296,7 +296,7 @@ function divergeOriginBranch(fx, branch) {
   for (const a of [["add", "-A"], ["commit", "-q", "-m", "diverge"], ["push", "-q", "origin", branch]]) execFileSync("git", a, { cwd: tmp, env: fx.env });
 }
 
-test("AC-R10 [E614 re-pin] one exit code per manual-phase failure class (AC-S2)", async () => {
+test("AC-R10 one exit code per manual-phase failure class (AC-S2)", async () => {
   // WHY (AC-R10): these triggers drive the two manual phases; the runner-only classes are driven by test/e405-release-runner.test.mjs.
   const manual = rel.EXIT_CLASSES.filter((c) => c.phases.some((p) => MANUAL_PHASES.includes(p)));
   assert.equal(manual.length, 23, "E548: EMPTY_BASELINE left the manual phases; E614: close-out's seven classes left them");

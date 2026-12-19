@@ -46,7 +46,7 @@ test/e405-release-workflow.test.mjs | AC-R12 [E614 re-pin] every flag the workfl
 
 # T-E614-03 retarget: every test reads the moved release.mjs / gh-compat.mjs (T-E614-07); re-pins need 33 classes, no close-out, new verify-release path (T-E614-08/09)
 test/e394-release-script.test.mjs | AC-R10 [E614 re-pin] exit table: 33 distinct codes and ids (E548 retired 20; E614 deleted 50, 52-56, 61, 62), none exits 0, rows frozen, runner phase start only (AC-S2)
-test/e394-release-script.test.mjs | AC-R10 [E614 re-pin] one exit code per manual-phase failure class (AC-S2)
+test/e394-release-script.test.mjs | AC-R10 one exit code per manual-phase failure class (AC-S2)
 test/e394-release-script.test.mjs | AC-S2 --help and a good run exit 0 and print no stop record
 test/e394-release-script.test.mjs | AC-S2 [E614 re-pin] the stop record is the last stderr line through a real child with piped stderr (R2)
 test/e394-release-script.test.mjs | AC-S2 [E614 re-pin] every non-zero path through a real child prints the stop record last
