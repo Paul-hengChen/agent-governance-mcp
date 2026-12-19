@@ -401,7 +401,7 @@ export const GATE_REGISTRY = [
     },
     {
         // PASS-time open-task gate: a judge PASS must account for every open row of the
-        // feature's own lane ledger (gates/open-tasks.ts); post-PASS role rows are exempt.
+        // feature's own lane ledger (gates/open-tasks.ts).
         // Shared, legacy and configured ledgers leave it dormant. File mode only.
         // Spec: specs/e247-qa-pass-unticked-gate.md.
         errorCode: "PASS_TASKS_INCOMPLETE",
@@ -412,8 +412,7 @@ export const GATE_REGISTRY = [
         clearingArtifact: "every listed id in completed_tasks (this write or on disk for the same feature), ticked, or voided via tw_void_task",
         hintStatic: "A code-reviewer PASS must account for every open task in the feature's lane " +
             "ledger: add each listed id to completed_tasks with its QA evidence (a covers: " +
-            "line counts), or void a dropped task with tw_void_task, then retry the PASS. " +
-            "Rows whose description starts with doc-writer (post-PASS work) are exempt.",
+            "line counts), or void a dropped task with tw_void_task, then retry the PASS.",
         documentedInProse: true,
     },
     // ---- tool-boundary (code 27) — producer: zod at tools/registry.ts ----
