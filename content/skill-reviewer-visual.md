@@ -7,7 +7,7 @@ code-reviewer's visual sub-skill, loaded by `skill-code-reviewer` step 6a only w
 
 **Measure first, judge over threshold.** qa-engineer wrote a capture check and a diff check per baseline surface, and sr-engineer passed them before hand-off. Take each surface's metric from the diff check's record of your own full suite run (step 6; `qa_reports/tests_<feature>.md` `## Visual Checks` names where the record is): surface id, metric, threshold, `within` / `over`, actual image path. A surface `within` threshold is recorded `pass` with no image read. Only a surface `over` threshold has its `baseline path` image and its actual image read (Step B2). A capture or diff check that is red is not judged here: step 7 handles it, except a diff check red on a dimension mismatch, which takes the dimension row of the error table.
 
-**Rows for a within-threshold surface** (no image read): its *Widget Shape* rows are `[x]`, its *Canonical State* row is `[x]` (the capture check reached the state) and its *Structural Assertions* rows are `pass`, each noted "within threshold of the baseline" — derived from the checks, because the surface matches the design-auditor's baseline over its compare region and the baseline shows every required widget and structure.
+**Rows for a within-threshold surface** (no image read): its *Widget Shape* rows are `[x]`, its *Canonical State* row is `[x]` (the capture check reached the state) and its *Structural Assertions* rows are `pass`, each noted "within threshold of the baseline" — derived from the checks, because the surface matches the exported baseline over its compare region and the baseline shows every required widget and structure.
 
 ## SOP — Visual Verdict
 
@@ -61,7 +61,7 @@ Single source of truth for the per-surface prose fields under `## Region Diff` (
 
 ### Step C — Structural Assertions
 
-Vision "looks similar" is not enough. Copy the spec's `## Visual Structural Assertions` rows (design-auditor-authored) into a table under H2 `## Structural Assertions` and mark each row's LAST cell `pass` or `fail` (the header row is the one with an `assertion id` cell; any last-cell value other than `pass` counts as failed): within-threshold surfaces from the checks (above), over-threshold surfaces from the B2 image read. Any failed/unverified row blocks PASS (server-checked). This is what catches the false-PASS class: missing focus bar, flat groups, grey primary button, title-only card.
+Vision "looks similar" is not enough. Copy the spec's `## Visual Structural Assertions` rows (from the design file) into a table under H2 `## Structural Assertions` and mark each row's LAST cell `pass` or `fail` (the header row is the one with an `assertion id` cell; any last-cell value other than `pass` counts as failed): within-threshold surfaces from the checks (above), over-threshold surfaces from the B2 image read. Any failed/unverified row blocks PASS (server-checked). This is what catches the false-PASS class: missing focus bar, flat groups, grey primary button, title-only card.
 
 A row where BOTH `pass` and `fail` would be dishonest is not a Structural Assertion failure — it is a contract defect: `skill-code-reviewer` step 5c.
 
@@ -89,9 +89,6 @@ Every visual rejection is a code-reviewer `CHANGES_REQUESTED` (`status=FAIL`) an
 | Check defect — the capture check reaches the wrong canonical state, the diff check uses the wrong compare region, or actuals land in the baseline dir | — | Check defect: record the check and its defect in the visual report; code-reviewer step 9 writes the rejection with `next_role="qa-engineer"`. |
 | Missing baseline file on disk | — | Design defect: record `missing baseline <path>` in the visual report; code-reviewer step 9 writes the design-defect stop. |
 | Dimension/scale mismatch — `dimensionsMatch=false` (e.g. baseline exported @1× but impl captured @2×) | `VISUAL_PROVENANCE_MISSING` if recorded as the diff-metric | NOT an Allowed Difference; the surface MUST NOT be recorded `pass`/`accepted`. A baseline exported at the wrong scale is a design defect: record `dimension mismatch @Nx vs @Nx <surface>` in the visual report, as for a missing baseline. |
-| Step A.0: Source manifest or its frozen node-id list absent | — | Design defect: the missing-baseline route with `blocking_reason="baseline node-id manifest absent — re-derivation forbidden"`. STOP. |
-| Armed design's `## Source` manifest has zero `status: audited` rows (server backstop of Step A.0) | `BASELINE_MANIFEST_MISSING` | Design defect (pm routes to design-auditor to run step 2c and freeze the node-id list). |
-| Multi-surface manifest (≥ 2 audited rows) lacking a `## Baseline Selection Provenance` section with both `filter-conditions:` and `exclusion-reasons:` lines | `BASELINE_PROVENANCE_INCOMPLETE` | Design defect (pm routes to design-auditor to record the selection provenance). |
 | A surface missing `baseline:` or carrying a placeholder `diff-metric:` | `VISUAL_PROVENANCE_MISSING` | Record real provenance per the matrix, or take the material-drift route. |
 | A surface missing `pixel_gate_complete: true` (B1 LLM-fallback included) | `PIXEL_GATE_ATTESTATION_MISSING` | Attest once the comparison completes. |
 | Missing report section / failed or unverified row / non-PASS verdict at PASS | `VISUAL_REPORT_INCOMPLETE` | Complete the report per the PASS sub-verdict above. |

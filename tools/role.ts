@@ -23,7 +23,6 @@ const CONTENT_DIR = fs.existsSync(path.join(PROJECT_ROOT, "content"))
 export const ROLE_SKILL_MAP = {
   "pm": "skill-pm.md",
   "researcher": "skill-researcher.md",
-  "design-auditor": "skill-design-auditor.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",

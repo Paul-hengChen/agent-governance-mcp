@@ -8,6 +8,8 @@ import { gate } from "../gates/registry.js";
 export type AgentName =
   | "pm"
   | "researcher"
+  // Kept only so the two pre-6.0.0 exit keys below type-check; isAgent
+  // rejects it, so no write may carry agent_id "design-auditor". (E612)
   | "design-auditor"
   | "architect"
   | "sr-engineer"
@@ -108,11 +110,6 @@ export interface TransitionRejection {
                                     // (it reads handoff state + storage kind); union extension is
                                     // for handler-side narrowing + envelope consistency (mirrors
                                     // CUT_APPROVAL_REQUIRED).
-    | "SOURCE_CREDIBILITY_UNVERIFIED" // Emitted by the
-                                    // handoff-orchestrator gate at the pm -> build-entry edge when an
-                                    // audited ## Source row of a fetch-based design/<feature>.md lacks
-                                    // credibility: full-page-composite. Any storage mode (it reads the
-                                    // design file); handler-side only, since this module stays pure. (E4)
     | "FEATURE_LEASE_HELD"          // Emitted by the
                                     // handoff-orchestrator lease gate when a write carries a
                                     // DIFFERENT active_feature while the incumbent is non-terminal
@@ -169,25 +166,23 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     { agent: "pm", status: "Blocked" },
     { agent: "researcher", status: "In_Progress" },
     { agent: "researcher", status: "Blocked" },
-    { agent: "design-auditor", status: "In_Progress" },
-    { agent: "design-auditor", status: "Blocked" },
   ]],
   ["researcher:In_Progress", [
     { agent: "pm", status: "In_Progress" },
     { agent: "pm", status: "Blocked" },
     { agent: "researcher", status: "Blocked" },
-    { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["researcher:Blocked", [
     { agent: "researcher", status: "In_Progress" },
     { agent: "pm", status: "In_Progress" },
   ]],
+  // E612 — design-auditor was deleted in 6.0.0: no edge reaches these two
+  // keys and isAgent rejects the name, so they are only the exit for a
+  // handoff written before 6.0.0. Each leads to pm alone.
   ["design-auditor:In_Progress", [
     { agent: "pm", status: "In_Progress" },
-    { agent: "design-auditor", status: "Blocked" },
   ]],
   ["design-auditor:Blocked", [
-    { agent: "design-auditor", status: "In_Progress" },
     { agent: "pm", status: "In_Progress" },
   ]],
   // E435 — one chain: pm -> (architect) -> qa-engineer (writes the scenario
@@ -196,7 +191,6 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
   ["pm:In_Progress", [
     { agent: "architect", status: "In_Progress" },
     { agent: "researcher", status: "In_Progress" },
-    { agent: "design-auditor", status: "In_Progress" },
     { agent: "pm", status: "Blocked" },
     { agent: "pm", status: "In_Progress" },
     { agent: "qa-engineer", status: "In_Progress" },
@@ -204,12 +198,6 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
   ["pm:Blocked", [
     { agent: "pm", status: "In_Progress" },
     { agent: "pm", status: "Blocked" },
-    // content/skill-pm.md stamps next_role="design-auditor" on a pm Blocked
-    // write, so this key needs the edge: without it a coordinator honouring
-    // that next_role literally would hit TRANSITION_REJECTED. Every role's
-    // :Blocked key must reach each destination its SOP's escalation rows
-    // name. Mirrored in docs/qa-flow-enforcement-architecture.md. (E58)
-    { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["architect:In_Progress", [
     { agent: "architect", status: "Blocked" },
@@ -231,11 +219,6 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
   ["sr-engineer:Blocked", [
     { agent: "sr-engineer", status: "In_Progress" },
     { agent: "pm", status: "In_Progress" },
-    // content/skill-sr-engineer.md's "visual structure unspecified"
-    // escalation row routes Blocked -> design-auditor, so this key needs that
-    // edge alongside the self-loop and the pm escape. Mirrored in
-    // docs/qa-flow-enforcement-architecture.md. (E53)
-    { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["code-reviewer:In_Progress", [
     { agent: "code-reviewer", status: "FAIL" },
@@ -257,7 +240,6 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     { agent: "pm", status: "In_Progress" },
     { agent: "researcher", status: "In_Progress" },
     { agent: "release-engineer", status: "In_Progress" },
-    { agent: "design-auditor", status: "In_Progress" },
   ]],
   ["qa-engineer:In_Progress", [
     { agent: "qa-engineer", status: "Blocked" },
@@ -286,14 +268,6 @@ const ALLOWED: ReadonlyMap<string, AllowedNext> = new Map<string, AllowedNext>([
     // wedge where post-PASS release work had no entry edge and subagents
     // fell back to mis-stamping agent_id="pm" or hand-editing handoff.md.
     { agent: "release-engineer", status: "In_Progress" },
-    // design-auditor may open the next feature after a PASS, matching the
-    // null:null opener's design-auditor:In_Progress entry above: "previous
-    // feature closed, next may open" is the same position whether the
-    // workspace is fresh or between features. Without this edge the
-    // design-armed chain's opening move (coordinator dispatches
-    // design-auditor before PM) would work only on a workspace's first
-    // feature and be TRANSITION_REJECTED on every later one. (E37)
-    { agent: "design-auditor", status: "In_Progress" },
   ]],
   // v3.49.0 (C13) — release-engineer's legal closing write. Hands back to pm
   // ONLY (its SOP routes nowhere else); same-agent multi-step progress is
@@ -399,7 +373,6 @@ function isAgent(a: string | null): a is AgentName {
   return (
     a === "pm" ||
     a === "researcher" ||
-    a === "design-auditor" ||
     a === "architect" ||
     a === "sr-engineer" ||
     a === "code-reviewer" ||
