@@ -1,0 +1,10 @@
+{"ts":"2026-12-19T04:16:13.153Z","feature":"e612-delete-design-auditor","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:17:33.763Z","feature":"e612-delete-design-auditor","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:17:55.915Z","feature":"e612-delete-design-auditor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:46:21.412Z","feature":"e612-delete-design-auditor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:50:07.858Z","feature":"e612-delete-design-auditor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:50:49.924Z","feature":"e612-delete-design-auditor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:55:07.743Z","feature":"e612-delete-design-auditor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:57:59.083Z","feature":"e612-delete-design-auditor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T04:58:34.775Z","feature":"e612-delete-design-auditor","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T05:01:56.395Z","feature":"e612-delete-design-auditor","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

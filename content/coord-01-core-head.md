@@ -41,7 +41,7 @@ On an incoming PRD/ticket of non-trivial size, AFTER state-sync, BEFORE Design-s
 
 **No existing `.current/feature-split.md`** → judge split-need from PRD text: self-enumerated steps/sections; **count** of design-source refs (grep URLs, don't fetch); a cross-cutting shared layer; size.
 - **single-feature** → continue to Design-source detection + routing.
-- **multi-feature** (separable units, or coverage would blow the design-auditor `pass_budget`) → STOP, write `.current/feature-split.md` (below, every row `status: pending`), surface a one-line rec + hint, wait.
+- **multi-feature** (separable units) → STOP, write `.current/feature-split.md` (below, every row `status: pending`), surface a one-line rec + hint, wait.
 
 **Existing `.current/feature-split.md`** (resume) → do NOT re-assess or regenerate. First **reconcile**: if the handoff `active_feature` matches a row and its status is PASS, flip that row to `status: done`. Then take the next `pending` row — or, if the human named one (e.g. "do F0" / a feature id), that row — and **hydrate** it (scope + figma link + widgets + notes) as the feature input before routing. Never re-run a `done` row.
 

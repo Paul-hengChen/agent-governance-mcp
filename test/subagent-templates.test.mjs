@@ -34,7 +34,7 @@ const EXPECTED_ROLES = [
   "pm",
   "researcher",
   "architect",
-  "design-auditor",
+  // "design-auditor" — deleted by E612 (docs/tickets/E612.md change 2): 12 templates.
   "sr-engineer",
   "code-reviewer",
   "qa-engineer",
@@ -57,7 +57,6 @@ const ROLE_TO_SKILL = {
   "pm": "skill-pm.md",
   "researcher": "skill-researcher.md",
   "architect": "skill-architect.md",
-  "design-auditor": "skill-design-auditor.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
@@ -90,7 +89,7 @@ function readTemplateRaw(role) {
 // Templates exist with the expected file names (AC1, v3.20.0; AC1/AC2, v3.21.0)
 // ---------------------------------------------------------------------------
 
-test("AC1: templates/claude-code-agents/ contains the expected 13 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 12 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {

@@ -30,7 +30,8 @@ const INSTALL_DEF = "(`<agc install>` = agc's install directory, not the workspa
 const SITES = [
   [1, "const-10-chain-31-tail.md", "read it and self-correct.", ["docs/qa-flow-enforcement-architecture.md", "Full matrix"]],
   [4, "coord-02-host-dispatch.md", "`ALLOWED_TRANSITIONS` matrix", ["tools/transitions.ts"]],
-  [5, "skill-pm.md", "**Source-Credibility Gate**", ["specs/e4-design-source-credibility-gate.md"]],
+  // Site 5 (skill-pm.md **Source-Credibility Gate** row) is deleted by E612 (docs/tickets/E612.md change 6);
+  // the site 5/6 test below pins that no content file cites the e4 spec.
   // E434 re-pin: the visual sub-skill was renamed skill-qa-visual.md -> skill-reviewer-visual.md (sites 7, 8).
   [7, "skill-reviewer-visual.md", "(§3 builder ≠ judge provenance.)", ["research/figma-baselines.md"]],
   [8, "skill-reviewer-visual.md", "**Multi-value guard:**", ["research/mode-feature-process-retrospective.md", "§四#7"]],
@@ -50,10 +51,13 @@ for (const [n, file, anchor, banned] of SITES) {
 }
 
 test("AC-E437-1 site 5/6: the Source-Credibility row and design-auditor step still end as complete sentences (the `See …` sentence is gone)", () => {
-  const pm = lineOf(read("content", "skill-pm.md"), "**Source-Credibility Gate**");
-  assert.ok(pm.includes("then retry the build handoff. |"), "pm row ends at 'retry the build handoff.'");
-  const da = read("content", "skill-design-auditor.md");
-  assert.ok(!da.includes("specs/e4-design-source-credibility-gate.md"), "design-auditor no longer cites the e4 spec");
+  // E612 re-pin (docs/tickets/E612.md changes 1 and 6): the pm Source-Credibility Gate row and the design-auditor
+  // SOP are deleted, so both sites are gone and no content file cites the e4 spec.
+  assert.ok(!read("content", "skill-pm.md").includes("**Source-Credibility Gate**"), "the pm Source-Credibility Gate row is gone");
+  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "the design-auditor SOP is deleted");
+  for (const f of fs.readdirSync(path.join(ROOT, "content"))) {
+    assert.ok(!read("content", f).includes("specs/e4-design-source-credibility-gate.md"), `${f} does not cite the e4 spec`);
+  }
 });
 
 test("AC-E437-1 site 3: coord-02 prefixes the templates path with <agc install>/ (the coordinator must open those files)", () => {

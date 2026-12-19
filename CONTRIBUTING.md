@@ -130,9 +130,9 @@ removing the files, so the cleanup does not advertise which paths to fetch.
 
 ## Three layers, where each lives
 
-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP and live handoff state, then applies the text-transform passes. 15 prompts are registered in `PROMPT_REGISTRY`.
+1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP and live handoff state, then applies the text-transform passes. 14 prompts are registered in `PROMPT_REGISTRY`.
 2. **Tools** — 13 `tw_*` tools declared in `tools/registry.ts`. They read and write `.current/<lane>/handoff.md`, the task list, and (HTTP/SQLite mode) PRD-derived RAG chunks.
-3. **Guards + gates** — `guards/session.ts` (pre-flight check) and `guards/file-lock.ts` (O_EXCL lock + mtime freshness), then the 16-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`.
+3. **Guards + gates** — `guards/session.ts` (pre-flight check) and `guards/file-lock.ts` (O_EXCL lock + mtime freshness), then the 15-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`.
 
 File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task writers in `tools/tasks-file.ts`) MUST:
 1. Acquire `withFileLock` on a sibling `.lock` path.

@@ -280,7 +280,6 @@ function parseExternalRefs(raw: unknown): ExternalRef[] | undefined {
 const NEXT_ROLE_VALUES: readonly string[] = [
   "pm",
   "researcher",
-  "design-auditor",
   "architect",
   "sr-engineer",
   "code-reviewer",

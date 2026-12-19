@@ -30,9 +30,7 @@ import {
   designDeclaresStructuralAssertions,
   validateVisualReports,
   checkVisualProvenance,
-  checkBaselineManifest,
   checkPixelGateAttestation,
-  checkSourceCredibility,
   unknownDesignModeNote,
 } from "../gates/visual.js";
 import { hasScopeDecision } from "../gates/scope-decision.js";
@@ -492,50 +490,6 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
     },
   },
   {
-    name: "SOURCE_CREDIBILITY_UNVERIFIED",
-    codes: ["SOURCE_CREDIBILITY_UNVERIFIED"],
-    run: (ctx) => {
-      const { parsed, prevTuple, nextTuple } = ctx;
-        // Source-credibility gate: fourth attestation check on the build-entry
-        // edge. It reads design/<feature>.md directly, so it works in every
-        // storage mode (no FileHandoffStorage guard), and arms on the
-        // fetch-based-mode list inside checkSourceCredibility. Pinning prev=pm
-        // keeps re-entry safe. Independent of the PASS-time baseline-manifest
-        // gates: different edge, different check.
-        if (isBuildEntry(prevTuple, nextTuple)) {
-          const cred = checkSourceCredibility(parsed.workspace_path, parsed.active_feature);
-          if (!cred.ok) {
-            const rows = cred.offendingRows.join(", ");
-            const hint =
-              `Source-credibility attestation missing or unverified for: ${rows}.` +
-              gate("SOURCE_CREDIBILITY_UNVERIFIED").hintStatic;
-            const envelope = {
-              error: "SOURCE_CREDIBILITY_UNVERIFIED",
-              attempted: {
-                prev_agent: prevTuple.agent,
-                prev_status: prevTuple.status,
-                new_agent: nextTuple.agent,
-                new_status: nextTuple.status,
-              },
-              allowed: allowedSuccessors("pm:In_Progress").map((c) => ({
-                new_agent: c.agent,
-                new_status: c.status,
-              })),
-              hint,
-            };
-            return {
-              content: [{
-                type: "text" as const,
-                text: `⛔ SOURCE_CREDIBILITY_UNVERIFIED\n${JSON.stringify(envelope, null, 2)}`,
-              }],
-              isError: true,
-            };
-          }
-        }
-      return null;
-    },
-  },
-  {
     name: "REPRO_MANIFEST_MISSING",
     codes: ["REPRO_MANIFEST_MISSING"],
     run: (ctx) => {
@@ -907,7 +861,7 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
   },
   {
     name: "PASS_VISUAL_SUBGATES",
-    codes: ["VISUAL_BASELINES_REQUIRED", "VISUAL_EVIDENCE_MISSING", "VISUAL_WIDGETS_UNVERIFIED", "VISUAL_ASSERTIONS_REQUIRED", "VISUAL_REPORT_INCOMPLETE", "VISUAL_PROVENANCE_MISSING", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE", "PIXEL_GATE_ATTESTATION_MISSING"],
+    codes: ["VISUAL_BASELINES_REQUIRED", "VISUAL_EVIDENCE_MISSING", "VISUAL_WIDGETS_UNVERIFIED", "VISUAL_ASSERTIONS_REQUIRED", "VISUAL_REPORT_INCOMPLETE", "VISUAL_PROVENANCE_MISSING", "PIXEL_GATE_ATTESTATION_MISSING"],
     run: (ctx) => {
       const { parsed, evidenceSchemaPin, evidenceSchemaLabel } = ctx;
         if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
@@ -1055,19 +1009,6 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
                   }],
                   isError: true,
                 };
-              }
-
-              // Baseline manifest gate: the design-auditor must have frozen the
-              // baseline node-id selection in the design file's `## Source`
-              // manifest. Dormant when `## Source` is absent. A single audited
-              // row is exempt; two or more must record filter conditions and
-              // exclusion reasons under `## Baseline Selection Provenance`.
-              const manifest = checkBaselineManifest(parsed.workspace_path, parsed.active_feature);
-              if (!manifest.ok) {
-                const text = manifest.code === "BASELINE_MANIFEST_MISSING"
-                  ? gate("BASELINE_MANIFEST_MISSING").hintStatic
-                  : gate("BASELINE_PROVENANCE_INCOMPLETE").hintStatic;
-                return { content: [{ type: "text" as const, text }], isError: true };
               }
 
               // Pixel-gate attestation: reviewer-visual must attest
@@ -1293,7 +1234,6 @@ export const UPDATE_STATE_GATE_PIPELINE: readonly UpdateStateGateStep[] = [
 const ALL_AGENT_NAMES: readonly AgentName[] = [
   "pm",
   "researcher",
-  "design-auditor",
   "architect",
   "sr-engineer",
   "code-reviewer",

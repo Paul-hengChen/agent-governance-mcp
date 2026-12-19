@@ -15,7 +15,6 @@ Sole authoritative definition of every named numeric limit. Body text (constitut
 | `hop` cap | 14 | Max auto-routing role transitions per feature; only an `active_feature` change resets the count (lite mode exempt). |
 | `fix_try` cap | 2 | Max consecutive auto-fix tries on the same failure (§5 anti-loop). |
 | `read` cap | 3 | Max file reads per target (§5 anti-loop). |
-| `pass_budget` | 250 lines × 5 passes | design-auditor per-feature output ceiling (§5 anti-loop). |
 | `task_size` budget | ≤ 5 files / 300 lines | One sr-engineer task = one session ceiling. |
 
 ## 1. Output Directives (Zero Tolerance)

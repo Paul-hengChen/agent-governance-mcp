@@ -298,8 +298,10 @@ test("E606 S7: a ## Integrator dispatch section sits between step 9 and ## Escal
 });
 
 // Gate codes reviewer-visual backtick-quotes before this ticket (change 11 keeps every code).
+// E612 re-pin (docs/tickets/E612.md change 6, S7): the three Source-manifest error rows go, so
+// BASELINE_MANIFEST_MISSING and BASELINE_PROVENANCE_INCOMPLETE leave the quoted set (and the registry).
 const RV_CODES = [
-  "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE", "PIXEL_GATE_ATTESTATION_MISSING", "VISUAL_EVIDENCE_MISSING",
+  "PIXEL_GATE_ATTESTATION_MISSING", "VISUAL_EVIDENCE_MISSING",
   "VISUAL_PROVENANCE_MISSING", "VISUAL_REPORT_INCOMPLETE", "VISUAL_WIDGETS_UNVERIFIED",
 ];
 
@@ -368,7 +370,10 @@ test("E606 S8: content/skill-reviewer-visual.md holds the change 11 text at each
   assert.ok(row("| Dimension/scale mismatch —")[2].endsWith(RV.rowScale), "dimension row records the mismatch in the visual report");
   assert.ok(rows.includes(RV.rowProvenance), ":101 provenance row without carry-forward");
   assert.ok(rows.includes(RV.rowAttest), ":102 attestation row without carry-forward");
-  assert.ok(rows.some((r) => r.startsWith("| Step A.0: Source manifest or its frozen node-id list absent |")), ":98 row kept (E612 deletes it)");
+  // E612 re-pin (docs/tickets/E612.md change 6): the :98-:100 Source-manifest rows are deleted.
+  for (const prefix of ["| Step A.0: Source manifest or its frozen node-id list absent |", "| Armed design's `## Source` manifest has zero `status: audited` rows", "| Multi-surface manifest (≥ 2 audited rows)"]) {
+    assert.ok(!rows.some((r) => r.startsWith(prefix)), `row deleted by E612: ${prefix}`);
+  }
 
   // Absences.
   assert.ok(!/tw_update_state\(/.test(rv), "no tw_update_state call");

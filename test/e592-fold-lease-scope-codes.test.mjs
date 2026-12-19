@@ -255,9 +255,10 @@ test("S6 — The two codes are gone everywhere", () => {
     assert.ok(!ALL_GATE_CODES.includes(c), `${c} not in ALL_GATE_CODES`);
     assert.ok(!TRANSITION_GATE_CODES.includes(c), `${c} not in TRANSITION_GATE_CODES`);
   }
-  assert.equal(GATE_REGISTRY.length, 30, "GATE_REGISTRY goes from 32 to 30 entries");
+  // E612 re-baseline (docs/tickets/E612.md change 4): three more codes and the source-credibility step leave.
+  assert.equal(GATE_REGISTRY.length, 27, "GATE_REGISTRY goes from 32 to 30 entries (E592), then to 27 (E612)");
 
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 16, "the pipeline goes from 17 to 16 steps");
+  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "the pipeline goes from 17 to 16 steps (E592), then to 15 (E612)");
   const stepNames = UPDATE_STATE_GATE_PIPELINE.map((s) => s.name);
   const stepCodes = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
   for (const c of GONE) {

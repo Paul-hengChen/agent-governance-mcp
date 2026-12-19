@@ -50,8 +50,9 @@ test("AC2: gate is text-only and forbids fetching a design", () => {
   const sec = gateSection();
   assert.match(sec, /Text-only/i, "gate must declare text-only assessment");
   assert.match(sec, /never open a design|don't fetch|do not fetch/i, "gate must forbid fetching/opening a design");
-  // extraction stays downstream in design-auditor
-  assert.match(sec, /design-auditor/, "gate must defer extraction to design-auditor");
+  // E612 re-pin (docs/tickets/E612.md change 6): design-auditor is deleted and its `pass_budget` clause leaves the
+  // multi-feature branch; the gate names no extraction role.
+  assert.doesNotMatch(sec, /design-auditor|pass_budget/, "gate names no deleted role or budget");
 });
 
 test("AC3: verdict branches — single→continue, multi→STOP+ask", () => {

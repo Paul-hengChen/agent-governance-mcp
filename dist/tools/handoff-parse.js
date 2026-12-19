@@ -257,7 +257,6 @@ function parseExternalRefs(raw) {
 const NEXT_ROLE_VALUES = [
     "pm",
     "researcher",
-    "design-auditor",
     "architect",
     "sr-engineer",
     "code-reviewer",

@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Scenario tests for specs/e448-judge-evidence-checks.md AC1-AC4 (E448) and AC19-AC20 (E458 item 8).
 // Invariant (E448): the judge's PASS is the last line of defence, so the code-review evidence check
-// (MISSING_REVIEW_EVIDENCE, pipeline step 16 since E592, 17 before) arms on the file-mode code-reviewer PASS write itself — not on
+// (MISSING_REVIEW_EVIDENCE, pipeline step 15 since E612, 16 since E592, 17 before) arms on the file-mode code-reviewer PASS write itself — not on
 // the code-reviewer -> qa-engineer hand-off v5 removed. A PASS whose review scope has no review_reports/ file
 // is refused, no state is written and the same write's qa_review auto-record is undone. SQLite stays exempt
 // (nothing writes code-review rows there).
@@ -44,14 +44,14 @@ after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: tr
 // E592 re-pin: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING left the registry (folded into
 // CUT_APPROVAL_REQUIRED and FEATURE_LEASE_HELD), so their entries are gone; the two neighbours keep their
 // hintStatic byte-identical (the added clauses are composed at the emit site, qa_reports/tests_e592-*.md).
+// E612 re-pin (docs/tickets/E612.md change 3): SOURCE_CREDIBILITY_UNVERIFIED, BASELINE_MANIFEST_MISSING and
+// BASELINE_PROVENANCE_INCOMPLETE left the registry with design-auditor, so their entries are gone (16 -> 13).
 const HINT = {
   TRANSITION_REJECTED: " in ALLOWED_TRANSITIONS; pick a next state from the allowed list in this rejection.",
   CUT_APPROVAL_REQUIRED:
     "Cut approval missing. PM must present the ticket cut inline in chat and obtain human approval before routing to build. Set cut_approved: true on the pm:In_Progress write after approval (pm SOP, Cut-Approval Gate).",
   EXTERNAL_REFS_UNRESOLVED:
     " Each entry in external_refs must be fetched, indexed, or user-confirmed-ignorable before routing to build (pm SOP, Resource Audit Gate).",
-  SOURCE_CREDIBILITY_UNVERIFIED:
-    " Every audited row in a fetch-based design (figma/sketch/xd/penpot) must carry credibility: full-page-composite in the ## Source manifest before routing to build (design-auditor SOP, step 2b).",
   FEATURE_LEASE_HELD:
     "A second feature cannot take the workspace slot while the incumbent feature's lease is live (per-workspace mutual exclusion: at most one non-terminal feature per workspace_path). Wait for the incumbent to reach PASS or for its lease to expire, or run the new feature in a separate git worktree (distinct workspace_path).",
   QA_COMPLETION_EVIDENCE_MISSING:
@@ -60,10 +60,6 @@ const HINT = {
     "Bugfix-mode fix cannot hand off to code-reviewer until qa_reports/expected-red_<feature>.txt records the failing reproduction test(s) proven red before the fix (skill-sr-engineer). If repro is infeasible, escalate status=Blocked to pm instead.",
   VISUAL_PROVENANCE_MISSING:
     "Each diffed surface in qa_reports/visual_<id>.md must carry a baseline: fingerprint and a diff-metric: value in its prose sub-section under ## Region Diff. Carry-forward surfaces (annotated \"pass (carried forward — git diff confirms source untouched)\") are exempt; \"B1 tool unavailable — LLM fallback\" satisfies the diff-metric requirement.",
-  BASELINE_MANIFEST_MISSING:
-    "⛔ BASELINE_MANIFEST_MISSING: design/<feature>.md declares mode != no-design but the Source manifest (## Source section) contains no audited baseline rows. The design-auditor must complete step 2c (Mechanical baseline selection) — run the deterministic structural filter, freeze the resulting node-id list with status: audited in the Source manifest, and record filter-conditions + exclusion-reasons in a ## Baseline Selection Provenance section (required for multi-surface selections).",
-  BASELINE_PROVENANCE_INCOMPLETE:
-    "⛔ BASELINE_PROVENANCE_INCOMPLETE: design/<feature>.md has a multi-surface Source manifest (>=2 audited rows) but the ## Baseline Selection Provenance section is absent or incomplete (requires both filter-conditions: and exclusion-reasons: lines). Record the filter criteria used to select the baseline set per design-auditor SOP step 2c.",
   PIXEL_GATE_ATTESTATION_MISSING:
     "Each non-carry-forward surface in qa_reports/visual_<id>.md must carry '- pixel_gate_complete: true' in its ### <surface id> prose sub-section under ## Region Diff. Carry-forward surfaces are exempt.",
   // E556 re-pin: spec Copy e556.hint.verdict (today's text + one sentence on the pin-4 clean-run rule).
@@ -89,10 +85,11 @@ const MRE_ARM_CONDITION =
   "agent_id === resolveJudgeReport().judge && status === PASS && hasCodeReviewEvidence(reviewScopeIds).missing non-empty; FileHandoffStorage only";
 const MRE_CLEARING = "review_reports/review_<id>.md (or a covers: file) for every id in review scope";
 
-// The 16 pipeline step names, in order (unchanged by this cut; E592 removed SCOPE_DECISION_REQUIRED).
+// The 15 pipeline step names, in order (unchanged by this cut; E592 removed SCOPE_DECISION_REQUIRED,
+// E612 SOURCE_CREDIBILITY_UNVERIFIED).
 const PIPELINE_NAMES = [
   "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
-  "EXTERNAL_REFS_UNRESOLVED", "SOURCE_CREDIBILITY_UNVERIFIED", "REPRO_MANIFEST_MISSING",
+  "EXTERNAL_REFS_UNRESOLVED", "REPRO_MANIFEST_MISSING",
   "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
   "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
   "PASS_VISUAL_SUBGATES", "PASS_EXPECTED_RED_DIFF", "PASS_AC_EXECUTION_LOG", "MISSING_REVIEW_EVIDENCE",
@@ -228,12 +225,12 @@ test("AC2: review scope is review_task_ids when non-empty, else completed_tasks"
 
 // ---------------------------------------------------------------- AC3
 
-test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 30 (E592), pipeline 16 names unchanged, MISSING_REVIEW_EVIDENCE is the last step (16)", async (t) => {
+test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 27 (E612), pipeline 15 names unchanged, MISSING_REVIEW_EVIDENCE is the last step (15)", async (t) => {
   // Why: nothing writes code-review rows in SQLite mode, so arming the check there would refuse every PASS.
-  assert.equal(GATE_REGISTRY.length, 30);
+  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
   assert.deepEqual(UPDATE_STATE_GATE_PIPELINE.map((s) => s.name), PIPELINE_NAMES);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE[15].name, "MISSING_REVIEW_EVIDENCE", "step 16 is the code-review evidence step");
-  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[15].codes, ["MISSING_REVIEW_EVIDENCE"]);
+  assert.equal(UPDATE_STATE_GATE_PIPELINE[14].name, "MISSING_REVIEW_EVIDENCE", "step 15 is the code-review evidence step");
+  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[14].codes, ["MISSING_REVIEW_EVIDENCE"]);
 
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e448-ac3-sq-")));
@@ -287,10 +284,10 @@ test("AC4: MISSING_REVIEW_EVIDENCE registry entry carries hint.missing_review_ev
 
 // ---------------------------------------------------------------- AC19
 
-test("AC19: the 16 live E458 (8) hints equal their Copy / Strings text verbatim", () => {
+test("AC19: the 13 live E458 (8) hints equal their Copy / Strings text verbatim", () => {
   // Why: a rejection hint is what an adopter reads to fix the write; it must not send them to files that
   // exist only in this repo.
-  assert.equal(Object.keys(HINT).length, 16, "the 18 codes of the cut minus the two E592 folded");
+  assert.equal(Object.keys(HINT).length, 13, "the 18 codes of the cut minus the two E592 folded and the three E612 deleted");
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   for (const [code, want] of Object.entries(HINT)) {
     assert.ok(live[code], `${code} registered`);
@@ -337,10 +334,16 @@ test("AC20: no hintStatic in GATE_REGISTRY names a workspace-relative repo path 
     assert.doesNotMatch(s, TICKET_ID_RE, `${code} Copy text`);
   }
 
-  assert.equal(GATE_REGISTRY.length, 30);
+  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
+  // E612 re-pin (docs/tickets/E612.md change 4, spec Copy hint.visual-baselines-required and
+  // hint.visual-assertions-required): the two visual hints name the design format document `docs/design-format.md`
+  // verbatim. That file ships in every agc install (no `files` allowlist; content/skill-spec-workshop.md cites it as
+  // `<agc install>/docs/design-format.md`), so it is not repo-only. Exactly that path on exactly those two codes is
+  // exempt; any other path in any hint still fails.
+  const E612_INSTALL_DOC = { VISUAL_BASELINES_REQUIRED: "docs/design-format.md", VISUAL_ASSERTIONS_REQUIRED: "docs/design-format.md" };
   const offenders = [];
   for (const g of GATE_REGISTRY) {
-    const paths = repoPathsIn(g.hintStatic);
+    const paths = repoPathsIn(g.hintStatic).filter((p) => p !== E612_INSTALL_DOC[g.errorCode]);
     const ids = g.hintStatic.match(new RegExp(TICKET_ID_RE.source, "g")) ?? [];
     if (paths.length || ids.length) offenders.push(`${g.errorCode}: ${[...paths, ...ids].join(", ")}`);
   }

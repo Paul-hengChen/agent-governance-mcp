@@ -1,8 +1,7 @@
 // Coded by @sr-engineer
-// Visual sub-gate predicates: the seven PASS-time visual checks (baselines arm,
-// evidence existence, widget shape, report schema, provenance, baseline
-// manifest, pixel-gate attestation), the build-entry source-credibility check
-// and the design-mode arm signal read by prompts/build.ts. They return typed
+// Visual sub-gate predicates: the six PASS-time visual checks (baselines arm,
+// evidence existence, widget shape, report schema, provenance, pixel-gate
+// attestation) and the design-mode arm signal read by prompts/build.ts. They return typed
 // results only; the orchestrator emits the registry hints. Section and table
 // parsers stay generic in tools/evidence-file.ts.
 
@@ -12,12 +11,10 @@ import {
   sliceH2Section,
   sliceH2SectionAt,
   findH2LineAt,
-  splitTableCells,
   parseUncheckedLabels,
   parseAssertionFailures,
   parseRegionDiffFailures,
   parseRegionDiffRows,
-  normalizeStatus,
   encodeEvidenceId,
 } from "../tools/evidence-file.js";
 import { EVIDENCE_SCHEMA_ACCEPTED_LISTING } from "./evidence-schema.js";
@@ -110,7 +107,6 @@ export function hasDesignModeRequiringVisual(
 // on any candidate wins. Only when no candidate yields a known mode is the FIRST
 // unrecognised value returned as written (see declaredWord), so the caller arms
 // the visual checks and names the value instead of silently staying unarmed.
-// It never arms the Figma-only check: that one reads FETCH_BASED_MODES.
 // Only a candidate line with no token at all (e.g. `<figma>`) falls back to the
 // known mode that appears EARLIEST on the line (lowest match index): trailing
 // prose such as `image (no Figma)` must not let a later-mentioned mode win
@@ -138,8 +134,8 @@ export function unknownDesignModeNote(mode: string | null): string {
 }
 
 function parseDesignMode(content: string): string | null {
-  // 1. Inline form: `mode: no-design` (no-design fast path, design-auditor L14)
-  //    or `**Mode** — figma` (bullet form, L20). Scan the whole doc for the
+  // 1. Inline form: `mode: no-design` (the no-design fast path of the design
+  //    format) or `**Mode** — figma` (bullet form). Scan the whole doc for the
   //    FIRST line carrying a Mode declaration, then pull the first known-mode
   //    token from it (handles backtick-wrapped values like `figma`).
   const lineRe = /^\s*(?:[-*]\s*)?(?:\*\*\s*mode\s*\*\*|mode)\s*(?:[—:-])\s*(.+)$/im;
@@ -642,7 +638,7 @@ export function checkVisualProvenance(
 }
 
 // ---------- v3.42.0 — Pixel-gate attestation (qa-visual-pixel-gate-attestation) ----------
-// SEVENTH/LAST visual sub-gate (AC-2/AC-5). The v3.38 provenance gate (now tightened by
+// SIXTH/LAST visual sub-gate (AC-2/AC-5). The v3.38 provenance gate (now tightened by
 // DIFF_METRIC_PLACEHOLDERS, AC-1) confirms each diffed surface carries a REAL baseline +
 // non-placeholder diff-metric; this gate confirms reviewer-visual POSITIVELY attested the pixel
 // gate ran to completion (`pixel_gate_complete: true`) per surface. Closes the F2
@@ -688,232 +684,4 @@ export function checkPixelGateAttestation(
     if (offenses.length > 0) offendingByTaskId[id] = offenses;
   }
   return { ok: Object.keys(offendingByTaskId).length === 0, offendingByTaskId };
-}
-
-// ---------- Baseline manifest gate ----------
-// Confirms the design-auditor froze the baseline node-id selection in the design
-// file's `## Source` manifest instead of picking or re-deriving it later. Reads
-// design/<feature>.md, not a qa report; dormant when `## Source` is absent. One
-// audited row is exempt; two or more need a `## Baseline Selection Provenance`
-// section. The parsers are pure; only checkBaselineManifest touches fs.
-// Spec: specs/figma-baseline-manifest-gate.md.
-
-// One parsed data row from the `## Source` manifest table.
-export interface BaselineManifestRow {
-  medium: string;          // first table cell (e.g. "figma", "image"); "" if absent
-  pointer: string;         // node-id / pointer cell; "" if blank
-  status: string;          // normalized lowercase: "audited" | "deferred" | "out-of-scope" | "unknown" | <raw>
-  isAudited: boolean;      // status === "audited" AND pointer non-empty (frozen-row predicate)
-  credibility: string;     // The `credibility` cell (E4), normalized trim().toLowerCase();
-                           //     "" when the column is absent/blank. Only the literal
-                           //     "full-page-composite" clears SOURCE_CREDIBILITY_UNVERIFIED
-                           //     on an audited row. Additive field — checkBaselineManifest
-                           //     logic (isAudited/auditedCount) is untouched.
-  rawLine: string;         // the source table line, for debugging
-}
-
-// Result of the composition helper. `code` selects the index.ts error template.
-export interface BaselineManifestCheck {
-  ok: boolean;
-  code: null | "BASELINE_MANIFEST_MISSING" | "BASELINE_PROVENANCE_INCOMPLETE";
-  detail: string;          // human-readable specifics (debug/logging only); "" when ok
-  designPath: string;      // resolved design/<feature>.md path, for the error hint
-  auditedCount: number;    // number of audited rows found (0 when dormant or genuinely empty)
-}
-
-// Pure parser (AC-6/AC-7 — no I/O, never throws). Returns one row per DATA line of
-// the markdown table under the `## Source` H2. Header + separator rows are skipped.
-// Empty array when content is empty, no `## Source` section, or no table.
-export function parseBaselineManifestRows(content: string): BaselineManifestRow[] {
-  if (!content) return [];
-  const section = sliceH2Section(content, "Source");
-  if (section === null) return [];
-
-  // Collect candidate table lines (trimmed lines starting with `|`).
-  const tableLines = section
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith("|"));
-  if (tableLines.length === 0) return [];
-
-  // Header detection (AC-7): the first `|`-line whose cells include a `status`
-  // cell. Record column indices; fall back to positional when no header found.
-  let statusIdx = -1;
-  let pointerIdx = -1;
-  let mediumIdx = -1;
-  let credibilityIdx = -1;   // Found by the `credibility` header (E4); -1 => column absent
-  let headerLine: string | null = null;
-  for (const line of tableLines) {
-    if (/^\|[\s:|-]+\|?$/.test(line)) continue; // separator row never a header
-    const cells = splitTableCells(line).map((c) => c.toLowerCase());
-    const si = cells.findIndex((c) => /^status$/.test(c));
-    if (si !== -1) {
-      statusIdx = si;
-      pointerIdx = cells.findIndex((c) => /^(pointer|node-?id)$/.test(c));
-      mediumIdx = cells.findIndex((c) => /^medium$/.test(c));
-      credibilityIdx = cells.findIndex((c) => /^credibility$/.test(c));
-      headerLine = line;
-      break;
-    }
-  }
-  // AC-7 backwards-compat: no `status` column → treat every data row as audited.
-  const noStatusColumn = statusIdx === -1;
-  // Positional fallbacks when a header was found but lacked pointer/medium cells.
-  if (pointerIdx === -1) pointerIdx = 1;
-  if (mediumIdx === -1) mediumIdx = 0;
-  const effStatusIdx = noStatusColumn ? 3 : statusIdx;
-
-  const rows: BaselineManifestRow[] = [];
-  for (const line of tableLines) {
-    if (/^\|[\s:|-]+\|?$/.test(line)) continue; // separator row
-    if (headerLine !== null && line === headerLine) continue; // header row
-    const cells = splitTableCells(line);
-    // Heuristic header skip when no status column was detected: a row whose
-    // first cell is literally "medium" is the header of a status-less table.
-    if (noStatusColumn && cells.length && /^(medium|pointer|node-?id)$/i.test(cells[0])) {
-      continue;
-    }
-    const medium = mediumIdx >= 0 && mediumIdx < cells.length ? cells[mediumIdx] : "";
-    const pointer = pointerIdx >= 0 && pointerIdx < cells.length ? cells[pointerIdx] : "";
-    const status = noStatusColumn
-      ? "audited"
-      : normalizeStatus(effStatusIdx < cells.length ? cells[effStatusIdx] : "");
-    const isAudited = status === "audited" && pointer.trim().length > 0;
-    // Credibility is located by header only (no positional fallback, E4) — absent
-    // header / short row → "". Normalized trim().toLowerCase() so the gate can
-    // compare directly to the literal "full-page-composite".
-    const credibility =
-      credibilityIdx >= 0 && credibilityIdx < cells.length
-        ? cells[credibilityIdx].trim().toLowerCase()
-        : "";
-    rows.push({ medium, pointer, status, isAudited, credibility, rawLine: line });
-  }
-  return rows;
-}
-
-// Pure predicate (AC-8 — no I/O, never throws). True iff the document contains a
-// `## Baseline Selection Provenance` H2 section whose body carries BOTH a
-// `filter-conditions:` line AND an `exclusion-reasons:` line. Section-scoped so a
-// stray label elsewhere in the doc cannot falsely satisfy the gate.
-export function hasBaselineProvenance(content: string): boolean {
-  if (!content) return false;
-  const body = sliceH2Section(content, "Baseline Selection Provenance");
-  if (body === null) return false;
-  const hasFilter = /^[^\S\n]*(?:[-*][^\S\n]*)?(?:\*\*[^\S\n]*)?filter-conditions(?:[^\S\n]*\*\*)?[^\S\n]*[:—-]/im.test(body);
-  const hasExclusion = /^[^\S\n]*(?:[-*][^\S\n]*)?(?:\*\*[^\S\n]*)?exclusion-reasons(?:[^\S\n]*\*\*)?[^\S\n]*[:—-]/im.test(body);
-  return hasFilter && hasExclusion;
-}
-
-// Composition helper (fs). Reads design/<feature>.md once via the existing
-// designFilePath() helper, calls the two pure parsers, applies the AC decision
-// tree, returns the typed result. Never throws (fs errors → dormant silent pass).
-// `mode != no-design` is NOT re-checked here — the index.ts caller only reaches
-// this gate inside `if (armCheck.required)` + `if (visualGate.present)`, so the arm
-// signal is enforced by gate placement (mirrors the v3.27/v3.38 gates).
-export function checkBaselineManifest(
-  workspacePath: string,
-  activeFeature: string,
-): BaselineManifestCheck {
-  const designPath = designFilePath(workspacePath, activeFeature);
-  const dormant: BaselineManifestCheck = { ok: true, code: null, detail: "", designPath, auditedCount: 0 };
-
-  if (!activeFeature || !fs.existsSync(designPath)) return dormant; // AC-4 (no design file)
-  let content: string;
-  try {
-    content = fs.readFileSync(designPath, "utf-8");
-  } catch {
-    return dormant;
-  }
-
-  // Opt-in arm (AC-N3): dormant when there is NO `## Source` section at all.
-  if (sliceH2Section(content, "Source") === null) return dormant;
-
-  const rows = parseBaselineManifestRows(content);
-  const auditedCount = rows.filter((r) => r.isAudited).length;
-
-  // AC-1(b) / AC-N4: `## Source` present but zero audited rows → manifest missing.
-  if (auditedCount === 0) {
-    return {
-      ok: false,
-      code: "BASELINE_MANIFEST_MISSING",
-      detail: `## Source present but 0 audited rows (${rows.length} total row(s))`,
-      designPath,
-      auditedCount: 0,
-    };
-  }
-
-  // AC-3 / AC-N2: exactly 1 audited row → single-surface; provenance EXEMPT.
-  if (auditedCount === 1) return { ok: true, code: null, detail: "", designPath, auditedCount };
-
-  // auditedCount >= 2 → multi-surface; require complete provenance section (AC-2).
-  if (!hasBaselineProvenance(content)) {
-    return {
-      ok: false,
-      code: "BASELINE_PROVENANCE_INCOMPLETE",
-      detail: `${auditedCount} audited rows but ## Baseline Selection Provenance absent or missing filter-conditions:/exclusion-reasons:`,
-      designPath,
-      auditedCount,
-    };
-  }
-  return { ok: true, code: null, detail: "", designPath, auditedCount };
-}
-
-// ---------- Source-credibility gate ----------
-// Build-entry gate on the pm to architect or qa-engineer hop: every audited
-// `## Source` row of a fetch-based design must carry
-// `credibility: full-page-composite`, proving the design-auditor's step-2b
-// classification ran. Reuses parseBaselineManifestRows, so the table is read once.
-// Spec: specs/e4-design-source-credibility-gate-architecture.md.
-
-// Explicit INCLUSION list (spec Dependencies point 4 / DR-2) — deliberately NARROWER
-// than hasDesignModeRequiringVisual's "any mode != no-design" EXCLUSION. Matches step 2b's
-// own scope so the gate never false-fires on image/pdf/paper/no-design.
-const FETCH_BASED_MODES = ["figma", "sketch", "xd", "penpot"] as const;
-
-export interface SourceCredibilityCheck {
-  ok: boolean;
-  offendingRows: string[];   // "medium/pointer" pairs for audited rows missing/wrong credibility
-  designPath: string;        // resolved design/<feature>.md, for the hint
-  mode: string | null;       // parsed mode, for error context / debugging
-}
-
-// Composition helper (fs), mirrors checkBaselineManifest. Reads design/<feature>.md
-// once and never throws (fs errors are dormant). ok:true when there is no active
-// feature or file, the mode is not in FETCH_BASED_MODES, `## Source` is absent, or
-// every audited row is compliant; else ok:false listing "<medium>/<pointer>" for
-// each audited row whose credibility is not "full-page-composite". Independent of
-// the PASS-time baseline-manifest gates: different edge, different check.
-export function checkSourceCredibility(
-  workspacePath: string,
-  activeFeature: string,
-): SourceCredibilityCheck {
-  const designPath = designFilePath(workspacePath, activeFeature);
-  const dormant: SourceCredibilityCheck = { ok: true, offendingRows: [], designPath, mode: null };
-
-  if (!activeFeature || !fs.existsSync(designPath)) return dormant; // AC-4 (no design file)
-  let content: string;
-  try {
-    content = fs.readFileSync(designPath, "utf-8");
-  } catch {
-    return dormant;
-  }
-
-  const mode = parseDesignMode(content); // null if no Mode line found
-  if (mode === null || !(FETCH_BASED_MODES as readonly string[]).includes(mode)) {
-    return { ok: true, offendingRows: [], designPath, mode }; // AC-4 (non-fetch mode)
-  }
-  // AC-4: no `## Source` section at all → dormant (designs that predate
-  // this gate or the asset manifest).
-  if (sliceH2Section(content, "Source") === null) {
-    return { ok: true, offendingRows: [], designPath, mode };
-  }
-
-  const offendingRows: string[] = [];
-  for (const row of parseBaselineManifestRows(content)) {
-    if (!row.isAudited) continue; // deferred/out-of-scope/zero-audited never gated (AC-5)
-    if (row.credibility !== "full-page-composite") {
-      offendingRows.push(`${row.medium}/${row.pointer}`);
-    }
-  }
-  return { ok: offendingRows.length === 0, offendingRows, designPath, mode };
 }

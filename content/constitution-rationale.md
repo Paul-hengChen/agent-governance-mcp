@@ -67,7 +67,7 @@ with `## Mode` ≠ `no-design` — *not* on the presence of a `## Visual Baselin
 This ordering is deliberate: arming on the baselines section would let an under-specified
 design file (no baselines) sail through as a silent non-UI pass — precisely retrospective
 B6 ("gate armed late"). So when armed but baselines are absent, PASS is *blocked* with
-`VISUAL_BASELINES_REQUIRED` and the design-auditor must add the section. When baselines
+`VISUAL_BASELINES_REQUIRED` and spec-workshop must add the section. When baselines
 are present, PASS additionally requires a `qa_reports/visual_<id>.md` evidence file per
 task. Non-UI workspaces (no design file, or `## Mode = no-design`) stay silent and
 pass-through — the gate is backwards-compatible by construction.
@@ -86,8 +86,8 @@ deliberately *not* a silent fallback, because a silent fallback is how the late-
 
 **Scope-decision gate (v3.30.0).** This closes the routing-chain half of retrospective
 finding A0 — "the oversized → ask-the-human gate never fired". The whole 9-screen setup wizard
-was scoped as one feature and driven in-context, bypassing the PM → feature-split →
-design-auditor path that would have prompted a human to split it. The gate blocks a
+was scoped as one feature and driven in-context, bypassing the PM → feature-split
+path that would have prompted a human to split it. The gate blocks a
 transition *into build* (`pm → architect` or `pm → qa-engineer`) when a design file is
 armed but no scope decision is recorded. The cut-approval gate carries the check: both records
 guard the same edge from the same predecessor, so one cut-approval rejection names both.

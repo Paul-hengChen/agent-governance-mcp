@@ -61,29 +61,4 @@ export interface PixelGateAttestationCheck {
     offendingByTaskId: Record<string, string[]>;
 }
 export declare function checkPixelGateAttestation(workspacePath: string, taskIds: string[]): PixelGateAttestationCheck;
-export interface BaselineManifestRow {
-    medium: string;
-    pointer: string;
-    status: string;
-    isAudited: boolean;
-    credibility: string;
-    rawLine: string;
-}
-export interface BaselineManifestCheck {
-    ok: boolean;
-    code: null | "BASELINE_MANIFEST_MISSING" | "BASELINE_PROVENANCE_INCOMPLETE";
-    detail: string;
-    designPath: string;
-    auditedCount: number;
-}
-export declare function parseBaselineManifestRows(content: string): BaselineManifestRow[];
-export declare function hasBaselineProvenance(content: string): boolean;
-export declare function checkBaselineManifest(workspacePath: string, activeFeature: string): BaselineManifestCheck;
-export interface SourceCredibilityCheck {
-    ok: boolean;
-    offendingRows: string[];
-    designPath: string;
-    mode: string | null;
-}
-export declare function checkSourceCredibility(workspacePath: string, activeFeature: string): SourceCredibilityCheck;
 //# sourceMappingURL=visual.d.ts.map

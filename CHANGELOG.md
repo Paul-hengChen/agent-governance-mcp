@@ -16,6 +16,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Removed — design-auditor (E612, 6.0.0)
+
+- The `design-auditor` role is deleted: its prompt (14 prompts remain), its `tw_switch_role` role, its
+  `next_role` and `dispatch_pins` values, its SOP and its subagent template.
+- `spec-workshop` now writes the design file `design/<name>.md` with the human, in the design format
+  (`docs/design-format.md`); the ticket's `design` field names it and PM copies its tables into the spec.
+- The baseline-selection gates `SOURCE_CREDIBILITY_UNVERIFIED`, `BASELINE_MANIFEST_MISSING` and
+  `BASELINE_PROVENANCE_INCOMPLETE` and the constitution's `pass_budget` are removed: `GATE_REGISTRY`
+  holds 27 gates and `UPDATE_STATE_GATE_PIPELINE` 15 steps. The other visual gates are unchanged.
+- No edge reaches design-auditor any more and a write with `agent_id: "design-auditor"` is rejected
+  `AGENT_ID_REQUIRED`. A handoff a design-auditor wrote before 6.0.0 can still move on to pm. No
+  schema migration.
+- **Upgrade:** delete your copy of `~/.claude/agents/design-auditor.md` if you installed it; a
+  `.current/skill-design-auditor.md` override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+
 ## [5.3.0] - 2026-12-15
 
 MINOR release. It ships 11 backlog tickets landed on `main` since v5.2.0. Release gate

@@ -125,7 +125,7 @@ test("c9-protocol-fields (T-C9-12..16, AC-7): all 13 in-scope content files have
     "skill-code-reviewer.md",
     "skill-reviewer-visual.md", // E434: renamed from skill-qa-visual.md
     "skill-release-engineer.md",
-    "skill-design-auditor.md",
+    // "skill-design-auditor.md" — deleted by E612 (docs/tickets/E612.md change 1).
     "skill-doc-writer.md",
     "skill-researcher.md",
   ];
