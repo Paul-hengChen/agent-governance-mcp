@@ -167,7 +167,10 @@ test("E607 S1: content/skill-pm.md keeps only process — 89 lines, the kept par
   // WHY: the core is what agc serves every adopter (R1); nothing but the ticket's edits may change the kept text, and
   // the step numbers stay so cross-references ("step 8", "step 5") keep pointing at the same steps.
   const pm = readPm();
-  assert.equal(linesOf(pm).length, 89, "the file has 89 lines (119 - 42 - 1 + 13)");
+  // E612 re-pin (docs/tickets/E612.md change 6, S6): the Gate Summary row **Source-Credibility Gate** is deleted, 88
+  // lines; test/fixtures/e607/expected-core.md follows. The title keeps "89 lines" because docs/tickets/E611.md S8 and
+  // docs/tickets/E607.md cite it verbatim.
+  assert.equal(linesOf(pm).length, 88, "the file has 88 lines (119 - 42 - 1 + 13 - 1, E612)");
   assert.ok(pm.startsWith("---\nrecommended_model: sonnet\n---\n# Skill: pm\n"), "front matter and title kept");
   assert.equal(REMOVED_BLOCKS.length, 5, "the fixture holds the five removed blocks");
   assert.ok(REMOVED_BLOCKS[0].startsWith("## Persona\n"), "fixture block 1 is the Persona section");

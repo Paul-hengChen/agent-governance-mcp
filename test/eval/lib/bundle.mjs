@@ -22,7 +22,7 @@ export const FIXTURE_WORKSPACE = path.resolve(
 // Scenario role -> content/skill-*.md file. Mirrors the prompt registrations
 // in index.ts ("teamwork" -> skill-coordinator.md, "teamwork-lite" ->
 // skill-coordinator-lite.md, role prompts -> matching file names) plus the
-// tw_switch_role-only roles (code-reviewer, design-auditor, doc-writer,
+// tw_switch_role-only roles (code-reviewer, doc-writer,
 // release-engineer, reviewer-visual), whose SOP text ships from the same files.
 const ROLE_SKILL_FILES = Object.freeze({
   coordinator: "skill-coordinator.md",
@@ -32,7 +32,6 @@ const ROLE_SKILL_FILES = Object.freeze({
   "teamwork-lite": "skill-coordinator-lite.md",
   pm: "skill-pm.md",
   researcher: "skill-researcher.md",
-  "design-auditor": "skill-design-auditor.md",
   architect: "skill-architect.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
