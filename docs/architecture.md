@@ -15,11 +15,11 @@ How the three layers fit together, what gates a state write, and how the routing
 │  + .current/<lane>/handoff.md state                        │
 │  (Fragment selection per dispatch mode via manifest)       │
 │                                                            │
-│  15 registered prompts (tools/registry.ts):                │
+│  14 registered prompts (tools/registry.ts):                │
 │    teamwork, teamwork-lite, pm, architect, researcher,     │
-│    design-auditor, sr-engineer, code-reviewer, qa-engineer,│
-│    doc-writer, release-engineer, integrator, spec-workshop │
-│    conductor and ticket-reviewer                           │
+│    sr-engineer, code-reviewer, qa-engineer, doc-writer,    │
+│    release-engineer, integrator, spec-workshop, conductor  │
+│    and ticket-reviewer                                     │
 ├── Layer 2: Tools (13 tw_* MCP tools) ──────────────────────┤
 │  tw_get_state           tw_update_state                    │
 │  tw_get_next_task       tw_add_task                        │
@@ -37,7 +37,7 @@ How the three layers fit together, what gates a state write, and how the routing
 │  guards/file-lock.ts  — O_EXCL cross-process lock          │
 │                       + mtime freshness check              │
 │                       + atomic tmp+rename publish          │
-│  gates/ (14 modules)  — the 16-step gate pipeline below    │
+│  gates/ (14 modules)  — the 15-step gate pipeline below    │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -47,7 +47,7 @@ How the three layers fit together, what gates a state write, and how the routing
 
 Every `tw_update_state` call runs this **before** `.current/<lane>/handoff.md` (or the SQLite row) is touched. A rejection writes no state and returns text that starts with `⛔ <CODE>`, so the AI can self-correct or escalate. What follows the code depends on the gate's envelope (`GateEnvelope` in `gates/registry.ts`): a transition rejection carries a JSON object `{ error, attempted, allowed, hint }`; an orchestrator gate carries that gate's own JSON envelope; a plain-text gate carries a text message. The guards return `⛔ BLOCKED` (no `tw_get_state` yet) and `⛔ STATE DRIFT` (state changed since the read).
 
-Three guard steps run first, then the **16-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE`, `tools/handoff-orchestrator.ts`; step bodies in `gates/`), then round accounting and the atomic publish. Each gate is one entry in the array — the order below is the execution order, and it is load-bearing (see `test/e35-pipeline-order.test.mjs`).
+Three guard steps run first, then the **15-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE`, `tools/handoff-orchestrator.ts`; step bodies in `gates/`), then round accounting and the atomic publish. Each gate is one entry in the array — the order below is the execution order, and it is load-bearing (see `test/e35-pipeline-order.test.mjs`).
 
 ```
 caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
@@ -67,7 +67,7 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │    SQLite mode: SNAPSHOT_KEY token unchanged?                   │
 │    drift → ⛔ STATE DRIFT (caller must re-read)                  │
 ╞═════════════════════════════════════════════════════════════════╡
-│ UPDATE_STATE_GATE_PIPELINE — 16 steps, in order                 │
+│ UPDATE_STATE_GATE_PIPELINE — 15 steps, in order                 │
 ├─────────────────────────────────────────────────────────────────┤
 │  1 TRANSITION_VALIDATION          (tools/transitions.ts)        │
 │      (prev_agent, prev_status) → (next_agent, next_status) must │
@@ -82,25 +82,24 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │  3 CUT_APPROVAL_REQUIRED          (gates/cut-approval.ts)       │
 │      + a scope decision when the design file is armed           │
 │  4 EXTERNAL_REFS_UNRESOLVED       (gates/external-refs.ts)      │
-│  5 SOURCE_CREDIBILITY_UNVERIFIED                                │
-│  6 REPRO_MANIFEST_MISSING                                       │
-│  7 REVIEW_VERDICT_STATUS_MISMATCH (gates/code-review.ts)        │
-│  8 NON_JUDGE_COMPLETED_TASKS_REJECTED                           │
-│  9 QA_REVIEW_RECORD               (gates/qa-review.ts)          │
-│ 10 QA_COMPLETION_EVIDENCE_MISSING (gates/evidence-schema.ts)    │
-│ 11 PASS_TASKS_INCOMPLETE          (gates/open-tasks.ts)         │
-│ 12 PASS_MISSING_EVIDENCE          — qa_reports/review_<id>.md   │
+│  5 REPRO_MANIFEST_MISSING                                       │
+│  6 REVIEW_VERDICT_STATUS_MISMATCH (gates/code-review.ts)        │
+│  7 NON_JUDGE_COMPLETED_TASKS_REJECTED                           │
+│  8 QA_REVIEW_RECORD               (gates/qa-review.ts)          │
+│  9 QA_COMPLETION_EVIDENCE_MISSING (gates/evidence-schema.ts)    │
+│ 10 PASS_TASKS_INCOMPLETE          (gates/open-tasks.ts)         │
+│ 11 PASS_MISSING_EVIDENCE          — qa_reports/review_<id>.md   │
 │      must exist per completed task (file mode) or `reports` row │
 │      Evidence schema v4 (file mode, code-reviewer PASS) adds    │
-│      field rules inside steps 7, 12, 14 and 15: qa_suite_result │
-│      exit_code + failed (12), a clean run or every failure in   │
-│      expected_red_diff.red_off_manifest (7), expected_red_diff  │
-│      counting the manifest (14), ac_execution_log when armed    │
-│      (15). Step 9 writes the judge report from these fields.    │
-│ 13 PASS_VISUAL_SUBGATES           (gates/visual.ts)             │
-│ 14 PASS_EXPECTED_RED_DIFF         (gates/expected-red.ts)       │
-│ 15 PASS_AC_EXECUTION_LOG          (gates/ac-execution.ts)       │
-│ 16 MISSING_REVIEW_EVIDENCE                                      │
+│      field rules inside steps 6, 11, 13 and 14: qa_suite_result │
+│      exit_code + failed (11), a clean run or every failure in   │
+│      expected_red_diff.red_off_manifest (6), expected_red_diff  │
+│      counting the manifest (13), ac_execution_log when armed    │
+│      (14). Step 8 writes the judge report from these fields.    │
+│ 12 PASS_VISUAL_SUBGATES           (gates/visual.ts)             │
+│ 13 PASS_EXPECTED_RED_DIFF         (gates/expected-red.ts)       │
+│ 14 PASS_AC_EXECUTION_LOG          (gates/ac-execution.ts)       │
+│ 15 MISSING_REVIEW_EVIDENCE                                      │
 ╞═════════════════════════════════════════════════════════════════╡
 │ POST-PIPELINE                                                   │
 ├─────────────────────────────────────────────────────────────────┤
@@ -120,7 +119,7 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
                                   handoff state updated
 ```
 
-Gate metadata (error code, owning role, exemptions) is declared once per gate in `gates/registry.ts` — 30 entries covering the pipeline gates plus the read-path and task-tool gates. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
+Gate metadata (error code, owning role, exemptions) is declared once per gate in `gates/registry.ts` — 27 entries covering the pipeline gates plus the read-path and task-tool gates. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
 
 ---
 
@@ -129,7 +128,7 @@ Gate metadata (error code, owning role, exemptions) is declared once per gate in
 ```
 USER → coordinator
          ├─ "research / compare / feasibility"        → researcher
-         ├─ "design source detected (Figma / 設計稿)"  → design-auditor → pm
+         ├─ "design source detected (Figma / 設計稿)"  → pm (ticket's design file), else stop: spec-workshop first
          ├─ "plan / spec / create tasks"              → pm
          ├─ "design / architecture / contract"        → architect
          ├─ "implement / fix / refactor"              → sr-engineer
@@ -138,7 +137,7 @@ USER → coordinator
          └─ "Q&A / 1-file edit / status check"        → direct reply
 
 specialist chain (full mode):
-  researcher? → design-auditor? → pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
+  researcher? → pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
 
 side-channel roles (post-PASS, manual):
   doc-writer       — updates README / CHANGELOG / docs

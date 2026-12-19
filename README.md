@@ -60,7 +60,7 @@ Install is further down: [Install](#install).
 ```
 
 Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
-each role in turn (`researcher`, `design-auditor` and `architect` join when a feature needs them).
+each role in turn (`researcher` and `architect` join when a feature needs them).
 
 ## Five things that make it work
 
@@ -90,11 +90,11 @@ The rules reach the agents in three ways, from soft to hard.
 
 | layer | what it is | what it does |
 |---|---|---|
-| Prompts | 15 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
+| Prompts | 14 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
 | Tools | 13 `tw_*` tools (`tw_get_state`, `tw_update_state`, `tw_complete_task`, …) | the only sanctioned way to change the handoff state and the task list; every argument is schema-checked |
-| Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 16-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
+| Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 15-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
 
-An agent must call `tw_get_state` before any write. Every `tw_update_state` then runs the 16-step pipeline
+An agent must call `tw_get_state` before any write. Every `tw_update_state` then runs the 15-step pipeline
 (`UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`) before anything touches disk. A rejected write
 returns a machine-readable error code and a hint, so the agent can correct itself or escalate. Accepted writes
 are published atomically (temp file, then rename). `tw_detect_drift` compares the handoff with the task list and
@@ -155,7 +155,7 @@ prompt, so a session that never does pays nothing for them.
 | `teamwork` | coordinator for a single-session chain |
 | `teamwork-lite` | direct one-file work, no chain |
 | `pm` | writes the spec and cuts a ticket into tasks |
-| `researcher`, `design-auditor`, `architect` | optional: evidence, design extraction, architecture |
+| `researcher`, `architect` | optional: evidence, architecture |
 | `qa-engineer` | writes the scenario tests before the build |
 | `sr-engineer` | builds to those tests |
 | `code-reviewer` | the judge: reviews tests and code, writes PASS or FAIL |

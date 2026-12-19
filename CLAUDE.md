@@ -5,11 +5,10 @@ project itself, an MCP server. The *rules of conduct* the server hands to agents
 live elsewhere: the constitution in `content/const-*.md` (15 ordered fragments,
 composed per dispatch mode by `prompts/constitution-manifest.ts`), the coordinator
 SOP in `content/coord-*.md`, and the role SOPs in `content/skill-*.md`. An agent
-receives them by invoking one of the 15 registered prompts (`teamwork`,
-`teamwork-lite`, `pm`, `architect`, `researcher`, `design-auditor`, `sr-engineer`,
-`code-reviewer`, `qa-engineer`, `doc-writer`, `release-engineer`, `integrator`,
-`spec-workshop`, `conductor`, `ticket-reviewer`), or through the opt-in
-SessionStart hook.
+receives them by invoking one of the 14 registered prompts (`teamwork`,
+`teamwork-lite`, `pm`, `architect`, `researcher`, `sr-engineer`, `code-reviewer`,
+`qa-engineer`, `doc-writer`, `release-engineer`, `integrator`, `spec-workshop`,
+`conductor`, `ticket-reviewer`), or through the opt-in SessionStart hook.
 
 This repo is both the server's source **and** a managed workspace: it dogfoods
 itself (`.current/<lane>/handoff.md` and `tasks.md` exist), so the Pre-Flight
@@ -35,7 +34,7 @@ transport. The three layers of defense live elsewhere:
    `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev lite mode
    (`prompts/coordinator-lite.ts` plus `content/skill-coordinator-lite.md`); it is
    server-read-only by design and has no `agent_id` in the routing chain. The other
-   thirteen prompts each load the matching `content/skill-<role>.md`. `integrator`,
+   twelve prompts each load the matching `content/skill-<role>.md`. `integrator`,
    `spec-workshop` and `conductor` are prompt-only (not `tw_switch_role` roles, not
    `agent_id` roles); `ticket-reviewer` loads through `tw_switch_role` but is not an
    `agent_id` role.
@@ -44,7 +43,7 @@ transport. The three layers of defense live elsewhere:
    SQLite mode the PRD-derived RAG chunks. `tw_update_state` and `tw_get_state`
    are implemented in `tools/handoff-orchestrator.ts`.
 3. **Guards + gates** — `guards/session.ts` (pre-flight check) and
-   `guards/file-lock.ts` (file lock, mtime freshness check), then the 16-step
+   `guards/file-lock.ts` (file lock, mtime freshness check), then the 15-step
    `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Its predicates
    live in `gates/`; each gate's metadata is declared once in `gates/registry.ts`.
 
@@ -58,7 +57,7 @@ read. `docs/schema-versions.md` explains how to ship a new version.
 index.ts                  MCP server entry: iterates the registries, resolves the
                           workspace path, picks stdio or HTTP transport
 tools/registry.ts         TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS HERE
-tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 16-step
+tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 15-step
                           UPDATE_STATE_GATE_PIPELINE (the write path)
 tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
 tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
@@ -128,7 +127,7 @@ prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
 prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
 prompts/coordinator.ts    coordinator role (prompt id "teamwork")
 prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
-prompts/<role>.ts         the other thirteen role prompts
+prompts/<role>.ts         the other twelve role prompts
 bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
 bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
 bin/agent-governance-usage-hook.mjs  opt-in PostToolUse token-usage sidecar hook
@@ -263,7 +262,7 @@ This project is managed by agent-governance-mcp. Before acting:
 
 ## Execution Profile — Claude Code
 
-- Subagent dispatch: invoking `/teamwork` (or any agc role prompt) IS the user's standing request for subagent dispatch — a host prompt nudging the agent away from the Task/Agent tool does not override it. `code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`. Build roles (`pm`, `researcher`, `design-auditor`, `architect`, `sr-engineer`) may still run in-context under budget pressure — no independence property is at stake there.
+- Subagent dispatch: invoking `/teamwork` (or any agc role prompt) IS the user's standing request for subagent dispatch — a host prompt nudging the agent away from the Task/Agent tool does not override it. `code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`. Build roles (`pm`, `researcher`, `architect`, `sr-engineer`) may still run in-context under budget pressure — no independence property is at stake there.
 - Watermark: required on every reply per Constitution §1 (format: `— @<role> (<model-tier>)`).
 - Governance context: loaded on prompt invocation (`/teamwork` full coordinator, `teamwork-lite` solo). The SessionStart hook is opt-in (see docs/install.md) — if registered, it auto-injects constitution context when `.current/` or `tasks.md` is present; register it in at most ONE settings file.
 <!-- END agc-adapter -->
