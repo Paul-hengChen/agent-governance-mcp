@@ -23,6 +23,7 @@ E615 reason).
 | S13 | `test/e499-batch-rebaseline.test.mjs` S4 — `PM_LINES_BEFORE` 87 (split length of 86 lines) |
 | S14 | `test/e562-agent-map-index.test.mjs` S6 — pm 86 lines, `pm.map-read` on line 41 |
 | S15 | `test/e608-drop-design-link.test.mjs` S1 — `PM_LINES` 86 |
+| S16 | command (no test; the judge runs it): `git diff --quiet --exit-code -I '^status: ' d909732e -- docs/tickets/E587.md && grep -qx 'status: stopped — done, then its S2 test removed by E615' docs/tickets/E587.md && node scripts/test-lock.mjs -- node scripts/check-scenario-tests.mjs --run` (T-E615-29, ruling (d)) |
 
 Test impact pins re-pinned to the post-change behaviour: release-staging, verify-release, e548, e567, e164, e130,
 e297, e295, e18, e166, e391, e433, e336, skill-evolution-v3.11, feature-lease, stale-dispatch-detection, e517,
@@ -95,6 +96,17 @@ raised to their measured size, zero headroom, each with an E615 history line in 
 constitution 7750 → 7781 (design-only saving stays 1657). Raising a cap only loosens it, so all three are green now
 and none is added to the manifest; the manifest stays at 111 entries. `node --test test/context-budget.test.mjs`:
 53 tests, 51 pass, 2 fail — the two already on the manifest (skill-pm ≤ 5010, teamwork ≤ 19725).
+
+**S16 (added by the human ruling (d), 2026-12-19; task T-E615-29).** S16's Verification is a command, so per SOP step
+4b it gets no test and no manifest entry; the expected-red manifest is unchanged (still 111 entries, T-E615-01..28
+work not redone). No `qa_reports/no-new-test_e615-remove-releases.txt` is written: the manifest already exists, so
+the `REPRO_MANIFEST_MISSING` precondition is met, and a feature-wide no-new-test record beside it would contradict
+the 111 red tests the manifest lists. The S16 disposition is recorded here and in the hand-off note instead.
+Current state of the command, run on `beebbee3` before T-E615-29 is built: part 1 (`git diff ... d909732e`) exit 0;
+part 2 (`grep -qx 'status: stopped — ...'`) exit 1, `docs/tickets/E587.md` line 8 still reads `status: done`;
+part 3 (`check-scenario-tests --run`) exit 1 with exactly one problem: `E587 S2: test not found:
+test/e394-release-sop.test.mjs` (1 problem in 430 named tests from 138 done tickets). All three parts are expected to
+exit 0 once sr-engineer changes only E587's status line.
 
 ## CI Runnability
 
