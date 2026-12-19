@@ -20,7 +20,7 @@ const { PROMPT_REGISTRY, TOOL_REGISTRY } = await import(path.join(ROOT, "dist", 
 const { buildPromptForRole, stripRationale, stripOriginTags } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist", "prompts", "skill-manifest.js"));
 const { parseSkillFile } = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
-const { checkSourceCredibility, hasDesignModeRequiringVisual } = await import(path.join(ROOT, "dist", "gates", "visual.js"));
+const { hasDesignModeRequiringVisual } = await import(path.join(ROOT, "dist", "gates", "visual.js"));
 const { writeHandoffState } = await import(path.join(ROOT, "dist", "tools", "handoff.js"));
 const { markStateRead, resetSession } = await import(path.join(ROOT, "dist", "guards", "session.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
@@ -29,7 +29,6 @@ const { forceSeedStamp } = await import("./e148-seed-stamp.mjs");
 
 const SOP = read("content", "skill-spec-workshop.md");
 const COORD1 = read("content", "coord-01-core-head.md");
-const DA = read("content", "skill-design-auditor.md");
 const INTEG = read("content", "skill-integrator.md");
 
 const made = [];
@@ -52,24 +51,25 @@ const NO_HANDOFF =
 // A. Prompt registration
 // ---------------------------------------------------------------------------
 
-test("AC1: PROMPT_REGISTRY has 15 entries, spec-workshop thirteenth (conductor then ticket-reviewer appended after it), the first 12 untouched in order", () => {
-  // WHY: the thirteenth prompt must be an append — a reorder would change every adopter's prompt list.
+test("AC1: PROMPT_REGISTRY has 14 entries, spec-workshop twelfth (conductor then ticket-reviewer appended after it), the first 11 untouched in order", () => {
+  // WHY: the spec-workshop prompt must be an append — a reorder would change every adopter's prompt list.
   // Re-pinned by E466 (specs/e466-conductor.md S1): the conductor prompt is appended after spec-workshop.
   // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): the ticket-reviewer prompt is appended after conductor.
-  assert.equal(PROMPT_REGISTRY.length, 15);
-  assert.equal(PROMPT_REGISTRY[13].name, "conductor", "the conductor prompt follows spec-workshop");
-  assert.equal(PROMPT_REGISTRY[14].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
+  // Re-pinned by E612 (docs/tickets/E612.md change 2): the design-auditor prompt is deleted, the rest keep their order.
+  assert.equal(PROMPT_REGISTRY.length, 14);
+  assert.equal(PROMPT_REGISTRY[12].name, "conductor", "the conductor prompt follows spec-workshop");
+  assert.equal(PROMPT_REGISTRY[13].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
   assert.deepEqual(
-    PROMPT_REGISTRY.slice(0, 12).map((e) => e.name),
-    ["sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "design-auditor", "code-reviewer", "doc-writer", "release-engineer", "integrator"],
+    PROMPT_REGISTRY.slice(0, 11).map((e) => e.name),
+    ["sr-engineer", "researcher", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "doc-writer", "release-engineer", "integrator"],
   );
-  assert.deepEqual(PROMPT_REGISTRY[12], {
+  assert.deepEqual(PROMPT_REGISTRY[11], {
     name: "spec-workshop",
     description: DESCRIPTION,
     skillFile: "skill-spec-workshop.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.deepEqual(PROMPT_REGISTRY[12].arguments.map((a) => a.name), ["workspace_path"]);
+  assert.deepEqual(PROMPT_REGISTRY[11].arguments.map((a) => a.name), ["workspace_path"]);
 });
 
 function spawnAndAwait(messages, targetId, waitMs = 30000) {
@@ -243,12 +243,12 @@ function addedLines(text, needles) {
   return dispatchView(text).split("\n").filter((l) => needles.some((n) => l.includes(n)));
 }
 
-test("AC11: spec-workshop SOP and the added text in coord-01 / design-auditor / integrator cite no repo-only path or ticket id", () => {
+test("AC11: spec-workshop SOP and the added text in coord-01 / integrator cite no repo-only path or ticket id", () => {
+  // E612: content/skill-design-auditor.md is deleted, so its scope leaves this scan.
   // WHY: content/** ships to every adopter; a path or id that exists only in this repo is a dead lead.
   const scopes = [
     ["skill-spec-workshop.md", dispatchView(SOP).split("\n")],
     ["coord-01-core-head.md", addedLines(COORD1, ["prototype", "spec-workshop", "ticket file"])],
-    ["skill-design-auditor.md", addedLines(DA, ["prototype", "Dual source", "dual-source"])],
     ["skill-integrator.md", addedLines(INTEG, ["spec-workshop"])],
   ];
   for (const [file, lines] of scopes) {
@@ -306,29 +306,9 @@ test("AC13: composed coordinator SOP matches local prototype exports; no ticket 
 });
 
 // ---------------------------------------------------------------------------
-// E. design-auditor mode `prototype`
+// E. design-auditor mode `prototype` — AC14 and AC14 (D5) pinned the design-auditor SOP, deleted by E612
+// (docs/tickets/E612.md change 1); the mode itself stays a known server mode (F below).
 // ---------------------------------------------------------------------------
-
-test("AC14: design-auditor names prototype in the mode list, detection row, 2a/2b/3, dual-source rule and escalation row", () => {
-  assert.ok(DA.includes("- **Mode** — one of `figma`, `sketch`, `xd`, `penpot`, `pdf`, `image`, `paper`, `prototype`, `no-design`. One line."));
-  assert.ok(DA.includes("| local prototype export (a single-screen prototype page or a runnable demo app exported from a design tool) | `prototype` |"));
-  const lines = DA.split("\n");
-  const step2a = lines.find((l) => l.startsWith("2a. **Volume Gate"));
-  const step2b = lines.slice(lines.findIndex((l) => l.startsWith("2b. "))).slice(0, 8).join("\n");
-  assert.ok(step2a.includes("`image`/`pdf`/`paper`/`no-design` skip this gate (human-confirmed values, no bulk fetch)."), "2a existing sentence byte-identical");
-  assert.ok(step2a.includes("`prototype` runs this gate only when the design tool's remote project is readable (count its screens from project metadata); a local-only export skips it."));
-  assert.ok(step2b.includes("`image`/`pdf`/`paper`/`no-design` modes skip this gate (human-confirmed sources)."), "2b existing sentence byte-identical");
-  assert.ok(step2b.includes("`prototype` skips this gate: every prototype page is a full screen."));
-  assert.ok(DA.includes("- `prototype`: open the exported page or run the demo app locally; capture each state as a screenshot for *Visual Baselines*; record each state's behaviour (transitions, inputs) from the prototype's own logic."));
-  assert.ok(DA.includes("**Dual source (`prototype` + Figma)**: declare mode `prototype` and list both in `## Source`. Figma fixes which states exist; the prototype fixes how each state behaves. Every divergence is a ruling item: before a ticket file exists it is ruled in `spec-workshop`; after, STOP per *Escalation Routes: dual-source divergence*. A divergence already ruled in the ticket's discussion record is not raised again."));
-  assert.ok(DA.includes("| dual-source divergence (mode `prototype` with Figma) | Blocked | `design-auditor: dual-source divergence — <n> item(s) between Figma and the prototype need a human ruling` | pm |"));
-});
-
-test("AC14 (D5): in a dual-source design the Figma rows still run step 2b (the credibility classification)", () => {
-  // WHY: the server's credibility check keys on the declared mode and is dormant for `prototype`, so the SOP is the
-  // only thing keeping a wrong-node-type Figma row from slipping through in a dual-source design.
-  assert.ok(DA.includes("In a dual-source design (`prototype` + Figma), the Figma rows still run this gate."));
-});
 
 // ---------------------------------------------------------------------------
 // F. Server mode parsing (gates/visual.ts)
@@ -345,28 +325,26 @@ function dws(modeBlock) {
   fs.writeFileSync(path.join(dir, "design", "feat.md"), `# design/feat\n\n${modeBlock}\n\n## Source\n\n${BAD_ROW}\n`, "utf-8");
   return dir;
 }
+// E612: the Figma-only credibility check (checkSourceCredibility) is deleted; the mode is read through
+// hasDesignModeRequiringVisual alone.
 function both(modeBlock) {
   const dir = dws(modeBlock);
-  const c = checkSourceCredibility(dir, "feat");
   const a = hasDesignModeRequiringVisual(dir, "feat");
-  assert.equal(c.mode, a.mode, "the two entry points disagree on the mode");
-  return { mode: c.mode, ok: c.ok, required: a.required };
+  return { mode: a.mode, required: a.required };
 }
 
-test("AC15: `mode: prototype` (inline, bullet, H2) is a known mode that arms the checks but not the Figma-only credibility check", () => {
-  // WHY: prototype is not FETCH_BASED (every prototype page is a full screen), so the audited figma row lacking
-  // full-page-composite must not fail it.
+test("AC15: `mode: prototype` (inline, bullet, H2) is a known mode that arms the checks", () => {
+  // WHY: prototype is a known mode, read whatever form it is declared in.
   for (const block of ["mode: prototype", "- **Mode** — `prototype`", "## Mode\n\nprototype"]) {
     const r = both(block);
     assert.equal(r.mode, "prototype", block);
     assert.equal(r.required, true, block);
-    assert.equal(r.ok, true, `${block}: credibility must stay dormant`);
   }
-  // control: the same bad row DOES fail for a fetch-based mode
-  assert.equal(both("mode: figma").ok, false, "control: figma still arms the credibility check");
+  // control: figma is read as figma
+  assert.equal(both("mode: figma").mode, "figma", "control: figma");
 });
 
-test("AC16: an unrecognised declared mode is returned, arms the checks, never arms the Figma-only check", () => {
+test("AC16: an unrecognised declared mode is returned and arms the checks", () => {
   for (const [block, token] of [
     ["mode: mockup", "mockup"],
     ["- **Mode** — code (not from Figma)", "code"],
@@ -375,7 +353,6 @@ test("AC16: an unrecognised declared mode is returned, arms the checks, never ar
     const r = both(block);
     assert.equal(r.mode, token, block);
     assert.equal(r.required, true, block);
-    assert.equal(r.ok, true, `${block}: E384 protection — credibility stays unarmed`);
   }
 });
 
