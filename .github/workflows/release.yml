@@ -1,13 +1,13 @@
-# Release: runs scripts/release.mjs end to end on GitHub Actions, so a
+# Release: runs .claude/skills/agc-release-engineer/scripts/release.mjs end to end on GitHub Actions, so a
 # release needs no agent session. A human dispatches it on main with the
 # bump kind, the ticket ids and the dry-run switch. The run starts from the
 # release gate's code-reviewer PASS write: that write and the other human
 # decisions (the CHANGELOG entry, the advisory rows, the backlog pre-marks)
 # are committed to main before the run.
 #
-# One job, one checkout: the opening write, the closing write and close-out
-# all touch the same .current/_primary/ files, so the bookkeeping pull
-# request carries the run's state writes.
+# One job, one checkout: start copies the release gate's handoff into the
+# work directory, and prepare reads it from there. The run makes no governed
+# state write.
 #
 # Tokens: every push, pull request, tag and merge authenticates as the
 # RELEASE_TOKEN secret (the checkout's persisted credential for git, GH_TOKEN
@@ -19,7 +19,7 @@
 # titled "Release failed: <CLASS_ID>" carrying the script's RELEASE_STOP line.
 #
 # Operator guide (trigger, inputs, secret, pre-trigger checklist, failure
-# handling, manual fallback): docs/release-cd.md.
+# handling, manual fallback): .claude/skills/agc-release-engineer/references/release-cd.md.
 
 name: Release
 
@@ -102,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           BUMP: ${{ inputs.bump }}
           TICKETS: ${{ inputs.tickets }}
-        run: node scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR" --dry-run
+        run: node .claude/skills/agc-release-engineer/scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR" --dry-run
 
       - name: Start
         id: start
@@ -112,7 +112,7 @@ jobs:
           BUMP: ${{ inputs.bump }}
           TICKETS: ${{ inputs.tickets }}
         run: |
-          node scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR"
+          node .claude/skills/agc-release-engineer/scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR"
           echo "version=$(cat "$RELEASE_DIR/version")" >> "$GITHUB_OUTPUT"
 
       - name: Prepare
@@ -122,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TICKETS: ${{ inputs.tickets }}
           VERSION: ${{ steps.start.outputs.version }}
-        run: node scripts/release.mjs prepare --version "$VERSION" --state "$RELEASE_DIR/state.md" --tickets "$TICKETS" --message-file "$RELEASE_DIR/message.txt"
+        run: node .claude/skills/agc-release-engineer/scripts/release.mjs prepare --version "$VERSION" --state "$RELEASE_DIR/state.md" --tickets "$TICKETS" --message-file "$RELEASE_DIR/message.txt"
 
       - name: Publish
         id: publish
@@ -130,23 +130,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ steps.start.outputs.version }}
-        run: node scripts/release.mjs publish --version "$VERSION"
-
-      - name: Record
-        id: record
-        if: ${{ !inputs.dry_run }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          VERSION: ${{ steps.start.outputs.version }}
-        run: node scripts/release.mjs record --version "$VERSION"
-
-      - name: Close out
-        id: close-out
-        if: ${{ !inputs.dry_run }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          VERSION: ${{ steps.start.outputs.version }}
-        run: node scripts/release.mjs close-out --version "$VERSION"
+        run: node .claude/skills/agc-release-engineer/scripts/release.mjs publish --version "$VERSION"
 
       - name: File failure issue
         if: ${{ failure() && !inputs.dry_run }}
@@ -156,7 +140,7 @@ jobs:
           BUMP: ${{ inputs.bump }}
           TICKETS: ${{ inputs.tickets }}
           DRY_RUN: ${{ inputs.dry_run }}
-          PHASE: ${{ steps.start.outcome == 'failure' && 'start' || steps.prepare.outcome == 'failure' && 'prepare' || steps.publish.outcome == 'failure' && 'publish' || steps.record.outcome == 'failure' && 'record' || steps['close-out'].outcome == 'failure' && 'close-out' || 'setup' }}
+          PHASE: ${{ steps.start.outcome == 'failure' && 'start' || steps.prepare.outcome == 'failure' && 'prepare' || steps.publish.outcome == 'failure' && 'publish' || 'setup' }}
         run: |
           stop="No RELEASE_STOP line was printed; read the run log."
           class=NO_STOP_LINE

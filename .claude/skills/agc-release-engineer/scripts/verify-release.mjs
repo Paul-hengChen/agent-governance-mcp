@@ -4,7 +4,7 @@
 // (1) tag at HEAD, or only bookkeeping commits ahead of it (E141), (2) HEAD
 // pushed upstream, (3) check-version.mjs green, (4) CHANGELOG entry, (5) dist/
 // committed with a matching Server() version, (6) CI ground truth for this sha.
-// Usage: node scripts/verify-release.mjs [vX.Y.Z] | --close-out | --ci-check [--strict] [--sha <sha>]
+// Usage: node .claude/skills/agc-release-engineer/scripts/verify-release.mjs [vX.Y.Z] | --ci-check [--strict] [--sha <sha>]
 // (--sha: the sha is resolved via git and its runs are found by commit on any
 // branch; no completed run within the poll budget FAILs — E320.)
 // Modes, posture and degradation rules: see specs/e260c-bin-scripts.md.
@@ -14,8 +14,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as path from "node:path";
 
+// This file lives in .claude/skills/agc-release-engineer/scripts/, four levels below the repository root.
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, "..");
+const root = path.resolve(here, "..", "..", "..", "..");
 
 const EXEC_OPTS = {
   cwd: root,
@@ -30,7 +31,6 @@ function git(args) {
 
 // --- CLI flags ---------------------------------------------------------------
 const argv = process.argv.slice(2);
-const closeOut = argv.includes("--close-out");
 const ciCheck = argv.includes("--ci-check");
 const ciCheckStrict = argv.includes("--strict");
 const shaFlagIdx = argv.indexOf("--sha");
@@ -93,53 +93,6 @@ function runCheck(name, fn) {
   }
 }
 
-// --- Close-out mode (E84): standalone ahead-of-upstream assertion -----------
-// Runs no tag or version check, so it works AFTER the bookkeeping commit has
-// moved HEAD past the release tag. Check 2 runs before that commit exists and
-// cannot see it unpushed (how 6cd767b / v3.102.5 sat one commit ahead of origin).
-if (closeOut) {
-  runCheck("ahead-of-upstream", (fails) => {
-    try {
-      execFileSync("git", ["fetch", "origin"], EXEC_OPTS);
-    } catch (err) {
-      const detail = (err?.stderr ? String(err.stderr).trim() : "") || err?.message || String(err);
-      fails.push(`FAIL: could not verify against origin: ${detail}`);
-      return;
-    }
-    let upstreamRef;
-    try {
-      upstreamRef = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
-    } catch {
-      fails.push("FAIL: no upstream tracking branch configured");
-      return;
-    }
-    let aheadCount;
-    try {
-      aheadCount = Number(git(["rev-list", "--count", "@{u}..HEAD"]));
-    } catch (err) {
-      fails.push(`FAIL: could not compute ahead-of-upstream count: ${err?.message ?? err}`);
-      return;
-    }
-    if (!Number.isFinite(aheadCount)) {
-      fails.push("FAIL: could not compute ahead-of-upstream count: non-numeric git output");
-      return;
-    }
-    if (aheadCount > 0) {
-      fails.push(
-        `FAIL: HEAD is ${aheadCount} commit(s) ahead of upstream ${upstreamRef} — not pushed`
-      );
-    }
-  });
-
-  if (failedChecks.length === 0) {
-    console.log("check:release — CLOSE-OUT PASSED");
-  } else {
-    console.error(`check:release — FAILED (${failedChecks.length} check(s) failed)`);
-    process.exit(1);
-  }
-  process.exit(0);
-}
-
 // --- CI-only mode (E163): pre-tag CI gate for SOP steps 2a and 8b -----------
 // Runs ONLY the CI ground-truth check (see evaluateCIGroundTruth below, the
 // same logic Check 6 uses) against a given sha — no version resolved, no tag
@@ -182,7 +135,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 console.log(`check:release — target version v${version}`);
 
 // --- Bookkeeping-path allowlist (E141) ---------------------------------------
-// Paths SOP step 13a stages at close-out (handoff, telemetry/metrics/usage
+// Paths a post-release bookkeeping commit stages (handoff, telemetry/metrics/usage
 // sidecars), plus `tasks.md` as a harmless superset. Check 1 tolerates commits
 // touching only these. Lane forms (E174a): any `.current/<lane>/`, lane as
 // resolveCurrentLane() names it; LANE_SEGMENT_RE_SRC mirrors tools/lane-paths.ts
@@ -333,7 +286,7 @@ runCheck("pushed-to-origin", (fails) => {
 
 // --- Check 3: check-version.mjs green, invoked as-is (AC4) -------------------
 runCheck("check-version", (fails) => {
-  const res = spawnSync(process.execPath, [path.join(here, "check-version.mjs")], {
+  const res = spawnSync(process.execPath, [path.join(root, "scripts", "check-version.mjs")], {
     cwd: root,
     encoding: "utf-8",
   });

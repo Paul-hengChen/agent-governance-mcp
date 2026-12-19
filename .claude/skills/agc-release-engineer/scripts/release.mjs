@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Release mechanics in five phases: the manual prepare, publish and close-out,
-// and the runner-only start and record that a workflow adds around them; `--help`.
+// Release mechanics in three phases: the manual prepare and publish, and the
+// runner-only start that a workflow adds before them; `--help`.
 // Each failure class has its own exit code and a last stderr line `RELEASE_STOP
 // <CLASS_ID>: <detail>`; `--dry-run` runs every read and only records mutations.
 // Contracts: specs/e394-release-sop-rewrite-architecture.md, specs/e405-release-cd-architecture.md.
@@ -13,31 +13,31 @@ import * as path from "node:path";
 import * as os from "node:os";
 import { GH_LOOKUP_ATTEMPTS, GH_LOOKUP_RETRY_SECONDS, ghVersionProblem, isPrNotFound } from "./gh-compat.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PHASE_OF = { s: "start", p: "prepare", u: "publish", r: "record", c: "close-out" };
+// This file lives in .claude/skills/agc-release-engineer/scripts/, four levels below the repository root.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+// The verify-release.mjs path the runner passes to node, relative to the repository root.
+const VERIFY_RELEASE = ".claude/skills/agc-release-engineer/scripts/verify-release.mjs";
+const PHASE_OF = { s: "start", p: "prepare", u: "publish" };
 
 // Codes group by decade: 1-9 any phase, 10s preconditions, 20s prepare
-// bookkeeping, 30s prepare commit/push, 40s publish, 50s close-out, 60s runner
-// state and gates, 70s runner bump, build and checks. Phase letters are in run
-// order: s start, p prepare, u publish, r record, c close-out.
+// bookkeeping, 30s prepare commit/push, 40s publish, 50s lane, 60s runner
+// gates, 70s runner bump, build and checks. Phase letters are in run order:
+// s start, p prepare, u publish.
 export const EXIT_CLASSES = Object.freeze([
-  [1, "INTERNAL", "spurc"], [2, "USAGE", "spurc"], [10, "WRONG_BRANCH", "spurc"], [11, "STALE_BASE", "p"],
-  [12, "VERSION_INCOHERENT", "sp"], [13, "UNRELATED_CHANGES", "pc"], [14, "GH_UNAVAILABLE", "spuc"],
+  [1, "INTERNAL", "spu"], [2, "USAGE", "spu"], [10, "WRONG_BRANCH", "spu"], [11, "STALE_BASE", "p"],
+  [12, "VERSION_INCOHERENT", "sp"], [13, "UNRELATED_CHANGES", "p"], [14, "GH_UNAVAILABLE", "spu"],
   [21, "DRIFT_BASELINE", "p"], [22, "DONE_MARK", "sp"],
   [23, "BOOKKEEPING_CHECK", "p"], [24, "ADAPTER_STAMP", "p"], [30, "STAGING_INCOMPLETE", "p"],
   [31, "CHANGELOG_CITATION", "p"], [32, "SPEC_REQUIRE", "p"], [33, "SPEC_UNCLASSIFIABLE", "p"],
-  [34, "PUSH_REJECTED", "puc"], [35, "MUTATION_FAILED", "spuc"], [40, "TAG_EXISTS", "u"],
-  [41, "CI_GATE_FAILED", "u"], [42, "PR_CANNOT_MERGE", "uc"], [43, "MERGE_WAIT_TIMEOUT", "uc"],
-  [44, "MAIN_DIVERGED", "suc"], [45, "SELF_CHECK_FAILED", "u"], [50, "CLOSING_WRITE_ABSENT", "c"],
-  [51, "LANE_UNRESOLVED", "sc"], [52, "EMPTY_STAGE", "c"], [53, "BRANCH_EXISTS", "c"],
-  [54, "CLOSE_OUT_NO_UPSTREAM", "c"], [55, "CLOSE_OUT_AHEAD", "c"], [56, "CLOSE_OUT_UNVERIFIED", "c"],
-  [60, "PRECONDITION_NOT_PASS", "s"], [61, "STATE_WRITE_REJECTED", "sr"], [62, "READBACK_MISMATCH", "r"],
-  [63, "PREFLIGHT_CI_RED", "s"], [64, "RELEASE_BRANCH_EXISTS", "s"], [70, "CHANGELOG_ENTRY_MISSING", "s"],
+  [34, "PUSH_REJECTED", "pu"], [35, "MUTATION_FAILED", "spu"], [40, "TAG_EXISTS", "u"],
+  [41, "CI_GATE_FAILED", "u"], [42, "PR_CANNOT_MERGE", "u"], [43, "MERGE_WAIT_TIMEOUT", "u"],
+  [44, "MAIN_DIVERGED", "su"], [45, "SELF_CHECK_FAILED", "u"], [51, "LANE_UNRESOLVED", "s"],
+  [60, "PRECONDITION_NOT_PASS", "s"], [63, "PREFLIGHT_CI_RED", "s"], [64, "RELEASE_BRANCH_EXISTS", "s"], [70, "CHANGELOG_ENTRY_MISSING", "s"],
   [71, "LOCKFILE_DRIFT", "s"], [72, "BUILD_FAILED", "s"], [73, "TEST_FAILED", "s"], [74, "AUDIT_FAILED", "s"],
   [75, "ADVISORY_UNDISPOSED", "s"],
 ].map(([code, id, ph]) => Object.freeze({ code, id, phases: Object.freeze([...ph].map((k) => PHASE_OF[k])) })));
 // Phases only the workflow runs; a class whose phases all lie here has no SOP row.
-export const RUNNER_PHASES = Object.freeze(["start", "record"]);
+export const RUNNER_PHASES = Object.freeze(["start"]);
 
 export class ReleaseStop extends Error {
   constructor(classId, detail) {
@@ -91,8 +91,8 @@ export const ALLOWED = Object.freeze([
   rule("gh", "release create", true, "release create vX.Y.Z", (a) => TAG.test(a[1] ?? "")),
   ...["scripts/check-version.mjs", "scripts/check-bookkeeping.mjs"].map((s) => rule("node", s, false, "no arguments", exact())),
   rule("node", "scripts/check-transitions-sync.mjs", false, "no arguments", exact()),
-  rule("node", "scripts/verify-release.mjs", false, "--ci-check [--strict --sha <sha>] | vX.Y.Z | --close-out",
-    either(exact("--ci-check"), exact("--ci-check", "--strict", "--sha", /^[0-9a-f]{40}([0-9a-f]{24})?$/), exact(TAG), exact("--close-out"))),
+  rule("node", VERIFY_RELEASE, false, "--ci-check [--strict --sha <sha>] | vX.Y.Z",
+    either(exact("--ci-check"), exact("--ci-check", "--strict", "--sha", /^[0-9a-f]{40}([0-9a-f]{24})?$/), exact(TAG))),
   rule("node", "bin/agc-init.mjs", false, "check", exact("check")),
   rule("npm", "install", true, "install --package-lock-only", exact("--package-lock-only")),
   // npm test and npx tsc write only dist/ and are always called deferred, so a dry-run never builds or tests.
@@ -180,13 +180,6 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
       assertAllowed(cmd, args, "read", runner.branch);
       return dryRun ? (record({ step, kind: "deferred", cmd, args: [...args] }, `${cmd} ${show(args)}`), null) : exec(cmd, args, step, "deferred", overlay);
     },
-    // A governance state call (op "get" or "update"): dry-run records it and
-    // returns null without calling `fn`, so nothing is loaded or written.
-    async state(op, label, fn, { step }) {
-      runner.actions.push({ step, kind: "state", op, executed: !dryRun });
-      say(dryRun ? `release: DRY-RUN [${step}] ${label}\n` : `release: [${step}] $ ${label}\n`);
-      return dryRun ? null : fn();
-    },
     writeFile(rel, content, { step }) { const abs = inside(rel); fsAct("write", step, rel, () => writeFileSync(abs, content)); },
     mkdir(rel, { step }) { const abs = inside(rel); fsAct("mkdir", step, rel, () => mkdirSync(abs, { recursive: true })); },
     remove(rel, { step }) { const abs = inside(rel); fsAct("remove", step, rel, () => rmSync(abs)); },
@@ -195,16 +188,14 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
 }
 
 const USAGE_TEXT = `Usage:
-  node scripts/release.mjs start     --bump <patch|minor|major> --tickets <E1[,E2…]|none> --work-dir <dir> [--dry-run]
-  node scripts/release.mjs prepare   --version X.Y.Z --state <file> --tickets <E1[,E2…]|none> --message-file <file> [--dry-run]
-  node scripts/release.mjs publish   --version X.Y.Z [--dry-run]
-  node scripts/release.mjs record    --version X.Y.Z [--dry-run]
-  node scripts/release.mjs close-out --version X.Y.Z [--dry-run]
-  node scripts/release.mjs --help
+  node .claude/skills/agc-release-engineer/scripts/release.mjs start   --bump <patch|minor|major> --tickets <E1[,E2…]|none> --work-dir <dir> [--dry-run]
+  node .claude/skills/agc-release-engineer/scripts/release.mjs prepare --version X.Y.Z --state <file> --tickets <E1[,E2…]|none> --message-file <file> [--dry-run]
+  node .claude/skills/agc-release-engineer/scripts/release.mjs publish --version X.Y.Z [--dry-run]
+  node .claude/skills/agc-release-engineer/scripts/release.mjs --help
 `;
 const FLAGS = {
   start: ["--bump", "--tickets", "--work-dir"], prepare: ["--version", "--state", "--tickets", "--message-file"],
-  publish: ["--version"], record: ["--version"], "close-out": ["--version"],
+  publish: ["--version"],
 };
 const BUMPS = ["patch", "minor", "major"];
 const usage = (detail) => new ReleaseStop("USAGE", detail);
@@ -217,7 +208,7 @@ function parseTickets(raw) {
 export function parseArgs(argv) {
   if (argv.includes("--help") || argv.includes("-h")) return { phase: "help" };
   const [phase, ...rest] = argv;
-  if (!Object.hasOwn(FLAGS, phase ?? "")) throw usage(`unknown or missing phase ${JSON.stringify(phase ?? null)} — expected start, prepare, publish, record or close-out`);
+  if (!Object.hasOwn(FLAGS, phase ?? "")) throw usage(`unknown or missing phase ${JSON.stringify(phase ?? null)} — expected start, prepare or publish`);
   const seen = {};
   let dryRun = false;
   for (let i = 0; i < rest.length; i++) {
@@ -312,7 +303,7 @@ async function preInputs(ctx) {
   const judge = RELEASE_JUDGE;
   const pass = state?.last_agent === judge && state.status === "PASS" && typeof state.active_feature === "string" && state.active_feature;
   if (!pass) throw usage(`--state must be a (${judge}, PASS) snapshot with an active_feature (got ${state?.last_agent}, ${state?.status})`);
-  if (readViewTruncated(state)) throw usage("--state is a truncated read view (notes or task ids were omitted, so a release-scope note may be hidden) — pass a copy of the lane's handoff.md taken before the opening write");
+  if (readViewTruncated(state)) throw usage("--state is a truncated read view (notes or task ids were omitted, so a release-scope note may be hidden) — pass a verbatim copy of the lane's handoff.md (start's state.md)");
   if (!safeSegment(state.active_feature)) throw usage(`--state active_feature ${JSON.stringify(state.active_feature)} cannot name a spec file`);
   const message = readInput(root, opts.messageFile, "--message-file");
   if (!releaseSubject(opts.version).test(message.split("\n")[0])) throw usage(`--message-file first line must be "chore(release): v${opts.version} — <summary>"`);
@@ -398,12 +389,6 @@ async function prePublish(ctx) {
   if (!pr || pr.state === "CLOSED") throw new ReleaseStop("PR_CANNOT_MERGE", `no open or merged pull request for ${rel}${pr ? ` (#${pr.number} is CLOSED)` : ""}`);
   if (pr.state === "OPEN") requireBranch(ctx, (b, h) => b === rel && h === pr.headRefOid, `${rel} at ${pr.headRefOid}`);
   else requireBranch(ctx, (b) => b === "main" || b === rel, `main or ${rel}`);
-  ctx.pr = pr;
-}
-async function preCloseOut(ctx) {
-  const rel = `release/v${ctx.opts.version}-bookkeeping`, pr = await viewPr(ctx, rel);
-  if (pr?.state === "CLOSED") throw new ReleaseStop("PR_CANNOT_MERGE", `bookkeeping pull request #${pr.number} is CLOSED`);
-  requireBranch(ctx, (b) => b === "main" || (pr !== null && b === rel), pr ? `main or ${rel}` : "main");
   ctx.pr = pr;
 }
 
@@ -1014,7 +999,7 @@ async function stepPublish(ctx) {
     // Title and notes are checked before anything irreversible happens.
     releaseText(ctx, pr.headRefOid, "8b-2");
     // A dry-run polls once with no wait budget and reports the state; only a completed red run stops it.
-    const ci = r.read("node", ["scripts/verify-release.mjs", "--ci-check", "--strict", "--sha", pr.headRefOid],
+    const ci = r.read("node", [VERIFY_RELEASE, "--ci-check", "--strict", "--sha", pr.headRefOid],
       { step: "8b-2", env: r.dryRun ? { AGC_VERIFY_CI_WAIT_SECONDS: "0" } : undefined });
     const seen = r.dryRun ? classifyCiState(ci) : null;
     if (seen !== null && seen !== "red") {
@@ -1055,142 +1040,12 @@ async function stepPublish(ctx) {
     const res = r.mutate("gh", ["release", "create", tag, "--verify-tag", "--title", title, "--notes", notes], { step: "9" });
     if (res.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, `gh release create ${tag}`, res, "9"));
   }
-  const check = r.deferred("node", ["scripts/verify-release.mjs", tag], { step: "9a" });
+  const check = r.deferred("node", [VERIFY_RELEASE, tag], { step: "9a" });
   if (check && check.status !== 0) throw new ReleaseStop("SELF_CHECK_FAILED", `verify-release.mjs ${tag} exited ${check.status} — ${failLines(check)}`);
   ctx.okSuffix = ` — tag at ${oid}`;
 }
 
-// ---- Close-out (13a-13b): bookkeeping pull request, then verify-release --close-out ----
-
-// The fields the closing write sets: frontmatter scalars (null when absent)
-// and the first bullet under `## Pending & Handoff Notes`.
-export function readClosingWrite(handoffText) {
-  const text = String(handoffText ?? "").replace(/\r\n/g, "\n");
-  const fm = /^---\n([\s\S]*?)\n---(\n|$)/.exec(text)?.[1] ?? "";
-  const field = (key) => {
-    const raw = new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "m").exec(fm)?.[1];
-    if (raw === undefined || raw === "") return null;
-    if (/^".*"$/.test(raw)) { try { return JSON.parse(raw); } catch { return raw.slice(1, -1); } }
-    return raw.replace(/^'(.*)'$/, "$1");
-  };
-  const lines = text.split("\n"), at = lines.indexOf("## Pending & Handoff Notes");
-  let firstNote = null;
-  for (let i = at + 1; at >= 0 && i < lines.length && !/^(## |---)/.test(lines[i]); i++) {
-    if (lines[i].startsWith("- ")) { firstNote = lines[i].slice(2).trim(); break; }
-  }
-  return { lastAgent: field("last_agent"), status: field("status"), nextRole: field("next_role"), firstNote };
-}
-
-// verify-release.mjs --close-out prints one FAIL line per failed check on stderr;
-// its two known FAILs have different remedies, anything else is unverified.
-export function classifyCloseOut(stderr) {
-  const lines = String(stderr ?? "").split("\n").map((l) => l.trim());
-  if (lines.includes("FAIL: no upstream tracking branch configured")) return "CLOSE_OUT_NO_UPSTREAM";
-  if (lines.some((l) => /^FAIL: HEAD is \d+ commit\(s\) ahead of upstream /.test(l))) return "CLOSE_OUT_AHEAD";
-  return "CLOSE_OUT_UNVERIFIED";
-}
-const CLOSE_OUT_REMEDY = {
-  CLOSE_OUT_NO_UPSTREAM: " — not on main with an upstream; pushing never fixes this",
-  CLOSE_OUT_AHEAD: " — wait for the bookkeeping merge, pull --ff-only and re-run close-out; never push main",
-  CLOSE_OUT_UNVERIFIED: "",
-};
-
-// The lane directory, as the compiled lane resolver names it; `step` labels the log line.
-async function laneDir(ctx, step = "13a-1") {
-  const { root, deps } = ctx, load = deps.importLanePaths ?? (() => import(pathToFileURL(path.join(root, "dist/tools/lane-paths.js")).href));
-  let lane;
-  try { lane = (await load()).resolveCurrentLane(root); } catch (e) {
-    throw new ReleaseStop("LANE_UNRESOLVED", `cannot resolve the lane via dist/tools/lane-paths.js resolveCurrentLane — ${e?.message ?? e}`);
-  }
-  const dir = `.current/${lane}`, abs = path.join(root, dir);
-  if (!safeSegment(lane) || !existsSync(abs) || !statSync(abs).isDirectory()) throw new ReleaseStop("LANE_UNRESOLVED", `lane ${JSON.stringify(lane)}: ${dir}/ does not exist`);
-  ctx.out(`release: [${step}] lane ${lane}\n`);
-  return dir;
-}
-
-// The closing write must be on disk before it is committed.
-function requireClosingWrite(ctx, handoff) {
-  const abs = path.join(ctx.root, handoff), v = ctx.opts.version;
-  const seen = readClosingWrite(existsSync(abs) ? readFileSync(abs, "utf-8") : "");
-  const miss = [["last_agent", seen.lastAgent, "release-engineer"], ["status", seen.status, "In_Progress"], ["next_role", seen.nextRole, "pm"]]
-    .filter(([, got, want]) => got !== want).map(([k, got, want]) => `${k} is ${got ?? "absent"} (want ${want})`);
-  if (!new RegExp(`^Released ${versionToken(v).source}`).test(seen.firstNote ?? "")) miss.push(`first pending note is ${JSON.stringify(seen.firstNote)} (want "Released v${v}")`);
-  if (miss.length > 0) throw new ReleaseStop("CLOSING_WRITE_ABSENT", `${handoff} lacks the closing write: ${miss.join("; ")} — make the closing write and its read-back, then re-run`);
-}
-
-// From main: branch, stage the lane's handoff and jsonl sidecars, commit,
-// push and open the bookkeeping pull request. Returns that pull request.
-async function openBookkeepingPr(ctx, bk) {
-  const { root, runner: r, opts } = ctx, title = `chore(governance): post-release bookkeeping for v${opts.version}`;
-  const dir = await laneDir(ctx), handoff = `${dir}/handoff.md`;
-  requireClosingWrite(ctx, handoff);
-  // Sidecars are enumerated, never globbed: a missing pattern must not drop the handoff.
-  const changed = new Set(readStatusPaths(r, "13a-3"));
-  const sidecars = readdirSync(path.join(root, dir), { withFileTypes: true })
-    .filter((d) => d.isFile() && d.name.endsWith(".jsonl")).map((d) => `${dir}/${d.name}`).sort();
-  const plan = [handoff, ...sidecars].filter((p) => changed.has(p)), inPlan = (p) => plan.includes(p);
-  if (plan.length === 0) throw new ReleaseStop("EMPTY_STAGE", `nothing to stage — ${handoff} and ${dir}/*.jsonl have no changes`);
-  const local = gitOut(r, ["rev-parse", "-q", "--verify", `refs/heads/${bk}`], "13a-3");
-  const remote = r.read("git", ["ls-remote", "--heads", "origin", `refs/heads/${bk}`], { step: "13a-3" });
-  if (remote.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-remote --heads origin exited ${remote.status} — cannot tell whether origin has ${bk}`);
-  const where = [local && "locally", remote.stdout.trim() && "on origin"].filter(Boolean);
-  if (where.length > 0) throw new ReleaseStop("BRANCH_EXISTS", `${bk} exists ${where.join(" and ")} with no pull request — never delete it`);
-
-  const index = r.read("git", ["diff", "--cached", "--name-only", "-z", "--no-renames"], { step: "13a-4" });
-  if (index.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${index.status}`);
-  const before = nulList(index.stdout).filter((p) => !inPlan(p));
-  if (before.length > 0) throw new ReleaseStop("UNRELATED_CHANGES", `the index already holds ${before.join(" ")}, outside the bookkeeping plan — unstage it first`);
-  const sw = r.mutate("git", ["switch", "-c", bk], { step: "13a-4" });
-  if (sw.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, `git switch -c ${bk}`, sw, "13a-4"));
-  const add = r.mutate("git", ["add", "--", ...plan], { step: "13a-4" });
-  if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "git add", add, "13a-4"));
-  const cached = r.deferred("git", ["diff", "--cached", "--name-only", "-z", "--no-renames"], { step: "13a-4" });
-  if (cached && cached.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${cached.status}`);
-  const staged = cached ? nulList(cached.stdout) : plan;
-  if (staged.length === 0) throw new ReleaseStop("EMPTY_STAGE", `nothing staged after git add -- ${plan.join(" ")} — not committing`);
-  const stray = staged.filter((p) => !inPlan(p));
-  if (stray.length > 0) throw new ReleaseStop("UNRELATED_CHANGES", `the index holds ${stray.join(" ")}, outside the bookkeeping plan`);
-
-  const commit = r.mutate("git", ["commit", "-m", title], { step: "13a-5" });
-  if (commit.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "git commit", commit, "13a-5"));
-  const push = r.mutate("git", ["push", "-u", "origin", bk], { step: "13a-5" });
-  if (push.status !== 0) throw new ReleaseStop("PUSH_REJECTED", failedAt(ctx, `git push -u origin ${bk}`, push, "13a-5"));
-  const body = `Post-release governance bookkeeping for v${opts.version}: ${plan.join(", ")}.`;
-  const made = r.mutate("gh", ["pr", "create", "--base", "main", "--head", bk, "--title", title, "--body", body], { step: "13a-5" });
-  if (made.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "gh pr create", made, "13a-5"));
-  const number = /\/pull\/(\d+)\s*$/.exec(made.stdout.trim())?.[1];
-  const pr = (await viewPr(ctx, bk, "13a-5", "deferred")) ?? { number: number === undefined ? undefined : Number(number), state: "OPEN" };
-  if (!r.dryRun && pr.number === undefined) throw new ReleaseStop("INTERNAL", `gh pr create for ${bk} reported no pull request number`);
-  return pr;
-}
-
-// Each part is skipped when a re-run finds it done: an existing bookkeeping
-// pull request was opened from the closing write, so only its merge remains.
-async function stepCloseOut(ctx) {
-  const { runner: r, opts } = ctx, bk = `release/v${opts.version}-bookkeeping`;
-  let pr = ctx.pr;
-  const created = !pr;
-  if (pr) ctx.out(`release: [13a-2] bookkeeping pull request #${pr.number} is ${pr.state} — its commit carries the closing write\n`);
-  else pr = await openBookkeepingPr(ctx, bk);
-  if (pr.state === "OPEN") pr = await autoMerge(ctx, bk, pr, "13a-6");
-  const oid = pr.mergeCommit?.oid;
-  if (!oid) throw new ReleaseStop("INTERNAL", `#${pr.number} is MERGED but gh reports no merge commit`);
-  pullMain(ctx, "13a-6");
-  // Nothing is tagged here, so main may have moved past the merge commit; it must contain it.
-  const reach = r.deferred("git", ["rev-list", "--count", `HEAD..${oid}`], { step: "13a-6" });
-  if (reach && (reach.status !== 0 || reach.stdout.trim() !== "0")) {
-    throw new ReleaseStop("MAIN_DIVERGED", `main does not contain merge commit ${oid} of #${pr.number} after pull --ff-only`);
-  }
-  deleteMergedBranch(ctx, bk, "13a-6", created && r.dryRun);
-  const res = r.deferred("node", ["scripts/verify-release.mjs", "--close-out"], { step: "13b" });
-  if (res && (res.status !== 0 || !res.stdout.includes("CLOSE-OUT PASSED"))) {
-    const id = classifyCloseOut(res.stderr);
-    throw new ReleaseStop(id, `verify-release.mjs --close-out exited ${res.status} — ${failLines(res)}${CLOSE_OUT_REMEDY[id]}`);
-  }
-  ctx.okSuffix = " — CLOSE-OUT PASSED";
-}
-
-// ---- Start (pre-1..s2): work directory, branch, precondition, opening write ----
+// ---- Start (pre-1..s1): work directory, branch, precondition ----
 
 // pre-1: the work directory holds the hand-offs to prepare and the workflow.
 // Like readInput it must lie outside the repository (realpath compare); the
@@ -1217,6 +1072,18 @@ function preStart(ctx) {
   const up = gitOut(ctx.runner, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], "pre-3");
   if (up !== "origin/main") throw new ReleaseStop("WRONG_BRANCH", `main tracks ${up || "no upstream"}, expected origin/main`);
 }
+// The lane directory, as the compiled lane resolver names it; `step` labels the log line.
+async function laneDir(ctx, step = "s1") {
+  const { root, deps } = ctx, load = deps.importLanePaths ?? (() => import(pathToFileURL(path.join(root, "dist/tools/lane-paths.js")).href));
+  let lane;
+  try { lane = (await load()).resolveCurrentLane(root); } catch (e) {
+    throw new ReleaseStop("LANE_UNRESOLVED", `cannot resolve the lane via dist/tools/lane-paths.js resolveCurrentLane — ${e?.message ?? e}`);
+  }
+  const dir = `.current/${lane}`, abs = path.join(root, dir);
+  if (!safeSegment(lane) || !existsSync(abs) || !statSync(abs).isDirectory()) throw new ReleaseStop("LANE_UNRESOLVED", `lane ${JSON.stringify(lane)}: ${dir}/ does not exist`);
+  ctx.out(`release: [${step}] lane ${lane}\n`);
+  return dir;
+}
 // s1: the release gate is the checkout's own lane handoff at
 // (code-reviewer, PASS).
 // Nothing is written before that holds; then the handoff is copied byte for
@@ -1236,47 +1103,6 @@ async function stepPrecondition(ctx) {
   if (!safeSegment(state.active_feature)) throw notPass(`active_feature ${JSON.stringify(state.active_feature ?? null)} cannot name a spec file`);
   writeWorkFile(ctx, "s1", "state.md", bytes);
   ctx.state = state;
-}
-
-// The compiled server, loaded once per process and never under --dry-run (a
-// real get may lazily migrate an old handoff and write it).
-async function loadOrchestrator(ctx) {
-  if (ctx.orchestrator) return ctx.orchestrator;
-  const { root, deps } = ctx, load = deps.importOrchestrator ?? (() => import(pathToFileURL(path.join(root, "dist/tools/handoff-orchestrator.js")).href));
-  const fail = (why) => new ReleaseStop("STATE_WRITE_REJECTED", `cannot load dist/tools/handoff-orchestrator.js (run npm run build) — ${why}`);
-  let mod;
-  try { mod = await load(); } catch (e) { throw fail(e?.message ?? e); }
-  if (typeof mod?.handleGetState !== "function" || typeof mod?.handleUpdateState !== "function") throw fail("handleGetState or handleUpdateState is not exported");
-  return (ctx.orchestrator = mod);
-}
-const stateLabel = (op, a) => (op === "get" ? "tw_get_state"
-  : `tw_update_state agent_id=${a.agent_id} status=${a.status} active_feature=${a.active_feature}${a.next_role ? ` next_role=${a.next_role}` : ""} pending_notes=${JSON.stringify(a.pending_notes)}`);
-// One state call through the runner. A throw or an isError result stops with
-// the server's first text line, which carries the gate code; a get returns the
-// parsed state, an update its text, a dry-run null.
-async function stateCall(ctx, op, args, step) {
-  const label = stateLabel(op, args), tool = label.split(" ")[0];
-  return ctx.runner.state(op, label, async () => {
-    const orch = await loadOrchestrator(ctx);
-    let res;
-    try { res = await (op === "get" ? orch.handleGetState(args) : orch.handleUpdateState(args)); } catch (e) {
-      throw new ReleaseStop("STATE_WRITE_REJECTED", `${tool} threw — ${e?.message ?? e}`);
-    }
-    const text = typeof res?.content?.[0]?.text === "string" ? res.content[0].text : "";
-    if (!res || res.isError) throw new ReleaseStop("STATE_WRITE_REJECTED", text.split("\n").map((l) => l.trim()).find(Boolean) ?? `${tool} failed with no message`);
-    if (op === "update") return text;
-    try { return JSON.parse(text); } catch { throw new ReleaseStop("STATE_WRITE_REJECTED", `${tool} returned non-JSON text`); }
-  }, { step });
-}
-// s2: the opening write (SOP step 2), before the first repository mutation; get
-// comes first in this process for the pre-flight guard and the freshness snapshot.
-async function stepOpeningWrite(ctx) {
-  const { root, state } = ctx, feature = state.active_feature;
-  await stateCall(ctx, "get", { workspace_path: root }, "s2");
-  await stateCall(ctx, "update", {
-    workspace_path: root, agent_id: "release-engineer", status: "In_Progress", active_feature: feature,
-    completed_tasks: [], pending_notes: [`release-engineer: starting release for ${feature}`],
-  }, "s2");
 }
 
 // ---- Start (s3-s7): CHANGELOG entry, pre-flight CI, version, release branch, bumps ----
@@ -1441,7 +1267,7 @@ function stepHumanArtifacts(ctx) {
 // dry-run's child polls once and never waits.
 function stepPreflightCi(ctx) {
   const env = ctx.runner.dryRun ? { AGC_VERIFY_CI_WAIT_SECONDS: "0" } : undefined;
-  const ci = ctx.runner.read("node", ["scripts/verify-release.mjs", "--ci-check"], { step: "s4", env });
+  const ci = ctx.runner.read("node", [VERIFY_RELEASE, "--ci-check"], { step: "s4", env });
   if (ci.status !== 0) throw new ReleaseStop("PREFLIGHT_CI_RED", `verify-release.mjs --ci-check exited ${ci.status} — ${failLines(ci)}`);
 }
 // s5: main is brought up to date (recorded, not run, under --dry-run), then
@@ -1530,58 +1356,12 @@ function stepMessage(ctx) {
   ctx.okSuffix = ` — release/v${v} bumped, built and tested`;
 }
 
-// ---- Record (pre-3, r14-1..r15): closing write and its read-back ----
-
-// The closing write's fields, compared with a tw_get_state read view field by
-// field; null when all four match, else one `<field>: wrote <a>, read <b>` per difference.
-export function readBackMismatch({ wrote, read }) {
-  const want = { last_agent: wrote?.agent_id, status: wrote?.status, next_role: wrote?.next_role, pending_notes: wrote?.pending_notes };
-  const diffs = Object.entries(want).filter(([k, v]) => !isDeepStrictEqual(v ?? null, read?.[k] ?? null))
-    .map(([k, v]) => `${k}: wrote ${JSON.stringify(v ?? null)}, read ${JSON.stringify(read?.[k] ?? null)}`);
-  return diffs.length > 0 ? diffs.join("; ") : null;
-}
-// pre-3: on main, where publish left the checkout.
-function preRecord(ctx) {
-  requireBranch(ctx, (b) => b === "main", "main");
-}
-// r14-1: the merge sha is the commit publish tagged, so record needs no hand-off.
-// A dry-run before publish has no tag yet and carries a placeholder.
-function stepMergeSha(ctx) {
-  const { runner: r, opts } = ctx, tag = `v${opts.version}`;
-  const sha = gitOut(r, ["rev-parse", "-q", "--verify", `refs/tags/${tag}^{commit}`], "r14-1") || null;
-  if (sha === null && !r.dryRun) throw usage(`record runs after publish: ${tag} has no tag`);
-  ctx.mergeSha = sha ?? "<merge-commit>";
-  ctx.out(`release: [r14-1] ${tag} is at ${ctx.mergeSha}\n`);
-}
-// r14: the closing write (SOP step 14), the feature-lease terminal marker; get
-// comes first in this process, and active_feature is carried over from it.
-async function stepClosingWrite(ctx) {
-  const { root, opts } = ctx, seen = await stateCall(ctx, "get", { workspace_path: root }, "r14");
-  const feature = seen === null ? "<unchanged>" : seen.active_feature;
-  if (typeof feature !== "string" || feature === "") throw new ReleaseStop("STATE_WRITE_REJECTED", "tw_get_state returned no active_feature to carry into the closing write");
-  ctx.closing = {
-    workspace_path: root, agent_id: "release-engineer", status: "In_Progress", active_feature: feature,
-    completed_tasks: [], next_role: "pm", pending_notes: [`Released v${opts.version}`, `tag: ${ctx.mergeSha}`],
-  };
-  await stateCall(ctx, "update", ctx.closing, "r14");
-}
-// r15: the read-back (SOP step 15); close-out runs only after a match.
-async function stepReadBack(ctx) {
-  const read = await stateCall(ctx, "get", { workspace_path: ctx.root }, "r15");
-  if (read === null) return;
-  const why = readBackMismatch({ wrote: ctx.closing, read });
-  if (why) throw new ReleaseStop("READBACK_MISMATCH", `${why} — the closing write did not land as written; do not run close-out`);
-  ctx.okSuffix = " — read-back matches the closing write";
-}
-
 // `prepare` stays the first key: tests read its step list from this literal's source.
 const PHASES = {
   prepare: [preInputs, preGh, prePrepare, step7a, step7b, step7c, step7d, step8aStage, step8aCitations, step8aSpecs, step8aCommitPushPr],
   publish: [preGh, prePublish, stepPublish],
-  "close-out": [preGh, preCloseOut, stepCloseOut],
-  start: [preWorkDir, preGh, preStart, stepPrecondition, stepOpeningWrite, stepHumanArtifacts, stepPreflightCi, stepVersion, stepReleaseBranch,
+  start: [preWorkDir, preGh, preStart, stepPrecondition, stepHumanArtifacts, stepPreflightCi, stepVersion, stepReleaseBranch,
     stepBumps, stepBuild, stepTest, stepDoneMark, stepMessage],
-  record: [preRecord, stepMergeSha, stepClosingWrite, stepReadBack],
 };
 
 export async function main(argv, deps = {}) {

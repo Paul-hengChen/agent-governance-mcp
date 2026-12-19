@@ -237,8 +237,11 @@ test("AC4: tw_update_state has no chain_path property, resume_of accepts only co
   assert.doesNotMatch(fs.readFileSync(hpath(ws), "utf-8"), /chain_path/);
 });
 
-test("AC4: no source under tools/, gates/, schema/ (outside the migration step), scripts/release.mjs or content/ names chain_path", () => {
-  const files = [path.join(ROOT, "scripts", "release.mjs")];
+test("AC4 [E614 re-pin]: no source under tools/, gates/, schema/ (outside the migration step), the release skill's release.mjs or content/ names chain_path", () => {
+  // E614: the runner moved to .claude/skills/agc-release-engineer/scripts/release.mjs; a missing file is a failure, not a pass.
+  const runner = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs");
+  assert.ok(fs.existsSync(runner), `${path.relative(ROOT, runner)} exists`);
+  const files = [runner];
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
     const p = path.join(d, e.name);
     if (e.isDirectory()) walk(p); else if (/\.(ts|mts|mjs|js|md)$/.test(e.name)) files.push(p);

@@ -163,8 +163,6 @@ dist/                     compiled output (committed for npx remote usage)
   `test/e35-pipeline-order.test.mjs`.
 - `agc check` (`node bin/agc-init.mjs check`) compares the `agc-version` stamps in
   `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
-  You do not bump the stamps by hand: the release script (`scripts/release.mjs`,
-  prepare phase) rewrites all three to the new version and then runs `agc check`.
 - File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task
   writers in `tools/tasks-file.ts`) MUST:
   1. acquire `withFileLock` on a sibling `.lock` path,

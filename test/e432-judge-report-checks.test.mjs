@@ -382,7 +382,10 @@ test("AC9: unmarked lanes (qa PASS sections, with or without review_reports/ fil
 
 // ---------------------------------------------------------------- AC10 (release script)
 
-const REL = await import(pathToFileURL(path.join(ROOT, "scripts", "release.mjs")).href);
+// E614: the release runner moved into this repository's release skill. A missing module fails each test that reads
+// it with the load error instead of failing the whole file at module scope.
+const REL = await import(pathToFileURL(path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
+  .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const parseMod = await import(pathToFileURL(path.join(ROOT, "dist", "tools", "handoff-parse.js")).href);
 const GIT_ENV = {
   ...process.env, GIT_AUTHOR_NAME: "QA Fixture", GIT_AUTHOR_EMAIL: "qa@example.com", GIT_COMMITTER_NAME: "QA Fixture",
@@ -422,18 +425,18 @@ async function runRelease(root, argv) {
   return { code, out: out.join(""), err: err.join("") };
 }
 const startDry = (fx) => ["start", "--bump", "patch", "--tickets", "E7", "--work-dir", fx.work, "--dry-run"];
-const notPassCode = REL.EXIT_CLASSES.find((c) => c.id === "PRECONDITION_NOT_PASS").code;
+const notPassCode = () => REL.EXIT_CLASSES.find((c) => c.id === "PRECONDITION_NOT_PASS").code;
 
 test("AC10 (E435): release s1 accepts (code-reviewer, PASS) with or without a stale schema 16 marker; (qa-engineer, PASS) stops naming the judge", async () => {
   for (const marked of [true, false]) {
     const fx = releaseFixture(handoffText("code-reviewer", "PASS", marked));
     const r = await runRelease(fx.root, startDry(fx));
-    assert.notEqual(r.code, notPassCode, `judge PASS (marker ${marked}) passes s1: ${r.err}`);
+    assert.notEqual(r.code, notPassCode(), `judge PASS (marker ${marked}) passes s1: ${r.err}`);
     assert.ok(fs.existsSync(path.join(fx.work, "state.md")), "s1 copied the handoff to the work dir");
   }
   const qa = releaseFixture(handoffText("qa-engineer", "PASS", false));
   const rq = await runRelease(qa.root, startDry(qa));
-  assert.equal(rq.code, notPassCode);
+  assert.equal(rq.code, notPassCode());
   assert.match(rq.err, /RELEASE_STOP PRECONDITION_NOT_PASS: .*is \(qa-engineer, PASS\), expected \(code-reviewer, PASS\) — commit the release gate's \(code-reviewer, PASS\) write to main first/);
   assert.ok(!fs.existsSync(path.join(qa.work, "state.md")), "nothing written before the tuple holds");
 });

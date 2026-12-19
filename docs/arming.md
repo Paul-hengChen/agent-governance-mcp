@@ -38,8 +38,7 @@ one of the two steps is missing.
 
 **Arm**: list already-shipped-and-reconciled task ids in `.current/.config.json`:
 `{ "driftBaselineIds": ["T-E7-01", "T-E7-02"] }` (the `driftBaselineIds` section of
-[docs/config.md](config.md)). Sanctioned writer: release-engineer, after PASS (its release script,
-`scripts/release.mjs`, appends the just-released feature's task ids).
+[docs/config.md](config.md)). Sanctioned writer: the user, after the judge's PASS.
 
 **Effect**: `tw_detect_drift` leaves the listed ids out of the vibe-coding-drift comparison and out
 of the reported `tasksCompleted` array, so a long-lived workspace stops re-reporting its historical

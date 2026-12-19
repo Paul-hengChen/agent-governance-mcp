@@ -20,7 +20,8 @@ const RAW = fs.readFileSync(path.join(REPO, ".github", "workflows", "release.yml
 const WF = yaml.load(RAW);
 const JOB = WF.jobs.release;
 const STEPS = JOB.steps;
-const SCRIPT_RE = /node scripts\/release\.mjs/;
+// E614: the runner moved into this repository's release skill.
+const SCRIPT_RE = /node \.claude\/skills\/agc-release-engineer\/scripts\/release\.mjs /;
 const scriptSteps = () => STEPS.filter((s) => SCRIPT_RE.test(s.run ?? ""));
 const byId = (id) => STEPS.find((s) => s.id === id);
 const phaseOf = (s) => /release\.mjs (\S+)/.exec(s.run)[1];
@@ -75,11 +76,11 @@ test("AC-W3 checkout with full history and the release token, Node 22, npm ci th
     "checkout, Node, npm ci, build, then the first release.mjs step (the script imports dist/tools/*.js)");
 });
 
-test("AC-W4 every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue", () => {
+test("AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue", () => {
   // WHY (F4): pushes and PRs made with the job token start no workflow, so the required checks never run.
   assert.deepEqual(WF.permissions, { contents: "read", issues: "write" });
   const scripts = scriptSteps();
-  assert.equal(scripts.length, 6, "start-dry-run, start, prepare, publish, record, close-out");
+  assert.equal(scripts.length, 4, "start-dry-run, start, prepare, publish (E614: record and close-out are gone)");
   for (const s of scripts) assert.equal(s.env?.GH_TOKEN, TOKEN, `${s.id} carries GH_TOKEN`);
   const withToken = STEPS.filter((s) => s.env && "GH_TOKEN" in s.env);
   assert.deepEqual(withToken.filter((s) => !SCRIPT_RE.test(s.run ?? "")).map((s) => s.name), ["File failure issue"], "GH_TOKEN appears nowhere else");
@@ -92,17 +93,19 @@ test("AC-W4 every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOK
   assert.ok(!/github\.token/.test(JSON.stringify({ ...WF, jobs: { release: { ...JOB, steps: others } } })), "github.token nowhere else in the file");
 });
 
-test("AC-W5 phase order and state continuity across the run", () => {
-  assert.deepEqual(scriptSteps().map((s) => s.id), ["start-dry-run", "start", "prepare", "publish", "record", "close-out"]);
-  assert.deepEqual(scriptSteps().map(phaseOf), ["start", "start", "prepare", "publish", "record", "close-out"]);
-  assert.ok(idx(byId("publish")) < idx(byId("record")) && idx(byId("record")) < idx(byId("close-out")), "the closing write sits between publish and close-out");
-  // One job, one checkout: the opening write, the closing write and close-out share .current/_primary/.
+test("AC-W5 [E614 re-pin] phase order and state continuity across the run", () => {
+  // E614 (R8, R22): the runner makes no governed state write, so the Record and Close out steps are gone.
+  assert.deepEqual(scriptSteps().map((s) => s.id), ["start-dry-run", "start", "prepare", "publish"]);
+  assert.deepEqual(scriptSteps().map(phaseOf), ["start", "start", "prepare", "publish"]);
+  assert.equal(byId("record"), undefined, "no Record step");
+  assert.equal(byId("close-out"), undefined, "no Close out step");
+  // One job, one checkout: start's state.md copy reaches prepare in the same work directory.
   assert.equal(Object.keys(WF.jobs).length, 1);
   assert.equal(STEPS.filter((s) => /^actions\/checkout@/.test(s.uses ?? "")).length, 1, "a single checkout");
   assert.match(byId("prepare").run, /--state "\$RELEASE_DIR\/state\.md"/);
   assert.match(byId("prepare").run, /--message-file "\$RELEASE_DIR\/message\.txt"/);
   assert.match(byId("start").run, /version=\$\(cat "\$RELEASE_DIR\/version"\)" >> "\$GITHUB_OUTPUT"/);
-  for (const id of ["prepare", "publish", "record", "close-out"]) assert.equal(byId(id).env.VERSION, "${{ steps.start.outputs.version }}", `${id} reads the version start produced`);
+  for (const id of ["prepare", "publish"]) assert.equal(byId(id).env.VERSION, "${{ steps.start.outputs.version }}", `${id} reads the version start produced`);
 });
 
 test("AC-W6 dry_run puts --dry-run on every script call and nothing else mutates", () => {
@@ -136,7 +139,7 @@ test("AC-W7 inputs reach run blocks only through env", () => {
   assert.equal(byId("start").env.TICKETS, "${{ inputs.tickets }}");
 });
 
-test("AC-W8 one failure-only issue step with the stop line, run link and inputs", () => {
+test("AC-W8 [E614 re-pin] one failure-only issue step with the stop line, run link and inputs", () => {
   const issues = STEPS.filter((s) => /gh issue create/.test(s.run ?? ""));
   assert.equal(issues.length, 1, "exactly one step files an issue");
   const s = issues[0];
@@ -154,6 +157,8 @@ test("AC-W8 one failure-only issue step with the stop line, run link and inputs"
   assert.equal(s.env.BUMP, "${{ inputs.bump }}");
   assert.equal(s.env.TICKETS, "${{ inputs.tickets }}");
   assert.equal(s.env.DRY_RUN, "${{ inputs.dry_run }}");
+  // E614: the failure issue's Phase names only the phases the workflow still runs, then setup.
+  assert.equal(s.env.PHASE, "${{ steps.start.outcome == 'failure' && 'start' || steps.prepare.outcome == 'failure' && 'prepare' || steps.publish.outcome == 'failure' && 'publish' || 'setup' }}");
   assert.ok(idx(s) === STEPS.length - 1, "the issue step runs last");
   assert.ok(!STEPS.some((x) => x !== s && /gh issue/.test(x.run ?? "")), "no step files an issue on success");
 });
@@ -216,16 +221,16 @@ test("AC-W10 the CI workflow is not this workflow and is untouched by name", () 
   assert.notEqual(ci.name, WF.name);
 });
 
-test("AC-W3 step names and order are the architecture's", () => {
+test("AC-W3 [E614 re-pin] step names and order are the architecture's", () => {
   assert.deepEqual(STEPS.map((s) => s.name ?? s.uses ?? s.id), [
     "Require main", "Work directory", "actions/checkout@v4", "Use Node.js 22", "Install dependencies", "Build",
-    "Start (dry run)", "Start", "Prepare", "Publish", "Record", "Close out", "File failure issue",
+    "Start (dry run)", "Start", "Prepare", "Publish", "File failure issue",
   ]);
 });
 
-test("AC-R12 every flag the workflow passes exists in release.mjs --help", () => {
+test("AC-R12 [E614 re-pin] every flag the workflow passes exists in release.mjs --help", () => {
   // WHY: a workflow that passes a flag the script does not know fails only on the first real run.
-  const help = spawnSync(process.execPath, [path.join(REPO, "scripts", "release.mjs"), "--help"], { encoding: "utf-8" });
+  const help = spawnSync(process.execPath, [path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs"), "--help"], { encoding: "utf-8" });
   assert.equal(help.status, 0);
   for (const s of scriptSteps()) {
     const phase = phaseOf(s);

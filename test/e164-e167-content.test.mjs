@@ -20,7 +20,9 @@ const COORDINATOR_LITE = fs.readFileSync(path.join(ROOT, "content", "skill-coord
 const SKILL_PM = fs.readFileSync(path.join(ROOT, "content", "skill-pm.md"), "utf-8");
 // E394 re-pin: the rewritten SOP states each rule once and delegates the mechanics to scripts/release.mjs. Rule
 // assertions run against the SOP and the script.
-const RELEASE_SCRIPT = fs.readFileSync(path.join(ROOT, "scripts", "release.mjs"), "utf-8");
+// E614: the release scripts moved into this repository's release skill (R16); a missing file reds each reader, not the file.
+const skillScript = (name) => { const p = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts",  name); return fs.existsSync(p) ? fs.readFileSync(p, "utf-8") : ""; };
+const RELEASE_SCRIPT = skillScript("release.mjs");
 const HOST_KILL = RELEASE_ENGINEER.slice(
   RELEASE_ENGINEER.indexOf("**Host kill**"),
   RELEASE_ENGINEER.indexOf("## Escalation Routes"),
@@ -48,7 +50,7 @@ test("AC1 [E394 re-pin AC-P4/AC-P10]: AGC_VERIFY_CI_WAIT_SECONDS is lowered belo
 });
 
 test("AC1 [E394 re-pin AC-P4/AC-P10]: a hung run ends in a printed strict FAIL, not another silent kill (the script's bounded poll prints CI-CHECK FAILED)", () => {
-  const verify = fs.readFileSync(path.join(ROOT, "scripts", "verify-release.mjs"), "utf-8");
+  const verify = skillScript("verify-release.mjs");
   assert.ok(verify.includes("DEFAULT_WAIT_SECONDS") && verify.includes("AGC_VERIFY_CI_WAIT_SECONDS"), "the script must bound its CI poll with a named, env-overridable budget");
   assert.ok(RELEASE_SCRIPT.includes('"CI_GATE_FAILED"') && /\| exit 41 CI_GATE_FAILED \| Blocked \|/.test(RELEASE_ENGINEER), "a failed gate is a printed CI_GATE_FAILED stop with its own Blocked row");
 });
