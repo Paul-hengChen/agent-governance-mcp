@@ -89,7 +89,6 @@ declare const UpdateStateArgs: z.ZodObject<{
     }, z.core.$strip>>>;
     next_role: z.ZodOptional<z.ZodEnum<{
         pm: "pm";
-        researcher: "researcher";
         architect: "architect";
         "sr-engineer": "sr-engineer";
         "code-reviewer": "code-reviewer";
@@ -105,12 +104,6 @@ declare const UpdateStateArgs: z.ZodObject<{
     }>>;
     dispatch_pins: z.ZodOptional<z.ZodObject<{
         pm: z.ZodOptional<z.ZodEnum<{
-            opus: "opus";
-            sonnet: "sonnet";
-            haiku: "haiku";
-            fable: "fable";
-        }>>;
-        researcher: z.ZodOptional<z.ZodEnum<{
             opus: "opus";
             sonnet: "sonnet";
             haiku: "haiku";
@@ -187,7 +180,6 @@ declare const SwitchRoleArgs: z.ZodObject<{
     workspace_path: z.ZodString;
     role: z.ZodEnum<{
         pm: "pm";
-        researcher: "researcher";
         architect: "architect";
         "sr-engineer": "sr-engineer";
         "code-reviewer": "code-reviewer";

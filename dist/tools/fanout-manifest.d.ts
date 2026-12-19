@@ -23,8 +23,8 @@ export declare const CUT_TOUCHES_NONE = "\u2014";
 export declare const DECISIONS_HEADER: readonly ["日期", "裁決者", "內容", "出處"];
 /** Allowed `裁決者` values. */
 export declare const DECIDERS: readonly ["人類", "整合者"];
-/** The 7 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
-export declare const PIN_ROLES: readonly ["pm", "researcher", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
+/** The 6 `dispatch_pins` roles (mirrors tw_update_state's dispatch_pins keys). */
+export declare const PIN_ROLES: readonly ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
 export declare const LANE_ID_RE: RegExp;
 export declare const BASE_RE: RegExp;
 /**

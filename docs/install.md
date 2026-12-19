@@ -436,13 +436,12 @@ If (2) produces no output:
 
 In Claude Code, MCP prompts are namespaced slash commands:
 
-All 14 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
+All 13 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 
 - `/mcp__agent-governance-mcp__teamwork` — Coordinator (auto-routes to specialists)
 - `/mcp__agent-governance-mcp__teamwork-lite` — Coordinator (lite): solo-dev direct execution
 - `/mcp__agent-governance-mcp__pm`
 - `/mcp__agent-governance-mcp__architect`
-- `/mcp__agent-governance-mcp__researcher`
 - `/mcp__agent-governance-mcp__sr-engineer`
 - `/mcp__agent-governance-mcp__code-reviewer`
 - `/mcp__agent-governance-mcp__qa-engineer`
@@ -486,6 +485,8 @@ Notes for Claude Code:
 - **Three costs when Claude Code loads the skill.** When `host` is `"claude-code"` and the path is `.claude/skills/<name>/SKILL.md`, agc tells the agent to invoke the skill instead of pasting its body. Then: the agent must actually invoke the skill, which the server does not check; whether the skill's `allowed-tools` applies when the agent invokes it is not stated by Claude Code's docs; and a personal `~/.claude/skills/` skill of the same name is the one loaded, not the file `roleGuides` names.
 
 **design-auditor is deleted.** 6.0.0 removes the `design-auditor` role: its prompt, its `tw_switch_role` role, its subagent template, and the `SOURCE_CREDIBILITY_UNVERIFIED`, `BASELINE_MANIFEST_MISSING` and `BASELINE_PROVENANCE_INCOMPLETE` gates. The design file is now written by `spec-workshop` with you, in the design format (`docs/design-format.md`), and the ticket's `design` field names it. If you installed the subagent template, delete your copy of `~/.claude/agents/design-auditor.md`; a `.current/skill-design-auditor.md` override is no longer read. A handoff a design-auditor wrote before 6.0.0 can still move on to pm.
+
+**researcher is deleted.** 6.0.0 removes the `researcher` role: its prompt, its `tw_switch_role` role, its `next_role` and `dispatch_pins` values, its routing row and its subagent template. The coordinator does research work itself. If you installed the subagent template, delete your copy of `~/.claude/agents/researcher.md`; a `.current/skill-researcher.md` override is no longer read. No exit is kept: a handoff whose last writer is researcher is rejected and must be edited by hand.
 
 ---
 
