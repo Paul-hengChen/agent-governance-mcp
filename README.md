@@ -90,7 +90,7 @@ The rules reach the agents in three ways, from soft to hard.
 
 | layer | what it is | what it does |
 |---|---|---|
-| Prompts | 13 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
+| Prompts | 11 MCP prompts, one per role (`teamwork`, `teamwork-lite`, `pm`, `qa-engineer`, `code-reviewer`, …) | load the constitution, the role's procedure and the live project state into the agent's context |
 | Tools | 13 `tw_*` tools (`tw_get_state`, `tw_update_state`, `tw_complete_task`, …) | the only sanctioned way to change the handoff state and the task list; every argument is schema-checked |
 | Gates | a pre-flight read, a cross-process file lock, a freshness check, then a 15-step gate pipeline | refuse a write that breaks the role-transition table, a round cap, the test-first order or the evidence rules |
 

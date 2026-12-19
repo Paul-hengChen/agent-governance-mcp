@@ -571,7 +571,6 @@ Each role guide is one file. Drop any of these in `.current/` to replace that ro
 .current/skill-conductor.md
 .current/skill-coordinator.md
 .current/skill-coordinator-lite.md
-.current/skill-doc-writer.md
 .current/skill-integrator.md
 .current/skill-pm.md
 .current/skill-qa-engineer.md
