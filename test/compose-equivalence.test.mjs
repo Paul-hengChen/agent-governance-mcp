@@ -123,13 +123,20 @@ async function captureHookNow(env) {
 }
 
 test("compose-equivalence: SessionStart hook (lite/default env) is byte-identical to pre-refactor golden hook-lite.txt", async () => {
-  const actual = await captureHookNow({});
-  assert.equal(actual, readGolden("hook-lite.txt"), "hook lite-mode constitution output must be byte-identical to hook-lite.txt");
+  // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
+  const actual = standInInstallRoot(await captureHookNow({}));
+  const golden = readGolden("hook-lite.txt");
+  assert.ok(!golden.includes("<agc install>"), "hook-lite.txt holds no raw <agc install> placeholder (E617 S2)");
+  assert.equal(actual, golden, "hook lite-mode constitution output must be byte-identical to hook-lite.txt");
 });
 
 test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt", async () => {
-  const actual = await captureHookNow({ AGC_DEFAULT_SKILL: "full" });
-  assert.equal(actual, readGolden("hook-full.txt"), "hook full-mode constitution output must be byte-identical to hook-full.txt");
+  // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
+  const actual = standInInstallRoot(await captureHookNow({ AGC_DEFAULT_SKILL: "full" }));
+  const golden = readGolden("hook-full.txt");
+  assert.ok(!golden.includes("<agc install>"), "hook-full.txt holds no raw <agc install> placeholder (E617 S2)");
+  assert.equal(golden.split(AGC_INSTALL_STAND_IN).length - 1, 1, "hook-full.txt holds <AGC_INSTALL_ROOT> exactly once (E617 S2)");
+  assert.equal(actual, golden, "hook full-mode constitution output must be byte-identical to hook-full.txt");
 });
 
 // --- AC8: single source of truth — cat(15 fragments) === retired monolith -
