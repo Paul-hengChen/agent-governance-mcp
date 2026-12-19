@@ -28,7 +28,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // reads it with the load error instead of failing the file before any test registers.
 const rel = await import(pathToFileURL(path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
   .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
-const SOP = fs.readFileSync(path.join(REPO, "content", "skill-release-engineer.md"), "utf-8");
+// E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
 
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
@@ -218,24 +218,6 @@ test("E567 S5: an untracked release spec on disk is handled as today — 7a remo
   assert.ok(isReleaseCommit(fx), "HEAD is the release commit");
   assert.deepEqual(commitChanges(fx), [`D\t${REPORT}`, `A\t${fx.spec}`].sort(), "the release commit deletes the report and adds the spec");
   assert.equal(fs.readFileSync(path.join(fx.root, fx.spec), "utf-8"), "# release-cd-v1.2.4\n", "the spec stays on disk");
-});
-
-test("E567 S6 (SOP half): the release-engineer SOP's Step 7a removal list and step 12 name the release's own spec; step 12 keeps its `12. Prepare (` prefix", () => {
-  // WHY: the runbook must describe what the script does; a removal the SOP does not name is one the
-  // release-engineer cannot account for in the release record. The `12. Prepare (` prefix is pinned elsewhere.
-  const sopLines = SOP.split("\n");
-  const removal = sopLines.find((l) => l.includes("`qa_reports/`") && l.includes("`review_reports/`") && /remov/.test(l));
-  assert.ok(removal, "the SOP keeps its removal-list line naming both report trees");
-  assert.ok(
-    removal.includes("removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched) and of the release's own spec `specs/<active_feature>.md` when tracked;"),
-    `the removal list names the release's own spec (Copy sop.artifacts.removal): ${removal}`,
-  );
-  const step12 = sopLines.filter((l) => l.startsWith("12. Prepare ("));
-  assert.equal(step12.length, 1, "exactly one step 12 line keeps the `12. Prepare (` prefix");
-  assert.ok(
-    step12[0].startsWith("12. Prepare (removal of the root report files and the release's own spec, drift baseline,"),
-    `step 12 names the release's own spec (Copy sop.step12.prepare): ${step12[0]}`,
-  );
 });
 
 // ---------------------------------------------------------------- Added during build (sr-engineer return 1)

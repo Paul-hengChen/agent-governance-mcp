@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf-8");
 const INTEGRATOR = read("content", "skill-integrator.md");
-const RELEASE = read("content", "skill-release-engineer.md");
+// E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
 const CONST15 = read("content", "const-15-core-tail.md");
 const COORD03 = read("content", "coord-03-core-fallback.md");
 
@@ -53,15 +53,6 @@ const RELEASE_SCRIPT_PATH = [".claude", "skills", "agc-release-engineer", "scrip
 const RELEASE_SCRIPT = fs.existsSync(path.join(ROOT, ...RELEASE_SCRIPT_PATH)) ? read(...RELEASE_SCRIPT_PATH) : "";
 
 test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + .claude/skills/agc-release-engineer/scripts/release.mjs)", () => {
-  // SOP: the branch is cut by the agent, push/PR/merge/pull are phases of the script.
-  for (const pattern of [
-    "git switch -c release/vX.Y.Z",
-    "merges with `--auto --merge`",
-    "pulls `main`",
-    "pull request #<n>",
-  ]) {
-    assert.ok(RELEASE.includes(pattern), `release SOP must contain: ${pattern}`);
-  }
   // Script: the release branch push, the auto-merge, and the PR state/merge-commit read.
   for (const pattern of [
     '["push", "-u", "origin", rel]',
@@ -71,15 +62,9 @@ test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs th
   ]) {
     assert.ok(RELEASE_SCRIPT.includes(pattern), `scripts/release.mjs must contain: ${pattern}`);
   }
-  assert.ok(!RELEASE.includes("any time after step 8a completes"), "the early-tag allowance is retired");
 });
 
 test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first attempt normal, lower only after a kill) and no pre-gate tag exists: the script tags only after the CI gate and merge", () => {
-  assert.ok(!RELEASE.includes("delete any local tag created ahead of this gate"));
-  assert.ok(
-    RELEASE.includes("After the first kill, set `AGC_VERIFY_CI_WAIT_SECONDS`"),
-    "the first attempt runs with the normal budget; the lowered budget is advised only after the first host kill",
-  );
   // Order inside stepPublish: CI gate -> merge -> pull main -> tag. No tag before the gate.
   const publish = RELEASE_SCRIPT.slice(RELEASE_SCRIPT.indexOf("async function stepPublish("));
   const at = (needle) => publish.indexOf(needle);
@@ -89,14 +74,10 @@ test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first
 });
 
 test("AC5 [E614 re-pin]: the SOP still describes close-out (E615 deletes the SOP), but the script has no close-out: no bookkeeping branch, no CLOSE-OUT PASSED", () => {
-  assert.ok(RELEASE.includes("release/vX.Y.Z-bookkeeping"));
-  assert.ok(RELEASE.includes("CLOSE-OUT PASSED"));
   // E614 (R22): close-out only committed the runner's governed writes, which are gone (R8).
   assert.ok(RELEASE_SCRIPT.length > 0, "the release skill's release.mjs exists");
   assert.ok(!RELEASE_SCRIPT.includes("-bookkeeping`"), "the script names no bookkeeping branch");
   assert.ok(!RELEASE_SCRIPT.includes("CLOSE-OUT PASSED"), "the script neither requires nor prints CLOSE-OUT PASSED");
-  // D10 row kept: a push rejection / merge-blocked bookkeeping branch is a Blocked stop, not a recovery.
-  assert.match(RELEASE, /exit 34 PUSH_REJECTED \| Blocked \|/);
 });
 
 test("AC7: Constitution section 6 — grant names gh pr create/merge, namespaces, pinned sentence and FORBIDDEN list unchanged", () => {
@@ -104,12 +85,13 @@ test("AC7: Constitution section 6 — grant names gh pr create/merge, namespaces
   assert.ok(CONST15.includes("gh pr merge --auto --merge"));
   // Re-pinned by E491 (specs/e486-e491-target-branch.md const.pull): the base list also pulls the fan-out's target branch; was "on `main` is on the base list".
   assert.ok(CONST15.includes("`git -c pull.rebase=false pull --ff-only` on `main` or the fan-out's target branch is on the base list as read-plus-ff"));
-  assert.ok(CONST15.includes("`release-engineer` limited to `release/*`"), "release-engineer namespace");
-  assert.ok(CONST15.includes("the coordinator limited to `docs/*`"), "coordinator namespace");
-  // Pinned first sentence — byte-identical, so the base list cannot widen by accident.
+  // E615 (R17): the release-engineer `release/*` namespace and `git tag` are gone; one namespace, the coordinator's, stays.
+  assert.ok(!CONST15.includes("release-engineer"), "no release-engineer namespace");
+  assert.ok(CONST15.includes("One namespace sits beside it: the coordinator, limited to `docs/*`, shares"), "coordinator namespace");
+  // Pinned base-list sentence — byte-identical, so the base list cannot widen by accident.
   assert.ok(
     CONST15.includes(
-      "the only sanctioned git mutations are `git add`, `git commit`, `git tag`, fast-forward `git push`, and `git stash` / `git stash pop`",
+      "The only sanctioned git mutations are `git add`, `git commit`, fast-forward `git push`, and `git stash` / `git stash pop`",
     ),
   );
   assert.ok(
