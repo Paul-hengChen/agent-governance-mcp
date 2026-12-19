@@ -115,17 +115,19 @@ function fmt(codeMap, codes) {
     .join("; ");
 }
 
-// GATE_REGISTRY is the single source of truth. The entry count (30) is pinned so adding or
-// dropping a gate is a deliberate, visible change here. (AC-1, AC-5, E40, E435, E591, E592)
+// GATE_REGISTRY is the single source of truth. The entry count (27) is pinned so adding or
+// dropping a gate is a deliberate, visible change here. (AC-1, AC-5, E40, E435, E591, E592, E612)
+// E612 re-pin (docs/tickets/E612.md change 3): SOURCE_CREDIBILITY_UNVERIFIED, BASELINE_MANIFEST_MISSING and
+// BASELINE_PROVENANCE_INCOMPLETE leave the registry, 30 -> 27.
 
-test("AC-1/AC-5 (E592): GATE_REGISTRY has exactly 30 entries (35 - QA_ROUND_EXCEEDED - REVIEWER_COMPLETED_TASKS_REJECTED - NON_QA_COMPLETED_TASKS_REJECTED + NON_JUDGE_COMPLETED_TASKS_REJECTED, in REVIEWER_COMPLETED_TASKS_REJECTED's slot, - VISUAL_ROUND_EXCEEDED - SCOPE_DECISION_REQUIRED - LEASE_OVERRIDE_AUDIT_MISSING)", () => {
+test("AC-1/AC-5 (E612): GATE_REGISTRY has exactly 27 entries (35 - QA_ROUND_EXCEEDED - REVIEWER_COMPLETED_TASKS_REJECTED - NON_QA_COMPLETED_TASKS_REJECTED + NON_JUDGE_COMPLETED_TASKS_REJECTED, in REVIEWER_COMPLETED_TASKS_REJECTED's slot, - VISUAL_ROUND_EXCEEDED - SCOPE_DECISION_REQUIRED - LEASE_OVERRIDE_AUDIT_MISSING - SOURCE_CREDIBILITY_UNVERIFIED - BASELINE_MANIFEST_MISSING - BASELINE_PROVENANCE_INCOMPLETE)", () => {
   assert.equal(
     GATE_REGISTRY.length,
-    30,
-    `expected exactly 30 GateDefinition entries, got ${GATE_REGISTRY.length}: ${GATE_REGISTRY.map((g) => g.errorCode).join(", ")}`,
+    27,
+    `expected exactly 27 GateDefinition entries, got ${GATE_REGISTRY.length}: ${GATE_REGISTRY.map((g) => g.errorCode).join(", ")}`,
   );
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"]) {
-    assert.ok(!ALL_GATE_CODES.includes(gone), `${gone} is removed (E435, E591, E592)`);
+  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", "SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"]) {
+    assert.ok(!ALL_GATE_CODES.includes(gone), `${gone} is removed (E435, E591, E592, E612)`);
   }
   const nj = GATE_REGISTRY.findIndex((g) => g.errorCode === "NON_JUDGE_COMPLETED_TASKS_REJECTED");
   assert.equal(GATE_REGISTRY[nj - 1]?.errorCode, "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE sits where REVIEWER_COMPLETED_TASKS_REJECTED was");
@@ -134,7 +136,7 @@ test("AC-1/AC-5 (E592): GATE_REGISTRY has exactly 30 entries (35 - QA_ROUND_EXCE
   assert.equal(GATE_REGISTRY[nj].documentedInProse, true);
   assert.equal(
     ALL_GATE_CODES.length,
-    30,
+    27,
     "ALL_GATE_CODES must be GATE_REGISTRY.map(g => g.errorCode) — same length",
   );
   assert.deepEqual(
@@ -268,12 +270,13 @@ test("internal consistency: orchestrator-producer entries' errorCode literally a
 
 // TransitionRejection["error"] (tools/transitions.ts) is a hand-written union, not generated from
 // the registry: it mixes validateTransition codes with handler-side codes kept for type narrowing.
-// Drift is caught by pinning it at 14 members (E592: 5 transition codes + 9 handler-side;
-// QA_ROUND_EXCEEDED left with E435, VISUAL_ROUND_EXCEEDED with E591, SCOPE_DECISION_REQUIRED with E592) and requiring it to be a subset of ALL_GATE_CODES.
+// Drift is caught by pinning it at 13 members (E612: 5 transition codes + 8 handler-side;
+// QA_ROUND_EXCEEDED left with E435, VISUAL_ROUND_EXCEEDED with E591, SCOPE_DECISION_REQUIRED with E592,
+// SOURCE_CREDIBILITY_UNVERIFIED with E612) and requiring it to be a subset of ALL_GATE_CODES.
 // Plain-text orchestrator codes (for example AC_EXECUTION_LOG_MISSING) stay out of both the union
 // and TRANSITION_GATE_CODES. (DR-8, DR-9)
 
-test("DR-8 (E592): TransitionRejection[\"error\"] union stays byte-identical at 14 members, all ⊆ ALL_GATE_CODES", () => {
+test("DR-8 (E612): TransitionRejection[\"error\"] union stays byte-identical at 13 members, all ⊆ ALL_GATE_CODES", () => {
   const transitionsSrc = readSource(path.join("tools", "transitions.ts"));
   const unionMatch = transitionsSrc.match(
     /export interface TransitionRejection \{\s*error:\s*([\s\S]*?);\s*\n\s*attempted:/,
@@ -287,15 +290,16 @@ test("DR-8 (E592): TransitionRejection[\"error\"] union stays byte-identical at 
 
   assert.equal(
     members.length,
-    14,
-    `TransitionRejection["error"] must stay byte-identical at 14 members (DR-8; E435 removed QA_ROUND_EXCEEDED, E591 VISUAL_ROUND_EXCEEDED, E592 SCOPE_DECISION_REQUIRED) — found ${members.length}: ${members.join(", ")}`,
+    13,
+    `TransitionRejection["error"] must stay byte-identical at 13 members (DR-8; E435 removed QA_ROUND_EXCEEDED, E591 VISUAL_ROUND_EXCEEDED, E592 SCOPE_DECISION_REQUIRED, E612 SOURCE_CREDIBILITY_UNVERIFIED) — found ${members.length}: ${members.join(", ")}`,
   );
   assert.ok(!members.includes("QA_ROUND_EXCEEDED"), "QA_ROUND_EXCEEDED left the union (E435)");
   assert.ok(!members.includes("VISUAL_ROUND_EXCEEDED"), "VISUAL_ROUND_EXCEEDED left the union (E591)");
   assert.ok(!members.includes("SCOPE_DECISION_REQUIRED"), "SCOPE_DECISION_REQUIRED left the union (E592)");
+  assert.ok(!members.includes("SOURCE_CREDIBILITY_UNVERIFIED"), "SOURCE_CREDIBILITY_UNVERIFIED left the union (E612)");
   assert.equal(
     new Set(members).size,
-    14,
+    13,
     "TransitionRejection[\"error\"] union members must be unique",
   );
 
@@ -540,8 +544,8 @@ test("doc-file mapping (c12): gates/registry.ts's errorCode→doc-file mapping c
   const mapping = parseDocFileMappingComment();
   assert.equal(
     mapping.size,
-    30,
-    `expected the mapping comment to list all 30 codes, found ${mapping.size}: ${[...mapping.keys()].join(", ")}`,
+    27,
+    `expected the mapping comment to list all 27 codes (E612), found ${mapping.size}: ${[...mapping.keys()].join(", ")}`,
   );
   const docCodes = extractDocCodes();
   for (const g of GATE_REGISTRY) {
@@ -562,19 +566,22 @@ test("doc-file mapping (c12): gates/registry.ts's errorCode→doc-file mapping c
 // E592 moves them once more: SCOPE_DECISION_REQUIRED (code 6) and LEASE_OVERRIDE_AUDIT_MISSING (code 11)
 // leave the orchestrator-json section, so 30 gates, orchestrator-json 6-9, plain-text 10-29, tool-boundary 30,
 // and the union loses SCOPE_DECISION_REQUIRED: 5 / 14 / 9.
+// E612 re-pin (docs/tickets/E612.md change 3): SOURCE_CREDIBILITY_UNVERIFIED (orchestrator-json) and the two
+// BASELINE_* codes (plain-text) leave, so 27 gates, orchestrator-json 6-8, plain-text 9-26, tool-boundary 27,
+// and the union loses SOURCE_CREDIBILITY_UNVERIFIED: 5 / 13 / 8.
 test("E592: gates/registry.ts count comments state the 30-gate catalog, the four section ranges and the 5-code / 14-member / 9 handler-side split", () => {
   const src = readSource(path.join("gates", "registry.ts"));
   for (const s of [
-    "The 30-gate catalog",
+    "The 27-gate catalog",
     "---- transition-json (codes 1-5)",
-    "---- orchestrator-json (codes 6-9)",
-    "---- plain-text (codes 10-29)",
-    "tool-boundary (code 30)",
+    "---- orchestrator-json (codes 6-8)",
+    "---- plain-text (codes 9-26)",
+    "tool-boundary (code 27)",
     "The 5 codes",
-    "14-member TransitionRejection[\"error\"] union",
-    "9 additional handler-side",
+    "13-member TransitionRejection[\"error\"] union",
+    "8 additional handler-side",
   ]) assert.ok(src.includes(s), `gates/registry.ts comment carries "${s}"`);
-  for (const s of ["The 35-gate catalog", "The 33-gate catalog", "The 32-gate catalog", "The 7 codes", "The 6 codes", "17-member TransitionRejection", "16-member TransitionRejection", "15-member TransitionRejection", "10 additional handler-side", "codes 1-6)", "codes 6-11)", "codes 12-31)", "tool-boundary (code 33)", "tool-boundary (code 32)"]) {
+  for (const s of ["The 30-gate catalog", "codes 6-9)", "codes 10-29)", "tool-boundary (code 30)", "14-member TransitionRejection", "9 additional handler-side", "The 35-gate catalog", "The 33-gate catalog", "The 32-gate catalog", "The 7 codes", "The 6 codes", "17-member TransitionRejection", "16-member TransitionRejection", "15-member TransitionRejection", "10 additional handler-side", "codes 1-6)", "codes 6-11)", "codes 12-31)", "tool-boundary (code 33)", "tool-boundary (code 32)"]) {
     assert.ok(!src.includes(s), `stale count comment "${s}" is gone`);
   }
 });
@@ -602,8 +609,7 @@ const FREE_TEXT_ALLOWLIST = [
   { code: "VISUAL_ASSERTIONS_REQUIRED", field: "triggerEdge", reason: "free English, no checkable literal" },
   { code: "VISUAL_REPORT_INCOMPLETE", field: "triggerEdge", reason: "free English, no checkable literal" },
   { code: "VISUAL_PROVENANCE_MISSING", field: "triggerEdge", reason: "references baseline:/diff-metric: prose field names, not a role:Status edge or named constant" },
-  { code: "BASELINE_MANIFEST_MISSING", field: "triggerEdge", reason: "free English, no checkable literal" },
-  { code: "BASELINE_PROVENANCE_INCOMPLETE", field: "triggerEdge", reason: "free English — the \">=2\" is a hardcoded threshold, not sourced from an exported constant the way the 4/4/6 round caps are" },
+  // E612: the BASELINE_MANIFEST_MISSING and BASELINE_PROVENANCE_INCOMPLETE rows leave with their gates.
   { code: "PIXEL_GATE_ATTESTATION_MISSING", field: "triggerEdge", reason: "references the pixel_gate_complete:true prose field name, not a role:Status edge or named constant" },
   { code: "NON_REVIEWER_VERDICT_REJECTED", field: "triggerEdge", reason: "free English — the role:Status-shaped substring (code-reviewer:In_Progress -> qa-engineer:In_Progress) names the single exempt edge, not a rejecting edge; the code is documentedInProse:true and mapped to const-08-chain-31-mid.md, but the exempt-edge literal stays allowlisted" },
   { code: "REVIEW_VERDICT_STATUS_MISMATCH", field: "triggerEdge", reason: "free English, no checkable literal" },
@@ -629,10 +635,7 @@ const FREE_TEXT_ALLOWLIST = [
   // (no cap literal, "(file-mode only)" qualifier). armCondition is checked mechanically via the
   // prevState identifier, so it is not allowlisted. (e2-bugfix-repro-gate)
   { code: "REPRO_MANIFEST_MISSING", field: "triggerEdge", reason: "role:Status edge pair present but not in triggerEdgeCheckable (no CAP_BY_CODE numeric literal, not one of the three pm->build-entry gates); the \"(file-mode only)\" qualifier is free English" },
-  // SOURCE_CREDIBILITY_UNVERIFIED: triggerEdge has a real edge pair but is not in
-  // triggerEdgeCheckable (no cap literal, not a pm->build entry gate). armCondition is checked
-  // mechanically via checkSourceCredibility(...), so it is not allowlisted. (e4-design-source-credibility-gate)
-  { code: "SOURCE_CREDIBILITY_UNVERIFIED", field: "triggerEdge", reason: "role:Status edge pair present but not in triggerEdgeCheckable (not a CAP_BY_CODE numeric literal, not one of the three pm->build-entry gates in EDGE_CHECKED_CODES)" },
+  // E612: the SOURCE_CREDIBILITY_UNVERIFIED row leaves with its gate.
   // AC_EXECUTION_LOG_MISSING: triggerEdge is free English (no cap literal, no edge pair).
   // armCondition is checked mechanically via hasProofAnnotatedAC(...), so it is not allowlisted.
   // (e3-outcome-shaped-acceptance)
@@ -711,7 +714,7 @@ test("E300: SUFFIX_RE classifies DISPATCH_PIN_TIER_REJECTED as a gate-shaped cod
   assert.ok(SUFFIX_RE.test("DISPATCH_PIN_TIER_REJECTED"));
 });
 
-test("E308/AC3: the zod rejection message for a bad dispatch_pins tier equals `DISPATCH_PIN_TIER_REJECTED: \"<echo>\" ` + gate hintStatic byte-for-byte; registry has 30 codes (E592)", async () => {
+test("E308/AC3: the zod rejection message for a bad dispatch_pins tier equals `DISPATCH_PIN_TIER_REJECTED: \"<echo>\" ` + gate hintStatic byte-for-byte; registry has 27 codes (E612)", async () => {
   // WHY: tools/registry.ts composes its hint from MODEL_TIERS while gates/registry.ts
   // keeps hintStatic as a literal (import-free leaf). This is the only check that the
   // two renderings cannot drift apart.
@@ -735,6 +738,6 @@ test("E308/AC3: the zod rejection message for a bad dispatch_pins tier equals `D
   const g = GATE_REGISTRY.find((e) => e.errorCode === "DISPATCH_PIN_TIER_REJECTED");
   assert.equal(issues[0].message, `DISPATCH_PIN_TIER_REJECTED: "${echo}" ` + g.hintStatic);
   assert.equal(g.hintStatic, "is not a model tier; allowed: opus, sonnet, haiku, fable");
-  assert.equal(GATE_REGISTRY.length, 30);
-  assert.equal(ALL_GATE_CODES.length, 30);
+  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
+  assert.equal(ALL_GATE_CODES.length, 27);
 });
