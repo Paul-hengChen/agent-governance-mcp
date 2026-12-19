@@ -76,8 +76,9 @@ test("S2 — The other bookkeeping checks still fire: two rows sharing E900 exit
 // Exact strings fixed by specs/e549-cite-prs-remove-reports.md ## Copy / Strings.
 const COORD03_CITE_PR =
   "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path.";
+// E620 re-pin (docs/tickets/E620.md change 8): the integrator's done-marks cite the lane's merge sha and the manifest path; was "citing the merged pull request number (coord-03 *Evidence-Citation Convention*)".
 const INTEGRATOR_DONE_MARKS =
-  "3. **Done-marks** on the backlog rows, citing the merged pull request number (coord-03 *Evidence-Citation Convention*). Before the bookkeeping commit, run the repo's bookkeeping check when the addendum names one, and require exit 0.";
+  "3. **Done-marks** on the backlog rows, citing the lane's merge sha on `integ/<feature>` and the manifest path. Before the bookkeeping commit, run the repo's bookkeeping check when the addendum names one, and require exit 0.";
 
 test("S3 — The coordinator rule cites pull requests: coord-03's Evidence-Citation Convention is the one cite-pr sentence, with no write-time report path rule", () => {
   // WHY: a rule telling coordinators to cite a report path that is deleted at ship time produces dead
@@ -98,8 +99,9 @@ test("S3 — The coordinator rule cites pull requests: coord-03's Evidence-Citat
   assert.ok(!coord03.includes("(E301)"), "the (E301) origin tag leaves with the sentence that carried it");
 });
 
-test("S3a — The integrator cites pull requests too: step 5c's done-mark item cites the merged pull request number, not each evidence path", () => {
-  // WHY: the integrator writes most done-marks; its SOP must match coord-03's convention, while the
+test("S3a — The integrator cites pull requests too [E620 re-pin]: step 5c's done-mark item cites the lane's merge sha on the integration branch and the manifest path, not each evidence path", () => {
+  // WHY: the integrator writes most done-marks; E620 (change 8) has it cite the lane's merge sha on `integ/<feature>`
+  // and the manifest, a durable reference that exists before the pull request does, never a report path; the
   // bookkeeping-check sentence that follows stays verbatim (pinned elsewhere).
   const integrator = rd("content/skill-integrator.md");
   const i = integrator.indexOf("### 5c.");

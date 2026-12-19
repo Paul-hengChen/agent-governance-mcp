@@ -75,7 +75,8 @@ test("AC3: no span grows (per-row new <= old; WHY: budget caps are not raised)",
   const pm109Old = "Consolidate them into ONE upfront `AskUserQuestion` call covering ≤ 4 questions (split into 2 batches if more). Record every answer inline in the spec's **Dependencies / Prerequisites** section.";
   const pm109New = "Batch them upfront, inline, numbered, ≤ 4 (2 batches if more), each with a recommended answer; end the turn (as a subagent: via the coordinator). Answers go in **Dependencies / Prerequisites**.";
   const all = [...ROWS.map(([, o, n]) => [o, n]), [pm109Old, pm109New]];
-  assert.equal(all.length, 16);
+  // E620 re-pin (docs/tickets/E620.md change 1): three Stage 0 rows left ROWS; was 16.
+  assert.equal(all.length, 13);
   let sum = 0;
   for (const [o, n] of all) { assert.ok(n.length <= o.length, `grew: ${n}`); sum += n.length - o.length; }
   assert.ok(sum <= 0);
