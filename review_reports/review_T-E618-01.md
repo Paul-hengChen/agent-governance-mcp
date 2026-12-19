@@ -47,3 +47,32 @@ CHANGES_REQUESTED — every ticket change matches its quoted text and the tests 
 - Comment check: every comment the diff adds is a one-line re-pin or re-baseline note that names the ticket change. They are kept as the repo's convention.
 - Coverage: no TS changed. Content/doc-only, so line coverage does not apply.
 - Same-model note: qa, sr and this review all ran on opus (per dispatch pins), so model diversity is not available.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+Round-1 fix: `docs/agent-map.md:170` now cites `content/skill-integrator.md:190` again (the `4. **Roll-up**` item). `git diff c6b60528..HEAD` shows only that line plus the `.current/e618/` state files. Covers T-E618-01..07.
+
+## AC Completeness
+AC (S1)–(S6) — implemented — unchanged since round 1 (content/coord-01, -02, -03, -06, -07)
+AC (S7) — implemented — docs/agent-map.md:170 now cites `content/skill-integrator.md:190`, the line `4. **Roll-up**`. The S7 command exits 0.
+AC (S8) — implemented — full suite exit 0, 0 failed, 2 skipped. check-scenario-tests exit 0.
+AC (S9) — implemented — test/feature-lease.test.mjs:389, unchanged since round 1
+
+## Correctness
+ok
+
+## Quality
+ok — the round-1 optional findings (docs/config.md:446 heading, docs/gate-retro-procedure.md:37-41 repetition) stay report-only.
+
+## Architecture
+ok
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — the only round-1 finding is fixed, nothing else changed, and the suite, the scenario check and S7 are all clean.
