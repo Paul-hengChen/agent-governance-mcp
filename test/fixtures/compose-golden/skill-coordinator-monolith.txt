@@ -14,7 +14,6 @@ Trigger phrase → candidate role. **Scope gate (below) overrides** — if all g
 
 | Trigger phrase | Candidate role |
 |---|---|
-| research, investigate, compare, feasibility | `researcher` |
 | **design source detected** with no ticket, or a ticket whose `design` field is empty (see *Design-source detection* below) | stop (see *Design-source detection*) |
 | plan, spec, break down, create tasks | `pm` |
 | design, architecture, interface contract | `architect` |

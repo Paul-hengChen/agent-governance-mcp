@@ -49,7 +49,7 @@ const E602_CORE_BLOCK =
 
 const ALL_SWITCHROLE_ROLES = [
   "pm",
-  "researcher",
+  // "researcher" — deleted by E613 (docs/tickets/E613.md changes 1, 3): tw_switch_role no longer serves it.
   // "design-auditor" — deleted by E612 (docs/tickets/E612.md changes 1-2): tw_switch_role no longer serves it.
   "sr-engineer",
   "code-reviewer",

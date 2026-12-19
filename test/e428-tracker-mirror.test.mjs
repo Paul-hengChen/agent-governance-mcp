@@ -165,7 +165,8 @@ const BASE = {
   [SW_FILE]: { sha: "59d945620c3291bf39e27a64315940edcab7f4e030991bf42d92f9789654545e", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
   // Re-pinned by E611 (specs/e611-design-file.md): the base now includes that ticket's routing row and Design-source detection paragraph (coord.row18, coord.detection, change 5); was ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511.
   // Re-pinned by E612 (docs/tickets/E612.md change 6): the base now drops the multi-feature clause "or coverage would blow the design-auditor `pass_budget`" (the bullet reads "(separable units)"); was b23ec9134e9cbadf36d9317c79affc88a7b26cb34f1d3f78bffab03dc9a65378.
-  [CO_FILE]: { sha: "ceadf5db753fa3dff2f0db61f0c9b6320e0f21ed353a65f553c01dc1509c19b3", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
+  // Re-pinned by E613 (docs/tickets/E613.md change 5): the base now drops the routing row "| research, investigate, compare, feasibility | `researcher` |" (deleted, not replaced); was ceadf5db753fa3dff2f0db61f0c9b6320e0f21ed353a65f553c01dc1509c19b3.
+  [CO_FILE]: { sha: "fc3629861644a9f8051b91cdc143c329e988be804f1c3273f1b1b4ad94be91e0", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
 };
 const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 

@@ -121,7 +121,7 @@ test("INT3: a REJECTED write (illegal transition) carrying dispatch_mechanism ap
   resetSession(ws);
   markStateRead(ws);
   // Fresh workspace: null -> sr-engineer:In_Progress is an illegal starting
-  // edge (must start at pm/researcher/design-auditor) — the exact scenario
+  // edge (must start at pm) — the exact scenario
   // test/telemetry.test.mjs's INT1 uses to force TRANSITION_REJECTED.
   const res = await handleUpdateState({
     workspace_path: ws,

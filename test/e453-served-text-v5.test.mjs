@@ -427,7 +427,8 @@ E592_CODE_SETS["skill-code-reviewer.md"] = [...E592_CODE_SETS["skill-code-review
 // deleted gate codes leave every content file that quoted them (const-07 baseline manifest gate, coord-03 row, pm
 // Source-Credibility row, the three reviewer-visual error-table rows).
 const E612_GONE_CODES = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
-const E612_GONE_FILES = ["skill-design-auditor.md"];
+// E613 re-baseline (docs/tickets/E613.md change 1): content/skill-researcher.md is deleted (it quoted no gate code).
+const E612_GONE_FILES = ["skill-design-auditor.md", "skill-researcher.md"];
 for (const f of Object.keys(E592_CODE_SETS)) E592_CODE_SETS[f] = E592_CODE_SETS[f].filter((c) => !E612_GONE_CODES.includes(c));
 for (const f of E612_GONE_FILES) delete E592_CODE_SETS[f];
 
@@ -438,7 +439,7 @@ test("AC25: each content/*.md quotes the same set of GateErrorCode names in back
   for (const f of BASE_CONTENT_FILES) {
     const p = path.join(ROOT, "content", f);
     if (E612_GONE_FILES.includes(f)) {
-      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612)`);
+      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612, E613)`);
       continue;
     }
     if (!fs.existsSync(p)) assert.fail(`content/${f} existed at base and is gone`);
@@ -516,5 +517,9 @@ test("AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base
   delete e612Upd.enums["dispatch_pins.design-auditor"];
   const e612Sw = e612Shape.find((t) => t.name === "tw_switch_role");
   e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "design-auditor");
+  // E613 re-pin (docs/tickets/E613.md change 3): researcher leaves the same three places.
+  e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "researcher");
+  delete e612Upd.enums["dispatch_pins.researcher"];
+  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "researcher");
   assert.deepEqual(shape, e612Shape);
 });

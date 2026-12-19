@@ -38,7 +38,8 @@ const { PROMPT_TEMPLATE_3B } = await import(path.join(ROOT, "dist", "tools", "fa
 
 const COPY = {
   // E612 re-pin (docs/tickets/E612.md change 5): design-auditor leaves the const-12 chain line.
-  chainMain: "researcher (optional) → pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
+  // E613 re-pin (docs/tickets/E613.md change 5): researcher leaves it too.
+  chainMain: "pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
   forbidden: [
     "sr-engineer ↔ code-reviewer → qa-engineer",
     'require `agent_id="qa-engineer"`',

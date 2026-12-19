@@ -98,10 +98,8 @@ test("AC-10: skill-file schema sanity checks (grep assertions)", () => {
   assert.match(releaseEngineerContent, /## Artifact/, "release-engineer requires Artifact");
   assert.match(releaseEngineerContent, /## SOP/, "release-engineer requires SOP");
 
-  const researcherContent = fs.readFileSync(path.join(PROJECT_ROOT, "content", "skill-researcher.md"), "utf-8");
-  assert.match(researcherContent, /Depth/, "researcher requires Depth clause");
-  assert.match(researcherContent, /Source Credibility Tier/, "researcher requires Source Credibility Tier clause");
-  assert.match(researcherContent, /Recency Gate/, "researcher requires Recency Gate clause");
+  // E613 (docs/tickets/E613.md R7): content/skill-researcher.md is deleted, so its Depth / Source Credibility
+  // Tier / Recency Gate checks go with it.
 
   const coordinatorLiteContent = fs.readFileSync(path.join(PROJECT_ROOT, "content", "skill-coordinator-lite.md"), "utf-8");
   assert.match(coordinatorLiteContent, /## Scope-creep examples/, "coordinator-lite requires Scope-creep examples");
@@ -127,7 +125,7 @@ test("c9-protocol-fields (T-C9-12..16, AC-7): all 13 in-scope content files have
     "skill-release-engineer.md",
     // "skill-design-auditor.md" — deleted by E612 (docs/tickets/E612.md change 1).
     "skill-doc-writer.md",
-    "skill-researcher.md",
+    // "skill-researcher.md" — deleted by E613 (docs/tickets/E613.md change 1).
   ];
   // Retired shapes: a colon-form pending_notes token, e.g. `next_role: pm` or
   // `"next_role: sr-engineer"` inside a note string. The new convention uses

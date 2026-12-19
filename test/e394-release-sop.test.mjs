@@ -20,7 +20,8 @@ const rd = (...p) => fs.readFileSync(path.join(REPO, ...p), "utf-8");
 const SOP = rd("content", "skill-release-engineer.md");
 const rel = await import(pathToFileURL(path.join(REPO, "scripts", "release.mjs")).href);
 
-const NEXT_ROLE_ENUM = ["pm", "researcher", "design-auditor", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
+// E612 and E613 re-pin: design-auditor and researcher left the tw_update_state next_role enum.
+const NEXT_ROLE_ENUM = ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"];
 const section = (name) => {
   const start = SOP.indexOf(`\n## ${name}\n`);
   assert.ok(start >= 0, `## ${name} exists`);

@@ -43,7 +43,7 @@ const E602_CORE_BLOCK =
 // the coord-*.md fragment set composed under the logical key skill-coordinator.md).
 const ROLES = {
   "pm": "skill-pm.md",
-  "researcher": "skill-researcher.md",
+  // "researcher" — removed from tw_switch_role by E613 (docs/tickets/E613.md change 3).
   // "design-auditor" — removed from tw_switch_role by E612 (docs/tickets/E612.md change 2).
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
