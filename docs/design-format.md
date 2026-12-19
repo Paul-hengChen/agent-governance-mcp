@@ -49,7 +49,7 @@ Same 4-column table the PM spec schema demands. PM copies this verbatim into `sp
 
 Same 3-column table the PM spec schema demands (`widget id | description | source-node`). PM copies this verbatim
 into `specs/<feature>.md`. If none found, write the literal row
-`N/A | — | no non-primitive widgets in audited surfaces`. Design-auditor is the upstream owner because the design
+`N/A | — | no non-primitive widgets in audited surfaces`. spec-workshop's design file is the upstream owner because the design
 source carries the component names. **Interactive-states inventory:** for every widget row, the `description` MUST
 enumerate the per-state visual deltas present in the source — `default / focused / selected / disabled` (and
 `drawer-open` / `modal-open` / `error` where applicable), naming the token each state uses (e.g. "selected row →
