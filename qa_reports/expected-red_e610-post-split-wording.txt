@@ -1,0 +1,62 @@
+# Expected-red manifest: e610-post-split-wording (qa-engineer, T-E610-01, T-E610-05..11).
+# Every test below is red at the qa commit and must be green after sr-engineer's content edits + npm run build.
+
+# Goldens regenerated once (R5) from the ticket's content text in a scratch copy; red until content/ carries changes 1-10 and 12 (T-E610-12..14).
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-lite-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-lite-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-lite-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-lite-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (lite/default env) is byte-identical to pre-refactor golden hook-lite.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt
+test/compose-equivalence.test.mjs | compose-equivalence: cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith (DR-1 Option R invariant)
+
+# skill-coordinator-monolith golden regenerated; red until coord-01/03/05/07 carry changes 7, 8b, 9.
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+
+# Capture on a scratch copy of the checkout must reproduce the committed goldens; red until content/ matches the regenerated goldens.
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# Design-baseline scope sentinel re-pinned to change 6's opening; red until const-02 changes.
+test/context-budget.test.mjs | AC-P2-3: §1 L16/L17 + L19 are ABSENT on non-design, PRESENT on design; L15/L18 retained on both
+
+# Namespace sentence (change 4) and Tool-internal ops (change 3) re-pinned; red until const-15 changes.
+test/e178a-integrator-role.test.mjs | AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN entries unchanged
+test/e178a-integrator-role.test.mjs | AC8: tool-internal git ops of `agc feature start`/`finish` are sanctioned via the tool, never hand-typed
+
+# CUT_LINE (changes 3, 5) and External-refs row (change 8b) re-pinned; red until const-08 / coord-03 change.
+test/e425-stop-ticket-batch.test.mjs | AC2: C-C08 is served once, directly after the Manifest-tier line, on both arms; lite does not carry it
+test/e425-stop-ticket-batch.test.mjs | AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unchanged; step 6 ends with C-CO7
+
+# coord-01 base sha re-pinned with change 9's sentence; red until coord-01 changes.
+test/e428-tracker-mirror.test.mjs | AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file paragraph and before `## Auto-Routing`; served teamwork carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# C-C08K re-pinned to (agc's `docs/config.md`) (change 3); red until const-08 changes.
+test/e447-served-text.test.mjs | AC11: C-C08K served once directly after the Batch-lane line on both design arms, not in lite; C-CO3K ends coord-03's bookkeeping line; C-IN-R4 ends Stage 1 step 3; all portable
+
+# §7 External-reference line re-pinned with change 8's three sentences; red until const-15 changes.
+test/e449-verify-before-asserting.test.mjs | AC5: C-E449 appears exactly once in every composition, under §7 directly after Fail loud and before External-reference policy; other §7 lines unchanged
+
+# Namespace swap-back extended with change 4's shared commands; red until const-15 changes.
+test/e492-stage6-any-host.test.mjs | S4: const-15 line 15 holds const.grant as its integrator clause and the two-namespace sentence is byte-identical to before
+test/e492-stage6-any-host.test.mjs | S7: the command each host uses to arm auto-merge on an open pull request is gh pr merge --auto --merge for github and az repos pr update --auto-complete true for azure-devops, and the integrator grant names each
+
+# S1 namespace swap-back (change 4); S5 caps moved to the scratch measure (lean 6485, design 9624, teamwork 20001, non-design 7935); red until content changes.
+test/e516-spec-workshop-git-grant.test.mjs | S1: Section 6 grants spec-workshop the docs namespace — the namespace line holds const.sw-namespace once, after the shared commands, and is otherwise unchanged
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# Teamwork bundle cap moved to the scratch measure 20001; red until const/coord content changes.
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+
+# New E610 scenario tests S1-S7; red until changes 1-10 and 12 land.
+test/e610-post-split-wording.test.mjs | S1 — The core Constitution names the right tools, labels and paths
+test/e610-post-split-wording.test.mjs | S2 — The chain-only §3.1 lines name agc's files and no lite writer
+test/e610-post-split-wording.test.mjs | S3 — The design-armed Constitution names the judge and the design file
+test/e610-post-split-wording.test.mjs | S4 — §7 treats a ticket's design file as fetched
+test/e610-post-split-wording.test.mjs | S5 — A design source without a design file skips the Feature-Scope Gate
+test/e610-post-split-wording.test.mjs | S6 — coordinator-lite routes visual work by the design file
+test/e610-post-split-wording.test.mjs | S7 — The rationale matches the rules

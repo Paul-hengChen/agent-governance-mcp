@@ -51,6 +51,10 @@ const SW_OUTPUTS_LAST = "- After the approval row is written, commit the record 
 const TWO_NAMESPACES = "One namespace sits beside it:";
 const E615_OLD_HEAD = "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share";
 const E615_NEW_HEAD = "One namespace sits beside it: the coordinator, limited to `docs/*`, shares";
+// E610 re-pin (docs/tickets/E610.md change 4): the namespace's shared commands name `git switch <target>` and the
+// host-neutral pull-request commands; S1 swaps them back before comparing with the frozen line.
+const E610_SHARED = "`git switch <target>`, `git branch -d` (its own merged branches only), and the commands that open a pull request and arm its auto-merge on the workspace's pull-request host (`agc pr-host`), when the owning SOP says";
+const E610_WAS = "`git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says";
 // FROZEN: the const-15 line holding the namespace sentence, before this ticket.
 const BEFORE_LINE = "  - **Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), `az repos pr create` (never `--squash`), `az repos pr update --id <n> --auto-complete true` and `az repos pr show`, when `skill-integrator` says. Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; every other role stays on the base list.";
 // FROZEN: the spec-workshop SOP's `## Outputs` section (heading to the next `## `), before this ticket.
@@ -95,7 +99,8 @@ test("S1: Section 6 grants spec-workshop the docs namespace — the namespace li
   assert.equal(count(line, SW_CLAUSE), 1, "the line holds const.sw-namespace once");
   const sentence = line.slice(line.indexOf(TWO_NAMESPACES));
   assert.ok(sentence.endsWith(NEW_ENDING), "the clause follows the sentence's list of shared commands (`... when the owning SOP says`) and ends the line");
-  assert.ok(sentence.indexOf("`gh pr merge --auto --merge`, when the owning SOP says") < sentence.indexOf(SW_CLAUSE), "the clause comes after the shared-command list");
+  // E610 re-pin (docs/tickets/E610.md change 4): the shared-command list ends with the host-neutral pull-request commands.
+  assert.ok(sentence.indexOf(E610_SHARED) >= 0 && sentence.indexOf(E610_SHARED) < sentence.indexOf(SW_CLAUSE), "the clause comes after the shared-command list");
   // E615 re-pin: the release-engineer namespace is gone; the coordinator's docs/* namespace stays.
   for (const s of ["the coordinator, limited to `docs/*`", "One namespace sits beside it"]) {
     assert.equal(count(line, s), 1, `the line still holds ${s} exactly once`);
@@ -106,9 +111,9 @@ test("S1: Section 6 grants spec-workshop the docs namespace — the namespace li
   assert.equal(count(BEFORE_LINE, OLD_CLAUSE), 1, "fixture: the frozen line holds the old clause once");
   assert.equal(count(BEFORE_LINE, E615_OLD_HEAD), 1, "fixture: the frozen line holds the pre-E615 namespace opening once");
   assert.equal(
-    line.replace(SW_CLAUSE, () => OLD_CLAUSE),
+    line.replace(SW_CLAUSE, () => OLD_CLAUSE).replace(E610_SHARED, () => E610_WAS),
     BEFORE_LINE.replace(E615_OLD_HEAD, () => E615_NEW_HEAD),
-    "the line is the pre-ticket line with only the clause replaced (and E615's namespace opening)",
+    "the line is the pre-ticket line with only the clause replaced (and E615's namespace opening, E610's shared commands)",
   );
 });
 

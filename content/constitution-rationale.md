@@ -41,7 +41,7 @@ engineer then flat-lays its own guess. The process-retrospective quantified the 
 failure at the geometry level — exact asymmetric margins (40/32), dot-to-left-edge
 alignment, and stepper fill-through were never pinned into the spec, so the engineer
 implemented the *words* (a lossy transcription) rather than the design (§4). The fix is
-to declare the **canonical design** (the Figma node or equivalent), not the prose, as
+to declare the **design file and its exported baseline images**, not the prose, as
 the scope baseline. A gap versus the design is therefore a *fidelity defect to be
 flagged under §7*, never silently dropped as "MVP".
 
@@ -142,7 +142,7 @@ chain stamped a PASS. The human caught it, not the system.
 judge's visual sub-skill, may define visual PASS criteria, diff tolerance, or pre-excused
 divergence classes — and only inside the `## Allowed Differences` section of
 `qa_reports/visual_<id>.md`. Every other role (including the coordinator and the test
-author) MAY pass context — baseline paths, Figma node ids, route, canonical-state setup —
+author) MAY pass context — baseline paths, `source node` ids, route, canonical-state setup —
 but MUST NOT define, relax, or pre-accept any visual difference. The enforcement is
 structural rather than content-sniffing: the visual report is consulted only on the judge's
 PASS, and `status=PASS` is server-restricted to
@@ -182,7 +182,7 @@ promotes a `tasks.md`-only `[x]`). Tasks-ahead "vibe drift" is reported, not rec
 > rework rounds, partly because the coordinator framed each round as "fix one property,
 > don't touch adjacent". The relaxation lets sr fix all VSA-detected deviations in one
 > self-converge pass — but it is deliberately bounded so it does not reopen the false-PASS
-> hole: scope is the pre-handoff self-converge loop only, QA still independently verifies
+> hole: scope is the pre-handoff self-converge loop only, the judge (code-reviewer, through reviewer-visual) still independently verifies
 > every VSA row at PASS, §3.2 is unchanged (no global-frame metric), and so is §3 builder ≠ judge.
 
 ---
@@ -256,6 +256,6 @@ ticket IDs, mockups, "see XYZ") **incomplete** until each reference is (a) fetch
 **no role may unilaterally treat a reference as out-of-scope** — that unilateral drop is
 exactly how the setup-wizard run lost fidelity. Ownership is explicit: PM runs the initial audit
 (the Resource Audit Gate), and the architect surfaces leftover references under
-`Deferred Resources` so nothing falls through silently. This is also why §1's
+`Deferred Resources` so nothing falls through silently. The one reference PM does not fetch is a design file named by a ticket's `design` field: spec-workshop fetched its source, exported the baselines and wrote the file with the human ruling each value when the ticket was cut, so fetching the source again would let values nobody ruled on back into scope; a source described only by class names nothing to fetch, and `design: ignored` records the human's ruling that the source is ignorable. This is also why §1's
 Design-baseline rule says to *flag* a design-versus-spec gap rather than drop it: the two
 rules are the same discipline — surface the gap, never assume it away.
