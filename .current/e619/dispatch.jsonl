@@ -5,3 +5,7 @@
 {"ts":"2026-12-19T15:51:09.604Z","feature":"e619-lite-post-split","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T15:51:39.308Z","feature":"e619-lite-post-split","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-19T15:52:04.761Z","feature":"e619-lite-post-split","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T15:58:29.000Z","feature":"e619-lite-post-split","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T15:58:56.789Z","feature":"e619-lite-post-split","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T15:59:18.841Z","feature":"e619-lite-post-split","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-19T16:02:27.593Z","feature":"e619-lite-post-split","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
