@@ -36,3 +36,30 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — the implementation meets changes 1-7, but a retitled test breaks done ticket E567's named-test check, and the misplaced Decisions section makes the lane's own ticket file unparseable and puts it out of scope. Both are test-side or bookkeeping fixes for qa-engineer.
+
+## Round 2 — APPROVED — by code-reviewer
+
+## Summary
+Re-review after round 1: 7953ad73 restores the AC-R10 manual-phase test title verbatim and moves the ticket's Decisions section above `## Added during build`; implementation is unchanged since c5d3d7ec (the c0b0a14d..HEAD diff touches only the test title, its manifest line, the ticket section order and lane state).
+
+## AC Completeness
+AC S1-S6, S8 — implemented — unchanged from round 1; S5 and S6 commands re-run, both exit 0
+AC S7 — implemented — the suite passes (5327/5329, 0 failed, 2 skipped) and `node scripts/check-scenario-tests.mjs --results <file>` exits 0 (425 named tests in 137 done tickets)
+
+## Correctness
+ok — round-1 finding 1 fixed: test/e394-release-script.test.mjs:299 matches `docs/tickets/E567.md:160` exactly; the manifest line is updated (266 entries). Round-1 finding 2 fixed: `node scripts/check-tickets.mjs` reports 0 problems, and the fan-out check reports 60 files, 0 out of bounds.
+
+## Quality
+ok — the two round-1 optional findings stand as written.
+
+## Architecture
+ok
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — both round-1 required findings are fixed with no other change, and every check is clean.
