@@ -436,7 +436,7 @@ If (2) produces no output:
 
 In Claude Code, MCP prompts are namespaced slash commands:
 
-All 12 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
+All 11 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 
 - `/mcp__agent-governance-mcp__teamwork` — Coordinator (auto-routes to specialists)
 - `/mcp__agent-governance-mcp__teamwork-lite` — Coordinator (lite): solo-dev direct execution
@@ -445,7 +445,6 @@ All 12 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 - `/mcp__agent-governance-mcp__sr-engineer`
 - `/mcp__agent-governance-mcp__code-reviewer`
 - `/mcp__agent-governance-mcp__qa-engineer`
-- `/mcp__agent-governance-mcp__doc-writer`
 - `/mcp__agent-governance-mcp__integrator` — cross-lane fan-out planning + fan-in integration (prompt-only)
 - `/mcp__agent-governance-mcp__spec-workshop` — rounds of rulings with the human into ticket files and a wave table (prompt-only)
 - `/mcp__agent-governance-mcp__conductor` — opens a fresh integrator session for each wave of an approved manifest (prompt-only)
@@ -488,6 +487,8 @@ Notes for Claude Code:
 **researcher is deleted.** 6.0.0 removes the `researcher` role: its prompt, its `tw_switch_role` role, its `next_role` and `dispatch_pins` values, its routing row and its subagent template. The coordinator does research work itself. If you installed the subagent template, delete your copy of `~/.claude/agents/researcher.md`; a `.current/skill-researcher.md` override is no longer read. No exit is kept: a handoff whose last writer is researcher is rejected and must be edited by hand.
 
 **release-engineer is deleted; agc no longer governs releases.** 6.0.0 removes the `/release-engineer` prompt and `tw_switch_role("release-engineer")`: how you open pull requests and ship a version is yours to define, so use your own process. If you installed the subagent template, delete your copy of `~/.claude/agents/release-engineer.md`; a `.current/skill-release-engineer.md` override is no longer read. `agent_id: "release-engineer"` is removed, so a script that writes state under it is rejected. A handoff left at release-engineer leaves only by a `pm:In_Progress` write. Metrics are recorded at the judge's PASS, and the metrics field `released_version` is now `version`. The Constitution no longer grants a `release/*` branch namespace or `git tag`. No cleanup command is added.
+
+**doc-writer is deleted.** 6.0.0 removes the `/doc-writer` prompt and `tw_switch_role("doc-writer")`, with its SOP and its subagent template. Doc edits that belong to a change go in the ticket's allowed paths, so sr-engineer makes them inside the chain; doc work after PASS is your own process. If you installed the subagent template, delete your copy of `~/.claude/agents/doc-writer.md`; a `.current/skill-doc-writer.md` override is no longer read. An open ledger row whose description starts with `doc-writer` is no longer exempt from the open-task check at PASS: complete it or void it with `tw_void_task`. Handoffs are not affected, because doc-writer never wrote state. No cleanup command is added.
 
 ---
 
