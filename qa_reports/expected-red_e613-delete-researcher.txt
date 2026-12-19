@@ -1,0 +1,95 @@
+# Expected-red manifest — e613-delete-researcher (qa-engineer, commit 74ebbb36)
+# Every entry is red at the qa commit and must be green after sr-engineer's build (T-E613-10..15).
+# Checked: with only change 5 (const-12 chain line, coord-01 row) applied in a scratch run, every content-driven
+# entry (compose goldens, caps, e428, e516, e517, e573) goes green; the rest need changes 1-4.
+
+# golden re-baselined: chain line without "researcher (optional) → "; content/const-12-chain-r10-s4.md not yet edited (change 5, T-E613-13)
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) is byte-identical to pre-refactor golden build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) is byte-identical to pre-refactor golden build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) is byte-identical to pre-refactor golden build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt
+test/compose-equivalence.test.mjs | compose-equivalence: cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith (DR-1 Option R invariant)
+
+# caps re-measured with change 5 applied (9407 / 19807 / 7750); current content measures 9413 / 19829 / 7756 until T-E613-13
+test/context-budget.test.mjs | AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9407 ~tok)
+test/context-budget.test.mjs | AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 19807 ~tok)
+test/context-budget.test.mjs | AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7750 ~tok)
+
+# dispatch_pins still has 7 keys incl. researcher (change 3, T-E613-10)
+test/dispatch-pins.test.mjs | E308-S1: the six dispatch_pins inputSchema enums deep-equal MODEL_TIERS and are six distinct array objects (no shared mutable reference)
+
+# pm:In_Progress row still lists researcher:In_Progress (change 4, T-E613-11)
+test/e151-resume-of-rejection-hint.test.mjs | AC9 (E435): allowed = four static pm:In_Progress entries (qa-engineer the build entry, no sr-engineer) then the one code-reviewer conditional entry
+
+# PROMPT_REGISTRY still 14 entries with researcher (change 3, T-E613-10); .claude/skills/agc-research/SKILL.md not yet tracked (change 2, T-E613-12)
+test/e178a-integrator-role.test.mjs | AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th is spec-workshop, e423; 14th is conductor, e466; 15th is ticket-reviewer, e481); prompts/integrator.ts matches the pm.ts pattern
+test/e178a-integrator-role.test.mjs | AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide
+
+# tw_switch_role enum still 10 values / dispatch_pins still 7 keys incl. researcher (change 3, T-E613-10)
+test/e392-subagent-templates.test.mjs | AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 9-value set
+test/e392-subagent-templates.test.mjs | AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role enum, dispatch_pins properties)
+
+# PROMPT_REGISTRY still 14 entries with researcher (change 3, T-E613-10)
+test/e423-spec-workshop.test.mjs | AC1: PROMPT_REGISTRY has 14 entries, spec-workshop twelfth (conductor then ticket-reviewer appended after it), the first 11 untouched in order
+
+# coord-01 base hash re-pinned to the file without the research routing row (change 5, T-E613-13)
+test/e428-tracker-mirror.test.mjs | AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file paragraph and before `## Auto-Routing`; served teamwork carries it
+test/e428-tracker-mirror.test.mjs | AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name
+
+# ALLOWED_TRANSITIONS still has 22 keys incl. researcher:* and researcher destinations (change 4, T-E613-11)
+test/e431-test-first-server-path.test.mjs | OVERLAY (E435, E613): one 20-key ALLOWED_TRANSITIONS equals the frozen contract table in order; no TEST_FIRST_OVERLAY
+
+# templates/claude-code-agents/researcher.md not yet deleted, 12 templates (change 1, T-E613-12)
+test/e434-reviewer-visual.test.mjs | AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 13 templates; template model = SOP recommended_model
+
+# code-reviewer:PASS still allows researcher:In_Progress (change 4, T-E613-11)
+test/e446-doc-writer-close.test.mjs | AC6: the old close (code-reviewer, PASS) -> (code-reviewer, *) and agent_id doc-writer are rejected by validateTransition; transitions.ts never names doc-writer
+
+# skill-researcher.md expected deleted (change 1, T-E613-12) and researcher out of the next_role / dispatch_pins / tw_switch_role enums (change 3, T-E613-10)
+test/e453-served-text-v5.test.mjs | AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base
+test/e453-served-text-v5.test.mjs | AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base (descriptions are the only registry change)
+
+# PROMPT_REGISTRY still 14 entries with researcher (change 3, T-E613-10)
+test/e466-prompt.test.mjs | S1: the prompt list holds fifteen prompts with conductor appended fourteenth, and tw_switch_role rejects conductor as a role
+
+# PROMPT_REGISTRY 14 / tw_switch_role enum with researcher / 12 templates / 14 skill files (changes 1 and 3, T-E613-10, T-E613-12)
+test/e481-ticket-reviewer.test.mjs | S1: ticket-reviewer is the fifteenth and last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP
+test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+test/e481-ticket-reviewer.test.mjs | S7: the registry holds 15 prompts, with 13 subagent templates and 15 single-file role SOPs on disk
+
+# cap = re-measured size check reads the lowered context-budget caps; green once change 5 lands (T-E613-13); no test edit needed
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# coordinator bundle cap = re-measured size check reads the lowered cap; green once change 5 lands (T-E613-13); no test edit needed
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+
+# goldens re-baselined ahead of content (change 5); a capture of current content differs until const-12 / coord-01 are edited (T-E613-13); no test edit needed
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# prompt count pinned 13; researcher prompt still registered (change 3, T-E613-10)
+test/e612-delete-design-auditor.test.mjs | S1 — design-auditor is gone from the served surface
+
+# new scenario tests S1-S3: researcher still registered / still a transition agent / still named in content and templates (changes 1, 3-6)
+test/e613-delete-researcher.test.mjs | S1 — researcher is gone from the served surface
+test/e613-delete-researcher.test.mjs | S2 — No transition reaches or leaves researcher
+test/e613-delete-researcher.test.mjs | S3 — Routing and the chain no longer name the role
+
+# isAgent still accepts researcher and its keys / destinations remain in ALLOWED_TRANSITIONS (change 4, T-E613-11)
+test/qa-flow.test.mjs | validateTransition: null→(researcher, In_Progress) REJECTED AGENT_ID_REQUIRED — researcher is no longer a role (E613)
+test/qa-flow.test.mjs | AC-12 (E435): code-reviewer rows in ALLOWED_TRANSITIONS include the code-reviewer:PASS exit row
+test/qa-flow.test.mjs | T-MATRIX-A5: release-engineer:PASS → researcher:In_Progress REJECTED AGENT_ID_REQUIRED (E613)
+test/qa-flow.test.mjs | T-MATRIX-A5: release-engineer:PASS → sr-engineer:In_Progress REJECTED
+test/qa-flow.test.mjs | T-MATRIX-C13 (E435, E613): code-reviewer:PASS → researcher:In_Progress REJECTED AGENT_ID_REQUIRED
+test/qa-flow.test.mjs | T-MATRIX-C13/E37 (E435, E612, E613): code-reviewer:PASS and the legacy qa-engineer:PASS exit key both list exactly {pm, release-engineer}
+test/qa-flow.test.mjs | T-E53-03(h) (E435, E612, E613): exhaustive matrix sweep — accepted edge set is EXACTLY the 56 tuples E53+E58+E128+E435+E612+E613 leave standing (durable form of the reviewer's 1056-tuple differential; extended by T-E39-03 for E58's pm:Blocked -> design-auditor:In_Progress edge, and by T-QA-E128-01 for the 7 Blocked->Blocked self-loops)
+test/qa-flow.test.mjs | T-QA-E128-01(f) (E435, E612, E613): differential — accepted-edge-set minus the E53 baseline equals EXACTLY the 5 surviving Blocked self-loops plus the 8 surviving E435 edges, and the only removals are the 5 E435 old-path edges, the E612 design-auditor edges and the E613 researcher edges
+
+# content/skill-researcher.md not yet deleted, 14 skill files (change 1, T-E613-12)
+test/skill-frontmatter.test.mjs | every content/skill-*.md carries a valid recommended_model frontmatter
+
+# golden skill-coordinator-monolith.txt drops the research routing row; content/coord-01-core-head.md not yet edited (change 5, T-E613-13)
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+
+# templates/claude-code-agents/researcher.md not yet deleted, 12 templates (change 1, T-E613-12)
+test/subagent-templates.test.mjs | AC1: templates/claude-code-agents/ contains the expected 11 subagent files
