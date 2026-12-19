@@ -44,13 +44,13 @@ test("AC-G2-07: design-auditor cites skill-pm Gate Summary; the row exists", () 
   assert.equal(count(C("skill-pm.md"), "| **Geometric-Density Split Gate** |"), 1);
 });
 
-test("AC-G2-08: constitution file names are const-*.md; doc-writer lists coord-*.md too", () => {
-  for (const f of ["constitution-rationale.md", "skill-doc-writer.md"]) {
+test("AC-G2-08: constitution file names are const-*.md", () => {
+  // E616 (R5): content/skill-doc-writer.md is deleted, so its coord-*.md listing check goes with it.
+  for (const f of ["constitution-rationale.md"]) {
     assert.equal(count(C(f), "content/constitution.md"), 0, f);
   }
   const r = C("constitution-rationale.md");
   assert.equal(count(r, "Rationale target"), 0);
-  assert.equal(count(C("skill-doc-writer.md"), "`content/const-*.md`, `content/coord-*.md`"), 1);
 });
 
 test("AC-G2-11: lite says tw_update_state / tw_complete_task server-rejected, the other write tools SOP-forbidden", () => {

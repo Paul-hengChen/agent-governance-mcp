@@ -92,21 +92,14 @@ test("AC5: lite template line 9 ends with the forbid + tier sentences; no server
 });
 
 // E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the map, and the comment's release-engineer
-// sentence goes with it (four lines remain).
-test("AC6 (E435, E615): role.ts comment names only doc-writer's close; map carries doc-writer, no release-engineer", () => {
+// sentence goes with it.
+// E616 re-pin (docs/tickets/E616.md change 2): doc-writer leaves the map, and its post-chain comment goes with it.
+test("AC6 (E435, E615, E616): role.ts has no post-chain role — no doc-writer, no release-engineer, no comment naming them", () => {
   const src = read("tools", "role.ts");
-  // E435: one chain, code-reviewer is its closing judge, so the comment names that edge only.
-  // E446 re-pin: doc-writer closes without a state write, so the comment no longer says callers write on its behalf.
-  const want = [
-    "  // Post-chain roles. doc-writer is intentionally absent from tools/transitions.ts",
-    "  // AgentName + ALLOWED_TRANSITIONS: it runs after code-reviewer:PASS, never calls",
-    "  // tw_update_state, and records its doc updates in its commit and final reply",
-    '  // (skill-doc-writer.md "Side-channel constraint" clause).',
-  ];
-  assert.ok(src.includes(`${want.join("\n")}\n  "doc-writer"`), "four comment lines present contiguously, directly above doc-writer");
+  assert.ok(!src.includes("Post-chain roles."), "the post-chain roles comment is gone (E616)");
+  assert.ok(!src.includes("Side-channel constraint"), "no pointer to a deleted SOP's side-channel clause");
   assert.ok(!src.includes("qa-engineer:PASS"), "E435: the removed qa-engineer:PASS edge is not named");
-  assert.ok(!src.includes('skill-release-engineer.md "Side-channel'), "stale release-engineer pointer gone");
   assert.ok(!src.includes("integrator"), "e178a AC4: no integrator in role.ts");
-  assert.match(src, /"doc-writer"/);
+  assert.doesNotMatch(src, /doc-writer/, "role.ts names no doc-writer (E616)");
   assert.doesNotMatch(src, /release-engineer/, "role.ts names no release-engineer (E615)");
 });

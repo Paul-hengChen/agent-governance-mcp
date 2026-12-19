@@ -58,20 +58,21 @@ test("AC1: PROMPT_REGISTRY has 14 entries, spec-workshop twelfth (conductor then
   // Re-pinned by E612 (docs/tickets/E612.md change 2): the design-auditor prompt is deleted, the rest keep their order.
   // Re-pinned by E613 (docs/tickets/E613.md change 3): the researcher prompt is deleted, the rest keep their order.
   // Re-pinned by E615 (docs/tickets/E615.md change 2): the release-engineer prompt is deleted, the rest keep their order.
-  assert.equal(PROMPT_REGISTRY.length, 12);
-  assert.equal(PROMPT_REGISTRY[10].name, "conductor", "the conductor prompt follows spec-workshop");
-  assert.equal(PROMPT_REGISTRY[11].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
+  // Re-pinned by E616 (docs/tickets/E616.md change 2): the doc-writer prompt is deleted, the rest keep their order.
+  assert.equal(PROMPT_REGISTRY.length, 11);
+  assert.equal(PROMPT_REGISTRY[9].name, "conductor", "the conductor prompt follows spec-workshop");
+  assert.equal(PROMPT_REGISTRY[10].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
   assert.deepEqual(
-    PROMPT_REGISTRY.slice(0, 9).map((e) => e.name),
-    ["sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "doc-writer", "integrator"],
+    PROMPT_REGISTRY.slice(0, 8).map((e) => e.name),
+    ["sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect", "code-reviewer", "integrator"],
   );
-  assert.deepEqual(PROMPT_REGISTRY[9], {
+  assert.deepEqual(PROMPT_REGISTRY[8], {
     name: "spec-workshop",
     description: DESCRIPTION,
     skillFile: "skill-spec-workshop.md",
     arguments: PROMPT_REGISTRY[0].arguments,
   });
-  assert.deepEqual(PROMPT_REGISTRY[9].arguments.map((a) => a.name), ["workspace_path"]);
+  assert.deepEqual(PROMPT_REGISTRY[8].arguments.map((a) => a.name), ["workspace_path"]);
 });
 
 function spawnAndAwait(messages, targetId, waitMs = 30000) {

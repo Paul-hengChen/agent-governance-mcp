@@ -35,7 +35,7 @@ const SITES = [
   // E434 re-pin: the visual sub-skill was renamed skill-qa-visual.md -> skill-reviewer-visual.md (sites 7, 8).
   [7, "skill-reviewer-visual.md", "(§3 builder ≠ judge provenance.)", ["research/figma-baselines.md"]],
   [8, "skill-reviewer-visual.md", "**Multi-value guard:**", ["research/mode-feature-process-retrospective.md", "§四#7"]],
-  [9, "skill-doc-writer.md", "doc-writer is NOT in `ALLOWED_TRANSITIONS`", ["tools/transitions.ts"]],
+  // Site 9 (skill-doc-writer.md) is deleted with the SOP by E616 (docs/tickets/E616.md change 1, R5).
   [10, "skill-coordinator-lite.md", "Lite has no `agent_id` in the routing chain", ["tools/transitions.ts"]],
 ];
 
@@ -117,7 +117,7 @@ test("AC-E437-1: a real buildPromptForRole bundle (reviewer-visual lazy skill an
   try {
     setActiveStorage(new FileHandoffStorage());
     await new FileHandoffStorage().writeState(ws, "e437-fixture", "In_Progress", [], []);
-    for (const skill of ["skill-coordinator-lite.md", "skill-doc-writer.md", "skill-pm.md", "skill-reviewer-visual.md"]) {
+    for (const skill of ["skill-coordinator-lite.md", "skill-pm.md", "skill-reviewer-visual.md"]) {
       const text = buildPromptForRole(skill, "e437", ws, false).messages[0].content.text;
       for (const b of [
         "docs/qa-flow-enforcement-architecture.md", "tools/transitions.ts",

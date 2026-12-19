@@ -22,16 +22,17 @@ function readContentFile(f) {
   return composeSkill(f, hostCapabilitiesFor("claude-code"), (g) => fs.readFileSync(path.join(PROJECT_ROOT, "content", g), "utf-8"));
 }
 
-test("AC-10: ROLE_SKILL_MAP contains doc-writer and release-engineer, and their files exist", () => {
+test("AC-10: ROLE_SKILL_MAP holds neither doc-writer nor release-engineer, and their files are gone", () => {
   const roleTs = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "role.ts"), "utf-8");
-  assert.match(roleTs, /"doc-writer":\s*"skill-doc-writer\.md"/, "doc-writer must be in ROLE_SKILL_MAP");
+  // E616 (R1, R2): doc-writer left agc — no ROLE_SKILL_MAP entry, no SOP file.
+  assert.doesNotMatch(roleTs, /"doc-writer":/, "doc-writer must NOT be in ROLE_SKILL_MAP (E616)");
   // E615 (R1, R4): release-engineer left agc — no ROLE_SKILL_MAP entry, no SOP file.
   assert.doesNotMatch(roleTs, /"release-engineer":/, "release-engineer must NOT be in ROLE_SKILL_MAP (E615)");
 
   const docWriterPath = path.join(PROJECT_ROOT, "content", "skill-doc-writer.md");
   const releaseEngineerPath = path.join(PROJECT_ROOT, "content", "skill-release-engineer.md");
 
-  assert.ok(fs.existsSync(docWriterPath), "skill-doc-writer.md must exist");
+  assert.ok(!fs.existsSync(docWriterPath), "skill-doc-writer.md must NOT exist (E616)");
   assert.ok(!fs.existsSync(releaseEngineerPath), "skill-release-engineer.md must NOT exist (E615)");
 });
 
@@ -39,22 +40,22 @@ test("AC-10/11: tw_switch_role logic and registry registration", async () => {
   // Use dynamic import to avoid ESM static resolution issues with dist/
   const { switchRole } = await import(path.join(PROJECT_ROOT, "dist", "tools", "role.js"));
 
-  // `switchRole` returns the SOP body correctly (AC-11)
-  const docWriterRes = JSON.parse(switchRole("doc-writer", PROJECT_ROOT));
-  assert.match(docWriterRes.sop, /# Skill: doc-writer/, "doc-writer skill file must contain its header");
+  // `switchRole` returns the SOP body correctly (AC-11). E616: doc-writer is gone, so a registered role stands in.
+  const qaRes = JSON.parse(switchRole("qa-engineer", PROJECT_ROOT));
+  assert.match(qaRes.sop, /# Skill: qa-engineer/, "qa-engineer skill file must contain its header");
 
 
   // Verify the zod enum strings — relocated from index.ts to tools/registry.ts by
   // the registry-pattern refactor (registration mechanics only, same enum literal).
   const registryTs = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "registry.ts"), "utf-8");
-  assert.match(registryTs, /role: z\.enum\(\[[^\]]*"doc-writer"[^\]]*\]\)/, "tools/registry.ts zod enum must contain doc-writer");
+  assert.doesNotMatch(registryTs, /role: z\.enum\(\[[^\]]*"doc-writer"[^\]]*\]\)/, "tools/registry.ts zod enum must NOT contain doc-writer (E616)");
   assert.doesNotMatch(registryTs, /role: z\.enum\(\[[^\]]*"release-engineer"[^\]]*\]\)/, "tools/registry.ts zod enum must NOT contain release-engineer (E615)");
 
   // Verify the dispatcher routing — the 11-branch if-chain was replaced by
   // PROMPT_REGISTRY, a declarative array iterated/looked-up by name. Drive the
   // actual registered behavior instead of regexing dispatch source text.
   const { PROMPT_REGISTRY } = await import(path.join(PROJECT_ROOT, "dist", "tools", "registry.js"));
-  assert.ok(PROMPT_REGISTRY.some((p) => p.name === "doc-writer"), "PROMPT_REGISTRY must route doc-writer prompt");
+  assert.ok(!PROMPT_REGISTRY.some((p) => p.name === "doc-writer"), "PROMPT_REGISTRY must NOT route a doc-writer prompt (E616)");
   assert.ok(!PROMPT_REGISTRY.some((p) => p.name === "release-engineer"), "PROMPT_REGISTRY must NOT route a release-engineer prompt (E615)");
 });
 
@@ -85,12 +86,7 @@ test("AC-10 (E591): schema/versions.ts handoff schema is 18, sqlite stays 2", ()
 });
 
 test("AC-10: skill-file schema sanity checks (grep assertions)", () => {
-  const docWriterContent = fs.readFileSync(path.join(PROJECT_ROOT, "content", "skill-doc-writer.md"), "utf-8");
-  assert.match(docWriterContent, /## Persona/, "doc-writer requires Persona");
-  assert.match(docWriterContent, /## Output rule/, "doc-writer requires Output rule");
-  assert.match(docWriterContent, /## Hard rules/, "doc-writer requires Hard rules");
-  assert.match(docWriterContent, /## Artifact/, "doc-writer requires Artifact");
-  assert.match(docWriterContent, /## SOP/, "doc-writer requires SOP");
+  // E616 (R5): content/skill-doc-writer.md is deleted, so its section checks go with it.
 
   // E615: content/skill-release-engineer.md is deleted, so its section checks go with it.
 
@@ -120,7 +116,7 @@ test("c9-protocol-fields (T-C9-12..16, AC-7): all 13 in-scope content files have
     "skill-reviewer-visual.md", // E434: renamed from skill-qa-visual.md
     // "skill-release-engineer.md" — deleted by E615 (docs/tickets/E615.md change 1).
     // "skill-design-auditor.md" — deleted by E612 (docs/tickets/E612.md change 1).
-    "skill-doc-writer.md",
+    // "skill-doc-writer.md" — deleted by E616 (docs/tickets/E616.md change 1).
     // "skill-researcher.md" — deleted by E613 (docs/tickets/E613.md change 1).
   ];
   // Retired shapes: a colon-form pending_notes token, e.g. `next_role: pm` or

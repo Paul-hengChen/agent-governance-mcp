@@ -55,7 +55,7 @@ const ALL_SWITCHROLE_ROLES = [
   "code-reviewer",
   "qa-engineer",
   "architect",
-  "doc-writer",
+  // "doc-writer" — deleted by E616 (docs/tickets/E616.md changes 1-2): tw_switch_role no longer serves it.
   // "release-engineer" — deleted by E615 (docs/tickets/E615.md changes 1-2): tw_switch_role no longer serves it.
 ];
 

@@ -208,13 +208,13 @@ test("structural sweep: every content/{skill-,const-,coord-}*.md fragment has ze
 // E612 re-pin (docs/tickets/E612.md changes 1-2): design-auditor and its SOP are deleted.
 // E613 re-pin (docs/tickets/E613.md changes 1, 3): researcher and its SOP are deleted.
 // E615 re-pin (docs/tickets/E615.md changes 1-2): release-engineer and its SOP are deleted.
+// E616 re-pin (docs/tickets/E616.md changes 1-2): doc-writer and its SOP are deleted.
 const ROLE_TO_SKILLFILE = {
   "pm": "skill-pm.md",
   "sr-engineer": "skill-sr-engineer.md",
   "code-reviewer": "skill-code-reviewer.md",
   "qa-engineer": "skill-qa-engineer.md",
   "architect": "skill-architect.md",
-  "doc-writer": "skill-doc-writer.md",
 };
 
 // Expected glue-finding counts through the RENDERED (post-strip) dispatch
@@ -226,7 +226,6 @@ const EXPECTED_RENDER_GLUE_COUNTS = {
   "code-reviewer": 0,
   "qa-engineer": 0,
   "architect": 0,
-  "doc-writer": 0,
 };
 
 test("cross-SOP render sweep (tw_switch_role): glue-finding counts match the tracked debt list exactly, for every role", () => {

@@ -73,8 +73,9 @@ const HINT = {
   AC_EXECUTION_LOG_MISSING:
     "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. Features pinned below evidence schema v4 may instead record that section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2). The server checks presence and per-scenario results only — the proofs' truthfulness stays with the judge.",
   // E615 re-pin (docs/tickets/E615.md change 4): release-engineer rows are no longer exempt.
+  // E616 re-pin (docs/tickets/E616.md change 3, R3): no row is exempt, so the hint's last sentence is deleted.
   PASS_TASKS_INCOMPLETE:
-    "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS. Rows whose description starts with doc-writer (post-PASS work) are exempt.",
+    "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS.",
 };
 // hint.missing_review_evidence (E448 ruling (a)).
 const HINT_MISSING_REVIEW_EVIDENCE =

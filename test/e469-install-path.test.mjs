@@ -102,7 +102,8 @@ test("S1: every registered role prompt (chain and lite, design and non-design, f
   // WHY: an agent reading a served prompt must open the script or document that really exists; a placeholder it
   // has to guess at is how the conductor resolved the wrong checkout and stopped.
   // E615 re-pin (docs/tickets/E615.md change 2): the release-engineer prompt is deleted, twelve remain.
-  assert.ok(PROMPT_REGISTRY.length >= 12, "the prompt registry lists every role prompt");
+  // E616 re-pin (docs/tickets/E616.md change 2): the doc-writer prompt is deleted, eleven remain.
+  assert.ok(PROMPT_REGISTRY.length >= 11, "the prompt registry lists every role prompt");
   assert.ok(PROMPT_REGISTRY.some((p) => p.skillFile === LITE_SKILL), "the lite prompt is in the registry");
   const workspaces = { true: await makeWorkspace({ design: true }), false: await makeWorkspace({ design: false }) };
   let totalRaw = 0;
