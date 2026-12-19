@@ -2,7 +2,7 @@
 base: 8ea7111c    integration branch: integ/e594-e596
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E594）經 PR #386、第 2 波（E595）經 PR #387 進 `main`；第 3 波（E596）人類裁定延後（2026-12-16），開工前提 R21 的 `docs/drafts/stack-apple-source.md` 尚未進 `main`；下一個要開的仍是第 3 波（E596）。**
+**狀態：已結案 2026-12-19。第 1 波（E594）經 PR #386、第 2 波（E595）經 PR #387 進 `main`，其後由 E601 移除；第 3 波（E596）人類裁定不做（stack pack 移除，`docs/discussions/2026-12-16-stack-pack-portability.md` R4、R12），未建 lane。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-15-stack-pack.md」，2026-12-15）。票面以 `docs/tickets/E594.md`、`docs/tickets/E595.md`、`docs/tickets/E596.md` 與討論紀錄的裁定 R1–R23 為準、不重開。三個波次，每波一個 PR 合進 `main`，不發版。
 
@@ -85,24 +85,14 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 （整合者提案，沿用前幾波人類的選擇。）
 
 ## 接手步驟
-（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 87c21f8
-- 目標分支對 origin：一致
-- git status：乾淨
-- worktree：primary（main）
-- lane-status：primary（main）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- 不適用：結案時沒有開著的波次、lane、信箱或整合分支（第 3 波從未開工）。
 ### 已結案
 - 第 1 波：E594 經 PR #386 進 `main`（紀錄 `.current/history/2026-12/e594/`）。
 - 第 2 波：E595 經 PR #387 進 `main`（merge `05d2e55b`，紀錄 `.current/history/2026-12/e595/`）；lane 層 CI run 49552267606、整合層 CI run 49553511476 皆綠。
-- 第 3 波（E596）未開：接手核對 `handoff --check` exit 0（0 DIFF、3 MOVED），但 `git ls-files docs/drafts/stack-apple-source.md` 無輸出，任何 ref 都沒有此檔；人類裁定延後。未建 lane、未建信箱、未跑啟動器、無新發現。
-- 查證：唯一相符的 adopter（同一 repo 有 Python 伺服器與 SwiftUI 客戶端）其 SwiftUI 票尚未開工（缺完整 Xcode），R15 所說「實際用過的 Apple 指引」目前不存在；整理底稿時須去除專案名、Xcode 專案與 scheme 名、個人硬體與系統版本、內部架構與票號。
+- 第 3 波（E596）不做：stack pack 已由 E601 移除，未建 lane、信箱或分支。
 ### 待人類決定
-- 第 3 波開工前提（裁定 R21）：adopter 實際跑過 Apple 指引後，人類 commit 去除專案名與內部細節的 `docs/drafts/stack-apple-source.md` 並經 PR 合進 `main`，再由調節器開新整合者照 `接手` 開第 3 波；或另行裁定把 E596 移出本清單、結案。
-- 是否發版：E594、E595 合進 `main` 後未發版。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），`{{STACK:}}` 展開與票檔 `stack:` 查找才會生效。
-- 審查 recommended／optional 要不要開票（整合者不開）：第 1 波 `docs/config.md` 未說明 `render-self-check` 槽停在 SOP 收尾的括號內、`scripts/measure-context-cost.mjs` 重複 `loadPack`；第 2 波 `test/e595-ticket-stack-field.test.mjs` 開頭註解過長、`bin/agc-init.mjs` 壞 symlink 時整批 pack 不複製、`tools/ticket-file.ts` 常數位置。
-- 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或下次 release 加進 `driftBaselineIds`。
+- 無。原列各項（第 3 波開工前提、發版、重啟 MCP server、審查建議要不要開票）隨 stack pack 移除與 backlog E596–E600 結案而失效。
 ### 進行中的背景工作
 無
 
@@ -121,3 +111,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-15 | 整合者 | 5a：e595 回報核對通過——`feat/e595-ticket-stack-field` @ `da7c3a43`、`fanout check` 33 檔 0 越界、證據 APPROVED（T-E595-01、-02、-03、-05、-06）、worktree 乾淨、無新發現、共享生成物未動；sr_return 0、review_round 0；CI run 49552267606 綠；回 `close`。recommended（`test/e595-ticket-stack-field.test.mjs` 開頭註解過長）與 optional（`bin/agc-init.mjs` 壞 symlink 時整批 pack 不複製；`tools/ticket-file.ts` 常數位置）只列入波次報告、不開票 | e595 to-integrator#3、to-lane#2 |
 | 2026-12-15 | 整合者 | 5b：`integ/e594-e596` 自 `main` `87b24766` 重開，`--no-ff` 合 e595（`b1c41b4`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異、`npm audit --audit-level=high`、`check:agent-map`、`check:md-tables`、`agc check` 皆 exit 0。roll-up：e595 5 task（1 void）、hop 4／14、review_round 0／4、sr_return 0。backlog：E595 標 done，E594 改記 PR #386 | 本檔 |
 | 2026-12-16 | 人類 | 第 3 波（E596）延後：開工前提 R21 的 `docs/drafts/stack-apple-source.md` 不在 `main` `05d2e55b`；不開 lane、不改已核准波次，清單維持下一波為第 3 波。接手核對 `handoff --check` exit 0（0 DIFF、3 MOVED） | 整合者 session（接手第 3 波），調節器信箱 to-lane#86 |
+| 2026-12-17 | 人類 | 結案：第 3 波（E596）不做，清單結案 | docs/discussions/2026-12-17-post-split-process-review.md R38；docs/discussions/2026-12-16-stack-pack-portability.md R4、R12 |

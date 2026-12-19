@@ -36,7 +36,7 @@ Otherwise (single-file edit, typo, comment, doc tweak, one-liner fix, status que
 
 ## Feature-Scope Gate
 
-On an incoming PRD/ticket of non-trivial size, AFTER state-sync, BEFORE Design-source detection (single-file edits / Q&A skip silently). **Text-only — never open a design.**
+On an incoming PRD/ticket of non-trivial size, AFTER state-sync, BEFORE Design-source detection (single-file edits / Q&A skip silently). **Text-only — never open a design.** A design-source hit with no ticket `design` field skips this gate: give *Design-source detection*'s stop reply instead.
 
 **No existing `.current/feature-split.md`** → judge split-need from PRD text: self-enumerated steps/sections; **count** of design-source refs (grep URLs, don't fetch); a cross-cutting shared layer; size.
 - **single-feature** → continue to Design-source detection + routing.

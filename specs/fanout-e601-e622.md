@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）、第 14 波（E615）、第 15 波（E616）經 `integ/e601-e622` 合併；下一個要開的是第 16 波（E610、E621）。**
+**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）、第 14 波（E615）、第 15 波（E616）、第 16 波（E610、E621）經 `integ/e601-e622` 合併；下一個要開的是第 17 波（E617、E620）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -96,11 +96,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ ba777a5
+- 目標分支：main @ dfdec6f
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ 3e5c502）
-- lane-status：primary（main ← integ/e601-e622 @ 3e5c502）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ 189449d）
+- lane-status：primary（main ← integ/e601-e622 @ 189449d）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
 - 第 2 波：E602 經 PR #409 合進 `main`，紀錄 `.current/history/2026-12/e602/`。
@@ -134,12 +134,14 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - 第 15 波：E616 合進 `integ/e601-e622`（merge `972a591b`），紀錄 `.current/history/2026-12/e616/`；lane 層 CI run 50485708328 綠；code-reviewer 第二輪 APPROVED（第一輪退回 pm：E616 把 E615 S5 的測試改名後，done 票 `docs/tickets/E615.md` 的 S5 標題與 Verification 行仍寫舊名，`check-scenario-tests` exit 1）；hop 8／14、review_rounds_total 1。cut 預審兩次通過（原 cut；裁決後 PM 重新進入的修訂，加 T-E616-12）。停票一次：人類裁決 (a)，E616 只改 `docs/tickets/E615.md` 的 S5 標題與 Verification 兩行，清單 e616 擁有欄加該檔（整合者以 `4963f84e` 合進 lane），`--resume-ruled` 恢復。doc-writer 移除：prompt 12→11、`tw_switch_role` 角色 8→7、templates 10→9；PASS open-task 檢查不再豁免 `doc-writer` 列，hint 刪最後一句。
 - 第 15 波新發現：無。審查意見只列入報告、不開票：recommended — `docs/tickets/E615.md:174` 的 S5 Then 行仍寫 "naming the release-engineer row only"，測試實際斷言兩列都被點名（依裁決「其他行不動」未改，見待人類決定）；optional — CHANGELOG `[Unreleased]` 的 E615 條目「only `doc-writer` rows stay exempt」已被 E616 條目取代，6.0.0 發版時整併。
+- 第 16 波：E610 與 E621 合進 `integ/e601-e622`（merge `b283ec3b`、`761f7836`，依序 e610 先），紀錄 `.current/history/2026-12/e610/`、`.current/history/2026-12/e621/`；lane 層 CI run 50489518027（e610 @ `a7986e7e`）、50488334496（e621 @ `f16efef8`）綠；兩條都是 code-reviewer 第一輪 APPROVED、hop 4／14、review_round 0。cut 預審：e621 一次通過；e610 退回一次（T-E610-02 估 26 檔、T-E610-03 估 13 檔超出 `task_size`，拆成 T-E610-05..14，T-E610-02、03 作廢）。合併無衝突、無需 code-reviewer 審的解衝突。e610 一次重生 12 個 compose golden，`test/context-budget.test.mjs` 四個上限移到量測值（lean 6485、design-arm 9624、teamwork 20001、non-design 7935）；依 R38 把 `specs/fanout-e594-e596.md` 結案。E621 只改 `content/skill-conductor.md` 三行。
+- 第 16 波新發現：無。審查意見只列入報告、不開票：optional — 結案後的 `specs/fanout-e594-e596.md` 跑 `fanout.mjs handoff --check` exit 1（其「核對 primary」改成「不適用」，5 項事實缺；`validate` 與 `check:bookkeeping` exit 0；該檔會在下一份新清單寫入時依 Stage 1 刪除）；advisory — `agc check` comments 長度（`test/e610-post-split-wording.test.mjs:1` 8 行、`test/e621-conductor-sop.test.mjs:1` 15 行，上限 7）。
 ### 待人類決定
-- 第 16 波（E610、E621）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
+- 第 17 波（E617、E620）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
 - `docs/tickets/E615.md:174` 的 S5 Then 行（"naming the release-engineer row only"）與 E616 後的行為不符（測試斷言兩列都被點名）；要不要改、由哪張票改。整合者建議交 spec-workshop 和 AC16 測試名一併處理。
 - `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是五個 role guide 加 `agc-design-extract`、`agc-research` 與 release skill 的 5 個檔；改名要同時改 `docs/tickets/E603.md` S8、`E605.md` S10、`E606.md` S11、`E607.md` S10、`E609.md` S6、`E611.md` S9 與 `E614.md` S8 的 Verification 行（已收工的票檔）。整合者建議交 spec-workshop 一次處理。
 - `docs/architecture.md:254` 仍只寫 sr-engineer 是 core＋role guide（E609 後 pm、architect、qa-engineer、code-reviewer 也是），要不要交後續票一併改。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E616 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E616、E610、E621 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
@@ -230,3 +232,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-19 | 整合者 | 裁決 E616 執行：清單 commit `f9883253`（`integ/e601-e622`，自 `main` `ba777a51` 開）由整合者 `--no-ff` 合進 `feat/e616-remove-doc-writer`（`4963f84e`，只帶進本檔；`merge-tree` 預測無衝突、lane 已停且 worktree 乾淨、merge-invariants PASS），`--resume-ruled e616 E616` 依 row 75 重開（window 11324）。修訂 cut 預審（`f80c8723`，PM 重新進入）一次通過——allowed paths 只加 `docs/tickets/E615.md`，T-E616-12（qa）只改 E615 S5 兩行、status 不動、以 `check-scenario-tests` exit 0 驗證，T-01..11 不重做；`check --cut` exit 0（48 token、0 越界） → `close`（to-lane#3） | 本檔 |
 | 2026-12-19 | 整合者 | 5a：e616 回報核對通過——`feat/e616-remove-doc-writer` @ `30a0bad0`（18 commits）、`fanout check --base integ/e601-e622` 84 檔 1 越界：`docs/tickets/E616.md` 的 allowed paths 行，屬「裁決 E616」指定的範圍變更，整合者接受；`docs/tickets/E615.md` 對 `ba777a51` 只差 S5 兩行；證據 `review_reports/review_T-E616-01.md` Round 2 APPROVED（covers T-E616-01..12）；worktree 乾淨；lane 層 CI run 50485708328 綠；無 `pending-tickets.md`；hop 8／14、review_rounds_total 1（E615 S5 兩行，裁決 (a)）、一次停票 → `close`（to-lane#4） | 本檔 |
 | 2026-12-19 | 整合者 | 5b：`--no-ff` 合 e616（`972a591b`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e616 12 task、hop 8／14、review_round 0（review_rounds_total 1）。5c：無新票；`agc feature finish e616 --shipped` 無待配號的發現；批次摘要 done 1、stopped 0、added scenarios 0 | 本檔 |
+| 2026-12-19 | 整合者 | 第 16 波接手：`handoff --check` exit 0（3 項 MOVED）；派工前核對 e610、e621 擁有路徑皆存在、`validate` exit 0；建 mailbox、啟監看，`lane-launch.mjs` 開 e610、e621 | 本檔 |
+| 2026-12-19 | 整合者 | cut 預審：e621 @ `5d2d5ac8` close；e610 @ `5e8d1442` 退回（T-E610-02 估 26 檔、T-E610-03 估 13 檔超出 `task_size`），@ `ee9df8ff` 重拆為 T-E610-05..14 後 close；兩條都走 manifest tier | mailbox e610 to-lane#1–#2、e621 to-lane#1 |
+| 2026-12-19 | 整合者 | 5a：e621 回報核對通過——`feat/e621-conductor-sop` @ `f16efef8`（6 commits）、`fanout check` 13 檔 0 越界、證據 APPROVED、worktree 乾淨、無 pending-tickets，lane 層 CI run 50488334496 綠；e610 回報核對通過——`feat/e610-post-split-wording` @ `a7986e7e`（11 commits）、57 檔 0 越界、證據 APPROVED（`covers:` 12 個 task）、worktree 乾淨、無 pending-tickets，lane 層 CI run 50489518027 綠 | mailbox e621 to-lane#2、e610 to-lane#3 |
+| 2026-12-19 | 整合者 | 5b：`--no-ff` 依序合 e610（`b283ec3b`）、e621（`761f7836`），merge-invariants 兩次 PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high` exit 0（0 high、0 critical）、`check:agent-map`、`check:bookkeeping` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e610 12 task（2 作廢）、hop 4／14、review_round 0；e621 2 task、hop 4／14、review_round 0。5c：無新票；兩次 `agc feature finish --shipped` 無待配號的發現；批次摘要 done 2、stopped 0、added scenarios 0 | 本檔 |

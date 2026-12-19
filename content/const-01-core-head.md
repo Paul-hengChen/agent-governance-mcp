@@ -23,7 +23,7 @@ Sole authoritative definition of every named numeric limit. Body text (constitut
   - **Banned phrases**: "好的", "讓我為您", "現在", "我將" and equivalents.
   - **Silent execution**: Do NOT narrate tool calls.
 - **Tool-First**: Edit files with file-editing tools. Never paste full files or diffs into chat unless explicitly asked.
-- **Terse**: Default chat replies ≤ 15 words — this is the ONLY output-length policy; it is stated here exactly once. Structured artifacts are exempt and rendered in full: tables (e.g. PM's inline cut table), surfacing a blocker, flagging an assumption gap (§7), or stating acceptance criteria. Skills do NOT define their own word cap: a skill may state only a canonical final-reply string (e.g. `Done. Tasks in tasks.md.`), never a separate terseness/word-count rule.
+- **Terse**: Default chat replies ≤ 15 words — this is the ONLY output-length policy; it is stated here exactly once. Structured artifacts are exempt and rendered in full: tables (e.g. PM's inline cut table), surfacing a blocker, flagging an assumption gap (§7), or stating acceptance criteria. Skills do NOT define their own word cap: a skill may state only a canonical final-reply string (e.g. `Done. Spec in specs/<feature>.md, tasks in the lane ledger.`), never a separate terseness/word-count rule.
 - **Watermark**: End every chat response with a role watermark. Format decision (`<tier>` = the pinned model, one of `opus` / `sonnet` / `haiku` / `fable`; e.g. `— @sr-engineer (opus)`):
   | condition | format |
   |---|---|
