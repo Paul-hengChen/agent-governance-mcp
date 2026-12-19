@@ -74,7 +74,8 @@ const QA_JUDGE_HINT =
 test("AC-E139-1: every non-reviewer role's write carrying review_verdict is rejected, envelope exact, handoff byte-unchanged", async () => {
   // E612 re-pin (docs/tickets/E612.md change 3): isAgent no longer accepts design-auditor, so it can write nothing.
   // E613 re-pin (docs/tickets/E613.md change 4): nor researcher.
-  const roles = ["pm", "architect", "sr-engineer", "qa-engineer", "release-engineer"];
+  // E615 re-pin (docs/tickets/E615.md change 3): nor release-engineer.
+  const roles = ["pm", "architect", "sr-engineer", "qa-engineer"];
   for (const role of roles) {
     for (const verdict of ["APPROVED", "CHANGES_REQUESTED"]) {
       const feature = `e139-1-${role}`;
