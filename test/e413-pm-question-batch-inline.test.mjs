@@ -15,7 +15,9 @@ const lines = fs.readFileSync(path.join(ROOT, "content", "skill-pm.md"), "utf-8"
 // to 66 and the Cut-Approval row from index 110 to 68; the pinned texts are kept.
 // E612 re-pin (docs/tickets/E612.md change 6): the Source-Credibility Gate row above them is deleted, so the Question
 // Batch row moves to index 65 and the Cut-Approval row to 67; the pinned texts are kept.
-const row = lines[65];
+// E615 re-pin (docs/tickets/E615.md change 8, S10): the Release-bookkeeping ownership rule paragraph and its blank line
+// above them are deleted, so the Question Batch row moves to index 63 and the Cut-Approval row to 65; texts kept.
+const row = lines[63];
 const cells = row.split(" | ");
 const action = cells[cells.length - 1];
 const nonRationale = action.split("<!-- rationale:start -->")[0].trimEnd();
@@ -42,6 +44,6 @@ test("AC6: trigger cell and rationale block are unchanged", () => {
 });
 
 test("AC6: pm line 111 keeps the cut-approval prohibition on AskUserQuestion", () => {
-  assert.ok(lines[67].includes("do NOT use `AskUserQuestion`"));
-  assert.ok(lines[67].includes("Subagent dispatch: if your turn ends"));
+  assert.ok(lines[65].includes("do NOT use `AskUserQuestion`"));
+  assert.ok(lines[65].includes("Subagent dispatch: if your turn ends"));
 });
