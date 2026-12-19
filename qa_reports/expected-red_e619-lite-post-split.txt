@@ -1,0 +1,8 @@
+# E619 S1-S3 (T-E619-01): content/skill-coordinator-lite.md still carries the pre-E619 step 3, config example, Cut-approval halt bullet and Subagent Reply Watermark Validation section; T-E619-03 applies changes 1-5.
+test/e619-lite-post-split.test.mjs | S1 — Lite escalates at two source files with a neutral example
+test/e619-lite-post-split.test.mjs | S2 — A needed ticket cut stops for /teamwork
+test/e619-lite-post-split.test.mjs | S3 — No watermark-validation section, and the lite subagent's tier is stated
+# T-E619-02 re-baseline: AC2 lean cap moved 6485 -> 6277 (measured on a scratch copy with changes 1-5 applied); the unchanged lite SOP still measures 6485.
+test/context-budget.test.mjs | AC2: lean always-on bundle is below the raw baseline and within target (<= 6277 ~tok)
+# Knock-on of the AC2 re-baseline: e516 S5 re-measures the AC2 cap and requires equality (6485 measured vs 6277 cap) until T-E619-03 lands; not edited (spec Out of Scope).
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
