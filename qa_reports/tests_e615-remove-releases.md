@@ -89,6 +89,13 @@ build these become red: `context-budget` "AC2: lean always-on bundle ...", "AC8/
 their measured size). With them, S7 cannot pass. The two caps that went down are lowered to their measured size:
 skill-pm 5103 → 5010, teamwork 19807 → 19725.
 
+**Resolved by the human ruling (a), 2026-12-19** (ticket `## Decisions made during the work`). The three caps are
+raised to their measured size, zero headroom, each with an E615 history line in `test/context-budget.test.mjs`
+(titles and assertions updated): lean always-on 6227 → 6257, design-arm constitution 9407 → 9438, non-design
+constitution 7750 → 7781 (design-only saving stays 1657). Raising a cap only loosens it, so all three are green now
+and none is added to the manifest; the manifest stays at 111 entries. `node --test test/context-budget.test.mjs`:
+53 tests, 51 pass, 2 fail — the two already on the manifest (skill-pm ≤ 5010, teamwork ≤ 19725).
+
 ## CI Runnability
 
 Every test runs headlessly under `npm test`; none needs a human or the network.
