@@ -2,7 +2,7 @@
 base: d21b35f6    integration branch: integ/e601-e622
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）經 `integ/e601-e622` 合併；下一個要開的是第 14 波（E615）。**
+**狀態：第 1 波（E601）、第 2 波（E602）、第 3 波（E603）、第 4 波（E604）、第 5 波（E605）、第 6 波（E606）、第 7 波（E607）、第 8 波（E608）、第 9 波（E609）、第 10 波（E611）、第 11 波（E612）、第 12 波（E613）、第 13 波（E614）、第 14 波（E615）經 `integ/e601-e622` 合併；下一個要開的是第 15 波（E616）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-17-post-split-process-review.md」，2026-12-18）。票面以 `docs/tickets/E601.md`..`E622.md` 與討論紀錄的裁定為準、不重開；波次表取自該紀錄的 `## Waves`（第 1–15 波為先前紀錄核准的 E601→E616 鏈，第 16–20 波為 E610、E621、E617、E620、E622、E618、E619）。20 個波次，每波一個 PR 合進 `main`，6.0.0 之前不發版。
 
@@ -96,11 +96,11 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ c3ca66c
+- 目標分支：main @ d909732
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e601-e622 @ 1e989f8）
-- lane-status：primary（main ← integ/e601-e622 @ 1e989f8）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
+- worktree：primary（main ← integ/e601-e622 @ 1f0061c）
+- lane-status：primary（main ← integ/e601-e622 @ 1f0061c）release-cd-v5.3.0／In_Progress／release-engineer，hop 5，commits 0，clean
 ### 已結案
 - 第 1 波：E601 經 PR #408 合進 `main`，紀錄 `.current/history/2026-12/e601/`。
 - 第 2 波：E602 經 PR #409 合進 `main`，紀錄 `.current/history/2026-12/e602/`。
@@ -128,15 +128,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 第 13 波：E614 合進 `integ/e601-e622`（merge `19c373a`），紀錄 `.current/history/2026-12/e614/`；lane 層 CI run 50456769136 綠；code-reviewer 第二輪 APPROVED（第一輪退回 qa：`e394-release-script` AC-R10 測試標題被改、E567 S9 逐字引用，還原；票檔 Decisions 段落要在 `## Added during build` 之前）；hop 9／14、review_round 1、sr_return 1（兩個 source-literal pin 指向被刪的 close-out 程式碼，qa 改 pin 到 prepare 階段的 stager）。cut 預審一次通過。S8 re-baseline `test/e178a-integrator-role.test.mjs` AC16（期望清單加 release skill 的 5 個追蹤檔，測試名不變）。release 工具移到 `.claude/skills/agc-release-engineer/`（`scripts/` 三支、`references/release-cd.md`、`SKILL.md`），runner 不再寫 governed state，`record`、`close-out` 階段刪除。
 - 第 13 波新發現：無。審查意見只列入報告、不開票：optional — `references/release-cd.md` 有兩處改動超出票面 change 6 的清單（理由在 review report）；advisory — 8 個測試檔頭 `agc check` comments 長度警告（含 e463、e614、verify-release）；lane coordinator 記錄：sr return 時 S6 情境不改（改情境是批次 lane 的停票），四個既有測試標題（release-staging AC1、e166 T-E166-01c、e297 AC3、e336 AC-E336-1）改名指向搬移後的腳本，無票引用。
 - 給後續波次：E614 起「repo 的 CI 檢查」是 `node .claude/skills/agc-release-engineer/scripts/verify-release.mjs --ci-check --sha <sha>`（`docs/lane-protocol-addendum.md` 已改）；`scripts/verify-release.mjs` 不再存在。E615 刪 `release-engineer` agent id 時，搬移後的 runner 已不呼叫任何 state 寫入。
+- 第 14 波：E615 合進 `integ/e601-e622`（merge `bdc8fe26`），紀錄 `.current/history/2026-12/e615/`；lane 層 CI run 50474767714 綠；code-reviewer 第二輪 APPROVED（第一輪退回 pm：done 票 E587 S2 點名改動 1 刪掉的 `test/e394-release-sop.test.mjs` 裡的測試，`check-scenario-tests` exit 1）；hop 8／14、review_rounds_total 1。cut 預審兩次通過（原 cut；裁決 (d) 後 PM 重新進入的修訂）。停票兩次：(1) 改動 7 的 §6 範圍句讓三個 context-budget cap 超出，人類裁決 (a) 調到實測值、零餘裕（6257、9438、7781）；(2) E587，人類裁決 (d) 只改 `docs/tickets/E587.md` status 一行為 `stopped — done, then its S2 test removed by E615` 並加 S16，清單 e615 擁有欄加該檔（整合者以 `ba3062d8` 合進 lane）。S8–S15 re-baseline（e605／e607 core fixture 與測試、e608、e413、e426、e438、e499、e562）。release-engineer 移除：prompt 13→12、`tw_switch_role` 角色 9→8、`dispatch_pins` 角色 6→5、templates 11→10；三個 `release-engineer:*` key 只留往 pm 的出口；metrics 改在 judge 的 PASS 寫，欄位 `released_version`→`version`。
+- 第 14 波新發現：無。審查意見只列入報告、不開票：recommended — `tools/metrics.ts:104` 對非 object 的 metrics 行 `"version" in parsed` 會丟例外，外層 catch 改為附加而非略過（fail-open 仍成立，gate-stats 讀取時去重），可加 object guard。
+- 給後續波次：E615 起 `check-scenario-tests` 不再檢查 E587（status 不是 done，裁決 (d) 接受的代價）；之後刪掉已完成票點名的測試時，照同樣做法（只改該票 status 一行、加情境）或先找人類裁決。agc 不再有 release-engineer 角色，`.claude/skills/agc-release-engineer/` 是本 repo 自己的發版 skill（「repo 的 CI 檢查」仍用其中的 `verify-release.mjs --ci-check`）。
+
 ### 待人類決定
-- 第 14 波（E615）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
+- 第 15 波（E616）屬已核准的清單，由調節器在本波 PR 合併後開新整合者照 `接手` 開工。
 - `test/e178a-integrator-role.test.mjs` AC16 的測試名仍寫「the only path … is the E603 sr-engineer role guide」，期望值已是五個 role guide 加 `agc-design-extract`、`agc-research` 與 release skill 的 5 個檔；改名要同時改 `docs/tickets/E603.md` S8、`E605.md` S10、`E606.md` S11、`E607.md` S10、`E609.md` S6、`E611.md` S9 與 `E614.md` S8 的 Verification 行（已收工的票檔）。整合者建議交 spec-workshop 一次處理。
 - `docs/architecture.md:254` 仍只寫 sr-engineer 是 core＋role guide（E609 後 pm、architect、qa-engineer、code-reviewer 也是），要不要交後續票一併改。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E614 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），E601–E615 的 served prompt、enum、轉換、gate 與 prompt 清單才會在 `tw_*` 生效。
 - `check:md-tables` 在 `main` 有 5 處既有壞表（`docs/discussions/2026-12-16-role-guide-pm.md:40-47`，CI 不跑），要不要修。
 - 舊 drift：primary 任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），交人類手動或加進 `driftBaselineIds`。
 - 不發版：E601–E622 隨 6.0.0 一起發。
 - E623（design-auditor 殘留，P3）何時排入：整合者建議排在 E601–E622 之後，或交 spec-workshop 切成票檔後併入後續波次。
+- E615 recommended：`tools/metrics.ts:104` 的 object guard 要不要開票（整合者建議併入後續票，不單獨開）。
 ### 進行中的背景工作
 無
 
@@ -215,3 +220,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-19 | 人類 | 裁決 E615：第二次停票（done 票 E587 S2 點名改動 1 要刪的 `test/e394-release-sop.test.mjs` 裡的測試，`check-scenario-tests` exit 1）——(a)(b)(c) 都不選，改走 (d)，照 R104/R106 的先例（`docs/discussions/2026-12-17-post-split-process-review.md:379-381`、`docs/tickets/E594.md:8`）。1. `docs/tickets/E587.md` 只改 status 一行，改成 `status: stopped — done, then its S2 test removed by E615`，其他行（含 S2 的 Verification）一行都不動，留作歷史（用 "its S2 test removed"，不用 R106 的 "removed by"：E587 只有 S2 的測試被刪，整張票沒被移除）。2. 範圍變更：`docs/tickets/E587.md` 加進 E615 的 allowed paths，也加進本清單 e615 列的擁有欄（已加）。3. E615 加一個情境（同 R105 給 E601 S3 的做法）：Given E587 是 status: done，S2 點名了 E615 改動 1 要刪的 `test/e394-release-sop.test.mjs` 裡的一個測試；When E615 刪掉那個測試檔；Then E587 的 status 是上面那行，其他行都和 `d909732e` 一樣，而且已完成的票點名的測試都存在、都通過；Verification: command git diff --quiet --exit-code -I '^status: ' d909732e -- docs/tickets/E587.md && grep -qx 'status: stopped — done, then its S2 test removed by E615' docs/tickets/E587.md && node scripts/test-lock.mjs -- node scripts/check-scenario-tests.mjs --run。4. 範圍變更（E615 票面）：status 改回 not started；刪掉 `## Open question`；Context 裡「票檔要保留作歷史」那句後面加上「E587 只改 status 一行」的例外；在 `## Decisions made during the work` 記下這次裁決（2026-12-19，人類）。接受的代價：`check-scenario-tests` 只讀 status: done 的票，E587 的其他點名測試從此不在 checker 名單上；測試仍在 `npm test` 照跑，少掉的只是「測試被刪或跳過時 CI 會抓到」這層保護。恢復 lane：已完成的 qa/sr 工作不重做；新情境的驗證是 command，不寫新測試。由 lane 的 PM 修訂票面（第 4 點的 status 交出前留 not started，第一個建置 task 開始時 lane 照平常做法改）、加 task 做第 1 點，再交 code-reviewer 重審。這是 pm 重新進入，cut 重新武裝；新 task 只動 `docs/tickets/E587.md`，照 manifest tier 走，先跑 `check --cut` 再送整合者預審 | 整合者 session（AskUserQuestion 回答）；lane 停票回報 to-integrator#3，`feat/e615-remove-releases` @ `d627c039` |
 | 2026-12-19 | 整合者 | 裁決 (d) 執行：清單 commit `f64e34fa`（`integ/e601-e622`）由整合者 `--no-ff` 合進 `feat/e615-remove-releases`（`ba3062d8`，只帶進本檔；`merge-tree` 預測無衝突、lane 已停且 worktree 乾淨、merge-invariants PASS），`--resume-ruled e615 E615` 依 row 69 重開（window 11206）。修訂 cut 預審（`83bb2383`，PM 重新進入）一次通過——S16 照裁決原文、Context 例外只放行 E587 status 一行、T-E615-29（sr，只動 `docs/tickets/E587.md`，command 驗證不寫測試）實作 S16，T-01..28 不重做；`check --cut` exit 0（29 ticket、133 token、0 越界）；無 needs human ruling 項 → `close`（to-lane#4） | 本檔 |
 | 2026-12-19 | 整合者 | 5a：e615 回報核對通過——`feat/e615-remove-releases` @ `d2b63558`（49 commits）、`fanout check --base integ/e601-e622` 202 檔 1 越界：`docs/tickets/E615.md` 的 allowed paths 行、Context 的 E587 例外句與 S16，屬「裁決 E615」(d) 第 2–4 點指定的範圍變更，整合者接受；`docs/tickets/E587.md` 對 `d909732e` 只差 status 一行；證據 `review_reports/review_T-E615-01.md` Round 2 APPROVED（covers T-E615-01..29）；worktree 乾淨；lane 層 CI run 50474767714 綠；無 `pending-tickets.md`；hop 8／14、review_rounds_total 1（E587 S2 情境缺陷，裁決 (d)）、兩次停票（cap、E587） → `close`（to-lane#5） | 本檔 |
+| 2026-12-19 | 整合者 | 5b：`integ/e601-e622` 自 `main` `d909732e` 開（先 commit 本波清單 `f64e34fa`），`--no-ff` 合 e615（`bdc8fe26`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`check:agent-map`、`agc check` exit 0，`check:md-tables` 只有既有 5 處。roll-up：e615 29 task、hop 8／14、review_round 0（review_rounds_total 1）。5c：無新票；`agc feature finish e615 --shipped` 無待配號的發現；批次摘要 done 1、stopped 0、added scenarios 8（S8–S15，S16 在 `## Scenarios`） | 本檔 |
