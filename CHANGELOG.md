@@ -16,6 +16,68 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MAJOR release. It ships 25 backlog tickets landed on `main` since v5.3.0. Release gate
+`specs/release-cd-v6.0.0.md`. Semver: MAJOR, because four roles and their prompts are removed and a
+write naming one of them is now rejected. No handoff or other schema version changes
+(`schema/versions.ts` (context, not changed)).
+
+### BREAKING — read before upgrading
+
+- Removed roles: the `design-auditor` (E612), `researcher` (E613), `release-engineer` (E615) and
+  `doc-writer` (E616) prompts, their `tw_switch_role` roles, `next_role` and `dispatch_pins` values,
+  SOPs and subagent templates. 11 prompts remain. A write with `agent_id` set to one of them is
+  rejected `AGENT_ID_REQUIRED`; a handoff left at release-engineer or design-auditor leaves only by a
+  pm write, and one left at researcher must be edited by hand.
+- agc no longer governs releases (E614, E615): the Constitution grants no `release/*` branch or
+  `git tag`, and how you ship a version is your own process.
+- The pm cut table has five columns: the `design-link` column is dropped and `fanout check --cut`
+  accepts only the five-column header (E608).
+- Upgrade action: delete the removed roles' copies under `~/.claude/agents/` if you installed them,
+  and re-cut any open cut table that still has the `design-link` column. See `docs/install.md`,
+  *Upgrading to 6.0.0*.
+
+### Added — role guides (E602–E609)
+
+- A role guide is a standard skill file you name per role in the `roleGuides` key of
+  `.current/.config.json` (`docs/config.md`); agc serves its core SOP plus that guide, and the core
+  SOP wins where they disagree (E602, E604). The dispatch brief tells each role to load its guide.
+- The sr-engineer, qa-engineer, code-reviewer, pm and architect bundled guides keep only agc's
+  process; the craft text moves out to role guides (E603, E605, E606, E607, E609). code-reviewer's
+  visual step reads only the bundled visual sub-skill (E606); the architect's visual-diff harness
+  task check and its route are deleted, since qa-engineer builds those checks (E609).
+- The pm cut table drops `design-link` (E608, see *BREAKING*).
+
+### Changed — design files come from spec-workshop (E611, E622, E623)
+
+- `docs/design-format.md` defines `design/<name>.md`; the ticket format gains a `design` field that
+  the ticket checker checks and that sets pm's `active_feature`; a design gap stops to the human
+  (E611).
+- spec-workshop fetches and exports the design source when it cuts the ticket and hands
+  ticket-reviewer the design file; `agc feature start` checks the design files of open tickets on the
+  base; ticket-reviewer has no round limit and reviews until `close` (E622).
+- The design-format text no longer names design-auditor (E623).
+
+### Changed — Constitution and coordinator after the role splits (E610, E617, E618, E619, E621)
+
+- The Constitution and coordinator name code-reviewer as the judge, cite agc's own paths, treat the
+  design file as the scope baseline and as a fetched reference, and send design sources to
+  spec-workshop before the feature-scope check (E610).
+- The SessionStart hook fills the agc install root in all text it injects; the adapter watermark
+  lines point to the Constitution's watermark table (E617).
+- Coordinator: design requests route to pm, research runs directly, the split table names a ticket
+  file, a design-source stop ends the turn, direct work writes no state, and the `docs/*` pull request
+  follows the pull-request host (E618).
+- coordinator-lite escalates at two source files, stops for `/teamwork` when a ticket cut is needed,
+  and drops its subagent watermark check (E619).
+- Conductor SOP: lists every fact the wave-done check reads and explains the hand-over line a fresh
+  conductor receives (E621).
+
+### Stack packs added, then withdrawn (E594, E595, E601)
+
+- Stack packs (E594) and the ticket `stack:` field (E595) shipped on `main` and were then removed by
+  E601, which returns every file they changed to its earlier state. Net effect for users: none; role
+  guides replace them.
+
 ### Changed — integrator session after the role splits (E620)
 
 - The integrator no longer has a ticket-cut stage of its own (Stage 0) and never asks PM to cut tickets. Give
@@ -42,7 +104,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   hint drops its sentence about exempt rows.
 - Handoffs are not affected: doc-writer never wrote state. No schema migration.
 - **Upgrade:** delete your copy of `~/.claude/agents/doc-writer.md` if you installed it; a
-  `.current/skill-doc-writer.md` override is no longer read. No cleanup command is added. See
+  `.current/skill-doc-writer.md` (context, not changed) override is no longer read. No cleanup command is added. See
   `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Removed — release-engineer; agc no longer governs releases (E615, 6.0.0)
@@ -61,7 +123,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   now says it governs the git operations an agc role performs. The role SOPs and the coordinator no longer
   mention releasing.
 - **Upgrade:** delete your copy of `~/.claude/agents/release-engineer.md` if you installed it; a
-  `.current/skill-release-engineer.md` override is no longer read. No cleanup command is added. See
+  `.current/skill-release-engineer.md` (context, not changed) override is no longer read. No cleanup command is added. See
   `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Changed — release tooling moves into this repository's release skill (E614, 6.0.0)
@@ -81,13 +143,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - The `researcher` role is deleted: its prompt (13 prompts remain), its `tw_switch_role` role, its
   `next_role` and `dispatch_pins` values, its routing row, its SOP and its subagent template. The
-  coordinator does research work itself; the `research/` directory convention is unchanged.
+  coordinator does research work itself; the `research/` (context, not changed) directory convention is unchanged.
 - No transition reaches or leaves researcher, and no exit is kept: a write with
   `agent_id: "researcher"` is rejected `AGENT_ID_REQUIRED`, and a handoff whose last writer is
   researcher is rejected `TRANSITION_REJECTED` and must be edited by hand. No schema migration.
 - This repository keeps the research method as its own skill, `.claude/skills/agc-research/SKILL.md`.
 - **Upgrade:** delete your copy of `~/.claude/agents/researcher.md` if you installed it; a
-  `.current/skill-researcher.md` override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+  `.current/skill-researcher.md` (context, not changed) override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Removed — design-auditor (E612, 6.0.0)
 
@@ -102,7 +164,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   `AGENT_ID_REQUIRED`. A handoff a design-auditor wrote before 6.0.0 can still move on to pm. No
   schema migration.
 - **Upgrade:** delete your copy of `~/.claude/agents/design-auditor.md` if you installed it; a
-  `.current/skill-design-auditor.md` override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+  `.current/skill-design-auditor.md` (context, not changed) override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
 
 ## [5.3.0] - 2026-12-15
 
