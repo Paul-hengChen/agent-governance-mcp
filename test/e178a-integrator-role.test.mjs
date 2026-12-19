@@ -234,10 +234,12 @@ test("AC6: const-15 §6 — integrator-only git grant; base list + FORBIDDEN ent
   );
   assert.ok(
     CONST15.includes(
-      "One namespace sits beside it: the coordinator, limited to `docs/*`, shares `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.",
+      "One namespace sits beside it: the coordinator, limited to `docs/*`, shares `git switch -c`, `git switch <target>`, `git branch -d` (its own merged branches only), and the commands that open a pull request and arm its auto-merge on the workspace's pull-request host (`agc pr-host`), when the owning SOP says; `spec-workshop` shares the `docs/*` namespace on the same terms; every other role stays on the base list.",
     ),
     // E516 re-pin: the sentence ends with const.sw-namespace (spec-workshop shares the docs/* namespace).
     // E615 re-pin (docs/tickets/E615.md change 7): the release-engineer release/* namespace is gone.
+    // E610 re-pin (docs/tickets/E610.md change 4): `git switch <target>` and the host-neutral pull-request commands
+    // (`agc pr-host`) replace `git switch main`, `gh pr create` and `gh pr merge --auto --merge`.
     "const-15 must carry the exact second grant sentence (coordinator docs/* namespace, spec-workshop sharing docs/*)",
   );
 });
@@ -270,9 +272,10 @@ test("AC7: `git commit --amend` disposition — FORBIDDEN for all roles, names t
 });
 
 test("AC8: tool-internal git ops of `agc feature start`/`finish` are sanctioned via the tool, never hand-typed", () => {
+  // E610 re-pin (docs/tickets/E610.md change 3): agc's own lane protocol is named as agc's.
   assert.ok(
     CONST15.includes(
-      "**Tool-internal ops** of `agc feature start` / `agc feature finish` (incl. start's rollback and finish's teardown) are sanctioned by invoking the tool in the role `docs/lane-protocol.md` assigns (start: the lane; finish: the integrator) — never typed by hand as a substitute when the tool refuses.",
+      "**Tool-internal ops** of `agc feature start` / `agc feature finish` (incl. start's rollback and finish's teardown) are sanctioned by invoking the tool in the role agc's `docs/lane-protocol.md` assigns (start: the lane; finish: the integrator) — never typed by hand as a substitute when the tool refuses.",
     ),
     "const-15 must carry the exact tool-internal-ops clause",
   );

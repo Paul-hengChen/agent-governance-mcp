@@ -66,10 +66,15 @@ const E516_WAS = "; every other role stays on the base list.";
 // coordinator, limited to `docs/*`, shares"; swap it back too, so this test still checks only what E492 changed.
 const E615_HEAD = "One namespace sits beside it: the coordinator, limited to `docs/*`, shares";
 const E615_WAS = "Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share";
+// E610 re-pin (docs/tickets/E610.md change 4): the namespace's shared commands name `git switch <target>` and the
+// host-neutral pull-request commands (`agc pr-host`); swap them back too.
+const E610_SHARED = "`git switch <target>`, `git branch -d` (its own merged branches only), and the commands that open a pull request and arm its auto-merge on the workspace's pull-request host (`agc pr-host`), when the owning SOP says";
+const E610_WAS = "`git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says";
 function swapE516Clause(line) {
   assert.equal(line.split(E516_CLAUSE).length - 1, 1, "line 15 carries E516's const.sw-namespace clause once");
   assert.equal(line.split(E615_HEAD).length - 1, 1, "line 15 carries E615's one-namespace opening once");
-  return line.replace(E516_CLAUSE, () => E516_WAS).replace(E615_HEAD, () => E615_WAS);
+  assert.equal(line.split(E610_SHARED).length - 1, 1, "line 15 carries E610's host-neutral shared commands once");
+  return line.replace(E516_CLAUSE, () => E516_WAS).replace(E615_HEAD, () => E615_WAS).replace(E610_SHARED, () => E610_WAS);
 }
 
 /** Lines of the `## <name>` section (heading included), up to the next `## ` heading. */
