@@ -1,9 +1,8 @@
 // Coded by @qa-engineer
 // Tests for specs/e8-success-telemetry.md: the v11 to v12 cumulative
-// round-counter schema bump, the release-close metrics emit and the summarizer
-// CLI. Sections: migration, counter semantics, handoff plumbing, emit hook,
-// one_pass, deriveTicketCode, summarizer; the release SOP step 11b is pinned in
-// test/feature-lease.test.mjs S8.
+// round-counter schema bump, the metrics emit (at the judge's PASS since E615)
+// and the summarizer CLI. Sections: migration, counter semantics, handoff
+// plumbing, emit hook, one_pass, deriveTicketCode, summarizer.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -496,8 +495,8 @@ test("E8-H4 (E591): writeHandoffState ALWAYS serializes the review total into YA
 });
 
 // ============================================================================
-// Emit hook: fires exactly once on the closing-write signature
-// (FileHandoffStorage), record shape correctness, no-emit negative space,
+// Emit hook: fires exactly once on the judge's PASS (E615; was the
+// release-engineer closing write) (FileHandoffStorage), record shape correctness, no-emit negative space,
 // best-effort/never-throw emit (AC2), one_pass truth table, deriveTicketCode.
 // ============================================================================
 
@@ -509,44 +508,40 @@ function seedTasksAndPackage(ws, { code, checked = 2, unchecked = 1, version = "
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version }));
 }
 
-test("E8-E1 (E591): full realistic chain — release-engineer terminal-marker write emits exactly one record with the correct shape (no qa_rounds, no visual_rounds)", async () => {
+// E615 re-pin (R9): the emit moved from the release-engineer closing write to the judge's PASS
+// (agent_id code-reviewer, status PASS, file mode only); the record field released_version is now
+// `version` (same value) and the idempotency key is (feature, version), an older line's
+// released_version read as its version. Totals still come from the prior state.
+
+// Seed the judge's claim — (code-reviewer, In_Progress) — with the totals the emit reads from prevState.
+async function seedJudge(storage, ws, feature, { hopCount = 1, reviewRoundsTotal = 0 } = {}) {
+  await storage.writeState({
+    workspacePath: ws, activeFeature: feature, status: "In_Progress",
+    completedTasks: [], pendingNotes: ["code-reviewer: claiming review"], lastAgent: "code-reviewer",
+    hopCount, reviewRoundsTotal,
+  });
+}
+// The judge's PASS write (no task ids: these fixtures carry no lane ledger, so the open-task check is dormant).
+function judgePass(ws, feature) {
+  return dispatch(ws, { active_feature: feature, status: "PASS", agent_id: "code-reviewer", pending_notes: ["code-reviewer: PASS"] });
+}
+
+test("E8-E1 (E591, E615): full realistic chain — the judge's PASS emits exactly one record with the correct shape (version, no released_version, no qa_rounds, no visual_rounds)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-e2e-");
   const feature = "e8metrics-full-feat";
   seedTasksAndPackage(ws, { code: "E8METRICS", checked: 2, unchecked: 1, version: "9.9.1" });
 
   // Seed prevState directly with realistic accumulated totals/hop_count — the
-  // release-close emit reads exactly this snapshot (DR: emit source is
-  // prevState, not the just-computed return).
+  // PASS emit reads exactly this snapshot (DR: emit source is prevState, not
+  // the just-computed return).
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws,
-    activeFeature: feature,
-    status: "PASS",
-    completedTasks: [],
-    pendingNotes: [],
-    lastAgent: "qa-engineer",
-    hopCount: 9,
-    reviewRoundsTotal: 1,
-    visualRoundsTotal: 0,
-  });
+  await seedJudge(storage, ws, feature, { hopCount: 9, reviewRoundsTotal: 1 });
+  assert.deepEqual(readMetricsLines(ws), [], "no record before the PASS");
 
-  // Opening write (release-engineer, In_Progress, no next_role) — must NOT emit.
-  let res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  assert.ok(!res.isError, `opening write must be accepted: ${res.content?.[0]?.text}`);
-  assert.deepEqual(readMetricsLines(ws), [], "opening write must not emit a metrics record");
-
-  // Closing write (release-engineer self-loop, next_role="pm") — the exact
-  // the release-closing terminal marker — must emit exactly one record (E1A).
-  res = await dispatch(ws, {
-    active_feature: feature,
-    status: "In_Progress",
-    agent_id: "release-engineer",
-    next_role: "pm",
-    pending_notes: ["Released v9.9.1", "tag: deadbeef"],
-  });
-  assert.ok(!res.isError, `closing write must be accepted: ${res.content?.[0]?.text}`);
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `the judge's PASS must be accepted: ${res.content?.[0]?.text}`);
 
   const lines = readMetricsLines(ws);
   assert.equal(lines.length, 1, "exactly one metrics record must be appended");
@@ -556,39 +551,33 @@ test("E8-E1 (E591): full realistic chain — release-engineer terminal-marker wr
   assert.equal("qa_rounds" in record, false, "E435 — new records carry no qa_rounds");
   assert.equal(record.review_rounds, 1, "review_rounds read from prevState.review_rounds_total");
   assert.equal("visual_rounds" in record, false, "E591 — new records carry no visual_rounds");
-  // hop_count 9 (seed) -> 10 after the OPENING write (qa-engineer ->
-  // release-engineer IS a counted role transition, DR-9); the CLOSING write
-  // is a same-agent self-loop (no further bump), so prevState read at the
-  // closing write carries hop_count=10.
-  assert.equal(record.hops, 10, "hops read from prevState.hop_count (AC5 — no new field)");
+  // The judge's In_Progress -> PASS is a same-agent write (no hop bump), so prevState carries hop_count=9.
+  assert.equal(record.hops, 9, "hops read from prevState.hop_count (AC5 — no new field)");
   assert.equal(record.one_pass, false, "one_pass is false — review_rounds was nonzero at some point");
-  assert.equal(record.released_version, "9.9.1", "released_version read from package.json at emit time");
+  assert.equal(record.version, "9.9.1", "version read from package.json at emit time (E615)");
+  assert.equal("released_version" in record, false, "E615 — new records carry no released_version");
   assert.ok(typeof record.ts === "string" && !Number.isNaN(Date.parse(record.ts)), "ts is a valid ISO-8601 timestamp");
-  assert.equal(Object.keys(record).sort().join(","), "feature,hops,one_pass,released_version,review_rounds,tickets,ts", "record carries exactly the AC1 shape minus visual_rounds (E591), no stray keys");
+  assert.equal(Object.keys(record).sort().join(","), "feature,hops,one_pass,review_rounds,tickets,ts,version", "record carries exactly the AC1 shape with version (E615), minus visual_rounds (E591), no stray keys");
 });
 
-test("E8-E2 (E591): one_pass is true when the review prevState total is 0 (no visual term)", async () => {
+test("E8-E2 (E591, E615): one_pass is true when the review prevState total is 0 (no visual term)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-onepass-");
   const feature = "e8onepass-feat";
   seedTasksAndPackage(ws, { code: "E8ONEPASS", checked: 1, version: "1.0.0" });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 3, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
+  await seedJudge(storage, ws, feature, { hopCount: 3, reviewRoundsTotal: 0 });
+  await judgePass(ws, feature);
   const [record] = readMetricsLines(ws);
+  assert.ok(record, "the judge's PASS emits a record (E615)");
   assert.equal(record.one_pass, true, "review total 0 at emit time -> one_pass true");
   assert.equal("qa_rounds" in record, false, "E435 — no qa_rounds field");
   assert.equal(record.review_rounds, 0);
   assert.equal("visual_rounds" in record, false, "E591 — no visual_rounds field");
 });
 
-test("E8-E3: NO emit on any write where agent_id !== release-engineer, even with next_role=\"pm\"", async () => {
+test("E8-E3 (E615): NO emit on a write that is not the judge's PASS — pm's write after the PASS, even with next_role=\"pm\"", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-noemit-agent-");
   const feature = "e8-noemit-agent-feat";
@@ -597,38 +586,35 @@ test("E8-E3: NO emit on any write where agent_id !== release-engineer, even with
   setActiveStorage(storage);
   await storage.writeState({
     workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 1, reviewRoundsTotal: 0, visualRoundsTotal: 0,
+    completedTasks: [], pendingNotes: [], lastAgent: "code-reviewer",
+    hopCount: 1, reviewRoundsTotal: 0,
   });
   const res = await dispatch(ws, {
     active_feature: feature, status: "In_Progress", agent_id: "pm",
     next_role: "pm", cut_approved: true,
   });
   assert.ok(!res.isError, `pm write must be accepted: ${res.content?.[0]?.text}`);
-  assert.deepEqual(readMetricsLines(ws), [], "next_role=pm alone is not the terminal marker — agent_id must also be release-engineer");
+  assert.deepEqual(readMetricsLines(ws), [], "only the judge's PASS emits — a pm write never does");
 });
 
-test("E8-E4: NO emit on a release-engineer self-loop write whose next_role is anything other than \"pm\" (escalation case)", async () => {
+test("E8-E4 (E615): NO emit on the judge's non-PASS writes (an In_Progress self-loop and a FAIL)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-noemit-nextrole-");
   const feature = "e8-noemit-nextrole-feat";
   seedTasksAndPackage(ws, { code: "E8NOEMITNEXTROLE" });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 2, reviewRoundsTotal: 0, visualRoundsTotal: 0,
+  await seedJudge(storage, ws, feature, { hopCount: 2 });
+  let res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "code-reviewer", next_role: "pm" });
+  assert.ok(!res.isError, `the judge's In_Progress self-loop must be accepted: ${res.content?.[0]?.text}`);
+  res = await dispatch(ws, {
+    active_feature: feature, status: "FAIL", agent_id: "code-reviewer",
+    blocking_reason: "changes requested", next_role: "sr-engineer",
   });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, {
-    active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "qa-engineer",
-  });
-  assert.ok(!res.isError, `escalation self-loop write must be accepted: ${res.content?.[0]?.text}`);
-  assert.deepEqual(readMetricsLines(ws), [], "next_role must be exactly \"pm\" — any other value must not emit");
+  assert.deepEqual(readMetricsLines(ws), [], "status must be exactly PASS — any other judge write must not emit");
 });
 
-test("E8-E5 (SQLite): the terminal-marker write never emits, even though the write itself succeeds identically", async () => {
+test("E8-E5 (SQLite, E615): the judge's PASS never emits, even though the write itself succeeds identically", async () => {
   if (!SqliteHandoffStorage) {
     console.log("[skip] no better-sqlite3 — E8-E5 skipped");
     return;
@@ -641,17 +627,17 @@ test("E8-E5 (SQLite): the terminal-marker write never emits, even though the wri
     const storage = new SqliteHandoffStorage(dbPath);
     setActiveStorage(storage);
     await storage.writeState({
-      workspacePath: dir, activeFeature: feature, status: "PASS",
-      completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-      hopCount: 2, reviewRoundsTotal: 0, visualRoundsTotal: 0,
+      workspacePath: dir, activeFeature: feature, status: "In_Progress",
+      completedTasks: [], pendingNotes: [], lastAgent: "code-reviewer",
+      hopCount: 2, reviewRoundsTotal: 0,
     });
     resetSession(dir);
     markStateRead(dir);
     const res = await UPDATE_STATE_ENTRY.run({
-      workspace_path: dir, completed_tasks: [], pending_notes: [],
-      active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm",
+      workspace_path: dir, completed_tasks: [], pending_notes: ["code-reviewer: PASS"],
+      active_feature: feature, status: "PASS", agent_id: "code-reviewer",
     });
-    assert.ok(!res.isError, `SQLite-mode closing write must still be accepted: ${res.content?.[0]?.text}`);
+    assert.ok(!res.isError, `SQLite-mode judge PASS must still be accepted: ${res.content?.[0]?.text}`);
     assert.ok(!fs.existsSync(metricsPath(dir)), "SQLite mode must never create .current/metrics.jsonl — the hook keys on FileHandoffStorage");
   } finally {
     setActiveStorage(new FileHandoffStorage());
@@ -667,18 +653,13 @@ test("E8-E6 (AC2): a missing tasks.md degrades the WHOLE emit to a no-op (outer 
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "1.0.0" }));
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 0, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `closing write must succeed even though tasks.md is missing: ${res.content?.[0]?.text}`);
+  await seedJudge(storage, ws, feature, { hopCount: 0 });
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `the judge's PASS must succeed even though tasks.md is missing: ${res.content?.[0]?.text}`);
   assert.ok(!fs.existsSync(metricsPath(ws)), "the tickets-count read throws before the record is built — the ENTIRE emit is swallowed, not partially written");
 });
 
-test("E8-E7 (AC7/AC2): a missing package.json degrades ONLY released_version to null — the rest of the record still emits", async () => {
+test("E8-E7 (AC7/AC2, E615): a missing package.json degrades ONLY version to null — the rest of the record still emits", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-nopkg-");
   const feature = "e8nopkg-feat";
@@ -686,17 +667,13 @@ test("E8-E7 (AC7/AC2): a missing package.json degrades ONLY released_version to 
   // Deliberately do NOT write package.json.
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 0, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `closing write must succeed even though package.json is missing: ${res.content?.[0]?.text}`);
+  await seedJudge(storage, ws, feature, { hopCount: 0 });
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `the judge's PASS must succeed even though package.json is missing: ${res.content?.[0]?.text}`);
   const [record] = readMetricsLines(ws);
-  assert.ok(record, "the record must still be emitted (only released_version degrades, per the inner try/catch)");
-  assert.equal(record.released_version, null, "released_version is null when package.json is unreadable (AC7)");
+  assert.ok(record, "the record must still be emitted (only version degrades, per the inner try/catch)");
+  assert.equal(record.version, null, "version is null when package.json is unreadable (AC7)");
+  assert.equal("released_version" in record, false, "E615 — no released_version key");
   assert.equal(record.tickets, 1, "tickets still computed correctly from the present tasks.md");
 });
 
@@ -709,14 +686,9 @@ test("E8-E8 (AC2): an unwritable metrics.jsonl (path occupied by a directory) ne
   fs.mkdirSync(metricsPath(ws), { recursive: true });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 0, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `closing write's ToolResult must be byte-identical whether or not the emit succeeds: ${res.content?.[0]?.text}`);
+  await seedJudge(storage, ws, feature, { hopCount: 0 });
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `the PASS's ToolResult must be byte-identical whether or not the emit succeeds: ${res.content?.[0]?.text}`);
   assert.ok(fs.statSync(metricsPath(ws)).isDirectory(), "the occupied path is left untouched (the append failure is swallowed, not retried/recovered)");
 });
 
@@ -729,70 +701,60 @@ test("E8-E9: emitFeatureMetrics never throws directly, regardless of inputs (def
 });
 
 // ============================================================================
-// Dedupe guard for release-close metrics (specs/e11-e12-release-integrity-batch.md
-// AC6-AC12). D1-D3 drive it through the real release-engineer closing write
-// (the v3.74.0 double fire); U1-U3 call emitFeatureMetrics directly for null
-// keys, cross-feature independence and fail-open on an unreadable file.
+// Dedupe guard for the metrics emit (specs/e11-e12-release-integrity-batch.md
+// AC6-AC12; E615: key (feature, version), emitted at the judge's PASS). D1-D3
+// drive it through the real judge PASS; U1-U4 call emitFeatureMetrics directly
+// for null keys, cross-feature independence, fail-open on an unreadable file
+// and an older line's released_version.
 // Spec-to-test map: specs/e260h-comment-rationale.md (test/success-metrics.test.mjs).
 // ============================================================================
 
-test("E12-D1 (AC7): dispatching the release-engineer closing-write signature TWICE for the same feature+package.json version appends exactly ONE metrics line — the v3.74.0 double-fire scenario, closed", async () => {
+test("E12-D1 (AC7, E615): two judge PASS writes for the same feature+package.json version append exactly ONE metrics line", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e12-dedupe-samever-");
   const feature = "e12-dedupe-samever-feat";
   seedTasksAndPackage(ws, { code: "E12SAMEVER", checked: 1, version: "5.0.0" });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 1, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
 
-  // First full open+close cycle — record #1.
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  let res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `first closing write must be accepted: ${res.content?.[0]?.text}`);
-  assert.equal(readMetricsLines(ws).length, 1, "first closing write appends exactly one record");
+  // First claim + PASS — record #1.
+  await seedJudge(storage, ws, feature);
+  let res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `first PASS must be accepted: ${res.content?.[0]?.text}`);
+  assert.equal(readMetricsLines(ws).length, 1, "first PASS appends exactly one record");
 
-  // Second closing-write dispatch for the SAME feature, package.json unchanged
-  // (still 5.0.0) — this is the exact double-fire signature from staging.
-  res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `repeat closing write must still be ACCEPTED as a state write: ${res.content?.[0]?.text}`);
+  // A second claim + PASS for the SAME feature, package.json unchanged (still 5.0.0).
+  await seedJudge(storage, ws, feature);
+  res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `repeat PASS must still be ACCEPTED as a state write: ${res.content?.[0]?.text}`);
   const lines = readMetricsLines(ws);
-  assert.equal(lines.length, 1, "AC7 — the repeat dispatch must NOT append a second line for the same (feature, released_version) pair");
-  assert.equal(lines[0].released_version, "5.0.0");
+  assert.equal(lines.length, 1, "AC7 — the repeat PASS must NOT append a second line for the same (feature, version) pair");
+  assert.equal(lines[0].version, "5.0.0");
 });
 
-test("E12-D2 (AC8): changing package.json's version between two closing-write dispatches for the same feature yields TWO lines — a genuinely new release is never deduped away", async () => {
+test("E12-D2 (AC8, E615): changing package.json's version between two judge PASS writes for the same feature yields TWO lines", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e12-dedupe-newver-");
   const feature = "e12-dedupe-newver-feat";
   seedTasksAndPackage(ws, { code: "E12NEWVER", checked: 1, version: "1.0.0" });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 1, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
 
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.equal(readMetricsLines(ws).length, 1, "first release recorded");
+  await seedJudge(storage, ws, feature);
+  await judgePass(ws, feature);
+  assert.equal(readMetricsLines(ws).length, 1, "first PASS recorded");
 
-  // Bump package.json's version to simulate a genuinely new release of the
-  // same feature (e.g. a re-cut after an amendment), then dispatch again.
+  // Bump package.json's version, then PASS the same feature again.
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version: "1.0.1" }));
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `second closing write must be accepted: ${res.content?.[0]?.text}`);
+  await seedJudge(storage, ws, feature);
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `second PASS must be accepted: ${res.content?.[0]?.text}`);
   const lines = readMetricsLines(ws);
-  assert.equal(lines.length, 2, "AC8 — a new released_version for the same feature is NOT deduped, both lines survive");
-  assert.deepEqual(lines.map((l) => l.released_version).sort(), ["1.0.0", "1.0.1"], "both distinct versions are present");
+  assert.equal(lines.length, 2, "AC8 — a new version for the same feature is NOT deduped, both lines survive");
+  assert.deepEqual(lines.map((l) => l.version).sort(), ["1.0.0", "1.0.1"], "both distinct versions are present");
 });
 
-test("E12-D3 (AC10): a pre-existing malformed line in .current/metrics.jsonl does not crash the dedupe read — the closing write still succeeds and appends correctly", async () => {
+test("E12-D3 (AC10, E615): a pre-existing malformed line in .current/metrics.jsonl does not crash the dedupe read — the judge's PASS still succeeds and appends correctly", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e12-malformed-");
   const feature = "e12-malformed-feat";
@@ -802,14 +764,9 @@ test("E12-D3 (AC10): a pre-existing malformed line in .current/metrics.jsonl doe
   fs.writeFileSync(metricsPath(ws), "{not valid json at all\n");
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
-  await storage.writeState({
-    workspacePath: ws, activeFeature: feature, status: "PASS",
-    completedTasks: [], pendingNotes: [], lastAgent: "qa-engineer",
-    hopCount: 1, reviewRoundsTotal: 0, visualRoundsTotal: 0,
-  });
-  await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer" });
-  const res = await dispatch(ws, { active_feature: feature, status: "In_Progress", agent_id: "release-engineer", next_role: "pm" });
-  assert.ok(!res.isError, `closing write must succeed despite the pre-existing malformed line: ${res.content?.[0]?.text}`);
+  await seedJudge(storage, ws, feature);
+  const res = await judgePass(ws, feature);
+  assert.ok(!res.isError, `the PASS must succeed despite the pre-existing malformed line: ${res.content?.[0]?.text}`);
   const raw = fs.readFileSync(metricsPath(ws), "utf-8");
   assert.match(raw, /^\{not valid json at all$/m, "the malformed line is left untouched — append-only, no rewrite/truncate");
   const validLines = raw.split("\n").filter((l) => l.trim() !== "").filter((l) => {
@@ -819,22 +776,22 @@ test("E12-D3 (AC10): a pre-existing malformed line in .current/metrics.jsonl doe
   assert.equal(JSON.parse(validLines[0]).feature, feature);
 });
 
-test("E12-U1 (AC9): released_version resolving to null is a REAL dedupe key, not a wildcard — a second null-version emit for the same feature is skipped", () => {
+test("E12-U1 (AC9, E615): version resolving to null is a REAL dedupe key, not a wildcard — a second null-version emit for the same feature is skipped", () => {
   const ws = mkWs("e12-nullkey-");
   const feature = "e12-nullkey-feat";
   fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E12NULLKEY-01 done\n");
-  // Deliberately no package.json -> released_version resolves to null both times.
+  // Deliberately no package.json -> version resolves to null both times.
   emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   let lines = readMetricsLines(ws);
   assert.equal(lines.length, 1, "first null-version emit appends");
-  assert.equal(lines[0].released_version, null);
+  assert.ok("version" in lines[0] && lines[0].version === null, "the record carries version: null (E615)");
 
   emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   lines = readMetricsLines(ws);
   assert.equal(lines.length, 1, "AC9 — a second (feature, null) emit is deduped against the first, NOT treated as always-append");
 });
 
-test("E12-U2: two DIFFERENT features emitted with the SAME released_version never collide — dedupe key is the (feature, released_version) pair, not released_version alone", () => {
+test("E12-U2 (E615): two DIFFERENT features emitted with the SAME version never collide — dedupe key is the (feature, version) pair, not version alone", () => {
   const ws = mkWs("e12-crossfeat-");
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "7.7.7" }));
   fs.writeFileSync(
@@ -844,9 +801,9 @@ test("E12-U2: two DIFFERENT features emitted with the SAME released_version neve
   emitFeatureMetrics({ workspacePath: ws, feature: "e12-crossa-feat", reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   emitFeatureMetrics({ workspacePath: ws, feature: "e12-crossb-feat", reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   const lines = readMetricsLines(ws);
-  assert.equal(lines.length, 2, "both features' records are present — same released_version does not cause cross-feature deduping");
+  assert.equal(lines.length, 2, "both features' records are present — same version does not cause cross-feature deduping");
   assert.deepEqual(lines.map((l) => l.feature).sort(), ["e12-crossa-feat", "e12-crossb-feat"]);
-  assert.ok(lines.every((l) => l.released_version === "7.7.7"));
+  assert.ok(lines.every((l) => l.version === "7.7.7"), "both records carry version 7.7.7");
 });
 
 test("E12-U3 (AC10/AC11): metrics.jsonl unreadable mid-read (permissions error) fails OPEN — the dedupe falls back to appending rather than silently dropping a legitimate record", () => {
@@ -878,6 +835,22 @@ test("E12-U3 (AC10/AC11): metrics.jsonl unreadable mid-read (permissions error) 
   // that's the AC11 contract, independent of which code path was exercised.
   const own = lines.filter((l) => l.feature === feature);
   assert.equal(own.length, 1, "AC11 — the new record for this feature is appended, never silently dropped, whether the read failed open or succeeded normally");
+});
+
+test("E12-U4 (E615): an older line's released_version counts as its version for the (feature, version) key — no second line for the same pair", () => {
+  const ws = mkWs("e12-oldline-");
+  const feature = "e12-oldline-feat";
+  fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "4.0.0" }));
+  fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E12OLDLINE-01 done\n");
+  fs.mkdirSync(path.dirname(metricsPath(ws)), { recursive: true });
+  fs.writeFileSync(metricsPath(ws), JSON.stringify({ feature, released_version: "4.0.0" }) + "\n");
+  emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
+  assert.equal(readMetricsLines(ws).length, 1, "the older line's released_version 4.0.0 matches version 4.0.0 — deduped");
+  fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "4.0.1" }));
+  emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
+  const lines = readMetricsLines(ws);
+  assert.equal(lines.length, 2, "a new version appends");
+  assert.equal(lines[1].version, "4.0.1", "the new line carries version (E615)");
 });
 
 // ---------- deriveTicketCode: ticket code taken from the feature slug (AC4) ----------
@@ -939,6 +912,23 @@ test("E8-S2: summarizer skips malformed lines, counts them, and still summarizes
   assert.match(result.stdout, /good-feat/);
   assert.match(result.stdout, /features: 1/, "only the one well-formed record counts");
   assert.match(result.stdout, /skipped 3 malformed line\(s\)/, "3 malformed entries: bad JSON, array, and bare number (blank line is NOT malformed)");
+});
+
+test("E8-S5 (E615): summarizer reads version, taking an older line's released_version as its version", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e8-sum-ver-"));
+  const file = path.join(dir, "metrics.jsonl");
+  const records = [
+    { ts: "2026-01-01T00:00:00.000Z", feature: "old-feat", tickets: 1, review_rounds: 0, hops: 2, one_pass: true, released_version: "1.0.0" },
+    { ts: "2026-01-02T00:00:00.000Z", feature: "new-feat", tickets: 2, review_rounds: 0, hops: 3, one_pass: true, version: "2.0.0" },
+  ];
+  fs.writeFileSync(file, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const result = runSummarizer(file);
+  assert.equal(result.status, 0, `summarizer must exit 0; stderr: ${result.stderr}`);
+  assert.match(result.stdout, /\bversion\b/, "the table has a version column");
+  assert.doesNotMatch(result.stdout, /released_version/, "no released_version column (E615)");
+  const row = (f) => result.stdout.split("\n").find((l) => l.includes(f)) ?? "";
+  assert.match(row("old-feat"), /1\.0\.0/, "the older line's released_version shows as its version");
+  assert.match(row("new-feat"), /2\.0\.0/, "the new line's version shows");
 });
 
 test("E8-S3: summarizer on an empty file exits 0 with a 'no metrics yet' notice", () => {
