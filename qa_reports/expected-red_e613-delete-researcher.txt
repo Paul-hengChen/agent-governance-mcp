@@ -2,6 +2,9 @@
 # Every entry is red at the qa commit and must be green after sr-engineer's build (T-E613-10..15).
 # Checked: with only change 5 (const-12 chain line, coord-01 row) applied in a scratch run, every content-driven
 # entry (compose goldens, caps, e428, e516, e517, e573) goes green; the rest need changes 1-4.
+# sr return 1 (qa commit 6ca51a2b): e613 S3 fixed (import from build.js, chain-line selection); the qa-flow 22-key
+# pin re-baselined to 20 and appended below (red against the pre-build code). Full suite at 6ca51a2b on the build:
+# 5342/5344 pass, 0 fail, 2 skipped, exit 0 — every entry below is green there.
 
 # golden re-baselined: chain line without "researcher (optional) → "; content/const-12-chain-r10-s4.md not yet edited (change 5, T-E613-13)
 test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) is byte-identical to pre-refactor golden build-full-nondesign.txt
@@ -93,3 +96,6 @@ test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("s
 
 # templates/claude-code-agents/researcher.md not yet deleted, 12 templates (change 1, T-E613-12)
 test/subagent-templates.test.mjs | AC1: templates/claude-code-agents/ contains the expected 11 subagent files
+
+# sr return 1: ALLOWED_TRANSITIONS still has 22 keys incl. researcher:In_Progress / researcher:Blocked (change 4, T-E613-11)
+test/qa-flow.test.mjs | ALLOWED_TRANSITIONS map has the 20 known keys, code-reviewer:PASS among them (E435, E613)

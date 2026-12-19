@@ -40,3 +40,9 @@ No test outside the allowed paths needs a change: `e516`, `e517` and `e573` are 
 - code- and file-driven (changes 1-4, T-E613-10..12): e613 S1-S3, qa-flow ×9, e431 OVERLAY, e446 AC6, e151 AC9, dispatch-pins E308-S1, e392 AC4/AC5, e453 AC25/AC27, e178a AC3/AC16, e423 AC1, e466 S1, e481 S1/S2/S7, e612 S1, e434 AC1, skill-frontmatter, subagent-templates AC1.
 
 Every other test is as it was before this change. The 10 reds in an earlier full run were all caused by edits made while that run was going, and none remains outside this list.
+
+## sr return 1 (commit 6ca51a2b)
+
+- `test/e613-delete-researcher.test.mjs` S3: `composeConstitution` is now imported from `dist/prompts/build.js`. The chain line is selected as the unindented line ending in `→ qa-engineer → sr-engineer → code-reviewer`; the indented rejection-route line no longer matches. The test also asserts that the composed constitution names no researcher.
+- `test/qa-flow.test.mjs`: "ALLOWED_TRANSITIONS map has the 20 known keys, code-reviewer:PASS among them (E435, E613)" (was 22; no ticket cites the old name). Added to the manifest (46 entries).
+- Full suite at 6ca51a2b on the build: 5342/5344 pass, 0 fail, 2 skipped, exit 0.
