@@ -32,11 +32,12 @@ adapters, templates, `CLAUDE.md`, `CONTRIBUTING.md`, `package.json`).
 | R19 | 2026-12-20 | Q17 — `docs/ticket-format.md:162-164` says only the planner and the test author append scenarios, `:260` lets whoever first finds a test re-baseline append one. Add the re-baseline exception to `:162-164`? | Yes. | — |
 | R20 | 2026-12-20 | Q18 — Delete the `docs/agent-map.md` Rulings index line "The release commit deletes the release gate's own spec — R15" (agc no longer governs releases, same index R7)? | Yes. | — |
 | R21 | 2026-12-20 | Q19 — `docs/agent-map.md` cites line numbers in files A, B, D and the usage-hook ticket change, and `check:agent-map` checks only bounds. Take the map out of B into its own ticket in wave 3, after every other sweep ticket merged: re-point every citation to the final lines and delete the R20 line? | Yes. | R13 (wave layout) |
+| R22 | 2026-12-20 | Q20 — Mid-wave stop raised by the integrator: E625 renames test CTS-11 (`test/check-version.test.mjs`), done ticket `docs/tickets/E563.md:55` names it by its old title, and CI's `scripts/check-scenario-tests.mjs` checks every done ticket's named tests; `E563.md` was E627's. Move `docs/tickets/E563.md` from E627 to E625 (its citations removed by the R12 rule, S2's verification re-pointed to CTS-11's new title, S3 loses only the path, S4 removed), E627 S2's grep excludes `E563.md`, and E625 gains S11 for it? (This also answers the open question the e627 lane stopped on.) | Yes. | R18 (for `docs/tickets/E563.md` only: its citations move from E627 to E625) |
 
 There is no R11: a row numbered R11 recorded the About approval before the human had given it and was removed the
 same day; the approval is R16.
 
-R1–R4: the human accepted all four recommendations unchanged ("全部 yes"). R5, R6, R8, R9: accepted unchanged ("Q6-Q10 都可以"); R10 changes the recommendation. R12–R20: accepted unchanged, except R15, where the human first said history could go too and then took the recommendation. R21: accepted unchanged.
+R1–R4: the human accepted all four recommendations unchanged ("全部 yes"). R5, R6, R8, R9: accepted unchanged ("Q6-Q10 都可以"); R10 changes the recommendation. R12–R20: accepted unchanged, except R15, where the human first said history could go too and then took the recommendation. R21: accepted unchanged. R22: accepted unchanged ("yes").
 
 
 ## Tickets
@@ -66,8 +67,14 @@ line citation), A3 (E628 S4 covers the remaining `Task` wording), A4 (E627 keeps
 A5 (the missing R11 explained), A6 (E625's done-mark names the retired document by description) fixed. Final reply:
 `close`.
 
+2026-12-20 — ticket-reviewer on the R22 amendment (E625, E627), subagent mode, 1 round, 0 challenges and 5
+suggestions, none against a ruling: S11 checks CTS-11's full title, E625 Context names E563's allowed-paths entries,
+R22 notes it answers the e627 lane's open question (fixed); the manifest's e625 scope cell (S1–S11, E563.md now
+E625's) is left to the integrator's manifest edit; R22's `replaces` cell kept as written. Final reply: `close`.
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-20 | human | Approve rulings R1–R21 (no R11), tickets E624–E629 as written in `docs/tickets/`, the backlog rows E624–E629 and the wave table above | this spec-workshop session |
+| 2026-12-20 | human | Approve ruling R22 and the amended tickets E625 (E563.md moved in, S11) and E627 (E563.md moved out, S2 exclusion) | this spec-workshop session |
