@@ -1,6 +1,6 @@
 # 2026-12-14 — gate 觸發檢討的後續裁定
 
-來源：`docs/retro-2026-12-14-gate-fire.md`（commit `a0ce4b7d`）第 1–5 項，以及「工具本身的小問題」。
+來源：2026-12-14 gate 觸發檢討（commit `a0ce4b7d`）第 1–5 項，以及「工具本身的小問題」。
 同時進行中：E589（只改 `docs/agent-map.md:216`）、E590（`docs/tickets/E590.md:6` 的 allowed paths）。
 
 ## 查證

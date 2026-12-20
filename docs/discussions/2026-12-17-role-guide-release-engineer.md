@@ -27,7 +27,7 @@
 - 刪檔即壞：`docs/agent-map.md:163` 引用 `content/skill-release-engineer.md:36,37,52`，`check:agent-map`（`pretest`）會檢查；`:40` 生成的 prompts 區塊、`:153` 角色對照。
 - 程式註解指向 SOP 步驟號：`tools/transitions.ts:304-307,311-312`；`tools/metrics.ts:33,55`；`tools/evidence-lookup.ts:44-45`；`gates/registry.ts:80`；`scripts/release.mjs:39,410,462,492,554,595,621,648,754,770,819,1271,1492,1556,1568`（`:771` 是錯誤訊息文字）；`scripts/verify-release.mjs:143,185,395`。
 - 角色數或清單：`CLAUDE.md:8-11,38,131,215-216`；`CONTRIBUTING.md:25,133,240`；`docs/install.md:439,451`；`docs/architecture.md:18-22,145,248`；`docs/config.md:577`；`index.ts:3`（已是錯的「11」）。
-- 指向 SOP 的文件：`docs/release-cd.md:5-13,89,91,97,99,107,111`；`docs/gate-retro-procedure.md:4-5`。指 `agent_id`、可不改：`docs/config.md:119`、`docs/arming.md:41`、`docs/qa-flow-enforcement-architecture.md:178-185`。
+- 指向 SOP 的文件：`docs/release-cd.md:5-13,89,91,97,99,107,111`；`docs/gate-retro-procedure.md:4-5`。指 `agent_id`、可不改：`docs/config.md:119`、`docs/arming.md:41`。
 - 無引用：`README.md`（只有 `:144` 的範本通用複製步驟）、`AGENTS.md`、`.antigravityrules`、`templates/agent-adapters/*`、`bin/agent-governance-context.mjs`、`scripts/measure-context-cost.mjs`、`.github/workflows/release.yml`、`scripts/gh-compat.mjs:38`（只指 `docs/release-cd.md`）。
 - `prompts/role-guide.ts` 不存在；`.current/.config.json` 沒有 `roleGuides`；`.claude/skills/` 不存在（E613 才建）。
 

@@ -12,7 +12,7 @@ v5.2.0 waits for C's tickets to merge (R1, R4 of the same record).
 - `specs/archive`, `specs/abandoned`, `research/archive` do not exist (`ls -d`).
 - Already done: finish deletes the specs a lane added (E564/E565), the release spec is deleted at Step 7a (E567),
   closed manifests are deleted at the next fan-out's Stage 1 (E568), the comment rule sends long rationale to
-  `docs/` (E566), `specs/qa-flow-enforcement-architecture.md` moved to `docs/` (R3 of
+  `docs/` (E566), the transitions matrix spec moved to `docs/` (R3 of
   `docs/discussions/2026-12-11-delete-specs-at-finish.md`).
 
 ### Reference survey (subagent, 2026-12-14; full-path matches only, a bare filename mention is not counted)
@@ -49,7 +49,7 @@ v5.2.0 waits for C's tickets to merge (R1, R4 of the same record).
 | R8 | 2026-12-14 | Q8 — ticket size | Yes. The bulk delete (483 specs + 20 research files, one `git rm`) is one ticket, exempt from the five-file task size, with the reason stated on the ticket. R6's content, test and `tools/registry.ts` edits are a separate ticket. | — |
 | R9 | 2026-12-14 | Q6a — dated historical docs that cite specs | Delete them (human: no longer of use): `docs/v4.0.0-new-tickets.md`, `docs/v4.0.0-execution-plan.md`, `docs/prompt-audit-2026-11-18.md`, `docs/prompt-audit-2026-11-18.diff`, `docs/agc-feedback-2026-09-08.md`, `docs/integrator-session-per-wave-2026-10-07.md`, `docs/integrator-revision-2026-10-08.md`, `docs/discussion-2026-11-10-gate-retro-and-full-auto.md`. Spec-workshop's recommendation (leave unchanged) was not taken. | — |
 | R10 | 2026-12-14 | Q6b — agent-map Instances | Yes. `docs/agent-map.md:138` → `git show 8b5ab4ed:specs/e552-resume-ruled-ticket.md`, `:139` → `git show 6dc9abe9:specs/e560-agent-map-content.md`, `:140` → `git show 8f308947:specs/e443b-lane-launcher-architecture.md` (R5's form, as at `:130`). Placeholders such as `specs/<feature>.md` stay. | — |
-| R11 | 2026-12-14 | Q6c — pointer sentences in current docs | Yes. Delete the spec pointers at `docs/architecture.md:254,285`, `docs/qa-flow-enforcement-architecture.md:5,193,588,749`, `docs/schema-versions.md:4-5`. | — |
+| R11 | 2026-12-14 | Q6c — pointer sentences in current docs | Yes. Delete the spec pointers at `docs/architecture.md:254,285`, `docs/schema-versions.md:4-5`. | — |
 | R12 | 2026-12-14 | Q9 — `docs/v4.0.0-new-tickets.md` is read by `scripts/check-bookkeeping.mjs:38,438` (check 3; missing file = exit 2, release step 7c stops) | Yes. Remove check (3) and its test fixtures (`test/e299-check-bookkeeping.test.mjs`, `test/e158-range-subject.test.mjs:127`, `test/e549-cite-prs-remove-reports.test.mjs:44`) together with the file. | — |
 | R13 | 2026-12-14 | Q10 — root `NEW-TICKETS.md` (retired 2026-09-28) | Yes. Delete it and the two rules about it at `docs/lane-protocol-addendum.md:28,38`. `content/coord-03-core-fallback.md:57` is generic adopter text, out of scope. | — |
 
