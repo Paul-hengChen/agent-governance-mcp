@@ -1,5 +1,14 @@
-# E628 expected-red manifest — 0 entries at this commit.
-# History: at 83a2a51c (tests before build) E628 S1 was red: the hook returned unless tool_name was exactly "Task".
-#   sr-engineer's build 2875b510 accepts "Agent" and "Task"; after the sr_return fix (S1/S3 now assert on the lane
-#   usage.jsonl via currentUsagePath, not the flat usagePath) S1, S2 and S3 are all green, so no entry remains.
-# E628 S4 (command verification, not a test): the ticket's S4 command exits 0 against 2875b510; code-reviewer runs it.
+# E628 expected-red manifest — T-E628-04 (S6 tests before build). 2 entries.
+# History: at 83a2a51c E628 S1 was red; build 2875b510 plus the sr_return fix made S1–S3 green (0 entries until this pass).
+#
+# S6 changed test: the hook still writes an all-zeros line when no usage is found anywhere
+#   (bin/agent-governance-usage-hook.mjs extractUsage returns all-zeros; T-E628-05 makes it write nothing).
+test/usage-accounting.test.mjs | t-hook-no-usage-anywhere-all-zeros: no tool_response.usage and no agent-*.jsonl fallback source -> no record written, exit 0 (E628 S6)
+# S6 new test: an Agent dispatch with no usage / usage {} / all-four-0 usage still appends an all-zeros line
+#   to the lane's usage.jsonl (T-E628-05 not built).
+test/usage-accounting.test.mjs | E628 S6: no usage found means no line
+#
+# Command checks (not tests, not counted as entries; code-reviewer runs them):
+# E628 S7: `for f in docs/install.md docs/arming.md docs/config.md; do grep -q 'runs the subagent in the background' "$f" || exit 1; done`
+#   exits 1 now (no guide has the sentence yet; T-E628-06 adds it).
+# E628 S4: its command exits 0 at this commit (T-E628-03 built) and must stay 0 after T-E628-06.

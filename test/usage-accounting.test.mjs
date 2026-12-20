@@ -461,14 +461,16 @@ test("t-hook-missing-usage-fields-default-zero: tool_response.usage with missing
   assert.deepEqual(record.usage, { input_tokens: 42, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
 });
 
-test("t-hook-no-usage-anywhere-all-zeros: no tool_response.usage and no agent-*.jsonl fallback source -> all-zeros record, still written (opt-in armed)", () => {
+test("t-hook-no-usage-anywhere-all-zeros: no tool_response.usage and no agent-*.jsonl fallback source -> no record written, exit 0 (E628 S6)", () => {
+  // E628 S6 reversed the old contract (an all-zeros line was written): a zero
+  // line hides missing counts from the budget brake, which hand-sums the
+  // transcripts only when usage.jsonl is absent.
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   const result = runHook({ tool_name: "Task", cwd: ws, tool_input: { subagent_type: "sr-engineer" } }, { cwd: ws });
-  assert.equal(result.status, 0);
-  const [record] = readUsageLines(ws);
-  assert.ok(record, "a record must still be written when the hook is armed, even with all-zero usage");
-  assert.deepEqual(record.usage, { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  assert.equal(fs.existsSync(currentUsagePath(ws)), false, "no usage found anywhere must write no line to the lane's usage.jsonl");
+  assert.deepEqual(readUsageLines(ws), []);
 });
 
 test("t-hook-feature-null-when-no-handoff: dispatch.feature is null when handoff.md is absent (best-effort, never throws)", () => {
@@ -544,6 +546,34 @@ test("E628 S3: any other tool stays a no-op", () => {
   }, { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
   assert.equal(fs.existsSync(currentUsagePath(ws)), false, "a non-subagent tool must write nothing, even in an opted-in workspace");
+});
+
+// E628 S6: a background Agent dispatch returns before the subagent finishes,
+// so tool_response carries no token counts. The hook must then write nothing:
+// an all-zeros line would make usage.jsonl exist, and the coordinator's
+// budget brake falls back to hand-summing transcripts only when it is absent.
+test("E628 S6: no usage found means no line", () => {
+  const cases = [
+    { label: "no usage (async_launched)", tool_response: { status: "async_launched" } },
+    { label: "usage {}", tool_response: { usage: {} } },
+    { label: "usage all four fields 0", tool_response: { usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } },
+  ];
+  for (const c of cases) {
+    const ws = e628OptedInWorkspace("e628-s6-feat");
+    assert.deepEqual(
+      fs.readdirSync(ws).filter((f) => /^agent-.*\.jsonl$/.test(f)),
+      [],
+      `${c.label}: fixture precondition — no agent-*.jsonl in the workspace root`,
+    );
+    const result = runHook({
+      tool_name: "Agent",
+      cwd: ws,
+      tool_input: { subagent_type: "code-reviewer", run_in_background: true },
+      tool_response: c.tool_response,
+    }, { cwd: ws });
+    assert.equal(result.status, 0, `${c.label}: hook must exit 0; stderr: ${result.stderr}`);
+    assert.equal(fs.existsSync(currentUsagePath(ws)), false, `${c.label}: must write nothing to the lane's usage.jsonl`);
+  }
 });
 
 // ============================================================================
