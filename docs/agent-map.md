@@ -273,3 +273,4 @@ A design defect found in review stops to the human through code-reviewer's desig
 Visual tests skip with a printed reason when `design/<feature>.md` does not exist — docs/discussions/2026-12-17-post-split-process-review.md R76
 `check-tickets` checks that a design file's baseline and asset files exist; `agc feature start` checks the design files of open tickets on the base — docs/discussions/2026-12-17-post-split-process-review.md R89
 ticket-reviewer has no round limit: it reviews round after round until `close`, and spec-workshop asks for approval only after `close` — docs/discussions/2026-12-17-post-split-process-review.md R100
+From E630 (after 6.0.0), the usage hook writes `usage.jsonl` on `SubagentStop` from the subagent's transcript, once per `message.id`; on `PostToolUse` it writes nothing (R29) — docs/discussions/2026-12-20-doc-staleness-sweep.md R26
