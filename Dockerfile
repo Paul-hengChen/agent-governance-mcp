@@ -13,7 +13,7 @@ COPY schema ./schema
 COPY transport ./transport
 COPY lib ./lib
 COPY scripts ./scripts
-COPY docs/qa-flow-enforcement-architecture.md ./docs/qa-flow-enforcement-architecture.md
+COPY docs/architecture.md ./docs/architecture.md
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
