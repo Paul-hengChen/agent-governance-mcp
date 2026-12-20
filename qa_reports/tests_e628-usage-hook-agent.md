@@ -18,11 +18,16 @@ Placement: existing file `test/usage-accounting.test.mjs` (dispatch brief `Test-
 
 ## Red Reasons
 
-- E628 S1: the hook returns at once unless `tool_name === "Task"` (bin/agent-governance-usage-hook.mjs:109), so no usage.jsonl is written for `"Agent"`.
-- E628 S2: green now (existing behaviour; regression guard so T-E628-02 keeps `Task`).
-- E628 S3: green now (existing behaviour; guard so T-E628-02 does not widen to every tool).
-- S4 command: exits 1 now (guides still say matcher `Task`).
+- None red at the sr_return fix commit (build 2875b510 is in place).
+- History: at 83a2a51c, E628 S1 was red (the hook returned unless `tool_name === "Task"`), S2/S3 green guards, S4 command exit 1.
+
+## sr_return 1 (test defect fixed)
+
+- Defect: S1 and S3 asserted `fs.existsSync(usagePath(ws))`. `usagePath` from `dist/tools/usage-accounting.js` is the FLAT `.current/usage.jsonl`; the hook writes the current lane's `usage.jsonl`. S1 stayed red after the fix, S3 passed vacuously.
+- Fix: both assertions use the file's own `currentUsagePath(ws)` (lane path, the one `readUsageLines` reads). S2 already used only `readUsageLines`.
+- Mutation check: with the hook's line 109 replaced by `if (false) return;` (records every tool), `E628 S3` fails; S1/S2 pass. Hook restored, not committed.
+- Note (out of scope, not changed): the older `t-hook-noop-*` tests in this file assert the same flat `usagePath(ws)`, so they are vacuous the same way. Worth a backlog ticket; E628 S3 now covers the wrong-tool no-op non-vacuously.
 
 ## Run
 
-`node --test test/usage-accounting.test.mjs` at this commit: 38 tests, 37 pass, 1 fail (E628 S1). Before the change: 35/35 pass.
+`node --test test/usage-accounting.test.mjs` after the fix commit: 38 tests, 38 pass, 0 fail.

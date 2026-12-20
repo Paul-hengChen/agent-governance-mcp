@@ -510,7 +510,7 @@ test("E628 S1: a dispatch reported as Agent is recorded", () => {
     tool_response: { usage: { ...E628_USAGE } },
   }, { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  assert.equal(fs.existsSync(usagePath(ws)), true, "an Agent dispatch in an opted-in workspace must create the lane's usage.jsonl");
+  assert.equal(fs.existsSync(currentUsagePath(ws)), true, "an Agent dispatch in an opted-in workspace must create the lane's usage.jsonl");
   const lines = readUsageLines(ws);
   assert.equal(lines.length, 1, "an Agent dispatch must append exactly one record, the same as Task");
   assert.equal(lines[0].feature, "e628-agent-feat");
@@ -543,7 +543,7 @@ test("E628 S3: any other tool stays a no-op", () => {
     tool_response: { usage: { ...E628_USAGE } },
   }, { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  assert.equal(fs.existsSync(usagePath(ws)), false, "a non-subagent tool must write nothing, even in an opted-in workspace");
+  assert.equal(fs.existsSync(currentUsagePath(ws)), false, "a non-subagent tool must write nothing, even in an opted-in workspace");
 });
 
 // ============================================================================

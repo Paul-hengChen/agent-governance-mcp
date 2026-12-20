@@ -1,5 +1,5 @@
-# E628 S1 — the hook returns unless tool_name is exactly "Task" (bin/agent-governance-usage-hook.mjs:109), so an "Agent" dispatch writes no usage.jsonl line; T-E628-02 makes it green
-test/usage-accounting.test.mjs | E628 S1: a dispatch reported as Agent is recorded
-# E628 S4 (command verification, not a test; kept as a comment so the entry count stays test-only):
-#   the ticket's S4 command exits 1 at this commit — docs/install.md still has "matcher": "Task" and docs/arming.md
-#   still says matcher `Task` / via `Task`; T-E628-03 makes it exit 0. code-reviewer runs it per the ticket's S4 line.
+# E628 expected-red manifest — 0 entries at this commit.
+# History: at 83a2a51c (tests before build) E628 S1 was red: the hook returned unless tool_name was exactly "Task".
+#   sr-engineer's build 2875b510 accepts "Agent" and "Task"; after the sr_return fix (S1/S3 now assert on the lane
+#   usage.jsonl via currentUsagePath, not the flat usagePath) S1, S2 and S3 are all green, so no entry remains.
+# E628 S4 (command verification, not a test): the ticket's S4 command exits 0 against 2875b510; code-reviewer runs it.
