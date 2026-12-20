@@ -1,7 +1,7 @@
 // Coded by @sr-engineer
 // Pure state-machine logic for routing-chain enforcement.
-// See docs/qa-flow-enforcement-architecture.md §ALLOWED_TRANSITIONS for the
-// authoritative matrix. Any change here MUST be mirrored in the design doc.
+// The matrix below is mirrored in docs/architecture.md §ALLOWED_TRANSITIONS
+// Matrix. Any change here MUST be mirrored there (checked at postbuild).
 import { gate } from "../gates/registry.js";
 // ----- agent-id helper (shared with handler-side defense) -----
 /** The chain's one judge: writes PASS / FAIL, completed_tasks and tw_complete_task. (E435) */
@@ -98,7 +98,7 @@ const ALLOWED = new Map([
             // qa-engineer:FAIL -> pm edge: QA may write Blocked for a spec defect
             // (e.g. assertions against a superseded design source), where pass would
             // falsify evidence and FAIL would blame a correct build. No resume_of requirement on this OUTBOUND edge, like its
-            // peers. Mirrored in docs/qa-flow-enforcement-architecture.md. (E45)
+            // peers. Mirrored in docs/architecture.md. (E45)
             { agent: "pm", status: "In_Progress" },
         ]],
     // Legacy exit keys (E435): no edge reaches qa-engineer:FAIL / :PASS any

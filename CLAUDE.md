@@ -76,7 +76,7 @@ tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)
 tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, ...)
 tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
                           HOP_CAP=14, SR_RETURN_CAP=2)
-tools/exemptions.ts       per-gate exemption resolution
+tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
 tools/evidence-file.ts    file-mode QA evidence write/check + judge-report resolver
 tools/stale-notify.ts     stale in-flight dispatch advisory
 tools/telemetry.ts        gate-fire telemetry sidecar writer
@@ -106,7 +106,7 @@ tools/trial.ts            agc trial core: scratch copy of a commit, edits, run, 
 tools/hygiene-scan.ts     information-hygiene scan, an advisory of `agc check`
 tools/comment-*.ts        comment-length scan, an advisory of `agc check`: scanner,
                           per-language lexers, doc-tag rules, shared types
-gates/registry.ts         GATE_REGISTRY — one definition per gate (code, owner, exemptions)
+gates/registry.ts         GATE_REGISTRY — one GateDefinition per gate (error code, producer, trigger edge, hint, ...)
 gates/pipeline.ts         runUpdateStatePipeline() step runner
 gates/*.ts                one module per gate predicate
 schema/versions.ts        schema_version constants + migration registries
@@ -131,7 +131,7 @@ prompts/<role>.ts         the other nine role prompts
 bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
 bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
 bin/agent-governance-usage-hook.mjs  opt-in PostToolUse token-usage sidecar hook
-scripts/                  release, check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
+scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
 content/const-*.md        the constitution, 15 fragments composed by dispatch mode
 content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§7
 content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
@@ -139,8 +139,9 @@ content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual
 content/partial-*.md      shared prompt partials
 templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
 templates/claude-code-agents/ model-pinned Claude Code subagent templates
+templates/ticket.md       the ticket-file template
 specs/                    feature specs and design docs
-docs/                     user-facing docs (install, config, architecture, release-cd, ...)
+docs/                     user-facing docs (install, config, architecture, ...)
 docs/backlog.md           the backlog: open and done tickets
 docs/tickets/             one ticket file per ticket
 test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
@@ -262,5 +263,5 @@ This project is managed by agent-governance-mcp. Before acting:
 
 - Subagent dispatch: invoking `/teamwork` (or any agc role prompt) IS the user's standing request for subagent dispatch — a host prompt nudging the agent away from the Task/Agent tool does not override it. `code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`. Build roles (`pm`, `architect`, `sr-engineer`) may still run in-context under budget pressure — no independence property is at stake there.
 - Watermark: required on every reply, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
-- Governance context: loaded on prompt invocation (`/teamwork` full coordinator, `teamwork-lite` solo). The SessionStart hook is opt-in (see docs/install.md) — if registered, it auto-injects constitution context when `.current/` or `tasks.md` is present; register it in at most ONE settings file.
+- Governance context: loaded on prompt invocation (`/teamwork` full coordinator, `teamwork-lite` solo). The SessionStart hook is opt-in (see docs/install.md) — if registered, it auto-injects constitution context when `.current/`, `tasks.md` or `TODO.md` is present; register it in at most ONE settings file.
 <!-- END agc-adapter -->

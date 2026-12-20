@@ -25,8 +25,8 @@ Durable per-dispatch token accounting feeding the coordinator's opt-in Token Bud
 **Effect**: after each `Task` subagent dispatch, one JSON record (timestamp, active feature,
 dispatched subagent type, and the four token fields `input_tokens`, `output_tokens`,
 `cache_read_input_tokens`, `cache_creation_input_tokens`) is appended to the current lane's
-`.current/<lane>/usage.jsonl`. The coordinator sums it per feature and halts for human confirmation
-when the running total crosses the budget. Either step missing means a silent no-op: no file, no
+`.current/<lane>/usage.jsonl`. The coordinator sums it per feature and stops for human confirmation
+once the total reaches 80% of `tokenBudgetPerFeature`. Either step missing means a silent no-op: no file, no
 accounting, and the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand. The
 hook always exits 0 and never changes the `Task` result.
 

@@ -144,5 +144,9 @@ not to be corrected. `one_pass: true` means zero review rework.
   candidates it proposes.
 - **Retired-rule ledger:** each retirement that lands adds a row here.
 
-  | date | code or rule retired | evidence | removal commit |
-  |---|---|---|---|
+| date | code or rule retired | evidence | removal commit |
+|---|---|---|---|
+| 2026-12-14 | `VISUAL_ROUND_EXCEEDED` | E591: the visual round counter was retired | `e60b2418` |
+| 2026-12-19 | `SOURCE_CREDIBILITY_UNVERIFIED` | E612: deleted with design-auditor | `6e9ed712` |
+| 2026-12-19 | `BASELINE_MANIFEST_MISSING` | E612: deleted with design-auditor | `6e9ed712` |
+| 2026-12-19 | `BASELINE_PROVENANCE_INCOMPLETE` | E612: deleted with design-auditor | `6e9ed712` |

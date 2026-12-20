@@ -18,10 +18,10 @@ npm test        # builds first, then runs every test/*.test.mjs suite
 
 - **Adding a tool or prompt is ONE entry** in `tools/registry.ts` (`TOOL_REGISTRY` / `PROMPT_REGISTRY`). `index.ts` iterates those registries. Use the `defineTool()` helper: it takes `{ name, description, inputSchema, zodSchema, handler }` and wires argument validation for you; implement the handler in `tools/`.
   - `tools/registry.ts` must stay under `tools/`: `test/error-code-contract.test.mjs` globs that directory.
-- **Adding a gate**: declare it in `gates/registry.ts` (`GATE_REGISTRY`: error code, owning role, exemptions), implement the predicate under `gates/`, and add the step to `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Step order is asserted by `test/e35-pipeline-order.test.mjs`.
+- **Adding a gate**: declare it in `gates/registry.ts` (`GATE_REGISTRY`: error code, producer, envelope, trigger edge, arm condition, clearing artifact, static hint), implement the predicate under `gates/`, and add the step to `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Step order is asserted by `test/e35-pipeline-order.test.mjs`.
 - **Version parity**: `dist/` is committed. `scripts/check-version.mjs` (run by `prebuild`, or `npm run check:version`) checks that five places carry the same version: `package.json`, the `Server()` literal in `index.ts`, the `Server()` literal in `dist/index.js`, the root version in `package-lock.json`, and the latest `## [x.y.z]` heading in `CHANGELOG.md`. A matching git tag is checked too, but only as an advisory.
 - **Adapter stamps**: `agc check` (`node bin/agc-init.mjs check`) must exit 0. It compares the `agc-version` stamps in `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
-- **Dependency audit**: `npm audit --audit-level=high` runs at the build gate, for every role that runs a build, not only the release step (Constitution §6). A HIGH/CRITICAL advisory blocks the build unless `docs/dependency-advisories.md` already carries a disposition for it. That file is the only sanctioned way past a finding, never an inline PR-description waiver.
+- **Dependency audit**: `npm audit --audit-level=high` runs at the build gate, for every role that runs a build (Constitution §6). A HIGH/CRITICAL advisory blocks the build unless `docs/dependency-advisories.md` already carries a disposition for it. That file is the only sanctioned way past a finding, never an inline PR-description waiver.
 - **Line-number citations**: cite by symbol or anchor (function name, heading, gate id) rather than by line number wherever prose merely points at a concept. Line numbers drift as files change, and a stale one misleads more than it helps. A line-number citation stays acceptable only where a reviewer needs it to verify a specific claim; re-verify it the next time that paragraph is reviewed.
 
 ---
@@ -88,17 +88,17 @@ content/
   partial-*.md            #   shared prompt partials
 bin/                      # agc-init.mjs (the `agc` CLI), SessionStart hook
                           #   helper, PostToolUse usage hook
-scripts/                  # release, version / ticket / bookkeeping checks,
+scripts/                  # version / ticket / bookkeeping checks,
                           #   fan-out and lane scripts, golden capture,
                           #   test lock
 templates/
   agent-adapters/         #   CLAUDE.md / AGENTS.md / .antigravityrules stubs
   claude-code-agents/     #   model-pinned Claude Code subagent templates
+  ticket.md               #   the ticket-file template
 test/                     # node --test suites + eval/ harness
 dist/                     # compiled JS (committed for npx remote usage)
 specs/                    # feature specs and design docs
 docs/                     # user-facing docs, backlog, tickets
-research/                 # research reports
 ```
 
 ---

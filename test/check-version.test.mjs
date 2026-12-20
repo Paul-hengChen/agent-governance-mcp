@@ -272,11 +272,12 @@ function mkSyncFixtureRoot({
     fs.writeFileSync(path.join(root, "dist", "tools", "transitions.js"), distContent);
   }
   // E563: the mirror lives under docs/, not specs/, so deleting finished
-  // specs never removes a build input. The fixture writes it where the real
-  // script reads it; omitSpec leaves it out (CTS-11).
+  // specs never removes a build input. E625 S4: the matrix moved into the
+  // architecture guide, docs/architecture.md. The fixture writes it where the
+  // real script reads it; omitSpec leaves it out (CTS-11).
   if (!omitSpec) {
     fs.mkdirSync(path.join(root, "docs"), { recursive: true });
-    fs.writeFileSync(path.join(root, "docs", "qa-flow-enforcement-architecture.md"), specContent);
+    fs.writeFileSync(path.join(root, "docs", "architecture.md"), specContent);
   }
   return root;
 }
@@ -380,17 +381,18 @@ test("CTS-10: heading found but zero data rows — a `## ` heading interposed be
   assert.match(result.stderr, /parsed ZERO data rows/);
 });
 
-test("CTS-11: E563 S2 — docs/qa-flow-enforcement-architecture.md absent -> fails loud and names the docs/ path", () => {
+test("CTS-11: E625 S4 — docs/architecture.md absent -> fails loud and names the docs/architecture.md path", () => {
   // The matrix is a build input (postbuild), so a missing mirror must fail the
   // build rather than pass vacuously, and the message must point at the place
-  // the file now lives (docs/), not its old specs/ location.
+  // the matrix now lives (the architecture guide), never the retired blueprint
+  // (E625) or its older specs/ location (E563).
   const root = mkSyncFixtureRoot({ omitSpec: true });
   assert.ok(
-    !fs.existsSync(path.join(root, "docs", "qa-flow-enforcement-architecture.md")),
+    !fs.existsSync(path.join(root, "docs", "architecture.md")),
     "sanity: fixture really has no docs/ mirror",
   );
   const result = runSync(root);
   assert.notEqual(result.status, 0, "a missing mirror document must fail, never pass silently");
-  assert.match(result.stderr, /mirror spec not found at docs[\\/]qa-flow-enforcement-architecture\.md/);
-  assert.doesNotMatch(result.stderr, /specs[\\/]qa-flow-enforcement-architecture\.md/, "must not name the old specs/ path");
+  assert.match(result.stderr, /mirror spec not found at docs[\\/]architecture\.md\./);
+  assert.doesNotMatch(result.stderr, /qa-flow-enforcement-architecture/, "must not name the retired file");
 });

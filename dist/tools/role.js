@@ -12,8 +12,8 @@ const PROJECT_ROOT = path.resolve(__dirname, "..");
 const CONTENT_DIR = fs.existsSync(path.join(PROJECT_ROOT, "content"))
     ? path.join(PROJECT_ROOT, "content")
     : path.join(PROJECT_ROOT, "..", "content");
-// `as const` preserves the literal keys so `keyof typeof` yields the proper
-// "pm" | "sr-engineer" | "qa-engineer" | "architect" union instead of `string`.
+// `as const` preserves the literal keys so `keyof typeof` yields a union of
+// the map's keys instead of `string`.
 export const ROLE_SKILL_MAP = {
     "pm": "skill-pm.md",
     "sr-engineer": "skill-sr-engineer.md",
