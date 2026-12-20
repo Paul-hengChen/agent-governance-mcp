@@ -482,6 +482,71 @@ test("t-hook-feature-null-when-no-handoff: dispatch.feature is null when handoff
 });
 
 // ============================================================================
+// E628: Claude Code names its subagent tool "Agent" (older builds: "Task").
+// The hook must record a dispatch under either name and stay a no-op for
+// every other tool, or the token budget brake sums nothing on a current host.
+// ============================================================================
+
+function e628OptedInWorkspace(feature) {
+  const ws = mkWs();
+  writeConfig(ws, { tokenBudgetPerFeature: 500000 });
+  const laneHandoffPath = resolveCurrentLanePaths(ws).handoffPath;
+  fs.mkdirSync(path.dirname(laneHandoffPath), { recursive: true });
+  fs.writeFileSync(
+    laneHandoffPath,
+    `---\nschema_version: 9\nactive_feature: "${feature}"\nstatus: "In_Progress"\nlast_updated: "2026-12-20T00:00:00.000Z"\n---\n# Handoff\n`,
+  );
+  return ws;
+}
+
+const E628_USAGE = { input_tokens: 321, output_tokens: 123, cache_read_input_tokens: 7, cache_creation_input_tokens: 3 };
+
+test("E628 S1: a dispatch reported as Agent is recorded", () => {
+  const ws = e628OptedInWorkspace("e628-agent-feat");
+  const result = runHook({
+    tool_name: "Agent",
+    cwd: ws,
+    tool_input: { subagent_type: "code-reviewer" },
+    tool_response: { usage: { ...E628_USAGE } },
+  }, { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  assert.equal(fs.existsSync(usagePath(ws)), true, "an Agent dispatch in an opted-in workspace must create the lane's usage.jsonl");
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "an Agent dispatch must append exactly one record, the same as Task");
+  assert.equal(lines[0].feature, "e628-agent-feat");
+  assert.equal(lines[0].dispatch, "code-reviewer");
+  assert.deepEqual(lines[0].usage, E628_USAGE, "the four token fields must be read from tool_response.usage as for Task");
+});
+
+test("E628 S2: Task is still recorded", () => {
+  const ws = e628OptedInWorkspace("e628-task-feat");
+  const result = runHook({
+    tool_name: "Task",
+    cwd: ws,
+    tool_input: { subagent_type: "sr-engineer" },
+    tool_response: { usage: { ...E628_USAGE } },
+  }, { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "older hosts that report Task must keep getting exactly one record per dispatch");
+  assert.equal(lines[0].feature, "e628-task-feat");
+  assert.equal(lines[0].dispatch, "sr-engineer");
+  assert.deepEqual(lines[0].usage, E628_USAGE);
+});
+
+test("E628 S3: any other tool stays a no-op", () => {
+  const ws = e628OptedInWorkspace("e628-read-feat");
+  const result = runHook({
+    tool_name: "Read",
+    cwd: ws,
+    tool_input: { file_path: "/x" },
+    tool_response: { usage: { ...E628_USAGE } },
+  }, { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  assert.equal(fs.existsSync(usagePath(ws)), false, "a non-subagent tool must write nothing, even in an opted-in workspace");
+});
+
+// ============================================================================
 // The hook's readActiveFeature caller falls back to the FLAT handoff.md
 // when no lane-scoped copy exists, so an unmigrated workspace records its
 // real active_feature instead of null (AC9, e123c, J2-NEW-3).
