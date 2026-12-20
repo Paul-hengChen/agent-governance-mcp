@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// PostToolUse hook (matcher: Task) for agent-governance-mcp — D2 durable
+// PostToolUse hook (matcher: Agent|Task) for agent-governance-mcp — D2 durable
 // token-usage accounting: reads the PostToolUse JSON payload from stdin and
 // appends one UsageRecord to .current/<lane>/usage.jsonl via
-// dist/tools/usage-accounting.js. Opt-in (AC-9): only for tool_name "Task",
+// dist/tools/usage-accounting.js. Opt-in (AC-9): only for tool_name "Agent" or "Task",
 // with .current/ present and tokenBudgetPerFeature a positive finite number.
-// Best-effort: any failure is swallowed; always exits 0, never alters the Task.
+// Best-effort: any failure is swallowed; always exits 0, never alters the dispatch.
 // Env overrides and the full opt-in rules: see specs/e260c-bin-scripts.md.
 
 import * as fs from "fs";
@@ -106,7 +106,7 @@ async function main() {
     return;
   }
   if (!payload || typeof payload !== "object") return;
-  if (payload.tool_name !== "Task") return;
+  if (payload.tool_name !== "Agent" && payload.tool_name !== "Task") return;
 
   const workspace =
     (typeof payload.cwd === "string" && payload.cwd) ||

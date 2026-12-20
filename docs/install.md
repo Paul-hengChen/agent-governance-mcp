@@ -495,8 +495,8 @@ Notes for Claude Code:
 
 ## PostToolUse usage hook (Claude Code only, opt-in)
 
-Durable token-usage accounting for the coordinator's Token Budget Brake: after each `Task`
-subagent dispatch, the hook appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
+Durable token-usage accounting for the coordinator's Token Budget Brake: after each `Agent`
+subagent dispatch (`Task` is the tool's older name), the hook appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
 sidecar, which the coordinator sums per feature instead of relying on in-memory model arithmetic.
 **Opt-in twice over**: the hook only writes when (a) it is wired in `settings.json` as below, AND
 (b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
@@ -511,7 +511,7 @@ checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
 {
   "hooks": {
     "PostToolUse": [{
-      "matcher": "Task",
+      "matcher": "Agent|Task",
       "hooks": [{
         "type": "command",
         "command": "node /path/to/agent-governance-mcp/bin/agent-governance-usage-hook.mjs",
@@ -522,4 +522,4 @@ checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
 }
 ```
 
-Best-effort by contract: the hook always exits 0 and never blocks or alters the `Task` result.
+Best-effort by contract: the hook always exits 0 and never blocks or alters the dispatch's result.
