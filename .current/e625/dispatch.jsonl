@@ -17,3 +17,6 @@
 {"ts":"2026-12-20T14:33:12.025Z","feature":"e625-architecture-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-20T14:33:35.159Z","feature":"e625-architecture-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-20T14:34:13.386Z","feature":"e625-architecture-guides","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-20T14:34:43.740Z","feature":"e625-architecture-guides","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-20T14:35:07.512Z","feature":"e625-architecture-guides","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-20T14:38:17.547Z","feature":"e625-architecture-guides","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
