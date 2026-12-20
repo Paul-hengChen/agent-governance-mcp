@@ -13,3 +13,4 @@
 {"ts":"2026-12-20T15:10:33.666Z","feature":"e628-usage-hook-agent","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-20T15:10:45.961Z","feature":"e628-usage-hook-agent","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-20T15:13:41.421Z","feature":"e628-usage-hook-agent","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-20T16:32:35.311Z","feature":"e628-usage-hook-agent","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
