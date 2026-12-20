@@ -36,7 +36,9 @@ How the three layers fit together, what gates a state write, and how the routing
 │  guards/file-lock.ts  — O_EXCL cross-process lock          │
 │                       + mtime freshness check              │
 │                       + atomic tmp+rename publish          │
-│  gates/ (14 modules)  — the 15-step gate pipeline below    │
+│  gates/               — 12 gate predicate modules,         │
+│                         registry.ts and pipeline.ts:       │
+│                         the 15-step gate pipeline below    │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -129,7 +131,7 @@ USER → coordinator
          ├─ "design source detected (Figma / 設計稿)"  → pm (ticket's design file), else stop: spec-workshop first
          ├─ "plan / spec / create tasks"              → pm
          ├─ "design / architecture / contract"        → pm (pm decides on architect)
-         ├─ "implement / fix / refactor"              → sr-engineer
+         ├─ "implement / fix / refactor"              → pm → qa-engineer → sr-engineer
          ├─ "review / verify / rollback"              → code-reviewer
          ├─ "test / write tests"                      → qa-engineer
          └─ "Q&A / research / 1-file edit / status check" → direct reply
@@ -149,6 +151,58 @@ lite mode (/teamwork-lite):
 ```
 
 Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent, or `tw_switch_role(<next_role>)` as the fallback). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
+
+---
+
+## ALLOWED_TRANSITIONS Matrix
+
+A mirror of `ALLOWED_TRANSITIONS` in `tools/transitions.ts`, which is the authoritative source; `npm run check:transitions-sync` (run at `postbuild`) compares this table with the compiled `dist/tools/transitions.js` and fails the build on any difference. Key: `(prev_agent, prev_status)` → the set of allowed `(new_agent, new_status)`. `null` is a fresh workspace.
+
+| prev_agent | prev_status | allowed new (agent, status) |
+|---|---|---|
+| null | null | (pm, In_Progress), (pm, Blocked) |
+| design-auditor | In_Progress | (pm, In_Progress) |
+| design-auditor | Blocked | (pm, In_Progress) |
+| pm | In_Progress | (architect, In_Progress), (pm, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
+| pm | Blocked | (pm, In_Progress), (pm, Blocked) |
+| architect | In_Progress | (architect, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
+| architect | Blocked | (pm, In_Progress), (architect, In_Progress) |
+| sr-engineer | In_Progress | (code-reviewer, In_Progress), (sr-engineer, Blocked), (pm, In_Progress), (qa-engineer, In_Progress) |
+| sr-engineer | Blocked | (sr-engineer, In_Progress), (pm, In_Progress) |
+| code-reviewer | In_Progress | (code-reviewer, FAIL), (code-reviewer, Blocked), (code-reviewer, PASS) |
+| code-reviewer | FAIL | (sr-engineer, In_Progress), (pm, In_Progress), (qa-engineer, In_Progress) |
+| code-reviewer | Blocked | (code-reviewer, In_Progress), (pm, In_Progress) |
+| code-reviewer | PASS | (pm, In_Progress) |
+| qa-engineer | In_Progress | (qa-engineer, Blocked), (sr-engineer, In_Progress) |
+| qa-engineer | Blocked | (sr-engineer, In_Progress), (qa-engineer, In_Progress), (pm, In_Progress) |
+| qa-engineer | FAIL | (sr-engineer, In_Progress), (pm, In_Progress) |
+| qa-engineer | PASS | (pm, In_Progress) |
+| release-engineer | In_Progress | (pm, In_Progress) |
+| release-engineer | Blocked | (pm, In_Progress) |
+| release-engineer | PASS | (pm, In_Progress) |
+
+The table has 20 keys. Three groups are exit keys only, kept so a handoff written before 6.0.0 can still leave them: `release-engineer` (three keys) and `design-auditor` (two keys) were deleted in 6.0.0, no edge reaches them, each key leads only to `(pm, In_Progress)`, and `agent_id` rejects both names; `qa-engineer:FAIL` and `qa-engineer:PASS` are reached by no edge since E435. researcher was deleted in 6.0.0 with no exit key: a handoff whose last writer is researcher is rejected and must be edited by hand.
+
+## Transition rules beyond the matrix
+
+`validateTransition` in `tools/transitions.ts` checks, in this order: `agent_id` is set and known; the review-round cap; the hop cap; the sr-return cap; the self-loop fast path; the Amend-Resume edge; then the matrix above. The first rule that decides the write wins.
+
+- **Review-round cap**: when `review_round ≥ 4` (`REVIEW_ROUND_CAP`), the only accepted write is `(pm, In_Progress)`; anything else is rejected with `REVIEW_ROUND_EXCEEDED`. pm's `(pm, In_Progress)` write resets `review_round` to 0. There is no qa round and no visual round.
+- **Hop cap**: when `hop_count ≥ 14` (`HOP_CAP`) and the write changes role, only `(pm, In_Progress)` is accepted, from any state; anything else is rejected with `HOP_CAP_EXCEEDED`. The pm landing does not reset `hop_count`; only an `active_feature` change does.
+- **sr-return cap**: `(sr-engineer, In_Progress) → (qa-engineer, In_Progress)` is the sr-engineer return. When `sr_return_count ≥ 2` (`SR_RETURN_CAP`), the third return is rejected with `SR_RETURN_CAP_EXCEEDED` and only pm may take it. The cap covers that one edge; every other write is evaluated normally. In SQLite/HTTP mode `sr_return_count` is not persisted, so the cap never fires there.
+- **Self-loops**: a write by the same agent is accepted without the table lookup for exactly two status pairs, `In_Progress → In_Progress` and `Blocked → Blocked`. `PASS → PASS` and `FAIL → FAIL` are not self-loops, so PASS stays terminal.
+- **Amend-Resume edge**: `(pm, In_Progress) → (code-reviewer, In_Progress)` is not a table row. It is accepted only when that write carries `resume_of: "code-reviewer"`; the field applies to that write only and is never carried forward. Without it the write falls through to `TRANSITION_REJECTED`, whose envelope names the edge and the field. `(pm, In_Progress) → (qa-engineer, In_Progress)` is an ordinary table edge.
+
+Every feature runs one chain: pm → (architect) → qa-engineer → sr-engineer → code-reviewer. `qa-engineer:In_Progress` has no edge to code-reviewer, so the tests qa-engineer writes reach code-reviewer through sr-engineer. Five steps the pre-v5 chain allowed are rejected with `TRANSITION_REJECTED` and a step-specific `hint` (`REMOVED_OLD_PATH_STEPS` in `tools/transitions.ts`): `pm → sr-engineer` and `architect → sr-engineer` (the build entry is qa-engineer), `code-reviewer:In_Progress → qa-engineer` (code-reviewer closes the feature), and any write of `(qa-engineer, PASS)` or `(qa-engineer, FAIL)` (code-reviewer is the judge).
+
+## Judge rule
+
+code-reviewer is the judge on every feature (`JUDGE_ROLE = "code-reviewer"` in `tools/transitions.ts`).
+
+- **PASS**: only `agent_id: "code-reviewer"` may write `status: "PASS"`, from `code-reviewer:In_Progress`. Any other role's PASS is rejected at the tool boundary (`status="PASS" requires agent_id="code-reviewer"`); a qa-engineer PASS gets a message that adds that qa-engineer writes tests and never writes PASS. `review_verdict: "APPROVED"` is consistent with a code-reviewer PASS.
+- **completed_tasks**: only code-reviewer may grow it. A non-empty `completed_tasks` from any other role, qa-engineer included, is rejected with `NON_JUDGE_COMPLETED_TASKS_REJECTED`. A code-reviewer FAIL with `review_task_ids` removes those ids from `completed_tasks`.
+- **tw_complete_task**: reserved for code-reviewer (`requireJudge` in `tools/transitions.ts`); any other caller is blocked.
+- **Evidence**: the judge's PASS or FAIL `qa_review` is recorded to `qa_reports/review_<id>.md` (file mode) or `reports` rows (SQLite). The `PASS_MISSING_EVIDENCE` step rejects a PASS whose `completed_tasks` lack that evidence with `MISSING_EVIDENCE`. Report sections signed by qa-engineer before E435 still count (`REPORT_SIGNERS` in `tools/evidence-file.ts`).
 
 ---
 
@@ -246,7 +300,7 @@ cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/a
 
 Each template carries only `name` + `model` + `description` frontmatter; the SOP body loads at runtime (`tw_switch_role` / Read), so **re-copy after upgrading templates**. The README's *Install* section carries the same copy step.
 
-A role served as agc's core SOP plus your role guide (named by `roleGuides` in `.current/.config.json`; today `sr-engineer`) gets the core SOP only through `tw_switch_role`, which the templates and every coordinator dispatch brief tell the subagent to call. If you edit a template to carry a role guide of its own, that guide takes precedence over the `roleGuides` one, and the core SOP still wins over both. Do not list the `roleGuides` skill in the template's `skills:`: agc already serves it. See [Upgrading to 6.0.0](install.md#upgrading-to-600) for the host-loading costs.
+A role served as agc's core SOP plus your role guide (named by `roleGuides` in `.current/.config.json`; today `pm`, `architect`, `sr-engineer`, `qa-engineer` and `code-reviewer`) gets the core SOP only through `tw_switch_role`, which the templates and every coordinator dispatch brief tell the subagent to call. If you edit a template to carry a role guide of its own, that guide takes precedence over the `roleGuides` one, and the core SOP still wins over both. Do not list the `roleGuides` skill in the template's `skills:`: agc already serves it. See [Upgrading to 6.0.0](install.md#upgrading-to-600) for the host-loading costs.
 
 ---
 
@@ -262,7 +316,7 @@ Three counters brake a feature. Each is computed server-side on every accepted w
 
 code-reviewer is the judge, and there is no qa round (E435) and no visual round (E591): qa-engineer writes the tests and never writes PASS or FAIL.
 
-One cumulative total, `review_rounds_total`, ticks with the FAIL branch of `review_round` but resets only when `active_feature` changes; it feeds the release-time metrics. In file mode all counters are persisted in `handoff.md`. The SQLite row holds `review_round` and `hop_count` (its `visual_round` column is kept, unread); `sr_return_count` and the total are file-mode only, so the SQLite mode does not enforce the `sr_return` cap.
+One cumulative total, `review_rounds_total`, ticks with the FAIL branch of `review_round` but resets only when `active_feature` changes; it feeds the metrics record written at the judge's PASS (`tools/metrics.ts`). In file mode all counters are persisted in `handoff.md`. The SQLite row holds `review_round` and `hop_count` (its `visual_round` and `qa_round` columns are kept, unread); `sr_return_count` and the total are file-mode only, so the SQLite mode does not enforce the `sr_return` cap.
 
 ---
 

@@ -19,8 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // The postbuild script (scripts/check-transitions-sync.mjs) exits 1 when this
 // file is missing, so the image build needs it even though tsc does not.
 // E563 S3: the matrix moved from specs/ to docs/ so deleting finished specs
-// never removes a build input.
-const POSTBUILD_SPEC = "docs/qa-flow-enforcement-architecture.md";
+// never removes a build input. E625 S4: the matrix moved again, into the
+// architecture guide, and the retired blueprint is gone.
+const POSTBUILD_SPEC = "docs/architecture.md";
 
 /** Normalise a COPY source or include entry for comparison: no leading "./", no trailing "/". */
 function normalise(p) {

@@ -26,7 +26,9 @@ When `npm audit --audit-level=high` flags a package, look up each advisory id:
   decision (upgrade, accept with a rationale, or drop the dependency). The
   decision is recorded here in the change that resolves it.
 
-The release runner only matches ids; whether a re-review trigger has fired is
+The release runner (this repository's own release skill,
+`.claude/skills/agc-release-engineer/scripts/release.mjs`, not agc tooling)
+only matches ids; whether a re-review trigger has fired is
 a human check. A trigger marked *attention-dependent* is watched by no test
 and no gate.
 
@@ -277,7 +279,8 @@ low. They are recorded, not decided: nothing at this severity blocks a build.
 | `esbuild` | low | dev dependency `tsx` | `GHSA-g7r4-m6w7-qqqr` | none |
 
 The "further findings" column counts advisories by package only. Their ids are
-left out on purpose: the release runner treats any advisory id written in this
+left out on purpose: the release runner (the `agc-release-engineer` skill's
+`release.mjs`, not agc tooling) treats any advisory id written in this
 file as disposed of, so writing an undecided id here would let it pass the
 `ADVISORY_UNDISPOSED` check if it is ever promoted to HIGH. Run `npm audit` for
 the current ids.
@@ -288,7 +291,8 @@ the current ids.
   server on Windows, which this project does not run).
 - **Re-review trigger**: any of these is promoted to HIGH or CRITICAL, or a
   ticket takes on the SDK / `hono` upgrade or this group. Promotion of a
-  finding counted only by package stops the release runner with
+  finding counted only by package stops the release runner (the
+`agc-release-engineer` skill's `release.mjs`) with
   `ADVISORY_UNDISPOSED`. Promotion
   of a recorded id does not stop the runner, because its id is in this file:
   `npm audit --audit-level=high` still fails, and that failure needs an entry
