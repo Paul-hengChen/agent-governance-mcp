@@ -29,6 +29,7 @@ dispatched subagent type, and the four token fields `input_tokens`, `output_toke
 once the total reaches 80% of `tokenBudgetPerFeature`. Either step missing means a silent no-op: no file, no
 accounting, and the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand. The
 hook always exits 0 and never changes the dispatch's result.
+Claude Code's `Agent` tool runs the subagent in the background, so the hook gets no token counts and the budget brake does not count those dispatches.
 
 **Verify it's live**: dispatch any subagent via `Agent` (older name `Task`), then check that `.current/<lane>/usage.jsonl`
 exists and gained a line whose `feature` matches the active feature. No file after a dispatch means

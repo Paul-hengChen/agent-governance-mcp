@@ -502,6 +502,7 @@ sidecar, which the coordinator sums per feature instead of relying on in-memory 
 (b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
 number — otherwise it is a silent no-op (no file, no accounting). Not wiring it is fully
 supported: the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand.
+Claude Code's `Agent` tool runs the subagent in the background, so the hook gets no token counts and the budget brake does not count those dispatches.
 See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to verify it is live.
 
 Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
