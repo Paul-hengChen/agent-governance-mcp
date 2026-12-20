@@ -1080,8 +1080,8 @@ gate registry stays at 35 entries with an 18-step write pipeline. Read *Upgrade 
 
 PATCH release. It ships prompt-audit wave 1 since v4.16.0, landed on `main` by one wave pull
 request: lane `e391` (E391, prompt-audit Group 2: stale facts and dangling references). Plan
-`specs/fanout-e391-prompt-audit.md`, release gate `specs/release-prompt-audit-w1.md`, audit report
-`docs/prompt-audit-2026-11-02.md`. Semver: PATCH (decided by the human). This is a text-only
+`specs/fanout-e391-prompt-audit.md`, release gate `specs/release-prompt-audit-w1.md`.
+Semver: PATCH (decided by the human). This is a text-only
 release: it changes named lines in nine `content/` fragments and four `CLAUDE.md` passages, and
 the tests that pin them. No compiled code changed (`dist/` changes only by the version literal),
 no `bin/` or `scripts/` file changed, no MCP tool was added or removed, no gate or routing rule
@@ -1662,7 +1662,7 @@ changed; under `content/`, only `content/skill-integrator.md` changes.
   outputs plus the version literal. Wave-8 evidence moves to
   `qa_reports/archive/release-post-v4-w8/` and `review_reports/archive/release-post-v4-w8/`.
 - The range also carries the adopter observation report
-  `docs/existing-test-allowlist-drift-2026-10-19.md` (outside the wave's scope) and the lane
+  (outside the wave's scope) and the lane
   ledgers archived under `.current/history/2026-10/`. The first `finish e290` was refused on an
   unquoted `: ` in a pending-ticket title; the lane fixed it and re-merged (backlog E353).
 
@@ -3068,7 +3068,7 @@ alone would have published a version whose own documentation contradicted its co
 - **Release SOP: the E17 record-integrity rule gains a `(context, not changed)` convention** (backlog E83) — `content/skill-release-engineer.md`. A path cited as evidence or background rather than claimed as modified this release is exempt from the diff-membership half of the check only; the on-disk-existence half is never exempt.
 - `test/verify-release.test.mjs` — VR-9b pins E82 (ii) behaviourally (the step-9a sentence carries no hardcoded duration literal and sources it from `DEFAULT_WAIT_SECONDS`); VR-9c pins that 13a's assertion is scoped to a fully-empty stage, not partial under-staging.
 - `test/feature-lease.test.mjs` — E17-S2 retargeted: the record-integrity reason tail moved into a `<!-- rationale:start/end -->` fence, which `prompts/build.ts` strips on every dispatch, so the test now asserts the fence exists rather than assuming inline placement — making the asymmetry a pinned, visible fact rather than something a future edit could silently drop.
-- `tools/handoff-parse.ts`, `test/qa-flow.test.mjs`, `test/context-budget.test.mjs`, `test/skill-manifest.test.mjs`, `test/e117-void-task.test.mjs`, `test/e121-tasks-file-injection.test.mjs`, `test/agc-adapters.test.mjs`, `test/fixtures/compose-golden/skill-coordinator-monolith.txt`, `specs/qa-flow-enforcement-architecture.md` — coverage and goldens re-baselined for the above.
+- `tools/handoff-parse.ts`, `test/qa-flow.test.mjs`, `test/context-budget.test.mjs`, `test/skill-manifest.test.mjs`, `test/e117-void-task.test.mjs`, `test/e121-tasks-file-injection.test.mjs`, `test/agc-adapters.test.mjs`, `test/fixtures/compose-golden/skill-coordinator-monolith.txt` — coverage and goldens re-baselined for the above.
 - `specs/e82-e84-release-verify-tooling.md`, `specs/e88-e105-md-table-checker.md`, `specs/e92-e86-handoff-write-boundary.md` — per-feature design records.
 
 ### Notes
@@ -3303,7 +3303,7 @@ alone would have published a version whose own documentation contradicted its co
   Decorative pin count and no-trailer fallback precision adjustments in `content/skill-release-engineer.md`.
   Six `transitions.ts:NNN` decorative citations converted to symbolic anchors in `tools/handoff-orchestrator.ts`
   and `specs/` (E62, E70). Citation-convention bullet added to `CONTRIBUTING.md` (E62 option (ii)).
-  Contradictory "Authoritative source." language in `specs/qa-flow-enforcement-architecture.md` unified (E70 R2-3).
+  Contradictory "Authoritative source." language unified (E70 R2-3).
 
 ## [3.104.1] - 2026-08-21
 
@@ -4013,8 +4013,8 @@ signal breaking changes to the tool surface per this file's own versioning polic
 
 ## [3.99.0] - 2026-08-13
 
-Three units, one release. E39 re-derives the `ALLOWED_TRANSITIONS` mirror table in
-`specs/qa-flow-enforcement-architecture.md` from the compiled source and then **pins** it with a new
+Three units, one release. E39 re-derives the `ALLOWED_TRANSITIONS` mirror table
+from the compiled source and then **pins** it with a new
 `postbuild` check, so the drift class that produced nine wrong or missing rows cannot re-form
 silently. E58 (folded into E39's cut per its own backlog instruction) adds the one edge that closes
 the fourth and last known `:Blocked`-reachability gap. E59 generalizes Constitution §6's
@@ -4030,7 +4030,7 @@ tool surface, prompt schema, or handoff/state-file format changed, so nothing do
 this is the "backwards-compatible feature" clause of the versioning policy above, not MAJOR.
 
 ### Added
-- **`scripts/check-transitions-sync.mjs` — the `ALLOWED_TRANSITIONS` mirror table is now machine-pinned (backlog E39).** Set-equality between the compiled `ALLOWED_TRANSITIONS` Map in `dist/tools/transitions.js` and the markdown mirror in `specs/qa-flow-enforcement-architecture.md`, reported in both directions (keys missing from the mirror, keys the mirror invents, and keys present on both sides with a different entry set).
+- **`scripts/check-transitions-sync.mjs` — the `ALLOWED_TRANSITIONS` mirror table is now machine-pinned (backlog E39).** Set-equality between the compiled `ALLOWED_TRANSITIONS` Map in `dist/tools/transitions.js` and the markdown mirror, reported in both directions (keys missing from the mirror, keys the mirror invents, and keys present on both sides with a different entry set).
   - Wired at **`postbuild`**, deliberately not `prebuild` where `check:version` sits. The check imports from `dist/`, so at `prebuild` it would run before `tsc` and validate the *previous* build's output — reintroducing the exact stale-compiled-output failure the ticket exists to prevent. `postbuild` still fires on every `npm run build` and every `npm test`.
   - **No vacuous passes**, an explicit ticket condition: a missing `dist/tools/transitions.js`, an unimportable module, a non-Map or empty `ALLOWED_TRANSITIONS`, a missing heading, or a section that parses to zero data rows are each a hard failure, never a silent skip.
   - The section heading is matched with a line-exact `/^## ALLOWED_TRANSITIONS Matrix\s*$/m` anchor rather than a substring `indexOf` — this repo has an inline prose mention of that exact heading in `tasks.md`, which a substring search would bind to first and then report a confident, wrong-cause "parsed ZERO data rows".
@@ -4053,7 +4053,7 @@ this is the "backwards-compatible feature" clause of the versioning policy above
 - **E39's own review filed E62** (`docs/backlog.md`, execution order `6a`): stale `tools/transitions.ts:NNN` line-number citations, which is E39's defect class in the one form E39's check is structurally blind to. The reviewer noted two sites; the follow-up grep found five. Not folded in — no citation gates a transition, and the failure mode is wasted reading, not wrong behavior. Its `N8` note records the genuine tension the row has to resolve: E39's own rewritten paragraph *adds* seven precise line-number citations because the reviewer demanded them, so the fix is a policy on where line numbers are load-bearing versus decorative, not a blanket rewrite.
 - **Not in this cut, and deliberately so.** Order 6 batched `E39 + E48(b) + E56`; only E39 shipped. Measurement during the cut falsified E48's premise — `docs/skills/*` are 2-4x hand-written expansions with no generator and no structured source (`docs/skills/coordinator.md` has no source file at all), so "generate from `content/`" and "share E39's check" are both non-viable and the row needs a human design decision. E56 is an independent one-paragraph amendment. Both remain open in `.current/feature-split.md` as F1/F2. E60 (`package-lock.json` root version maintained by nothing) and E61 (two pre-E59 prose surfaces) also remain open.
 - The round-cap paragraph (`prev_qa_round >= 4`) was checked and deliberately **not** touched: it is correct as written. An earlier scoping draft called it a contradiction against the Limits section's "3 counts"; it is not — the Limits text counts failures, the code counts the counter, and `ROUND_CAP = 4` agrees with the paragraph.
-- `specs/qa-flow-enforcement-architecture.md:147` still opens the section with *"Authoritative source."* three lines above a table both `tools/transitions.ts` and E39's new footnote call a mirror. Pre-existing, unchanged diff context, recorded as the cheapest item in E62 — and materially less dangerous now, since a contributor who trusts it and edits the table gets a hard `postbuild` failure instead of silent drift.
+- The mirror file still opens the section with *"Authoritative source."* three lines above a table both `tools/transitions.ts` and E39's new footnote call a mirror. Pre-existing, unchanged diff context, recorded as the cheapest item in E62 — and materially less dangerous now, since a contributor who trusts it and edits the table gets a hard `postbuild` failure instead of silent drift.
 - Suite **1704/1704**, 0 fail. 1692 at v3.98.0 → 1694 after E59's 9-site regression pin (`25d231e`) → 1704 with E39's CTS fixtures.
 - `npm audit --audit-level=high` exits **0**; step 6a took its happy path and cited nothing. Residual findings are 2 low / 3 moderate, all below the gate.
 - The lockfile root `version` stays as npm last left it — outside release-engineer's Artifact allowlist, and E60 is the ticket that decides how it gets maintained.
@@ -4079,7 +4079,7 @@ the "backwards-compatible feature" clause of the policy above, not MAJOR.
   - `release-engineer:In_Progress` gains `{release-engineer, Blocked}` — the missing *entry* edge. Every other role carries a `:Blocked` entry; release-engineer had none.
   - New key `release-engineer:Blocked` → `[release-engineer, pm, qa-engineer]:In_Progress`. It previously resolved to `allowed=[]`, so even a Blocked state reached by some other means was a dead end. The destination set is derived from the SOP's own six Blocked rows rather than assumed: five hand back to human/pm, but the `npm test` regression row names **qa-engineer**, so `pm` alone would have been wrong.
   - `sr-engineer:Blocked` gains `{design-auditor, In_Progress}` — gap B, found by the same-pass audit E53 itself commissioned, not by the filed ticket. `content/skill-sr-engineer.md:50` routes a "visual structure unspecified" halt there against an edge that did not exist.
-- Mirrored in `specs/qa-flow-enforcement-architecture.md` — those three rows only. The file's broader drift stays open under E39; this cut deliberately did not widen into it.
+- Mirrored — those three rows only. The file's broader drift stays open under E39; this cut deliberately did not widen into it.
 - `content/skill-release-engineer.md` step 7a's empty-baseline STOP was converted from an in-SOP halt into a real Escalation Routes row. With the edge live there was no honest distinction left between it and the six rows already in that table — this is the human's option (b), chosen at intake.
 
 ### Changed
@@ -4196,7 +4196,7 @@ wrote `Blocked` — and from `Blocked`, PM was unreachable.
 - **`e45-qa-blocked-pm-escape` — give `qa-engineer:Blocked` its `pm:In_Progress` escape (backlog E45).** `tools/transitions.ts` adds `{ agent: "pm", status: "In_Progress" }` to the `qa-engineer:Blocked` row of `ALLOWED`. That row was the only `<role>:Blocked` row in the table without it — researcher / design-auditor / pm / architect / sr-engineer / code-reviewer all had `Blocked → pm:In_Progress` — which made Constitution §3.1 Amend-Resume unreachable from the one state most likely to need it. The control case shows the gap was an omission rather than a design decision: the adjacent `qa-engineer:FAIL` row already carried a `pm:In_Progress` escape for the same "hand back to PM" shape.
   - **Loose variant, no `resume_of` requirement** (human's choice): `resume_of` gates the PM *return* leg (`pm:In_Progress → {code-reviewer, qa-engineer}`), so requiring it on this *outbound* edge would have made `qa-engineer:Blocked` asymmetric with both the six peer `Blocked` rows and the `qa-engineer:FAIL → pm` edge it mirrors.
   - **This is a behavioural change to the state machine** — it admits a transition the server previously rejected. No existing edge was removed or narrowed, so nothing that worked before breaks; hence minor, not major.
-  - `specs/qa-flow-enforcement-architecture.md:161` mirror cell synced per that file's standing MUST-update-mirror obligation. E39's full-table re-derive was deliberately not folded in.
+  - Mirror cell synced per that file's standing MUST-update-mirror obligation. E39's full-table re-derive was deliberately not folded in.
   - `test/qa-flow.test.mjs`: +203 lines — positive accept without `resume_of`, a row-equality pin, sibling-row and all three round-cap-override regression pins, and two E38-advisory pins on `Blocked` states.
   - **Correction shipped alongside the fix**: E45's own code review caught that the originating research doc (§4), this repo's backlog E45 row, *and* the first draft of the `tools/transitions.ts` provenance comment all asserted a rule that does not exist — `content/skill-qa-engineer.md` prescribes `FAIL` → pm for spec defects, never `Blocked`. All three were corrected by annotation rather than deletion. The real gap was narrower and still real: two defensible status expressions for "the spec is wrong", only one of which could reach PM.
 
@@ -4223,7 +4223,7 @@ wrote `Blocked` — and from `Blocked`, PM was unreachable.
 
 ### Changed
 - **`e37-design-auditor-post-pass-edge` — restore design-auditor's post-PASS opening edge (backlog E37).** `tools/transitions.ts` adds `{ agent: "design-auditor", status: "In_Progress" }` to the `qa-engineer:PASS` row of `ALLOWED`, restoring parity with the fresh-workspace `null:null` opener, which has always admitted `design-auditor:In_Progress`. "Previous feature closed, next may open" is the same position whether the workspace is fresh or between features; C13 added `release-engineer` to that row but never restored this edge, so the design-armed chain's canonical opening move (coordinator dispatches design-auditor before PM) worked only on a workspace's *first* feature and was `TRANSITION_REJECTED` on every feature thereafter — 6 of 7 observed fires across 2 consumer workspaces and 5 features (2026-07-21..07-23, adopter-project telemetry). The 7th fire is the `qa-engineer:FAIL` shape, deliberately left rejecting and pinned as such.
-- **specs/qa-flow-enforcement-architecture.md**: the mirrored `qa-engineer | PASS` matrix cell gains `(design-auditor, In_Progress)`, per that file's standing MUST-update-mirror obligation.
+- The mirrored `qa-engineer | PASS` matrix cell gains `(design-auditor, In_Progress)`, per that file's standing MUST-update-mirror obligation.
 - **test/qa-flow.test.mjs**: E37 contract flip on the `qa-engineer:PASS` allowed-next assertion (now four successors) plus 3 new tests — positive accept on the new edge, a reject pin holding `qa-engineer:FAIL → design-auditor` illegal (locking E38's deferral), and a `computeNewRound` pin holding all three round counters steady across the new hop.
 - **test/e38-next-role-lookahead.test.mjs** (new, qa-engineer-authored per §2): 10 tests — 1 positive advisory case, 5 silence cases across the whitelisted shapes (including hop-cap and round-cap regression pins), 2 round-2 remedy-list regression pins, a never-rejects pin, and an E28 shrink-warning coexistence pin.
 - **docs/backlog.md**: E37 and E38 rows marked done with mechanism summaries + release reference.
@@ -4364,7 +4364,7 @@ wrote `Blocked` — and from `Blocked`, PM was unreachable.
 - driftBaselineIds appended with T-E24-01, T-E24-02, T-E24-03
 - Chain: mini-chain sr(fable) → code-reviewer(APPROVED) → qa-engineer(PASS), one pass, 4 hops; full suite **1521/1521** green, build green, `npm audit` clean at high
 - No breaking changes to the MCP tool surface or handoff schema; the `exemptions` envelope key is additive and read-time only (no `schema_version` bump). A running MCP server process loads `dist/` at startup and must be restarted to surface the E24 read-time envelope key.
-- Also rides on `main` (landed after the v3.87.0 tag): second gate-fire retro (E6 cadence) `docs/retro-2026-07-15-gate-fire.md` + `docs/gate-retro-procedure.md` pointer (`d875882`), README install-pin + suite-count catch-up (`ead9dfc`); plus v3.87.0 post-release bookkeeping (`87170e9`).
+- Also rides on `main` (landed after the v3.87.0 tag): second gate-fire retro (E6 cadence) + `docs/gate-retro-procedure.md` pointer (`d875882`), README install-pin + suite-count catch-up (`ead9dfc`); plus v3.87.0 post-release bookkeeping (`87170e9`).
 
 ## [3.87.0] - 2026-07-15
 
@@ -5103,7 +5103,7 @@ internal-consistency (B1–B3) items from the two-AI review.
   write hit an empty allowed set, wedging the chain (no valid escape transition). Added
   `release-engineer` to the `AgentName` union and `isAgent()` guard, plus an `ALLOWED` row
   `release-engineer:PASS → (pm, In_Progress), (researcher, In_Progress)` mirroring `qa-engineer:PASS`
-  (`tools/transitions.ts`). Mirrored into `specs/qa-flow-enforcement-architecture.md`.
+  (`tools/transitions.ts`).
 
 ### Changed (governance docs)
 
@@ -5129,7 +5129,7 @@ and the cross-AI review trail that drove v3.26.0–v3.27.0.
 
 ### Added (docs)
 
-- `docs/postmortem-visual-fidelity-gate.md` — postmortem of the visual-fidelity gate failure.
+- Postmortem of the visual-fidelity gate failure.
 - A cross-AI governance recommendations note on visual fidelity (Codex/GPT-5; not retained in
   the tree).
 - A visual-fidelity improvement plan (Antigravity/Gemini 3.1 Pro).
@@ -5258,7 +5258,7 @@ MINOR release delivering visual-fidelity gate hardening: server-enforced baselin
 ### Changed (Specs & Constitution Alignment)
 
 - **`content/constitution.md` §3.1 & §4** — updated visual-evidence gate description and `visual_round` semantics to reflect new arming logic (design-mode detection instead of `## Visual Baselines` H2 presence).
-- **`specs/qa-flow-enforcement-architecture.md`** — reconciled with new visual-fidelity behavior (v3.16.0 gate amendment); clarifies that design-backed features without baselines now block PASS instead of silently skipping.
+- Reconciled with new visual-fidelity behavior (v3.16.0 gate amendment); clarifies that design-backed features without baselines now block PASS instead of silently skipping.
 
 ### Migration & Behavior Change
 
