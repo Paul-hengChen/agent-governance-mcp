@@ -161,7 +161,8 @@ new behaviour, it is not appended: the ticket is stopped with the question (see 
 only an interface detail the scenarios leave open, such as a name, a parameter, an exit code or an output
 format, the test author decides it and records it in their report. Scenarios are appended only by whoever
 plans the work, when it is cut, and by the test author, while writing the tests; whoever builds or reviews the
-work and finds such a case hands it to the test author instead.
+work and finds such a case hands it to the test author instead. One exception: a test that needs only a
+re-baseline gets its scenario from whoever finds it first (see *Batch summary* below).
 
 ## Where ticket files are listed
 
