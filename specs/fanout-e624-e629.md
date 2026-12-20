@@ -80,6 +80,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 （整合者提案，沿用前幾波人類的選擇。）
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 2fe3ff1
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e624-e629 @ c56e323）
+- lane-status：primary（main ← integ/e624-e629 @ c56e323）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
+### 已結案
+- 第 1 波：E624、E625、E626、E627 經 `integ/e624-e629` 合進 `main`（lane merge e625 `1ed5ea33`、e624 `20a0bda6`、e626 `277fca61`、e627 `c8ad1c5f`），紀錄 `.current/history/2026-12/e624/`..`e627/`；lane 層 CI run 50634753873、50638653851、50636739968、50639125097 都綠；code-reviewer 全部 APPROVED，review_round 0；hop e624 4、e625 8（含 R22 停票與續做）、e626 4、e627 4。無新發現、無配號。
+- 中途：R22（PR #434）把 `docs/tickets/E563.md` 從 E627 移到 E625，清單經 PR #435 跟著改；e627、e625 以中途修 base 合進 R22，e625 的票檔衝突由人類裁定兩邊都留。
+### 待人類決定
+- 第 2 波（E628）由調節器開新的整合者；E628 S5 要有人在真的 Claude Code 上註冊 usage hook、派一次 subagent 驗收，票會停在 awaiting manual verification 等人類驗收。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），下一次 `tw_*` 才跑合併後的程式。
+- code-reviewer 的 recommended／optional 項（未開票，要不要開票由人類決定）：`test/e262-architect-hop-order.test.mjs` 的 W2 常數只跟自己比；`docs/tickets/E563.md` S2 的 Given 可寫成「with the matrix file removed」；`docs/config.md:17` 的「one of those five roles」可直接點名；`CONTRIBUTING.md`「Adding a gate」漏列 `documentedInProse`。
+- 既有問題：`check:md-tables` 在 `docs/discussions/2026-12-16-role-guide-pm.md:40-47` 失敗（CI 不跑）；`agc check` 對 `tools/transitions.ts` 的註解比例 advisory；remote 仍留著已合併的 `integ/e601-e622`、`integ/e623`。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
