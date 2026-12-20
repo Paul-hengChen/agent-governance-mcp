@@ -37,3 +37,35 @@ ok
 
 ## Verdict
 BLOCKED (no APPROVED / CHANGES_REQUESTED this round) — the lane's own work satisfies S1–S10 and the suite is green, but `check-scenario-tests` is red only on E563 S2, a file outside this lane awaiting a human ruling; on resume with that resolved and the checker at exit 0, this round's findings support APPROVED.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E625-01, T-E625-02, T-E625-03, T-E625-04, T-E625-05, T-E625-06
+
+## Summary
+R22 resume: adds S11 / T-E625-06 — done ticket docs/tickets/E563.md drops every citation of the retired matrix file and its S2 verification names CTS-11 by its new title; no code, test or other doc file changed since round 1 (b85d07a0..HEAD touches only ticket, spec, qa-report and lane-state files), so round 1's findings for S1–S10 stand.
+
+## AC Completeness
+S1–S10 — implemented — unchanged since round 1 (see Round 1 evidence); every command verification re-run green this round
+S11 — implemented — docs/tickets/E563.md (commit c6d8738c): 0 lines name qa-flow-enforcement-architecture, S2 :55 carries the exact CTS-11 title (test/check-version.test.mjs:384), S4 deleted, check-tickets ok (3 scenarios, 0 problems)
+
+## Correctness
+ok — round 1's required finding (E563 S2 naming CTS-11's old title) is resolved: check-scenario-tests exits 0.
+recommended — docs/tickets/E563.md:49 — S2's Given became "a scratch copy of the repository", which read on its own no longer says the matrix is missing (a plain scratch copy passes the check); the cut's rule keeps the words beyond the path, so "with the matrix file removed" would have kept the clause true. Not blocking: the S2 heading says "A missing matrix", the named test removes the file, and this is a done historical ticket. S1's Given/Then trims have the same, milder shape.
+ok — the two judgement calls asked about: Context :20 "lives under `docs/`" keeps the directory (not the retired name, and matches the ticket title "from specs/ to docs/"), true of the state E563 described; S2's Then dropping "its message names <path>" is a clause that only introduced the path — acceptable.
+recommended — test/e262-architect-hop-order.test.mjs:28 — round 1's W2 vacuity note still applies (pre-existing).
+
+## Quality
+ok
+
+## Architecture
+ok — E563.md is in E625's allowed paths after R22 (docs/tickets/E625.md:6); both allowed-paths entries naming the retired file are gone from E563.md:6.
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — S1–S11 hold, check-scenario-tests exits 0, and no finding is required.
