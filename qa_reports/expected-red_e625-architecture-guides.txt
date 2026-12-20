@@ -16,3 +16,4 @@ test/e539-dockerfile-sources.test.mjs | S1 — The builder stage copies everythi
 # E625 S7 — content/skill-integrator.md architect-hop bullet still says sr-engineer starts, not qa-engineer.
 test/e262-architect-hop-order.test.mjs | E625 S7: after the second pre-review qa-engineer starts, not sr-engineer
 test/e178a-integrator-role.test.mjs | AC10: SOP execution stage — mailbox + cut pre-review formalized
+# Round 2 (S11, R22): every entry above is green after the T-E625-01..05 build; S11 is a command scenario with no entry.

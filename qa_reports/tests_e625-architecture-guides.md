@@ -16,6 +16,7 @@ Placement: dispatch brief `Test-file placement` line — modified the four exist
 | S8 | command scenario — no test |
 | S9 | command scenario — no test |
 | S10 | command scenario — no test |
+| S11 | command scenario (T-E625-06, R22 amendment) — no test; judge runs the ticket's verification command |
 
 ## Open Interface Details
 
@@ -32,3 +33,9 @@ Placement: dispatch brief `Test-file placement` line — modified the four exist
 - e539 S1: Dockerfile still COPYs the retired file, not docs/architecture.md.
 - e262 E625 S7 and e178a AC10: content/skill-integrator.md bullet still says sr-engineer starts.
 - AC-E262-1 and AC-E262-3 stay green: they pin only clauses that do not change.
+
+## Round 2 — S11 (T-E625-06, R22 amendment)
+
+- S11 is a command scenario: no test written, no manifest entry (brief: no new test file this round).
+- Red before build: the S11 verification command exits 1 at this commit — `docs/tickets/E563.md` has 12 lines naming `qa-flow-enforcement-architecture` and still has `### S4` (line 64).
+- Manifest state at this commit: after the T-E625-01..05 build, all 13 manifest entries are green (4 files, 40/40 pass); entries kept unchanged for code-reviewer's Expected-Red Diff.
