@@ -386,7 +386,7 @@ What it injects, as Claude Code `additionalContext`:
 - **The lite coordinator** by default: the constitution composed for lite mode plus the coordinator-lite SOP. With `AGC_DEFAULT_SKILL=full` in the hook's environment it injects the full coordinator instead (the complete constitution plus the coordinator SOP), which is several times larger. A workspace's `.current/` overrides of constitution fragments or skill files are used in place of the server's.
 - **The handoff state** of the current lane, parsed and rendered as a fenced data block (the same renderer the role prompts use), never the raw `handoff.md` file.
 - To see the size for your workspace, run the helper from it: `npx -y -p github:Paul-hengChen/agent-governance-mcp#v5.3.0 agent-governance-context | wc -c`.
-- If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or `TEAMWORK_SERVER_ROOT`) points the helper at another checkout.
+- If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or its aliases `TEAMWORK_SERVER_ROOT` and `SDD_SERVER_ROOT`, checked in that order) points the helper at another checkout.
 
 Edit `~/.claude/settings.json`:
 

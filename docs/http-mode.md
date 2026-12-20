@@ -59,5 +59,5 @@ The image starts the server on port 3000 (`--port 3000` is part of its entrypoin
 ## When NOT to use HTTP mode
 
 - Solo dev, single machine → stdio is simpler and has zero native deps.
-- "I want my team to share state" + everyone has Git → commit your lane's `.current/<lane>/` directory to Git. Async sync via PR is often enough.
+- "I want my team to share state" + everyone has Git → commit your lane's `.current/<lane>/` directory to Git. `agc init` keeps `.current/` out of Git by default, so run `agc init --artifacts=repo` first. Async sync via PR is often enough.
 - HTTP mode shines when you need real-time shared state (e.g. an agent fleet hitting the same workspace concurrently).
