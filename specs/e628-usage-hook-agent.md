@@ -29,7 +29,7 @@ Scenarios: S1, S2, S3, S4, S5 (the ticket file is the contract; each carries its
 | string id | exact text (quote verbatim) | source |
 |---|---|---|
 | install.matcher | `"matcher": "Agent\|Task",` | `docs/tickets/E628.md` S4 |
-| arming.tool-name | names the `Agent` tool, with `Task` as the older name (exact wording is sr-engineer's, inside the four cited lines) | `docs/tickets/E628.md` S4 |
+| arming.tool-name | names the `Agent` tool, with `Task` as the older name (exact wording is sr-engineer's, inside the arming sentences listed in Edit scope 2) | `docs/tickets/E628.md` S4 |
 | config.hook-desc | the `The usage hook (Claude Code only)` bullet names the `Agent` tool (exact wording is sr-engineer's) | `docs/tickets/E628.md` S4 |
 
 ## Visual Tokens
@@ -50,24 +50,37 @@ Scenarios: S1, S2, S3, S4, S5 (the ticket file is the contract; each carries its
    header comments that name `Task` as the only tool (`:2`, `:5`, `:7`) are updated in place. The file's line count
    does not change: `docs/agent-map.md:137` cites `bin/agent-governance-usage-hook.mjs:166`
    (`mod.appendUsageRecord`), and that citation is E629's, so line 166 must stay that call.
-2. **Guides** — only the five lines the ticket and the wave manifest name (the manifest's E624 row hands exactly
-   these to E628; every other sentence of the three guides is E624's):
-   - `docs/install.md:514` — matcher becomes `"Agent|Task"`.
-   - `docs/arming.md:18` (step 1 matcher), `:25` (effect), `:33` (verify step) — name the `Agent` tool, with
-     `Task` as the older name; after the edit the S4 grep
-     pattern (``matcher `Task`|after each `Task` subagent dispatch|via `Task` ``) counts 0.
-   - `docs/config.md:135` — the `The usage hook (Claude Code only)` bullet names the `Agent` tool.
-   A line that wraps when edited may push its tail onto the next line of the same paragraph; no other sentence
-   changes.
+2. **Guides** — every sentence that describes the hook and names `Task` as its tool. Wording: `Agent` first,
+   `Task` as the older name, except the two "result" sentences, which become tool-neutral ("the dispatch's
+   result", no tool name; integrator pre-review, mailbox to-lane#2). The lines are located by their text, not by line number: the ticket's line numbers
+   (`docs/config.md:135`) drifted after E624 merged (that bullet is now `:137`), and they may drift again. The
+   numbers below are a snapshot of this branch's base, for orientation only.
+   - `docs/install.md`, section `## PostToolUse usage hook (Claude Code only, opt-in)`:
+     - the opening sentence `` … Token Budget Brake: after each `Task` subagent dispatch, … `` (wraps across
+       ~`:498`–`:499`);
+     - the JSON block's `"matcher": "Task",` (~`:514`) becomes `"matcher": "Agent|Task",`;
+     - `` Best-effort by contract: … never blocks or alters the `Task` result. `` (~`:525`) becomes tool-neutral: `` … never blocks or alters the dispatch's result. ``
+   - `docs/arming.md`, section `## 1. Token-usage sidecar …`:
+     - step 1 `` … `PostToolUse` hook with matcher `Task` in … `` (~`:18`);
+     - `` **Effect**: after each `Task` subagent dispatch, … `` (~`:25`);
+     - `` … hook always exits 0 and never changes the `Task` result. `` (~`:31`) becomes tool-neutral: `` … never changes the dispatch's result. ``;
+     - `` **Verify it's live**: dispatch any subagent via `Task`, … `` (~`:33`).
+     After the edit the S4 grep pattern (``matcher `Task`|after each `Task` subagent dispatch|via `Task` ``)
+     counts 0.
+   - `docs/config.md`: the bullet that begins `- **The usage hook (Claude Code only).**` (~`:137`) names the
+     `Agent` tool.
+   A line that wraps when edited may push its tail onto the next line of the same paragraph; no other sentence of
+   the three guides changes. These sentences were E624's in wave 1 (manifest: E624 kept only the matcher lines
+   out); E624 is merged, so this lane, which owns the three files, now owns them (integrator pre-review,
+   mailbox to-lane#1, to-lane#2).
 3. **`dist/`** — not affected. The hook lives under `bin/` and is not compiled; `git ls-files dist` has no copy of
    it. The hook imports `dist/tools/usage-accounting.js`, whose source (`tools/usage-accounting.ts`) does not name
    the tool and is not changed. `npm run build` after the change yields no `dist/` diff.
 
 ## Out of Scope
 
-- Every other sentence of `docs/install.md`, `docs/arming.md`, `docs/config.md` (E624, merged), including
-  `docs/install.md:498` and `:525` and `docs/arming.md:31`, which still say `Task` (recorded as an observation for
-  the integrator, not edited here).
+- Every sentence of `docs/install.md`, `docs/arming.md`, `docs/config.md` that does not describe the usage hook
+  (E624, merged).
 - `docs/agent-map.md` and its `:166` citation (E629, wave 3).
 - `content/**`, `CHANGELOG.md`, `docs/backlog.md`, `specs/fanout-*.md`, every `test/**` file but
   `test/usage-accounting.test.mjs`.
@@ -92,4 +105,4 @@ S4 → T-E628-03; S5 → T-E628-03 (the registration a person follows) plus the 
 |---|---|---|---|---|
 | T-E628-01 | qa-engineer: S1 (`Agent` appends one line), S2 (`Task` still appends), S3 (`Read` writes nothing, exit 0) as tests; record the expected-red set (S1 test, S4 command) in `qa_reports/expected-red_e628-usage-hook-agent.txt` | none | 1 | `test/usage-accounting.test.mjs` |
 | T-E628-02 | sr-engineer: the hook accepts `tool_name` `Agent` and `Task`; header comments updated in place, line count unchanged (line 166 stays `appendUsageRecord`); no `dist/` diff (S1–S3) | T-E628-01 | 1 | `bin/agent-governance-usage-hook.mjs` |
-| T-E628-03 | sr-engineer: the five cited guide lines name `Agent` (matcher `Agent\|Task`, `Task` as older name); S4 command exits 0 (S4, S5 registration) | T-E628-01 | 3 | `docs/install.md`, `docs/arming.md`, `docs/config.md` |
+| T-E628-03 | sr-engineer: every guide sentence that describes the hook names `Agent` first, `Task` as the older name (matcher `Agent\|Task`); the two "result" sentences become tool-neutral ("the dispatch's result"); lines located by text per Edit scope 2, not line number; S4 command exits 0 (S4, S5 registration) | T-E628-01 | 3 | `docs/install.md`, `docs/arming.md`, `docs/config.md` |
