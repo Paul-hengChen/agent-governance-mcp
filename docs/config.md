@@ -3,17 +3,18 @@
 A workspace changes how agent-governance-mcp behaves in three places:
 
 - **`.current/.config.json`**: one JSON file of optional keys (task-list format, opt-in features, fan-out settings).
-- **Override files in `.current/`**: a file with the same name as one of the server's bundled text files (a constitution fragment or a role guide) replaces that file for this workspace.
+- **Override files in `.current/`**: a file with the same name as one of the server's bundled text files (a constitution fragment or a role SOP) replaces that file for this workspace.
 - **Environment variables**: read by the server, its hook scripts, or the coordinator agent.
 
-With none of these set, the server reads markdown-checkbox task lists and serves the bundled constitution and role guides.
+With none of these set, the server reads markdown-checkbox task lists and serves the bundled constitution and role SOPs.
 
 > **An opt-in feature that looks dead?** Several keys (`tokenBudgetPerFeature`, `driftBaselineIds`, `cutApprovalAutoTier`, `staleDispatchNotifyFile`) switch on a feature that does nothing until the key is set. See [docs/arming.md](arming.md) for how to arm each one and check that it is live.
 
 A few terms used below:
 
 - **Primary checkout**: the main clone of the repository. **Lane**: a linked git worktree that `agc feature start` creates for one ticket; its per-lane state lives in `.current/<lane>/` (the primary checkout's own lane is `_primary`).
-- **Role guide**: the instructions the server serves to an agent for one role (`pm`, `sr-engineer`, `code-reviewer`, and so on).
+- **Role SOP**: the instructions the server ships for one role (`pm`, `sr-engineer`, `code-reviewer`, and so on) and serves to that role's agent. For `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` it is agc's **core SOP** (agc's process for the role).
+- **Role guide**: your own craft for one of those five roles, an Agent Skills `SKILL.md` that the `roleGuides` key names; the server serves it after the core SOP.
 
 ---
 
@@ -56,6 +57,7 @@ How the file is read:
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
 | `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator |
+| `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
 ### `taskPattern` — task-line pattern (optional)
@@ -138,7 +140,7 @@ Semantics:
 
 ### `host` — the agent host role guides are composed for (optional)
 
-Names the agent host the workspace runs under, so the server knows which role-guide parts to serve. `agc init` writes it.
+Names the agent host the workspace runs under, so the server knows which role SOP parts to serve. `agc init` writes it.
 
 ```json
 {
@@ -146,7 +148,7 @@ Names the agent host the workspace runs under, so the server knows which role-gu
 }
 ```
 
-| Value | The served role guides |
+| Value | The served role SOPs |
 |---|---|
 | `"claude-code"` | include the parts written for Claude Code (subagent dispatch, subagent reply watermark checks, subagent token use and the token budget check) |
 | absent, or any other value | leave those parts out |
@@ -156,7 +158,7 @@ Semantics:
 - **Written by `agc init`.** A new `.current/.config.json` is created with `"host": "claude-code"`, whatever `--adapter` is chosen. On an existing file, `agc init` adds the key when it is absent or does not hold a non-empty string, and never overwrites a key that already holds a non-empty string.
 - **Only `claude-code` is recognised.** Only the exact value `claude-code` loads the parts written for Claude Code. An absent key, an empty string or any other value leaves them out; it is never an error.
 - **Who reads it.** Every role prompt, where it is composed, and `tw_switch_role`. The optional SessionStart hook also reads it, but with the key absent it includes the Claude Code parts, since it runs only under Claude Code.
-- **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see [Role guides](#currentskill-rolemd--role-guides)) is served as written, without this filtering.
+- **Whole-file overrides are not filtered.** A whole-file `.current/skill-<role>.md` override (see [`.current/skill-<role>.md`](#currentskill-rolemd--role-guides)) is served as written, without this filtering.
 
 ### `cutApprovalAutoTier` — cut-approval auto-tier threshold (opt-in)
 
@@ -467,7 +469,7 @@ Semantics:
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
-Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm` and `ticket-reviewer` in the field `architecture_map_index`. Those role guides tell the role to read the section that matches the question before it states how the project works.
+Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm` and `ticket-reviewer` in the field `architecture_map_index`. Those role SOPs tell the role to read the section that matches the question before it states how the project works.
 
 ```json
 {
@@ -475,7 +477,7 @@ Names a markdown file that maps the project (its artifacts, roles and processes)
 }
 ```
 
-The index is a fenced data block headed `## Architecture Map Index`, placed after the role guide and before the project state. Its first line is the configured path as written; then one line per `## ` heading of the map, in file order, as `<start>-<end> <heading>` (1-based line numbers; a section ends on the line before the next `## ` heading or on the file's last line). `### ` headings are not sections, and fenced code in the map is not skipped.
+The index is a fenced data block headed `## Architecture Map Index`, placed after the role's instructions and before the project state. Its first line is the configured path as written; then one line per `## ` heading of the map, in file order, as `<start>-<end> <heading>` (1-based line numbers; a section ends on the line before the next `## ` heading or on the file's last line). `### ` headings are not sections, and fenced code in the map is not skipped.
 
 | Value | The three prompts carry |
 |---|---|
@@ -500,7 +502,7 @@ Some roles are served in two parts: agc's **core SOP** (its process, always serv
 }
 ```
 
-The role's guide then reads, in order: the core heading `## Core SOP (agc)` and one sentence saying the core wins where your role guide disagrees with it; the core SOP; then `## Role guide`, a `Compatibility:` line when the front matter has `compatibility`, a line naming the role guide's folder (the agent reads the files your guide names from there; agc does not paste `references/`, `scripts/` or `assets/`), and your file's body with its front matter removed.
+The role's served text then reads, in order: the core heading `## Core SOP (agc)` and one sentence saying the core wins where your role guide disagrees with it; the core SOP; then `## Role guide`, a `Compatibility:` line when the front matter has `compatibility`, a line naming the role guide's folder (the agent reads the files your guide names from there; agc does not paste `references/`, `scripts/` or `assets/`), and your file's body with its front matter removed.
 
 | Value | The role is served with |
 |---|---|
@@ -527,9 +529,9 @@ The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `wa
 
 ## Override files in `.current/`
 
-The server serves text it ships in its `content/` folder: the constitution (in fragments), the role guides and a few shared parts. For each of these files it looks for `<workspace>/.current/<same file name>` first and uses that file when it exists, else the bundled one. Overrides are per file: overriding one file leaves every other file on the bundled version. The override files are read from `.current/` itself, never from a lane folder, so they apply to every lane of the workspace.
+The server serves text it ships in its `content/` folder: the constitution (in fragments), the role SOPs and a few shared parts. For each of these files it looks for `<workspace>/.current/<same file name>` first and uses that file when it exists, else the bundled one. Overrides are per file: overriding one file leaves every other file on the bundled version. The override files are read from `.current/` itself, never from a lane folder, so they apply to every lane of the workspace.
 
-**Caveat for every override**: an override changes the text the agents read, not the server's checks. The role-transition rules and the gates that check each `tw_update_state` write are code. Removing a step from the text does not lift its gate (for example, removing the evidence step from `skill-code-reviewer.md` does not stop the server from rejecting a code-reviewer `PASS` that carries no review evidence), and text that contradicts the code leads to rejections that are hard to understand.
+**Caveat for every override**: an override changes the text the agents read, not the server's checks. The role-transition rules and the gates that check each `tw_update_state` write are code. Removing a step from the text does not lift its gate (for example, removing the completion-evidence rule from `const-08-chain-31-mid.md` does not stop the server from rejecting a code-reviewer write that completes a task without judge evidence), and text that contradicts the code leads to rejections that are hard to understand.
 
 ### `.current/const-*.md` — constitution fragments
 
@@ -564,39 +566,34 @@ Use cases:
 
 ### `.current/skill-<role>.md` — role guides
 
-Each role guide is one file. Drop any of these in `.current/` to replace that role's guide for this workspace:
+Each of these role SOPs is one file. Drop any of these in `.current/` to replace that role's SOP for this workspace:
 
 ```
-.current/skill-architect.md
-.current/skill-code-reviewer.md
 .current/skill-conductor.md
 .current/skill-coordinator.md
 .current/skill-coordinator-lite.md
 .current/skill-integrator.md
-.current/skill-pm.md
-.current/skill-qa-engineer.md
 .current/skill-spec-workshop.md
-.current/skill-sr-engineer.md
 .current/skill-ticket-reviewer.md
 ```
 
-- **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and every other prompt reads the file of its own name) and `tw_switch_role` for the roles it serves. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
-- **`skill-reviewer-visual.md`** has no prompt of its own and no whole-file override: the code-reviewer's guide tells the agent to read the bundled file for a feature with visual baselines; a workspace `.current/skill-reviewer-visual.md` is not read.
-- **`skill-coordinator.md`** is not a bundled file: the coordinator's guide is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
+- **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and the `conductor`, `integrator`, `spec-workshop` and `ticket-reviewer` prompts each read the file of their own name) and `tw_switch_role` for `coordinator` and `ticket-reviewer`. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
+- **`skill-reviewer-visual.md`** has no prompt of its own and no whole-file override: the code-reviewer's SOP tells the agent to read the bundled file for a feature with visual baselines; a workspace `.current/skill-reviewer-visual.md` is not read.
+- **`skill-coordinator.md`** is not a bundled file: the coordinator's SOP is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
 - **Not for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` or `architect`.** Each is served as agc's core SOP plus the role guide named in [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional); `.current/skill-sr-engineer.md`, `.current/skill-qa-engineer.md`, `.current/skill-code-reviewer.md`, `.current/skill-pm.md` and `.current/skill-architect.md` are not read.
 - **Served as written.** A whole-file override is not filtered by [`host`](#host--the-agent-host-role-guides-are-composed-for-optional), so it carries whatever host-specific text you put in it.
 
 Use cases:
 
-- A stricter PM gate for a regulated codebase (extra ambiguity checks).
-- A domain-specific QA checklist (for example, a project where accessibility is mandatory).
+- Stricter ticket review for a regulated codebase (extra ambiguity checks in `skill-ticket-reviewer.md`).
+- Craft for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` or `architect` (for example, an accessibility checklist) does not go here: put it in a role guide named by [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional).
 
 ### `.current/coord-*.md` and `.current/partial-*.md` — parts of role guides
 
-Some guide text is kept in smaller files, and each of them can be overridden the same way:
+Some role SOP text is kept in smaller files, and each of them can be overridden the same way:
 
-- **`coord-01-core-head.md` to `coord-07-core-sop.md`**: the seven parts of the coordinator's guide. `coord-02-host-dispatch.md`, `coord-04-host-watermark.md` and `coord-06-host-token.md` are the Claude Code parts: the prompts and `tw_switch_role` serve them only when `host` is `"claude-code"`, and the optional SessionStart hook also serves them when `host` is absent. A whole-file `.current/skill-coordinator.md` makes all seven unused.
-- **`partial-step1-preflight.md`**: a shared step that several role guides include in place of a `{{PARTIAL:step1-preflight}}` marker.
+- **`coord-01-core-head.md` to `coord-07-core-sop.md`**: the seven parts of the coordinator's SOP. `coord-02-host-dispatch.md`, `coord-04-host-watermark.md` and `coord-06-host-token.md` are the Claude Code parts: the prompts and `tw_switch_role` serve them only when `host` is `"claude-code"`, and the optional SessionStart hook also serves them when `host` is absent. A whole-file `.current/skill-coordinator.md` makes all seven unused.
+- **`partial-step1-preflight.md`**: a shared step that several role SOPs include in place of a `{{PARTIAL:step1-preflight}}` marker.
 
 ---
 
@@ -627,7 +624,7 @@ The hook prints nothing unless the workspace contains **any of** `.current/`, `t
 | `TEAMWORK_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when `AGC_SERVER_ROOT` is not set. |
 | `SDD_SERVER_ROOT` | the SessionStart hook and the usage hook | Same as `AGC_SERVER_ROOT`, used only when neither of the two above is set. |
 | `AGC_DEFAULT_SKILL` | the SessionStart hook | Set to `full` to inject the full coordinator (`/teamwork`) and the full constitution. Any other value or unset: the lite coordinator (`teamwork-lite`). |
-| `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits until the human tells it to continue or starts that role's prompt. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's guide tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
+| `AGC_AUTO_ROUTE` | the coordinator agent (not server code) | Set to `0` to turn off auto-routing in `/teamwork`: the coordinator then shows the next role and waits until the human tells it to continue or starts that role's prompt. Unset or any other value: auto-routing is on. No server code reads this variable; the coordinator's SOP tells the agent to read it from the shell environment (for example `printenv AGC_AUTO_ROUTE`) at the start of a session, so it works only where the agent can read the environment. |
 | `TW_AUTH_TOKEN` | the server, HTTP mode only | When set, every HTTP request must carry it as a bearer token. When not set, the server prints a warning and serves requests without authentication. See [docs/http-mode.md](http-mode.md). |
 | `TW_ALLOWED_ORIGINS` | the server, HTTP mode only | Comma-separated list of allowed request origins. See [docs/http-mode.md](http-mode.md). |
 | `AGC_HYGIENE_KEYWORDS` | `agc check` | Names the keyword-list file the information-hygiene scan reads for its `keyword` category. A path under the workspace's `.current/` is refused. See [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo). |
