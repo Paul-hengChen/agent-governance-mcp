@@ -299,9 +299,14 @@ test("AC10: SOP execution stage — mailbox + cut pre-review formalized", () => 
   assert.ok(SOP.includes("confirm **every AC has an implementing task, not only a qa task**"));
   assert.ok(SOP.includes("**Architect-hop tickets pre-review twice**"));
   // E262: the runnable order — cut approval first (the pm -> architect hop is refused until it is recorded),
-  // then the architect, then a second pre-review of the Open Questions before the human's ruling and sr-engineer.
+  // then the architect, then a second pre-review of the Open Questions before the human's ruling and qa-engineer.
   assert.ok(SOP.includes("in this order: (1) the PM cut converges here, then the lane presents it and the human approves it — the pm → architect hop is refused until that approval is recorded; (2) the architect runs; (3) its Open Questions"));
-  assert.ok(SOP.includes("converge before the lane presents them for the human's ruling, and before sr-engineer starts."));
+  assert.ok(SOP.includes("converge before the lane presents them for the human's ruling"));
+  // E625 S7 re-pin: architect hands off to qa-engineer, so the bullet names qa-engineer, never sr-engineer.
+  const archHop = SOP.split("\n").filter((l) => l.includes("**Architect-hop tickets pre-review twice**"));
+  assert.equal(archHop.length, 1);
+  assert.ok(archHop[0].includes("qa-engineer"), "the architect-hop bullet names qa-engineer as the next role");
+  assert.ok(!archHop[0].includes("sr-engineer"), "the architect-hop bullet must not say sr-engineer starts");
   assert.ok(!SOP.includes("Both must converge before the lane presents to the human."));
   assert.ok(SOP.includes("**Read `hop:` before asking for changes.**"));
   assert.ok(SOP.includes("batch your requests"));
