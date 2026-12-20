@@ -26,8 +26,11 @@ the stale lines before 6.0.0.
 
 Ticket: docs/tickets/E625.md
 
-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10 (the ticket file is the contract; each scenario carries its own
+S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11 (the ticket file is the contract; each scenario carries its own
 verification line). No scenario added during build at cut time.
+
+Scenario to task mapping: S4, S7 -> T-E625-01 (tests); S1-S4 -> T-E625-02; S5 -> T-E625-03; S6, S7 -> T-E625-04;
+S8-S10 -> T-E625-05; S11 -> T-E625-06.
 
 ## Copy / Strings
 
@@ -75,13 +78,20 @@ qa-engineer pins whatever wording S7 needs (interface detail per the ticket form
   the judge's PASS; SQLite keeps `visual_round` and `qa_round`), `:132` (implement / fix / refactor → pm →
   qa-engineer), `:39` (no "14 modules"; 12 predicate modules plus `registry.ts` and `pipeline.ts`).
 - **S8**: add the re-baseline exception to `docs/ticket-format.md:162-164`, pointing to the later paragraph (`:260`).
+- **S11 (R22 amendment)**: `docs/tickets/E563.md` now belongs to this lane. Remove every citation of the retired
+  file per E627's rule: remove the path and the words that only introduce it, keep the rest; remove a sentence that
+  says nothing without the path; drop both allowed-paths entries naming it. S2's Verification line becomes exactly
+  `- Verification: test test/check-version.test.mjs — CTS-11: E625 S4 — docs/architecture.md absent -> fails loud and names the docs/architecture.md path`
+  (the current CTS-11 title at `test/check-version.test.mjs:384`); S3 loses only the path; S4 is deleted whole.
+  `node scripts/check-tickets.mjs docs/tickets/E563.md` exits 0.
 - **S10**: `docs/dependency-advisories.md:29`, `:280`, `:291` name the release runner as this repository's own
   release skill (`.claude/skills/agc-release-engineer/scripts/release.mjs`), not agc tooling.
 
 ## Out of Scope
 
 - Every line of `docs/agent-map.md` (E629, wave 3), including its line-number citations of files this lane edits.
-- Citations of the retired file in `CHANGELOG.md`, `docs/backlog.md`, ticket files and discussion records (E627).
+- Citations of the retired file in `CHANGELOG.md`, `docs/backlog.md`, ticket files and discussion records (E627),
+  except `docs/tickets/E563.md`, which R22 moved to this lane (S11).
 - `.current/history/` (R18).
 - `test/e437-repo-only-paths.test.mjs` cites the retired path only inside ban assertions (`!includes`); they keep
   passing after the deletion, so it is not edited.
@@ -97,6 +107,11 @@ qa-engineer pins whatever wording S7 needs (interface detail per the ticket form
 - qa-engineer writes `qa_reports/expected-red_e625-architecture-guides.txt` (the S4 and S7 re-baselined tests go red
   until sr-engineer's change lands); S1–S3, S5, S6, S8–S10 are command scenarios with no new test, recorded per
   Constitution §2 in pending_notes and the qa report.
+- **R22 amendment (2026-12-20)**: the human ruled (`specs/fanout-e624-e629.md` Decisions row "裁決 R22") that
+  `docs/tickets/E563.md` moves from E627 to E625, adding S11. Build state at the amendment: T-E625-01..05 are built
+  and reviewed (`review_reports/review_T-E625-01.md`, covering T-E625-01..05, commit b85d07a0; the judge blocked only
+  on E563 S2's stale CTS-11 title); only T-E625-06 remains to build. qa-engineer records S11 as a command scenario
+  (no new test; the expected-red manifest is unchanged), then sr-engineer builds T-E625-06, then code-reviewer judges.
 - Residual risk: a test outside the allowed paths that pins text this lane changes. If the full suite shows one, it
   is a re-baseline only if the three *Batch summary* conditions hold (append a scenario naming its full path under
   `## Added during build`, then qa-engineer updates it); otherwise stop the ticket.
@@ -105,4 +120,4 @@ qa-engineer pins whatever wording S7 needs (interface detail per the ticket form
 
 | id | desc | depends_on | est. files | touches |
 |---|---|---|---|---|
-| E625 | Move the transition matrix and judge rule into the architecture guide, retire the old blueprint and repoint its readers, fix the stale architecture/process-guide lines, re-baseline the four pinning tests (S1–S10) | none | 15 | `docs/architecture.md`, `docs/qa-flow-enforcement-architecture.md`, `docs/lane-protocol.md`, `content/skill-integrator.md`, `docs/ticket-format.md`, `docs/gate-retro-procedure.md`, `docs/dependency-advisories.md`, `scripts/check-transitions-sync.mjs`, `Dockerfile`, `tools/transitions.ts`, `dist/tools/transitions.*`, `test/check-version.test.mjs`, `test/e539-dockerfile-sources.test.mjs`, `test/e262-architect-hop-order.test.mjs`, `test/e178a-integrator-role.test.mjs` |
+| E625 | Move the transition matrix and judge rule into the architecture guide, retire the old blueprint and repoint its readers, fix the stale architecture/process-guide lines, re-baseline the four pinning tests, drop the retired file from done ticket E563 (S1–S11) | none | 16 | `docs/architecture.md`, `docs/qa-flow-enforcement-architecture.md`, `docs/lane-protocol.md`, `content/skill-integrator.md`, `docs/ticket-format.md`, `docs/gate-retro-procedure.md`, `docs/dependency-advisories.md`, `scripts/check-transitions-sync.mjs`, `Dockerfile`, `tools/transitions.ts`, `dist/tools/transitions.*`, `test/check-version.test.mjs`, `test/e539-dockerfile-sources.test.mjs`, `test/e262-architect-hop-order.test.mjs`, `test/e178a-integrator-role.test.mjs`, `docs/tickets/E563.md` |
