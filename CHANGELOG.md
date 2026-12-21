@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-21
+
 MAJOR release. It ships 31 backlog tickets landed on `main` since v5.3.0: the 25 role-split tickets
 and the six documentation-sweep tickets E624–E629. Release gate
 `specs/release-cd-v6.0.0.md`. Semver: MAJOR, because four roles and their prompts are removed and a
