@@ -84,18 +84,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ e28ad1a
+- 目標分支：main @ 975b6c9
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e624-e629 @ 97e0f78）
-- lane-status：primary（main ← integ/e624-e629 @ 97e0f78）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
+- worktree：primary（main ← integ/e624-e629 @ 9a2e297）
+- lane-status：primary（main ← integ/e624-e629 @ 9a2e297）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
 ### 已結案
-- 第 1 波：E624–E627 經 PR #436 合進 `main`（紀錄 `.current/history/2026-12/e624/`..`e627/`）。
-- 第 2 波：E628 經 `integ/e624-e629` 合進 `main`（lane merge `84b294c1`），紀錄 `.current/history/2026-12/e628/`；lane 層 CI run 50715719255 綠；code-reviewer APPROVED T-E628-01..06，review_round 0，hop 10，sr_return 1。S5 第一次人工驗收失敗（背景 `Agent` 派工四欄全 0），裁定 R23–R34（PR #437）後補 S6、S7，清單更新經 PR #438 以中途修 base 送進 lane；S5 重跑由人類驗收通過（Decisions「驗收 E628」）。無新發現、無配號。
+- 第 1 波：E624–E627 經 PR #436 合進 `main`（紀錄 `.current/history/2026-12/e624/`..`e627/`）；第 2 波：E628 經 PR #439 合進 `main`（紀錄 `.current/history/2026-12/e628/`）。
+- 第 3 波：E629 經 `integ/e624-e629` 合進 `main`（lane merge `c1e38206`），紀錄 `.current/history/2026-12/e629/`；lane 層 CI run 50718829813 綠；code-reviewer APPROVED T-E629-01..02，review_round 0，hop 4，sr_return 0。agent map 改了 13 處引用（14 個位置）、刪 Rulings index 的 release-spec 那行；生成區塊不變。無新發現、無配號。
 ### 待人類決定
-- 第 3 波（E629，agent map 行號對回）由調節器開新的整合者；第 4 波（E630，`SubagentStop` 取 token）照 R28 等 6.0.0 發布後再開。
+- 6.0.0 發版（R8）：第 1–3 波都已合併；照 R8 另開一個 docs PR 在 `CHANGELOG.md` 的 `## [Unreleased]` 補上 E624–E629 的條目，再做 dry run、發 6.0.0。
+- 第 4 波（E630，`SubagentStop` 取 token）照 R28 等 6.0.0 發布後由調節器開新的整合者；本清單在第 4 波結案前不結案。
 - 合併後要重啟 primary 的 MCP server（補充規則 §5），下一次 `tw_*` 才跑合併後的程式。
-- code-reviewer 的 recommended／optional 項（未開票，要不要開票由人類決定）：`test/usage-accounting.test.mjs` 舊的 `t-hook-noop-*` 測試看平面路徑 `.current/usage.jsonl`，不論 hook 做什麼都會過；hook 的 transcript 備援在最新一筆 usage 四欄皆 0 時不再往前找；測試名 `t-hook-no-usage-anywhere-all-zeros` 仍帶「all-zeros」；`docs/install.md`、`docs/arming.md` 改過的兩行比周圍長、未重排。第 1 波留下的四項（`test/e262-architect-hop-order.test.mjs` W2 常數、`docs/tickets/E563.md` S2 Given、`docs/config.md:17`、`CONTRIBUTING.md`「Adding a gate」漏列 `documentedInProse`）仍未決。
+- code-reviewer 的 optional 項（未開票）：`content/skill-qa-engineer.md:46` 改成 `45`（step 6 Record 第一項），可改引 `44-47` 或 `18-19` 涵蓋三份檔，屬改寫、未做。第 2 波留下的：`test/usage-accounting.test.mjs` 舊的 `t-hook-noop-*` 測試看平面路徑 `.current/usage.jsonl`，不論 hook 做什麼都會過；hook 的 transcript 備援在最新一筆 usage 四欄皆 0 時不再往前找；測試名 `t-hook-no-usage-anywhere-all-zeros` 仍帶「all-zeros」；`docs/install.md`、`docs/arming.md` 改過的兩行比周圍長、未重排。第 1 波留下的四項（`test/e262-architect-hop-order.test.mjs` W2 常數、`docs/tickets/E563.md` S2 Given、`docs/config.md:17`、`CONTRIBUTING.md`「Adding a gate」漏列 `documentedInProse`）。都未開票，要不要開由人類決定。
 - 既有問題：`check:md-tables` 在 `docs/discussions/2026-12-16-role-guide-pm.md:40-47` 失敗（CI 不跑）；remote 仍留著已合併的 `integ/e601-e622`、`integ/e623`。
 ### 進行中的背景工作
 無
