@@ -4,3 +4,4 @@ S2 — command (! grep -nE ... over the 29 owned files); no test: covered by the
 S3 — command (! grep _clearRegistryForTests ... && node --test the three files); no test: copied migration chains deleted
 S4 — command (! grep 121ddc8 test/e130-lane-default.test.mjs && node --test ... "# skipped 0"); no test: history-dependent AC4/AC14 deleted
 S5 — command (grep -c AC11 [E394 re-pin AC-S6] = 2); no test: both AC11 tests kept untouched
+# R18 (T-E638-08): AC8 in test/compose-equivalence.test.mjs restored, retitled "cat(manifest fragments in order) === the raw fragment snapshot (constitution-monolith.txt)"; green at its commit (existing behaviour), so no expected-red entry

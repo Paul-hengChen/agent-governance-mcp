@@ -6,27 +6,26 @@ Ticket: docs/tickets/E638.md. Delete-only / no-new-test ticket: no test is added
 
 ## Scenario → Test Map
 
-All five scenarios are `command` scenarios; the judge runs them. qa ran S2–S5 on a clean tree at the commit
-after T-E638-06 (8b751757 plus the .current claim commit):
+All five scenarios are `command` scenarios; the judge runs them. qa ran S1–S5 on a clean tree at 8a02f19e
+(after T-E638-08..10):
 
 | scenario | result |
 |---|---|
-| S1 `npm test` | 5253 tests, 5252 pass, **1 fail** (see Blocker below) |
+| S1 `npm test` | exit 0 — 5254 tests, 5254 pass, 0 fail, 0 skipped |
 | S2 `! grep -nE …` over the 29 files | exit 0 (no match) |
 | S3 `! grep _clearRegistryForTests … && node --test` 3 files | exit 0 (88/88 pass) |
 | S4 `! grep 121ddc8 … && node --test … "# skipped 0"` | exit 0 |
 | S5 AC11 `[E394 re-pin AC-S6]` count = 2 | exit 0 |
 
-## Blocker — S1 red outside the allowed paths
+Targeted: `node --test test/compose-equivalence.test.mjs test/e90-golden-capture-completeness.test.mjs
+test/e178a-integrator-role.test.mjs` — 31/31 pass. `node scripts/check-tickets.mjs` exit 0 on E603, E605, E606,
+E607, E609, E611, E614, E617.
 
-`test/e90-golden-capture-completeness.test.mjs` > "E90 class guard: every fixture the consuming suites assert
-against (readGolden / GOLDEN) has a capture in the script" fails. Its `assertedSet` is derived from the
-`readGolden(...)` literals in `test/compose-equivalence.test.mjs`; the ticket's compose-equivalence action
-"delete AC8 cat(15 fragments) === monolith" removes the only `readGolden("constitution-monolith.txt")` call, so
-`assertedSet` lacks `constitution-monolith.txt` while `capturedSet` (scripts/capture-constitution-golden.mjs)
-and `onDiskSet` still hold it. The fixture is (correctly) not deleted. The fix needs a file outside the allowed
-paths (`test/e90-golden-capture-completeness.test.mjs`, e.g. its assertedSet derivation and its line-62
-comment, or the capture script), so it was not edited. Escalated to the coordinator via pending_notes.
+## Earlier blocker — resolved by R18
+
+The first pass deleted AC8, which removed the only `readGolden("constitution-monolith.txt")` call, so the e90
+class guard failed (5252/5253). Ruling R18 keeps AC8; T-E638-08 restores it, and the e90 guard is green again.
+e90, e604, the capture script and the fixture are untouched.
 
 ## Per-file changes
 
@@ -34,7 +33,7 @@ T-E638-01 (64f6920e)
 - ac-execution: deleted the STAMP_PROVENANCE_SUSPECT rationale comment above `forceSeedStamp(ws)` in seedJudgeInProgress.
 - agc-adapters: E101 test keeps only the codex/antigravity half; `claudeTpl` and the claude.md assertions deleted; title and section comment now "codex.md and antigravity.md do NOT carry the standing request".
 - agc-feature-lifecycle: deleted AC29 and its now-empty "Docs / security (AC27-AC29)" section header.
-- compose-equivalence: 10 titles (8 BUILD_MODES + 2 hook) "is byte-identical to pre-refactor golden" → "matches the current golden snapshot"; deleted the Option R comment; deleted AC8 and its section comment; removed the now-unused `CONSTITUTION_SEGMENTS` import; header line no longer mentions the monolith. Fixture `constitution-monolith.txt` kept.
+- compose-equivalence: 10 titles (8 BUILD_MODES + 2 hook) "is byte-identical to pre-refactor golden" → "matches the current golden snapshot"; deleted the Option R comment; deleted AC8 (later restored by T-E638-08 per R18). Fixture `constitution-monolith.txt` kept.
 - constitution-deliverable-guard: deleted the evidence-file.ts:342 comment (kept the "A2 — Required visual sections" label); A2 message now names `gates/visual.ts`; deleted A4 old-wording-absent.
 
 T-E638-02 (7c5e3f68)
@@ -65,6 +64,13 @@ T-E638-05 (4cecc215)
 - e284: PASS fixture and the 3 expected lane-status strings now name code-reviewer.
 - e285: deleted the two `scripts/fanout.mjs` usage-text assertions; removed the now-unused `FANOUT` constant.
 
+T-E638-08 (9abdebd6) — R18
+- compose-equivalence: AC8 restored with title `compose-equivalence: cat(manifest fragments in order) === the raw fragment snapshot (constitution-monolith.txt)`; section comment and assertion message say "raw fragment snapshot" (section comment also drops the "15" count); `CONSTITUTION_SEGMENTS` import restored; `readGolden("constitution-monolith.txt")` line unchanged. The header comment again names the check ("...and that the fragments concatenate to the raw fragment snapshot"), consistent with AC8 existing.
+- docs/tickets/E617.md S2 Verification line now names the current hook-full title (R19, same commit as the test edit).
+
+T-E638-09..10 (8a02f19e) — R19, R21
+- docs/tickets/E603, E605, E606, E607, E609, E611, E614: the `AC16: interim …` Verification line now names `AC16: the paths tracked under .claude/ are exactly this repository's skills` (renamed in T-E638-03, not deleted, so R20 does not apply). Only that line changed in each file.
+
 T-E638-06 (8b751757)
 - e289: deleted AC-E289-2 and the unused `CURRENT_VERSIONS` import.
 - e291: deleted AC-E291-11 / D3 (config 2) and the unused `CURRENT_VERSIONS` import (other AC-E291-11 tests kept).
@@ -83,4 +89,4 @@ None (no new interface; test-only removals).
 
 ## Red Reasons
 
-None: no new or updated test is expected red. The one red in the full suite is the out-of-scope e90 guard above.
+None: no new or updated test is expected red. The restored AC8 is green at its commit (the fragments already concatenate to the snapshot), so it is not a manifest entry; the full suite is green.
