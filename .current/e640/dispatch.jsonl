@@ -1,1 +1,6 @@
 {"ts":"2026-12-21T10:53:41.133Z","feature":"e640-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:54:30.917Z","feature":"e640-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:54:49.928Z","feature":"e640-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:01:16.127Z","feature":"e640-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:05:14.840Z","feature":"e640-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:05:43.106Z","feature":"e640-stale-test-cleanup-shard","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
