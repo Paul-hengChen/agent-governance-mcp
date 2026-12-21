@@ -79,7 +79,8 @@ test("t-e43-branch-c-is-two-sided (round-1 F1): the catch-all permits BOTH creat
   assert.match(c, /no new test is warranted/i,
     "the catch-all must ALSO permit concluding no new test is warranted — the bullet's own first sentence says not every task needs tests, and T-E52-01's round required exactly that outcome");
   assert.match(c, /pending_notes/, "the catch-all must require disclosure in pending_notes");
-  assert.match(c, /qa_review/, "the catch-all must require disclosure in qa_review");
+  assert.match(c, /tests_<feature>\.md/, "the catch-all must require disclosure in the qa test report");
+  assert.match(c, /never in `qa_review`/, "the disclosure must stay out of qa_review, the judge's field");
 });
 
 test("t-e43-no-silent-create-or-skip: both unaccountable outcomes are barred, not just one", () => {
