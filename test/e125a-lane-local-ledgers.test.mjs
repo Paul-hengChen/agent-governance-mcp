@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/e125a-lane-local-ledgers.md AC4-AC11, AC4b, AC6b, AC14. AC1-AC3, AC12 and
+// Tests for specs/e125a-lane-local-ledgers.md AC4-AC6, AC9, AC11, AC4b, AC6b, AC14. AC1-AC3, AC12 and
 // AC13 live in other files (test/lane-paths.test.mjs, test/lane-migrate.test.mjs, the
 // schema and tasks versioning tests, the SQLite suites); AC10 is covered by
 // test/success-metrics.test.mjs and test/drift-skew.test.mjs plus the AC9 tests here.
@@ -12,10 +12,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 
-import {
-  migratePrimaryReverse,
-  migrateFeatReverse,
-} from "../dist/tools/tasks-lane-migrate.js";
 import {
   parseTasksFromFile,
   getNextTaskFromFile,
@@ -380,176 +376,6 @@ test("AC6b: a feat lane on a v2 root with NO marker for itself still starts empt
     readLane(ws, "e999"),
     "<!-- schema_version: 2 -->\n# Tasks\n\n## Active\n\n- [ ] T-E999-01 first e999 task\n",
   );
-});
-
-// ===========================================================================
-// AC7 — round trip (forward then reverse)
-// ===========================================================================
-
-test("AC7a: the AC4 (_primary) fixture round-trips byte-identical with no edits in between; the receipt is written then consumed+deleted", () => {
-  const ws = mkWorkspace("e125a-ac7a-");
-  const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws); // forward
-
-  assert.ok(fs.existsSync(receiptPath(ws)), "migratePrimaryForward must write the receipt");
-  const receipt = JSON.parse(fs.readFileSync(receiptPath(ws), "utf-8"));
-  assert.match(receipt.bodySha256, /^[0-9a-f]{64}$/);
-
-  migratePrimaryReverse(ws);
-
-  assert.equal(readRoot(ws), V1 + B, "root must be byte-identical to the original after a no-edits round trip");
-  assert.ok(!fs.existsSync(laneTasksPath(ws)), "the lane tasks.md must be gone");
-  assert.ok(!fs.existsSync(receiptPath(ws)), "the receipt must be consumed and deleted by the reverse run");
-});
-
-test("AC7a: the round trip still succeeds after the files' mtimes change with no content change", () => {
-  const ws = mkWorkspace("e125a-ac7a-mtime-");
-  const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws);
-
-  // Touch root's mtime with no content change (simulates a `git checkout`).
-  const content = readRoot(ws);
-  fs.writeFileSync(path.join(ws, "tasks.md"), content);
-
-  assert.doesNotThrow(() => migratePrimaryReverse(ws));
-  assert.equal(readRoot(ws), V1 + B);
-});
-
-test("AC7b: the AC5 (feat) fixture round-trips byte-identical with no edits in between", () => {
-  const ws = mkFeatWorkspaceFake("e999", "e125a-ac7b-noedit-");
-  const B = "## e999-x\n- [ ] T-E999-01 first\n## e123a-y\n- [ ] T-E123A-01 unrelated\n## e999-x\n- [ ] T-E999-02 second\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws); // forward
-
-  migrateFeatReverse(ws, "e999");
-
-  assert.equal(readRoot(ws), V1 + B, "root must be byte-identical to the original after a no-edits round trip");
-  assert.ok(!fs.existsSync(laneTasksPath(ws, "e999")), "the lane tasks.md must be gone");
-});
-
-test("AC7b: a row completed and a new row added lane-locally between forward and reverse both survive the round trip — no row from either side is lost", async () => {
-  const ws = mkFeatWorkspaceFake("e999", "e125a-ac7b-edits-");
-  const B = "## e999-x\n- [ ] T-E999-01 first\n## e123a-y\n- [ ] T-E123A-01 unrelated\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws); // forward
-  await completeTaskInFile(ws, "T-E999-01"); // edit 1
-  await addTaskInFile(ws, "T-E999-02", "added lane-locally"); // edit 2
-
-  migrateFeatReverse(ws, "e999");
-
-  assert.equal(
-    readRoot(ws),
-    "<!-- schema_version: 1 -->\n" +
-      "## e999-x\n- [x] T-E999-01 first\n\n" +
-      "## Active\n- [ ] T-E999-02 added lane-locally\n" +
-      "## e123a-y\n- [ ] T-E123A-01 unrelated\n",
-    "root must contain both the completion AND the new lane-locally-added row after reverse, with the original e123a-y section intact",
-  );
-  assert.ok(!fs.existsSync(laneTasksPath(ws, "e999")));
-});
-
-// ===========================================================================
-// AC8 — reverse refusals
-// ===========================================================================
-
-test("AC8 (_primary): the reverse refuses, touching nothing, when root is not a v2 index carrying the notice", () => {
-  const ws = mkWorkspace("e125a-ac8-primary-notindex-");
-  // A hand-built lane file exists but root was never actually migrated by
-  // this module (e.g. hand-authored, or a v1 root) — reverse must refuse.
-  fs.mkdirSync(path.dirname(laneTasksPath(ws)), { recursive: true });
-  fs.writeFileSync(laneTasksPath(ws), V2 + "# Tasks\n\n## Active\n- [ ] T01 x\n");
-  writeRoot(ws, V1 + "# Tasks\n\n## Active\n- [ ] T01 x\n");
-  const rootBefore = readRoot(ws);
-  const laneBefore = readLane(ws);
-
-  assert.throws(() => migratePrimaryReverse(ws), /not a v2 tasks index carrying the E125a notice/);
-  assert.equal(readRoot(ws), rootBefore);
-  assert.equal(readLane(ws), laneBefore);
-});
-
-test("AC8 (_primary): the reverse refuses, touching nothing, when the root body has changed since the forward run (receipt hash mismatch)", () => {
-  const ws = mkWorkspace("e125a-ac8-primary-changed-");
-  const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws); // forward, writes the receipt
-  fs.appendFileSync(path.join(ws, "tasks.md"), "extra line\n"); // tamper
-  const rootBefore = readRoot(ws);
-  const laneBefore = readLane(ws);
-
-  assert.throws(() => migratePrimaryReverse(ws), /body changed since the forward migration/);
-  assert.equal(readRoot(ws), rootBefore);
-  assert.equal(readLane(ws), laneBefore);
-  assert.ok(fs.existsSync(receiptPath(ws)), "a refused reverse must not consume the receipt");
-});
-
-test("AC8 (_primary): the reverse refuses, touching nothing, when the receipt is missing or unreadable", () => {
-  const ws = mkWorkspace("e125a-ac8-primary-noreceipt-");
-  const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
-  writeRoot(ws, V1 + B);
-  freshSession(ws);
-  getNextTaskFromFile(ws);
-  fs.rmSync(receiptPath(ws), { force: true });
-  const rootBefore = readRoot(ws);
-
-  assert.throws(() => migratePrimaryReverse(ws), /receipt .* missing or unreadable/);
-  assert.equal(readRoot(ws), rootBefore);
-  assert.ok(fs.existsSync(laneTasksPath(ws)), "the lane ledger must survive a refused reverse");
-});
-
-test("AC8 (feat): the reverse refuses, touching nothing, when the LAST marker is missing (a tail marker dropped during merge-conflict resolution) — the previously-silent relocation bug this AC guards against", () => {
-  const ws = mkFeatWorkspaceFake("e999", "e125a-ac8-feat-lastmissing-");
-  const run1 = "## e999-x\n- [ ] T-E999-01 first\n";
-  const between = "## e123a-y\n- [ ] T-E123A-01 unrelated\n";
-  const run2 = "## e999-x\n- [ ] T-E999-02 second\n";
-  writeRoot(ws, V1 + run1 + between + run2);
-  freshSession(ws);
-  getNextTaskFromFile(ws); // forward
-
-  let root = readRoot(ws);
-  const marker2 = "<!-- tasks_moved: lane=e999 run=2 of=2 sections=1 -> .current/e999/tasks.md (E125a) -->\n";
-  assert.ok(root.includes(marker2), "precondition: the last marker must be present before we remove it");
-  root = root.replace(marker2, "");
-  writeRoot(ws, root);
-  const rootBefore = readRoot(ws);
-  const laneBefore = readLane(ws, "e999");
-
-  assert.throws(() => migrateFeatReverse(ws, "e999"), /marker\(s\) found but they declare of=/);
-  assert.equal(readRoot(ws), rootBefore, "a refused reverse must touch nothing");
-  assert.equal(readLane(ws, "e999"), laneBefore);
-  assert.ok(fs.existsSync(laneTasksPath(ws, "e999")), "the lane ledger must survive a refused reverse");
-});
-
-test("AC8 (feat): the reverse refuses when a marker is duplicated (two markers claim run=1)", () => {
-  const ws = mkFeatWorkspaceFake("e999", "e125a-ac8-feat-dup-");
-  const marker1a = "<!-- tasks_moved: lane=e999 run=1 of=1 sections=1 -> .current/e999/tasks.md (E125a) -->";
-  const marker1b = "<!-- tasks_moved: lane=e999 run=1 of=1 sections=1 -> .current/e999/tasks.md (E125a) -->";
-  writeRoot(ws, V1 + marker1a + "\n" + marker1b + "\n## e123a-y\n- [ ] T-E123A-01 unrelated\n");
-  fs.mkdirSync(path.dirname(laneTasksPath(ws, "e999")), { recursive: true });
-  fs.writeFileSync(laneTasksPath(ws, "e999"), V2 + "## e999-x\n- [ ] T-E999-01 first\n");
-  const rootBefore = readRoot(ws);
-
-  assert.throws(() => migrateFeatReverse(ws, "e999"), /missing, duplicated or out of order/);
-  assert.equal(readRoot(ws), rootBefore);
-});
-
-test("AC8 (feat): the reverse refuses when markers are out of order (run=2 appears before run=1)", () => {
-  const ws = mkFeatWorkspaceFake("e999", "e125a-ac8-feat-order-");
-  const marker2 = "<!-- tasks_moved: lane=e999 run=2 of=2 sections=1 -> .current/e999/tasks.md (E125a) -->";
-  const marker1 = "<!-- tasks_moved: lane=e999 run=1 of=2 sections=1 -> .current/e999/tasks.md (E125a) -->";
-  writeRoot(ws, V1 + marker2 + "\n" + marker1 + "\n## e123a-y\n- [ ] T-E123A-01 unrelated\n");
-  fs.mkdirSync(path.dirname(laneTasksPath(ws, "e999")), { recursive: true });
-  fs.writeFileSync(laneTasksPath(ws, "e999"), V2 + "## e999-x\n- [ ] T-E999-01 first\n## e999-x\n- [ ] T-E999-02 second\n");
-  const rootBefore = readRoot(ws);
-
-  assert.throws(() => migrateFeatReverse(ws, "e999"), /missing, duplicated or out of order/);
-  assert.equal(readRoot(ws), rootBefore);
 });
 
 // ===========================================================================

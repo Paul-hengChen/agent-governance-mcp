@@ -1,0 +1,10 @@
+# E635 has no new test file: every scenario is a command verification (docs/tickets/E635.md).
+# The two entries below are the ticket's command verifications that stay red at the qa-engineer commit,
+# in the "<file> | <name>" shape, the file being the ticket that holds the command.
+#
+# Red until sr-engineer deletes migrateLaneToFlat, migratePrimaryReverse and migrateFeatReverse from
+# tools/ and rebuilds dist/tools/ (T-E635-02); at the qa commit the grep still finds them in tools/ and dist/tools/.
+docs/tickets/E635.md | S1 — The reverse migrations are gone (command: ! grep -rnE --exclude-dir=fixtures "migrateLaneToFlat|migratePrimaryReverse|migrateFeatReverse" tools dist/tools test bin scripts docs/schema-versions.md docs/lane-protocol-addendum.md)
+# Red until sr-engineer drops the "reverse migration" alternative from TASKS_LEDGER_ABSENT and the reverse-runner
+# comments in tools/tasks-lane-migrate.ts (T-E635-02) and the reverse-migration text in the two documents (T-E635-03).
+docs/tickets/E635.md | S2 — No document or message points at a reverse migration (command: ! grep -niE "reverse runner|reverse-migration|reverse migration|reverse run" docs/schema-versions.md tools/tasks-lane-migrate.ts && ! grep -n "反向遷移" docs/lane-protocol-addendum.md)
