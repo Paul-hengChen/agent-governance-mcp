@@ -16,7 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
-MAJOR release. It ships 25 backlog tickets landed on `main` since v5.3.0. Release gate
+MAJOR release. It ships 31 backlog tickets landed on `main` since v5.3.0: the 25 role-split tickets
+and the six documentation-sweep tickets E624–E629. Release gate
 `specs/release-cd-v6.0.0.md`. Semver: MAJOR, because four roles and their prompts are removed and a
 write naming one of them is now rejected. No handoff or other schema version changes
 (`schema/versions.ts` (context, not changed)).
@@ -99,6 +100,37 @@ write naming one of them is now rejected. No handoff or other schema version cha
 - The lane protocol lists code-reviewer's `recommended` / `optional` findings in the final report, and no
   longer mentions releases.
 
+### Fixed — the usage hook records `Agent` dispatches (E628)
+
+- The opt-in token-usage hook `bin/agent-governance-usage-hook.mjs` now accepts the `tool_name` `Agent`,
+  Claude Code's subagent tool, as well as `Task`; before, it recorded only `Task` dispatches. When it finds
+  no token counts for a dispatch it writes no line, instead of a line of zeros.
+- The install, arming and configuration guides register it with the matcher `Agent|Task`, and say that
+  the token brake does not count background `Agent` dispatches.
+- **Upgrade:** if you registered the hook, change its matcher to `Agent|Task` (`docs/install.md`).
+
+### Changed — documentation matches 6.0.0 (E624–E627, E629)
+
+- User guides (E624): `docs/config.md`, `docs/install.md`, `docs/arming.md` and `docs/http-mode.md`.
+  The whole-file override section no longer offers the five roles served with a role guide, "role
+  guide" has one meaning, the key table lists `architectureMap`, the token stop is 80%, the HTTP-mode
+  advice names `--artifacts=repo`, and the install guide names all three server-root variables.
+- Architecture and process guides (E625): the transition matrix and the judge rule move into
+  `docs/architecture.md`, which `npm run check:transitions-sync` now compares with the code; the
+  separate blueprint document is deleted. `roleGuides` names five roles, metrics are written at
+  code-reviewer's PASS, the architect hands off to qa-engineer (`docs/lane-protocol.md`), the ticket
+  format states the re-baseline exception (`docs/ticket-format.md`), and the retired-rule ledger lists
+  four codes.
+- Contributor docs (E626): `CONTRIBUTING.md`, this repository's `CLAUDE.md`, the header comments of
+  `index.ts` and `tools/role.ts` and the `package.json` description match the code: 13 tools, a
+  15-step update pipeline, no removed release files, the real gate-registry fields, and the
+  SessionStart hook's TODO-list trigger.
+- Dated reports removed (E627): eight dated reports under `docs/` (gate retrospectives, a postmortem, a
+  prompt audit, an adopter feedback note, a backlog refactor report and a test allow-list drift report)
+  are deleted, with their citations in this changelog, the backlog, tickets and discussion records.
+- Architecture map (E629): `docs/agent-map.md` cites the moved text at its new lines and drops the
+  release-spec ruling line.
+
 ### Removed — doc-writer (E616, 6.0.0)
 
 - The `/doc-writer` prompt, `tw_switch_role("doc-writer")`, its SOP and its subagent
@@ -109,7 +141,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
   hint drops its sentence about exempt rows.
 - Handoffs are not affected: doc-writer never wrote state. No schema migration.
 - **Upgrade:** delete your copy of `~/.claude/agents/doc-writer.md` if you installed it; a
-  `.current/skill-doc-writer.md` (context, not changed) override is no longer read. No cleanup command is added. See
+  whole-file override of its SOP under .current/ is no longer read. No cleanup command is added. See
   `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Removed — release-engineer; agc no longer governs releases (E615, 6.0.0)
@@ -127,7 +159,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
   now says it governs the git operations an agc role performs. The role SOPs and the coordinator no longer
   mention releasing.
 - **Upgrade:** delete your copy of `~/.claude/agents/release-engineer.md` if you installed it; a
-  `.current/skill-release-engineer.md` (context, not changed) override is no longer read. No cleanup command is added. See
+  whole-file override of its SOP under .current/ is no longer read. No cleanup command is added. See
   `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Changed — release tooling moves into this repository's release skill (E614, 6.0.0)
@@ -147,13 +179,13 @@ write naming one of them is now rejected. No handoff or other schema version cha
 
 - The `researcher` role is deleted: its prompt, its `tw_switch_role` role, its
   `next_role` and `dispatch_pins` values, its routing row, its SOP and its subagent template. The
-  coordinator does research work itself; the `research/` (context, not changed) directory convention is unchanged.
+  coordinator does research work itself; the research/ directory convention is unchanged.
 - No transition reaches or leaves researcher, and no exit is kept: a write with
   `agent_id: "researcher"` is rejected `AGENT_ID_REQUIRED`, and a handoff whose last writer is
   researcher is rejected `TRANSITION_REJECTED` and must be edited by hand. No schema migration.
 - This repository keeps the research method as its own skill, `.claude/skills/agc-research/SKILL.md`.
 - **Upgrade:** delete your copy of `~/.claude/agents/researcher.md` if you installed it; a
-  `.current/skill-researcher.md` (context, not changed) override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+  whole-file override of its SOP under .current/ is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
 
 ### Removed — design-auditor (E612, 6.0.0)
 
@@ -168,7 +200,7 @@ write naming one of them is now rejected. No handoff or other schema version cha
   `AGENT_ID_REQUIRED`. A handoff a design-auditor wrote before 6.0.0 can still move on to pm. No
   schema migration.
 - **Upgrade:** delete your copy of `~/.claude/agents/design-auditor.md` if you installed it; a
-  `.current/skill-design-auditor.md` (context, not changed) override is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
+  whole-file override of its SOP under .current/ is no longer read. See `docs/install.md`, *Upgrading to 6.0.0*.
 
 ## [5.3.0] - 2026-12-15
 
