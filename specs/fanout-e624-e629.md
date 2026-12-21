@@ -2,7 +2,7 @@
 base: e82d03c0    integration branch: integ/e624-e629
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E624、E625、E626、E627）經 `integ/e624-e629` 合進 `main`；第 2 波（E628）經 `integ/e624-e629` 合進 `main`；下一個要開的是第 3 波（E629），之後第 4 波（E630，6.0.0 之後）。**
+**狀態：進行中。第 1 波（E624、E625、E626、E627）經 `integ/e624-e629` 合進 `main`；第 2 波（E628）經 `integ/e624-e629` 合進 `main`；第 3 波（E629）經 `integ/e624-e629` 合進 `main`；下一個要開的是第 4 波（E630，6.0.0 之後）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-20-doc-staleness-sweep.md」，2026-12-20）。票面以 `docs/tickets/E624.md`..`E629.md` 與討論紀錄的裁定 R1–R21（無 R11）為準、不重開；波次表取自該紀錄的 `## Wave table`。3 個波次，每波一個 PR 合進 `main`。發版不在本清單：照 R8，三波都合併後另開一個 docs PR 在 `CHANGELOG.md` 的 `## [Unreleased]` 補上這六張票的條目，再做 dry run、發 6.0.0。
 
@@ -123,3 +123,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-21 | 人類 | 驗收 E628：S5 通過（Claude Code v2.1.353）——臨時 workspace 設了 `tokenBudgetPerFeature`，hook 指向 lane worktree 的 `bin/agent-governance-usage-hook.mjs`、matcher `Agent\|Task`，以 `Agent` 工具派一次背景 Explore subagent；debug log 顯示 `PostToolUse:Agent` hook 執行完、status 0；`.current/` 下沒有產生 `usage.jsonl`，沒有四欄皆 0 的行 | 本整合者 session（人類回覆） |
 | 2026-12-21 | 整合者 | 5a：e628 @ `da1991d8`（CI run 50715719255）——`fanout check` 0 越界、證據 APPROVED covers T-E628-01..06、票 status done、worktree 乾淨、無 `pending-tickets.md`、CI 綠；回 `close` | e628 to-integrator#7 |
 | 2026-12-21 | 整合者 | 5b：`integ/e624-e629` 自 `main` `e28ad1af` 開，`--no-ff` 合 e628（`84b294c1`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map` exit 0；hook 第 166 行仍是 `appendUsageRecord`。roll-up：e628 6 task／hop 10／review_round 0（sr_return 1）。記帳：backlog E628 done-mark。code-reviewer 的 recommended／optional 項只列在 wave 報告，不開票 | 本檔 |
+| 2026-12-21 | 整合者 | 派工第 3 波：接手 `handoff --check` exit 0（3 MOVED、0 DIFF）；Stage 3 核對 1–3 通過（E624–E628 已 done、E629 票檔 0 問題、`check:agent-map` exit 0、讀實際 map 的測試只有 `test/e562` S8 且只看結構；信箱 e629 建好、baseline 0）；`lane-launch.mjs` 啟動 e629 | 本整合者 session |
+| 2026-12-21 | 整合者 | cut 預審：e629（T-E629-01..02）`check --cut` exit 0、0 越界，S1–S4 都有實作 task，Gate Summary 無選項或 needs human ruling 項；整合者以 `e82d03c0` 逐條比對與 PM 調查一致，另提醒範圍兩端都要對回；回 `close`，manifest tier 自動核准 | e629 to-integrator#1 |
+| 2026-12-21 | 整合者 | 5a：e629 @ `003746e5`（CI run 50718829813）——`fanout check` 0 越界、證據 APPROVED covers T-E629-01..02、worktree 乾淨、無 `pending-tickets.md`、CI 綠；回 `close` | e629 to-integrator#2 |
+| 2026-12-21 | 整合者 | 5b：`integ/e624-e629` 自 `main` `975b6c90` 開，`--no-ff` 合 e629（`c1e38206`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync` exit 0。roll-up：e629 2 task／hop 4／review_round 0。記帳：backlog E629 done-mark、`check:bookkeeping` exit 0。code-reviewer 的 optional 項只列在 wave 報告，不開票 | 本檔 |
