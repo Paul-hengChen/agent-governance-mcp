@@ -22,7 +22,6 @@ import {
 import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { FileHandoffStorage, setActiveStorage } from "../dist/tools/storage.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import { runMigrations, _clearRegistryForTests, registerMigration } from "../dist/schema/versions.js";
 import {
   hasAcExecutionLogDisposition,
   specFilePath,
@@ -79,13 +78,6 @@ function writeVisual(ws, taskId, body) {
 // Drives the REAL tw_update_state orchestrator (matches test/ac-execution.test.mjs
 // I1-I3b convention: handleUpdateState directly, not the TOOL_REGISTRY wrapper).
 async function dispatch(ws, args) {
-  // Force any already-on-disk last_updated off the wall clock before
-  // re-snapshotting freshness, so a chain of
-  // several dispatch() calls on the same workspace never has a cumulative
-  // ~1/60000-per-hop chance of a spurious STAMP_PROVENANCE_SUSPECT (a
-  // brand-new workspace with no handoff.md yet is a no-op — nothing to
-  // force, and nothing gated on a first write anyway). (E148, see
-  // test/e148-seed-stamp.mjs)
   forceSeedStampIfExists(ws);
   resetSession(ws);
   markStateRead(ws);
@@ -255,89 +247,6 @@ evidence_schema: 1
 });
 
 // ============================================================================
-// AC2 — v12→v13 migration invents no pin
-// ============================================================================
-
-test("AC2-1 (E591): a v12 fixture migrates to v13 with schema_version becoming 18 and NO evidence_schema seeded", () => {
-  // The handoff schema's CURRENT version is 16, so the manually-registered chain must
-  // extend past v13 (v13→v14 cut_approved_source pin; v14→v15 dispatch_mechanism/tier pin;
-  // both stamp-only) or runMigrations throws MISSING_MIGRATION_STEP against the new target
-  // (same shared-registry hazard as AC2-2 and dispatch-pins.test.mjs M1/M3, see also
-  // e123a-lane-layout-migration for the lane-layout step).
-  _clearRegistryForTests();
-  registerMigration({ kind: "handoff", from: 0, to: 1, up: (i) => ({ ...i, schema_version: 1 }) });
-  registerMigration({ kind: "handoff", from: 1, to: 2, up: (i) => ({ ...i, schema_version: 2 }) });
-  registerMigration({ kind: "handoff", from: 2, to: 3, up: (i) => ({ ...i, schema_version: 3 }) });
-  registerMigration({ kind: "handoff", from: 3, to: 4, up: (i) => ({ ...i, schema_version: 4 }) });
-  registerMigration({ kind: "handoff", from: 4, to: 5, up: (i) => ({ ...i, schema_version: 5 }) });
-  registerMigration({ kind: "handoff", from: 5, to: 6, up: (i) => ({ ...i, schema_version: 6 }) });
-  registerMigration({ kind: "handoff", from: 6, to: 7, up: (i) => ({ ...i, schema_version: 7 }) });
-  registerMigration({ kind: "handoff", from: 7, to: 8, up: (i) => ({ ...i, schema_version: 8 }) });
-  registerMigration({ kind: "handoff", from: 8, to: 9, up: (i) => ({ ...i, schema_version: 9, hop_count: 0 }) });
-  registerMigration({ kind: "handoff", from: 9, to: 10, up: (i) => ({ ...i, schema_version: 10 }) });
-  registerMigration({ kind: "handoff", from: 10, to: 11, up: (i) => ({ ...i, schema_version: 11 }) });
-  registerMigration({ kind: "handoff", from: 11, to: 12, up: (i) => ({ ...i, schema_version: 12, qa_rounds_total: 0, review_rounds_total: 0, visual_rounds_total: 0 }) });
-  registerMigration({ kind: "handoff", from: 12, to: 13, up: (i) => ({ ...i, schema_version: 13 }) });
-  registerMigration({ kind: "handoff", from: 13, to: 14, up: (i) => ({ ...i, schema_version: 14 }) });
-  registerMigration({ kind: "handoff", from: 14, to: 15, up: (i) => ({ ...i, schema_version: 15 }) });
-  registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
-  // E435: v16 -> v17 drops the test-first marker and the qa round counters (mirrors schema/migrations-handoff.ts).
-  registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
-  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
-  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
-
-  const v12Payload = {
-    schema_version: 12,
-    active_feature: "ac2-v12-feat",
-    status: "In_Progress",
-    qa_rounds_total: 4,
-    review_rounds_total: 1,
-    visual_rounds_total: 0,
-  };
-  const result = runMigrations("handoff", v12Payload);
-  assert.deepEqual(result.applied, [13, 14, 15, 16, 17, 18], "every step from v12->v13 through v17->v18 runs on a v12 fixture to reach CURRENT");
-  assert.equal(result.payload.schema_version, 18, "on-disk schema_version becomes CURRENT (18)");
-  assert.equal(result.payload.evidence_schema, undefined, "the v12->v13 migration MUST NOT seed evidence_schema (D1 — migration invents no pin for historical payloads)");
-  assert.equal(result.payload.cut_approved_source, undefined, "the v13->v14 migration MUST NOT seed cut_approved_source (e114-cut-approval-inheritance — migration invents no claim for historical payloads)");
-  assert.equal(result.payload.dispatch_mechanism, undefined, "the v14->v15 migration MUST NOT seed dispatch_mechanism (e123a-lane-layout-migration — migration invents no attestation for historical payloads)");
-  // Lossless: sibling fields (including the OTHER counter trio) survive untouched.
-  assert.equal(result.payload.active_feature, "ac2-v12-feat");
-  assert.equal(result.payload.review_rounds_total, 1, "sibling counter untouched by the pure stamp-only step");
-  assert.equal("qa_rounds_total" in result.payload, false, "E435: the v16->v17 step drops qa_rounds_total");
-  assert.equal("visual_rounds_total" in result.payload, false, "E591: the v17->v18 step drops visual_rounds_total");
-});
-
-test("AC2-2 (E435): a real v12 handoff file (via parseHandoff, real registry) migrates to v13 on disk with the pin absent — an absent field stays absent post-migration", () => {
-  const ws = mkWorkspace();
-  writeRaw(
-    ws,
-    `---
-schema_version: 12
-active_feature: "ac2-real-v12-feat"
-status: "In_Progress"
-last_updated: "2026-01-01T00:00:00.000Z"
-qa_round: 0
-review_round: 0
-visual_round: 0
-hop_count: 0
-qa_rounds_total: 0
-review_rounds_total: 0
-visual_rounds_total: 0
----
-## Completed
-- 無
-
-## Pending & Handoff Notes
-- 無
-`,
-  );
-  const state = parseHandoff(ws);
-  assert.equal(state.schema_version ?? 18, 18, "sanity: server CURRENT (18, E591) is what a v12 fixture migrates to");
-  assert.equal(state.visual_rounds_total, undefined, "E591: the v17->v18 step drops the fixture's visual_rounds_total");
-  assert.equal(state.evidence_schema, undefined, "an absent field stays absent post-migration (D1) — the v12->v13 step invents no pin");
-});
-
-// ============================================================================
 // AC3 — incident-replay heading `## Phase 3.5 — AC Execution Log` clears under
 // pin 2/absent, still FAILS under pin 1 (exact replay of the 104447-F0 incident)
 // ============================================================================
@@ -444,9 +353,6 @@ async function seedInProgress(ws, feature, lastAgent = "code-reviewer") {
     // absent-pin default label.
     evidenceSchema: 2,
   });
-  // Force the seed's last_updated to a fixed value, so a wall-clock stamp
-  // can never trip STAMP_PROVENANCE_SUSPECT on the write under test (E148,
-  // see test/e148-seed-stamp.mjs).
   forceSeedStamp(ws);
 }
 

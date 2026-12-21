@@ -40,9 +40,6 @@ async function seedAndRead(opts) {
     lastAgent: "pm",
     ...opts.seed,
   });
-  // Force the seed's last_updated off the wall clock so the follow-up
-  // tw_update_state write below never has a ~1/60000 chance of tripping
-  // STAMP_PROVENANCE_SUSPECT. (E148)
   forceSeedStamp(ws);
   resetSession();
   markStateRead(ws);
