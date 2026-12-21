@@ -71,6 +71,9 @@ files matched comment text (listed in the ticket), and `docs/agent-map.md` holds
 R6's citation `:44-47` was narrowed to `:44-46` in E631 after review: `:44`–`:46` hold the three files, `:47`
 is the next item.
 
+2026-12-21, later: E631 now also waits for E643 (`docs/discussions/2026-12-21-repo-comment-cleanup.md` R17), which
+changes constitution §6 first and shares `test/context-budget.test.mjs` and a compose golden with E631.
+
 E633 waits for E631 because both edit `docs/agent-map.md`, and for E632 because E632's shorter hook header moves
 the hook line `docs/agent-map.md:137` cites, which E633 re-points; E631 and E632 share no file.
 
