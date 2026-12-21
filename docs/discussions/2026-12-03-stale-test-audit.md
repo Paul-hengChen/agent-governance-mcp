@@ -2,7 +2,9 @@
 
 來源：操作者在本 session 提出（無 tracker 項目）。問題原文：「SOP、憲法還有很多都有改，以前的測試是不是有些已經沒用了？」
 
-狀態：**未切票（not ready to cut）**。操作者裁定先寫成報告；等 `specs/fanout-conductor-precheck.md` 第 2 波，以及 E499、E500、E501 三張票都做完後再重查一次，到那時才問第 8 節的細節題。本紀錄目前沒有任何裁定。
+狀態：**未切票（not ready to cut）**。操作者裁定先寫成報告；等 `specs/fanout-conductor-precheck.md` 第 2 波，以及 E499、E500、E501 三張票都做完後再重查一次，到那時才問第 8 節的細節題（裁定 1）。重查條件已成立（E499–E501 已在 v5.1.0 發布，`docs/backlog.md:624-626`；第 2 波清單已結案），**重查已於 2026-12-21 在 `main` @ `110342d0` 完成，結果見第 10 節**；第 8 節已依重查結果改寫，提問已結束（裁定 2–16），票已切（E635–E642，見文末 `## Tickets`）。
+
+> 第 1–7 節保留 2026-12-03 的原文，數字與行號以 `23419c38` 為準；目前狀態以第 10 節為準。
 
 本紀錄就是 `docs/discussions/2026-12-02-pin-rebaseline-no-stop.md` 開頭提到、「之後另開」的**方向 B（減少釘死的測試）**。方向 A（E499、E500：只更新比對基準時不停票）處理的是症狀；本紀錄處理的是成因。
 
@@ -340,30 +342,29 @@
 
 ---
 
-## 8. 待裁問題（尚未提問；重查後再問）
+## 8. 待裁問題（2026-12-21 依第 10 節改寫）
 
-下面是 2026-12-03 第一次盤點後擬的問題。重查後依新結果改寫，每題附建議與實例，回答「是」即採用建議。
+2026-12-03 擬的問題已依重查結果改寫（原稿見 git 歷史）。每題附建議與實例，回答「是」即採用建議。批次依相依性排定：同一批的題目互不相依。
 
-**Q1 — 切票方式：分成三張票嗎？**
-建議：A 票處理 5.1–5.5（根本沒在測）；B 票處理 5.7–5.9（重複與凍結）；C 票處理 5.10（只改名稱與註解）。5.6 另依 Q2、Q3 處理。三張票的檔案不重疊，可以平行開發。
-實例：合成一張會動到約 80 個測試檔，遠超過一張票「≤ 5 檔／300 行」的預算，lane 很可能半途停下。分開後 A 票最小、風險最高的先清。若 A 票本身仍超出預算，再依分片拆成 A1、A2。
+**撤掉的題目**
+- 原 Q3（視覺輪數的 10 個測試併入 E420）：E591（`e60b2418`）已拿掉視覺輪數計數器與 `VISUAL_ROUND_EXCEEDED`，5.6(a) 的測試已改寫成「計數器不存在」的檢查（第 10.6 節）。剩下的 AC-9 兩個恆真測試（`visual-round-transitions.test.mjs:93, 107`）與 `visual-gate-e2e.test.mjs:129, 144` 的本地算式不需要等 E420，直接併入 A 類清理。
+- 原「可能新增」的 `forceSeedStamp` 改名題：併入新 Q7（5.10 的範圍）。
 
-**Q2 — 反向遷移：測試與程式一起刪嗎？**
-建議：一起刪。刪除 5.6(b) 的 21 個測試，刪除 `tools/lane-migrate.ts` 與 `tools/tasks-lane-migrate.ts` 中的 `migrateLaneToFlat`、`migratePrimaryReverse`、`migrateFeatReverse`，並更新 `docs/schema-versions.md:78`、`:120`。
-實例：只刪測試，程式就成為沒人測、也沒有入口的死碼；兩者都留，以後每次改 lane 檔案配置都得維護一條沒有入口的降版路徑。代價是日後若要降回不支援 lane 的舊版，需要重寫這段程式（receipt 防覆蓋的設計見 `:120`，重寫時可參考 git 歷史）。
+**第 1 批**（互不相依）
+- Q1 — 反向遷移：測試與程式一起刪？
+- Q2 — 比對原始碼註解的測試：交給全 repo 註解清理那一場？
+- Q3 — 寫死的數字：每個事實只留一個標準測試？
+- Q4 — 沒有呼叫者的兩個匯出：連同測試一起刪？
 
-**Q3 — 視覺輪數的 10 個測試：併入 E420，不另開票嗎？**
-建議：併入。E420 本來就要收掉整個視覺 gate 系列（`docs/backlog.md:543`），這些測試與 `tools/transitions.ts:659-668`、`:692-695` 的休眠分支一起刪。
-實例：若現在另開票先刪測試，休眠分支在 E420 開工前就完全沒有測試覆蓋；E420 開工時還得重新確認範圍。
+**第 2 批**（依第 1 批）
+- Q5 — 在 ticket-format 加「票結案後不留範圍凍結」的規則？（依 Q3）
+- Q6 — 自寫遷移鏈的 4 檔：改用真實登記，不改 helper？
+- Q7 — 5.10 用詞過時：只改列出的位置，不改 helper 名稱？
 
-**Q4 — 寫死的數字：每個事實只留一個標準測試嗎？**
-建議：是。gate 數只留 `error-code-contract`，pipeline 只留 `e35`，版本號只留 `schema-versions`，v18 拒讀只留 `handoff-versioning`，行號只留真正依賴位置的 `e410`；已結案票的「其他行不准變」凍結全部刪除。並在 qa SOP 或 ticket-format 加一句：票結案後不留範圍凍結測試（這句會動到 `content/**`，切票前要照 CLAUDE.md 的規定列出它移動的 test pin、compose golden 與 `test/context-budget.test.mjs` 上限）。
-實例：現在新增第 34 個 gate 要改 12 個測試檔；改完後只改 1 個。E499、E500 做完後，這類改動已不會讓 lane 停下找人，所以重查時要重新衡量這題的優先度：它省下的是改測試的工，不再是停票。
+**第 3 批**（依前兩批）
+- Q8 — 切票方式與波次（含與 E633 的檔案重疊）。
 
-**可能新增的問題（重查時決定）**
-- `_clearRegistryForTests()` 不還原的洩漏，是修 helper（測試結束自動還原），還是逐檔修？
-- `forceSeedStamp` 的 40 多處註解，是否在 C 票一次改完，或乾脆把 helper 改名以反映現在的用途？
-- `TICKET_STATUSES`：讓解析器改用常數（程式改動），還是只刪斷言？
+題目全文與裁定在問的當下寫進 Rulings 表。實際提問時依操作者的原則（裁定 6）把 Q5–Q7 改寫、重開 Q2，再追加 Q9–Q13；編號以 Rulings 表為準。
 
 ---
 
@@ -383,8 +384,282 @@
 
 ---
 
+## 10. 重查結果（2026-12-21 @ `110342d0`）
+
+方法：照第 9 節。完整套件由主 session 執行；第 5 節依小節分給 4 個唯讀 subagent 逐列重驗（以測試標題重新定位），第 5 個 subagent 掃 97 個新增測試檔、列出比對原始碼註解的測試、抽查第 6 節。每列判定都附現在的 `file:line` 或實際跑過的指令；「已消失」附處理掉它的 commit。下文 `file:line` 皆以 `110342d0` 為準，路徑皆在 `test/` 下，除非另寫。
+
+### 10.1 基準數字
+
+| | 23419c38 | 110342d0 |
+|---|---|---|
+| 測試檔 | 343 | 430（新增 97、刪除 10，`git diff --name-status 23419c38 HEAD -- 'test/*.test.mjs'`） |
+| tests／pass／fail／skipped／todo | 5,144／5,142／0／2／0 | 5,272／5,270／0／2／0（`npm test`） |
+| skipped 的兩個 | e130 AC4、AC14 | 仍是 e130 AC4（`e130-lane-default.test.mjs:143`）、AC14（`:270`），訊息 `commit 121ddc8 is not resolvable` |
+| 否定比對（趨勢指標） | 1,076 | 1,435（`grep -c -E 'doesNotMatch\|ok\(!.*includes\(' test/*.test.mjs`） |
+| `GATE_REGISTRY.length` | 33 | 27（`dist/gates/registry.js`） |
+| pipeline 步數 | 17 | 15 |
+| handoff schema | 17 | 18（`schema/versions.ts:8`） |
+
+### 10.2 總表
+
+| 節 | 原處數 | 仍成立 | 已改變 | 已消失 | 主要處理者 |
+|---|---|---|---|---|---|
+| 5.1 斷言與規則相反 | 1 | 1 | 0 | 0 | — |
+| 5.2 測自己的副本 | 31 | 11 | 2 | 18 | E548 `945ed564` |
+| 5.3 每次跳過 | 2 | 2 | 0 | 0 | — |
+| 5.4 比對兩個固定 commit | 6 | 5 | 0 | 1 | E531 `bcdce2e1` |
+| 5.5 已刪段落「不存在」 | 15 列 | 12 | 3 | 0 | — |
+| 5.6 走不到／沒有呼叫者 | 4+4+3 列 | 6 | 5 | 0 | E591 `e60b2418` 等 |
+| 5.7 重複寫死的數字 | 10 個事實 | 見 10.7 | | 3 個事實的釘已全清 | E511a–d、E513、E523 |
+| 5.8 凍結檢查 | 20 列 | 9 | 6 | 5 | E529 `df20ca73`、E612 `147c22a7` |
+| 5.9 完全重複 | 24 | 19 | 3 | 2 | E523 `ec49db9f` |
+| 5.10 用詞過時 | 14 列 | 12 | 2 | 0 | — |
+
+另有：新增測試檔裡的同類問題約 40 處（10.11）；比對原始碼註解的斷言 22 檔 48 處（10.12）；第 6 節有一條已不成立（10.13）。
+
+### 10.3 第 5.1 節
+
+| 原列 | 判定 | 現在 | 證據 |
+|---|---|---|---|
+| e43:82 `/qa_review/` | 仍成立 | `e43-test-file-ask-at-dispatch.test.mjs:82` | 斷言未改；`content/const-05-core-standards.md:9` 仍寫「never in `qa_review` (the judge's field)」 |
+
+### 10.4 第 5.2 節
+
+| 原列 | 判定 | 現在 | 證據 |
+|---|---|---|---|
+| (a) release-staging 18 個「E49/E50 step 7a」 | 已消失 | — | E548 `945ed564` 刪除自寫副本；`release-staging.test.mjs:961` 改斷言副本不存在；`:6` 檔頭註解仍寫「step 7a … mocked as strings」（5.10 類）。正式腳本已移到 `.claude/skills/agc-release-engineer/scripts/release.mjs`（E614 `c5d3d7ec`） |
+| (b) cut-approval-gate M1 | 已改變，仍空轉 | `cut-approval-gate.test.mjs:423`（標題改為 E591），清空在 `:428` | 改成自寫 18 個 lambda（`:429-446`） |
+| (b) cut-approval-gate M2 | 仍成立 | `:460`，清空 `:465` | 自寫 lambda `:466-483` |
+| (b) dispatch-pins M3 | 仍成立 | `dispatch-pins.test.mjs:174`，清空 `:178` | 註解仍寫「current version (16)」 |
+| (b) e23 AC2-1 | 仍成立 | `e23-evidence-schema.test.mjs:260`，清空 `:267` | `:261` 註解仍寫「CURRENT version is 16」 |
+| (b) **漏列**：success-metrics E8-M1 | 同類，原稿未列 | `success-metrics.test.mjs:100`，清空 `:109` | 自寫 0→18 鏈；它就是 10.5 中 success-metrics 洩漏的來源 |
+| (b) e23 AC2-2「real registry」 | 仍成立（MISLEADING） | `:310`，`parseHandoff` 在 `:334` | 探針見 10.5 |
+| (c) qa-flow AC-11 ×2、AC-12 | 仍成立 | `qa-flow.test.mjs:599, 611, 626` | 本地布林式；真正判斷在 `tools/handoff-orchestrator.ts:1415`，未被呼叫 |
+| (c) visual-gate-e2e AC-6 ×2 | 仍成立，且更空 | `visual-gate-e2e.test.mjs:129, 144` | 受測的第 6 輪哨兵已由 E591 移除（`tools/handoff-orchestrator.ts` 內 `visual_round` 0 筆），算式測的是不存在的判斷 |
+| (d) e340 迴圈 | 仍成立 | `e340-task-list-exception.test.mjs:23-25` | 迴圈仍跑在測試常數 `CLAUSE` 上 |
+| (d) e355 `W9_LOAD` | 已改變，更空 | `e355-integrator-generic-wording.test.mjs:55` | E527 `e97a80f9` 拿掉與檔案的逐字比對，整個 AC-E355-4 只剩檢查自己的常數 |
+| (d) e443b A2-19 | 仍成立 | `e443b-served-text.test.mjs:67` | 斷言相同 |
+
+### 10.5 `_clearRegistryForTests()` 洩漏探針
+
+探針：清空登記後登記一個會植入 `evidence_schema: 99` 的 12→13 stub，再對 v12 檔呼叫 `parseHandoff`。真實登記得 `undefined`，stub 得 `99`，證實 `parseHandoff` 讀共用登記。各檔在程序結束時的登記狀態（`node --import <探針> test/<f>`）：
+
+| 檔 | 結束時 | 判定 | 受影響的後續測試 |
+|---|---|---|---|
+| dispatch-pins | 自寫鏈 | 洩漏 | `:230` M4／AC-8 與 P1–P5、W1–W2 |
+| success-metrics | 自寫鏈 | 洩漏 | `:160` E8-M2「migrates all the way… via parseHandoff」，以及 E8-M3、M4、H1–H3 |
+| cut-approval-gate | 自寫鏈 | 洩漏 | `:526` M3、`:553` M4，以及 X*／XR* |
+| e23-evidence-schema | 自寫鏈 | 洩漏 | `:310` AC2-2、AC5-1 至 5-3 |
+| schema-versions | 空 | 清空未還原，但無影響 | 檔內不 import 真實遷移 |
+
+每檔各自一個程序，洩漏不跨檔。
+
+### 10.6 第 5.3–5.6 節
+
+| 原列 | 判定 | 現在 | 證據 |
+|---|---|---|---|
+| 5.3 e130 AC4、AC14 | 仍成立 | `e130-lane-default.test.mjs:143, 270` | 單檔執行 pass 14、skip 2 |
+| 5.4 e433 AC9 尾段 | 仍成立 | `e433-test-first-rules.test.mjs:516-542` | `BASE_SHA`／`END_SHA` 在 `:115-116`，兩者都可達 |
+| 5.4 e433 AC12 尾段 | 仍成立 | `:553-567` | `changedBetween(BASE_SHA, END_SHA)` |
+| 5.4 e433 AC13 尾段 | 已消失 | — | E531 `bcdce2e1`（`git log -S'BASE_LP'`） |
+| 5.4 e434 AC2／AC10／AC13 尾段 | 仍成立 | `e434-reviewer-visual.test.mjs:460-466, 776-779, 802-807` | `LANE_END_SHA` 在 `:142` |
+| 5.5 e20-e21 `bookkeeping_write` ×3、否定 regex ×2 | 仍成立 | `e20-e21-crash-resilience.test.mjs:83, 119, 151, 101, 140` | content/tools/gates/prompts/schema/bin/scripts/lib 0 筆 |
+| 5.5 context-budget AC3 fence | 仍成立 | `context-budget.test.mjs:224` | `chain-only:start` 只在 chain 片段 |
+| 5.5 e178a AC16 | 已改變 | `e178a-integrator-role.test.mjs:389` | ls-files 期望值改成一份清單；existsSync 那一半仍空轉；標題「only path tracked is the E603 sr-engineer role guide」已不正確 |
+| 5.5 qa-flow Round 4 | 仍成立 | `qa-flow.test.mjs:642` | 0 筆 |
+| 5.5 pixel-perfect AC-2、AC-6；qa-visual-skill-split AC-2、AC-3 | 仍成立 | `pixel-perfect-visual-compare.test.mjs:43-44, 109-110`；`qa-visual-skill-split.test.mjs:64-66, 74-75` | 0 筆 |
+| 5.5 reviewer-completed-tasks-gate ×2 | 已改變，仍空轉 | `reviewer-completed-tasks-gate.test.mjs:90, 257` | `tools/gate-stats.ts:263` 的改名對照表有 1 筆（E591），伺服器不會發出 |
+| 5.5 phase-0-5-sop `visual_split` | 已改變，更空 | `phase-0-5-sop.test.mjs:80-81` | 改讀凍結 fixture `test/fixtures/e603/role-guide-body.txt`（E603 `9e7cdbd6`） |
+| 5.5 e440 site 1；e438 site 35／36／45 | 仍成立 | `e440-current-rule-wording.test.mjs:26-27`；`e438-origin-fenced-labels.test.mjs:95-96, 111-112, 117` | 0 筆 |
+| 5.6(a) visual-gate-e2e AC-6 哨兵、visual-round-transitions ×6、success-metrics E8-C3 | 已改變 | `visual-gate-e2e.test.mjs:114`；`visual-round-transitions.test.mjs:34, 47, 65, 70, 122, 134`；`success-metrics.test.mjs:311` | E591 已移除計數器，這些改寫成「計數器不存在」的檢查（新近移除、可能回來，屬 KEEP）。`ALLOWED_TRANSITIONS` 共 20 個 key，進入 `qa-engineer:FAIL／PASS` 的邊 0 條 |
+| 5.6(a) visual-round-transitions AC-9 ×2 | 仍成立，更恆真 | `:93, 107` | `prev_visual_round` 在 `tools/transitions.ts:547` 被 `void` 掉 |
+| 5.6(b) 反向遷移 21 個 | 仍成立 | e125a、e125c、e123b9 行號未變 | 非測試呼叫者 0 筆，只有定義（`tools/lane-migrate.ts:388, 450, 461`；`tools/tasks-lane-migrate.ts:577, 618, 620`）；文件在 `docs/schema-versions.md:131-132, 201-206` |
+| 5.6(c) e259 `isScannablePath` | 仍成立 | `e259-comment-scan-brace.test.mjs:27`；定義 `tools/comment-scan.ts:181` | 另漏列 `e258b-comment-scan.test.mjs:244`（同測此匯出） |
+| 5.6(c) e422 `TICKET_STATUSES` | 仍成立 | `e422-ticket-file.test.mjs:231`；宣告 `tools/ticket-file.ts:39` | 解析器在 `:88-90` 用字串與 `STOPPED_RE`；另漏列 `e424-per-scenario-acceptance.test.mjs:416`（釘匯出清單，本身是範圍凍結） |
+| 5.6(c) e422-ticket-format-doc | 已改變 | `e422-ticket-format-doc.test.mjs:44-46` | E528 拿掉讀文件的部分，只剩「解析器匯出三種」 |
+
+### 10.7 第 5.7 節：重複寫死的數字（重新量測）
+
+| 事實 | 現值 | 標準測試 | 現在重複的檔 | 檔數 前→後 |
+|---|---|---|---|---|
+| `GATE_REGISTRY.length` | 27 | `error-code-contract.test.mjs:125-127` | e26:86、e308:96、e419:81、e424:410、e431:820、e432:676、e433:487/550、e434:772/798、e448:232、e462:635、e509:197、e591:88、e592:259 | 12→14 |
+| pipeline 步數與順序 | 15 | `e35-pipeline-order.test.mjs:60-63, 79` | e419:82、e424:411、e431:842、e432:678、e433:551、e434:773/799、e448:233-235、e592:261、e612:263 | 6→10 |
+| `CURRENT_VERSIONS` | handoff 18 | `schema-versions.test.mjs:32-35` | 22 檔直接比對（寬口徑含寫死 `schema_version: 18` 共 29） | 13→22 |
+| v19 拒讀 | — | `handoff-versioning.test.mjs:261, 287` | success-metrics:192、stale-dispatch-detection:482、handoff-migration:466、dispatch-pins:139 | 5→5 |
+| qa SOP ≤ 18,500 bytes | 13,266 | `qa-visual-skill-split.test.mjs:104` | e380:46、e391:80、e329:106（`:108` 讀另一測試檔原始碼找「18500」） | 4→4 |
+| CLAUDE.md 行數 | 267 | — | 無 | 3→0（E513 `3681cb2d`、E523 `ec49db9f`） |
+| `skill-integrator.md` 行數 | 275 | — | 無 | 7→0（E511a–d） |
+| `skill-conductor.md` 行數 | 51 | — | 無 | 3→0（`ce1392ff`、`103cd0f1`） |
+| package.json／index.ts 版本 | — | `check-version.test.mjs` | subagent-templates:414 | 2→1 |
+| e295 AC11 registry 三行 | — | `e308-single-source-tier-enum.test.mjs:72` | e295:104 | 1→1 |
+| **新**：`skill-pm.md` 行數 | 86 | 不留 | e426:125（標題寫 88）、e499:103、e562:347、e608:61；e413:20, 47 釘位置 | 新增 4 檔 |
+| **新**：`PROMPT_REGISTRY.length` | 11 | 建議 e466 | e178a:165、e423:62、e466:118、e481:333、e612:109、e613:89、e615:104、e616:87 | 新增 8 檔 |
+| **新**：spec-workshop／ticket-reviewer 行數 | 48／42 | 不留 | e562:347 `BASE_LINE_COUNTS` | 新增 1 |
+
+### 10.8 第 5.8 節：凍結檢查
+
+| 原列 | 判定 | 現在 | 證據 |
+|---|---|---|---|
+| e164-e167、e166、e130 AC11、e18 的歷史那一半 | 已消失 | — | E529 `df20ca73`；`specs/release-sop-history.md` 由 E586 `0785f187` 刪除。`e130:242` 留下指向該檔的註解 |
+| baseline-manifest-gate AC-10 | 已消失 | — | 整檔由 E612 `147c22a7` 刪除 |
+| e118 AC5、AC6 | 已改變，仍是凍結 | `e118-reviewer-ac-completeness.test.mjs:149, 226`；另 `:271` `BASE_SIZE = 9525` | E557 `b435fdfd` 重新對齊 |
+| e445 AC10、AC1 | 仍成立 | `e445-spec-workshop-questioning.test.mjs:269, 286, 180` | re-pin 註解 5→13 處（E516、E611、E622） |
+| e462 AC6 `FROZEN_SW_SOP` | 仍成立 | `e462-stale-comments-wording.test.mjs:691`（常數 `:149`） | re-pin 註解 4→22 處 |
+| e462 AC1 保留字 | 已改變 | `:324` | 改為允許 E591、E592、E612、E615 刪列，仍凍結 registry 註解（也屬 10.12） |
+| e462 AC1 chain_path | 仍成立 | `:362` | — |
+| e453 AC25、AC27 | 仍成立 | `e453-served-text-v5.test.mjs:437, 485` | E612、E615、E616 重新對齊 |
+| e428 整檔 sha256 | 已改變 | `e428-tracker-mirror.test.mjs:159-174, 181` | integrator 那份由 E511d 移除；現在凍結 spec-workshop 與 coord-01，又重新對齊 8 次 |
+| compose-equivalence 串接 === monolith | 仍成立 | `compose-equivalence.test.mjs:144` | golden 又重擷 13 次 |
+| e178a AC17 讀另一測試原始碼 | 已改變 | `e178a-integrator-role.test.mjs:456-457` | 15→11，重新對齊 4 次 |
+| e413 行號釘 | 已改變 | `e413-pm-question-batch-inline.test.mjs:20, 47`（`lines[63]`、`[65]`） | E612、E615 重新對齊 |
+| e392、e408 template 第 9 行 | 仍成立 | `e392:180-185`、`e408:75-81` | — |
+
+### 10.9 第 5.9 節：完全重複
+
+仍成立 19 列，行號多半未變或小幅位移：e32 P6b（`:271`）、e258b AC8（`:244`）、e433 AC9 mapping（`:502-513`）、e434 AC10 mapping（`:728-756`，其中 `:736-748` 的列數與個別列是獨有的）、e441 AC6（`:88`）、e449 AC5（`:89`）、e443b A2-17 slash 那一半（`:290`）、e380（`:28`、`:36`）、e393（`:133`）、e409（`:55`，對象改為 `e391:56`）、e413（`:33`）、constitution-deliverable-guard A4（`:161`）、feature-split-lifecycle（`:65`）、pixel-perfect 步驟 1..8（`:116`）、pixel-perfect AC-3／AC-4（`:47, 78`，部分重疊）、qa-visual-skill-split AC-6（`:111`）、p0-onboarding（`:143`）、agc-adapters（`:823`）。
+
+| 原列 | 判定 | 證據 |
+|---|---|---|
+| e457 AC13 | 已消失 | E523 `ec49db9f` |
+| e391 AC-G2-03 | 已消失 | E523 `ec49db9f`（對象 e395:84 也已刪） |
+| e476 S3 | 已改變 | `e476-origin-main-reads.test.mjs:182`：重複部分仍在，新增 anchor 順序與組合後 prompt 的獨有檢查（`:198-202`）；標題仍寫「from origin/main」 |
+| e393 AC-B11 | 已改變，不再重複 | `e393-builder-judge-core.test.mjs:103`：對象 e395:96 已由 E523 刪除，現在是唯一守門，KEEP |
+| e329 AC-E327-2 | 已改變，整支變重複 | `e329-integrator-sop-followups.test.mjs:104-109`：§3 檢查已移除，只剩 byte cap |
+
+### 10.10 第 5.10 節：用詞過時
+
+全部仍在，只是行號位移（e23:85/448、e28:44-45、e32:44-45、e38:50、ac-execution:234-235、compose-equivalence 10 個標題、context-budget:827/1215、cut-approval-gate R5 `:292/308`、constitution-deliverable-guard `:120/123/129`、e297 `:113`、e360 與 e412 檔名、e380:3-5、qa-visual-skill-split `:143`、e434 `:379/653`、e432 `:365`、e284/e292/e137/e178b fixture）。兩處改變：
+
+- import `test/e148-seed-stamp.mjs` 的檔從 43 增為 56；呼叫端舊理由註解約 15 處：提 `STAMP_PROVENANCE_SUSPECT` 的 8 處（e23:85/448、e28:45、e38:50、ac-execution:235、qa-flow:1487/1796、success-metrics:86），另 7 處用「hand-authored／made-up」舊理由（e32:45、gates-expected-red:178、hop-count-transitions:49/59、e128-orchestrator-blocked-repair:49、e18-write-provenance:148、qa-review-scoped-append:62）。
+- 新增過時註解：`dispatch-pins.test.mjs:841`、`stale-dispatch-detection.test.mjs:484`、`e23:261` 仍寫 schema 16；`visual-gate-e2e.test.mjs:8` 仍寫「E420 owns them」；`release-staging.test.mjs:6`；`e466` S1 標題仍寫「fifteen」；`e426:125` 標題寫 88 行。
+
+### 10.11 新增測試檔裡的同類問題
+
+`BASE_SHA` 類與 `_clearRegistryForTests` 在新檔 0 筆。非 KEEP 的發現（每列已打開確認）：
+
+| file:line | 問題 | 分類 |
+|---|---|---|
+| e509:197、e591:88、e592:259、e591:123/279、e592:261、e612:263、e612:109、e613:89、e615:104、e616:87 | gate 數、schema 版本、pipeline 步數、prompt 數重複寫死 | 5.7 |
+| e499:103、e499:124、e608:61、e562:363 | `skill-pm.md`、const-08、三份 SOP 的行數凍結 | 5.7／5.8 |
+| e499:77-82（整個 S2）、e497:108/128、e492:207、e516:116-117 | 只比對測試自己的 `*_BEFORE` 常數 | 5.2(d) |
+| e492:203、e516:100、e557:211/237、e517:34-35、e497:61/76 | 結案票的逐位元組凍結，各已重新對齊 2–3 次 | 5.8 |
+| e611:125/132/143/144、e607:264、e543:83/100、e516:113、e618:114 | 「不提已移除角色」，已被 e612 S4（`:267-283`）、e613 S3（`:163-170`）、e615 S6（`:300-310`）的全面掃描涵蓋 | 5.9 |
+| pixel-perfect-design-coverage:22、pixel-perfect-visual-compare:32、widget-shape-spec:74、skill-evolution-v3.11:35-36、e453:443-445 | 已移除角色檔 `!existsSync`，與 e612:149、e613:126、e615:142、e616:114 重複 | 5.9 |
+
+E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「reducing the number of pinned tests」；E500 讓 `## Added during build` 指名的檔算 re-baseline 而非越界（`tools/fanout-manifest.ts:2526-2530`）。兩張票都沒有減少釘，只讓重新對齊不停票，所以釘持續累積（e445、e462、e428 的 re-pin 次數見 10.8）；129 張票檔中 32 張有 `## Added during build` 情境，e178a 被指名 20 次；E499 自己的 S4、S6 寫出了 e499:103、:124 兩個新行數釘。
+
+### 10.12 比對原始碼註解文字的測試（交給全 repo 註解清理那一場）
+
+試跑：複製 repo，把 `tools gates prompts schema lib scripts bin guards transport index.ts` 共 127 檔、7,205 段註解換成空白（程式碼位元組不動），對讀這些原始碼的 158 個測試檔各跑一次；原樣全綠，處理後 23 檔 31 個測試變紅，再以靜態掃描補出被第一個失敗遮住的斷言。**合計 22 檔、48 處斷言比對的是註解文字**，另有 1 處整檔凍結：
+
+| 測試 | 讀的註解 |
+|---|---|
+| agc-feature-lifecycle:1090-1093 | `bin/agc-init.mjs:7, 530` |
+| e115-join-precondition:422 | `tools/join-precondition.ts:253` |
+| e178a-integrator-role:366, 384, 385 | `tools/fanout-manifest.ts:92, 95` |
+| e178b-lane-watch:544 | `tools/lane-status.ts:1214`（拿註解當錨點） |
+| e285:106-107、e296:294、e322:250 | `scripts/fanout.mjs:9-12` |
+| e295:112-113、e308:73/77/84、e431:838 | `gates/registry.ts:73, 95` |
+| e308:58 | `tools/registry.ts:269` |
+| e316:118-119、e337:52、e433:445-447 | `tools/fanout-manifest.ts:92, 95, 1129, 2754-2755` |
+| e431:856-859、e462:320/332/334-335、visual-gate-e2e:411 | `tools/transitions.ts:78, 100, 107, 318-320`（**E633 已排定處理**）；e462:316-322 那支同時比對 `tools/registry.ts:413` 的註解，E633 只拿掉 transitions 那半（`docs/tickets/E633.md:32`），registry 那半歸 E642（切票時更正） |
+| e433:506、e434:732/767、e462:357、error-code-contract:545/583 | `gates/registry.ts:61, 68-97, 569` |
+| e462:368 | `schema/migrations-handoff.ts:199-200` |
+| e465-config:132-134 | `scripts/lane-launch.mjs:5-7` |
+| e466-prompt:156、e481-ticket-reviewer:369 | `prompts/conductor.ts:2`、`prompts/ticket-reviewer.ts:2` |
+| feature-rollup:74 | `tools/feature-rollup.ts:58` |
+| writestate-options-object:146-148, 156 | `tools/handoff.ts:17-20`、`tools/storage.ts:46` |
+| e432:645（另列） | `schema/migrations-sqlite.ts` 與 BASE 整檔逐位元組相同（含註解） |
+
+注意：
+
+- `gates/registry.ts:68` 起的「errorCode → doc-file mapping」註解是一份契約，被 7 個測試檔解析（error-code-contract、e295、e308、e431、e433、e434、e462），直接刪會讓整組契約失效。
+- 未涵蓋：讀 `dist/` 文字的測試；對註解做否定比對的測試，刪註解後會變恆真（例：`e462:338`、`error-code-contract:586`）。
+- 與第 5 節重疊：e433:502-513、e434:728-756 同時是 5.9 的重複；e462:324 同時是 5.8 的凍結。
+
+### 10.13 第 6 節抽查
+
+| 項目 | 判定 | 證據 |
+|---|---|---|
+| `qa-engineer:PASS／FAIL` 離開鍵 | 仍成立 | `tools/transitions.ts:247, 251`；`e431:486` |
+| `composeSkill("skill-coordinator.md")` | 仍成立 | `prompts/skill-manifest.ts:27`；使用的測試 7→13 檔 |
+| 被 import 的腳本都有呼叫者 | 大致成立 | release 相關腳本已移到 `.claude/skills/agc-release-engineer/scripts/`，由 `.github/workflows/release.yml:105-133` 呼叫；其餘照舊（例 `package.json:16`、`content/skill-integrator.md:90`） |
+| `VISUAL_ROUND_EXCEEDED` 上限測試 | **已不成立** | E591 已移除代碼與上限（tools/gates/schema 0 筆），測試改寫成「不再觸發」（`visual-round-transitions.test.mjs:78`）；第 6 節這條作廢 |
+
+### 10.14 重查後的重點
+
+1. 「根本沒在測」的部分（5.1–5.5）大多仍在：除 release-staging 的 18 個與 e433 AC13 外，其餘都還在，且 e355、visual-gate-e2e、phase-0-5-sop 三處變得更空。
+2. 5.7、5.8 的釘在持續累積：E499、E500 讓重新對齊不再停票，但沒有減少釘；新票又新增了 prompt 數、`skill-pm.md` 行數兩組重複，以及約 20 處新的凍結或已移除角色的重複否定。
+3. 比對註解文字的 48 處斷言與 E633、全 repo 註解清理那一場重疊，需要先劃清誰處理（第 8 節 Q2）。
+4. 與 E633 的檔案重疊：e431、e462、visual-gate-e2e 在 E633 的 allowed paths 內（`git show eeb122af:docs/tickets/E633.md`），本紀錄切出的票若動這三檔，要排在 E633 之後。
+
+---
+
 ## Rulings
 
 | # | date | question | ruling | replaces |
 |---|---|---|---|---|
 | 1 | 2026-12-03 | 盤點結果先怎麼處理？ | 先寫成報告；等 `specs/fanout-conductor-precheck.md` 第 2 波與 E499、E500、E501 完成後重查一次，再問細節題。本次不切票 | — |
+| 2 | 2026-12-21 | Q1 — 反向遷移：刪除 5.6(b) 的 21 個測試，連同 `migrateLaneToFlat`、`migratePrimaryReverse`、`migrateFeatReverse`（`tools/lane-migrate.ts:388, 450, 461`、`tools/tasks-lane-migrate.ts:577, 618, 620`），並更新 `docs/schema-versions.md:131-132, 201-206`？ | 是。e125c AC6 只保留正向那一半 | — |
+| 3 | 2026-12-21 | Q2 — 比對原始碼註解文字的 48 處（10.12）本盤點不動，清單交給全 repo 註解清理那一場（`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` R8）；例外：e433:502-513、e434:728-756（5.9 重複）與 e462:324（5.8 凍結）由本盤點刪除，e462 排在 E633 之後？ | 是 | — |
+| 4 | 2026-12-21 | Q3 — 寫死的數字每個事實只留一個標準測試：gate 數 `error-code-contract.test.mjs:125`、pipeline `e35-pipeline-order`、schema 版本 `schema-versions`、v19 拒讀 `handoff-versioning`、qa SOP 位元組 `qa-visual-skill-split.test.mjs:104`、prompt 數 `e466:118`；`skill-pm.md`、spec-workshop、ticket-reviewer 行數一個都不留；其餘重複斷言刪除？ | 是 | — |
+| 5 | 2026-12-21 | Q4 — 刪除沒有呼叫者的匯出 `isScannablePath`（`tools/comment-scan.ts:181`）與 `TICKET_STATUSES`（`tools/ticket-file.ts:39`）連同測試：e259:27 改呼叫 `langForPath`、刪 e258b:244、e422:231、`e422-ticket-format-doc.test.mjs:44-46`，更新 `e424:416` 匯出清單？ | 是 | — |
+| 6 | 2026-12-21 | 原則（操作者在第 2 批提問後主動提出） | 只要是過時的、根本沒用到的，或與功能無關的測試，都刪除，不保留。第 2 批的 Q5–Q7 依此原則改寫；裁定 3 依此原則重開 | — |
+| 7 | 2026-12-21 | Q2（重開）— 比對註解文字的斷言（10.12）由本盤點直接刪除，連同其他檔中解析同一份 mapping 對照表的斷言（e295、e308、e431:838、e433、e434、e462:357）；例外：E633 排定的 6 處（e431:856-859、e462:320/332/334-335、visual-gate-e2e:411）留給 E633，`error-code-contract.test.mjs:545, 583`（mapping 註解與 content 引用的一致性檢查）留給全 repo 註解清理那一場決定 mapping 是否搬進程式碼？ | 是 | 3 |
+| 8 | 2026-12-21 | Q6 — 自寫遷移鏈的 6 個測試直接刪除（cut-approval-gate M1 `:423`、M2 `:460`，dispatch-pins M3 `:174`，success-metrics E8-M1 `:100`，e23 AC2-1 `:260`、AC2-2 `:310`），真實鏈由 `handoff-migration.test.mjs:576, 699` 與 e591 S2 涵蓋；切出的票必須跑過這 4 檔？ | 是 | — |
+| 9 | 2026-12-21 | Q7 — 5.10：測試保留；舊理由註解直接刪除不改寫；標題改正；v5 不允許狀態的 fixture 改成合法狀態；e360、e412 改檔名；`forceSeedStamp` 不改名？ | 是 | — |
+| 10 | 2026-12-21 | Q8 — 「已移除的東西不存在」的檢查：只保留 e612–e616 的 S1 與各自的 content／templates 全面掃描（e612 S4、e613 S3、e615 S6、e616 S3）；程式層的不存在檢查（E591 改寫的計數器不存在、`release-staging.test.mjs:961`、10.11 的重複否定與 `!existsSync`）全刪；「舊 handoff 還能離開」等行為測試照留？ | 是 | — |
+| 11 | 2026-12-21 | Q5 — 在 `docs/ticket-format.md` 加規則：情境只描述這次改動做了什麼，不要求其他文字保持原樣（行數、與舊版逐位元組相同、雜湊）；範圍由 `fanout.mjs check --cut` 與 code-reviewer 看 diff 把關；另開一張小票？ | 是 | — |
+| 12 | 2026-12-21 | Q9 — 第 5、10 節其餘各列依裁定 6 刪除：5.1 `e43:82` 改比對 `tests_<feature>.md` 與「never in `qa_review`」（唯一改寫）；5.2(c)(d)、5.3、5.4、5.5、10.11 照列刪除；5.8 範圍凍結全刪，行號釘只刪位置、留內容；5.9 刪重複的一邊，e476 S3 只刪重複部分，e329 AC-E327-2 整支刪，e393 AC-B11 保留？ | 是 | — |
+| 13 | 2026-12-21 | Q10 — 按檔案歸屬切票：反向遷移、死匯出各一張（第 1 波）；其餘測試檔依字母序切 3–4 張不重疊的純測試清理票（第 1 波）；e431、e462、visual-gate-e2e 一張，等 E633（第 2 波）；ticket-format 規則一張（第 1 波）？ | 是 | — |
+| 14 | 2026-12-21 | Q11 — `e424-per-scenario-acceptance.test.mjs:416` 的 AC11（含 `:410-411` 的 gate／pipeline 數與匯出清單凍結）整支刪除？ | 是 | 5（只取代其中「更新 e424:416 匯出清單」一項） |
+| 15 | 2026-12-21 | Q12 — 裁定 10 也套用到未逐列點名的程式層不存在檢查：e462:309-314/375/730-753、e591 S1、e592 S6、skill-evolution-v3.11:25-31/51-52/58-59/72、e543:82/99、e443b-served-text:75-77/98-100、qa-flow:619-624、success-metrics 的「no visual key」子斷言、e419 AC1／AC2／AC8；e419 的 AC3、AC7、boundary 行為測試保留？ | 是 | — |
+| 16 | 2026-12-21 | Q13 — `release-staging.test.mjs` 與 e130 AC11（`:245, 256`）保留：所測腳本仍由 `.github/workflows/release.yml:105, 115` 執行？ | 是 | — |
+| 17 | 2026-12-21 | Q14 — 修改裁定 13 的波次：E637 相依 E633、放第 2 波；`test/context-budget.test.mjs` 從 E638 移到 E642（PR #447 合併後，`docs/agent-map.md` 與 E631、E633 重疊，context-budget 與 E631 重疊；E633 相依 E631、E632，等 E633 就涵蓋三張）？ | 是 | 13（只取代 ticket-format 規則票的波次與 E642 的檔案範圍） |
+
+## Tickets
+
+依裁定 13 按檔案歸屬切票；每個測試檔只歸一張票，逐檔動作寫在各票的 Context。
+
+| 票 | 範圍 | 裁定 |
+|---|---|---|
+| `docs/tickets/E635.md` | 刪三個反向遷移函式與 37 個測試（含盤點漏列的 `test/lane-migrate.test.mjs` 16 個），兩份文件與執行時訊息不再提反向遷移；receipt 保留 | 2 |
+| `docs/tickets/E636.md` | 刪 `isScannablePath`、`TICKET_STATUSES` 與釘它們的測試；e424 AC11 整支刪 | 5、14 |
+| `docs/tickets/E637.md` | `docs/ticket-format.md` 加「Scenarios state the change only」，agent map 的引用對回 | 11 |
+| `docs/tickets/E638.md`–`E641.md` | 純測試清理 T1–T4（29／31／29／29 檔） | 4、6–10、12、15、16 |
+| `docs/tickets/E642.md` | 與 E631、E633 共用的四個測試檔（context-budget、e431、e462、visual-gate-e2e） | 4、6、7、9、10、12、15 |
+
+切票時補的事實（除裁定 17 外不改任何裁定）：
+
+- `test/lane-migrate.test.mjs` 有 16 個反向遷移測試，盤點漏列；依裁定 2 歸 E635。試做：刪三個函式後 tsc 0 錯，改完的測試 271 個全綠。
+- `test/e422-ticket-dir-config.test.mjs:84` 也寫死 config 版本，盤點漏列；依裁定 4 歸 E639。
+- `test/e26-gate-stats.test.mjs` 有 7 處寫死的 `27`（`zero_fire` 合計），依裁定 4 改用 `GATE_REGISTRY.length`。
+- 裁定 4 指定的 e295 AC11 標準 `e308:72` 依裁定 7 刪除；那幾列 mapping 由保留的 `error-code-contract.test.mjs:545` 整表核對。
+- 未列入：`e517` S3 的 bundle 上限（context 預算，不是範圍凍結）、`e431:774` 的行為輸出否定；兩者都不在任何裁定的範圍內，保留。
+- 與 PR #447 切的票重疊：`docs/agent-map.md`（E631、E633）與 `test/context-budget.test.mjs`（E631）。依裁定 17，E637 相依 E633，context-budget 移到 E642，兩張都放第 2 波；E633 相依 E631、E632，等 E633 就涵蓋三張。
+
+## Wave table
+
+| wave | ticket | depends on |
+|---|---|---|
+| 1 | E635 | — |
+| 1 | E636 | — |
+| 1 | E638 | — |
+| 1 | E639 | — |
+| 1 | E640 | — |
+| 1 | E641 | — |
+| 2 | E637 | — |
+| 2 | E642 | — |
+
+第 2 波的兩張票都相依 E633（票檔的 `depends on`）。E633 在另一份波次表（`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`），`fanout.mjs waves` 只接受同一張表裡的相依，所以這裡寫成文字：第 2 波要等 E633 合進 `main` 才開。第 1 波六張票的允許路徑兩兩不相交（試算：`fanout.mjs waves` 對試做清單 exit 0）。
+
+## Review
+
+2026-12-21，ticket-reviewer 以 subagent 執行，2 輪。第 1 輪 11 項（4 blocking、7 advice）：E635 S1 會掃到凍結 fixture（改排除 `test/fixtures`）；E640 漏 `e448:339`；E641 S6 會命中 `qa-flow:591`（依裁定 10 列入刪除）；`e462:316-322` 的 `tools/registry.ts:413` 註解比對沒有票處理（歸 E642，10.12 更正）；裁定 13 的波次偏離（問人類，裁定 17）；E636 S2、E640 S3、E641 S5 的指令改成真的驗得到；success-metrics 的不存在子斷言補行號；E635、E639 補註解位置；E637 補 commit `08d4107b`。第 2 輪：`close`，另 3 項 advice 已處理（`tools/lane-migrate.ts:2-6` 檔頭只留正向；success-metrics 的 `qa_round(s_total)` 不存在子斷言依裁定 10 一併刪；第 2 波等 E633 只能寫在文字與票的 `depends on`，由開第 2 波的人核對）。
+
+
+## Approval
+
+| date | decided by | content | source |
+|---|---|---|---|
+| 2026-12-21 | human | Rulings 2–17 (the human confirmed every ruling is their own), ticket files E635–E642, backlog lines E635–E642, and the wave table (wave 1 E635, E636, E638, E639, E640, E641; wave 2 E637, E642 after E633 is merged) | this spec-workshop session ("核准，裁定都是我的") |
