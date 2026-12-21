@@ -16,6 +16,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+PATCH release. It ships 1 ticket landed on `main` since v6.0.0: E630, the token-usage hook fix.
+Release gate `specs/release-cd-v6.0.1.md`. Semver: PATCH, because it changes only which hook event
+writes the usage record; no tool, prompt or role is added or removed, and no handoff or other
+schema version changes (`schema/versions.ts` (context, not changed)).
+
+### Fixed
+
+- The opt-in token-usage hook (`bin/agent-governance-usage-hook.mjs`) now records a finished
+  subagent's token counts on `SubagentStop`: it reads the subagent's transcript and sums each
+  assistant message's usage once per `message.id`, so a message split over several transcript
+  lines is not counted twice (E630). Registered under `PostToolUse`, the hook now writes nothing.
+  The install guide, the coordinator's token-budget sentence (`content/coord-06-host-token.md`)
+  and `docs/agent-map.md` name `SubagentStop`.
+
+### Upgrading
+
+- If you registered the usage hook, move its registration in your Claude Code settings from
+  `PostToolUse` to `SubagentStop`, as shown in `docs/install.md` (section "SubagentStop usage
+  hook"). Until you do, no usage is recorded. Nothing changes if you never registered it.
+
 ## [6.0.0] - 2026-12-21
 
 MAJOR release. It ships 31 backlog tickets landed on `main` since v5.3.0: the 25 role-split tickets
