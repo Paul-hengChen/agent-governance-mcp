@@ -177,12 +177,13 @@ const TEAMWORK_LOAD =
 const PRE_E392_LINE9 =
   "This subagent runs the agc coordinator (full) SOP from `content/skill-coordinator.md` under a pinned Sonnet tier. On invocation, call `tw_get_state` then `tw_detect_drift`, then follow the coordinator SOP exclusively (load it via the Read tool, NOT via tw_switch_role — coordinator is not in the RoleName enum).";
 
-test("AC7: teamwork template line 9 is the tw_switch_role(\"coordinator\") sentence, byte-for-byte", () => {
+test("AC7: teamwork template load line is the tw_switch_role(\"coordinator\") sentence, byte-for-byte", () => {
   const lines = readRepo("templates", "claude-code-agents", "teamwork.md").split("\n");
-  assert.equal(lines[8], TEAMWORK_LOAD);
-  assert.ok(!lines[8].includes("via the Read tool"));
-  assert.ok(!lines[8].includes("not in the RoleName enum"));
-  assert.ok(lines[8].includes("`content/skill-coordinator.md`"), "logical name string kept");
+  const load = lines.find((l) => l.startsWith("This subagent runs the agc coordinator (full) SOP"));
+  assert.equal(load, TEAMWORK_LOAD);
+  assert.ok(!load.includes("via the Read tool"));
+  assert.ok(!load.includes("not in the RoleName enum"));
+  assert.ok(load.includes("`content/skill-coordinator.md`"), "logical name string kept");
 });
 
 test("AC7: FILE_PATH_DELEGATES.teamwork regex matches the new line 9 and rejects the pre-E392 text", () => {

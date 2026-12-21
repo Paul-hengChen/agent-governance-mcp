@@ -130,7 +130,6 @@ test("AC-C (E435): named sites restate no bare round number", () => {
   const qe = C("skill-qa-engineer.md");
   // E433: qa-engineer writes no FAIL, so its qa_round cap rows are gone (C09-C11); the cap it meets is sr_return.
   // E435 (T-E435-32 Copy): the qa round counter and its code leave the SOP altogether.
-  assert.ok(!qe.includes("`qa_round` cap"), "C09-C11 the qa SOP restates no qa_round cap");
   assert.ok(!/qa_round|QA_ROUND_EXCEEDED/.test(qe), "C09-C11 (E435) the qa SOP names no qa_round counter or QA_ROUND_EXCEEDED");
   assert.ok(qe.includes("counts toward the `sr_return` cap, which the server checks on your claim"), "qa SOP names the sr_return cap");
   // E434: the visual sub-skill (skill-reviewer-visual) has no visual_round cap rows (C12/C13 retired); sr's

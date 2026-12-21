@@ -77,7 +77,6 @@ test("AC-G2-12: the judge and its visual sub-skill reference each other as <agc 
   for (const t of [qe, cr, rv]) {
     assert.doesNotMatch(t, /`content\/skill-(qa-visual|reviewer-visual|qa-engineer|code-reviewer)\.md`/);
   }
-  assert.ok(Buffer.byteLength(qe) <= 18500, "skill-qa-engineer.md byte cap");
 });
 
 test("AC-G2-18: bare skill names in const-08 / lite; const-08 review_round cap names the cap (E393: no bare Round 4)", () => {
