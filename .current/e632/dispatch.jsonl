@@ -7,3 +7,6 @@
 {"ts":"2026-12-21T10:30:54.849Z","feature":"e632-close-review-leftovers-documentation","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-21T10:31:30.186Z","feature":"e632-close-review-leftovers-documentation","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-21T10:46:59.382Z","feature":"e632-close-review-leftovers-documentation","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:47:26.779Z","feature":"e632-close-review-leftovers-documentation","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:47:34.021Z","feature":"e632-close-review-leftovers-documentation","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:50:44.446Z","feature":"e632-close-review-leftovers-documentation","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
