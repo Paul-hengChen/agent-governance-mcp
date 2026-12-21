@@ -68,6 +68,9 @@ files matched comment text (listed in the ticket), and `docs/agent-map.md` holds
 | 1 | E632 | — |
 | 2 | E633 | E631, E632 |
 
+2026-12-21, later: superseded for fan-out by the 60-ticket wave table of `docs/discussions/2026-12-21-repo-comment-cleanup.md` (R19), which keeps every dependency here and adds E631's wait for E643; one conductor run takes all three records.
+
+
 R6's citation `:44-47` was narrowed to `:44-46` in E631 after review: `:44`–`:46` hold the three files, `:47`
 is the next item.
 

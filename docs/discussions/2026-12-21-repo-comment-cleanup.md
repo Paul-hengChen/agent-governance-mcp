@@ -109,6 +109,7 @@ mapping table as the one block over 20 lines; E266 (`:389`), which proposed movi
 | R16 | 2026-12-21 | Q15 — E646 gains a third mode, `--cites <base> <doc>`: the k-th citation of a file pairs with the k-th at `<base>`, each range end and list entry checked (a code-line citation names the line's new number, a comment- or blank-line citation now names a code line); and exit code 2 when it cannot run? | Yes. | — |
 | R17 | 2026-12-21 | Q16 — Start order: E643 (§6 text) waits for no ticket and merges before E631–E642, so their lanes already read "no comments"; E631's `depends on` gains E643 (shared `test/context-budget.test.mjs` and `skill-coordinator-monolith.txt` golden); E644 waits only for E636; E645 for E631, E632, E644; the deletion tickets still wait for E633 and E635–E642? | Yes. | `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` wave table, for E631 only (it now waits for E643) |
 | R18 | 2026-12-21 | Q17 — E646 adds a ratchet mode (a file of R1's scope that had no comment at `git merge-base HEAD origin/main`, or is new, must have none now) and wires it into `pretest`, waiting for E637 because it also edits `docs/agent-map.md`; E689 later swaps it for the full check and adds CI? | Yes. | R9, for when the first check joins `pretest` only |
+| R19 | 2026-12-21 | Q19 (after approval, before fan-out) — The conductor opens one record and `fanout.mjs waves` reads its single wave table, while E631–E642 sit in two other records' tables and interlock with this one (E631 waits for E643, E644 for E636, E646 for E637). Replace this record's wave table with one table of all 60 tickets (E631–E633, E635–E642, E643–E690, E692) in 27 waves following R17's start order, and note in the other two records that their tables are superseded, so one conductor run takes all three? | Yes. | this record's 25-wave table; the wave tables of `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` and `docs/discussions/2026-12-03-stale-test-audit.md` |
 
 ## Tickets
 
@@ -189,78 +190,81 @@ Facts found while cutting:
 
 ## Start order across the three records
 
-| step | tickets | waits for |
-|---|---|---|
-| 1 | E643; E632, E635, E636, E638, E639, E640, E641 | — |
-| 2 | E631, E644 | E643; E636 |
-| 3 | E633, E645 | E631, E632; E631, E632, E644 |
-| 4 | E637, E642 | E633 |
-| 5 | E646 | E637 |
-| 6–26 | E647–E688 and E690 (waves 4–23 below), then E689 (wave 24), then E692 (wave 25) | E633, E635–E642, E646, and the chain below |
-
-R17 changes one row of another record's plan: E631 (`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`,
-wave 1) now waits for E643; `docs/tickets/E631.md` carries the dependency and a dated note.
+R19 merges the three records' tickets into the one wave table below, in R17's order: wave 1 E643 with E632,
+E635, E636, E638–E641; wave 2 E631 (after E643) and E644 (after E636); wave 3 E633 and E645; wave 4 E637 and
+E642; wave 5 E646; waves 6–25 the deletion tickets; wave 26 E689; wave 27 E692. `docs/tickets/E631.md` carries
+the dependency on E643 and a dated note.
 
 ## Wave table
 
 | wave | ticket | depends on |
 |---|---|---|
+| 1 | E632 | — |
+| 1 | E635 | — |
+| 1 | E636 | — |
+| 1 | E638 | — |
+| 1 | E639 | — |
+| 1 | E640 | — |
+| 1 | E641 | — |
 | 1 | E643 | — |
-| 2 | E644 | — |
-| 3 | E645 | E644 |
-| 3 | E646 | — |
-| 4 | E647 | E646 |
-| 4 | E666 | E646 |
-| 4 | E668 | E646 |
-| 4 | E669 | E646 |
-| 4 | E683 | E646 |
-| 4 | E688 | E646, E644 |
-| 5 | E648 | E646, E647 |
-| 5 | E667 | E646, E666 |
-| 5 | E670 | E646 |
-| 5 | E671 | E646 |
-| 5 | E672 | E646 |
-| 5 | E684 | E646 |
-| 6 | E649 | E646, E648 |
-| 6 | E673 | E646 |
-| 6 | E674 | E646 |
-| 6 | E675 | E646 |
-| 6 | E685 | E646 |
-| 7 | E650 | E646, E649 |
-| 7 | E676 | E646 |
-| 7 | E677 | E646 |
-| 7 | E678 | E646 |
-| 7 | E686 | E646 |
-| 8 | E651 | E646, E650 |
-| 8 | E679 | E646 |
-| 8 | E680 | E646, E644 |
-| 8 | E681 | E646, E644 |
-| 8 | E682 | E646, E644 |
-| 8 | E687 | E646 |
-| 9 | E652 | E646, E651 |
-| 10 | E653 | E646, E652 |
-| 11 | E654 | E646, E653 |
-| 12 | E655 | E646, E654 |
-| 13 | E656 | E646, E655 |
-| 14 | E657 | E646, E656 |
-| 15 | E658 | E646, E657 |
-| 16 | E659 | E646, E658 |
-| 17 | E660 | E646, E659 |
-| 18 | E661 | E646, E660 |
-| 19 | E662 | E646, E661 |
-| 20 | E663 | E646, E662 |
-| 21 | E664 | E646, E663 |
-| 22 | E665 | E646, E664 |
-| 23 | E690 | E646, E665 |
-| 24 | E689 | E643, E644, E645, E646, E647, E648, E649, E650, E651, E652, E653, E654, E655, E656, E657, E658, E659, E660, E661, E662, E663, E664, E665, E666, E667, E668, E669, E670, E671, E672, E673, E674, E675, E676, E677, E678, E679, E680, E681, E682, E683, E684, E685, E686, E687, E688, E690 |
-| 25 | E692 | E689 |
+| 2 | E631 | E643 |
+| 2 | E644 | E636 |
+| 3 | E633 | E631, E632 |
+| 3 | E645 | E631, E632, E644 |
+| 4 | E637 | E633 |
+| 4 | E642 | E633 |
+| 5 | E646 | E637 |
+| 6 | E647 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 6 | E666 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 6 | E668 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 6 | E669 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 6 | E683 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 6 | E688 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
+| 7 | E648 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E647 |
+| 7 | E667 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E666 |
+| 7 | E670 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 7 | E671 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 7 | E672 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 7 | E684 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 8 | E649 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E648 |
+| 8 | E673 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 8 | E674 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 8 | E675 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 8 | E685 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 9 | E650 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E649 |
+| 9 | E676 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 9 | E677 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 9 | E678 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 9 | E686 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 10 | E651 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E650 |
+| 10 | E679 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 10 | E680 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
+| 10 | E681 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
+| 10 | E682 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
+| 10 | E687 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
+| 11 | E652 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E651 |
+| 12 | E653 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E652 |
+| 13 | E654 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E653 |
+| 14 | E655 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E654 |
+| 15 | E656 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E655 |
+| 16 | E657 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E656 |
+| 17 | E658 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E657 |
+| 18 | E659 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E658 |
+| 19 | E660 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E659 |
+| 20 | E661 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E660 |
+| 21 | E662 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E661 |
+| 22 | E663 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E662 |
+| 23 | E664 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E663 |
+| 24 | E665 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E664 |
+| 25 | E690 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E665 |
+| 26 | E689 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E643, E644, E645, E646, E647, E648, E649, E650, E651, E652, E653, E654, E655, E656, E657, E658, E659, E660, E661, E662, E663, E664, E665, E666, E667, E668, E669, E670, E671, E672, E673, E674, E675, E676, E677, E678, E679, E680, E681, E682, E683, E684, E685, E686, E687, E688, E690 |
+| 27 | E692 | E689 |
 
-Dependencies on tickets of the other two records (E631–E642) are in the ticket files' `depends on`, not in this
-table: `fanout.mjs waves` accepts only dependencies within one table. Wave 1 (E643) starts at once; wave 2 (E644)
-after E636; wave 3 (E645, E646) after E631, E632 and E637; waves 4–23 after E633 and E635–E642. Waves 4–23 each
-hold one ticket that edits `docs/agent-map.md` (E647–E665, then E690, chained); the other deletion tickets fill
-waves 4–8. Same-wave allowed paths are disjoint (trial manifest: `fanout.mjs validate` and `fanout.mjs waves` exit 0;
-scratch work, not committed).
+One table for all three records (R19); `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` and
+`docs/discussions/2026-12-03-stale-test-audit.md` note that their tables are superseded. Waves 6–25 each hold one
+ticket that edits `docs/agent-map.md` (E647–E665, then E690, chained); the other tickets fill waves 1–10. Same-wave allowed
+paths are disjoint (trial manifest of all 60 tickets: `fanout.mjs validate` and `fanout.mjs waves` exit 0, 521
+dependencies kept; scratch work, not committed).
 
 ## Review
 
@@ -275,8 +279,15 @@ over appended lines and reports a changed citation count). Advice adopted: decla
 base-ref fallback and no-git exit 0, cwd repository, grep commands for E647/E656 S4, named re-baseline tests in
 E643, E631's note on the moved cap, bookkeeping fixes. Round 5: `close`.
 
+
+2026-12-21, amendment R19 (one 60-ticket, 27-wave table): ticket-reviewer as a subagent, 1 round, 4 advice, no
+blocking; `close`. Adopted: the agent-map chain is waves 6–25 (record text fixed); E632's "wave 2" for E633 now
+reads wave 3. Left as is: the backlog `depends on` cells of E647–E690 list only the internal dependencies, as at
+the first approval; the ticket files carry the full lists, which the fan-out reads.
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-21 | human | Rulings R1–R18 (every recommendation accepted unchanged; the human was asked to confirm the rulings are theirs), ticket files E643–E690 and E692, the dependency and dated note added to E631, backlog lines E643–E692 (E691 not cut) and the E634 fold note, and the wave table (25 waves) with the start order across the three records | this spec-workshop session ("approve") |
+| 2026-12-21 | human | Amendment R19: one wave table of 60 tickets (E631–E633, E635–E642, E643–E690, E692) in 27 waves, replacing this record's 25-wave table; superseded notes in the token-brake and stale-test-audit records; backlog wave texts; E632's wave number for E633 | this spec-workshop session ("approve") |
