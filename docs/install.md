@@ -493,16 +493,15 @@ Notes for Claude Code:
 
 ---
 
-## PostToolUse usage hook (Claude Code only, opt-in)
+## SubagentStop usage hook (Claude Code only, opt-in)
 
-Durable token-usage accounting for the coordinator's Token Budget Brake: after each `Agent`
-subagent dispatch (`Task` is the tool's older name), the hook appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
+Durable token-usage accounting for the coordinator's Token Budget Brake: when a subagent finishes,
+the hook sums the token counts in that subagent's transcript and appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
 sidecar, which the coordinator sums per feature instead of relying on in-memory model arithmetic.
 **Opt-in twice over**: the hook only writes when (a) it is wired in `settings.json` as below, AND
 (b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
 number — otherwise it is a silent no-op (no file, no accounting). Not wiring it is fully
 supported: the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand.
-Claude Code's `Agent` tool runs the subagent in the background, so the hook gets no token counts and the budget brake does not count those dispatches.
 See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to verify it is live.
 
 Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
@@ -511,8 +510,7 @@ checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
 ```json
 {
   "hooks": {
-    "PostToolUse": [{
-      "matcher": "Agent|Task",
+    "SubagentStop": [{
       "hooks": [{
         "type": "command",
         "command": "node /path/to/agent-governance-mcp/bin/agent-governance-usage-hook.mjs",

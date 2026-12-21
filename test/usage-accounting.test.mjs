@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests for specs/d2-server-brake-accounting.md: the token-usage sidecar
 // (tools/usage-accounting.ts), the brake's second breaker next to hop_count, and
-// its PostToolUse writer (bin/agent-governance-usage-hook.mjs). The append is
+// its SubagentStop writer (bin/agent-governance-usage-hook.mjs). The append is
 // best-effort, lock-free and never throws, outside the mutating-tool contract.
 // Pins the pure module, the opt-in hook end to end and crash survival.
 // Spec-to-test map: specs/e260h-comment-rationale.md (test/usage-accounting.test.mjs).
@@ -342,7 +342,12 @@ test("t-crash-reconstruct-mixed-features: reconstruction stays feature-scoped ev
 });
 
 // ============================================================================
-// Opt-in hook contract: bin/agent-governance-usage-hook.mjs (AC-9)
+// Opt-in hook contract: bin/agent-governance-usage-hook.mjs (AC-9, E630)
+// E630 (R26, R29): the hook records only on hook_event_name "SubagentStop".
+// It reads the finished subagent's transcript (agent_transcript_path, JSONL)
+// and sums each reply's message.usage once per message.id; a background Agent
+// dispatch carries no usage in a PostToolUse tool_response, so PostToolUse
+// writes nothing (an old PostToolUse registration must not double-count).
 // ============================================================================
 
 const HOOK_TIMEOUT_MS = (() => {
@@ -364,19 +369,73 @@ function writeConfig(ws, config) {
   fs.writeFileSync(path.join(ws, ".current", ".config.json"), JSON.stringify(config), "utf-8");
 }
 
+function seedLaneHandoff(ws, feature) {
+  const laneHandoffPath = resolveCurrentLanePaths(ws).handoffPath;
+  fs.mkdirSync(path.dirname(laneHandoffPath), { recursive: true });
+  fs.writeFileSync(
+    laneHandoffPath,
+    `---\nschema_version: 9\nactive_feature: "${feature}"\nstatus: "In_Progress"\nlast_updated: "2026-12-21T00:00:00.000Z"\n---\n# Handoff\n`,
+  );
+}
+
+// A subagent transcript the way Claude Code writes it today (the hooks
+// reference does not document the line format, R26): JSONL, one object per
+// line; assistant lines carry message.id and message.usage, and one reply
+// spans several lines that repeat the same id and usage. Written OUTSIDE the
+// workspace, as Claude Code keeps transcripts under its own projects directory.
+function writeTranscript(lines) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "usage-transcript-"));
+  const p = path.join(dir, "agent-transcript.jsonl");
+  fs.writeFileSync(p, lines.map((l) => (typeof l === "string" ? l : JSON.stringify(l))).join("\n") + "\n", "utf-8");
+  return p;
+}
+
+function assistantLine(id, usage) {
+  const message = { role: "assistant", model: "claude-x", content: [{ type: "text", text: "..." }], usage };
+  if (id !== undefined) message.id = id;
+  return { type: "assistant", message };
+}
+
+function subagentStop(ws, transcriptPath, agentType = "sr-engineer", extra = {}) {
+  return {
+    session_id: "sess-1",
+    transcript_path: path.join(os.tmpdir(), "parent-session.jsonl"),
+    cwd: ws,
+    hook_event_name: "SubagentStop",
+    stop_hook_active: false,
+    agent_id: "agent-123",
+    agent_type: agentType,
+    agent_transcript_path: transcriptPath,
+    ...extra,
+  };
+}
+
+const ONE_REPLY_USAGE = { input_tokens: 1234, output_tokens: 567, cache_read_input_tokens: 10, cache_creation_input_tokens: 5 };
+function oneReplyTranscript(usage = ONE_REPLY_USAGE) {
+  return writeTranscript([
+    { type: "user", message: { role: "user", content: "brief" } },
+    assistantLine("msg_only", usage),
+  ]);
+}
+
+function assertNoLine(ws, label) {
+  assert.equal(fs.existsSync(currentUsagePath(ws)), false, `${label}: must write nothing to the lane's usage.jsonl`);
+  assert.equal(fs.existsSync(usagePath(ws)), false, `${label}: must write nothing to the flat usage.jsonl either`);
+}
+
 test("t-hook-noop-no-config-file: no .config.json at all -> hook writes nothing, exits 0 (AC-9)", () => {
   const ws = mkWs();
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_input: { subagent_type: "sr-engineer" }, tool_response: { usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
+  const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
   assert.equal(result.status, 0, `hook must always exit 0; stderr: ${result.stderr}`);
-  assert.equal(fs.existsSync(usagePath(ws)), false, "no .config.json (absent tokenBudgetPerFeature) must produce zero sidecar writes");
+  assertNoLine(ws, "no .config.json (absent tokenBudgetPerFeature)");
 });
 
 test("t-hook-noop-config-without-budget-key: .config.json present but tokenBudgetPerFeature key absent -> no sidecar write (AC-9)", () => {
   const ws = mkWs();
   writeConfig(ws, { taskPaths: ["tasks.md"] });
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_response: { usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
+  const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
   assert.equal(result.status, 0);
-  assert.equal(fs.existsSync(usagePath(ws)), false, "absent tokenBudgetPerFeature key must produce zero behavior change (AC-9)");
+  assertNoLine(ws, "absent tokenBudgetPerFeature key (AC-9)");
 });
 
 for (const badBudget of [0, -100, NaN, Infinity, "500000"]) {
@@ -387,31 +446,36 @@ for (const badBudget of [0, -100, NaN, Infinity, "500000"]) {
       ? JSON.stringify({ tokenBudgetPerFeature: badBudget })
       : `{"tokenBudgetPerFeature": ${Number.isFinite(badBudget) ? badBudget : (Number.isNaN(badBudget) ? "null" : '"Infinity"')}}`;
     fs.writeFileSync(path.join(ws, ".current", ".config.json"), raw, "utf-8");
-    const result = runHook({ tool_name: "Task", cwd: ws, tool_response: { usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
+    const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
     assert.equal(result.status, 0);
-    assert.equal(fs.existsSync(usagePath(ws)), false, `budget=${String(badBudget)} must not arm the sidecar (AC-9)`);
+    assertNoLine(ws, `budget=${String(badBudget)} must not arm the sidecar (AC-9)`);
   });
 }
 
 test("t-hook-noop-malformed-config-json: malformed .config.json (unparseable) -> no-op, no throw, exit 0", () => {
   const ws = mkWs();
   fs.writeFileSync(path.join(ws, ".current", ".config.json"), "{ this is not valid json", "utf-8");
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_response: { usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
+  const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
   assert.equal(result.status, 0, "malformed config must not crash the hook (best-effort, never-throw discipline)");
-  assert.equal(fs.existsSync(usagePath(ws)), false);
+  assertNoLine(ws, "malformed config");
 });
 
-test("t-hook-noop-wrong-tool-name: tool_name !== 'Task' -> no-op even with a valid opt-in config", () => {
-  const ws = mkWs();
-  writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  const result = runHook({ tool_name: "Read", cwd: ws, tool_response: { usage: { input_tokens: 999, output_tokens: 999, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
-  assert.equal(result.status, 0);
-  assert.equal(fs.existsSync(usagePath(ws)), false, "a non-Task tool must never trigger a usage write, config or not");
+test("t-hook-noop-wrong-event-name: hook_event_name other than SubagentStop -> no-op even with a valid opt-in config and transcript (R29)", () => {
+  // Replaces t-hook-noop-wrong-tool-name: R31 drops the tool matcher, so the
+  // event name is now the only selector.
+  for (const event of ["Stop", "PreToolUse", "SessionStart", undefined]) {
+    const ws = mkWs();
+    writeConfig(ws, { tokenBudgetPerFeature: 500000 });
+    const payload = subagentStop(ws, oneReplyTranscript(), "sr-engineer", { hook_event_name: event });
+    const result = runHook(payload, { cwd: ws });
+    assert.equal(result.status, 0, `${String(event)}: hook must exit 0; stderr: ${result.stderr}`);
+    assertNoLine(ws, `hook_event_name=${String(event)}`);
+  }
 });
 
 test("t-hook-noop-no-current-dir: workspace has no .current/ at all -> no-op (unmanaged workspace)", () => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "usage-unmanaged-"));
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_response: { usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
+  const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
   assert.equal(result.status, 0);
   assert.equal(fs.existsSync(path.join(ws, ".current")), false, "an unmanaged workspace must not gain a .current/ dir just from the hook running");
 });
@@ -421,123 +485,198 @@ test("t-hook-noop-malformed-stdin: unparseable stdin payload -> no-op, exit 0 (n
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   const result = runHook("{ not json at all", { cwd: ws });
   assert.equal(result.status, 0);
-  assert.equal(fs.existsSync(usagePath(ws)), false);
+  assertNoLine(ws, "malformed stdin");
 });
 
-test("t-hook-writes-record: a valid Task dispatch with tokenBudgetPerFeature set DOES append a usage.jsonl record (positive control)", () => {
+test("t-hook-writes-record: a SubagentStop with a usable transcript and tokenBudgetPerFeature set DOES append a usage.jsonl record (positive control)", () => {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  const laneHandoffPath = resolveCurrentLanePaths(ws).handoffPath;
-  fs.mkdirSync(path.dirname(laneHandoffPath), { recursive: true });
-  fs.writeFileSync(
-    laneHandoffPath,
-    `---\nschema_version: 9\nactive_feature: "hook-write-feat"\nstatus: "In_Progress"\nlast_updated: "2026-07-10T00:00:00.000Z"\n---\n# Handoff\n`,
-  );
-  const result = runHook({
-    tool_name: "Task",
-    cwd: ws,
-    tool_input: { subagent_type: "sr-engineer" },
-    tool_response: { usage: { input_tokens: 1234, output_tokens: 567, cache_read_input_tokens: 10, cache_creation_input_tokens: 5 } },
-  }, { cwd: ws });
+  seedLaneHandoff(ws, "hook-write-feat");
+  const result = runHook(subagentStop(ws, oneReplyTranscript(), "sr-engineer"), { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
   const lines = readUsageLines(ws);
-  assert.equal(lines.length, 1, "a valid opt-in Task dispatch must append exactly one record");
+  assert.equal(lines.length, 1, "a finished subagent in an opted-in workspace must append exactly one record");
   assert.equal(lines[0].feature, "hook-write-feat", "feature must be read from handoff.md active_feature");
-  assert.equal(lines[0].dispatch, "sr-engineer", "dispatch must be read from tool_input.subagent_type");
-  assert.deepEqual(lines[0].usage, { input_tokens: 1234, output_tokens: 567, cache_read_input_tokens: 10, cache_creation_input_tokens: 5 });
+  assert.equal(lines[0].dispatch, "sr-engineer", "dispatch must be read from the input's agent_type");
+  assert.deepEqual(lines[0].usage, ONE_REPLY_USAGE);
+  assert.equal(typeof lines[0].ts, "string", "the record keeps its ts timestamp");
 });
 
-test("t-hook-missing-usage-fields-default-zero: tool_response.usage with missing/non-numeric fields defaults them to 0", () => {
+test("t-hook-missing-usage-fields-default-zero: a transcript message.usage with missing/non-numeric fields defaults them to 0", () => {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  const result = runHook({
-    tool_name: "Task",
-    cwd: ws,
-    tool_input: { subagent_type: "qa-engineer" },
-    tool_response: { usage: { input_tokens: 42 /* others absent */ } },
-  }, { cwd: ws });
-  assert.equal(result.status, 0);
-  const [record] = readUsageLines(ws);
-  assert.deepEqual(record.usage, { input_tokens: 42, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
-});
-
-test("t-hook-no-usage-anywhere-all-zeros: no tool_response.usage and no agent-*.jsonl fallback source -> no record written, exit 0 (E628 S6)", () => {
-  // E628 S6 reversed the old contract (an all-zeros line was written): a zero
-  // line hides missing counts from the budget brake, which hand-sums the
-  // transcripts only when usage.jsonl is absent.
-  const ws = mkWs();
-  writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_input: { subagent_type: "sr-engineer" } }, { cwd: ws });
+  const transcript = writeTranscript([
+    assistantLine("msg_partial", { input_tokens: 42, output_tokens: "lots", cache_read_input_tokens: null /* cache_creation absent */ }),
+  ]);
+  const result = runHook(subagentStop(ws, transcript, "qa-engineer"), { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  assert.equal(fs.existsSync(currentUsagePath(ws)), false, "no usage found anywhere must write no line to the lane's usage.jsonl");
-  assert.deepEqual(readUsageLines(ws), []);
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "one usable field above 0 still yields one record");
+  assert.deepEqual(lines[0].usage, { input_tokens: 42, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+});
+
+test("t-hook-no-usage-anywhere-all-zeros: a transcript whose usage fields are all 0 -> no record written, exit 0 (R23 kept)", () => {
+  // A zero line hides missing counts from the budget brake, which hand-sums
+  // the transcripts only when usage.jsonl is absent (E628 S6, kept by R23).
+  const ws = mkWs();
+  writeConfig(ws, { tokenBudgetPerFeature: 500000 });
+  const transcript = writeTranscript([
+    assistantLine("msg_zero", { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }),
+    assistantLine("msg_empty", {}),
+  ]);
+  const result = runHook(subagentStop(ws, transcript), { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  assertNoLine(ws, "all-zero usage");
 });
 
 test("t-hook-feature-null-when-no-handoff: dispatch.feature is null when handoff.md is absent (best-effort, never throws)", () => {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   // No handoff.md written in this workspace.
-  const result = runHook({ tool_name: "Task", cwd: ws, tool_input: { subagent_type: "pm" }, tool_response: { usage: { input_tokens: 5, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }, { cwd: ws });
-  assert.equal(result.status, 0);
-  const [record] = readUsageLines(ws);
-  assert.equal(record.feature, null);
+  const result = runHook(subagentStop(ws, oneReplyTranscript({ input_tokens: 5, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }), "pm"), { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "a missing handoff.md must not suppress the record");
+  assert.equal(lines[0].feature, null);
+  assert.equal(lines[0].dispatch, "pm");
 });
 
 // ============================================================================
-// E628: Claude Code names its subagent tool "Agent" (older builds: "Task").
-// The hook must record a dispatch under either name and stay a no-op for
-// every other tool, or the token budget brake sums nothing on a current host.
+// E630 scenarios (docs/tickets/E630.md). E628 S1/S2 (PostToolUse Agent/Task
+// recorded) are reversed by R29 and replaced by E630 S2 (R34); E628 S3 and S6
+// stand below — under E630 they hold because PostToolUse writes nothing.
 // ============================================================================
 
-function e628OptedInWorkspace(feature) {
+function e630OptedInWorkspace(feature) {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  const laneHandoffPath = resolveCurrentLanePaths(ws).handoffPath;
-  fs.mkdirSync(path.dirname(laneHandoffPath), { recursive: true });
-  fs.writeFileSync(
-    laneHandoffPath,
-    `---\nschema_version: 9\nactive_feature: "${feature}"\nstatus: "In_Progress"\nlast_updated: "2026-12-20T00:00:00.000Z"\n---\n# Handoff\n`,
-  );
+  seedLaneHandoff(ws, feature);
   return ws;
 }
 
+// A decoy in the workspace root: the deleted agent-*.jsonl fallback read the
+// newest such file's usage. Its presence must never produce a line (S3).
+function seedRootAgentDecoy(ws) {
+  fs.writeFileSync(
+    path.join(ws, "agent-decoy.jsonl"),
+    JSON.stringify({ usage: { input_tokens: 9999, output_tokens: 9999, cache_read_input_tokens: 9999, cache_creation_input_tokens: 9999 } }) + "\n",
+    "utf-8",
+  );
+}
+
+test("E630 S1: a finished subagent's transcript is summed once per reply", () => {
+  const ws = e630OptedInWorkspace("e630-s1-feat");
+  const A = { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50 };
+  const B = { input_tokens: 7, output_tokens: 3, cache_read_input_tokens: 0, cache_creation_input_tokens: 2 };
+  const NO_ID = { input_tokens: 11, output_tokens: 5, cache_read_input_tokens: 13, cache_creation_input_tokens: 17 };
+  const transcript = writeTranscript([
+    { type: "user", message: { role: "user", content: "the brief" } },
+    // Reply A spans three lines repeating the same id and usage: counted once.
+    assistantLine("msg_A", A),
+    assistantLine("msg_A", A),
+    assistantLine("msg_A", A),
+    { type: "user", message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } },
+    assistantLine("msg_B", B),
+    // A line with a usage and no message.id counts once on its own.
+    assistantLine(undefined, NO_ID),
+  ]);
+  const result = runHook(subagentStop(ws, transcript, "code-reviewer"), { cwd: ws });
+  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "one SubagentStop appends exactly one line");
+  assert.equal(lines[0].feature, "e630-s1-feat");
+  assert.equal(lines[0].dispatch, "code-reviewer", "dispatch is the input's agent_type");
+  assert.deepEqual(lines[0].usage, {
+    input_tokens: 100 + 7 + 11,
+    output_tokens: 20 + 3 + 5,
+    cache_read_input_tokens: 1000 + 0 + 13,
+    cache_creation_input_tokens: 50 + 2 + 17,
+  }, "each message.id is counted once (not three times for msg_A) and the id-less line once on its own");
+});
+
+test("E630 S2: PostToolUse writes nothing", () => {
+  const usage = { input_tokens: 321, output_tokens: 123, cache_read_input_tokens: 7, cache_creation_input_tokens: 3 };
+  for (const toolName of ["Agent", "Task"]) {
+    const ws = e630OptedInWorkspace("e630-s2-feat");
+    const result = runHook({
+      session_id: "sess-1",
+      cwd: ws,
+      hook_event_name: "PostToolUse",
+      tool_name: toolName,
+      tool_input: { subagent_type: "sr-engineer", prompt: "x" },
+      tool_response: { usage: { ...usage } },
+    }, { cwd: ws });
+    assert.equal(result.status, 0, `${toolName}: hook must exit 0; stderr: ${result.stderr}`);
+    assertNoLine(ws, `PostToolUse ${toolName} (an old registration must not double-count, R29)`);
+  }
+});
+
+test("E630 S3: no usable transcript means no line", () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "usage-s3-"));
+  const cases = [
+    { label: "transcript absent", transcript: path.join(scratch, "does-not-exist.jsonl") },
+    // A directory at the path: reading it as a file fails (unreadable).
+    { label: "transcript unreadable (a directory)", transcript: fs.mkdtempSync(path.join(os.tmpdir(), "usage-s3-dir-")) },
+    {
+      label: "transcript holds no message.usage",
+      transcript: writeTranscript([
+        { type: "user", message: { role: "user", content: "brief" } },
+        { type: "assistant", message: { id: "msg_x", role: "assistant", content: [] } },
+        { type: "summary", usage: { input_tokens: 50, output_tokens: 50 } },
+        "{ torn line",
+        "",
+      ]),
+    },
+    { label: "agent_transcript_path missing from the input", transcript: undefined },
+  ];
+  for (const c of cases) {
+    const ws = e630OptedInWorkspace("e630-s3-feat");
+    seedRootAgentDecoy(ws);
+    const payload = subagentStop(ws, c.transcript);
+    if (c.transcript === undefined) delete payload.agent_transcript_path;
+    const result = runHook(payload, { cwd: ws });
+    assert.equal(result.status, 0, `${c.label}: hook must exit 0; stderr: ${result.stderr}`);
+    assertNoLine(ws, `${c.label} (agent-*.jsonl in the workspace root must not be read)`);
+  }
+});
+
+test("E630 S4: the opt-in still holds", () => {
+  const configs = [
+    { label: "no .config.json", config: undefined },
+    { label: "no tokenBudgetPerFeature key", config: { taskPaths: ["tasks.md"] } },
+    { label: "tokenBudgetPerFeature 0", config: { tokenBudgetPerFeature: 0 } },
+    { label: "tokenBudgetPerFeature negative", config: { tokenBudgetPerFeature: -1 } },
+    { label: "tokenBudgetPerFeature a string", config: { tokenBudgetPerFeature: "500000" } },
+  ];
+  for (const c of configs) {
+    const ws = mkWs();
+    seedLaneHandoff(ws, "e630-s4-feat");
+    if (c.config !== undefined) writeConfig(ws, c.config);
+    const result = runHook(subagentStop(ws, oneReplyTranscript()), { cwd: ws });
+    assert.equal(result.status, 0, `${c.label}: hook must exit 0; stderr: ${result.stderr}`);
+    assertNoLine(ws, c.label);
+  }
+});
+
+test("E630 S9: no test title names the reversed E628 S1 or S2", () => {
+  const src = fs.readFileSync(__filename, "utf-8");
+  const reversed = ["E628 S1:", "E628 S2:"];
+  for (const prefix of reversed) {
+    // Built from parts so this assertion's own source does not match itself.
+    const needle = 'test("' + prefix;
+    assert.equal(src.includes(needle), false, `no test title may start with ${prefix} (R34: replaced by E630 S2)`);
+  }
+});
+
+// ============================================================================
+// E628 S3 and S6 stand (done ticket E628 names them). Under E630 a PostToolUse
+// input writes nothing whatever its tool or usage, so both still hold.
+// ============================================================================
+
 const E628_USAGE = { input_tokens: 321, output_tokens: 123, cache_read_input_tokens: 7, cache_creation_input_tokens: 3 };
 
-test("E628 S1: a dispatch reported as Agent is recorded", () => {
-  const ws = e628OptedInWorkspace("e628-agent-feat");
-  const result = runHook({
-    tool_name: "Agent",
-    cwd: ws,
-    tool_input: { subagent_type: "code-reviewer" },
-    tool_response: { usage: { ...E628_USAGE } },
-  }, { cwd: ws });
-  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  assert.equal(fs.existsSync(currentUsagePath(ws)), true, "an Agent dispatch in an opted-in workspace must create the lane's usage.jsonl");
-  const lines = readUsageLines(ws);
-  assert.equal(lines.length, 1, "an Agent dispatch must append exactly one record, the same as Task");
-  assert.equal(lines[0].feature, "e628-agent-feat");
-  assert.equal(lines[0].dispatch, "code-reviewer");
-  assert.deepEqual(lines[0].usage, E628_USAGE, "the four token fields must be read from tool_response.usage as for Task");
-});
-
-test("E628 S2: Task is still recorded", () => {
-  const ws = e628OptedInWorkspace("e628-task-feat");
-  const result = runHook({
-    tool_name: "Task",
-    cwd: ws,
-    tool_input: { subagent_type: "sr-engineer" },
-    tool_response: { usage: { ...E628_USAGE } },
-  }, { cwd: ws });
-  assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  const lines = readUsageLines(ws);
-  assert.equal(lines.length, 1, "older hosts that report Task must keep getting exactly one record per dispatch");
-  assert.equal(lines[0].feature, "e628-task-feat");
-  assert.equal(lines[0].dispatch, "sr-engineer");
-  assert.deepEqual(lines[0].usage, E628_USAGE);
-});
-
 test("E628 S3: any other tool stays a no-op", () => {
-  const ws = e628OptedInWorkspace("e628-read-feat");
+  const ws = e630OptedInWorkspace("e628-read-feat");
   const result = runHook({
     tool_name: "Read",
     cwd: ws,
@@ -559,7 +698,7 @@ test("E628 S6: no usage found means no line", () => {
     { label: "usage all four fields 0", tool_response: { usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } },
   ];
   for (const c of cases) {
-    const ws = e628OptedInWorkspace("e628-s6-feat");
+    const ws = e630OptedInWorkspace("e628-s6-feat");
     assert.deepEqual(
       fs.readdirSync(ws).filter((f) => /^agent-.*\.jsonl$/.test(f)),
       [],
@@ -594,15 +733,11 @@ test("AC9: hook records active_feature from the FLAT handoff.md on an unmigrated
   );
   assert.equal(fs.existsSync(resolveCurrentLanePaths(ws).handoffPath), false, "sanity: no lane-scoped handoff.md must exist for this test to be meaningful");
 
-  const result = runHook({
-    tool_name: "Task",
-    cwd: ws,
-    tool_input: { subagent_type: "sr-engineer" },
-    tool_response: { usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
-  }, { cwd: ws });
+  const result = runHook(subagentStop(ws, oneReplyTranscript({ input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })), { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
-  const [record] = readUsageLines(ws);
-  assert.equal(record.feature, "foo", "the hook must read active_feature from the flat handoff.md, not record null");
+  const lines = readUsageLines(ws);
+  assert.equal(lines.length, 1, "an unmigrated workspace still gets its record");
+  assert.equal(lines[0].feature, "foo", "the hook must read active_feature from the flat handoff.md, not record null");
 });
 
 test("t-hook-empty-stdin: zero-byte stdin -> no-op, exit 0", () => {
@@ -610,5 +745,5 @@ test("t-hook-empty-stdin: zero-byte stdin -> no-op, exit 0", () => {
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   const result = runHook("", { cwd: ws });
   assert.equal(result.status, 0);
-  assert.equal(fs.existsSync(usagePath(ws)), false);
+  assertNoLine(ws, "empty stdin");
 });

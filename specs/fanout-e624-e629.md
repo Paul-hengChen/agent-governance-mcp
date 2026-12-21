@@ -2,7 +2,7 @@
 base: e82d03c0    integration branch: integ/e624-e629
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E624、E625、E626、E627）經 `integ/e624-e629` 合進 `main`；第 2 波（E628）經 `integ/e624-e629` 合進 `main`；第 3 波（E629）經 `integ/e624-e629` 合進 `main`；下一個要開的是第 4 波（E630，6.0.0 之後）。**
+**狀態：已結案 2026-12-21。第 1 波（E624、E625、E626、E627）、第 2 波（E628）、第 3 波（E629）、第 4 波（E630）都經 `integ/e624-e629` 合進 `main`；沒有下一波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-20-doc-staleness-sweep.md」，2026-12-20）。票面以 `docs/tickets/E624.md`..`E629.md` 與討論紀錄的裁定 R1–R21（無 R11）為準、不重開；波次表取自該紀錄的 `## Wave table`。3 個波次，每波一個 PR 合進 `main`。發版不在本清單：照 R8，三波都合併後另開一個 docs PR 在 `CHANGELOG.md` 的 `## [Unreleased]` 補上這六張票的條目，再做 dry run、發 6.0.0。
 
@@ -84,20 +84,19 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 975b6c9
+- 目標分支：main @ 8f014f6
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e624-e629 @ 9a2e297）
-- lane-status：primary（main ← integ/e624-e629 @ 9a2e297）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
+- worktree：primary（main ← integ/e624-e629 @ 322ad07）
+- lane-status：primary（main ← integ/e624-e629 @ 322ad07）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
 ### 已結案
-- 第 1 波：E624–E627 經 PR #436 合進 `main`（紀錄 `.current/history/2026-12/e624/`..`e627/`）；第 2 波：E628 經 PR #439 合進 `main`（紀錄 `.current/history/2026-12/e628/`）。
-- 第 3 波：E629 經 `integ/e624-e629` 合進 `main`（lane merge `c1e38206`），紀錄 `.current/history/2026-12/e629/`；lane 層 CI run 50718829813 綠；code-reviewer APPROVED T-E629-01..02，review_round 0，hop 4，sr_return 0。agent map 改了 13 處引用（14 個位置）、刪 Rulings index 的 release-spec 那行；生成區塊不變。無新發現、無配號。
+- 第 1 波：E624–E627 經 PR #436 合進 `main`；第 2 波：E628 經 PR #439；第 3 波：E629 經 PR #440（6.0.0 已發布，含 E624–E629）。
+- 第 4 波：E630 經 `integ/e624-e629` 合進 `main`（lane merge `4b508798`），紀錄 `.current/history/2026-12/e630/`；lane 層 CI run 50728388683（停票前）、50737335697（驗收後）綠；code-reviewer APPROVED T-E630-01..03，review_round 0，hop 4；S8 由人類驗收通過。無新發現、無配號。
 ### 待人類決定
-- 6.0.0 發版（R8）：第 1–3 波都已合併；照 R8 另開一個 docs PR 在 `CHANGELOG.md` 的 `## [Unreleased]` 補上 E624–E629 的條目，再做 dry run、發 6.0.0。
-- 第 4 波（E630，`SubagentStop` 取 token）照 R28 等 6.0.0 發布後由調節器開新的整合者；本清單在第 4 波結案前不結案。
-- 合併後要重啟 primary 的 MCP server（補充規則 §5），下一次 `tw_*` 才跑合併後的程式。
-- code-reviewer 的 optional 項（未開票）：`content/skill-qa-engineer.md:46` 改成 `45`（step 6 Record 第一項），可改引 `44-47` 或 `18-19` 涵蓋三份檔，屬改寫、未做。第 2 波留下的：`test/usage-accounting.test.mjs` 舊的 `t-hook-noop-*` 測試看平面路徑 `.current/usage.jsonl`，不論 hook 做什麼都會過；hook 的 transcript 備援在最新一筆 usage 四欄皆 0 時不再往前找；測試名 `t-hook-no-usage-anywhere-all-zeros` 仍帶「all-zeros」；`docs/install.md`、`docs/arming.md` 改過的兩行比周圍長、未重排。第 1 波留下的四項（`test/e262-architect-hop-order.test.mjs` W2 常數、`docs/tickets/E563.md` S2 Given、`docs/config.md:17`、`CONTRIBUTING.md`「Adding a gate」漏列 `documentedInProse`）。都未開票，要不要開由人類決定。
-- 既有問題：`check:md-tables` 在 `docs/discussions/2026-12-16-role-guide-pm.md:40-47` 失敗（CI 不跑）；remote 仍留著已合併的 `integ/e601-e622`、`integ/e623`。
+- E630 尚未發布（backlog done-mark 為 not yet released）：何時發下一版由人類決定。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），下一次 `tw_*` 才跑合併後的程式；已註冊舊 `PostToolUse` usage hook 的使用者要改註冊到 `SubagentStop`。
+- code-reviewer 的 recommended 項（未開票）：同一 `message.id` 多行時 hook 取第一行的 usage；S8 實測每個 id 只有一行，跨行去重未在真機驗到。optional 項已由 lane 處理（S1–S4 Verification 指名測試）。`agc check` 的註解長度建議（hook 檔頭 9 行）未處理。要不要開票由人類決定。
+- 既有：E631（coord-06 hand-sum 讀錯目錄）在 backlog；前幾波留下的 optional 項與 `check:md-tables` 既有失敗見前一版交接（git 歷史）。
 ### 進行中的背景工作
 無
 
@@ -129,3 +128,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-21 | 整合者 | 5a：e629 @ `003746e5`（CI run 50718829813）——`fanout check` 0 越界、證據 APPROVED covers T-E629-01..02、worktree 乾淨、無 `pending-tickets.md`、CI 綠；回 `close` | e629 to-integrator#2 |
 | 2026-12-21 | 整合者 | 5b：`integ/e624-e629` 自 `main` `975b6c90` 開，`--no-ff` 合 e629（`c1e38206`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync` exit 0。roll-up：e629 2 task／hop 4／review_round 0。記帳：backlog E629 done-mark、`check:bookkeeping` exit 0。code-reviewer 的 optional 項只列在 wave 報告，不開票 | 本檔 |
 | 2026-12-21 | 人類 | 第 4 波（E630）暫緩：調節器開窗時 6.0.0 尚未發布（最新 tag `v5.3.0`、R8 的 CHANGELOG docs PR 未開），照 `prAutoMerge` 合併會讓 E630 進 6.0.0、違反 R28；選 A——先做 R8 的 CHANGELOG PR、dry run、發 6.0.0，再由調節器開第 4 波。本 session 未啟動任何 lane | 本整合者 session（人類回覆「我選 A」），調節器信箱 to-lane#40 |
+| 2026-12-21 | 整合者 | 派工第 4 波：暫緩條件已解除（6.0.0 已發布，tag `v6.0.0`、PR #443 merge `8f014f61`，R28 成立）；接手 `handoff --check` exit 0（3 MOVED、0 DIFF）；Stage 3 核對 1–3 通過（E630 擁有檔全部 tracked、票檔 0 問題、相依 E628、E629 已 done；完成定義由 e630 承擔；信箱 e630 建好、baseline 0）；`lane-launch.mjs` 啟動 e630 @ `8f014f61`。E630 `needs device or person: yes`，預期停在 `awaiting manual verification` 由人類驗收 | 本整合者 session |
+| 2026-12-21 | 人類 | 驗收 E630：S8 通過（Claude Code v2.1.353）——臨時 workspace 設 `tokenBudgetPerFeature`，hook 依 lane 分支新版 install 指南註冊在 `SubagentStop`（無 matcher）、指向 lane worktree 的 `bin/agent-governance-usage-hook.mjs`；以 `Agent` 工具派一次背景 Explore subagent；`usage.jsonl` 新增一行，四欄 6／3169／47874／26949，與 transcript 依 `message.id` 手算的總和相同（3 則回覆，每個 id 各 1 行，這次未用到跨行去重） | 本整合者 session（人類回覆） |
+| 2026-12-21 | 整合者 | cut 預審：e630（T-E630-01..03，PM 加 S10 歸 qa re-baseline）`check --cut` exit 0、13 token 0 越界，S1–S10 都有實作 task（S8 人工驗收），Gate Summary 無選項或 needs human ruling 項；整合者另查逐字讀 coord-06 那句的測試只有 e618 pin 與 compose golden（皆在擁有欄）；回 `close`，manifest tier 自動核准 | e630 to-integrator#1、to-lane#1 |
+| 2026-12-21 | 整合者 | 5a：e630 停票前 @ `89e6e0f5`（CI run 50728388683）、驗收後 @ `8f2a3328`（CI run 50737335697）——`fanout check` 0 越界、證據 APPROVED covers T-E630-01..03、票 status done、worktree 乾淨、無 `pending-tickets.md`、CI 綠；回 `close` | e630 to-integrator#2、#3 |
+| 2026-12-21 | 整合者 | 5b：`integ/e624-e629` 自 `main` `8f014f61` 開，`--no-ff` 合 e630（`4b508798`），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、共享生成物（compose golden、context-budget、agent map）都在 e630 擁有欄、無需 qa 重生；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync` exit 0；hook 第 169 行是 `appendUsageRecord`。roll-up：e630 3 task／hop 4／review_round 0。記帳：backlog E630 done-mark、`check:bookkeeping` exit 0。code-reviewer 的 recommended（同一 `message.id` 多行時取第一行；S8 實測每個 id 只有一行，未驗到跨行去重）與 optional 項只列在 wave 報告，不開票 | 本檔 |

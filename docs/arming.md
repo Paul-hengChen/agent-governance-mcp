@@ -15,21 +15,20 @@ Durable per-dispatch token accounting feeding the coordinator's opt-in Token Bud
 **Double opt-in**, both steps required:
 
 1. **Wire the hook** (Claude Code only): register `bin/agent-governance-usage-hook.mjs` as a
-   `PostToolUse` hook with matcher `Agent|Task` (`Task` is the `Agent` tool's older name) in `~/.claude/settings.json`. The exact JSON block is in
-   the [PostToolUse usage hook](install.md#posttooluse-usage-hook-claude-code-only-opt-in) section at
+   `SubagentStop` hook with no matcher in `~/.claude/settings.json`. The exact JSON block is in
+   the [SubagentStop usage hook](install.md#subagentstop-usage-hook-claude-code-only-opt-in) section at
    the end of `docs/install.md`. Register it in at most ONE settings file.
 2. **Arm the config key**: set `tokenBudgetPerFeature` to a positive finite number in
    `.current/.config.json`, e.g. `{ "tokenBudgetPerFeature": 500000 }` (the `tokenBudgetPerFeature`
    section of [docs/config.md](config.md)).
 
-**Effect**: after each `Agent` (older name `Task`) subagent dispatch, one JSON record (timestamp, active feature,
+**Effect**: when each subagent finishes, one JSON record (timestamp, active feature,
 dispatched subagent type, and the four token fields `input_tokens`, `output_tokens`,
-`cache_read_input_tokens`, `cache_creation_input_tokens`) is appended to the current lane's
+`cache_read_input_tokens`, `cache_creation_input_tokens`, summed from the subagent's transcript) is appended to the current lane's
 `.current/<lane>/usage.jsonl`. The coordinator sums it per feature and stops for human confirmation
 once the total reaches 80% of `tokenBudgetPerFeature`. Either step missing means a silent no-op: no file, no
 accounting, and the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand. The
 hook always exits 0 and never changes the dispatch's result.
-Claude Code's `Agent` tool runs the subagent in the background, so the hook gets no token counts and the budget brake does not count those dispatches.
 
 **Verify it's live**: dispatch any subagent via `Agent` (older name `Task`), then check that `.current/<lane>/usage.jsonl`
 exists and gained a line whose `feature` matches the active feature. No file after a dispatch means

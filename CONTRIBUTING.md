@@ -87,7 +87,7 @@ content/
   skill-*.md              #   per-role SOPs
   partial-*.md            #   shared prompt partials
 bin/                      # agc-init.mjs (the `agc` CLI), SessionStart hook
-                          #   helper, PostToolUse usage hook
+                          #   helper, SubagentStop usage hook
 scripts/                  # version / ticket / bookkeeping checks,
                           #   fan-out and lane scripts, golden capture,
                           #   test lock
