@@ -10,7 +10,7 @@ import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { TICKET_FIELDS, FORBIDDEN_FIELD_NAMES, TICKET_STATUSES } from "../dist/tools/ticket-file.js";
+import { TICKET_FIELDS, FORBIDDEN_FIELD_NAMES } from "../dist/tools/ticket-file.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e422-doc-"));
@@ -39,10 +39,6 @@ test("AC8 the template carries every required field name and ends with an empty 
     assert.ok(tpl.startsWith(`---\n${f.name}:`) || tpl.includes(`\n${f.name}:`), f.name);
   }
   assert.match(tpl, /\n## Added during build\n*$/);
-});
-
-test("AC8 the parser exports three status forms", () => {
-  assert.equal(TICKET_STATUSES.length, 3);
 });
 
 test("AC8 and AC3 the parser forbids at least seven field names, including the governance names", () => {

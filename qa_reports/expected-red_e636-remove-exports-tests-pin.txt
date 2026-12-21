@@ -1,0 +1,5 @@
+# E636 adds no new test: the qa pass only deletes or rewrites pinning tests, and the five edited files pass against current source (107/107).
+# The one red check at the qa commit is the command scenario S1 (not a node test): its grep still finds the two
+# export definitions in tools/comment-scan.ts, tools/ticket-file.ts and their dist/tools/ compiled forms; test/ is
+# already clean. It turns green when sr-engineer (T-E636-02) deletes both exports and rebuilds dist/.
+docs/tickets/E636.md | S1 — The two exports are gone: ! grep -rnE "isScannablePath|TICKET_STATUSES" tools dist/tools test

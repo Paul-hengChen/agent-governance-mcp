@@ -6,7 +6,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeText, isScannablePath } from "../dist/tools/comment-scan.js";
+import { analyzeText } from "../dist/tools/comment-scan.js";
 import { langRegistry, langForPath, scannedExtensions } from "../dist/tools/comment-langs.js";
 import { PREFIX, check, cleanup, fixture, analyze, kinds, counted, join, run } from "./e259-lib.mjs";
 
@@ -24,15 +24,15 @@ function onlyRealComment(rel, text, comments = 1) {
   assert.ok(a.blocks.every((b) => b.counted <= 7), rel);
 }
 
-test("AC1: isScannablePath accepts every D2 extension (also in subdirectories) and rejects the rest", () => {
+test("AC1: langForPath resolves every D2 extension (also in subdirectories) and rejects the rest", () => {
   const yes = d8.split("/");
   for (const e of yes) {
-    assert.equal(isScannablePath(`f${e}`), true, e);
-    assert.equal(isScannablePath(`src/deep/f${e}`), true, e);
+    assert.equal(langForPath(`f${e}`) !== null, true, e);
+    assert.equal(langForPath(`src/deep/f${e}`) !== null, true, e);
   }
   for (const no of ["x.d.ts", "x.d.mts", "x.d.cts", "dist/a.ts", "a/dist/b.py", "node_modules/a.js", "a/node_modules/b/c.rs", "A.PY", "a.Ts",
     "a.yaml", "a.yml", "a.toml", "a.json", "a.md", "a.txt", "Makefile", ".bashrc", "noext"]) {
-    assert.equal(isScannablePath(no), false, no);
+    assert.equal(langForPath(no) !== null, false, no);
   }
 });
 
