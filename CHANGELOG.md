@@ -16,6 +16,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-12-21
+
 PATCH release. It ships 1 ticket landed on `main` since v6.0.0: E630, the token-usage hook fix.
 Release gate `specs/release-cd-v6.0.1.md`. Semver: PATCH, because it changes only which hook event
 writes the usage record; no tool, prompt or role is added or removed, and no handoff or other
