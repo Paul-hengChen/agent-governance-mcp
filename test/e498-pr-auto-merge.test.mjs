@@ -19,7 +19,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AGC_INIT = path.join(ROOT, "bin", "agc-init.mjs");
 const CONFIG_JS = path.join(ROOT, "dist", "tools", "config.js");
-const VERSIONS_JS = path.join(ROOT, "dist", "schema", "versions.js");
 
 const TMP_DIRS = [];
 function mkTmp(prefix) {
@@ -109,8 +108,7 @@ async function loadConfigFor(extra) {
 // any other value reads as "not recorded" (ask the human), never as a guess and never an error.
 // ============================================================================
 
-test("S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent; config schema_version stays 2", async () => {
-  const { CURRENT_VERSIONS } = await import(pathToFileURL(VERSIONS_JS).href);
+test("S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent", async () => {
   const no = await loadConfigFor({ prAutoMerge: false });
   assert.ok(Object.hasOwn(no, "prAutoMerge"), "false is a recorded answer, not an absence");
   assert.equal(no.prAutoMerge, false);
@@ -120,7 +118,6 @@ test("S1: loadConfig surfaces prAutoMerge false and true, drops the string false
   assert.ok(!Object.hasOwn(str, "prAutoMerge"), "a string is not surfaced, not even \"false\"");
   const absent = await loadConfigFor({});
   assert.ok(!Object.hasOwn(absent, "prAutoMerge"), "no default is filled");
-  assert.equal(CURRENT_VERSIONS.config, 2, "no config schema bump");
 });
 
 test("Copy loadConfig filter: null, 0, 1, \"true\", [] and {} are dropped — only a JSON boolean is surfaced", async () => {

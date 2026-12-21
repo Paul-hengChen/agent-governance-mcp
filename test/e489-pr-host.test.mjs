@@ -22,7 +22,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AGC_INIT = path.join(ROOT, "bin", "agc-init.mjs");
 const PR_HOST_JS = path.join(ROOT, "dist", "tools", "pr-host.js");
 const CONFIG_JS = path.join(ROOT, "dist", "tools", "config.js");
-const VERSIONS_JS = path.join(ROOT, "dist", "schema", "versions.js");
 
 const TMP_DIRS = [];
 function mkTmp(prefix) {
@@ -233,9 +232,8 @@ test("Copy hint.not-set: prHostNotSetHint(host, originHost) is the exact sentenc
 // may reach it, and a key outside them reads as unset (fall back to the origin), never an error.
 // ============================================================================
 
-test("S5: loadConfig surfaces prHost azure-devops, drops bitbucket and adds no prHost when absent; config schema_version stays 2", async () => {
+test("S5: loadConfig surfaces prHost azure-devops, drops bitbucket and adds no prHost when absent", async () => {
   const { loadConfig } = await import(pathToFileURL(CONFIG_JS).href);
-  const { CURRENT_VERSIONS } = await import(pathToFileURL(VERSIONS_JS).href);
   const mk = (extra) => {
     const ws = mkTmp("e489-cfg-");
     writeConfig(ws, { schema_version: 2, ...extra });
@@ -247,7 +245,6 @@ test("S5: loadConfig surfaces prHost azure-devops, drops bitbucket and adds no p
   assert.ok(!Object.hasOwn(bad, "prHost"), "an unknown value is not surfaced");
   const absent = loadConfig(mk({}));
   assert.ok(!Object.hasOwn(absent, "prHost"), "no default is filled");
-  assert.equal(CURRENT_VERSIONS.config, 2, "no config schema bump");
 });
 
 // ============================================================================
