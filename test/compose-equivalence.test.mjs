@@ -2,7 +2,7 @@
 // Tests for specs/compose-not-strip-overlays.md: additive constitution composition must
 // emit exactly what the pre-refactor strip pipeline emitted, byte for byte, per dispatch mode
 // (lite/full, design/non-design, fullDetail), against goldens in test/fixtures/compose-golden/.
-// Also covers the hook byte-equivalence.
+// Also covers the hook byte-equivalence and that the fragments concatenate to the raw fragment snapshot.
 // More: specs/e260e-comment-rationale.md (compose-equivalence.test.mjs).
 
 import { test } from "node:test";
@@ -19,6 +19,7 @@ const GOLDEN_DIR = path.join(ROOT, "test", "fixtures", "compose-golden");
 
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
+const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts", "constitution-manifest.js"));
 
 // E469: buildPromptForRole replaces `<agc install>` with the serving install root (this checkout). Goldens
 // stay machine-independent: the composed text is compared with every spelling of the install root replaced by
@@ -133,6 +134,16 @@ test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches th
   assert.ok(!golden.includes("<agc install>"), "hook-full.txt holds no raw <agc install> placeholder (E617 S2)");
   assert.equal(golden.split(AGC_INSTALL_STAND_IN).length - 1, 1, "hook-full.txt holds <AGC_INSTALL_ROOT> exactly once (E617 S2)");
   assert.equal(actual, golden, "hook full-mode constitution output must be byte-identical to hook-full.txt");
+});
+
+// --- AC8: single source of truth — cat(fragments) === raw fragment snapshot -
+
+test("compose-equivalence: cat(manifest fragments in order) === the raw fragment snapshot (constitution-monolith.txt)", () => {
+  const catted = CONSTITUTION_SEGMENTS
+    .map((s) => fs.readFileSync(path.join(ROOT, "content", s.file), "utf-8"))
+    .join("");
+  const monolith = readGolden("constitution-monolith.txt");
+  assert.equal(catted, monolith, "concatenating every fragment in manifest order must reproduce the raw fragment snapshot byte-for-byte");
 });
 
 // --- Dependencies: constitution-rationale.md §X refs still resolve -------
