@@ -616,6 +616,7 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 | 15 | 2026-12-21 | Q12 — 裁定 10 也套用到未逐列點名的程式層不存在檢查：e462:309-314/375/730-753、e591 S1、e592 S6、skill-evolution-v3.11:25-31/51-52/58-59/72、e543:82/99、e443b-served-text:75-77/98-100、qa-flow:619-624、success-metrics 的「no visual key」子斷言、e419 AC1／AC2／AC8；e419 的 AC3、AC7、boundary 行為測試保留？ | 是 | — |
 | 16 | 2026-12-21 | Q13 — `release-staging.test.mjs` 與 e130 AC11（`:245, 256`）保留：所測腳本仍由 `.github/workflows/release.yml:105, 115` 執行？ | 是 | — |
 | 17 | 2026-12-21 | Q14 — 修改裁定 13 的波次：E637 相依 E633、放第 2 波；`test/context-budget.test.mjs` 從 E638 移到 E642（PR #447 合併後，`docs/agent-map.md` 與 E631、E633 重疊，context-budget 與 E631 重疊；E633 相依 E631、E632，等 E633 就涵蓋三張）？ | 是 | 13（只取代 ticket-format 規則票的波次與 E642 的檔案範圍） |
+| 18 | 2026-12-21 | Q1（E638 lane 停票後）— 刪 AC8（`compose-equivalence.test.mjs:142-149`）會讓 `constitution-monolith.txt` 沒有 `readGolden` 讀者，`e90-golden-capture-completeness.test.mjs:102` 的類別守衛失敗（5252/5253），e90 不在 E638 允許路徑內。E638 保留 AC8、只改標題為「raw fragment snapshot」；整個 fixture（AC8、`scripts/capture-constitution-golden.mjs:165-172` 的擷取、`e604-core-sop-wins.test.mjs:53, 62` 的清單項目、e90 `:81, 86` 的數量與 `:53, 62` 的註解、`CONTRIBUTING.md:153`）另開票刪除？ | 是。E638 憑本裁定恢復，不必重新核准；另開 backlog 票 E693（未切）。更正：E638 票原寫 e90 使用這個 fixture，實際上 e90 只比對清單不讀內容；e604 的讀取與它自己 `:202-206` 對片段串接的檢查重複 | 12（只取代 5.8 的 `compose-equivalence.test.mjs:137` 這一列） |
 
 ## Tickets
 
@@ -626,7 +627,7 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 | `docs/tickets/E635.md` | 刪三個反向遷移函式與 37 個測試（含盤點漏列的 `test/lane-migrate.test.mjs` 16 個），兩份文件與執行時訊息不再提反向遷移；receipt 保留 | 2 |
 | `docs/tickets/E636.md` | 刪 `isScannablePath`、`TICKET_STATUSES` 與釘它們的測試；e424 AC11 整支刪 | 5、14 |
 | `docs/tickets/E637.md` | `docs/ticket-format.md` 加「Scenarios state the change only」，agent map 的引用對回 | 11 |
-| `docs/tickets/E638.md`–`E641.md` | 純測試清理 T1–T4（29／31／29／29 檔） | 4、6–10、12、15、16 |
+| `docs/tickets/E638.md`–`E641.md` | 純測試清理 T1–T4（29／31／29／29 檔） | 4、6–10、12、15、16（E638 另加 18） |
 | `docs/tickets/E642.md` | 與 E631、E633 共用的四個測試檔（context-budget、e431、e462、visual-gate-e2e） | 4、6、7、9、10、12、15 |
 
 切票時補的事實（除裁定 17 外不改任何裁定）：
@@ -661,8 +662,11 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 2026-12-21，ticket-reviewer 以 subagent 執行，2 輪。第 1 輪 11 項（4 blocking、7 advice）：E635 S1 會掃到凍結 fixture（改排除 `test/fixtures`）；E640 漏 `e448:339`；E641 S6 會命中 `qa-flow:591`（依裁定 10 列入刪除）；`e462:316-322` 的 `tools/registry.ts:413` 註解比對沒有票處理（歸 E642，10.12 更正）；裁定 13 的波次偏離（問人類，裁定 17）；E636 S2、E640 S3、E641 S5 的指令改成真的驗得到；success-metrics 的不存在子斷言補行號；E635、E639 補註解位置；E637 補 commit `08d4107b`。第 2 輪：`close`，另 3 項 advice 已處理（`tools/lane-migrate.ts:2-6` 檔頭只留正向；success-metrics 的 `qa_round(s_total)` 不存在子斷言依裁定 10 一併刪；第 2 波等 E633 只能寫在文字與票的 `depends on`，由開第 2 波的人核對）。
 
 
+2026-12-21，R18 修訂（E638 AC8），ticket-reviewer 以 subagent 執行，1 輪：`close`，0 blocking、6 advice。已處理：E638 AC8 行號改 142–150；E693 補 `CONTRIBUTING.md:153` 與 e90 的 `:81, 86`、`:53, 62`，規模 ~6；`## Tickets` 表 E638 加 18。未處理：`compose-equivalence.test.mjs:5` 舊註解留給 E691；E693 相依欄留「—」依 E691 前例；測試數 5252/5253 取自 lane。
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-21 | human | Rulings 2–17 (the human confirmed every ruling is their own), ticket files E635–E642, backlog lines E635–E642, and the wave table (wave 1 E635, E636, E638, E639, E640, E641; wave 2 E637, E642 after E633 is merged) | this spec-workshop session ("核准，裁定都是我的") |
+| 2026-12-21 | human | Ruling 18 (the human confirmed it is their own): E638 keeps compose-equivalence AC8 renamed "raw fragment snapshot"; ticket file E638 amended; backlog line E693 (not cut) | this spec-workshop session ("核准，裁定都是我的") |
