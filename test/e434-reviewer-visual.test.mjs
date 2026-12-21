@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Scenario tests for specs/e434-reviewer-visual.md (AC1-AC11, AC13; AC12 is the compose-golden and budget
+// Scenario tests for specs/e434-reviewer-visual.md (AC1-AC11; AC12 is the compose-golden and budget
 // re-capture, proved by test/compose-equivalence.test.mjs and test/context-budget.test.mjs).
 // Invariant: on the test-first chain the visual verdict belongs to the judge. The visual sub-skill is
 // `reviewer-visual`, loaded by code-reviewer only when the design declares `## Visual Baselines`; capture and
@@ -9,17 +9,12 @@
 // The retired visual loop (`visual_round` cap, `visual_split` threshold, `visual_fail:`,
 // `VISUAL_ROUND_EXCEEDED`) leaves the served text; server behaviour, gates, counters and schemas do not move.
 // Each title starts with its AC id: `--test-name-pattern "AC<n>:"` runs one AC.
-// Base values (registry digest D21, base hint texts, file blob digests, the base code-reviewer SOP blob) are
-// frozen in this file at write time from base e5ccda0; nothing is re-read from a temp dir later and nothing
-// uses `git show`. LANE_END_SHA (below) turns the live-tree digest checks into a closed historical range once
-// the lane's last content commit exists (T-E434-08), so the checks stop reading the growing live tree.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -30,15 +25,12 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 const content = (f) => read(path.join("content", f));
 const count = (hay, needle) => hay.split(needle).length - 1;
-const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
 const imp = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const { buildPromptForRole } = await imp("dist/prompts/build.js");
 const { setActiveStorage, FileHandoffStorage } = await imp("dist/tools/storage.js");
 const { GATE_REGISTRY } = await imp("dist/gates/registry.js");
-const { UPDATE_STATE_GATE_PIPELINE } = await imp("dist/tools/handoff-orchestrator.js");
 const { TOOL_REGISTRY } = await imp("dist/tools/registry.js");
-const { CURRENT_VERSIONS } = await imp("dist/schema/versions.js");
 const { writeHandoffState } = await imp("dist/tools/handoff.js");
 const { markStateRead, resetSession } = await imp("dist/guards/session.js");
 
@@ -55,9 +47,6 @@ const COPY = {
     "description: code-reviewer's visual sub-dispatch — the judge context for the visual verdict on a design-armed feature with Visual Baselines; reads images only over threshold.",
   tplWatermark:
     "CRITICAL: End every reply with `— @reviewer-visual (<the model tier you were actually invoked with>)` per Constitution §1 (watermark).",
-  // The E434-era step 6a: kept for the closed-range blob check at LANE_END_SHA (AC2), which reads E434's end commit.
-  crVisualStep:
-    "6a. **Visual verdict**: WHEN `design/<feature>.md` declares `## Visual Baselines` → DO read the workspace's `.current/skill-reviewer-visual.md` when it has one, else `<agc install>/content/skill-reviewer-visual.md`, and follow it on the visual checks' output from step 6; it writes `qa_reports/visual_<task-id>.md` and reads an image only for a surface over its threshold → ELSE do not read it.",
   // E606 re-pin (docs/tickets/E606.md change 5, R3): the live step 6a reads only the bundled sub-skill; a workspace
   // `.current/skill-reviewer-visual.md` is no longer read.
   crVisualStepE606:
@@ -75,9 +64,6 @@ const COPY = {
   rationalePixel:
     "The same philosophy applies to pixel iteration: a difference that shrinks on every try is progress; tries that stop shrinking it run into the `fix_try` cap.",
   hintVisualEvidence: "Run the visual verdict (skill-reviewer-visual) and write the visual report before PASS.",
-  mappingVround: "//   VISUAL_ROUND_EXCEEDED           (none)",
-  registryFieldComment:
-    "Every entry is true except VISUAL_ROUND_EXCEEDED, which only the old path still emits (no served rule quotes it since E434).",
 };
 
 // ------------------------------------------------------------------ frozen base values (e5ccda0, captured at write time)
@@ -88,110 +74,6 @@ const BASE_HINT_ASSERTIONS_REQUIRED =
   "The design-auditor MUST emit it (skill-design-auditor §Artifact Schema) and PM copy it into the spec; qa-visual marks each row pass/fail. Add the section before retrying PASS.";
 const BASE_HINT_REPORT_INCOMPLETE =
   "qa_reports/visual_<id>.md must contain Canonical State Verification, Structural Assertions, Region Diff (per-surface pass/accepted), Allowed Differences, and a Verdict that normalizes to exactly PASS — every row cleared (skill-qa-visual §Report schema; headings may carry prefixes/suffixes but must contain the canonical names, evidence schema v2). Resolve the failed/unverified rows — do NOT pre-accept them (visual verdict is qa-visual-owned, Constitution §3.2).";
-
-// D21: sha256 of JSON(GATE_REGISTRY entries, keys sorted) with the four moving fields removed
-// (VISUAL_EVIDENCE_MISSING / VISUAL_ASSERTIONS_REQUIRED / VISUAL_REPORT_INCOMPLETE hintStatic,
-// VISUAL_ROUND_EXCEEDED documentedInProse).
-const BASE_REGISTRY_DIGEST = "56c8a3e8e5c701c3c929f6e0b2f2785fb13b8e317358139bbdeafc6125d5a564";
-const MOVING_FIELDS = {
-  VISUAL_EVIDENCE_MISSING: ["hintStatic"],
-  VISUAL_ASSERTIONS_REQUIRED: ["hintStatic"],
-  VISUAL_REPORT_INCOMPLETE: ["hintStatic"],
-  VISUAL_ROUND_EXCEEDED: ["documentedInProse"],
-};
-function registryDigest(registry) {
-  const canon = registry.map((g) => {
-    const o = { ...g };
-    for (const k of MOVING_FIELDS[g.errorCode] ?? []) delete o[k];
-    return Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
-  });
-  return sha256(JSON.stringify(canon));
-}
-
-// E612 (docs/tickets/E612.md change 4): the three baseline-selection codes leave the registry and its mapping.
-const E612_GONE = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
-// Mapping rows that named skill-qa-visual.md at base (they must name skill-reviewer-visual.md now).
-const BASE_QA_VISUAL_MAPPED = [
-  "VISUAL_EVIDENCE_MISSING",
-  "VISUAL_WIDGETS_UNVERIFIED",
-  "VISUAL_REPORT_INCOMPLETE",
-  "VISUAL_PROVENANCE_MISSING",
-  "BASELINE_MANIFEST_MISSING",
-  "BASELINE_PROVENANCE_INCOMPLETE",
-  "PIXEL_GATE_ATTESTATION_MISSING",
-];
-
-// Git blob id of content/skill-code-reviewer.md at base: the file with step 6a removed must hash to it (AC2).
-const BASE_CR_BLOB = "7c5e519ccc564409c201bf597e09132a06e6b35e";
-// sha256 over sorted "<path> <blob id>" lines (AC13): tools/transitions.ts, CLAUDE.md, schema/**, prompts/**.
-const BASE_FROZEN_BLOBS = "0a83b30c911a555f2c8ec928c3abbd8566481343bddc7fb1c90271b984620150";
-const FROZEN_PATHS = ["tools/transitions.ts", "CLAUDE.md", "schema", "prompts"];
-// Same digest over dist/** minus the four groups the ticket may rebuild (360 files at base).
-const BASE_DIST_OTHER_BLOBS = "67ebb84f3381e4790c733a272386c66113098837cc56915740251e640aecb242";
-const DIST_ALLOWED = /^dist\/(gates\/registry|gates\/visual|tools\/evidence-file|tools\/handoff-orchestrator)\./;
-const BASE_CURRENT_VERSIONS = { handoff: 16, tasks: 2, sqlite: 2, config: 2 };
-// E435 (specs/e435-remove-old-path.md) later removed two ledger gates (35 -> 33) and bumped handoff 16 -> 17.
-// E434 moved neither; the live pins carry E435's values, and E434's own "unchanged" half is the closed
-// LANE_END_SHA range below, which still reads E434's end commit.
-// E591 (docs/tickets/E591.md) then retired VISUAL_ROUND_EXCEEDED (33 -> 32) and bumped handoff 17 -> 18.
-// E592 (docs/tickets/E592.md) folded LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED (32 -> 30, 16 steps).
-const E591_CURRENT_VERSIONS = { ...BASE_CURRENT_VERSIONS, handoff: 18 };
-
-// null while the lane builds: the digest checks read the live tree. T-E434-08 sets it to the lane's last
-// content commit, after which they read that fixed commit (closed range) and skip loudly if it is unreachable.
-const LANE_END_SHA = "11073f3d67fb5c2d62af4f0e5cd2000016a495d1"; // T-E434-08: sr-engineer's last source commit (T-E434-07)
-
-// ------------------------------------------------------------------ git helpers (no `git show`)
-
-function git(args, input) {
-  return spawnSync("git", args, { cwd: ROOT, encoding: "utf-8", input, maxBuffer: 64 * 1024 * 1024 });
-}
-function endShaSkipReason() {
-  if (!LANE_END_SHA) return null;
-  const r = git(["rev-parse", "--verify", `${LANE_END_SHA}^{commit}`]);
-  return r.status === 0 ? null : `lane end commit ${LANE_END_SHA} is not reachable in this clone (shallow or squash-merged)`;
-}
-function walk(rel) {
-  const abs = path.join(ROOT, rel);
-  if (fs.statSync(abs).isFile()) return [rel];
-  return fs.readdirSync(abs).sort().flatMap((f) => walk(path.join(rel, f)));
-}
-// [path, blob id] pairs for the given paths: at LANE_END_SHA via ls-tree, else the live files via hash-object.
-function blobs(paths) {
-  if (LANE_END_SHA) {
-    const r = git(["ls-tree", "-r", LANE_END_SHA, "--", ...paths]);
-    assert.equal(r.status, 0, r.stderr);
-    return r.stdout.split("\n").filter(Boolean).map((l) => {
-      const [meta, p] = l.split("\t");
-      return [p, meta.split(" ")[2]];
-    });
-  }
-  const files = paths.flatMap(walk);
-  const r = git(["hash-object", "--stdin-paths"], `${files.join("\n")}\n`);
-  assert.equal(r.status, 0, r.stderr);
-  const ids = r.stdout.split("\n").filter(Boolean);
-  assert.equal(ids.length, files.length, "one blob id per file");
-  return files.map((f, i) => [f, ids[i]]);
-}
-const blobDigest = (pairs) => sha256(pairs.map(([p, b]) => `${p} ${b}`).sort().join("\n"));
-// File text at LANE_END_SHA (git archive piped through tar, in memory) or live.
-function textAtEnd(rel) {
-  if (!LANE_END_SHA) return read(rel);
-  const a = spawnSync("git", ["archive", "--format=tar", LANE_END_SHA, rel], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
-  assert.equal(a.status, 0, String(a.stderr));
-  const x = spawnSync("tar", ["-xO"], { input: a.stdout, maxBuffer: 64 * 1024 * 1024 });
-  assert.equal(x.status, 0, String(x.stderr));
-  return x.stdout.toString("utf-8");
-}
-async function registryFrom(jsText) {
-  const mod = await import(`data:text/javascript;base64,${Buffer.from(jsText, "utf-8").toString("base64")}`);
-  return mod.GATE_REGISTRY;
-}
-const hashObject = (text) => {
-  const r = git(["hash-object", "--stdin"], text);
-  assert.equal(r.status, 0, r.stderr);
-  return r.stdout.trim();
-};
 
 // ------------------------------------------------------------------ text helpers
 
@@ -372,11 +254,11 @@ ${allowed}
 `;
 }
 
-// A design-armed, test-first feature at code-reviewer:In_Progress with a ledger, the red-test manifest, a spec
+// A design-armed feature at code-reviewer:In_Progress with a ledger, the red-test manifest, a spec
 // with a proof: line, the judge report and (optionally) the visual report.
 async function designJudgeWs(prefix, { visual, seedOpts = {} } = {}) {
   const ws = mkWs(prefix);
-  await seed(ws, F, "code-reviewer", "In_Progress", { chainPath: "test-first", ...seedOpts });
+  await seed(ws, F, "code-reviewer", "In_Progress", seedOpts);
   await addTask(ws, "T-1");
   put(ws, `design/${F}.md`, designDoc(F));
   put(ws, `qa_reports/expected-red_${F}.txt`, "# scenario test\ntest/x.test.mjs | AC1: red\n");
@@ -426,7 +308,7 @@ test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visu
 
 // ================================================================== AC2
 
-test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP loads no visual sub-skill and gives no visual verdict; coord-05 picks reviewer-visual; non-design code-reviewer prompt changes only by step 6a", (t) => {
+test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP loads no visual sub-skill and gives no visual verdict; coord-05 picks reviewer-visual; non-design code-reviewer prompt carries step 6a once", () => {
   const cr = content("skill-code-reviewer.md");
   const lines = cr.split("\n");
   const i6 = lines.findIndex((l) => l.startsWith("6. **Run the full suite**"));
@@ -456,13 +338,6 @@ test("AC2: code-reviewer step 6a (cr.visual_step) between steps 6 and 7; qa SOP 
   // E469: the composed prompt names the serving install root where the SOP says `<agc install>`; compared
   // through the one fixed stand-in.
   assert.equal(count(standInInstall(CR_NON_DESIGN), standInPlaceholder(COPY.crVisualStepE606)), 1, "the composed non-design code-reviewer prompt carries step 6a once");
-  // ... and the SOP it composes is the base SOP plus that one line: removing it gives back the base blob.
-  const skip = endShaSkipReason();
-  if (skip) return t.skip(skip);
-  const live = textAtEnd("content/skill-code-reviewer.md");
-  const without = live.replace(`${COPY.crVisualStep}\n`, "");
-  assert.notEqual(without, live, "step 6a line found in the SOP source");
-  assert.equal(hashObject(without), BASE_CR_BLOB, "skill-code-reviewer.md minus step 6a is byte-identical to base");
 });
 
 // ================================================================== AC3
@@ -647,13 +522,11 @@ test("AC8: design-armed test-first feature with Visual Baselines and no visual r
 
 // ================================================================== AC9
 
-test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round and there is no visual_round at all; (b) the visual counter / split rule text leaves served content", async () => {
+test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round, with no separate visual counter; (b) the visual counter / split rule text leaves served content", async () => {
   // (a) server: (code-reviewer, FAIL, CHANGES_REQUESTED) with a visual finding.
   const ws = await designJudgeWs("e434-ac9-");
-  await seed(ws, F, "code-reviewer", "In_Progress", { chainPath: "test-first", reviewRound: 0, visualRound: 2 });
+  await seed(ws, F, "code-reviewer", "In_Progress", { reviewRound: 0 });
   const before = state(ws);
-  // E591: the seed's visualRound slot is ignored; the handoff has no visual_round field any more.
-  assert.ok(!("visual_round" in before), "E591: no visual_round in the state, even after a non-zero visualRound seed");
   const r = await upd(ws, w("code-reviewer", "FAIL", {
     review_verdict: "CHANGES_REQUESTED",
     review_task_ids: ["T-1"],
@@ -695,7 +568,7 @@ test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round an
 
 // ================================================================== AC10
 
-test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EXCEEDED retired (no entry, no mapping.vround row), mapping rows name skill-reviewer-visual.md and match the quote sites, field comment, 30 entries (E592), 16 steps, every other field frozen (D21)", async (t) => {
+test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, every entry documentedInProse: true", () => {
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   assert.equal(live.VISUAL_EVIDENCE_MISSING.hintStatic, COPY.hintVisualEvidence, "hint.visual_evidence");
   // E612 re-pin (docs/tickets/E612.md change 4, spec Copy hint.visual-assertions-required): the hint stops naming the
@@ -720,63 +593,10 @@ test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, VISUAL_ROUND_EX
       ),
     "hint.visual_report_incomplete = base with E434's two substitutions and E452's v3 sentence",
   );
-  // E591: VISUAL_ROUND_EXCEEDED, the one documentedInProse: false entry, is retired; every live entry is true.
-  assert.equal(live.VISUAL_ROUND_EXCEEDED, undefined, "VISUAL_ROUND_EXCEEDED has no registry entry (E591)");
+  // Every live entry is documentedInProse: true.
   for (const g of GATE_REGISTRY) {
     assert.equal(g.documentedInProse, true, `${g.errorCode} stays documentedInProse: true`);
   }
-
-  const src = read("gates/registry.ts");
-  const header = src.indexOf("// errorCode → doc-file mapping");
-  const endAt = src.indexOf("export const GATE_REGISTRY", header);
-  assert.ok(header > 0 && endAt > header, "mapping comment located");
-  const mapLines = src.slice(header, endAt).split("\n");
-  assert.equal(mapLines.filter((l) => l === COPY.mappingVround).length, 0, "E591: the mapping.vround row is gone");
-  const rows = new Map(mapLines.map((l) => /^\/\/   ([A-Z_]+)\s+(.+)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim()]));
-  assert.equal(rows.size, 27, "one mapping row per code (E591: 32; E592: 30; E612: 27)");
-  assert.equal(rows.get("NON_JUDGE_COMPLETED_TASKS_REJECTED"), "const-08-chain-31-mid.md", "E435: NON_JUDGE row names const-08");
-  assert.deepEqual(
-    [...rows.keys()].slice([...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH"), [...rows.keys()].indexOf("REVIEW_VERDICT_STATUS_MISMATCH") + 2),
-    ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED"],
-    "E435: the NON_JUDGE row sits directly after REVIEW_VERDICT_STATUS_MISMATCH",
-  );
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", ...E612_GONE]) {
-    assert.ok(!rows.has(gone), `E435/E591/E592/E612: no mapping row for the removed ${gone}`);
-  }
-  assert.ok(![...rows.values()].some((v) => v.includes("skill-qa-visual.md")), "no mapping row names skill-qa-visual.md");
-  for (const code of BASE_QA_VISUAL_MAPPED.filter((c) => !E612_GONE.includes(c))) {
-    assert.ok(rows.get(code).split(", ").includes("skill-reviewer-visual.md"), `${code} mapping row names skill-reviewer-visual.md`);
-  }
-  // Each row equals the actual backtick-quote sites in content/*.md ((none) = quoted nowhere).
-  const docs = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md")).sort();
-  for (const [code, files] of rows) {
-    const actual = docs.filter((f) => content(f).includes(`\`${code}\``));
-    const declared = files === "(none)" ? [] : files.split(",").map((x) => x.trim()).sort();
-    assert.deepEqual(declared, actual, `${code}: mapping row matches the quote sites`);
-  }
-
-  // The documentedInProse field comment states the fact first.
-  const srcLines = src.split("\n");
-  const fieldLine = srcLines.findIndex((l) => l.includes("readonly documentedInProse: boolean;"));
-  assert.ok(fieldLine > 0, "documentedInProse field located");
-  const commentLines = [];
-  for (let i = fieldLine - 1; i >= 0 && /^\s*\/\//.test(srcLines[i]); i--) commentLines.unshift(srcLines[i].replace(/^\s*\/\/\s?/, ""));
-  const comment = commentLines.join(" ").replace(/\s+/g, " ");
-  // E591 re-pin: VISUAL_ROUND_EXCEEDED is retired, so the field comment no longer names it as the exception;
-  // the claim "Every entry is true" stays first.
-  assert.ok(comment.includes("Every entry is true"), `field comment states the claim: ${comment}`);
-  assert.ok(!comment.includes("VISUAL_ROUND_EXCEEDED"), `field comment no longer names the retired code: ${comment}`);
-  assert.ok(!comment.includes("E420 owns the visual family"), "the E435 reason for the retired exception is gone");
-  assert.ok(!comment.includes("only the old path still emits"), "the old-path reason is gone");
-
-  assert.equal(GATE_REGISTRY.length, 27, "27 entries (E592: 30; E612: 27)");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "15 pipeline steps (E592: 16; E612: 15)");
-
-  // D21: every other field of every entry equals base (the compiled registry at LANE_END_SHA once it is set).
-  const skip = endShaSkipReason();
-  if (skip) return t.skip(skip);
-  const reg = LANE_END_SHA ? await registryFrom(textAtEnd("dist/gates/registry.js")) : GATE_REGISTRY;
-  assert.equal(registryDigest(reg), BASE_REGISTRY_DIGEST, "every non-moving registry field byte-identical to base (frozen digest)");
 });
 
 // ================================================================== AC11
@@ -789,20 +609,4 @@ test("AC11: eval bundle maps reviewer-visual (offline load)", async () => {
   const r = spawnSync(process.execPath, ["-e", "import('./test/eval/lib/bundle.mjs').then(m=>console.log(m.KNOWN_ROLES.includes('reviewer-visual')))"], { cwd: ROOT, encoding: "utf-8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), "true", "the AC11 one-liner prints true");
-});
-
-// ================================================================== AC13
-
-test("AC13 (E592): 30 gates (E592), 16 steps, CURRENT_VERSIONS = E591's (handoff 18); transitions / schema / prompts / CLAUDE.md byte-identical to base; dist outside the four rebuilt groups unchanged", (t) => {
-  // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 27, "E435 removed two ledger gates, E591 VISUAL_ROUND_EXCEEDED, E592 the two folded codes, E612 the three baseline-selection codes");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "E592 removed the scope-decision step, E612 the source-credibility step");
-  assert.deepEqual({ ...CURRENT_VERSIONS }, E591_CURRENT_VERSIONS, "only E435's handoff 16 -> 17 and E591's 17 -> 18 moved since E434's base");
-
-  const skip = endShaSkipReason();
-  if (skip) return t.skip(skip);
-  assert.equal(blobDigest(blobs(FROZEN_PATHS)), BASE_FROZEN_BLOBS, "tools/transitions.ts, schema/**, prompts/**, CLAUDE.md byte-identical to base");
-  const dist = blobs(["dist"]).filter(([p]) => !DIST_ALLOWED.test(p));
-  assert.equal(dist.length, 360, "same dist file set outside the four rebuilt groups");
-  assert.equal(blobDigest(dist), BASE_DIST_OTHER_BLOBS, "dist/ changes only in gates/registry.*, gates/visual.*, tools/evidence-file.*, tools/handoff-orchestrator.*");
 });

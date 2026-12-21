@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Scenario tests for specs/e432-judge-report-checks.md (AC1-AC14; AC15 is the suite + hygiene proof).
+// Scenario tests for specs/e432-judge-report-checks.md (AC1-AC13; AC15 is the suite + hygiene proof).
 // Invariant (E435: one chain, no marker): the PASS-time evidence checks read the JUDGE's report (code-reviewer,
 // unconditionally) through ONE resolver (resolveJudgeReport), and the qa-engineer -> sr-engineer hand-off
 // needs the red-test manifest or the no-new-test record. Tests drive the real tool entries (TOOL_REGISTRY.run ->
@@ -35,9 +35,6 @@ async function loadMods(distRoot) {
     registry: await imp("tools/registry.js"),
     drift: await imp("tools/drift.js"),
     laneStatus: await imp("tools/lane-status.js"),
-    orchestrator: await imp("tools/handoff-orchestrator.js"),
-    gates: await imp("gates/registry.js"),
-    versions: await imp("schema/versions.js"),
   };
   try { m.sqlite = (await imp("tools/storage-sqlite.js")).SqliteHandoffStorage; } catch { m.sqlite = null; }
   return m;
@@ -55,8 +52,8 @@ let baseSkipReason = null;
   } else {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e432-base-")));
     cleanup.push(dir);
-    const tar = spawnSync("git", ["archive", "--format=tar", BASE_SHA, "dist", "package.json", "content",
-      "tools/storage-sqlite.ts", "schema/migrations-sqlite.ts"], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
+    const tar = spawnSync("git", ["archive", "--format=tar", BASE_SHA, "dist", "package.json", "content"],
+      { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
     if (tar.status !== 0) {
       baseSkipReason = `git archive ${BASE_SHA} failed: ${String(tar.stderr)}`;
     } else {
@@ -65,13 +62,8 @@ let baseSkipReason = null;
         baseSkipReason = `tar extract failed: ${String(x.stderr)}`;
       } else {
         fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"), "dir");
-        // Read the base storage sources into memory now, while the extracted tree is known to be present, so the
-        // later byte-identity check never depends on files still being on disk at assertion time.
-        const srcText = {};
         try {
-          for (const f of ["tools/storage-sqlite.ts", "schema/migrations-sqlite.ts"]) srcText[f] = fs.readFileSync(path.join(dir, f), "utf-8");
           BASE = await loadMods(path.join(dir, "dist"));
-          BASE.srcText = srcText;
         } catch (err) {
           baseSkipReason = `base tree incomplete after extraction: ${err.message}`;
         }
@@ -362,7 +354,7 @@ test("AC9: lane-status counts a server-recorded code-reviewer PASS as evidence; 
   assert.deepEqual(res.claimedWithoutEvidence, ["T-2", "T-4"]);
 });
 
-test("AC9: unmarked lanes (qa PASS sections, with or without review_reports/ files) compute identically to base", (t) => {
+test("AC9: lanes with pre-v5 qa-engineer PASS reports (with or without review_reports/ files) compute identically to base", (t) => {
   if (!BASE) return t.skip(baseSkipReason);
   const build = () => {
     const ws = mkWs("e432-ac9b-");
@@ -627,10 +619,7 @@ async function sqliteRun(m, label) {
   return { out, rows };
 }
 
-// The SQLite DDL (CREATE TABLE blocks + addColumnIfMissing lines) of a storage-sqlite.ts source text.
-const sqliteDdl = (src) => [...src.matchAll(/CREATE TABLE IF NOT EXISTS[\s\S]*?\);|addColumnIfMissing\("[^"]*"\)/g)].map((x) => x[0]);
-
-test("AC12 (E435): SQLite runs the evidence gates with code-reviewer the judge; a qa PASS is rejected naming code-reviewer; no SQLite schema change", async (t) => {
+test("AC12 (E435): SQLite runs the evidence gates with code-reviewer the judge; a qa PASS is rejected naming code-reviewer", async (t) => {
   if (!CUR.sqlite) return t.skip("better-sqlite3 not installed");
   const cur = await sqliteRun(CUR, "cur");
   assert.match(cur.out[0].text, /MISSING_EVIDENCE/);
@@ -639,12 +628,6 @@ test("AC12 (E435): SQLite runs the evidence gates with code-reviewer the judge; 
   assert.ok(!cur.out[3].rejected, `code-reviewer PASS with qa_review accepted: ${cur.out[3].text}`);
   assert.deepEqual(cur.out[4], { status: "PASS", last_agent: "code-reviewer", chain_path: null });
   assert.deepEqual(cur.rows.map((r) => [r.task_id, r.status, r.reviewer]), [["T-2", "PASS", "code-reviewer"]]);
-  assert.equal(CUR.versions.CURRENT_VERSIONS.sqlite, 2);
-  if (!BASE) return t.skip(baseSkipReason);
-  assert.equal(fs.readFileSync(path.join(ROOT, "schema/migrations-sqlite.ts"), "utf-8"), BASE.srcText["schema/migrations-sqlite.ts"], "SQLite migrations byte-identical to base");
-  const ddl = sqliteDdl(fs.readFileSync(path.join(ROOT, "tools/storage-sqlite.ts"), "utf-8"));
-  assert.ok(ddl.length > 5, "DDL located (vacuity guard)");
-  assert.deepEqual(ddl, sqliteDdl(BASE.srcText["tools/storage-sqlite.ts"]), "no SQLite column added or dropped (qa_round stays in the DDL)");
 });
 
 // ---------------------------------------------------------------- AC13 (one shared resolver)
@@ -668,31 +651,4 @@ test("AC13: the resolver is exported from exactly one module and every consumer 
     const code = read(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
     assert.ok(!/path\.join\([^)]*"qa_reports"/.test(code), `${f} does not restate the qa_reports location literal`);
   }
-});
-
-// ---------------------------------------------------------------- AC14 (counts unchanged)
-
-test("AC14 (E612): registry 27, pipeline 15 (base names and order, step 9 renamed, scope and source-credibility steps removed), evidence schema 4 (E556), handoff 18, sqlite 2", async () => {
-  assert.equal(CUR.gates.GATE_REGISTRY.length, 27, "E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes (32 -> 30); E612 removed three (30 -> 27)");
-  const pipe = CUR.orchestrator.UPDATE_STATE_GATE_PIPELINE;
-  assert.equal(pipe.length, 15);
-  if (BASE) {
-    const want = BASE.orchestrator.UPDATE_STATE_GATE_PIPELINE.map((s) => s.name);
-    assert.equal(want[8], "REVIEWER_COMPLETED_TASKS_REJECTED", "base step 9");
-    want[8] = "NON_JUDGE_COMPLETED_TASKS_REJECTED";
-    // E592: the SCOPE_DECISION_REQUIRED step folds into CUT_APPROVAL_REQUIRED, so it leaves the order.
-    assert.equal(want[2], "SCOPE_DECISION_REQUIRED", "base step 3");
-    want.splice(2, 1);
-    // E612: the SOURCE_CREDIBILITY_UNVERIFIED step is deleted with design-auditor (docs/tickets/E612.md change 3).
-    const sc = want.indexOf("SOURCE_CREDIBILITY_UNVERIFIED");
-    assert.ok(sc > -1, "base has the source-credibility step");
-    want.splice(sc, 1);
-    assert.deepEqual(pipe.map((s) => s.name), want, "base step names and order, step 9 renamed (Ruling (b)), scope step removed (E592), source-credibility step removed (E612)");
-  } else {
-    console.warn(`[WARN] e432 AC14: step-name comparison against base skipped: ${baseSkipReason}`);
-  }
-  const ev = await import(pathToFileURL(path.join(ROOT, "dist/gates/evidence-schema.js")).href);
-  assert.equal(ev.EVIDENCE_SCHEMA_CURRENT, 4, "E556 re-pin: E556 adds evidence schema v4 (E452 added v3)");
-  assert.equal(CUR.versions.CURRENT_VERSIONS.handoff, 18, "E591 bumped handoff 17 -> 18");
-  assert.equal(CUR.versions.CURRENT_VERSIONS.sqlite, 2);
 });

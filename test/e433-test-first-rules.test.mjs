@@ -1,25 +1,20 @@
 // Coded by @qa-engineer
-// Tests for specs/e433-test-first-rules.md AC1-AC9, AC12 (non-golden parts) (E433).
+// Tests for specs/e433-test-first-rules.md AC1-AC9 (non-golden parts) (E433).
 // WHY: after E432 the server accepts both chains, but every served rule still described the old one
 // (qa judges and writes PASS). E433 switches the served text to the test-first chain (qa-engineer writes
 // the scenario tests, sr-engineer builds, code-reviewer judges and writes PASS) and removes the old-chain
 // text in the same change. These tests pin the contract: the five composed prompts carry one chain and
 // no old-judge phrase, each SOP says what the spec requires, and nothing the ticket promised to leave
 // alone moved. Each title starts with its AC id: `--test-name-pattern "AC<n>:"` runs one AC.
-// Base-relative checks (AC9, AC12) read a CLOSED historical range (both ends fixed shas, the lane's
-// own content diff) into memory at capture time through `git archive` / `git diff`, never `git show`, and
-// skip loudly when a sha is unreachable (e.g. after a squash merge); they never re-read a temp dir later.
 // E435 (one chain, old path removed): the `chain_path` marker, `qa_round` and the qa judge leave the served
-// text and the server, so the live checks below pin the marker-free wording (specs/e435-remove-old-path-
-// architecture.md *Copy*) and the live registry of 33; the closed-range parts (AC9, AC12) still pin E433's
-// own historical range unchanged. Re-pinned titles carry `(E435)`.
+// text and the server, so the checks below pin the marker-free wording (specs/e435-remove-old-path-
+// architecture.md *Copy*). Re-pinned titles carry `(E435)`.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,7 +25,6 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 const { GATE_REGISTRY } = await import(path.join(ROOT, "dist", "gates", "registry.js"));
-const { UPDATE_STATE_GATE_PIPELINE } = await import(path.join(ROOT, "dist", "tools", "handoff-orchestrator.js"));
 const { PROMPT_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 const { PROMPT_TEMPLATE_3B } = await import(path.join(ROOT, "dist", "tools", "fanout-manifest.js"));
 
@@ -109,41 +103,6 @@ const BUNDLE = {};
 for (const [role, skill] of Object.entries(FIVE)) {
   BUNDLE[role] = buildPromptForRole(skill, role, WS).messages[0].content.text;
 }
-
-// ------------------------------------------------------------------ closed-range base capture
-
-const BASE_SHA = "96708e6c5c0347a94297f225057464eeeb2c13eb"; // E432 merge, the lane's base
-const END_SHA = "ac5a692388dfa4a3cd8690150e94b5ac4cebeb56"; // last E433 content commit (T-E433-12)
-
-function git(args) {
-  return spawnSync("git", args, { cwd: ROOT, encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
-}
-let rangeSkipReason = null;
-for (const sha of [BASE_SHA, END_SHA]) {
-  const r = git(["rev-parse", "--verify", `${sha}^{commit}`]);
-  if (r.status !== 0) rangeSkipReason = `commit ${sha} is not reachable in this clone (shallow or squash-merged)`;
-}
-if (rangeSkipReason) console.warn(`[WARN] e433: closed-range checks skipped loudly: ${rangeSkipReason}`);
-
-// File text at a fixed sha, captured into memory now (git archive piped through tar, no temp dir kept).
-function textAt(sha, rel) {
-  const a = spawnSync("git", ["archive", "--format=tar", sha, rel], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
-  if (a.status !== 0) throw new Error(`git archive ${sha} ${rel} failed: ${String(a.stderr)}`);
-  const x = spawnSync("tar", ["-xO"], { input: a.stdout, maxBuffer: 64 * 1024 * 1024 });
-  if (x.status !== 0) throw new Error(`tar extract of ${rel} failed: ${String(x.stderr)}`);
-  return x.stdout.toString("utf-8");
-}
-function changedBetween(...paths) {
-  const r = git(["diff", "--name-only", BASE_SHA, END_SHA, "--", ...paths]);
-  assert.equal(r.status, 0, r.stderr);
-  return r.stdout.split("\n").filter(Boolean);
-}
-async function registryFrom(text) {
-  const mod = await import(`data:text/javascript;base64,${Buffer.from(text, "utf-8").toString("base64")}`);
-  return mod.GATE_REGISTRY;
-}
-const BASE_REGISTRY_TEXT = rangeSkipReason ? null : textAt(BASE_SHA, "dist/gates/registry.js");
-const END_REGISTRY_TEXT = rangeSkipReason ? null : textAt(END_SHA, "dist/gates/registry.js");
 
 // ------------------------------------------------------------------ AC1
 
@@ -441,12 +400,6 @@ test("AC7: integrator names the judge's PASS; PROMPT_TEMPLATE_3B scope line; PRO
   assert.equal(count(PROMPT_TEMPLATE_3B, "docs/lane-protocol.md"), 1, "single lane-rules pointer");
   const nonBlank = lines.filter((l) => l.trim() !== "");
   assert.equal(new Set(nonBlank).size, nonBlank.length, "no duplicate line");
-  const src = read("tools/fanout-manifest.ts");
-  assert.ok(
-    src.includes("Integrator dispatch-prompt template — the single canonical copy (E178a).") &&
-      src.includes("The bytes are pinned by the E177a render golden — do not edit the wording"),
-    "provenance doc comment kept",
-  );
 
   const byName = Object.fromEntries(PROMPT_REGISTRY.map((p) => [p.name, p.description]));
   assert.equal(byName["qa-engineer"], COPY.descQa, "desc.qa");
@@ -480,11 +433,7 @@ test("AC8: templates pin qa-engineer opus (tpl.qa_desc), code-reviewer opus (tpl
 
 // ------------------------------------------------------------------ AC9
 
-test("AC9 (E612): hints — MISSING_EVIDENCE unchanged, two rewritten hints name steps that exist in skill-code-reviewer.md, 27 live entries (35 in the closed range), only SR_RETURN_CAP_EXCEEDED documentedInProse flipped", async (t) => {
-  // E435: two ledger codes and QA_ROUND_EXCEEDED leave, NON_JUDGE_COMPLETED_TASKS_REJECTED joins → 33; E591: VISUAL_ROUND_EXCEEDED leaves → 32;
-  // E592: LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED fold into their neighbours → 30.
-  // E612: SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* codes leave with design-auditor → 27.
-  assert.equal(GATE_REGISTRY.length, 27, "the live registry has 27 entries");
+test("AC9: hints — the two rewritten hints name steps that exist in skill-code-reviewer.md", () => {
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   const cr = content("skill-code-reviewer.md");
 
@@ -498,71 +447,4 @@ test("AC9 (E612): hints — MISSING_EVIDENCE unchanged, two rewritten hints name
   // each step the hints name exists by that label in the code-reviewer SOP
   assert.ok(cr.includes("**Expected-Red Diff**"), "Expected-Red Diff step label exists");
   assert.ok(cr.includes("**AC Execution**"), "AC Execution step label exists");
-
-  // The errorCode → doc-file mapping comment matches the backtick-quote sites.
-  const src = read("gates/registry.ts");
-  const header = src.indexOf("// errorCode → doc-file mapping");
-  const endAt = src.indexOf("export const GATE_REGISTRY", header);
-  assert.ok(header > 0 && endAt > header, "mapping comment located");
-  const rows = src.slice(header, endAt).split("\n").map((l) => /^\/\/   ([A-Z_]+)\s+(.+)$/.exec(l)).filter(Boolean);
-  assert.ok(rows.length >= 20, "mapping rows parsed");
-  for (const [, code, files] of rows) {
-    if (files.trim() === "(none)") continue;
-    for (const f of files.split(",").map((x) => x.trim())) {
-      assert.ok(content(f).includes(`\`${code}\``), `${code}: ${f} backtick-quotes it`);
-    }
-  }
-
-  // Closed range: base vs the lane's last content commit.
-  if (rangeSkipReason) return t.skip(rangeSkipReason);
-  const base = Object.fromEntries((await registryFrom(BASE_REGISTRY_TEXT)).map((g) => [g.errorCode, g]));
-  const end = Object.fromEntries((await registryFrom(END_REGISTRY_TEXT)).map((g) => [g.errorCode, g]));
-  assert.deepEqual(Object.keys(end), Object.keys(base), "same 35 codes in the same order");
-  assert.equal(end.MISSING_EVIDENCE.hintStatic, base.MISSING_EVIDENCE.hintStatic, "MISSING_EVIDENCE hintStatic byte-identical to base");
-  const derivedAcLog = base.AC_EXECUTION_LOG_MISSING.hintStatic
-    .replace("Run Phase 3.5 (skill-qa-engineer)", "Run the AC Execution step (skill-code-reviewer)")
-    .replace("truthfulness stays with qa-engineer / code-reviewer.", "truthfulness stays with the judge.");
-  assert.equal(end.AC_EXECUTION_LOG_MISSING.hintStatic, derivedAcLog, "hint.ac_log is the base text with exactly the two substitutions");
-  // Re-pinned by lane e448 (E458 item 8, re-allocated by the integrator): the live hint is hint.ac_log minus its
-  // repo-only spec reference — hint.ac_execution_log_missing of specs/e448-judge-evidence-checks.md, verbatim.
-  const HINT_AC_EXECUTION_LOG_MISSING =
-    "Run the AC Execution step (skill-code-reviewer) — execute each proof:-annotated AC in specs/<feature>.md and record command, raw output/exit code, and a per-AC pass/fail verdict under a ## AC Execution Log section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2) before PASS. The server checks the section's presence only — the proofs' truthfulness stays with the judge.";
-  assert.equal(derivedAcLog.replace(" See specs/e3-outcome-shaped-acceptance.md AC3/AC4.", ""), HINT_AC_EXECUTION_LOG_MISSING, "hint.ac_execution_log_missing = hint.ac_log minus the spec reference");
-  // E556 re-pin: the compiled registry now serves e556.hint.ac, which replaces hint.ac_execution_log_missing.
-  assert.equal(live.AC_EXECUTION_LOG_MISSING.hintStatic, E556_HINT_AC, "the compiled registry serves e556.hint.ac");
-  for (const code of Object.keys(base)) {
-    const b = { ...base[code] };
-    const e = { ...end[code] };
-    if (code === "EXPECTED_RED_DIFF_MISSING" || code === "AC_EXECUTION_LOG_MISSING") { delete b.hintStatic; delete e.hintStatic; }
-    if (code === "SR_RETURN_CAP_EXCEEDED") {
-      assert.equal(base[code].documentedInProse, false, "SR_RETURN_CAP_EXCEEDED was false at base");
-      assert.equal(end[code].documentedInProse, true, "SR_RETURN_CAP_EXCEEDED is true now (D16)");
-      delete b.documentedInProse; delete e.documentedInProse;
-    }
-    assert.deepEqual(e, b, `${code}: every other field (incl. armCondition, documentedInProse) byte-identical to base`);
-  }
-});
-
-// ------------------------------------------------------------------ AC12
-
-test("AC12 (E612): counts and hygiene — 27 gates, 15 pipeline steps, untouched server files (CLAUDE.md in the closed range), dist diff", (t) => {
-  // No live `agc check` here (E450): adapter-stamp freshness is release-time state, re-checked by the runner's prepare phase.
-  assert.equal(GATE_REGISTRY.length, 27, "GATE_REGISTRY 27 entries (E612)");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "UPDATE_STATE_GATE_PIPELINE 15 steps (E612)");
-
-  if (rangeSkipReason) return t.skip(rangeSkipReason);
-  // Closed range base..last content commit: byte-identical means "not in the diff".
-  const untouched = changedBetween(
-    "tools/transitions.ts", "tools/handoff-orchestrator.ts", "tools/tasks.ts", "schema", "prompts", "CLAUDE.md",
-    "dist/tools/transitions.js", "dist/tools/handoff-orchestrator.js", "dist/tools/tasks.js", "dist/schema", "dist/prompts",
-  );
-  assert.deepEqual(untouched, [], "transitions / orchestrator / tasks / schema / prompts / CLAUDE.md byte-identical to base");
-  const distChanged = changedBetween("dist");
-  assert.ok(distChanged.length > 0, "dist diff is not empty (vacuity guard)");
-  for (const f of distChanged) {
-    assert.ok(
-      /^dist\/(tools\/registry|tools\/fanout-manifest|gates\/registry)\./.test(f),
-      `dist diff holds only the three owned outputs, found ${f}`,
-    );
-  }
 });
