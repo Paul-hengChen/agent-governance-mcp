@@ -43,10 +43,6 @@ async function seedCutApprovedPm(ws, feature) {
     lastAgent: "pm",
     cutApproved: true,
   });
-  // Force the seed's last_updated off the wall clock (see test/e148-seed-stamp.mjs). The
-  // hop chain below reads off each accepted write's own server stamp with no re-read
-  // between hops (the incident's no-re-read shape, deliberately not re-seeded), so each hop
-  // keeps the usual ~1/60000 residual collision chance.
   forceSeedStamp(ws);
 }
 

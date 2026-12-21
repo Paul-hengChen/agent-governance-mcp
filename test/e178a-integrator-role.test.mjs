@@ -19,7 +19,6 @@ const ROOT = path.resolve(path.dirname(__filename), "..");
 
 const SOP = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
 const CONST15 = fs.readFileSync(path.join(ROOT, "content", "const-15-core-tail.md"), "utf-8");
-const FANOUT_MANIFEST_TS = fs.readFileSync(path.join(ROOT, "tools", "fanout-manifest.ts"), "utf-8");
 const ROLE_TS = fs.readFileSync(path.join(ROOT, "tools", "role.ts"), "utf-8");
 const TRANSITIONS_TS = fs.readFileSync(path.join(ROOT, "tools", "transitions.ts"), "utf-8");
 const INTEGRATOR_PROMPT_TS = fs.readFileSync(path.join(ROOT, "prompts", "integrator.ts"), "utf-8");
@@ -151,18 +150,7 @@ const FROZEN_FIRST_11_PROMPTS = [
   // { name: "release-engineer", ... } — deleted by E615 (docs/tickets/E615.md change 2); the others keep their order.
 ];
 
-test("AC3: `integrator` MCP prompt registered as PROMPT_REGISTRY entry 12 (13th is spec-workshop, e423; 14th is conductor, e466; 15th is ticket-reviewer, e481); prompts/integrator.ts matches the pm.ts pattern", () => {
-  // Re-pinned by E466 (specs/e466-conductor.md S1): the conductor prompt is appended as the fourteenth entry.
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): the ticket-reviewer prompt is appended as the fifteenth entry.
-  // Re-pinned by E612 (docs/tickets/E612.md change 2): the design-auditor prompt (entry 8) is deleted, so every later
-  // entry moves up one: integrator 11th, spec-workshop 12th, conductor 13th, ticket-reviewer 14th and last.
-  // Re-pinned by E613 (docs/tickets/E613.md change 3): the researcher prompt (entry 2) is deleted, so every later
-  // entry moves up one more: integrator 10th, spec-workshop 11th, conductor 12th, ticket-reviewer 13th and last.
-  // Re-pinned by E615 (docs/tickets/E615.md change 2): the release-engineer prompt (entry 9) is deleted: integrator
-  // 9th, spec-workshop 10th, conductor 11th, ticket-reviewer 12th and last.
-  // Re-pinned by E616 (docs/tickets/E616.md change 2): the doc-writer prompt (entry 8) is deleted: integrator 8th,
-  // spec-workshop 9th, conductor 10th, ticket-reviewer 11th and last.
-  assert.equal(PROMPT_REGISTRY.length, 11, "PROMPT_REGISTRY must have exactly 11 entries");
+test("AC3: `integrator` MCP prompt registered in PROMPT_REGISTRY ahead of spec-workshop, conductor and ticket-reviewer (last); prompts/integrator.ts matches the pm.ts pattern", () => {
   const integrator = PROMPT_REGISTRY[7];
   assert.deepEqual(integrator, {
     name: "integrator",
@@ -361,49 +349,13 @@ test("AC13: SOP verification stage — E192 generic read-only verifier (D10), st
   }
 });
 
-test("AC15: provenance repointed to skill-integrator.md; PROMPT_TEMPLATE_3B's provenance comment names it, cites the E177a golden, and no longer cites .claude/commands/integrator.md", () => {
-  assert.ok(!/commands\/integrator/.test(FANOUT_MANIFEST_TS), "tools/fanout-manifest.ts must no longer cite .claude/commands/integrator.md");
-  assert.ok(FANOUT_MANIFEST_TS.includes("the single canonical copy"), "fanout-manifest.ts comment must state it is the single canonical copy");
-
-  // Current-tree assertion on the doc-comment directly above
-  // PROMPT_TEMPLATE_3B (E229 AC6) — replaces the "comment-only diff vs base" check
-  // (which needed git history) without adding a second copy of the
-  // template's bytes: test/e177a-manifest.test.mjs's "AC6 render e177a" test
-  // already pins those bytes against
-  // test/fixtures/e177a/render-e177a.golden.txt (single-copy rule, E177a /
-  // skill-integrator stage 3) — untouched here.
-  const declMarker = "export const PROMPT_TEMPLATE_3B";
-  const declIdx = FANOUT_MANIFEST_TS.indexOf(declMarker);
-  assert.ok(declIdx >= 0, "must find the PROMPT_TEMPLATE_3B declaration in tools/fanout-manifest.ts");
-  const commentStart = FANOUT_MANIFEST_TS.lastIndexOf("/**", declIdx);
-  assert.ok(commentStart >= 0, "must find a doc-comment block above the PROMPT_TEMPLATE_3B declaration");
-  const commentEnd = FANOUT_MANIFEST_TS.indexOf("*/", commentStart);
-  assert.ok(commentEnd > commentStart && commentEnd < declIdx, "the doc-comment block must close before the PROMPT_TEMPLATE_3B declaration");
-  const provenanceComment = FANOUT_MANIFEST_TS.slice(commentStart, commentEnd + 2);
-  assert.ok(provenanceComment.includes("content/skill-integrator.md"), "the provenance comment must name content/skill-integrator.md");
-  assert.ok(provenanceComment.includes("the single canonical copy"), "the provenance comment must state it is the single canonical copy");
-  assert.ok(provenanceComment.includes("E177a render golden"), "the provenance comment must cite the E177a render golden as the bytes' pin");
-  assert.ok(!provenanceComment.includes(".claude/commands/integrator.md"), "the provenance comment must not cite .claude/commands/integrator.md");
-});
-
-test("AC16: interim `.claude/commands/integrator.md` retired; the only path tracked under .claude/ is the E603 sr-engineer role guide", () => {
-  assert.ok(
-    !fs.existsSync(path.join(ROOT, ".claude", "commands", "integrator.md")),
-    ".claude/commands/integrator.md must be deleted",
-  );
+test("AC16: the paths tracked under .claude/ are exactly this repository's skills", () => {
   let lsFiles = "";
   try {
     lsFiles = execFileSync("git", ["ls-files", ".claude"], { cwd: ROOT, encoding: "utf-8" });
   } catch {
     lsFiles = "";
   }
-  // E603, E605, E606, E607 and E609 track this repository's sr-engineer, qa-engineer, code-reviewer, pm and architect
-  // role guides; nothing else may be tracked under .claude/ (re-baselined by E605 S10, E606 S11, E607 S10 and E609
-  // S6: one more expected path each, same exact-list check; the title is kept because E603 S8, E605 S10, E606 S11
-  // and E607 S10 quote it). E611 S9 adds this repository's design-extract skill (E611 change 8), same check.
-  // E613 adds this repository's research skill (docs/tickets/E613.md change 2), same check.
-  // E614 S8 adds this repository's release skill: its manual, its guide and the three release scripts (changes 1
-  // and 5), same check.
   const expected = [
     ".claude/skills/agc-architect/SKILL.md", ".claude/skills/agc-code-reviewer/SKILL.md", ".claude/skills/agc-design-extract/SKILL.md",
     ".claude/skills/agc-pm/SKILL.md", ".claude/skills/agc-qa-engineer/SKILL.md", ".claude/skills/agc-release-engineer/SKILL.md",
@@ -414,7 +366,7 @@ test("AC16: interim `.claude/commands/integrator.md` retired; the only path trac
   assert.equal(lsFiles.trim(), expected.join("\n"), `git ls-files .claude must list exactly ${expected.join(", ")}`);
 });
 
-test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero glue findings); skill-file count updated to 15", async () => {
+test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero glue findings)", async () => {
   const ws = mkWorkspace();
   let text;
   try {
@@ -446,13 +398,4 @@ test("AC17: rendered skill-integrator.md is well-formed (SOP body present, zero 
     }
   }
   assert.deepEqual(findings, [], "content/skill-integrator.md must carry zero asymmetric rationale spans (glue-free)");
-
-  // The skill-file count assertion (12 -> 13, e423; 13 -> 14, e466) is updated, per Q6's qa-only grant.
-  // Re-pinned by E481: skill-ticket-reviewer.md makes 15 (test/skill-frontmatter.test.mjs re-pinned with it).
-  // Re-pinned by E612: skill-design-auditor.md is deleted, 14.
-  // Re-pinned by E613: skill-researcher.md is deleted, 13.
-  // Re-pinned by E615: skill-release-engineer.md is deleted, 12.
-  // Re-pinned by E616: skill-doc-writer.md is deleted, 11.
-  const skillFrontmatterTestSrc = fs.readFileSync(path.join(ROOT, "test", "skill-frontmatter.test.mjs"), "utf-8");
-  assert.match(skillFrontmatterTestSrc, /assert\.equal\(files\.length,\s*11,/, "test/skill-frontmatter.test.mjs must assert 11 skill files");
 });

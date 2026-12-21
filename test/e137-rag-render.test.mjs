@@ -34,7 +34,6 @@ function ragStub(spec) {
       status: "In_Progress",
       completed_tasks: [],
       pending_notes: [],
-      qa_round: 0,
       last_updated: "x",
     }),
     listTasks: () => null,
