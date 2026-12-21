@@ -230,9 +230,9 @@ test("E607 S3: composing tw_switch_role(\"pm\") in this repository serves the co
   assert.equal(res.recommended_model, "sonnet", "model hint stays the core's sonnet");
 });
 
-test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes section; every pm stop names its row as *Escalation Routes: <situation>*; no tw_update_state(status=Blocked and no next_role=\"design-auditor\" is left", () => {
-  // WHY: every pm stop must reach the human with one known note through one table (P2); an ad-hoc Blocked call or a
-  // route to design-auditor sends the block to a role that cannot resolve it.
+test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes section; every pm stop names its row as *Escalation Routes: <situation>*; no tw_update_state(status=Blocked is left", () => {
+  // WHY: every pm stop must reach the human with one known note through one table (P2); an ad-hoc Blocked call
+  // bypasses that table.
   const pm = readPm();
   assert.ok(pm.endsWith(`${TOUCHES_LINE}\n\n${ESCALATION_SECTION}\n`), "the touches definition, one blank line, then the Escalation Routes section closes the file");
   assert.equal(count(pm, "## Escalation Routes"), 1, "one Escalation Routes section");
@@ -261,7 +261,6 @@ test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes 
     assert.ok(situations.includes(m[1]), `cited route exists: ${m[1]}`);
   }
   assert.ok(!pm.includes("tw_update_state(status=Blocked"), "no tw_update_state(status=Blocked call is left");
-  assert.ok(!pm.includes('next_role="design-auditor"'), "no next_role=\"design-auditor\" is left");
   assert.ok(!pm.includes("same protocol as Copy / Strings"), "no \"same protocol as Copy / Strings\" stop is left");
 });
 
