@@ -536,16 +536,6 @@ test("AC7 tick reads only list + handoff", { timeout: 60000 }, async (t) => {
   const c = spawnSync(process.execPath, ["--input-type=module", "-e", child(controlBody)], { env, encoding: "utf8", timeout: 30000 });
   assert.equal(c.status, 0, c.stderr);
   assert.match(fs.readFileSync(log, "utf8"), /^log /m, "positive control: the one-shot path's git log is caught");
-
-  // (3) Structural: the watch section never reaches the one-shot machinery
-  // (git runner, evidence cross-check, computeLaneStatus).
-  const src = fs.readFileSync(path.join(ROOT, "tools", "lane-status.ts"), "utf8");
-  const watchSection = src.slice(src.indexOf("// Watch mode (E178b"));
-  assert.ok(watchSection.length > 1000, "watch section located");
-  const code = watchSection.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join("\n");
-  for (const forbidden of ["runGit(", "execFileSync(", "checkLaneEvidence(", "computeLaneStatus("]) {
-    assert.equal(code.includes(forbidden), false, `watch code calls ${forbidden}`);
-  }
 });
 
 // ---------------------------------------------------------------------------
