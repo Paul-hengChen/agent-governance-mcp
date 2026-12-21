@@ -173,6 +173,9 @@ _(No active tasks — ready for the next feature.)_
 - [x] T-RELCD13-01 [P0] qa-engineer: test report listing AC1-AC9 as command scenarios + no-new-test record, hand off to sr-engineer | depends_on: none
 - [x] T-RELCD13-02 [P0] sr-engineer: confirm nothing to build, hand off to code-reviewer | depends_on: T-RELCD13-01
 - [x] T-RELCD13-03 [P0] code-reviewer: execute every AC proof, verify CHANGELOG entry, PASS, AC9 read-back | depends_on: T-RELCD13-02
+- [x] T-RELCD14-01 [P0] qa-engineer: write qa_reports/tests_release-cd-v6.0.1.md listing AC1-AC9 as command scenarios with proof: verbatim + qa_reports/no-new-test_release-cd-v6.0.1.txt; run no probe, write no verdict; hand off to sr-engineer | depends_on: none
+- [x] T-RELCD14-02 [P0] sr-engineer: confirm nothing to build (no code, test, content or doc change), hand off to code-reviewer | depends_on: T-RELCD14-01
+- [x] T-RELCD14-03 [P0] code-reviewer: execute every AC proof AC1-AC8 (AC Execution Log; Expected-Red Diff skipped-no-manifest), verify coordinator-written CHANGELOG entry (AC8), PASS over T-RELCD14-01..03, AC9 read-back | depends_on: T-RELCD14-02
 
 ## Compacted History
 <!-- compacted: E125c 2026-09-26 — 67 sections, 891 [x] rows, 26 [-] rows summarized below; full rows: git log -i --grep <ticket-id>, or git log -p -- .current/_primary/tasks.md (pre-compaction commit 165b72d is auxiliary and invalidated by a history rewrite, E104) -->
