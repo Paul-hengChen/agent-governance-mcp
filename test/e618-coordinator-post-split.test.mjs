@@ -49,7 +49,7 @@ const OPT_OUT = "surface the `next_role` field's recommendation in chat and wait
 const LOOP_ITEM_0 = "0. When no fan-out wave is open, first mark the ticket that just reached PASS done in the backlog, committed as *Bookkeeping never lands on local `main`* below says; inside a wave the integrator writes the done-mark.";
 const DOCS_PR = "`git switch -c docs/<date>-<slug>`, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL; `agc pr-host` prints it), run `gh pr create` and, unless `prAutoMerge` in the same file is `false`, `gh pr merge --auto --merge`; on any other host, when the key is `false`, or when auto-merge is unavailable, ask the human to open or merge the pull request. Wait for the merge, then `git switch <target>` (the branch the pull request merged into), `git -c pull.rebase=false pull --ff-only`, `git branch -d`.";
 const NO_GATE = "   - **No gate triggered** → execute directly; when done, do not call `tw_update_state`.";
-const HOOK = "(written per dispatch by the opt-in PostToolUse hook `<agc install>/bin/agent-governance-usage-hook.mjs`; wiring: `<agc install>/docs/install.md`)";
+const HOOK = "(written per dispatch by the opt-in SubagentStop hook `<agc install>/bin/agent-governance-usage-hook.mjs`; wiring: `<agc install>/docs/install.md`)";
 const CITE_PR = "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path.";
 const CITE_INTEGRATOR = "The integrator's done-marks, written before that pull request exists, cite the lane's merge sha on `integ/<feature>` and the manifest path instead.";
 

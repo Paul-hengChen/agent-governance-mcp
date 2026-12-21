@@ -130,7 +130,7 @@ prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
 prompts/<role>.ts         the other nine role prompts
 bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
 bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
-bin/agent-governance-usage-hook.mjs  opt-in PostToolUse token-usage sidecar hook
+bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
 scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
 content/const-*.md        the constitution, 15 fragments composed by dispatch mode
 content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§7
