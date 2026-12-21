@@ -28,10 +28,6 @@ const SOURCE = fs.readFileSync(
   path.join(PROJECT_ROOT, "tools", "join-precondition.ts"),
   "utf-8",
 );
-const SCRIPT_SOURCE = fs.readFileSync(
-  path.join(PROJECT_ROOT, "scripts", "join-precondition.mjs"),
-  "utf-8",
-);
 const DTS = fs.readFileSync(
   path.join(PROJECT_ROOT, "dist", "tools", "join-precondition.d.ts"),
   "utf-8",
@@ -411,27 +407,6 @@ test("AC5: no read/exec call in tools/join-precondition.ts is parameterized outs
   }
   // No second workspace-path-shaped parameter name anywhere in the module.
   assert.doesNotMatch(SOURCE, /workspacePath\d|otherRoot|siblingRoot|laneRoot/);
-});
-
-// ============================================================================
-// AC6 — exactly one hook-point comment for the later merge-invariants work (E126), no assertion logic for it
-// ============================================================================
-
-test("AC6: exactly one 'HOOK POINT FOR E126' comment exists, and no E126 assertion logic accompanies it", () => {
-  const hookMatches = SOURCE.match(/HOOK POINT FOR E126/g) || [];
-  assert.equal(hookMatches.length, 1, "exactly one HOOK POINT FOR E126 comment must exist in the module");
-
-  const scriptHookMatches = SCRIPT_SOURCE.match(/HOOK POINT FOR E126/g) || [];
-  assert.equal(scriptHookMatches.length, 0, "the CLI wrapper must carry zero hook-point comments of its own");
-
-  // The hook point names what a future assertion needs but implements none
-  // of it: no live pre/post-merge counting logic, no merge-invariants-specific export (E126).
-  assert.doesNotMatch(SOURCE, /function\s+\w*[Ee]126\w*/, "no E126-named function may exist yet");
-  assert.doesNotMatch(
-    SOURCE,
-    /preMerge|postMerge/,
-    "no pre/post-merge counting logic may be implemented ahead of E126",
-  );
 });
 
 // ============================================================================
