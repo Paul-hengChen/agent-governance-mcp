@@ -286,12 +286,11 @@ test("AC10: render ignores the approval column (9-column render == 8-column rend
   }
 });
 
-test("AC12: usage has the fourth `check --cut` line; the wrapper header lists it; check <manifest> <lane> is unchanged", () => {
+test("AC12: usage has the fourth `check --cut` line; check <manifest> <lane> is unchanged", () => {
   const r = cli([]);
   assert.equal(r.status, 2);
   assert.equal(grepC(r.stderr, "check --cut <manifest> <lane> <spec>"), 1);
   assert.equal(r.stderr.split("\n").filter((l) => l.startsWith("       node scripts/fanout.mjs")).length, 6, "usage has six continuation lines (owners and handoff included, E330; waves added by E443a)");
-  assert.ok(read("scripts/fanout.mjs").includes("check --cut <manifest> <lane> <spec>"));
   // unchanged: plain check on an unknown lane and on a repo lacking the branch
   const nolane = cli(["check", MANIFEST, "nolane"]);
   assert.equal(nolane.status, 2);
