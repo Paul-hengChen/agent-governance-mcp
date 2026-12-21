@@ -651,6 +651,9 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 | 2 | E637 | — |
 | 2 | E642 | — |
 
+2026-12-21, later: superseded for fan-out by the 60-ticket wave table of `docs/discussions/2026-12-21-repo-comment-cleanup.md` (R19), which keeps every dependency here and adds E631's wait for E643; one conductor run takes all three records.
+
+
 第 2 波的兩張票都相依 E633（票檔的 `depends on`）。E633 在另一份波次表（`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`），`fanout.mjs waves` 只接受同一張表裡的相依，所以這裡寫成文字：第 2 波要等 E633 合進 `main` 才開。第 1 波六張票的允許路徑兩兩不相交（試算：`fanout.mjs waves` 對試做清單 exit 0）。
 
 ## Review
