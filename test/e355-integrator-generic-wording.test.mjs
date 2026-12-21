@@ -1,4 +1,4 @@
-// Coded by @qa-engineer: pins for specs/e262-sop-text-fixes.md AC-E355-1..4 (T-E355-02).
+// Coded by @qa-engineer: pins for specs/e262-sop-text-fixes.md AC-E355-1..2 (T-E355-02).
 // WHY: the integrator SOP ships to every adopter, so it must not state facts true only in this repo
 // (CI trigger, full-suite command, retired findings file, post-merge restart, load-sensitive list).
 // Each becomes a generic phrase in the SOP.
@@ -29,8 +29,6 @@ const W6 = "is on the repo's load-sensitive test list (the addendum names it; no
 const W7 = "- the `pending-tickets.md` / `## Applied` / retired-findings-file check.";
 const W8 =
   "After merging, run the repo's build, plus the post-merge restart the addendum names, if any (so the next `tw_*` call runs the merged code).";
-const W9_LOAD =
-  "- 整合者 flake rule 的負載敏感測試清單（只有清單上的測試在 CI 紅時可以 `gh run rerun --failed` 一次）：`test/e108-eject.test.mjs` 的六個測試（名稱以 `AC1:`、`AC15:`、`AC19:`、`AC20:` 開頭的四個測試，加上名稱以 `AC7` 開頭的兩個測試）、`test/verify-release.test.mjs` 的 `VR-20 (E80)`。E238 處理過的六個站點（五個已去耦，usage-accounting 的 20 s 上限確認不動）不在清單上：再紅代表退化，照一般紅燈送回 lane。";
 
 test("AC-E355-1: the SOP contains none of this repo's CI / findings / test-list / restart facts", () => {
   for (const banned of [
@@ -49,8 +47,4 @@ test("AC-E355-2: W3-W8 generic replacements appear exactly once, in the step the
     assert.equal(count(SOP, w), 1, `${name} once in the file`);
     assert.equal(count(slice, w), 1, `${name} once in its step`);
   }
-});
-
-test("AC-E355-4: the load-sensitive bullet says the E238 sites are off the list", () => {
-  assert.ok(W9_LOAD.includes("E238 處理過的六個站點") && W9_LOAD.includes("不在清單上"));
 });

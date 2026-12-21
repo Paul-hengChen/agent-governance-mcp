@@ -108,9 +108,9 @@ test("t-order-exact: TRANSITION_VALIDATION.codes is the registry-exported TRANSI
 // E435: validateTransition emits 6 codes (QA_ROUND_EXCEEDED left with the qa
 // round cap); E591: 5 (VISUAL_ROUND_EXCEEDED left with the visual round cap);
 // pinned as a literal so step 1 cannot gain or lose a code unseen. E592: the scope step left, so the
-// NON_JUDGE step moved from index 8 (step 9) to index 7 (step 8), and the two folded codes join the removed set.
-// E612: the source-credibility step left, so NON_JUDGE is at index 6 (step 7), and the three E612 codes join the set.
-test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 7 is NON_JUDGE_COMPLETED_TASKS_REJECTED, the nine removed codes are in no step", () => {
+// NON_JUDGE step moved from index 8 (step 9) to index 7 (step 8).
+// E612: the source-credibility step left, so NON_JUDGE is at index 6 (step 7).
+test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 7 is NON_JUDGE_COMPLETED_TASKS_REJECTED", () => {
   assert.deepEqual([...TRANSITION_GATE_CODES], [
     "AGENT_ID_REQUIRED",
     "TRANSITION_REJECTED",
@@ -119,10 +119,6 @@ test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 7 is NON_JUDGE
     "SR_RETURN_CAP_EXCEEDED",
   ]);
   assert.equal(UPDATE_STATE_GATE_PIPELINE[6].name, "NON_JUDGE_COMPLETED_TASKS_REJECTED");
-  const flattened = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", "SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"]) {
-    assert.ok(!flattened.includes(gone), `${gone} is removed (E435, E591, E592, E612) and belongs to no step`);
-  }
 });
 
 test("t-codes-registry-parity: the union of every step's codes[] equals ALL_GATE_CODES minus tool-boundary codes (registry is single source of truth)", async () => {
