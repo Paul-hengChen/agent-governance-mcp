@@ -408,28 +408,6 @@ test("v3.21.2 AC2: non-haiku templates do NOT contain an example reply suffix li
 });
 
 // ---------------------------------------------------------------------------
-// Version checks
-// ---------------------------------------------------------------------------
-
-test("AC8: package.json + index.ts versions match", () => {
-  // v3.24.0 (B3 backlog fix): read package.json version dynamically so this
-  // test does not break on every release bump. The real invariant is that
-  // package.json and index.ts Server() literal agree — not that they equal
-  // a specific version string. scripts/check-version.mjs remains the primary
-  // coherence gate; this test is supplementary.
-  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf-8"));
-  const expectedVersion = pkg.version;
-  const idx = fs.readFileSync(path.join(REPO_ROOT, "index.ts"), "utf-8");
-  // Escape ALL regex metacharacters so semver strings with +, -, (, etc. are safe.
-  const escapedVersion = expectedVersion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  assert.match(
-    idx,
-    new RegExp(`name: "agent-governance-mcp", version: "${escapedVersion}"`),
-    `index.ts Server() literal must read ${expectedVersion} (matching package.json)`,
-  );
-});
-
-// ---------------------------------------------------------------------------
 // e9a AC2 (the release-engineer.md relay paragraph) re-pinned by E615 (docs/tickets/E615.md change 1): the template
 // is deleted, so the test pins its absence.
 // ---------------------------------------------------------------------------

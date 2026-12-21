@@ -174,9 +174,6 @@ async function seedQaInProgress(ws, feature) {
     pendingNotes: ["QA: claiming review"],
     lastAgent: "code-reviewer",
   });
-  // Replace the seed's wall-clock last_updated with a fixed stamp that cannot
-  // look hand-authored, so the write path's stamp check stays quiet. See
-  // test/e148-seed-stamp.mjs. (E148)
   forceSeedStamp(ws);
   // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id; these
   // scenarios test the expected-red check, so every id they PASS has its code-review report.

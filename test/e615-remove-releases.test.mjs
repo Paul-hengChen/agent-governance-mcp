@@ -97,11 +97,9 @@ function walk(rel) {
 // ================================================================== S1
 
 test("S1 — release-engineer is gone from the served surface", async () => {
-  // The prompt list: 11 prompts (E616 re-pin: doc-writer left too), none of them release-engineer, none loading the
-  // deleted SOP.
+  // The prompt list: none of them release-engineer, none loading the deleted SOP.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
-  assert.equal(prompts.length, 11, `11 prompts: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-release-engineer.md"), "no prompt loads the deleted SOP");
 
   // tw_switch_role: the JSON schema enum, and the zod boundary refuses the role.

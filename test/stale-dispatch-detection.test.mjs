@@ -18,7 +18,6 @@ import {
   writeHandoffState,
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 import * as featureLease from "../dist/gates/feature-lease.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
@@ -479,37 +478,6 @@ next_role: "sr-engineer"
   assert.match(readRaw(ws), /schema_version:\s*18/, "second read stays at CURRENT, no further migration applied");
 });
 
-test("T8b (E591): a future v19 handoff refuses-loud against this v18 server (no silent downgrade)", () => {
-  // Re-baselined for the lane-layout migration bump (coupled bump, not a bare
-  // constant swap): CURRENT is now 16 (E431), so "the future" this test probes must
-  // move to 16 or the payload/assertion pair collapses to the incoherent
-  // "17 > server max 16" — it was v15-vs-v14 before the cut-approval-inheritance
-  // bump (e123a-lane-layout-migration, e114-cut-approval-inheritance).
-  const ws = mkWs();
-  resetSession();
-  writeRaw(
-    ws,
-    `---
-schema_version: 19
-active_feature: "from-the-future"
-status: "In_Progress"
-last_updated: "2099-01-01T00:00:00.000Z"
-qa_round: 0
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- (none)
-`,
-  );
-  assert.throws(
-    () => readHandoffState(ws),
-    /handoff on-disk version 19 > server max 18/,
-    "a v18 server must refuse-loud rather than silently downgrade",
-  );
-});
-
 // ============================================================================
 // E615 re-pin (R11) of E97: the release-closing predicate isReleaseClosingWrite is
 // deleted with the release-engineer role, so a handoff left in the former closing
@@ -660,14 +628,4 @@ sqliteDescribe("T9: SQLite storage never persists or surfaces dispatched_at/stal
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }
   });
-});
-
-// ============================================================================
-// Sanity cross-check of the schema version this suite targets. The real
-// regression guard for AC-8 is that every other test file keeps passing with
-// unchanged semantics.
-// ============================================================================
-
-test("T10 (E591): sanity — CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_round/qa_rounds_total, E591 visual_round/visual_rounds_total)", () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 18);
 });

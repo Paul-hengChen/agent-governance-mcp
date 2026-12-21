@@ -57,10 +57,6 @@ async function seedFileState(ws, feature, agent, status) {
     pendingNotes: ["seed"],
     lastAgent: agent,
   });
-  // Pin the seed's last_updated to a fixed value instead of the wall clock,
-  // so it can never land on the whole-minute ".000" shape that makes the
-  // next write look hand-authored and get refused. (E148, see
-  // test/e148-seed-stamp.mjs)
   forceSeedStamp(ws);
 }
 

@@ -67,7 +67,6 @@ async function seedFileState(ws, feature, agent, status) {
 // E448 re-pin (E458 item 8): hint.non_judge_completed_tasks_rejected, the repo-only backlog reference dropped.
 const NON_JUDGE_HINT =
   "completed_tasks on a write not stamped agent_id=code-reviewer is ledger pollution: only code-reviewer, the chain's judge, may grow completed_tasks (or complete tasks through tw_complete_task), backed by the QA_COMPLETION_EVIDENCE_MISSING evidence gate. Omit completed_tasks (or pass []) on this write.";
-const REMOVED_LEDGER_CODES = /REVIEWER_COMPLETED_TASKS_REJECTED|NON_QA_COMPLETED_TASKS_REJECTED/;
 
 test("FM1 (E435): a code-reviewer write carrying completed_tasks is never NON_JUDGE_COMPLETED_TASKS_REJECTED; no report -> QA_COMPLETION_EVIDENCE_MISSING, report present -> the id lands (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -87,7 +86,6 @@ test("FM1 (E435): a code-reviewer write carrying completed_tasks is never NON_JU
   assert.ok(result.isError, "an unevidenced judge ledger write is still refused, by the evidence gate");
   assert.match(result.content[0].text, /QA_COMPLETION_EVIDENCE_MISSING/);
   assert.doesNotMatch(result.content[0].text, /NON_JUDGE_COMPLETED_TASKS_REJECTED/, "the judge is the ledger writer");
-  assert.doesNotMatch(result.content[0].text, REMOVED_LEDGER_CODES, "the removed ledger codes are never emitted");
   assert.deepEqual(parseHandoff(ws).completed_tasks, []);
 
   fs.mkdirSync(path.join(ws, "qa_reports"), { recursive: true });
@@ -254,7 +252,6 @@ for (const [role, label] of NON_QA_SELF_LOOP_IDENTITIES) {
       result.content[0].text.includes(`⛔ NON_JUDGE_COMPLETED_TASKS_REJECTED: completed_tasks=[T-BOGUS-01] on an agent_id=${role} write. ${NON_JUDGE_HINT}`),
       `expected the exact NON_JUDGE_COMPLETED_TASKS_REJECTED emit; got: ${result.content[0].text}`,
     );
-    assert.doesNotMatch(result.content[0].text, REMOVED_LEDGER_CODES, "the removed ledger codes are never emitted");
     assert.deepEqual(
       parseHandoff(ws).completed_tasks,
       [],

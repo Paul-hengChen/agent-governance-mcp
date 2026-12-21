@@ -1,9 +1,7 @@
 // Coded by @qa-engineer
-// Tests for specs/release-engineer-complete-staging.md and the release-SOP
-// conditional checks (backlog rows E44, E49). The release-engineer SOP is
-// prompt text only (content/skill-release-engineer.md), so these tests pin its
-// wording: staging list, pre-commit verify, post-commit spec-file branches and
-// step 7a ticket-code derivation, using git output mocked as strings.
+// Tests for the release script (.claude/skills/agc-release-engineer/scripts/release.mjs, run by
+// .github/workflows/release.yml): staging list, pre-commit verify, post-commit spec-file branches and
+// step 7a's report removal (backlog rows E44, E49).
 // Spec-to-test map and history: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
 
 import { test } from "node:test";
@@ -947,27 +945,9 @@ test("E59: all 4 live §6 dependency-audit normative sites carry the disposition
 });
 
 // ---------------------------------------------------------------------------
-// Phase 7 — step 7a removes the root reports (E548; replaces the E49/E50/E53/E76
-// archive derivation)
-// ---------------------------------------------------------------------------
-// Step 7a once moved the shipped feature's root reports into <dir>/archive/<feature>/,
-// derived <CODES> from them against PREV_TAG's tree, and stopped EMPTY_BASELINE (exit 20)
-// when no baseline existed. E548 retires the archive (rulings R2, R5, R14, R17): 7a removes
-// every first-level file of qa_reports/ and review_reports/ in the release commit. The
-// lessons the old pins carried (one process, no shell, before the commit) are re-pinned on
-// the removal below; the removal itself is driven end to end in
+// Phase 7 — step 7a removes the root reports (E548); the removal itself is driven end to end in
 // test/e548-release-removes-reports.test.mjs (S1, S1a, S2, S3).
-
-test("E548 step 7a (L:E49 L:E50 superseded): no archive derivation is left — no classifyArchiveTree, planArchiveMoves, deriveCodes or codeFromBasename export, no <CODES>, no PREV_TAG membership read, no archive destination (AC-S6)", () => {
-  for (const name of ["classifyArchiveTree", "planArchiveMoves", "deriveCodes", "codeFromBasename"]) {
-    assert.equal(REL[name], undefined, `scripts/release.mjs no longer exports ${name}: the derivation it served is retired`);
-  }
-  assert.ok(!RELEASE_SRC.includes("<CODES>"), "no <CODES> set is derived or logged");
-  const s7a = fnSrc("step7a");
-  assert.ok(!s7a.includes('"ls-tree"'), "step 7a reads no PREV_TAG tree: the removal needs no baseline");
-  assert.ok(!/archive\/\$\{/.test(RELEASE_SRC), "no <dir>/archive/<feature>/ destination is built anywhere in the script");
-  assert.ok(RELEASE_SRC.includes('["describe", "--tags", "--abbrev=0"]'), "PREV_TAG still comes from `git describe --tags --abbrev=0` (the citation and spec checks read it)");
-});
+// ---------------------------------------------------------------------------
 
 test("E548 step-order pin (L:E65): in `prepare`, step 7a runs before the stage and the commit, so its removals land IN the release commit, and it reads nothing of that commit", () => {
   const order = RELEASE_SRC.match(/const PHASES = \{\s*prepare: \[([^\]]*)\]/)[1].split(",").map((x) => x.trim());

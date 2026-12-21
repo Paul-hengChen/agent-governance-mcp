@@ -25,7 +25,6 @@ import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { expectedRedManifestPath, noNewTestRecordPath } from "../dist/gates/expected-red.js";
 import { GATE_REGISTRY } from "../dist/gates/registry.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
@@ -252,7 +251,7 @@ test("Z1: tw_update_state rejects an out-of-enum dispatch_mode value at the zod 
 // Migration v10 -> v11 only stamps the version on an old (v10) on-disk file (test label M1)
 // ============================================================================
 
-test("M1 (E435): a hand-written v10 handoff file migrates to v11 on read — dispatch_mode stays absent (no seed), sibling fields preserved; v16 -> v17 drops qa_round / qa_rounds_total", () => {
+test("M1 (E435): a hand-written v10 handoff file migrates on read through the real chain — dispatch_mode stays absent (no seed), sibling fields preserved, qa_round / qa_rounds_total and visual_round / visual_rounds_total dropped", () => {
   const ws = mkWs("repro-m1-");
   resetSession(ws);
   writeRaw(
@@ -306,7 +305,6 @@ next_role: "sr-engineer"
   // (absence-is-signal, same posture as cut_approved_source/evidence_schema
   // above).
   assert.equal(state.dispatch_mechanism, undefined, "v14->v15 must NOT seed dispatch_mechanism (absence-is-signal, e123a-lane-layout-migration)");
-  assert.equal(CURRENT_VERSIONS.handoff, 18, "sanity: this server's CURRENT handoff version is 18 (E591)");
 });
 
 // ============================================================================

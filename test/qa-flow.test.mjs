@@ -583,64 +583,16 @@ test("computeNewRound: other writes hold both counters unchanged", () => {
   assert.deepEqual(computeNewRound(1, 2, { agent: "pm", status: "Blocked" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
 });
 
-// ---------- v3.15.0 AC-11/AC-12/AC-13 — Round 4 sentinel symmetric `>=` predicate ----------
-// v3.14.1 fixed visual_round Round 6. v3.15.0 brings qa_round and review_round in line.
-// Predicate is `new >= 4 && prev < 4` for both counters — fires on every cap-cross
-// from any prior value (handles migration / hand-edit edge cases).
+// ---------- v3.15.0 AC-13 — Round 4 review sentinel wording ----------
 
-test("v3.15.0 AC-11 (E435): no qa_round Round 4 cap-cross — a qa-engineer FAIL yields no qa_round to cross", () => {
-  // E435 drops qa_round, so the qa Round 4 sentinel has no counter to fire on;
-  // the review_round sentinel below is the only Round 4 sentinel left.
-  const result = computeNewRound(0, 0, { agent: "qa-engineer", status: "FAIL" });
-  assert.equal(result.qa_round, undefined);
-  assert.equal(result.review_round, 0);
-});
-
-test("v3.15.0 AC-11: qa_round Round 4 cap-cross predicate fires from prev<3 (external bump)", () => {
-  // Hypothetical: migration / hand-edit places counter at 4+ while prev<3.
-  // The new `>= && <` predicate handles this case where the old `=== && ===`
-  // would have silently skipped the sentinel.
-  const prev = 2;
-  const next = 4;
-  const oldPredicate = next === 4 && prev === 3;
-  const newPredicate = next >= 4 && prev < 4;
-  assert.equal(oldPredicate, false, "v3.14.0 predicate would SKIP this case");
-  assert.equal(newPredicate, true, "v3.15.0 predicate MUST fire");
-});
-
-test("v3.15.0 AC-11: qa_round Round 4 predicate does NOT fire past cap", () => {
-  // After the lock, subsequent writes must not re-inject the sentinel.
-  const prev = 4;
-  const next = 5;
-  const newPredicate = next >= 4 && prev < 4;
-  assert.equal(newPredicate, false, "predicate must fire exactly once per crossing");
-});
-
-test("v3.15.0 AC-12: review_round Round 4 cap-cross predicate fires from prev=3 (normal)", () => {
-  const result = computeNewRound(3, 0, { agent: "code-reviewer", status: "FAIL" });
-  assert.equal(result.review_round, 4);
-  const shouldInject = result.review_round >= 4 && 3 < 4;
-  assert.equal(shouldInject, true);
-});
-
-test("v3.15.0 AC-12: review_round Round 4 cap-cross predicate fires from prev<3 (external bump)", () => {
-  const prev = 1;
-  const next = 4;
-  const newPredicate = next >= 4 && prev < 4;
-  assert.equal(newPredicate, true);
-});
-
-test("v3.15.0 AC-13: review sentinel wording unchanged; the qa_round sentinel is gone (E435)", () => {
-  // Why: AC-13 mandates that only the predicate changes — the user-visible
-  // sentinel text stays identical so existing operator runbooks / docs
-  // don't break. E435 removes the qa_round sentinel with its counter.
+test("v3.15.0 AC-13: review sentinel wording unchanged", () => {
+  // Why: the user-visible sentinel text stays identical so existing operator
+  // runbooks / docs don't break.
   // Relocated by the registry-pattern refactor: the tw_update_state gate-orchestration
   // body (including these sentinels) moved verbatim from index.ts to
   // tools/handoff-orchestrator.ts.
   const __dirname_ac13 = path.dirname(new URL(import.meta.url).pathname);
   const indexTs = fs.readFileSync(path.join(__dirname_ac13, "..", "tools", "handoff-orchestrator.ts"), "utf-8");
-  assert.doesNotMatch(indexTs, /⛔ Round 4: forced rollback to pm — no further QA allowed until PM resets\./,
-    "qa_round sentinel must be removed (E435)");
   assert.match(indexTs, /⛔ Review Round 4: forced rollback to pm — no further code-review allowed until PM resets\./,
     "review_round sentinel wording must be unchanged");
 });
@@ -1482,9 +1434,6 @@ async function seedPmInProgress(ws, feature, extra = {}) {
     lastAgent: "pm",
     ...extra,
   });
-  // Pin the seed's last_updated to a fixed value instead of the wall clock, so
-  // a rare wall-clock stamp ending in ":00.000Z" cannot trip
-  // STAMP_PROVENANCE_SUSPECT on the next write (see test/e148-seed-stamp.mjs, E148).
   forceSeedStamp(ws);
 }
 
@@ -1791,9 +1740,6 @@ async function seedState(ws, feature, agent, status, extra = {}) {
     lastAgent: agent,
     ...extra,
   });
-  // Pin the seed's last_updated to a fixed value instead of the wall clock, so
-  // a rare wall-clock stamp ending in ":00.000Z" cannot trip
-  // STAMP_PROVENANCE_SUSPECT on the next write (see test/e148-seed-stamp.mjs, E148).
   forceSeedStamp(ws);
 }
 
