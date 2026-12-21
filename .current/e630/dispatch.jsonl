@@ -7,3 +7,6 @@
 {"ts":"2026-12-21T04:18:55.878Z","feature":"e630-usage-hook-subagent-stop","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-21T04:20:16.377Z","feature":"e630-usage-hook-subagent-stop","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-21T04:23:16.892Z","feature":"e630-usage-hook-subagent-stop","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T04:23:54.454Z","feature":"e630-usage-hook-subagent-stop","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T04:24:22.622Z","feature":"e630-usage-hook-subagent-stop","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T04:27:41.376Z","feature":"e630-usage-hook-subagent-stop","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
