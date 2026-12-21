@@ -87,16 +87,18 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - 目標分支：main @ e28ad1a
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main）；../agent-governance-mcp-lanes/e628（feat/e628-usage-hook-agent）
-- lane-status：primary（main）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean；e628（feat/e628-usage-hook-agent）e628-usage-hook-agent／PASS／code-reviewer，hop 10，commits 22，clean
+- worktree：primary（main ← integ/e624-e629 @ 97e0f78）
+- lane-status：primary（main ← integ/e624-e629 @ 97e0f78）release-cd-v6.0.0／PASS／code-reviewer，hop 6，commits 0，clean
 ### 已結案
-- 第 1 波：E624–E627 經 PR #436 合進 `main`。
-- 第 2 波進行中：e628 @ `9240ffa9`，S1–S4、S6、S7 code-reviewer APPROVED（T-E628-01..06），lane 層 CI run 50652546251 綠、5a 已 `close`；票停 `stopped — awaiting manual verification`（S5）。清單更新經 PR #438 合進 `main`，並以中途修 base 合進 e628（`abab91c4`）。無新發現。
+- 第 1 波：E624–E627 經 PR #436 合進 `main`（紀錄 `.current/history/2026-12/e624/`..`e627/`）。
+- 第 2 波：E628 經 `integ/e624-e629` 合進 `main`（lane merge `84b294c1`），紀錄 `.current/history/2026-12/e628/`；lane 層 CI run 50715719255 綠；code-reviewer APPROVED T-E628-01..06，review_round 0，hop 10，sr_return 1。S5 第一次人工驗收失敗（背景 `Agent` 派工四欄全 0），裁定 R23–R34（PR #437）後補 S6、S7，清單更新經 PR #438 以中途修 base 送進 lane；S5 重跑由人類驗收通過（Decisions「驗收 E628」）。無新發現、無配號。
 ### 待人類決定
-- E628 S5 重跑：人在真的 Claude Code 上照 lane 分支 `docs/install.md` 註冊 hook（matcher `Agent|Task`）、設 `tokenBudgetPerFeature`、派一次背景 subagent；通過標準：`usage.jsonl` 沒有四欄全 0 的行。通過 → 整合者寫 `驗收 E628` 人類列、`lane-launch.mjs --relaunch e628`，收尾後合併、開 PR；之後照計畫開第 3 波 E629，E630（第 4 波）等 6.0.0 之後。
+- 第 3 波（E629，agent map 行號對回）由調節器開新的整合者；第 4 波（E630，`SubagentStop` 取 token）照 R28 等 6.0.0 發布後再開。
+- 合併後要重啟 primary 的 MCP server（補充規則 §5），下一次 `tw_*` 才跑合併後的程式。
+- code-reviewer 的 recommended／optional 項（未開票，要不要開票由人類決定）：`test/usage-accounting.test.mjs` 舊的 `t-hook-noop-*` 測試看平面路徑 `.current/usage.jsonl`，不論 hook 做什麼都會過；hook 的 transcript 備援在最新一筆 usage 四欄皆 0 時不再往前找；測試名 `t-hook-no-usage-anywhere-all-zeros` 仍帶「all-zeros」；`docs/install.md`、`docs/arming.md` 改過的兩行比周圍長、未重排。第 1 波留下的四項（`test/e262-architect-hop-order.test.mjs` W2 常數、`docs/tickets/E563.md` S2 Given、`docs/config.md:17`、`CONTRIBUTING.md`「Adding a gate」漏列 `documentedInProse`）仍未決。
+- 既有問題：`check:md-tables` 在 `docs/discussions/2026-12-16-role-guide-pm.md:40-47` 失敗（CI 不跑）；remote 仍留著已合併的 `integ/e601-e622`、`integ/e623`。
 ### 進行中的背景工作
-- 信箱：e628 to-integrator 6／to-lane 8
-- watch baseline：node scripts/mailbox-watch.mjs ../agent-governance-mcp-lanes/_mailbox/e628/to-integrator.md --baseline 6
+無
 
 ## Decisions
 
