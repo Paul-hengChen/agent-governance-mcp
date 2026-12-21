@@ -1,0 +1,2 @@
+{"ts":"2026-12-21T10:44:00.909Z","feature":"e639-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:45:19.985Z","feature":"e639-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
