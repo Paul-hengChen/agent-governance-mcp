@@ -45,40 +45,21 @@ test("AC1: bullet sits immediately after Generic citation and before the section
   );
 });
 
-test("AC2 clause 1: comments say WHAT and WHY, never HOW", () => {
-  assert.match(FLAT, /WHAT and WHY, never HOW/);
-});
-
-test("AC2 clause 2: no comments inside a function body; short warning at the function head", () => {
-  assert.match(FLAT, /Avoid comments inside a function body/);
-  assert.match(FLAT, /short warning about something non-obvious/);
-  assert.match(FLAT, /at the head of the function/);
-});
-
-// E566 S1: specs are deleted when work ends, so the rule must name a file that survives (docs/).
-test("AC2 clause 3: long rationale lives in a tracked file under docs/ or commit message, one-line pointer", () => {
-  assert.match(FLAT, /Long rationale lives in a tracked file under docs\/ or the commit message/);
-  assert.ok(!FLAT.includes("spec/design file"), "bullet must not send rationale to a spec/design file");
-  assert.match(FLAT, /at most a one-line pointer/);
+test("S1 — The constitution says no comments > code carries no comments, names the three exceptions, and sends a WHY to a test or else the commit message", () => {
+  assert.match(FLAT, /^- \*\*Comment discipline\*\*: Code carries no comments, except /);
+  assert.match(FLAT, /except directives a tool reads \(shebang, compiler or linter directives, build tags\)/);
+  assert.match(FLAT, /legally required license headers/);
+  assert.match(FLAT, /doc comments of an API published to outside consumers that a doc generator reads/);
+  assert.match(FLAT, /A WHY the code cannot show becomes a test that fails when the constraint breaks; failing that, it goes in the commit message\./);
+  for (const old of ["WHAT and WHY, never HOW", "Avoid comments inside a function body", "Long rationale lives", "one-sentence summary", "marks a pasted spec"]) {
+    assert.ok(!FLAT.includes(old), `bullet must no longer carry the old clause: ${old}`);
+  }
   for (const [mode, opts] of [["full", { chain: true, design: true }], ["lite", { chain: false, design: false }]]) {
     const composed = composeConstitution(opts).replace(/\s+/g, " ");
-    assert.ok(
-      composed.includes("Long rationale lives in a tracked file under docs/ or the commit message"),
-      `${mode} compose must carry the docs/ wording`,
-    );
-    assert.ok(!composed.includes("spec/design file"), `${mode} compose must not mention a spec/design file`);
+    assert.ok(composed.includes("Code carries no comments, except directives a tool reads"), `${mode} compose must say code carries no comments`);
+    assert.ok(composed.includes("failing that, it goes in the commit message."), `${mode} compose must send a WHY to a test or else the commit message`);
+    assert.ok(!composed.includes("WHAT and WHY, never HOW"), `${mode} compose must not carry the old WHAT/WHY clause`);
   }
-});
-
-test("AC2 clause 4: doc comment opens with a one-sentence summary of at most 80 columns, then caller needs only", () => {
-  assert.match(FLAT, /Doc comments open with a one-sentence summary of at most 80 columns/);
-  for (const w of ["params", "return", "constraints", "pitfalls"]) {
-    assert.ok(FLAT.includes(w), `caller-needs list must mention ${w}`);
-  }
-});
-
-test("AC2 clause 5: a ## heading inside a comment marks a pasted spec and is sent back", () => {
-  assert.match(FLAT, /`##` heading inside a comment marks a pasted spec and is sent back/);
 });
 
 // Modes per constitution-manifest: lite and chain, each design-armed and not. "teamwork"
@@ -128,13 +109,15 @@ test("AC5: reviewer prefix string is byte-exact (em dash U+2014, single spaces)"
   }
 });
 
-test("AC5: reviewer check applies the bullet to every added comment; warnings kept with reason or trimmed", () => {
+test("S2 — Code-reviewer sends added comments back > every comment a diff adds outside the exceptions is sent back, and a kept outside-facing API doc comment carries a recorded reason", () => {
   const line = REVIEWER.split("\n").find((l) => l.includes("agc check — comments"));
   assert.ok(line, "reviewer check line must exist");
-  assert.match(line, /Comment discipline/);
-  assert.match(line, /every comment the diff adds/);
-  assert.match(line, /kept with a one-line reason in the review report/);
-  assert.match(line, /sent back to be trimmed/);
+  assert.equal(
+    line,
+    "5d. **Comment check**: Send back every comment the diff adds outside the Comment discipline exceptions, `agc check — comments` warnings included; a kept outside-facing API doc comment carries a one-line reason in the review report.",
+  );
+  assert.ok(!line.includes("sent back to be trimmed"), "the old keep-or-trim wording must be gone");
+  assert.equal(REVIEWER.split("\n").filter((l) => l.startsWith("5d.")).length, 1, "exactly one step 5d");
 });
 
 test("boundary: bullet is a single bounded paragraph (<= 6 lines)", () => {
