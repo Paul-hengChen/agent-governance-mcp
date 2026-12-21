@@ -1,0 +1,9 @@
+# No-new-test record — e629-agent-map-citations (T-E629-01, ticket docs/tickets/E629.md)
+# Reason: every scenario's Verification is a `command` (no automated-test scenario), test/** is
+# forbidden to this lane (allowed paths: docs/agent-map.md), and the change is a docs-only re-point.
+# The judge runs the four ticket Verification commands verbatim from the repo root.
+# Outcomes below recorded by qa-engineer on 2026-12-21 at cut eab700ac (before the build).
+S1 | command (ticket S1 node -e blank-line resolver) | now: exit 1 — blank cited lines: tools/transitions.ts:316, tools/handoff-parse.ts:611, docs/config.md:20, content/skill-qa-engineer.md:27, CLAUDE.md:216 | after build: must exit 0
+S2 | command (ticket S2 five-anchor grep chain) | now: exit 1 — anchors now at docs/config.md:21 (map cites :20), tools/handoff-orchestrator.ts:277 (map :276), tools/handoff-orchestrator.ts:151 (map :150), content/skill-qa-engineer.md:50 (map :27,51); bin/agent-governance-usage-hook.mjs:166 already right | after build: must exit 0
+S3 | command (ticket S3 grep -c release-spec line = 0) | now: exit 1 — the Rulings index line is still present | after build: must exit 0
+S4 | command (npm run -s check:agent-map) | now: exit 0 | after build: must stay 0 (regression guard; generated blocks left to the generator)
