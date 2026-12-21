@@ -617,6 +617,9 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 | 16 | 2026-12-21 | Q13 — `release-staging.test.mjs` 與 e130 AC11（`:245, 256`）保留：所測腳本仍由 `.github/workflows/release.yml:105, 115` 執行？ | 是 | — |
 | 17 | 2026-12-21 | Q14 — 修改裁定 13 的波次：E637 相依 E633、放第 2 波；`test/context-budget.test.mjs` 從 E638 移到 E642（PR #447 合併後，`docs/agent-map.md` 與 E631、E633 重疊，context-budget 與 E631 重疊；E633 相依 E631、E632，等 E633 就涵蓋三張）？ | 是 | 13（只取代 ticket-format 規則票的波次與 E642 的檔案範圍） |
 | 18 | 2026-12-21 | Q1（E638 lane 停票後）— 刪 AC8（`compose-equivalence.test.mjs:142-149`）會讓 `constitution-monolith.txt` 沒有 `readGolden` 讀者，`e90-golden-capture-completeness.test.mjs:102` 的類別守衛失敗（5252/5253），e90 不在 E638 允許路徑內。E638 保留 AC8、只改標題為「raw fragment snapshot」；整個 fixture（AC8、`scripts/capture-constitution-golden.mjs:165-172` 的擷取、`e604-core-sop-wins.test.mjs:53, 62` 的清單項目、e90 `:81, 86` 的數量與 `:53, 62` 的註解、`CONTRIBUTING.md:153`）另開票刪除？ | 是。E638 憑本裁定恢復，不必重新核准；另開 backlog 票 E693（未切）。更正：E638 票原寫 e90 使用這個 fixture，實際上 e90 只比對清單不讀內容；e604 的讀取與它自己 `:202-206` 對片段串接的檢查重複 | 12（只取代 5.8 的 `compose-equivalence.test.mjs:137` 這一列） |
+| 19 | 2026-12-21 | Q1（E639、E640 lane 停票後）— 已完成票的 `Verification: test` 行逐字寫測試標題，`scripts/check-scenario-tests.mjs:144, 153` 照標題比對，code-reviewer 要它 exit 0 才能 PASS（`docs/lane-protocol-addendum.md:24`）；E638–E641 會撞到 29 行（e638 8、e639 2、e640 19、e641 0）。各 lane 在同一個 change 裡更新它改名或刪掉的測試對應的已完成票 Verification 行，這些票檔逐行列進各票的允許路徑？ | 是。切票時漏了這個讀者（第 2 步只找讀原始碼文字的測試）；E638–E641 票檔加 `### 已完成票的 Verification 行（R19–R21）` 一節 | — |
+| 20 | 2026-12-21 | Q2 — 被刪掉的測試，已完成票的 Verification 行改成：有保留的標準測試涵蓋同一件事就指向它，否則改成 `Verification: command <原測試做的檢查>`（例：E591 S1 改成一條 grep）？ | 是。command 形式不被 `check-scenario-tests` 讀（`:163` 只收 `test`），不在測試集裡多一個要維護的檢查 | — |
+| 21 | 2026-12-21 | Q3 — 第 1 波兩條 lane 都要改的已完成票檔（`docs/tickets/E607.md`：E638、E640；`docs/tickets/E615.md`：E639、E640）由兩條 lane 共同擁有，每條只改票裡指名給它的行；清單以新的 `人類` Decisions 列記下這個例外，各改各的行，integrator 合併時 git 自動合起來？ | 是。integrator 同時把 R19 加進允許路徑的已完成票檔加進 e638、e639、e640 的擁有欄（`specs/fanout-e631-e692.md:93`：擁有欄 = 票的允許路徑加 lane bookkeeping），e641 不加 | — |
 
 ## Tickets
 
@@ -627,7 +630,7 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 | `docs/tickets/E635.md` | 刪三個反向遷移函式與 37 個測試（含盤點漏列的 `test/lane-migrate.test.mjs` 16 個），兩份文件與執行時訊息不再提反向遷移；receipt 保留 | 2 |
 | `docs/tickets/E636.md` | 刪 `isScannablePath`、`TICKET_STATUSES` 與釘它們的測試；e424 AC11 整支刪 | 5、14 |
 | `docs/tickets/E637.md` | `docs/ticket-format.md` 加「Scenarios state the change only」，agent map 的引用對回 | 11 |
-| `docs/tickets/E638.md`–`E641.md` | 純測試清理 T1–T4（29／31／29／29 檔） | 4、6–10、12、15、16（E638 另加 18） |
+| `docs/tickets/E638.md`–`E641.md` | 純測試清理 T1–T4（29／31／29／29 檔） | 4、6–10、12、15、16（E638 另加 18；E638–E641 另加 19–21） |
 | `docs/tickets/E642.md` | 與 E631、E633 共用的四個測試檔（context-budget、e431、e462、visual-gate-e2e） | 4、6、7、9、10、12、15 |
 
 切票時補的事實（除裁定 17 外不改任何裁定）：
@@ -664,9 +667,12 @@ E499／E500 對照（第 9 節第 4 步）：E499 的 Out of scope 明列「redu
 
 2026-12-21，R18 修訂（E638 AC8），ticket-reviewer 以 subagent 執行，1 輪：`close`，0 blocking、6 advice。已處理：E638 AC8 行號改 142–150；E693 補 `CONTRIBUTING.md:153` 與 e90 的 `:81, 86`、`:53, 62`，規模 ~6；`## Tickets` 表 E638 加 18。未處理：`compose-equivalence.test.mjs:5` 舊註解留給 E691；E693 相依欄留「—」依 E691 前例；測試數 5252/5253 取自 lane。
 
+2026-12-21，R19–R21 修訂（已完成票的 Verification 行），ticket-reviewer 以 subagent 執行，2 輪。第 1 輪：2 blocking、3 advice — E640 誤列 `E615.md:256` S12（e438 的標題由模板組成，測試沒刪，移除，e640 改 19 行、共 29 行）；R21 補上 integrator 要把已完成票檔加進 e638–e640 的擁有欄；`check-scenario-tests.mjs` 行號改 `:144, 153, 163`；E499 S2 的 command 改查情境的 Then；三張票加「改過的已完成票要過 `check-tickets`、command 不含 `rm`／`rmdir`」。第 2 輪：`close`。
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-21 | human | Rulings 2–17 (the human confirmed every ruling is their own), ticket files E635–E642, backlog lines E635–E642, and the wave table (wave 1 E635, E636, E638, E639, E640, E641; wave 2 E637, E642 after E633 is merged) | this spec-workshop session ("核准，裁定都是我的") |
 | 2026-12-21 | human | Ruling 18 (the human confirmed it is their own): E638 keeps compose-equivalence AC8 renamed "raw fragment snapshot"; ticket file E638 amended; backlog line E693 (not cut) | this spec-workshop session ("核准，裁定都是我的") |
+| 2026-12-21 | human | Rulings 19–21 (the human confirmed they are their own): lanes update the done tickets' Verification lines for tests they rename or delete; deleted tests point to a canonical test or a command; E607.md and E615.md co-owned. Ticket files E638–E641 amended (29 done-ticket lines listed) | this spec-workshop session ("核准，裁定都是我的") |
