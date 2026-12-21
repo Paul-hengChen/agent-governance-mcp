@@ -1,13 +1,10 @@
 #!/usr/bin/env node
-// SubagentStop hook (no matcher) for agent-governance-mcp — D2 durable
-// token-usage accounting: reads the SubagentStop JSON payload from stdin, sums
-// the finished subagent's transcript (agent_transcript_path) and appends one
-// UsageRecord to .current/<lane>/usage.jsonl via dist/tools/usage-accounting.js.
-// Records only on hook_event_name "SubagentStop" (E630 R29: PostToolUse writes
-// nothing). Opt-in (AC-9): .current/ present and tokenBudgetPerFeature a
-// positive finite number.
+// SubagentStop hook (no matcher) for agent-governance-mcp: reads the SubagentStop
+// JSON payload from stdin, sums the finished subagent's transcript
+// (agent_transcript_path) and appends one UsageRecord to .current/<lane>/usage.jsonl
+// via dist/tools/usage-accounting.js. Records only on hook_event_name "SubagentStop".
+// Opt-in: .current/ present and tokenBudgetPerFeature a positive finite number.
 // Best-effort: any failure is swallowed; always exits 0, never alters the dispatch.
-// Env overrides and the full opt-in rules: see specs/e260c-bin-scripts.md.
 
 import * as fs from "fs";
 import * as path from "path";
