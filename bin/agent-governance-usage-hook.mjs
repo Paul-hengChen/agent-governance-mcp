@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// PostToolUse hook (matcher: Task) for agent-governance-mcp — D2 durable
+// PostToolUse hook (matcher: Agent|Task) for agent-governance-mcp — D2 durable
 // token-usage accounting: reads the PostToolUse JSON payload from stdin and
 // appends one UsageRecord to .current/<lane>/usage.jsonl via
-// dist/tools/usage-accounting.js. Opt-in (AC-9): only for tool_name "Task",
+// dist/tools/usage-accounting.js. Opt-in (AC-9): only for tool_name "Agent" or "Task",
 // with .current/ present and tokenBudgetPerFeature a positive finite number.
-// Best-effort: any failure is swallowed; always exits 0, never alters the Task.
+// Best-effort: any failure is swallowed; always exits 0, never alters the dispatch.
 // Env overrides and the full opt-in rules: see specs/e260c-bin-scripts.md.
 
 import * as fs from "fs";
@@ -36,19 +36,19 @@ function readStdin() {
   });
 }
 
-// Missing/non-numeric fields default to 0 (spec: hook contract).
+// Missing/non-numeric fields default to 0; null when no field is above 0 (E628 S6).
 function normalizeUsage(raw) {
   const usage = {};
   for (const key of USAGE_KEYS) {
     const value = raw && typeof raw === "object" ? raw[key] : undefined;
     usage[key] = typeof value === "number" && Number.isFinite(value) ? value : 0;
   }
-  return usage;
+  return USAGE_KEYS.some((key) => usage[key] > 0) ? usage : null;
 }
 
 // Primary source: tool_response.usage. Fallback: the newest agent-*.jsonl
-// entry carrying a usage object (the same source B9 reads today). All-zeros
-// when neither yields numbers.
+// entry carrying a usage object (the same source B9 reads today). null (no
+// line) when neither yields a field above 0 (E628 S6).
 function extractUsage(payload, workspace) {
   const direct = payload.tool_response && payload.tool_response.usage;
   if (direct && typeof direct === "object") return normalizeUsage(direct);
@@ -77,9 +77,9 @@ function extractUsage(payload, workspace) {
       }
     }
   } catch {
-    // fall through to all-zeros
+    // fall through to null (no line)
   }
-  return normalizeUsage(undefined);
+  return null;
 }
 
 // active_feature from the handoff.md YAML frontmatter (read-only peek — the
@@ -106,7 +106,7 @@ async function main() {
     return;
   }
   if (!payload || typeof payload !== "object") return;
-  if (payload.tool_name !== "Task") return;
+  if (payload.tool_name !== "Agent" && payload.tool_name !== "Task") return;
 
   const workspace =
     (typeof payload.cwd === "string" && payload.cwd) ||
@@ -131,8 +131,7 @@ async function main() {
 
   // Resolve the lane handoff path via the compiled lane-layout seam
   // (dist/tools/lane-paths.js, E123 F1 L3); path.resolve pins an ABSOLUTE
-  // workspace (L-SCHEMA-NEW-9). Import failure (dist/ missing) → no record,
-  // exit 0.
+  // workspace (L-SCHEMA-NEW-9). Import failure (dist/ missing) → no record, exit 0.
   // Lane-then-flat fallback (E123c, J2-NEW-3), read-only (the readAndMigrate
   // AC13 posture) — an unmigrated workspace still holds only the flat
   // handoff.md, and must not record feature: null.
@@ -149,7 +148,8 @@ async function main() {
   } catch {
     return;
   }
-
+  const usage = extractUsage(payload, workspace); // null: no usage found (E628 S6)
+  if (!usage) return; // no line, exit 0
   const record = {
     ts: new Date().toISOString(),
     feature: readActiveFeature(handoffPath),
@@ -157,7 +157,7 @@ async function main() {
       payload.tool_input && typeof payload.tool_input.subagent_type === "string"
         ? payload.tool_input.subagent_type
         : null,
-    usage: extractUsage(payload, workspace),
+    usage,
   };
 
   const mod = await import(
