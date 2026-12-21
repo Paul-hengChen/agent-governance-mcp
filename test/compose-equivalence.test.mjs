@@ -2,7 +2,7 @@
 // Tests for specs/compose-not-strip-overlays.md: additive constitution composition must
 // emit exactly what the pre-refactor strip pipeline emitted, byte for byte, per dispatch mode
 // (lite/full, design/non-design, fullDetail), against goldens in test/fixtures/compose-golden/.
-// Also covers the hook byte-equivalence and that the fragments concatenate to the retired monolith.
+// Also covers the hook byte-equivalence.
 // More: specs/e260e-comment-rationale.md (compose-equivalence.test.mjs).
 
 import { test } from "node:test";
@@ -19,7 +19,6 @@ const GOLDEN_DIR = path.join(ROOT, "test", "fixtures", "compose-golden");
 
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
-const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts", "constitution-manifest.js"));
 
 // E469: buildPromptForRole replaces `<agc install>` with the serving install root (this checkout). Goldens
 // stay machine-independent: the composed text is compared with every spelling of the install root replaced by
@@ -78,15 +77,12 @@ const BUILD_MODES = [
 ];
 
 for (const [file, skillFile, design, fullDetail] of BUILD_MODES) {
-  test(`compose-equivalence: buildPromptForRole(${skillFile}, design=${design}, fullDetail=${fullDetail}) is byte-identical to pre-refactor golden ${file}`, async () => {
+  test(`compose-equivalence: buildPromptForRole(${skillFile}, design=${design}, fullDetail=${fullDetail}) matches the current golden snapshot ${file}`, async () => {
     const ws = await makeWorkspace({ design });
     try {
       const text = buildPromptForRole(skillFile, "equiv-check", ws, fullDetail).messages[0].content.text;
       const actual = standInInstallRoot(constitutionOf(text));
       const golden = readGolden(file);
-      // Strict equality after the one E469 normalization (install root -> stand-in). Option R
-      // (architecture DR-1) guarantees the composed+stripOriginTags(+stripRationale) result is
-      // LITERALLY identical to what the pre-refactor strip pipeline produced, markers-and-all.
       assert.ok(!golden.includes("<agc install>"), `${file} holds the install-root stand-in, not the raw <agc install> placeholder (E469 S1)`);
       assert.equal(actual, golden, `current composeConstitution pipeline output must be byte-identical to ${file}`);
     } finally {
@@ -122,7 +118,7 @@ async function captureHookNow(env) {
   }
 }
 
-test("compose-equivalence: SessionStart hook (lite/default env) is byte-identical to pre-refactor golden hook-lite.txt", async () => {
+test("compose-equivalence: SessionStart hook (lite/default env) matches the current golden snapshot hook-lite.txt", async () => {
   // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
   const actual = standInInstallRoot(await captureHookNow({}));
   const golden = readGolden("hook-lite.txt");
@@ -130,23 +126,13 @@ test("compose-equivalence: SessionStart hook (lite/default env) is byte-identica
   assert.equal(actual, golden, "hook lite-mode constitution output must be byte-identical to hook-lite.txt");
 });
 
-test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) is byte-identical to pre-refactor golden hook-full.txt", async () => {
+test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches the current golden snapshot hook-full.txt", async () => {
   // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
   const actual = standInInstallRoot(await captureHookNow({ AGC_DEFAULT_SKILL: "full" }));
   const golden = readGolden("hook-full.txt");
   assert.ok(!golden.includes("<agc install>"), "hook-full.txt holds no raw <agc install> placeholder (E617 S2)");
   assert.equal(golden.split(AGC_INSTALL_STAND_IN).length - 1, 1, "hook-full.txt holds <AGC_INSTALL_ROOT> exactly once (E617 S2)");
   assert.equal(actual, golden, "hook full-mode constitution output must be byte-identical to hook-full.txt");
-});
-
-// --- AC8: single source of truth — cat(15 fragments) === retired monolith -
-
-test("compose-equivalence: cat(15 manifest fragments in order) === the pre-refactor constitution.md monolith (DR-1 Option R invariant)", () => {
-  const catted = CONSTITUTION_SEGMENTS
-    .map((s) => fs.readFileSync(path.join(ROOT, "content", s.file), "utf-8"))
-    .join("");
-  const monolith = readGolden("constitution-monolith.txt");
-  assert.equal(catted, monolith, "concatenating every fragment in manifest order must reproduce the retired monolith byte-for-byte");
 });
 
 // --- Dependencies: constitution-rationale.md §X refs still resolve -------

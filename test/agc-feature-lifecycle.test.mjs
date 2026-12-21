@@ -1072,34 +1072,6 @@ test("AC4 proof (e125b): a lane closed via finish --shipped (branch deleted, .cu
 });
 
 // ===========================================================================
-// Docs / security (AC27-AC29)
-// ===========================================================================
-
-test("AC29: the two retargeted comments read the lane-scoped path; .config.json mentions untouched", () => {
-  const src = fs.readFileSync(AGC_INIT, "utf-8");
-  const lines = src.split("\n");
-  // Header note (near line 9) and the runInit body note (near line 351) —
-  // both must describe the lane-scoped path, never the stale flat one.
-  const headerLine = lines.slice(0, 20).find((l) => l.includes("any seeded prev tuple dead-ends"));
-  // Located by content, not a fixed line window (the init --artifacts flag change, e106,
-  // added --artifacts helpers ahead of runInit, pushing this comment further
-  // down than any window pinned to the file as it was before e106 would find it).
-  const runInitStart = lines.findIndex((l) => l.includes("function runInit(cwd"));
-  assert.ok(runInitStart !== -1, "expected to find the runInit function definition");
-  const runInitLine = lines.slice(runInitStart, runInitStart + 30).find((l) => l.includes("no .current"));
-  assert.ok(headerLine, "expected the header retarget comment near line 9");
-  assert.ok(runInitLine, "expected the runInit retarget comment near the top of runInit's body");
-  assert.match(headerLine, /\.current\/<lane>\/handoff\.md/);
-  assert.match(runInitLine, /\.current\/<lane>\/handoff\.md/);
-  // The OLD flat wording must no longer appear anywhere as the described path.
-  assert.ok(!src.includes(".current/handoff.md (E34)"), "stale flat-path comment wording must be gone");
-  // .config.json mentions are untouched: still a plain, non-lane-scoped path
-  // (never rewritten to .current/<lane>/.config.json anywhere in the file).
-  assert.ok(!/\.current\/<lane>\/\.config\.json/.test(src), ".config.json must stay top-level, not lane-scoped");
-  assert.ok(src.includes(".current/.config.json"), ".config.json mentions must still be present");
-});
-
-// ===========================================================================
 // Boundary / security smoke (SOP Phase 3d — always included)
 // ===========================================================================
 

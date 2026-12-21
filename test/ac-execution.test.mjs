@@ -230,9 +230,6 @@ async function seedJudgeInProgress(ws, feature) {
     pendingNotes: ["code-reviewer: claiming review"],
     lastAgent: "code-reviewer",
   });
-  // Force the seed's last_updated off the wall clock so the caller's
-  // follow-up handleUpdateState call below never has a ~1/60000 chance of
-  // tripping STAMP_PROVENANCE_SUSPECT (E148, docs/backlog.md row E148).
   forceSeedStamp(ws);
   // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });

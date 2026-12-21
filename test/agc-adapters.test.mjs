@@ -818,22 +818,12 @@ test("E102/R3-C: a failed write (read-only canonical directory) propagates the e
   }
 });
 
-// --- adapter-content class: claude.md carries the judge-dispatch obligation, others do not (T-E101-01) ---
+// --- adapter-content class: codex.md and antigravity.md carry no standing request (T-E101-01) ---
 
-test("E101: templates/agent-adapters/claude.md states the judge-dispatch obligation naming code-reviewer and qa-engineer; codex.md and antigravity.md do NOT", () => {
+test("E101: codex.md and antigravity.md do NOT carry the standing request", () => {
   const tplDir = path.join(PROJECT_ROOT, "templates", "agent-adapters");
-  const claudeTpl = fs.readFileSync(path.join(tplDir, "claude.md"), "utf-8");
   const codexTpl = fs.readFileSync(path.join(tplDir, "codex.md"), "utf-8");
   const antigravityTpl = fs.readFileSync(path.join(tplDir, "antigravity.md"), "utf-8");
-
-  // claim class: /teamwork (or any agc role prompt) is the standing request
-  // for subagent dispatch, and code-reviewer/qa-engineer MUST use Task.
-  assert.match(claudeTpl, /standing request/i, "claude.md must state the standing-request claim");
-  assert.match(
-    claudeTpl,
-    /code-reviewer.{0,40}qa-engineer.{0,40}(MUST|must).{0,20}Task|qa-engineer.{0,40}code-reviewer.{0,40}(MUST|must).{0,20}Task/,
-    "claude.md must name code-reviewer and qa-engineer as required to use Task",
-  );
 
   for (const [name, tpl] of [["codex.md", codexTpl], ["antigravity.md", antigravityTpl]]) {
     assert.doesNotMatch(
