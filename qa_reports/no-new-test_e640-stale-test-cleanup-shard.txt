@@ -1,0 +1,6 @@
+# E640 is a delete-only test cleanup (docs/tickets/E640.md, T3 shard): it removes or loosens assertions in 29
+# existing test files and adds no behaviour, so no new test is written and no test is expected red.
+S1 — command scenario (npm test exits 0); no test file; the judge runs it.
+S2 — command scenario (grep for literal gate/pipeline/prompt counts and schema versions across the 28 owned files finds nothing); no test file.
+S3 — command scenario (exactly one literal prompt count left in test/e466-prompt.test.mjs, line 118); no test file.
+S4 — command scenario (no BASE_SOP in test/e445-spec-workshop-questioning.test.mjs); no test file.
