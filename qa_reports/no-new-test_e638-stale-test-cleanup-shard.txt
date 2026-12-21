@@ -1,0 +1,6 @@
+# E638 is a delete-only / no-new-test ticket: every scenario is a command scenario; no test is added and none is red.
+S1 — command (npm test); no test: the judge runs the suite
+S2 — command (! grep -nE ... over the 29 owned files); no test: covered by the deletions/rewrites in T-E638-01..06
+S3 — command (! grep _clearRegistryForTests ... && node --test the three files); no test: copied migration chains deleted
+S4 — command (! grep 121ddc8 test/e130-lane-default.test.mjs && node --test ... "# skipped 0"); no test: history-dependent AC4/AC14 deleted
+S5 — command (grep -c AC11 [E394 re-pin AC-S6] = 2); no test: both AC11 tests kept untouched
