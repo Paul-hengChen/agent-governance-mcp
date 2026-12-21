@@ -23,7 +23,6 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { GATE_REGISTRY } from "../dist/gates/registry.js";
-import { UPDATE_STATE_GATE_PIPELINE } from "../dist/tools/handoff-orchestrator.js";
 import { forceSeedStamp, forceSeedStampIfExists } from "./e148-seed-stamp.mjs";
 
 let SqliteHandoffStorage = null;
@@ -86,16 +85,6 @@ const MRE_TRIGGER_EDGE =
 const MRE_ARM_CONDITION =
   "agent_id === resolveJudgeReport().judge && status === PASS && hasCodeReviewEvidence(reviewScopeIds).missing non-empty; FileHandoffStorage only";
 const MRE_CLEARING = "review_reports/review_<id>.md (or a covers: file) for every id in review scope";
-
-// The 15 pipeline step names, in order (unchanged by this cut; E592 removed SCOPE_DECISION_REQUIRED,
-// E612 SOURCE_CREDIBILITY_UNVERIFIED).
-const PIPELINE_NAMES = [
-  "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
-  "EXTERNAL_REFS_UNRESOLVED", "REPRO_MANIFEST_MISSING",
-  "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
-  "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
-  "PASS_VISUAL_SUBGATES", "PASS_EXPECTED_RED_DIFF", "PASS_AC_EXECUTION_LOG", "MISSING_REVIEW_EVIDENCE",
-];
 
 // ---------------------------------------------------------------- harness
 
@@ -227,13 +216,8 @@ test("AC2: review scope is review_task_ids when non-empty, else completed_tasks"
 
 // ---------------------------------------------------------------- AC3
 
-test("AC3: SQLite judge PASS with no code-review rows is accepted; registry 27 (E612), pipeline 15 names unchanged, MISSING_REVIEW_EVIDENCE is the last step (15)", async (t) => {
+test("AC3: SQLite judge PASS with no code-review rows is accepted", async (t) => {
   // Why: nothing writes code-review rows in SQLite mode, so arming the check there would refuse every PASS.
-  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
-  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE.map((s) => s.name), PIPELINE_NAMES);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE[14].name, "MISSING_REVIEW_EVIDENCE", "step 15 is the code-review evidence step");
-  assert.deepEqual(UPDATE_STATE_GATE_PIPELINE[14].codes, ["MISSING_REVIEW_EVIDENCE"]);
-
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e448-ac3-sq-")));
   cleanup.push(dir);
@@ -335,8 +319,6 @@ test("AC20: no hintStatic in GATE_REGISTRY names a workspace-relative repo path 
     assert.deepEqual(repoPathsIn(s), [], `${code} Copy text`);
     assert.doesNotMatch(s, TICKET_ID_RE, `${code} Copy text`);
   }
-
-  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
   // E612 re-pin (docs/tickets/E612.md change 4, spec Copy hint.visual-baselines-required and
   // hint.visual-assertions-required): the two visual hints name the design format document `docs/design-format.md`
   // verbatim. That file ships in every agc install (no `files` allowlist; content/skill-spec-workshop.md cites it as

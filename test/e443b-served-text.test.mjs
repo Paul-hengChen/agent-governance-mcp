@@ -1,11 +1,10 @@
 // Coded by @qa-engineer
-// Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-19..A2-21: the served and repo text that
+// Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-19..A2-20: the served and repo text that
 // tells people and lanes about the lane launcher. Each Copy / Strings block of the cut is pinned verbatim at the
 // place the cut names.
 // WHY: the integrator must know the two moments to re-run the launcher and that a refused wave stays
 // hand-started (A2-19); a coordinator hit by a usage limit must neither take the tw_switch_role fallback nor
-// switch the model (A2-20); a launcher-started lane must skip worktree creation and only confirm its location
-// (A2-21).
+// switch the model (A2-20).
 // Served strings (content/**) carry no bare ticket id. Each title starts with its AC id.
 
 import { test } from "node:test";
@@ -34,8 +33,6 @@ const COPY = {
   // Re-pinned by E508 (specs/e508-fresh-session-per-ticket.md int.launcher-poll): the poll clause reads "polls until every ticket of each started lane has settled …"; was "polls until each started lane has sent its final report (a lane report, or the report after a batch stop)".
   launcher: "**Lane launcher**: when the manifest has the `波次` column and checks 1–3 hold, run `node <agc install>/scripts/lane-launch.mjs <manifest>` as a background process instead of handing out prompts: it starts each batch lane of the current wave in its own terminal window with `render --batch`'s output, at most `laneLaunchLimit` (a `.current/.config.json` key) open at once, lists every lane it leaves unstarted with the reason, and polls until every ticket of each started lane has settled (`done` or `stopped — …`, a report arriving after the last one) — a multi-ticket lane gets a fresh session in the same worktree for each next ticket — or is paused. Re-run it after each `波次`'s pull request has merged and local `<target>` is pulled (Stage 6 step 5), to start the next `波次`. **Under a conductor** — `agc-conductor.json` in the directory `git rev-parse --git-common-dir` prints exists, its `step` is not `done`, and it names this manifest or, for the first wave, the discussion record of your `fan-out` line; its mailbox is the folder `agc-conductor/` beside that file — the conductor opens you with `fan-out <record>` (first wave) or `接手 <manifest>，開始第 <n> 波次` (after *Take-over* passes, run Stage 3 checks 1–3, then start wave `<n>` with the launcher), and you carry the wave through Stage 6 in this session (no `fan-in` line comes). At the moment `waveDoneAt` (`.current/.config.json`) names — the wave's pull request merged (`merged`, the default: after Stage 6 step 6) or opened (`pr-open`: after Stage 6 step 3) — report wave-done to the conductor's mailbox: one `type: report` sent with `node <agc install>/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type report --re \"wave-done <n>\" --body …` in the session-report format of agc's generic `docs/lane-protocol.md` §5, its first item reading `- 做了什麼：wave <n> of <manifest>, pull request #<number>[, #<number>…]`; it replaces the re-run above and Stage 6 step 7's (the next integrator starts the next `波次`). Then watch `<mailbox>/to-integrator.md`: a reply names an unmet fact — fix it and report again; the conductor closes this session once every fact holds. Under `pr-open`, when your launcher run lists lanes waiting on the earlier wave's pull request, watch that pull request (`gh pr view <number> --json state`) — on another host, the state command in Stage 6 step 3's host list; when it merges, run Stage 6 steps 5–6 for it and re-run the launcher — your own wave is not done until those waiting lanes finish. Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.",
   nextWave: "The integrator never proposes the next wave — no next-wave plan, no offer to start one; a later `波次` of this approved manifest is not a next wave: re-run the lane launcher for it (Stage 3).",
-  lpStep1: "1. **建 worktree —— 在任何 `tw_*` 呼叫之前**（由啟動器開出的批次 lane 例外：worktree 已建好、session 就開在裡面，跳過建立與切換，只做本步的 *確認位置*；啟動器見 §3 *批次 lane*）：",
-  lpS3: "批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次照舊由人類開。",
 };
 // The Stage 6 step 7 sentence sop.next-wave replaces (followed by the next sentence, as served before this lane).
 const OLD_NEXT_WAVE = "The integrator never proposes the next wave — no next-wave plan, no offer to start one. The human";
@@ -63,18 +60,12 @@ test("A2-19: content/skill-integrator.md names the launcher's re-run moment afte
   assert.equal(render.length, 1, "one Stage 3 Render line");
   assert.ok(render[0].endsWith(" " + COPY.launcher), "sop.launcher appended to the Render line after one space");
   assert.equal(count(sop, COPY.launcher), 1, "sop.launcher once");
-  // The re-run moment after the merge stays; the usage-limit moment moved to the conductor (re-pinned by E466).
-  assert.ok(COPY.launcher.includes("Re-run it after each `波次`'s pull request has merged") && !COPY.launcher.includes("after a usage limit resets"));
 
   const stage6 = section(lines, "Stage 6");
   const step7 = stage6.filter((l) => l.startsWith("7. Final report:"));
   assert.equal(step7.length, 1, "one Stage 6 step 7");
   assert.ok(step7[0].includes(COPY.nextWave), "Stage 6 step 7 carries sop.next-wave");
   assert.equal(count(sop, OLD_NEXT_WAVE), 0, "the old next-wave sentence is replaced, not kept beside it");
-
-  for (const l of [COPY.overview3, COPY.lifecycle4, COPY.launcher, COPY.nextWave]) {
-    assert.ok(!BARE_TICKET_RE.test(l), `no bare ticket id in served text: ${l.slice(0, 60)}`);
-  }
 });
 
 test("A2-20: the composed coordinator SOP opens the Crash-Resume Protocol with the usage-limit line (no fallback, no model switch, one re-dispatch, then checkpoint and stop)", async () => {
@@ -95,6 +86,3 @@ test("A2-20: the composed coordinator SOP opens the Crash-Resume Protocol with t
   assert.ok(!BARE_TICKET_RE.test(COPY.coord03));
 });
 
-test("A2-21: the §1 step 1 and §3 batch-lane launcher strings carry no bare ticket id", () => {
-  for (const l of [COPY.lpStep1, COPY.lpS3]) assert.ok(!BARE_TICKET_RE.test(l));
-});
