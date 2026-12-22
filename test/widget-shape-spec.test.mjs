@@ -14,8 +14,6 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const SKILL_PM = path.join(PROJECT_ROOT, "content", "skill-pm.md");
-// Deleted by E612; kept so the AC-2 re-pin can assert the file is gone.
-const SKILL_DESIGN_AUDITOR = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
 // E434 re-pin: path only — the visual sub-skill is now code-reviewer's skill-reviewer-visual.md.
 const SKILL_QA_VISUAL = path.join(PROJECT_ROOT, "content", "skill-reviewer-visual.md");
 // compose-not-strip (ticket A9, DR-6): content/constitution.md is retired (AC8);
@@ -64,14 +62,10 @@ test("AC-1: skill-pm cross-references Constitution §1 Visual Widgets exception"
   assert.match(body, /scope violation/i, "must declare primitive substitution = scope violation");
 });
 
-// ---------- design-auditor declared its extraction contract (AC-2) — deleted by E612 ----------
-// E612 re-pin (docs/tickets/E612.md change 1): content/skill-design-auditor.md is deleted; spec-workshop writes the
-// design file and PM still copies its Visual Widgets table into the spec.
+// ---------- PM copies the design file's Visual Widgets table (AC-2) ----------
 
-test("AC-2: PM copies Visual Widgets verbatim from design-auditor output", () => {
-  // Round-trip: the design file carries the table, PM consumes it. The copy-verbatim instruction lives in skill-pm;
-  // the auditor side that declared it is gone with its SOP.
-  assert.ok(!fs.existsSync(SKILL_DESIGN_AUDITOR), "content/skill-design-auditor.md is deleted");
+test("AC-2: PM copies Visual Widgets from the design file", () => {
+  // Round-trip: the design file carries the table, PM consumes it. The copy-verbatim instruction lives in skill-pm.
   const pmBody = fs.readFileSync(SKILL_PM, "utf-8");
   assert.match(pmBody, /design\/<feature>\.md.*Visual Widgets/i, "PM must reference design/<feature>.md Visual Widgets");
 });

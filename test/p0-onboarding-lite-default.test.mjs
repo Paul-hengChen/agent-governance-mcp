@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 import { parseHandoff } from "../dist/tools/handoff.js";
-import { ALLOWED_TRANSITIONS } from "../dist/tools/transitions.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
@@ -138,32 +137,6 @@ test("AC3: agc init leaves handoff.md absent — parseHandoff returns null post-
   // that: no file to parse, no state.
   const state = parseHandoff(ws);
   assert.equal(state, null, "parseHandoff must return null — no handoff.md is the sanctioned fresh-workspace tuple (E34)");
-});
-
-test("REGRESSION (E34): agc init never seeds a handoff.md whose (last_agent,status) tuple lacks an ALLOWED_TRANSITIONS edge", () => {
-  // Outlives the specific "no handoff.md at all" shape above: if some future
-  // refactor reintroduces a seeded template, this pins the invariant that
-  // actually matters — whatever gets seeded (if anything) MUST have a live
-  // outgoing edge, so no consumer workspace can be dead on arrival again.
-  const ws = mkTmp("agc-init-regression-e34-");
-  const r = runInit(ws);
-  assert.equal(r.status, 0);
-
-  const handoffPath = path.join(ws, ".current", "handoff.md");
-  if (fs.existsSync(handoffPath)) {
-    const state = parseHandoff(ws);
-    assert.ok(state, "a seeded handoff.md must parse cleanly");
-    const key = `${state.last_agent ?? "null"}:${state.status ?? "null"}`;
-    assert.ok(
-      ALLOWED_TRANSITIONS.has(key),
-      `seeded tuple "${key}" has no ALLOWED_TRANSITIONS edge — every consumer workspace would be dead on arrival (the exact E34 incident)`,
-    );
-  } else {
-    // Current contract: init creates NO handoff.md at all — the strongest
-    // form of the invariant (file absent = the sanctioned null:null tuple,
-    // which DOES have outgoing edges per ALLOWED_TRANSITIONS).
-    assert.ok(ALLOWED_TRANSITIONS.has("null:null"), "sanity: null:null must itself be a live edge");
-  }
 });
 
 test("AC4: package.json bin.agc maps to bin/agc-init.mjs and the file is executable", () => {

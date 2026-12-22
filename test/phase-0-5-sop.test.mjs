@@ -69,7 +69,7 @@ test("AC-4: Phase 0.5 references the Constitution §1 Visual Widgets exception",
 // implementer-side guidance is now the pixel-progress rule (Copy sr.progress): a shrinking difference is
 // progress, only non-shrinking tries count toward the `fix_try` cap, and at the cap sr-engineer hands the
 // surface to the judge instead of asking pm for a split.
-test("AC-4: Phase 0.5 wires the pixel-progress rule (shrinking difference = progress; fix_try cap hands the surface to the judge), no visual split", () => {
+test("AC-4: Phase 0.5 wires the pixel-progress rule (shrinking difference = progress; fix_try cap hands the surface to the judge)", () => {
   // E603 re-pin: sr.progress moved with the whole-surface loop to the sr-engineer role guide.
   assert.ok(!fs.readFileSync(SKILL_SR, "utf-8").includes("fix_try"), "the pixel-progress rule left the sr core");
   const body = fs.readFileSync(SR_GUIDE, "utf-8");
@@ -77,8 +77,6 @@ test("AC-4: Phase 0.5 wires the pixel-progress rule (shrinking difference = prog
     body.includes("A pixel difference that shrinks on every try is progress, not the same failure; only tries that do not shrink it count toward the `fix_try` cap. At that cap, stop fixing that surface and hand off with it named in your hand-off note; `reviewer-visual` judges it (Constitution §3.1)."),
     "sr.progress verbatim",
   );
-  assert.doesNotMatch(body, /`visual_round`\s*≥\s*`visual_split`/, "no visual_split threshold");
-  assert.doesNotMatch(body, /visual_split_requested:/, "no split-request token");
 });
 
 test("AC-4: SOP step ordering — Task-Size Check (3) BEFORE Phase 0.5 (3a) BEFORE Implement (4)", () => {

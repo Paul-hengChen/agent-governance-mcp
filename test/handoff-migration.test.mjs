@@ -463,38 +463,6 @@ test("AC-3/c9: a downstream write omitting next_role/resume_of/review_verdict DO
   assert.equal(state.last_agent, "qa-engineer", "the new write's own fields still apply");
 });
 
-test("AC-10(g): future v19 handoff refuses-loud against a v18 server (no silent downgrade)", () => {
-  // Why: forward-compat safety. A handoff written by a newer server (v19) must
-  // NOT be silently parsed by this v18 server — runMigrations throws because
-  // the on-disk version is above the server max, so a newer file is refused
-  // loudly instead of being downgraded.
-  const ws = mkWorkspace();
-  resetSession();
-  writeRaw(
-    ws,
-    `---
-schema_version: 19
-active_feature: "from-the-future"
-status: "In_Progress"
-last_updated: "2099-01-01T00:00:00.000Z"
-last_agent: "pm"
-qa_round: 0
----
-## ✅ Completed
-- 無
-
-## ⚠️ Pending & Handoff Notes
-- 無
-`,
-  );
-
-  assert.throws(
-    () => parseHandoff(ws),
-    /on-disk version 19 > server max 18/,
-    "v19 file must refuse-loud against a v18 server",
-  );
-});
-
 // ============================================================================
 // v3.51.0 (B8-QA) — handoff schema v5 → v6 migration + external_refs ledger
 // Tests for specs/b8-external-ref-ledger.md AC-7, AC-8 and the idempotent

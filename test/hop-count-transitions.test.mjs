@@ -44,9 +44,6 @@ function mkWs(prefix = "hopcap-") {
 function backdateLastUpdated(ws, minutesAgo) {
   const p = resolveCurrentLanePaths(ws).handoffPath;
   const raw = fs.readFileSync(p, "utf-8");
-  // nonSuspectStampAt gives the same real seconds as a plain now()-based
-  // backdate but always forces ms !== 0, so the backdated stamp can never
-  // look hand-authored to HAND_AUTHORED_STAMP_RE. (E148)
   const stamp = nonSuspectStampAt(-minutesAgo * 60_000);
   const patched = raw.replace(/^last_updated:\s*"[^"]*"$/m, `last_updated: "${stamp}"`);
   fs.writeFileSync(p, patched, "utf-8");
@@ -55,10 +52,6 @@ function backdateLastUpdated(ws, minutesAgo) {
 const UPDATE_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 
 async function dispatch(ws, args) {
-  // Replace any already-on-disk wall-clock last_updated with a stamp that
-  // cannot look hand-authored before re-snapshotting freshness, so chained
-  // dispatch() calls stay safe, not just the initial seed. No-op on a
-  // brand-new workspace. See test/e148-seed-stamp.mjs. (E148)
   forceSeedStampIfExists(ws);
   resetSession(ws);
   markStateRead(ws);

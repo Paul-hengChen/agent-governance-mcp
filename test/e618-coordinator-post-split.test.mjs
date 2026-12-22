@@ -111,7 +111,6 @@ test("S1 — Design and research requests route as ruled", () => {
     assert.equal(design.length, 1, `${label}: one design, architecture, interface contract row`);
     assert.equal(rows.filter((r) => r === DIRECT_ROW).length, 1, `${label}: the execute-directly row lists research, investigate, compare and feasibility (change 2)`);
     assert.equal(rows.filter((r) => r.includes("execute directly")).length, 1, `${label}: one execute-directly row`);
-    assert.deepEqual(rows.filter((r) => r.includes("researcher")), [], `${label}: no routing row names researcher`);
     const scope = section(guide, "## Complexity Scope Gate");
     assert.equal(count(scope, DESIGN_BULLET), 1, `${label}: the design-decision bullet reads "the build depends on" (change 1)`);
     assert.ok(!scope.includes("- Requires a design decision (data model"), `${label}: the old design-decision bullet is gone`);

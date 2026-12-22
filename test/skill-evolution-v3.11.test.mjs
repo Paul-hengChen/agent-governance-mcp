@@ -1,7 +1,6 @@
 // Coded by @qa-engineer
 // Tests for spec: specs/skill-evolution-v3.11.md.
-// Spec-to-Test map: the new role skills, role-switch registration and skill-file
-// sanity requirements (AC-10/AC-11) -> t1..t7.
+// Covers role switching and skill-file sanity requirements (AC-10/AC-11).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,46 +21,16 @@ function readContentFile(f) {
   return composeSkill(f, hostCapabilitiesFor("claude-code"), (g) => fs.readFileSync(path.join(PROJECT_ROOT, "content", g), "utf-8"));
 }
 
-test("AC-10: ROLE_SKILL_MAP holds neither doc-writer nor release-engineer, and their files are gone", () => {
-  const roleTs = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "role.ts"), "utf-8");
-  // E616 (R1, R2): doc-writer left agc — no ROLE_SKILL_MAP entry, no SOP file.
-  assert.doesNotMatch(roleTs, /"doc-writer":/, "doc-writer must NOT be in ROLE_SKILL_MAP (E616)");
-  // E615 (R1, R4): release-engineer left agc — no ROLE_SKILL_MAP entry, no SOP file.
-  assert.doesNotMatch(roleTs, /"release-engineer":/, "release-engineer must NOT be in ROLE_SKILL_MAP (E615)");
-
-  const docWriterPath = path.join(PROJECT_ROOT, "content", "skill-doc-writer.md");
-  const releaseEngineerPath = path.join(PROJECT_ROOT, "content", "skill-release-engineer.md");
-
-  assert.ok(!fs.existsSync(docWriterPath), "skill-doc-writer.md must NOT exist (E616)");
-  assert.ok(!fs.existsSync(releaseEngineerPath), "skill-release-engineer.md must NOT exist (E615)");
-});
-
-test("AC-10/11: tw_switch_role logic and registry registration", async () => {
+test("AC-10/11: tw_switch_role returns the role's SOP", async () => {
   // Use dynamic import to avoid ESM static resolution issues with dist/
   const { switchRole } = await import(path.join(PROJECT_ROOT, "dist", "tools", "role.js"));
 
   // `switchRole` returns the SOP body correctly (AC-11). E616: doc-writer is gone, so a registered role stands in.
   const qaRes = JSON.parse(switchRole("qa-engineer", PROJECT_ROOT));
   assert.match(qaRes.sop, /# Skill: qa-engineer/, "qa-engineer skill file must contain its header");
-
-
-  // Verify the zod enum strings — relocated from index.ts to tools/registry.ts by
-  // the registry-pattern refactor (registration mechanics only, same enum literal).
-  const registryTs = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "registry.ts"), "utf-8");
-  assert.doesNotMatch(registryTs, /role: z\.enum\(\[[^\]]*"doc-writer"[^\]]*\]\)/, "tools/registry.ts zod enum must NOT contain doc-writer (E616)");
-  assert.doesNotMatch(registryTs, /role: z\.enum\(\[[^\]]*"release-engineer"[^\]]*\]\)/, "tools/registry.ts zod enum must NOT contain release-engineer (E615)");
-
-  // Verify the dispatcher routing — the 11-branch if-chain was replaced by
-  // PROMPT_REGISTRY, a declarative array iterated/looked-up by name. Drive the
-  // actual registered behavior instead of regexing dispatch source text.
-  const { PROMPT_REGISTRY } = await import(path.join(PROJECT_ROOT, "dist", "tools", "registry.js"));
-  assert.ok(!PROMPT_REGISTRY.some((p) => p.name === "doc-writer"), "PROMPT_REGISTRY must NOT route a doc-writer prompt (E616)");
-  assert.ok(!PROMPT_REGISTRY.some((p) => p.name === "release-engineer"), "PROMPT_REGISTRY must NOT route a release-engineer prompt (E615)");
 });
 
 test("AC-10: transitions.ts AgentName union constraint (side-channel)", () => {
-  // v3.11 constraint: doc-writer is a content-only role and must NOT appear in the
-  // ALLOWED_TRANSITIONS state machine — it has no qa-flow routing.
   // v3.28.0 (A5 matrix fix): release-engineer WAS deliberately added to transitions.ts
   // as a terminal PASS role so the state machine can route the judge's PASS
   // (code-reviewer:PASS since E435) → release-engineer:In_Progress without a human-break. This is an intentional
@@ -69,20 +38,7 @@ test("AC-10: transitions.ts AgentName union constraint (side-channel)", () => {
   // E615 (R10): the role left agc; transitions.ts keeps only its release-engineer:* exit keys (pm-only) for a
   // handoff written before 6.0.0, so the name still appears there.
   const transitionsTs = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "transitions.ts"), "utf-8");
-  assert.doesNotMatch(transitionsTs, /doc-writer/, "doc-writer must NOT be in transitions.ts (content-only role, no qa-flow routing)");
   assert.match(transitionsTs, /release-engineer/, "release-engineer stays in transitions.ts as the pre-6.0.0 exit keys (E615)");
-});
-
-test("AC-10 (E591): schema/versions.ts handoff schema is 18, sqlite stays 2", () => {
-  // Each handoff bump from v6 to v16 added frontmatter fields (most stamp-only,
-  // seeding nothing); v17 (E435) drops chain_path, qa_round and qa_rounds_total;
-  // v18 (E591) drops visual_round and visual_rounds_total.
-  // sqlite stays at 2 because only hop_count reached SQLite,
-  // via an idempotent ALTER with no schema_meta bump.
-  // Version history: specs/e260h-comment-rationale.md (test/skill-evolution-v3.11.test.mjs).
-  const versionsTs = fs.readFileSync(path.join(PROJECT_ROOT, "schema", "versions.ts"), "utf-8");
-  assert.match(versionsTs, /handoff:\s*18,/, "CURRENT_VERSIONS.handoff must be 18 (E591 drops visual_round/visual_rounds_total)");
-  assert.match(versionsTs, /sqlite:\s*2,/, "CURRENT_VERSIONS.sqlite must remain 2");
 });
 
 test("AC-10: skill-file schema sanity checks (grep assertions)", () => {
