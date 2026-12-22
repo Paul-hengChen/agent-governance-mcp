@@ -36,3 +36,9 @@ None. Every text and number comes from the spec.
 - E573 `S1`: a capture of the old coord-06 differs from the edited golden.
 - `E517 S3`: the cap is 20047, the bundle with the old coord-06 measures 20017.
 - E516 `S5`: the same comparison, 20047 against 20017.
+
+## Run
+
+`node scripts/test-lock.mjs -- npm test` on commit f27befe6, no untracked files: 5142 tests, 5138 pass, 4 fail, 0 skipped, exit code 1. The build in `pretest` passes. The four reds are exactly the entries of `qa_reports/expected-red_e631-coordinator-token-reads.txt`.
+
+Check that the reds can turn green: `agc trial` on the same commit with blocks A and B written into coord-06, running the four red files plus `test/context-budget.test.mjs` and `test/usage-accounting.test.mjs`: 133 tests, 133 pass. The suite runs headless, with no human interaction.
