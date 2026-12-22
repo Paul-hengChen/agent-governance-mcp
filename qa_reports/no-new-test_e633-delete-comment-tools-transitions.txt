@@ -1,7 +1,0 @@
-# E633 — every scenario is verified by a command (docs/tickets/E633.md), so no new test is written and nothing is red at hand-off.
-S1 — command: the ticket's comment count over tools/transitions.ts; not met until sr-engineer deletes the comments (T-E633-02).
-S2 — command: npm run build && git diff --quiet -- dist/tools/; meaningful only on the committed lane head after T-E633-02.
-S3 — command: the ticket's grep checks plus node --test on the three edited test files; already passes after T-E633-01 (82 of 82).
-S4 — command: the ticket's citation greps plus npm run check:agent-map; not met until sr-engineer re-points docs/agent-map.md (T-E633-03).
-S5 — command: npm run build && npm test; the existing suite is the check.
-S6 — command: the ticket's token-by-token comparison with base 90fc0da8; not met until sr-engineer deletes the comments (T-E633-02).
