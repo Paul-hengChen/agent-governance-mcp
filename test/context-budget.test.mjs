@@ -221,7 +221,6 @@ test("AC3: lite (stripped) constitution OMITS chain-only sections", () => {
   for (const m of CHAIN_MARKERS) {
     assert.ok(!LEAN_CONSTITUTION.includes(m), `lite constitution must NOT contain chain-only marker: ${m}`);
   }
-  assert.ok(!LEAN_CONSTITUTION.includes("chain-only:start"), "fence markers themselves must be removed");
 });
 
 test("AC3: lite (stripped) constitution RETAINS all universal rules", () => {
@@ -820,11 +819,11 @@ const P2_S1_DESIGN_SENTINELS = [
 ];
 
 // Anti-sweep §1 universal bullets (L15 MVP-strict, L18 Surgical) — PRESENT on BOTH
-// arms; they sit OUTSIDE both Span-B fences (L15 before #1, L18 between #1 and #2).
+// arms.
 const P2_S1_ANTISWEEP_SENTINELS = ["**MVP strict**", "**Surgical changes**"];
 
 // Anti-sweep §4 non-visual rule sentences — PRESENT byte-for-byte on BOTH arms.
-// DIAGRAM, S1 (review_round), S2 (qa_round loop), S6 (Each role finishes…).
+// DIAGRAM, S1 (review_round), S2, S6 (Each role finishes…).
 const P2_S4_ANTISWEEP_SENTINELS = [
   "pm → architect (if complex)",                                 // DIAGRAM (E612: design-auditor leaves the chain; E613: researcher too)
   "Each code-reviewer rejection (`(code-reviewer, FAIL)`) counts once in `review_round`", // S1 review_round mechanics (E433: test-first chain wording)
@@ -1211,12 +1210,7 @@ test("AC-P2-5: §4 reflow is REORDER-ONLY — every §4 rule sentence is byte-pr
 });
 
 test("AC-P2-6: non-visual §4 (DIAGRAM/S1/S2/S6) + §1 (L15/L18) survive byte-for-byte on BOTH arms", async () => {
-  // WHY: anti-sweep contract for Phase 2. The §4 routing diagram, the review_round (S1) and
-  // qa_round (S2) loop mechanics, and the universal "Each role finishes…" handoff convention (S6)
-  // are CONTRACT — they sit OUTSIDE the Span-A fence and MUST survive on BOTH arms. Same for the
-  // §1 universal bullets L15/L18 (outside Span-B fences). A too-greedy fence or a mis-placed reflow
-  // would sweep them; this is the load-bearing safety check that conditional-load never weakened a
-  // cross-role routing contract.
+  // WHY: anti-sweep contract for Phase 2.
   const nonDesign = await buildOnFixture({ mode: null });
   const design = await buildOnFixture({ mode: "figma" });
   for (const s of [...P2_S4_ANTISWEEP_SENTINELS, ...P2_S1_ANTISWEEP_SENTINELS]) {

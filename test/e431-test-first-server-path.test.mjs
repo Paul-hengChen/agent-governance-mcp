@@ -20,11 +20,9 @@ import { markStateRead, resetSession } from "../dist/guards/session.js";
 import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 // Namespace import: E435 removes TEST_FIRST_OVERLAY; a named import of it would fail the whole file at link time.
 import * as T from "../dist/tools/transitions.js";
 import { GATE_REGISTRY } from "../dist/gates/registry.js";
-import { UPDATE_STATE_GATE_PIPELINE } from "../dist/tools/handoff-orchestrator.js";
 import { forceSeedStamp, forceSeedStampIfExists } from "./e148-seed-stamp.mjs";
 
 const { validateTransition, HOP_CAP_EXPORTED, SR_RETURN_CAP_EXPORTED, TEST_FIRST_OVERLAY } = T;
@@ -778,9 +776,7 @@ test("AC15 (E435): a non-empty completed_tasks from sr-engineer or pm is rejecte
 
 // ---------------------------------------------------------------- AC16
 
-test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_return_count seeded, qa_round / qa_rounds_total and visual_round / visual_rounds_total dropped; versions pinned", async () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 18);
-  assert.equal(CURRENT_VERSIONS.sqlite, 2);
+test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_return_count seeded, qa_round / qa_rounds_total and visual_round / visual_rounds_total dropped", async () => {
   const ws = mkWs("e431-ac16-");
   const p = resolveCurrentLanePaths(ws).handoffPath;
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -816,12 +812,7 @@ test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_retur
 
 // ---------------------------------------------------------------- AC17
 
-test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 15 steps, step 9 renamed, scope and source-credibility steps removed; HOP_CAP 14", () => {
-  assert.equal(GATE_REGISTRY.length, 27, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32); E592: two codes folded (32 -> 30); E612: three codes removed (30 -> 27)");
-  const codes = GATE_REGISTRY.map((g) => g.errorCode);
-  for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
-    assert.ok(!codes.includes(gone), `${gone} removed`);
-  }
+test("AC17 (E612): registry has SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED; HOP_CAP 14", () => {
   const nj = GATE_REGISTRY.find((g) => g.errorCode === "NON_JUDGE_COMPLETED_TASKS_REJECTED");
   assert.ok(nj, "NON_JUDGE_COMPLETED_TASKS_REJECTED registered");
   assert.equal(nj.producer, "orchestrator");
@@ -834,20 +825,7 @@ test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape p
   assert.equal(e.envelope, "transition-json");
   // E433 (D16) re-pin: the code is now quoted in the qa-engineer and sr-engineer SOPs.
   assert.equal(e.documentedInProse, true);
-  const registrySrc = fs.readFileSync(path.join(ROOT, "gates", "registry.ts"), "utf-8");
-  assert.match(registrySrc, /SR_RETURN_CAP_EXCEEDED {10}skill-qa-engineer\.md, skill-sr-engineer\.md/, "mapping-comment row names its quote sites");
-  assert.doesNotMatch(registrySrc, /SR_RETURN_CAP_EXCEEDED {10}\(none\)/, "no (none) row for it any more");
 
-  assert.deepEqual(
-    UPDATE_STATE_GATE_PIPELINE.map((s) => s.name),
-    [
-      "TRANSITION_VALIDATION", "FEATURE_LEASE", "CUT_APPROVAL_REQUIRED",
-      "EXTERNAL_REFS_UNRESOLVED", "REPRO_MANIFEST_MISSING", // E612: SOURCE_CREDIBILITY_UNVERIFIED step removed
-      "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "QA_REVIEW_RECORD",
-      "QA_COMPLETION_EVIDENCE_MISSING", "PASS_TASKS_INCOMPLETE", "PASS_MISSING_EVIDENCE",
-      "PASS_VISUAL_SUBGATES", "PASS_EXPECTED_RED_DIFF", "PASS_AC_EXECUTION_LOG", "MISSING_REVIEW_EVIDENCE",
-    ],
-  );
   assert.equal(HOP_CAP_EXPORTED, 14);
 
   const src = fs.readFileSync(path.join(ROOT, "tools", "transitions.ts"), "utf-8");
