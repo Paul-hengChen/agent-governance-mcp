@@ -15,3 +15,4 @@
 - [ ] T-E639-10 [P1] qa-engineer: apply E639 per-file actions to e426, e43 (rewrite, S4); drop orphans; node --test each | depends_on: none
 - [ ] T-E639-11 [P1] qa-engineer: apply E639 per-file actions to e428, e432, e433, e434 (large helper/constant removals), node --test each; run command scenarios S2–S7 across all owned files | depends_on: T-E639-05, T-E639-06, T-E639-07, T-E639-08, T-E639-09, T-E639-10
 - [ ] T-E639-12 [P2] sr-engineer: confirm nothing to build (test-only ticket), run npm test (S1) | depends_on: T-E639-05, T-E639-06, T-E639-07, T-E639-08, T-E639-09, T-E639-10, T-E639-11
+- [ ] T-E639-13 [P0] pm: change the `Verification: test` lines of docs/tickets/E612.md (S8) and docs/tickets/E615.md (S11) to the current e426 AC3 title (R19–R21); no other line of either file changes | depends_on: T-E639-10
