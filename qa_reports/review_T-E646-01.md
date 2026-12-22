@@ -35,3 +35,38 @@ CHANGES_REQUESTED. Required: (1) implementation, scripts/check-no-comments.mjs:2
 - S15 — the command of S15 as written — exit 0; package.json:24 listed for the reviewer, it still names the pretest line — pass
 - S16 — test/check-no-comments.test.mjs — E646 S16 — ok in the full suite — pass
 
+## 2026-12-22T07:48:33.203Z — PASS — by code-reviewer
+
+suite-result: 5147/5147 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test (tap and scenario-results reporters) test/*.test.mjs)
+
+Round 2: the five required findings of round 1 are closed. --same-code compares the line-1 shebang, and S17, S18 and the new rows of S4a, S12 and S16 each turn red on a copy of the script with that behaviour broken. An independent stripper and the script list the same 7,320 comments in the 131 files of the scope; the stripped files pass --same-code, and a removed or changed shebang (30 scripts) or a renamed identifier (131 files) fails it. Only optional notes remain, in review_reports/review_T-E646-01.md.
+
+## Expected-Red Diff
+
+- manifest entries: 1
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — test/check-no-comments.test.mjs — E646 S1 — ok 184 in the full suite — pass
+- S2 — test/check-no-comments.test.mjs — E646 S2 — ok 185 in the full suite — pass
+- S3 — test/check-no-comments.test.mjs — E646 S3 — ok 186 in the full suite — pass
+- S4 — test/check-no-comments.test.mjs — E646 S4 — ok 189 in the full suite — pass
+- S4a — test/check-no-comments.test.mjs — E646 S4a — ok 190 in the full suite — pass
+- S4b — test/check-no-comments.test.mjs — E646 S4b — ok 191 in the full suite — pass
+- S5 — test/check-no-comments.test.mjs — E646 S5 — ok 192 in the full suite — pass
+- S6 — test/check-no-comments.test.mjs — E646 S6 — ok 193 in the full suite — pass
+- S7 — test/e558-wiring.test.mjs — E646 S7; map half by S15 — ok 3324 in the full suite — pass
+- S8 — node scripts/check-no-comments.mjs scripts/check-no-comments.mjs — exit 0, no output — pass
+- S9 — npm run pretest, then the npm test command under scripts/test-lock.mjs with the two reporters — both exit 0; 5147 of 5147 pass — pass
+- S10 — test/check-no-comments.test.mjs — E646 S10 — ok 194 in the full suite — pass
+- S11 — test/check-no-comments.test.mjs — E646 S11 — ok 195 in the full suite — pass
+- S12 — test/check-no-comments.test.mjs — E646 S12 — ok 196 in the full suite — pass
+- S13 — test/check-no-comments.test.mjs — E646 S13 — ok 197 in the full suite — pass
+- S14 — test/check-no-comments.test.mjs — E646 S14 — ok 198 in the full suite — pass
+- S15 — the S15 command as the ticket writes it (grep, --cites on docs/agent-map.md, npm run check:agent-map) — exit 0; package.json:24 listed for the reviewer: still the pretest line — pass
+- S16 — test/check-no-comments.test.mjs — E646 S16 — ok 199 in the full suite — pass
+- S17 — test/check-no-comments.test.mjs — E646 S17 — ok 187 in the full suite; red with the round 1 script — pass
+- S18 — test/check-no-comments.test.mjs — E646 S18 — ok 188 in the full suite — pass
+

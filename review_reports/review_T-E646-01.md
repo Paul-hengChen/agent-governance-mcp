@@ -48,3 +48,60 @@ optional — scripts/check-no-comments.mjs:389-396 — the ratchet starts one `g
 
 ## Verdict
 CHANGES_REQUESTED — `--same-code` lets a removed or changed shebang through, and four behaviours that decide pass or fail have no test that would notice their loss.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E646-01, T-E646-02, T-E646-03, T-E646-04, T-E646-05, T-E646-06
+
+### Summary
+Judges the whole diff again after `e32706c6` (tests, S17 and S18) and `17211f97` (the shebang is the first token of every parsed file); the five required findings of round 1 are closed.
+
+### AC Completeness
+S1 — implemented — scripts/check-no-comments.mjs:145-163
+S2 — implemented — scripts/check-no-comments.mjs:184-200
+S3 — implemented — scripts/check-no-comments.mjs:209-243; the shebang is compared too (:133-134)
+S4 — implemented — scripts/check-no-comments.mjs:293-367
+S4a — implemented — scripts/check-no-comments.mjs:306-308
+S4b — implemented — scripts/check-no-comments.mjs:347-350
+S5 — implemented — scripts/check-no-comments.mjs:187
+S6 — implemented — scripts/check-no-comments.mjs:369-395
+S7 — implemented — package.json:24, test/e558-wiring.test.mjs:40
+S8 — implemented — the command exits 0
+S9 — implemented — pretest and the full suite are green
+S10 — implemented — scripts/check-no-comments.mjs:133-163
+S11 — implemented — scripts/check-no-comments.mjs:85-97
+S12 — implemented — scripts/check-no-comments.mjs:128-131, 198, 406, 414-423
+S13 — implemented — scripts/check-no-comments.mjs:258-266, 302-305
+S14 — implemented — scripts/check-no-comments.mjs:371-384
+S15 — implemented — docs/agent-map.md:185
+S16 — implemented — scripts/check-no-comments.mjs:311, 362-363 (ticket only)
+S17 — implemented — scripts/check-no-comments.mjs:133-134, 209-226 (ticket only)
+S18 — implemented — scripts/check-no-comments.mjs:137, 213 (ticket only)
+
+### Correctness
+optional — scripts/check-no-comments.mjs:133 — a shebang line that goes from LF to CRLF passes `--same-code`, like every other changed line ending. The ticket ignores whitespace, removing a comment does not change line endings, and `git diff` shows it; no change asked.
+optional — test/check-no-comments.test.mjs:209 — two decided details have no test that notices their loss: a space added at the end of the shebang (exits 1, right) and a cited shebang line counting as a code line (right).
+
+Checked beyond the suite, in scratch copies outside the worktree:
+- Finder: an independent stripper (literals masked from the syntax tree, comments by pattern) and the script list the same 7,320 comments in the 131 files of the scope, line by line. With all of them removed the walk exits 0.
+- `--same-code`: 0 on the 131 stripped files, whose compiled output is unchanged; 1 naming line 1 for each of the 30 scripts whose shebang was removed, and again changed; 1 naming all 131 files with one identifier renamed in each.
+- `--cites`: with the 126 source citations of the real map moved to the right lines, 0 and no output; with each code endpoint one off, all 160 endpoints in changed files are reported.
+- Shebang as first token, other modes: finder, parts, walk, `--ratchet` and `--cites` on files with a shebang, a shebang only, a shebang directly above a comment, and one replaced by a comment all give the result the spec states.
+- The 90 distinct commands of this script in the `Verification:` lines of E646 to E692 run without an exit 2.
+- Negative control: 15 of 17 broken copies of the script turn the test of that behaviour red, the round 1 script among them (S17); the other two are the second finding above.
+- Line coverage of the script by its tests: 382 of 386 non-blank lines.
+
+### Quality
+optional — specs/e646-check-script-finds-comments.md:18 — the AC list ends at S15; S16 to S18 are only in the ticket.
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+optional — scripts/check-no-comments.mjs:387-394 — as in round 1: one `git cat-file` per file that still has comments on each `npm test`; it falls as files are cleaned.
+
+### Verdict
+APPROVED — every scenario is met and tested, the shebang fix holds in all four modes, and no finding blocks it.
