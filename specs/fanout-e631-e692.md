@@ -88,22 +88,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 463161f
+- 目標分支：main @ 2b8f33a
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e631-e692 @ 922eba0）
-- lane-status：primary（main ← integ/e631-e692 @ 922eba0）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+- worktree：primary（main ← integ/e631-e692 @ 746042c）
+- lane-status：primary（main ← integ/e631-e692 @ 746042c）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
 ### 已結案
-- 第 4 波（E637、E642）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/<lane>/`；finish 沒有配號，兩條 lane 都沒有 `pending-tickets.md`，沒有未配號的新發現。沒有停票，沒有中途裁決。60 張票完成 14 張。
-- 給第 5 波（E646）：E633 的 S1 用 `ts.forEachChild` 走語法節點，看不到 `|` 或右括號前的註解（剩 53 處仍 exit 0），所以那張票加了逐 token 的 S6。E646 的 `scripts/check-no-comments.mjs` 用 TypeScript scanner，但它的 S1 樣本沒有這種註解：cut 預審時請 lane 補進測試。
-- 給第 6 波：派工前用 `scripts/check-no-comments.mjs` 對真實檔案試跑四種模式（見 `## 派工前核對`），上一條的註解位置也驗一次。
+- 第 5 波（E646）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/e646/`；finish 沒有配號，沒有 `pending-tickets.md`，沒有未配號的新發現。沒有停票，沒有中途裁決。16 張票完成 15 張，只剩第 6 波的 E647。
+- 給第 6 波（E647）：派工前的四種模式試跑已做完、全過（見 `## 派工前核對`）。
+- 給第 6 波（E647）：票上說 E646 沒寫 `--cites` 遇到「只少了行尾註解的程式碼行」怎麼判；E646 已經判了（S13）：必須指到那行的新行號，`docs/agent-map.md:127` 引用的兩行在試跑裡也判對，E647 不用再改這個模式。`--same-code` 現在也比 shebang（S17）與刪註解後語意改變的情況（S18）。
+- 給第 6 波（E647）：刪 `--ratchet` 時，`test/check-no-comments.test.mjs` 裡用到它的不只 S6：S14 整個測試都是 ratchet，S12 有四處帶到它；`docs/tickets/E646.md` 的 S6、S7、S14 三行 Verification 都要跟著改。
+- 給第 6 波（E647）：原本引用註解行的引用只要改指任一程式碼行，`--cites` 就算過；指得對不對要靠裁判讀。
 - 給之後的票：`docs/ticket-format.md` 第 278 行以前的行數一變，`docs/agent-map.md:117` 的引用（`:276-278`）就要一起改，`check:agent-map` 抓不到這種位移。teamwork 上限仍是 20047，零餘裕。
-- code-reviewer 的 optional（不開票）：`test/e462-stale-comments-wording.test.mjs:6` 檔頭還用 `AC1 ...` 當標題範例，但已沒有 AC1 測試；`docs/tickets/E637.md` 的 S1 指令只查標題位置與一句話，審查時已逐字比對整段。
+- code-reviewer 的 optional（不開票）：shebang 後的換行由 LF 改成 CRLF 時 `--same-code` 會通過（當空白，已接受）；shebang 尾端多一個空格、引用 shebang 行這兩個正確行為沒有測試；ratchet 讓每次 `npm test` 約多 3 秒，E647 刪掉 ratchet 後消失。第 4 波的：`test/e462-stale-comments-wording.test.mjs:6` 檔頭還用 `AC1 ...` 當標題範例，但已沒有 AC1 測試。
 ### 待人類決定
+- 第 6 波（E647）要等人類說繼續才開（人類指示，2026-12-22，在第 5 波整合者的 session 再次確認）：調節器收到第 5 波的 wave-done 後先停。
+- 第 5 波新增：`docs/tickets/E646.md` 的 S15 是一行指令，會找 agent map 裡的 `check-no-comments.mjs --ratchet`；E647 刪掉 ratchet 後這行就不成立。E647 的票只點名改「引用被刪或改名的測試」的行，沒點名 S15。沒有檢查會因此變紅（檢查器只看 `test` 行）。整合者建議開第 6 波前在 E647 的票補一句，讓 S15 一起改成 `Verification: command npm run check:agent-map`。
 - 第 4 波新增：`docs/ticket-format.md:140-141` 說允許路徑由「the fan-out check of the cut」對 diff 檢查，但 `fanout.mjs check --cut` 比的是 cut 計劃的檔案，比 diff 的是 `fanout.mjs check <清單> <lane>`。用字由核准的票面固定，lane 照原文放入；要不要改由人類決定。整合者建議改成「by the fan-out check of the lane's diff」這類說法，因為這份文件會發給 adopter。
-- 第 5 波合併後，調節器要先停、等人類說繼續才開第 6 波：這是調節器的記憶檔記下的人類指示（2026-12-22），不是在本整合者 session 說的；第 5 波的整合者照常做完並回報 wave-done。
 - 第 2 波留下、還沒裁決：`tools/comment-tags.ts`、`tools/comment-lang-js.ts` 的 `jsTags`、`tools/comment-types.ts` 的 `LangSpec.tags` 在 E644 之後沒有人用，也沒有測試。要不要開票刪掉由人類決定；整合者建議開。
-- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式與 coordinator 提示詞（補充規則 §5）；第 4 波只改文件與測試，沒有改變程式行為。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式與 coordinator 提示詞（補充規則 §5）；第 4、5 波沒有改變 server 的程式行為。
 - 第 1 波留下、還沒裁決：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635 的 recommended），要不要開票簡化。
 - 第 1 波留下、還沒裁決：`docs/lane-protocol.md:119` 的 architect-hop 行沒有測試釘住（e632 刪了 e262 測試內的副本），要不要補。
 - 第 1 波留下、還沒裁決（e640 的 optional）：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
