@@ -1,10 +1,10 @@
 # Fan-out: E631–E692（token 煞車、過時測試清查、全 repo 刪註解）
-base: 39c14016    integration branch: integ/e631-e692
+base: 6979e381    integration branch: integ/e631-e692
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）、第 2 波（E631、E644）、第 3 波（E633、E645）、第 4 波（E637、E642）與第 5 波（E646）經 `integ/e631-e692` 合進 `main`；下一個要開的是第 6 波（E647），也是最後一波。**
 
-範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-21-repo-comment-cleanup.md」，2026-12-21）。票面以 `docs/tickets/E631.md`..`E633.md`、`E635.md`..`E647.md` 與三份討論紀錄的裁定為準、不重開：`docs/discussions/2026-12-21-repo-comment-cleanup.md`（R1–R28）、`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`（R1–R11）、`docs/discussions/2026-12-03-stale-test-audit.md`（裁定 2–17）。波次表取自第一份紀錄的 `## Wave table`（R19、R24、R25：16 張票、6 波，取代另兩份紀錄的波次表）。每波一個 PR 合進 `main`。發版不在本清單。
+範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-21-repo-comment-cleanup.md」，2026-12-21）。票面以 `docs/tickets/E631.md`..`E633.md`、`E635.md`..`E647.md` 與三份討論紀錄的裁定為準、不重開：`docs/discussions/2026-12-21-repo-comment-cleanup.md`（R1–R29）、`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`（R1–R11）、`docs/discussions/2026-12-03-stale-test-audit.md`（裁定 2–17）。波次表取自第一份紀錄的 `## Wave table`（R19、R24、R25：16 張票、6 波，取代另兩份紀錄的波次表）。每波一個 PR 合進 `main`。發版不在本清單。
 
 ## 派工前核對（整合者，2026-12-21）
 
@@ -152,3 +152,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-22 | 整合者 | 5b：`integ/e631-e692` 自 `main` `2b8f33ab` 開，`--no-ff` 合 e646（`e9ee1548`，擁有 `docs/agent-map.md` 的 lane），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync`、`check:md-tables`、check-tickets（177 檔）、`check-no-comments.mjs --ratchet` exit 0。roll-up：e646 6 task／hop 7／退回 1 次 | 本檔 |
 | 2026-12-22 | 人類 | 裁定 R24–R28 與新的波次表：44 張票（E648–E690、E692）併進 E647，27 波改成 6 波，60 張票改成 16 張 | `docs/discussions/2026-12-21-repo-comment-cleanup.md`（`## Wave table`、`## Approval`，spec-workshop 核准），commit `5bd2bf4a`（PR #462 merge `2b8f33ab`） |
 | 2026-12-22 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（16 張票），核准的 23 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內 | 本整合者 session |
+| 2026-12-22 | 人類 | 裁定 R29：`docs/tickets/E646.md` 的 S15 行（找 agent map 裡的 `--ratchet`）留在已完成票當歷史，E647 的票不改 | `docs/discussions/2026-12-21-repo-comment-cleanup.md` R29，commit `74c77f73`（PR #464 merge `6979e381`） |
+| 2026-12-22 | 整合者 | 第 6 波派工：接手 `handoff --check` 0 differ（3 項 MOVED）；Stage 3 核對 1–3 通過：擁有檔都在 `6979e381` tracked，票上點名的行號與字串都對得上；在 `6979e381` 的暫存 clone 用自寫的 TypeScript parser 腳本試刪（131 檔改 128 檔、7,320 處註解，S1、S2 exit 0、build 通過），自切票後改過的測試與讀這些檔的測試只紅票上點名的三條，都在 e647 擁有欄內（全套在切票時已對 `463161f7` 的刪光副本跑過）；`base:` 改為 `6979e381`；信箱 e647 建好、監看 baseline 0；`lane-launch.mjs` 啟動 | 本檔 |
+| 2026-12-22 | 整合者 | cut 預審：e647（T-E647-01..05）`check --cut` exit 0、0 越界，S1–S13 都有實作 task，手改的 task 都在 `task_size` 內（T-E647-03 依 R28 不計），Gate Summary 無選項或 needs human ruling 項，回 `close`，manifest tier 自動核准。引用到註解行的 17 條，另寫腳本獨立算過，與 spec 的表逐條相同 | e647 to-integrator#1 |
+| 2026-12-22 | 整合者 | 5a：e647 @ `20ba49b4`（CI run 51016931953，Node 20、22，含第一次執行的 `Check no comments`）——`fanout check` 483 檔 0 越界、證據第 2 輪 APPROVED 涵蓋全部 task、worktree 乾淨、無 `pending-tickets.md`、CI 綠；另用 `6979e381` 的 `scripts/check-no-comments.mjs` 重驗 S1–S3 exit 0；回 `close`。第 1 輪退回一次：三個測試檔改寫了 5 行舊註解，等於新增註解，已整段刪除 | e647 to-integrator#2 |
+| 2026-12-22 | 整合者 | 5b：`integ/e631-e692` 自 `main` `6979e381` 開，`--no-ff` 合 e647（`3ecd7f16`，擁有 `docs/agent-map.md` 的 lane），merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync`、`check:md-tables`、check-tickets（177 檔）、`check:no-comments` exit 0。roll-up：e647 5 task／hop 7／退回 1 次。E634 隨 E647 關閉 | 本檔 |
