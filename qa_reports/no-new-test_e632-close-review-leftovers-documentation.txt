@@ -1,7 +1,0 @@
-# No red test for this feature: S1 removes a stale copy and two assertions from an existing test (green at its commit); S2–S6 are command verifications.
-S1 | test/e262-architect-hop-order.test.mjs | AC-E262-3: manifest-tier clause in the SOP's architect-hop bullet; the manifest-tier close sentence is unchanged (W2 copy and its two assertions removed; passes)
-S2 | command verification in docs/tickets/E632.md (no test)
-S3 | command verification in docs/tickets/E632.md (no test)
-S4 | command verification in docs/tickets/E632.md (no test)
-S5 | command verification in docs/tickets/E632.md (no test)
-S6 | command verification in docs/tickets/E632.md (no test)
