@@ -94,6 +94,11 @@ function expectComments(r, expected, why) {
   expectExit(r, expected.length === 0 ? 0 : 1, why);
 }
 
+function expectNamed(r, rel, line) {
+  const names = new RegExp(`${rel.replaceAll(".", "\\.")}\\D*${line}\\b`);
+  assert.ok(outLines(r.stdout).some((l) => names.test(l)), `names ${rel} and line ${line}:\n${r.stdout}`);
+}
+
 const constants = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `export const v${from + i} = ${from + i};`);
 
 test("E646 S1: a line, a block and a trailing comment are listed, a line-1 shebang and // inside a string, a template literal and a regular expression are not", () => {
@@ -204,7 +209,7 @@ test("E646 S3: --same-code passes when only comments and whitespace changed sinc
   write(repo, "f.ts", edit("add(", "sum("));
   const renamed = sameCode(base, "f.ts", "other.ts");
   expectExit(renamed, 1, "an identifier was renamed");
-  assert.ok(outLines(renamed.stdout).some((l) => /f\.ts\D.*?\b3\b|f\.ts:3\b/.test(l)), `names f.ts and line 3:\n${renamed.stdout}`);
+  expectNamed(renamed, "f.ts", 3);
   assert.doesNotMatch(renamed.stdout, /other\.ts/, "a file with the same code is not named");
 
   write(repo, "f.ts", edit("`a // b`", "`a`"));
@@ -214,6 +219,37 @@ test("E646 S3: --same-code passes when only comments and whitespace changed sinc
   commit(repo, "changes the code");
   expectExit(sameCode("HEAD", "f.ts"), 0, "same code as the new commit");
   expectExit(sameCode(base, "f.ts"), 1, "compared with the given commit, not with HEAD");
+});
+
+test("E646 S17: --same-code fails, naming the file and line 1, when the line-1 shebang was removed or changed, and passes when only the comments below it were removed", () => {
+  const shebang = "#!/usr/bin/env node";
+  const code = constants(3, 4);
+  const { repo, base } = mkRepo("s17", { "tool.mjs": [shebang, "// gone", ...code] });
+  const sameCode = (lines, target = "tool.mjs") => {
+    write(repo, "tool.mjs", lines);
+    return run(repo, ["--same-code", base, target]);
+  };
+  expectExit(sameCode([shebang, ...code]), 0, "the shebang stayed and the comment below it went");
+  for (const [why, lines, target] of [
+    ["the shebang went with the comment below it", code],
+    ["the shebang names another interpreter", ["#!/bin/sh", ...code]],
+    ["the shebang went and the target names a later part", code, "tool.mjs#v4.."],
+  ]) {
+    const r = sameCode(lines, target);
+    expectExit(r, 1, why);
+    expectNamed(r, "tool.mjs", 1);
+  }
+});
+
+test("E646 S18: --same-code fails, naming the file and line, when removing a comment joins a return to the value on the next line, and passes when the line break stays", () => {
+  const body = (...lines) => ["export function pick(value: number) {", ...lines, "}"];
+  const { repo, base } = mkRepo("s18", { "f.ts": body("  return /* gone", "  */ value;") });
+  write(repo, "f.ts", body("  return value;"));
+  const joined = run(repo, ["--same-code", base, "f.ts"]);
+  expectExit(joined, 1, "the function returned nothing before and returns the value now");
+  expectNamed(joined, "f.ts", 2);
+  write(repo, "f.ts", body("  return", "  value;"));
+  expectExit(run(repo, ["--same-code", base, "f.ts"]), 0, "the function still returns nothing");
 });
 
 test("E646 S4: --cites passes when every citation of a changed file names its line's new number and fails when one was left behind", () => {
@@ -268,12 +304,23 @@ test("E646 S4: --cites passes when every citation of a changed file names its li
 
 test("E646 S4a: a range end may move onto lines added directly after the old end, and nowhere else", () => {
   const lines = Array.from({ length: 42 }, (_, i) => `key${i + 1}: ${i + 1}`);
-  const { repo, base } = mkRepo("s4a", { "g.yml": lines, "map.md": ["Jobs `g.yml:3-42`."] });
+  const cited = { "range.md": "3-42", "single.md": "42", "list.md": "3,42" };
+  const docs = Object.fromEntries(Object.entries(cited).map(([doc, spec]) => [doc, [`Jobs \`g.yml:${spec}\`.`]]));
+  const { repo, base } = mkRepo("s4a", { "g.yml": lines, ...docs });
+  const expectCites = (where, doc, specs) => {
+    for (const [spec, status] of specs) {
+      write(repo, doc, [`Jobs \`g.yml:${spec}\`.`]);
+      expectExit(run(repo, ["--cites", base, doc]), status, `g.yml:${cited[doc]} became g.yml:${spec} after two lines added ${where}`);
+    }
+  };
+
   write(repo, "g.yml", [...lines, "key43: 43", "key44: 44"]);
-  for (const [spec, status] of [["3-44", 0], ["3-43", 0], ["3-42", 0], ["3-40", 1], ["3-45", 1], ["2-44", 1]]) {
-    write(repo, "map.md", [`Jobs \`g.yml:${spec}\`.`]);
-    expectExit(run(repo, ["--cites", base, "map.md"]), status, `g.yml:3-42 became g.yml:${spec} after two appended lines`);
-  }
+  expectCites("at the end", "range.md", [["3-44", 0], ["3-43", 0], ["3-42", 0], ["3-40", 1], ["3-45", 1], ["2-44", 1]]);
+  expectCites("at the end", "single.md", [["42", 0], ["43", 1]]);
+  expectCites("at the end", "list.md", [["3,42", 0], ["3,43", 1]]);
+
+  write(repo, "g.yml", [...lines.slice(0, 3), "new1: 1", "new2: 2", ...lines.slice(3)]);
+  expectCites("below line 3", "range.md", [["3-44", 0], ["4-44", 1]]);
 });
 
 test("E646 S4b: a changed file cited a different number of times than at the commit fails, naming the file and both counts", () => {
@@ -458,6 +505,8 @@ test("E646 S12: whatever stops the script from running exits 2 with a message on
     ["a doc that does not exist", ["--cites", "HEAD", "gone.md"]],
     ["a part without its two dots", ["f.ts#b"]],
     ["a part that ends before it starts", ["f.ts#b..a"]],
+    ["a part from a declaration to itself, which holds nothing", ["f.ts#a..a"]],
+    ["a part up to the file's first declaration, which holds nothing", ["f.ts#..a"]],
   ]) {
     expectCannotRun(run(repo, args), why);
   }
@@ -467,6 +516,13 @@ test("E646 S12: whatever stops the script from running exits 2 with a message on
   assert.deepEqual(located(mixed), ["noisy.ts:1"], "the target after the missing one is still checked");
 
   expectCannotRun(run(mkTmp("s12-empty"), []), "no file of the scope to check");
+  expectCannotRun(run(mkRepo("s12-no-scope", { "README.md": ["x"] }).repo, ["--ratchet"]), "no file of the scope for the ratchet");
+
+  const { repo: broken } = mkRepo("s12-broken", { "f.ts": constants(1, 2), "map.md": ["`f.ts:1`"] });
+  write(broken, "f.ts", [...constants(1, 2), "export const open = `", "// inside a template that never ends"]);
+  for (const args of [["f.ts"], ["--same-code", "HEAD", "f.ts"], ["--cites", "HEAD", "map.md"], ["--ratchet"]]) {
+    expectCannotRun(run(broken, args), `a file TypeScript cannot parse: ${args.join(" ")}`);
+  }
 
   const apart = mkTmp("s12-copy");
   assert.ok(fs.existsSync(SCRIPT), "scripts/check-no-comments.mjs exists");
@@ -520,6 +576,7 @@ test("E646 S16: --cites lists a citation of a changed line for the reviewer with
     "f.ts": constants(1, 12),
     "package.json": manifest,
     "map.md": ["Code `f.ts:3`, setting `package.json:2`, more `f.ts:8` and `package.json:4`."],
+    "early.md": ["Past the end `f.ts:40`, not there yet `later.ts:1`."],
   });
   write(repo, "f.ts", ["export const v0 = 0;", ...constants(1, 2), "export const v3 = 33;", ...constants(4, 12)]);
   write(repo, "package.json", [manifest[0], '  "a": 11,', ...manifest.slice(2)]);
@@ -533,4 +590,10 @@ test("E646 S16: --cites lists a citation of a changed line for the reviewer with
   assert.match(r.stdout + r.stderr, /package\.json:2\b/, "the citation of a changed line outside the scope is listed");
   expectExit(cites("Code `f.ts:4`, setting `package.json:2`, more `f.ts:8` and `package.json:4`."), 1, "an unchanged code line that moved");
   expectExit(cites("Code `f.ts:4`, setting `package.json:2`, more `f.ts:9` and `package.json:3`."), 1, "an unchanged line outside the scope");
+
+  write(repo, "later.ts", constants(1, 1));
+  const early = run(repo, ["--cites", base, "early.md"]);
+  expectExit(early, 0, "a citation that named nothing at the commit is not failed");
+  assert.match(early.stdout + early.stderr, /f\.ts:40\b/, "the citation past the end of the file is listed");
+  assert.match(early.stdout + early.stderr, /later\.ts:1\b/, "the citation of a file the commit does not have is listed");
 });

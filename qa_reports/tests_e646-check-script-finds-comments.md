@@ -1,5 +1,7 @@
 # Test report — e646-check-script-finds-comments (T-E646-01, T-E646-02, T-E646-03)
 
+Updated after review round 1 (`review_reports/review_T-E646-01.md`).
+
 Placement: the dispatch brief's `Test-file placement` line — new file `test/check-no-comments.test.mjs`, existing file `test/e558-wiring.test.mjs`.
 
 ## Scenario → Test Map
@@ -21,17 +23,19 @@ Placement: the dispatch brief's `Test-file placement` line — new file `test/ch
 | S13 | `test/check-no-comments.test.mjs` | E646 S13: --cites accepts the new numbers of a comment that stayed and of a code line that lost its trailing comment, and fails when the code line's is one off |
 | S14 | `test/check-no-comments.test.mjs` | E646 S14: without a base to compare with, --ratchet prints one warning line and exits 0 |
 | S16 | `test/check-no-comments.test.mjs` | E646 S16: --cites lists a citation of a changed line for the reviewer without failing, and still fails a wrong citation of an unchanged line of the same file |
+| S17 | `test/check-no-comments.test.mjs` | E646 S17: --same-code fails, naming the file and line 1, when the line-1 shebang was removed or changed, and passes when only the comments below it were removed |
+| S18 | `test/check-no-comments.test.mjs` | E646 S18: --same-code fails, naming the file and line, when removing a comment joins a return to the value on the next line, and passes when the line break stays |
 | S8 | none, command | `node scripts/check-no-comments.mjs scripts/check-no-comments.mjs` |
 | S9 | none, command | `npm test` |
 | S15 | none, command | the command in the ticket (grep, `--cites` on the real map, `check:agent-map`) |
 
-S16 was added to the ticket under `## Added during build`. The E558 S8 test in `test/e558-wiring.test.mjs` keeps its title and now
+S16, S17 and S18 were added to the ticket under `## Added during build`. The E558 S8 test in `test/e558-wiring.test.mjs` keeps its title and now
 checks that the build and then `check:agent-map` are the first two parts of `pretest`; it is green before and after.
 
 ## Open Interface Details
 
 - A comment is reported on a stdout line that starts with `<path>:<line>`, the path as the target gave it (relative to the root for the walk); what follows is free — spec, *findings*.
-- `--same-code` names the file and the line of the first difference on one stdout line, as `f.ts:3` or in words — the spec fixes the content, not the form.
+- `--same-code` names the file and the line of the first difference on one stdout line; the line is the first number after the file name (`f.ts:3`, or `f.ts, line 3`) — the spec fixes the content, not the form, and a line number of `<base>` must not pass for it.
 - `--cites` prints a wrong citation on stdout as the doc writes it (`f.ts:10`), and a changed count as one stdout line holding the file and both numbers — one line per finding.
 - A citation listed for the reviewer appears as the doc writes it, on stdout or stderr — the spec does not name the stream.
 - The ratchet's warning is one line on either stream and nothing else is printed — "prints one warning line".
@@ -39,25 +43,28 @@ checks that the build and then `check:agent-map` are the first two parts of `pre
 
 ## Red Reasons
 
-- S1: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S2: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S3: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S4: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S4a: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S4b: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S5: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S6: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S7: `package.json` `pretest` has no ratchet part yet.
-- S10: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S11: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S12: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S13: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S14: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
-- S16: `scripts/check-no-comments.mjs` does not exist yet; the fixture is built, then the first call stops at "scripts/check-no-comments.mjs exists".
+- S17: `--same-code` does not compare the line-1 shebang yet; it exits 0 when the shebang was removed and when it was changed. The part of the test in which only the comment goes passes today.
+
+Every other test of both files is green: `scripts/check-no-comments.mjs` has the behaviour already, S18 and the cases below included.
+
+## Cases Added After Review Round 1
+
+| finding of the review | where | today |
+|---|---|---|
+| shebang removed or changed under `--same-code` | S17, new scenario | red |
+| same tokens parsed differently | S18, new scenario | green |
+| S4a "nowhere else": a single line, a list entry, a range start | S4a test | green |
+| a file TypeScript cannot parse (finder, `--same-code`, `--cites`, `--ratchet`); a part that holds nothing (`#a..a`, `#..a`) | S12 test | green |
+| `--ratchet` with no file of the scope (recommended) | S12 test | green |
+| a citation past the end of the file at `<base>`, or of a file `<base>` does not have (recommended) | S16 test | green |
+
+The review's optional items (the `master` refs, a citation of a shebang line, one of a blank line inside a template literal) have no test.
 
 ## Runs
 
-- Full suite (`node scripts/test-lock.mjs -- npm test`): 5145 tests, 5130 pass, 15 fail; the 15 are the manifest's.
-- Fixtures: all 14 script tests pass against a throwaway stub in a scratch directory outside the repository, so no red comes from a fixture. Of 27 broken variants of the stub, 25 fail at least one test. The two that pass behave the same from outside: a base not peeled to a commit still exits 2, and walking doc-comment nodes listed no comment twice.
-- `node scripts/check-tickets.mjs docs/tickets/E646.md`: 0 problems. `node scripts/check-doc-reads.mjs` on both test files: exit 0.
+- Each new green case was run against copies of the script, in a scratch directory outside the repository, with that one behaviour broken: 15 copies, and in each the test of the case goes red with the message of that case.
+- S17 was run against five more copies: with the shebang compared it is green, so the fixture is right; with only a removed one, only a changed one or only whole files covered, or with the wrong line named, it is red.
+- To break the script the test author had to read it. The new cases come from the review report and the ticket.
+- Round 1: the 14 script tests passed against a throwaway stub before the script existed, and 25 of 27 broken variants of the stub failed at least one test.
+- `node scripts/check-tickets.mjs docs/tickets/E646.md`: 0 problems. `node scripts/check-doc-reads.mjs` on the test file: exit 0.
 - Headless, no network; the scratch repositories use their own git config, identity and branch names.

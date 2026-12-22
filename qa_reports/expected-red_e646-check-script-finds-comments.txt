@@ -1,17 +1,2 @@
-# scripts/check-no-comments.mjs does not exist yet; every test stops at the assertion "scripts/check-no-comments.mjs exists"
-test/check-no-comments.test.mjs | E646 S1: a line, a block and a trailing comment are listed, a line-1 shebang and // inside a string, a template literal and a regular expression are not
-test/check-no-comments.test.mjs | E646 S2: a part named by top-level declarations holds its own leading comments and no others, so a cleaned part passes while the rest of the file still fails
-test/check-no-comments.test.mjs | E646 S3: --same-code passes when only comments and whitespace changed since the commit and fails, naming the file and line, when a code token changed
-test/check-no-comments.test.mjs | E646 S4: --cites passes when every citation of a changed file names its line's new number and fails when one was left behind
-test/check-no-comments.test.mjs | E646 S4a: a range end may move onto lines added directly after the old end, and nowhere else
-test/check-no-comments.test.mjs | E646 S4b: a changed file cited a different number of times than at the commit fails, naming the file and both counts
-test/check-no-comments.test.mjs | E646 S5: a part whose name is no top-level declaration cannot be checked and exits 2
-test/check-no-comments.test.mjs | E646 S6: --ratchet names a file that was clean at the merge-base, or is new, and has a comment now, and leaves a file that already had comments alone
-test/check-no-comments.test.mjs | E646 S10: every comment is listed once wherever it stands between two tokens, and comment-like text inside strings, templates and regular expressions never is
-test/check-no-comments.test.mjs | E646 S11: with no target every file of the scope and nothing outside it is checked, also in a directory without .git
-test/check-no-comments.test.mjs | E646 S12: whatever stops the script from running exits 2 with a message on stderr, never 1
-test/check-no-comments.test.mjs | E646 S13: --cites accepts the new numbers of a comment that stayed and of a code line that lost its trailing comment, and fails when the code line's is one off
-test/check-no-comments.test.mjs | E646 S14: without a base to compare with, --ratchet prints one warning line and exits 0
-test/check-no-comments.test.mjs | E646 S16: --cites lists a citation of a changed line for the reviewer without failing, and still fails a wrong citation of an unchanged line of the same file
-# package.json `pretest` has no ratchet part yet
-test/e558-wiring.test.mjs | E646 S7: pretest runs the build, then the agent-map check, then the no-comments ratchet, and nothing else
+# review round 1: --same-code does not compare the line-1 shebang yet, it exits 0 when the shebang was removed or changed
+test/check-no-comments.test.mjs | E646 S17: --same-code fails, naming the file and line 1, when the line-1 shebang was removed or changed, and passes when only the comments below it were removed
