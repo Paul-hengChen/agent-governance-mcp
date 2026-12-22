@@ -128,6 +128,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e631、e632、e633、e635、e636、e637、e638、e639、e640、e641、e642、e643、e644、e645、e646、e647、e648、e649、e650、e651、e652、e653、e654、e655、e656、e657、e658、e659、e660、e661、e662、e663、e664、e665、e666、e667、e668、e669、e670、e671、e672、e673、e674、e675、e676、e677、e678、e679、e680、e681、e682、e683、e684、e685、e686、e687、e688、e689、e690、e692：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 895283f
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e631-e692 @ fd3d176）
+- lane-status：primary（main ← integ/e631-e692 @ fd3d176）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/<lane>/`；finish 沒有配號，各 lane 無 `pending-tickets.md`，沒有未配號的新發現。
+- 中途裁決：E638 依 R18（PR #452）保留 AC8；E638–E641 依 R19–R21（PR #453）更新已完成票的 Verification 行；清單擁有欄經 PR #454 擴充；e638、e639、e640、e641 做過中途修 base（見 Decisions）。
+### 待人類決定
+- 重啟 primary 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
+- code-reviewer 的 recommended 項：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635）；該檔第 7 波歸 e670（只刪註解），要不要另開票簡化由人類決定。
+- e632 選了刪除 e262 測試內的副本，`docs/lane-protocol.md:119` 的 architect-hop 行目前沒有測試釘住；要不要補由人類決定。
+- e640 的 optional：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
