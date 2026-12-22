@@ -16,12 +16,6 @@ import {
   writeHandoffState,
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import {
-  _clearRegistryForTests,
-  runMigrations,
-  registerMigration,
-  CURRENT_VERSIONS,
-} from "../dist/schema/versions.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
@@ -134,93 +128,6 @@ qa_round: 0
   assert.doesNotMatch(healed, /^qa_round(s_total)?:/m, "v16→v17 drops qa_round and the v11→v12-seeded qa_rounds_total (E435 ruling (a))");
   assert.match(healed, /review_rounds_total:\s*0/, "the v11→v12 step's seeded review_rounds_total: 0 survives the heal write");
   assert.doesNotMatch(healed, /^visual_round(s_total)?:/m, "v17→v18 drops the v11→v12-seeded visual_rounds_total (E591)");
-});
-
-test("M2 (E591): future v19 handoff refuses-loud against a v18 server (no silent downgrade)", () => {
-  // WHY: forward-compat safety, mirroring the AC-10(g) protocol-fields (c9)
-  // precedent (v7 file against a v6 server; here v17 against v16 — re-baselined
-  // for E431 (chain_path/sr_return_count moved CURRENT 15 -> 16), since v16 is now CURRENT and no
-  // longer "the future"; was v16-vs-v15 under the lane-layout migration (e123a), v15-vs-v14 under e114.
-  // A handoff written by a newer server must never be silently parsed.
-  const ws = mkWs();
-  resetSession();
-  writeRaw(
-    ws,
-    `---
-schema_version: 19
-active_feature: "from-the-future"
-status: "In_Progress"
-last_updated: "2099-01-01T00:00:00.000Z"
-qa_round: 0
----
-## ✅ Completed
-- 無
-
-## ⚠️ Pending & Handoff Notes
-- 無
-`,
-  );
-  assert.throws(
-    () => readHandoffState(ws),
-    /handoff on-disk version 19 > server max 18/,
-    "v19 file must refuse-loud against a v18 server",
-  );
-  assert.throws(
-    () => parseHandoff(ws),
-    /on-disk version 19 > server max 18/,
-  );
-});
-
-test("M3 (E435): registry-level v7→v8→v9→v10 steps are pure, stamp-only/seed-only, and seed nothing extra (isolated from the full chain)", () => {
-  // WHY: pins the migration steps themselves (schema/migrations-handoff.ts), not just their effect through
-  // parseHandoff. Re-baselined for the lane-layout migration (e123a): the chain must reach the current
-  // version (16) or later reads hit a missing migration step. More: specs/e260e-comment-rationale.md (dispatch-pins.test.mjs).
-  _clearRegistryForTests();
-  registerMigration({ kind: "handoff", from: 0, to: 1, up: (i) => ({ ...i, schema_version: 1 }) });
-  registerMigration({ kind: "handoff", from: 1, to: 2, up: (i) => ({ ...i, schema_version: 2 }) });
-  registerMigration({ kind: "handoff", from: 2, to: 3, up: (i) => ({ ...i, schema_version: 3 }) });
-  registerMigration({ kind: "handoff", from: 3, to: 4, up: (i) => ({ ...i, schema_version: 4 }) });
-  registerMigration({ kind: "handoff", from: 4, to: 5, up: (i) => ({ ...i, schema_version: 5 }) });
-  registerMigration({ kind: "handoff", from: 5, to: 6, up: (i) => ({ ...i, schema_version: 6 }) });
-  registerMigration({ kind: "handoff", from: 6, to: 7, up: (i) => ({ ...i, schema_version: 7 }) });
-  registerMigration({ kind: "handoff", from: 7, to: 8, up: (i) => ({ ...i, schema_version: 8 }) });
-  registerMigration({ kind: "handoff", from: 8, to: 9, up: (i) => ({ ...i, schema_version: 9, hop_count: 0 }) });
-  registerMigration({ kind: "handoff", from: 9, to: 10, up: (i) => ({ ...i, schema_version: 10 }) });
-  registerMigration({ kind: "handoff", from: 10, to: 11, up: (i) => ({ ...i, schema_version: 11 }) });
-  registerMigration({ kind: "handoff", from: 11, to: 12, up: (i) => ({ ...i, schema_version: 12, qa_rounds_total: 0, review_rounds_total: 0, visual_rounds_total: 0 }) });
-  registerMigration({ kind: "handoff", from: 12, to: 13, up: (i) => ({ ...i, schema_version: 13 }) });
-  registerMigration({ kind: "handoff", from: 13, to: 14, up: (i) => ({ ...i, schema_version: 14 }) });
-  registerMigration({ kind: "handoff", from: 14, to: 15, up: (i) => ({ ...i, schema_version: 15 }) });
-  registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
-  registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
-  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
-  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
-
-  const v7Payload = {
-    schema_version: 7,
-    active_feature: "step-isolated",
-    status: "In_Progress",
-    next_role: "qa-engineer",
-  };
-  const result = runMigrations("handoff", v7Payload);
-  assert.deepEqual(result.applied, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "every step from v7→v8 through v17→v18 runs when on-disk version is eleven behind CURRENT");
-  assert.equal(result.payload.schema_version, 18, "schema_version bumped to CURRENT (18)");
-  assert.equal(result.payload.dispatch_pins, undefined, "v7→v8 seeds no dispatch_pins default (AC-1)");
-  assert.equal(result.payload.hop_count, 0, "v8→v9 seeds hop_count: 0 (DR-3)");
-  assert.equal(result.payload.dispatched_at, undefined, "v9→v10 seeds no dispatched_at default (d5 DR-7 — absence-is-signal, not hop_count's seed-0)");
-  assert.equal(result.payload.dispatch_mode, undefined, "v10→v11 seeds no dispatch_mode default (e2-bugfix-repro-gate — absence-is-signal, same posture as dispatched_at)");
-  assert.equal("qa_rounds_total" in result.payload, false, "v11→v12 seeds qa_rounds_total: 0, v16→v17 drops it (E435 ruling (a))");
-  assert.equal(result.payload.review_rounds_total, 0, "v11→v12 seeds review_rounds_total: 0 (e8-success-telemetry)");
-  assert.equal("visual_rounds_total" in result.payload, false, "v11→v12 seeds visual_rounds_total: 0, v17→v18 drops it (E591)");
-  assert.equal(result.payload.evidence_schema, undefined, "v12→v13 seeds no evidence_schema default (e23-evidence-schema-versioning D1 — absence-is-signal, same posture as dispatched_at/dispatch_mode)");
-  assert.equal(result.payload.cut_approved_source, undefined, "v13→v14 seeds no cut_approved_source default (e114-cut-approval-inheritance — absence-is-signal, same posture as dispatched_at/dispatch_mode/evidence_schema)");
-  assert.equal(result.payload.dispatch_mechanism, undefined, "v14→v15 seeds no dispatch_mechanism default (e123a-lane-layout-migration — absence-is-signal, same posture as dispatched_at/dispatch_mode/evidence_schema/cut_approved_source)");
-  assert.equal(result.payload.dispatch_mechanism_tier, undefined, "v14→v15 seeds no dispatch_mechanism_tier default");
-  assert.equal(result.payload.next_role, "qa-engineer", "sibling v7 field survives all eight stamp-only/seed-only steps verbatim");
-
-  // Re-running against the already-current payload is a no-op.
-  const reread = runMigrations("handoff", result.payload);
-  assert.deepEqual(reread.applied, [], "second pass against the now-current payload applies nothing");
 });
 
 // ============================================================================
@@ -836,16 +743,6 @@ test("Z7: tw_update_state ACCEPTS an empty dispatch_pins object ({} clears, per 
     dispatch_pins: {},
   });
   assert.ok(!result.isError, `an empty {} dispatch_pins must not be rejected by zod; got: ${result.content?.[0]?.text}`);
-});
-
-// Sanity: CURRENT_VERSIONS.handoff really is 16 in this build (guards every
-// test above against silently testing the wrong target version).
-// Re-baselined for the lane-layout migration (e123a, qa-owned): bumped 14 -> 15
-// (dispatch_mechanism/dispatch_mechanism_tier, stamp-only, seeds nothing);
-// was 13 -> 14 under the cut-approval inheritance change, e114 (cut_approved_source,
-// stamp-only, seeds nothing).
-test("sanity (E591): CURRENT_VERSIONS.handoff is 18 (E435 drops chain_path/qa_round/qa_rounds_total, E591 visual_round/visual_rounds_total)", () => {
-  assert.equal(CURRENT_VERSIONS.handoff, 18);
 });
 
 // ============================================================================

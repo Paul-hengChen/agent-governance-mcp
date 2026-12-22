@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOP = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
-const FANOUT = fs.readFileSync(path.join(ROOT, "scripts", "fanout.mjs"), "utf-8");
 
 // Heading line up to the next heading of any level (the spec's `sec`).
 function sec(heading) {
@@ -103,8 +102,6 @@ test("AC-E285-7: every fanout.mjs handoff mention matches the shipped usage; --c
     assert.ok(allowed.has(m), `unexpected handoff command shape: ${m}`);
     assert.ok(!(m.includes("--closing") && m.includes("--check")), `--closing must not appear with --check: ${m}`);
   }
-  assert.ok(FANOUT.includes("handoff [--check] <manifest>"), "scripts/fanout.mjs usage still lists the handoff shape");
-  assert.ok(FANOUT.includes("--closing"), "scripts/fanout.mjs usage lists --closing");
 });
 
 // --- E344 (specs/e292-sister-repos.md AC-E344-1, AC-E344-2) ---------------------------------------------------

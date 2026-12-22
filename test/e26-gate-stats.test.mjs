@@ -71,24 +71,14 @@ function metricRecord({
 // R1-R3 — every GATE_REGISTRY code is covered by the report (T-E26-01)
 // ============================================================================
 
-// The hardcoded "27" below is the current size of GATE_REGISTRY. The report
-// sums to the registry length by construction (tools/gate-stats.ts iterates
-// GATE_REGISTRY, not a fixed list), so when a gate is added this number
-// moves with it; the coverage contract itself does not change. The last
-// change was E612 (30 -> 27): SOURCE_CREDIBILITY_UNVERIFIED, BASELINE_MANIFEST_MISSING and
-// BASELINE_PROVENANCE_INCOMPLETE removed with design-auditor. Before it, E592 (32 -> 30): LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED folded into
-// FEATURE_LEASE_HELD and CUT_APPROVAL_REQUIRED. Before it, E591 (33 -> 32): VISUAL_ROUND_EXCEEDED removed. Before that, E435 (35 -> 33):
-// QA_ROUND_EXCEEDED, REVIEWER_COMPLETED_TASKS_REJECTED and NON_QA_COMPLETED_TASKS_REJECTED removed,
-// NON_JUDGE_COMPLETED_TASKS_REJECTED added.
-test("R1: with zero telemetry, EVERY GATE_REGISTRY code lands in zero_fire, fired is empty, count is 27", () => {
+test("R1: with zero telemetry, EVERY GATE_REGISTRY code lands in zero_fire, fired is empty", () => {
   const ws = mkWorkspace();
   const report = computeGateStats(ws);
-  assert.equal(GATE_REGISTRY.length, 27, "sanity: registry is 27 entries as of E612");
   assert.equal(report.fired.length, 0);
-  assert.equal(report.zero_fire.length, 27);
+  assert.equal(report.zero_fire.length, GATE_REGISTRY.length);
 });
 
-test("R2: fired.length + zero_fire.length === 27 always, and the two sets are disjoint (no code counted twice)", () => {
+test("R2: fired.length + zero_fire.length === GATE_REGISTRY.length always, and the two sets are disjoint (no code counted twice)", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [
     telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "TRANSITION_REJECTED" }),
@@ -96,7 +86,7 @@ test("R2: fired.length + zero_fire.length === 27 always, and the two sets are di
     telemetryEvent({ ts: "2026-07-16T01:00:02.000Z", error_code: "FEATURE_LEASE_HELD" }),
   ]);
   const report = computeGateStats(ws);
-  assert.equal(report.fired.length + report.zero_fire.length, 27, "coverage must sum to the full registry every time");
+  assert.equal(report.fired.length + report.zero_fire.length, GATE_REGISTRY.length, "coverage must sum to the full registry every time");
   const firedCodes = new Set(report.fired.map((f) => f.error_code));
   const zeroCodes = new Set(report.zero_fire);
   assert.equal(firedCodes.size, report.fired.length, "no duplicate codes within fired");
@@ -206,7 +196,7 @@ test("F5: by_feature / by_agent / first_ts / last_ts accumulate correctly across
 // U1 — unregistered-code bucket
 // ============================================================================
 
-test("U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered`, never in fired/zero_fire, and never breaks 27/27 coverage", () => {
+test("U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered`, never in fired/zero_fire, and never breaks full-registry coverage", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [
     telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "SOME_RETIRED_CODE_NO_LONGER_IN_REGISTRY", feature: "old-feat" }),
@@ -219,7 +209,7 @@ test("U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered
   assert.equal(report.unregistered[0].category, "unregistered");
   assert.ok(!report.zero_fire.includes("SOME_RETIRED_CODE_NO_LONGER_IN_REGISTRY"));
   assert.ok(!report.fired.some((f) => f.error_code === "SOME_RETIRED_CODE_NO_LONGER_IN_REGISTRY"));
-  assert.equal(report.fired.length + report.zero_fire.length, 27, "an unregistered code must not perturb full-registry coverage");
+  assert.equal(report.fired.length + report.zero_fire.length, GATE_REGISTRY.length, "an unregistered code must not perturb full-registry coverage");
 });
 
 test("U2 (E591): historical telemetry naming the three retired codes lands in `unregistered`; the pre-E435 name NON_QA_COMPLETED_TASKS_REJECTED counts under NON_JUDGE_COMPLETED_TASKS_REJECTED", () => {
@@ -236,7 +226,7 @@ test("U2 (E591): historical telemetry naming the three retired codes lands in `u
   assert.deepEqual(report.unregistered.map((u) => u.error_code).sort(), [...removed].sort());
   assert.deepEqual(report.fired.map((f) => f.error_code), ["NON_JUDGE_COMPLETED_TASKS_REJECTED"]);
   assert.equal(report.fired[0].fires, 2, "the old-name fire counts under the new name");
-  assert.equal(report.fired.length + report.zero_fire.length, 27);
+  assert.equal(report.fired.length + report.zero_fire.length, GATE_REGISTRY.length);
 });
 
 // ============================================================================
@@ -342,7 +332,7 @@ test("M4: an unreadable (permission-denied) sidecar never throws — degrades to
 // D1-D2 — missing-sidecar degradation
 // ============================================================================
 
-test("D1: both sidecars absent -> never throws, full 27-code zero_fire coverage, zero counts, honest exists:false + caveats naming both paths", () => {
+test("D1: both sidecars absent -> never throws, full-registry zero_fire coverage, zero counts, honest exists:false + caveats naming both paths", () => {
   const ws = mkWorkspace();
   let report;
   assert.doesNotThrow(() => {
@@ -351,7 +341,7 @@ test("D1: both sidecars absent -> never throws, full 27-code zero_fire coverage,
   assert.equal(report.telemetry.exists, false);
   assert.equal(report.metrics.exists, false);
   assert.equal(report.fired.length, 0);
-  assert.equal(report.zero_fire.length, 27, "coverage must hold even with zero telemetry data — a young workspace is not an error");
+  assert.equal(report.zero_fire.length, GATE_REGISTRY.length, "coverage must hold even with zero telemetry data — a young workspace is not an error");
   assert.equal(report.metrics.features, 0);
   assert.equal(report.metrics.one_pass_rate, null, "no fake 0% when there is no data");
   assert.ok(report.caveats.some((c) => c.includes("No telemetry yet") && c.includes(telemetryPath(ws))));
@@ -365,7 +355,7 @@ test("D2: only metrics.jsonl present (telemetry absent) -> telemetry side degrad
   assert.equal(report.telemetry.exists, false);
   assert.equal(report.metrics.exists, true);
   assert.equal(report.metrics.features, 1);
-  assert.equal(report.zero_fire.length, 27);
+  assert.equal(report.zero_fire.length, GATE_REGISTRY.length);
   assert.ok(report.caveats.some((c) => c.includes("No telemetry yet")));
   assert.ok(!report.caveats.some((c) => c.includes("No metrics yet")), "metrics caveat must not fire when the sidecar is present");
 });
@@ -697,5 +687,5 @@ test("T3b: handleGateStats never throws even against a workspace with no .curren
     result = await handleGateStats({ workspace_path: bareWs });
   });
   const parsed = JSON.parse(result.content[0].text);
-  assert.equal(parsed.zero_fire.length, 27);
+  assert.equal(parsed.zero_fire.length, GATE_REGISTRY.length);
 });

@@ -1,0 +1,16 @@
+{"ts":"2026-12-21T10:40:41.362Z","feature":"e638-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:41:40.173Z","feature":"e638-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:43:07.209Z","feature":"e638-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:43:46.850Z","feature":"e638-stale-test-cleanup-shard","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:44:08.291Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:50:51.179Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:57:48.793Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T10:58:32.296Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:36:41.912Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:43:50.374Z","feature":"e638-stale-test-cleanup-shard","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:44:22.340Z","feature":"e638-stale-test-cleanup-shard","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:44:27.599Z","feature":"e638-stale-test-cleanup-shard","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:47:42.415Z","feature":"e638-stale-test-cleanup-shard","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:48:09.362Z","feature":"e638-stale-test-cleanup-shard","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:48:48.802Z","feature":"e638-stale-test-cleanup-shard","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:51:54.623Z","feature":"e638-stale-test-cleanup-shard","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

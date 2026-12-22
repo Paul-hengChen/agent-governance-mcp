@@ -126,7 +126,7 @@ async function makeWave(name, { lanes = ["a", "b"], mailbox = true, manifest = {
   git(primary, "commit", "-q", "-m", "base");
   git(primary, "remote", "add", "origin", path.join(root, "origin.git"));
   git(primary, "push", "-q", "origin", "main");
-  await writeState(primary, { feature: "wave-fx", status: "PASS", lastAgent: "qa-engineer", hop: 7 });
+  await writeState(primary, { feature: "wave-fx", status: "PASS", lastAgent: "code-reviewer", hop: 7 });
   const wt = {};
   for (const l of lanes) {
     wt[l] = path.join(root, "lanes", l);
@@ -169,7 +169,7 @@ test("generate fills facts", async () => {
     "- 目標分支對 origin：一致",
     "- git status：乾淨",
     "- worktree：primary（main）；../lanes/a（feat/a）；../lanes/b（feat/b）",
-    "- lane-status：primary（main）wave-fx／PASS／qa-engineer，hop 7，commits 0，clean；" +
+    "- lane-status：primary（main）wave-fx／PASS／code-reviewer，hop 7，commits 0，clean；" +
       "a（feat/a）f-a／In_Progress／sr-engineer，hop 3，commits 1，clean；" +
       "b（feat/b）f-b／In_Progress／sr-engineer，hop 3，commits 1，clean",
     "### 已結案",
@@ -329,11 +329,11 @@ test("integration branch and --closing", async () => {
   git(w.primary, "checkout", "-q", "integ/fx");
   const snap = facts(run([w.M]).stdout);
   assert.ok(snap.get("worktree").startsWith("primary（integ/fx）；"), snap.get("worktree"));
-  assert.match(snap.get("lane-status"), /^primary（integ\/fx）wave-fx／PASS／qa-engineer，hop 7，commits 1，clean；/);
+  assert.match(snap.get("lane-status"), /^primary（integ\/fx）wave-fx／PASS／code-reviewer，hop 7，commits 1，clean；/);
   const head7 = sha7(w.primary, "HEAD");
   const ann = facts(run([w.M, "--closing"]).stdout);
   assert.ok(ann.get("worktree").startsWith(`primary（main ← integ/fx @ ${head7}）；`), ann.get("worktree"));
-  assert.match(ann.get("lane-status"), new RegExp(`^primary（main ← integ/fx @ ${head7}）wave-fx／PASS／qa-engineer，hop 7，commits 0，clean；`));
+  assert.match(ann.get("lane-status"), new RegExp(`^primary（main ← integ/fx @ ${head7}）wave-fx／PASS／code-reviewer，hop 7，commits 0，clean；`));
   assert.ok(!ann.has("整合分支"));
 
   // --closing with --check is a usage error

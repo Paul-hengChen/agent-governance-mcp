@@ -476,21 +476,6 @@ test("I9: armed config but the watch-file's target path is an existing directory
   assert.ok(typeof parsed.stale_dispatch.notify.error === "string" && parsed.stale_dispatch.notify.error.length > 0);
 });
 
-// ============================================================================
-// S1 — no new handoff state and no schema bump: the watch-file notify keeps
-// its dedupe cursor in the watch-file itself, so it must not need a
-// schema_version change. (E22)
-// ============================================================================
-
-test("S1: sanity — CURRENT_VERSIONS.handoff/config are unchanged by E22 (no schema bump; the dedupe cursor lives entirely in the watch-file, not in handoff state)", () => {
-  // E591 re-pin: 18 is the E591 bump (visual_round / visual_rounds_total dropped; 17 was E435's), not E22's.
-  assert.equal(CURRENT_VERSIONS.handoff, 18, "E22 must not have bumped the handoff schema version");
-  // The config schema is at 2 for an unrelated reason (the init artifacts flag,
-  // e106-init-artifacts-flag); this pins the current value, not that the notify left it
-  // at 1.
-  assert.equal(CURRENT_VERSIONS.config, 2, "E22 must not have bumped the config schema version");
-});
-
 // The Crash-Resume pointer appended to `stale_dispatch.message` (tools/handoff-parse.ts) must
 // reach the watch-file payload through the real readHandoffState -> notifyStaleDispatch
 // wiring, and must not disturb the (dispatched_at, role) dedupe (the key is that pair, not

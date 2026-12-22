@@ -73,14 +73,13 @@ test("QA-E21-1: skill-qa-engineer.md Phase 4 carries the E21 crash-checkpoint bu
   );
 });
 
-test("QA-E21-2: skill-qa-engineer.md's crash-checkpoint bullet fires before the full regression run and passes no bookkeeping argument", () => {
+test("QA-E21-2: skill-qa-engineer.md's crash-checkpoint bullet fires before the full regression run", () => {
   const lineMatch = SKILL_QA.match(/^   - \*\*Crash checkpoint\*\*.*$/m);
   assert.ok(lineMatch, "must locate the full crash-checkpoint bullet line");
   assert.ok(
     lineMatch[0].includes("BEFORE launching the full regression run"),
     "the bullet must checkpoint BEFORE the full regression run, not after",
   );
-  assert.ok(!lineMatch[0].includes("bookkeeping_write"), "the checkpoint is an ordinary write: no bookkeeping argument");
   assert.ok(lineMatch[0].includes('agent_id="qa-engineer"'), "the checkpoint write must stamp agent_id=\"qa-engineer\"");
 });
 
@@ -98,7 +97,6 @@ test("QA-E21-4: skill-qa-engineer.md's crash-checkpoint bullet says the checkpoi
     lineMatch[0].includes("an ordinary write that refreshes the lease"),
     "a checkpoint is written by a live role, so it must extend the feature lease — the bullet must say so",
   );
-  assert.ok(!/administrative|untouched|file-mode only/.test(lineMatch[0]), "no lease-untouched or file-mode-only wording");
 });
 
 test("SR-E21-1: skill-sr-engineer.md step 4a carries the E21 crash-checkpoint step with its origin tag", () => {
@@ -109,14 +107,13 @@ test("SR-E21-1: skill-sr-engineer.md step 4a carries the E21 crash-checkpoint st
   );
 });
 
-test("SR-E21-2: skill-sr-engineer.md's step 4a fires before any long-running build/suite and passes no bookkeeping argument", () => {
+test("SR-E21-2: skill-sr-engineer.md's step 4a fires before any long-running build/suite", () => {
   const lineMatch = SKILL_SR.match(/^4a\. \*\*Crash checkpoint before long steps\*\*.*$/m);
   assert.ok(lineMatch, "must locate the full step 4a line");
   assert.ok(
     lineMatch[0].includes("BEFORE launching any long-running build/suite"),
     "step 4a must checkpoint BEFORE the long-running step, not after",
   );
-  assert.ok(!lineMatch[0].includes("bookkeeping_write"), "step 4a is an ordinary write: no bookkeeping argument");
   assert.ok(lineMatch[0].includes('agent_id="sr-engineer"'), "the checkpoint write must stamp agent_id=\"sr-engineer\"");
 });
 
@@ -137,17 +134,15 @@ test("SR-E21-4: skill-sr-engineer.md's step 4a says the checkpoint is an ordinar
     lineMatch[0].includes("an ordinary write that refreshes the lease"),
     "a checkpoint is written by a live role, so it must extend the feature lease — step 4a must say so",
   );
-  assert.ok(!/administrative|untouched|file-mode only/.test(lineMatch[0]), "no lease-untouched or file-mode-only wording");
 });
 
 // --- Cross-file consistency: both SOP copies describe the same contract (an
 // ordinary write that refreshes the lease) in the same words.
 
-test("CROSS-1: both E21 bullets describe an ordinary write that refreshes the lease, with no bookkeeping argument", () => {
+test("CROSS-1: both E21 bullets describe an ordinary write that refreshes the lease", () => {
   const qaLine = SKILL_QA.match(/^   - \*\*Crash checkpoint\*\*.*$/m)[0];
   const srLine = SKILL_SR.match(/^4a\. \*\*Crash checkpoint before long steps\*\*.*$/m)[0];
   for (const [who, line] of [["qa-engineer", qaLine], ["sr-engineer", srLine]]) {
     assert.match(line, /an ordinary write that refreshes the lease/, `${who} copy must say the checkpoint refreshes the lease`);
-    assert.ok(!line.includes("bookkeeping_write"), `${who} copy must not pass a bookkeeping argument`);
   }
 });

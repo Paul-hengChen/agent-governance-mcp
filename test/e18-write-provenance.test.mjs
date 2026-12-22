@@ -144,8 +144,6 @@ test("QAEV-3 (E435): a code-reviewer cumulative list-back (only ids ALREADY on d
     pendingNotes: ["seed — already completed"],
     lastAgent: "code-reviewer",
   });
-  // Force the seed's last_updated off the wall clock so a live timestamp can
-  // never randomly look hand-authored (E148) — see test/e148-seed-stamp.mjs.
   forceSeedStamp(ws);
   resetSession(ws);
   markStateRead(ws);

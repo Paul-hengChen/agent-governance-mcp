@@ -60,7 +60,7 @@ function manifest({ closed = false, tail = "" } = {}) {
       "- 目標分支對 origin：一致",
       "- git status：乾淨",
       "- worktree：primary（main）",
-      "- lane-status：primary（main）wave-fx／PASS／qa-engineer，hop 7，commits 0，clean",
+      "- lane-status：primary（main）wave-fx／PASS／code-reviewer，hop 7，commits 0，clean",
       "### 已結案",
       "- 本波次已結案。",
       "### 待人類決定",
