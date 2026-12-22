@@ -7,3 +7,6 @@
 {"ts":"2026-12-22T04:14:07.899Z","feature":"e644-agc-check-comment-scan","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-22T04:16:54.060Z","feature":"e644-agc-check-comment-scan","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-22T04:20:23.972Z","feature":"e644-agc-check-comment-scan","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T04:21:08.832Z","feature":"e644-agc-check-comment-scan","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T04:26:59.447Z","feature":"e644-agc-check-comment-scan","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T04:31:05.451Z","feature":"e644-agc-check-comment-scan","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
