@@ -1,30 +1,24 @@
-// Coded by @qa-engineer
-// Tests for docs/tickets/E566.md S4: the comment-length scan's advice must agree with the
-// constitution's comment rule, which names a tracked file under docs/ (specs are deleted at finish).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { analyzeText, commentLimits, findingsForFile, formatFindings } from "../dist/tools/comment-scan.js";
+import { analyzeText, findingsForFile, formatFindings } from "../dist/tools/comment-scan.js";
 
 const PREFIX = "agc check — comments";
 
-// A JS source whose single comment block is one line over the scan's block limit.
-function overLongSource() {
-  const n = commentLimits.maxBlockLines + 1;
-  const body = Array.from({ length: n }, (_, i) => `// line ${i + 1} of a long rationale`).join("\n");
-  return `${body}\nexport const x = 1;\n`;
-}
-
-test("S4: the scan's advice for an over-long comment names a tracked file under docs/ or the commit message, not a tracked spec", () => {
-  const findings = findingsForFile("src/a.js", analyzeText(overLongSource()), "all");
-  assert.ok(findings.some((f) => f.kind === "long-block"), "an over-long comment must be reported");
+test("S4: the scan's advice repeats the constitution's comment rule: no comments outside the three exceptions, a WHY in a test or else the commit message", () => {
+  const findings = findingsForFile("src/a.js", analyzeText("// why\nexport const x = 1;\n"), "all");
+  assert.deepEqual(findings, [{ path: "src/a.js", line: 1 }]);
   const lines = formatFindings(findings);
   const summary = lines.find((l) => l.startsWith(PREFIX) && l.includes("advisory"));
   assert.ok(summary, `a summary line with advice must be printed; got ${JSON.stringify(lines)}`);
-  assert.ok(
-    summary.includes("a tracked file under docs/ or the commit message"),
-    `advice must name a tracked file under docs/ or the commit message; got ${JSON.stringify(summary)}`,
-  );
-  assert.ok(!summary.includes("tracked spec"), `advice must not say "tracked spec"; got ${JSON.stringify(summary)}`);
+  for (const part of [
+    "code carries no comments except directives a tool reads, required license headers and doc comments of an API published to outside consumers",
+    "a WHY the code cannot show goes in a test, else in the commit message",
+    "constitution section 6",
+  ]) {
+    assert.ok(summary.includes(part), `advice must say ${JSON.stringify(part)}; got ${JSON.stringify(summary)}`);
+  }
+  for (const old of ["WHAT and WHY", "docs/", "tracked spec"]) {
+    assert.ok(!summary.includes(old), `advice must not repeat the replaced rule ${JSON.stringify(old)}; got ${JSON.stringify(summary)}`);
+  }
 });

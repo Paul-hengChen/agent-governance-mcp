@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { analyzeText } from "../dist/tools/comment-scan.js";
 import { langForPath } from "../dist/tools/comment-langs.js";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PREFIX = "agc check — comments";
 const AGC_INIT = path.join(ROOT, "bin", "agc-init.mjs");
 const FIX = path.join(ROOT, "test", "fixtures", "e259");
@@ -51,7 +51,6 @@ export function mkRepo(prefix) {
   return repo;
 }
 
-// Writes every file under its real name into a fresh temp repo and runs `agc check` once.
 export function check(files, prefix = "e259-") {
   const repo = mkRepo(prefix);
   for (const [rel, text] of Object.entries(files)) {
@@ -61,12 +60,12 @@ export function check(files, prefix = "e259-") {
   }
   const r = spawnSync(process.execPath, [AGC_INIT, "check"], { cwd: repo, env: baseEnv(), encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
   const lines = r.stderr.split("\n").filter((l) => l.startsWith(PREFIX));
-  const blocks = {};
+  const flagged = {};
   for (const l of lines) {
-    const m = /^agc check — comments: (\S+):(\d+) long-block (\d+) lines/.exec(l);
-    if (m) (blocks[m[1]] ??= []).push({ line: Number(m[2]), count: Number(m[3]) });
+    const m = /^agc check — comments: (\S+):(\d+) added comment$/.exec(l);
+    if (m) (flagged[m[1]] ??= []).push(Number(m[2]));
   }
-  return { status: r.status, lines, blocks, stderr: r.stderr };
+  return { status: r.status, lines, flagged, stderr: r.stderr };
 }
 
 export function analyze(rel, text) {
@@ -76,7 +75,8 @@ export function analyze(rel, text) {
 }
 
 export const kinds = (rel, text) => analyze(rel, text).lines.map((l) => l.kind);
-export const counted = (rel, text) => analyze(rel, text).blocks.map((b) => b.counted);
+export const flagged = (rel, text) => analyze(rel, text).flagged;
 
 export const join = (lines) => lines.join("\n") + "\n";
+export const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 export const run = (n, lead, tag = "note") => Array.from({ length: n }, (_, i) => `${lead} ${tag} ${i + 1}`);

@@ -2,42 +2,24 @@ import type { LangSpec, LexedLine } from "./comment-types.js";
 export type { LineKind, LexedLine } from "./comment-types.js";
 export { lexJs as lexLines } from "./comment-lang-js.js";
 export declare const commentLimits: Readonly<{
-    readonly maxBlockLines: 7;
-    readonly maxRatioPercent: 30;
-    readonly minRatioLines: 50;
     readonly maxListed: 50;
     readonly maxContentBytes: 1048576;
     readonly binarySniffBytes: 8192;
 }>;
-export interface CommentBlock {
-    start: number;
-    end: number;
-    counted: number;
-}
 export interface FileAnalysis {
     lines: LexedLine[];
-    nonBlank: number;
-    commentLines: number;
-    blocks: CommentBlock[];
+    flagged: number[];
 }
 export type AddedLines = ReadonlySet<number> | "all";
-export type Finding = {
-    kind: "long-block";
+export interface Finding {
     path: string;
     line: number;
-    lines: number;
-} | {
-    kind: "high-ratio";
-    path: string;
-    pct: string;
-    nonBlank: number;
-};
+}
 export interface CommentScanOptions {
     write?: (line: string) => void;
 }
 export declare const commentCopy: Readonly<{
-    block: (p: string, line: number, n: number) => string;
-    ratio: (p: string, pct: string, n: number) => string;
+    line: (p: string, line: number) => string;
     more: (n: number) => string;
     summary: (n: number, m: number) => string;
     error: (why: string) => string;
@@ -45,7 +27,6 @@ export declare const commentCopy: Readonly<{
     whyUnexpected: "unexpected error";
 }>;
 export declare function analyzeText(text: string, lang?: LangSpec): FileAnalysis;
-export declare function formatPct(comment: number, nonBlank: number): string;
 export declare function findingsForFile(p: string, a: FileAnalysis, added: AddedLines): Finding[];
 export declare function unquoteGitPath(s: string): string;
 export declare function parseAddedLines(patch: string): Map<string, Set<number>>;

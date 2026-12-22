@@ -1,93 +1,72 @@
-// Coded by @sr-engineer
-// Comment-length scan (E258B, E259): the sixth `agc check` advisory. It flags
-// long comment blocks and comment-heavy files in the lines the current change
-// adds, and never changes the exit code. Rules and rationale: specs/e258b-*
-// and specs/e259-comment-scan-languages*.md.
 import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "node:child_process";
 import { jsLang, langForPath, scannedExtensions } from "./comment-langs.js";
 export { lexJs as lexLines } from "./comment-lang-js.js";
 export const commentLimits = Object.freeze({
-    maxBlockLines: 7,
-    maxRatioPercent: 30,
-    minRatioLines: 50,
     maxListed: 50,
     maxContentBytes: 1048576,
     binarySniffBytes: 8192,
 });
 const prefix = "agc check — comments";
 export const commentCopy = Object.freeze({
-    block: (p, line, n) => `${prefix}: ${p}:${line} long-block ${n} lines (limit ${commentLimits.maxBlockLines})`,
-    ratio: (p, pct, n) => `${prefix}: ${p} high-ratio ${pct}% of ${n} non-blank lines are comments (limit ${commentLimits.maxRatioPercent}%)`,
+    line: (p, line) => `${prefix}: ${p}:${line} added comment`,
     more: (n) => `${prefix}: … ${n} more warning(s) not listed`,
     summary: (n, m) => `${prefix}: ${n} warning(s) in ${m} file(s) (only ${scannedExtensions().join("/")} are scanned) — advisory; ` +
-        "keep a comment to WHAT and WHY, move long rationale to a tracked file under docs/ or the commit message " +
+        "code carries no comments except directives a tool reads, required license headers and doc comments of an API " +
+        "published to outside consumers; a WHY the code cannot show goes in a test, else in the commit message " +
         "(see Comment discipline, constitution section 6)",
     error: (why) => `${prefix}: scan skipped (${why})`,
     whyLoad: "cannot load dist/tools/comment-scan.js — run `npm run build`",
     whyUnexpected: "unexpected error",
 });
-// ---------------------------------------------------------------------------
-// Pure layer: text in, lines / findings out. No I/O.
-// ---------------------------------------------------------------------------
-function countBlock(lines, start, end, rule) {
-    let excluding = false;
-    let counted = 0;
-    for (let i = start; i <= end; i++) {
-        const t = rule(lines[i]);
-        if (t !== null)
-            excluding = t;
-        if (!lines[i].delimiterOnly && !excluding)
-            counted++;
+const directives = {
+    js: /^(?:\/\/+|\/\*+)\s*(?:eslint-|@ts-|prettier-ignore|(?:istanbul|c8)\s)/,
+    python: /^#+\s*(?:type:|pylint:|(?:noqa|pragma)\b)/,
+    go: /^(?:\/\/go:|\/\/+nolint\b)/,
+    swift: /^(?:\/\/+|\/\*+)\s*swiftlint:/,
+};
+const licenseWords = /SPDX-License-Identifier|Copyright|License/;
+const shebang = /^#!(?!\[)/;
+function directiveLines(source, lines, directive) {
+    const out = new Set();
+    for (let i = 0; i < lines.length; i++) {
+        const opening = source[i].trim();
+        if (lines[i].kind !== "comment" || !directive.test(opening))
+            continue;
+        out.add(i);
+        if (!opening.startsWith("/*"))
+            continue;
+        while (!source[i].includes("*/") && lines[i + 1]?.kind === "comment")
+            out.add(++i);
     }
-    return counted;
+    return out;
+}
+function licenseHeader(source, lines) {
+    let start = shebang.test(source[0]) ? 1 : 0;
+    while (lines[start]?.kind === "blank")
+        start++;
+    let end = start;
+    while (lines[end]?.kind === "comment")
+        end++;
+    return source.slice(start, end).some((l) => licenseWords.test(l)) ? { start, end } : { start: 0, end: 0 };
 }
 export function analyzeText(text, lang = jsLang) {
     const lines = lang.lex(text);
-    const blocks = [];
-    let nonBlank = 0;
-    let commentLines = 0;
-    for (let i = 0; i < lines.length; i++) {
-        if (lines[i].kind === "blank")
-            continue;
-        nonBlank++;
-        if (lines[i].kind !== "comment")
-            continue;
-        commentLines++;
-        if (i > 0 && lines[i - 1].kind === "comment")
-            continue;
-        let j = i;
-        while (j + 1 < lines.length && lines[j + 1].kind === "comment")
-            j++;
-        blocks.push({ start: i + 1, end: j + 1, counted: countBlock(lines, i, j, lang.tags) });
-    }
-    return { lines, nonBlank, commentLines, blocks };
-}
-export function formatPct(comment, nonBlank) {
-    const t = Math.floor((comment * 1000 + nonBlank - 1) / nonBlank);
-    return t % 10 === 0 ? String(t / 10) : `${Math.floor(t / 10)}.${t % 10}`;
+    const source = text.split(/\r?\n/);
+    const directive = directives[lang.id];
+    const exempt = directive === undefined ? new Set() : directiveLines(source, lines, directive);
+    const header = licenseHeader(source, lines);
+    const flagged = [];
+    lines.forEach((l, i) => {
+        const inHeader = i >= header.start && i < header.end;
+        if (l.kind === "comment" && !inHeader && !exempt.has(i))
+            flagged.push(i + 1);
+    });
+    return { lines, flagged };
 }
 export function findingsForFile(p, a, added) {
-    const isAdded = (line) => added === "all" || added.has(line);
-    const out = [];
-    const { maxBlockLines, maxRatioPercent, minRatioLines } = commentLimits;
-    if (a.nonBlank >= minRatioLines &&
-        a.commentLines * 100 > maxRatioPercent * a.nonBlank &&
-        a.lines.some((l, i) => l.kind === "comment" && isAdded(i + 1))) {
-        out.push({ kind: "high-ratio", path: p, pct: formatPct(a.commentLines, a.nonBlank), nonBlank: a.nonBlank });
-    }
-    for (const b of a.blocks) {
-        if (b.counted <= maxBlockLines)
-            continue;
-        for (let n = b.start; n <= b.end; n++) {
-            if (isAdded(n)) {
-                out.push({ kind: "long-block", path: p, line: b.start, lines: b.counted });
-                break;
-            }
-        }
-    }
-    return out;
+    return a.flagged.filter((line) => added === "all" || added.has(line)).map((line) => ({ path: p, line }));
 }
 const cEscapes = {
     "\\": "\\", '"': '"', a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r",
@@ -154,11 +133,8 @@ function displayPath(p) {
     return p.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 }
 export function formatFindings(f) {
-    const rank = (x) => (x.kind === "high-ratio" ? 0 : x.line);
-    const sorted = [...f].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : rank(a) - rank(b));
-    const out = sorted.slice(0, commentLimits.maxListed).map((x) => x.kind === "high-ratio"
-        ? commentCopy.ratio(displayPath(x.path), x.pct, x.nonBlank)
-        : commentCopy.block(displayPath(x.path), x.line, x.lines));
+    const sorted = [...f].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
+    const out = sorted.slice(0, commentLimits.maxListed).map((x) => commentCopy.line(displayPath(x.path), x.line));
     const extra = sorted.length - commentLimits.maxListed;
     if (extra > 0)
         out.push(commentCopy.more(extra));
@@ -166,9 +142,6 @@ export function formatFindings(f) {
         out.push(commentCopy.summary(sorted.length, new Set(sorted.map((x) => x.path)).size));
     return out;
 }
-// ---------------------------------------------------------------------------
-// I/O layer: the only code touching git or fs.
-// ---------------------------------------------------------------------------
 function git(cwd, argv) {
     return execFileSync("git", argv, {
         cwd,
@@ -245,8 +218,10 @@ export function runCommentScan(cwd, opts = {}) {
             if (lang === null)
                 continue;
             const text = readScannable(cwd, rel);
-            if (text !== null)
-                findings.push(...findingsForFile(rel, analyzeText(text, lang), added));
+            if (text === null)
+                continue;
+            for (const finding of findingsForFile(rel, analyzeText(text, lang), added))
+                findings.push(finding);
         }
         for (const line of formatFindings(findings))
             write(line);
@@ -257,7 +232,7 @@ export function runCommentScan(cwd, opts = {}) {
             write(commentCopy.error(commentCopy.whyUnexpected));
         }
         catch {
-            // The writer itself failed; nothing left to report to.
+            return null;
         }
         return null;
     }
