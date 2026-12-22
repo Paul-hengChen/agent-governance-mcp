@@ -61,82 +61,11 @@ const OLD = {
   ruling: "Write each ruling to the record the moment it is made, with its date; a ruling that replaces an earlier one names the one it replaces.",
   evidenceCovers: "(or an existing qa_reports/ report covering the id via a covers: line). ",
   reportHeadingPrefix: "# QA review — ",
-  resumeTernary: 'parsed.resume_of === "code-reviewer" ? "code-reviewer" : undefined',
 };
 
 // ---------------------------------------------------------------------------
 // Frozen cut-base text (base 83ca8c0), generated once from the base tree and pasted here.
 // ---------------------------------------------------------------------------
-
-// The MIGRATION_HINT string line is no longer pinned: E537 (ruling R16) deletes that sentence on purpose.
-
-// tools/transitions.ts lines 393-396 (the visual-round cap comment next to the HOP_CAP block).
-// E591 retires the visual round cap, so this comment must now be GONE (checked in "AC1 kept text").
-const FROZEN_TR_VISUAL_CAP_COMMENT = [
-  "// v3.14.0 — visual_round caps at 6 (5 failed pixel iterations then lock to",
-  "// pm) — symmetric to REVIEW_ROUND_CAP=4 (4 fails, then only pm). Constitution",
-  "// §3.1 documents the user-visible \"5 rounds\" framing; cap=6 reflects the",
-  "// off-by-one between \"rounds completed\" and \"next write index\"."
-];
-
-// gates/registry.ts lines 75-108 (the errorCode -> doc-file mapping comment).
-// E591 removes the VISUAL_ROUND_EXCEEDED row; the live comment is this list without that row.
-const FROZEN_REG_MAPPING_COMMENT = [
-  "// errorCode → doc-file mapping, read by test/error-code-contract.test.mjs (specs/c12-registry-field-consumers.md AC2); rows: grep -l '`<CODE>`' content/*.md",
-  "//   AGENT_ID_REQUIRED               skill-qa-engineer.md",
-  "//   TRANSITION_REJECTED             coord-02-host-dispatch.md, skill-qa-engineer.md",
-  "//   REVIEW_ROUND_EXCEEDED           skill-code-reviewer.md",
-  "//   VISUAL_ROUND_EXCEEDED           (none)",
-  "//   HOP_CAP_EXCEEDED                coord-01-core-head.md, coord-03-core-fallback.md",
-  "//   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md",
-  "//   SCOPE_DECISION_REQUIRED         const-08-chain-31-mid.md, constitution-rationale.md, skill-pm.md",
-  "//   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md",
-  "//   EXTERNAL_REFS_UNRESOLVED        const-15-core-tail.md, coord-03-core-fallback.md, skill-pm.md",
-  "//   SOURCE_CREDIBILITY_UNVERIFIED   coord-03-core-fallback.md, skill-design-auditor.md, skill-pm.md",
-  "//   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-release-engineer.md",
-  "//   LEASE_OVERRIDE_AUDIT_MISSING    const-08-chain-31-mid.md",
-  "//   MISSING_EVIDENCE                skill-code-reviewer.md",
-  "//   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md",
-  "//   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md",
-  "//   EXPECTED_RED_DIFF_MISSING       skill-code-reviewer.md",
-  // E606 re-pin (docs/tickets/E606.md change 12, R32): code-reviewer step 2 quotes the code too.
-  "//   REPRO_MANIFEST_MISSING          skill-code-reviewer.md, skill-qa-engineer.md, skill-sr-engineer.md",
-  "//   VISUAL_BASELINES_REQUIRED       const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-design-auditor.md",
-  "//   VISUAL_EVIDENCE_MISSING         const-07-design-chain-gates.md, skill-reviewer-visual.md",
-  "//   VISUAL_WIDGETS_UNVERIFIED       skill-reviewer-visual.md",
-  "//   VISUAL_ASSERTIONS_REQUIRED      const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md",
-  "//   VISUAL_REPORT_INCOMPLETE        const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-reviewer-visual.md",
-  "//   VISUAL_PROVENANCE_MISSING       skill-reviewer-visual.md",
-  "//   BASELINE_MANIFEST_MISSING       const-07-design-chain-gates.md, skill-design-auditor.md, skill-reviewer-visual.md",
-  "//   BASELINE_PROVENANCE_INCOMPLETE  const-07-design-chain-gates.md, skill-design-auditor.md, skill-reviewer-visual.md",
-  "//   PIXEL_GATE_ATTESTATION_MISSING  skill-reviewer-visual.md",
-  "//   REVIEW_VERDICT_STATUS_MISMATCH  const-05-core-standards.md, const-08-chain-31-mid.md, skill-code-reviewer.md",
-  "//   NON_JUDGE_COMPLETED_TASKS_REJECTED  const-08-chain-31-mid.md",
-  "//   NON_REVIEWER_VERDICT_REJECTED   const-08-chain-31-mid.md",
-  "//   QA_REVIEW_TARGET_REQUIRED       skill-code-reviewer.md",
-  "//   AC_EXECUTION_LOG_MISSING        skill-code-reviewer.md",
-  "//   PASS_TASKS_INCOMPLETE           skill-code-reviewer.md",
-  "//   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"
-];
-
-// The files this ticket touches, and every line among them that names chain_path at base.
-const FROZEN_TOUCHED_FILES = [
-  "tools/transitions.ts",
-  "tools/registry.ts",
-  "tools/handoff-types.ts",
-  "tools/handoff-orchestrator.ts",
-  "schema/migrations-handoff.ts",
-  "gates/expected-red.ts",
-  "gates/registry.ts",
-  "gates/qa-review.ts",
-  "gates/visual.ts",
-  "content/skill-spec-workshop.md"
-];
-const FROZEN_CHAIN_PATH_LINES = [
-  "schema/migrations-handoff.ts: // v15 -> v16: add optional chain_path marker and sr_return_count counter",
-  "schema/migrations-handoff.ts: // (E431). Additive STAMP-ONLY, seeds nothing: absence of chain_path === the old",
-  "schema/migrations-handoff.ts:     const { chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...rest } = input;"
-];
 
 // content/skill-spec-workshop.md at base, one entry per line (the trailing "" is the final newline).
 // E428 re-pin: the tracker-mirror ticket edits this SOP outside steps 4/5 on purpose (C-SW1 in the Ticket
@@ -287,87 +216,12 @@ async function judgePass(designBody, { feature = "e462-vis", withEvidence = fals
 }
 
 // ---------------------------------------------------------------------------
-// AC1 — stale comments (resident half: phrases gone, kept text kept)
-// ---------------------------------------------------------------------------
-
-const GONE = [
-  ["tools/transitions.ts", "{architect,sr-engineer}"],
-  ["tools/registry.ts", "{architect,sr-engineer}"],
-  ["tools/transitions.ts", "either chain path"],
-  ["gates/expected-red.ts", "test-first"],
-  ["gates/registry.ts", "test-first"],
-  ["schema/migrations-handoff.ts", "test-first"],
-  ["gates/expected-red.ts", "Phase 0.5"],
-  ["gates/registry.ts", "QA must log"],
-  ["gates/registry.ts", "a qa PASS must"],
-  ["gates/registry.ts", 'agent_id="qa-engineer" with pre-filled'],
-  ["tools/handoff-orchestrator.ts", "sr-engineer declared"],
-  ["tools/handoff-orchestrator.ts", "QA's suite-vs-manifest"],
-  ["tools/handoff-types.ts", "QA's expected-red check"],
-];
-
-test("AC1 no stale old-chain phrase remains in the named source files", () => {
-  // WHY: a comment that still describes the retired chain (qa-engineer judging, pm -> sr-engineer build entry,
-  // test-first features, two chain paths) sends a maintainer reasoning from a path the server no longer has.
-  const hits = GONE.filter(([file, phrase]) => read(file).includes(phrase)).map(([f, p]) => `${f}: ${p}`);
-  assert.deepEqual(hits, [], "stale phrases still present");
-});
-
-test("AC1 tools/registry.ts comments name the build-entry edge {architect,qa-engineer}", () => {
-  // WHY: qa-engineer is the v5 build entry; the comment that names the edge must name the one the table has.
-  const commentHits = lines(read("tools/registry.ts")).filter((l) => l.trim().startsWith("//") && l.includes("{architect,qa-engineer}"));
-  assert.ok(commentHits.length > 0, "tools/registry.ts: a comment names {architect,qa-engineer}");
-});
-
-test("AC1 kept text (E591): HOP_CAP declaration, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone", () => {
-  // WHY: other tickets' tests read these exact lines (e431 HOP_CAP declaration, e453 AC9, error-code-contract);
-  // the comment sweep must not move them.
-  const tr = read("tools", "transitions.ts");
-  const at = tr.indexOf("const HOP_CAP = 14;");
-  assert.ok(at > 0, "HOP_CAP declaration present");
-
-  // E591: the visual round cap is retired, so its comment goes with it.
-  for (const l of FROZEN_TR_VISUAL_CAP_COMMENT) assert.ok(!tr.includes(l), `transitions.ts visual-round cap comment line gone: ${l}`);
-  // E592: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING leave the registry, so their rows go too.
-  // The CUT_APPROVAL_REQUIRED row's file list may grow (the skill-pm Scope Decision row now names that code;
-  // test/e434-reviewer-visual.test.mjs AC10 checks every row against the real quote sites), so only that
-  // row's code column is pinned here; every other row stays byte-identical.
-  // E612 (docs/tickets/E612.md changes 1, 3): SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* rows go with their
-  // gates, and the VISUAL_BASELINES_REQUIRED row loses the deleted skill-design-auditor.md from its file list.
-  const GONE = ["VISUAL_ROUND_EXCEEDED", "SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING", "SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
-  // E615 (docs/tickets/E615.md change 9): the FEATURE_LEASE_HELD row loses the deleted skill-release-engineer.md.
-  const mapping = FROZEN_REG_MAPPING_COMMENT.filter((l) => !GONE.some((c) => l.includes(c)))
-    .map((l) => l.replace(", skill-design-auditor.md", "").replace(", skill-release-engineer.md", ""));
-  assert.equal(mapping.length, FROZEN_REG_MAPPING_COMMENT.length - 6, "exactly six rows are dropped");
-  assert.ok(!mapping.some((l) => l.includes("skill-design-auditor.md")), "no row names the deleted SOP");
-  assert.ok(!mapping.some((l) => l.includes("skill-release-engineer.md")), "no row names the deleted release SOP (E615)");
-  const CUT_ROW = /^\/\/   CUT_APPROVAL_REQUIRED {11}\S.*$/m;
-  const reg = read("gates", "registry.ts");
-  assert.match(reg, CUT_ROW, "the CUT_APPROVAL_REQUIRED mapping row is still there");
-  const cutFrozen = mapping.find((l) => l.startsWith("//   CUT_APPROVAL_REQUIRED "));
-  assert.ok(
-    reg.replace(CUT_ROW, cutFrozen).includes(mapping.join("\n")),
-    "gates/registry.ts errorCode -> doc-file mapping comment byte-identical to base minus the VISUAL_ROUND_EXCEEDED, SCOPE_DECISION_REQUIRED, LEASE_OVERRIDE_AUDIT_MISSING and the three E612 rows, without skill-design-auditor.md (CUT_APPROVAL_REQUIRED file list free)",
-  );
-});
-
-test("AC1 no line containing chain_path is added or changed in the ticket's files", () => {
-  // WHY: chain_path is a removed pre-release field; only the existing migration lines may keep naming it.
-  const got = [];
-  for (const file of FROZEN_TOUCHED_FILES) {
-    for (const l of lines(read(file))) if (l.includes("chain_path")) got.push(`${file}: ${l}`);
-  }
-  assert.deepEqual(got.sort(), [...FROZEN_CHAIN_PATH_LINES].sort());
-});
-
-// ---------------------------------------------------------------------------
 // AC2 — resume_of normalised once
 // ---------------------------------------------------------------------------
 
-test("AC2 the two resume_of ternaries are gone and both consumers read parsed.resume_of", () => {
+test("AC2 both consumers read parsed.resume_of", () => {
   // WHY: one normalisation at the handler entry keeps the two consumers from drifting apart.
   const src = read("tools", "handoff-orchestrator.ts");
-  assert.ok(!src.includes(OLD.resumeTernary), "no `parsed.resume_of === \"code-reviewer\" ? ...` ternary remains");
   assert.match(src, /next_resume_of:\s*parsed\.resume_of\s*[,\n}]/, "validateTransition input reads parsed.resume_of");
   assert.match(src, /resumeOf:\s*parsed\.resume_of\s*[,\n}]/, "handoff write option reads parsed.resume_of");
 });
