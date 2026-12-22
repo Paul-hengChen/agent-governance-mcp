@@ -1,0 +1,13 @@
+# Expected red on the lane tree after T-E631-01 (qa-engineer), before sr-engineer's T-E631-02.
+# Every entry turns green once blocks A and B of specs/e631-coordinator-token-reads.md are in
+# content/coord-06-host-token.md, byte for byte.
+
+# Re-baselined golden: skill-coordinator-monolith.txt holds blocks A and B; coord-06 still holds the old lines 3 and 7.
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+# Same cause: a capture of the old fragment writes a file that differs from the re-baselined golden.
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# Re-baselined cap: the teamwork bundle cap is 20047 (measured with blocks A and B applied); the old text measures 20017.
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line
+# Same cause: it compares the cap in test/context-budget.test.mjs with the re-measured size.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
