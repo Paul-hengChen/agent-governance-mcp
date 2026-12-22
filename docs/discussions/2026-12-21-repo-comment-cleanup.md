@@ -114,6 +114,11 @@ mapping table as the one block over 20 lines; E266 (`:389`), which proposed movi
 | R21 | 2026-12-22 | Q21 — The scan's lexers class a line that holds code and a comment as code in all 11 languages (`foo(); // why`; tried with `analyzeText`), so R12's "every added comment line" does not reach a trailing comment. E644 leaves the lexers alone and states this limit in the ticket? | Yes. | R12, for a comment on a line that also holds code only |
 | R22 | 2026-12-22 | Q22 (check of the 52 open tickets, after wave 2 started) — `scripts/check-scenario-tests.mjs` matches the test titles that done tickets name, and code-reviewer needs it to exit 0 before PASS (R19 and R20 of `docs/discussions/2026-12-03-stale-test-audit.md`). E656 deletes the test E606 S9 names; E647 makes the title E513 S8 names untrue; E689 changes the `pretest` test E646 S7 will name; E633 S3 (`automated test`) could name a test that E642 retitles one wave later. Give E647, E656 and E689 the done ticket's file (E513, E606, E646) and verify E633 S3 with a command? | Yes. | — |
 | R23 | 2026-12-22 | Q23 — `docs/agent-map.md` cites `docs/install.md:265` and `:380-382`, below the scan paragraph E645 rewrites at `:161`; in wave 3 E633 owns the map, so E645 cannot re-point them. E645 keeps the paragraph on one line? | Yes. | — |
+| R24 | 2026-12-22 | Q24 (wave 4 running; the human asked whether the agent map could change once, in a last ticket, instead of in every wave) — Merge the 43 deletion tickets (E647–E688, E690) into one ticket: a script deletes every comment at once and the same ticket re-points `docs/agent-map.md`, so the map changes once? Moving only the map edits to a last ticket does not work as it stands: with the comments gone, 22 citations of the map point past the end of their file, and `check:agent-map` fails in `pretest` (`package.json:24`) and CI (`.github/workflows/ci.yml:42`). The cost: nobody reads the large diff line by line; the judge relies on the script checks and the full suite. | Yes. | R8 (its 5 files and 300 lines, for this ticket only) and R13, for the deletion tickets; R19, for waves 6–25 |
+| R25 | 2026-12-22 | Q25 — Fold E689 (`pretest` and CI run the full comment check) and E692 (the `CLAUDE.md` line) into the merged ticket too? Both edit `docs/agent-map.md` again (`docs/tickets/E689.md:6`, `docs/tickets/E692.md:6`); folded in, the map changes once and the run ends with wave 6. The cost: about 15 files edited by hand in one ticket. | Yes. | R8's 5-file limit that put the `CLAUDE.md` line in its own ticket; R19, for waves 26–27 |
+| R26 | 2026-12-22 | Q26 — The ticket that switches `pretest` to the full check also deletes the `--ratchet` mode of `scripts/check-no-comments.mjs` and its test? The ratchet guarded clean files during the 20 deletion waves; after the switch only its own test calls it, the case E635 and E636 deleted. E646 still builds it: wave 4 is about to merge, too late to change E646 first. | Yes. | R18, for the ratchet after the full check joins `pretest` |
+| R27 | 2026-12-22 | Q27 — Delete the ticket files that are folded in (E648–E688, E690, and by R25 E689 and E692) and mark their backlog rows "Covered by E647", as E570 and E571 are (`docs/backlog.md:700-701`)? Their text stays readable in git history (`git show 463161f7:docs/tickets/E648.md`). | Yes. | — |
+| R28 | 2026-12-22 | Q28 (ticket-reviewer found that E647 credited R24 with an exemption it does not state) — One task is at most 5 files and 300 lines (`content/const-01-core-head.md:18`), and sr-engineer must stop on a larger one (`content/skill-sr-engineer.md:11`); E647's script changes 128 files and deletes about 8,800 lines at once. For E647 only, the lines the script deletes and `dist/` do not count toward that limit, while the files edited by hand do? | Yes. | — (an exception to the constitution's `task_size` budget, for E647 only) |
 
 ## Tickets
 
@@ -123,85 +128,68 @@ mapping table as the one block over 20 lines; E266 (`:389`), which proposed movi
 | `docs/tickets/E644.md` | the `agc check` scan flags every added comment outside the exceptions; ratio and block rules go | R5, R12, R20, R21 |
 | `docs/tickets/E645.md` | `docs/install.md`, `docs/config.md`, `CONTRIBUTING.md` describe the new scan | R12, R21, R23 |
 | `docs/tickets/E646.md` | `scripts/check-no-comments.mjs`: find comments, `--same-code`, `--cites`, `--ratchet`; the ratchet joins `pretest` | R3, R9, R14, R16, R18 |
-| `docs/tickets/E647.md`–`E665.md`, `E690.md` | delete the comments of the 38 files the two docs cite (the 39th, `tools/transitions.ts`, is E633's), re-point their citations; one per wave | R1–R3, R7, R8, R13 (E647 and E656 also R22) |
-| `docs/tickets/E666.md`–`E688.md` | delete the comments of the other source files and the release scripts | R1, R8, R13 |
-| `docs/tickets/E689.md` | `check:no-comments` replaces the ratchet in `pretest` and joins CI; the agent map names it | R9, R18, R22 |
-| `docs/tickets/E692.md` | `CLAUDE.md` names `check:no-comments`; no longer calls the scan a length scan | R10 |
+| `docs/tickets/E647.md` | a script deletes every comment of the source files, the two docs' citations follow, `check:no-comments` replaces the ratchet in `pretest` and joins CI, `CLAUDE.md` names it; replaces the first cut's 43 deletion tickets, E689 and E692 | R1–R3, R7, R9, R10, R14, R22, R24–R28 |
 
-Every in-scope file (R1: 130 files) is in exactly one ticket's allowed paths, except `tools/transitions.ts` (E633).
-Backlog line only: E691 (this repository's `test/` comments, R11). E634 is closed by E683, E684 and E686, which
-delete its ten `specs/e260c-bin-scripts.md` citations in `scripts/` (E647 deletes the others, in `bin/agc-init.mjs`).
-
-Deletion tickets (targets, about how many lines, whether they edit the cited docs). A target `<path>#<from>..<to>` is
-the part of the file between two top-level declarations (E646):
-
-| ticket | targets | lines | cites |
-|---|---|---|---|
-| E647 | `bin/agc-init.mjs#..isSafelyLinkedOutside` | ~270 | yes |
-| E648 | `bin/agc-init.mjs#isSafelyLinkedOutside..runFeatureReseed` | ~293 | yes |
-| E649 | `bin/agc-init.mjs#runFeatureReseed..executeFindingsPreserve` | ~270 | yes |
-| E650 | `bin/agc-init.mjs#executeFindingsPreserve..`, `tools/metrics.ts` | ~284 | yes |
-| E651 | `tools/fanout-manifest.ts#..PATH_START` | ~253 | yes |
-| E652 | `tools/fanout-manifest.ts#PATH_START..ownedLine`, `tools/exemptions.ts` | ~277 | yes |
-| E653 | `tools/fanout-manifest.ts#ownedLine..`, `tools/dispatch-log.ts`, `tools/usage-accounting.ts` | ~279 | yes |
-| E654 | `tools/handoff-orchestrator.ts#..ALL_AGENT_NAMES` | ~254 | yes |
-| E655 | `tools/handoff-orchestrator.ts#ALL_AGENT_NAMES..`, `tools/telemetry.ts`, `scripts/batch-summary.mjs`, `scripts/check-scenario-tests.mjs` | ~193 | yes |
-| E656 | `gates/registry.ts`, `tools/role.ts` | ~151 | yes |
-| E657 | `tools/handoff-parse.ts` | ~275 | yes |
-| E658 | `tools/rag.ts`, `tools/storage-sqlite.ts`, `tools/drift.ts` | ~275 | yes |
-| E659 | `tools/config.ts`, `tools/tasks.ts` | ~278 | yes |
-| E660 | `tools/lane-launch.ts`, `tools/lane-registry.ts` | ~285 | yes |
-| E661 | `gates/visual.ts`, `gates/ac-execution.ts`, `gates/code-review.ts`, `gates/feature-lease.ts` | ~287 | yes |
-| E662 | `tools/lane-paths.ts`, `tools/handoff-types.ts` | ~294 | yes |
-| E663 | `prompts/build.ts`, `tools/conductor.ts`, `scripts/check-agent-map.mjs` | ~285 | yes |
-| E664 | `gates/qa-review.ts`, `tools/gate-stats.ts`, `index.ts`, `tools/fanout-waves.ts` | ~264 | yes |
-| E665 | `gates/expected-red.ts`, `gates/open-tasks.ts`, `guards/session.ts`, `bin/agent-governance-usage-hook.mjs` | ~114 | yes |
-| E666 | `tools/handoff-write.ts#..writeHandoffState` | ~289 | — |
-| E667 | `tools/handoff-write.ts#writeHandoffState..`, `tools/tasks-file.ts`, `tools/evidence-lookup.ts`, `tools/stale-notify.ts`, `tools/storage.ts` | ~295 | — |
-| E668 | `tools/lane-status.ts`, `tools/rag-coalesce.ts` | ~293 | — |
-| E669 | `tools/lane-ticket-allocation.ts`, `tools/join-precondition.ts`, `tools/handoff.ts` | ~291 | — |
-| E670 | `tools/tasks-lane-migrate.ts`, `tools/lane-migrate.ts` | ~290 | — |
-| E671 | `tools/fanout-handoff.ts`, `tools/evidence-file.ts`, `tools/skill-frontmatter.ts` | ~275 | — |
-| E672 | `tools/feature-rollup.ts`, `tools/merge-invariants.ts`, `tools/hygiene-scan.ts` | ~294 | — |
-| E673 | `tools/ticket-file.ts`, `tools/trial.ts`, `tools/pr-host.ts`, `tools/sync.ts`, `transport/http.ts` | ~130 | — |
-| E674 | `schema/migrations-handoff.ts`, `schema/migrations-sqlite.ts`, `schema/migrations-tasks.ts`, `schema/versions.ts`, `schema/migrations-config.ts` | ~178 | — |
-| E675 | `lib/render-boundary.ts`, `lib/tsconfig-source-dirs.ts`, `lib/watermark-check.ts`, `guards/file-lock.ts`, `bin/agent-governance-context.mjs` | ~163 | — |
-| E676 | `gates/cut-approval.ts`, `gates/evidence-schema.ts`, `gates/external-refs.ts`, `gates/lease-override.ts`, `gates/pipeline.ts` | ~81 | — |
-| E677 | `prompts/constitution-manifest.ts`, `prompts/partials-manifest.ts`, `prompts/role-guide.ts`, `prompts/skill-manifest.ts`, `prompts/text-transforms.ts` | ~97 | — |
-| E678 | `prompts/install-root.ts`, `prompts/architect.ts`, `prompts/code-reviewer.ts`, `prompts/conductor.ts`, `prompts/coordinator-lite.ts` | ~17 | — |
-| E679 | `prompts/coordinator.ts`, `prompts/integrator.ts`, `prompts/pm.ts`, `prompts/qa-engineer.ts`, `prompts/spec-workshop.ts` | ~12 | — |
-| E680 | `prompts/sr-engineer.ts`, `prompts/ticket-reviewer.ts`, `gates/scope-decision.ts`, `tools/comment-lang-c.ts`, `tools/comment-lang-hash.ts` | ~20 | — |
-| E681 | `tools/comment-lang-js.ts`, `tools/comment-lang-nested.ts`, `tools/comment-lex.ts`, `tools/comment-python.ts`, `tools/comment-tags.ts` | ~21 | — |
-| E682 | `tools/comment-types.ts`, `scripts/smoke-rag.mjs`, `scripts/conductor.mjs`, `scripts/check-tickets.mjs`, `scripts/feature-rollup.mjs` | ~23 | — |
-| E683 | `scripts/check-md-tables.mjs`, `scripts/mailbox-watch.mjs`, `scripts/check-bookkeeping.mjs`, `scripts/check-doc-reads.mjs` | ~278 | — |
-| E684 | `scripts/test-lock.mjs`, `scripts/capture-constitution-golden.mjs`, `scripts/measure-context-cost.mjs`, `scripts/check-transitions-sync.mjs`, `scripts/smoke-qa-flow.mjs` | ~218 | — |
-| E685 | `scripts/agent-map.mjs`, `scripts/check-version.mjs`, `scripts/summarize-metrics.mjs`, `scripts/scenario-results-node.mjs`, `scripts/fanout.mjs` | ~87 | — |
-| E686 | `scripts/join-precondition.mjs`, `scripts/lane-launch.mjs`, `scripts/lane-status.mjs`, `scripts/merge-invariants.mjs`, `.claude/skills/agc-release-engineer/scripts/gh-compat.mjs` | ~41 | — |
-| E687 | `.claude/skills/agc-release-engineer/scripts/release.mjs` | ~230 | — |
-| E688 | `.claude/skills/agc-release-engineer/scripts/verify-release.mjs`, `tools/comment-langs.ts` | ~128 | — |
-| E690 | `tools/registry.ts` | ~246 | yes |
+E647's allowed paths cover all 130 in-scope files (R1); `tools/transitions.ts` (E633) and `tools/comment-scan.ts` (E644)
+are already clean. Backlog line only: E691 (this repository's `test/` comments, R11). E634 is closed by E647, which
+deletes its ten `specs/e260c-bin-scripts.md` citations in `scripts/`. The first cut's per-ticket table and the folded
+ticket files are in git history (`git show 463161f7:docs/discussions/2026-12-21-repo-comment-cleanup.md`).
 
 Facts found while cutting:
 
 - E643's goldens (`test/fixtures/compose-golden/*.txt`) and `test/fixtures/e606/expected-core.md` are expected
   output under `test/fixtures/`, not counted toward R8's 5 files, like `dist/`.
-- `test/e558-wiring.test.mjs:21-30` pins `pretest` exactly and the last CI step; it is in E646's and E689's allowed
-  paths; `test/e427-ci-wiring.test.mjs:64-71` allows one step after "Check ticket scenario tests", so it is in
-  E689's too, and the `CLAUDE.md` line (R10) moved to E692 to keep E689 at 5 files. `docs/agent-map.md:173, 185` cite `package.json` lines and say what `pretest` runs, so both edit the map.
+- `test/e558-wiring.test.mjs:21-30` pins `pretest` exactly and the last CI step; it is in E646's and E647's allowed
+  paths; `test/e427-ci-wiring.test.mjs:64-71` allows one step after "Check ticket scenario tests", so it is in E647's
+  too. `docs/agent-map.md:173, 185` cite `package.json` lines and say what `pretest` runs, so both edit the map.
 - Earlier precedent: E629 (`specs/fanout-e624-e629.md`) re-pointed all agent-map citations in one closing lane;
   R3 chose per-ticket re-pointing instead, because deletions push 22 citations past the end of their files and
-  `pretest` fails in every lane until they are re-pointed.
+  `pretest` fails in every lane until they are re-pointed. R24 keeps that: the one ticket deletes and re-points.
+- Full suite on the stripped copy of `463161f7` (5,144 tests): 7 fail. Four are in `test/e431-test-first-server-path.test.mjs`
+  and `test/e462-stale-comments-wording.test.mjs` and pass with E642's version of those files; the other three are the
+  `test/e513-trial.test.mjs` and `test/error-code-contract.test.mjs` tests that E647 changes.
+- Simulated `package.json`, `ci.yml` and `CLAUDE.md` edits (the 51 test files that name one of them, 969 tests): 2 fail, the
+  two wiring tests E647 owns.
+- `docs/gate-retro-procedure.md:102-105` points at the mapping comment of `gates/registry.ts` (R2); the first cut missed it,
+  E647 owns it now.
+- Trial for R24 (`463161f7`, scratch copies, nothing committed here): a script on the TypeScript parser changed 128 of the
+  130 files in under a second, 7,320 comments and 8,796 lines gone; code tokens equal in all 130 files; the compiler's
+  output for the 99 `.ts` files and the 31 `.mjs` files is the same with and without its remove-comments option, so none
+  is left; `npx tsc` passes. Of the 133 citations of these files that `check:agent-map` reads in `docs/agent-map.md` (126)
+  and `docs/dependency-advisories.md` (7), 12 do not move, 104 were re-pointed by a script and 17 named a comment or blank
+  line; `check:agent-map` fails with 22 problems before the re-pointing and passes after it. Two more, `docs/agent-map.md:196`
+  and the `:418` of `docs/dependency-advisories.md:83`, are in forms it does not read; E647 names them.
+- Time, for the choice in R24: of the 14 lanes of waves 1–4, ten took 20 to 36 minutes from the first dispatch to the
+  judge's last write, two took 56 and 71, and two waited overnight for a ruling; a wave adds about 17 minutes, and three
+  lanes run at once (`tools/lane-launch.ts:25`). At 30 minutes a lane that is about 18 hours for waves 6–25 as first cut,
+  about 10 with only the map edits moved to a last ticket, about 1 for one ticket.
 
 ## Start order across the three records
 
 R19 merges the three records' tickets into the one wave table below, in R17's order: wave 1 E643 with E632,
 E635, E636, E638–E641; wave 2 E631 (after E643) and E644 (after E636); wave 3 E633 and E645; wave 4 E637 and
-E642; wave 5 E646; waves 6–25 the deletion tickets; wave 26 E689; wave 27 E692. `docs/tickets/E631.md` carries
-the dependency on E643 and a dated note.
+E642; wave 5 E646; wave 6 E647, the last (R24, R25). `docs/tickets/E631.md` carries the dependency on E643 and a dated
+note. E646 starts before this amendment merges, so its file is left alone: its Context still names the folded tickets,
+its scenarios do not depend on them.
 
-For the integrator (R22): the manifest's owned columns follow the allowed paths. `docs/tickets/E513.md` joins lane e647,
-`docs/tickets/E606.md` lane e656 and `docs/tickets/E646.md` lane e689, before waves 6, 15 and 26; `fanout.mjs waves` does
-not report an allowed path that no owned column lists.
+For the integrator (R24–R28, in place of R22's paragraph), before wave 6 opens, in `specs/fanout-e631-e692.md`:
+
+- the Lanes table and the Dispatch pins drop the lanes of the 44 folded tickets (E648–E690 and E692);
+- e647's row is written anew: a branch named after E647's new title; the owned column with every allowed path of E647
+  (`docs/tickets/E513.md`, `docs/tickets/E606.md` and `docs/tickets/E646.md` included; `fanout.mjs waves` does not report one
+  that is missing) and the lane's bookkeeping paths; the forbidden column without those paths; and the scope cut as E647
+  says. The scope cut goes into the lane's prompt word for word (`tools/fanout-manifest.ts:1955`), and today's says one part
+  of `agc-init.mjs` and comments only; `fanout.mjs validate` and `waves` report none of this;
+- the counts and ranges follow in every section: 16 tickets, 6 waves, this record's new rulings, `docs/agent-map.md` owned
+  by e647 in wave 6, e647 closing E634;
+- the line that every task stays within `task_size` names E647's exception (R28);
+- after `fanout.mjs waves` exits 0 again, two new Decisions rows, the human's (this amendment) and the integrator's;
+- the two open questions tied to waves 7 and 10 (`planMoves`; the unused doc-tag rules of `tools/comment-*.ts`) stay open,
+  tied to no wave;
+- E646's row in `docs/backlog.md` sits right above E647's, so wave 5's done-mark and this amendment conflict there: keep both;
+- the human's instruction of 2026-12-22 stands: try `scripts/check-no-comments.mjs` in its four modes on real files first.
+
+The human told the conductor to stop after wave 5; wave 6 opens when the human says so.
 
 ## Wave table
 
@@ -222,57 +210,12 @@ not report an allowed path that no owned column lists.
 | 4 | E637 | E633 |
 | 4 | E642 | E633 |
 | 5 | E646 | E637 |
-| 6 | E647 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 6 | E666 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 6 | E668 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 6 | E669 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 6 | E683 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 6 | E688 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
-| 7 | E648 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E647 |
-| 7 | E667 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E666 |
-| 7 | E670 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 7 | E671 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 7 | E672 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 7 | E684 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 8 | E649 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E648 |
-| 8 | E673 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 8 | E674 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 8 | E675 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 8 | E685 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 9 | E650 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E649 |
-| 9 | E676 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 9 | E677 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 9 | E678 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 9 | E686 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 10 | E651 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E650 |
-| 10 | E679 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 10 | E680 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
-| 10 | E681 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
-| 10 | E682 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E644 |
-| 10 | E687 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646 |
-| 11 | E652 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E651 |
-| 12 | E653 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E652 |
-| 13 | E654 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E653 |
-| 14 | E655 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E654 |
-| 15 | E656 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E655 |
-| 16 | E657 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E656 |
-| 17 | E658 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E657 |
-| 18 | E659 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E658 |
-| 19 | E660 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E659 |
-| 20 | E661 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E660 |
-| 21 | E662 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E661 |
-| 22 | E663 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E662 |
-| 23 | E664 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E663 |
-| 24 | E665 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E664 |
-| 25 | E690 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E646, E665 |
-| 26 | E689 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E643, E644, E645, E646, E647, E648, E649, E650, E651, E652, E653, E654, E655, E656, E657, E658, E659, E660, E661, E662, E663, E664, E665, E666, E667, E668, E669, E670, E671, E672, E673, E674, E675, E676, E677, E678, E679, E680, E681, E682, E683, E684, E685, E686, E687, E688, E690 |
-| 27 | E692 | E689 |
+| 6 | E647 | E633, E635, E636, E637, E638, E639, E640, E641, E642, E643, E644, E645, E646 |
 
-One table for all three records (R19); `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` and
-`docs/discussions/2026-12-03-stale-test-audit.md` note that their tables are superseded. Waves 6–25 each hold one
-ticket that edits `docs/agent-map.md` (E647–E665, then E690, chained); the other tickets fill waves 1–10. Same-wave allowed
-paths are disjoint (trial manifest of all 60 tickets: `fanout.mjs validate` and `fanout.mjs waves` exit 0, 521
-dependencies kept; scratch work, not committed).
+One table for all three records (R19), cut from 27 waves to 6 by R24 and R25;
+`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` and `docs/discussions/2026-12-03-stale-test-audit.md` note
+that their tables are superseded. Trial manifest (the live one with the folded lanes dropped; scratch work, not
+committed): `fanout.mjs validate` and `fanout.mjs waves` exit 0, 16 tickets, 23 dependencies kept.
 
 ## Review
 
@@ -307,6 +250,14 @@ integrator before the wave table). Advice adopted: E645 S1 checks that the parag
 new line; E657 names the two `yaml.load` calls, whose citations in `docs/dependency-advisories.md` were already off.
 Not simulated: E646 and E689 as built.
 
+2026-12-22, amendment R24–R28 (one deletion ticket, 6 waves): ticket-reviewer as a subagent, 2 rounds, 11 challenges (3
+blocking, 8 advice); `close`. Blocking: E647 credited R24 with an exemption from the `task_size` budget (to the human, R28);
+the map citation `docs/agent-map.md:196` is in a form `--cites` does not read (named in E647, S3 greps for it); S1 relied on
+the script finding every file by itself (the files are also listed by name). Every advice adopted: the integrator list covers
+e647's whole manifest row, S5, S6 and S10 check more, the two lines that lose only a trailing comment and the SQL text that
+points at a deleted comment are named, lane times recounted, `CLAUDE.md`'s entry for `tools/handoff-types.ts` changes too. Not
+simulated: `scripts/check-no-comments.mjs`, which E646 builds.
+
 ## Approval
 
 | date | decided by | content | source |
@@ -315,3 +266,4 @@ Not simulated: E646 and E689 as built.
 | 2026-12-21 | human | Amendment R19: one wave table of 60 tickets (E631–E633, E635–E642, E643–E690, E692) in 27 waves, replacing this record's 25-wave table; superseded notes in the token-brake and stale-test-audit records; backlog wave texts; E632's wave number for E633 | this spec-workshop session ("approve") |
 | 2026-12-22 | human | Amendment R20–R21 (the human confirmed the rulings are their own): E644 S5 verifies with a command that runs in wave 2; E644 and E645 state that a trailing comment on a code line is not flagged; waves and dependencies unchanged | this spec-workshop session ("核准，裁定是我的") |
 | 2026-12-22 | human | Amendment R22–R23 (the human confirmed the rulings are their own): ticket files E633, E645, E647, E656 and E689 amended, E689 at 6 files; E657 names the two already wrong citations; the integrator paragraph on the manifest's owned columns; waves and dependencies unchanged | this spec-workshop session ("核准，裁定是我的") |
+| 2026-12-22 | human | Amendment R24–R28 (every recommendation accepted unchanged; the human was asked to confirm the rulings are theirs): one ticket E647 deletes every comment, re-points the two documents, switches `pretest` and CI to the full check and edits `CLAUDE.md`; ticket files E648–E690 and E692 deleted, their backlog rows covered by E647; the wave table cut from 27 waves to 6 (16 tickets); the integrator list for the manifest | this spec-workshop session ("核准") |
