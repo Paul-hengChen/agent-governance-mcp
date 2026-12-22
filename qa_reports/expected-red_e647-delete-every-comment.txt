@@ -1,4 +1,0 @@
-# package.json has no check:no-comments script and pretest still runs the ratchet; .github/workflows/ci.yml has no Check no comments step (T-E647-05)
-test/e558-wiring.test.mjs | E647 S8: pretest runs the build, then check:agent-map, then check:no-comments, and nothing else, and CI runs check:no-comments in its own last step
-# .github/workflows/ci.yml has no Check no comments step after Check agent map (T-E647-05)
-test/e427-ci-wiring.test.mjs | AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step
