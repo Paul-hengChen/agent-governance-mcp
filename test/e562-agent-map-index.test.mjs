@@ -336,15 +336,6 @@ const PLACEMENT = [
   // E615 re-pin (docs/tickets/E615.md change 8, S14): two lines above step 2 are deleted, 43 -> 41.
   { id: "pm.map-read", file: "skill-pm.md", line: 41, text: PM_MAP_READ, before: "Parallel-Lane Cut → Scope Decision Gate." },
 ];
-// Line counts on the cut base: append-only placement keeps every line number (the map cites them).
-// E607 re-pin (docs/tickets/E607.md changes 2, 9, 10): skill-pm.md goes from 119 lines to 89.
-// E611 re-pin (docs/tickets/E611.md change 6): the Design file Outputs bullet takes skill-spec-workshop.md from 44
-// lines to 45, below the two placement lines (18, 19), which keep their numbers.
-// E612 re-pin (docs/tickets/E612.md change 6): the pm Gate Summary row **Source-Credibility Gate** is deleted, 88.
-// E615 re-pin (docs/tickets/E615.md change 8, S14): the pm Release-bookkeeping paragraph and its blank line go, 86.
-// E622 re-pin (docs/tickets/E622.md changes 1, 8, 9): the step 1 hand-off bullet and two Outputs bullets take
-// skill-spec-workshop.md from 45 lines to 48; skill-ticket-reviewer.md stays 42 (change 11 rewrites lines in place).
-const BASE_LINE_COUNTS = { "skill-spec-workshop.md": 48, "skill-ticket-reviewer.md": 42, "skill-pm.md": 86 };
 
 /** Generic-text rules for content/**: no repository path, no ticket id, no `/` inside a code span. */
 function assertGeneric(sentence, id) {
@@ -360,8 +351,7 @@ test("S6: the spec-workshop, ticket-reviewer and pm SOPs each end their fixed li
   // ships to every adopter, and append-only placement keeps every map citation's line number.
   for (const p of PLACEMENT.filter((x) => x.id !== "sw.cite-every-reply")) {
     const lines = read("content", p.file).split("\n");
-    assert.equal(lines.length - 1, BASE_LINE_COUNTS[p.file], `${p.file}: line count unchanged (append-only placement)`);
-    assert.ok(lines[p.line - 1].endsWith(`${p.before} ${p.text}`), `${p.id}: ${p.file}:${p.line} ends with the sentence after one space`);
+    assert.equal(lines.filter((l) => l.endsWith(`${p.before} ${p.text}`)).length, 1, `${p.id}: one ${p.file} line ends with the sentence after one space`);
     assertGeneric(p.text, p.id);
   }
   const ws = mkWs({ host: "claude-code" });

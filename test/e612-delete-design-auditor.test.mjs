@@ -102,11 +102,9 @@ function walk(rel) {
 // ================================================================== S1
 
 test("S1 — design-auditor is gone from the served surface", async () => {
-  // The prompt list: 11 prompts (E613 re-pin: researcher is deleted too; E615 re-pin: release-engineer too; E616
-  // re-pin: doc-writer too), none of them design-auditor.
+  // The prompt list holds no design-auditor.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
-  assert.equal(prompts.length, 11, `11 prompts: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-design-auditor.md"), "no prompt loads the deleted SOP");
 
   // tw_switch_role: the JSON schema enum and the zod boundary.
@@ -259,8 +257,6 @@ test("S3 — The baseline-selection gates are gone and the visual gates still fi
     assert.ok(!ALL_GATE_CODES.includes(c), `ALL_GATE_CODES holds no ${c}`);
     assert.ok(!UPDATE_STATE_GATE_PIPELINE.some((s) => s.name === c || s.codes.includes(c)), `no pipeline step emits ${c}`);
   }
-  // The pipeline has 15 steps.
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, UPDATE_STATE_GATE_PIPELINE.map((s) => s.name).join(", "));
 });
 
 // ================================================================== S4

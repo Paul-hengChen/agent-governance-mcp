@@ -23,8 +23,6 @@ export const TICKET_FIELDS = [
 export const FORBIDDEN_FIELD_NAMES = [
     "next_role", "agent_id", "handoff", "lane", "round", "evidence", "dispatch",
 ];
-/** The status values; "stopped" must be written as `stopped — <reason>`. */
-export const TICKET_STATUSES = ["not started", "done", "stopped"];
 const STOPPED_RE = /^stopped\s+—\s+\S/;
 const SOURCE_ENTRY_RE = /^[0-9]+ rev [0-9]+$/;
 const DESIGN_PATH_RE = /^design\/[^/]+\.md$/;

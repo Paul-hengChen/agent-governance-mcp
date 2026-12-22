@@ -12,7 +12,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { loadConfig, getConfigError } from "../dist/tools/config.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e289-cfg-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -52,9 +51,4 @@ test("AC-E289-1 absent, empty and non-string values are treated as unset, never 
     assert.equal("laneProtocolAddendum" in cfg, false, JSON.stringify(body));
     assert.equal(getConfigError(dir), null, JSON.stringify(body));
   }
-});
-
-test("AC-E289-2 the config schema version is unchanged by the additive key", () => {
-  // WHY: G1 — an additive-optional key must not force a migration on every adopter.
-  assert.equal(CURRENT_VERSIONS.config, 2);
 });

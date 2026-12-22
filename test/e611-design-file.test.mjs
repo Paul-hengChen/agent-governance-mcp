@@ -121,15 +121,11 @@ test("S3 — Design gaps stop to the human and the design file is named by the t
   assert.ok(step8.includes(`${PM_STEP8_DESIGN} Loop counters:`), "pm step 8 holds the design field sentence, right before Loop counters:");
   const bugfix = lineStarting(pm, "**Bugfix mode**");
   assert.ok(bugfix.includes("with architect skipped. Bugfix mode"), "pm Bugfix mode skips architect only");
-  for (const [site, line] of [["Visual Structural Assertions bullet", vsa], ["step 2", step2], ["step 8", step8], ["Bugfix mode", bugfix]]) {
-    assert.ok(!line.includes("design-auditor"), `pm ${site} names no design-auditor`);
-  }
 
   // sr-engineer — the Escalation Routes row.
   const sr = served("skill-sr-engineer.md", "Senior engineer — builds to the tests.");
   const row = lineStarting(sr, "| visual structure unspecified |");
   assert.ok(row.endsWith("| human |"), `the visual structure unspecified row routes to human: ${row}`);
-  assert.ok(!row.includes("design-auditor"), "the sr row names no design-auditor");
 
   // coordinator — the routing row and Design-source detection.
   const coord = served("skill-coordinator.md", "Agent Governance Coordinator. Route tasks or execute them.");
@@ -140,8 +136,6 @@ test("S3 — Design gaps stop to the human and the design file is named by the t
   const detection = coord.slice(at, nextH2 < 0 ? coord.length : nextH2);
   assert.ok(detection.split("\n").includes(COORD_DETECTION), "Design-source detection holds the change 5 paragraph as one line");
   assert.ok(detection.includes("when it is `ignored`, the human ruled the design source ignorable"), "the ignored clause");
-  assert.ok(!detection.includes("design-auditor"), "Design-source detection routes nowhere to design-auditor");
-  assert.ok(!coord.includes("| `design-auditor` |"), "no routing row names design-auditor as its candidate role");
 
   // spec-workshop — the Outputs bullet.
   const sw = standIn(served("skill-spec-workshop.md", "Spec workshop — turn a source into rulings, ticket files and a wave table."));

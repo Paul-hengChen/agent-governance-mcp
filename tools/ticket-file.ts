@@ -35,9 +35,6 @@ export const FORBIDDEN_FIELD_NAMES: readonly string[] = [
   "next_role", "agent_id", "handoff", "lane", "round", "evidence", "dispatch",
 ];
 
-/** The status values; "stopped" must be written as `stopped — <reason>`. */
-export const TICKET_STATUSES: readonly string[] = ["not started", "done", "stopped"];
-
 export type TicketVerification =
   | { kind: "automated-test" }
   | { kind: "test"; file: string; title: string }

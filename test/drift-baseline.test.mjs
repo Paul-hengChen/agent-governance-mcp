@@ -13,7 +13,6 @@ import * as path from "node:path";
 import { detectDrift } from "../dist/tools/drift.js";
 import { writeHandoffState, parseHandoff } from "../dist/tools/handoff.js";
 import { loadConfig } from "../dist/tools/config.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 import { resetSession } from "../dist/guards/session.js";
 
 // ---------------------------------------------------------------------------
@@ -214,7 +213,7 @@ test("AC-5: FAIL status with incomplete tasks still reports, baseline notwithsta
 // AC-6 — no schema bump; malformed entries filtered like taskPaths precedent
 // ---------------------------------------------------------------------------
 
-test("AC-6: CURRENT_VERSIONS.config stays 2 (this feature's own precedent) and a fixture already at CURRENT loads unmigrated", async () => {
+test("AC-6: a config fixture already at CURRENT loads unmigrated", async () => {
   const ws = mkWorkspace();
   // Adding the artifacts config field (e106) bumped CURRENT_VERSIONS.config 1->2 (stamp-only,
   // unrelated to this drift-baseline-exemption feature) — the fixture must
@@ -226,7 +225,6 @@ test("AC-6: CURRENT_VERSIONS.config stays 2 (this feature's own precedent) and a
     "utf-8",
   );
 
-  assert.equal(CURRENT_VERSIONS.config, 2, "this feature (drift-baseline-exemption) must not itself bump the config schema");
   const cfg = loadConfig(ws);
   assert.equal(cfg.driftBaselineIds, undefined, "absent field stays absent — no migration writes");
 

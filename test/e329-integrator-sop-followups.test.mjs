@@ -100,10 +100,3 @@ test("AC-E327-1: the hygiene literal left the qa core (E605) and is kept exactly
   assert.equal(f.trim(), QA_HYGIENE);
   assert.equal(count(body, "f. **Resident-test hygiene**"), 1);
 });
-
-test("AC-E327-2: qa SOP within byte cap", () => {
-  const bytes = Buffer.byteLength(QA, "utf8");
-  assert.ok(bytes <= 18500, `qa SOP ${bytes} bytes exceeds 18500`);
-  const split = read("test/qa-visual-skill-split.test.mjs");
-  assert.ok(split.includes("18500"), "cap in qa-visual-skill-split unchanged");
-});

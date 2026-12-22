@@ -10,7 +10,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -26,36 +25,6 @@ const COORD_01 = fs.readFileSync(path.join(ROOT, "content", "coord-01-core-head.
 const CONST_05 = fs.readFileSync(path.join(ROOT, "content", "const-05-core-standards.md"), "utf-8");
 const CONST_15 = fs.readFileSync(path.join(ROOT, "content", "const-15-core-tail.md"), "utf-8");
 // E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
-
-// History-independent scope tests (E229): a permanent test must not assert on a historical
-// commit SHA unless the assertion is about a historical diff, and then must guard the
-// lookup and skip loudly. `unresolvedSha` returns the first of `shas` that does not resolve
-// (null if all do); `skipIfHistoryAbsent` prints a console.warn with the substring
-// `HISTORY-DEPENDENT AC SKIPPED`, calls `t.skip(...)` and returns true so the caller bails
-// out.
-function unresolvedSha(...shas) {
-  for (const sha of shas) {
-    try {
-      execFileSync("git", ["rev-parse", "--verify", `${sha}^{commit}`], {
-        cwd: ROOT,
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-    } catch {
-      return sha;
-    }
-  }
-  return null;
-}
-
-function skipIfHistoryAbsent(t, invariant, ...shas) {
-  const missing = unresolvedSha(...shas);
-  if (missing === null) return false;
-  const notice = `HISTORY-DEPENDENT AC SKIPPED: commit ${missing} is not resolvable in this repo's history — skipping check of: ${invariant}`;
-  console.warn(notice);
-  t.skip(notice);
-  return true;
-}
 
 function extractBetween(content, startMarker, endMarker, label) {
   const startIdx = content.indexOf(startMarker);
@@ -124,9 +93,7 @@ test("AC3: the Lane-start default paragraph states every subsequent tw_* call's 
 
 // ---------------------------------------------------------------------------
 // AC4: default path invokes `agc feature start`; disclaims a hand-rolled bootstrap;
-// one-sentence refusal path. Plus the zero-code-change guarantee (git diff --stat over bin/
-// tools/ scripts/). The range is pinned to `121ddc8..5896bdd` (e130's own commits, E222): a
-// HEAD-relative range would fail on every later commit touching those dirs.
+// one-sentence refusal path.
 // ---------------------------------------------------------------------------
 
 test("AC4: trigger (b) invokes agc feature start, disclaims a new/hand-rolled bootstrap, and states the one-sentence refusal path", () => {
@@ -138,12 +105,6 @@ test("AC4: trigger (b) invokes agc feature start, disclaims a new/hand-rolled bo
   assert.match(triggerB, /not a git repo, dirty tree, branch already exists, `agc` not installed, or any other refusal/, "must list all four named refusals plus the catch-all");
   assert.match(triggerB, /stay in place and surface its refusal message to the human/, "refusal path must stay in place and surface the message");
   assert.match(triggerB, /never hand-run `git worktree add` as a substitute/, "refusal path must forbid a hand-run git worktree add substitute");
-});
-
-test("AC4: zero code changes accompany this ticket outside content/** — git diff --stat over bin/ tools/ scripts/ from the fan-out base is empty", (t) => {
-  if (skipIfHistoryAbsent(t, "zero code-diff over bin/ tools/ scripts/ across e130's own commit range 121ddc8..5896bdd", "121ddc8", "5896bdd")) return;
-  const out = execFileSync("git", ["diff", "--stat", "121ddc8..5896bdd", "--", "bin/", "tools/", "scripts/"], { cwd: ROOT, encoding: "utf-8" });
-  assert.equal(out.trim(), "", `expected zero diff over bin/ tools/ scripts/, got:\n${out}`);
 });
 
 // ---------------------------------------------------------------------------
@@ -238,8 +199,7 @@ test("AC10: coord-01's Split Table \"How to proceed\" prose states equal `order`
 // ---------------------------------------------------------------------------
 // AC11: the release staging list stages .current/_primary/tasks.md both in the
 // plan and through the existence pre-filter (now the release skill's release.mjs STAGE_PATHS /
-// planStage, E394; moved to .claude/skills/agc-release-engineer/scripts/ by E614), and the SOP Artifact bullet names it (rationale in
-// specs/release-sop-history.md).
+// planStage, E394; moved to .claude/skills/agc-release-engineer/scripts/ by E614), and the SOP Artifact bullet names it.
 // ---------------------------------------------------------------------------
 
 test("AC11 [E394 re-pin AC-S6]: the release script's staging list (STAGE_PATHS) includes .current/_primary/tasks.md and the plan stages it when changed", async () => {
@@ -259,41 +219,4 @@ test("AC11 [E394 re-pin AC-S6]: the script's existence pre-filter drops a missin
   const plan = planStage({ changed, exists: (m) => m !== ".current/_primary/tasks.md" });
   assert.ok(!plan.includes(".current/_primary/tasks.md"), "a pathspec that does not exist must be filtered out of the plan");
   assert.ok(plan.includes("CHANGELOG.md"), "existing changed members are still planned");
-});
-
-// ---------------------------------------------------------------------------
-// AC14: scope containment — every changed path since the fan-out base (121ddc8) matches an
-// owned glob; zero forbidden paths. Range pinned to `121ddc8..5896bdd` (e130's own commits,
-// E222), same reason as AC4.
-// ---------------------------------------------------------------------------
-
-test("AC14: every path changed since 121ddc8 matches this lane's owned-files list, with zero forbidden paths", (t) => {
-  if (skipIfHistoryAbsent(t, "scope containment — every path changed across e130's own commit range 121ddc8..5896bdd matches its owned-files list", "121ddc8", "5896bdd")) return;
-  const out = execFileSync("git", ["diff", "--stat", "121ddc8..5896bdd"], { cwd: ROOT, encoding: "utf-8" });
-  const lines = out.trim().split("\n").filter(Boolean);
-  // The last line is the "N files changed, ..." summary — drop it.
-  const fileLines = lines.slice(0, -1);
-  const changedPaths = fileLines.map((l) => l.split("|")[0].trim());
-  assert.ok(changedPaths.length > 0, "expected at least one changed path");
-
-  const FORBIDDEN_PREFIXES = ["bin/", "tools/", "scripts/", "prompts/", "gates/", "templates/", "dist/", "docs/"];
-  const FORBIDDEN_EXACT = ["package.json", ".claude/commands/integrator.md", "CLAUDE.md", "AGENTS.md"];
-  // This lane's own owned test-file allowlist (dispatch brief: re-baseline these two,
-  // create this one; test/fixtures/compose-golden/** is the re-baselined-fixtures glob).
-  const OWNED_TEST_FILES = new Set([
-    "test/context-budget.test.mjs",
-    "test/release-staging.test.mjs",
-    "test/e130-lane-default.test.mjs",
-  ]);
-
-  for (const p of changedPaths) {
-    for (const prefix of FORBIDDEN_PREFIXES) {
-      assert.ok(!p.startsWith(prefix), `forbidden path changed: ${p} (matches forbidden prefix ${prefix})`);
-    }
-    assert.ok(!FORBIDDEN_EXACT.includes(p), `forbidden path changed: ${p}`);
-    if (p.startsWith("test/")) {
-      const ownedTestFile = OWNED_TEST_FILES.has(p) || p.startsWith("test/fixtures/compose-golden/");
-      assert.ok(ownedTestFile, `unowned test file changed: ${p} — only ${[...OWNED_TEST_FILES].join(", ")} and test/fixtures/compose-golden/** are owned by this lane`);
-    }
-  }
 });

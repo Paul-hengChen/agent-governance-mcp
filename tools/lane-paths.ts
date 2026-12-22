@@ -26,8 +26,7 @@ export interface LaneFileEntry {
 
 // The registry: exactly 9 entries, 1 required, 8 optional. `.config.json`,
 // exemptions.json and feature-split.md are deliberately NOT lane files.
-// Every file inside `.current/<lane>/` must be registered here, or the
-// lane->flat runner refuses the whole lane. Per-entry notes (pendingTickets,
+// Per-entry notes (pendingTickets,
 // tasks, baseSha): specs/e260b-rationale.md, this file's section. (E123)
 // knowledgeSeed: the lane's knowledge-file snapshot record (`"knowledge":
 // "local"` only); it never had a flat location.
@@ -126,8 +125,7 @@ export function resolveLaneName(activeFeature: string | undefined): string {
 // A lane name must be ONE safe path segment directly under `.current/` — no
 // separators, no "." / ".." traversal, not empty. Every lane this module
 // produces (resolveLaneName, resolveCurrentLane, LEGACY_LANE, PRIMARY_LANE)
-// satisfies it by construction; the check guards caller-supplied names
-// (tools/lane-migrate.ts's reverse runner, any future lane argument) so a
+// satisfies it by construction; the check guards caller-supplied names so a
 // lane can never resolve to a path outside `.current/<lane>/`.
 const SAFE_LANE_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 

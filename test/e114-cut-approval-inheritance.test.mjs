@@ -19,7 +19,7 @@ import {
   writeHandoffState,
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import { runMigrations, CURRENT_VERSIONS } from "../dist/schema/versions.js";
+import { runMigrations } from "../dist/schema/versions.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { FileHandoffStorage, setActiveStorage } from "../dist/tools/storage.js";
 import { forceSeedStampIfExists } from "./e148-seed-stamp.mjs";
@@ -64,15 +64,7 @@ async function dispatch(ws, args) {
 // AC1 — v13->v14 migration is stamp-only and seeds nothing
 // ============================================================================
 
-test("AC1 (E591): v13->v14 migration is stamp-only — bumps schema_version only, seeds no cut_approved_source; the real chain reaches 18", () => {
-  // Re-baselined for the lane-layout migration (e123a): CURRENT_VERSIONS.handoff is now
-  // 15, so a v13 payload run through the REAL (un-cleared) registry climbs
-  // BOTH the v13->v14 step under test here AND the new v14->v15 step in the
-  // same call — there is no way to isolate a single intermediate step from
-  // the public API without clearing the registry (the M1/M3-style tests do
-  // that; this test intentionally exercises the real registry end to end).
-  // Both steps are stamp-only, so the "no field added" assertion still holds.
-  assert.equal(CURRENT_VERSIONS.handoff, 18, "sanity: this server's CURRENT handoff version is 18 (E591 drops visual_round/visual_rounds_total)");
+test("AC1 (E591): v13->v14 migration is stamp-only — bumps schema_version only, seeds no cut_approved_source", () => {
   const v13Payload = {
     schema_version: 13,
     active_feature: "ac1-migrate-feat",

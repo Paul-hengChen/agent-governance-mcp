@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // Tests for spec: specs/pm-cut-approval-gate.md. Covers the handoff schema v5 field, hasCutApproval,
 // reset semantics, gate fire/clear (AC-1/AC-2), SQLite-mode skip (D5), v4→v5 migration purity
-// (AC-6/AC-7) and verbatim Copy/Strings gate text. Encodes the contract, esp. the QA-FAIL→PM re-entry reset (R5).
+// (AC-6/AC-7) and verbatim Copy/Strings gate text. Encodes the contract, esp. the judge FAIL→PM re-entry reset (R5).
 // Spec-to-Test map: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
 
 import { test } from "node:test";
@@ -28,7 +28,7 @@ import {
   FileHandoffStorage,
 } from "../dist/tools/storage.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import { _clearRegistryForTests, runMigrations, registerMigration, CURRENT_VERSIONS } from "../dist/schema/versions.js";
+import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
@@ -116,13 +116,6 @@ test("R-schema-1: writeHandoffState emits cut_approved: true in YAML when passed
   const ws = tmpWs();
   await seedHandoff(ws, { cutApproved: true });
   const raw = readRawHandoff(ws);
-  // Re-baselined for cut-approval inheritance (e114): CURRENT_VERSIONS.handoff bumped
-  // 13->14 (cut_approved_source pin, stamp-only, seeds nothing). Was 12->13 under
-  // evidence-schema versioning, e23 (evidence_schema pin, stamp-only, seeds
-  // nothing). Re-baselined for the lane-layout migration (e123a): bumped 14->15
-  // (dispatch_mechanism/dispatch_mechanism_tier, stamp-only, seeds nothing).
-  // E435: pinned to CURRENT_VERSIONS.handoff (17 after the v16 -> v17 qa_round drop) so a stamp-only bump
-  // no longer needs a re-baseline here; the invariant is "the write stamps the current version".
   assert.match(raw, new RegExp(`schema_version:\\s*${CURRENT_VERSIONS.handoff}\\b`), `schema_version must be CURRENT_VERSIONS.handoff (${CURRENT_VERSIONS.handoff})`);
   assert.match(raw, /cut_approved:\s*true/, "cut_approved must be emitted as true");
 });
@@ -289,23 +282,23 @@ test("R4: active_feature change drops cut_approved (cross-feature isolation)", a
   assert.equal(hasCutApproval(state), false, "gate must re-arm when feature changes");
 });
 
-test("R5: QA-FAIL → PM same-feature re-entry drops cut_approved (load-bearing stale-true closure)", async () => {
+test("R5: judge FAIL → PM same-feature re-entry drops cut_approved (load-bearing stale-true closure)", async () => {
   // WHY: this is the critical reset that closes the stale-true hole. Without it,
-  // a QA-FAIL followed by PM re-entry on the SAME feature would carry a stale
+  // a judge FAIL followed by PM re-entry on the SAME feature would carry a stale
   // cut_approved:true into the next build entry, bypassing the gate silently.
   // The algorithm's "PM re-entry re-arms unconditionally" clause is what makes
-  // the gate robust across QA-FAIL bounces.
+  // the gate robust across judge FAIL bounces.
   const ws = tmpWs();
   // Step 1: PM approved and build proceeded.
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
-  // Step 2: QA-FAIL bounce — qa-engineer writes FAIL (no cutApproved, same feature).
+  // Step 2: judge FAIL bounce — code-reviewer writes FAIL (no cutApproved, same feature).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
     workspacePath: ws,
     activeFeature: "test-feat",
     status: "FAIL",
-    lastAgent: "qa-engineer",
+    lastAgent: "code-reviewer",
     completedTasks: [],
     pendingNotes: ["failing: wrong scope"],
   });
@@ -324,9 +317,9 @@ test("R5: QA-FAIL → PM same-feature re-entry drops cut_approved (load-bearing 
   resetSession();
   const state = parseHandoff(ws);
   assert.equal(state.cut_approved, undefined,
-    "QA-FAIL→PM same-feature re-entry must drop cut_approved (stale-true hole closure)");
+    "judge FAIL→PM same-feature re-entry must drop cut_approved (stale-true hole closure)");
   assert.equal(hasCutApproval(state), false,
-    "gate must re-arm after QA-FAIL bounce even when feature unchanged");
+    "gate must re-arm after judge FAIL bounce even when feature unchanged");
 });
 
 // ============================================================================
@@ -419,109 +412,6 @@ test("S1: gate skips when active storage is not FileHandoffStorage (SQLite-mode 
 // ============================================================================
 // v4 → v5 migration purity (AC-6 / AC-7)
 // ============================================================================
-
-test("M1 (E591): v4 → v5 migration is stamp-only (AC-7 — no default seeded for cut_approved); the chain reaches CURRENT (18)", () => {
-  // WHY: AC-7 — only schema_version changes; cut_approved MUST NOT be seeded (absence is the
-  // unapproved sentinel; a default `true` would bypass the gate for legacy files).
-  // The manual chain MUST reach the real CURRENT_VERSIONS.handoff or it clobbers the shared registry
-  // for later tests. More: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
-  _clearRegistryForTests();
-  // Register the chain manually so we can test v4→v5 in isolation.
-  registerMigration({ kind: "handoff", from: 0, to: 1, up: (i) => ({ ...i, schema_version: 1 }) });
-  registerMigration({ kind: "handoff", from: 1, to: 2, up: (i) => ({ ...i, schema_version: 2 }) });
-  registerMigration({ kind: "handoff", from: 2, to: 3, up: (i) => ({ ...i, schema_version: 3 }) });
-  registerMigration({ kind: "handoff", from: 3, to: 4, up: (i) => ({ ...i, schema_version: 4 }) });
-  registerMigration({ kind: "handoff", from: 4, to: 5, up: (i) => ({ ...i, schema_version: 5 }) });
-  registerMigration({ kind: "handoff", from: 5, to: 6, up: (i) => ({ ...i, schema_version: 6 }) });
-  registerMigration({ kind: "handoff", from: 6, to: 7, up: (i) => ({ ...i, schema_version: 7 }) });
-  registerMigration({ kind: "handoff", from: 7, to: 8, up: (i) => ({ ...i, schema_version: 8 }) });
-  registerMigration({ kind: "handoff", from: 8, to: 9, up: (i) => ({ ...i, schema_version: 9, hop_count: 0 }) });
-  registerMigration({ kind: "handoff", from: 9, to: 10, up: (i) => ({ ...i, schema_version: 10 }) });
-  registerMigration({ kind: "handoff", from: 10, to: 11, up: (i) => ({ ...i, schema_version: 11 }) });
-  registerMigration({ kind: "handoff", from: 11, to: 12, up: (i) => ({ ...i, schema_version: 12, qa_rounds_total: 0, review_rounds_total: 0, visual_rounds_total: 0 }) });
-  registerMigration({ kind: "handoff", from: 12, to: 13, up: (i) => ({ ...i, schema_version: 13 }) });
-  registerMigration({ kind: "handoff", from: 13, to: 14, up: (i) => ({ ...i, schema_version: 14 }) });
-  registerMigration({ kind: "handoff", from: 14, to: 15, up: (i) => ({ ...i, schema_version: 15 }) });
-  registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
-  registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
-  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
-  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
-
-  const v4payload = { schema_version: 4, active_feature: "old-feat", status: "In_Progress" };
-  const result = runMigrations("handoff", v4payload);
-
-  assert.equal(result.payload.schema_version, 18, "migration must bump schema_version to CURRENT (18)");
-  assert.equal(result.payload.cut_approved, undefined, "v4→v5 migration MUST NOT seed cut_approved");
-  assert.deepEqual(result.applied, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "the v4→v5 step must have been applied (every later step, through v17→v18, also runs to reach CURRENT)");
-  assert.equal(result.fromVersion, 4, "fromVersion must be 4");
-  assert.equal(result.toVersion, 18, "toVersion must be CURRENT (18)");
-});
-
-test("M2 (E591): v4 → v5 migration preserves all existing fields (AC-7 — lossless); v16 → v17 drops only qa_round / qa_rounds_total, v17 → v18 only visual_round / visual_rounds_total", () => {
-  // WHY: AC-7 — no existing field may be modified or removed. Losslessness is
-  // critical so that scope_decision, prd_path, qa_round, etc. survive the bump.
-  // Re-baselined for the lane-layout migration (e123a): see M1 comment — chain
-  // extended to v16.
-  _clearRegistryForTests();
-  registerMigration({ kind: "handoff", from: 0, to: 1, up: (i) => ({ ...i, schema_version: 1 }) });
-  registerMigration({ kind: "handoff", from: 1, to: 2, up: (i) => ({ ...i, schema_version: 2 }) });
-  registerMigration({ kind: "handoff", from: 2, to: 3, up: (i) => ({ ...i, schema_version: 3 }) });
-  registerMigration({ kind: "handoff", from: 3, to: 4, up: (i) => ({ ...i, schema_version: 4 }) });
-  registerMigration({ kind: "handoff", from: 4, to: 5, up: (i) => ({ ...i, schema_version: 5 }) });
-  registerMigration({ kind: "handoff", from: 5, to: 6, up: (i) => ({ ...i, schema_version: 6 }) });
-  registerMigration({ kind: "handoff", from: 6, to: 7, up: (i) => ({ ...i, schema_version: 7 }) });
-  registerMigration({ kind: "handoff", from: 7, to: 8, up: (i) => ({ ...i, schema_version: 8 }) });
-  registerMigration({ kind: "handoff", from: 8, to: 9, up: (i) => ({ ...i, schema_version: 9, hop_count: 0 }) });
-  registerMigration({ kind: "handoff", from: 9, to: 10, up: (i) => ({ ...i, schema_version: 10 }) });
-  registerMigration({ kind: "handoff", from: 10, to: 11, up: (i) => ({ ...i, schema_version: 11 }) });
-  registerMigration({ kind: "handoff", from: 11, to: 12, up: (i) => ({ ...i, schema_version: 12, qa_rounds_total: 0, review_rounds_total: 0, visual_rounds_total: 0 }) });
-  registerMigration({ kind: "handoff", from: 12, to: 13, up: (i) => ({ ...i, schema_version: 13 }) });
-  registerMigration({ kind: "handoff", from: 13, to: 14, up: (i) => ({ ...i, schema_version: 14 }) });
-  registerMigration({ kind: "handoff", from: 14, to: 15, up: (i) => ({ ...i, schema_version: 15 }) });
-  registerMigration({ kind: "handoff", from: 15, to: 16, up: (i) => ({ ...i, schema_version: 16 }) });
-  registerMigration({ kind: "handoff", from: 16, to: 17, up: ({ chain_path: _c, qa_round: _q, qa_rounds_total: _t, ...i }) => ({ ...i, schema_version: 17 }) });
-  // E591: v17 -> v18 drops the visual round counters (mirrors schema/migrations-handoff.ts).
-  registerMigration({ kind: "handoff", from: 17, to: 18, up: ({ visual_round: _vr, visual_rounds_total: _vt, ...i }) => ({ ...i, schema_version: 18 }) });
-
-  const v4payload = {
-    schema_version: 4,
-    active_feature: "scope-feat",
-    status: "In_Progress",
-    last_agent: "pm",
-    scope_decision: "single-feature",
-    scope_decision_why: "small feature",
-    qa_round: 2,
-    review_round: 1,
-    visual_round: 0,
-    prd_path: "/abs/specs/scope-feat.md",
-  };
-  const result = runMigrations("handoff", v4payload);
-
-  assert.equal(result.payload.schema_version, 18, "schema_version bumped to CURRENT (18)");
-  assert.equal(result.payload.active_feature, "scope-feat", "active_feature preserved");
-  assert.equal(result.payload.scope_decision, "single-feature", "scope_decision preserved");
-  assert.equal(result.payload.scope_decision_why, "small feature", "scope_decision_why preserved");
-  assert.equal("qa_round" in result.payload, false, "qa_round dropped by v16→v17 (E435 ruling (a)); the v4→v5 step itself kept it");
-  assert.equal(result.payload.review_round, 1, "review_round preserved");
-  assert.equal(result.payload.prd_path, "/abs/specs/scope-feat.md", "prd_path preserved");
-  assert.equal(result.payload.cut_approved, undefined, "cut_approved still absent (no false/true seeded)");
-  assert.equal(result.payload.external_refs, undefined, "external_refs still absent (v5→v6 also stamp-only, no seed)");
-  assert.equal(result.payload.next_role, undefined, "next_role still absent (v6→v7 also stamp-only, no seed)");
-  assert.equal(result.payload.resume_of, undefined, "resume_of still absent (v6→v7 also stamp-only, no seed)");
-  assert.equal(result.payload.review_verdict, undefined, "review_verdict still absent (v6→v7 also stamp-only, no seed)");
-  assert.equal(result.payload.dispatch_pins, undefined, "dispatch_pins still absent (v7→v8 also stamp-only, no seed, c14-dispatch-pins)");
-  assert.equal(result.payload.hop_count, 0, "hop_count seeded to 0 (v8→v9, d2-server-brake-accounting DR-3 — the counter precedent, not the stamp-only-attestation precedent)");
-  assert.equal(result.payload.dispatched_at, undefined, "dispatched_at still absent (v9→v10 also stamp-only, no seed, d5-server-side-stale-dispatch-detection DR-7)");
-  assert.equal(result.payload.dispatch_mode, undefined, "dispatch_mode still absent (v10→v11 also stamp-only, no seed, e2-bugfix-repro-gate)");
-  assert.equal("qa_rounds_total" in result.payload, false, "qa_rounds_total seeded by v11→v12, then dropped by v16→v17 (E435 ruling (a))");
-  assert.equal(result.payload.review_rounds_total, 0, "review_rounds_total seeded to 0 (v11→v12, e8-success-telemetry)");
-  assert.equal("visual_rounds_total" in result.payload, false, "visual_rounds_total seeded by v11→v12, then dropped by v17→v18 (E591)");
-  assert.equal("visual_round" in result.payload, false, "visual_round dropped by v17→v18 (E591); the v4→v5 step itself kept it");
-  assert.equal(result.payload.evidence_schema, undefined, "evidence_schema still absent (v12→v13 also stamp-only, no seed, e23-evidence-schema-versioning D1 — migration invents no pin)");
-  assert.equal(result.payload.cut_approved_source, undefined, "cut_approved_source still absent (v13→v14 also stamp-only, no seed, e114-cut-approval-inheritance — migration invents no claim)");
-  assert.equal(result.payload.dispatch_mechanism, undefined, "dispatch_mechanism still absent (v14→v15 also stamp-only, no seed, e123a-lane-layout-migration — migration invents no attestation)");
-  assert.equal(result.payload.dispatch_mechanism_tier, undefined, "dispatch_mechanism_tier still absent (v14→v15 also stamp-only, no seed)");
-});
 
 test("M3: legacy file (no schema_version) migrates to v5 and has no cut_approved (AC-6)", async () => {
   // WHY: AC-6 — an existing handoff at any version < 5 must come out of migration

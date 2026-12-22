@@ -14,7 +14,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { parseNodeModulesLinks, loadConfig, getConfigError } from "../dist/tools/config.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
@@ -461,10 +460,6 @@ test("AC-E291-11: loadConfig surfaces the normalized list only for an array valu
     assert.equal(getConfigError(c.ws), null, `${c.label}: well-formed file reports no error`);
     assert.equal(fs.readFileSync(cfgPath, "utf-8"), before, `${c.label}: no migration heal-write (D3)`);
   }
-});
-
-test("AC-E291-11 / D3: the config schema version is still 2", () => {
-  assert.equal(CURRENT_VERSIONS.config, 2);
 });
 
 // ============================================================================

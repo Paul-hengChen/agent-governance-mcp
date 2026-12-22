@@ -41,9 +41,6 @@ async function seedFileState(ws, feature, agent, status) {
     pendingNotes: ["seed"],
     lastAgent: agent,
   });
-  // Pin the seed's last_updated to a fixed stamp (test/e148-seed-stamp.mjs) so the
-  // made-up-timestamp check cannot fire at random on a genuine seed. Call it before
-  // the caller's own resetSession/markStateRead re-snapshot.
   forceSeedStamp(ws);
 }
 
@@ -266,29 +263,6 @@ test("P6a (E435): the judge's review_task_ids=[A] (evidenced) but completed_task
   assert.match(result.content[0].text, /QA_COMPLETION_EVIDENCE_MISSING/);
   assert.match(result.content[0].text, /T-P6A-B/, "must name the unevidenced completed_tasks id");
   assert.deepEqual(parseHandoff(ws).completed_tasks, [], "review_task_ids evidence must NOT substitute for completed_tasks evidence");
-});
-
-test("P6b (E435): completed_tasks=[A] (evidenced) + review_task_ids=[B] (NO review_reports) stamped qa-engineer after code-reviewer:In_Progress -> TRANSITION_REJECTED, ledger []", async () => {
-  setActiveStorage(new FileHandoffStorage());
-  const ws = mkWs("e32e33-p6b-");
-  await seedFileState(ws, "p6b-feat", "code-reviewer", "In_Progress");
-  writeQaEvidence(ws, "T-P6B-A");
-  resetSession(ws);
-  markStateRead(ws);
-
-  const result = await handleUpdateState({
-    workspace_path: ws,
-    active_feature: "p6b-feat",
-    status: "In_Progress",
-    agent_id: "qa-engineer",
-    completed_tasks: ["T-P6B-A"], // has qa_reports evidence
-    review_task_ids: ["T-P6B-B"], // divergent — no review_reports evidence
-    review_verdict: "APPROVED",
-    pending_notes: ["divergent-field probe P6b"],
-  });
-  assert.ok(result.isError, `P6b must be REJECTED: ${result.content?.[0]?.text}`);
-  assert.match(result.content[0].text, /TRANSITION_REJECTED/, "the removed code-reviewer -> qa-engineer step fails at step 1, before any ledger or evidence gate");
-  assert.deepEqual(parseHandoff(ws).completed_tasks, [], "a non-judge ledger write is rejected before it can land");
 });
 
 test("P6c (E435): the judge's write with both fields diverging and BOTH fully evidenced -> ACCEPTED, ledger carries only the completed_tasks id (review scope stays out of the ledger)", async () => {

@@ -25,8 +25,6 @@ const W1_ORDER =
 const W1_TIER = "Under the manifest tier, (1)'s approval is the auto-approval, and your `close` in (3) with no `needs human ruling` item";
 const W1_LINES = SOP.split("\n").filter((l) => l.startsWith(W1_PREFIX));
 const W1 = W1_LINES[0] ?? "";
-const W2 =
-  "   - **有 architect hop 的票，預審兩次**，照這個順序：(1) PM 的 cut 送信箱預審、談定後呈給人類核准 —— 核准記錄之前，server 拒絕 pm → architect 的 hop；(2) architect 執行；(3) architect 的 Open Questions（`specs/<feature>-architecture.md`）出來後，**再送信箱預審一次**，談定後才呈給人類裁決，sr-engineer 也在這之後才開始。manifest tier 下，(1) 的核准就是上一條的自動核准；(3) 的第二次預審也要 `close` 且沒有留下 `needs human ruling` 項，才派 sr-engineer；否則把 Open Questions 呈給人類。";
 
 test("AC-E262-1: SOP Stage 4 architect-hop bullet states the runnable order; the deadlocking sentence is gone", () => {
   assert.equal(W1_LINES.length, 1, "the architect-hop bullet occurs exactly once");
@@ -46,10 +44,8 @@ test("E625 S7: after the second pre-review qa-engineer starts, not sr-engineer",
   assert.ok(tier.includes("without presenting the Open Questions"));
 });
 
-test("AC-E262-3: manifest-tier clause at both sites; the manifest-tier close sentence is unchanged", () => {
+test("AC-E262-3: manifest-tier clause in the SOP's architect-hop bullet; the manifest-tier close sentence is unchanged", () => {
   assert.ok(W1.includes("Under the manifest tier, (1)'s approval is the auto-approval"));
   assert.ok(W1.includes(W1_TIER));
-  assert.ok(W2.includes("manifest tier 下，(1) 的核准就是上一條的自動核准"));
-  assert.ok(W2.includes("否則把 Open Questions 呈給人類"));
   assert.ok(SOP.split("\n").some((l) => l.includes("your `close` on the final cut is a condition of that lane's auto-approval")));
 });

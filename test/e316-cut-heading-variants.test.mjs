@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests (T-E316-01) for specs/e283-fanout-handoff-and-ref-check.md AC-E316-1..4: a Markdown renderer shows
+// Tests (T-E316-01) for specs/e283-fanout-handoff-and-ref-check.md AC-E316-1..3: a Markdown renderer shows
 // `##<TAB>Cut`, 1-3 leading spaces and lowercase `cut` as a Cut heading, so every such line must count toward
 // CUT_SECTION_DUPLICATE; otherwise the table under a variant is never read and a touches cell outside the lane
 // could exit 0. All fixtures are in-test manifests / specs under os.tmpdir(); nothing reads real specs/fanout-*.md.
@@ -107,14 +107,4 @@ test("AC-E316-3 lone variant is CUT_SECTION_ABSENT as before", () => {
   const r = runCut(`# x\n\n## cut\n\n${CUT.split("\n").slice(2).join("\n")}\n`);
   assert.equal(r.status, 2);
   assert.deepEqual(errCodes(r), ["CUT_SECTION_ABSENT"]);
-});
-
-test("AC-E316-4 parseCutSection doc comment names the setext and homoglyph limit", () => {
-  // WHY: documented limits are the contract for what the check does not catch.
-  const src = fs.readFileSync(path.join(ROOT, "tools", "fanout-manifest.ts"), "utf8");
-  const at = src.indexOf("function parseCutSection");
-  assert.ok(at > 0, "parseCutSection found");
-  const comment = src.slice(src.lastIndexOf("/**", at), at);
-  assert.ok(/setext/i.test(comment), "comment mentions setext");
-  assert.ok(/homoglyph/i.test(comment), "comment mentions homoglyph");
 });

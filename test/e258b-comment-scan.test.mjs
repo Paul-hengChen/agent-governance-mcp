@@ -18,7 +18,6 @@ import {
   findingsForFile,
   formatFindings,
   formatPct,
-  isScannablePath,
   parseAddedLines,
   unquoteGitPath,
 } from "../dist/tools/comment-scan.js";
@@ -239,13 +238,6 @@ test("AC8: only .ts/.tsx/.js/.jsx/.mjs outside dist and node_modules are reporte
   write(repo, "nul.ts", "\0" + blk);
   const paths = blockHits(runCheck(repo).stderr).map((l) => /^agc check — comments: (\S+):/.exec(l)[1]);
   assert.deepEqual(paths, ["a.ts", "b.tsx", "c.js", "d.jsx", "e.mjs"]);
-});
-
-test("AC8: isScannablePath applies the D3 name rules case-sensitively", () => {
-  for (const ok of ["a.ts", "src/b.tsx", "c.js", "d.jsx", "e.mjs", "a.cjs", "a.mts", "a.cts", "w.py"]) assert.equal(isScannablePath(ok), true, ok);
-  for (const no of ["x.d.ts", "x.d.mts", "x.d.cts", "dist/y.js", "a/node_modules/z.js", "w.yaml", "A.TS"]) {
-    assert.equal(isScannablePath(no), false, no);
-  }
 });
 
 test("AC9: a branch's own commit, staged, unstaged and untracked additions are reported; deleted files are not", () => {

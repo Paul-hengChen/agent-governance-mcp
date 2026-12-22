@@ -1,9 +1,9 @@
 // Coded by @sr-engineer
 // Legacy tasks.md -> lane-local `.current/<lane>/tasks.md` migration (E125a):
 // `_primary` COPIES the legacy body into the ledger and re-stamps the legacy
-// file as a v2 index plus a reverse-run receipt; a feat lane MOVES its own
+// file as a v2 index plus a receipt; a feat lane MOVES its own
 // `## ` sections out, leaving one marker line per contiguous run. A v2+ legacy
-// file is an index, never a source. Reverse runners restore from the ledger.
+// file is an index, never a source.
 // Why: specs/e260b-rationale.md (tools/tasks-lane-migrate.ts)
 
 import { execFileSync } from "child_process";
@@ -13,7 +13,7 @@ import * as path from "path";
 import { isLockPayloadStale } from "../guards/file-lock.js";
 import { CURRENT_VERSIONS, runMigrations } from "../schema/versions.js";
 import { findLegacyTasksFile, resolveTaskPaths } from "./config.js";
-import { PRIMARY_LANE, laneFile, resolveCurrentLanePaths, resolveLaneDir, resolveLaneName } from "./lane-paths.js";
+import { PRIMARY_LANE, resolveCurrentLanePaths, resolveLaneName } from "./lane-paths.js";
 
 // D-D: a legacy-path file at this version or above is an index.
 const INDEX_MIN_VERSION = 2;
@@ -74,7 +74,7 @@ export class TasksLedgerAbsentError extends Error {
   constructor(lane: string, lanePath: string, legacyPath: string, reason: string) {
     super(
       `TASKS_LEDGER_ABSENT: lane ${lane} has no task ledger at ${lanePath}, but ${legacyPath} shows one ` +
-        `must exist (${reason}) — restore ${lanePath} (e.g. from git) or run the tasks reverse migration; ` +
+        `must exist (${reason}) — restore ${lanePath} (e.g. from git); ` +
         `refusing to report an empty task list`,
     );
     this.name = "TasksLedgerAbsentError";
@@ -161,8 +161,6 @@ function sha256(text: string): string {
   return crypto.createHash("sha256").update(text, "utf-8").digest("hex");
 }
 
-// ---------- index normalization for the reverse-run receipt (E125c, E195) ----------
-
 // Re-declared from bin/agc-init.mjs (applyClosedLanePointer) — bin/ is not
 // importable from tools/: the Closed Lanes heading, and the line that ends
 // its section (the next `#`/`##` heading).
@@ -228,13 +226,6 @@ function normalizeIndexBody(body: string): string {
   return joinCanonical(trimTrailingBlank(peelClosedLanes(lines).rest));
 }
 
-/**
- * The `_primary` reverse-run receipt sha: sha256(normalizeIndexBody(body)).
- * Shared by the forward stamp, the reverse check and the one-off index
- * compaction, so the allowed root edits after a forward run (`agc feature
- * finish --shipped` removing a lane's markers and appending a Closed Lanes
- * pointer) never break the reverse. Pure. (E125c, E195)
- */
 export function primaryIndexReceiptSha(body: string): string {
   return sha256(normalizeIndexBody(body));
 }
@@ -278,8 +269,7 @@ function migratePrimaryForward(workspacePath: string, legacyPath: string, laneTa
 }
 
 // Feat-lane forward (D-C). Zero matching sections: no-op (false; the first
-// tw_add_task creates the lane ledger). Every marker carries the run total
-// `of=<N>` so the reverse can detect ANY missing marker. Lane ledger first,
+// tw_add_task creates the lane ledger). Lane ledger first,
 // then the marked legacy file.
 function migrateFeatForward(legacyPath: string, laneTasksPath: string, lane: string, legacy: SplitFile): boolean {
   const { blocks, trailingNewline } = splitBlocks(legacy.body);
@@ -515,163 +505,5 @@ export function ensureTasksMigrated(workspacePath: string): boolean {
   return withSyncLock(`${laneTasksPath}.lock`, () => ensureTasksMigratedLocked(workspacePath, laneTasksPath));
 }
 
-// ==========================================
-// Reverse runners (T-E125A-03, spec D-E / D11, AC7-AC8)
-// ==========================================
-
-const V1_SENTINEL = "<!-- schema_version: 1 -->\n";
-// Any tasks_moved marker naming a lane (AC6b(b) detection, reverse
-// malformed-marker detection), and the full current shape (C2).
+// Any tasks_moved marker naming a lane (AC6b(b) detection).
 const MARKER_LANE_RE = /^<!-- tasks_moved: lane=([A-Za-z0-9_-]+) /;
-const MARKER_RE = /^<!-- tasks_moved: lane=([A-Za-z0-9_-]+) run=(\d+) of=(\d+) sections=(\d+) -> /;
-const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
-
-// A reverse runner names its lane explicitly (it may run from any checkout),
-// so it cannot go through resolveCurrentLanePaths; the filename still comes
-// from the LANE_FILES registry and resolveLaneDir validates the lane name.
-function laneTasksPathFor(workspacePath: string, lane: string): string {
-  return path.join(resolveLaneDir(workspacePath, lane), laneFile("tasks").filename);
-}
-
-function refuse(direction: string, why: string): never {
-  throw new Error(`tasks-lane-migrate (${direction}): ${why} — nothing touched`);
-}
-
-// Resolve the lane ledger + legacy file, then run `fn` under both locks in
-// the fixed order (D4): lane tasks lock outer, legacy lock inner.
-function withReverseLocks(
-  workspacePath: string,
-  lane: string,
-  direction: string,
-  fn: (laneTasksPath: string, legacyPath: string) => void,
-): void {
-  const laneTasksPath = laneTasksPathFor(workspacePath, lane);
-  if (!fs.existsSync(laneTasksPath)) refuse(direction, `lane ledger ${laneTasksPath} not found`);
-  const legacyPath = findLegacyTasksFile(workspacePath);
-  if (legacyPath === null) refuse(direction, "no legacy tasks file found");
-  withSyncLock(`${laneTasksPath}.lock`, () =>
-    withSyncLock(`${legacyPath}.lock`, () => {
-      if (!fs.existsSync(laneTasksPath)) refuse(direction, `lane ledger ${laneTasksPath} not found`);
-      fn(laneTasksPath, legacyPath);
-    }),
-  );
-}
-
-function readReceiptSha(workspacePath: string): string | null {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(receiptPath(workspacePath), "utf-8")) as { bodySha256?: unknown };
-    return typeof parsed.bodySha256 === "string" && SHA256_HEX_RE.test(parsed.bodySha256) ? parsed.bodySha256 : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * `_primary` reverse. Refuses, touching nothing, unless the legacy file is a
- * v2+ index with TASKS_INDEX_NOTICE whose body matches the receipt's
- * bodySha256 (normalized by primaryIndexReceiptSha, or raw for an older
- * receipt). Then legacy := v1 sentinel + the ledger's CURRENT body (see
- * restoredPrimaryBody), and the ledger and receipt are deleted. A v0 original
- * round-trips under a v1 sentinel, not byte-identically. (E125c, E195)
- */
-export function migratePrimaryReverse(workspacePath: string): void {
-  const dir = "primary reverse";
-  withReverseLocks(workspacePath, PRIMARY_LANE, dir, (laneTasksPath, legacyPath) => {
-    const root = splitSentinel(fs.readFileSync(legacyPath, "utf-8"));
-    const noticeLine = `${TASKS_INDEX_NOTICE}\n`;
-    if (root.version < INDEX_MIN_VERSION || !root.body.startsWith(noticeLine)) {
-      refuse(dir, `${legacyPath} is not a v2 tasks index carrying the E125a notice`);
-    }
-    const receiptSha = readReceiptSha(workspacePath);
-    if (receiptSha === null) refuse(dir, `receipt ${receiptPath(workspacePath)} missing or unreadable`);
-    const indexBody = root.body.slice(noticeLine.length);
-    if (receiptSha !== primaryIndexReceiptSha(indexBody) && receiptSha !== sha256(indexBody)) {
-      refuse(dir, `${legacyPath} body changed since the forward migration`);
-    }
-    const ledger = splitSentinel(fs.readFileSync(laneTasksPath, "utf-8"));
-    atomicWriteRaw(legacyPath, V1_SENTINEL + restoredPrimaryBody(ledger.body, indexBody));
-    fs.rmSync(laneTasksPath, { force: true });
-    fs.rmSync(receiptPath(workspacePath), { force: true });
-  });
-}
-
-// AC2/AC3: the v1 body the `_primary` reverse writes. Pure.
-function restoredPrimaryBody(ledgerBody: string, indexBody: string): string {
-  const indexLines = splitLines(indexBody).lines;
-  const indexMarkers = new Set(indexLines.filter((line) => MARKER_LANE_RE.test(line)));
-  const ledger = splitLines(ledgerBody);
-  const lines = ledger.lines.filter((line) => !MARKER_LANE_RE.test(line) || indexMarkers.has(line));
-  const own = peelClosedLanes(lines);
-  const carried = peelClosedLanes(indexLines).closedLanes;
-  if (own.closedLanes.length === 0 && carried.length === 0) return joinLines(lines, ledger.trailingNewline);
-  return joinCanonical([...trimTrailingBlank(own.rest), ...carried]);
-}
-
-/**
- * Feat reverse for `lane`. The lane's legacy-file markers must be runs 1..N
- * in document order, all with the same `of=<N>` and exactly N of them
- * (missing, duplicated, out-of-order or malformed refuses). Each marker takes
- * back the ledger's next `sections=<n>` `## ` blocks; leftover lane-local
- * sections go after the last run (or at EOF when N = 0). The legacy sentinel
- * line is kept verbatim; the ledger is deleted.
- */
-export function migrateFeatReverse(workspacePath: string, lane: string): void {
-  const dir = "feat reverse";
-  if (lane === PRIMARY_LANE) refuse(dir, `lane ${PRIMARY_LANE} uses migratePrimaryReverse`);
-  withReverseLocks(workspacePath, lane, dir, (laneTasksPath, legacyPath) => {
-    const root = splitSentinel(fs.readFileSync(legacyPath, "utf-8"));
-    const rootTrailingNewline = root.body.endsWith("\n");
-    const rootLines = (rootTrailingNewline ? root.body.slice(0, -1) : root.body).split("\n");
-
-    const markers: { index: number; of: number; sections: number }[] = [];
-    rootLines.forEach((line, index) => {
-      const named = MARKER_LANE_RE.exec(line);
-      if (!named || named[1] !== lane) return;
-      const m = MARKER_RE.exec(line);
-      const [run, of, sections] = m ? [Number(m[2]), Number(m[3]), Number(m[4])] : [0, 0, 0];
-      if (!m || line !== featMarker(lane, run, of, sections) || sections < 1) {
-        refuse(dir, `malformed ${lane} marker at line ${index + 1} of ${legacyPath}`);
-      }
-      if (run !== markers.length + 1) {
-        refuse(dir, `${lane} marker run=${run} at line ${index + 1} is missing, duplicated or out of order`);
-      }
-      markers.push({ index, of, sections });
-    });
-    if (markers.length > 0 && markers.some((mk) => mk.of !== markers.length)) {
-      refuse(dir, `${markers.length} ${lane} marker(s) found but they declare of=${markers[0].of} — a marker is missing or extra`);
-    }
-
-    const { blocks } = splitBlocks(splitSentinel(fs.readFileSync(laneTasksPath, "utf-8")).body);
-    const preamble = blocks.length > 0 && blocks[0].lane === null ? blocks.shift()!.lines : [];
-    const needed = markers.reduce((n, mk) => n + mk.sections, 0);
-    if (blocks.length < needed) {
-      refuse(dir, `${laneTasksPath} holds ${blocks.length} sections but the markers expect ${needed}`);
-    }
-    // Leftovers = a non-blank preamble + every block past the markers' runs.
-    const extras = [
-      ...(preamble.every((l) => l.trim() === "") ? [] : preamble),
-      ...blocks.slice(needed).flatMap((b) => b.lines),
-    ];
-    const runAt = new Map(markers.map((mk, i) => [mk.index, i]));
-    let next = 0;
-    const out: string[] = [];
-    rootLines.forEach((line, index) => {
-      const i = runAt.get(index);
-      if (i === undefined) {
-        out.push(line);
-        return;
-      }
-      out.push(...blocks.slice(next, next + markers[i].sections).flatMap((b) => b.lines));
-      next += markers[i].sections;
-      if (i === markers.length - 1) out.push(...extras);
-    });
-    let trailingNewline = rootTrailingNewline;
-    if (markers.length === 0 && extras.length > 0) {
-      if (out.length === 1 && out[0] === "") out.length = 0; // empty legacy body
-      out.push(...extras);
-      trailingNewline = true;
-    }
-    atomicWriteRaw(legacyPath, root.header + out.join("\n") + (trailingNewline ? "\n" : ""));
-    fs.rmSync(laneTasksPath, { force: true });
-  });
-}

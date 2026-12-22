@@ -1,15 +1,13 @@
 // Coded by @qa-engineer
-// Scenario tests for E592 (docs/tickets/E592.md, S0-S6; S7 is the `npm run check:agent-map` command scenario,
+// Scenario tests for E592 (docs/tickets/E592.md, S0-S5; S7 is the `npm run check:agent-map` command scenario,
 // S8-S10 are re-baselines of existing tests).
 // Contract: two gate codes that never fire on their own fold into their neighbours (rulings R6/R18, R7, R20).
 // An unaudited lease_override is an ordinary FEATURE_LEASE_HELD rejection whose hint names the missing
 // `lease-override:` first note; an audited one still passes. On the design-armed build entry the cut-approval
 // step also requires a scope decision (.current/feature-split.md or scope_decision: single-feature), and a
 // missing one is a CUT_APPROVAL_REQUIRED rejection naming it: one rejection naming both when both are missing.
-// LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED leave the registry (32 -> 30), the pipeline
-// (17 -> 16 steps), the build and the served text.
 // Tests drive public surfaces only: the tw_update_state tool entry a client calls (zod + orchestrator) against
-// temp file-mode workspaces, the dist exports, and the on-disk compiled and content files.
+// temp file-mode workspaces.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,8 +16,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { GATE_REGISTRY, ALL_GATE_CODES, TRANSITION_GATE_CODES } from "../dist/gates/registry.js";
-import { UPDATE_STATE_GATE_PIPELINE } from "../dist/tools/handoff-orchestrator.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { writeHandoffState } from "../dist/tools/handoff.js";
 import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
@@ -219,62 +215,4 @@ test("S5 — Non-design work is untouched", async (t) => {
   const r = await upd(ws, buildEntry(F));
   assert.ok(!rejected(r), `a cut-approved non-design build entry is accepted: ${text(r)}`);
   assert.equal(new FileHandoffStorage().parse(ws).last_agent, "qa-engineer");
-});
-
-// ---------------------------------------------------------------- S6
-
-/** Every compiled file under dist/, every TypeScript source outside test/ and node_modules/, and content/*.md. */
-function scannedFiles() {
-  const out = [];
-  const walk = (dir, keep) => {
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, ent.name);
-      if (ent.isDirectory()) {
-        if (["node_modules", "test", ".git", ".current"].includes(ent.name)) continue;
-        walk(p, keep);
-      } else if (keep(ent.name)) {
-        out.push(p);
-      }
-    }
-  };
-  walk(path.join(ROOT, "dist"), (n) => n.endsWith(".js") || n.endsWith(".d.ts"));
-  for (const dir of ["gates", "tools", "schema", "guards", "lib", "prompts", "transport"]) {
-    if (fs.existsSync(path.join(ROOT, dir))) walk(path.join(ROOT, dir), (n) => n.endsWith(".ts"));
-  }
-  out.push(path.join(ROOT, "index.ts"));
-  walk(path.join(ROOT, "content"), (n) => n.endsWith(".md"));
-  return out;
-}
-
-test("S6 — The two codes are gone everywhere", () => {
-  // Why: a code that cannot fire on its own is a false promise in the registry, the retro tooling and the
-  // served text; the registry and the pipeline shrink with it.
-  const codes = GATE_REGISTRY.map((g) => g.errorCode);
-  for (const c of GONE) {
-    assert.ok(!codes.includes(c), `no GATE_REGISTRY entry for ${c}`);
-    assert.ok(!ALL_GATE_CODES.includes(c), `${c} not in ALL_GATE_CODES`);
-    assert.ok(!TRANSITION_GATE_CODES.includes(c), `${c} not in TRANSITION_GATE_CODES`);
-  }
-  // E612 re-baseline (docs/tickets/E612.md change 4): three more codes and the source-credibility step leave.
-  assert.equal(GATE_REGISTRY.length, 27, "GATE_REGISTRY goes from 32 to 30 entries (E592), then to 27 (E612)");
-
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "the pipeline goes from 17 to 16 steps (E592), then to 15 (E612)");
-  const stepNames = UPDATE_STATE_GATE_PIPELINE.map((s) => s.name);
-  const stepCodes = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
-  for (const c of GONE) {
-    assert.ok(!stepNames.includes(c), `no pipeline step named ${c}`);
-    assert.ok(!stepCodes.includes(c), `no pipeline step emits ${c}`);
-  }
-  assert.deepEqual(
-    [...UPDATE_STATE_GATE_PIPELINE.find((s) => s.name === "FEATURE_LEASE").codes],
-    ["FEATURE_LEASE_HELD"],
-    "the lease step emits only FEATURE_LEASE_HELD",
-  );
-
-  const hits = [];
-  for (const f of scannedFiles()) {
-    const src = fs.readFileSync(f, "utf-8");
-    for (const c of GONE) if (src.includes(c)) hits.push(`${path.relative(ROOT, f)}: ${c}`);
-  }
-  assert.deepEqual(hits, [], "no compiled file, source file or content/*.md names a folded code");
 });

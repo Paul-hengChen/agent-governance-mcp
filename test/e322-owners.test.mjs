@@ -245,10 +245,6 @@ test("AC-E322-9 generic usage lists owners; owners usage unchanged; read-only", 
   const ownersBad = cli(["owners"]);
   assert.equal(ownersBad.status, 2);
   assert.ok(ownersBad.stderr.split("\n").includes(OWNERS_USAGE), ownersBad.stderr);
-  // header comment lists the owners form and no longer says owners is missing from the generic usage
-  const header = fs.readFileSync(FANOUT, "utf8").split("\n").slice(0, 15).join("\n");
-  assert.ok(header.includes("node scripts/fanout.mjs owners <manifest> (--range <a>...<b> [--repo <dir>] | --paths <file|->)"));
-  assert.ok(!header.includes("not in the generic usage"), header);
   // read-only: manifest, path file, repo HEAD and worktree untouched
   const repo = makeRepo();
   const pf = paths("tools/a.ts", "docs/x.md");

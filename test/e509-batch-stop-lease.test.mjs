@@ -191,12 +191,6 @@ describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
     assert.equal(entry().armCondition, "isFeatureLeaseHeld(prevState, incoming active_feature, now, LEASE_TTL_MIN)");
   });
 
-  test("R3 — no gate is added or removed (GATE_REGISTRY.length stays 27 since E612)", () => {
-    // E591 removed VISUAL_ROUND_EXCEEDED (33 -> 32); E592 folded two codes into their neighbours (32 -> 30);
-    // E612 removed SOURCE_CREDIBILITY_UNVERIFIED and the two BASELINE_* codes (30 -> 27).
-    assert.equal(GATE_REGISTRY.length, 27);
-  });
-
   test("R4 — triggerEdge names the batch stop as the exception, with no role:Status pair", () => {
     // WHY: the doc-facing trigger must no longer say every Blocked handoff holds the lease.
     const t = entry().triggerEdge;

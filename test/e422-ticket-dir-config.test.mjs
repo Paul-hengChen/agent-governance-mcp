@@ -13,7 +13,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadConfig, getConfigError, resolveTicketDir, DEFAULT_TICKET_DIR } from "../dist/tools/config.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e422-cfg-"));
@@ -80,8 +79,7 @@ test("AC9 other config keys are untouched by the ticketDir key", () => {
   assert.equal(cfg.ticketDir, "t");
 });
 
-test("AC9 the config schema_version stays 2: the key is additive and needs no migration", () => {
-  assert.equal(CURRENT_VERSIONS.config, 2);
+test("AC9 the ticketDir key is additive: loading a config that carries it migrates nothing", () => {
   const dir = ws({ schema_version: 2, ticketDir: "t" });
   loadConfig(dir);
   const onDisk = JSON.parse(fs.readFileSync(path.join(dir, ".current", ".config.json"), "utf8"));

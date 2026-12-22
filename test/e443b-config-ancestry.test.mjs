@@ -71,9 +71,8 @@ test("A2-23: checkLaneAncestry takes (branches, repoRoot, ref): compares with re
   assert.equal(typeof bad[0].error, "string", "an unresolvable ref is an error result, never a throw or a true");
 });
 
-test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no default, schema 2", async () => {
+test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no default", async () => {
   const { loadConfig, getConfigError } = await import(path.join(ROOT, "dist", "tools", "config.js"));
-  const { CURRENT_VERSIONS } = await import(path.join(ROOT, "dist", "schema", "versions.js"));
   const ws = (value) => {
     const dir = path.join(TMP, `ws-${seq++}`);
     fs.mkdirSync(path.join(dir, ".current"), { recursive: true });
@@ -91,5 +90,4 @@ test("A2-24: loadConfig surfaces laneLaunchLimit only as a positive integer, no 
     assert.ok(!Object.hasOwn(cfg, "laneLaunchLimit") || cfg.laneLaunchLimit === undefined, `value ${JSON.stringify(v)}: no laneLaunchLimit`);
     assert.equal(getConfigError(dir), null, `value ${JSON.stringify(v)} is never a config error`);
   }
-  assert.equal(CURRENT_VERSIONS.config, 2, "config schema_version stays 2");
 });

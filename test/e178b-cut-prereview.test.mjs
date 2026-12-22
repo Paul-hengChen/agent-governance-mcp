@@ -76,7 +76,7 @@ function provider(lanes) {
 function reader(lanes) {
   return (ws) => {
     const l = lanes.find((x) => x.ws === ws);
-    return { active_feature: l.feature === undefined ? FEATURE : l.feature, review_round: 0, qa_round: 0, completed_tasks: [] };
+    return { active_feature: l.feature === undefined ? FEATURE : l.feature, review_round: 0, completed_tasks: [] };
   };
 }
 

@@ -2,7 +2,7 @@
 base: 9b22a636    integration branch: integ/e631-e692
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）待派工；之後第 2–27 波。**
+**狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）經 `integ/e631-e692` 合進 `main`；下一個要開的是第 2 波（E631、E644），之後第 3–27 波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-21-repo-comment-cleanup.md」，2026-12-21）。票面以 `docs/tickets/E631.md`..`E633.md`、`E635.md`..`E690.md`、`E692.md` 與三份討論紀錄的裁定為準、不重開：`docs/discussions/2026-12-21-repo-comment-cleanup.md`（R1–R19）、`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`（R1–R11）、`docs/discussions/2026-12-03-stale-test-audit.md`（裁定 2–17）。波次表取自第一份紀錄的 `## Wave table`（R19：60 張票、27 波，取代另兩份紀錄的波次表）。每波一個 PR 合進 `main`。發版不在本清單。
 
@@ -128,6 +128,25 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e631、e632、e633、e635、e636、e637、e638、e639、e640、e641、e642、e643、e644、e645、e646、e647、e648、e649、e650、e651、e652、e653、e654、e655、e656、e657、e658、e659、e660、e661、e662、e663、e664、e665、e666、e667、e668、e669、e670、e671、e672、e673、e674、e675、e676、e677、e678、e679、e680、e681、e682、e683、e684、e685、e686、e687、e688、e689、e690、e692：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 895283f
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e631-e692 @ fd3d176）
+- lane-status：primary（main ← integ/e631-e692 @ fd3d176）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/<lane>/`；finish 沒有配號，各 lane 無 `pending-tickets.md`，沒有未配號的新發現。
+- 中途裁決：E638 依 R18（PR #452）保留 AC8；E638–E641 依 R19–R21（PR #453）更新已完成票的 Verification 行；清單擁有欄經 PR #454 擴充；e638、e639、e640、e641 做過中途修 base（見 Decisions）。
+### 待人類決定
+- 重啟 primary 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
+- code-reviewer 的 recommended 項：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635）；該檔第 7 波歸 e670（只刪註解），要不要另開票簡化由人類決定。
+- e632 選了刪除 e262 測試內的副本，`docs/lane-protocol.md:119` 的 architect-hop 行目前沒有測試釘住；要不要補由人類決定。
+- e640 的 optional：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -138,3 +157,12 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-21 | 人類 | 裁決 E638：選 1，依 `docs/discussions/2026-12-03-stale-test-audit.md` R18（PR #452，merge `d5088492`）。AC8（`test/compose-equivalence.test.mjs:142–150`）保留不刪；標題改為 `compose-equivalence: cat(manifest fragments in order) === the raw fragment snapshot (constitution-monolith.txt)`，142 的區段註解與 149 的斷言訊息裡的「retired monolith」改為「raw fragment snapshot」；`readGolden("constitution-monolith.txt")` 那行不動。`constitution-monolith.txt`、`test/e90-golden-capture-completeness.test.mjs`、`test/e604-core-sop-wins.test.mjs` 與 capture 腳本本票都不動；fixture 之後由 backlog E693 刪。票的允許路徑、情境與本清單都不變，不重新核准切票。 | 本整合者 session（人類回覆「選 1，已有人類裁定 … R18」） |
 | 2026-12-21 | 整合者 | 中途修 base（e638）：R18 在 `origin/main`（PR #452 merge `d5088492`）；`owners --range` 0 hit；lane 停票後 worktree 乾淨、branch = 回報 sha `00d0ddbe`；`merge-tree` exit 0；`merge --no-ff origin/main` → `7fc940b3`，merge-invariants PASS、build、audit exit 0；lane 的 `docs/tickets/E638.md` 為 R18 新版；`--resume-ruled e638 E638` | e638 to-integrator#3 |
 | 2026-12-21 | 人類 | 裁決 E639、E640（並及 E638、E641）：`docs/discussions/2026-12-03-stale-test-audit.md` R19–R21（PR #453，merge `ee63249f`）。R19：lane 在改測試的同一個 commit 裡，更新它改名或刪掉的測試所對應的已完成票 Verification 行，逐行清單在各票「### 已完成票的 Verification 行（R19–R21）」一節（E638 8 行、E639 2 行、E640 19 行、E641 0 行）；R20：測試被刪掉時，有保留的標準測試就改指向它，否則改成 `Verification: command <檢查>`，改過的已完成票要通過 check-tickets，command 不得含 rm 或 rmdir；R21：共用檔例外——`docs/tickets/E607.md` 由 e638、e640 共同擁有，`docs/tickets/E615.md` 由 e639、e640 共同擁有，每條 lane 只改票上指名給它的行。e638、e639、e640 的擁有欄加入各票新增的已完成票檔；e641 不加。 | 本整合者 session（人類指示：R19–R21 已核准，PR #453 已合進 `main`） |
+| 2026-12-21 | 人類 | 裁決 E640：依 `docs/discussions/2026-12-03-stale-test-audit.md` R19–R21（PR #453，merge `ee63249f`）。在改測試的同一個 commit 裡，更新本票改名或刪掉的測試所對應的已完成票 Verification 行，逐行清單在 `docs/tickets/E640.md` 的「### 已完成票的 Verification 行（R19–R21）」一節（19 行）；改名換成新標題，刪掉的測試有保留的標準測試就改指向它，否則改成 `Verification: command <檢查>`（不得含 rm 或 rmdir）；改過的已完成票要通過 `node scripts/check-tickets.mjs`；`docs/tickets/E607.md` 與 e638、`docs/tickets/E615.md` 與 e639 共用，只改票上指名給本票的行。這些票檔已加進 e640 擁有欄（PR #454）。 | 本整合者 session（人類指示：R19–R21 已核准） |
+| 2026-12-21 | 人類 | 裁決 E639：依 `docs/discussions/2026-12-03-stale-test-audit.md` R19–R21（PR #453，merge `ee63249f`）。在改測試的同一個 commit 裡，把 `docs/tickets/E612.md:195`（S8）與 `docs/tickets/E615.md:248`（S11）的 `Verification: test` 行改為 `test/e426-ticket-scenarios-fixed.test.mjs` AC3 的新標題；`docs/tickets/E615.md` 與 e640 共用，只改這一行；改過的已完成票要通過 `node scripts/check-tickets.mjs`。這兩個票檔已加進 e639 擁有欄（PR #454）。 | 本整合者 session（人類指示：R19–R21 已核准） |
+| 2026-12-21 | 整合者 | 中途修 base（e638、e640）：R19–R21 與更新後清單在 `origin/main`（PR #454 merge `895283fe`）；兩條 `owners --range` 0 hit；停票後 worktree 乾淨、branch = 回報 sha（e638 `7fc940b3`、e640 `9c0bd9f8`）；`merge-tree` exit 0；`merge --no-ff origin/main` → e638 `f7767c7e`、e640 `c8adfae9`，merge-invariants PASS、build、audit exit 0。e639：`merge-tree` exit 1（`docs/tickets/E639.md` 的 Open question 與 R19 一節插在同一處），條件 4 不成立，未 merge，交人類裁決 | e638 to-integrator#3、e640 to-integrator#2 |
+| 2026-12-21 | 人類 | e639 中途修 base 條件 4 不成立（`merge-tree` 預測 `docs/tickets/E639.md` 衝突）：由整合者在 e639 worktree 合併、逐 hunk 兩邊原文都保留 | 本整合者 session（回覆「Merge, keep both」） |
+| 2026-12-21 | 整合者 | 中途修 base（e639）：條件 1–3 成立（branch = 回報 sha `cdec45f7`、worktree 乾淨、`owners` 0 hit）；`merge --no-ff origin/main` → `d532c945`，`docs/tickets/E639.md` 衝突兩邊原文都留（R19 一節在前、lane 的 Open question 在後，非實質解衝突），check-tickets 0 問題、merge-invariants PASS、build、audit exit 0；`--resume-ruled e639 E639` | e639 to-integrator#3 |
+| 2026-12-22 | 整合者 | 中途修 base（e641，人類指示帶進 R19–R21 與清單）：lane 收工後 worktree 乾淨、branch = 回報 sha `cb492ccc`；`owners` 0 hit；`merge-tree` exit 0；`merge --no-ff origin/main` → `49bd88f3`，merge-invariants PASS、build、audit exit 0；lane 已結束，不需恢復 | e641 to-integrator#2 |
+| 2026-12-22 | 整合者 | cut 預審：e632（T-E632-01..02）、e636（T-E636-01..02）、e635（拆出 T-E635-03 後）、e638（qa 拆成 T-E638-01..06 後）、e639（qa 拆成 T-E639-05..11 後）、e640（T-E640-01..07；R19–R21 後加 T-E640-08..11）、e641（T-E641-01..07）、e643（T-E643-01..04）各自 `check --cut` exit 0、0 越界，每條 AC 都有實作 task、task_size 內，Gate Summary 無選項或 needs human ruling 項，回 `close`，manifest tier 自動核准；e640 修訂版預審因整合者漏看延遲約 15 小時 | 各 lane to-integrator 的 proposal |
+| 2026-12-22 | 整合者 | 5a：e636 @ `71eedfb3`（CI run 50782440773）、e635 @ `c914328e`（50782979415）、e632 @ `fba2a3cd`（50784351946）、e638 @ `35416f60`（50955906724）、e641 @ `49bd88f3`（50955977170）、e643 @ `ddde7040`（50955916209）、e639 @ `6dcafb0d`（50957000147）、e640 @ `410716f4`（50960229169）——`fanout check` 0 越界、證據 APPROVED 涵蓋全部 task、worktree 乾淨、無 `pending-tickets.md`、CI 綠；各回 `close` | 各 lane to-integrator 最後一封回報 |
+| 2026-12-22 | 整合者 | 5b：`integ/e631-e692` 自 `main` `895283fe` 開，依序 `--no-ff` 合 e643（`51ce31ef`，唯一動共享生成物的 lane）、e632（`bfbd4547`）、e635（`56c230e7`）、e636（`e257af03`）、e638（`3391e2af`）、e639（`5a1aa526`）、e640（`16ed3d98`）、e641（`98a10e2a`），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync`、`check:md-tables`、check-tickets（221 檔）exit 0。roll-up：e632 2 task／hop 4、e635 3／4、e636 2／4、e638 10／4、e639 9／6、e640 11／8、e641 7／4、e643 4／4，review_round 全 0（e639、e640 各有一次退回後經裁決重入 PM 歸零） | 本檔 |

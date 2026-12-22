@@ -72,13 +72,14 @@ test("AC3: the only Task-bearing coordinator fragments are the claude-code-tagge
   assert.deepEqual(bearing, ["coord-02-host-dispatch.md", "coord-04-host-watermark.md", "coord-06-host-token.md"]);
 });
 
-test("AC5: lite template line 9 ends with the forbid + tier sentences; no server claim, no Task", () => {
+test("AC5: lite template load line ends with the forbid + tier sentences; no server claim, no Task", () => {
   const raw = read("templates", "claude-code-agents", "lite.md");
   const lines = raw.replace(/\n$/, "").split("\n");
-  const l9 = lines[8];
+  const l9 = lines.find((l) => l.includes("`<agc install>/content/skill-coordinator-lite.md`"));
+  assert.ok(l9, "a line points at the lite SOP");
   assert.ok(
     l9.includes("`<agc install>/content/skill-coordinator-lite.md` (`<agc install>` = agc's install directory, not the workspace)"),
-    "line 9 still points at the lite SOP, via the <agc install> prefix with its inline definition",
+    "the line points at the lite SOP via the <agc install> prefix with its inline definition",
   );
   const forbid = "(that SOP's Hard rules forbid them).";
   const tier =
@@ -87,7 +88,6 @@ test("AC5: lite template line 9 ends with the forbid + tier sentences; no server
   assert.ok(!raw.includes("server rejects"), "no overstated server claim");
   assert.deepEqual(taskLines(raw), [], "template is Task-free");
   assert.match(raw, /^model: haiku$/m, "haiku pin untouched");
-  assert.equal(lines.length, 11, "11 lines");
   assert.match(lines.at(-1), /— @lite \(haiku\)/, "haiku example suffix stays last");
 });
 

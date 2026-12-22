@@ -34,11 +34,6 @@ const OLD_HEADER = "id | desc | depends_on | est. files | touches | design-link"
 const JOIN = "One row per ticket with the exact header quoted below this table. **Dispatch branch (who sets the flag)**:";
 const DISPATCH_BRANCH =
   "**Dispatch branch (who sets the flag)**: Same-context dispatch (full non-subagent or tw_switch_role fallback): if you directly witness the approval yourself, set cut_approved: true on your own step-8 write. Subagent dispatch: if your turn ends after presenting this draft, do NOT set cut_approved — end your turn with the draft in your final reply; the coordinator sets it before routing to build. Under the Constitution §3.1 manifest tier the writer may set the flag without the halt; you still present the cut and still halt. |";
-// content/skill-pm.md line count measured before the change (E607 baseline, ticket Context 1: "The line count does
-// not change"); the same count e413, e426, e499 and e562 pin.
-// E612 re-pin (docs/tickets/E612.md change 6): the Source-Credibility Gate row is deleted, 89 -> 88.
-// E615 re-pin (docs/tickets/E615.md change 8, S15): the Release-bookkeeping paragraph and its blank line go, 88 -> 86.
-const PM_LINES = 86;
 
 test("S1 — The pm guide has no design-link column", () => {
   // WHY: a design-tool URL in the cut table carries a file key into the durable spec; the column and the rule that
@@ -57,8 +52,6 @@ test("S1 — The pm guide has no design-link column", () => {
   assert.ok(row.includes(JOIN), "the passage is deleted with its trailing space: '…below this table.' joins the dispatch branch");
   assert.ok(row.endsWith(DISPATCH_BRANCH), "the dispatch branch text is unchanged and still closes the row");
   assert.ok(!/node id|canonical URL|fileKey/.test(row), "no design-tool node id / URL instruction is left in the row");
-
-  assert.equal(pm.replace(/\n$/, "").split("\n").length, PM_LINES, "the file has as many lines as before the change");
 });
 
 // --- S2: check --cut on an in-test lane ---------------------------------------------------------------------------

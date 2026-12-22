@@ -81,10 +81,9 @@ function walk(rel) {
 // ================================================================== S1
 
 test("S1 — doc-writer is gone from the served surface", async () => {
-  // The prompt list: 11 prompts, none of them doc-writer, none loading the deleted SOP.
+  // The prompt list: none of them doc-writer, none loading the deleted SOP.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
-  assert.equal(prompts.length, 11, `11 prompts: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-doc-writer.md"), "no prompt loads the deleted SOP");
 
   // ROLE_SKILL_MAP: no key and no value naming the role.

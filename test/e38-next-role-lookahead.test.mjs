@@ -46,9 +46,6 @@ async function seedAndRead(opts) {
     visualRound: opts.visualRound ?? 0,
     ...(opts.seed ?? {}),
   });
-  // Force the seed's last_updated to a fixed value, so a wall-clock stamp
-  // can never look hand-written and trip STAMP_PROVENANCE_SUSPECT on the
-  // write under test (E148, see test/e148-seed-stamp.mjs).
   forceSeedStamp(ws);
   resetSession();
   markStateRead(ws);

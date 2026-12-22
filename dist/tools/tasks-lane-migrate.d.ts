@@ -12,13 +12,6 @@ export declare class TasksMigrationBusyError extends Error {
     readonly code = "TASKS_MIGRATION_BUSY";
     constructor(lockPath: string);
 }
-/**
- * The `_primary` reverse-run receipt sha: sha256(normalizeIndexBody(body)).
- * Shared by the forward stamp, the reverse check and the one-off index
- * compaction, so the allowed root edits after a forward run (`agc feature
- * finish --shipped` removing a lane's markers and appending a Closed Lanes
- * pointer) never break the reverse. Pure. (E125c, E195)
- */
 export declare function primaryIndexReceiptSha(body: string): string;
 /**
  * true iff `git check-ignore -q <lanePath>` exits 0 in `workspacePath`
@@ -59,22 +52,4 @@ export declare function ensureTasksMigratedLocked(workspacePath: string, laneTas
  * TasksMigrationBusyError (D14) — callers let both propagate.
  */
 export declare function ensureTasksMigrated(workspacePath: string): boolean;
-/**
- * `_primary` reverse. Refuses, touching nothing, unless the legacy file is a
- * v2+ index with TASKS_INDEX_NOTICE whose body matches the receipt's
- * bodySha256 (normalized by primaryIndexReceiptSha, or raw for an older
- * receipt). Then legacy := v1 sentinel + the ledger's CURRENT body (see
- * restoredPrimaryBody), and the ledger and receipt are deleted. A v0 original
- * round-trips under a v1 sentinel, not byte-identically. (E125c, E195)
- */
-export declare function migratePrimaryReverse(workspacePath: string): void;
-/**
- * Feat reverse for `lane`. The lane's legacy-file markers must be runs 1..N
- * in document order, all with the same `of=<N>` and exactly N of them
- * (missing, duplicated, out-of-order or malformed refuses). Each marker takes
- * back the ledger's next `sections=<n>` `## ` blocks; leftover lane-local
- * sections go after the last run (or at EOF when N = 0). The legacy sentinel
- * line is kept verbatim; the ledger is deleted.
- */
-export declare function migrateFeatReverse(workspacePath: string, lane: string): void;
 //# sourceMappingURL=tasks-lane-migrate.d.ts.map

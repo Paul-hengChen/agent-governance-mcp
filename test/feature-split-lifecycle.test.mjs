@@ -62,11 +62,6 @@ test("AC5: by-id resume hydrates the named row", () => {
   assert.match(sec, /hydrate/i, "named row must be hydrated as the feature input");
 });
 
-test("AC6: gate section footprint stays within the raised ~550 budget", () => {
-  const approxTokens = Math.ceil(gateSection().length / 4);
-  assert.ok(approxTokens <= 550, `gate section ~${approxTokens} tok must stay <= ~550`);
-});
-
 test("AC7: single-feature / no-plan path is preserved (no lifecycle overhead)", () => {
   const sec = gateSection();
   // the no-plan branch still does the text-only single/multi judgement

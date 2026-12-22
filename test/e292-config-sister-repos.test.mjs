@@ -13,7 +13,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { loadConfig, getConfigError, parseSisterRepos } from "../dist/tools/config.js";
-import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e292-cfg-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -93,9 +92,8 @@ test("AC-E292-1 parseSisterRepos is pure and never throws on junk", () => {
   assert.equal(parseSisterRepos("x"), null);
 });
 
-test("AC-E292-2 config schema version stays 2 and a v2 config with the key is not rewritten", () => {
+test("AC-E292-2 a v2 config with the key is not rewritten", () => {
   // WHY: human ruling 2026-10-19 — additive-optional, no bump, no migration heal-write.
-  assert.equal(CURRENT_VERSIONS.config, 2);
   const dir = ws({ schema_version: 2, sisterRepos: [good()] });
   const file = path.join(dir, ".current", ".config.json");
   const before = fs.readFileSync(file, "utf8");

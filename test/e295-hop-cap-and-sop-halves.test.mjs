@@ -21,7 +21,6 @@ const COORD02 = rd("content/coord-02-host-dispatch.md");
 const COORD03 = rd("content/coord-03-core-fallback.md");
 const INTEGRATOR = rd("content/skill-integrator.md");
 // E615: content/skill-release-engineer.md is deleted, so AC12 no longer reads it.
-const REGISTRY = rd("gates/registry.ts");
 
 test("AC1: const-01 Limits row and HOP_CAP are both 14 (feature-scoped reset rationale intact)", () => {
   assert.equal(count(CONST01, "| `hop` cap | 14 |"), 1);
@@ -101,16 +100,9 @@ test("AC10: 5c names the repo's bookkeeping check exactly once (sop.5c-3)", () =
   assert.equal(count(INTEGRATOR.slice(i, j), "run the repo's bookkeeping check when the addendum names one, and require exit 0"), 1);
 });
 
-test("AC11: coord-02 names the four tiers, the code and the advisory; registry row flipped to documentedInProse true", () => {
+test("AC11: coord-02 names the four tiers, the code and the advisory", () => {
   assert.ok(count(COORD02, "DISPATCH_PIN_TIER_REJECTED") >= 1);
   for (const t of ["`opus`", "`sonnet`", "`haiku`", "`fable`", "`dispatch_pins_advisory`"]) assert.ok(COORD02.includes(t), t);
-  // Ruling 5a, re-pinned by E433 (D16): SR_RETURN_CAP_EXCEEDED is now quoted in the qa-engineer and
-  // sr-engineer SOPs, so its row names those quote files. E434 (D2 (B)): VISUAL_ROUND_EXCEEDED left the
-  // served text, so its row was the one (none) row (mapping.vround); E591 retired the code, so no (none) row is left.
-  assert.equal(count(REGISTRY, "(none)"), 0);
-  assert.equal(count(REGISTRY, "VISUAL_ROUND_EXCEEDED"), 0);
-  assert.match(REGISTRY, /SR_RETURN_CAP_EXCEEDED {10}skill-qa-engineer\.md, skill-sr-engineer\.md/);
-  assert.equal(count(REGISTRY, "DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"), 1);
 });
 
 test("AC12 [E549 re-pin]: Evidence-Citation Convention cites the merged pull request number (coord03.cite-pr), no write-time path; release 7a names check:bookkeeping", () => {

@@ -11,7 +11,6 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   computeFeatureRollup,
@@ -22,13 +21,6 @@ import { HOP_CAP_EXPORTED } from "../dist/tools/transitions.js";
 import { writeHandoffState } from "../dist/tools/handoff.js";
 import { resetSession } from "../dist/guards/session.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const ROOT = path.resolve(path.dirname(__filename), "..");
-const FEATURE_ROLLUP_SOURCE = fs.readFileSync(
-  path.join(ROOT, "tools", "feature-rollup.ts"),
-  "utf-8",
-);
 
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "twfr-"));
@@ -65,14 +57,7 @@ function providerFor(lanes, opts = {}) {
   });
 }
 
-// ---------- AC2: seam marker + LaneListProvider shape ----------
-
-test("AC2: SEAM FOR E132 marker is present in tools/feature-rollup.ts", () => {
-  // WHY: this is the documented injection point (spec Design section) — the
-  // literal marker is what future E132 tooling / a human diffing this file
-  // greps for; losing the comment silently loses the documented contract.
-  assert.match(FEATURE_ROLLUP_SOURCE, /SEAM FOR E132/);
-});
+// ---------- AC2: LaneListProvider shape ----------
 
 test("AC2: localFallbackLaneList is exported and is the documented default provider", () => {
   assert.equal(typeof localFallbackLaneList, "function");

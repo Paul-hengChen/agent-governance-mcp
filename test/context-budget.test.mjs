@@ -185,7 +185,7 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any 
 
 // --- reduction (AC2) -------------------------------------------------------
 
-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6277 ~tok)", () => {
+test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6241 ~tok)", () => {
   // Cap rule: each raise is a re-measure (qa-owned unless noted sr-owned), and the cap is the
   // exact measured size (zero headroom).
   // Bump history: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
@@ -212,7 +212,7 @@ test("AC2: lean always-on bundle is below the raw baseline and within target (<=
   // E615 re-baseline (human ruling (a), docs/tickets/E615.md ## Decisions made during the work): change 7 — const-15 section 6 Sanctioned git operations opens with the R17 scope sentence (no coord-* change on this measure), +30 ~tok (measured 6257 on a scratch copy with the ticket's changes 7 and 8 applied); was 6227, zero headroom.
   // E610 re-baseline: the lite constitution's const-01 Terse example, const-02 design-file baseline and assets, const-04 judge, const-05 tool list and labels, const-15 path, namespace and §7 design-file sentences, plus the skill-coordinator-lite visual example (change 10), +228 ~tok (measured 6485 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 6257, zero headroom.
   // E619 re-baseline: skill-coordinator-lite step 3 two-source-file threshold, repo-neutral config-option example, the Hard-rules bullet "Ticket cuts go to `/teamwork`.", the Subagent Reply Watermark Validation section deleted and a `## Watermark` section in its place (no constitution change), -208 ~tok (measured 6277 on a scratch copy with the ticket's changes 1–5 applied); was 6485, zero headroom.
-  assert.ok(lean <= 6277, `lean always-on (${lean} ~tok) must meet the <= 6277 target (E619 re-baseline, zero headroom)`);
+  assert.ok(lean <= 6241, `lean always-on (${lean} ~tok) must meet the <= 6241 target (E643 re-baseline: the const-15 section 6 Comment discipline bullet says code carries no comments, -36 ~tok, measured 6241 on a scratch copy with the ticket's S1 and S2 texts applied; was 6277, zero headroom)`);
 });
 
 // --- enforcement preserved (AC3) ------------------------------------------
@@ -614,7 +614,7 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9624 ~tok)", () => {
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9589 ~tok)", () => {
   // WHY: the design arm keeps design-only fenced text, so this floor sits above the non-design one.
   // Each cap is the exact re-measured value (chars/4 estimator), zero headroom; bumps are
   // qa-owned unless noted sr-owned.
@@ -646,14 +646,14 @@ test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the 
   // E613 re-baseline: change 5 — the const-12 chain line drops "researcher (optional) → " (no coord-* change on this measure), -6 ~tok (measured 9407 on a scratch copy with the ticket's change 5 applied); was 9413, zero headroom.
   // E615 re-baseline (human ruling (a), docs/tickets/E615.md ## Decisions made during the work): change 7 — const-15 section 6 Sanctioned git operations opens with the R17 scope sentence (no coord-* change on this measure), +31 ~tok (measured 9438 on a scratch copy with the ticket's changes 7 and 8 applied); was 9407, zero headroom.
   // E610 re-baseline: changes 1a, 2, 3, 4, 5, 6, 7 (const-11), 8a and 12 in const-01/02/04/05/08/11/15 (no coord-* change on this measure), +186 ~tok (measured 9624 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 9438, zero headroom.
-  assert.ok(stripped <= 9624, `stripped constitution (${stripped} ~tok) must be ≤ 9624 (AC8 design-arm floor, E610 re-baseline, zero headroom)`);
+  assert.ok(stripped <= 9589, `stripped constitution (${stripped} ~tok) must be ≤ 9589 (AC8 design-arm floor, E643 re-baseline: the const-15 section 6 Comment discipline bullet, -35 ~tok, measured 9589; was 9624, zero headroom)`);
   assert.ok(
     raw - stripped >= 240,
     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20052 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20017 ~tok)", () => {
   // WHY: constitution injected on every dispatch; the full coordinator bundle is the worst case.
   // Composed like buildPromptForRole: stripped constitution + SEP + stripped skill body.
   // The coordinator is a chain role, so on a design feature it must keep the full §3.2.
@@ -705,7 +705,7 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   // E610 re-baseline: the design-arm constitution change above (+186) plus the coord-01 Feature-Scope Gate skip, coord-03 External-refs row, coord-05 `source node` ids and coord-07 step 4 (changes 7, 8b, 9), +276 ~tok (measured 20001 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 19725, zero headroom.
   // E618 re-baseline: coord-01 design/research routing rows, design-decision bullet and ticket-file Split Table, coord-02 reviewer-visual Role guide line, coord-03 Feature lease label, roll-up obligation deleted, inline attestation, Opt-out, intake item 0, host-aware `docs/*` pull request and integrator done-mark sentence, coord-06 usage-hook path, coord-07 step 4b and step 5 (changes 1–13 and 16; no constitution change), +51 ~tok (measured 20052 on a scratch copy with the ticket's changes 1–13 and 16 applied); was 20001, zero headroom.
   // E630 re-measure (S10): coord-06 Token Budget Brake names the opt-in SubagentStop hook instead of PostToolUse (R33, one word, +1 char; no constitution change), +0 ~tok (measured 20052 on a scratch copy with the ticket's S6 change applied); cap unchanged at 20052, zero headroom.
-  assert.ok(bundle <= 20052, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20052 (AC8 design-arm floor, E618 re-baseline, zero headroom)`);
+  assert.ok(bundle <= 20017, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20017 (AC8 design-arm floor, E643 re-baseline: the design-arm constitution change, no coord-* change, -35 ~tok, measured 20017; was 20052, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -1020,7 +1020,7 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
 
 // --- rebaseline + pin the new non-design figure (AC8) ----------------------
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7935 ~tok)", () => {
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7899 ~tok)", () => {
   // WHY: the budget win that justified the feature, regression-guarded. Both sides are measured
   // like production (origin tags, then rationale, stripped); the non-design side composes without
   // the design fragments. The cap is the exact measured size (zero headroom) and the design-only
@@ -1055,7 +1055,7 @@ test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is
   // E613 re-baseline: the const-12 chain line drops "researcher (optional) → " on both arms (saving stays 1657), -6 ~tok (measured 7750 on a scratch copy with the ticket's change 5 applied); was 7756, zero headroom.
   // E615 re-baseline (human ruling (a), docs/tickets/E615.md ## Decisions made during the work): change 7 — the const-15 section 6 R17 scope sentence lands on both arms (saving stays 1657), +31 ~tok (measured 7781 on a scratch copy with the ticket's changes 7 and 8 applied); was 7750, zero headroom.
   // E610 re-baseline: changes 2, 3, 4, 5, 8a and 12 in const-01/05/08/15 land on the non-design arm, +154 ~tok (measured 7935 on a scratch copy with the ticket's changes 1–10 and 12 applied); was 7781, zero headroom.
-  assert.ok(nonDesign <= 7935, `non-design constitution (${nonDesign} ~tok) must be ≤ 7935 (AC8 non-design floor, E610 re-baseline, zero headroom)`);
+  assert.ok(nonDesign <= 7899, `non-design constitution (${nonDesign} ~tok) must be ≤ 7899 (AC8 non-design floor, E643 re-baseline: the const-15 section 6 Comment discipline bullet lands on both arms, saving unchanged, -36 ~tok, measured 7899; was 7935, zero headroom)`);
   assert.ok(
     ratStripped - nonDesign >= 1657,
     `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,

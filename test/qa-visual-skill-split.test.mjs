@@ -1,8 +1,4 @@
 // Coded by @qa-engineer
-// Tests for specs/qa-visual-skill-split.md (AC-1..AC-6 map to t1..t6). The
-// prompt builder loads content/skill-*.md verbatim and qa-engineer reads the
-// visual sub-skill at runtime, so the trimmed SOP hook and the moved content
-// (qa-visual.md) must ship together for lazy loading to work.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,49 +35,35 @@ test("AC-1: skill-reviewer-visual.md exists and carries the visual contract (wid
   for (const category of [/\(i\).*layout/i, /\(ii\).*spacing/i, /\(iii\).*element/i, /\(iv\).*color/i, /\(v\).*text/i, /\(vi\).*image/i]) {
     assert.match(body, category, `sub-skill must enumerate diff category ${category}`);
   }
+  // Per-row compare: a surface over its threshold reads the baseline and the actual image the diff check's record
+  // names, and the diff goes under `## Region Diff`, one sub-section per surface id.
+  assert.match(body, /Read both.*baseline path.*actual image.*via the Read tool/is, "both PNGs must be Read via the Read tool");
+  assert.match(body, /##\s*Region Diff/, "the diff goes under `## Region Diff`");
+  assert.match(body, /sub-section per\s*`?surface id`?/i, "one sub-section per surface id");
 
   // E434: failure routes are code-reviewer CHANGES_REQUESTED rejections counted in `review_round` — no
   // `visual_fail:` token, no visual counter.
   assert.ok(!body.includes("visual_fail:"), "no visual_fail: token");
   assert.match(body, /CHANGES_REQUESTED/, "rejections are code-reviewer CHANGES_REQUESTED");
+  assert.match(body, /`review_round`/, "counted in review_round");
+  // Routes: implementation (widget shape) → sr-engineer, check defect → qa-engineer, design defect → Blocked pm.
+  assert.match(body, /widget shape[\s\S]*sr-engineer|sr-engineer[\s\S]*widget shape/i, "widget shape miss routes to sr-engineer");
+  assert.match(body, /check defect/i, "check defects named (route to qa-engineer)");
+  assert.match(body, /design defect/i, "design defects named (Blocked, pm)");
 
   // PASS sub-verdict — now writes the visual_<task-id>.md PASS marker
   assert.match(body, /PASS sub-verdict/is, "PASS sub-verdict heading must exist");
   assert.match(body, /qa_reports\/visual_<task-id>\.md/, "output filename must be visual_<task-id>.md (Constitution §3.1 gate)");
 });
 
-test("AC-2: the v3.8.2 inline Phase 1.5 block is removed from skill-qa-engineer.md", () => {
-  // Why: the savings only materialize if the OLD block is gone. The trim
-  // must remove the entire 12-line inline section — leaving stragglers
-  // (e.g. the per-row contract or the rationale paragraph) means
-  // non-UI workspaces still pay the token cost. We assert specific
-  // v3.8.2 prose fragments are absent from qa-engineer.md.
-  const body = fs.readFileSync(QA_PATH, "utf-8");
-
-  // v3.8.2-only fragments that should no longer be in qa-engineer.md
-  // (they now live in qa-visual.md). Picking strings that are unique to
-  // the inline block — generic words like "drift" still appear elsewhere.
-  assert.doesNotMatch(body, /Read both.*baseline path.*impl path.*via the Read tool/is, "the per-row Read contract must NOT remain inline");
-  assert.doesNotMatch(body, /missing baseline file.*not on disk/is, "missing-baseline failure detail must NOT remain inline");
-  assert.doesNotMatch(body, /literal Visual Audit Gate.*only catches drift on tokens the spec enumerated/is, "rationale paragraph must NOT remain inline");
-});
-
-test("AC-3: the qa SOP no longer carries the lazy-load hook; the sub-skill keeps the PASS-gate contract (E433 re-pin)", () => {
-  // E433: qa-engineer is the test author, so the Phase 1.5 hook (Absent / Present branches, "Do NOT Read",
-  // PASS GATE) left its SOP; the visual judge is E434's. The sub-skill file stays and still names the
-  // server error code and the PASS gate, which is what the old Present branch pointed at.
-  const body = fs.readFileSync(QA_PATH, "utf-8");
-  assert.doesNotMatch(body, /Phase 1\.5/, "no Phase 1.5 hook in the qa SOP");
-  assert.doesNotMatch(body, /skill-qa-visual\.md/, "the qa SOP does not name the sub-skill any more");
+test("AC-3: the sub-skill keeps the PASS-gate contract (names the server error code)", () => {
   const visual = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
   assert.match(visual, /VISUAL_EVIDENCE_MISSING/, "sub-skill names the server error code");
 });
 
 test("AC-4: SOP step numbering 1..8 sequential with no duplicates", () => {
-  // Why: the trim must not have damaged step numbering. The earlier
-  // regression test (in pixel-perfect-visual-compare.test.mjs) catches
-  // the same invariant for v3.8.2; we keep a parallel check here so the
-  // v3.8.3 split is self-verifying without depending on prior test files.
+  // Why: humans rely on the step sequence for reading order, and a manual renumbering once left a stale
+  // step number behind. This is the one test that pins the qa SOP step numbering.
   const body = fs.readFileSync(QA_PATH, "utf-8");
   const sopStart = body.indexOf("## SOP");
   assert.ok(sopStart > 0, "## SOP section must exist");
@@ -108,39 +90,10 @@ test("AC-5: byte counts stay within v3.14.0-relaxed budgets (savings invariant v
   assert.ok(qaVisualSize <= 20700, `reviewer-visual.md must be <= 20700 bytes (got ${qaVisualSize})`);
 });
 
-test("AC-6: the visual contract (per-row paths, 6 categories, routes, v3.14.0 additions) stays reachable in the sub-skill (E433 re-pin)", () => {
-  // v3.14.0: the v3.8.2 contract (gate + per-row + 6 categories + 3 routes
-  // + PASS) is preserved unchanged for v3.8.2 audit consumers, AND extended
-  // with widget-shape verification + visual_fail tokens. Combined surface
-  // assertion ensures both the legacy contract and the v3.14.0 additions
-  // remain reachable.
-  const combined = fs.readFileSync(QA_PATH, "utf-8") + "\n" + fs.readFileSync(QA_VISUAL_PATH, "utf-8");
-
-  // E433: the qa-engineer hook and its skip log line are gone; the rest of the contract lives in qa-visual.
-  // Per-row mechanics (in qa-visual) — v3.8.2 contract preserved
-  // E606 re-pin (docs/tickets/E606.md change 11, finding R10): the baseline path image and the actual image.
-  assert.match(combined, /baseline path.*actual image/is, "per-row paths must be named");
-  // All 6 categories — v3.8.2 contract preserved
-  for (const category of [/\(i\).*layout/i, /\(ii\).*spacing/i, /\(iii\).*element/i, /\(iv\).*color/i, /\(v\).*text/i, /\(vi\).*image/i]) {
-    assert.match(combined, category, `combined surface must enumerate ${category}`);
-  }
-  // Routes — E434: code-reviewer rejections; implementation → sr-engineer, check defect → qa-engineer,
-  // design defect → Blocked pm (code-reviewer:FAIL has no design-auditor edge, D13). The visual_fail:
-  // token and the visual counter it ticked left the served rules.
-  assert.match(combined, /sr-engineer/, "sr-engineer route must exist");
-  assert.match(combined, /design defect/i, "design-defect route must exist");
-  assert.ok(!combined.includes("visual_fail:"), "E434: no visual_fail token");
-  assert.match(combined, /Widget Shape Verification/, "v3.14.0: widget-shape checklist H2 must exist");
-  // PASS sub-verdict (heading slightly different in v3.14.0 — uses ###)
-  assert.match(combined, /PASS sub-verdict/is, "PASS sub-verdict must exist");
-});
-
-// figma-baseline-mechanical-selection AC-2 (v3.39.0): Step A.0 is the
-// consumer half of step 2c — qa-visual must copy the frozen baseline node-id
-// list from the design-auditor Source manifest verbatim and must not
-// re-derive it from the URL. WHY: re-deriving at verification time
-// reintroduces the non-determinism the audit-time freeze exists to eliminate.
-test("AC-2: skill-qa-visual.md Step A.0 requires copying the frozen baseline manifest, no URL re-derivation", () => {
+// figma-baseline-mechanical-selection AC-2: Step A.0 must copy the frozen baseline list (the design file's
+// `## Visual Baselines` table) verbatim and must not re-derive it from the design source. WHY: re-deriving at
+// verification time reintroduces the non-determinism the cut-time freeze exists to eliminate.
+test("Step A.0: skill-reviewer-visual.md requires copying the frozen baseline list verbatim, no re-derivation from the design source", () => {
   const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
   const block = body.slice(body.indexOf("Baseline Source-of-Truth"));
   assert.match(body, /### Step A\.0 — Baseline Source-of-Truth(?:<!-- origin:start --> \(v3\.39\.0\)<!-- origin:end -->)?\n/, "Step A.0 must be present (version label origin-fenced since E438)");

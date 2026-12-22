@@ -1,6 +1,6 @@
 // Coded by @qa-engineer
 // Tests for the lane-layout flip (specs/e123b9-lane-flip.md) against real fixtures and
-// child processes: reversibility (AC8), non-reentrant lock (AC12), cross-process
+// child processes: wired migration (AC8), non-reentrant lock (AC12), cross-process
 // concurrency (AC-MIG-3), own-workspace-only migration (AC13), dual-presence conflict
 // (AC14). AC21 adds interrupted migration: after a real child-process death a stale lock
 // makes the next read skip the partial migration, and only the next write finishes it.
@@ -16,7 +16,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { parseHandoff, readHandoffState, writeHandoffState } from "../dist/tools/handoff.js";
-import { migrateFlatToLane, migrateLaneToFlat } from "../dist/tools/lane-migrate.js";
+import { migrateFlatToLane } from "../dist/tools/lane-migrate.js";
 import {
   resolveCurrentLanePaths,
   resolveCurrentLane,
@@ -321,54 +321,17 @@ test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_u
 });
 
 // ============================================================================
-// AC8 — reversibility on a test-BUILT flat layout (F2-NEW-1, human decision
-// A, 2026-09-24: never the primary checkout's live .current/ — see
-// mkFullFlatFixture's own comment), both rounds, entirely inside
-// os.tmpdir() scratch (never the repo root, never primary itself).
+// AC8 — the wired migration on a test-BUILT flat layout (F2-NEW-1, human
+// decision A, 2026-09-24: never the primary checkout's live .current/ — see
+// mkFullFlatFixture's own comment), entirely inside os.tmpdir() scratch
+// (never the repo root, never primary itself).
 // ============================================================================
 
-test("AC8 Round 1: migrateFlatToLane then migrateLaneToFlat on a test-built flat fixture leaves every file byte-identical (per-file SHA-256), modulo only a not-previously-absent lock/tmp artifact", async () => {
-  const scratchRoot = mkFullFlatFixture("e123b9-ac8-r1-");
-  const scratchCurrent = path.join(scratchRoot, ".current");
-
-  const before = hashTree(scratchCurrent);
-  const fileCount = before.size;
-  assert.ok(fileCount > 0, "sanity: the fixture's .current/ must be non-empty");
-
-  const flatResult = await migrateFlatToLane(scratchRoot);
-  assert.ok(!flatResult.alreadyMigrated, "sanity: this is a genuine first migration, not a race-loser no-op");
-  const lane = flatResult.lane;
-  assert.equal(lane, "_primary", "sanity: a scratch fixture carries no .git of its own, so resolveCurrentLane falls back to PRIMARY_LANE");
-
-  const reverseResult = await migrateLaneToFlat(scratchRoot, lane);
-  assert.ok(reverseResult.moved.length > 0, "sanity: the reverse leg must have moved something");
-
-  const after = hashTree(scratchCurrent);
-  const diffs = diffTrees(before, after);
-
-  // Evidence, printed for the QA report transcript (captured via
-  // `node --test` stdout) — file count + a hash excerpt.
-  console.log(`[AC8 Round 1] file count (pre-migration snapshot): ${fileCount}`);
-  console.log(`[AC8 Round 1] hash-table excerpt (first 5, path -> sha256):`);
-  let shown = 0;
-  for (const [relPath, hash] of before) {
-    if (shown++ >= 5) break;
-    console.log(`  ${relPath} -> ${hash}`);
-  }
-  console.log(`[AC8 Round 1] diff count after full round trip: ${diffs.length}`);
-
-  assert.deepEqual(diffs, [], `Round 1 must be byte-identical modulo the one named tolerance — diffs: ${JSON.stringify(diffs, null, 2)}`);
-});
-
-test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node process against the built dist/) migrates a test-built flat fixture, lands every LANE_FILES entry under .current/_primary/, deep-equals the pre-migration flat parse, then reverses byte-identically", async () => {
+test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node process against the built dist/) migrates a test-built flat fixture, lands every LANE_FILES entry under .current/_primary/, and deep-equals the pre-migration flat parse", async () => {
   assert.ok(fs.existsSync(ROUND2_SCRIPT), `sanity: the standalone round-2 script must exist at ${ROUND2_SCRIPT}`);
 
   const scratchRoot = mkFullFlatFixture("e123b9-ac8-r2-");
   const scratchCurrent = path.join(scratchRoot, ".current");
-
-  const before = hashTree(scratchCurrent);
-  const fileCount = before.size;
-  const rawHandoffBefore = fs.readFileSync(path.join(scratchCurrent, "handoff.md"), "utf-8");
 
   // Parse the PRE-MIGRATION flat handoff.md with the SAME parser
   // (parseHandoff), in THIS process, against the fixture's own
@@ -408,42 +371,6 @@ test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node pr
     }
   }
   assert.ok(fs.existsSync(path.join(scratchCurrent, "_primary", "handoff.md")), "handoff.md must exist under .current/_primary/");
-
-  // Reverse leg (direct call is fine per spec) + repeat the per-file
-  // SHA-256 comparison against ROUND 2's OWN pre-migration snapshot.
-  await migrateLaneToFlat(scratchRoot, "_primary");
-  const after = hashTree(scratchCurrent);
-  const diffs = diffTrees(before, after).filter((d) => !d.startsWith("CHANGED: handoff.md ("));
-
-  // One narrow tolerance beyond the lock/tmp clause of the reversibility rule, for Round 2
-  // (the wired path): readHandoffState's fire-and-forget schema heal is additive only, and
-  // a no-op here because the fixture is already at the current schema. Tolerate ONLY a
-  // changed `schema_version:` line (a future version bump must not start failing this);
-  // every other line, `last_updated` included, must be byte-identical.
-  const rawHandoffAfter = fs.readFileSync(path.join(scratchCurrent, "handoff.md"), "utf-8");
-  if (rawHandoffBefore !== rawHandoffAfter) {
-    const beforeLines = rawHandoffBefore.split("\n");
-    const afterLines = rawHandoffAfter.split("\n");
-    const lineDiffs = [];
-    for (let i = 0; i < Math.max(beforeLines.length, afterLines.length); i++) {
-      if (beforeLines[i] === afterLines[i]) continue;
-      const isToleratedSchemaBump = /^schema_version:\s*\d+$/.test(beforeLines[i] ?? "") && new RegExp(`^schema_version:\\s*${CURRENT_VERSIONS.handoff}$`).test(afterLines[i] ?? "");
-      if (!isToleratedSchemaBump) lineDiffs.push(`line ${i}: ${JSON.stringify(beforeLines[i])} -> ${JSON.stringify(afterLines[i])}`);
-    }
-    assert.deepEqual(lineDiffs, [], `handoff.md must differ ONLY by the schema_version heal landing at CURRENT (v${CURRENT_VERSIONS.handoff}) — unexpected line diffs: ${JSON.stringify(lineDiffs, null, 2)}`);
-  }
-
-  console.log(`[AC8 Round 2] file count (pre-migration snapshot): ${fileCount}`);
-  console.log(`[AC8 Round 2] hash-table excerpt (first 5, path -> sha256):`);
-  let shown = 0;
-  for (const [relPath, hash] of before) {
-    if (shown++ >= 5) break;
-    console.log(`  ${relPath} -> ${hash}`);
-  }
-  console.log(`[AC8 Round 2] wired-trigger state deep-equal check: PASS (active_feature=${wiredState.active_feature})`);
-  console.log(`[AC8 Round 2] diff count after reverse leg: ${diffs.length}`);
-
-  assert.deepEqual(diffs, [], `Round 2's reverse leg must be byte-identical modulo the one named tolerance — diffs: ${JSON.stringify(diffs, null, 2)}`);
 });
 
 // ============================================================================

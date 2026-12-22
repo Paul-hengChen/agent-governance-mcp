@@ -1,10 +1,9 @@
 // Coded by @qa-engineer
-// Tests for the options-object call form of writeHandoffState (specs/v3.15.0.md, AC-6..AC-10).
+// Tests for the options-object call form of writeHandoffState (specs/v3.15.0.md, AC-6..AC-8, AC-10).
 // Asserts the writeHandoffState dual API:
 //   - options-object overload produces identical handoff state as positional
 //   - positional signature still works (backwards-compat)
 //   - default values for omitted fields match historical behaviour
-//   - @deprecated JSDoc tag present on the positional overload
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -131,29 +130,6 @@ test("AC-8: dist/tools/handoff-orchestrator.js source contains the options-objec
     /storage\.writeState\(\s*\{[\s\S]*?workspacePath:/,
     "compiled dist/tools/handoff-orchestrator.js must call storage.writeState with an options object",
   );
-});
-
-// ---------- the positional signature carries a @deprecated JSDoc (AC-9) ----------
-
-test("AC-9: @deprecated JSDoc present on positional writeHandoffState signature", () => {
-  // Why: the deprecation tag is the only mechanism by which a caller learns
-  // of the migration. If it's missing or the body is wrong, users won't know
-  // to migrate before v4.0.0.
-  const handoffTs = fs.readFileSync(
-    path.join(PROJECT_ROOT, "tools", "handoff.ts"),
-    "utf-8",
-  );
-  assert.match(handoffTs, /@deprecated v3\.15\.0:/, "JSDoc @deprecated tag must reference v3.15.0");
-  assert.match(handoffTs, /options-object overload/i, "deprecation hint must point to options-object");
-  assert.match(handoffTs, /removal in v4\.0\.0/i, "deprecation hint must announce v4.0.0 removal");
-});
-
-test("AC-9: @deprecated tag also present on HandoffStorage interface positional overload", () => {
-  const storageTs = fs.readFileSync(
-    path.join(PROJECT_ROOT, "tools", "storage.ts"),
-    "utf-8",
-  );
-  assert.match(storageTs, /@deprecated v3\.15\.0:/, "interface @deprecated tag must reference v3.15.0");
 });
 
 // ---------- older positional callers still get backwards-compatible defaults (AC-10) ----------

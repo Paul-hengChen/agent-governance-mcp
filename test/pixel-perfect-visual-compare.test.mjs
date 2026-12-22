@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
-// Tests for specs/pixel-perfect-visual-compare.md (AC-1..AC-6 map to t1..t6; t7
-// guards the SOP step numbering, which broke once during manual renumbering).
-// prompts/build.ts loads content/skill-*.md verbatim, so the markdown contract
+// Tests for specs/pixel-perfect-visual-compare.md (AC-1, AC-5, AC-6; AC-3 and AC-4 live on in
+// test/qa-visual-skill-split.test.mjs AC-1, the step numbering in its AC-4).
+// prompts/build.ts loads content/*.md verbatim, so the markdown contract
 // is the runtime behaviour; there is no pure logic to unit-test.
 
 import { test } from "node:test";
@@ -13,77 +13,15 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
-// Deleted by E612; kept so AC-1 can assert the file is gone.
-const AUDITOR_PATH = path.join(PROJECT_ROOT, "content", "skill-design-auditor.md");
-const QA_PATH = path.join(PROJECT_ROOT, "content", "skill-qa-engineer.md");
-// v3.8.3 split: Phase 1.5 SOP body moved to skill-qa-visual.md. The QA
-// engineer file now only holds the lazy-load hook. Tests that assert
-// Phase 1.5 *content* must read the sub-skill; tests that assert the
-// *hook* still read QA_PATH.
-// E434: the sub-skill is now code-reviewer's skill-reviewer-visual.md (the judge's visual verdict); the
-// per-row image read applies to over-threshold surfaces only and rejections are code-reviewer rejections.
+// E434: the visual sub-skill is code-reviewer's skill-reviewer-visual.md (the judge's visual verdict).
 const QA_VISUAL_PATH = path.join(PROJECT_ROOT, "content", "skill-reviewer-visual.md");
-const OLD_QA_VISUAL_PATH = path.join(PROJECT_ROOT, "content", "skill-qa-visual.md");
 
-test("AC-1: design-auditor Artifact Schema declares Visual Baselines H2 with 4-col schema (v3.16.0: MANDATORY when mode != no-design)", () => {
-  // E612 re-pin (docs/tickets/E612.md changes 1 and 4): the design-auditor SOP that declared the section is deleted;
-  // spec-workshop writes it in the design file (docs/design-format.md), and the server still blocks an armed PASS
-  // without it (VISUAL_BASELINES_REQUIRED), its hint now naming the design file instead of the deleted SOP.
-  assert.ok(!fs.existsSync(AUDITOR_PATH), "content/skill-design-auditor.md is deleted");
+test("AC-1: the Constitution names spec-workshop as the writer of a missing Visual Baselines section", () => {
+  // E612: spec-workshop writes the section in the design file (docs/design-format.md), and the server still blocks an
+  // armed PASS without it (VISUAL_BASELINES_REQUIRED), its hint naming the design file.
   const c7 = fs.readFileSync(path.join(PROJECT_ROOT, "content", "const-07-design-chain-gates.md"), "utf-8");
   assert.ok(c7.includes("`VISUAL_BASELINES_REQUIRED` (spec-workshop must add the section to the design file — it is NOT a silent pass-through)"),
     "Constitution names spec-workshop as the writer of the missing section");
-});
-
-test("AC-2: QA SOP carries no Phase 1.5 visual step, so non-UI and UI workspaces alike pay no overhead in it (E433 re-pin)", () => {
-  // E433: qa-engineer became the test author; the visual compare (formerly Phase 1.5, lazy-loaded when
-  // Visual Baselines are present) left its SOP and the visual judge is E434's. What stays true is the
-  // intent of the old assertion: the qa SOP never pulls the visual sub-skill into a non-UI run.
-  const body = fs.readFileSync(QA_PATH, "utf-8");
-  assert.doesNotMatch(body, /Phase 1\.5/, "no Phase 1.5 step in the qa SOP");
-  assert.doesNotMatch(body, /skill-qa-visual/, "the qa SOP does not lazy-load the visual sub-skill");
-});
-
-test("AC-3: per-row compare contract reads both PNGs and emits 6-category diff (v3.14.0: into visual_<task-id>.md under Pixel Diff)", () => {
-  // v3.14.0: output filename changed from review_<task-id>.md to
-  // visual_<task-id>.md (Constitution §3.1 PASS gate). Diff heading changed
-  // from "## Phase 1.5 — Visual Compare" to "## Pixel Diff" (Step B). The
-  // 6 categories and Read-tool contract are preserved.
-  const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
-
-  // Read both files via Read tool (E434: only for a surface over its threshold)
-  // E606 re-pin (docs/tickets/E606.md change 11, finding R10): the second image is the actual image the diff check's
-  // record names (no `impl path` column).
-  assert.match(body, /Read both.*baseline path.*actual image.*via the Read tool/is, "both PNGs must be Read via the Read tool");
-  // 6 enumerated categories (preserved from v3.8.2)
-  for (const category of [
-    /\(i\).*layout.*position/i,
-    /\(ii\).*spacing.*alignment/i,
-    /\(iii\).*element presence/i,
-    /\(iv\).*color/i,
-    /\(v\).*text content/i,
-    /\(vi\).*image content/i,
-  ]) {
-    assert.match(body, category, `diff must enumerate category ${category}`);
-  }
-  // v3.14.0 output destination + heading
-  assert.match(body, /qa_reports\/visual_<task-id>\.md/, "v3.14.0: output must land in visual_<task-id>.md (PASS gate)");
-  assert.match(body, /##\s*Region Diff/, "v3.26.0: diff goes under `## Region Diff` (Step B; renamed from Pixel Diff — whole-frame %% banned)");
-  assert.match(body, /sub-section per\s*`?surface id`?/i, "one sub-section per surface id");
-});
-
-// E434 re-pin: the visual rejections are code-reviewer `CHANGES_REQUESTED` writes counted in `review_round`
-// (no `visual_fail:` token, no visual counter); implementation defects route to sr-engineer, check defects to
-// qa-engineer, design defects (missing baseline included) go Blocked to pm (E612: design-auditor is deleted).
-test("AC-4: visual failure routes are code-reviewer rejections — implementation → sr-engineer, check defect → qa-engineer, design defect → Blocked pm (E434)", () => {
-  const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
-  assert.ok(!body.includes("visual_fail:"), "no visual_fail: token (the visual counter left the served rules)");
-  assert.match(body, /CHANGES_REQUESTED/, "rejections are CHANGES_REQUESTED");
-  assert.match(body, /`review_round`/, "counted in review_round");
-  assert.match(body, /widget shape[\s\S]*sr-engineer|sr-engineer[\s\S]*widget shape/i, "widget shape miss routes to sr-engineer");
-  assert.match(body, /check defect/i, "check defects named (route to qa-engineer)");
-  assert.match(body, /design defect/i, "design defects named (Blocked, pm)");
-  assert.match(body, /PASS sub-verdict/is, "PASS sub-verdict must exist");
 });
 
 test("AC-5: gating logic is source-agnostic (no Figma-only assumptions) — preserved in v3.14.0", () => {
@@ -102,32 +40,7 @@ test("AC-5: gating logic is source-agnostic (no Figma-only assumptions) — pres
   assert.match(qaVisual, /multimodal vision against the baseline exported when the ticket was cut/i, "reviewer-visual must declare multimodal vision contract");
 });
 
-test("AC-6: backwards-compat — the qa SOP has no visual arm at all, so v3.8.1 audits + non-UI workspaces still skip silently (E433 re-pin)", () => {
-  // Was: Absent branch precedes Present branch inside Phase 1.5. Phase 1.5 is gone from the qa SOP (E433),
-  // so neither branch exists there; the visual sub-skill file itself is untouched.
-  const qaBody = fs.readFileSync(QA_PATH, "utf-8");
-  assert.doesNotMatch(qaBody, /lazy-load \+ PASS-gated/i, "no lazy-load arm in the qa SOP");
-  assert.doesNotMatch(qaBody, /-\s*\*\*(Absent|Present)\*\*/, "no Absent/Present visual branches in the qa SOP");
+test("AC-6: the visual sub-skill ships as skill-reviewer-visual.md (E434 rename)", () => {
   // E434: the sub-skill was renamed; code-reviewer loads it (step 6a), the qa SOP never does.
   assert.ok(fs.existsSync(QA_VISUAL_PATH), "the visual sub-skill ships as skill-reviewer-visual.md");
-  assert.ok(!fs.existsSync(OLD_QA_VISUAL_PATH), "skill-qa-visual.md is gone");
-});
-
-test("regression: QA SOP step numbering is sequential 1..8 with no duplicates", () => {
-  // Why: inserting Phase 1.5 as new step 4 required renumbering old 4→5/5→6/
-  // 6→7. Mid-implementation we caught a stale "6. Phase 4" that should have
-  // been "7. Phase 4". This test guards against the next person making the
-  // same edit slip. Markdown numbered lists are loose; humans rely on
-  // sequence for reading order.
-  const body = fs.readFileSync(QA_PATH, "utf-8");
-  // Pull every top-level numbered SOP line. Step 1 starts with backticks
-  // (`tw_get_state`), step 2..7 start with bold (**Phase X**), so the regex
-  // must accept either marker — anchor on `N. ` followed by either `*` or `` ` ``.
-  const sopStart = body.indexOf("## SOP");
-  assert.ok(sopStart > 0, "## SOP section must exist");
-  const sopBody = body.slice(sopStart);
-  const sopMatches = [...sopBody.matchAll(/^(\d+)\.\s+[`*]/gm)].map((m) => Number(m[1]));
-
-  // Expect exactly 1..8 in order (E433 test-author SOP: pre-flight, claim, read, write, run, record, hand off, return loops)
-  assert.deepEqual(sopMatches, [1, 2, 3, 4, 5, 6, 7, 8], `SOP steps must be sequential 1..8 (got ${sopMatches.join(",")})`);
 });

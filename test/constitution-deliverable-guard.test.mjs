@@ -117,16 +117,11 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
   });
 
   // A2 — Required visual sections
-  // Each name in REQUIRED_VISUAL_SECTIONS (tools/evidence-file.ts:342) must
-  // appear verbatim in the constitution §3.1 description so users can find the
-  // contract without reading TypeScript source.
-  // Sync point: if tools/evidence-file.ts REQUIRED_VISUAL_SECTIONS changes,
-  // rebuild and re-run; the constitution prose must be updated to match.
   test("A2 (t-a2-required-sections): all REQUIRED_VISUAL_SECTIONS names appear verbatim in constitution", () => {
     for (const name of REQUIRED_VISUAL_SECTIONS_EXPORT) {
       assert.ok(
         CONSTITUTION.includes(name),
-        `Required visual section name "${name}" (from tools/evidence-file.ts:342) not found in constitution — A2 sync gap`,
+        `Required visual section name "${name}" (from gates/visual.ts) not found in constitution — A2 sync gap`,
       );
     }
   });
@@ -156,13 +151,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     const enforcement = s32.slice(at, s32.indexOf("\n- **", at) > 0 ? s32.indexOf("\n- **", at) : undefined);
     assert.ok(enforcement.includes("the judge's PASS, and `status=PASS` is server-restricted to"), "Copy text present");
     assert.ok(!/test-first/.test(enforcement), "no test-first chain condition");
-  });
-
-  test("A4 (t-a4-old-wording-absent): stale wording 'authored under the qa chain' is absent", () => {
-    assert.ok(
-      !CONSTITUTION.includes("authored under the qa chain"),
-      "Old A4 wording 'authored under the qa chain' still present — deliverable A4 not fully landed",
-    );
   });
 
   // -------------------------------------------------------------------------

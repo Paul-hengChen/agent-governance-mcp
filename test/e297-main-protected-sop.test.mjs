@@ -110,7 +110,7 @@ test("AC8: coord-03 states bookkeeping never lands on local main, inside ## Back
   assert.equal(COORD03.split("\n").filter((l) => l.includes("docs/<date>-<slug>")).length, 1, "exactly one line carries it (AC proof prints one hit), inside the loop");
 });
 
-test("AC9: fable is a valid tier and the integrator SOP recommends it", async () => {
+test("AC9: fable is a valid tier and the integrator SOP recommends opus", async () => {
   const mod = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
   assert.deepEqual([...mod.MODEL_TIERS], ["opus", "sonnet", "haiku", "fable"]);
   assert.equal(mod.parseSkillFile(INTEGRATOR).frontmatter.recommended_model, "opus");

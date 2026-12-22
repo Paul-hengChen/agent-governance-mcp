@@ -128,13 +128,11 @@ test("REG1: LANE_FILES has exactly 9 entries — 1 required (handoff) + 8 option
   );
 });
 
-// baseSha MUST be a registered LANE_FILES entry (not a standalone composer):
-// a file inside .current/<lane>/ that migrateLaneToFlat
-// doesn't recognize makes the whole lane refuse to reverse-migrate (see
-// test/lane-migrate.test.mjs). required:false (an older lane has none) and
-// deliberately NO noFlatCounterpart — unlike tasks.md, no other migration
-// module owns base-sha's flat<->lane transition, so the flat<->lane
-// migration runners must move it themselves. (e125b AC11)
+// baseSha MUST be a registered LANE_FILES entry (not a standalone composer).
+// required:false (an older lane has none) and deliberately NO
+// noFlatCounterpart — unlike tasks.md, no other migration module owns
+// base-sha's flat->lane transition, so the flat->lane migration runner must
+// move it itself. (e125b AC11)
 test("AC11 (e125b): LANE_FILES carries the baseSha entry — key, filename, required:false, no noFlatCounterpart", () => {
   const baseShaEntry = LANE_FILES.find((f) => f.key === "baseSha");
   assert.ok(baseShaEntry, "LANE_FILES must carry a 'baseSha' entry (e125b spec AC11)");
@@ -334,7 +332,7 @@ test("CALLERS2 (allow-list): grep -rln \"lane-paths\" tools/ gates/ guards/ prom
     // `agc feature start`/`finish`, reusing resolveLaneName/resolveCurrentLane
     // rather than copying the ticket-id regex. (e73 AC3/AC4, T-E73-04B)
     "bin/agc-init.mjs",
-    // Lane-local task ledgers: tools/tasks-lane-migrate.ts (forward/reverse ledger migration), tools/config.ts
+    // Lane-local task ledgers: tools/tasks-lane-migrate.ts (forward ledger migration), tools/config.ts
     // (findTasksFile checks the lane path first) and tools/tasks-file.ts (task tools touch only the current lane's ledger).
     "tools/config.ts",
     "tools/tasks-file.ts",

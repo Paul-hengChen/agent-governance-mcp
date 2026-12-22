@@ -130,7 +130,7 @@ export declare function findTasksFile(workspacePath: string): string | null;
  * The legacy task file: the first resolveTaskPaths() candidate that exists
  * AND is not nested inside a `.current/<dir>/` (a lane-local ledger never
  * counts as legacy; flat `.current/tasks.md` does). Pure, read-only. Used by
- * tools/tasks-lane-migrate.ts (the forward/reverse migration) and, via
+ * tools/tasks-lane-migrate.ts and, via
  * findTasksFile's fallback, by index-only readers. (E125a)
  */
 export declare function findLegacyTasksFile(workspacePath: string): string | null;

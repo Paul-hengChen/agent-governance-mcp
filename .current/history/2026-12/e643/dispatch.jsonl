@@ -1,0 +1,12 @@
+{"ts":"2026-12-21T11:10:09.435Z","feature":"e643-constitution-6-code-carries","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:11:50.398Z","feature":"e643-constitution-6-code-carries","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:18:47.087Z","feature":"e643-constitution-6-code-carries","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:19:04.572Z","feature":"e643-constitution-6-code-carries","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:20:18.056Z","feature":"e643-constitution-6-code-carries","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:27:10.500Z","feature":"e643-constitution-6-code-carries","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:27:41.332Z","feature":"e643-constitution-6-code-carries","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:27:52.070Z","feature":"e643-constitution-6-code-carries","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:32:24.053Z","feature":"e643-constitution-6-code-carries","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:32:49.916Z","feature":"e643-constitution-6-code-carries","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:33:01.798Z","feature":"e643-constitution-6-code-carries","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-21T11:44:18.553Z","feature":"e643-constitution-6-code-carries","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

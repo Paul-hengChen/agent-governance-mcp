@@ -92,12 +92,11 @@ Sole authoritative definition of every named numeric limit. Body text (constitut
   only tracked paths. Machine-validated fields (handoff YAML keys, filename conventions,
   status enums) and governance-internal artifacts (qa/review reports, `pending_notes`,
   handoff) are exempt from this bullet.
-- **Comment discipline**: Comments say WHAT and WHY, never HOW. Avoid comments inside a
-  function body; a short warning about something non-obvious goes at the head of the function.
-  Long rationale lives in a tracked file under docs/ or the commit message, with at most a
-  one-line pointer in the comment. Doc comments open with a one-sentence summary of at most 80
-  columns; the rest covers only what a caller needs: params, return, constraints, pitfalls.
-  A `##` heading inside a comment marks a pasted spec and is sent back.
+- **Comment discipline**: Code carries no comments, except directives a tool reads (shebang,
+  compiler or linter directives, build tags), legally required license headers, and doc
+  comments of an API published to outside consumers that a doc generator reads. A WHY the code
+  cannot show becomes a test that fails when the constraint breaks; failing that, it goes in
+  the commit message.
 
 ## 7. Cognitive Discipline
 
