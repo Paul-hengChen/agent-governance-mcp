@@ -110,14 +110,16 @@ mapping table as the one block over 20 lines; E266 (`:389`), which proposed movi
 | R17 | 2026-12-21 | Q16 — Start order: E643 (§6 text) waits for no ticket and merges before E631–E642, so their lanes already read "no comments"; E631's `depends on` gains E643 (shared `test/context-budget.test.mjs` and `skill-coordinator-monolith.txt` golden); E644 waits only for E636; E645 for E631, E632, E644; the deletion tickets still wait for E633 and E635–E642? | Yes. | `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` wave table, for E631 only (it now waits for E643) |
 | R18 | 2026-12-21 | Q17 — E646 adds a ratchet mode (a file of R1's scope that had no comment at `git merge-base HEAD origin/main`, or is new, must have none now) and wires it into `pretest`, waiting for E637 because it also edits `docs/agent-map.md`; E689 later swaps it for the full check and adds CI? | Yes. | R9, for when the first check joins `pretest` only |
 | R19 | 2026-12-21 | Q19 (after approval, before fan-out) — The conductor opens one record and `fanout.mjs waves` reads its single wave table, while E631–E642 sit in two other records' tables and interlock with this one (E631 waits for E643, E644 for E636, E646 for E637). Replace this record's wave table with one table of all 60 tickets (E631–E633, E635–E642, E643–E690, E692) in 27 waves following R17's start order, and note in the other two records that their tables are superseded, so one conductor run takes all three? | Yes. | this record's 25-wave table; the wave tables of `docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` and `docs/discussions/2026-12-03-stale-test-audit.md` |
+| R20 | 2026-12-22 | Q20 (before wave 2 starts) — E644 S5 verifies with `scripts/check-no-comments.mjs`, which E646 creates in wave 5, while E644 runs in wave 2 and waits only for E636 (R17). Change S5's command to one that runs in wave 2 (the TypeScript parser in one `node -e` line; it lists the 12 comment lines of today's `tools/comment-scan.ts` and exits 0 on a file without comments), keeping the waves as they are? | Yes. | R14, for E644 S5 only |
+| R21 | 2026-12-22 | Q21 — The scan's lexers class a line that holds code and a comment as code in all 11 languages (`foo(); // why`; tried with `analyzeText`), so R12's "every added comment line" does not reach a trailing comment. E644 leaves the lexers alone and states this limit in the ticket? | Yes. | R12, for a comment on a line that also holds code only |
 
 ## Tickets
 
 | ticket | scope | rulings |
 |---|---|---|
 | `docs/tickets/E643.md` | constitution §6 says no comments, with the three exceptions; code-reviewer step 5d sends added comments back | R5, R12 |
-| `docs/tickets/E644.md` | the `agc check` scan flags every added comment outside the exceptions; ratio and block rules go | R5, R12 |
-| `docs/tickets/E645.md` | `docs/install.md`, `docs/config.md`, `CONTRIBUTING.md` describe the new scan | R12 |
+| `docs/tickets/E644.md` | the `agc check` scan flags every added comment outside the exceptions; ratio and block rules go | R5, R12, R20, R21 |
+| `docs/tickets/E645.md` | `docs/install.md`, `docs/config.md`, `CONTRIBUTING.md` describe the new scan | R12, R21 |
 | `docs/tickets/E646.md` | `scripts/check-no-comments.mjs`: find comments, `--same-code`, `--cites`, `--ratchet`; the ratchet joins `pretest` | R3, R9, R14, R16, R18 |
 | `docs/tickets/E647.md`–`E665.md`, `E690.md` | delete the comments of the 38 files the two docs cite (the 39th, `tools/transitions.ts`, is E633's), re-point their citations; one per wave | R1–R3, R7, R8, R13 |
 | `docs/tickets/E666.md`–`E688.md` | delete the comments of the other source files and the release scripts | R1, R8, R13 |
@@ -285,9 +287,16 @@ blocking; `close`. Adopted: the agent-map chain is waves 6–25 (record text fix
 reads wave 3. Left as is: the backlog `depends on` cells of E647–E690 list only the internal dependencies, as at
 the first approval; the ticket files carry the full lists, which the fan-out reads.
 
+2026-12-22, amendment R20–R21 (E644 S5's command, the trailing-comment limit): ticket-reviewer as a subagent, 2
+rounds, 4 challenges (1 blocking, 3 advice); `close`. Blocking, fixed: E645 told the adopter docs that every added
+comment is flagged, which R21 makes false (Context, S1 and its command changed). Advice adopted: E644 names
+`analyzeText` as the check behind the limit; E645 S1's new grep ignores case. Left to the integrator:
+`specs/fanout-e631-e692.md` names this record's rulings as R1–R19.
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-21 | human | Rulings R1–R18 (every recommendation accepted unchanged; the human was asked to confirm the rulings are theirs), ticket files E643–E690 and E692, the dependency and dated note added to E631, backlog lines E643–E692 (E691 not cut) and the E634 fold note, and the wave table (25 waves) with the start order across the three records | this spec-workshop session ("approve") |
 | 2026-12-21 | human | Amendment R19: one wave table of 60 tickets (E631–E633, E635–E642, E643–E690, E692) in 27 waves, replacing this record's 25-wave table; superseded notes in the token-brake and stale-test-audit records; backlog wave texts; E632's wave number for E633 | this spec-workshop session ("approve") |
+| 2026-12-22 | human | Amendment R20–R21 (the human confirmed the rulings are their own): E644 S5 verifies with a command that runs in wave 2; E644 and E645 state that a trailing comment on a code line is not flagged; waves and dependencies unchanged | this spec-workshop session ("核准，裁定是我的") |
