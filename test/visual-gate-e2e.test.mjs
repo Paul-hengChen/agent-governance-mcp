@@ -407,6 +407,4 @@ test("v3.16.0 AC-9: VISUAL_BASELINES_REQUIRED is in TransitionRejection.error un
     "utf-8",
   );
   assert.match(srcTransitions, /VISUAL_BASELINES_REQUIRED/, "VISUAL_BASELINES_REQUIRED MUST appear in TransitionRejection.error union in tools/transitions.ts");
-  // Also verify the explanatory comment is present (mirrors VISUAL_WIDGETS_UNVERIFIED style).
-  assert.match(srcTransitions, /v3\.16\.0.*emitted by index\.ts PASS gate/is, "v3.16.0 comment must document that the code is handler-emitted, not from validateTransition");
 });

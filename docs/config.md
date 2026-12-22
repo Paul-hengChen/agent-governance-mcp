@@ -239,7 +239,7 @@ Semantics:
 - **Absence is not `local`.** Nothing fills in a value. Only the exact strings `"local"` and `"repo"` count; anything else (absent, misspelled, not a string) reads as undeclared and is never an error.
 - **Advisory drift check.** `agc check` compares the declared value with the repository (`local`: exclude rules present and nothing tracked; `repo`: no artifact exclude rule present) and prints one line per mismatch. It never changes the exit code.
 
-`agc check` also runs an information-hygiene scan and a comment-length scan. Neither has a config key; the hygiene scan's keyword list is named by the `AGC_HYGIENE_KEYWORDS` environment variable (see [Environment variables](#environment-variables)). Both are described in [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo).
+`agc check` also runs an information-hygiene scan and an added-comment scan. Neither has a config key; the hygiene scan's keyword list is named by the `AGC_HYGIENE_KEYWORDS` environment variable (see [Environment variables](#environment-variables)). Both are described in [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo).
 
 ### `knowledge` — keep knowledge files out of git too (optional)
 

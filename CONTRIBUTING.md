@@ -45,7 +45,7 @@ tools/                    # tool handlers and the code behind the scripts,
                           #     registry (`git worktree list`), status, migrate,
                           #     ticket allocation, launch
   fanout-*.ts             #   fan-out manifest, waves, wave handoff section
-  comment-*.ts            #   comment-length scan (an `agc check` advisory)
+  comment-*.ts            #   added-comment scan (an `agc check` advisory)
   evidence-*.ts           #   QA evidence write/check + archive-aware lookup
   rag*.ts                 #   PRD chunking + embeddings (SQLite mode)
   transitions.ts          #   ALLOWED_TRANSITIONS + round / hop / return caps
