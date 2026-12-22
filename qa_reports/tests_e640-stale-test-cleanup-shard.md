@@ -71,3 +71,32 @@ None. This is a delete-only change with no expected-red test; see `qa_reports/no
 - Each owned file passes on its own with `node --test` (see the hand-off note); all 29 together: 237/237 pass, 0 fail.
 - S2: exit 0 (no match). S3: exit 0 (one match, `test/e466-prompt.test.mjs:118`). S4: exit 0 (no match).
 - Full suite (`npm test`): exit 0, 5256 tests, 5254 pass, 0 fail, 2 skipped.
+
+## Round 2 — T-E640-08..10: done-ticket Verification lines (R19–R21)
+
+After the round-1 FAIL (check-scenario-tests named done-ticket lines whose tests E640 renamed or deleted), the 19
+lines listed in `docs/tickets/E640.md` "已完成票的 Verification 行（R19–R21）" were updated, nothing else in
+those tickets. Commit `acfb8ae2` (its own commit; the test edits stay as committed, no history rewrite).
+
+- Renamed (15 lines): new title copied verbatim from HEAD — E466 S1, E476 S3, E481 S1, E489 S5, E492 S4, E498 S1,
+  E499 S4, E499 S6, E516 S1, E517 S1, E550 S5, E552 S6, E592 S9, E607 S4, E615 S13.
+- Deleted, pointed at a kept canonical test: E592 S8 (the E591 count pin follows the registry) →
+  `test/error-code-contract.test.mjs — AC-1/AC-5 (E612): GATE_REGISTRY has exactly 27 entries (…)`, the R4
+  canonical gate-count test (in no E63x lane's allowed paths).
+- Deleted, command form (each run, exit 0 now; none uses rm/rmdir):
+  - E499 S2 → `grep -qF '<lp.override paragraph text>' docs/lane-protocol.md && grep -qE '^- \*\*只在兩種情況停票\*\*.*不停。例外：只因本票改動而紅.*不算越界。$' docs/lane-protocol.md`
+  - E591 S1 → `! grep -rnE 'VISUAL_ROUND_EXCEEDED|VISUAL_ROUND_CAP' gates tools schema guards lib prompts transport index.ts dist --include='*.ts' --include='*.js'`
+  - E592 S6 → `! grep -rnE 'LEASE_OVERRIDE_AUDIT_MISSING|SCOPE_DECISION_REQUIRED' gates tools schema guards lib prompts transport index.ts dist content --include='*.ts' --include='*.js' --include='*.md'`
+  - The 32-entry (E591 S1) and 30-entry / 16-step (E592 S6) counts in those Thens were superseded by later
+    re-baselines (now 27 / 15, pinned by the R4 canonical tests); the commands reproduce the absence facts.
+  - Sanity: the same grep args do find a live code (FEATURE_LEASE_HELD: 13 files), so the commands can fail.
+- Not used for E591/E592: `test/e35-pipeline-order.test.mjs` "nine removed codes are in no step" — lane e639
+  deletes that loop and renames the title.
+
+### Round 2 results
+
+- `node scripts/check-tickets.mjs` on each of the 15 changed tickets: exit 0 each.
+- `npm run pretest`: exit 0. Full suite under test-lock with the scenario reporter: exit 0, 5256 tests, 5254 pass,
+  0 fail, 2 skipped.
+- `node scripts/check-scenario-tests.mjs --results $TMPDIR/e640-results.json`: exit 0 —
+  "485 named test(s) in 154 done ticket(s) passed".
