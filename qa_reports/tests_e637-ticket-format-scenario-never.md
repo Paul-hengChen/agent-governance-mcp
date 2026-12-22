@@ -13,7 +13,7 @@ The judge runs each command from the repository root as the ticket writes it.
 |---|---|---|---|
 | S1 | none, command | exit 1 | exit 0 |
 | S2 | none, command | exit 0 | exit 0 |
-| S3 | none, command `npm test` | PENDING | exit 0 |
+| S3 | none, command `npm test` | exit 0 (5144 pass, 0 fail, at `4b4aa322`) | exit 0 |
 
 ## Open Interface Details
 
