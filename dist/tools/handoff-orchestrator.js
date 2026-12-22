@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// tw_update_state gate-policy orchestration. The handoff read/write path and
-// its lock → freshness → atomic write contract live in tools/handoff.ts.
-// The check order is frozen and additive: UPDATE_STATE_GATE_PIPELINE below is
-// the order, and a test pins it. Insert new checks; never reorder or merge.
-// Do not re-indent gate bodies: some tests pin their exact byte shape.
-// Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — check order".
 import { enforcePreFlight } from "../guards/session.js";
 import { getActiveStorage, FileHandoffStorage } from "./storage.js";
 import { requireJudge, JUDGE_ROLE, validateTransition, computeNewRound, computeSrReturnCount, allowedSuccessors, HOP_CAP_EXPORTED, } from "./transitions.js";
@@ -27,24 +20,11 @@ import { emitFeatureMetrics } from "./metrics.js";
 import { appendDispatchRecord } from "./dispatch-log.js";
 import { DISPATCH_PIN_TIER_VALUES } from "./handoff-parse.js";
 import { runUpdateStatePipeline, } from "../gates/pipeline.js";
-// ==========================================
-// tw_get_state tool handler. Lives next to its sibling handleUpdateState
-// because both are MCP tool handlers for the same handoff.md surface (read
-// vs. write); they are not part of the parse/write library code that
-// tools/handoff.ts re-exports. registry.ts imports both from this module.
-// ==========================================
-// --- No guard: reading state IS the pre-flight check ---
 export async function handleGetState(args) {
     const { workspace_path } = args;
     const result = getActiveStorage().readState(workspace_path);
     return { content: [{ type: "text", text: withDispatchPinsAdvisory(withoutDispatchMechanismTier(result)) }] };
 }
-// Read-side advisory for on-disk dispatch_pins outside the tier enum (E300).
-// A pin written before the enum or by hand is reported, never rejected on
-// read: the boundary rejects the NEXT tw_update_state that carries it. Adds a
-// top-level dispatch_pins_advisory to the envelope only when at least one pin
-// is out of enum; otherwise (no pins, all in enum, payload not a JSON object)
-// returns the original text byte-identical. Advisory only — never throws.
 function withDispatchPinsAdvisory(text) {
     try {
         const envelope = JSON.parse(text);
@@ -71,17 +51,9 @@ function withDispatchPinsAdvisory(text) {
         return JSON.stringify(envelope);
     }
     catch {
-        // Advisory only — an unparseable payload keeps its original text.
         return text;
     }
 }
-// Read-view omission of the previous hop's dispatch_mechanism_tier (E184).
-// The next writer reads tw_get_state first, so a tier value there invites
-// copying instead of self-reporting. The record itself is untouched: the
-// handoff file, readHandoffState/parseHandoff and .current/<lane>/dispatch.jsonl
-// still carry it. Drops only the TOP-LEVEL key; when it is absent, or the
-// payload is not a JSON object, returns the original text byte-identical.
-// Never throws.
 function withoutDispatchMechanismTier(text) {
     try {
         const envelope = JSON.parse(text);
@@ -96,20 +68,7 @@ function withoutDispatchMechanismTier(text) {
         return text;
     }
 }
-// Feature-lease TTL: how long an unfinished feature keeps exclusive hold of
-// the workspace before another feature may take over. A fixed constant, not
-// a config knob (like STALE_DISPATCH_THRESHOLD_MIN in tools/handoff-parse.ts
-// and HOP_CAP): expiring a stale lease is a safety self-heal, not policy.
-// 30 min is deliberately longer than the 15-min dispatch-staleness
-// threshold, because a whole feature legitimately has longer idle gaps than
-// a single dispatch. Changing it needs a spec amendment. (E1)
 const LEASE_TTL_MIN = 30;
-// Thin telemetry wrapper: the one place every GATE_REGISTRY rejection is
-// recorded, so the check-order body in handleUpdateStateCore stays free of
-// telemetry code. emitGateTelemetry swallows its own errors, so a telemetry
-// failure never changes or hides the returned ToolResult.
-// enforcePreFlight's thrown session-guard exceptions propagate through
-// unmodified — they are not a GateErrorCode. (D3)
 export async function handleUpdateState(parsed) {
     const result = await handleUpdateStateCore(parsed);
     if (result.isError) {
@@ -122,24 +81,13 @@ export async function handleUpdateState(parsed) {
     }
     return result;
 }
-// Undo for the qa_review evidence the QA_REVIEW_RECORD step appended on this
-// write (file mode, or a storage offering recordReviewUndoable, i.e. SQLite),
-// keyed by the write's gate context. A write that does not
-// land (a later step rejects it, or the pipeline or the state write throws)
-// runs it, so the evidence files never record a verdict the server refused. A
-// WeakMap, because the readonly context type is owned by gates/pipeline.ts.
 const evidenceUndoByCtx = new WeakMap();
-// Runs and forgets the evidence undo registered for `ctx`, if any. Never
-// throws (the undo itself never throws).
 function undoRecordedEvidence(ctx) {
     const undo = evidenceUndoByCtx.get(ctx);
     evidenceUndoByCtx.delete(ctx);
     if (undo)
         undo();
 }
-// Runs the state write for `ctx`: on success the recorded evidence is kept
-// (the undo is discarded); on a throw it is undone and the same error is
-// rethrown.
 async function writeStateKeepingEvidence(ctx, write) {
     try {
         const written = await write();
@@ -151,9 +99,6 @@ async function writeStateKeepingEvidence(ctx, write) {
         throw err;
     }
 }
-// The judge-report fields of a write (E556). File mode carries every field;
-// SQLite keeps today's notes, so it sees only qa_review and passed / total /
-// command (spec D1, S17).
 function judgeReportFields(parsed, fileMode) {
     const suite = parsed.qa_suite_result;
     if (!fileMode) {
@@ -171,9 +116,6 @@ function judgeReportFields(parsed, fileMode) {
         acExecutionLog: parsed.ac_execution_log,
     };
 }
-// The pin-4 judge-report rules (E556, spec D2) apply to a file-mode PASS by
-// the judge on a feature pinned at evidence schema 4 or later, whatever its
-// review_verdict and whether or not completed_tasks is empty.
 function judgeFieldRulesApply(ctx) {
     const { parsed, storage, evidenceSchemaPin } = ctx;
     return (storage instanceof FileHandoffStorage &&
@@ -182,8 +124,6 @@ function judgeFieldRulesApply(ctx) {
         parsed.status === "PASS" &&
         parsed.agent_id === resolveJudgeReport(parsed.workspace_path).judge);
 }
-// The first clean-run rule a pin-4 PASS breaks (spec D3, Copy e556.err.verdict),
-// or null. Runs only when exit_code and failed are both present.
 function uncleanRunReason(ctx) {
     const { parsed, prevState } = ctx;
     const suite = parsed.qa_suite_result;
@@ -204,20 +144,12 @@ function uncleanRunReason(ctx) {
         return null;
     return `exit_code=${suite.exit_code}, failed=${suite.failed} but expected_red_diff.red_off_manifest lists ${offManifest}`;
 }
-// The four build-entry attestation checks arm on pm:In_Progress ->
-// {architect, qa-engineer}:In_Progress (E435: qa-engineer writes the tests
-// before sr-engineer builds). The pm -> code-reviewer resume edge stays exempt.
 function isBuildEntry(prev, next) {
     return ((next.agent === "architect" || next.agent === "qa-engineer") &&
         next.status === "In_Progress" &&
         prev.agent === "pm" &&
         prev.status === "In_Progress");
 }
-// The tw_update_state gate pipeline: this array IS the frozen, additive check
-// order. Add a gate by inserting a step at its position, never by editing a
-// neighbour's body. One step per gate family; the PASS-path visual sub-gates
-// share derived state (armCheck/visualGate) and stay one step. The qa_review
-// auto-record, the only side effect mid-sequence, keeps its own step.
 export const UPDATE_STATE_GATE_PIPELINE = [
     {
         name: "TRANSITION_VALIDATION",
@@ -228,18 +160,9 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                 prev: prevTuple,
                 next: nextTuple,
                 prev_review_round,
-                // v7 (c9-protocol-fields AC-4) — structured Amend-Resume field.
-                // Replaces the former next_pending_notes token grep; legacy
-                // `resume_of: <role>` pending_notes lines are inert (DR-2).
-                // Only code-reviewer resumes: normalised at handler entry.
                 next_resume_of: parsed.resume_of,
-                // v9 — hop-cap inputs (d2-server-brake-accounting). Arms the
-                // HOP_CAP_EXCEEDED override: fires when the feature's persisted
-                // hop_count is at/over cap on a counted role transition that is not
-                // the (pm, In_Progress) landing; feature_changed=true bypasses.
                 prev_hop_count,
                 feature_changed,
-                // Always 0 under SQLite, which never persists the counter.
                 prev_sr_return_count: ctx.prevState?.sr_return_count ?? 0,
             });
             if (rejection) {
@@ -256,37 +179,18 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["FEATURE_LEASE_HELD"],
         run: (ctx) => {
             const { parsed, storage, prevState, prevTuple, nextTuple } = ctx;
-            // Feature-lease gate: reject a write with a different active_feature while
-            // the incumbent feature is unfinished (status != PASS; Blocked still holds,
-            // except a batch stop: blocking_reason starting "stopped — ")
-            // and fresh (last_updated within LEASE_TTL_MIN), so a workspace holds at
-            // most one unfinished feature. Runs before the build-entry attestation
-            // gates.
-            // Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — FEATURE_LEASE".
             const leaseFields = prevState
                 ? {
                     active_feature: prevState.active_feature,
                     status: prevState.status,
                     last_updated: prevState.last_updated,
-                    // Every storage mode: the batch-stop release reads it.
                     blocking_reason: prevState.blocking_reason,
                 }
                 : null;
             if (leaseFields && isFeatureLeaseHeld(leaseFields, parsed.active_feature, Date.now(), LEASE_TTL_MIN)) {
-                // Human-attested lease override, file mode only (SQLite ignores
-                // lease_override and falls through to the unchanged
-                // FEATURE_LEASE_HELD reject). Read from the incoming tool args, so
-                // it applies to this write only. The audit check lives inside this
-                // lease-held branch on purpose: an override with nothing to bypass
-                // does nothing, so an unaudited lease_override on an unheld lease is
-                // never rejected. An unaudited override is never silently accepted:
-                // it gets the ordinary lease rejection, whose hint names the missing
-                // audit note (one lease code to learn).
                 const leaseFileMode = storage instanceof FileHandoffStorage;
                 const overrideClass = classifyLeaseOverride(parsed);
                 if (leaseFileMode && overrideClass === "audited") {
-                    // BYPASS — fall through to the remaining gates; the lease-held
-                    // rejection is suppressed for THIS write only.
                 }
                 else {
                     const hint = `Feature lease held by "${leaseFields.active_feature}" ` +
@@ -331,13 +235,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["CUT_APPROVAL_REQUIRED"],
         run: (ctx) => {
             const { parsed, prevState, prevTuple, nextTuple } = ctx;
-            // Cut-approval gate: a human approves the ticket cut before any build
-            // role gets the handoff. With an armed design file the same approval
-            // also needs a recorded scope decision; both records clear one edge from
-            // one predecessor, so one rejection names every missing record and the
-            // PM clears the edge in one retry. Pinning prev=pm keeps re-entry and
-            // resume from being re-blocked. File mode only: cut_approved lives in the
-            // handoff frontmatter, so under SQLite/HTTP the gate would always fire.
             if (getActiveStorage() instanceof FileHandoffStorage &&
                 isBuildEntry(prevTuple, nextTuple)) {
                 const cutMissing = !hasCutApproval(prevState);
@@ -381,12 +278,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["EXTERNAL_REFS_UNRESOLVED"],
         run: (ctx) => {
             const { prevState, prevTuple, nextTuple } = ctx;
-            // External-refs gate: third attestation gate on the build-entry edge.
-            // Fires only when prevState.external_refs has an entry with state
-            // "unresolved"; absent or empty means PM's resource audit found none.
-            // Pinning prev=pm keeps a ledger from an earlier PM write from
-            // re-blocking later hops. File mode only: the ledger lives in the
-            // handoff frontmatter.
             if (getActiveStorage() instanceof FileHandoffStorage &&
                 isBuildEntry(prevTuple, nextTuple)) {
                 if (hasUnresolvedRefs(prevState)) {
@@ -424,17 +315,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["REPRO_MANIFEST_MISSING"],
         run: (ctx) => {
             const { parsed, storage, prevState, prevTuple, nextTuple } = ctx;
-            // Repro-first gate, bugfix mode only: on sr-engineer:In_Progress →
-            // code-reviewer:In_Progress, block when dispatch_mode is "bugfix" and no
-            // repro manifest (qa_reports/expected-red_<feature>.txt) exists. The
-            // Blocked escape edge to pm is not checked, so escalation stays open.
-            // A repro test is a declared-red test, so hasExpectedRedManifest() is
-            // reused. File mode only: the manifest and dispatch_mode are file-only.
-            // Hand-off (E432, E435): the same manifest is also required when
-            // qa-engineer hands the tests to sr-engineer, unless
-            // qa recorded qa_reports/no-new-test_<feature>.txt (ruling 10). Existence
-            // only. Bug tickets share the manifest (ruling 4): the bugfix check
-            // below still runs on sr -> code-reviewer and never asks who wrote it.
             const bugfixHandOff = prevState?.dispatch_mode === "bugfix" &&
                 prevTuple.agent === "sr-engineer" &&
                 prevTuple.status === "In_Progress" &&
@@ -483,16 +363,9 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_REVIEWER_VERDICT_REJECTED"],
         run: (ctx) => {
             const { parsed } = ctx;
-            // Review-verdict/status mismatch gate: fires only when a code-reviewer
-            // write carries a review_verdict that disagrees with status. APPROVED
-            // pairs with In_Progress, CHANGES_REQUESTED with FAIL; a FAIL write with
-            // no verdict is legal. Plain-text envelope, outside the
-            // TransitionRejection union. Reads only the incoming args, so it works
-            // in every storage mode.
             if (parsed.agent_id === "code-reviewer" && parsed.review_verdict) {
                 const mismatch = (parsed.review_verdict === "APPROVED" &&
                     parsed.status !== "In_Progress" &&
-                    // A reviewer PASS is an approval too. (E431, E435)
                     parsed.status !== "PASS") ||
                     (parsed.review_verdict === "CHANGES_REQUESTED" && parsed.status !== "FAIL");
                 if (mismatch) {
@@ -507,11 +380,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     };
                 }
             }
-            // Clean-run rule (E556, spec D3): a pin-4 file-mode PASS by the judge,
-            // with or without review_verdict, needs a clean suite run or every
-            // failure listed in expected_red_diff.red_off_manifest; a still-red
-            // manifest test never passes, nor (bugfix) any red off the manifest.
-            // Runs before the record step, so a refusal records nothing.
             if (judgeFieldRulesApply(ctx)) {
                 const reason = uncleanRunReason(ctx);
                 if (reason !== null) {
@@ -525,12 +393,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     };
                 }
             }
-            // Authorship half: review_verdict belongs to the code-reviewer, so any
-            // other identity carrying it is rejected; otherwise a forged APPROVED
-            // could steer auto-routing. No edge exemption (E435: the APPROVED
-            // handoff to qa-engineer is gone). Disjoint from the branch above (it
-            // splits on agent_id). File mode only: SQLite never persists
-            // review_verdict, so nothing downstream reads a forgery.
             if (ctx.storage instanceof FileHandoffStorage &&
                 parsed.review_verdict &&
                 parsed.agent_id &&
@@ -553,9 +415,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["NON_JUDGE_COMPLETED_TASKS_REJECTED"],
         run: (ctx) => {
             const { parsed } = ctx;
-            // code-reviewer is the judge: any other identity carrying a non-empty
-            // completed_tasks is rejected. Reads only the incoming args (every
-            // storage mode). (E40, E435)
             if (parsed.agent_id &&
                 parsed.agent_id !== JUDGE_ROLE &&
                 parsed.completed_tasks.length > 0) {
@@ -578,17 +437,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         run: async (ctx) => {
             const { parsed, storage } = ctx;
             const judge = resolveJudgeReport(parsed.workspace_path).judge;
-            // Record QA evidence first so the PASS gate below sees the row or file
-            // just written. Fires only on a PASS/FAIL write by the judge
-            // (code-reviewer, E432/E435) with
-            // qa_review. The stamp targets review_task_ids if non-empty, else
-            // completed_tasks; both empty is rejected with QA_REVIEW_TARGET_REQUIRED
-            // before anything is recorded. Reads only the incoming args.
-            // Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — QA_REVIEW_RECORD".
-            // File mode also records when the write carries a judge-report field
-            // (qa_suite_result.exit_code / .failed, expected_red_diff, a non-empty
-            // ac_execution_log) without qa_review; SQLite keeps the qa_review
-            // trigger and today's notes. (E556, spec D1)
             const fields = judgeReportFields(parsed, storage instanceof FileHandoffStorage);
             if ((parsed.qa_review || hasJudgeReportField(fields)) &&
                 parsed.agent_id === judge &&
@@ -610,10 +458,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     };
                 }
                 const notes = composeJudgeReportNotes(fields);
-                // File mode records through the undoable variant (same bytes), and a
-                // storage that offers recordReviewUndoable (SQLite) does the same, so
-                // handleUpdateStateCore can revert the record if this write does not
-                // land. Any other storage records as before, with no undo.
                 if (storage instanceof FileHandoffStorage) {
                     evidenceUndoByCtx.set(ctx, await recordReviewInFileUndoable(parsed.workspace_path, ids, parsed.status, judge, notes));
                 }
@@ -633,13 +477,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         run: (ctx) => {
             const { parsed, storage, prevState } = ctx;
             const { judge, dir: judgeReportDir } = resolveJudgeReport(parsed.workspace_path);
-            // Completion-evidence gate: a write by the judge (code-reviewer) whose completed_tasks
-            // adds ids not in the on-disk set needs per-id evidence in the judge report on disk
-            // (hasEvidenceInFile: a per-id file or a covers: line), whatever the status. Ids
-            // already on disk need none. Runs after the qa_review record, so a write's own review
-            // counts. No exemptions and no prevState guard; other identities belong to the gate
-            // above. File mode only.
-            // Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — QA_COMPLETION_EVIDENCE_MISSING".
             if (storage instanceof FileHandoffStorage &&
                 parsed.agent_id === judge &&
                 parsed.completed_tasks.length > 0) {
@@ -648,9 +485,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                 if (newIds.length > 0) {
                     const ev = hasEvidenceInFile(parsed.workspace_path, newIds);
                     if (ev.missing.length > 0) {
-                        // Name the exact expected evidence file per offending id (the
-                        // path hasEvidenceInFile checked) plus the covers: fallback, so
-                        // the writer knows which file clears the gate.
                         const expectedPaths = ev.missing
                             .map((id) => qaEvidencePath(parsed.workspace_path, id))
                             .join(", ");
@@ -675,12 +509,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["PASS_TASKS_INCOMPLETE"],
         run: (ctx) => {
             const { parsed, storage, prevState, feature_changed } = ctx;
-            // PASS-time open-task gate: a PASS is terminal, so every open row of the
-            // feature's own lane ledger must be in the completed set (this write's
-            // ids plus the on-disk ids of the same feature), ticked, or voided.
-            // Post-PASS role rows are exempt, and so are sibling-ticket
-            // `T-<ticket>-NN` rows (specs/e510-open-task-sibling.md). A ledger parse
-            // error propagates. File mode only. Spec: specs/e247-qa-pass-unticked-gate.md.
             if (storage instanceof FileHandoffStorage && parsed.status === "PASS") {
                 const ledger = featureLaneLedger(parsed.workspace_path, parsed.active_feature);
                 const tasks = ledger.armed ? storage.listTasks(parsed.workspace_path) : null;
@@ -712,10 +540,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["MISSING_EVIDENCE"],
         run: async (ctx) => {
             const { parsed, storage } = ctx;
-            // Evidence gate for PASS path. File mode: every listed id needs a
-            // report (direct or covers:) whose last server-recorded verdict is
-            // PASS; runs after the qa_review auto-record, so this write's own
-            // verdict counts. SQLite: a PASS reports row.
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
                 const fileMode = storage instanceof FileHandoffStorage;
                 const ev = fileMode
@@ -734,10 +558,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     };
                 }
             }
-            // Pin 4 (E556): a file-mode PASS by the judge also needs
-            // qa_suite_result with exit_code and failed. Runs after the record
-            // step and the per-id check above; the record's undo removes this
-            // write's section on a refusal.
             if (judgeFieldRulesApply(ctx)) {
                 const suite = parsed.qa_suite_result;
                 const missing = suite === undefined
@@ -767,16 +587,8 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         run: (ctx) => {
             const { parsed, evidenceSchemaPin, evidenceSchemaLabel } = ctx;
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
-                // v3.16.0 — Visual gate self-arming (visual-fidelity-gate-hardening, AC-1).
-                // Arming moved off "## Visual Baselines present" onto "design mode != no-design".
-                // STEP 1 (arm-check) fires BEFORE the evidence-file lookup; the two paths are
-                // mutually exclusive (D2): an armed-but-baseline-less workspace gets the single
-                // actionable VISUAL_BASELINES_REQUIRED error, never the confusing evidence-missing
-                // error for a section that doesn't exist. STEP 2 (the v3.14.0 gate below) is
-                // unchanged and reached only when ## Visual Baselines IS present.
                 const armCheck = hasDesignModeRequiringVisual(parsed.workspace_path, parsed.active_feature);
                 const visualGate = hasVisualBaselinesInDesign(parsed.workspace_path, parsed.active_feature);
-                // STEP 1 — armed (mode != no-design) but no baselines section → block (NEW path).
                 if (armCheck.required && !visualGate.present) {
                     return {
                         content: [{
@@ -789,15 +601,9 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                         isError: true,
                     };
                 }
-                // STEP 2 — v3.14.0 Visual evidence gate (Constitution §3.1), UNCHANGED.
-                // Reached only when `## Visual Baselines` is present; non-UI workspaces
-                // (no design file, or mode = no-design) fall straight through here.
                 if (visualGate.present) {
                     const visEv = hasVisualEvidenceInFile(parsed.workspace_path, parsed.completed_tasks);
                     if (visEv.missing.length > 0) {
-                        // Name the exact expected file path per missing id and the
-                        // evidence-schema version the check ran under (an existence
-                        // check: the version is context, not a match input).
                         const expectedPaths = visEv.missing
                             .map((id) => visualEvidencePath(parsed.workspace_path, id))
                             .join(", ");
@@ -814,10 +620,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                             isError: true,
                         };
                     }
-                    // Widget-shape verification: any unchecked `[ ]` row under
-                    // `## Widget Shape Verification` rejects PASS, listing every
-                    // offending widget in one round-trip. Reports without that section
-                    // pass: older reports never had it, so absence is no claim.
                     const widgetsCheck = hasUncheckedWidgets(parsed.workspace_path, parsed.completed_tasks);
                     if (!widgetsCheck.ok) {
                         const listing = Object.entries(widgetsCheck.uncheckedByTaskId)
@@ -832,11 +634,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                             isError: true,
                         };
                     }
-                    // Visual report schema validation. Existence and widget shape are
-                    // not enough: a report without canonical-state or structural claims
-                    // can pass a bad UI. When the gate is armed, the design must declare
-                    // `## Visual Structural Assertions`; a missing section is its own
-                    // hard error, VISUAL_ASSERTIONS_REQUIRED, never a silent fallback.
                     if (armCheck.required) {
                         if (!designDeclaresStructuralAssertions(parsed.workspace_path, parsed.active_feature)) {
                             return {
@@ -851,14 +648,8 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                                 isError: true,
                             };
                         }
-                        // The report validator runs under the feature's pinned evidence
-                        // schema: pin 1 replays the exact-anchored heading match; pin >=2
-                        // or no pin uses a normalized "contains" match. (E23)
                         const schema = validateVisualReports(parsed.workspace_path, parsed.completed_tasks, evidenceSchemaPin);
                         if (!schema.ok) {
-                            // Each failing task names the exact missing section heading(s)
-                            // or failed row(s), the report file path checked, and (below)
-                            // the evidence-schema version the check ran under. (E23)
                             const listing = Object.entries(schema.byTaskId)
                                 .map(([taskId, v]) => {
                                 const reasons = [];
@@ -887,11 +678,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                                 isError: true,
                             };
                         }
-                        // Baseline provenance gate: in each per-surface sub-section under
-                        // `## Region Diff`, a diffed (not carry-forward) surface needs a
-                        // baseline: fingerprint or a diff-metric: value. Dormant for
-                        // reports with no baseline: line. A "B1 tool unavailable — LLM
-                        // fallback" note satisfies the metric requirement.
                         const prov = checkVisualProvenance(parsed.workspace_path, parsed.completed_tasks);
                         if (!prov.ok) {
                             const listing = Object.entries(prov.offendingByTaskId)
@@ -906,11 +692,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                                 isError: true,
                             };
                         }
-                        // Pixel-gate attestation: reviewer-visual must attest
-                        // `pixel_gate_complete: true` per surface, so a skipped diff cannot
-                        // ride structural assertions to PASS. Dormant for reports with no
-                        // baseline: line; carry-forward surfaces are exempt; the B1
-                        // LLM-fallback path still needs the attestation.
                         const attestation = checkPixelGateAttestation(parsed.workspace_path, parsed.completed_tasks);
                         if (!attestation.ok) {
                             const listing = Object.entries(attestation.offendingByTaskId)
@@ -941,11 +722,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["EXPECTED_RED_DIFF_MISSING"],
         run: (ctx) => {
             const { parsed, storage, evidenceSchemaPin } = ctx;
-            // Pin 4 (E556): a file-mode PASS by the judge carries expected_red_diff
-            // whenever the manifest exists, with manifest_entries equal to its
-            // entry count; with no manifest the field may be omitted, be
-            // "skipped-no-manifest", or count 0. A hand-written section does not
-            // stand in for the field.
             if (judgeFieldRulesApply(ctx)) {
                 const manifest = countExpectedRedManifestEntries(parsed.workspace_path, parsed.active_feature);
                 const diff = parsed.expected_red_diff;
@@ -969,13 +745,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                 }
             }
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
-                // Expected-red diff gate: dormant unless the manifest
-                // qa_reports/expected-red_<feature>.txt exists (qa-engineer writes
-                // it with the scenario tests). When armed, at least one judge
-                // report for the PASS'd ids (or a covers: file) must have an
-                // `## Expected-Red Diff` section with the judge's suite-vs-manifest
-                // disposition. Section existence only; the server runs no tests.
-                // File mode only: the manifest is a qa_reports/ file.
                 if (storage instanceof FileHandoffStorage) {
                     const manifest = hasExpectedRedManifest(parsed.workspace_path, parsed.active_feature);
                     if (manifest.present) {
@@ -1003,10 +772,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["AC_EXECUTION_LOG_MISSING"],
         run: (ctx) => {
             const { parsed, storage, evidenceSchemaPin, evidenceSchemaLabel } = ctx;
-            // Pin 4 (E556): when the spec arms the check (a proof: line or a
-            // ticket citation), a file-mode PASS by the judge carries a non-empty
-            // ac_execution_log; the per-scenario check below then reads the
-            // section the record step wrote from it.
             if (judgeFieldRulesApply(ctx) && (parsed.ac_execution_log ?? []).length === 0) {
                 const arm = acExecutionLogArmed(parsed.workspace_path, parsed.active_feature);
                 if (arm.armed) {
@@ -1020,21 +785,11 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                 }
             }
             if (parsed.status === "PASS" && parsed.completed_tasks.length > 0) {
-                // AC-Execution-Log gate. Sibling of EXPECTED_RED_DIFF_MISSING: arms
-                // when the spec has at least one `proof:` acceptance criterion, and
-                // clears on a `## AC Execution Log` H2 in a PASS'd review file (or a
-                // covers: file). Trusts existence only. File mode only. (E3)
                 if (storage instanceof FileHandoffStorage) {
                     const arm = hasProofAnnotatedAC(parsed.workspace_path, parsed.active_feature);
                     if (arm.armed) {
-                        // The disposition heading match runs under the feature's pinned
-                        // evidence schema: under pin >=2 or no pin, a heading such as
-                        // `## Phase 3.5 — AC Execution Log` also clears; pin 1 keeps the
-                        // exact anchor.
                         const disposition = hasAcExecutionLogDisposition(parsed.workspace_path, parsed.completed_tasks, evidenceSchemaPin);
                         if (!disposition.present) {
-                            // Name the expected heading, every review file path inspected,
-                            // and the evidence-schema version the check ran under. (E23)
                             const inspected = disposition.checkedPaths.length > 0
                                 ? disposition.checkedPaths.join(", ")
                                 : "(none — no review file resolved for the listed task(s))";
@@ -1051,10 +806,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                             };
                         }
                     }
-                    // Ticket path, additive: runs only when the proof: check above did
-                    // not reject. A spec citing a ticket file needs a passing record
-                    // entry for every scenario verified by a test or a command; with no
-                    // citation the result is not armed and nothing changes.
                     const ticket = evaluateTicketAcceptance(parsed.workspace_path, parsed.active_feature, parsed.completed_tasks, evidenceSchemaPin);
                     if (ticket.armed && ticket.rejected) {
                         return {
@@ -1074,10 +825,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         codes: ["MISSING_REVIEW_EVIDENCE"],
         run: async (ctx) => {
             const { parsed, storage } = ctx;
-            // Code-reviewer evidence gate on the judge's PASS write (file mode
-            // only), whatever the previous state: every id in review scope needs
-            // review_reports/review_<id>.md or a covers: file. Scope is
-            // review_task_ids if non-empty, else completed_tasks, as for qa_review.
             const reviewScopeIds = parsed.review_task_ids && parsed.review_task_ids.length > 0
                 ? parsed.review_task_ids
                 : parsed.completed_tasks;
@@ -1101,9 +848,6 @@ export const UPDATE_STATE_GATE_PIPELINE = [
         },
     },
 ];
-// Full agent/status enumeration used by effectiveAllowedSuccessors below.
-// Advisory only: never touches the gate pipeline above, never rejects, no
-// GATE_REGISTRY entry. (E38)
 const ALL_AGENT_NAMES = [
     "pm",
     "architect",
@@ -1112,20 +856,8 @@ const ALL_AGENT_NAMES = [
     "qa-engineer",
 ];
 const ALL_STATUS_NAMES = ["In_Progress", "PASS", "FAIL", "Blocked"];
-// The states allowed to follow `prev`, found by calling validateTransition for
-// every (agent, status) pair, so the three edges outside the static ALLOWED
-// table are honoured: the resume_of edge (assumed set unless
-// `assumeResumeOf: false`), the round/hop-cap collapse to pm:In_Progress, and
-// the self-loop fast path. Both feature_changed branches are unioned unless
-// `featureChanged` pins one. Pure: 64 in-memory calls, no I/O.
-// Why: specs/e260a-tools-a-h-rationale.md, "tools/handoff-orchestrator.ts — effectiveAllowedSuccessors".
 function effectiveAllowedSuccessors(prev, counters, options = {}) {
     const { assumeResumeOf = true, featureChanged } = options;
-    // `featureChanged` lets a caller pin the union to one branch instead of
-    // trying both. Used to compute the same-feature-only subset
-    // (featureChanged: false) so entries reachable only through the hop-cap
-    // union can be told apart from unconditional ones. Default (undefined)
-    // tries both branches. (E38)
     const featureChangedBranches = featureChanged === undefined ? [false, true] : [featureChanged];
     const out = [];
     for (const agent of ALL_AGENT_NAMES) {
@@ -1145,21 +877,12 @@ function effectiveAllowedSuccessors(prev, counters, options = {}) {
     }
     return out;
 }
-// --- GUARDED: must call tw_get_state first ---
 async function handleUpdateStateCore(parsed) {
     enforcePreFlight(parsed.workspace_path, "tw_update_state");
-    // zod already defaults completed_tasks to []; a direct caller that
-    // skips zod may omit it. Normalise once so every gate reads a list
-    // and omission and [] stay one input class. (E150)
     parsed = { ...parsed, completed_tasks: parsed.completed_tasks ?? [] };
-    // Only code-reviewer resumes; zod rejects any other resume_of, but a
-    // direct caller may pass one. Normalise once so every consumer reads
-    // a stale or empty value exactly as an absent one.
     if (parsed.resume_of !== "code-reviewer") {
         parsed = { ...parsed, resume_of: undefined };
     }
-    // Defense-in-depth: zod refine already enforces this on PASS, but a
-    // client that bypasses zod still hits this guard. (E431, E435)
     if (parsed.status === "PASS") {
         const gate = requireJudge(parsed.agent_id, "tw_update_state(status=PASS)");
         if (!gate.ok) {
@@ -1169,34 +892,14 @@ async function handleUpdateStateCore(parsed) {
     const storage = getActiveStorage();
     const prevState = storage.parse(parsed.workspace_path);
     const prev_review_round = prevState?.review_round ?? 0;
-    // v9 (d2-server-brake-accounting) — hop-cap inputs, derived HERE so
-    // transitions.ts stays pure / fs-free (it never reads active_feature
-    // itself, only the boolean computed from prevState + the incoming
-    // write). No prevState (fresh workspace) counts as a feature change:
-    // the counter starts from a 0 base either way.
     const prev_hop_count = prevState?.hop_count ?? 0;
-    // Cumulative-total inputs, derived the same way as prev_hop_count:
-    // transitions.ts stays pure and fs-free, so the orchestrator reads the
-    // persisted totals and passes them in. File-mode-only fields:
-    // SqliteHandoffStorage.parse never sets them, so `?? 0` gives SQLite
-    // mode a harmless 0 base. (E8, handoff schema v12)
     const prev_review_rounds_total = prevState?.review_rounds_total ?? 0;
     const feature_changed = prevState
         ? prevState.active_feature !== parsed.active_feature
         : true;
-    // Evidence-schema pin. Same-feature writes run the evidence gates under
-    // the feature's persisted pin; a feature started before pins existed
-    // has none and falls back to the v2 normalized-contains rules. A
-    // feature-change write IS the stamping write, so its checks run under
-    // EVIDENCE_SCHEMA_CURRENT, the exact value stamped below. Never
-    // client-supplied — resolved only from prevState + feature_changed
-    // (tw_update_state has no zod arg for it). (E23)
     const evidenceSchemaPin = feature_changed
         ? EVIDENCE_SCHEMA_CURRENT
         : prevState?.evidence_schema;
-    // D3 — the version string the rejection envelopes cite. An absent pin
-    // is named as such (not silently rendered as v2) so the reader knows
-    // the feature predates pinning and got the default.
     const evidenceSchemaLabel = evidenceSchemaPin !== undefined
         ? `v${evidenceSchemaPin}`
         : "absent pin (v2 normalized-contains default)";
@@ -1208,11 +911,6 @@ async function handleUpdateStateCore(parsed) {
         agent: parsed.agent_id ?? null,
         status: parsed.status,
     };
-    // Everything above this line builds the context: prev-state
-    // derivation, round/hop inputs, feature_changed, and the
-    // evidence-schema pin are resolved ONCE here, never inside a gate
-    // step. The pipeline then runs the frozen check order as data, and
-    // the first rejection's envelope is returned unchanged. (E35)
     const ctx = {
         parsed,
         storage,
@@ -1225,9 +923,6 @@ async function handleUpdateStateCore(parsed) {
         evidenceSchemaPin,
         evidenceSchemaLabel,
     };
-    // A rejection or a throw means this write does not land, so any
-    // evidence QA_REVIEW_RECORD appended is undone first; the rejection
-    // envelope and the thrown error pass through unchanged.
     let pipelineRejection;
     try {
         pipelineRejection = await runUpdateStatePipeline(UPDATE_STATE_GATE_PIPELINE, ctx);
@@ -1240,51 +935,17 @@ async function handleUpdateStateCore(parsed) {
         undoRecordedEvidence(ctx);
         return pipelineRejection;
     }
-    const { review_round: new_review_round, 
-    // v9 — server-computed hop counter (DR-9: +1 on role transitions
-    // only; DR-6: reset only on feature change, pm landing does NOT
-    // reset). Persisted via storage.writeState below.
-    hop_count: new_hop_count, 
-    // Cumulative per-feature total. It ticks in step with the
-    // per-cycle FAIL branch inside computeNewRound and reset ONLY on a
-    // feature change (the same rule as hop_count). Persisted via
-    // storage.writeState below (file-mode frontmatter only). (E8, v12)
-    review_rounds_total: new_review_rounds_total, } = computeNewRound(prev_review_round, 
-    // The retired visual round's positional slot (E591): ignored.
-    0, nextTuple, prevTuple, parsed.pending_notes, prev_hop_count, feature_changed, prev_review_rounds_total);
-    // E431 — the sr -> qa return counter, every feature (written in file
-    // mode only, and only when > 0).
+    const { review_round: new_review_round, hop_count: new_hop_count, review_rounds_total: new_review_rounds_total, } = computeNewRound(prev_review_round, 0, nextTuple, prevTuple, parsed.pending_notes, prev_hop_count, feature_changed, prev_review_rounds_total);
     const new_sr_return_count = computeSrReturnCount(prevState?.sr_return_count ?? 0, prevTuple, nextTuple, feature_changed);
     const pending = [...parsed.pending_notes];
-    // v3.15.0 — symmetric cap-cross predicate fix.
-    // v3.14.0 used `=== 4 && === 3` which would skip the sentinel when
-    // prev_round arrived at the handler at a value already past 3
-    // (migration / hand-edit). v3.15.0 fixed review_round. Predicate: `new >= 4 && prev < 4`
-    // fires exactly once per cap-cross from any prior value.
     if (new_review_round >= 4 && prev_review_round < 4) {
         pending.unshift("⛔ Review Round 4: forced rollback to pm — no further code-review allowed until PM resets.");
     }
-    // Hop-cap-cross sentinel, same `new >= cap && prev < cap` predicate as
-    // the round sentinel above. This write is still accepted (the counter
-    // only reached cap); the next counted role transition trips
-    // HOP_CAP_EXCEEDED, which admits only the pm:In_Progress landing, and
-    // that landing does not reset hop_count — only a feature change does.
     if (new_hop_count >= HOP_CAP_EXPORTED && prev_hop_count < HOP_CAP_EXPORTED) {
         pending.unshift(`⛔ Hop cap reached (hop_count=${new_hop_count}/${HOP_CAP_EXPORTED}): ` +
             "next role transition will be rejected (HOP_CAP_EXCEEDED) — only (pm, In_Progress) may land. " +
             "Halt autonomous dispatch and surface to human; only an active_feature change resets the counter.");
     }
-    // v3.15.0 — call site uses the new options-object overload of
-    // storage.writeState. Each field is named, eliminating the
-    // 11-positional risk that motivated the refactor. The positional
-    // overload remains @deprecated for backwards-compat callers.
-    // E150 ledger lifetime, file mode only. Policy lives here (who may
-    // shrink, by what key); resolution against the on-disk ledger runs in
-    // writeHandoffState inside the lock. Only the judge's (code-reviewer's)
-    // FAIL write with non-empty review_task_ids removes ids; every other
-    // file-mode write keeps the same-feature ledger and adds its incoming
-    // ids (which only the judge can carry past the unchanged gates). SQLite never
-    // gets the directive and stores completed_tasks as given.
     const ledgerRemove = parsed.agent_id === JUDGE_ROLE &&
         parsed.status === "FAIL" &&
         parsed.review_task_ids !== undefined &&
@@ -1304,68 +965,23 @@ async function handleUpdateStateCore(parsed) {
         lastAgent: parsed.agent_id,
         prdPath: parsed.prd_path,
         reviewRound: new_review_round,
-        // v9 — server-computed hop counter; persisted in BOTH storage modes
-        // (file frontmatter + sqlite hop_count column, DR-2) unlike the
-        // file-mode-only attestation fields below.
         hopCount: new_hop_count,
-        // Cumulative total, computed by computeNewRound alongside
-        // hop_count and persisted in file-mode frontmatter only:
-        // SqliteHandoffStorage.writeState ignores it, because its
-        // only consumer, the judge's-PASS metrics emit, runs only under
-        // FileHandoffStorage.
         reviewRoundsTotal: new_review_rounds_total,
         scopeDecision: parsed.scope_decision,
         scopeDecisionWhy: parsed.scope_decision_why,
         cutApproved: parsed.cut_approved,
         externalRefs: parsed.external_refs,
-        // v7 — protocol fields (c9-protocol-fields). Transient, write-scoped
-        // (AC-3): persisted only when set on this write. File-mode only
-        // (DR-5): SqliteHandoffStorage.writeState ignores all three.
         nextRole: parsed.next_role,
         resumeOf: parsed.resume_of,
         reviewVerdict: parsed.review_verdict,
-        // v8 — dispatch_pins (c14-dispatch-pins). Pass-through only:
-        // advisory bookkeeping like next_role (AC-5) — NOT cross-checked
-        // against ALLOWED_TRANSITIONS, no gate, no GateErrorCode. REPLACE
-        // wholesale when provided; the feature-scoped carry-forward for
-        // omitting writes lives in writeHandoffState. File-mode only:
-        // SqliteHandoffStorage.writeState ignores it.
         dispatchPins: parsed.dispatch_pins,
-        // dispatch_mode, passed straight through: a feature-scoped scalar
-        // like dispatchPins (carry-forward for writes that omit it lives in
-        // writeHandoffState). File mode only: SqliteHandoffStorage.writeState
-        // ignores it. (E2, v11)
         dispatchMode: parsed.dispatch_mode,
-        // evidence_schema, stamped by the server: set on the first accepted
-        // write of a new active_feature (including a fresh workspace) and
-        // omitted on same-feature writes, so writeHandoffState's carry keeps
-        // the existing pin exactly, even no pin for older features. Never
-        // client-supplied. File mode only: SqliteHandoffStorage ignores it.
         evidenceSchema: feature_changed ? EVIDENCE_SCHEMA_CURRENT : undefined,
-        // cut_approved_source, passed straight through: a feature-scoped
-        // scalar using the same carry-forward as dispatch_mode (carry-forward
-        // for writes that omit it lives in writeHandoffState). Set by the
-        // client (parsed.cut_approved_source comes straight from the zod
-        // arg), unlike the server-stamped evidenceSchema above. No gate reads
-        // it. File mode only: SqliteHandoffStorage.writeState ignores it.
         cutApprovedSource: parsed.cut_approved_source,
-        // dispatch_mechanism / dispatch_mechanism_tier, passed straight
-        // through and self-reported by the writer. They apply to this hop
-        // only, like nextRole/reviewVerdict: writeHandoffState emits them
-        // only when set on THIS write and never carries them forward. For
-        // the record only — no gate reads either. File mode only:
-        // SqliteHandoffStorage.writeState ignores both. (E99, v15)
         dispatchMechanism: parsed.dispatch_mechanism,
         dispatchMechanismTier: parsed.dispatch_mechanism_tier,
-        // sr_return_count (E431, v16): server-computed and written only
-        // when > 0. File mode only: SqliteHandoffStorage.writeState ignores it.
         srReturnCount: new_sr_return_count,
     }));
-    // Append one line per hop to the dispatch-mechanism sidecar so the
-    // record survives later state rewrites. Runs only after the state write
-    // succeeded and only when this write carried dispatch_mechanism.
-    // appendDispatchRecord never throws, so the ToolResult is unchanged
-    // either way; it writes only its own sidecar.
     if (parsed.dispatch_mechanism) {
         appendDispatchRecord(parsed.workspace_path, {
             feature: parsed.active_feature,
@@ -1374,10 +990,6 @@ async function handleUpdateStateCore(parsed) {
             dispatch_mechanism_tier: parsed.dispatch_mechanism_tier,
         });
     }
-    // GC hook: when the judge flips a feature to PASS, drop the workspace's RAG
-    // chunks so the next feature starts clean. Await any concurrent lazy
-    // reindex first so DELETE cannot race with INSERT.
-    // Best-effort: a failure here MUST NOT undo the successful state write.
     if (parsed.status === "PASS" &&
         parsed.agent_id === JUDGE_ROLE &&
         "deletePrdChunks" in storage &&
@@ -1387,13 +999,8 @@ async function handleUpdateStateCore(parsed) {
             storage.deletePrdChunks(parsed.workspace_path);
         }
         catch {
-            // swallow — state write is the source of truth; cleanup is opportunistic
         }
     }
-    // Metrics emit at the judge's PASS (E615). File mode only. Totals come
-    // from prevState: a PASS adds no rework round, so computeNewRound
-    // leaves them as they were. emitFeatureMetrics never throws, so the
-    // ToolResult is the same with or without this hook.
     if (storage instanceof FileHandoffStorage &&
         parsed.agent_id === JUDGE_ROLE &&
         parsed.status === "PASS") {
@@ -1404,12 +1011,6 @@ async function handleUpdateStateCore(parsed) {
             hops: prevState?.hop_count ?? 0,
         });
     }
-    // Shrink warning for the wholesale-replaced fields dispatch_pins and
-    // external_refs: on a same-feature write that supplied one and dropped
-    // a prior entry, add an advisory `warnings` array naming the dropped
-    // entries. Compares entry identity (pin key, ref string), not counts; a
-    // changed value under a surviving key is not a drop. Warn-only: any
-    // failure here leaves the original envelope untouched.
     const shrinkWarnings = [];
     if (prevState && !feature_changed) {
         if (parsed.dispatch_pins) {
@@ -1435,12 +1036,6 @@ async function handleUpdateStateCore(parsed) {
             }
         }
     }
-    // next_role lookahead: next_role is advisory and not checked against
-    // ALLOWED_TRANSITIONS, so a legal write can name a role the next hop is
-    // certain to reject. Warn when parsed.next_role names an agent outside
-    // the effective allowed successors of nextTuple under the post-write
-    // round/hop counters. Advisory only: decorates the envelope after the
-    // write and never rejects.
     const nextRoleWarnings = [];
     if (parsed.next_role) {
         const counters = {
@@ -1451,17 +1046,8 @@ async function handleUpdateStateCore(parsed) {
         const effective = effectiveAllowedSuccessors(nextTuple, counters);
         const isLegalSuccessor = effective.some((e) => e.agent === parsed.next_role);
         if (!isLegalSuccessor) {
-            // The remedy list prints `agent:status` pairs and excludes only the
-            // exact pair just written, not every same-agent state: some states
-            // (qa-engineer:In_Progress, pm:Blocked) have only same-agent
-            // successors. Edges legal only with resume_of are marked, not
-            // offered as unconditional advice.
             const strict = effectiveAllowedSuccessors(nextTuple, counters, { assumeResumeOf: false });
             const strictKeys = new Set(strict.map((e) => `${e.agent}:${e.status}`));
-            // At hop cap, `effective` also holds edges legal only because a
-            // feature change bypasses the hop-cap override. Recomputing with
-            // featureChanged pinned to false isolates the same-feature subset;
-            // below the cap the two sets match, so nothing is annotated there.
             const sameFeatureOnly = effectiveAllowedSuccessors(nextTuple, counters, { featureChanged: false });
             const sameFeatureKeys = new Set(sameFeatureOnly.map((e) => `${e.agent}:${e.status}`));
             const allowedPairs = effective
@@ -1499,7 +1085,6 @@ async function handleUpdateStateCore(parsed) {
             responseText = JSON.stringify(envelope);
         }
         catch {
-            // Advisory only — an unparseable success payload keeps its original text.
         }
     }
     return { content: [{ type: "text", text: responseText }] };

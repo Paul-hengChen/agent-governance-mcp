@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
-/** zod error for a resume_of value other than "code-reviewer". */
 export declare const RESUME_OF_ENUM_MESSAGE = "resume_of accepts only \"code-reviewer\"; pm:In_Progress \u2192 qa-engineer:In_Progress is an ordinary edge, so omit resume_of there.";
 export type ToolResult = CallToolResult;
 export interface ToolRegistryEntry {

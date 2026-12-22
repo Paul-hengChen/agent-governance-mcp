@@ -1,9 +1,4 @@
 // Coded by @qa-engineer
-// E408: coord-02 (host:claude-code) is the only place `Task(...)` is defined, but six sentences in
-// the core fragments (coord-03/05/07) load on every host. On a host without that alias they must not
-// name an undefined `Task` tool; the claude-code reading must stay unchanged. Also pins the lite
-// template tail (G2-19) and the role.ts comment (G2-23). Resident-hygiene: per-site checks locate a
-// line by its unique replacement text, never by line number or a fixed base sha.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -96,8 +91,6 @@ test("AC5: lite template load line ends with the forbid + tier sentences; no ser
 // E616 re-pin (docs/tickets/E616.md change 2): doc-writer leaves the map, and its post-chain comment goes with it.
 test("AC6 (E435, E615, E616): role.ts has no post-chain role — no doc-writer, no release-engineer, no comment naming them", () => {
   const src = read("tools", "role.ts");
-  assert.ok(!src.includes("Post-chain roles."), "the post-chain roles comment is gone (E616)");
-  assert.ok(!src.includes("Side-channel constraint"), "no pointer to a deleted SOP's side-channel clause");
   assert.ok(!src.includes("qa-engineer:PASS"), "E435: the removed qa-engineer:PASS edge is not named");
   assert.ok(!src.includes("integrator"), "e178a AC4: no integrator in role.ts");
   assert.doesNotMatch(src, /doc-writer/, "role.ts names no doc-writer (E616)");

@@ -1,38 +1,11 @@
-// Coded by @sr-engineer
-// Collision-free backlog ids for lane findings (E124): a lane files candidates
-// as `<LANE>-NEW-n` in `.current/<lane>/pending-tickets.md` (only
-// `pending-ticket` fenced blocks carry data; `## Applied` holds the archive),
-// and one sequential writer allocates real ids later. Pure: every fs/git edge
-// is the caller's. A malformed block is skipped and reported, never fatal.
-// Why: specs/e260b-rationale.md (tools/lane-ticket-allocation.ts)
 import * as yaml from "js-yaml";
-// ---------------------------------------------------------------------------
-// Markdown structure scan (shared by parsePendingTickets and markApplied).
-// ---------------------------------------------------------------------------
 const PENDING_INFO = "pending-ticket";
-// Backtick fences only (no tilde fences, so no special case for an info
-// string that may not contain a backtick). (E179)
 const OPEN_FENCE_RE = /^ {0,3}(`{3,})(.*)$/;
 const CLOSE_FENCE_RE = /^ {0,3}(`{3,})[ \t]*\r?$/;
-// A line that would open a `pending-ticket` block: the same info-string rule
-// the scanner applies (first whitespace token === "pending-ticket"). Used
-// only to detect an opener swallowed by an enclosing non-pending fence.
-// (E179)
 const PENDING_OPENER_RE = /^ {0,3}(`{3,})[ \t]*pending-ticket(?:[ \t]|\r?$)/;
-// Only h1/h2 open or close a section; `## Applied` (case-sensitive, optional
-// trailing whitespace) is the archive heading markApplied writes.
 const SECTION_HEADING_RE = /^ {0,3}#{1,2}[ \t]/;
 const APPLIED_HEADING_RE = /^ {0,3}##[ \t]+Applied[ \t]*\r?$/;
-// An existing backlog id, including a sub-lettered split (e.g. E174a, E9A).
 const BACKLOG_ID_RE = /^E\d+[A-Za-z]*$/;
-/**
- * Fence-aware line scanner (CommonMark closing rule): a heading or fence
- * quoted inside another fenced block is not live structure, and a pending
- * block may contain `## Applied` or a shorter fence. A pending opener
- * swallowed by a non-pending fence is reported as `closes-enclosing-fence`
- * (run >= the fence's) or `unclosed-at-eof`; a shorter run is legal nesting.
- * Swallowed openers never count toward `blocks[].ordinal`.
- */
 function scanPendingFile(fileText) {
     const lines = fileText.split("\n");
     const blocks = [];
@@ -99,8 +72,6 @@ function scanPendingFile(fileText) {
         }
     }
     if (fence && fence.pending) {
-        // Unclosed at EOF: recorded with end = -1 so the parser can report it;
-        // markApplied never moves an unclosed block.
         blocks.push({
             ordinal,
             start: fence.start,
@@ -132,16 +103,9 @@ function swallowedError(s) {
         `${s.fenceStart + 1} and its own closing fence ends that outer fence instead — block lost; ` +
         `close the outer fence first`);
 }
-// ---------------------------------------------------------------------------
-// AC2 — parsePendingTickets
-// ---------------------------------------------------------------------------
 function isNonEmptyString(v) {
     return typeof v === "string" && v.trim().length > 0;
 }
-/** `depends_on` accepts a YAML list of strings, a single string (one id), or
- *  absence/null. The literal `none` (the backlog table's own spelling for "no
- *  dependency") means empty. Returns null for any other shape so the caller
- *  can report the block as malformed. */
 function normalizeDependsOn(v) {
     if (v === undefined || v === null)
         return [];
@@ -163,20 +127,11 @@ function normalizeDependsOn(v) {
     }
     return out;
 }
-/**
- * Validates one scanned block in isolation (the per-block rules of
- * `parsePendingTickets`, minus the file-level duplicate check). Shared by
- * live and archived blocks so "archived well-formed block" and "live entry"
- * can never diverge. `error` is the reason only; the caller prefixes the
- * block's ordinal/line. (E179)
- */
 function validateBlock(block, lane) {
     if (block.end === -1)
         return { error: "unclosed fence (no closing ``` before end of file)" };
     let raw;
     try {
-        // CORE_SCHEMA: no timestamp/binary coercion — every scalar this format
-        // cares about stays a plain string/number/bool.
         raw = yaml.load(block.payload, { schema: yaml.CORE_SCHEMA });
     }
     catch (err) {
@@ -208,8 +163,6 @@ function validateBlock(block, lane) {
     if (rec.body !== undefined && rec.body !== null && typeof rec.body !== "string") {
         return { error: "body must be a string when present" };
     }
-    // Unlike source/body, a present-but-null (bare `target_repo:`) value is
-    // malformed, not absent: the key alone would otherwise mean "another repo".
     if (Object.prototype.hasOwnProperty.call(rec, "target_repo") && !isNonEmptyString(rec.target_repo)) {
         return {
             error: "target_repo must be a non-empty string when present (omit it for a finding that belongs to this repo)",
@@ -229,18 +182,6 @@ function validateBlock(block, lane) {
         entry.targetRepo = rec.target_repo.trim();
     return { entry };
 }
-/**
- * Extracts every well-formed, unapplied `pending-ticket` block from a lane's
- * `pending-tickets.md`; prose, other fences and `## Applied` blocks are
- * ignored. A bad block (unclosed, not a mapping, a required field missing, an
- * `id` field, an `E<n>`-shaped or duplicate `lane_local_id`, a malformed
- * optional field) is skipped and reported in `errors`. Swallowed openers and,
- * with `opts.appliedLaneLocalIds`, archived local blocks with no backlog
- * provenance row are reported too; an archived `target_repo` block is exempt,
- * since it never gets a row (E287 Q4). Live `target_repo` blocks are returned
- * in `entries` like any other, so the duplicate check spans both. Never
- * throws. (E179)
- */
 export function parsePendingTickets(fileText, lane, opts) {
     const entries = [];
     const errors = [];
@@ -276,19 +217,9 @@ export function parsePendingTickets(fileText, lane, opts) {
         errors.push(swallowedError(s));
     return { entries, errors };
 }
-// ---------------------------------------------------------------------------
-// AC3/AC4/AC5 — allocateTicketIds
-// ---------------------------------------------------------------------------
-/** Collapses a free-form value to one table cell: whitespace (including
- *  newlines) runs become a single space and `|` is escaped, so a multi-line
- *  `body` can never break the row or inject an extra column. */
 function tableCell(text) {
     return text.replace(/\s+/g, " ").trim().replace(/\|/g, "\\|");
 }
-/** The provenance parenthetical's opening, up to and including the
- *  laneLocalId's closing backtick. The ONE composer of that text:
- *  `formatBacklogRow` writes it and `findAppliedProvenance` matches it, so a
- *  change to the row format cannot silently desynchronise the two. (E179) */
 function provenancePrefix(lane, laneLocalId) {
     return `(filed by lane \`${lane}\` as \`${laneLocalId}\``;
 }
@@ -303,23 +234,11 @@ function formatBacklogRow(t) {
     const deps = t.dependsOn.length > 0 ? t.dependsOn.join(", ") : "none";
     return `| ${tableCell(t.id)} | ${tableCell(desc)} | ${tableCell(t.priority)} | ${tableCell(deps)} | — | — |`;
 }
-/**
- * Assigns sequential ids `E<currentMaxId+1>`, ... in batch, then entry, order
- * (AC3); a ticket's `lane` is its batch's. Lane-local `depends_on` tokens are
- * rewritten once every id is known; a missing, ambiguous or self reference
- * lands in `unresolvedDependencies` instead. Collision-free (AC5) only under
- * single-writer sequential apply. `target_repo` entries are never numbered; a
- * lane-local reference to one is unresolved (E287 Q5).
- * Why: specs/e260b-rationale.md (tools/lane-ticket-allocation.ts)
- * @throws RangeError when `currentMaxId` is not a non-negative safe integer.
- */
 export function allocateTicketIds(input) {
     const { currentMaxId, batches } = input;
     if (!Number.isSafeInteger(currentMaxId) || currentMaxId < 0) {
         throw new RangeError(`allocateTicketIds: currentMaxId must be a non-negative safe integer, got ${String(currentMaxId)}`);
     }
-    // Pass 1 — number every local entry. A `target_repo` entry belongs to
-    // another repo: it is recorded so pass 2 can name it, never consumes an id.
     const numbered = [];
     const external = new Map();
     let next = currentMaxId;
@@ -335,15 +254,12 @@ export function allocateTicketIds(input) {
             numbered.push({ batch: b, entry, lane: batch.lane, id: `E${next}` });
         }
     });
-    // laneLocalId -> every numbered index carrying it (duplicates kept so an
-    // ambiguous reference is reported rather than silently picking one).
     const byLocalId = new Map();
     numbered.forEach((n, idx) => {
         const list = byLocalId.get(n.entry.laneLocalId) ?? [];
         list.push(idx);
         byLocalId.set(n.entry.laneLocalId, list);
     });
-    // Pass 2 — resolve dependencies and format rows.
     const allocated = [];
     const unresolvedDependencies = [];
     numbered.forEach((n, idx) => {
@@ -405,18 +321,7 @@ export function allocateTicketIds(input) {
     });
     return { allocated, unresolvedDependencies, maxAllocatedId: next };
 }
-// ---------------------------------------------------------------------------
-// AC6 — extractMaxBacklogId
-// ---------------------------------------------------------------------------
-// Leading cell only: `| E<digits><optional letters> |` at the start of a
-// row. Anything after the first cell (desc, depends_on, prose) never counts.
 const BACKLOG_ROW_ID_RE = /^[ \t]*\|[ \t]*E(\d+)[A-Za-z]*[ \t]*\|/;
-/**
- * Highest BASE number across ticket-table rows whose leading cell is an
- * `E<n>` id (`E174a` -> 174); 0 when none. Fenced code is NOT skipped: an
- * extra match can only overcount (wastes an id), while skipping could
- * undercount (collides), so overcounting is the safe direction.
- */
 export function extractMaxBacklogId(backlogText) {
     let max = 0;
     for (const line of backlogText.split("\n")) {
@@ -429,23 +334,9 @@ export function extractMaxBacklogId(backlogText) {
     }
     return max;
 }
-// ---------------------------------------------------------------------------
-// findAppliedProvenance / appendBacklogRows (finish-time wiring, E179)
-// ---------------------------------------------------------------------------
-// Same row shape as BACKLOG_ROW_ID_RE, capturing the whole leading-cell id.
 const BACKLOG_ROW_FULL_ID_RE = /^[ \t]*\|[ \t]*(E\d+[A-Za-z]*)[ \t]*\|/;
-/**
- * laneLocalId -> backlog row id (e.g. "E190") for every `E<n>`-led ticket row
- * whose desc cell carries `formatBacklogRow`'s provenance for `lane`, so a
- * re-run finish is idempotent. Exact on both values: the id must be followed
- * by its closing backtick, then `)` or `;` (`X-NEW-1` never matches
- * `X-NEW-10`); an escaped `\|` is unescaped; first occurrence wins. Pure.
- * (E179)
- */
 export function findAppliedProvenance(backlogText, lane) {
     const out = new Map();
-    // "(filed by lane `<lane>` as `" — the prefix with an empty id, minus the
-    // id's closing backtick.
     const head = provenancePrefix(tableCell(lane), "").slice(0, -1);
     for (const line of backlogText.split("\n")) {
         const row = line.match(BACKLOG_ROW_FULL_ID_RE);
@@ -472,15 +363,6 @@ export function findAppliedProvenance(backlogText, lane) {
     return out;
 }
 const TICKET_TABLE_HEADER_RE = /^\|\s*id\s*\|\s*desc\s*\|\s*priority\s*\|/;
-/**
- * Inserts `rows` (each an `AllocatedTicket.backlogRow`) directly after the
- * last contiguous `|`-prefixed line of the ticket table — the first table
- * whose header row matches `| id | desc | priority | ...`. Preserves the
- * input's trailing newline (or its absence). Never guesses a location.
- * Pure.
- *
- * @throws Error when no such header exists.
- */
 export function appendBacklogRows(backlogText, rows) {
     if (rows.length === 0)
         return backlogText;
@@ -496,17 +378,6 @@ export function appendBacklogRows(backlogText, rows) {
     lines.splice(last + 1, 0, ...rows);
     return lines.join("\n") + (hadTrailingNewline ? "\n" : "");
 }
-// ---------------------------------------------------------------------------
-// AC7 — detectOrphanLanes
-// ---------------------------------------------------------------------------
-/**
- * Branches with at least one unapplied pending ticket but no live worktree:
- * an abandoned lane's findings. Exact branch-name set logic, no shell-out.
- * The caller normalizes both sides (e.g. strips `refs/heads/`) and computes
- * `hasUnappliedPendingTickets` from `parsePendingTickets` over the branch's
- * OWN lane's committed file, never from mere file existence. Returns matches
- * in input order, de-duplicated. (E179)
- */
 export function detectOrphanLanes(branches, liveWorktreeBranches) {
     const live = new Set(liveWorktreeBranches);
     const orphans = [];
@@ -519,25 +390,11 @@ export function detectOrphanLanes(branches, liveWorktreeBranches) {
     }
     return { orphans };
 }
-// ---------------------------------------------------------------------------
-// AC8 — markApplied
-// ---------------------------------------------------------------------------
-/**
- * Moves every unapplied, well-formed block whose `lane_local_id` is in
- * `appliedLaneLocalIds` VERBATIM to the end of the first `## Applied`
- * section, appended when absent (AC8): archived, never deleted. Everything
- * else, malformed blocks included, stays put; one trailing blank line moves
- * with its block. Unmatched ids are ignored, so a re-run is a no-op.
- */
 export function markApplied(fileText, appliedLaneLocalIds) {
     const wanted = new Set(appliedLaneLocalIds.map((id) => id.trim()));
     if (wanted.size === 0)
         return fileText;
     const { lines, blocks, appliedSections } = scanPendingFile(fileText);
-    // Identify movable blocks by re-using parsePendingTickets' own validation
-    // on each block in isolation, so "movable" can never disagree with "would
-    // have been returned as an entry". Duplicate ids: only the first block
-    // (the one the parser returns) moves.
     const toMove = [];
     const taken = new Set();
     for (const block of blocks) {
@@ -554,7 +411,6 @@ export function markApplied(fileText, appliedLaneLocalIds) {
     if (toMove.length === 0)
         return fileText;
     const isBlank = (s) => s !== undefined && s.trim().length === 0;
-    // Line indices to drop from their original position.
     const drop = new Set();
     const moved = [];
     for (const block of toMove) {
@@ -571,8 +427,6 @@ export function markApplied(fileText, appliedLaneLocalIds) {
     const out = [];
     const target = appliedSections[0];
     if (target) {
-        // Insert at the end of the first Applied section, before any trailing
-        // blank lines that separate it from the next heading / EOF.
         let insertAt = target.end;
         while (insertAt - 1 > target.heading && isBlank(lines[insertAt - 1]))
             insertAt--;
@@ -590,8 +444,6 @@ export function markApplied(fileText, appliedLaneLocalIds) {
         if (!drop.has(i))
             out.push(lines[i]);
     }
-    // Trim trailing blank lines, then append the new section and restore a
-    // single trailing newline if the input ended with one.
     const hadTrailingNewline = fileText.endsWith("\n");
     while (out.length > 0 && isBlank(out[out.length - 1]))
         out.pop();

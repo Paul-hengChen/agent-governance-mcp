@@ -1,17 +1,8 @@
-// Coded by @sr-engineer
-// Post-merge ledger/sidecar preservation check (E126), the git-native
-// complement to tw_detect_drift: for merge commit M (parents P1, P2, base B),
-// task ids and [x] marks at P1/P2 survive at M (or COMPACTED), and every
-// sidecar (kind, lane) has count(M) >= P1 + P2 - B. Reads trees through git,
-// never the working directory; fires no gate and writes nothing.
-// Why: specs/e260b-rationale.md (tools/merge-invariants.ts)
-
 import { execFileSync } from "node:child_process";
 import { resolveTaskRegex } from "./config.js";
 import { HISTORY_BUCKET_RE, isBytePrefix, isSafeLaneName, NON_LANE_DIRS } from "./lane-paths.js";
 import { SECTION_HEADING_RE } from "./tasks-lane-migrate.js";
 
-// --- exit-code table ---------------------------------------------------------
 export const MERGE_INVARIANTS_EXIT = {
   PASS: 0,
   FAIL: 1,
@@ -26,10 +17,6 @@ export const MERGE_INVARIANTS_USAGE =
   "  merge-ref defaults to HEAD; repo-root defaults to the current directory.\n" +
   "  exit: 0 PASS, 1 FAIL, 2 NOT_A_MERGE_COMMIT, 3 NO_MERGE_BASE, 4 USAGE_ERROR";
 
-// =============================================================================
-// git-tree read layer
-// =============================================================================
-
 export type RowState = " " | "x" | "-";
 export const SIDECAR_KINDS = ["dispatch", "telemetry", "metrics", "usage"] as const;
 export type SidecarKind = (typeof SIDECAR_KINDS)[number];
@@ -38,7 +25,6 @@ export interface TaskRow {
   taskId: string;
   state: RowState;
   file: string;
-  /** Enclosing `## ` heading text (trimmed), null before any H2 / after an H1. */
   section: string | null;
 }
 export interface ManifestEntry {
@@ -48,7 +34,6 @@ export interface ManifestEntry {
 export interface LedgerSnapshot {
   file: string;
   rows: TaskRow[];
-  /** `## Compacted History` bullets keyed by section heading text; null = no manifest. */
   manifest: Map<string, ManifestEntry> | null;
 }
 export interface SidecarCount {
@@ -62,11 +47,9 @@ export interface CommitSnapshot {
   sha: string;
   ledgers: Map<string, LedgerSnapshot>;
   rowsById: Map<string, TaskRow[]>;
-  /** keyed by sidecarKey(kind, lane) */
   sidecars: Map<string, SidecarCount>;
 }
 
-/** Thrown for anything that must surface as USAGE_ERROR rather than a stack trace. */
 export class MergeInvariantsUsageError extends Error {}
 
 const GIT_MAX_BUFFER = 512 * 1024 * 1024;
@@ -79,7 +62,6 @@ function git(repoRoot: string, args: string[]): Buffer {
   });
 }
 
-/** History-walk reads: a partial clone's missing object fails instead of triggering a network fetch. */
 function gitWalk(repoRoot: string, args: string[]): Buffer {
   return execFileSync("git", args, {
     cwd: repoRoot,
@@ -89,7 +71,6 @@ function gitWalk(repoRoot: string, args: string[]): Buffer {
   });
 }
 
-/** Ledger path shape per spec Definitions → Row identity; null = not a ledger. */
 export function isLedgerPath(p: string): boolean {
   if (p === "tasks.md") return true;
   const s = p.split("/");
@@ -104,7 +85,6 @@ export interface SidecarPathInfo {
   source: "flat" | "live" | "history";
 }
 
-/** Sidecar path shape (flat / live lane / history lane); null = not a sidecar. */
 export function classifySidecarPath(p: string): SidecarPathInfo | null {
   const s = p.split("/");
   if (s[0] !== ".current") return null;
@@ -121,7 +101,7 @@ export function classifySidecarPath(p: string): SidecarPathInfo | null {
 }
 
 export function sidecarKey(kind: SidecarKind, lane: string | null): string {
-  return `${kind}/${lane ?? ""}`; // lane names are never empty (isSafeLaneName)
+  return `${kind}/${lane ?? ""}`;
 }
 
 const VOID_PREFIX_RE = /^- \[-\] /;
@@ -129,12 +109,6 @@ const COMPACTED_SECTION = "Compacted History";
 const COMPACTED_MARKER_RE = /^<!--\s*compacted:/;
 const MANIFEST_BULLET_RE = /^- (.+): (\d+) done, (\d+) voided\s*$/;
 
-/**
- * Parse one ledger's text: checkbox rows (via the workspace's configured task
- * regex; the `[-]` void marker is normalized to `[ ]` for id extraction only)
- * and the `## Compacted History` manifest, which counts ONLY when its first
- * non-blank line is the `<!-- compacted: ... -->` marker.
- */
 export function parseLedger(file: string, content: string, taskRegex: RegExp): LedgerSnapshot {
   const rows: TaskRow[] = [];
   let manifest: Map<string, ManifestEntry> | null = null;
@@ -165,9 +139,6 @@ export function parseLedger(file: string, content: string, taskRegex: RegExp): L
         continue;
       }
     }
-    // R-2: the identical per-line rule tools/tasks-file.ts's row parsers apply
-    // (`line.trim()` before the row regex, in parseTasks and addTaskInFile), so
-    // an indented row they count is never invisible here.
     const rowLine = line.trim();
     const isVoid = VOID_PREFIX_RE.test(rowLine);
     const m = taskRegex.exec(isVoid ? rowLine.replace(VOID_PREFIX_RE, "- [ ] ") : rowLine);
@@ -189,10 +160,6 @@ interface TreeBlob {
   blob: string;
 }
 
-/**
- * Read one commit's ledgers + sidecars from git objects. `blobCache` is shared
- * across the four commits of one run so an unchanged file is read once.
- */
 export function readCommitSnapshot(
   repoRoot: string,
   sha: string,
@@ -205,7 +172,7 @@ export function readCommitSnapshot(
     const tab = rec.indexOf("\t");
     if (tab < 0) continue;
     const [mode, type, blob] = rec.slice(0, tab).split(" ");
-    if (type !== "blob" || !mode.startsWith("100")) continue; // regular files only
+    if (type !== "blob" || !mode.startsWith("100")) continue;
     entries.push({ path: rec.slice(tab + 1), blob });
   }
   const read = (b: string): Buffer => {
@@ -237,12 +204,6 @@ export function readCommitSnapshot(
   return { label, sha, ledgers, rowsById, sidecars: dedupSidecars(sidecarFiles) };
 }
 
-/**
- * Same content-dedup rule as tools/lane-paths.ts enumerateLaneSidecarSources
- * (which reads the live filesystem, so it cannot be reused against a commit):
- * a history copy of lane L is skipped iff it is a byte-prefix of live L; the
- * flat copy is skipped iff it is a byte-prefix of any counted lane copy.
- */
 function dedupSidecars(
   files: Array<SidecarPathInfo & { path: string; bytes: Buffer }>,
 ): Map<string, SidecarCount> {
@@ -273,28 +234,21 @@ function dedupSidecars(
   return out;
 }
 
-// =============================================================================
-// condition (c) history: rows a one-sided compaction summarized after the base
-// =============================================================================
-
 export const HISTORY_COMMIT_CAP = 256;
 export type HistoryFallbackReason = "shallow" | "unreadable" | "cap" | "unreconciled";
 
-/** One walk: compacting parent P_c, ledger file F, the sections whose verdict depends on it, sorted. */
 export interface HistoryRequest {
   parent: CommitSnapshot;
   file: string;
   sections: string[];
 }
 
-/** Walk outcome for one F/S. `summarized` = recovered task_id -> counted state; null = snapshot-only rule. */
 export interface SectionHistory {
-  parent: string; // "parent1" | "parent2"
+  parent: string;
   parentSha: string;
   file: string;
   section: string;
   summarized: Map<string, RowState> | null;
-  /** Non-null => one WARN line; the section keeps the snapshot-only rule. */
   fallback: { reason: HistoryFallbackReason; detail: string } | null;
 }
 
@@ -304,7 +258,6 @@ export interface HistoryFallback {
   file: string;
   section: string;
   reason: HistoryFallbackReason;
-  /** The text after the class keyword in the WARN line ("" for shallow). */
   detail: string;
 }
 
@@ -324,12 +277,6 @@ function splitOf(states: Map<string, RowState>): ManifestEntry {
   return { done, voided };
 }
 
-/**
- * Sections whose (c) verdict depends on history: the merge's F names S (t1),
- * exactly one parent's F names S (t2, that parent is P_c), and the other
- * parent has a closed row under F/S that is nowhere at the merge (t3).
- * Grouped per (P_c, F); empty means no extra git call at all.
- */
 export function compactionHistoryRequests(
   p1: CommitSnapshot,
   p2: CommitSnapshot,
@@ -359,7 +306,6 @@ export function compactionHistoryRequests(
     .map(([, r]) => ({ ...r, sections: [...r.sections].sort(cmp) }));
 }
 
-/** Every requested section of one walk falls back with the same reason. */
 export function historyFallbackAll(req: HistoryRequest, reason: HistoryFallbackReason, detail: string): SectionHistory[] {
   return req.sections.map((section) => ({
     parent: req.parent.label,
@@ -371,7 +317,6 @@ export function historyFallbackAll(req: HistoryRequest, reason: HistoryFallbackR
   }));
 }
 
-/** WARN detail for a failed git call: first non-empty stderr line, else message line, else a fixed text; never empty. */
 export function historyErrorDetail(err: unknown, subcommand: string): string {
   const e = typeof err === "object" && err !== null ? (err as { stderr?: unknown; message?: unknown }) : {};
   const texts = [e.stderr, e.message, typeof err === "string" ? err : undefined];
@@ -383,7 +328,6 @@ export function historyErrorDetail(err: unknown, subcommand: string): string {
   return `git ${subcommand} failed`;
 }
 
-/** True iff `git version` output names 2.44 or later (the first release honouring GIT_NO_LAZY_FETCH). */
 export function gitVersionAllowsNoLazyFetch(versionText: string): boolean {
   const m = /^git version (\d+)\.(\d+)/.exec(versionText.trim());
   if (!m) return false;
@@ -391,7 +335,6 @@ export function gitVersionAllowsNoLazyFetch(versionText: string): boolean {
   return major > 2 || (major === 2 && Number(m[2]) >= 44);
 }
 
-/** One walk read; a failure is rethrown with its WARN detail as the message. */
 function walkRead(repoRoot: string, args: string[]): Buffer {
   try {
     return gitWalk(repoRoot, args);
@@ -400,7 +343,6 @@ function walkRead(repoRoot: string, args: string[]): Buffer {
   }
 }
 
-/** F's ledger at one commit (absent path = empty ledger); throws on any unreadable object. */
 function readLedgerAt(
   repoRoot: string,
   sha: string,
@@ -412,7 +354,7 @@ function readLedgerAt(
     const tab = rec.indexOf("\t");
     if (tab < 0 || rec.slice(tab + 1) !== file) continue;
     const [mode, type, blob] = rec.slice(0, tab).split(" ");
-    if (type !== "blob" || !mode.startsWith("100")) break; // same regular-file rule as readCommitSnapshot
+    if (type !== "blob" || !mode.startsWith("100")) break;
     let buf = blobCache.get(blob);
     if (!buf) {
       buf = walkRead(repoRoot, ["cat-file", "blob", blob]);
@@ -427,7 +369,6 @@ const PROMISOR_OFF = new Set(["false", "no", "off", "0"]);
 const PARTIAL_CLONE_DETAIL =
   "partial clone and git older than 2.44 (or version not recognised); history is not read to avoid a fetch";
 
-/** Run probes p1-p3 (spec step 2): shallow, or an unreadable detail, or null when walks may read. */
 export function probeHistoryReadable(repoRoot: string): { reason: "shallow" | "unreadable"; detail: string } | null {
   let shallowOut: string;
   try {
@@ -466,12 +407,6 @@ interface ListedCommit {
   parents: string[];
 }
 
-/**
- * Recover H for one section: at each commit whose count for S rises over the
- * max of its real parents, the closed rows that left F/S (not kept in F at
- * that commit, not anywhere at P_c's tip, not already in H) must match the
- * rise exactly, and H must stay within P_c's own count; else unreconciled.
- */
 function sectionHistory(
   req: HistoryRequest,
   section: string,
@@ -519,7 +454,7 @@ function sectionHistory(
     }
     for (const [id, s] of removed) recovered.set(id, s);
   }
-  if (transitions === 0) return result(null, null); // compacted at or before the merge-base: silent
+  if (transitions === 0) return result(null, null);
   const own = entryOf(req.parent.ledgers.get(req.file), section);
   const h = splitOf(recovered);
   if (h.done > own.done || h.voided > own.voided) {
@@ -531,11 +466,6 @@ function sectionHistory(
   return result(recovered, null);
 }
 
-/**
- * One walk over P_c's history between the merge-base and P_c for ledger F,
- * one entry per requested section. Never throws: shallow, unreadable and
- * over-cap history map to a fallback (snapshot-only rule + WARN line).
- */
 export function readCompactionHistory(
   repoRoot: string,
   baseSha: string,
@@ -581,19 +511,14 @@ export function readCompactionHistory(
   }
 }
 
-// =============================================================================
-// the three invariants + compaction exemption + report
-// =============================================================================
-
 export interface ParentRowRef extends TaskRow {
-  parent: string; // "parent1" | "parent2"
+  parent: string;
   parentSha: string;
 }
 export interface MissingRow {
   taskId: string;
   foundAt: ParentRowRef[];
   checkedAtMerge: string[];
-  /** Why the compaction exemption did not apply (one per ineligible occurrence); empty when no occurrence came near it. */
   reasons: string[];
 }
 export interface LostCompletion {
@@ -621,13 +546,11 @@ export interface MergeInvariantsFindings {
   compacted: CompactedRow[];
   sidecarsChecked: number;
   sidecarShortfalls: SidecarShortfall[];
-  /** One per F/S whose history walk fell back; [] when none. */
   historyFallbacks: HistoryFallback[];
 }
 
 const fileSectionKey = (file: string, section: string): string => `${file}\0${section}`;
 
-/** Compaction exemption (a), (b), (d) for one parent occurrence (all per-parent); null = passes them. */
 function perParentIneligibility(occ: ParentRowRef, parentSnap: CommitSnapshot, merge: CommitSnapshot): string | null {
   const where = `${occ.file} § ${occ.section ?? "(no section)"} at ${occ.parent}`;
   if (occ.state === " ") return `(a) open [ ] row in ${where} is never compaction-eligible`;
@@ -646,12 +569,6 @@ const coversSplit = (entry: ManifestEntry, ids: Map<string, RowState>): boolean 
   return entry.done >= done && entry.voided >= voided;
 };
 
-/**
- * History check ids (run only when the snapshot check holds): U_snap minus kept
- * ids the compacting side never counted, plus H ids found nowhere at the merge,
- * the merge-base or the other parent's tip (rows that existed only on the
- * compacting side and were summarized there). U_snap ids keep their states.
- */
 function historyCheckIds(
   snapIds: Map<string, RowState>,
   summarized: Map<string, RowState>,
@@ -670,15 +587,6 @@ function historyCheckIds(
   return { ids, added };
 }
 
-/**
- * Condition (c) over the UNION across parents (R-1): U per file F / section S =
- * distinct closed task_ids from parent occurrences passing (a)/(b)/(d). A
- * task_id not found at the merge always counts; a kept one counts only when
- * (i) the merge-base has it under F/S and (ii) no parent whose F names S in
- * its manifest holds it (specs/e126-merge-invariants.md (c)). `[x]` in any
- * contributing occurrence counts as done, else voided. Returns the (c)
- * failure reason per failing F/S key; see historyCheckIds for the second check.
- */
 function unionReconciliationFailures(
   occsById: Map<string, Array<{ ref: ParentRowRef; snap: CommitSnapshot }>>,
   parents: CommitSnapshot[],
@@ -686,7 +594,7 @@ function unionReconciliationFailures(
   merge: CommitSnapshot,
   historyByKey: Map<string, SectionHistory>,
 ): Map<string, string> {
-  const union = new Map<string, Map<string, RowState>>(); // F/S key -> task_id -> state
+  const union = new Map<string, Map<string, RowState>>();
   for (const [taskId, occs] of occsById) {
     const kept = (merge.rowsById.get(taskId)?.length ?? 0) > 0;
     for (const { ref, snap } of occs) {
@@ -717,7 +625,7 @@ function unionReconciliationFailures(
   for (const key of new Set([...union.keys(), ...historyByKey.keys()])) {
     const [file, section] = key.split("\0");
     const entry = merge.ledgers.get(file)?.manifest?.get(section);
-    if (!entry) continue; // unreachable: (b) held for every contributor, t1 for every history key
+    if (!entry) continue;
     const snapIds = union.get(key) ?? new Map<string, RowState>();
     if (!coversSplit(entry, snapIds)) {
       failures.set(key, reason(file, section, entry, snapIds, ""));
@@ -735,7 +643,6 @@ function unionReconciliationFailures(
   return failures;
 }
 
-/** Compaction exemption (a)–(d) for one parent occurrence; null = eligible, else the reason it is not. */
 function compactionIneligibility(
   occ: ParentRowRef,
   parentSnap: CommitSnapshot,
@@ -747,7 +654,6 @@ function compactionIneligibility(
   return unionFailures.get(fileSectionKey(occ.file, occ.section)) ?? null;
 }
 
-/** Pure. `history` = walk outcomes; [] (or only null-`summarized` entries) is the snapshot-only rule. */
 export function evaluateMergeInvariants(
   p1: CommitSnapshot,
   p2: CommitSnapshot,
@@ -783,8 +689,6 @@ export function evaluateMergeInvariants(
     const refs = occs.map((o) => o.ref);
     let isCompacted = false;
     if (atMerge.length === 0) {
-      // Strict: EVERY parent occurrence must qualify, so a row dropped from a
-      // non-compacted ledger is never hidden by another file's manifest.
       const reasons = occs
         .map((o) => compactionIneligibility(o.ref, o.snap, merge, unionFailures))
         .filter((r): r is string => r !== null);
@@ -876,7 +780,6 @@ export function renderMergeInvariantsReport(
   if (f.compacted.length > 0) {
     const breakdown = new Map<string, number>();
     for (const c of f.compacted) {
-      // Q-1: one increment per distinct task_id per file § section, never per parent occurrence.
       for (const k of new Set(c.occurrences.map((o) => `${o.file} § ${o.section ?? ""}`))) {
         breakdown.set(k, (breakdown.get(k) ?? 0) + 1);
       }
@@ -911,10 +814,6 @@ function gitErr(err: unknown): string {
   return s || e.message || String(err);
 }
 
-/**
- * Exported entrypoint: never throws; every outcome maps to an exit code.
- * `opts.historyCommitCap` is a test knob only; the CLI never passes it.
- */
 export function runMergeInvariants(
   ref = "HEAD",
   repoRoot: string = process.cwd(),
@@ -989,11 +888,6 @@ export function runMergeInvariants(
   }
 }
 
-// =============================================================================
-// argv surface (kept here so scripts/merge-invariants.mjs has zero logic)
-// =============================================================================
-
-/** Parse argv (`[ref] [--ref <ref>] [abs-repo-root]`) and run; never throws. */
 export function runMergeInvariantsCli(argv: string[], cwd: string): MergeInvariantsResult {
   let ref: string | undefined;
   let repoRoot: string | undefined;

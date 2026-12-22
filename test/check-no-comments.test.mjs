@@ -63,9 +63,9 @@ function commit(repo, msg = "c") {
   return git(repo, "rev-parse", "HEAD");
 }
 
-function mkRepo(name, files, branch = "main") {
+function mkRepo(name, files) {
   const repo = mkTmp(name);
-  git(repo, "init", "-q", "-b", branch);
+  git(repo, "init", "-q", "-b", "main");
   for (const [rel, content] of Object.entries(files)) write(repo, rel, content);
   return { repo, base: commit(repo, "base") };
 }
@@ -354,43 +354,6 @@ test("E646 S5: a part whose name is no top-level declaration cannot be checked a
   expectCannotRun(run(repo, ["--same-code", "HEAD", "f.ts#..nope"]), "--same-code checks the names too");
 });
 
-test("E646 S6: --ratchet names a file that was clean at the merge-base, or is new, and has a comment now, and leaves a file that already had comments alone", () => {
-  const clean = constants(1, 2);
-  const withComment = [...clean.slice(0, 1), "// added", ...clean.slice(1)];
-  const tool = ["#!/usr/bin/env node", ...clean];
-  const { repo, base } = mkRepo("s6", { "clean.ts": clean, "dirty.ts": ["// old", ...clean], "bin/tool.mjs": tool });
-  git(repo, "checkout", "-q", "-b", "side");
-  write(repo, "clean.ts", withComment);
-  const side = commit(repo, "origin/main moves on");
-  git(repo, "checkout", "-q", "-b", "feat", base);
-  git(repo, "update-ref", "refs/remotes/origin/main", side);
-  expectComments(run(repo, ["--ratchet"]), [], "nothing changed since the merge-base");
-
-  write(repo, "clean.ts", withComment);
-  write(repo, "dirty.ts", ["// old", ...withComment]);
-  const added = commit(repo, "adds comments");
-  git(repo, "update-ref", "refs/heads/main", added);
-  write(repo, "bin/tool.mjs", [...tool, "// added"]);
-  write(repo, "fresh.ts", withComment);
-  write(repo, "fresh-clean.ts", clean);
-  write(repo, "fresh.d.ts", withComment);
-  write(repo, "test/fresh.ts", withComment);
-  const r = run(repo, ["--ratchet"]);
-  expectComments(
-    r,
-    ["bin/tool.mjs:4", "clean.ts:2", "fresh.ts:2"],
-    "committed, uncommitted and untracked comments count from the merge-base with origin/main, which comes before main",
-  );
-  assert.doesNotMatch(r.stdout, /dirty\.ts/, "a file with comments at the merge-base is not named");
-
-  git(repo, "update-ref", "refs/remotes/origin/feat", added);
-  git(repo, "config", "remote.origin.url", ".");
-  git(repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
-  git(repo, "config", "branch.feat.remote", "origin");
-  git(repo, "config", "branch.feat.merge", "refs/heads/feat");
-  expectComments(run(repo, ["--ratchet"]), ["bin/tool.mjs:4", "fresh.ts:2"], "the branch's upstream comes before origin/main");
-});
-
 test("E646 S10: every comment is listed once wherever it stands between two tokens, and comment-like text inside strings, templates and regular expressions never is", () => {
   const dir = mkTmp("s10");
   write(dir, "six.ts", [
@@ -492,7 +455,7 @@ test("E646 S12: whatever stops the script from running exits 2 with a message on
   for (const [why, args] of [
     ["a target that does not exist", ["gone.ts"]],
     ["an unknown option", ["--nope", "f.ts"]],
-    ["two modes at once", ["--ratchet", "--same-code", "HEAD", "f.ts"]],
+    ["two modes at once", ["--same-code", "HEAD", "--cites", "HEAD", "map.md"]],
     ["--same-code with nothing after it", ["--same-code"]],
     ["--same-code without a target", ["--same-code", "HEAD"]],
     ["--cites without a doc", ["--cites", "HEAD"]],
@@ -516,11 +479,10 @@ test("E646 S12: whatever stops the script from running exits 2 with a message on
   assert.deepEqual(located(mixed), ["noisy.ts:1"], "the target after the missing one is still checked");
 
   expectCannotRun(run(mkTmp("s12-empty"), []), "no file of the scope to check");
-  expectCannotRun(run(mkRepo("s12-no-scope", { "README.md": ["x"] }).repo, ["--ratchet"]), "no file of the scope for the ratchet");
 
   const { repo: broken } = mkRepo("s12-broken", { "f.ts": constants(1, 2), "map.md": ["`f.ts:1`"] });
   write(broken, "f.ts", [...constants(1, 2), "export const open = `", "// inside a template that never ends"]);
-  for (const args of [["f.ts"], ["--same-code", "HEAD", "f.ts"], ["--cites", "HEAD", "map.md"], ["--ratchet"]]) {
+  for (const args of [["f.ts"], ["--same-code", "HEAD", "f.ts"], ["--cites", "HEAD", "map.md"]]) {
     expectCannotRun(run(broken, args), `a file TypeScript cannot parse: ${args.join(" ")}`);
   }
 
@@ -529,7 +491,6 @@ test("E646 S12: whatever stops the script from running exits 2 with a message on
   write(apart, "scripts/check-no-comments.mjs", fs.readFileSync(SCRIPT, "utf8"));
   const script = path.join(apart, "scripts", "check-no-comments.mjs");
   expectCannotRun(run(repo, ["f.ts"], { script }), "no TypeScript to load");
-  expectCannotRun(run(repo, ["--ratchet"], { script }), "no TypeScript to load for the ratchet");
 });
 
 test("E646 S13: --cites accepts the new numbers of a comment that stayed and of a code line that lost its trailing comment, and fails when the code line's is one off", () => {
@@ -542,32 +503,6 @@ test("E646 S13: --cites accepts the new numbers of a comment that stayed and of 
     write(repo, "map.md", [`Note \`m.ts:2\`, code \`m.ts:${code}\`.`]);
     expectExit(run(repo, ["--cites", base, "map.md"]), status, `the code line is on line 4 now and the doc names ${code}`);
   }
-});
-
-test("E646 S14: without a base to compare with, --ratchet prints one warning line and exits 0", () => {
-  const clean = constants(1, 2);
-  const files = { "a.ts": clean };
-  const commented = ["// x", ...clean];
-  const expectWarning = (dir, why, opts) => {
-    write(dir, "a.ts", commented);
-    const r = run(dir, ["--ratchet"], opts);
-    expectExit(r, 0, why);
-    assert.equal(outLines(r.stdout + r.stderr).length, 1, `${why}: one warning line\n${r.stdout}${r.stderr}`);
-  };
-
-  expectWarning(mkTmp("s14-no-git"), "outside a git work tree");
-  expectWarning(mkRepo("s14-no-ref", files, "work").repo, "none of the listed refs exists");
-
-  const { repo: unrelated, base } = mkRepo("s14-unrelated", files, "work");
-  const orphan = git(unrelated, "commit-tree", "-m", "unrelated", git(unrelated, "rev-parse", "HEAD^{tree}"));
-  git(unrelated, "update-ref", "refs/remotes/origin/main", orphan);
-  git(unrelated, "update-ref", "refs/heads/main", base);
-  expectWarning(unrelated, "the first ref shares no commit with HEAD, and the next one is not tried");
-
-  const unborn = mkTmp("s14-unborn");
-  git(unborn, "init", "-q", "-b", "main");
-  expectWarning(unborn, "no commit yet");
-  expectWarning(mkRepo("s14-no-binary", files).repo, "git is not installed", { env: { ...PLAIN, PATH: mkTmp("s14-path") } });
 });
 
 test("E646 S16: --cites lists a citation of a changed line for the reviewer without failing, and still fails a wrong citation of an unchanged line of the same file", () => {

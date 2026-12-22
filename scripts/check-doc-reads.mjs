@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// Lists the test files that read a repository document (ticket E522, rule R11).
-// Usage: node scripts/check-doc-reads.mjs <test file>...
-// Exit 1: one stdout line per offending file, naming it and each document it reads.
-// Exit 0: no named file reads a document. Exit 2: no file named, or one cannot be read.
-//
-// A document is a git-tracked `.md` file outside content/ and templates/; files under
-// test/fixtures/ are not documents either (R28). The scan is static and never runs
-// the file: it tokenizes the source, evaluates path expressions symbolically and
-// reports reads whose target resolves to a document under the repository root.
-// Read targets: readFileSync / readFile, helpers that reach one (expanded at each
-// call site), `git show <rev>:<doc>` / `git archive ... <doc>` run in the repository,
-// and readdirSync of a document folder filtered on `.md`. A path held only by
-// existsSync, a copy, or a mkdtemp directory never reaches a read target.
-
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -22,18 +7,15 @@ import * as path from "node:path";
 const USAGE = "usage: node scripts/check-doc-reads.mjs <test file>...";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Path sentinels: each stands for one whole path segment in a symbolic path string.
-const ROOT = "\0R"; // the repository root
-const TMP = "\0T"; // a temporary directory
-const ABS = "\0A"; // an absolute path outside the repository
-const UNK = "\0U"; // an unknown value or segment
+const ROOT = "\0R";
+const TMP = "\0T";
+const ABS = "\0A";
+const UNK = "\0U";
 const BASES = new Set([ROOT, TMP, ABS]);
 
 const READ_FNS = new Set(["readFileSync", "readFile"]);
 const EXEC_FNS = new Set(["execFileSync", "execFile", "spawnSync", "spawn", "execSync", "exec"]);
 const MAX_DEPTH = 4;
-
-// ---------------------------------------------------------------- documents
 
 function trackedDocs() {
   const out = execFileSync("git", ["ls-files", "-z", "--", "*.md"], { cwd: REPO_ROOT, encoding: "utf8" });
@@ -43,8 +25,6 @@ function trackedDocs() {
   }
   return docs;
 }
-
-// ---------------------------------------------------------------- lexer
 
 const MULTI_PUNCT = ["...", "===", "!==", "=>", "==", "!=", "<=", ">=", "&&", "||", "??", "?.", "++", "--", "+=", "-=", "*=", "**"];
 const REGEX_KEYWORDS = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "instanceof", "yield", "await"]);
@@ -56,7 +36,6 @@ function regexAllowed(prev) {
   return false;
 }
 
-/** Cooks one escape sequence at src[i] (the char after the backslash); returns [text, next index]. */
 function cookEscape(src, i) {
   const c = src[i];
   const simple = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" };
@@ -73,10 +52,6 @@ function cookEscape(src, i) {
   return [c, i + 1];
 }
 
-/**
- * Tokenizes src from `start`; stops after an unmatched `}` when `inTemplate`.
- * Tokens: ident, str (cooked), tmpl ({parts, exprs: token arrays}), regex, num, punct.
- */
 function lex(src, start = 0, inTemplate = false) {
   const toks = [];
   let i = start;
@@ -167,7 +142,6 @@ function lex(src, start = 0, inTemplate = false) {
   return { toks, end: i };
 }
 
-/** A token array plus the index of each bracket's partner. */
 function makeSeq(toks) {
   const match = new Array(toks.length).fill(-1);
   const stack = [];
@@ -188,8 +162,6 @@ function makeSeq(toks) {
 const isP = (t, v) => t !== undefined && t.type === "punct" && t.value === v;
 const isId = (t, v) => t !== undefined && t.type === "ident" && (v === undefined || t.value === v);
 
-// ---------------------------------------------------------------- environments
-
 class Env {
   constructor(parent = null) { this.parent = parent; this.vars = new Map(); }
   get(name) {
@@ -199,9 +171,6 @@ class Env {
   define(name, value) { this.vars.set(name, value); }
 }
 
-// ---------------------------------------------------------------- symbolic paths
-
-/** Normalizes a symbolic path: resolves `.` / `..`, a base sentinel resets what precedes it. */
 function norm(p) {
   if (typeof p !== "string") return UNK;
   const out = [];
@@ -225,7 +194,7 @@ const joinPaths = (args) => (args.every((a) => typeof a === "string") ? norm(arg
 
 function resolvePaths(args) {
   if (!args.every((a) => typeof a === "string")) return UNK;
-  let acc = ROOT; // process.cwd() is the repository root under npm test
+  let acc = ROOT;
   for (const a of args) {
     const n = norm(a);
     acc = n.startsWith("\0") || a.startsWith("/") ? n : norm(`${acc}/${a}`);
@@ -233,10 +202,6 @@ function resolvePaths(args) {
   return acc;
 }
 
-/**
- * The symbolic path of a scanned file: its real place when inside the repository,
- * else test/<name>, since a test file computes the root as its own directory's parent.
- */
 function selfPath(abs) {
   const rel = path.relative(REPO_ROOT, abs);
   if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) return `${ROOT}/${rel.split(path.sep).join("/")}`;
@@ -245,7 +210,6 @@ function selfPath(abs) {
 
 const dirOf = (p) => (typeof p === "string" ? norm(`${norm(p)}/..`) : UNK);
 
-/** The repository-relative path a symbolic value names, or null when it names none. */
 function repoRelative(v) {
   if (typeof v !== "string") return null;
   const n = norm(v);
@@ -257,8 +221,6 @@ function repoRelative(v) {
   return rel.includes("\0") ? null : rel;
 }
 
-// ---------------------------------------------------------------- analyzer
-
 class Analyzer {
   constructor(docs, docDirs) {
     this.docs = docs;
@@ -266,17 +228,15 @@ class Analyzer {
     this.modules = new Map();
   }
 
-  /** Scans one file; returns the sorted documents it reads. */
   analyzeFile(file) {
     const src = readFileSync(file, "utf8");
     this.found = new Set();
     this.expanding = new Set();
-    this.modules.delete(path.resolve(file)); // rescan even when an earlier file imported it
+    this.modules.delete(path.resolve(file));
     this.moduleEnv(file, src);
     return [...this.found].sort();
   }
 
-  /** Scans a module's top level and returns its environment (cached per absolute path). */
   moduleEnv(file, src) {
     const abs = path.resolve(file);
     if (this.modules.has(abs)) return this.modules.get(abs);
@@ -290,7 +250,6 @@ class Analyzer {
     return env;
   }
 
-  /** Binds names imported from a relative module to that module's top-level values. */
   bindImport(seq, i, env) {
     const { toks } = seq;
     let j = i + 1;
@@ -311,13 +270,12 @@ class Analyzer {
     let modSrc;
     try { modSrc = readFileSync(target, "utf8"); } catch { return; }
     const saved = this.found;
-    this.found = new Set(); // reads at a helper module's own top level belong to that module
+    this.found = new Set();
     const modEnv = this.moduleEnv(target, modSrc);
     this.found = saved;
     for (const [from, to] of names) env.define(to, modEnv.get(from));
   }
 
-  /** Pre-binds `function NAME` declarations of one block, so calls before them resolve. */
   hoist(seq, s, e, env) {
     const { toks, match } = seq;
     for (let i = s; i < e; i++) {
@@ -329,7 +287,6 @@ class Analyzer {
     }
   }
 
-  /** Parses a function (declaration, expression or arrow) starting at i; returns {value, end} or null. */
   fnAt(seq, i, env) {
     const { toks, match } = seq;
     let j = i;
@@ -357,7 +314,6 @@ class Analyzer {
     return { value: { fn: true, params, seq, body: [j, end], expr: true, env }, end: end - 1 };
   }
 
-  /** Parameter names between s and e: plain identifiers, `...rest`, defaults kept as names. */
   params(seq, s, e) {
     const out = [];
     for (const [a, b] of this.splitCommas(seq, s, e)) {
@@ -381,7 +337,6 @@ class Analyzer {
     return out;
   }
 
-  /** End (exclusive) of the expression starting at s: a depth-0 `;` / `,` / closer, or an ASI line break. */
   exprEnd(seq, s, e) {
     const { toks, match } = seq;
     const contPrev = new Set(["=", "+", "-", "*", "/", "(", "[", "{", ",", "?", ":", "||", "&&", "??", "=>", ".", "?.", "!", "...", "==", "===", "!=", "!==", "<", ">", "<=", ">=", "|", "&"]);
@@ -402,9 +357,6 @@ class Analyzer {
     return e;
   }
 
-  // -------------------------------------------------------------- evaluation
-
-  /** Symbolically evaluates the expression in [s, e). */
   evalRange(seq, s, e, env, depth) {
     const { toks } = seq;
     if (s >= e) return UNK;
@@ -439,7 +391,6 @@ class Analyzer {
     return this.evalChain(seq, i, e, env, depth);
   }
 
-  /** Depth-0 binary / ternary operators in [s, e). */
   topLevelOps(seq, s, e) {
     const { toks, match } = seq;
     const ops = new Set(["+", "-", "*", "/", "%", "**", "?", "||", "??", "&&", "==", "===", "!=", "!==", "<", ">", "<=", ">=", "|", "&", "=", "+=", "-=", "instanceof", "in"]);
@@ -457,7 +408,6 @@ class Analyzer {
     return out;
   }
 
-  /** Evaluates a primary followed by `.name`, `?.name`, `(args)` and `[index]` links. */
   evalChain(seq, s, e, env, depth) {
     const { toks, match } = seq;
     const t = toks[s];
@@ -527,7 +477,6 @@ class Analyzer {
     return out;
   }
 
-  /** Comma-separated values in [s, e); a spread of an array literal is flattened. */
   evalArgs(seq, s, e, env, depth) {
     const out = [];
     for (const [a, b] of this.splitCommas(seq, s, e)) {
@@ -550,7 +499,6 @@ class Analyzer {
     return { obj };
   }
 
-  /** The value a call returns: path helpers are modelled, local functions are evaluated. */
   call(name, fnValue, obj, args, depth) {
     if (fnValue && typeof fnValue === "object" && fnValue.fn) return this.invoke(fnValue, args, depth);
     const last = name.split(".").pop();
@@ -575,14 +523,13 @@ class Analyzer {
     return UNK;
   }
 
-  /** Evaluates a local function's returned expression with its parameters bound. */
   invoke(fn, args, depth) {
     if (depth >= MAX_DEPTH) return UNK;
     const env = this.bindParams(fn, args);
     if (fn.expr) return this.evalRange(fn.seq, fn.body[0], fn.body[1], env, depth + 1);
     const { toks } = fn.seq;
     for (let i = fn.body[0]; i < fn.body[1]; i++) {
-      const inner = this.fnAt(fn.seq, i, env); // a nested function's return is not this one's
+      const inner = this.fnAt(fn.seq, i, env);
       if (inner) { i = inner.end; continue; }
       if (isId(toks[i], "return")) return this.evalRange(fn.seq, i + 1, this.exprEnd(fn.seq, i + 1, fn.body[1]), env, depth + 1);
     }
@@ -598,9 +545,6 @@ class Analyzer {
     return env;
   }
 
-  // -------------------------------------------------------------- scanning
-
-  /** Walks [s, e) for bindings and read targets. */
   scan(seq, s, e, env, depth) {
     const { toks, match } = seq;
     for (let i = s; i < e; i++) {
@@ -647,10 +591,6 @@ class Analyzer {
     }
   }
 
-  /**
-   * `for (const x of <array>)` over a known array: scans the body once per element with x bound.
-   * Returns the index of the body's last token, or -1 when the loop is not of that form.
-   */
   forOfLiteral(seq, i, env, depth) {
     const { toks, match } = seq;
     const close = match[i + 1];
@@ -671,7 +611,6 @@ class Analyzer {
     return block ? b : b - 1;
   }
 
-  /** At an identifier chain `a.b.c(`: checks the call as a read target or expands a local helper. */
   maybeCall(seq, i, e, env, depth) {
     const { toks, match } = seq;
     let j = i;
@@ -708,7 +647,6 @@ class Analyzer {
     if (EXEC_FNS.has(last)) this.gitRead(args(), last === "execSync" || last === "exec");
   }
 
-  /** True when the statement after a readdirSync call filters its entries on the `.md` extension. */
   mdFilterFollows(seq, s, e) {
     const end = this.exprEnd(seq, s, e);
     for (let i = s; i < end; i++) {
@@ -725,7 +663,6 @@ class Analyzer {
     return false;
   }
 
-  /** Records `git show <rev>:<doc>` and `git archive ... <doc>` run in the repository. */
   gitRead(args, shell) {
     let words;
     let opts;
@@ -754,8 +691,6 @@ class Analyzer {
     }
   }
 }
-
-// ---------------------------------------------------------------- CLI
 
 function main(argv) {
   if (argv.length === 0) {

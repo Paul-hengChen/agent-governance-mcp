@@ -1,6 +1,3 @@
-// Cross-process file lock. Uses O_EXCL to atomically create a lockfile, with
-// PID-liveness + stale-mtime fallback so a crashed holder doesn't deadlock
-// future writers.
 import * as fs from "fs";
 import * as path from "path";
 const LOCK_RETRY_MS = 50;
@@ -17,16 +14,9 @@ function isAlive(pid) {
         return true;
     }
     catch (err) {
-        // EPERM = process exists but owned by another user
-        // ESRCH = no such process
         return err.code === "EPERM";
     }
 }
-// true iff the lockfile at `lockPath` is held by a dead PID, is older than
-// LOCK_STALE_MS, or (corrupt payload) has an mtime older than LOCK_STALE_MS.
-// Exported (E125a, architecture D9) so tools/tasks-lane-migrate.ts's sync
-// lock and tools/lane-migrate.ts's debris check share withFileLock's exact
-// stale predicate. Pure extraction of the former private looksStale.
 export function isLockPayloadStale(lockPath) {
     try {
         const raw = fs.readFileSync(lockPath, "utf-8");
@@ -40,7 +30,6 @@ export function isLockPayloadStale(lockPath) {
         return false;
     }
     catch {
-        // Corrupted payload — fall back to mtime
         try {
             const stat = fs.statSync(lockPath);
             return Date.now() - stat.mtimeMs > LOCK_STALE_MS;
@@ -63,7 +52,6 @@ export async function withFileLock(lockPath, fn) {
                 fs.fsyncSync(fd);
             }
             catch {
-                /* fsync may not be supported on some FS; ignore */
             }
             break;
         }
@@ -76,7 +64,6 @@ export async function withFileLock(lockPath, fn) {
                     fs.unlinkSync(lockPath);
                 }
                 catch {
-                    /* another process beat us to it — retry */
                 }
                 continue;
             }
@@ -97,14 +84,12 @@ export async function withFileLock(lockPath, fn) {
                 fs.closeSync(fd);
             }
             catch {
-                /* ignore */
             }
         }
         try {
             fs.unlinkSync(lockPath);
         }
         catch {
-            /* ignore */
         }
     }
 }

@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// Table-driven lexer shared by every non-JS language of the comment-length scan.
-// Design: specs/e259-comment-scan-languages-architecture.md.
 export function dq(multiline, interp) {
     const closer = { end: '"', escape: "backslash", multiline, interp };
     return { first: '"', re: /"/y, close: () => closer };

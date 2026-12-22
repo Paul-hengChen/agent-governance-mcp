@@ -8,11 +8,6 @@ export interface EvidenceCheck {
 export interface HandoffStorage {
     readState(workspacePath: string): string;
     writeState(opts: WriteHandoffStateOptions): Promise<string>;
-    /**
-     * @deprecated v3.15.0: prefer the options-object overload
-     * `writeState({ workspacePath, activeFeature, status, ... })`.
-     * Positional signature retained for backwards-compat; planned removal in v4.0.0.
-     */
     writeState(workspacePath: string, activeFeature: string, status: string, completedTasks: string[], pendingNotes: string[], blockingReason?: string, lastAgent?: string, _qaRound?: number, prdPath?: string, reviewRound?: number, _visualRound?: number): Promise<string>;
     parse(workspacePath: string): HandoffState | null;
     listTasks(workspacePath: string): TaskRecord[] | null;
@@ -30,7 +25,6 @@ export interface HandoffStorage {
 export declare class FileHandoffStorage implements HandoffStorage {
     readState(workspacePath: string): string;
     writeState(opts: WriteHandoffStateOptions): Promise<string>;
-    /** @deprecated v3.15.0: prefer the options-object overload. */
     writeState(workspacePath: string, activeFeature: string, status: string, completedTasks: string[], pendingNotes: string[], blockingReason?: string, lastAgent?: string, _qaRound?: number, prdPath?: string, reviewRound?: number, _visualRound?: number): Promise<string>;
     parse(workspacePath: string): HandoffState | null;
     listTasks(workspacePath: string): TaskRecord[] | null;

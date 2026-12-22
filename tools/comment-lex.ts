@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Table-driven lexer shared by every non-JS language of the comment-length scan.
-// Design: specs/e259-comment-scan-languages-architecture.md.
-
 import type { LexedLine, LineKind } from "./comment-types.js";
 
 export interface Interp {

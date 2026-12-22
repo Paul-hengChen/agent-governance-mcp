@@ -1,18 +1,5 @@
-// Coded by @sr-engineer
-// tw_gate_stats: aggregates telemetry.jsonl (one line per GATE_REGISTRY
-// rejection) and metrics.jsonl (one line per shipped feature) for the
-// rule-retirement retro. Reads every lane's copy via tools/lane-paths.ts's
-// enumerateLaneSidecarSources; skips are disclosed in `caveats`. Prose-only
-// rules have no gate, so their rows report `fires: null`, never 0. Never throws.
-// Why: specs/e260a-tools-a-h-rationale.md, "tools/gate-stats.ts — category boundary".
 import { GATE_REGISTRY } from "../gates/registry.js";
 import { enumerateLaneSidecarSources, resolveCurrentLanePaths, resolveFlatLanePaths, } from "./lane-paths.js";
-// ==========================================
-// Prose-behavioral catalog
-// ==========================================
-// Rules this tool's data cannot judge (token brake, dispatch_pins, read cap,
-// terse cap and others). Illustrative, not exhaustive: these are the ones
-// retros have tried to judge by gate-fire counts.
 const TRANSCRIPT_SAMPLING = "Transcript sampling — inspect real session transcripts for compliance; " +
     "this tool carries NO signal for this rule.";
 export const PROSE_BEHAVIORAL_RULES = [
@@ -48,14 +35,9 @@ export const PROSE_BEHAVIORAL_RULES = [
             "D2 is HOP_CAP_EXCEEDED, which IS counted above.",
     },
 ];
-// Parse every counted copy of one sidecar and concatenate. A missing
-// sidecar everywhere is the normal young-workspace case (exists: false); an
-// unreadable copy is simply not a source — this reporting tool never blocks
-// on I/O. (E123)
 function readJsonlSidecar(workspacePath, key) {
     const { sources, skipped } = enumerateLaneSidecarSources(workspacePath, key);
     const out = {
-        // A skipped copy always has a counted authority, so sources suffices.
         exists: sources.length > 0,
         linesTotal: 0,
         linesMalformed: 0,
@@ -78,7 +60,7 @@ function parseJsonl(text) {
     let linesMalformed = 0;
     for (const line of text.split("\n")) {
         if (line.trim() === "")
-            continue; // blank lines are not malformed
+            continue;
         linesTotal++;
         try {
             const parsed = JSON.parse(line);
@@ -105,20 +87,14 @@ function noDataCaveat(label, filename, lanePath, flatPath) {
     return (`No ${label} yet: ${flatPath} not found, nor ${lanePath}, nor any other ` +
         `.current/<lane>/${filename} or .current/history/<YYYY-MM>/<lane>/${filename}.`);
 }
-// Field coercion — tolerate hand-edited/partial records (the
-// summarize-metrics.mjs posture): non-numeric counters read 0, one_pass is
-// strict-boolean-true only, strings must be strings.
 function num(v) {
     return Number.isFinite(Number(v)) ? Number(v) : 0;
 }
 function str(v) {
     return typeof v === "string" && v.length > 0 ? v : null;
 }
-// Renamed gate codes: a fire logged under the old name counts under the new
-// one, so a live gate does not look dead (or unknown) to the gate retro.
-// Retired codes are not listed here; they stay `unregistered`. (E591)
 const GATE_CODE_RENAMES = new Map([
-    ["NON_QA_COMPLETED_TASKS_REJECTED", "NON_JUDGE_COMPLETED_TASKS_REJECTED"], // E435
+    ["NON_QA_COMPLETED_TASKS_REJECTED", "NON_JUDGE_COMPLETED_TASKS_REJECTED"],
 ]);
 function round2(x) {
     return Math.round(x * 100) / 100;
@@ -126,7 +102,6 @@ function round2(x) {
 export function computeGateStats(workspacePath) {
     const lanePaths = resolveCurrentLanePaths(workspacePath);
     const flatPaths = resolveFlatLanePaths(workspacePath);
-    // ---- telemetry.jsonl (every lane copy) → per-error-code fire counts ----
     const tel = readJsonlSidecar(workspacePath, "telemetry");
     const byCode = new Map();
     let totalFires = 0;
@@ -135,7 +110,6 @@ export function computeGateStats(workspacePath) {
     for (const rec of tel.records) {
         const rawCode = str(rec.error_code);
         if (!rawCode) {
-            // A JSON object without an error_code is not a gate-fire event.
             continue;
         }
         const code = GATE_CODE_RENAMES.get(rawCode) ?? rawCode;
@@ -152,7 +126,6 @@ export function computeGateStats(workspacePath) {
         acc.byFeature[feature] = (acc.byFeature[feature] ?? 0) + 1;
         acc.byAgent[agent] = (acc.byAgent[agent] ?? 0) + 1;
         if (ts) {
-            // ISO-8601 strings order lexicographically.
             if (acc.firstTs === null || ts < acc.firstTs)
                 acc.firstTs = ts;
             if (acc.lastTs === null || ts > acc.lastTs)
@@ -163,8 +136,6 @@ export function computeGateStats(workspacePath) {
                 windowLast = ts;
         }
     }
-    // Full-registry coverage: every cataloged code lands in exactly one of
-    // `fired` / `zero_fire`. Catalog order is the GATE_REGISTRY array order.
     const fired = [];
     const zeroFire = [];
     const registryCodes = new Set();
@@ -186,7 +157,6 @@ export function computeGateStats(workspacePath) {
             last_ts: acc.lastTs,
         });
     }
-    // Rank by fire count (retro step 3); stable sort keeps catalog order on ties.
     fired.sort((a, b) => b.fires - a.fires);
     const unregistered = [];
     for (const [code, acc] of byCode) {
@@ -202,21 +172,13 @@ export function computeGateStats(workspacePath) {
         });
     }
     unregistered.sort((a, b) => b.fires - a.fires);
-    // ---- metrics.jsonl (every lane copy) → per-feature outcomes ----
-    // The (feature, version) dedupe below runs over the
-    // CONCATENATION of every source, so it also heals the same shipped-feature
-    // record appearing in two copies. (E12)
     const met = readJsonlSidecar(workspacePath, "metrics");
     const perFeature = [];
     const seenOutcomes = new Set();
     let duplicatesSkipped = 0;
     for (const rec of met.records) {
         const feature = str(rec.feature) ?? "(unknown)";
-        // An older line names it released_version (E615); non-string → null (E12 normalization).
         const version = str("version" in rec ? rec.version : rec.released_version);
-        // Read-time dedupe on the (feature, version) idempotency key:
-        // JSON.stringify of the tuple is collision-safe (a raw
-        // `${feature}|${version}` join is not — "a|b"+null vs "a"+"b|null").
         const key = JSON.stringify([feature, version]);
         if (seenOutcomes.has(key)) {
             duplicatesSkipped++;
@@ -227,8 +189,6 @@ export function computeGateStats(workspacePath) {
             feature,
             version,
             tickets: num(rec.tickets),
-            // A pre-E435 record's qa_rounds is ignored (the qa round is gone).
-            // So is a pre-E591 record's visual_rounds (the visual round is gone).
             review_rounds: num(rec.review_rounds),
             hops: num(rec.hops),
             one_pass: rec.one_pass === true,
@@ -291,10 +251,6 @@ export function computeGateStats(workspacePath) {
         caveats,
     };
 }
-// ==========================================
-// MCP tool handler (registry-pattern)
-// ==========================================
-// --- No guard: gate-stats is read-only (the handleDetectDrift posture) ---
 export async function handleGateStats(args) {
     const report = computeGateStats(args.workspace_path);
     return { content: [{ type: "text", text: JSON.stringify(report) }] };

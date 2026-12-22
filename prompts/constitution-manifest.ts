@@ -1,20 +1,10 @@
-// Coded by @sr-engineer
-// Ordered constitution fragment manifest plus its inclusion predicate: the one
-// place that decides which governance text ships on which dispatch (read by
-// prompts/build.ts, the SessionStart hook via dist/, and the measure script).
-// Fragments are verbatim slices of the retired single-file constitution; their
-// structural markers stay inside as inert text and are never parsed.
-// Rationale: specs/compose-not-strip-overlays-architecture.md.
-
 export type SegmentTag = "core" | "design" | "chain" | "chain-design";
 
 export interface ConstitutionSegment {
-  readonly file: string; // basename in content/ (honors .current/ override via loadContent)
+  readonly file: string;
   readonly tag: SegmentTag;
 }
 
-// Ordered: index order is document order, and concatenating every entry
-// reproduces the retired single-file constitution.
 export const CONSTITUTION_SEGMENTS: readonly ConstitutionSegment[] = [
   { file: "const-01-core-head.md",          tag: "core" },
   { file: "const-02-design-mvp.md",         tag: "design" },
@@ -33,11 +23,6 @@ export const CONSTITUTION_SEGMENTS: readonly ConstitutionSegment[] = [
   { file: "const-15-core-tail.md",          tag: "core" },
 ];
 
-// Inclusion predicate. `chain` = full (non-lite) dispatch
-// (skillFile !== LITE_SKILL_FILE); `design` = feature is design-armed
-// (the existing hasDesignModeRequiringVisual(...).required probe — the SAME
-// arm signal the server-side PASS gates use, so the visual governance text
-// ships exactly when those gates can fire).
 export function includeSegment(
   tag: SegmentTag,
   opts: { chain: boolean; design: boolean },

@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// Lexer tables for the non-nested /* */ languages: c-like, Java, Go, C#.
-// Design: specs/e259-comment-scan-languages-architecture.md (String forms).
 import { charLit, dq } from "./comment-lex.js";
 const multi = (end, escape) => ({ end, escape, multiline: true });
 export const cTable = Object.freeze({

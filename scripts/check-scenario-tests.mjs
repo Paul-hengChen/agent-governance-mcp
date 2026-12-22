@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// CI check that every done ticket's named tests exist and passed (E427).
-// Usage: node scripts/check-scenario-tests.mjs (--results <file>
-//          [--adapter <module>] | --run) [--tickets <dir>]
-// Exit: 0 = all passed or none to check, 1 = problem(s), 2 = cannot run.
-// --adapter <module> (cwd-relative) exports readResults(); default: the
-// sibling scenario-results-node.mjs. --run (E513) runs test/*.test.mjs under
-// the working directory through node --test with that sibling reporter into a
-// temporary file made and removed here, then checks it as --results does.
-// Spec: specs/e427-ci-scenario-tests.md
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -106,10 +95,6 @@ async function readEntries(readResults, resultsPath, shown) {
   return entries;
 }
 
-// --run: every test/*.test.mjs (not recursive) through node --test with the
-// sibling reporter into a temporary file; the entries are read before the
-// file's directory is removed. The suite's own exit status does not decide the
-// result (as with --results); a non-zero one is noted on stderr.
 async function runSuiteEntries(cwd) {
   const testDir = path.join(cwd, "test");
   const files = fs.existsSync(testDir)

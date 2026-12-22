@@ -1,12 +1,9 @@
-// Coded by @sr-engineer
-// Pure RAG utilities: markdown chunking, local embedding via @xenova/transformers, cosine similarity.
-// @xenova/transformers is an optional dep — all exports silently no-op when absent.
 import * as fs from "node:fs";
 import { getActiveStorage } from "./storage.js";
 import { getInflightKey, getInflight, setInflight, deleteInflight, awaitAllInflightFor, } from "./rag-coalesce.js";
 export const CHUNKER_VERSION = "1.0";
 export const DEFAULT_EMBEDDING_MODEL = "Xenova/all-MiniLM-L6-v2";
-const MAX_CHUNK_CHARS = 2048; // ~512 tokens
+const MAX_CHUNK_CHARS = 2048;
 const OVERLAP_CHARS = 200;
 export function chunkMarkdown(text) {
     const results = [];
@@ -48,7 +45,6 @@ function emitChunks(out, section, body) {
     if (buffer.trim())
         out.push({ section, text: `### ${section}\n\n${buffer.trim()}` });
 }
-// ---- Embedding ----
 export function cosineSim(a, b) {
     let dot = 0, na = 0, nb = 0;
     for (let i = 0; i < a.length; i++) {
@@ -61,17 +57,12 @@ export function cosineSim(a, b) {
 }
 let _pipe = null;
 let _pipeModel = null;
-// Cached module-load promise — resolved exactly once (to module or to null).
-// Prevents re-attempting import("@xenova/transformers") on every embedText call
-// when the optional dep is absent.
 let _modulePromise = null;
 function loadXenova() {
     if (_modulePromise)
         return _modulePromise;
     _modulePromise = (async () => {
         try {
-            // Dynamic import keeps @xenova/transformers strictly optional at runtime.
-            // If users uninstall it, TS compilation may need a local type stub.
             const mod = await import("@xenova/transformers");
             return mod;
         }
@@ -99,7 +90,6 @@ export async function embedText(text, model = DEFAULT_EMBEDDING_MODEL) {
         return null;
     }
 }
-// ---- High-level: build chunks array from a PRD file ----
 export async function buildPrdChunks(prdPath, model = DEFAULT_EMBEDDING_MODEL) {
     if (!fs.existsSync(prdPath))
         return { error: `PRD not found: ${prdPath}` };
@@ -124,11 +114,6 @@ export async function buildPrdChunks(prdPath, model = DEFAULT_EMBEDDING_MODEL) {
     }
     return chunks;
 }
-// ==========================================
-// MCP tool handlers (registry-pattern) — verbatim relocations of the
-// index.ts dispatcher cases for tw_index_prd and tw_clear_prd_chunks.
-// args arrive pre-parsed by tools/registry.ts defineTool.run.
-// ==========================================
 export async function handleIndexPrd(parsed) {
     const storage = getActiveStorage();
     if (!("upsertPrdChunks" in storage) || typeof storage.upsertPrdChunks !== "function") {
@@ -136,11 +121,6 @@ export async function handleIndexPrd(parsed) {
     }
     const model = parsed.embedding_model ?? DEFAULT_EMBEDDING_MODEL;
     const ragStorage = storage;
-    // Concurrency guard: coalesce duplicate in-flight indexings for the
-    // same (workspace, prd_path). Without this, two parallel HTTP calls
-    // both run the slow embedding pipeline and race on DELETE+INSERT.
-    // The registry is also shared with prompts/build.ts:appendSpecContext
-    // so its lazy reindex coalesces with explicit tw_index_prd calls.
     const inflightKey = getInflightKey(parsed.workspace_path, parsed.prd_path);
     const existing = getInflight(inflightKey);
     if (existing) {
@@ -192,8 +172,6 @@ export async function handleClearPrdChunks(args) {
                 }],
         };
     }
-    // Await any in-flight reindex for this workspace so DELETE cannot
-    // race with a concurrent INSERT inside upsertPrdChunks.
     await awaitAllInflightFor(workspace_path);
     const ragStorage = storage;
     const deleted = ragStorage.deletePrdChunks(workspace_path);

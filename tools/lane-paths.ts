@@ -1,35 +1,13 @@
-// Coded by @sr-engineer
-// Lane-layout seam, sole owner of the lane-scoped `.current/` filenames: every
-// consumer (resolveLanePaths, the migration runners, dispatch-log) iterates
-// LANE_FILES. Production call sites use resolveCurrentLanePaths; flat
-// `.current/<filename>` is legacy, reached only by the migration runners.
-// Pure path logic except three read-only fs helpers: hasHistoryLedger,
-// resolveCurrentLane and enumerateLaneSidecarSources.
-// Why: specs/e260b-rationale.md (this file's section)
-
 import * as fs from "fs";
 import * as path from "path";
 
 export interface LaneFileEntry {
   readonly key: string;
   readonly filename: string;
-  // true === the lane cannot exist without it (the migration runner throws if
-  // absent); false === optional sidecar, skipped silently when absent.
   readonly required: boolean;
-  // True iff this entry's legacy (pre-lane) location is NOT flat
-  // `.current/<filename>` — its legacy resolution belongs to another module
-  // (tools/config.ts's taskPaths, for "tasks"). The flat<->lane runners in
-  // tools/lane-migrate.ts skip such an entry when planning moves; its
-  // transition belongs to the tasks lane migration instead. (E125a)
   readonly noFlatCounterpart?: true;
 }
 
-// The registry: exactly 9 entries, 1 required, 8 optional. `.config.json`,
-// exemptions.json and feature-split.md are deliberately NOT lane files.
-// Per-entry notes (pendingTickets,
-// tasks, baseSha): specs/e260b-rationale.md, this file's section. (E123)
-// knowledgeSeed: the lane's knowledge-file snapshot record (`"knowledge":
-// "local"` only); it never had a flat location.
 export const LANE_FILES = [
   { key: "handoff", filename: "handoff.md", required: true },
   { key: "telemetry", filename: "telemetry.jsonl", required: false },
@@ -56,10 +34,6 @@ export interface LanePaths {
   knowledgeSeedPath: string;
 }
 
-// Registry key -> LanePaths field (resolveLanePaths' shape). Keys only, never
-// filenames (AC15 is about filenames). Typed as a total Record over
-// LaneFileKey, so adding a LANE_FILES entry without a matching field here
-// (and in LanePaths) is a compile error rather than a silently missing path.
 const LANE_PATH_FIELD: Record<LaneFileKey, keyof LanePaths> = {
   handoff: "handoffPath",
   telemetry: "telemetryPath",
@@ -72,64 +46,28 @@ const LANE_PATH_FIELD: Record<LaneFileKey, keyof LanePaths> = {
   knowledgeSeed: "knowledgeSeedPath",
 };
 
-// Look up one registry entry by key. enumerateLaneSidecarSources below
-// derives a sidecar's filename from it; the lane-paths/dispatch-log tests
-// use it too. (E123)
 export function laneFile(key: LaneFileKey): LaneFileEntry {
   const entry = LANE_FILES.find((f) => f.key === key);
-  // Unreachable for a well-typed key; guards a hand-built cast.
   if (!entry) throw new Error(`lane-paths: unknown lane file key "${String(key)}"`);
   return entry;
 }
 
-// Basename of the handoff lockfile: the ONE owner of the literal.
-// tools/handoff-write.ts (writeHandoffState) and tools/lane-migrate.ts (both
-// runners) import it; no other copy of this literal may exist under tools/.
-// Not a LANE_FILES entry: it is a lock, not lane state. The lock is PER-LANE
-// at `.current/<lane>/${HANDOFF_LOCK_FILENAME}`, so writers in different
-// lanes never contend — see resolveLaneLockPath below, the one place that
-// path is composed. (E123)
 export const HANDOFF_LOCK_FILENAME = ".handoff.lock";
 
-// Lane name used when a flat handoff's active_feature carries no parseable
-// ticket id (absent / empty / no leading id token).
 export const LEGACY_LANE = "_legacy";
 
-// Lane name for a workspace whose checked-out branch carries no ticket id
-// (main, integ/*, fix/*, detached HEAD, no/unreadable .git). Returned ONLY by
-// the live resolver (resolveCurrentLane) — never by resolveLaneName.
 export const PRIMARY_LANE = "_primary";
 
-// Leading ticket-id token ("e163-ci-gate-ordering" -> "e163", "e123b0" ->
-// "e123b0", "ABC-123-fix" -> "ABC-123"), the single owner of the pattern; the
-// capture is [a-z0-9-] only, so the result is a safe path segment. The first
-// alternative is tried first, so every id it accepted resolves unchanged; the
-// second adds letters-hyphen-digits tracker ids (E504). Exactly ONE mandatory
-// digit in the first: two adjacent digit-claiming quantifiers would backtrack
-// quadratically on a long unterminated digit run, and the accepted language
-// is identical. (E123)
 const TICKET_ID_RE = /^([a-z]+\d[a-z0-9]*|[a-z]+-\d+)(?:-|$)/i;
 
-/**
- * Derive a lane name from a handoff's active_feature: the lowercased leading
- * ticket-id token, else LEGACY_LANE. MUST NEVER return PRIMARY_LANE; branch
- * resolution belongs to resolveCurrentLane below. The flat->lane migration
- * does not use this; kept for lookups, no production caller today. (E123)
- */
 export function resolveLaneName(activeFeature: string | undefined): string {
   if (typeof activeFeature !== "string") return LEGACY_LANE;
   const m = TICKET_ID_RE.exec(activeFeature.trim());
   return m ? m[1].toLowerCase() : LEGACY_LANE;
 }
 
-// A lane name must be ONE safe path segment directly under `.current/` — no
-// separators, no "." / ".." traversal, not empty. Every lane this module
-// produces (resolveLaneName, resolveCurrentLane, LEGACY_LANE, PRIMARY_LANE)
-// satisfies it by construction; the check guards caller-supplied names so a
-// lane can never resolve to a path outside `.current/<lane>/`.
 const SAFE_LANE_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 
-/** true iff `lane` is a single safe path segment (see SAFE_LANE_RE). */
 export function isSafeLaneName(lane: unknown): lane is string {
   return typeof lane === "string" && SAFE_LANE_RE.test(lane);
 }
@@ -143,33 +81,17 @@ function assertSafeLaneName(lane: unknown, who: string): asserts lane is string 
   }
 }
 
-/** `<workspacePath>/.current/<lane>` — the directory holding a lane's files. */
 export function resolveLaneDir(workspacePath: string, lane: string): string {
   assertSafeLaneName(lane, "lane-paths");
   return path.join(workspacePath, ".current", lane);
 }
 
-// ==========================================
-// Closed-lane history buckets (E125b)
-// ==========================================
-
-/**
- * The `.current/history/<bucket>/` month bucket for a lane closed at `now`:
- * the UTC year-month, `YYYY-MM`. Always satisfies HISTORY_BUCKET_RE. (E125b)
- */
 export function resolveHistoryBucket(now: Date = new Date()): string {
   const y = String(now.getUTCFullYear()).padStart(4, "0");
   const m = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
 }
 
-/**
- * `<workspacePath>/.current/history/<bucket>/<lane>` — where a closed lane's
- * `.current/<lane>/` directory lands. Throws on a `bucket` that is not
- * exactly `YYYY-MM` (HISTORY_BUCKET_RE) or an unsafe `lane` (not a single
- * path segment), so it can never return a path outside
- * `.current/history/<bucket>/`. Pure path logic — creates nothing. (E125b)
- */
 export function resolveHistoryLaneDir(workspacePath: string, bucket: string, lane: string): string {
   if (typeof bucket !== "string" || !HISTORY_BUCKET_RE.test(bucket)) {
     throw new Error(
@@ -180,13 +102,6 @@ export function resolveHistoryLaneDir(workspacePath: string, bucket: string, lan
   return path.join(workspacePath, ".current", "history", bucket, lane);
 }
 
-/**
- * true iff some `.current/history/<bucket>/<lane>/<filename>` exists as a
- * regular file, for any HISTORY_BUCKET_RE bucket — i.e. lane `lane` has
- * closed with that file in its history. Read-only (readdir / stat); never
- * throws — an unlistable dir, an unsafe lane or filename, or an fs error all
- * read as false (like enumerateLaneSidecarSources). (E125b)
- */
 export function hasHistoryLedger(workspacePath: string, lane: string, filename: string): boolean {
   if (!isSafeLaneName(lane)) return false;
   if (typeof filename !== "string" || filename === "" || filename !== path.basename(filename)) return false;
@@ -203,14 +118,6 @@ export function hasHistoryLedger(workspacePath: string, lane: string, filename: 
   return false;
 }
 
-/**
- * Lane-scoped paths: returns `<workspacePath>/.current/<lane>/<filename>`
- * for every LANE_FILES entry. The shape is derived by iterating LANE_FILES —
- * the filenames are never restated here. Throws on an unsafe `lane` (not a
- * single path segment); every lane the resolvers in this module produce is
- * safe by construction, so production callers (all via
- * resolveCurrentLanePaths) never hit that throw. (E123)
- */
 export function resolveLanePaths(workspacePath: string, lane: string): LanePaths {
   const dir = resolveLaneDir(workspacePath, lane);
   const out: Partial<LanePaths> = {};
@@ -220,28 +127,14 @@ export function resolveLanePaths(workspacePath: string, lane: string): LanePaths
   return out as LanePaths;
 }
 
-/**
- * Per-lane handoff lock path `.current/<lane>/${HANDOFF_LOCK_FILENAME}`, the
- * single composer of it, so the migration runners and a live writer of the
- * SAME lane serialize on the SAME lockfile. Pure path logic: the lock
- * acquirer creates the lane directory. (E123)
- */
 export function resolveLaneLockPath(workspacePath: string, lane: string): string {
   return path.join(resolveLaneDir(workspacePath, lane), HANDOFF_LOCK_FILENAME);
 }
 
-// `ref: refs/heads/<branch>` — the only HEAD shape that names a branch, so
-// the only one resolveCurrentLane maps to a lane. A detached HEAD is a bare
-// sha and does not match.
 const HEAD_REF_RE = /^ref:\s*refs\/heads\/(\S+)$/;
 const GITDIR_RE = /^gitdir:\s*(.+)$/;
 const FEAT_PREFIX = "feat/";
 
-// resolveCurrentLane's HEAD locator, by pure fs: `.git` directory ->
-// `.git/HEAD`; `.git` gitfile (`gitdir: <path>`, a linked worktree or
-// submodule) -> `<gitdir>/HEAD`, a relative gitdir resolved against the
-// workspace. Returns null for a missing `.git` or a malformed gitfile.
-// May throw on an fs error; the caller swallows it.
 function headFilePath(workspacePath: string): string | null {
   const dotGit = path.join(workspacePath, ".git");
   const st = fs.statSync(dotGit, { throwIfNoEntry: false });
@@ -255,13 +148,6 @@ function headFilePath(workspacePath: string): string | null {
   return path.join(path.resolve(workspacePath, gitdir), "HEAD");
 }
 
-/**
- * LIVE lane resolver, by pure fs (no git subprocess): `feat/<rest>` whose
- * `<rest>` starts with a ticket-id token -> the lowercased id
- * (`feat/e123b1-core-write-path` -> `e123b1`); anything else (main, integ/*,
- * a feat/ branch with no id, detached HEAD, missing or malformed .git) ->
- * PRIMARY_LANE. NEVER throws. (E123)
- */
 export function resolveCurrentLane(workspacePath: string): string {
   try {
     const headPath = headFilePath(workspacePath);
@@ -277,24 +163,10 @@ export function resolveCurrentLane(workspacePath: string): string {
   }
 }
 
-/**
- * The current lane's paths: resolveLanePaths over resolveCurrentLane. It
- * returns lane-scoped `.current/<lane>/<filename>` paths —
- * `.current/_primary/...` on a primary checkout, `.current/<ticket-id>/...`
- * on a `feat/<id>-*` lane. (E123)
- */
 export function resolveCurrentLanePaths(workspacePath: string): LanePaths {
   return resolveLanePaths(workspacePath, resolveCurrentLane(workspacePath));
 }
 
-/**
- * Legacy flat paths: `<workspacePath>/.current/<filename>` for every
- * LANE_FILES entry — the old layout a not-yet-migrated workspace still
- * holds. Read-only fallbacks (tools/drift.ts's skew precheck,
- * bin/agent-governance-usage-hook.mjs, enumerateLaneSidecarSources) resolve
- * the flat copy through this one composer instead of restating a filename.
- * No live writer targets these paths. (E123)
- */
 export function resolveFlatLanePaths(workspacePath: string): LanePaths {
   const dir = path.join(workspacePath, ".current");
   const out: Partial<LanePaths> = {};
@@ -304,19 +176,6 @@ export function resolveFlatLanePaths(workspacePath: string): LanePaths {
   return out as LanePaths;
 }
 
-// ==========================================
-// Cross-lane sidecar aggregation (E123)
-// ==========================================
-
-/**
- * true iff `candidate`'s bytes are identical to, or a prefix of,
- * `authority`'s bytes. THE one byte-prefix predicate for "already counted":
- * tools/lane-migrate.ts's flat->lane resume check (a flat sidecar whose bytes
- * already lead the lane file = a merge that published but died before
- * unlinking the flat source) and enumerateLaneSidecarSources's read-side
- * dedup both use it, so the migrator and the aggregating readers agree on
- * what "already counted" means. (E123)
- */
 export function isBytePrefix(candidate: Buffer, authority: Buffer): boolean {
   return (
     authority.length >= candidate.length &&
@@ -324,12 +183,8 @@ export function isBytePrefix(candidate: Buffer, authority: Buffer): boolean {
   );
 }
 
-// `.current/` subdirectories that are never lanes. Files (.config.json,
-// feature-split.md, ...) are excluded by the isDirectory() check, dot-dirs by
-// isSafeLaneName. (E123)
 export const NON_LANE_DIRS: ReadonlySet<string> = new Set(["archive", "history"]);
 
-// A `.current/history/<bucket>/` month bucket.
 export const HISTORY_BUCKET_RE = /^\d{4}-\d{2}$/;
 
 export type LaneSidecarSourceKind = "live" | "history" | "flat";
@@ -337,10 +192,7 @@ export type LaneSidecarSourceKind = "live" | "history" | "flat";
 export interface LaneSidecarSource {
   path: string;
   kind: LaneSidecarSourceKind;
-  // The lane directory name; null for the flat source.
   lane: string | null;
-  // The exact bytes the dedup decision was made on — callers parse THESE,
-  // never a re-read, so the counted content is the compared content.
   bytes: Buffer;
 }
 
@@ -348,16 +200,11 @@ export interface SkippedLaneSidecarSource {
   path: string;
   kind: "history" | "flat";
   lane: string | null;
-  // The source whose bytes begin with (or equal) the skipped file's bytes —
-  // where its records are counted instead.
   authorityPath: string;
 }
 
 export interface LaneSidecarSources {
-  // Every source to count, in order: flat, then history (bucket asc, lane
-  // asc), then live (lane asc).
   sources: LaneSidecarSource[];
-  // Every existing, non-empty source skipped by the content rule.
   skipped: SkippedLaneSidecarSource[];
 }
 
@@ -373,7 +220,6 @@ function listDirNames(dir: string): string[] {
   }
 }
 
-// null = absent / not a regular file / unreadable.
 function readFileBytes(p: string): Buffer | null {
   try {
     if (!fs.statSync(p).isFile()) return null;
@@ -383,14 +229,6 @@ function readFileBytes(p: string): Buffer | null {
   }
 }
 
-/**
- * Every copy of one lane sidecar in this workspace's own `.current/` tree
- * (live lane dirs, `history/<YYYY-MM>/<lane>/`, legacy flat), deduplicated by
- * CONTENT, never by name. A non-empty copy that is a byte prefix of its own
- * lane's live copy (history) or of any counted live or history copy (flat) is
- * a half-finished move or merge and is skipped. Read-only; never throws.
- * Why: specs/e260b-rationale.md (this file's section)
- */
 export function enumerateLaneSidecarSources(
   workspacePath: string,
   key: LaneFileKey,

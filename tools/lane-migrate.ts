@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Flat -> live-lane layout migration runner (E123):
-//   migrateFlatToLane(ws, opts?) .current/<file> -> .current/<lane>/<file>
-// It pairs a lock-free `*Locked` core (the caller already holds the
-// per-lane lock, which is not re-entrant) with a wrapper that takes it.
-// Why: specs/e260b-rationale.md (tools/lane-migrate.ts)
-
 import * as fs from "fs";
 import * as path from "path";
 import { withFileLock } from "../guards/file-lock.js";
@@ -20,46 +13,21 @@ import {
 
 export interface FlatToLaneResult {
   lane: string;
-  // Filenames (from LANE_FILES) now living under .current/<lane>/ — every
-  // entry that was present at the flat source, whether renamed, dropped as a
-  // resumed duplicate, or merged into a pre-existing lane sidecar.
   moved: string[];
-  // Filenames of optional LANE_FILES entries absent at the source.
   skipped: string[];
-  // Subset of `moved`: optional sidecars merged into a pre-existing lane
-  // file. Empty on a fresh lane directory. (E123)
   merged: string[];
-  // true === nothing to do because the migration already happened: the flat
-  // required entry is gone, the lane already holds it, and no flat sidecar is
-  // left over (the loser of a two-caller race). moved / skipped / merged are
-  // all empty. Leftover flat sidecars are swept instead and reported in
-  // moved, with alreadyMigrated false. (E123)
   alreadyMigrated: boolean;
 }
 
 export interface FlatToLaneOptions {
-  // Destination lane. Defaults to resolveCurrentLane(workspacePath)
-  // (spec AC2). A caller of migrateFlatToLaneLocked that already holds a
-  // lane's lock MUST pass that exact lane, so the lock held and the
-  // directory written can never diverge (e.g. a branch switch between the
-  // caller's lock acquisition and this call).
   lane?: string;
-  // When the required entry is at NEITHER the flat nor the lane path, move
-  // the optional sidecars anyway instead of throwing. Set only by the
-  // own-workspace triggers (tools/handoff-parse.ts, tools/handoff-write.ts),
-  // whose any-flat-file predicate reaches sidecar-only workspaces. A direct
-  // runner call keeps refusing. (E123)
   allowMissingRequired?: boolean;
 }
 
-// The tools/lane-paths.ts LANE_FILES entries the flat<->lane runners plan
-// moves for: all except a `noFlatCounterpart` one (tasks.md). (E125a)
 const MOVABLE_LANE_FILES: ReadonlyArray<LaneFileEntry> = (
   LANE_FILES as ReadonlyArray<LaneFileEntry>
 ).filter((f) => !f.noFlatCounterpart);
 
-// Keeps the original "lane-migrate: invalid lane name" message prefix; the
-// predicate is tools/lane-paths.ts's single SAFE_LANE_RE owner.
 function assertSafeLane(lane: unknown): asserts lane is string {
   if (!isSafeLaneName(lane)) {
     throw new Error(
@@ -85,9 +53,6 @@ function isDirectory(p: string): boolean {
   }
 }
 
-// Remove `dir` iff it is empty. Never recursive. Tolerates the directory
-// being gone or having gained content concurrently (both leave the tree in a
-// valid state); any other failure propagates.
 function removeDirIfEmpty(dir: string): void {
   try {
     fs.rmdirSync(dir);
@@ -98,15 +63,8 @@ function removeDirIfEmpty(dir: string): void {
   }
 }
 
-// Append-only JSONL logs merge by concatenation; any other optional lane file
-// (pending-tickets.md) is required-shaped at the destination: identical bytes
-// -> drop, different bytes -> refuse, never merge. (E179)
 const isAppendLog = (e: LaneFileEntry): boolean => e.filename.endsWith(".jsonl");
 
-// rename   — dest absent: plain atomic move.
-// drop     — dest already holds the source's bytes (resume of an
-//            interrupted prior run): remove the redundant source.
-// merge    — optional JSONL sidecar, flat->lane only: dest := src ++ dest.
 type MoveAction = "rename" | "drop" | "merge";
 
 interface PlannedMove {
@@ -116,11 +74,6 @@ interface PlannedMove {
   action: MoveAction;
 }
 
-// Pre-flight over the registry: throws, before anything is touched, on a
-// missing required entry or a conflicting destination. `requiredMayBeAbsent`
-// (flat->lane resume) skips an absent required entry instead. Sidecars are
-// planned first and handoff.md last, so an interrupted run leaves handoff.md
-// at its source and the next read or write finishes the move. (E123)
 function planMoves(
   srcDir: string,
   destDir: string,
@@ -156,10 +109,6 @@ function planMoves(
       if (destBytes !== null && destBytes.equals(srcBytes)) {
         action = "drop";
       } else if (sidecarMerge && destBytes !== null && isBytePrefix(srcBytes, destBytes)) {
-        // The lane file already begins with every flat byte: a merge from a
-        // prior run published but died before removing the flat source.
-        // Merging again would duplicate the flat lines; dropping the source
-        // loses nothing (its bytes are the lane file's prefix).
         action = "drop";
       } else if (sidecarMerge) {
         action = "merge";
@@ -175,18 +124,9 @@ function planMoves(
   return { plan, skipped };
 }
 
-// The byte-prefix check above is tools/lane-paths.ts's isBytePrefix — the
-// ONE predicate shared with the read-side aggregation, so a flat file this
-// resume would drop is exactly a flat file tw_gate_stats /
-// sumUsageForFeature skip as half-merged. (E123)
-
 const NEWLINE = Buffer.from("\n");
 const MERGE_MAX_ATTEMPTS = 5;
 
-// Publish `src ++ dest` at `dest` atomically (tmp + rename), then remove
-// `src`; a newline is added if the flat file lacks one. Sidecar appenders
-// take no handoff lock, so `dest` is re-read before the rename and rebuilt if
-// it changed. That narrows the lost-append window but cannot close it.
 function mergeSidecar(src: string, dest: string): void {
   const srcBytes = fs.readFileSync(src);
   const sep =
@@ -206,7 +146,6 @@ function mergeSidecar(src: string, dest: string): void {
       try {
         fs.unlinkSync(tmp);
       } catch {
-        /* tmp never created, or already renamed */
       }
       throw err;
     }
@@ -232,14 +171,6 @@ function executeMoves(plan: PlannedMove[]): { moved: string[]; merged: string[] 
   return { moved, merged };
 }
 
-/**
- * Lock-free core of the flat->lane migration. The caller MUST already hold
- * `withFileLock(resolveLaneLockPath(workspacePath, lane))` and pass that lane
- * as `opts.lane` (absent, it defaults to resolveCurrentLane); calling the
- * public wrapper instead self-deadlocks. Moves the present flat LANE_FILES
- * entries into `.current/<lane>/`, handoff.md last.
- * Refusal and resume rules: specs/e260b-rationale.md (tools/lane-migrate.ts).
- */
 export function migrateFlatToLaneLocked(
   workspacePath: string,
   opts: FlatToLaneOptions = {},
@@ -248,8 +179,6 @@ export function migrateFlatToLaneLocked(
   assertSafeLane(lane);
   const flatDir = path.join(workspacePath, ".current");
   const laneDir = resolveLaneDir(workspacePath, lane);
-  // Required-entry check first, so a missing handoff surfaces as the clear
-  // "required lane file not found" error rather than a later failure.
   const missingRequired = MOVABLE_LANE_FILES.filter(
     (entry) => entry.required && !isFile(path.join(flatDir, entry.filename)),
   );
@@ -275,27 +204,11 @@ export function migrateFlatToLaneLocked(
   return { lane, moved, skipped, merged, alreadyMigrated: false };
 }
 
-/**
- * Own-workspace migration trigger: true iff ANY LANE_FILES entry (handoff.md
- * or a sidecar) still exists as a file at the flat `<ws>/.current/<filename>`.
- * Read-only. Shared by tools/handoff-parse.ts (readHandoffState) and
- * tools/handoff-write.ts (writeHandoffStateCore) so both entry points use the
- * same predicate before calling migrateFlatToLaneLocked on
- * resolveCurrentLane's lane. (E123)
- */
 export function hasFlatLaneFiles(workspacePath: string): boolean {
   const flatDir = path.join(workspacePath, ".current");
   return MOVABLE_LANE_FILES.some((entry) => isFile(path.join(flatDir, entry.filename)));
 }
 
-/**
- * Public, lock-acquiring wrapper around migrateFlatToLaneLocked, for callers
- * that do not hold the lane lock. The synchronous read path does not use it:
- * migrateOwnWorkspaceIfFlat in tools/handoff-parse.ts calls the lock-free core
- * directly. `lane` defaults to resolveCurrentLane(ws), i.e. "_primary" off a
- * feat branch. Creates the lane dir to host the lock and removes it again if
- * the run is refused and the dir is still empty.
- */
 export async function migrateFlatToLane(
   workspacePath: string,
   opts: FlatToLaneOptions = {},
@@ -304,9 +217,6 @@ export async function migrateFlatToLane(
   assertSafeLane(lane);
   const flatDir = path.join(workspacePath, ".current");
   const laneDir = resolveLaneDir(workspacePath, lane);
-  // Cheap pre-lock refusals, so an obviously-impossible run creates nothing:
-  // no required entry at either end, or a non-directory where the lane dir
-  // must go. The core re-checks both under the lock.
   const requiredNowhere = !opts.allowMissingRequired && MOVABLE_LANE_FILES.some(
     (entry) =>
       entry.required &&
@@ -325,9 +235,6 @@ export async function migrateFlatToLane(
     );
   }
   const createdLaneDir = !fs.existsSync(laneDir);
-  // spec AC5: the lane dir may not exist yet; create it purely to host the
-  // lock file (withFileLock would also mkdir the lock's parent — explicit
-  // here so the ordering is visible).
   fs.mkdirSync(laneDir, { recursive: true });
   try {
     return await withFileLock(resolveLaneLockPath(workspacePath, lane), () =>

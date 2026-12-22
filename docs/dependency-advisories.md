@@ -62,9 +62,9 @@ and `types.js` (`tools/registry.ts`). It imports no `client/*` module and no
 `transport/http.ts` builds its server with `node:http` `createServer`.
 
 The RAG path (`tools/rag.ts`) loads `@xenova/transformers` with a dynamic
-`import()` (`tools/rag.ts:127`) only in SQLite mode: `tw_index_prd`
-(`tools/rag.ts:190`) and `tw_clear_prd_chunks` (`tools/rag.ts:255`) refuse
-outside it, and the only other `embedText` caller is `tools/storage-sqlite.ts:991`.
+`import()` (`tools/rag.ts:113`) only in SQLite mode: `tw_index_prd`
+(`tools/rag.ts:168`) and `tw_clear_prd_chunks` (`tools/rag.ts:228`) refuse
+outside it, and the only other `embedText` caller is `tools/storage-sqlite.ts:856`.
 Stdio mode, the default, never loads it. The pipeline embeds text only; it
 never decodes an image.
 
@@ -80,7 +80,7 @@ never decodes an image.
 
 - **Reachability**: reachable. `yaml.load` parses the YAML block of
   `.current/<lane>/handoff.md` on every handoff read
-  (`tools/handoff-parse.ts:156` and `:418`) and again in `tools/drift.ts:238`;
+  (`tools/handoff-parse.ts:91` and `:263`) and again in `tools/drift.ts:173`;
   a hand-edited or hostile handoff file reaches the parser on nearly every tool
   call.
 - **Decision**: upgrade. `package.json` declares `^4.3.2`, so a fresh install
@@ -148,7 +148,7 @@ never decodes an image.
     `@img/*` prebuilt binaries are `optional: true` in the lockfile and
     `@xenova/transformers` is an optional dependency, so on a dropped platform
     `npm install` still succeeds and RAG reports itself unavailable through the
-    dynamic-import guard at `tools/rag.ts:127`. `node scripts/smoke-rag.mjs`
+    dynamic-import guard at `tools/rag.ts:113`. `node scripts/smoke-rag.mjs`
     checks the RAG path on the machine it runs on.
 - **Re-review trigger**: a new advisory against `>=0.35.5` in sharp itself or
   in any native library bundled in its prebuilt libvips (libvips, libheif,

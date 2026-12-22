@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// SubagentStop hook (no matcher) for agent-governance-mcp: reads the SubagentStop
-// JSON payload from stdin, sums the finished subagent's transcript
-// (agent_transcript_path) and appends one UsageRecord to .current/<lane>/usage.jsonl
-// via dist/tools/usage-accounting.js. Records only on hook_event_name "SubagentStop".
-// Opt-in: .current/ present and tokenBudgetPerFeature a positive finite number.
-// Best-effort: any failure is swallowed; always exits 0, never alters the dispatch.
-
 import * as fs from "fs";
 import * as path from "path";
 import { pathToFileURL } from "url";
@@ -17,7 +10,6 @@ const SERVER_ROOT =
   process.env.SDD_SERVER_ROOT ||
   path.resolve(__dirname, "..");
 
-// The four canonical usage.* fields (mirrors tools/usage-accounting.ts).
 const USAGE_KEYS = [
   "input_tokens",
   "output_tokens",
@@ -35,7 +27,6 @@ function readStdin() {
   });
 }
 
-// Missing/non-numeric fields default to 0; null when no field is above 0 (E628 S6).
 function normalizeUsage(raw) {
   const usage = {};
   for (const key of USAGE_KEYS) {
@@ -45,10 +36,6 @@ function normalizeUsage(raw) {
   return USAGE_KEYS.some((key) => usage[key] > 0) ? usage : null;
 }
 
-// Sums the four fields of each transcript line's message.usage, once per
-// message.id: one reply spans several lines that repeat the same id and usage
-// (E630 R26). A line with a usage and no id counts once on its own. null (no
-// line) when the transcript is absent, unreadable or yields no field above 0.
 function extractUsage(transcriptPath) {
   if (typeof transcriptPath !== "string" || !transcriptPath) return null;
   let text;
@@ -85,10 +72,6 @@ function extractUsage(transcriptPath) {
   return normalizeUsage(totals);
 }
 
-// active_feature from the handoff.md YAML frontmatter (read-only peek — the
-// hook must not take the file lock or the full parser dependency).
-// `handoffPath` comes from the lane-layout seam (see main), never a restated
-// filename (E123 F1 L3).
 function readActiveFeature(handoffPath) {
   try {
     const raw = fs.readFileSync(handoffPath, "utf-8");
@@ -118,26 +101,15 @@ async function main() {
   const currentDir = path.join(workspace, ".current");
   if (!fs.existsSync(currentDir)) return;
 
-  // Opt-in gate (AC-9): positive finite tokenBudgetPerFeature required.
-  // Raw read + parse (not tools/config.js): loadConfig heals schema_version
-  // on read (a write) — the wrong posture for a best-effort observer hook
-  // that must never write config or exit non-zero. (loadConfig no longer
-  // throws on malformed JSON, E31, but the heal-on-read objection stands.)
   let budget;
   try {
     const config = JSON.parse(fs.readFileSync(path.join(currentDir, ".config.json"), "utf-8"));
     budget = config && typeof config === "object" ? config.tokenBudgetPerFeature : undefined;
   } catch {
-    return; // absent/unreadable/malformed config → brake disabled → no-op
+    return;
   }
   if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0) return;
 
-  // Resolve the lane handoff path via the compiled lane-layout seam
-  // (dist/tools/lane-paths.js, E123 F1 L3); path.resolve pins an ABSOLUTE
-  // workspace (L-SCHEMA-NEW-9). Import failure (dist/ missing) → no record, exit 0.
-  // Lane-then-flat fallback (E123c, J2-NEW-3), read-only (the readAndMigrate
-  // AC13 posture) — an unmigrated workspace still holds only the flat
-  // handoff.md, and must not record feature: null.
   let handoffPath;
   try {
     const lanePaths = await import(
@@ -151,8 +123,8 @@ async function main() {
   } catch {
     return;
   }
-  const usage = extractUsage(payload.agent_transcript_path); // null: no usage found
-  if (!usage) return; // no line, exit 0
+  const usage = extractUsage(payload.agent_transcript_path);
+  if (!usage) return;
   const record = {
     ts: new Date().toISOString(),
     feature: readActiveFeature(handoffPath),
@@ -166,7 +138,6 @@ async function main() {
   mod.appendUsageRecord(workspace, record);
 }
 
-// ALWAYS exit 0 — success and failure alike (hook contract).
 main().then(
   () => process.exit(0),
   () => process.exit(0)

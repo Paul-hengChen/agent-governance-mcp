@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Lane launcher core (scripts/lane-launch.mjs): starts the batch lanes of the
-// current wave of a fan-out manifest under a parallel limit, waits on lane
-// dependencies, and keeps a launch state in the git common dir. It only reads
-// the manifest; it never writes a tracked path or anything under a lane worktree.
-// Why: specs/e443b-lane-launcher-architecture.md
-
 import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -20,8 +13,6 @@ import { checkLaneAncestry, type LaneAncestryResult } from "./join-precondition.
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { parseTicketFile } from "./ticket-file.js";
 
-// --- §A constants, output lines, launch-state shape --------------------------
-
 export const DEFAULT_LANE_LAUNCH_LIMIT = 3;
 export const LAUNCH_STATE_FILE = "agc-lane-launch.json";
 export const LAUNCH_LOCK_FILE = "agc-lane-launch.lock";
@@ -29,9 +20,7 @@ export const LAUNCH_STATE_VERSION = 1;
 export const LAUNCH_STATUSES = ["running", "paused-weekly", "paused-stopped", "finished", "window-gone", "start-failed"] as const;
 export type LaunchStatus = (typeof LAUNCH_STATUSES)[number];
 export const POLL_INTERVAL_MS = 15_000;
-/** Old slash form of an agc prompt (`/mcp__agent-governance-mcp__<prompt>`), sent first. */
 export const oldSlashLine = (promptName: string): string => `/mcp__agent-governance-mcp__${promptName}`;
-/** New slash form (`/agent-governance-mcp:<prompt>`), sent on every resend after an `Unknown command`. */
 export const newSlashLine = (promptName: string): string => `/agent-governance-mcp:${promptName}`;
 export const SLASH_LINE = oldSlashLine("teamwork");
 export const SEND_GAP_MS = 500;
@@ -43,17 +32,12 @@ export const READY_SETTLE_MS = 6_000;
 export const UNKNOWN_CHECK_MS = 5_000;
 export const RESEND_GAP_MS = 10_000;
 export const EXIT_LINE = "/exit";
-/** Line Claude Code shows when `/exit` meets running background work; option 1 is *Exit and stop tasks*. */
 export const BACKGROUND_MARKER = "Background work is running";
 export const BACKGROUND_ANSWER = "1";
-/** The bound a close waits after `/exit` for the window to disappear before forcing it closed. */
 export const CLOSE_WAIT_MS = 20_000;
-/** Sleep between window checks while closing; never POLL_INTERVAL_MS (a close-only run does not poll lanes). */
 export const CLOSE_POLL_MS = 1_000;
-/** Checks after the forced close before a window is reported not closed. */
 export const CLOSE_RECHECKS = 3;
 export const WAKE_LINE = "額度已恢復：先 tw_get_state，照 Crash-Resume 流程核對後從中斷處接續。";
-/** The one table of host line prefixes the launcher matches in a window. */
 export const HOST_SIGNALS = {
   weekly: "You've hit your weekly limit",
   continuing: "Continuing automatically at",
@@ -67,9 +51,7 @@ export const FALLBACK_SETTING = "fallbackModel";
 export const AUTOCONTINUE_SETTING = "autoContinueAtUsageLimit";
 export const MANAGED_SETTINGS_FILE = "/Library/Application Support/ClaudeCode/managed-settings.json";
 export type SignalCounts = Record<HostSignal, number>;
-/** Statuses that hold a parallel-limit slot. */
 const SLOT_STATUSES: ReadonlySet<LaunchStatus> = new Set(["running", "paused-weekly", "paused-stopped"]);
-/** Statuses a run resumes in a new window. */
 const RESUME_STATUSES: ReadonlySet<LaunchStatus> = new Set(["window-gone", "start-failed"]);
 
 export type FinishedHow = "lane report" | "batch stop" | "finish record";
@@ -130,13 +112,11 @@ export const OUT = {
   refRulingNone: (ticket: string) => `the manifest has no 人類 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
 };
 
-/** The send-back paragraph a relaunched session's prompt ends with (after one blank line). */
 export function sendBackParagraph(toLaneFile: string, seq: number, report: number): string {
   return `退回：整合者在 ${toLaneFile} 第 ${seq} 則（type: reply，re: to-integrator#${report}）退回了這條 lane 的收工回報。` +
     "這個 session 只處理這則退回：先 tw_get_state，讀那則訊息，照它修正並 commit，再照 lane protocol §6 送一份收工回報，然後結束 session，不等 close。";
 }
 
-/** The ruling paragraph a resumed-ruled session's prompt ends with (after one blank line); `rowLine` is the manifest's line, byte for byte. */
 export function rulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string {
   return [
     `裁決：人類已裁決停下的票 ${ticket}，記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
@@ -145,10 +125,6 @@ export function rulingParagraph(ticket: string, manifestAbs: string, row: number
   ].join("\n");
 }
 
-/**
- * The acceptance paragraph an accepted lane's relaunched prompt ends with (after one blank line); `tickets` are the
- * accepted ids joined with `, ` in 票 order, `rowLines` each acceptance row's manifest line, byte for byte, in 票 order.
- */
 export function acceptParagraph(tickets: string, manifestAbs: string, rowLines: string[]): string {
   return [
     `驗收：人類已驗收停在 \`stopped — awaiting manual verification\` 的票 ${tickets}，記在 ${manifestAbs} 的 Decisions 表；這個 session 以下面各列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
@@ -160,27 +136,16 @@ export function acceptParagraph(tickets: string, manifestAbs: string, rowLines: 
 export interface LaneLaunchRecord {
   status: LaunchStatus;
   wave: number;
-  /** Window id as text (a record is first written right after the window opens). */
   windowId: string;
-  /** Full sha the lane's render used; a resume re-renders with it, so the prompt is byte-identical. */
   baseSha: string;
-  /** Count of each host signal line in the window just before the last send to it. */
   signals: SignalCounts;
-  /** `type: report` messages seen at the last observation of the lane's tickets not settled. */
   reportFloor: number;
-  /** `start-failed` only: why the start failed. */
   reason?: string;
-  /** Tip of the lane's branch last seen while the branch existed (the `pr-open` dependency check once it is gone). */
   tip?: string;
-  /** True once a close-finished run saw the window gone (the shared close routine reported it closed). */
   windowClosed?: boolean;
-  /** Tickets the current session's prompt lists, in 票 order; absent means every ticket of the lane. */
   sessionTickets?: string[];
-  /** Set by `--relaunch`: the integrator's reply (`to-lane.md` seq) and the lane report it answers (`to-integrator#<n>`). */
   relaunch?: RelaunchRef;
-  /** Set by `--resume-ruled`: the resumed ticket and the Decisions data row (1-based) that rules on it. */
   ruling?: RulingRef;
-  /** Set by `--relaunch` on an accepted lane: the accepted tickets, in 票 order. */
   accepted?: string[];
   updatedAt: string;
 }
@@ -189,19 +154,14 @@ export interface RulingRef { ticket: string; row: number }
 export interface ManifestLaunchState { lanes: Record<string, LaneLaunchRecord> }
 export interface LaunchState {
   version: 1;
-  /** Keyed by the manifest path relative to primary, `/`-separated. */
   manifests: Record<string, ManifestLaunchState>;
 }
 
-// --- §A seams -----------------------------------------------------------------
-
-/** The session opener (iTerm2 in production; a stand-in in every automated test). */
 export interface WindowDriver {
   open(command: string): Promise<string>;
   contents(windowId: string): Promise<string>;
   writeText(windowId: string, text: string, newline: boolean): Promise<void>;
   exists(windowId: string): Promise<boolean>;
-  /** Forced close of the window (iTerm2 `close`). */
   close(windowId: string): Promise<void>;
 }
 export interface HostPaths { claudeJson: string; userSettings: string; managedSettings: string; managedDropInDir: string }
@@ -225,11 +185,6 @@ export interface LaunchDeps {
   err: (line: string) => void;
 }
 export interface LaunchContext { manifestPath: string; manifestKey: string; primary: string; gitCommonDir: string }
-/**
- * `wakeWeekly`: the wake pass also wakes paused-weekly lanes. `closeFinished`: the run is the close pass alone.
- * `relaunch`: a finished lane to give a new session after a send-back, before the usual run.
- * `resumeRuled`: a finished lane and its stopped ticket to give a new session after a recorded human ruling, before the usual run.
- */
 export interface LaunchOptions { wakeWeekly?: boolean; closeFinished?: boolean; relaunch?: string; resumeRuled?: { lane: string; ticket: string } }
 
 export function launchLimit(config: WorkspaceConfig): number {
@@ -252,8 +207,6 @@ export function resolveLaunchContext(manifestPath: string, git: GitRunner): Laun
   const manifestKey = path.relative(realOr(primary), abs).split(path.sep).join("/");
   return { manifestPath: abs, manifestKey, primary, gitCommonDir: realOr(path.resolve(primary, common.stdout.trim())) };
 }
-
-// --- §B launch state and lock -------------------------------------------------
 
 export function launchStatePaths(gitCommonDir: string): { state: string; lock: string } {
   return { state: path.join(gitCommonDir, LAUNCH_STATE_FILE), lock: path.join(gitCommonDir, LAUNCH_LOCK_FILE) };
@@ -292,7 +245,6 @@ export function writeLaunchState(file: string, state: LaunchState, now: number, 
   fs.renameSync(tmp, file);
 }
 
-/** `manifest`: the holder's manifest realpath; absent on a lock written before the request queue (counts as another manifest). */
 export type LockResult = { ok: true; release: () => void } | { ok: false; pid: number; manifest?: string };
 function lockHolder(lockFile: string): { pid?: number; manifest?: string } {
   try {
@@ -306,10 +258,8 @@ function lockHolder(lockFile: string): { pid?: number; manifest?: string } {
 }
 const lockPid = (lockFile: string): number | undefined => lockHolder(lockFile).pid;
 
-/** A lock with no readable pid this young (by the injected clock) may be a run between its create and its write. */
 const NO_PID_LOCK_GRACE_MS = 10_000;
 
-/** Own O_EXCL lock recording the run's manifest; staleness is pid liveness, or age past the grace with no pid. */
 export function acquireLaunchLock(
   lockFile: string, pid: number, isPidAlive: (pid: number) => boolean, now: number, manifest?: string,
 ): LockResult {
@@ -335,10 +285,6 @@ export function acquireLaunchLock(
   return { ok: false, pid: -1 };
 }
 
-// --- §B2 request queue ----------------------------------------------------------
-// A --relaunch / --resume-ruled made while a live run of the same manifest holds the lock is written here as one
-// JSON file per request; the holder claims each by unlinking it, so a request is handled at most once.
-
 export const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
 export interface LaunchRequest { manifest: string; relaunch?: string; resumeRuled?: { lane: string; ticket: string } }
 
@@ -359,7 +305,6 @@ function parseRequest(text: string): LaunchRequest | undefined {
 }
 
 let requestSeq = 0;
-/** Atomic write (tmp + rename); names sort in queue order. Returns the request file. */
 export function writeLaunchRequest(dir: string, req: LaunchRequest, now: number, pid: number): string {
   fs.mkdirSync(dir, { recursive: true });
   const name = `${String(now).padStart(16, "0")}-${pid}-${requestSeq++}.json`;
@@ -371,7 +316,6 @@ export function writeLaunchRequest(dir: string, req: LaunchRequest, now: number,
 }
 
 const REQUEST_TMP = /^\.(\d{16})-(\d+)-\d+\.json\.tmp$/;
-/** Removes request temp files whose writer pid is dead (a crash between write and rename); others stay. */
 export function removeDeadRequestTemps(dir: string, isPidAlive: (pid: number) => boolean): void {
   let names: string[];
   try { names = fs.readdirSync(dir); } catch { return; }
@@ -381,27 +325,23 @@ export function removeDeadRequestTemps(dir: string, isPidAlive: (pid: number) =>
   }
 }
 
-/** The request's write time: the leading 16-digit field of its file name. */
 export function launchRequestTime(file: string): number | undefined {
   const m = /^(\d{16})-/.exec(path.basename(file));
   return m === null ? undefined : Number(m[1]);
 }
 
-/** Request files of `manifest`, in queue order. */
 export function pendingLaunchRequests(dir: string, manifest: string): string[] {
   let names: string[] = [];
   try { names = fs.readdirSync(dir).filter((n) => n.endsWith(".json") && !n.startsWith(".")).sort(); } catch { return []; }
   return names.map((n) => path.join(dir, n)).filter((f) => parseRequest(readText(f))?.manifest === manifest);
 }
 
-/** Reads and unlinks one request; undefined when another process unlinked it first (handled or taken back). */
 export function claimLaunchRequest(file: string): LaunchRequest | undefined {
   const req = parseRequest(readText(file));
   try { fs.unlinkSync(file); } catch { return undefined; }
   return req;
 }
 
-/** The next request of `manifest` this process claimed, or undefined when none is left; `onClaim` sees its file first. */
 function nextLaunchRequest(dir: string, manifest: string, onClaim?: (file: string) => void): LaunchRequest | undefined {
   for (const file of pendingLaunchRequests(dir, manifest)) {
     const req = claimLaunchRequest(file);
@@ -410,8 +350,6 @@ function nextLaunchRequest(dir: string, manifest: string, onClaim?: (file: strin
   return undefined;
 }
 
-// --- §C manifest refusals -----------------------------------------------------
-
 export function sameWaveDependencies(m: Manifest): { dependent: string; dependedOn: string; wave: number }[] {
   const waveOf = new Map(m.dispatchable.map((l) => [l.lane, l.wave]));
   return m.dispatchable.flatMap((l) =>
@@ -419,7 +357,6 @@ export function sameWaveDependencies(m: Manifest): { dependent: string; depended
       .map((d) => ({ dependent: l.lane, dependedOn: d, wave: l.wave as number })));
 }
 
-/** Manifest-phase refusal reasons, in order: no-wave, each validation error, no-human, tier, each same-wave pair. */
 export function manifestRefusals(text: string, config: WorkspaceConfig): string[] {
   const out: string[] = [];
   if (lanesSectionsWithoutWave(text).length > 0) out.push(OUT.refusedNoWave);
@@ -431,10 +368,7 @@ export function manifestRefusals(text: string, config: WorkspaceConfig): string[
   return out;
 }
 
-// --- §D finished signals ------------------------------------------------------
-
 export interface MailboxMessage { headers: Record<string, string>; body: string }
-/** `--- msg` blocks: header closes at the first bare `---`, first key wins; body runs to the next `--- msg` line. */
 export function parseMailboxMessages(text: string): MailboxMessage[] {
   const out: MailboxMessage[] = [];
   let cur: { headers: Record<string, string>; body: string[]; inHeader: boolean } | undefined;
@@ -460,7 +394,7 @@ export function laneTicketStatuses(worktree: string, ticketDirRel: string, ids: 
   const found = new Map<string, string>();
   const dir = path.join(worktree, ticketDirRel);
   let names: string[] = [];
-  try { names = fs.readdirSync(dir).filter((n) => n.endsWith(".md") && n.toLowerCase() !== "readme.md"); } catch { /* no worktree yet */ }
+  try { names = fs.readdirSync(dir).filter((n) => n.endsWith(".md") && n.toLowerCase() !== "readme.md"); } catch {}
   for (const name of names) {
     let fields: Record<string, string | string[]>;
     try { fields = parseTicketFile(fs.readFileSync(path.join(dir, name), "utf8")).fields; } catch { continue; }
@@ -471,9 +405,7 @@ export function laneTicketStatuses(worktree: string, ticketDirRel: string, ids: 
 
 const isStopped = (s: string | undefined): boolean => s !== undefined && /^stopped\s+—\s+\S/.test(s);
 const AWAITING_VERIFICATION = "stopped — awaiting manual verification";
-/** `stopped — <reason>` on a question: stopped, and not `stopped — waiting on …`. */
 const isQuestionStop = (s: string | undefined): boolean => isStopped(s) && !/^stopped\s+—\s+waiting on /.test(s as string);
-/** `done` or `stopped — …`. */
 const isSettled = (s: string | undefined): boolean => s === "done" || isStopped(s);
 
 export function ticketsSettled(statuses: Map<string, string | undefined>): boolean {
@@ -481,10 +413,6 @@ export function ticketsSettled(statuses: Map<string, string | undefined>): boole
   return all.length > 0 && all.every((s) => s === "done" || isStopped(s)) && all.some(isStopped);
 }
 
-/**
- * Statuses of `ids` in the ticket directory at commit `ref`.
- * Matched by `id`, not file name; an unreadable file is skipped.
- */
 export function refTicketStatuses(
   primary: string, ref: string, ticketDirRel: string, ids: string[], git: GitRunner,
 ): Map<string, string | undefined> {
@@ -505,10 +433,6 @@ export function refTicketStatuses(
   return new Map(ids.map((id) => [id, found.get(id)]));
 }
 
-/**
- * The commit of local `branch`, else of `origin/<branch>`; no fetch.
- * `origin` is read only when no local branch exists.
- */
 export function integrationRef(primary: string, branch: string, git: GitRunner): string | undefined {
   const local = branchTip(primary, branch, git);
   if (local !== undefined) return local;
@@ -528,29 +452,17 @@ export function hasFinishRecord(primary: string, names: string[]): boolean {
   return buckets.some((b) => names.some((n) => isDir(path.join(root, b, n))));
 }
 
-/** The lane id and the name `agc feature finish` derives from the branch slug. */
 const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 
-/**
- * `raiseFloor`: the report floor is raised at this observation. `statuses`: set only for a multi-ticket lane whose
- * worktree resolves (one session per ticket); each ticket's status there, in 票 order.
- */
 export interface FinishedProbe {
   finished: FinishedHow | undefined; reportCount: number; raiseFloor: boolean; statuses?: Map<string, string | undefined>;
 }
-/**
- * A multi-ticket lane with a resolved worktree finishes once every ticket is settled and a report arrived above the
- * floor (`lane report` when a new one is a lane report, else `batch stop`); its floor rises while none of the
- * session's tickets (`sessionTickets`, absent = every ticket) is settled. Any other lane keeps the one-session rule;
- * a `relaunched` one (relaunched, relaunched on an acceptance, or resumed on a ruling) counts only the lane reports above the floor, so its old
- * final report does not finish it.
- */
 export function probeFinished(input: {
   primary: string; lane: DispatchableLane; worktree: string; mailboxFile: string | undefined; ticketDirRel: string; reportFloor: number;
   sessionTickets?: string[]; relaunched?: boolean;
 }): FinishedProbe {
   let text = "";
-  try { if (input.mailboxFile !== undefined) text = fs.readFileSync(input.mailboxFile, "utf8"); } catch { /* no messages yet */ }
+  try { if (input.mailboxFile !== undefined) text = fs.readFileSync(input.mailboxFile, "utf8"); } catch {}
   const reports = parseMailboxMessages(text).filter(isReport);
   const ids = ticketIds(input.lane.ticket);
   const above = reports.length > input.reportFloor;
@@ -570,20 +482,17 @@ export function probeFinished(input: {
 }
 
 const readText = (file: string): string => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
-/** An integer `seq:` header, else the message's 1-based position in its file. */
 const messageNumber = (msg: MailboxMessage, index: number): number => {
   const seq = msg.headers.seq?.trim() ?? "";
   return /^\d+$/.test(seq) ? Number(seq) : index + 1;
 };
 
-/** The number of the last `type: report` message of a lane's `to-integrator.md`, or undefined when it has none. */
 export function lastReportNumber(toIntegrator: string): number | undefined {
   const msgs = parseMailboxMessages(toIntegrator);
   for (let i = msgs.length - 1; i >= 0; i--) if (isReport(msgs[i])) return messageNumber(msgs[i], i);
   return undefined;
 }
 
-/** The last `reply` or `close` in `to-lane.md` whose `re:` names `to-integrator#<report>` (not followed by a digit). */
 export function latestAnswer(toLane: string, report: number): { type: "reply" | "close"; seq: number } | undefined {
   const names = new RegExp(`to-integrator#${report}(?!\\d)`);
   const msgs = parseMailboxMessages(toLane);
@@ -594,21 +503,14 @@ export function latestAnswer(toLane: string, report: number): { type: "reply" | 
   return undefined;
 }
 
-// --- §E dependencies and waves ------------------------------------------------
-
 export type DepCheck = { met: true } | { met: false; why: string };
 
-/** The full sha of `branch`, or undefined when the branch does not exist. */
 export function branchTip(primary: string, branch: string, git: GitRunner): string | undefined {
   const r = git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], primary);
   const sha = r.stdout.trim();
   return r.status === 0 && sha !== "" ? sha : undefined;
 }
 
-/**
- * `merged` (default): a gone branch with a finish record counts as merged. `pr-open`: the dependency's work
- * (its branch, or once gone the `recordedTip`) must be an ancestor of `startRef`; a finish record alone never counts.
- */
 export function dependencyMet(input: {
   primary: string; dep: DispatchableLane; startRef: string; knowledgeLocal: boolean; git: GitRunner; ancestry: AncestryFn;
   waveDoneAt?: WaveDoneAt; recordedTip?: string;
@@ -629,13 +531,10 @@ export function dependencyMet(input: {
   return { met: false, why: prOpen ? OUT.depNotMerged(dep.lane, startRef) : `branch ${dep.branch} is not an ancestor of ${startRef}` };
 }
 
-/** The manifest's `base:` for the lowest 波次; its `target:` branch (default `main`) for any later one. */
 export function startRefFor(m: Manifest, wave: number): string {
   const lowest = Math.min(...m.dispatchable.map((l) => l.wave ?? Infinity));
   return wave === lowest && m.base !== undefined ? m.base : m.target ?? "main";
 }
-
-// --- §F the run ---------------------------------------------------------------
 
 export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
@@ -643,7 +542,6 @@ export function shellQuote(s: string): string {
 export function launchCommand(worktree: string, lane: string): string {
   return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions -n ${lane}`;
 }
-/** What the iTerm2 driver types into a new session: `command`, then the shell ends, so the window closes with the session. */
 export function sessionOpenCommand(command: string): string {
   return `${command}; exit`;
 }
@@ -654,7 +552,6 @@ class LaunchRun {
   private readonly limit: number;
   private readonly ticketDirRel: string;
   private readonly mailboxRoot: string | undefined;
-  /** Lanes given a session by a queued request; polled until they settle whatever wave the run is on. */
   private readonly watched = new Set<string>();
 
   constructor(
@@ -676,7 +573,6 @@ class LaunchRun {
     writeLaunchState(this.stateFile, this.state, this.deps.clock.now(), this.deps.pid);
   }
 
-  /** Records the lane's branch tip while the branch exists; a lane without a launch record is left alone. */
   private recordTip(lane: DispatchableLane): void {
     const rec = this.records[lane.lane];
     if (rec === undefined) return;
@@ -699,11 +595,6 @@ class LaunchRun {
     return this.records[lane.lane]?.status === "finished" || this.probe(lane).finished !== undefined;
   }
 
-  /**
-   * One look at a recorded lane: finished frees it; unsettled tickets raise the report floor; a slot holder of a
-   * multi-ticket lane whose session settled a ticket and reported gets its next session; a slot holder whose window
-   * is gone becomes window-gone; a running lane's new signals pause it or get an Enter.
-   */
   private async observe(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
     if (rec === undefined || rec.status === "finished") return;
@@ -724,7 +615,6 @@ class LaunchRun {
         return this.nextTicket(lane, rec, statuses, (l, id) => OUT.nextTicket(l, id, after, how));
       }
     }
-    // A failed probe is not a closed window: only a definite false marks it gone.
     if (!(await this.deps.driver.exists(rec.windowId).catch(() => true))) {
       this.update(lane.lane, { status: "window-gone" });
       return this.deps.out(OUT.windowGone(lane.lane));
@@ -745,7 +635,6 @@ class LaunchRun {
     }
   }
 
-  /** The wake line into a paused lane's own window (observe just saw it exists); a weekly pause only with the weekly-wake option. */
   private async wake(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
     if (rec?.status !== "paused-stopped" && !(rec?.status === "paused-weekly" && this.opts.wakeWeekly === true)) return;
@@ -758,7 +647,6 @@ class LaunchRun {
     return this.limit - this.m.dispatchable.filter((l) => l.wave === wave && SLOT_STATUSES.has(this.records[l.lane]?.status ?? "finished")).length;
   }
 
-  /** New lanes of `wave` that may start: no record, not finished, every dependency met, batch lanes only. */
   private plan(wave: number): DispatchableLane[] {
     const startRef = startRefFor(this.m, wave);
     const queue: DispatchableLane[] = [];
@@ -808,10 +696,6 @@ class LaunchRun {
     await this.session(lane, wave, baseSha, wt.path, r.prompt, OUT.started);
   }
 
-  /**
-   * A window-gone or start-failed lane in a new window with the recorded baseSha; no feature start. The worktree's
-   * settled tickets are left out of the prompt while at least one ticket is left; with none left it lists every ticket.
-   */
   private async resume(lane: DispatchableLane, rec: LaneLaunchRecord): Promise<void> {
     const wt = resolveWorktree(lane.worktree, this.ctx.primary);
     const ids = ticketIds(lane.ticket);
@@ -831,10 +715,6 @@ class LaunchRun {
       rec.accepted);
   }
 
-  /**
-   * The Decisions row that rules on `ticket`: a `人類` row whose 內容 begins `裁決 <ticket>：` (the full-width colon
-   * makes the id a whole token). `row` given: that data row, if it still rules; else the last such row in table order.
-   */
   private rulingRow(ticket: string, row?: number): { row: number; line: string } | undefined {
     const rules = (d: Manifest["decisions"]["rows"][number]): boolean => d.decider === "人類" && d.content.startsWith(`裁決 ${ticket}：`);
     const rows = this.m.decisions.rows.filter((d) => rules(d) && (row === undefined || d.row === row));
@@ -844,10 +724,6 @@ class LaunchRun {
     return { row: d.row, line };
   }
 
-  /**
-   * The acceptance row of each ticket, in the given order: a `人類` row whose 內容 begins `驗收 <ticket>` followed by
-   * `：` or a space (the id a whole token), the last such row in table order. Undefined when any ticket has none.
-   */
   private acceptanceRows(tickets: string[]): string[] | undefined {
     const lines = this.manifestText.split("\n");
     const found: string[] = [];
@@ -869,13 +745,6 @@ class LaunchRun {
     return `${prompt}\n\n${rulingParagraph(ticket, this.ctx.manifestPath, ruled.row, ruled.line)}`;
   }
 
-  /**
-   * `--resume-ruled <lane> <ticket>`: checks in order (dispatchable lane, the lane's ticket, recorded finished,
-   * worktree, the ticket at `stopped — <reason>` not waiting on another, a 人類 ruling row); then the shared close
-   * routine on the old window and a new session listing the ticket and the tickets at exactly
-   * `stopped — waiting on <ticket>` (plus any unsettled ones), its prompt ending with the ruling paragraph.
-   * Returns the refusal reason, or undefined once the session was started.
-   */
   private async resumeRuled(laneId: string, ticket: string): Promise<string | undefined> {
     const lane = this.m.dispatchable.find((l) => l.lane === laneId);
     if (lane === undefined) return OUT.refRulingUnknown(laneId);
@@ -907,14 +776,6 @@ class LaunchRun {
     return `${prompt}\n\n${sendBackParagraph(path.join(this.mailboxRoot as string, lane, "to-lane.md"), ref.toLane, ref.report)}`;
   }
 
-  /**
-   * `--relaunch <lane>`: checks in order (dispatchable lane, recorded finished, mailbox, worktree, no stopped ticket,
-   * a lane report, the integrator's latest answer to the last report is a reply); then the shared close routine on
-   * the old window and a new session rendered as resume renders it, plus the send-back paragraph. A lane whose every
-   * stopped ticket is awaiting manual verification and has an acceptance row skips the report and reply checks; its
-   * session, rendered in full with the recorded base, ends with the acceptance paragraph. Returns the refusal reason,
-   * or undefined once the session was started.
-   */
   private async relaunch(laneId: string): Promise<string | undefined> {
     const lane = this.m.dispatchable.find((l) => l.lane === laneId);
     if (lane === undefined) return OUT.refRelaunchUnknown(laneId);
@@ -954,11 +815,6 @@ class LaunchRun {
     return undefined;
   }
 
-  /**
-   * The next ticket's session of a multi-ticket lane: the shared close routine first (not closed → retried at the
-   * next poll, so two sessions never share the worktree), then a new window in the same worktree whose prompt,
-   * rendered with the recorded baseSha, leaves out the settled tickets.
-   */
   private async nextTicket(
     lane: DispatchableLane, rec: LaneLaunchRecord, statuses: Map<string, string | undefined>, line: (lane: string, id: string) => string,
   ): Promise<void> {
@@ -978,7 +834,6 @@ class LaunchRun {
     await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
   }
 
-  /** Opens the window, records `running` at once, then startSession; a failure records start-failed and frees the slot. */
   private async session(
     lane: DispatchableLane, wave: number, baseSha: string, worktree: string, prompt: string, line: (lane: string, id: string) => string,
     sessionTickets?: string[], relaunch?: RelaunchRef, ruling?: RulingRef, accepted?: string[],
@@ -999,7 +854,6 @@ class LaunchRun {
     this.deps.out(line(lane.lane, windowId));
   }
 
-  /** Resumes and new starts in queue order while a slot is open; a lane finished while queued is dropped. */
   private async fill(queue: DispatchableLane[], wave: number): Promise<void> {
     while (queue.length > 0 && this.slotsOpen(wave) > 0) {
       const lane = queue.shift() as DispatchableLane;
@@ -1009,10 +863,6 @@ class LaunchRun {
     }
   }
 
-  /**
-   * Whether every id reads `done` on the integration branch.
-   * Under `knowledge: local` the primary checkout is read instead; an unnamed or unreadable branch is false.
-   */
   private doneElsewhere(ids: string[]): boolean {
     let statuses: Map<string, string | undefined>;
     if (this.config.knowledge === "local") {
@@ -1027,11 +877,6 @@ class LaunchRun {
     return all.length > 0 && all.every((s) => s === "done");
   }
 
-  /**
-   * A finished lane goes through closeWindow until it reports closed.
-   * One with a `stopped — …` worktree ticket closes only when doneElsewhere holds, else prints `kept`; a gone
-   * worktree counts as no stopped ticket.
-   */
   private async close(lane: DispatchableLane): Promise<void> {
     const rec = this.records[lane.lane];
     if (rec?.status !== "finished" || rec.windowClosed === true) return;
@@ -1046,10 +891,6 @@ class LaunchRun {
     this.deps.out(OUT.closed(lane.lane, rec.windowId));
   }
 
-  /**
-   * Handles every queued request of this manifest in queue order, as the direct `--relaunch` / `--resume-ruled`
-   * would; a refusal prints the direct refusal line and the run goes on.
-   */
   private async drain(): Promise<void> {
     const dir = launchRequestDir(this.ctx.gitCommonDir);
     const next = (): LaunchRequest | undefined => nextLaunchRequest(dir, this.ctx.manifestPath, this.onClaim);
@@ -1062,10 +903,6 @@ class LaunchRun {
     }
   }
 
-  /**
-   * Polls the lanes `polled` selects plus the watched ones until none is running, draining requests on each pass;
-   * a final drain that starts a session keeps it polling. `fill` refills the current wave after each pass.
-   */
   private async poll(polled: (l: DispatchableLane) => boolean, fill?: () => Promise<void>): Promise<void> {
     const lanes = this.m.dispatchable;
     const looked = (l: DispatchableLane): boolean => polled(l) || this.watched.has(l.lane);
@@ -1082,7 +919,6 @@ class LaunchRun {
     }
   }
 
-  /** The queued requests alone: drained, and the lanes they started polled until they settle. */
   async serve(): Promise<void> {
     await this.poll(() => false);
   }
@@ -1132,15 +968,6 @@ class LaunchRun {
   }
 }
 
-/**
- * Lock refused by a live run: a `--relaunch` / `--resume-ruled` for the holder's own manifest is queued for it
- * (exit 0), anything else is today's busy refusal (exit 1). Undefined: the lock came free, take it and run directly.
- * Synchronous on purpose: the lock check, the request write and the re-check run with no await between them.
- * Why the re-check closes the exit race: the holder releases its lock and only then looks for requests once more
- * (runLaneLaunch). A re-check that still sees the holder therefore precedes that last look, which will find the
- * request. A re-check that does not see it takes the request back by unlinking it: success means no run claimed it,
- * so this invocation runs directly; ENOENT means a run already claimed it and handles it.
- */
 function enqueueOrRefuse(
   ctx: LaunchContext, deps: LaunchDeps, opts: LaunchOptions, lockFile: string, busy: { pid: number; manifest?: string },
 ): number | undefined {
@@ -1160,13 +987,8 @@ function enqueueOrRefuse(
   return undefined;
 }
 
-/** Attempts at the lock before a queuing invocation gives up as busy (each failed one took its request back). */
 const LOCK_ATTEMPTS = 3;
 
-/**
- * Whole run: refusals, lock, launch state, then the wave. Returns 0, or 1 on a refusal; a run error propagates after
- * the queued requests are handled, and an error while handling them goes to stderr.
- */
 export async function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts: LaunchOptions = {}): Promise<number> {
   const text = fs.readFileSync(ctx.manifestPath, "utf8");
   const config = loadConfig(ctx.primary);
@@ -1233,11 +1055,9 @@ export async function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts: 
     } finally {
       lock.release();
     }
-    // Released first, looked at after: a request whose writer still saw this lock is found here (enqueueOrRefuse).
     if (pendingLaunchRequests(requests, ctx.manifestPath).length === 0) return end();
     const again = lockNow();
     if (!again.ok) {
-      // A live run of this manifest drains them on its next poll; a run of another manifest never would.
       if (again.manifest !== ctx.manifestPath) {
         for (let r = nextLaunchRequest(requests, ctx.manifestPath); r !== undefined; r = nextLaunchRequest(requests, ctx.manifestPath)) {
           deps.err(OUT.refused(OUT.refusedBusy(again.pid)));
@@ -1249,9 +1069,6 @@ export async function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts: 
   }
 }
 
-// --- §G window sends and lane start ------------------------------------------
-
-/** Lines of a window's text, leading whitespace and UI glyphs (box drawing, bullets) stripped. */
 export function signalLines(contents: string): string[] {
   return contents.split(/\r?\n/).map((l) => l.replace(/^[^\p{L}\p{N}]+/u, ""));
 }
@@ -1268,7 +1085,6 @@ export function signalCounts(contents: string): SignalCounts {
 }
 
 export interface NewSignals { weekly: boolean; stopped: boolean; enter: boolean; unknown: boolean }
-/** A signal is new when its count is above `baseline`; a new weekly line counts only with no `continuing` line after the last weekly line. */
 export function newSignals(contents: string, baseline: SignalCounts): NewSignals {
   const now = signalCounts(contents);
   const kinds = signalLines(contents).map(signalOf);
@@ -1280,7 +1096,6 @@ export function newSignals(contents: string, baseline: SignalCounts): NewSignals
   };
 }
 
-/** Phase 0 send method: text with newline NO, 0.5 s, then an empty write text. Returns the counts read just before (the new baseline). */
 export async function sendText(driver: WindowDriver, clock: Clock, windowId: string, text: string): Promise<SignalCounts> {
   const before = signalCounts(await driver.contents(windowId));
   await driver.writeText(windowId, text, false);
@@ -1289,7 +1104,6 @@ export async function sendText(driver: WindowDriver, clock: Clock, windowId: str
   return before;
 }
 
-/** One empty write text; returns the new baseline. */
 export async function sendEnter(driver: WindowDriver, windowId: string): Promise<SignalCounts> {
   const before = signalCounts(await driver.contents(windowId));
   await driver.writeText(windowId, "", true);
@@ -1297,10 +1111,6 @@ export async function sendEnter(driver: WindowDriver, windowId: string): Promise
 }
 
 export type StartOutcome = { ok: true; signals: SignalCounts } | { ok: false; why: string };
-/**
- * Ready wait, settle, the old slash line for `promptName`, then on each new `Unknown command` the new slash line
- * (at most RESEND_BOUND resends), then the prompt in one send.
- */
 export async function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string, promptName = "teamwork"): Promise<StartOutcome> {
   const deadline = clock.now() + READY_TIMEOUT_MS;
   const read = (): Promise<string> => driver.contents(windowId).catch(() => "");
@@ -1322,16 +1132,11 @@ export async function startSession(driver: WindowDriver, clock: Clock, windowId:
 
 const backgroundCount = (contents: string): number => signalLines(contents).filter((l) => l.startsWith(BACKGROUND_MARKER)).length;
 
-/**
- * The shared close routine (launcher and conductor): `/exit`, `1` when a new background-work prompt shows,
- * a bounded wait for the window to disappear, then a forced close and a re-check. Only a definite "window gone"
- * from the driver counts as closed; a failed probe is not. Never throws.
- */
 export async function closeWindow(driver: WindowDriver, clock: Clock, windowId: string): Promise<"closed" | "not closed"> {
   const gone = async (): Promise<boolean> => !(await driver.exists(windowId).catch(() => true));
   const read = (): Promise<string | undefined> => driver.contents(windowId).catch(() => undefined);
   const send = async (text: string): Promise<void> => {
-    try { await sendText(driver, clock, windowId, text); } catch { /* the window may have ended mid-send; exists decides */ }
+    try { await sendText(driver, clock, windowId, text); } catch {}
   };
   if (await gone()) return "closed";
   let baseline = backgroundCount((await read()) ?? "");
@@ -1356,14 +1161,10 @@ export async function closeWindow(driver: WindowDriver, clock: Clock, windowId: 
   }
 }
 
-/** Argv for the real `agc feature start` runner, spawned with process.execPath from primary. */
 export function featureStartArgv(installRoot: string, req: FeatureStartRequest): string[] {
   return [path.join(installRoot, "bin", "agc-init.mjs"), "feature", "start", req.slug, "--base", req.base, "--path", req.worktree];
 }
 
-// --- §K host pre-checks and the iTerm2 driver ---------------------------------
-
-/** A JSON object file, or undefined when it is absent or does not parse (the CLI itself rejects a bad settings file). */
 function readJsonObject(file: string): Record<string, unknown> | undefined {
   try {
     const v: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1390,7 +1191,6 @@ function fallbackSet(file: string): boolean {
   return !(v === null || v === "" || (Array.isArray(v) && v.length === 0));
 }
 
-/** Host-phase refusal reasons, in order: iTerm2, trust, each autoContinue file, each fallbackModel file. */
 export function hostRefusals(ctx: { primary: string; laneWorktrees: string[] }, deps: Pick<LaunchDeps, "itermInstalled" | "host">): string[] {
   const out: string[] = [];
   if (!deps.itermInstalled()) out.push(OUT.refusedIterm);
@@ -1402,20 +1202,17 @@ export function hostRefusals(ctx: { primary: string; laneWorktrees: string[] }, 
     if (settings !== undefined && Object.hasOwn(settings, AUTOCONTINUE_SETTING)) out.push(OUT.refusedAutocontinue(file));
   }
   let dropIns: string[] = [];
-  try { dropIns = fs.readdirSync(deps.host.managedDropInDir).filter((n) => n.endsWith(".json")).sort(); } catch { /* no drop-in dir */ }
+  try { dropIns = fs.readdirSync(deps.host.managedDropInDir).filter((n) => n.endsWith(".json")).sort(); } catch {}
   const anyFiles = [deps.host.userSettings, deps.host.managedSettings, ...dropIns.map((n) => path.join(deps.host.managedDropInDir, n)), ...projectFiles];
   for (const file of anyFiles) if (fallbackSet(file)) out.push(OUT.refusedFallback(file));
   return out;
 }
 
-/** Runs one AppleScript program given as lines; `args` reach its `on run argv` handler. Returns stdout. */
 export type OsascriptRunner = (scriptLines: string[], args: string[]) => string;
-/** Upper bound of one iTerm window call, in ms: a hung iTerm makes the call throw (`code` `ETIMEDOUT`) instead of blocking. */
 export const OSASCRIPT_TIMEOUT_MS = 30000;
 export const runOsascript: OsascriptRunner = (scriptLines, args) =>
   execFileSync("osascript", [...scriptLines.flatMap((l) => ["-e", l]), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: OSASCRIPT_TIMEOUT_MS });
 
-// Fixed programs: every text arrives through argv, never through a script line.
 const WINDOW_BY_ID = "(first window whose id is ((item 1 of argv) as integer))";
 const OSA_OPEN = [
   "on run argv", 'tell application "iTerm"', "set w to (create window with default profile)",
@@ -1430,13 +1227,11 @@ const OSA_WRITE = [
 const OSA_EXISTS = ["on run argv", `tell application "iTerm" to return (exists ${WINDOW_BY_ID}) as text`, "end run"];
 const OSA_CLOSE = ["on run argv", `tell application "iTerm" to close ${WINDOW_BY_ID}`, "end run"];
 
-/** iTerm2 window ids are integers; anything else never reaches osascript. */
 function windowArg(windowId: string): string {
   if (!/^\d+$/.test(windowId)) throw new Error(`not an iTerm2 window id: ${windowId}`);
   return windowId;
 }
 
-/** The iTerm2 session opener over osascript argv. */
 export function createItermDriver(run: OsascriptRunner = runOsascript): WindowDriver {
   return {
     open: async (command) => windowArg(run(OSA_OPEN, [sessionOpenCommand(command)]).trim()),
@@ -1447,13 +1242,10 @@ export function createItermDriver(run: OsascriptRunner = runOsascript): WindowDr
   };
 }
 
-/** True on macOS when iTerm.app is in /Applications or ~/Applications. */
 export function itermInstalled(home: string = os.homedir()): boolean {
   return process.platform === "darwin" &&
     [path.join("/Applications", "iTerm.app"), path.join(home, "Applications", "iTerm.app")].some(isDir);
 }
-
-// --- §L CLI -------------------------------------------------------------------
 
 export const LANE_LAUNCH_USAGE =
   "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
@@ -1462,11 +1254,6 @@ export const CLOSE_FINISHED_FLAG = "--close-finished";
 export const RELAUNCH_FLAG = "--relaunch";
 export const RESUME_RULED_FLAG = "--resume-ruled";
 
-/**
- * One manifest plus each option at most once, options after the manifest; `--relaunch` takes one lane id and
- * `--resume-ruled` a lane id then a ticket id (none starting with `-`); `--close-finished`, `--relaunch` and
- * `--resume-ruled` exclude each other. Anything else is undefined.
- */
 export function parseLaneLaunchArgv(argv: string[]): { manifest: string; opts: LaunchOptions } | undefined {
   const [manifest, ...rest] = argv;
   if (manifest === undefined || manifest.startsWith("-")) return undefined;
@@ -1503,7 +1290,6 @@ function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
 }
 
-/** Real seams: iTerm2 driver, host paths under os.homedir(), feature-start runner, real clock, git, checkLaneAncestry, process pid and streams. */
 export function createHostDeps(): LaunchDeps {
   const home = os.homedir();
   return {
@@ -1532,7 +1318,6 @@ export function createHostDeps(): LaunchDeps {
   };
 }
 
-/** argv → exit code 0 / 1 / 2. While a run is active, SIGINT / SIGTERM release its lock and exit 130 / 143. */
 export async function runLaneLaunchCli(argv: string[], deps: LaunchDeps): Promise<number> {
   const parsed = parseLaneLaunchArgv(argv);
   if (parsed === undefined) {

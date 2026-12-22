@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Release mechanics in three phases: the manual prepare and publish, and the
-// runner-only start that a workflow adds before them; `--help`.
-// Each failure class has its own exit code and a last stderr line `RELEASE_STOP
-// <CLASS_ID>: <detail>`; `--dry-run` runs every read and only records mutations.
-// Contracts: specs/e394-release-sop-rewrite-architecture.md, specs/e405-release-cd-architecture.md.
-
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
@@ -13,16 +7,10 @@ import * as path from "node:path";
 import * as os from "node:os";
 import { GH_LOOKUP_ATTEMPTS, GH_LOOKUP_RETRY_SECONDS, ghVersionProblem, isPrNotFound } from "./gh-compat.mjs";
 
-// This file lives in .claude/skills/agc-release-engineer/scripts/, four levels below the repository root.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-// The verify-release.mjs path the runner passes to node, relative to the repository root.
 const VERIFY_RELEASE = ".claude/skills/agc-release-engineer/scripts/verify-release.mjs";
 const PHASE_OF = { s: "start", p: "prepare", u: "publish" };
 
-// Codes group by decade: 1-9 any phase, 10s preconditions, 20s prepare
-// bookkeeping, 30s prepare commit/push, 40s publish, 50s lane, 60s runner
-// gates, 70s runner bump, build and checks. Phase letters are in run order:
-// s start, p prepare, u publish.
 export const EXIT_CLASSES = Object.freeze([
   [1, "INTERNAL", "spu"], [2, "USAGE", "spu"], [10, "WRONG_BRANCH", "spu"], [11, "STALE_BASE", "p"],
   [12, "VERSION_INCOHERENT", "sp"], [13, "UNRELATED_CHANGES", "p"], [14, "GH_UNAVAILABLE", "spu"],
@@ -36,7 +24,6 @@ export const EXIT_CLASSES = Object.freeze([
   [71, "LOCKFILE_DRIFT", "s"], [72, "BUILD_FAILED", "s"], [73, "TEST_FAILED", "s"], [74, "AUDIT_FAILED", "s"],
   [75, "ADVISORY_UNDISPOSED", "s"],
 ].map(([code, id, ph]) => Object.freeze({ code, id, phases: Object.freeze([...ph].map((k) => PHASE_OF[k])) })));
-// Phases only the workflow runs; a class whose phases all lie here has no SOP row.
 export const RUNNER_PHASES = Object.freeze(["start"]);
 
 export class ReleaseStop extends Error {
@@ -48,7 +35,6 @@ export class ReleaseStop extends Error {
   }
 }
 
-// Paths the release commit may stage; the scope rule treats them as expected.
 export const STAGE_PATHS = Object.freeze({
   featureDirs: Object.freeze(("lib/ tools/ schema/ guards/ gates/ prompts/ bin/ transport/ scripts/ content/ templates/"
     + " specs/ test/ qa_reports/ review_reports/ docs/ research/ multi-agent-scripts/ .github/").split(" ")),
@@ -57,22 +43,17 @@ export const STAGE_PATHS = Object.freeze({
 });
 
 const STAGE_MEMBERS = Object.freeze([...STAGE_PATHS.featureDirs, ...STAGE_PATHS.metadataPaths]);
-// The members that name one file: step 8a-1 stages them even while untracked.
 const STAGE_FILES = Object.freeze(STAGE_MEMBERS.filter((m) => !m.endsWith("/")));
-// `p` is the member itself, or lies under it when the member is a directory.
 const under = (p, member) => (member.endsWith("/") ? p.startsWith(member) : p === member);
 
 const SEMVER = /^\d+\.\d+\.\d+$/, TAG = /^v\d+\.\d+\.\d+$/, REL = /^release\/[A-Za-z0-9._-]+$/;
 const any = () => true;
-// exact(...want)(a): a = [verb, ...rest] and rest matches want slot by slot.
 const exact = (...want) => (a) => a.length === want.length + 1
   && want.every((w, i) => (w instanceof RegExp ? w.test(a[i + 1]) : w === a[i + 1]));
 const either = (...ms) => (a, ctx) => ms.some((m) => m(a, ctx));
 const rule = (cmd, verb, mutates, text, match) => Object.freeze({ cmd, verb, mutates, rule: text, match });
 const reads = (cmd, verbs) => verbs.map((v) => rule(cmd, v, false, `${v} (read-only)`, any));
 
-// The only child-process calls this script makes; `match` sees [verb, ...rest] and the
-// branch the runner believes is checked out. Node children run with the current node binary.
 export const ALLOWED = Object.freeze([
   rule("git", "add", true, "add -- <paths> | add --update -- <paths>",
     (a) => (a[1] === "--" && a.length > 2) || (a[1] === "--update" && a[2] === "--" && a.length > 3)),
@@ -95,7 +76,6 @@ export const ALLOWED = Object.freeze([
     either(exact("--ci-check"), exact("--ci-check", "--strict", "--sha", /^[0-9a-f]{40}([0-9a-f]{24})?$/), exact(TAG))),
   rule("node", "bin/agc-init.mjs", false, "check", exact("check")),
   rule("npm", "install", true, "install --package-lock-only", exact("--package-lock-only")),
-  // npm test and npx tsc write only dist/ and are always called deferred, so a dry-run never builds or tests.
   rule("npm", "test", false, "test, no arguments; always deferred", exact()),
   rule("npm", "audit", false, "audit --audit-level=high --json", exact("--audit-level=high", "--json")),
   rule("npx", "tsc", false, "tsc, no arguments; always deferred", exact()),
@@ -104,7 +84,6 @@ export const ALLOWED = Object.freeze([
 const REFUSED_VERBS = new Set(["reset", "rebase", "clean", "checkout", "stash", "update-ref", "merge"]);
 const REFUSED_FLAGS = new Set(["-f", "-D", "-d", "--delete", "--squash", "--rebase", "--admin", "--amend"]);
 const VALUE_FLAGS = new Set(["-m", "-F", "--title", "--body", "--notes"]);
-// gh verbs are two words, except the one-word `--version`, whose match sees no further argument.
 const splitVerb = (cmd, args) => (cmd === "gh" ? (args[0] === "--version" ? [args[0], args] : [`${args[0]} ${args[1]}`, args.slice(1)])
   : cmd === "git" && args[0] === "-c" ? [args[1] === "pull.rebase=false" ? args[2] : null, args.slice(2)] : [args[0], args]);
 const ruleFor = (cmd, args) => ALLOWED.find((r) => r.cmd === cmd && r.verb === splitVerb(cmd, args)[0]);
@@ -121,8 +100,6 @@ export function isAllowed(cmd, args, { branch } = {}) {
   const entry = ruleFor(cmd, args);
   return Boolean(entry && entry.match(rest, { branch }));
 }
-// A mutating verb sent through read() would escape the dry-run recorder, so
-// the call kind must agree with the allow-list entry as well.
 function assertAllowed(cmd, args, kind, branch) {
   if (isAllowed(cmd, args, { branch }) && ruleFor(cmd, args).mutates === (kind === "mutate")) return;
   throw new ReleaseStop("INTERNAL", `runner refused ${cmd} ${show(args ?? [])} as ${kind} — not on the allow-list`);
@@ -130,9 +107,6 @@ function assertAllowed(cmd, args, kind, branch) {
 const show = (args) => args.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(" ");
 const writer = (stream) => (s) => stream.write(s);
 
-// The env a child sees: the runner's env with the per-call overlay on top.
-// npm and npx children also lose the tokens and every AGC_* key, so a test
-// suite run here sees CI's env and cannot reach the workflow's stop-line file.
 const SCRUBBED = (k) => k === "GH_TOKEN" || k === "GITHUB_TOKEN" || k.startsWith("AGC_");
 function childEnv(base, overlay, cmd) {
   const scrub = cmd === "npm" || cmd === "npx";
@@ -142,8 +116,6 @@ function childEnv(base, overlay, cmd) {
   return env;
 }
 
-// Every process call and file write goes through here: argv arrays only,
-// never a shell. Under dry-run mutations are recorded in `actions`, not run.
 export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, env = process.env, out, err } = {}) {
   const [say, warn] = [out ?? writer(process.stdout), err ?? writer(process.stderr)];
   const inside = (rel) => {
@@ -165,7 +137,6 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
   const fsAct = (op, step, rel, run) => (record({ step, kind: "fs", op, path: rel }, `${op} ${rel}`), dryRun || run());
   const runner = {
     actions: [], branch: null, dryRun, root,
-    // `env` is a per-call overlay on the runner's env (read and deferred only).
     read(cmd, args, { step, env: overlay }) { assertAllowed(cmd, args, "read", runner.branch); return exec(cmd, args, step, "read", overlay); },
     mutate(cmd, args, { step }) {
       assertAllowed(cmd, args, "mutate", runner.branch);
@@ -174,8 +145,6 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
       if (cmd === "git" && args[0] === "switch" && res.status === 0) runner.branch = args[args.length - 1];
       return res;
     },
-    // A read that observes an earlier mutation of the same phase: dry-run
-    // records it and returns null, a real run returns the read's result.
     deferred(cmd, args, { step, env: overlay }) {
       assertAllowed(cmd, args, "read", runner.branch);
       return dryRun ? (record({ step, kind: "deferred", cmd, args: [...args] }, `${cmd} ${show(args)}`), null) : exec(cmd, args, step, "deferred", overlay);
@@ -199,7 +168,6 @@ const FLAGS = {
 };
 const BUMPS = ["patch", "minor", "major"];
 const usage = (detail) => new ReleaseStop("USAGE", detail);
-// Backlog ids joined by commas, or none; undefined stays undefined.
 function parseTickets(raw) {
   const tickets = raw === undefined || raw === "none" ? raw : raw.split(",");
   if (Array.isArray(tickets) && !tickets.every((t) => /^[A-Z]+\d+[A-Za-z0-9]*$/.test(t))) throw usage(`--tickets must be backlog ids or none (got ${raw})`);
@@ -219,12 +187,10 @@ export function parseArgs(argv) {
     if (value === undefined || value.startsWith("--")) throw usage(`${flag} requires a value`);
     seen[flag] = value;
   }
-  // `start` needs all three flags; `prepare` may omit --tickets.
   const missing = FLAGS[phase].find((f) => (phase === "start" || f !== "--tickets") && !Object.hasOwn(seen, f));
   if (missing) throw usage(`${phase} requires ${missing}`);
   if (phase === "start") {
     if (!BUMPS.includes(seen["--bump"])) throw usage(`--bump must be patch, minor or major (got ${seen["--bump"]})`);
-    // The work directory is created and checked by the phase (pre-1), which knows the repository root.
     return { phase, bump: seen["--bump"], tickets: parseTickets(seen["--tickets"]), workDir: seen["--work-dir"], dryRun };
   }
   if (!SEMVER.test(seen["--version"])) throw usage(`--version must be X.Y.Z without a leading v (got ${seen["--version"]})`);
@@ -232,16 +198,12 @@ export function parseArgs(argv) {
   return { phase, version: seen["--version"], dryRun, statePath: seen["--state"], tickets: parseTickets(seen["--tickets"]), messageFile: seen["--message-file"] };
 }
 
-// A status path is expected when the release commit may stage it, or it
-// lies under .current/, or it is the root task ledger.
 export function checkScope(statusPaths) {
   const ok = (p) => p === "tasks.md" || p.startsWith(".current/") || STAGE_MEMBERS.some((m) => under(p, m));
   const bad = statusPaths.find((p) => !ok(p));
   return bad === undefined ? null : `Pre-existing uncommitted changes found in ${bad} — this path is unrelated to the active feature. Commit or stash it first.`;
 }
 
-// Inputs live outside the repository so they can never be staged or trip
-// the root-file completeness check.
 function readInput(root, file, label) {
   const abs = path.resolve(file);
   if (!existsSync(abs)) throw usage(`${label} ${file} does not exist`);
@@ -251,25 +213,17 @@ function readInput(root, file, label) {
 }
 const releaseSubject = (version) => new RegExp(`^chore\\(release\\): v${version.replace(/\./g, "\\.")} — .+$`);
 const lastLine = (text) => String(text).trim().split("\n").filter(Boolean).pop() ?? "";
-// `text` holds the install pin `#<tag>` as a whole token: `#v1.2.1` is not
-// found inside `#v1.2.10` (the same tail boundary as versionToken).
 const reEscape = (t) => t.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
 const pinsTag = (text, tag) => new RegExp(`#${reEscape(tag)}(?!\\w|\\.\\d)`).test(text);
 const gitOut = (r, args, step) => { const res = r.read("git", args, { step }); return res.status === 0 ? res.stdout.trim() : null; };
-// HEAD's subject is the v<version> release commit's: a re-run after `prepare` committed.
 const headIsReleaseCommit = (r, version, step) => {
   const head = gitOut(r, ["log", "-1", "--format=%s"], step);
   return head !== null && releaseSubject(version).test(head);
 };
 
-// A state read view that elided entries: it carries a `*_truncated` key or a
-// pending note beginning with the read-view marker.
 const READ_VIEW_MARKER = "⟦agc read-view⟧";
 const readViewTruncated = (state) => "pending_notes_truncated" in state || "completed_tasks_truncated" in state
   || (Array.isArray(state.pending_notes) && state.pending_notes.some((n) => typeof n === "string" && n.startsWith(READ_VIEW_MARKER)));
-// A handoff.md copy is parsed by the compiled canonical parser inside a
-// throwaway workspace under the OS temp directory (never the repository); the
-// parser may write migration results there, and the directory is removed.
 async function parseHandoffCopy(ctx, text) {
   const { root, deps } = ctx, load = deps.importHandoffParse ?? (() => import(pathToFileURL(path.join(root, "dist/tools/handoff-parse.js")).href));
   let parseHandoff;
@@ -286,16 +240,11 @@ async function parseHandoffCopy(ctx, text) {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
-// --state is either a verbatim handoff.md copy (it opens with the `---`
-// frontmatter fence) or a state JSON object.
 async function readState(ctx) {
   const text = readInput(ctx.root, ctx.opts.statePath, "--state");
   if (text.replace(/^\uFEFF/, "").startsWith("---")) return parseHandoffCopy(ctx, text);
   try { return JSON.parse(text); } catch (e) { throw usage(`--state is neither a handoff copy nor JSON: ${e.message}`); }
 }
-// The release gate's judge: code-reviewer, the chain's judge (JUDGE_ROLE in
-// tools/transitions.ts; kept local because each dist module this script loads
-// is an injected dependency in the release tests).
 const RELEASE_JUDGE = "code-reviewer";
 async function preInputs(ctx) {
   const { opts, root } = ctx;
@@ -310,7 +259,6 @@ async function preInputs(ctx) {
   if (opts.tickets === undefined && existsSync(path.join(root, "docs/backlog.md"))) throw usage("--tickets is required while docs/backlog.md exists (pass none when the feature has no row)");
   Object.assign(ctx, { state, message });
 }
-// The installed gh must be new enough before any other gh call, then authenticated.
 function preGh(ctx) {
   const version = ctx.runner.read("gh", ["--version"], { step: "pre-2" });
   const problem = ghVersionProblem(version);
@@ -318,7 +266,6 @@ function preGh(ctx) {
   const res = ctx.runner.read("gh", ["auth", "status"], { step: "pre-2" });
   if (res.status !== 0) throw new ReleaseStop("GH_UNAVAILABLE", `gh auth status exited ${res.status} — ${lastLine(res.stderr) || "gh unavailable"}`);
 }
-// Reads the branch and HEAD once; `allowed` decides, the stop names both.
 function requireBranch(ctx, allowed, want) {
   const r = ctx.runner, branch = gitOut(r, ["rev-parse", "--abbrev-ref", "HEAD"], "pre-3"), head = gitOut(r, ["rev-parse", "HEAD"], "pre-3");
   if (branch === null || head === null) throw new ReleaseStop("WRONG_BRANCH", "cannot read the current branch and HEAD");
@@ -326,12 +273,7 @@ function requireBranch(ctx, allowed, want) {
   if (!allowed(branch, head)) throw new ReleaseStop("WRONG_BRANCH", `on ${branch} at ${head}, expected ${want}`);
   return { branch, head };
 }
-// The injected sleep when a test passes one, else a real timer.
 const sleepOf = (ctx) => ctx.deps.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
-// The pull request for `branch`, or null when gh reports none. `how` is
-// "deferred" when the view observes this phase's own merge; null then also
-// means a dry-run, which never ran the view. Any other failed view is retried,
-// then stops GH_UNAVAILABLE: a failed lookup is never read as no pull request.
 async function viewPr(ctx, branch, step = "pre-3", how = "read") {
   const wait = envSeconds(ctx.deps.env ?? process.env, "AGC_RELEASE_GH_RETRY_SECONDS", GH_LOOKUP_RETRY_SECONDS);
   for (let attempt = 1; ; attempt++) {
@@ -348,8 +290,6 @@ async function viewPr(ctx, branch, step = "pre-3", how = "read") {
     await sleepOf(ctx)(wait * 1000);
   }
 }
-// Every entry `git status` reports, as { path, untracked }; entries are
-// "XY path\0", and a rename or copy adds "origin\0" after it. XY `??` is untracked.
 function readStatusEntries(r, step) {
   const st = r.read("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { step });
   if (st.status !== 0) throw new ReleaseStop("INTERNAL", `git status exited ${st.status}`);
@@ -392,27 +332,17 @@ async function prePublish(ctx) {
   ctx.pr = pr;
 }
 
-// ---- Step 7a: remove the root report files (qa_reports/, review_reports/) and the release's own spec ----
-
 const REPORT_TREES = Object.freeze(["qa_reports", "review_reports"]);
-// One path segment that cannot climb out of the directory it is joined to.
 const safeSegment = (s) => typeof s === "string" && s !== "" && s !== "." && s !== ".." && !/[\\/\0]/.test(s);
-// A file directly under a report tree, never one inside a subfolder such as archive/.
 const isRootReport = (p) => REPORT_TREES.some((t) => p.startsWith(`${t}/`) && safeSegment(p.slice(t.length + 1)));
 const rootFileNames = (abs) => readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).sort();
 
-// The paths matching `pathspecs` whose removal the index already records.
 function stagedRemovals(r, pathspecs, step) {
   const res = r.read("git", ["diff", "--cached", "--name-only", "-z", "--diff-filter=D", "--", ...pathspecs], { step });
   if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${res.status}`);
   return nulList(res.stdout);
 }
 
-// Deletes every first-level file of both trees, and specs/<active_feature>.md
-// when tracked, and stages the removal of the tracked ones, so the release
-// commit carries it even once a tree is empty. An untracked spec is left for
-// the stage step to add. On a re-run after the release commit the spec is
-// left alone: that commit already added or removed it.
 function step7a(ctx) {
   const { root, runner: r, state } = ctx, step = "7a";
   const named = safeSegment(state?.active_feature) && !headIsReleaseCommit(r, ctx.opts.version, step);
@@ -426,9 +356,6 @@ function step7a(ctx) {
   if (listed.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-files exited ${listed.status}`);
   const names = nulList(listed.stdout);
   const specTracked = spec !== null && names.includes(spec);
-  // A re-run after a stop that followed this step finds removals already
-  // staged: they are this step's own earlier removals, gone from ls-files,
-  // and staging them a second time fails on newer git. They count as removed.
   const staged = stagedRemovals(r, pathspecs, step).filter((p) => !names.includes(p));
   const specStaged = spec !== null && !specTracked && staged.includes(spec);
   const toStage = [...names.filter(isRootReport), ...(specTracked ? [spec] : [])].sort();
@@ -436,7 +363,6 @@ function step7a(ctx) {
   for (const p of onDisk) r.remove(p, { step });
   if (specTracked && existsSync(path.join(root, spec))) r.remove(spec, { step });
   if (toStage.length > 0) {
-    // Literal pathspecs: a report name is data, never a glob.
     const add = r.mutate("git", ["add", "--update", "--", ...toStage.map((p) => `:(literal)${p}`)], { step });
     if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add --update exited ${add.status} — ${lastLine(add.stderr)}`);
   }
@@ -444,11 +370,7 @@ function step7a(ctx) {
   ctx.removedSpec = specTracked || specStaged ? spec : null;
 }
 
-// ---- Step 7b: drift-baseline acknowledgment (.current/.config.json) ----
-
 const CONFIG_REL = ".current/.config.json";
-// Appends the ids not yet present to `driftBaselineIds` (created if absent),
-// keeping the existing order; `added` empty means nothing needs writing.
 export function appendDriftBaseline(configText, ids) {
   let obj = {};
   if (configText !== null) {
@@ -474,20 +396,13 @@ function step7b(ctx) {
   ctx.out(`release: [7b] driftBaselineIds gains ${added.join(",")}\n`);
 }
 
-// ---- Step 7c: backlog done-mark verification, then check-bookkeeping.mjs ----
-
 const BACKLOG_REL = "docs/backlog.md";
-// The cells of a markdown table row; an escaped `\|` stays inside its cell.
 const rowCells = (line) => {
   const cells = line.split(/(?<!\\)\|/).map((c) => c.trim());
   return cells.slice(1, cells.at(-1) === "" ? -1 : undefined);
 };
-// `vX.Y.Z` as a whole token: not part of a longer version or word.
 const versionToken = (version) => new RegExp(`(?<![\\w.])v${version.replace(/\./g, "\\.")}(?!\\w|\\.\\d)`);
 
-// The agent writes the done-mark text; this checks it. `tickets` is the id
-// list (or "none": no row, so any backlog edit is a stray one); `diffLines`
-// are the +/- content lines of the backlog's diff against HEAD.
 export function checkDoneMarks({ backlogText, diffLines, tickets, version }) {
   const ids = Array.isArray(tickets) ? tickets : [], problems = [], lines = String(backlogText ?? "").split("\n");
   const token = versionToken(version);
@@ -506,7 +421,6 @@ export function checkDoneMarks({ backlogText, diffLines, tickets, version }) {
   return problems;
 }
 
-// Content lines (+/-) of a unified diff; header lines before each hunk are dropped.
 function diffContentLines(diffText) {
   const out = [];
   let inHunk = false;
@@ -536,16 +450,12 @@ function step7c(ctx) {
   }
 }
 
-// ---- Step 7d: adapter agc-version stamps, then agc check ----
-
 export const ADAPTER_STAMPS = Object.freeze([
   { path: "CLAUDE.md", line: /^<!--\s*agc-version:\s*\S+\s*-->\s*$/, render: (v) => `<!-- agc-version: ${v} -->` },
   { path: "AGENTS.md", line: /^#\s*agc-version:\s*\S+\s*$/, render: (v) => `# agc-version: ${v}` },
   { path: ".antigravityrules", line: /^#\s*agc-version:\s*\S+\s*$/, render: (v) => `# agc-version: ${v}` },
 ].map((s) => Object.freeze(s)));
 
-// The adapter text with its one stamp line set to `version`; any other
-// count of stamp lines stops. Line endings (LF or CRLF) are kept.
 export function bumpAdapterStamp(file, text, version) {
   const spec = ADAPTER_STAMPS.find((s) => s.path === file);
   if (!spec) throw new ReleaseStop("INTERNAL", `${file} is not an adapter with an agc-version stamp`);
@@ -559,7 +469,6 @@ export function bumpAdapterStamp(file, text, version) {
 
 function step7d(ctx) {
   const { root, runner: r, opts } = ctx;
-  // All three are checked before the first write, so a bad adapter leaves none half-bumped.
   const writes = ADAPTER_STAMPS.flatMap(({ path: rel }) => {
     const abs = path.join(root, rel);
     if (!existsSync(abs)) throw new ReleaseStop("ADAPTER_STAMP", `${rel} does not exist`);
@@ -568,8 +477,6 @@ function step7d(ctx) {
   });
   for (const [rel, next] of writes) r.writeFile(rel, next, { step: "7d" });
   const wrote = writes.length > 0;
-  // agc check reads the stamps 7d may just have written, so a dry-run that
-  // planned a write records the check instead of running it.
   const args = ["bin/agc-init.mjs", "check"];
   const res = wrote ? r.deferred("node", args, { step: "7d" }) : r.read("node", args, { step: "7d" });
   if (res && res.status !== 0) {
@@ -577,22 +484,12 @@ function step7d(ctx) {
   }
 }
 
-// ---- Step 8a, part 1: stage plan, staging completeness, CHANGELOG citations ----
-
 const nulList = (text) => String(text).split("\0").filter(Boolean);
 
-// The STAGE_PATHS members, in list order, that exist and cover a changed
-// path. A missing pathspec would make `git add` stage nothing at all.
 export function planStage({ changed, exists }) {
   return STAGE_MEMBERS.filter((m) => exists(m) && changed.some((p) => under(p, m)));
 }
 
-// `changed`: the planned paths (tracked changes plus the plan-named untracked
-// paths); `staged`: the index after staging (or, under dry-run, the planned
-// paths the stage covers); `unstaged` / `untracked`: leftovers outside
-// .current/, which never ships in the release commit — tracked changes, and
-// plan-named untracked paths. `unplanned`: untracked paths no plan entry
-// names; they are returned as `warnings` and never affect `pass`.
 export function checkStagingCompleteness({ changed, staged, unstaged = [], untracked = [], unplanned = [] }) {
   const missing = STAGE_PATHS.featureDirs.filter((d) => changed.some((p) => p.startsWith(d)) && !staged.some((p) => p.startsWith(d)));
   const problems = [];
@@ -602,8 +499,6 @@ export function checkStagingCompleteness({ changed, staged, unstaged = [], untra
   return { pass: problems.length === 0, missing, problems, warnings: [...unplanned] };
 }
 
-// The untracked paths the release plan names: the single-file members and the
-// specs step 8a-3 can require.
 function planNamedPaths(ctx) {
   const { state } = ctx, notes = Array.isArray(state.pending_notes) ? state.pending_notes.filter((n) => typeof n === "string") : [];
   const specs = [state.active_feature, ...(multiFeatureNames(notes) ?? [])].filter(safeSegment).map((n) => `specs/${n}.md`);
@@ -615,9 +510,6 @@ function step8aStage(ctx) {
   const entries = readStatusEntries(r, step);
   const tracked = new Set(entries.filter((e) => !e.untracked).map((e) => e.path));
   const untracked = new Set(entries.filter((e) => e.untracked).map((e) => e.path));
-  // A dry-run never ran the earlier writes and removals, so their paths stand
-  // in for the status: a removed untracked file is simply gone, a removed
-  // tracked one is a change, and a write to an absent path is untracked.
   const gone = new Set(), standIns = [];
   if (r.dryRun) {
     for (const a of r.actions) {
@@ -630,11 +522,8 @@ function step8aStage(ctx) {
       if (!untracked.has(a.path)) (existsSync(path.join(root, a.path)) ? tracked : untracked).add(a.path);
     }
   }
-  // Step 7a staged these removals itself; they count as staged here.
   const removed = new Set(ctx.removedReports ?? []);
   const named = planNamedPaths(ctx);
-  // They stay out of the plan: once staged they are gone from the index, and newer
-  // git stops `git add --update` on a pathspec that matches no tracked file.
   const plan = planStage({ changed: [...tracked].filter((p) => !removed.has(p)), exists: (m) => existsSync(path.join(root, m)) || standIns.some((p) => under(p, m)) });
   const paths = [...untracked].filter((p) => named.has(p)).sort();
   const changed = [...tracked, ...paths];
@@ -648,7 +537,6 @@ function step8aStage(ctx) {
     if (add.status !== 0) throw new ReleaseStop("MUTATION_FAILED", `git add exited ${add.status} — ${lastLine(add.stderr)}`);
   }
   if (plan.length === 0 && paths.length === 0 && removed.size === 0) {
-    // Nothing to stage on top of the release commit means a re-run after it; the commit step is then skipped.
     if (!headIsReleaseCommit(r, opts.version, step)) {
       throw new ReleaseStop("STAGING_INCOMPLETE", `nothing to commit — no STAGE_PATHS member has a change and HEAD is not the v${opts.version} release commit`);
     }
@@ -659,7 +547,6 @@ function step8aStage(ctx) {
   const cached = r.deferred("git", ["diff", "--cached", "--name-only", "-z", "--no-renames"], { step });
   if (cached && cached.status !== 0) throw new ReleaseStop("INTERNAL", `git diff --cached exited ${cached.status}`);
   const staged = cached ? nulList(cached.stdout) : changed.filter(covered);
-  // Dry-run reads the untouched index, so what the stage would cover, or a removal would take away, is not a leftover.
   const leftovers = (args) => {
     const res = r.read("git", args, { step });
     if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git ${args[0]} exited ${res.status}`);
@@ -677,7 +564,6 @@ function step8aStage(ctx) {
   ctx.staged = staged;
 }
 
-// The `## [X.Y.Z] - ` section of CHANGELOG.md up to the next `## ` heading, or null.
 export function extractChangelogEntry(changelogText, version) {
   const lines = String(changelogText ?? "").split("\n"), start = lines.findIndex((l) => l.startsWith(`## [${version}] - `));
   if (start < 0) return null;
@@ -687,8 +573,6 @@ export function extractChangelogEntry(changelogText, version) {
 
 const CITATION_RE = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.*-]+)*\/?(:\d+)?$/;
 const CITED_EXT_RE = /\.(md|mjs|js|ts|json|yml|txt)$/;
-// File paths cited as code spans; `context` is true when `(context, not
-// changed)` follows the span. Spans with a `*` are patterns, not paths.
 export function extractCitations(entry) {
   const out = [], seen = new Set();
   for (const m of String(entry ?? "").matchAll(/`([^`\n]+)`(\s*\(context, not changed\))?/g)) {
@@ -700,9 +584,6 @@ export function extractCitations(entry) {
   return out;
 }
 
-// One problem line per failing citation: a context citation must exist on
-// disk; any other must be changed in the union (a trailing `/` matches any
-// file under it).
 export function checkChangelogCitations({ citations, union, exists }) {
   const files = [...union];
   return citations.flatMap(({ path: cited, context }) => {
@@ -723,7 +604,6 @@ function step8aCitations(ctx) {
     range = nulList(res.stdout);
   }
   const union = new Set([...range, ...ctx.staged]);
-  // Existence is checked inside the repository only.
   const exists = (rel) => {
     const a = path.resolve(root, rel), back = path.relative(root, a);
     return !back.startsWith("..") && !path.isAbsolute(back) && existsSync(a);
@@ -736,37 +616,23 @@ function step8aCitations(ctx) {
   Object.assign(ctx, { changelogEntry: entry, rangeFiles: range, unionFiles: [...union].sort() });
 }
 
-// ---- Step 8a, part 2: spec classes, then commit, push and pull request ----
-
-// scope_decision_why records a backlog-row-as-spec mini-chain (PM/architect skipped).
 export const recordsMiniChain = (why) => typeof why === "string"
   && /mini-chain/i.test(why) && /pm(\s*\/\s*|\s+)?arch(itect)?\s*(skip|skipped)/i.test(why);
 
-// Top-level feature specs in a file list (array, or one path per line);
-// wave manifests and architecture companions are left out.
 export function deriveRangeSpecs(files) {
   const list = typeof files === "string" ? files.split("\n") : [...files];
   return list.map((l) => l.trim()).filter((l) => /^specs\/[^/]+\.md$/.test(l) && !/^specs\/(fanout-.*|.*-architecture)\.md$/.test(l));
 }
 
 const SPEC_UNCLASSIFIABLE_TEXT = "AC4 unclassifiable: no specs/<active_feature>.md in the tree, pending_notes does not record a multi-feature release, and scope_decision_why does not record a backlog-row-as-spec mini-chain — record the dispatch shape in scope_decision_why (or author specs/<active_feature>.md) and re-run.";
-// No commit exists yet when this check stops, so the remedy is to stage, never to amend.
 const specRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run.`;
-// Step 7a removes the release's own spec, so only a committed change can put it in the range.
 const removedSpecRequireText = (spec) => `Release commit incomplete: ${spec} is absent from the release range <prev-tag>..HEAD. Step 7a removes this spec, so staging an edit to it is not enough: commit a change to ${spec} on the release branch, then re-run.`;
 
-// The feature names a pending note "Multi-feature release: a, b (…)" lists,
-// or null when no note has that shape. Steps 8a-1 and 8a-3 both read it here.
 export function multiFeatureNames(pendingNotes) {
   const m = [pendingNotes].flat().join("\n").match(/^Multi-feature release:\s*(.+?)\.?\s*$/m);
   return m ? m[1].split(",").map((s) => s.replace(/\s*\([^)]*\)\s*$/, "").trim()).filter(Boolean) : null;
 }
 
-// M = a pending note "Multi-feature release: a, b (…)"; R = the range holds a
-// feature spec other than the active one. M or R → MULTI-FEATURE (R alone keeps
-// the active feature's single-feature outcome); else spec in tree → REQUIRE;
-// else mini-chain → SKIP; else UNCLASSIFIABLE. `unionFiles` is PREV_TAG..HEAD
-// plus the stage plan: the set the release commit's range will equal.
 export function classifySpecCheck({ feature, unionFiles, specExists, scopeWhy = "", pendingNotes = [], prevTag = "<prev-tag>" }) {
   const files = new Set(typeof unionFiles === "string" ? unionFiles.split("\n") : unionFiles);
   const own = `specs/${feature}.md`, rangeDerived = deriveRangeSpecs([...files]), logs = [], range = `${prevTag}..HEAD`;
@@ -799,10 +665,6 @@ export function classifySpecCheck({ feature, unionFiles, specExists, scopeWhy = 
   return done("UNCLASSIFIABLE", "SPEC_UNCLASSIFIABLE", SPEC_UNCLASSIFIABLE_TEXT);
 }
 
-// Runs before the commit, so a stop leaves no commit behind; a re-run after the
-// release commit skips it, as the run that made the commit passed it. The spec
-// step 7a removed counts as present, but its staged removal is not a change in
-// the range: only PREV_TAG..HEAD can put it there.
 function step8aSpecs(ctx) {
   const { root, state } = ctx, step = "8a-3", removed = ctx.removedSpec ?? null;
   if (ctx.commitMade) {
@@ -824,22 +686,18 @@ function step8aSpecs(ctx) {
   }
 }
 
-// The branch and local sha a Blocked note names, with the call's last stderr line.
 function failedAt(ctx, what, res, step) {
   const head = gitOut(ctx.runner, ["rev-parse", "HEAD"], step) ?? "<unknown>";
   return `${what} exited ${res.status} on ${ctx.runner.branch} at ${head} — ${lastLine(res.stderr) || "no output"}`;
 }
 
-// Commit, push and pull request; each one is skipped when a re-run finds it already done.
 async function step8aCommitPushPr(ctx) {
   const { runner: r, opts } = ctx, v = opts.version, rel = `release/v${v}`;
   if (ctx.commitMade) ctx.out(`release: [8a-4] commit skipped — HEAD is already the v${v} release commit\n`);
   else {
-    // The message file goes to git as an argument; it is never read by a shell.
     const res = r.mutate("git", ["commit", "-F", path.resolve(opts.messageFile)], { step: "8a-4" });
     if (res.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "git commit", res, "8a-4"));
   }
-  // A commit made by this run cannot be upstream yet; only a resumed one is compared.
   const head = ctx.commitMade ? gitOut(r, ["rev-parse", "HEAD"], "8a-5") : null;
   const upstream = head && gitOut(r, ["rev-parse", "--verify", "--quiet", "@{u}"], "8a-5");
   if (head && head === upstream) ctx.out(`release: [8a-5] push skipped — the upstream of ${rel} is already at ${head}\n`);
@@ -861,10 +719,7 @@ async function step8aCommitPushPr(ctx) {
   ctx.okSuffix = ` — pull request #${number ?? "?"}`;
 }
 
-// ---- Publish (8b-9a): CI gate, merge, tag, GitHub release, self-check ----
-
 const FAILED_CONCLUSIONS = new Set(["FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"]);
-// Why the pull request cannot merge as it stands, or null.
 function cannotMergeReason(pr) {
   if (pr.state === "CLOSED") return `#${pr.number} is CLOSED`;
   if (pr.mergeable === "CONFLICTING") return `#${pr.number} has merge conflicts`;
@@ -877,8 +732,6 @@ export function classifyPr(pr) {
   return !pr || cannotMergeReason(pr) !== null ? "CANNOT_MERGE" : "OPEN";
 }
 
-// The CHANGELOG entry body, then an Install section holding README's
-// first line that pins `#vX.Y.Z`.
 export function buildReleaseNotes({ changelogEntry, readmeText, version }) {
   const body = String(changelogEntry ?? "").split("\n").slice(1).join("\n").trim();
   const pinRe = new RegExp(`#${versionToken(version).source}`);
@@ -888,20 +741,14 @@ export function buildReleaseNotes({ changelogEntry, readmeText, version }) {
   return `${body}\n\n## Install\n\n\`\`\`\n${pin.trim()}\n\`\`\``;
 }
 
-// Same rule as verify-release.mjs's CI budget: unset, empty, or not a
-// number >= 0 falls back to the default.
 function envSeconds(env, name, fallback) {
   const raw = env?.[name], n = raw === undefined || raw === "" ? NaN : Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
-// Lines verify-release.mjs prints for a failed check, else its last line.
 function failLines(res) {
   const fails = `${res.stderr}\n${res.stdout}`.split("\n").filter((l) => l.startsWith("FAIL:"));
   return (fails.join("; ") || lastLine(res.stderr) || lastLine(res.stdout) || "no output").slice(0, 1000);
 }
-// The verdict of one verify-release.mjs --ci-check call, from its exit and its
-// printed lines: a completed red run and a run not completed yet have their own
-// FAIL phrasing; any other failure (gh unanswered, unreadable output) is unverified.
 export function classifyCiState({ status, stdout, stderr } = {}) {
   const fails = `${stderr ?? ""}\n${stdout ?? ""}`.split("\n").filter((l) => l.startsWith("FAIL:"));
   if (status === 0 && String(stdout ?? "").includes("CI-CHECK PASSED")) return "passed";
@@ -910,19 +757,15 @@ export function classifyCiState({ status, stdout, stderr } = {}) {
   return "unverified";
 }
 
-// The commit `tag` points at, locally and on origin; null where absent.
 function tagCommits(ctx, tag) {
   const r = ctx.runner, step = "8b-1", ref = `refs/tags/${tag}`;
   const local = gitOut(r, ["rev-parse", "-q", "--verify", `${ref}^{commit}`], step) || null;
   const res = r.read("git", ["ls-remote", "--tags", "origin", ref, `${ref}^{}`], { step });
   if (res.status !== 0) throw new ReleaseStop("INTERNAL", `git ls-remote --tags origin exited ${res.status} — cannot tell whether origin has ${tag}`);
   const oids = new Map(res.stdout.split("\n").filter(Boolean).map((l) => l.split("\t").reverse()));
-  // An annotated tag lists its object and, under `^{}`, the commit it points at.
   return { local, origin: oids.get(`${ref}^{}`) ?? oids.get(ref) ?? null };
 }
 
-// Tag and release title from the release commit subject; notes from the
-// checked-out CHANGELOG.md and README.md (the release commit's content).
 function releaseText(ctx, commit, step) {
   if (ctx.release) return ctx.release;
   const { root, opts } = ctx, v = opts.version, prefix = `chore(release): v${v} — `;
@@ -933,8 +776,6 @@ function releaseText(ctx, commit, step) {
   return (ctx.release = { title: `v${v} — ${subject.slice(prefix.length)}`, notes });
 }
 
-// Polls until the pull request is MERGED; a dry-run records one poll and
-// carries a placeholder merge commit forward.
 async function waitMerged(ctx, rel, pr, step) {
   const env = ctx.deps.env ?? process.env, sleep = sleepOf(ctx);
   const budget = envSeconds(env, "AGC_RELEASE_MERGE_WAIT_SECONDS", 900), poll = Math.max(1, envSeconds(env, "AGC_RELEASE_POLL_SECONDS", 15));
@@ -952,9 +793,6 @@ async function waitMerged(ctx, rel, pr, step) {
   }
 }
 
-// Refuses a pull request that cannot merge, asks for an auto-merge, then
-// waits for MERGED. A dry-run of a pull request this run would create has no
-// number yet, so its merge is printed as planned instead of recorded.
 async function autoMerge(ctx, rel, pr, step, waitStep = step) {
   const why = cannotMergeReason(pr);
   if (why) throw new ReleaseStop("PR_CANNOT_MERGE", `${why} — never update the branch or merge with --admin`);
@@ -965,7 +803,6 @@ async function autoMerge(ctx, rel, pr, step, waitStep = step) {
   }
   return waitMerged(ctx, rel, pr, waitStep);
 }
-// `git switch main` unless already there, then a fast-forward-only pull.
 function pullMain(ctx, step) {
   const r = ctx.runner;
   if (r.branch !== "main") {
@@ -975,7 +812,6 @@ function pullMain(ctx, step) {
   const pull = r.mutate("git", ["-c", "pull.rebase=false", "pull", "--ff-only"], { step });
   if (pull.status !== 0) throw new ReleaseStop("MAIN_DIVERGED", failedAt(ctx, "git pull --ff-only", pull, step));
 }
-// `git branch -d` of a merged branch when it exists locally; `known`: this run created it.
 function deleteMergedBranch(ctx, rel, step, known = false) {
   const r = ctx.runner;
   if (!known && gitOut(r, ["rev-parse", "-q", "--verify", `refs/heads/${rel}`], step) === null) return;
@@ -983,8 +819,6 @@ function deleteMergedBranch(ctx, rel, step, known = false) {
   if (res.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, `git branch -d ${rel}`, res, step));
 }
 
-// Each mutation is skipped when a re-run finds it done: the merge (PR MERGED),
-// the tag (at the merge commit, locally or on origin), the release (gh release view).
 async function stepPublish(ctx) {
   const { runner: r, opts } = ctx, tag = `v${opts.version}`, rel = `release/${tag}`;
   let pr = ctx.pr;
@@ -996,9 +830,7 @@ async function stepPublish(ctx) {
     throw new ReleaseStop("TAG_EXISTS", `${tag} exists ${stray.map(([where, oid]) => `${where} at ${oid}`).join(" and ")}, not at ${want} — never delete or move a tag`);
   }
   if (pr.state === "OPEN") {
-    // Title and notes are checked before anything irreversible happens.
     releaseText(ctx, pr.headRefOid, "8b-2");
-    // A dry-run polls once with no wait budget and reports the state; only a completed red run stops it.
     const ci = r.read("node", [VERIFY_RELEASE, "--ci-check", "--strict", "--sha", pr.headRefOid],
       { step: "8b-2", env: r.dryRun ? { AGC_VERIFY_CI_WAIT_SECONDS: "0" } : undefined });
     const seen = r.dryRun ? classifyCiState(ci) : null;
@@ -1015,7 +847,6 @@ async function stepPublish(ctx) {
   const [onLocal, onOrigin] = [tags.local === oid, tags.origin === oid];
 
   pullMain(ctx, "8c-3");
-  // A tag already at the merge commit is never re-created, so main may have moved past it.
   const head = onLocal || onOrigin ? null : r.deferred("git", ["rev-parse", "HEAD"], { step: "8c-3" });
   if (head && head.stdout.trim() !== oid) {
     throw new ReleaseStop("MAIN_DIVERGED", `main is at ${head.stdout.trim() || "<unknown>"} after pull --ff-only, not at merge commit ${oid} — never tag another commit`);
@@ -1036,7 +867,6 @@ async function stepPublish(ctx) {
 
   if (r.read("gh", ["release", "view", tag, "--json", "tagName"], { step: "9" }).status === 0) ctx.out(`release: [9] release skipped — ${tag} already has a GitHub release\n`);
   else {
-    // --verify-tag: gh must never create the tag itself, at whatever commit it picks.
     const res = r.mutate("gh", ["release", "create", tag, "--verify-tag", "--title", title, "--notes", notes], { step: "9" });
     if (res.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, `gh release create ${tag}`, res, "9"));
   }
@@ -1045,11 +875,6 @@ async function stepPublish(ctx) {
   ctx.okSuffix = ` — tag at ${oid}`;
 }
 
-// ---- Start (pre-1..s1): work directory, branch, precondition ----
-
-// pre-1: the work directory holds the hand-offs to prepare and the workflow.
-// Like readInput it must lie outside the repository (realpath compare); the
-// nearest existing ancestor is checked first, so a refused path is never created.
 function preWorkDir(ctx) {
   const { opts, root } = ctx, abs = path.resolve(opts.workDir), realRoot = realpathSync(root);
   const outside = (real) => { const rel = path.relative(realRoot, real); return rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel); };
@@ -1060,19 +885,15 @@ function preWorkDir(ctx) {
   if (!statSync(abs).isDirectory() || !outside(realpathSync(abs))) throw usage(`--work-dir ${opts.workDir} is not a directory outside the repository root`);
   ctx.workDir = abs;
 }
-// Work-directory files are plain fs writes, since the runner refuses paths
-// outside the root; they are made under --dry-run too, as nothing in the repository changes.
 function writeWorkFile(ctx, step, name, content) {
   writeFileSync(path.join(ctx.workDir, name), content);
   ctx.out(`release: [${step}] wrote ${path.join(ctx.opts.workDir, name)}\n`);
 }
-// pre-3: on main, tracking origin/main.
 function preStart(ctx) {
   requireBranch(ctx, (b) => b === "main", "main");
   const up = gitOut(ctx.runner, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], "pre-3");
   if (up !== "origin/main") throw new ReleaseStop("WRONG_BRANCH", `main tracks ${up || "no upstream"}, expected origin/main`);
 }
-// The lane directory, as the compiled lane resolver names it; `step` labels the log line.
 async function laneDir(ctx, step = "s1") {
   const { root, deps } = ctx, load = deps.importLanePaths ?? (() => import(pathToFileURL(path.join(root, "dist/tools/lane-paths.js")).href));
   let lane;
@@ -1084,10 +905,6 @@ async function laneDir(ctx, step = "s1") {
   ctx.out(`release: [${step}] lane ${lane}\n`);
   return dir;
 }
-// s1: the release gate is the checkout's own lane handoff at
-// (code-reviewer, PASS).
-// Nothing is written before that holds; then the handoff is copied byte for
-// byte to <work-dir>/state.md, which prepare reads as --state.
 async function stepPrecondition(ctx) {
   const handoff = `${await laneDir(ctx, "s1")}/handoff.md`, abs = path.join(ctx.root, handoff);
   const notPass = (why, judge = RELEASE_JUDGE) => new ReleaseStop("PRECONDITION_NOT_PASS", `${handoff} ${why} — commit the release gate's (${judge}, PASS) write to main first`);
@@ -1105,9 +922,6 @@ async function stepPrecondition(ctx) {
   ctx.state = state;
 }
 
-// ---- Start (s3-s7): CHANGELOG entry, pre-flight CI, version, release branch, bumps ----
-
-// patch → x.y.(z+1), minor → x.(y+1).0, major → (x+1).0.0.
 export function deriveVersion(current, bump) {
   if (!SEMVER.test(String(current))) throw new ReleaseStop("VERSION_INCOHERENT", `package.json version ${JSON.stringify(current)} is not x.y.z`);
   const [x, y, z] = current.split(".").map(Number);
@@ -1119,10 +933,6 @@ export function deriveVersion(current, bump) {
 
 const incoherent = (detail) => new ReleaseStop("VERSION_INCOHERENT", detail);
 const jsonObject = (text) => { try { const o = JSON.parse(text); return o && typeof o === "object" && !Array.isArray(o) ? o : null; } catch { return null; } };
-// The three version targets, each found exactly where it must be: the
-// package.json top-level version (nothing else in the object changes), the one
-// index.ts Server literal (the check-version.mjs pattern), and every README and
-// docs/install.md `#v<old>` install pin as a whole token.
 export function bumpVersionFiles({ packageText, indexText, readmeText, installText, oldVersion, newVersion }) {
   const pkg = jsonObject(packageText), old = reEscape(oldVersion);
   if (!pkg || typeof pkg.name !== "string") throw incoherent("package.json is not a JSON object with a name");
@@ -1142,8 +952,6 @@ export function bumpVersionFiles({ packageText, indexText, readmeText, installTe
 }
 
 const UNRELEASED = "## [Unreleased]";
-// The lines under the exact `## [Unreleased]` line up to the next `## `
-// heading, with blank lines trimmed at both ends; null without the heading.
 function unreleasedSection(text) {
   const lines = String(text ?? "").split("\n"), at = lines.indexOf(UNRELEASED);
   if (at < 0) return null;
@@ -1159,8 +967,6 @@ export function unreleasedEntry(changelogText) {
   return s && s.body.length > 0 ? s.body.join("\n") : null;
 }
 const entryMissing = () => new ReleaseStop("CHANGELOG_ENTRY_MISSING", `CHANGELOG.md has no entry under "${UNRELEASED}" — commit the release's entry there first`);
-// The [Unreleased] entry becomes `## [X.Y.Z] - <date>` directly below an
-// emptied `## [Unreleased]`; the rest of the file is unchanged.
 export function moveUnreleased(changelogText, version, date) {
   const s = unreleasedSection(changelogText);
   if (!s || s.body.length === 0) throw entryMissing();
@@ -1168,9 +974,6 @@ export function moveUnreleased(changelogText, version, date) {
   return [...s.lines.slice(0, s.at + 1), "", `## [${version}] - ${date}`, "", ...s.body, "", ...s.lines.slice(s.end)].join("\n");
 }
 
-// The HEAD lockfile with its root version and packages[""].version set to the
-// new version must equal the file npm wrote; else the first differing
-// top-level key. No lockfile at HEAD (`before` null) skips the check.
 export function checkLockfileParity({ before, after, oldVersion, newVersion }) {
   if (before === null || before === undefined) return null;
   const head = jsonObject(before), disk = jsonObject(after);
@@ -1188,8 +991,6 @@ const readRepo = (ctx, rel) => { const abs = path.join(ctx.root, rel); return ex
 
 const PRE_MARK = "not yet released";
 const isTicketRow = (line, id) => line.startsWith(`| ${id} |`);
-// s3(b): each named row exists once, its desc cell starts **DONE and carries
-// the integrator's `not yet released` pre-mark, which s10 amends. At most one problem per id.
 export function checkPreMarks({ backlogText, tickets }) {
   const lines = String(backlogText ?? "").split("\n");
   return (Array.isArray(tickets) ? tickets : []).flatMap((id) => {
@@ -1200,8 +1001,6 @@ export function checkPreMarks({ backlogText, tickets }) {
     return desc.includes(PRE_MARK) ? [] : [`${id} row has no "${PRE_MARK}" pre-mark to amend`];
   });
 }
-// s10: in each named row only, every `not yet released` becomes `shipped
-// vX.Y.Z`; the result must pass prepare's done-mark check over exactly those rows.
 export function applyDoneMarks({ backlogText, tickets, version }) {
   const ids = Array.isArray(tickets) ? tickets : [], diffLines = [];
   const text = String(backlogText ?? "").split("\n").map((l) => {
@@ -1217,8 +1016,6 @@ export function applyDoneMarks({ backlogText, tickets, version }) {
 
 const ADVISORIES_REL = "docs/dependency-advisories.md";
 const GHSA_RE = /GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/i;
-// The HIGH/CRITICAL findings of `npm audit --json`, one per (pkg, id). A string
-// `via` entry points at another package's finding and is skipped.
 export function auditFindings(stdout) {
   const report = jsonObject(stdout), vulns = report?.vulnerabilities;
   if (!report || "error" in report || !vulns || typeof vulns !== "object" || Array.isArray(vulns)) {
@@ -1234,13 +1031,11 @@ export function auditFindings(stdout) {
   }
   return [...found.values()];
 }
-// A finding is recorded when its id occurs as a whole token in the advisory record.
 export function classifyAdvisories({ findings, recordText }) {
   const text = String(recordText ?? ""), recorded = [], undisposed = [];
   for (const f of findings) (new RegExp(`(?<![\\w-])${reEscape(f.id)}(?![\\w-])`).test(text) ? recorded : undisposed).push(f);
   return { recorded, undisposed };
 }
-// s3(c), s9: npm exits non-zero when it finds anything, so only the report decides.
 function stepAudit(ctx, step) {
   const res = ctx.runner.read("npm", ["audit", "--audit-level=high", "--json"], { step });
   let findings;
@@ -1253,25 +1048,17 @@ function stepAudit(ctx, step) {
   if (undisposed.length > 0) throw new ReleaseStop("ADVISORY_UNDISPOSED", undisposed.map((f) => `npm audit flagged ${f.pkg} (${f.id}) with no disposition in ${ADVISORIES_REL}`).join("; "));
 }
 
-// s3: the human-owned artifacts are checked before any branch, bump or build
-// work, so a missing decision stops in seconds: (a) the CHANGELOG entry, (b)
-// the backlog pre-marks, (c) a disposition for every HIGH/CRITICAL advisory.
 function stepHumanArtifacts(ctx) {
   if (unreleasedEntry(readRepo(ctx, "CHANGELOG.md")) === null) throw entryMissing();
   const problems = checkPreMarks({ backlogText: readRepo(ctx, BACKLOG_REL), tickets: ctx.opts.tickets });
   if (problems.length > 0) throw new ReleaseStop("DONE_MARK", `${problems.join("; ")} — pre-mark each named row "**DONE … ${PRE_MARK}" on main first`);
   stepAudit(ctx, "s3");
 }
-// s4: lenient pre-flight CI for the checked-out head. A non-zero exit is a
-// definite red; WARN lines (gh unavailable, no completed run) continue. A
-// dry-run's child polls once and never waits.
 function stepPreflightCi(ctx) {
   const env = ctx.runner.dryRun ? { AGC_VERIFY_CI_WAIT_SECONDS: "0" } : undefined;
   const ci = ctx.runner.read("node", [VERIFY_RELEASE, "--ci-check"], { step: "s4", env });
   if (ci.status !== 0) throw new ReleaseStop("PREFLIGHT_CI_RED", `verify-release.mjs --ci-check exited ${ci.status} — ${failLines(ci)}`);
 }
-// s5: main is brought up to date (recorded, not run, under --dry-run), then
-// the release version is derived from package.json and --bump.
 function stepVersion(ctx) {
   const { runner: r, opts } = ctx;
   const fetched = r.mutate("git", ["fetch", "origin"], { step: "s5" });
@@ -1283,7 +1070,6 @@ function stepVersion(ctx) {
   ctx.oldVersion = pkg.version;
   ctx.out(`release: [s5] ${opts.bump} bump: v${pkg.version} → v${opts.version}\n`);
 }
-// s6: a release branch of that name, local or on origin, is never reused or deleted.
 function stepReleaseBranch(ctx) {
   const r = ctx.runner, rel = `release/v${ctx.opts.version}`, ref = `refs/heads/${rel}`;
   const local = gitOut(r, ["rev-parse", "-q", "--verify", ref], "s6");
@@ -1294,9 +1080,6 @@ function stepReleaseBranch(ctx) {
   const sw = r.mutate("git", ["switch", "-c", rel], { step: "s6" });
   if (sw.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, `git switch -c ${rel}`, sw, "s6"));
 }
-// s7: every bump is computed before the first write, so a stop leaves no file
-// half-bumped; then the lockfile is refreshed and may change only its two
-// version fields. A dry-run records the writes and the install and skips parity.
 function stepBumps(ctx) {
   const { runner: r, opts, oldVersion } = ctx, v = opts.version, step = "s7";
   const files = bumpVersionFiles({ packageText: readRepo(ctx, "package.json"), indexText: readRepo(ctx, "index.ts"), readmeText: readRepo(ctx, "README.md"), installText: readRepo(ctx, "docs/install.md"), oldVersion, newVersion: v });
@@ -1310,13 +1093,8 @@ function stepBumps(ctx) {
   if (drift) throw new ReleaseStop("LOCKFILE_DRIFT", drift);
 }
 
-// ---- Start (s8-s11): build, test, done-mark, commit message ----
-
-// The first output line matching `re`, else the last line of stderr or stdout.
 const firstMatch = (res, re) => (`${res.stdout}\n${res.stderr}`.split("\n").map((l) => l.trim()).find((l) => re.test(l))
   ?? (lastLine(res.stderr) || lastLine(res.stdout) || "no output")).slice(0, 500);
-// s8: SOP step 8 without npm run build, whose prebuild check needs the dist it
-// makes. All three are deferred: they observe the bumps, which a dry-run never made.
 function stepBuild(ctx) {
   for (const [cmd, args, id] of [["npx", ["tsc"], "BUILD_FAILED"], ["node", ["scripts/check-version.mjs"], "VERSION_INCOHERENT"],
     ["node", ["scripts/check-transitions-sync.mjs"], "BUILD_FAILED"]]) {
@@ -1324,7 +1102,6 @@ function stepBuild(ctx) {
     if (res && res.status !== 0) throw new ReleaseStop(id, `${cmd} ${show(args)} exited ${res.status} — ${firstMatch(res, /error TS\d+/)}`);
   }
 }
-// s9: the suite (deferred, as it observes the bumps), then the audit again with s3's rule.
 function stepTest(ctx) {
   const res = ctx.runner.deferred("npm", ["test"], { step: "s9" });
   if (res && res.status !== 0) {
@@ -1334,21 +1111,17 @@ function stepTest(ctx) {
   }
   stepAudit(ctx, "s9");
 }
-// s10: the done-mark amends only the named pre-marked rows; --tickets none writes nothing.
 function stepDoneMark(ctx) {
   const { opts } = ctx;
   if (!Array.isArray(opts.tickets)) return;
   const text = applyDoneMarks({ backlogText: readRepo(ctx, BACKLOG_REL), tickets: opts.tickets, version: opts.version });
   ctx.runner.writeFile(BACKLOG_REL, text, { step: "s10" });
 }
-// <summary> is the active feature, followed by the ticket ids when there are
-// any; the same text later titles the tag and the GitHub release. No trailer.
 export function commitMessage({ version, oldVersion, bump, activeFeature, tickets, judge = RELEASE_JUDGE }) {
   const ids = Array.isArray(tickets) && tickets.length > 0 ? tickets.join(", ") : null;
   return [`chore(release): v${version} — ${activeFeature}${ids ? ` (${ids})` : ""}`, "",
     `Release gate: ${activeFeature} (${judge} PASS committed to main).`, `Tickets: ${ids ?? "none"}.`, `Bump: ${bump} from v${oldVersion}.`, ""].join("\n");
 }
-// s11: the message file prepare reads, then the version file, start's last write.
 function stepMessage(ctx) {
   const { opts } = ctx, v = opts.version;
   writeWorkFile(ctx, "s11", "message.txt", commitMessage({ version: v, oldVersion: ctx.oldVersion, bump: opts.bump, activeFeature: ctx.state.active_feature, tickets: opts.tickets, judge: RELEASE_JUDGE }));
@@ -1356,7 +1129,6 @@ function stepMessage(ctx) {
   ctx.okSuffix = ` — release/v${v} bumped, built and tested`;
 }
 
-// `prepare` stays the first key: tests read its step list from this literal's source.
 const PHASES = {
   prepare: [preInputs, preGh, prePrepare, step7a, step7b, step7c, step7d, step8aStage, step8aCitations, step8aSpecs, step8aCommitPushPr],
   publish: [preGh, prePublish, stepPublish],
@@ -1379,15 +1151,12 @@ export async function main(argv, deps = {}) {
     const stop = e instanceof ReleaseStop ? e : new ReleaseStop("INTERNAL", e?.stack?.split("\n")[0] ?? String(e));
     if (stop.classId === "USAGE") err(USAGE_TEXT);
     const line = `RELEASE_STOP ${stop.classId}: ${stop.detail}\n`, stopFile = (deps.env ?? process.env).AGC_RELEASE_STOP_FILE;
-    // The workflow reads the stop line from this file; a failed write never masks the stop.
-    if (stopFile) { try { writeFileSync(stopFile, line); } catch { /* the stderr line below still carries it */ } }
+    if (stopFile) { try { writeFileSync(stopFile, line); } catch {} }
     err(line);
     return stop.code;
   }
 }
 
-// Run as a CLI when this file is the entry point, however it was reached: real
-// paths are compared, so a symlinked directory in argv[1] still matches.
 const realOrNull = (p) => { try { return realpathSync(p); } catch { return null; } };
 const isEntry = () => {
   const self = realOrNull(fileURLToPath(import.meta.url));

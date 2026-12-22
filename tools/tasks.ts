@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Public task-list API. Delegates through the active storage adapter
-// (FileHandoffStorage by default; SqliteHandoffStorage in HTTP mode).
-// The file-system implementation lives in tools/tasks-file.ts and is consumed
-// by FileHandoffStorage so callers never depend on filesystem layout directly.
-
 import { getActiveStorage } from "./storage.js";
 import { enforcePreFlight } from "../guards/session.js";
 import { requireJudge } from "./transitions.js";
@@ -53,14 +47,6 @@ export function addTask(
   return getActiveStorage().addTask(workspacePath, taskId, description, section);
 }
 
-// ==========================================
-// MCP tool handlers (registry-pattern) — verbatim relocations of the
-// index.ts dispatcher cases for tw_get_next_task, tw_complete_task,
-// tw_rollback_task, tw_void_task, tw_add_task. args arrive pre-parsed by
-// tools/registry.ts defineTool.run (type imports erase at compile).
-// ==========================================
-
-// --- No guard: getting next task is read-only ---
 export async function handleGetNextTask(args: WorkspaceOnlyInput): Promise<ToolResult> {
   const { workspace_path } = args;
   const result = getNextTask(workspace_path);
@@ -69,7 +55,6 @@ export async function handleGetNextTask(args: WorkspaceOnlyInput): Promise<ToolR
 
 export async function handleCompleteTask(parsed: CompleteTaskInput): Promise<ToolResult> {
   enforcePreFlight(parsed.workspace_path, "tw_complete_task");
-  // Only the chain's judge (code-reviewer) completes tasks, in every storage mode. (E435)
   const gate = requireJudge(parsed.agent_id, "tw_complete_task");
   if (!gate.ok) {
     return { content: [{ type: "text" as const, text: gate.message ?? "blocked" }], isError: true };
@@ -78,8 +63,6 @@ export async function handleCompleteTask(parsed: CompleteTaskInput): Promise<Too
   return { content: [{ type: "text" as const, text: result }] };
 }
 
-// True when a storage result is the JSON error envelope both backends return
-// ({"error": "..."}). Never throws.
 function isErrorEnvelope(text: string): boolean {
   try {
     const value: unknown = JSON.parse(text);
@@ -98,8 +81,6 @@ export async function handleRollbackTask(parsed: RollbackTaskInput): Promise<Too
   };
 }
 
-// No agent_id gate: void is a PM-driven correction (like tw_add_task /
-// tw_rollback_task), not a qa-owned completion attestation.
 export async function handleVoidTask(parsed: VoidTaskInput): Promise<ToolResult> {
   enforcePreFlight(parsed.workspace_path, "tw_void_task");
   const result = await voidTask(parsed.workspace_path, parsed.task_id, parsed.reason);

@@ -1,13 +1,7 @@
-// Coded by @sr-engineer
-// Ticket-file parser and checker: one Markdown file per ticket, a leading YAML
-// field block plus Given/When/Then scenarios, each with one verification line.
-// The format is defined for readers in docs/ticket-format.md; this module is
-// read-only and never writes a file. Why: specs/e422-ticket-file-format.md.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as yaml from "js-yaml";
 import { resolveTicketDir } from "./config.js";
-/** Every field a ticket's field block may hold, in the documented order. */
 export const TICKET_FIELDS = [
     { name: "id", required: true, kind: "text" },
     { name: "title", required: true, kind: "text" },
@@ -19,7 +13,6 @@ export const TICKET_FIELDS = [
     { name: "source", required: false, kind: "source" },
     { name: "design", required: false, kind: "design" },
 ];
-/** Field names that belong to orchestration tooling, never to a ticket. */
 export const FORBIDDEN_FIELD_NAMES = [
     "next_role", "agent_id", "handoff", "lane", "round", "evidence", "dispatch",
 ];
@@ -42,10 +35,6 @@ function isForbiddenName(name) {
 function isKnownStatus(text) {
     return text === "not started" || text === "done" || STOPPED_RE.test(text);
 }
-/**
- * Returns a list field's entries when every one is non-blank text; otherwise
- * reports each non-text or blank entry by its 1-based position and returns null.
- */
 function checkListEntries(name, list, problems) {
     const before = problems.length;
     list.forEach((entry, i) => {
@@ -102,9 +91,6 @@ function checkFields(block, problems) {
     }
     return fields;
 }
-// `rm` or `rmdir` as a command word: at the start or after whitespace, ;, &,
-// |, ( or a quote (so inside `bash -c '…'` too), and followed by whitespace or
-// the end. A word or flag that only holds the letters (format, --rm) is not one.
 const SHELL_RM_RE = /(^|[\s;&|('"])(rm|rmdir)(\s|$)/;
 function parseVerification(text) {
     if (text === "automated test")
@@ -120,13 +106,6 @@ function parseVerification(text) {
         return m[1] === undefined ? { kind: "device-or-person" } : { kind: "device-or-person", check: m[1] };
     return null;
 }
-/**
- * Collects `###` scenarios under the scenario and added-during-build sections.
- * Fence delimiters and every line inside a fenced code block are skipped, so
- * neither a heading nor a scenario line is read from a fence; list markers
- * are stripped. Every `##` section after the added-during-build section is
- * reported, and so is each `###` heading under it, which starts no scenario.
- */
 function collectScenarios(body, problems) {
     const raw = [];
     let section = null;
@@ -169,7 +148,6 @@ function collectScenarios(body, problems) {
     }
     return { raw, hasSection };
 }
-/** True when a `YYYY-MM-DD` text names a real Gregorian calendar day. */
 function isCalendarDate(text) {
     const [year, month, day] = text.split("-").map(Number);
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -215,7 +193,6 @@ function checkScenario(raw, problems) {
     }
     return { id, title, verification, addedDuringBuild: raw.added };
 }
-/** Parses one ticket file's text and lists every format problem found. */
 export function parseTicketFile(text) {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const problems = [];
@@ -256,15 +233,9 @@ export function parseTicketFile(text) {
     }
     return { fields, scenarios, problems };
 }
-/** Splits one Markdown table row into its trimmed cells, without the outer pipes. */
 function tableCells(line) {
     return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 }
-/**
- * Returns every cell of the column headed `column` in the first table of the
- * `## <section>` section, one pair of backticks removed; [] when the section,
- * its table or the column is missing.
- */
 function sectionColumn(lines, section, column) {
     const start = lines.findIndex((l) => l.trimEnd() === `## ${section}`);
     if (start < 0)
@@ -286,11 +257,6 @@ function sectionColumn(lines, section, column) {
     }
     return cells;
 }
-/**
- * Checks a ticket's `design` path from `cwd`: the design file exists, and every
- * `## Visual Baselines` baseline path and `## Asset manifest` exported file
- * path it lists names a file that exists. Existence only; reads no other file.
- */
 function checkDesignFile(design, cwd) {
     const abs = path.resolve(cwd, design);
     if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
@@ -319,11 +285,6 @@ function ticketFilesIn(dir) {
         .filter((name) => fs.statSync(path.join(dir, name)).isFile())
         .sort();
 }
-/**
- * Runs the ticket checker over `argv` (files or directories) from `cwd`.
- * With no arguments it checks the configured ticket directory. Exit code:
- * 0 = all valid, 1 = at least one problem, 2 = cannot run (stderr output).
- */
 export function runCheckTicketsCli(argv, cwd) {
     const fail = (line) => ({ output: line, exitCode: 2, stream: "stderr" });
     const option = argv.find((a) => a.startsWith("-"));

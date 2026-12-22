@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// Doc-tag exclusion rules (spec D6) for every non-JS language; block length only.
-// Design: specs/e259-comment-scan-languages-architecture.md (Doc-tag rules).
 const excluded = new Set(["param", "returns", "return", "throws", "exception", "example"]);
 const swiftExcluded = new Set(["parameter", "parameters", "returns", "throws"]);
 const swiftCallouts = new Set([
