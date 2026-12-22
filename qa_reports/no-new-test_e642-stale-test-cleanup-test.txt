@@ -1,0 +1,6 @@
+# E642 only deletes or corrects listed tests. Every scenario is a command, and no test is red after the change.
+S1 | no new test: command scenario (grep over the four files)
+S2 | no new test: command scenario (grep over test/visual-gate-e2e.test.mjs)
+S3 | no new test: command scenario (node --test on the four files)
+S4 | no new test: command scenario (npm test), run by sr-engineer in T-E642-04
+S5 | no new test: command scenario (grep over the four files)
