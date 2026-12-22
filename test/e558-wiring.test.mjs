@@ -1,9 +1,4 @@
 // Coded by @qa-engineer
-// E558 (docs/tickets/E558.md, specs/e558-agent-map-skeleton.md) T-E558-03: scenario S8, where the agent-map check
-// runs (ruling R12). Locally it runs in `pretest`, after the build it needs (the scripts import dist/). CI calls
-// `node --test` directly and never runs `pretest`, so CI gets its own step after the Test and scenario-check steps; it
-// is `!cancelled()` so a red step before it does not skip it. It does not run at build: `postbuild` stays as it was,
-// because the Docker image build copies only sources (test/e539-dockerfile-sources.test.mjs).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

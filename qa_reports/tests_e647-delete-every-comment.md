@@ -38,3 +38,9 @@ Existing tests changed for this ticket:
 - `node scripts/check-tickets.mjs` on E513, E606, E646 and E647: 0 problems. `node scripts/check-doc-reads.mjs` on the six test files: exit 0.
 - No done ticket names a deleted or retitled test (old titles searched in `docs/tickets/`).
 - Headless, no network.
+
+## Review round 1
+
+- Finding (`review_reports/review_T-E647-01.md`): the diff added five comment lines in three test files. They are deleted, not reworded, together with the rest of the block each stood in: `test/e408-core-task-alias-tail.test.mjs` lines 2-6, `test/e513-trial.test.mjs` lines 241-242, `test/e558-wiring.test.mjs` lines 2-6. No title, assertion or code line changed.
+- No test is new or changed, so the manifest keeps its two entries; both have been green since T-E647-05.
+- Runs: the three files, 17 tests, 17 pass; the commands of E647 S5 and S6 exit 0; `node bin/agc-init.mjs check` lists no added comment, and it does list one planted in `test/e558-wiring.test.mjs` as a control (removed again). The full suite was not run this round; the judge runs it.

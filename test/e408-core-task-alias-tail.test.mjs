@@ -1,9 +1,4 @@
 // Coded by @qa-engineer
-// E408: coord-02 (host:claude-code) is the only place `Task(...)` is defined, but six sentences in
-// the core fragments (coord-03/05/07) load on every host. On a host without that alias they must not
-// name an undefined `Task` tool; the claude-code reading must stay unchanged. Also pins the lite
-// template tail (G2-19) and the roles role.ts must not name (G2-23). Resident-hygiene: per-site checks locate a
-// line by its unique replacement text, never by line number or a fixed base sha.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

@@ -238,8 +238,6 @@ test("S7: node_modules is reachable in the copy — the copy's node_modules is a
 });
 
 test("S8: agc trial is documented — STR_USAGE has one agc trial line", () => {
-  // WHY: a subcommand nobody can find is not a replacement for the shell line; the CLI's own help is
-  // where an agent looks. The init and pr-host lines stay as they were.
   const ws = mkTmp("e513-help-");
   const help = spawnSync(process.execPath, [AGC, "init", "--help"], { cwd: ws, encoding: "utf-8" });
   assert.equal(help.status, 0, help.stderr);
