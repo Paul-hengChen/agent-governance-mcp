@@ -1,7 +1,0 @@
-# E641 is delete/merge/retitle only: no new test, no red test. Every scenario is a command scenario the judge runs.
-S1 | command scenario (npm test) — run by sr-engineer (T-E641-07) and the judge; no test written
-S2 | command scenario (grep over the 29 owned files) — exit 0 at qa hand-off
-S3 | command scenario (grep _clearRegistryForTests + node --test test/success-metrics.test.mjs) — exit 0 at qa hand-off
-S4 | command scenario (S1/S4/S3/S6 test titles in e612/e613/e615/e616) — exit 0 at qa hand-off
-S5 | command scenario (node --test test/release-staging.test.mjs, >= 40 tests, 0 fail) — exit 0, 46 tests
-S6 | command scenario (no v3.15.0 AC-11/AC-12 or AC-9 tests in qa-flow / visual-round-transitions) — exit 0 at qa hand-off
