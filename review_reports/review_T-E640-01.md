@@ -33,3 +33,39 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — the test edits match the list, the kept caps and canonical count are untouched, and S1–S4 pass, but the required scenario checker fails on 19 done-ticket Verification lines that only files outside the allowed paths can fix (scenario defect, to pm).
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E640-01, T-E640-02, T-E640-03, T-E640-04, T-E640-05, T-E640-06, T-E640-07, T-E640-08, T-E640-09, T-E640-10, T-E640-11
+
+## Summary
+Round 2 adds the R19–R21 amendment: 19 `Verification:` lines in 15 done tickets (acfb8ae2) now name the renamed test titles, or for the 4 deleted tests a canonical test or a `command` form. No test file has changed since round 1 (`git diff 4af82155 HEAD -- test/` is empty), so the round-1 test findings still apply.
+
+## AC Completeness
+AC1 (S1, suite passes) — implemented — full suite exit 0, 5254/5256 pass, 0 fail, 2 skipped; `check-scenario-tests --results` exit 0 (485 named tests, 154 done tickets)
+AC2 (S2) — implemented — ticket grep exit 0
+AC3 (S3) — implemented — count = 1 (test/e466-prompt.test.mjs:118)
+AC4 (S4) — implemented — grep exit 0
+R19–R21 section — implemented — all 19 listed lines changed and nothing else in those files; E607 changes only S4 and E615 only S13 (R21); `check-tickets` ok on all 15 tickets plus E640; no command uses `rm`/`rmdir`
+
+## Correctness
+ok — renamed lines: the scenario checker resolves every new title to a passing test.
+ok — E499 S2 command: checks the scenario's Then (the lp.override sentence in the opening paragraph; the stop bullet ends with the re-baseline sentence) against docs/lane-protocol.md; exit 0.
+ok — E591 S1 / E592 S6 commands: they run the "gone" checks that were all the deleted tests still held once this ticket removed their count pins under R4. The control grep (FEATURE_LEASE_HELD with the same scope and `--include` set) hits gates/, tools/, content/ and dist/, so these commands can catch a reintroduced token. The historical counts (32, 30/16) are no longer true; the canonical count tests pin the current values. This is an accepted judgment call under R20.
+ok — E592 S8 → test/error-code-contract.test.mjs gate-count test: the R4 canonical test covers the same fact (the pinned GATE_REGISTRY count), as R20 directs.
+
+## Quality
+recommended — docs/tickets/E640.md `## Open question` — the stop-time question (9c0bd9f8) was answered by the R19–R21 ruling (option 1) but is still in the ticket. The coordinator or pm should remove it when closing the ticket. It does not affect the checkers.
+optional — acfb8ae2 — R19 asks for the Verification lines in the same commit as the test edits, but they are in a separate commit. Commits 78ee4fc7..20d4ed53 would fail check-scenario-tests if checked out on their own. The integrator accepted this, history is not rewritten, and the merged result is clean, so this does not block.
+
+## Architecture
+ok
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — the test edits match the list, the 19 done-ticket Verification lines follow R19–R21, and the suite, scenario checker, check-tickets and S2–S4 all exit 0.
