@@ -496,13 +496,15 @@ Notes for Claude Code:
 ## SubagentStop usage hook (Claude Code only, opt-in)
 
 Durable token-usage accounting for the coordinator's Token Budget Brake: when a subagent finishes,
-the hook sums the token counts in that subagent's transcript and appends one usage record to the current lane's `.current/<lane>/usage.jsonl`
-sidecar, which the coordinator sums per feature instead of relying on in-memory model arithmetic.
+the hook sums the token counts in that subagent's transcript and appends one usage record to the
+current lane's `.current/<lane>/usage.jsonl` sidecar, which the coordinator sums per feature instead
+of relying on in-memory model arithmetic.
 **Opt-in twice over**: the hook only writes when (a) it is wired in `settings.json` as below, AND
 (b) the workspace's `.current/.config.json` sets `tokenBudgetPerFeature` to a positive finite
 number — otherwise it is a silent no-op (no file, no accounting). Not wiring it is fully
-supported: the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand.
-See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to verify it is live.
+supported: without the hook the brake does not run.
+See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to
+verify it is live.
 
 Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
 checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):

@@ -516,8 +516,6 @@ test("t-hook-missing-usage-fields-default-zero: a transcript message.usage with 
 });
 
 test("t-hook-no-usage-anywhere-all-zeros: a transcript whose usage fields are all 0 -> no record written, exit 0 (R23 kept)", () => {
-  // A zero line hides missing counts from the budget brake, which hand-sums
-  // the transcripts only when usage.jsonl is absent (E628 S6, kept by R23).
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   const transcript = writeTranscript([
@@ -687,10 +685,6 @@ test("E628 S3: any other tool stays a no-op", () => {
   assert.equal(fs.existsSync(currentUsagePath(ws)), false, "a non-subagent tool must write nothing, even in an opted-in workspace");
 });
 
-// E628 S6: a background Agent dispatch returns before the subagent finishes,
-// so tool_response carries no token counts. The hook must then write nothing:
-// an all-zeros line would make usage.jsonl exist, and the coordinator's
-// budget brake falls back to hand-summing transcripts only when it is absent.
 test("E628 S6: no usage found means no line", () => {
   const cases = [
     { label: "no usage (async_launched)", tool_response: { status: "async_launched" } },

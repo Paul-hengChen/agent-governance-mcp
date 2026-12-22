@@ -14,7 +14,7 @@ A few terms used below:
 
 - **Primary checkout**: the main clone of the repository. **Lane**: a linked git worktree that `agc feature start` creates for one ticket; its per-lane state lives in `.current/<lane>/` (the primary checkout's own lane is `_primary`).
 - **Role SOP**: the instructions the server ships for one role (`pm`, `sr-engineer`, `code-reviewer`, and so on) and serves to that role's agent. For `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` it is agc's **core SOP** (agc's process for the role).
-- **Role guide**: your own craft for one of those five roles, an Agent Skills `SKILL.md` that the `roleGuides` key names; the server serves it after the core SOP.
+- **Role guide**: your own craft for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` or `architect`, an Agent Skills `SKILL.md` that the `roleGuides` key names; the server serves it after the core SOP.
 
 ---
 
@@ -135,7 +135,7 @@ Semantics:
 
 - **Opt-in.** A positive finite number. Zero, a negative number, a string or any other value reads as absent, and absent means no recording and no budget check.
 - **The usage hook (Claude Code only).** The `SubagentStop` hook `bin/agent-governance-usage-hook.mjs`, when you register it, appends one line per finished subagent (the line holds the feature, the subagent's type and the four token counts summed from its transcript) to `.current/<lane>/usage.jsonl`. It writes nothing while this key is not a positive number. It reads the key from the workspace's `.current/.config.json` directly and never rewrites the file. Registering the hook: [docs/install.md](install.md#subagentstop-usage-hook-claude-code-only-opt-in).
-- **The budget check (the coordinator).** After each completed subagent dispatch, the coordinator adds up the four token counts of every `usage.jsonl` line for the active feature (or, without that file, of the dispatches in its own session) and, at 80% of the budget or more, stops routing and reports the total, the budget and the percentage to the human. This instruction is one of the coordinator's Claude Code parts, so the coordinator prompt serves it only when `host` is `"claude-code"` (see [`host`](#host--the-agent-host-role-guides-are-composed-for-optional)).
+- **The budget check (the coordinator).** After each completed subagent dispatch, the coordinator adds up the four token counts of every `usage.jsonl` line for the active feature and, at 80% of the budget or more, stops routing and reports the total, the budget and the percentage to the human. Without the hook there is no `usage.jsonl` and this check, the token brake, does not run. This instruction is one of the coordinator's Claude Code parts, so the coordinator prompt serves it only when `host` is `"claude-code"` (see [`host`](#host--the-agent-host-role-guides-are-composed-for-optional)).
 - **Not enforced by the server.** No `tw_*` tool checks the budget or blocks a write on it.
 
 ### `host` — the agent host role guides are composed for (optional)

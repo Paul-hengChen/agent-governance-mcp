@@ -16,23 +16,23 @@ Durable per-dispatch token accounting feeding the coordinator's opt-in Token Bud
 
 1. **Wire the hook** (Claude Code only): register `bin/agent-governance-usage-hook.mjs` as a
    `SubagentStop` hook with no matcher in `~/.claude/settings.json`. The exact JSON block is in
-   the [SubagentStop usage hook](install.md#subagentstop-usage-hook-claude-code-only-opt-in) section at
-   the end of `docs/install.md`. Register it in at most ONE settings file.
+   the [SubagentStop usage hook](install.md#subagentstop-usage-hook-claude-code-only-opt-in)
+   section at the end of `docs/install.md`. Register it in at most ONE settings file.
 2. **Arm the config key**: set `tokenBudgetPerFeature` to a positive finite number in
    `.current/.config.json`, e.g. `{ "tokenBudgetPerFeature": 500000 }` (the `tokenBudgetPerFeature`
    section of [docs/config.md](config.md)).
 
 **Effect**: when each subagent finishes, one JSON record (timestamp, active feature,
 dispatched subagent type, and the four token fields `input_tokens`, `output_tokens`,
-`cache_read_input_tokens`, `cache_creation_input_tokens`, summed from the subagent's transcript) is appended to the current lane's
-`.current/<lane>/usage.jsonl`. The coordinator sums it per feature and stops for human confirmation
-once the total reaches 80% of `tokenBudgetPerFeature`. Either step missing means a silent no-op: no file, no
-accounting, and the coordinator falls back to summing the `agent-*.jsonl` transcripts by hand. The
-hook always exits 0 and never changes the dispatch's result.
+`cache_read_input_tokens`, `cache_creation_input_tokens`, summed from the subagent's transcript) is
+appended to the current lane's `.current/<lane>/usage.jsonl`. The coordinator sums it per feature
+and stops for human confirmation once the total reaches 80% of `tokenBudgetPerFeature`. Either step
+missing (the hook or the key) means a silent no-op: no file, no accounting, and the brake does not
+run. The hook always exits 0 and never changes the dispatch's result.
 
-**Verify it's live**: dispatch any subagent via `Agent` (older name `Task`), then check that `.current/<lane>/usage.jsonl`
-exists and gained a line whose `feature` matches the active feature. No file after a dispatch means
-one of the two steps is missing.
+**Verify it's live**: dispatch any subagent via `Agent` (older name `Task`), then check that
+`.current/<lane>/usage.jsonl` exists and gained a line whose `feature` matches the active feature.
+No file after a dispatch means one of the two steps is missing.
 
 ## 2. `driftBaselineIds` — historical-drift noise fold
 
