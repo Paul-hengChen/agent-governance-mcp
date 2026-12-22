@@ -1,8 +1,8 @@
 # Fan-out: E631–E692（token 煞車、過時測試清查、全 repo 刪註解）
-base: b68a58ff    integration branch: integ/e631-e692
+base: 90fc0da8    integration branch: integ/e631-e692
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）與第 2 波（E631、E644）經 `integ/e631-e692` 合進 `main`；下一個要開的是第 3 波（E633、E645），之後第 4–27 波。**
+**狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）、第 2 波（E631、E644）與第 3 波（E633、E645）經 `integ/e631-e692` 合進 `main`；下一個要開的是第 4 波（E637、E642），之後第 5–27 波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-21-repo-comment-cleanup.md」，2026-12-21）。票面以 `docs/tickets/E631.md`..`E633.md`、`E635.md`..`E690.md`、`E692.md` 與三份討論紀錄的裁定為準、不重開：`docs/discussions/2026-12-21-repo-comment-cleanup.md`（R1–R23）、`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`（R1–R11）、`docs/discussions/2026-12-03-stale-test-audit.md`（裁定 2–17）。波次表取自第一份紀錄的 `## Wave table`（R19：60 張票、27 波，取代另兩份紀錄的波次表）。每波一個 PR 合進 `main`。發版不在本清單。
 
@@ -176,3 +176,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-22 | 整合者 | cut 預審：e631（T-E631-01..04，`a1284b48`）、e644（T-E644-01..03，`85cd439b`）各自 `check --cut` exit 0、0 越界，每條情境都有實作 task，Gate Summary 無選項或 needs human ruling 項，回 `close`，manifest tier 自動核准 | e631 to-integrator#1、e644 to-integrator#1 |
 | 2026-12-22 | 整合者 | 5a：e631 @ `03898537`（CI run 50971688523）、e644 @ `500c916f`（50975157614）——`fanout check` 0 越界、證據 APPROVED 涵蓋全部 task、worktree 乾淨、無 `pending-tickets.md`、CI 綠；各回 `close`。`lane-status` 對 e644 印 EVIDENCE MISMATCH 是誤報：`covers:` 行在 id 後面接了句子，工具把後面的字也當成 id | e631、e644 to-integrator#2 |
 | 2026-12-22 | 整合者 | 5b：`integ/e631-e692` 自 `main` `0a1733d3` 開，依序 `--no-ff` 合 e631（`aa4a717a`，擁有共享生成物的 lane）、e644（`75167969`），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync`、`check:md-tables`、check-tickets exit 0。roll-up：e631 4 task／hop 4／review_round 0、e644 3／7／退回 1 次（補測試） | 本檔 |
+| 2026-12-22 | 整合者 | 第 3 波派工：接手 `handoff --check` 0 differ；Stage 3 核對 1–3 通過：在 `90fc0da8` 的暫存副本試刪 `tools/transitions.ts` 的註解，提到該檔的測試只有票上列的四條註解斷言變紅（另一條紅 `AC16` 查 `.claude/` 的 git 追蹤檔，副本不是 git repo），都在 e633 擁有欄內；`base:` 改為 `90fc0da8`；信箱 e633、e645 建好、監看 baseline 0；`lane-launch.mjs` 啟動 | 本檔 |
+| 2026-12-22 | 整合者 | cut 預審：e633（T-E633-01..03，`a35878d2`）、e645（T-E645-01..02，`412af6c6`）各自 `check --cut` exit 0、0 越界，每條情境都有實作 task，Gate Summary 無選項或 needs human ruling 項，回 `close`，manifest tier 自動核准。e633 追加 S6（S1 的指令看不到標點前的註解，試刪副本剩 53 處仍 exit 0）；e645 追加 S3、S4，預審後 qa-engineer 再追加 S5（只加強驗證） | e633 to-integrator#1、e645 to-integrator#1 |
+| 2026-12-22 | 整合者 | 5a：e633 @ `e3066c28`（CI run 50982279729）、e645 @ `35cde65e`（50981858575）——`fanout check` 0 越界、證據 APPROVED 涵蓋全部 task、worktree 乾淨、無 `pending-tickets.md`、CI 綠；e633 改了標題的測試沒有被任何已完成票的 Verification 行引用；各回 `close` | e633、e645 to-integrator#2 |
+| 2026-12-22 | 整合者 | 5b：`integ/e631-e692` 自 `main` `90fc0da8` 開，依序 `--no-ff` 合 e633（`3370df1e`，擁有 `docs/agent-map.md` 的 lane）、e645（`03da8d64`），每次 merge-invariants PASS、無衝突、無需 code-reviewer 審的解衝突、無需 qa 重生共享生成物；`npm run build` 無 `dist/` 差異，`npm audit --audit-level=high`、`agc check`、`check:agent-map`、`check:transitions-sync`、`check:md-tables`、check-tickets（221 檔）exit 0。roll-up：e633 3 task／hop 4／review_round 0、e645 2／4／0 | 本檔 |
