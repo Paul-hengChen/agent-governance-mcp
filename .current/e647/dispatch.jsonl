@@ -1,0 +1,3 @@
+{"ts":"2026-12-22T08:16:30.355Z","feature":"e647-delete-every-comment","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T08:24:33.551Z","feature":"e647-delete-every-comment","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T08:25:39.525Z","feature":"e647-delete-every-comment","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
