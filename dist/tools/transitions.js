@@ -1,12 +1,5 @@
-// Coded by @sr-engineer
-// Pure state-machine logic for routing-chain enforcement.
-// The matrix below is mirrored in docs/architecture.md §ALLOWED_TRANSITIONS
-// Matrix. Any change here MUST be mirrored there (checked at postbuild).
 import { gate } from "../gates/registry.js";
-// ----- agent-id helper (shared with handler-side defense) -----
-/** The chain's one judge: writes PASS / FAIL, completed_tasks and tw_complete_task. (E435) */
 export const JUDGE_ROLE = "code-reviewer";
-/** Judge gate: only code-reviewer passes, on every feature. (E435) */
 export function requireJudge(agentId, toolName) {
     if (agentId === JUDGE_ROLE)
         return { ok: true };
@@ -25,18 +18,12 @@ const ALLOWED = new Map([
             { agent: "pm", status: "In_Progress" },
             { agent: "pm", status: "Blocked" },
         ]],
-    // E612 — design-auditor was deleted in 6.0.0: no edge reaches these two
-    // keys and isAgent rejects the name, so they are only the exit for a
-    // handoff written before 6.0.0. Each leads to pm alone.
     ["design-auditor:In_Progress", [
             { agent: "pm", status: "In_Progress" },
         ]],
     ["design-auditor:Blocked", [
             { agent: "pm", status: "In_Progress" },
         ]],
-    // E435 — one chain: pm -> (architect) -> qa-engineer (writes the scenario
-    // tests) -> sr-engineer -> code-reviewer (judges, writes PASS). qa-engineer
-    // is the build entry; pm/architect -> sr-engineer is gone.
     ["pm:In_Progress", [
             { agent: "architect", status: "In_Progress" },
             { agent: "pm", status: "Blocked" },
@@ -60,8 +47,6 @@ const ALLOWED = new Map([
             { agent: "code-reviewer", status: "In_Progress" },
             { agent: "sr-engineer", status: "Blocked" },
             { agent: "pm", status: "In_Progress" },
-            // sr-engineer returns a test it cannot build to to its author (capped by
-            // SR_RETURN_CAP, step 2.6).
             { agent: "qa-engineer", status: "In_Progress" },
         ]],
     ["sr-engineer:Blocked", [
@@ -76,14 +61,12 @@ const ALLOWED = new Map([
     ["code-reviewer:FAIL", [
             { agent: "sr-engineer", status: "In_Progress" },
             { agent: "pm", status: "In_Progress" },
-            // a rejection for a test defect goes to the test's author
             { agent: "qa-engineer", status: "In_Progress" },
         ]],
     ["code-reviewer:Blocked", [
             { agent: "code-reviewer", status: "In_Progress" },
             { agent: "pm", status: "In_Progress" },
         ]],
-    // The judge's PASS: same openers as the legacy qa-engineer:PASS key below.
     ["code-reviewer:PASS", [
             { agent: "pm", status: "In_Progress" },
         ]],
@@ -94,15 +77,8 @@ const ALLOWED = new Map([
     ["qa-engineer:Blocked", [
             { agent: "sr-engineer", status: "In_Progress" },
             { agent: "qa-engineer", status: "In_Progress" },
-            // pm escape edge, matching the six peer <role>:Blocked rows and the
-            // qa-engineer:FAIL -> pm edge: QA may write Blocked for a spec defect
-            // (e.g. assertions against a superseded design source), where pass would
-            // falsify evidence and FAIL would blame a correct build. No resume_of requirement on this OUTBOUND edge, like its
-            // peers. Mirrored in docs/architecture.md. (E45)
             { agent: "pm", status: "In_Progress" },
         ]],
-    // Legacy exit keys (E435): no edge reaches qa-engineer:FAIL / :PASS any
-    // more, but a handoff left there by the pre-v5 chain must still leave it.
     ["qa-engineer:FAIL", [
             { agent: "sr-engineer", status: "In_Progress" },
             { agent: "pm", status: "In_Progress" },
@@ -110,9 +86,6 @@ const ALLOWED = new Map([
     ["qa-engineer:PASS", [
             { agent: "pm", status: "In_Progress" },
         ]],
-    // E615 — release-engineer was deleted in 6.0.0: no edge reaches these three
-    // keys and isAgent rejects the name, so they are only the exit for a
-    // handoff written before 6.0.0. Each leads to pm alone.
     ["release-engineer:In_Progress", [
             { agent: "pm", status: "In_Progress" },
         ]],
@@ -124,8 +97,6 @@ const ALLOWED = new Map([
         ]],
 ]);
 export const ALLOWED_TRANSITIONS = ALLOWED;
-// The zod refine messages for a PASS by the wrong agent. Exported so the tool
-// boundary and the orchestrator's defence-in-depth emit the same text. (E435)
 export const PASS_IDENTITY_REFINE_MESSAGE = 'status="PASS" requires agent_id="code-reviewer"';
 export const QA_PASS_REFINE_MESSAGE = `${PASS_IDENTITY_REFINE_MESSAGE}: code-reviewer is the judge; qa-engineer writes tests and never writes PASS.`;
 const PM_TO_SR_HINT = (a) => ` The build entry is qa-engineer: hand off ${a}:In_Progress → qa-engineer:In_Progress; ` +
@@ -134,10 +105,6 @@ const REVIEWER_TO_QA_HINT = ` code-reviewer is the judge and closes the feature:
     `(review_verdict: "APPROVED"), or reject with code-reviewer:FAIL; qa-engineer does not follow code-reviewer.`;
 const QA_JUDGE_HINT = ` qa-engineer writes tests and never writes PASS or FAIL: code-reviewer is the judge and writes them ` +
     `from code-reviewer:In_Progress.`;
-/**
- * Steps the pre-v5 chain allowed and E435 removed (S1-S5). A rejection of one
- * of them appends its hint; keyed on the step only.
- */
 export const REMOVED_OLD_PATH_STEPS = [
     { prev: { agent: "pm", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("pm") },
     { prev: { agent: "architect", status: "In_Progress" }, next: { agent: "sr-engineer", status: "In_Progress" }, hint: PM_TO_SR_HINT("architect") },
@@ -145,32 +112,16 @@ export const REMOVED_OLD_PATH_STEPS = [
     { prev: "any", next: { agent: "qa-engineer", status: "PASS" }, hint: QA_JUDGE_HINT },
     { prev: "any", next: { agent: "qa-engineer", status: "FAIL" }, hint: QA_JUDGE_HINT },
 ];
-/** The in-flight hint for a removed old-path step, else null. */
 export function oldPathStepHint(prev, next) {
     const same = (a, b) => a.agent === b.agent && a.status === b.status;
     const hit = REMOVED_OLD_PATH_STEPS.find((s) => same(s.next, next) && (s.prev === "any" || same(s.prev, prev)));
     return hit ? hit.hint : null;
 }
-/** Successors of a matrix key (empty for an unknown key). */
 export function allowedSuccessors(key) {
     return ALLOWED.get(key) ?? [];
 }
 const REVIEW_ROUND_CAP = 4;
-// v9 (d2-server-brake-accounting) — const-01 Limits: `hop` cap — max
-// auto-routing role transitions per feature (14 since E295, was 10). An
-// independent brake, not a backstop behind the round caps: it counts every
-// role hand-off in the chain (sr-engineer -> qa-engineer returns
-// included), so depending on the mix of rejections it can trip before or
-// after any round cap or the sr-return cap. Unlike the round caps, hop_count
-// is feature-scoped: it resets ONLY on active_feature change, never on PM
-// re-entry (DR-6), so after the gate fires autonomous dispatch stays frozen
-// at the (pm, In_Progress) landing until a human re-scopes into a new feature.
 const HOP_CAP = 14;
-// E431 — max sr-engineer:In_Progress -> qa-engineer:In_Progress
-// returns per feature (sr_return_count). Edge-specific, unlike the round caps:
-// only the third return is rejected (SR_RETURN_CAP_EXCEEDED, only pm may take
-// it), and every other write on the feature is evaluated normally. Resets on
-// (pm, In_Progress) and on active_feature change.
 const SR_RETURN_CAP = 2;
 function isStatus(s) {
     return s === "In_Progress" || s === "PASS" || s === "FAIL" || s === "Blocked";
@@ -195,17 +146,7 @@ function rejection(req, error, allowed, hint) {
         hint,
     };
 }
-/**
- * Validate a (prev -> next) transition against the routing matrix: null on
- * accept, else a rejection envelope the caller surfaces as MCP error content.
- * Precedence: 1 agent_id required; 2 round-cap override; 2.5 hop-cap
- * override (only the pm landing passes; landing does not reset the count);
- * 2.6 sr-return cap (one edge); 3 self-loop fast path (two named pairs); 3.5
- * Amend-Resume edge; 4 table lookup (a removed old-path step gets the
- * migration hint).
- */
 export function validateTransition(req) {
-    // 1. agent_id required
     if (req.next.agent === null) {
         return rejection(req, "AGENT_ID_REQUIRED", [], gate("AGENT_ID_REQUIRED").hintStatic);
     }
@@ -215,7 +156,6 @@ export function validateTransition(req) {
     if (!isStatus(req.next.status)) {
         return rejection(req, "TRANSITION_REJECTED", [], `Unknown status "${req.next.status}".`);
     }
-    // 2. round-cap override
     if (req.prev_review_round >= REVIEW_ROUND_CAP) {
         const onlyAllowed = [{ agent: "pm", status: "In_Progress" }];
         const ok = req.next.agent === "pm" && req.next.status === "In_Progress";
@@ -223,19 +163,6 @@ export function validateTransition(req) {
             return null;
         return rejection(req, "REVIEW_ROUND_EXCEEDED", onlyAllowed, `review_round=${req.prev_review_round}${gate("REVIEW_ROUND_EXCEEDED").hintStatic}`);
     }
-    // 2.5 hop-cap override, after the review override (their outputs
-    // stay byte-identical) and before the self-loop fast path. Fires only when
-    // persisted hop_count >= HOP_CAP and the write is a counted role transition
-    // (next.agent !== prev.agent). Same shape as the round-cap override above
-    // (E295, E41): the (pm, In_Progress) landing returns null unconditionally
-    // HERE — before the self-loop fast path and the table lookup — so it is
-    // accepted from every state, including code-reviewer:In_Progress and
-    // qa-engineer:In_Progress, which have no table edge to pm (the previous
-    // `!(pm landing)` exclusion let those fall through to the table and be
-    // rejected TRANSITION_REJECTED while the same landing under a round cap
-    // was accepted). A feature change resets the count, so it bypasses the
-    // check; the landing write does not reset it (D2, DR-6 — computeNewRound is
-    // untouched).
     const prev_hop_count = req.prev_hop_count ?? 0;
     if (!req.feature_changed &&
         prev_hop_count >= HOP_CAP &&
@@ -246,11 +173,6 @@ export function validateTransition(req) {
             return null;
         return rejection(req, "HOP_CAP_EXCEEDED", onlyAllowed, `hop_count=${prev_hop_count}${gate("HOP_CAP_EXCEEDED").hintStatic}`);
     }
-    // 2.6 sr-return cap (E431), after the round and hop caps so those codes
-    // report first. Edge-specific: only the sr-engineer:In_Progress ->
-    // qa-engineer:In_Progress return is checked; every
-    // other write on the feature is evaluated normally. A feature change
-    // resets the count, so it bypasses the check.
     const prev_sr_return_count = req.prev_sr_return_count ?? 0;
     if (!req.feature_changed &&
         req.prev.agent === "sr-engineer" &&
@@ -260,32 +182,19 @@ export function validateTransition(req) {
         prev_sr_return_count >= SR_RETURN_CAP) {
         return rejection(req, "SR_RETURN_CAP_EXCEEDED", [{ agent: "pm", status: "In_Progress" }], `sr_return_count=${prev_sr_return_count}${gate("SR_RETURN_CAP_EXCEEDED").hintStatic}`);
     }
-    // 3. self-loop fast path: exactly In_Progress->In_Progress and
-    // Blocked->Blocked (a Blocked record may correct itself), NOT a same-status
-    // wildcard, so PASS stays terminal and FAIL->FAIL stays closed by structure
-    // rather than merely by test. (E128)
     if (req.prev.agent !== null &&
         req.prev.agent === req.next.agent &&
         ((req.prev.status === "In_Progress" && req.next.status === "In_Progress") ||
             (req.prev.status === "Blocked" && req.next.status === "Blocked"))) {
         return null;
     }
-    // 3.5 Amend-Resume Edge: opens pm:In_Progress -> code-reviewer:In_Progress
-    // ONLY when the structured resume_of field (passed as next_resume_of) names
-    // code-reviewer; otherwise the table rejects. (pm -> qa-engineer is an
-    // ordinary table edge since E435.)
-    // Legacy `resume_of: <role>` pending_notes lines are inert. Whether the role
-    // was really stranded is PM-attested; the server checks only field/target
-    // consistency. Pure, storage-agnostic. (C1)
     if (req.prev.agent === "pm" &&
         req.prev.status === "In_Progress" &&
         req.next.status === "In_Progress" &&
         req.next.agent === "code-reviewer" &&
         req.next_resume_of === "code-reviewer") {
-        return null; // accept
+        return null;
     }
-    // 4. table lookup. A removed old-path step (S1-S5) gets the in-flight
-    // migration hint; a legal step never reaches here. (E435)
     const key = keyOf(req.prev);
     const allowed = allowedSuccessors(key);
     const accepted = allowed.some((c) => c.agent === req.next.agent && c.status === req.next.status);
@@ -293,9 +202,6 @@ export function validateTransition(req) {
         return null;
     const base = rejection(req, "TRANSITION_REJECTED", allowed, `No edge ${key} → ${keyOf(req.next)}${gate("TRANSITION_REJECTED").hintStatic}` +
         (oldPathStepHint(req.prev, req.next) ?? ""));
-    // A judge resuming after a PM amendment without a matching resume_of lands
-    // here, and the static table never lists the resume edge, so the envelope
-    // names it and the field that opens it. Every other rejection is unchanged.
     if (req.prev.agent === "pm" &&
         req.prev.status === "In_Progress" &&
         req.next.agent === "code-reviewer" &&
@@ -314,16 +220,6 @@ export function validateTransition(req) {
     }
     return base;
 }
-/**
- * New round counters from the prior counters and the incoming and prev
- * tuples, returned together so callers persist them as one. The per-cycle
- * review round ticks on its FAIL and resets when its cycle closes or on
- * (pm, In_Progress); hop_count ticks on a role change; review_rounds_total and
- * hop_count reset only on feature change. No qa round since E435, no visual
- * round since E591: the prev_visual_round and next_pending_notes slots stay in
- * place and are ignored, so positional callers keep working.
- * Full table: specs/e260b-rationale.md (tools/transitions.ts)
- */
 export function computeNewRound(prev_review_round, prev_visual_round, next, prev, next_pending_notes, prev_hop_count = 0, feature_changed = false, prev_review_rounds_total = 0) {
     void prev_visual_round;
     void next_pending_notes;
@@ -331,34 +227,18 @@ export function computeNewRound(prev_review_round, prev_visual_round, next, prev
     if (next.agent === "code-reviewer" && next.status === "FAIL")
         review_round = prev_review_round + 1;
     else if (next.agent === "code-reviewer" && next.status === "PASS") {
-        // The judge's PASS closes the review cycle.
         review_round = 0;
     }
     else if (next.agent === "pm" && next.status === "In_Progress") {
         review_round = 0;
     }
-    // v9 hop_count logic (DR-6/DR-9). Feature change resets the base; a counted
-    // role transition (next.agent !== prev.agent, including the very first write
-    // where prev.agent is null) increments it; self-loops and same-agent status
-    // changes carry it forward unchanged. The (pm, In_Progress) landing after a
-    // HOP_CAP_EXCEEDED fire is itself a role transition and increments — it does
-    // NOT reset (only active_feature change resets).
     const isRoleTransition = !!next.agent && next.agent !== (prev?.agent ?? null);
     const hopBase = feature_changed ? 0 : prev_hop_count;
     const hop_count = isRoleTransition ? hopBase + 1 : hopBase;
-    // Cumulative total. Base is `feature_changed ? 0 : prev_total`
-    // (hop_count's reset rule); the FAIL predicate is copied verbatim from
-    // the per-cycle branch above so the two can never diverge on which event
-    // counts. (E8, v12)
     const revTotBase = feature_changed ? 0 : prev_review_rounds_total;
     const review_rounds_total = next.agent === "code-reviewer" && next.status === "FAIL" ? revTotBase + 1 : revTotBase;
     return { review_round, hop_count, review_rounds_total };
 }
-/**
- * New sr_return_count (E431): sr-engineer:In_Progress -> qa-engineer:In_Progress
- * returns. Base is 0 on feature change; (pm, In_Progress) resets to 0; the
- * return pair adds 1; anything else carries. Kept out of computeNewRound.
- */
 export function computeSrReturnCount(prev_sr_return_count, prev, next, feature_changed) {
     const base = feature_changed ? 0 : prev_sr_return_count;
     if (next.agent === "pm" && next.status === "In_Progress")
@@ -372,9 +252,6 @@ export function computeSrReturnCount(prev_sr_return_count, prev, next, feature_c
     return base;
 }
 export const REVIEW_ROUND_CAP_EXPORTED = REVIEW_ROUND_CAP;
-// v9 (d2-server-brake-accounting) — consumed by the T-D2-01B orchestrator
-// sentinel (hop-cap-cross pending note) and by tests.
 export const HOP_CAP_EXPORTED = HOP_CAP;
-// E431 — consumed by tests (registry triggerEdge literal check).
 export const SR_RETURN_CAP_EXPORTED = SR_RETURN_CAP;
 //# sourceMappingURL=transitions.js.map

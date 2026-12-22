@@ -1,0 +1,12 @@
+{"ts":"2026-12-22T05:06:08.406Z","feature":"e633-delete-comment-tools-transitions","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:09:06.878Z","feature":"e633-delete-comment-tools-transitions","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:10:10.886Z","feature":"e633-delete-comment-tools-transitions","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:10:30.861Z","feature":"e633-delete-comment-tools-transitions","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:11:09.967Z","feature":"e633-delete-comment-tools-transitions","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:22:12.614Z","feature":"e633-delete-comment-tools-transitions","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:22:49.709Z","feature":"e633-delete-comment-tools-transitions","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:23:34.931Z","feature":"e633-delete-comment-tools-transitions","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:28:07.964Z","feature":"e633-delete-comment-tools-transitions","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:28:45.945Z","feature":"e633-delete-comment-tools-transitions","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:29:56.363Z","feature":"e633-delete-comment-tools-transitions","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:34:05.892Z","feature":"e633-delete-comment-tools-transitions","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

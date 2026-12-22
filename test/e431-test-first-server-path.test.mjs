@@ -816,7 +816,7 @@ test("AC16 (E591): a v15 handoff migrates to schema 18: no chain_path / sr_retur
 
 // ---------------------------------------------------------------- AC17
 
-test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 15 steps, step 9 renamed, scope and source-credibility steps removed; HOP_CAP 14; comment fixed", () => {
+test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape pinned) and NON_JUDGE_COMPLETED_TASKS_REJECTED, the three removed codes gone; pipeline 15 steps, step 9 renamed, scope and source-credibility steps removed; HOP_CAP 14", () => {
   assert.equal(GATE_REGISTRY.length, 27, "E591: VISUAL_ROUND_EXCEEDED removed (33 -> 32); E592: two codes folded (32 -> 30); E612: three codes removed (30 -> 27)");
   const codes = GATE_REGISTRY.map((g) => g.errorCode);
   for (const gone of ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "NON_QA_COMPLETED_TASKS_REJECTED"]) {
@@ -853,11 +853,6 @@ test("AC17 (E612): registry has 27 entries incl. SR_RETURN_CAP_EXCEEDED (shape p
   const src = fs.readFileSync(path.join(ROOT, "tools", "transitions.ts"), "utf-8");
   const at = src.indexOf("const HOP_CAP = 14;");
   assert.ok(at > 0);
-  const comment = src.slice(src.lastIndexOf("// v9 (d2-server-brake-accounting) — const-01 Limits", at), at).replace(/\n\/\/ ?/g, " ");
-  assert.ok(comment.length > 0);
-  assert.doesNotMatch(comment, /always\s+trip(s)?\s+first|round caps\s+always/i, "no longer claims the round caps always trip first");
-  assert.match(comment, /independent brake/);
-  assert.match(comment, /before\s+or\s+after any round cap/);
 });
 
 test("AC17 (E435): hop cap 14 outranks the sr-return cap, which applies with no marker", () => {

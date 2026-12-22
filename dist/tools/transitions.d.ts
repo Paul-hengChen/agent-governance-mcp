@@ -35,10 +35,8 @@ export interface TransitionRejection {
     }>;
     hint: string;
 }
-/** The chain's one judge: writes PASS / FAIL, completed_tasks and tw_complete_task. (E435) */
 export declare const JUDGE_ROLE: "code-reviewer";
 export type JudgeRole = typeof JUDGE_ROLE;
-/** Judge gate: only code-reviewer passes, on every feature. (E435) */
 export declare function requireJudge(agentId: string | undefined, toolName: string): AgentGateResult;
 export type AllowedNext = ReadonlyArray<{
     agent: AgentName;
@@ -47,49 +45,19 @@ export type AllowedNext = ReadonlyArray<{
 export declare const ALLOWED_TRANSITIONS: ReadonlyMap<string, AllowedNext>;
 export declare const PASS_IDENTITY_REFINE_MESSAGE = "status=\"PASS\" requires agent_id=\"code-reviewer\"";
 export declare const QA_PASS_REFINE_MESSAGE = "status=\"PASS\" requires agent_id=\"code-reviewer\": code-reviewer is the judge; qa-engineer writes tests and never writes PASS.";
-/**
- * Steps the pre-v5 chain allowed and E435 removed (S1-S5). A rejection of one
- * of them appends its hint; keyed on the step only.
- */
 export declare const REMOVED_OLD_PATH_STEPS: ReadonlyArray<{
     prev: TransitionTuple | "any";
     next: TransitionTuple;
     hint: string;
 }>;
-/** The in-flight hint for a removed old-path step, else null. */
 export declare function oldPathStepHint(prev: TransitionTuple, next: TransitionTuple): string | null;
-/** Successors of a matrix key (empty for an unknown key). */
 export declare function allowedSuccessors(key: string): AllowedNext;
-/**
- * Validate a (prev -> next) transition against the routing matrix: null on
- * accept, else a rejection envelope the caller surfaces as MCP error content.
- * Precedence: 1 agent_id required; 2 round-cap override; 2.5 hop-cap
- * override (only the pm landing passes; landing does not reset the count);
- * 2.6 sr-return cap (one edge); 3 self-loop fast path (two named pairs); 3.5
- * Amend-Resume edge; 4 table lookup (a removed old-path step gets the
- * migration hint).
- */
 export declare function validateTransition(req: TransitionRequest): TransitionRejection | null;
-/**
- * New round counters from the prior counters and the incoming and prev
- * tuples, returned together so callers persist them as one. The per-cycle
- * review round ticks on its FAIL and resets when its cycle closes or on
- * (pm, In_Progress); hop_count ticks on a role change; review_rounds_total and
- * hop_count reset only on feature change. No qa round since E435, no visual
- * round since E591: the prev_visual_round and next_pending_notes slots stay in
- * place and are ignored, so positional callers keep working.
- * Full table: specs/e260b-rationale.md (tools/transitions.ts)
- */
 export declare function computeNewRound(prev_review_round: number, prev_visual_round: number, next: TransitionTuple, prev?: TransitionTuple, next_pending_notes?: ReadonlyArray<string>, prev_hop_count?: number, feature_changed?: boolean, prev_review_rounds_total?: number): {
     review_round: number;
     hop_count: number;
     review_rounds_total: number;
 };
-/**
- * New sr_return_count (E431): sr-engineer:In_Progress -> qa-engineer:In_Progress
- * returns. Base is 0 on feature change; (pm, In_Progress) resets to 0; the
- * return pair adds 1; anything else carries. Kept out of computeNewRound.
- */
 export declare function computeSrReturnCount(prev_sr_return_count: number, prev: TransitionTuple, next: TransitionTuple, feature_changed: boolean): number;
 export declare const REVIEW_ROUND_CAP_EXPORTED = 4;
 export declare const HOP_CAP_EXPORTED = 14;
