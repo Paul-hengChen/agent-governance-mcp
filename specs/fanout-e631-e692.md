@@ -2,7 +2,7 @@
 base: 6979e381    integration branch: integ/e631-e692
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）、第 2 波（E631、E644）、第 3 波（E633、E645）、第 4 波（E637、E642）與第 5 波（E646）經 `integ/e631-e692` 合進 `main`；下一個要開的是第 6 波（E647），也是最後一波。**
+**狀態：已結案 2026-12-22。第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）、第 2 波（E631、E644）、第 3 波（E633、E645）、第 4 波（E637、E642）、第 5 波（E646）與第 6 波（E647）經 `integ/e631-e692` 合進 `main`；16 張票全部完成，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-21-repo-comment-cleanup.md」，2026-12-21）。票面以 `docs/tickets/E631.md`..`E633.md`、`E635.md`..`E647.md` 與三份討論紀錄的裁定為準、不重開：`docs/discussions/2026-12-21-repo-comment-cleanup.md`（R1–R29）、`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md`（R1–R11）、`docs/discussions/2026-12-03-stale-test-audit.md`（裁定 2–17）。波次表取自第一份紀錄的 `## Wave table`（R19、R24、R25：16 張票、6 波，取代另兩份紀錄的波次表）。每波一個 PR 合進 `main`。發版不在本清單。
 
@@ -88,28 +88,24 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 2b8f33a
+- 目標分支：main @ 6979e38
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e631-e692 @ 746042c）
-- lane-status：primary（main ← integ/e631-e692 @ 746042c）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+- worktree：primary（main ← integ/e631-e692 @ 1208774）
+- lane-status：primary（main ← integ/e631-e692 @ 1208774）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
 ### 已結案
-- 第 5 波（E646）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/e646/`；finish 沒有配號，沒有 `pending-tickets.md`，沒有未配號的新發現。沒有停票，沒有中途裁決。16 張票完成 15 張，只剩第 6 波的 E647。
-- 給第 6 波（E647）：派工前的四種模式試跑已做完、全過（見 `## 派工前核對`）。
-- 給第 6 波（E647）：票上說 E646 沒寫 `--cites` 遇到「只少了行尾註解的程式碼行」怎麼判；E646 已經判了（S13）：必須指到那行的新行號，`docs/agent-map.md:127` 引用的兩行在試跑裡也判對，E647 不用再改這個模式。`--same-code` 現在也比 shebang（S17）與刪註解後語意改變的情況（S18）。
-- 給第 6 波（E647）：刪 `--ratchet` 時，`test/check-no-comments.test.mjs` 裡用到它的不只 S6：S14 整個測試都是 ratchet，S12 有四處帶到它；`docs/tickets/E646.md` 的 S6、S7、S14 三行 Verification 都要跟著改。
-- 給第 6 波（E647）：原本引用註解行的引用只要改指任一程式碼行，`--cites` 就算過；指得對不對要靠裁判讀。
-- 給之後的票：`docs/ticket-format.md` 第 278 行以前的行數一變，`docs/agent-map.md:117` 的引用（`:276-278`）就要一起改，`check:agent-map` 抓不到這種位移。teamwork 上限仍是 20047，零餘裕。
-- code-reviewer 的 optional（不開票）：shebang 後的換行由 LF 改成 CRLF 時 `--same-code` 會通過（當空白，已接受）；shebang 尾端多一個空格、引用 shebang 行這兩個正確行為沒有測試；ratchet 讓每次 `npm test` 約多 3 秒，E647 刪掉 ratchet 後消失。第 4 波的：`test/e462-stale-comments-wording.test.mjs:6` 檔頭還用 `AC1 ...` 當標題範例，但已沒有 AC1 測試。
+- 第 6 波（E647）經 `integ/e631-e692` 合進 `main`，本清單 16 張票全部完成，沒有停票；E634 隨 E647 關閉。lane 紀錄在 `.current/history/2026-12/e647/`；finish 沒有配號，沒有 `pending-tickets.md`，沒有未配號的新發現。全部還沒發版。
+- 給之後的票：原始碼不能再有註解，`pretest` 與 CI 最後一步都跑 `check:no-comments`（`test/` 不在範圍，E691）。原始碼的行號大幅位移，本清單以前寫的行號引用（舊票、討論紀錄、backlog）不再準；`docs/agent-map.md` 與 `docs/dependency-advisories.md` 已對回。
+- 給之後的票：改到原始碼行數時，用 `node scripts/check-no-comments.mjs --cites <base> docs/agent-map.md docs/dependency-advisories.md` 找位移的引用；`check:agent-map` 只抓得到超出檔尾的。
+- code-reviewer 的 optional（不開票）：`tools/handoff-orchestrator.ts:247` 的 `if` 分支、68 個 `catch`、2 個箭頭函式原本只含註解，現在是空的；`tools/storage-sqlite.ts:110-111` 的 SQL 文字仍指向已刪的註解（票文刻意保留）；`docs/dependency-advisories.md:67` 與 `docs/agent-map.md:125` 各有一條引用指到右大括號、`docs/agent-map.md:118` 有一條範圍少最後兩行，三條在刪註解前就偏了；`docs/tickets/E558.md:144` 的情境文字仍說 `Check agent map` 是 CI 最後一步。
 ### 待人類決定
-- 第 6 波（E647）要等人類說繼續才開（人類指示，2026-12-22，在第 5 波整合者的 session 再次確認）：調節器收到第 5 波的 wave-done 後先停。
-- 第 5 波新增：`docs/tickets/E646.md` 的 S15 是一行指令，會找 agent map 裡的 `check-no-comments.mjs --ratchet`；E647 刪掉 ratchet 後這行就不成立。E647 的票只點名改「引用被刪或改名的測試」的行，沒點名 S15。沒有檢查會因此變紅（檢查器只看 `test` 行）。整合者建議開第 6 波前在 E647 的票補一句，讓 S15 一起改成 `Verification: command npm run check:agent-map`。
-- 第 4 波新增：`docs/ticket-format.md:140-141` 說允許路徑由「the fan-out check of the cut」對 diff 檢查，但 `fanout.mjs check --cut` 比的是 cut 計劃的檔案，比 diff 的是 `fanout.mjs check <清單> <lane>`。用字由核准的票面固定，lane 照原文放入；要不要改由人類決定。整合者建議改成「by the fan-out check of the lane's diff」這類說法，因為這份文件會發給 adopter。
-- 第 2 波留下、還沒裁決：`tools/comment-tags.ts`、`tools/comment-lang-js.ts` 的 `jsTags`、`tools/comment-types.ts` 的 `LangSpec.tags` 在 E644 之後沒有人用，也沒有測試。要不要開票刪掉由人類決定；整合者建議開。
-- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式與 coordinator 提示詞（補充規則 §5）；第 4、5 波沒有改變 server 的程式行為。
+- 第 4 波留下、還沒裁決：`docs/ticket-format.md:140-141` 說允許路徑由「the fan-out check of the cut」對 diff 檢查，但 `fanout.mjs check --cut` 比的是 cut 計劃的檔案，比 diff 的是 `fanout.mjs check <清單> <lane>`。整合者建議改成「by the fan-out check of the lane's diff」這類說法，因為這份文件會發給 adopter。
+- 第 2 波留下、還沒裁決：`tools/comment-tags.ts`、`tools/comment-lang-js.ts` 的 `jsTags`、`tools/comment-types.ts` 的 `LangSpec.tags` 在 E644 之後沒有人讀，也沒有測試。整合者建議開票刪掉。
 - 第 1 波留下、還沒裁決：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635 的 recommended），要不要開票簡化。
 - 第 1 波留下、還沒裁決：`docs/lane-protocol.md:119` 的 architect-hop 行沒有測試釘住（e632 刪了 e262 測試內的副本），要不要補。
 - 第 1 波留下、還沒裁決（e640 的 optional）：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
+- 兩張先前等 E647 合併的 backlog 票現在可以切：E691（`test/` 的註解）、E693（刪 `constitution-monolith.txt`）。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）；第 6 波沒有改變程式行為。
 ### 進行中的背景工作
 無
 
