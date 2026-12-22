@@ -1,7 +1,3 @@
-// Cross-process file lock. Uses O_EXCL to atomically create a lockfile, with
-// PID-liveness + stale-mtime fallback so a crashed holder doesn't deadlock
-// future writers.
-
 import * as fs from "fs";
 import * as path from "path";
 
@@ -24,17 +20,10 @@ function isAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    // EPERM = process exists but owned by another user
-    // ESRCH = no such process
     return (err as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
-// true iff the lockfile at `lockPath` is held by a dead PID, is older than
-// LOCK_STALE_MS, or (corrupt payload) has an mtime older than LOCK_STALE_MS.
-// Exported (E125a, architecture D9) so tools/tasks-lane-migrate.ts's sync
-// lock and tools/lane-migrate.ts's debris check share withFileLock's exact
-// stale predicate. Pure extraction of the former private looksStale.
 export function isLockPayloadStale(lockPath: string): boolean {
   try {
     const raw = fs.readFileSync(lockPath, "utf-8");
@@ -47,7 +36,6 @@ export function isLockPayloadStale(lockPath: string): boolean {
     }
     return false;
   } catch {
-    // Corrupted payload — fall back to mtime
     try {
       const stat = fs.statSync(lockPath);
       return Date.now() - stat.mtimeMs > LOCK_STALE_MS;
@@ -74,7 +62,6 @@ export async function withFileLock<T>(
       try {
         fs.fsyncSync(fd);
       } catch {
-        /* fsync may not be supported on some FS; ignore */
       }
       break;
     } catch (err) {
@@ -85,7 +72,6 @@ export async function withFileLock<T>(
         try {
           fs.unlinkSync(lockPath);
         } catch {
-          /* another process beat us to it — retry */
         }
         continue;
       }
@@ -108,13 +94,11 @@ export async function withFileLock<T>(
       try {
         fs.closeSync(fd);
       } catch {
-        /* ignore */
       }
     }
     try {
       fs.unlinkSync(lockPath);
     } catch {
-      /* ignore */
     }
   }
 }

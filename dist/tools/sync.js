@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Tool: tw_sync — reconcile tasks.md checkboxes to the authoritative
-// handoff.completed_tasks, handoff -> tasks ONLY. Parallel or inline execution
-// can leave `[x]` marks behind the ledger. It never writes handoff and never
-// promotes a tasks.md-only `[x]` (that would bypass the qa-only PASS path);
-// such rows are reported. Every id it flips is already recorded as complete,
-// so it needs no agent_id gate. Why: specs/e260b-rationale.md (tools/sync.ts)
 import { getActiveStorage } from "./storage.js";
 import { enforcePreFlight } from "../guards/session.js";
 function escapeRegExp(s) {
@@ -33,16 +26,12 @@ export async function reconcileTasks(workspacePath) {
     const vocab = tasks.map((t) => t.id);
     const completedInTasks = new Set(tasks.filter((t) => t.completed).map((t) => t.id));
     const incompleteIds = tasks.filter((t) => !t.completed).map((t) => t.id);
-    // Resolve which task ids the handoff considers completed (handoff strings may
-    // wrap the id in prose, so match on word boundary — mirrors drift.ts).
     const handoffCompleted = new Set();
     for (const id of vocab) {
         const re = new RegExp(`\\b${escapeRegExp(id)}\\b`);
         if (handoff.completed_tasks.some((c) => re.test(c)))
             handoffCompleted.add(id);
     }
-    // Direction 1 (SAFE): handoff says complete, tasks.md still incomplete → flip
-    // the tasks.md checkbox to match the authoritative ledger.
     const toSync = incompleteIds.filter((id) => handoffCompleted.has(id));
     const synced = [];
     for (const id of toSync) {
@@ -51,11 +40,8 @@ export async function reconcileTasks(workspacePath) {
             synced.push(id);
         }
         catch {
-            // best-effort; a failed flip is reported by omission (stays in drift)
         }
     }
-    // Direction 2 (REFUSED): tasks.md `[x]` but NOT in handoff → vibe-coding drift.
-    // Never promote to handoff (would bypass the qa-only PASS gate). Report only.
     const refusedVibeDrift = [...completedInTasks].filter((id) => !handoffCompleted.has(id));
     const base = synced.length
         ? `Reconciled ${synced.length} task(s) to the handoff ledger: ${synced.join(", ")}.`
@@ -66,14 +52,6 @@ export async function reconcileTasks(workspacePath) {
         : base;
     return JSON.stringify({ ok: true, synced, refusedVibeDrift, message });
 }
-// ==========================================
-// MCP tool handler (registry-pattern) — verbatim relocation of the
-// index.ts `tw_sync` dispatcher case.
-// ==========================================
-// tw_sync (R10) — mirrors the authoritative ledger onto tasks.md. Mutating
-// (writes tasks.md) so it honours the pre-flight read; needs no agent_id
-// gate because it can only mirror completions already in handoff (qa-blessed),
-// never invent one. See the safety note above.
 export async function handleSync(args) {
     const { workspace_path } = args;
     enforcePreFlight(workspace_path, "tw_sync");

@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// The E258 JavaScript/TypeScript lexer, moved verbatim from comment-scan.ts,
-// plus its JSDoc tag rule. Design: specs/e259-comment-scan-languages-architecture.md.
-// Tokens after which a `/` starts a regex literal rather than a division.
 const regexAfterPunct = new Set("(,=:[!&|?{};+-*%<>~^".split(""));
 const regexAfterWord = new Set([
     "return", "typeof", "instanceof", "in", "of", "new", "delete", "void",

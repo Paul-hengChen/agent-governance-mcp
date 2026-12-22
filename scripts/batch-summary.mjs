@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// One-screen summary of a ticket batch, read from ticket files and reports.
-// Usage: node scripts/batch-summary.mjs [--reports <dir>]
-//          [<file or directory> ...]
-//        (no argument: every ticket file in the configured ticket directory)
-// Exit: 0 = summary printed, 2 = cannot run. Reporting only: writes nothing.
-// Format of the input files: docs/ticket-format.md (*Batch summary*).
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseTicketFile } from "../dist/tools/ticket-file.js";
@@ -83,7 +75,6 @@ function readTicketFiles(cwd, targets) {
   return files;
 }
 
-/** Lines of the `heading` section up to the next `## ` heading, untrimmed. */
 function sectionLines(text, heading) {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   const out = [];
@@ -100,7 +91,6 @@ function sectionLines(text, heading) {
   return out;
 }
 
-/** Non-blank trimmed lines of a section, table separator rows left out. */
 function contentLines(text, heading) {
   return sectionLines(text, heading)
     .map((l) => l.trim())

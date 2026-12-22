@@ -1,25 +1,13 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// Retro summarizer for the per-feature success-telemetry sidecar (E8 AC9): reads
-// one metrics.jsonl (one line per shipped feature, from tools/metrics.ts) and
-// prints a per-feature table plus the one-pass rate and mean rounds and hops.
-// Malformed lines are skipped and counted, never thrown on; see specs/e260c-bin-scripts.md.
-// Usage: node scripts/summarize-metrics.mjs [path-to-metrics.jsonl]
-//        (no argument: the current lane's .current/<lane>/metrics.jsonl —
-//        .current/_primary/metrics.jsonl on a primary checkout — then a legacy
-//        flat .current/metrics.jsonl; exits 1 when no file is found or readable)
-
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { resolveCurrentLanePaths, resolveFlatLanePaths } from "../dist/tools/lane-paths.js";
 
-// E183 — a missing or unreadable file is a loud failure, never a silent zero.
 function fail(message) {
   console.error(`summarize-metrics: ${message}`);
   process.exit(1);
 }
 
-/** { text } on success, { missing: true } on ENOENT; any other read error exits 1. */
 function readMetrics(file) {
   try {
     return { text: readFileSync(file, "utf-8") };
@@ -62,7 +50,7 @@ if (process.argv[2] !== undefined) {
 const records = [];
 let malformed = 0;
 for (const line of text.split("\n")) {
-  if (line.trim() === "") continue; // blank lines are not malformed
+  if (line.trim() === "") continue;
   try {
     const parsed = JSON.parse(line);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
@@ -83,8 +71,6 @@ if (records.length === 0) {
   process.exit(0);
 }
 
-// Field coercion: tolerate hand-edited/partial records — a missing or
-// non-numeric counter reads as 0, one_pass as strict boolean true only.
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 console.table(
@@ -94,16 +80,10 @@ console.table(
     review_rounds: num(r.review_rounds),
     hops: num(r.hops),
     one_pass: r.one_pass === true,
-    // An older line names it released_version (E615).
     version: ("version" in r ? r.version : r.released_version) ?? null,
   })),
 );
 
-// Legend (E52): the round column is a REWORK count, not rounds-run — only a
-// CHANGES_REQUESTED increments it (an older record's qa_rounds is ignored,
-// E435, and so is its retired visual round count, E591), per
-// specs/e8-success-telemetry.md AC3. Printed with the table because five
-// consecutive readers misread these columns as review effort.
 console.log(
   "legend — review_rounds counts REWORK only (CHANGES_REQUESTED); " +
     "a first-pass-approved round reads 0 by design. one_pass = zero rework.",

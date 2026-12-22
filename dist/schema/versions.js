@@ -1,17 +1,10 @@
-// Coded by @sr-engineer
-// Schema-versioning runner. Pure functions; callers own all I/O.
-// Per architecture: specs/schema-versioning-architecture.md (Phase 4).
 export const CURRENT_VERSIONS = {
     handoff: 18,
     tasks: 2,
     sqlite: 2,
     config: 2,
 };
-// Workspaces written by an older server that predates schema versioning have
-// no version field at all. Treat that absence as version 0 and migrate up.
 export const VERSION_WHEN_ABSENT = 0;
-// Two-level map: kind → fromVersion → Migration. Migrations are keyed by
-// `from` because the runner walks current→target stepwise.
 const registry = new Map();
 export function registerMigration(m) {
     if (!Number.isInteger(m.from) || !Number.isInteger(m.to)) {
@@ -30,8 +23,6 @@ export function registerMigration(m) {
     }
     kindMap.set(m.from, m);
 }
-// Look up the on-disk version without mutating the payload. A missing or
-// malformed `schema_version` field collapses to VERSION_WHEN_ABSENT (0).
 export function peekVersion(raw) {
     if (!raw || typeof raw !== "object")
         return VERSION_WHEN_ABSENT;
@@ -64,8 +55,6 @@ export function runMigrations(kind, raw) {
     }
     return { payload: payload, fromVersion: current, toVersion: target, applied };
 }
-// Test-only escape hatch: lets QA reset the registry between fixtures
-// without exporting the registry itself. NOT for production use.
 export function _clearRegistryForTests() {
     registry.clear();
 }

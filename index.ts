@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Agent Governance MCP — 3-Layer Defense Architecture
-// Layer 1: MCP Prompts (11, PROMPT_REGISTRY — constitution + skill + state)
-// Layer 2: Structured Tools (13 tw_* tools, TOOL_REGISTRY — state/task/drift/role)
-// Layer 3: Server-side Guards (pre-flight, lock, freshness) + the 15-step
-//          UPDATE_STATE_GATE_PIPELINE in tools/handoff-orchestrator.ts
-// Methodology-agnostic: defaults to a generic markdown checkbox task format;
-// teams override task pattern / paths / constitution via <workspace>/.current/.
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -32,26 +24,12 @@ import {
 
 export { normalizeWorkspacePath };
 
-// ==========================================
-// Workspace resolution (C6 DR-1) — one shared fallback chain for the prompt
-// path: explicit arg → CLAUDE_PROJECT_DIR env → server cwd. The resolved path
-// is NEVER silently redirected; the `managed` probe only ANNOTATES (the
-// fail-loud footer in prompts/build.ts renders S01a when it is false).
-// Exported for the AC-4 unit test.
-// ==========================================
-
 export interface WorkspaceResolution {
-  path: string;            // resolved absolute, normalized path (never silently redirected)
-  source: WorkspaceSource; // which fallback step produced it
-  managed: boolean;        // does path have .current/ or tasks.md ?
+  path: string;
+  source: WorkspaceSource;
+  managed: boolean;
 }
 
-// Shape-only check: does the string look like a path attempt at all? Claude
-// Code's slash-command convention puts free text typed after the command into
-// the `workspace_path` slot, so prose arrives here as a "path". True for Unix,
-// Windows, dot-relative and ~/ paths; prose almost never has a separator or a
-// leading dot or tilde. No existence check; exported for unit tests.
-// Spec: specs/d1-prompt-arg-workspace-fallback.md.
 export function looksLikePath(s: string): boolean {
   return /[/\\]/.test(s) || s.startsWith(".") || s.startsWith("~");
 }
@@ -82,23 +60,12 @@ export function resolveWorkspacePath(
   return { path: resolved, source, managed };
 }
 
-// ==========================================
-// Constitution dedup, decided at the handler so buildPromptForRole stays pure.
-// Two fail-safe layers (any doubt emits the full constitution): a per-workspace
-// in-memory flag for prompt-to-prompt repeats in this process, and a windowed
-// marker written by the SessionStart hook for hook-to-prompt.
-// Spec: specs/c6-c11-prompt-state-injection-architecture.md.
-// ==========================================
-
 const constitutionDeliveredFor = new Set<string>();
 
-const HOOK_MARKER_WINDOW_MS = 120_000; // 2 min (DR-4)
+const HOOK_MARKER_WINDOW_MS = 120_000;
 
 function hookMarkerFresh(ws: string): boolean {
-  // Fail-safe default = false (emit full) on absent / stale / unreadable /
-  // malformed marker.
   try {
-    // Workspace-wide by decision (e123b8 J1 AC8): NOT a lane file — J2 must not route it through the lane-path resolver.
     const raw = fs.readFileSync(
       path.join(ws, ".current", ".agc-hook-marker.json"),
       "utf-8",
@@ -112,30 +79,17 @@ function hookMarkerFresh(ws: string): boolean {
   }
 }
 
-// Runtime validation schemas (zod) now live in tools/registry.ts, paired with
-// each tool's JSON Schema + handler via defineTool (registry-pattern, T-REG-06).
-
 function formatZodError(err: z.ZodError): string {
   return err.issues
     .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
     .join("; ");
 }
 
-// In-flight indexing coalesce map is now in tools/rag-coalesce.ts so both
-// tw_index_prd and the lazy reindex in appendSpecContext share it.
-
-// ==========================================
-// 1. Initialize Server (Tools + Prompts)
-// ==========================================
-// Storage adapter defaults to FileHandoffStorage; HTTP-mode boot switches it via setActiveStorage().
 const server = new Server(
   { name: "agent-governance-mcp", version: "6.0.1" },
   { capabilities: { tools: {}, prompts: {} } }
 );
 
-// ==========================================
-// 2. Register Prompts (Layer 1: Auto-inject constitution)
-// ==========================================
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({
   prompts: PROMPT_REGISTRY.map((e) => ({
     name: e.name, description: e.description, arguments: e.arguments,
@@ -150,10 +104,8 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   const entry = PROMPT_REGISTRY.find((e) => e.name === name);
   if (!entry) throw new Error(`Prompt not found: ${name}`);
 
-  // Constitution dedup (C11) — decide omit BEFORE recording delivery (fail-safe: any doubt
-  // => false => full constitution emitted).
   const omit = constitutionDeliveredFor.has(ws) || hookMarkerFresh(ws);
-  constitutionDeliveredFor.add(ws); // this session now "has" the constitution
+  constitutionDeliveredFor.add(ws);
 
   const result = buildPromptForRole(
     entry.skillFile,
@@ -166,18 +118,12 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   return appendSpecContext(result, ws, name);
 });
 
-// ==========================================
-// 3. Register Tools (Layer 2: Structured APIs)
-// ==========================================
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOL_REGISTRY.map((e) => ({
     name: e.name, description: e.description, inputSchema: e.inputSchema,
   })),
 }));
 
-// ==========================================
-// 4. Tool Execution (Layer 3: Server-side Guards)
-// ==========================================
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
   try {
@@ -201,15 +147,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
-// ==========================================
-// 5. Start Server
-// ==========================================
-// Evict sessions idle for more than 1 hour to prevent unbounded memory growth
 setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
 
 (async () => {
   try {
-    // A flag given with no value, or with another flag in the value's place, stops startup.
     const readFlagValue = (flag: string): string | undefined => {
       const i = process.argv.indexOf(flag);
       if (i === -1) return undefined;
@@ -223,7 +164,6 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
     const dbRaw = readFlagValue("--db");
 
     if (portRaw !== undefined) {
-      // --port was given — fail fast on bad input rather than silently falling back to stdio.
       if (!/^\d+$/.test(portRaw)) {
         throw new Error(`Invalid --port value: "${portRaw}". Must be an integer 1–65535.`);
       }
@@ -233,9 +173,6 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
       }
 
       const dbPath = dbRaw ?? path.join(process.cwd(), "agc.db");
-      // Lazy load: HTTP mode is the only path that needs better-sqlite3 (a
-      // native module). Stdio users on machines without build tools shouldn't
-      // pay for it, hence it's an optionalDependency + dynamic import.
       let SqliteHandoffStorage: typeof import("./tools/storage-sqlite.js").SqliteHandoffStorage;
       try {
         ({ SqliteHandoffStorage } = await import("./tools/storage-sqlite.js"));
@@ -274,8 +211,6 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
         if (shuttingDown) return;
         shuttingDown = true;
         console.error(`\n📴 Received ${signal}, shutting down…`);
-        // Hard-cap shutdown at 10s so a stuck SSE stream or DB checkpoint
-        // can't keep the process alive past the supervisor's grace period.
         const forceExit = setTimeout(() => {
           console.error("⏱️  Shutdown timed out after 10s, forcing exit.");
           process.exit(1);

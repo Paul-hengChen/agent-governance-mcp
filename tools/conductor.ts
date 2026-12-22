@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Conductor window script core (scripts/conductor.mjs): opens, closes and wakes
-// the integrator session of each wave of a fan-out manifest, keeps its state and
-// mailbox in the git common dir, and checks a wave-done report before closing.
-// Why: specs/e466-conductor-architecture.md
-
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -22,8 +16,6 @@ import {
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
 
-// --- §A constants, output lines, state shape -----------------------------------
-
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
@@ -33,7 +25,6 @@ export const CONDUCTOR_USAGE =
   "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 export const fanoutLine = (record: string): string => `fan-out ${record}`;
 export const takeoverLine = (manifest: string, n: number): string => `接手 ${manifest}，開始第 ${n} 波次`;
-/** Sent to a fresh conductor session after the `conductor` slash line; `n` is the wave just closed. */
 export const conductorTakeoverLine = (manifest: string, n: number): string => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
 
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"] as const;
@@ -41,32 +32,23 @@ export type ConductorStep = (typeof CONDUCTOR_STEPS)[number];
 
 export interface ConductorState {
   version: 1;
-  /** Discussion record of the first wave, primary-relative; null when the run started from `open --manifest`. */
   record: string | null;
-  /** Fan-out manifest, primary-relative; null until the first met wave-done report names it. */
   manifest: string | null;
   wave: number;
   windowId: string | null;
   step: ConductorStep;
-  /** `to-lane.md` message count when the current integrator opened; older messages never count as its report. */
   reportFloor: number;
-  /** The run's target branch; a state file written before this field existed reads as `main`. */
   target: string;
-  /** The conductor window the script opened most recently; null when the script did not open the current conductor. */
   conductorWindowId: string | null;
-  /** The conductor window the next wave-done run at `wave-closed` closes; null when none. */
   previousConductorWindowId: string | null;
-  /** True only while a reminder to close a conductor window the script did not open is still owed to the human. */
   conductorReminderDue: boolean;
   updatedAt: string;
 }
 
-/** The three conductor-window fields; a state file written before them reads as null, null, false. */
 export type ConductorWindowFields = Pick<ConductorState, "conductorWindowId" | "previousConductorWindowId" | "conductorReminderDue">;
 
 const DASH = "—";
 
-/** Fixes for the two launcher reasons whose text names none; the other reasons already end with their own. */
 const LAUNCHER_FIX: ReadonlyMap<string, string> = new Map([
   [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
   [LAUNCH_OUT.refusedIterm, "; fix: install iTerm2 — the launcher opens lane windows only there"],
@@ -131,33 +113,23 @@ export function stateLine(state: ConductorState | undefined, paths: ConductorPat
     `step ${s?.step ?? "none"} mailbox ${paths.mailboxDir}`;
 }
 
-// --- §A seams ---------------------------------------------------------------------
-
 export type PrStateResult = { ok: true; state: string } | { ok: false; why: string };
 
-/** A pull-request host the conductor has a tool for. */
 export type PrToolHost = "github" | "azure-devops";
 
 export interface ConductorDeps {
   driver: WindowDriver;
   clock: Clock;
   git: GitRunner;
-  /** The PR state in `cwd`, read with the host's tool (gh or az). */
   prState: (pr: number, cwd: string, host: PrToolHost) => PrStateResult;
-  /** `resolvePrHost` over the run's config and the primary's origin. */
   prHost: (primary: string, run: ConductorRun) => PrHostResolution;
-  /** `fanout.mjs handoff --check <manifestAbs>` in `primary`; its exit code. */
   handoffCheck: (manifestAbs: string, primary: string) => number;
-  /** The launcher's close-finished run for the manifest; its exit code. */
   closeFinished: (manifestAbs: string) => Promise<number>;
-  /** The lane launcher's config and host refusal reasons for `primary`, in its order and text; [] when all pass. */
   launcherChecks: (primary: string) => string[];
   out: (line: string) => void;
   err: (line: string) => void;
   now: () => Date;
 }
-
-// --- §B context, state file, mailbox ----------------------------------------------
 
 export interface ConductorPaths { state: string; mailboxDir: string; toLane: string; toIntegrator: string }
 export interface ConductorContext { primary: string; gitCommonDir: string }
@@ -167,7 +139,6 @@ const firstLine = (s: string): string => s.trim().split("\n")[0] ?? "";
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const strOrNull = (v: unknown): boolean => v === null || typeof v === "string";
 
-/** Same two git calls as resolveLaunchContext, from `cwd`. */
 export function resolveConductorContext(cwd: string, git: GitRunner): ConductorContext | { error: string } {
   const notRepo = { error: CONDUCTOR_OUT.refusedNotRepo(cwd) };
   const list = git(["worktree", "list", "--porcelain"], cwd);
@@ -189,7 +160,6 @@ export function conductorPaths(gitCommonDir: string): ConductorPaths {
   };
 }
 
-/** The state as stored: a file written before the target branch or the conductor-window fields existed lacks them. */
 type StoredState = Omit<ConductorState, "target" | keyof ConductorWindowFields> & { target?: string } & Partial<ConductorWindowFields>;
 
 function isStoredState(v: unknown): v is StoredState {
@@ -202,7 +172,6 @@ function isStoredState(v: unknown): v is StoredState {
     (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean");
 }
 
-/** The conductor-window fields of a recorded run; none recorded → null, null, false. */
 function conductorWindowFields(state: Partial<ConductorWindowFields> | undefined): ConductorWindowFields {
   return {
     conductorWindowId: state?.conductorWindowId ?? null,
@@ -211,7 +180,6 @@ function conductorWindowFields(state: Partial<ConductorWindowFields> | undefined
   };
 }
 
-/** Absent file → no run recorded; anything unreadable is refused, never overwritten. */
 export function readConductorState(file: string): { ok: true; state: ConductorState | undefined } | { ok: false; error: string } {
   if (!fs.existsSync(file)) return { ok: true, state: undefined };
   const bad = { ok: false as const, error: `the conductor state ${file} does not parse; move it aside` };
@@ -231,23 +199,15 @@ export function ensureConductorMailbox(paths: ConductorPaths): void {
   for (const f of [paths.toLane, paths.toIntegrator]) fs.writeFileSync(f, "", { flag: "a" });
 }
 
-/** Primary-relative, `/`-separated key of `p` (realpath on both sides). */
 export function toPrimaryKey(primary: string, p: string): string {
   return path.relative(realOr(primary), realOr(p)).split(path.sep).join("/");
 }
 
 const readText = (file: string): string => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
-// --- §B2 target-branch and primary-checkout reads ----------------------------------
-// The integrator switches the shared primary checkout between branches, so a tracked file is read from
-// origin/<target> after a fetch, never from the working tree. A file git does not track in this workspace (the
-// manifest under `"knowledge": "local"`, a file under `.current/` under `"artifacts": "local"`) exists only in the
-// primary checkout, where branch switches never change it, so it is read there. Neither side falls back to the other.
-
 export const DEFAULT_TARGET = "main";
 const CONFIG_KEY = ".current/.config.json";
 
-/** The run a read belongs to: its target branch and the primary checkout's working-tree config. */
 export interface ConductorRun {
   target: string;
   config: { artifacts?: WorkspaceArtifactsMode; knowledge?: WorkspaceKnowledgeMode };
@@ -255,18 +215,11 @@ export interface ConductorRun {
 
 export type ConductorReadSide = "primary" | "target";
 
-/** The run for `target`, with the config read the way the lane launcher reads it. */
 export function conductorRun(primary: string, target: string): ConductorRun {
   return { target, config: loadConfig(primary) };
 }
 
-/**
- * The reasons the lane launcher would refuse a run from `primary` before reading any manifest: the tier, then the
- * host checks for the primary checkout alone. Reads only; it never changes a setting.
- */
 export function launcherRefusals(primary: string, host: Pick<LaunchDeps, "itermInstalled" | "host">): string[] {
-  // The launcher exports its tier text but not the predicate alone (that sits with the manifest checks), so the
-  // one-line predicate is restated here over the same working-tree config read.
   const tier = loadConfig(primary).cutApprovalAutoTier?.manifest !== true ? [LAUNCH_OUT.refusedTier] : [];
   return [...tier, ...hostRefusals({ primary, laneWorktrees: [] }, host)];
 }
@@ -276,15 +229,12 @@ const gitWhy = (stderr: string, status: number): string => {
   return line.trim() === "" ? `exit ${status}` : line;
 };
 
-/** `git fetch -q -- origin <branch>` in primary; the refusal reason when it fails. */
 export function fetchOriginTarget(primary: string, git: GitRunner, branch: string): { ok: true } | { ok: false; why: string } {
-  // `--` ends option parsing: a branch from a manifest, the state or the server may start with `-`.
   const r = git(["fetch", "-q", "--", "origin", branch], primary);
   if (r.status === 0) return { ok: true };
   return { ok: false, why: gitWhy(r.stderr, r.status) };
 }
 
-/** The branch `git ls-remote --symref origin HEAD` names, asked of the server; `main` with the reason otherwise. */
 export function resolveOriginDefault(primary: string, git: GitRunner): { branch: string; line: string } {
   const r = git(["ls-remote", "--symref", "origin", "HEAD"], primary);
   if (r.status !== 0) return { branch: DEFAULT_TARGET, line: CONDUCTOR_OUT.targetFallback(gitWhy(r.stderr, r.status)) };
@@ -292,21 +242,18 @@ export function resolveOriginDefault(primary: string, git: GitRunner): { branch:
   return m ? { branch: m[1], line: CONDUCTOR_OUT.targetOriginDefault(m[1]) } : { branch: DEFAULT_TARGET, line: CONDUCTOR_OUT.targetFallback("origin names no HEAD") };
 }
 
-/** Normalised primary-relative key, or undefined when it is empty or leaves the primary. */
 function insideKey(key: string): string | undefined {
   if (key === "" || path.isAbsolute(key) || path.posix.isAbsolute(key)) return undefined;
   const k = path.posix.normalize(key).replace(/\/+$/, "");
   return k === "" || k === "." || k === ".." || k.startsWith("../") ? undefined : k;
 }
 
-/** Where a key is read: the primary checkout when git does not track it under the run's config, else the target. */
 export function conductorReadSide(key: string, run: ConductorRun): ConductorReadSide {
   const underCurrent = key === ".current" || key.startsWith(".current/");
   const local = underCurrent ? run.config.artifacts === "local" : run.config.knowledge === "local";
   return local ? "primary" : "target";
 }
 
-/** Text of a primary-relative file on its side; undefined when absent there, a directory, or outside the primary. */
 export function readConductorFile(primary: string, key: string, git: GitRunner, run: ConductorRun): string | undefined {
   const k = insideKey(key);
   if (k === undefined) return undefined;
@@ -314,12 +261,10 @@ export function readConductorFile(primary: string, key: string, git: GitRunner, 
     const abs = path.join(primary, k);
     try { return fs.statSync(abs).isFile() ? fs.readFileSync(abs, "utf8") : undefined; } catch { return undefined; }
   }
-  // `cat-file blob` fails on a tree, so a directory reads as absent.
   const r = git(["cat-file", "blob", `origin/${run.target}:${k}`], primary);
   return r.status === 0 ? r.stdout : undefined;
 }
 
-/** Sorted entry names (files and directories) of a primary-relative directory on its side; [] when absent. */
 export function listConductorDir(primary: string, dir: string, git: GitRunner, run: ConductorRun): string[] {
   const k = insideKey(dir);
   if (k === undefined) return [];
@@ -333,7 +278,6 @@ export function listConductorDir(primary: string, dir: string, git: GitRunner, r
     .filter((n) => n !== "" && !n.includes("/")).sort();
 }
 
-/** `read` over a temp workspace holding the run's config text, if any. */
 function withRunConfig<T>(primary: string, git: GitRunner, run: ConductorRun, read: (workspace: string) => T): T {
   const text = readConductorFile(primary, CONFIG_KEY, git, run);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agc-conductor-config-"));
@@ -348,25 +292,20 @@ function withRunConfig<T>(primary: string, git: GitRunner, run: ConductorRun, re
   }
 }
 
-/** `resolveWaveDoneAt` over the run's config; none there → the default. */
 export function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): { waveDoneAt: WaveDoneAt; rejected?: unknown } {
   return withRunConfig(primary, git, run, resolveWaveDoneAt);
 }
 
-/** `resolvePrHost` over the run's config; none there → origin decides. */
 export function resolveConductorPrHost(primary: string, git: GitRunner, run: ConductorRun): PrHostResolution {
   const config: WorkspaceConfig = withRunConfig(primary, git, run, loadConfig);
   return resolvePrHost(primary, config, git);
 }
-
-// --- §C report parser and fact decision -------------------------------------------
 
 const FIRST_ITEM_PREFIX = "- 做了什麼：";
 const FIRST_ITEM_RE = /^- 做了什麼：wave (\d+) of (\S+), pull request #(\d+(?:, #\d+)*)\s*$/;
 
 export interface WaveDoneReport { index: number; seq: string | undefined; wave: number; manifest: string; prs: number[] }
 
-/** The first item's wave, manifest and pull requests: report order, a repeated number kept once. */
 export function parseWaveDoneFirstItem(body: string): { wave: number; manifest: string; prs: number[] } | undefined {
   const line = body.split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith(FIRST_ITEM_PREFIX));
   const m = line === undefined ? null : FIRST_ITEM_RE.exec(line);
@@ -380,7 +319,6 @@ export function parseWaveDoneFirstItem(body: string): { wave: number; manifest: 
 const isWaveDone = (msg: MailboxMessage): boolean =>
   msg.headers.type?.trim() === "report" && (msg.headers.re ?? "").trim().startsWith("wave-done");
 
-/** The newest wave-done report at index >= floor. */
 export function findWaveDoneReport(messages: MailboxMessage[], floor: number): { index: number; msg: MailboxMessage } | undefined {
   for (let i = messages.length - 1; i >= Math.max(0, floor); i--) {
     if (isWaveDone(messages[i])) return { index: i, msg: messages[i] };
@@ -388,7 +326,6 @@ export function findWaveDoneReport(messages: MailboxMessage[], floor: number): {
   return undefined;
 }
 
-/** Every `type: question` message at index >= floor, in file order, as the waiting-line fields. */
 export function findQuestions(messages: MailboxMessage[], floor: number): { seq: string; question: string }[] {
   const out: { seq: string; question: string }[] = [];
   for (let i = Math.max(0, floor); i < messages.length; i++) {
@@ -408,13 +345,11 @@ export function prFactMet(state: string, waveDoneAt: WaveDoneAt): boolean {
   return state === "MERGED" || (waveDoneAt === "pr-open" && state === "OPEN");
 }
 
-/** Smallest 波次 above `wave` among the manifest's dispatchable lanes. */
 export function nextWave(manifestText: string, wave: number): number | undefined {
   const later = parseManifest(manifestText).dispatchable.map((l) => l.wave).filter((w): w is number => w !== undefined && w > wave);
   return later.length === 0 ? undefined : Math.min(...later);
 }
 
-/** 波次 above `wave` among the manifest's dispatchable lanes, ascending, each with its lanes. */
 export function laterWaves(manifestText: string, wave: number): { wave: number; lanes: DispatchableLane[] }[] {
   const byWave = new Map<number, DispatchableLane[]>();
   for (const l of parseManifest(manifestText).dispatchable) {
@@ -424,10 +359,8 @@ export function laterWaves(manifestText: string, wave: number): { wave: number; 
   return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
 }
 
-/** The lane id and the name `agc feature finish` derives from the branch slug, as the lane launcher names records. */
 const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 
-/** Entry names across the run's `.current/history/<YYYY-MM>/` buckets, read on the side the run reads them. */
 export function finishRecordNames(primary: string, git: GitRunner, run: ConductorRun): Set<string> {
   const names = new Set<string>();
   for (const bucket of listConductorDir(primary, ".current/history", git, run).filter((b) => HISTORY_BUCKET_RE.test(b))) {
@@ -438,7 +371,6 @@ export function finishRecordNames(primary: string, git: GitRunner, run: Conducto
 
 const formatUtcSecond = (d: Date): string => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/** Same block format as `mailbox-watch.mjs --send`, with `from: conductor`, `type: reply`, `hop: —`. */
 export function appendConductorReply(file: string, input: { re: string; body: string; time: Date }): void {
   const existing = readText(file);
   let max = 0;
@@ -452,9 +384,6 @@ export function appendConductorReply(file: string, input: { re: string; body: st
   fs.appendFileSync(file, sep + block, "utf8");
 }
 
-// --- §D commands --------------------------------------------------------------------
-
-/** `branch` is the `--target` the human gave; absent → the origin's default branch, else `main`. */
 export type OpenTarget = { record: string; branch?: string } | { manifest: string; wave: number };
 
 type Loaded = { ok: true; paths: ConductorPaths; state: ConductorState | undefined } | { ok: false };
@@ -477,13 +406,8 @@ function save(paths: ConductorPaths, deps: ConductorDeps, state: Omit<ConductorS
 
 const isOpenStep = (step: ConductorStep): boolean => step === "opening" || step === "integrator-open";
 
-/** One CLI command's host resolver over `deps.prHost`. */
 type HostLookup = (run: ConductorRun) => PrHostResolution;
 
-/**
- * A HostLookup that prints hint.not-set at most once per command, and only
- * for a detected host: `agc init --pr-host` cannot record `unknown`.
- */
 function hostLookup(ctx: ConductorContext, deps: ConductorDeps): HostLookup {
   let hinted = false;
   return (run) => {
@@ -497,21 +421,12 @@ function hostLookup(ctx: ConductorContext, deps: ConductorDeps): HostLookup {
   };
 }
 
-/**
- * The target `open` knows before any fetch, for the host check.
- * The recorded run's, else the given `--target`, else the manifest's
- * `target:` line, else `main`.
- */
 function preFetchTarget(target: OpenTarget, state: ConductorState | undefined): string {
   if (state !== undefined) return state.target;
   if ("record" in target) return target.branch ?? DEFAULT_TARGET;
   return parseManifest(readText(target.manifest)).target ?? DEFAULT_TARGET;
 }
 
-/**
- * The run's target branch for `open`: `open --record` chooses it (printed); `open --manifest` keeps a recorded
- * run's target silently, else takes the manifest's `target:` line, `main` without it (printed).
- */
 function openTargetBranch(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, state: ConductorState | undefined): string {
   if ("record" in target) {
     const chosen = target.branch !== undefined
@@ -530,11 +445,6 @@ export async function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, 
   return openWith(ctx, deps, target, hostLookup(ctx, deps));
 }
 
-/**
- * `open` with the command's host lookup.
- * Host none is refused before the launcher pre-check and any fetch: R8
- * defers a workspace with no remote to the integrator route.
- */
 async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, lookup: HostLookup): Promise<number> {
   const l = load(ctx, deps);
   if (!l.ok) return 1;
@@ -548,7 +458,6 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
     deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedNoRemote(record)));
     return 1;
   }
-  // Before the target, fetch, mailbox, window or state write: a run the launcher would refuse opens nothing.
   const launcherReasons = deps.launcherChecks(ctx.primary);
   if (launcherReasons.length > 0) {
     for (const reason of launcherReasons) deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedLauncher(reason)));
@@ -589,7 +498,6 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
   return 0;
 }
 
-/** Shared guard of close / wake: a recorded window that still exists. */
 async function liveWindow(ctx: ConductorContext, deps: ConductorDeps): Promise<{ paths: ConductorPaths; state: ConductorState; id: string } | undefined> {
   const l = load(ctx, deps);
   if (!l.ok) return undefined;
@@ -633,7 +541,6 @@ export function conductorState(ctx: ConductorContext, deps: ConductorDeps): numb
   return 0;
 }
 
-/** Key and text of a report's manifest when it names a file inside primary that the run can read. */
 function manifestIn(primary: string, git: GitRunner, run: ConductorRun, named: string): { key: string; text: string } | undefined {
   if (path.isAbsolute(named)) return undefined;
   const key = toPrimaryKey(primary, path.resolve(primary, named));
@@ -641,10 +548,8 @@ function manifestIn(primary: string, git: GitRunner, run: ConductorRun, named: s
   return text === undefined ? undefined : { key, text };
 }
 
-/** `--pr-confirmed`: the human confirmed the wave's pull requests in this session. */
 export interface WaveDoneOptions { prConfirmed?: boolean }
 
-/** The PR fact: met, unmet (its fact line), or unverifiable (why). */
 type PrFact = { met: true } | { met: false; fact: string } | { unverifiable: string };
 
 function judgePr(ctx: ConductorContext, deps: ConductorDeps, lookup: HostLookup, run: ConductorRun, pr: number, waveDoneAt: WaveDoneAt): PrFact {
@@ -656,11 +561,6 @@ function judgePr(ctx: ConductorContext, deps: ConductorDeps, lookup: HostLookup,
   return prFactMet(r.state, waveDoneAt) ? { met: true } : { met: false, fact: CONDUCTOR_OUT.factPr(pr, r.state, waveDoneAt) };
 }
 
-/**
- * Checks the wave-done report; closes the integrator when every fact holds.
- * A PR state it cannot read goes to the human, never to the integrator,
- * which cannot fix it: no reply for it, the integrator stays open.
- */
 export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps, options: WaveDoneOptions = {}): Promise<number> {
   const lookup = hostLookup(ctx, deps);
   const l = load(ctx, deps);
@@ -728,7 +628,6 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     }
     const { version: _v, updatedAt: _u, ...rest } = state;
     const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
-    // Only this move from integrator-open to wave-closed hands over, and only when an integrator would open after it.
     firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
     if (firstPlan.open !== undefined) return handOver(ctx, deps, paths, closed, manifest, n);
   } else {
@@ -752,10 +651,8 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   return 0;
 }
 
-/** What follows wave `n`: a closed manifest, the later waves skipped for their finish records, the wave to open. */
 interface WavePlan { closedManifest: boolean; skipped: number[]; open: number | undefined }
 
-/** The next-wave computation of `wave-done`, shared by the hand-over decision and the integrator open. */
 function planAfterWave(primary: string, git: GitRunner, run: ConductorRun, manifest: string, n: number): WavePlan {
   const text = readConductorFile(primary, manifest, git, run) ?? "";
   const later = laterWaves(text, n);
@@ -772,12 +669,6 @@ function planAfterWave(primary: string, git: GitRunner, run: ConductorRun, manif
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e)) || "the window call failed";
 
-/**
- * Opens a fresh conductor session for the next wave and ends this one's part. The three conductor-window fields
- * are saved right after the window opens, before any line reaches it, so a successor that starts at once finds them.
- * A window that does not open, or a prompt that does not start, leaves the run at wave-closed for a conductor the
- * human opens.
- */
 async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, closed: ConductorState, manifest: string, n: number): Promise<number> {
   const { version: _v, updatedAt: _u, ...rest } = closed;
   const earlier = closed.conductorWindowId;
@@ -803,18 +694,13 @@ async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: Condu
     why = `conductor window ${id}: ${errText(e)}`;
   }
   if (why !== undefined) {
-    try { await closeWindow(deps.driver, deps.clock, id); } catch { /* the failure line still goes to the human */ }
+    try { await closeWindow(deps.driver, deps.clock, id); } catch {}
     return fail(why);
   }
   deps.out(CONDUCTOR_OUT.conductorOpened(id));
   return 0;
 }
 
-/**
- * A wave-done run that starts at wave-closed: close the conductor window the script opened before this session,
- * or remind the human once about one it did not open. Saved before close-finished and the integrator open, so a
- * retry after a refused open neither closes nor reminds again.
- */
 async function settlePreviousConductor(deps: ConductorDeps, paths: ConductorPaths): Promise<void> {
   const r = readConductorState(paths.state);
   if (!r.ok || r.state === undefined) return;
@@ -830,7 +716,6 @@ async function settlePreviousConductor(deps: ConductorDeps, paths: ConductorPath
   }
 }
 
-/** The window probe of `check`: a timed-out call (`code` `ETIMEDOUT`) says nothing about the window, so it reads unknown; any other error propagates. */
 async function probeWindow(deps: ConductorDeps, id: string): Promise<boolean | "unknown"> {
   try {
     return await deps.driver.exists(id);
@@ -870,8 +755,6 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
   return 1;
 }
 
-// --- §E CLI -------------------------------------------------------------------------
-
 export type ConductorCommand =
   | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done"; prConfirmed?: true } | { cmd: "check" }
   | { cmd: "open"; target: OpenTarget };
@@ -895,7 +778,6 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
   const record = flags.get("--record");
   if (record !== undefined) {
     const branch = flags.get("--target");
-    // A target starting with `-` would reach `git fetch` as an option.
     if (flags.size !== (branch === undefined ? 1 : 2) || record === "" || branch === "" || branch?.startsWith("-")) return undefined;
     return { cmd: "open", target: branch === undefined ? { record } : { record, branch } };
   }
@@ -906,7 +788,6 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
   return Number.isSafeInteger(n) ? { cmd: "open", target: { manifest, wave: n } } : undefined;
 }
 
-/** argv → exit code 0 / 1 / 2; exit-1 lines go to `deps.err`. */
 export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number> {
   const parsed = parseConductorArgv(argv);
   if (parsed === undefined) {
@@ -927,7 +808,6 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
       }
       command = { cmd: "open", target: { ...t, record: abs } };
     } else {
-      // No pre-read: a missing manifest is refused by conductorOpen naming the side it was looked for on.
       command = { cmd: "open", target: { manifest: path.resolve(cwd, t.manifest), wave: t.wave } };
     }
   }
@@ -946,33 +826,25 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
   }
 }
 
-// --- §F host deps ---------------------------------------------------------------------
-
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** `az repos pr show` statuses as the `gh` states `waveDoneAt` is judged by. */
 const AZ_STATE: ReadonlyMap<string, string> = new Map([["completed", "MERGED"], ["active", "OPEN"], ["abandoned", "CLOSED"]]);
 
 type Spawned = ReturnType<typeof spawnSync>;
 const toolWhy = (r: Spawned): string =>
   firstLine(String(r.stderr ?? "") || String(r.stdout ?? "") || String(r.error ?? `exit ${r.status}`));
 
-/** `gh pr view <pr> --json state`; a failure → its first error line. */
 function ghPrState(pr: number, cwd: string): PrStateResult {
   const r = spawnSync("gh", ["pr", "view", String(pr), "--json", "state"], { cwd, encoding: "utf8" });
   if (r.status === 0) {
     try {
       const state = (JSON.parse(r.stdout) as { state?: unknown }).state;
       if (typeof state === "string") return { ok: true, state };
-    } catch { /* falls through to the failure below */ }
+    } catch {}
   }
   return { ok: false, why: toolWhy(r) };
 }
 
-/**
- * `az repos pr show --id <pr> ... --output tsv`, mapped to a `gh` state.
- * Any other output is a state that cannot be read.
- */
 function azPrState(pr: number, cwd: string): PrStateResult {
   const args = ["repos", "pr", "show", "--id", String(pr), "--detect", "true", "--query", "status", "--output", "tsv"];
   const r = spawnSync("az", args, { cwd, encoding: "utf8" });
@@ -982,7 +854,6 @@ function azPrState(pr: number, cwd: string): PrStateResult {
   return state !== undefined ? { ok: true, state } : { ok: false, why: status === "" ? "exit 0" : status };
 }
 
-/** Real seams: iTerm2, gh / az, fanout.mjs, the real launcher and checks. */
 export function createConductorHostDeps(): ConductorDeps {
   const err = (line: string): void => { process.stderr.write(`${line}\n`); };
   const git: GitRunner = (args, cwd) => {

@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Role SOP composition shared by both render paths, buildPromptForRole
-// (prompts/build.ts) and switchRole (tools/role.ts), so the two serve the same
-// role SOP part by construction (E602). A role in ROLE_GUIDE_REGISTRY is served
-// as the agc core SOP plus the role guide named in `.current/.config.json`
-// `roleGuides`; every other role is served exactly as before.
-
 import * as fs from "fs";
 import * as path from "path";
 import {
@@ -18,7 +11,6 @@ import { expandPartials } from "./partials-manifest.js";
 import { applyTextTransforms } from "./text-transforms.js";
 import { fillInstallRoot } from "./install-root.js";
 
-// Role -> the core step its role guide is loaded before.
 export const ROLE_GUIDE_REGISTRY: Readonly<Record<string, number>> = {
   "sr-engineer": 4,
   "qa-engineer": 4,
@@ -43,16 +35,13 @@ const unreadableWarning = (rel: string): string =>
 const oldFormatWarning = (rel: string): string =>
   `Warning: role guide ${rel} calls tw_update_state( and looks like a whole role SOP; keep only your role guide in it, agc serves the core SOP.`;
 
-// A path Claude Code loads as a project skill: `.claude/skills/<dir>/SKILL.md`.
 const HOST_SKILL_PATH_RE = /^\.claude\/skills\/([^/]+)\/SKILL\.md$/;
 
 export interface ComposeRoleSopInput {
   skillFile: string;
   workspacePath: string;
   fullDetail: boolean;
-  // Override-aware loader (workspace .current/ file, else server content/).
   load: (file: string) => string;
-  // Server content/ only; a registered role's skill file is read through it.
   loadServed: (file: string) => string;
   hasOverride: (file: string) => boolean;
 }
@@ -72,10 +61,6 @@ function registeredStep(role: string | null): number | undefined {
   return ROLE_GUIDE_REGISTRY[role];
 }
 
-// The role guide's text, or null when it is unreadable: an absolute path, a
-// path that resolves outside the workspace once symlinks are followed (on the
-// path and on the workspace root), a missing file, a non-file, or any error.
-// Containment is checked before the one read, so no outside file is opened.
 function readRoleGuide(workspacePath: string, rel: string): string | null {
   if (rel.length === 0 || path.isAbsolute(rel) || path.win32.isAbsolute(rel)) return null;
   try {
@@ -105,8 +90,6 @@ export function composeRoleSop(input: ComposeRoleSopInput): ComposedRoleSop {
   const step = registeredStep(role);
   const config = loadConfig(workspacePath);
 
-  // A registered role never reads its whole-file .current/ override (R23);
-  // fragment and partial overrides keep today's resolution.
   const coreLoad =
     step === undefined ? load : (f: string): string => (f === skillFile ? loadServed(f) : load(f));
   const coreHasOverride =

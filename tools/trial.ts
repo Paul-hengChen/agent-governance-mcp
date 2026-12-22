@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// `agc trial` core: copy a commit (`git archive`) into a scratch directory,
-// edit the named files there, run a command in the copy without a shell, and
-// remove the copy in Node whatever the outcome. A check on an edited scratch
-// copy then needs no shell `rm`, which the agent host may stop and ask about.
-// Imports only Node built-ins: the compiled module loads no other dist/ file.
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -22,7 +15,6 @@ export interface TrialOptions {
   command: string[];
 }
 
-/** A failure that ends `agc trial` with exit 2 before the command runs. */
 export class TrialError extends Error {
   constructor(message: string, readonly usage = false) {
     super(message);
@@ -31,7 +23,6 @@ export class TrialError extends Error {
 
 const VALUE_OPTIONS = new Set(["--delete-line", "--insert-after-h1", "--append", "--ref"]);
 
-/** Parses the argv after `trial`. Throws a usage TrialError on any malformed line. */
 export function parseTrialArgs(argv: string[]): TrialOptions {
   const usage = (): TrialError => new TrialError(TRIAL_USAGE, true);
   const files: string[] = [];
@@ -50,22 +41,20 @@ export function parseTrialArgs(argv: string[]): TrialOptions {
       seen.set(a, value);
     }
   }
-  if (i >= argv.length) throw usage(); // no `--`
+  if (i >= argv.length) throw usage();
   const command = argv.slice(i + 1);
   if (files.length === 0 || command.length === 0) throw usage();
   const deleteLine = seen.get("--delete-line");
-  if (deleteLine === "") throw usage(); // an empty substring would match every line
+  if (deleteLine === "") throw usage();
   const ref = seen.get("--ref") ?? "HEAD";
-  if (ref === "" || ref.startsWith("-")) throw usage(); // never read as a git option
+  if (ref === "" || ref.startsWith("-")) throw usage();
   return { files, deleteLine, insertAfterH1: seen.get("--insert-after-h1"), append: seen.get("--append"), ref, command };
 }
 
-/** `\n` (backslash, n) in an edit text stands for a newline. */
 function unescapeText(text: string): string {
   return text.replace(/\\n/g, "\n");
 }
 
-/** Applies the edits to `content`, in order delete-line, insert-after-h1, append; throws naming `file` and the edit. */
 export function applyTrialEdits(content: string, file: string, opts: Pick<TrialOptions, "deleteLine" | "insertAfterH1" | "append">): string {
   let out = content;
   if (opts.deleteLine !== undefined) {
@@ -97,7 +86,6 @@ function git(cwd: string, args: string[]): { status: number; stdout: string; std
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
-/** The copy's absolute path for `rel`, or null when it climbs out of the copy or is absolute. */
 function insideCopy(copy: string, rel: string): string | null {
   if (rel === "" || path.isAbsolute(rel)) return null;
   const abs = path.resolve(copy, rel);
@@ -109,11 +97,6 @@ function signalExitCode(signal: NodeJS.Signals): number {
   return typeof n === "number" ? 128 + n : 1;
 }
 
-/**
- * Runs `agc trial` with the parsed options from `cwd` (inside a git work tree). Returns the exit status: the
- * command's own, 2 for a bad ref, file or edit (the command never runs), 127 when the command cannot start.
- * The scratch directory is made under os.tmpdir() and removed in a `finally` on every path.
- */
 export function runTrial(opts: TrialOptions, cwd: string, stderr: (s: string) => void): number {
   const top = git(cwd, ["rev-parse", "--show-toplevel"]);
   if (top.status !== 0) throw new TrialError(`agc trial: not inside a git work tree (${top.stderr.trim()})`);
@@ -135,7 +118,6 @@ export function runTrial(opts: TrialOptions, cwd: string, stderr: (s: string) =>
     }
     fs.rmSync(tarFile, { force: true });
 
-    // Every file is checked and edited before the command runs.
     for (const rel of opts.files) {
       const abs = insideCopy(copy, rel);
       let st: fs.Stats | null = null;
@@ -166,7 +148,6 @@ export function runTrial(opts: TrialOptions, cwd: string, stderr: (s: string) =>
     if (r.signal) return signalExitCode(r.signal);
     return r.status ?? 1;
   } finally {
-    // The node_modules link is removed as a link: rmSync does not follow it.
     fs.rmSync(scratch, { recursive: true, force: true });
   }
 }

@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Doc-tag exclusion rules (spec D6) for every non-JS language; block length only.
-// Design: specs/e259-comment-scan-languages-architecture.md (Doc-tag rules).
-
 import type { TagRule } from "./comment-types.js";
 
 const excluded = new Set(["param", "returns", "return", "throws", "exception", "example"]);

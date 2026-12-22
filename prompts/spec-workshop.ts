@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: spec-workshop role. Prompt only — not a tw_switch_role /
-// agent_id role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildSpecWorkshopPrompt(workspacePath: string): PromptResult {

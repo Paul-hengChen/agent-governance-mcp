@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: integrator role (E178a). Prompt only — not a tw_switch_role /
-// agent_id role (D11).
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildIntegratorPrompt(workspacePath: string): PromptResult {

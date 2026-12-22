@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Schema-versioning runner. Pure functions; callers own all I/O.
-// Per architecture: specs/schema-versioning-architecture.md (Phase 4).
-
 export type SchemaKind = "handoff" | "tasks" | "sqlite" | "config";
 
 export const CURRENT_VERSIONS: Record<SchemaKind, number> = {
@@ -11,15 +7,12 @@ export const CURRENT_VERSIONS: Record<SchemaKind, number> = {
   config: 2,
 };
 
-// Workspaces written by an older server that predates schema versioning have
-// no version field at all. Treat that absence as version 0 and migrate up.
 export const VERSION_WHEN_ABSENT = 0;
 
 export interface Migration<TFrom, TTo> {
   readonly kind: SchemaKind;
   readonly from: number;
   readonly to: number;
-  // Pure transform. Throws → caller aborts the read; no write-back happens.
   up(input: TFrom): TTo;
 }
 
@@ -27,13 +20,9 @@ export interface MigrationResult<T> {
   readonly payload: T;
   readonly fromVersion: number;
   readonly toVersion: number;
-  // `to` version of every step run. Empty when on-disk already at CURRENT.
-  // Callers gate the atomic write-back on `applied.length > 0`.
   readonly applied: number[];
 }
 
-// Two-level map: kind → fromVersion → Migration. Migrations are keyed by
-// `from` because the runner walks current→target stepwise.
 const registry = new Map<SchemaKind, Map<number, Migration<unknown, unknown>>>();
 
 export function registerMigration<TFrom, TTo>(m: Migration<TFrom, TTo>): void {
@@ -60,8 +49,6 @@ export function registerMigration<TFrom, TTo>(m: Migration<TFrom, TTo>): void {
   kindMap.set(m.from, m as Migration<unknown, unknown>);
 }
 
-// Look up the on-disk version without mutating the payload. A missing or
-// malformed `schema_version` field collapses to VERSION_WHEN_ABSENT (0).
 export function peekVersion(raw: unknown): number {
   if (!raw || typeof raw !== "object") return VERSION_WHEN_ABSENT;
   const v = (raw as { schema_version?: unknown }).schema_version;
@@ -100,8 +87,6 @@ export function runMigrations<T>(kind: SchemaKind, raw: unknown): MigrationResul
   return { payload: payload as T, fromVersion: current, toVersion: target, applied };
 }
 
-// Test-only escape hatch: lets QA reset the registry between fixtures
-// without exporting the registry itself. NOT for production use.
 export function _clearRegistryForTests(): void {
   registry.clear();
 }

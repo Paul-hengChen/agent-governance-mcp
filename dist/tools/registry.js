@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Registry pattern: one declarative registry per surface. index.ts iterates
-// TOOL_REGISTRY / PROMPT_REGISTRY, so adding a tool or prompt is one entry
-// here instead of a JSON Schema literal, zod const and dispatcher case.
-// Placement is load-bearing: this file stays under tools/ so
-// test/error-code-contract.test.mjs's CODE_SOURCE_FILES glob scans it.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
@@ -19,19 +13,8 @@ import { handleGateStats } from "./gate-stats.js";
 import { emitGateTelemetry } from "./telemetry.js";
 import { ALL_GATE_CODES } from "../gates/registry.js";
 import { PASS_IDENTITY_REFINE_MESSAGE, QA_PASS_REFINE_MESSAGE } from "./transitions.js";
-/** zod error for a resume_of value other than "code-reviewer". */
 export const RESUME_OF_ENUM_MESSAGE = 'resume_of accepts only "code-reviewer"; pm:In_Progress → qa-engineer:In_Progress is an ordinary edge, so omit resume_of there.';
-// ==========================================
-// Telemetry for rejections raised by zod (E303)
-// ==========================================
-// A gate code raised inside a zod schema (today DISPATCH_PIN_TIER_REJECTED,
-// producer "tool-boundary") rejects before any handler runs, so the handler-side
-// emitGateTelemetry calls never see it. defineTool.run therefore emits for every
-// zod issue whose message starts with a registered gate code, using the RAW
-// arguments (they failed validation, so each field is read defensively).
 const GATE_CODE_SET = new Set(ALL_GATE_CODES);
-// The leading upper-snake token of an issue message, matched as a whole word so
-// one code that is a prefix of a longer token is never mistaken for it.
 const ISSUE_GATE_CODE_RE = /^([A-Z][A-Z0-9_]*)(?![A-Za-z0-9_])/;
 function rawStringField(rawArgs, key) {
     if (!rawArgs || typeof rawArgs !== "object" || Array.isArray(rawArgs))
@@ -39,22 +22,11 @@ function rawStringField(rawArgs, key) {
     const value = rawArgs[key];
     return typeof value === "string" ? value : null;
 }
-// Best-effort and never throws: the caller always rethrows the original
-// ZodError untouched. The sidecar lives under the workspace, so the emit is
-// skipped unless workspace_path is an absolute path naming an existing
-// directory that is not inside any `.current` dir: an unvalidated
-// caller-supplied path must not cause directories to be created anywhere
-// else on disk.
 function emitZodGateTelemetry(rawArgs, err) {
     try {
         const rawPath = rawStringField(rawArgs, "workspace_path");
         if (rawPath === null || !path.isAbsolute(rawPath))
             return;
-        // A path at or below a `.current` dir is never a workspace root: emitting
-        // there would create a stray nested `.current/**` tree (E317, E324). The
-        // test is on whole segments of the normalized path, so `<ws>/.current/..`
-        // is judged after normalization and a dir merely named like
-        // `my.current-ws` still emits.
         const workspacePath = path.resolve(rawPath);
         if (workspacePath.split(path.sep).includes(".current"))
             return;
@@ -70,8 +42,6 @@ function emitZodGateTelemetry(rawArgs, err) {
         }
     }
     catch {
-        // Observability only — a missing workspace, a hostile getter on the raw
-        // args or a sidecar failure must never replace the validation error.
     }
 }
 export function defineTool(spec) {
@@ -79,13 +49,6 @@ export function defineTool(spec) {
         name: spec.name,
         description: spec.description,
         inputSchema: spec.inputSchema,
-        // spec.zodSchema is the CONCRETE TSchema (not the erased z.ZodTypeAny),
-        // so .parse() returns z.infer<TSchema> — NOT `any` — and feeds a handler
-        // typed for exactly that. Erasure to (unknown)=>Promise happens at the
-        // `run` boundary. No cast, no `any`, at any point.
-        // A parse failure still throws SYNCHRONOUSLY, and the very same ZodError
-        // instance is rethrown after the telemetry emit, so index.ts formats it
-        // exactly as before. (E303)
         run: (rawArgs) => {
             let args;
             try {
@@ -100,9 +63,6 @@ export function defineTool(spec) {
         },
     };
 }
-// ==========================================
-// Runtime validation schemas (zod)
-// ==========================================
 const absoluteWorkspacePath = z
     .string()
     .min(1)
@@ -110,24 +70,11 @@ const absoluteWorkspacePath = z
 const WorkspaceOnly = z.object({
     workspace_path: absoluteWorkspacePath,
 });
-// Reject a free-text field whose TRIMMED TAIL is leftover tool-call tag markup
-// bled in by a malformed multi-argument call (e.g. `</invoke>`). It needs BOTH
-// tail position AND a tool-call signal (an attribute assignment `name="..."`
-// or a close-tag slash), so prose ending on a bare `<placeholder>` or a TS
-// generic like `Promise<void>` is accepted. (E86)
-// Why: specs/e260b-rationale.md (tools/registry.ts)
 const TRAILING_TAG_FRAGMENT_RE = /<\/?[A-Za-z_][\w.:-]*(?:\s+[A-Za-z_][\w.:-]*(?:\s*=\s*(?:"[^"]*"|"[^"\s]*$))?)*\s*\/?>?$/;
-// A genuine tool-call signal: a close-tag slash, or an attribute assignment
-// (`name="value"`, optionally with the closing quote truncated away).
 function hasToolCallSignal(tagFragment) {
     return tagFragment.startsWith("</") || /=\s*"/.test(tagFragment);
 }
 function hasTrailingTagFragment(value) {
-    // Trailing trim strips U+200B (zero width space, escaped rather than
-    // embedded literally — an invisible literal in source is one silent
-    // autofix/edit away from disappearing with no visible diff) alongside
-    // ordinary whitespace: plain `trimEnd()` leaves a trailing ZWS in place,
-    // which would otherwise let a tag fragment hide past the tail check.
     const trimmed = value.replace(/[\s\u200B]+$/, "");
     const lastLt = trimmed.lastIndexOf("<");
     if (lastLt === -1)
@@ -137,25 +84,13 @@ function hasTrailingTagFragment(value) {
         return false;
     return hasToolCallSignal(tail);
 }
-// Rejection message text, quoted verbatim from the spec's Copy/Strings table
-// except for the "<field>" substitution the table declares.
-// (specs/e92-e86-handoff-write-boundary.md)
 function trailingTagFragmentMessage(field) {
     return `Field "${field}" appears to end with leftover tool-call markup (a trailing tag fragment) — this usually means a malformed multi-argument call bled into this field. Re-issue the call with each argument in its own tag.`;
 }
-// E181 — handoff.md stores each pending_notes entry as one `- <note>` line and
-// each completed_tasks id as one `- [x] <id>` line, and reads them back with
-// line-anchored regexes. Any value that cannot survive that round trip is
-// rejected here, at the tool boundary, in both storage modes, before any gate.
-// The line-break class is the four characters JS `.` and `^`/m treat as line
-// ends (same class as tools/tasks-file.ts containsLineBreak), escaped rather
-// than embedded literally. (specs/e135-handoff-notes-ledger.md AC2–AC5a)
 const LINE_BREAK_RE = /[\r\n\u2028\u2029]/;
 function hasLineBreak(value) {
     return LINE_BREAK_RE.test(value);
 }
-// Rejection message texts, quoted verbatim from the spec's Copy/Strings table
-// except for the "{i}" index substitution the table declares.
 function noteMultilineMessage(i) {
     return `pending_notes[${i}] contains a line break. handoff.md stores each note as one list line, so a multi-line note would be split or forged on read-back. Send each line as its own note.`;
 }
@@ -174,19 +109,12 @@ function ledgerMultilineMessage(i) {
 function noteReadViewMessage(i) {
     return `pending_notes[${i}] contains tw_get_state read-view display text (the "${READ_VIEW_MARKER_PREFIX}" marker or a legacy "…[truncated]" / "further note(s) omitted" marker), not an author's note. Drop it before writing; the omitted notes are still on disk.`;
 }
-// E135 — true when a note carries tw_get_state display text rather than an
-// author's words: the shared read-view prefix anywhere in the note
-// (containment, AC12), or one of the two shapes the pre-E138 reader emitted
-// (a "…[truncated]" suffix; E92's whole-note omission marker). The legacy
-// literals live only here — the reader no longer emits them.
 const LEGACY_OMITTED_MARKER_RE = /^…\[\d+ further note\(s\) omitted — see pending_notes_truncated\]$/;
 function isReadViewDisplayText(note) {
     return (note.includes(READ_VIEW_MARKER_PREFIX) ||
         note.trimEnd().endsWith("…[truncated]") ||
         LEGACY_OMITTED_MARKER_RE.test(note.trim()));
 }
-// First round-trip defect of one note, or null — at most ONE issue per note,
-// in precedence order: multiline → read-view → bracket-led → empty-sentinel.
 function pendingNoteRoundTripIssue(note, i) {
     if (hasLineBreak(note))
         return noteMultilineMessage(i);
@@ -199,8 +127,6 @@ function pendingNoteRoundTripIssue(note, i) {
         return noteEmptySentinelMessage(i);
     return null;
 }
-// First round-trip defect of one completed_tasks id, or null (multiline →
-// empty).
 function completedTaskIdRoundTripIssue(id, i) {
     if (hasLineBreak(id))
         return ledgerMultilineMessage(i);
@@ -208,21 +134,11 @@ function completedTaskIdRoundTripIssue(id, i) {
         return ledgerEmptyMessage(i);
     return null;
 }
-// E300 — fixed sentence of the dispatch_pins rejection; the value is the
-// dynamic part. Built from the tier list (E308); it must render byte-for-byte
-// as gates/registry.ts hintStatic, which stays a literal because that module
-// is an import-free leaf.
 const DISPATCH_PIN_TIER_HINT = `is not a model tier; allowed: ${DISPATCH_PIN_TIER_VALUES.join(", ")}`;
 const DISPATCH_PIN_TIER_ECHO_MAX = 100;
-// JSON Schema for one dispatch_pins value in the tw_update_state inputSchema.
-// A fresh array per call so the five role entries never share a mutable
-// reference. (E308)
 function dispatchPinTierJsonSchema() {
     return { type: "string", enum: [...DISPATCH_PIN_TIER_VALUES] };
 }
-// One dispatch_pins value: a closed enum whose rejection names the received
-// value (echo bounded so an oversize input cannot bloat the envelope); the
-// role is carried by the zod issue path.
 const dispatchPinTier = z
     .enum(DISPATCH_PIN_TIER_VALUES, {
     error: (iss) => {
@@ -234,12 +150,7 @@ const dispatchPinTier = z
     },
 })
     .optional();
-// C0 controls (includes \t \n \v \f \r), DEL, NEL, and the two JS regex line
-// terminators that `^` in m-flag mode treats as a line start. (E161)
 const QA_SUITE_COMMAND_FORBIDDEN_RE = /[\u0000-\u001F\u007F\u0085\u2028\u2029]/;
-// One-line string for the judge-report fields: bounded, and refused when it
-// holds a character QA_SUITE_COMMAND_FORBIDDEN_RE forbids, so no value can add
-// a line or a row to a section the server writes. (E556)
 function oneLineField(name, max) {
     return z
         .string()
@@ -248,15 +159,12 @@ function oneLineField(name, max) {
         message: `${name} must be one line: no control characters, U+0085, U+2028 or U+2029`,
     });
 }
-// One row of expected_red_diff.still_red / red_off_manifest. (E556)
 const expectedRedDiffRow = z
     .object({
     test: oneLineField("expected_red_diff test", 500),
     disposition: oneLineField("expected_red_diff disposition", 200),
 })
     .strict();
-// expected_red_diff: "skipped-no-manifest", or the diff's exceptions against
-// the manifest (a manifest test now green is not listed). (E556)
 export const EXPECTED_RED_DIFF_SKIPPED = "skipped-no-manifest";
 const expectedRedDiff = z.union([
     z.literal(EXPECTED_RED_DIFF_SKIPPED),
@@ -268,8 +176,6 @@ const expectedRedDiff = z.union([
     })
         .strict(),
 ]);
-// ac_execution_log: one entry per ticket scenario (or proof: AC); the server
-// writes each as `- <scenario_id> — <ran> — <outcome> — <result>`. (E556)
 const acExecutionLogEntry = z
     .object({
     scenario_id: oneLineField("ac_execution_log scenario_id", 64),
@@ -287,16 +193,7 @@ const UpdateStateArgs = z
     pending_notes: z.array(z.string().max(1000)).max(50).optional().default([]),
     blocking_reason: z.string().max(2000).optional(),
     agent_id: z.string().max(200).optional(),
-    // QA review notes attached when (status in {PASS, FAIL}) and
-    // (agent_id is the judge, code-reviewer). Storage records the review to
-    // qa_reports/review_<id>.md (file mode) or the reports table (SQLite).
     qa_review: z.string().max(10000).optional(),
-    // qa_suite_result: the judge's structured suite figures. Shape-checked here;
-    // recorded by QA_REVIEW_RECORD as one fixed server-formatted line at the
-    // head of the judge-report section. Never persisted to the handoff. passed
-    // < total is recorded as given, not rejected. (E161) exit_code and failed
-    // (E556) are required on a code-reviewer PASS of a feature pinned at
-    // evidence schema 4 in file mode, and checked there against a clean run.
     qa_suite_result: z
         .object({
         passed: z.number().int().min(0),
@@ -321,36 +218,16 @@ const UpdateStateArgs = z
         path: ["passed"],
     })
         .optional(),
-    // Judge-report fields (E556): the server writes them into
-    // qa_reports/review_<id>.md (file mode) after the qa_review text; under
-    // evidence schema 4 a file-mode code-reviewer PASS is checked against them.
-    // SQLite mode shape-checks them and records nothing new.
     expected_red_diff: expectedRedDiff.optional(),
     ac_execution_log: z.array(acExecutionLogEntry).max(200).optional(),
-    // Optional absolute path to this workspace's PRD. PM typically sets it
-    // once; downstream roles can omit it (storage preserves the prior value).
-    // Consumed by the RAG lazy-reindex hook (prompts/build.ts:appendSpecContext).
     prd_path: z
         .string()
         .min(1)
         .refine((p) => path.isAbsolute(p), { message: "prd_path must be absolute" })
         .optional(),
-    // v4 — scope-decision attestation (server-scope-decision-gate). The PM sets
-    // scope_decision: "single-feature" on its pm:In_Progress write to record the
-    // scope decision the CUT_APPROVAL_REQUIRED gate requires on a design-armed
-    // build entry; scope_decision_why is optional free text.
     scope_decision: z.enum(["single-feature"]).optional(),
     scope_decision_why: z.string().max(2000).optional(),
-    // v5 — cut-approval attestation (pm-cut-approval-gate). PM sets
-    // cut_approved: true on its pm:In_Progress write AFTER inline cut draft +
-    // human approval, to clear the CUT_APPROVAL_REQUIRED gate on the
-    // pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry edge.
     cut_approved: z.boolean().optional(),
-    // v6 — external-reference ledger (b8-external-ref-ledger). PM records one
-    // entry per external artifact its spec references during the Resource Audit
-    // Gate. Passing the field REPLACES the whole array (wholesale, never
-    // merged). Closed state enum (AC-9): an out-of-enum
-    // state is rejected by zod before the gate runs, no server error code.
     external_refs: z
         .array(z.object({
         ref: z.string().min(1).max(1000),
@@ -358,13 +235,6 @@ const UpdateStateArgs = z
     }))
         .max(200)
         .optional(),
-    // v7 — protocol fields (c9-protocol-fields). Closed enums (AC-2): an
-    // out-of-enum value is rejected here, at the tool boundary, before any
-    // gate runs (mirrors external_refs.state). All three are TRANSIENT,
-    // write-scoped (AC-3): storage emits them only when set on THIS write —
-    // never preserved across omitting writes.
-    // next_role: advisory single-hop routing directive; enum-shape validation
-    // ONLY — deliberately NOT cross-checked against ALLOWED_TRANSITIONS (AC-6).
     next_role: z
         .enum([
         "pm",
@@ -374,23 +244,8 @@ const UpdateStateArgs = z
         "qa-engineer",
     ])
         .optional(),
-    // resume_of: Amend-Resume target; consumed by validateTransition via
-    // TransitionRequest.next_resume_of (AC-4). Only code-reviewer can be
-    // resumed; pm -> qa-engineer is an ordinary edge.
     resume_of: z.enum(["code-reviewer"], { error: RESUME_OF_ENUM_MESSAGE }).optional(),
-    // review_verdict: code-reviewer verdict; checked against status by the
-    // REVIEW_VERDICT_STATUS_MISMATCH orchestrator gate (AC-5).
     review_verdict: z.enum(["APPROVED", "CHANGES_REQUESTED"]).optional(),
-    // v8 dispatch_pins map: CLOSED KEYS (the 7 pinnable role names; `.strict()`
-    // rejects an unknown key here), CLOSED VALUES (E300: one of the four tier
-    // names in DISPATCH_PIN_TIER_VALUES; any other value is rejected here,
-    // before the pipeline, with DISPATCH_PIN_TIER_REJECTED — the zod issue
-    // path carries the role, so the formatted rejection reads
-    // "dispatch_pins.<role>: DISPATCH_PIN_TIER_REJECTED: ..."). That value
-    // check runs here at the tool boundary in file and SQLite mode alike.
-    // Feature-scoped: REPLACES the whole map when provided, carried across
-    // same-feature writes, dropped on active_feature change. The map itself
-    // gates no transition and is persisted in file mode only.
     dispatch_pins: z
         .object({
         pm: dispatchPinTier,
@@ -401,43 +256,13 @@ const UpdateStateArgs = z
     })
         .strict()
         .optional(),
-    // dispatch_mode: closed two-value enum, rejected here before any gate.
-    // Absence === "feature"; never seeded. Feature-scoped like dispatch_pins:
-    // carried across same-feature writes, dropped on active_feature change,
-    // NOT re-armed on PM re-entry. "bugfix" arms the file-mode repro-first
-    // check (REPRO_MANIFEST_MISSING) on the sr-engineer -> code-reviewer
-    // edge. File-mode only. (E2, v11)
     dispatch_mode: z.enum(["feature", "bugfix"]).optional(),
-    // cut_approved_source: client-set free text, NOT validated here. The
-    // server cannot verify a claim about another workspace, so
-    // tools/handoff-parse.ts silently drops a value not shaped
-    // "inherited:<parent-feature>" (contrast evidence_schema, which the server
-    // stamps itself and so has no arg). Feature-scoped like dispatch_mode;
-    // recording only, no gate reads it. File-mode only. (E114, v14)
     cut_approved_source: z.string().max(200).optional(),
-    // Per-hop dispatch-mechanism attestation: dispatch_mechanism is a closed
-    // three-value enum checked here; dispatch_mechanism_tier is bounded free
-    // text (the model-tier vocabulary is not this server's). Attested, NOT
-    // verified; this write only, never carried forward; no gate reads either.
-    // File-mode only. (E99, v15)
     dispatch_mechanism: z.enum(["task", "switch_role", "inline"]).optional(),
     dispatch_mechanism_tier: z.string().max(40).optional(),
-    // lease_override: human-attested FEATURE_LEASE_HELD bypass on any edge,
-    // read only by the orchestrator lease gate; requires a pending_notes[0]
-    // line matching /^lease-override:/ (gates/lease-override.ts). Attested,
-    // NO schema bump (never in frontmatter): this write only, file-mode only.
     lease_override: z.boolean().optional(),
-    // v9 review_task_ids: the task id(s) the qa_review evidence auto-record
-    // targets. Transient, never persisted; read only by the orchestrator's id
-    // resolution: review_task_ids if non-empty, else completed_tasks; both
-    // empty on a qa_review-bearing write is rejected with
-    // QA_REVIEW_TARGET_REQUIRED (no "every open task" fallback).
     review_task_ids: z.array(z.string().max(500)).max(200).optional(),
 })
-    // PASS identity: only code-reviewer, the judge, may write PASS. A
-    // qa-engineer PASS gets the longer message naming the judge and the
-    // migration doc. The object is not .strict(): an unknown key an old
-    // client still sends is stripped, not rejected.
     .superRefine((d, ctx) => {
     if (d.status === "PASS" && d.agent_id !== "code-reviewer") {
         ctx.addIssue({
@@ -447,37 +272,19 @@ const UpdateStateArgs = z
         });
     }
 })
-    // Mirror tw_index_prd's path-traversal guard: if prd_path is given it MUST
-    // resolve inside workspace_path.
     .refine((d) => {
     if (!d.prd_path)
         return true;
     return isInsideWorkspace(d.workspace_path, path.resolve(d.workspace_path, d.prd_path));
 }, { message: "prd_path must be inside workspace_path (no traversal)", path: ["prd_path"] })
-    // Reject a workspace_path that points at the .current state directory rather
-    // than the workspace root. The server resolves every state file under this
-    // path's .current/ tree (lane-scoped .current/<lane>/handoff.md, sidecars,
-    // the flat legacy fallback, .current/history/); a basename of ".current"
-    // would nest all of it under .current/.current/ instead of failing loud.
     .refine((d) => path.basename(d.workspace_path) !== ".current", {
     message: "workspace_path must be the workspace root, not the .current state directory",
     path: ["workspace_path"],
 })
-    // Reject the canonical JS object-stringification sentinel. When a caller
-    // passes active_feature as an object, the MCP transport stringifies it to
-    // "[object Object]" before Zod sees it; persisting that verbatim corrupts
-    // the handoff. Exact-string equality is the only check possible here — the
-    // object is already stringified before this layer runs.
     .refine((d) => d.active_feature !== "[object Object]", {
     message: "active_feature must be a plain string id, not a serialised object",
     path: ["active_feature"],
 })
-    // Trailing tag-fragment check — see hasTrailingTagFragment above. Applied
-    // to every free-text field a malformed call has been seen to bleed into
-    // (pending_notes, scope_decision_why, qa_review, blocking_reason).
-    // Deliberately NOT a gate — this is a zod-level input-schema check, the
-    // same layer as the "[object Object]" sentinel refine immediately above.
-    // (E86)
     .superRefine((d, ctx) => {
     const scalarChecks = [
         { field: "scope_decision_why", value: d.scope_decision_why },
@@ -503,9 +310,6 @@ const UpdateStateArgs = z
         }
     });
 })
-    // Round-trip check — see pendingNoteRoundTripIssue above. A separate
-    // superRefine appended AFTER the E86 one, so an E86 issue on the same note
-    // keeps its place and its byte-identical message. (E181, E135)
     .superRefine((d, ctx) => {
     (d.pending_notes ?? []).forEach((note, i) => {
         const message = pendingNoteRoundTripIssue(note, i);
@@ -543,9 +347,6 @@ const AddTaskArgs = z
     description: z.string().min(1).max(2000),
     section: z.string().min(1).max(200).optional(),
 })
-    // Trailing tag-fragment check for tw_add_task's `description`, a free-text
-    // field the same malformed-call class can bleed into (like
-    // pending_notes/scope_decision_why/qa_review). (E86)
     .superRefine((d, ctx) => {
     if (hasTrailingTagFragment(d.description)) {
         ctx.addIssue({
@@ -559,19 +360,11 @@ const SwitchRoleArgs = z.object({
     workspace_path: absoluteWorkspacePath,
     role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer"]),
 });
-// Model name allowlist regex: HuggingFace-style "namespace/model-name" with
-// alphanumerics, dot, underscore, dash, slash. Bounds user-supplied input
-// before it reaches the dynamic loader.
 const EMBEDDING_MODEL_RE = /^[A-Za-z0-9._\-]+\/[A-Za-z0-9._\-]+$/;
-// Explicit allowlist on top of the format regex (v3.14.1): regex-only
-// validation let any HF Hub repo through, and a crafted .onnx parsed by
-// onnxruntime-web -> protobufjs is an RCE (CVE-2026-41242). Only
-// Xenova-org-hosted models are trusted.
-// Adding a model means a PR plus an .onnx provenance spot-check.
 const ALLOWED_EMBEDDING_MODELS = new Set([
-    "Xenova/all-MiniLM-L6-v2", // DEFAULT — small, English, 384-d
-    "Xenova/bge-small-en-v1.5", // alternative — BGE small English
-    "Xenova/multilingual-e5-small", // alternative — multilingual small
+    "Xenova/all-MiniLM-L6-v2",
+    "Xenova/bge-small-en-v1.5",
+    "Xenova/multilingual-e5-small",
 ]);
 const IndexPrdArgs = z
     .object({
@@ -591,16 +384,7 @@ const IndexPrdArgs = z
     })
         .optional(),
 })
-    // Path-traversal guard: prd_path MUST resolve inside workspace_path.
-    // Without this, a remote HTTP caller could index /etc/passwd or ~/.ssh/config.
     .refine((d) => isInsideWorkspace(d.workspace_path, path.resolve(d.workspace_path, d.prd_path)), { message: "prd_path must be inside workspace_path (no traversal)", path: ["prd_path"] });
-// ==========================================
-// TOOL_REGISTRY (T-REG-05) — one defineTool(...) per tool, pairing the
-// verbatim-moved hand-written JSON Schema (NOT regenerated from zod —
-// Decision 7, AC-1 byte-identical tools/list) with the tool's zod schema
-// and its relocated handler. Array order is FROZEN to the pre-refactor
-// ListToolsRequestSchema output order (AC-1).
-// ==========================================
 export const TOOL_REGISTRY = [
     defineTool({
         name: "tw_get_state",
@@ -1084,13 +868,6 @@ export const TOOL_REGISTRY = [
         handler: handleGateStats,
     }),
 ];
-// ==========================================
-// PROMPT_REGISTRY: one entry per prompt id, feeding both prompts/list and
-// prompts/get in index.ts. Order and descriptions are FROZEN to the
-// pre-refactor list output, including the `teamwork` / `teamwork-lite`
-// backwards-compat ids. `skillFile` names the content/skill-*.md file the
-// handler feeds to buildPromptForRole.
-// ==========================================
 const PROMPT_WORKSPACE_ARG = {
     name: "workspace_path",
     description: "Absolute workspace path (optional — defaults to current project dir)",

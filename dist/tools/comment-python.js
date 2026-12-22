@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// Python docstring-position tracker (spec D5) fed by the shared table lexer.
-// Design: specs/e259-comment-scan-languages-architecture.md (Python docstrings).
 const header = /(?:async\s+)?(?:def|class)\b/y;
 export function pythonDocstrings() {
     let bracket = 0;

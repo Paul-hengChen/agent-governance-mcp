@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Smoke test for the RAG pipeline. Not a unit test (those are qa-engineer's job).
-// Verifies: chunking + embedding + cosine retrieval actually work end-to-end
-// with @xenova/transformers installed.
-
 import { chunkMarkdown, embedText, cosineSim, buildPrdChunks } from "../dist/tools/rag.js";
 import * as fs from "node:fs";
 import * as os from "node:os";

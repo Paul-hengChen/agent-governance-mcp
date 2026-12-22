@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Fail the build if package.json `version`, the Server() literal in index.ts,
-// and (when available) the CHANGELOG's latest released version drift apart.
-// Git tag verification is advisory: it only fires when running inside a git
-// checkout AND a tag matching the package version exists — so fresh clones
-// and pre-release commits aren't blocked.
-
 import { readFileSync, existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -30,10 +24,6 @@ if (m[1] !== pkg.version) {
   process.exit(1);
 }
 
-// Compiled-artifact parity: dist/index.js is what `npx github:...#<tag>`
-// consumers run, so its Server() literal must match too (in the v3.74.0
-// near-miss a stale dist still said "3.73.1"). A mismatch or parse failure
-// fails loud; an absent dist/ (unbuilt checkout) is skipped with a note.
 const distPath = path.join(root, "dist", "index.js");
 if (existsSync(distPath)) {
   const distSrc = readFileSync(distPath, "utf-8");
@@ -60,10 +50,6 @@ if (existsSync(distPath)) {
   );
 }
 
-// Lockfile parity (E60): package-lock.json's root `version` and
-// `packages[""].version` change only as a side effect of `npm install`, so
-// they drift on releases with no dependency change. A mismatch or a
-// parse/shape failure fails loud; an absent lockfile is skipped with a note.
 const lockPath = path.join(root, "package-lock.json");
 if (existsSync(lockPath)) {
   let lock;
@@ -110,8 +96,6 @@ if (existsSync(lockPath)) {
   );
 }
 
-// CHANGELOG check: highest `## [x.y.z]` heading should match package.json.
-// If it doesn't, the version was bumped without recording the change.
 try {
   const changelog = readFileSync(path.join(root, "CHANGELOG.md"), "utf-8");
   const versions = [...changelog.matchAll(/^##\s+\[(\d+\.\d+\.\d+)\]/gm)].map((x) => x[1]);
@@ -123,11 +107,8 @@ try {
     process.exit(1);
   }
 } catch {
-  // No CHANGELOG yet — skip silently. This script pre-dates the file in old checkouts.
 }
 
-// Git tag check (advisory only). Fresh commits without a tag are normal during
-// development; the message just nudges to tag before publishing.
 try {
   execSync("git rev-parse --git-dir", { cwd: root, stdio: "ignore" });
   const tagName = `v${pkg.version}`;
@@ -148,7 +129,6 @@ try {
     console.log(`check:version — note: no git tag ${tagName} yet. Tag before publishing.`);
   }
 } catch {
-  // Not in a git checkout (e.g. npx tarball install). Skip silently.
 }
 
 console.log(`check:version — OK (${pkg.version})`);

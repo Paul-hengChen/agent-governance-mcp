@@ -1,5 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: code-reviewer role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildCodeReviewerPrompt(workspacePath: string): PromptResult {

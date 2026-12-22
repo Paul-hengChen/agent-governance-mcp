@@ -1,24 +1,11 @@
-// Coded by @sr-engineer
-// HTTP transport for MCP Streamable HTTP mode. Includes:
-//   - Bearer-token auth (when TW_AUTH_TOKEN is set)
-//   - Origin allowlist (defends against DNS rebinding per MCP spec guidance)
-//   - 1 MiB body cap
-//   - /healthz for container liveness probes
-
 import * as http from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
-const MAX_BODY_BYTES = 1_048_576; // 1 MiB — MCP messages are small; reject anything larger.
+const MAX_BODY_BYTES = 1_048_576;
 
 export interface HttpTransportOptions {
-  /** Required Bearer token. If undefined, auth is disabled (NOT recommended outside localhost). */
   authToken?: string;
-  /**
-   * Allowed Origin header values (exact match, case-insensitive on scheme+host).
-   * Requests with an Origin header not in this list are rejected with 403.
-   * Requests with no Origin header (e.g. server-to-server) are allowed.
-   */
   allowedOrigins?: string[];
 }
 
@@ -51,7 +38,6 @@ function constantTimeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) {
-    // timingSafeEqual throws on length mismatch — compare against self to keep timing flat.
     timingSafeEqual(bufA, bufA);
     return false;
   }
@@ -69,8 +55,8 @@ function normalizeOrigin(origin: string): string {
 }
 
 function isOriginAllowed(originHeader: string | undefined, allowlist: string[]): boolean {
-  if (!originHeader) return true; // No Origin → not a browser-driven request; allow.
-  if (allowlist.length === 0) return true; // No allowlist configured → allow.
+  if (!originHeader) return true;
+  if (allowlist.length === 0) return true;
   const normalized = normalizeOrigin(originHeader);
   return allowlist.some((allowed) => normalizeOrigin(allowed) === normalized);
 }
@@ -92,21 +78,18 @@ export function createHttpTransport(
   const httpServer = http.createServer((req, res) => {
     const url = req.url ?? "";
 
-    // Liveness probe — bypass auth/origin so platform health checks work.
     if (req.method === "GET" && (url === "/healthz" || url === "/health")) {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("ok");
       return;
     }
 
-    // Origin allowlist (DNS rebinding defense, per MCP spec).
     if (!isOriginAllowed(req.headers.origin, allowedOrigins)) {
       res.writeHead(403, { "Content-Type": "text/plain" });
       res.end("Forbidden: Origin not allowed");
       return;
     }
 
-    // Bearer-token auth.
     if (authToken) {
       const presented = extractBearer(req.headers.authorization);
       if (!presented || !constantTimeEqual(presented, authToken)) {
@@ -145,8 +128,6 @@ export function createHttpTransport(
   const close = (): Promise<void> =>
     new Promise((resolve, reject) => {
       httpServer.close((err) => (err ? reject(err) : resolve()));
-      // Don't wait on lingering keep-alive sockets — actively close them so
-      // shutdown completes within the supervisor's grace period.
       httpServer.closeAllConnections?.();
     });
 

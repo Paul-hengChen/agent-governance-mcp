@@ -35,15 +35,7 @@ export declare class SqliteHandoffStorage implements HandoffStorage {
     parse(workspacePath: string): HandoffState | null;
     readState(workspacePath: string): string;
     writeState(opts: WriteHandoffStateOptions): Promise<string>;
-    /** @deprecated v3.15.0: prefer the options-object overload. */
     writeState(workspacePath: string, activeFeature: string, status: string, completedTasks: string[], pendingNotes: string[], blockingReason?: string, lastAgent?: string, _qaRound?: number, prdPath?: string, reviewRound?: number, _visualRound?: number): Promise<string>;
-    /**
-     * The real implementation; both writeState overloads reach it with the
-     * options-object shape. File-mode-only frontmatter fields (cutApproved,
-     * externalRefs, nextRole / resumeOf / reviewVerdict, dispatchPins) are
-     * deliberately not destructured and never round-trip in SQLite: their gates
-     * read the incoming write args or are file-mode only. (E36)
-     */
     private writeStateCore;
     listTasks(workspacePath: string): TaskRecord[] | null;
     getNextTask(workspacePath: string): string;

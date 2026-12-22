@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Ticket-file parser and checker: one Markdown file per ticket, a leading YAML
-// field block plus Given/When/Then scenarios, each with one verification line.
-// The format is defined for readers in docs/ticket-format.md; this module is
-// read-only and never writes a file. Why: specs/e422-ticket-file-format.md.
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as yaml from "js-yaml";
@@ -17,7 +11,6 @@ export interface TicketFieldDef {
   kind: TicketFieldKind;
 }
 
-/** Every field a ticket's field block may hold, in the documented order. */
 export const TICKET_FIELDS: readonly TicketFieldDef[] = [
   { name: "id", required: true, kind: "text" },
   { name: "title", required: true, kind: "text" },
@@ -30,7 +23,6 @@ export const TICKET_FIELDS: readonly TicketFieldDef[] = [
   { name: "design", required: false, kind: "design" },
 ];
 
-/** Field names that belong to orchestration tooling, never to a ticket. */
 export const FORBIDDEN_FIELD_NAMES: readonly string[] = [
   "next_role", "agent_id", "handoff", "lane", "round", "evidence", "dispatch",
 ];
@@ -44,16 +36,13 @@ export type TicketVerification =
 export interface TicketScenario {
   id: string;
   title: string;
-  /** null when the scenario has zero, several, or an unrecognized verification. */
   verification: TicketVerification | null;
   addedDuringBuild: boolean;
 }
 
 export interface TicketParseResult {
-  /** Known fields whose value has the documented shape, keyed by field name. */
   fields: Record<string, string | string[]>;
   scenarios: TicketScenario[];
-  /** Problem texts without the "check-tickets: <file>: " prefix; [] = valid. */
   problems: string[];
 }
 
@@ -86,10 +75,6 @@ function isKnownStatus(text: string): boolean {
   return text === "not started" || text === "done" || STOPPED_RE.test(text);
 }
 
-/**
- * Returns a list field's entries when every one is non-blank text; otherwise
- * reports each non-text or blank entry by its 1-based position and returns null.
- */
 function checkListEntries(name: string, list: readonly unknown[], problems: string[]): string[] | null {
   const before = problems.length;
   list.forEach((entry, i) => {
@@ -134,9 +119,6 @@ function checkFields(block: Record<string, unknown>, problems: string[]): Record
   return fields;
 }
 
-// `rm` or `rmdir` as a command word: at the start or after whitespace, ;, &,
-// |, ( or a quote (so inside `bash -c '…'` too), and followed by whitespace or
-// the end. A word or flag that only holds the letters (format, --rm) is not one.
 const SHELL_RM_RE = /(^|[\s;&|('"])(rm|rmdir)(\s|$)/;
 
 function parseVerification(text: string): TicketVerification | null {
@@ -156,13 +138,6 @@ interface RawScenario {
   lines: string[];
 }
 
-/**
- * Collects `###` scenarios under the scenario and added-during-build sections.
- * Fence delimiters and every line inside a fenced code block are skipped, so
- * neither a heading nor a scenario line is read from a fence; list markers
- * are stripped. Every `##` section after the added-during-build section is
- * reported, and so is each `###` heading under it, which starts no scenario.
- */
 function collectScenarios(body: string[], problems: string[]): { raw: RawScenario[]; hasSection: boolean } {
   const raw: RawScenario[] = [];
   let section: "scenarios" | "added" | "after-added" | null = null;
@@ -198,7 +173,6 @@ function collectScenarios(body: string[], problems: string[]): { raw: RawScenari
   return { raw, hasSection };
 }
 
-/** True when a `YYYY-MM-DD` text names a real Gregorian calendar day. */
 function isCalendarDate(text: string): boolean {
   const [year, month, day] = text.split("-").map(Number);
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -241,7 +215,6 @@ function checkScenario(raw: RawScenario, problems: string[]): TicketScenario {
   return { id, title, verification, addedDuringBuild: raw.added };
 }
 
-/** Parses one ticket file's text and lists every format problem found. */
 export function parseTicketFile(text: string): TicketParseResult {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const problems: string[] = [];
@@ -279,16 +252,10 @@ export function parseTicketFile(text: string): TicketParseResult {
   return { fields, scenarios, problems };
 }
 
-/** Splits one Markdown table row into its trimmed cells, without the outer pipes. */
 function tableCells(line: string): string[] {
   return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 }
 
-/**
- * Returns every cell of the column headed `column` in the first table of the
- * `## <section>` section, one pair of backticks removed; [] when the section,
- * its table or the column is missing.
- */
 function sectionColumn(lines: readonly string[], section: string, column: string): string[] {
   const start = lines.findIndex((l) => l.trimEnd() === `## ${section}`);
   if (start < 0) return [];
@@ -306,11 +273,6 @@ function sectionColumn(lines: readonly string[], section: string, column: string
   return cells;
 }
 
-/**
- * Checks a ticket's `design` path from `cwd`: the design file exists, and every
- * `## Visual Baselines` baseline path and `## Asset manifest` exported file
- * path it lists names a file that exists. Existence only; reads no other file.
- */
 function checkDesignFile(design: string, cwd: string): string[] {
   const abs = path.resolve(cwd, design);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return [`design file ${design} does not exist`];
@@ -342,11 +304,6 @@ function ticketFilesIn(dir: string): string[] {
     .sort();
 }
 
-/**
- * Runs the ticket checker over `argv` (files or directories) from `cwd`.
- * With no arguments it checks the configured ticket directory. Exit code:
- * 0 = all valid, 1 = at least one problem, 2 = cannot run (stderr output).
- */
 export function runCheckTicketsCli(argv: readonly string[], cwd: string): CheckTicketsResult {
   const fail = (line: string): CheckTicketsResult => ({ output: line, exitCode: 2, stream: "stderr" });
   const option = argv.find((a) => a.startsWith("-"));

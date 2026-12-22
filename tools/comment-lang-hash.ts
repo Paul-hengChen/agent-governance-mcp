@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Lexer tables for the # languages: Python, shell, Ruby.
-// Design: specs/e259-comment-scan-languages-architecture.md (String forms).
-
 import { dq, type Closer, type Interp, type LexTable } from "./comment-lex.js";
 import { pythonDocstrings } from "./comment-python.js";
 

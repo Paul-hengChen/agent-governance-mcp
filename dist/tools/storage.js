@@ -1,8 +1,3 @@
-// Coded by @sr-engineer
-// Storage abstraction for handoff state AND task list operations.
-// FileHandoffStorage is the stdio default (markdown + filesystem).
-// SqliteHandoffStorage (HTTP mode) implements the same interface against a DB
-// so remote / containerized deployments need no mounted workspace files.
 import { parseHandoff, readHandoffState, writeHandoffState, } from "./handoff.js";
 import { parseTasksFromFile, getNextTaskFromFile, completeTaskInFile, rollbackTaskInFile, voidTaskInFile, addTaskInFile, } from "./tasks-file.js";
 import { recordReviewInFile, hasEvidenceInFile, } from "../gates/qa-review.js";
@@ -11,16 +6,7 @@ export class FileHandoffStorage {
     readState(workspacePath) {
         return readHandoffState(workspacePath);
     }
-    writeState(workspacePathOrOpts, activeFeature, status, completedTasks, pendingNotes, blockingReason, lastAgent, 
-    // Ignored since handoff schema v17 (E435); the slot stays so the later
-    // positionals do not shift.
-    _qaRound, prdPath, reviewRound, 
-    // Ignored since handoff schema v18 (E591); the slot stays like _qaRound.
-    _visualRound) {
-        // Dual-dispatch body: "if object → options path; else pack positionals
-        // → options → call", targeting the ONE real options-object
-        // writeHandoffState implementation directly (not its own positional
-        // overload, which is itself just this same packing). (E36)
+    writeState(workspacePathOrOpts, activeFeature, status, completedTasks, pendingNotes, blockingReason, lastAgent, _qaRound, prdPath, reviewRound, _visualRound) {
         if (typeof workspacePathOrOpts === "object" && !Array.isArray(workspacePathOrOpts)) {
             return writeHandoffState(workspacePathOrOpts);
         }

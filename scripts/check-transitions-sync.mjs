@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Fail if the "## ALLOWED_TRANSITIONS Matrix" mirror table in
-// docs/architecture.md drifts from the compiled
-// ALLOWED_TRANSITIONS in dist/tools/transitions.js (same pattern as
-// check-version.mjs). A missing or unparseable table or source is a failure,
-// never a vacuous pass. Wired at `postbuild`, not `prebuild`, so it checks
-// fresh dist output. Why it exists and why postbuild: see specs/e260c-bin-scripts.md.
-
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as path from "node:path";
@@ -21,14 +14,6 @@ function fail(message) {
   failed = true;
   console.error(`check:transitions-sync — ${message}`);
 }
-
-// ---- 1. load ALLOWED_TRANSITIONS from the compiled artifact ----
-// Deliberately dist/, not tools/transitions.ts: check-version.mjs already
-// treats dist/index.js as the thing that must stay honest (the v3.74.0
-// near-miss it guards against), and structured-source-vs-structured-table is
-// exactly why this artifact is mechanizable — regex-parsing the .ts would
-// reintroduce the same "one side isn't really structured" problem that sank
-// the prose mirror tree (E48).
 
 if (!existsSync(distPath)) {
   fail(
@@ -60,11 +45,6 @@ for (const [key, entries] of ALLOWED_TRANSITIONS.entries()) {
   sourceTable.set(key, entries.map((e) => `(${e.agent}, ${e.status})`).sort());
 }
 
-// ---- 2. parse the markdown mirror table ----
-// Anchored on the known section header so a heading or example table
-// elsewhere in the file can't be mistaken for the mirror. Row shape:
-// `| prev_agent | prev_status | (agent, status), (agent, status), ... |`
-
 if (!existsSync(specPath)) {
   fail(`mirror spec not found at ${path.relative(root, specPath)}.`);
   process.exit(1);
@@ -72,12 +52,6 @@ if (!existsSync(specPath)) {
 
 const specSrc = readFileSync(specPath, "utf-8");
 const headerMarker = "## ALLOWED_TRANSITIONS Matrix";
-// Line-exact anchor, not a substring search: `indexOf` on the bare marker
-// binds to the FIRST occurrence anywhere in the file, including an inline
-// prose mention of the heading (this repo has one — tasks.md T-E39-01
-// quotes this exact heading). That produces a confident, wrong-cause
-// "parsed ZERO data rows" failure on an otherwise-healthy document. A
-// `^## ...$` regex only matches an actual heading line.
 const headerRe = /^## ALLOWED_TRANSITIONS Matrix\s*$/m;
 const headerMatch = headerRe.exec(specSrc);
 
@@ -99,20 +73,12 @@ let dataRowCount = 0;
 let m;
 while ((m = rowPattern.exec(section)) !== null) {
   const [, prevAgentRaw, prevStatusRaw, cellsRaw] = m;
-  // Skip the header row (`prev_agent | prev_status | ...`) and the markdown
-  // separator row (`---|---|---`) — everything else between the section
-  // header and the next `## ` heading is treated as a data row.
   if (prevAgentRaw === "prev_agent" || /^-+$/.test(prevAgentRaw)) continue;
   dataRowCount++;
   const key = `${prevAgentRaw}:${prevStatusRaw}`;
   const tuples = [...cellsRaw.matchAll(/\(([\w-]+),\s*(\w+)\)/g)]
     .map(([, agent, status]) => `(${agent}, ${status})`)
     .sort();
-  // Duplicate-key guard: without this, mirrorTable.set is last-write-wins and
-  // a stray duplicate row (e.g. a re-drift shaped like appending a new row for
-  // a key that already has one, instead of editing it in place — exactly the
-  // shape of an earlier edit to this very table, E58) silently passes with only
-  // its last occurrence ever checked.
   if (mirrorTable.has(key)) {
     fail(`duplicate mirror row for ${key} — the later row silently wins`);
   }
@@ -127,8 +93,6 @@ if (dataRowCount === 0 || mirrorTable.size === 0) {
   );
   process.exit(1);
 }
-
-// ---- 3. diff: set difference in either direction, plus entry-set mismatches ----
 
 const sourceKeys = new Set(sourceTable.keys());
 const mirrorKeys = new Set(mirrorTable.keys());

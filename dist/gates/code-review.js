@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Code-review evidence gate predicates over review_reports/review_<task_id>.md,
-// the parallel of gates/qa-review.ts. A per-id file's existence is enough; when
-// it is absent, a lazy `covers:` fallback lets one covering report satisfy
-// other ids (parseCoversIds / buildCoverageIndex in tools/evidence-file.ts).
-// Spec: specs/c3-covering-evidence.md.
 import * as fs from "fs";
 import * as path from "path";
 import { buildCoverageIndex, encodeEvidenceId } from "../tools/evidence-file.js";
@@ -31,8 +25,6 @@ export async function recordCodeReviewInFile(workspacePath, taskIds, verdict, re
 export function hasCodeReviewEvidenceInFile(workspacePath, taskIds) {
     const present = [];
     const missing = [];
-    // Covering evidence (C3): identical lazy `covers:` fallback over
-    // review_reports/ — built at most once per call, only on first miss (AC-6).
     let coverage = null;
     for (const id of taskIds) {
         if (fs.existsSync(codeReviewPath(workspacePath, id))) {
