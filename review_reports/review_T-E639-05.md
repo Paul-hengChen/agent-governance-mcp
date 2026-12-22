@@ -37,3 +37,41 @@ ok — the suite loses several git archive / hash-object subprocess calls (e433,
 
 ## Verdict
 CHANGES_REQUESTED — the test edits match the ticket, but the e426 AC3 rename leaves two done-ticket Verification lines dangling and check-scenario-tests exits 1; that fix lies outside the allowed paths, so pm must amend the cut.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E639-05, T-E639-06, T-E639-07, T-E639-08, T-E639-09, T-E639-10, T-E639-11, T-E639-12, T-E639-13
+
+## Summary
+Round-2 delta is two ticket lines (67275261) plus the merge of origin/main (d532c945); the whole change `git diff origin/main...HEAD` was reviewed again: 31 owned test files, E612/E615 one line each, spec, ticket and lane bookkeeping.
+
+## AC Completeness
+S1 — implemented — full suite clean at 8c36b8c1 (counts in the judge report)
+S2 — implemented — command exit 0
+S3 — implemented — command exit 0
+S4 — implemented — command exit 0; test/e43-test-file-ask-at-dispatch.test.mjs:82-83
+S5 — implemented — command exit 0; both files renamed, old names absent
+S6 — implemented — command exit 0; five AC3/AC7/boundary tests kept
+S7 — implemented — command exit 0; AC-B11 kept
+
+## Correctness
+ok — the round-1 required finding is resolved: docs/tickets/E612.md S8 and docs/tickets/E615.md S11 carry the current e426 AC3 title byte for byte, no other line of either file changed (R19, R21), `check-tickets` exits 0 on both, and `check-scenario-tests --results` exits 0. The follow-up commit instead of the title-change commit is disclosed in the ticket's Decisions section; the title commit predates the ruling. The test files are unchanged since round 1, and every per-file action was checked again on the diff. Scope check against origin/main: 0 out of bounds.
+
+## Quality
+optional — test/e434-reviewer-visual.test.mjs:596 — added comment "Every live entry is documentedInProse: true." restates the loop below it.
+optional — test/e428-tracker-mirror.test.mjs:481 — added comment restates the loop below it.
+optional — test/e432-judge-report-checks.test.mjs — `HB`, and test/e423-spec-workshop.test.mjs — `parseSkillFile`, are unused; both already unused on origin/main.
+Comment check: the long-block warnings on the headers of e412, e428, e432, e433 and e434 are kept; the blocks predate this change, which only shortens them.
+
+## Architecture
+ok
+
+## Security
+ok — no product code; `npm audit --audit-level=high` exits 0 (1 low, 7 moderate advisories, no dependency change here).
+
+## Performance
+ok
+
+## Verdict
+APPROVED — the change matches the ticket's per-file list, S1–S7 pass, and the dangling Verification lines are fixed.
+Note: `npm run check:md-tables` exits 1 only on docs/discussions/2026-12-16-role-guide-pm.md (lines 40-43, 47), which is identical to origin/main and not part of this change. Line coverage is not measured: the change touches test files only.
