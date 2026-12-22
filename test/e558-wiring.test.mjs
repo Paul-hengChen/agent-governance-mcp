@@ -22,7 +22,8 @@ test("S8 — the check runs before tests and in CI, not at build: pretest builds
   const s = PKG.scripts;
   assert.equal(s["agent-map"], "node scripts/agent-map.mjs", "npm run agent-map runs the generator");
   assert.equal(s["check:agent-map"], "node scripts/check-agent-map.mjs", "npm run check:agent-map runs the checker");
-  assert.equal(s.pretest, "npm run build && npm run check:agent-map", "pretest: the build first, then the check");
+  const pretest = norm(s.pretest).split(" && ");
+  assert.deepEqual(pretest.slice(0, 2), ["npm run build", "npm run check:agent-map"], "pretest: the build first, then the check");
   // Frozen pre-E558 value: the check must not move to build time.
   assert.equal(s.postbuild, "npm run check:transitions-sync", "postbuild unchanged");
 
@@ -34,4 +35,12 @@ test("S8 — the check runs before tests and in CI, not at build: pretest builds
   assert.equal(last.name, "Check agent map");
   assert.equal(norm(last.if), "${{ !cancelled() }}");
   assert.equal(norm(last.run), "npm run check:agent-map");
+});
+
+test("E646 S7: pretest runs the build, then the agent-map check, then the no-comments ratchet, and nothing else", () => {
+  assert.equal(
+    PKG.scripts.pretest,
+    "npm run build && npm run check:agent-map && node scripts/check-no-comments.mjs --ratchet",
+    "a file cleaned of comments stays clean on every npm test",
+  );
 });
