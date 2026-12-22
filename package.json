@@ -21,7 +21,7 @@
     "build": "tsc",
     "postbuild": "npm run check:transitions-sync",
     "start": "node dist/index.js",
-    "pretest": "npm run build && npm run check:agent-map",
+    "pretest": "npm run build && npm run check:agent-map && node scripts/check-no-comments.mjs --ratchet",
     "test": "node scripts/test-lock.mjs -- node --test test/*.test.mjs",
     "eval": "node test/eval/run-eval.mjs"
   },
