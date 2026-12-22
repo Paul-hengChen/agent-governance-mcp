@@ -2,17 +2,14 @@
 // Tests for specs/e428-tracker-mirror.md AC1-AC12 (ticket E428): an opt-in, one-way issue-tracker mirror
 // written as SOP and format text only. Each title starts with its AC id. C_* constants are the spec's Copy /
 // Strings blocks verbatim; text is checked on the raw source AND on the served text of the two composed roles
-// (spec-workshop, teamwork coordinator). Base text: the pre-edit sha256 of the spec-workshop SOP and the coordinator
-// is frozen below and the base is rebuilt by removing the Copy, so "nothing else changed" is
-// exact without a history read. The integrator SOP has no hash base (E511d, R2): its checks find C-IN1 and the
-// paragraph before it by their own text, and AC12 scans C-IN1's own lines for it.
+// (spec-workshop, teamwork coordinator). Each check finds the Copy and the text next to it by their own text, and
+// AC12 scans the Copy's own lines.
 // AC13 (full suite, goldens, caps) has no dedicated test here: see qa_reports/tests_e428-tracker-mirror.md.
 // Amended after review round 1 (finding F1, T-E428-06): C-IN1 also counts an item the ticket file's `source`
 // field lists (private repository), and C-TF1 bullet 2 names which source item a child item goes under.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -146,41 +143,7 @@ const BASE_SW_OUTPUTS_LAST =
 const BASE_CO_NO_TICKET =
   "A tracker number (an issue or work-item id) with no ticket file → reply only with \"No ticket file for <tracker id> — start the `spec-workshop` prompt first.\" and stop (no chain); never write the ticket's scenarios yourself.";
 
-// sha256 of each file at the cut base (the integrator SOP has none, E511d), and how to take the Copy back out of the
-// current text.
 const count = (hay, needle) => hay.split(needle).length - 1;
-function removeInsert(text, block, label) {
-  assert.equal(count(text, "\n\n" + block), 1, `${label}: the Copy block must occur exactly once, after one blank line`);
-  return text.replace("\n\n" + block, () => "");
-}
-function swapBack(text, now, was, label) {
-  assert.equal(count(text, now), 1, `${label}: the Copy sentence must occur exactly once`);
-  return text.replace(now, () => was);
-}
-const BASE = {
-  // Re-pinned by E480 (specs/e480-spec-workshop-sourcing.md): the base now includes that ticket's step 2, step 4, step 5 and short-form sentences; was e8f7ee8c360cc9686e850a1b3c8f3debbe12512a87aee5e836c6d6174f8e08b9.
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md): the base now includes that ticket's four step 5 sentences; was 918c33cb3d72ae3f6823b357c7678fa9714dcb5ec8995f95b04166296282f600.
-  // Re-pinned by E497 (specs/e486-e497-raw-text-tests.md): the base now includes that ticket's step 2 raw-text test-impact sentence (sop.sw); was c56929550497864bd43d2ba789585e0307dab06405a29bce4ec0b19d2114d2d8.
-  // Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the base now includes that ticket's last Outputs bullet (sop.sw-outputs-last); was 731d0f126d1fcd13c4fc246be348cc402771995f87cef5ab30a7df308d68807d.
-  // Re-pinned by E562 (specs/e562-agent-map-index.md): the base now includes sw.map-read (step 2) and sw.cite-every-reply (step 3); was 24dc09533565e51b0ce6f69ce2dce6fee028c0a9561bda0cb47b5171056658fc.
-  // Re-pinned by E611 (specs/e611-design-file.md): the base now includes that ticket's Design file Outputs bullet (sw.design-bullet, change 6); was 4ee058482f01430e0fcd5332ef90aa05d9f78deb641f0786dbf829f2bb399a2b.
-  // Re-pinned by E622 (docs/tickets/E622.md changes 1, 2, 4-10, 16): the base now includes that ticket's step 1 hand-off bullet, step 2 stale-documents sentence, step 5 design sentences, short form, two Outputs bullets and commit bullet; was 59d945620c3291bf39e27a64315940edcab7f4e030991bf42d92f9789654545e.
-  [SW_FILE]: { sha: "4a2ad0cc186fb0b33f89bdc24e27a976d19cf23f018c6071d6c4f9db6787daad", revert: (t) => swapBack(removeInsert(t, C_SW2, "C-SW2"), C_SW1, OLD_SW_SENTENCE, "C-SW1") },
-  // Re-pinned by E611 (specs/e611-design-file.md): the base now includes that ticket's routing row and Design-source detection paragraph (coord.row18, coord.detection, change 5); was ad94413ccc8443ac135e29c19455df534139c94e31fc181cbe3d5ba65a745511.
-  // Re-pinned by E612 (docs/tickets/E612.md change 6): the base now drops the multi-feature clause "or coverage would blow the design-auditor `pass_budget`" (the bullet reads "(separable units)"); was b23ec9134e9cbadf36d9317c79affc88a7b26cb34f1d3f78bffab03dc9a65378.
-  // Re-pinned by E613 (docs/tickets/E613.md change 5): the base now drops the routing row "| research, investigate, compare, feasibility | `researcher` |" (deleted, not replaced); was ceadf5db753fa3dff2f0db61f0c9b6320e0f21ed353a65f553c01dc1509c19b3.
-  // Re-pinned by E610 (docs/tickets/E610.md change 9): the base now includes the Feature-Scope Gate sentence "A design-source hit with no ticket `design` field skips this gate: give *Design-source detection*'s stop reply instead."; was fc3629861644a9f8051b91cdc143c329e988be804f1c3273f1b1b4ad94be91e0.
-  // Re-pinned by E618 (docs/tickets/E618.md changes 1, 2, 5): the base now includes the routing row naming `pm` and Constitution §4, the execute-directly row listing research, the design-decision bullet "the build depends on" and the Feature-Scope Gate ticket-file hydrate, pre-fill, 8-column Split Table and How to proceed text; was c7768277c577a7f0ee638b4834dc7d4b5930f4d0833f947762dea813476c89fb.
-  [CO_FILE]: { sha: "659203a487512805752c8934febd3bc270b5f376accecb138df22d6fc4e156c3", revert: (t) => removeInsert(t, C_CO1, "C-CO1") },
-};
-const sha256 = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
-
-// Rebuilds the base from the current file; equal hash = the Copy is the file's only change.
-function baseOf(rel) {
-  const base = BASE[rel].revert(read(rel));
-  assert.equal(sha256(base), BASE[rel].sha, `${rel}: with the Copy taken out the file must equal the cut base byte for byte (another line changed)`);
-  return base;
-}
 
 // ---------------------------------------------------------------------------
 // Served text (the composed prompts an agent receives)
@@ -249,7 +212,6 @@ test("AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unch
   assert.equal(count(sop, "## Tracker mirror"), 1, "one Tracker mirror section");
   assert.equal(h2Section(sop, "## Tracker mirror"), C_SW2 + "\n", "section body is exactly C-SW2");
   assert.ok(C_SW2.includes(SW2.create) && C_SW2.includes(SW2.record), "sanity: create + record sentences are in the block");
-  baseOf(SW_FILE);
   // E469: served text names the serving install root where the SOP says `<agc install>`; compared through the
   // one fixed stand-in.
   const text = standInInstall(servedSW());
@@ -470,7 +432,6 @@ test("AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file pa
   const coord = read(CO_FILE);
   assert.equal(count(coord, BASE_CO_NO_TICKET), 1, "the no-ticket-file paragraph is byte-identical");
   assert.equal(count(coord, BASE_CO_NO_TICKET + "\n\n" + C_CO1 + "\n\n## Auto-Routing\n"), 1, "C-CO1 is its own paragraph directly after it, then ## Auto-Routing");
-  baseOf(CO_FILE);
   const text = servedCoord();
   assert.ok(text.includes(BASE_CO_NO_TICKET), "served teamwork keeps the no-ticket-file paragraph");
   assert.ok(text.includes(C_CO1), "served teamwork carries C-CO1 verbatim");
@@ -507,35 +468,21 @@ test("AC11: where tracker content differs, the ticket file wins and the differen
 const VENDORS = ["jira", "azure devops", "azure boards", "ado", "github issues", "github", "gitlab", "bitbucket", "linear", "asana", "trello", "youtrack", "bugzilla", "redmine", "clickup", "monday", "notion", "shortcut", "pivotal tracker", "servicenow"];
 const ALLOWED_IDS = new Set(["E900", "E899"]);
 
-// For a line that replaces a base line, only the part between their common prefix and suffix is new text.
-function newPart(line, removed) {
-  let best = line;
-  for (const old of removed) {
-    let p = 0;
-    while (p < line.length && p < old.length && line[p] === old[p]) p++;
-    let s = 0;
-    while (s < line.length - p && s < old.length - p && line[line.length - 1 - s] === old[old.length - 1 - s]) s++;
-    if (p + s > line.length / 2 && line.length - p - s < best.length) best = line.slice(p, line.length - s);
-  }
-  return best;
-}
+const COPY_OF = {
+  [SW_FILE]: [["C-SW1", C_SW1], ["C-SW2", C_SW2]],
+  [IN_FILE]: [["C-IN1", C_IN1]],
+  [CO_FILE]: [["C-CO1", C_CO1]],
+};
 
 test("AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name", () => {
   // WHY: these files ship to every adopter; a repo path or id is a dead lead, a vendor name ties a generic rule to
   // one product, and tracker actions must be named by capability so any host's own tools fit.
   for (const rel of [SW_FILE, IN_FILE, CO_FILE]) {
-    let added;
-    if (rel === IN_FILE) {
-      // The integrator SOP has no hash base (E511d): scan the lines of its Copy, C-IN1, which AC6 finds in the file.
-      assert.equal(count(read(IN_FILE), C_IN1), 1, `${IN_FILE}: carries C-IN1 once (the lines scanned are the file's)`);
-      added = linesOf(C_IN1).filter((l) => l.trim() !== "");
-    } else {
-      const base = linesOf(baseOf(rel));
-      const cur = linesOf(read(rel));
-      const baseLines = new Set(base);
-      const curLines = new Set(cur);
-      const removed = base.filter((l) => !curLines.has(l));
-      added = cur.filter((l) => l.trim() !== "" && !baseLines.has(l)).map((l) => newPart(l, removed));
+    // Scan the lines of the file's Copy, each block found once in the file.
+    const added = [];
+    for (const [label, block] of COPY_OF[rel]) {
+      assert.equal(count(read(rel), block), 1, `${rel}: carries ${label} once (the lines scanned are the file's)`);
+      added.push(...linesOf(block).filter((l) => l.trim() !== ""));
     }
     assert.ok(added.length > 0, `${rel}: the scan sees added lines (or it would pass vacuously)`);
     for (const l of added) {

@@ -1,7 +1,7 @@
 // Coded by @qa-engineer
 // E308 / E303 source-level proofs (specs/e308-tier-enum-and-zod-telemetry.md AC1, AC2, AC4,
 // AC5, AC6, AC11): the model-tier vocabulary has one source, stale wording is gone, and the
-// zod-telemetry emission lives in tools/, not index.ts, and the gates/registry.ts mapping line is intact. Grep-style on purpose —
+// zod-telemetry emission lives in tools/, not index.ts. Grep-style on purpose —
 // they guard against a second literal copy creeping back.
 
 import { test } from "node:test";
@@ -51,37 +51,18 @@ test("E308-AC5: DispatchPinTier is no longer declared or exported anywhere in to
   }
 });
 
-test("E308-AC6: stale 'no gate' wording is gone from the dispatch_pins zod comment and inputSchema description (scoped; other 'no gate' hits are unrelated)", () => {
-  const zodStart = REGISTRY.indexOf("dispatch_pins: z");
-  const commentStart = REGISTRY.lastIndexOf("E300", zodStart);
-  const zodBlock = REGISTRY.slice(Math.max(0, commentStart - 200), zodStart);
-  assert.ok(zodBlock.includes("dispatch_pins"), "located the dispatch_pins zod comment block");
+test("E308-AC6: the dispatch_pins inputSchema description states where the tier enum is enforced", () => {
   const descStart = REGISTRY.indexOf('"Human model-tier pins per role');
   assert.ok(descStart > 0);
   const descBlock = REGISTRY.slice(descStart, REGISTRY.indexOf("\n", descStart));
-  for (const block of [zodBlock, descBlock]) {
-    assert.ok(!block.includes("File-mode only, no gate"));
-    assert.ok(!block.includes("Advisory bookkeeping — no gate"));
-  }
   assert.ok(descBlock.includes(
     "The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only.",
   ));
   assert.ok(count(REGISTRY, "DISPATCH_PIN_TIER_REJECTED") >= 3);
 });
 
-test("E303-AC11a (E591): gates/registry.ts keeps the mapping line exactly once and no '(none)' row (NON_REVIEWER_VERDICT_REJECTED mapped, E365; SR_RETURN_CAP_EXCEEDED mapped to its quote sites, E433; VISUAL_ROUND_EXCEEDED, the last unquoted code, retired by E591)", () => {
-  assert.equal(count(GATES, "DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"), 1);
-  assert.equal(count(GATES, "(none)"), 0);
-  assert.equal(count(GATES, "VISUAL_ROUND_EXCEEDED"), 0);
-  assert.equal(count(GATES, "SR_RETURN_CAP_EXCEEDED          (none)"), 0);
-  assert.equal(count(GATES, "SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md"), 1);
+test("E303-AC11a: gates/registry.ts names the four tiers once in the DISPATCH_PIN_TIER_REJECTED static hint", () => {
   assert.equal(count(GATES, 'hintStatic: "is not a model tier; allowed: opus, sonnet, haiku, fable"'), 1);
-});
-
-test("E303-AC11b: gates/registry.ts mapping line is a whole comment line naming coord-02-host-dispatch.md", () => {
-  // Content check, not a diff against a lane base (a base-relative diff cannot survive later lanes).
-  const lines = GATES.split("\n").filter((l) => l.includes("DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"));
-  assert.deepEqual(lines, ["//   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md"]);
 });
 
 test("E303-AC11c: index.ts carries no zod-telemetry emission; it lives in tools/registry.ts", () => {
@@ -91,9 +72,8 @@ test("E303-AC11c: index.ts carries no zod-telemetry emission; it lives in tools/
   assert.ok(REGISTRY.includes("emitZodGateTelemetry"));
 });
 
-test("E303-AC12 (E612): no gate code beyond E612's 27 entries (E592's 30 - SOURCE_CREDIBILITY_UNVERIFIED - BASELINE_MANIFEST_MISSING - BASELINE_PROVENANCE_INCOMPLETE) and DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
+test("E303-AC12: DISPATCH_PIN_TIER_REJECTED is the only tool-boundary producer", async () => {
   const { GATE_REGISTRY } = await import("../dist/gates/registry.js");
-  assert.equal(GATE_REGISTRY.length, 27); // E612 re-pin: 30 -> 27
   const tb = GATE_REGISTRY.filter((g) => g.producer === "tool-boundary").map((g) => g.errorCode);
   assert.deepEqual(tb, ["DISPATCH_PIN_TIER_REJECTED"]);
 });

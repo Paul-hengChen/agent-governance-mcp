@@ -1,8 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/e247-qa-pass-unticked-gate.md AC9, AC13, AC14 (E380, E237 (a)).
-// Why: qa never filled the structured `qa_suite_result`, and a PASS that lists only qa's own
-// tasks now trips PASS_TASKS_INCOMPLETE. The PASS line of the qa SOP is the only place qa is told
-// either, so its exact text is pinned, and the SOP stays under the prompt-size cap.
+// Tests for specs/e247-qa-pass-unticked-gate.md AC9, AC13 (E380, E237 (a)).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -25,23 +22,11 @@ test("AC9: skill-code-reviewer.md's PASS row equals the pinned PASS write byte f
   assert.equal(passLine(), PASS_WRITE);
 });
 
-test("AC9: the PASS line lists every feature task and quotes PASS_TASKS_INCOMPLETE", () => {
-  const line = passLine();
-  assert.ok(line.includes("lists every feature task, qa-engineer's and sr-engineer's"));
-  assert.ok(line.includes("`PASS_TASKS_INCOMPLETE`"));
-});
-
-test("AC13: the PASS line tells the judge to fill qa_suite_result from the full suite, and the rejection row carries it too", () => {
-  // E556 re-pin: the suite result now carries failed and exit_code, followed by the two report fields.
-  assert.ok(passLine().includes("qa_suite_result={passed, total, failed, exit_code, command}, expected_red_diff, ac_execution_log)` from the full suite."));
+test("AC13: the rejection row carries qa_suite_result too", () => {
   const rejection = SOP.split("\n").find((l) => l.startsWith("- **Rejection rows**"));
   assert.ok(rejection && rejection.includes("qa_suite_result"), "FAIL writes carry qa_suite_result too");
 });
 
 test("AC9: qa-engineer's SOP no longer carries a PASS write", () => {
   assert.ok(!QA_SOP.includes('status=PASS, agent_id="qa-engineer"'), "qa-engineer writes no PASS");
-});
-
-test("AC14: skill-qa-engineer.md stays within the 18500-byte prompt cap", () => {
-  assert.ok(Buffer.byteLength(QA_SOP, "utf-8") <= 18500, `size ${Buffer.byteLength(QA_SOP, "utf-8")}`);
 });

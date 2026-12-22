@@ -1,7 +1,7 @@
 // Coded by @qa-engineer: pin for specs/e262-sop-text-fixes.md AC-E360-1 (T-E360-02).
 // WHY: the server rejects a judge FAIL write with no review_task_ids (QA_REVIEW_TARGET_REQUIRED), so a
 // visual FAIL call that omits it never moves the failed ids out of the completed_tasks ledger.
-// E434 re-pin (file name kept, D20): the visual sub-skill is content/skill-reviewer-visual.md and its
+// E434 re-pin: the visual sub-skill is content/skill-reviewer-visual.md and its
 // rejections are code-reviewer CHANGES_REQUESTED writes, so every FAIL call it spells out carries
 // review_task_ids and the code-reviewer identity; no qa-engineer FAIL call remains.
 

@@ -1,0 +1,9 @@
+# E639 removes or loosens stale assertions in 31 test files and changes no product code, so no test is red at its commit.
+# Every scenario is a command scenario run by the judge; none needs a new test.
+S1 — command `npm test` (full suite); no new test: the ticket only removes or loosens assertions
+S2 — command grep over the owned files for count/version literals; exit 0 after T-E639-05..11
+S3 — command grep of e433/e434 for BASE_SHA/END_SHA/LANE_END_SHA/doc-file mapping; exit 0 after T-E639-11
+S4 — command grep + node --test test/e43-test-file-ask-at-dispatch.test.mjs; the corrected existing test passes (T-E639-10)
+S5 — command test -f/-e of the renamed e360/e412 files; exit 0 (T-E639-07, T-E639-09)
+S6 — command grep of e419 titles (AC3/AC7/boundary kept, AC1/AC2/AC8 gone); exit 0 (T-E639-09)
+S7 — command grep of e393 for the AC-B11 title; exit 0 (kept, T-E639-08)

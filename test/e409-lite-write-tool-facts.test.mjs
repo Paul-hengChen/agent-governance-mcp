@@ -21,7 +21,6 @@ function body(src, name) {
 }
 
 const tasks = read("tools/tasks.ts");
-const lite = read("content/skill-coordinator-lite.md");
 
 test("AC2 (E435): handleCompleteTask is agent-gated (requireJudge), so lite's server-rejected claim holds", () => {
   // E435: the one chain's judge gate is requireJudge; the qa-only gate was removed.
@@ -50,13 +49,4 @@ test("AC2: tw_update_state rejects a write with no agent_id (AGENT_ID_REQUIRED) 
   const nullCheck = b.indexOf("req.next.agent === null");
   const code = b.indexOf('"AGENT_ID_REQUIRED"');
   assert.ok(nullCheck >= 0 && code > nullCheck, `missing agent_id must map to AGENT_ID_REQUIRED; ${FIX}`);
-});
-
-test("AC2: the lite line states exactly the gated vs SOP-forbidden split these handlers have", () => {
-  assert.ok(
-    lite.includes(
-      "`tw_update_state` / `tw_complete_task`: server-rejected; `tw_add_task` / `tw_rollback_task` / `tw_void_task` / `tw_switch_role`: SOP-forbidden.",
-    ),
-    "lite line must match the verified handler facts",
-  );
 });

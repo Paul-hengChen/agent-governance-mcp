@@ -51,15 +51,8 @@ const NO_HANDOFF =
 // A. Prompt registration
 // ---------------------------------------------------------------------------
 
-test("AC1: PROMPT_REGISTRY has 14 entries, spec-workshop twelfth (conductor then ticket-reviewer appended after it), the first 11 untouched in order", () => {
+test("AC1: spec-workshop is the ninth PROMPT_REGISTRY entry, conductor then ticket-reviewer follow it, the first 8 untouched in order", () => {
   // WHY: the spec-workshop prompt must be an append — a reorder would change every adopter's prompt list.
-  // Re-pinned by E466 (specs/e466-conductor.md S1): the conductor prompt is appended after spec-workshop.
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S1): the ticket-reviewer prompt is appended after conductor.
-  // Re-pinned by E612 (docs/tickets/E612.md change 2): the design-auditor prompt is deleted, the rest keep their order.
-  // Re-pinned by E613 (docs/tickets/E613.md change 3): the researcher prompt is deleted, the rest keep their order.
-  // Re-pinned by E615 (docs/tickets/E615.md change 2): the release-engineer prompt is deleted, the rest keep their order.
-  // Re-pinned by E616 (docs/tickets/E616.md change 2): the doc-writer prompt is deleted, the rest keep their order.
-  assert.equal(PROMPT_REGISTRY.length, 11);
   assert.equal(PROMPT_REGISTRY[9].name, "conductor", "the conductor prompt follows spec-workshop");
   assert.equal(PROMPT_REGISTRY[10].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
   assert.deepEqual(

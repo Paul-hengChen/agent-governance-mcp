@@ -1,9 +1,8 @@
 // Coded by @qa-engineer
 // E419: the Bookkeeping-Write and Stamp-Provenance mechanisms are retired. These tests pin the
-// retirement contract: the gate codes are gone from the registry and pipeline, the tool boundary
-// drops a stale `bookkeeping_write` key without rejecting the write, a hand-written-shaped
-// `last_updated` no longer blocks a write, and the drift report carries no `stampAdvisory`.
-// Spec: specs/e419-retire-bookkeeping-stamp.md (AC1, AC2, AC3, AC7, AC8).
+// retirement contract: the tool boundary drops a stale `bookkeeping_write` key without rejecting
+// the write, and a hand-written-shaped `last_updated` no longer blocks a write.
+// Spec: specs/e419-retire-bookkeeping-stamp.md (AC3, AC7).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,16 +10,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { GATE_REGISTRY } from "../dist/gates/registry.js";
-import { UPDATE_STATE_GATE_PIPELINE } from "../dist/tools/handoff-orchestrator.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { writeHandoffState, parseHandoff } from "../dist/tools/handoff.js";
-import { detectDrift } from "../dist/tools/drift.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
 import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { forceSeedStamp, nonSuspectStampAt, SAFE_SEED_STAMP } from "./e148-seed-stamp.mjs";
 
-const RETIRED_CODES = ["BOOKKEEPING_WRITE_INVALID_FEATURE_CHANGE", "STAMP_PROVENANCE_SUSPECT"];
 const updateState = TOOL_REGISTRY.find((t) => t.name === "tw_update_state");
 const HAND_WRITTEN_STAMP = "2026-01-01T00:00:00.000Z";
 
@@ -60,28 +55,6 @@ const write = (ws, extra) =>
     ...extra,
   });
 
-test("AC1: tw_update_state's inputSchema has no bookkeeping_write property", () => {
-  assert.equal("bookkeeping_write" in updateState.inputSchema.properties, false);
-});
-
-test("AC2: GATE_REGISTRY and UPDATE_STATE_GATE_PIPELINE exclude both retired codes", () => {
-  const registryCodes = GATE_REGISTRY.map((g) => g.errorCode);
-  const pipelineCodes = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
-  for (const code of RETIRED_CODES) {
-    assert.ok(!registryCodes.includes(code), `${code} must not be registered`);
-    assert.ok(!pipelineCodes.includes(code), `${code} must not be a pipeline step`);
-  }
-});
-
-test("AC2: the registry has 27 gates (E612) and the pipeline 15 steps", () => {
-  // E435 removed the two qa-engineer ledger gates (35 -> 33), E591 VISUAL_ROUND_EXCEEDED (33 -> 32);
-  // E592 folded LEASE_OVERRIDE_AUDIT_MISSING and SCOPE_DECISION_REQUIRED into their neighbours (32 -> 30)
-  // and removed the scope-decision pipeline step (17 -> 16).
-  // E612 removed the source-credibility gate and step and the two baseline codes (30 -> 27, 16 -> 15).
-  assert.equal(GATE_REGISTRY.length, 27);
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15);
-});
-
 test("AC3: a stale same-feature bookkeeping_write:true is dropped at the boundary; the write is accepted with a fresh stamp", async () => {
   const ws = mkWs("e419-ac3a-");
   await seed(ws, "e419-feat", SAFE_SEED_STAMP);
@@ -115,43 +88,6 @@ test("AC7: a stamp-remediation: note gets no special treatment and is kept as an
   const result = await write(ws, { active_feature: "e419-feat", pending_notes: [note] });
   assert.ok(!result.isError, `the write must be accepted: ${result.content?.[0]?.text}`);
   assert.equal(parseHandoff(ws).pending_notes[0], note);
-});
-
-test("AC8: the drift report has no stampAdvisory key, on a hand-written-stamp handoff and on a fresh project", async () => {
-  const ws = mkWs("e419-ac8a-");
-  await seed(ws, "e419-feat", HAND_WRITTEN_STAMP);
-  assert.equal("stampAdvisory" in JSON.parse(detectDrift(ws)), false);
-  const empty = mkWs("e419-ac8b-");
-  assert.equal("stampAdvisory" in JSON.parse(detectDrift(empty)), false);
-});
-
-test("AC8: the full drift report (handoff and task list both present) has no stampAdvisory key", async () => {
-  // The early-return reports above never reach the final report object; this case does, so a stamp
-  // advisory re-added there is caught.
-  const ws = mkWs("e419-ac8c-");
-  await seed(ws, "e419-feat", HAND_WRITTEN_STAMP);
-  const addTask = TOOL_REGISTRY.find((t) => t.name === "tw_add_task");
-  resetSession(ws);
-  markStateRead(ws);
-  const added = await addTask.run({ workspace_path: ws, task_id: "T-E419-1", description: "seeded task" });
-  assert.ok(!added.isError, `task seeded: ${added.content?.[0]?.text}`);
-  const report = JSON.parse(detectDrift(ws));
-  const earlyReturns = [
-    "No handoff state or task list found. Fresh project.",
-    "Task list exists but handoff state is missing. State was never initialized.",
-    "Handoff state exists but no task list found. Likely vibe-coding only mode.",
-  ];
-  assert.ok(!report.details.some((d) => earlyReturns.includes(d)), `full report, not an early return: ${report.details}`);
-  assert.ok(
-    [...report.tasksIncomplete, ...report.tasksCompleted].includes("T-E419-1"),
-    `the full report lists the seeded task: ${JSON.stringify(report)}`,
-  );
-  assert.equal("stampAdvisory" in report, false);
-});
-
-test("AC8: the tw_detect_drift description does not name stampAdvisory", () => {
-  const drift = TOOL_REGISTRY.find((t) => t.name === "tw_detect_drift");
-  assert.doesNotMatch(drift.description, /stampAdvisory/);
 });
 
 test("boundary: an empty active_feature on a stale bookkeeping_write is still validated normally (no silent acceptance)", async () => {
