@@ -33,7 +33,7 @@ A fact inside a row may no longer be current: for example the v9 row's
 | Version | Change | Migration |
 | ------- | ------ | --------- |
 | v1 | (baseline; pre-versioning task lists had no sentinel) | v0→v1 stamps version (v0 is legacy task lists with no sentinel comment) |
-| v2 | lane-local ledgers (e125a): splits root `tasks.md` into a v2 read-only index + `.current/<lane>/tasks.md` ledger per lane | v1→v2 stamp-only, body untouched. The MEANING of v2 is load-bearing: a v2 file at a legacy path (root `tasks.md`, or taskPaths-resolved location) is a read-only index, never written by `tw_*` tools; a v1 file there is an unmigrated ledger. The root index carries an HTML comment notice (`<!-- tasks_role: index — the tw_* ledger for lane _primary is .current/_primary/tasks.md (E125a); tw_* never writes this file -->`) and a small receipt file (`.current/tasks-index-receipt.json`, v2 hash for reverse-migration validation). Lane-local ledgers at `.current/<lane>/tasks.md` are always v2 and are the exclusive read/write targets for `tw_*` tools. Exception: a git-ignored `.current/<lane>/` path skips the migration and keeps the legacy file as the ledger (option A), so a git-local `.current/` team workspace avoids creating lane files. |
+| v2 | lane-local ledgers (e125a): splits root `tasks.md` into a v2 read-only index + `.current/<lane>/tasks.md` ledger per lane | v1→v2 stamp-only, body untouched. The MEANING of v2 is load-bearing: a v2 file at a legacy path (root `tasks.md`, or taskPaths-resolved location) is a read-only index, never written by `tw_*` tools; a v1 file there is an unmigrated ledger. The root index carries an HTML comment notice (`<!-- tasks_role: index — the tw_* ledger for lane _primary is .current/_primary/tasks.md (E125a); tw_* never writes this file -->`) and a small receipt file (`.current/tasks-index-receipt.json`, the SHA-256 of the root body as the migration left it). Lane-local ledgers at `.current/<lane>/tasks.md` are always v2 and are the exclusive read/write targets for `tw_*` tools. Exception: a git-ignored `.current/<lane>/` path skips the migration and keeps the legacy file as the ledger (option A), so a git-local `.current/` team workspace avoids creating lane files. |
 
 ### Handoff version history
 
@@ -128,8 +128,7 @@ never contend. The lane comes from the checked-out branch
 - **Refuse-loud on dual presence**: if both `.current/handoff.md` and
   `.current/<lane>/handoff.md` exist, the read throws `HANDOFF_LAYOUT_CONFLICT`
   instead of picking one. Resolve by hand; never delete either file blind.
-- **No automatic downgrade path**: `migrateLaneToFlat` exists in
-  `tools/lane-migrate.ts` (it backs the reversibility tests) but no tool or CLI calls it.
+- **No downgrade path**: nothing moves lane files back to the flat layout.
   A server that predates the lane layout, pointed at a migrated workspace, finds no flat
   `handoff.md`. It then sees the workspace as unstarted: it does not read the lane
   file, and it does not error.
@@ -182,7 +181,7 @@ It then:
    index only; a body without one is copied verbatim;
 2. **re-stamps** the root file with the v2 sentinel and the index notice;
 3. **writes** `.current/tasks-index-receipt.json` with `{bodySha256}`, the SHA-256 of
-   the normalized root body, which the reverse runner uses to detect edits.
+   the normalized root body as the migration left it.
 
 **Copy, not move, for `_primary`:** the root body stays in place as the index.
 After the forward run the only edits to it are the ones
@@ -198,12 +197,9 @@ exactly as
 The root sentinel stays v1 in feat lanes. With no matching sections the forward
 migration does nothing.
 
-**Receipt and reverse runner:** the forward migration writes
-`.current/tasks-index-receipt.json` for `_primary` only. `migratePrimaryReverse`
-uses it to detect changes to the root body since the migration, and refuses
-(touching nothing) if the body has been edited, so no work is lost. The receipt
-is deleted on a successful reverse run. No tool or CLI calls
-`migratePrimaryReverse`.
+**Receipt:** the forward migration writes `.current/tasks-index-receipt.json`
+for `_primary` only. It records the hash of the root body as the migration left
+it; no tool or CLI reads it.
 
 ### Option A: git-ignored lane path
 

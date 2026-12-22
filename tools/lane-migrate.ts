@@ -1,20 +1,17 @@
 // Coded by @sr-engineer
-// Flat <-> live-lane layout migration runners (E123):
-//   migrateFlatToLane(ws, opts?)       .current/<file>        -> .current/<lane>/<file>
-//   migrateLaneToFlat(ws, lane, opts?) .current/<lane>/<file> -> .current/<file>
-// Each pairs a lock-free `*Locked` core (the caller already holds the
+// Flat -> live-lane layout migration runner (E123):
+//   migrateFlatToLane(ws, opts?) .current/<file> -> .current/<lane>/<file>
+// It pairs a lock-free `*Locked` core (the caller already holds the
 // per-lane lock, which is not re-entrant) with a wrapper that takes it.
 // Why: specs/e260b-rationale.md (tools/lane-migrate.ts)
 
 import * as fs from "fs";
 import * as path from "path";
-import { isLockPayloadStale, withFileLock } from "../guards/file-lock.js";
+import { withFileLock } from "../guards/file-lock.js";
 import {
   LANE_FILES,
-  HANDOFF_LOCK_FILENAME,
   isBytePrefix,
   isSafeLaneName,
-  laneFile,
   resolveCurrentLane,
   resolveLaneDir,
   resolveLaneLockPath,
@@ -40,11 +37,6 @@ export interface FlatToLaneResult {
   alreadyMigrated: boolean;
 }
 
-export interface LaneToFlatResult {
-  moved: string[];
-  skipped: string[];
-}
-
 export interface FlatToLaneOptions {
   // Destination lane. Defaults to resolveCurrentLane(workspacePath)
   // (spec AC2). A caller of migrateFlatToLaneLocked that already holds a
@@ -60,42 +52,11 @@ export interface FlatToLaneOptions {
   allowMissingRequired?: boolean;
 }
 
-// Reserved for symmetry with FlatToLaneOptions (spec AC12 names an `opts`
-// parameter on both cores); no option is defined for the reverse runner yet.
-export interface LaneToFlatOptions {}
-
 // The tools/lane-paths.ts LANE_FILES entries the flat<->lane runners plan
-// moves for: all except a `noFlatCounterpart` one (tasks.md). isStaleAtomicTmp
-// below deliberately keeps iterating the FULL registry: a stale
-// `tasks.md.<pid>.<ms>.tmp` is still tolerable debris. (E125a)
+// moves for: all except a `noFlatCounterpart` one (tasks.md). (E125a)
 const MOVABLE_LANE_FILES: ReadonlyArray<LaneFileEntry> = (
   LANE_FILES as ReadonlyArray<LaneFileEntry>
 ).filter((f) => !f.noFlatCounterpart);
-
-// The lane-local task ledger's filename (tools/lane-paths.ts owns it) and
-// its per-file lock sibling (architecture "Per-file tasks lock").
-const TASKS_FILENAME = laneFile("tasks").filename;
-const TASKS_LOCK_FILENAME = `${TASKS_FILENAME}.lock`;
-
-// Stale atomic-write temp file left by an interrupted tmp-write + rename
-// publish: `<lane filename>.<pid>.<epoch ms>.tmp` — the exact shape
-// tools/handoff-write.ts (and the other atomic writers, including this
-// module's sidecar merge) produce. Only a LANE_FILES filename prefix
-// qualifies; anything else stays foreign.
-const ATOMIC_TMP_SUFFIX_RE = /^\.\d+\.\d+\.tmp$/;
-
-function isStaleAtomicTmp(name: string): boolean {
-  return LANE_FILES.some(
-    (f) => name.startsWith(f.filename) && ATOMIC_TMP_SUFFIX_RE.test(name.slice(f.filename.length)),
-  );
-}
-
-// Lane-dir debris migrateLaneToFlat tolerates: the held lane lock, a
-// tasks.md.lock (removed after the moves only when stale), or a stale
-// atomic-write tmp file. Never moved; anything else refuses. (E123, E125a)
-function isTolerableDebris(name: string): boolean {
-  return name === HANDOFF_LOCK_FILENAME || name === TASKS_LOCK_FILENAME || isStaleAtomicTmp(name);
-}
 
 // Keeps the original "lane-migrate: invalid lane name" message prefix; the
 // predicate is tools/lane-paths.ts's single SAFE_LANE_RE owner.
@@ -376,90 +337,4 @@ export async function migrateFlatToLane(
     if (createdLaneDir) removeDirIfEmpty(laneDir);
     throw err;
   }
-}
-
-/**
- * Lock-free core of the lane->flat migration (no sidecar merge this way); the
- * caller MUST hold the lane lock. Refuses, touching nothing, when the lane dir
- * is missing, lacks handoff.md, holds tasks.md, holds anything that is not a
- * lane file or tolerable debris, or a flat destination differs. Never deletes
- * the held lock, so the wrapper removes the lane dir after releasing it.
- */
-export function migrateLaneToFlatLocked(
-  workspacePath: string,
-  lane: string,
-  opts: LaneToFlatOptions = {},
-): LaneToFlatResult {
-  void opts;
-  assertSafeLane(lane);
-  const flatDir = path.join(workspacePath, ".current");
-  const laneDir = resolveLaneDir(workspacePath, lane);
-  let entries: string[];
-  try {
-    if (!fs.statSync(laneDir).isDirectory()) throw new Error("not a directory");
-    entries = fs.readdirSync(laneDir);
-  } catch {
-    throw new Error(`lane-migrate (lane->flat): lane directory ${laneDir} not found — nothing moved`);
-  }
-  // The lane-local ledger has no flat `.current/` home — refuse before any
-  // classification, touching nothing. (E125a)
-  if (isFile(path.join(laneDir, TASKS_FILENAME))) {
-    throw new Error(
-      `lane-migrate (lane->flat): ${laneDir} holds ${TASKS_FILENAME} — run the tasks reverse migration first; nothing moved`,
-    );
-  }
-  // tasks.md stays out of `known` (defense in depth: a non-file tasks.md
-  // entry falls through to the foreign-entry refusal below).
-  const known = new Set<string>(MOVABLE_LANE_FILES.map((f) => f.filename));
-  // Debris must be a regular file: a debris-NAMED directory (or other
-  // non-file) is foreign, so it refuses in pre-flight rather than failing
-  // mid-run after the moves.
-  const isDebris = (name: string): boolean =>
-    !known.has(name) && isTolerableDebris(name) && isFile(path.join(laneDir, name));
-  const debris = entries.filter(isDebris);
-  const foreign = entries.filter((name) => !known.has(name) && !isDebris(name));
-  if (foreign.length > 0) {
-    throw new Error(
-      `lane-migrate (lane->flat): ${laneDir} holds non-lane entries (${foreign.join(", ")}) — ` +
-        `it cannot end empty and unknown content is never deleted; nothing moved`,
-    );
-  }
-  const { plan, skipped } = planMoves(laneDir, flatDir, "lane->flat", false);
-  const { moved } = executeMoves(plan);
-  // Debris goes only AFTER every pre-flight check passed and the moves ran,
-  // so a refused run still touches nothing. The lockfile is the caller's
-  // held lock — never deleted here.
-  for (const name of debris) {
-    const p = path.join(laneDir, name);
-    if (name === HANDOFF_LOCK_FILENAME) continue;
-    if (name === TASKS_LOCK_FILENAME) {
-      if (isLockPayloadStale(p)) fs.rmSync(p, { force: true });
-      continue;
-    }
-    fs.unlinkSync(p);
-  }
-  removeDirIfEmpty(laneDir);
-  return { moved, skipped };
-}
-
-/**
- * Exact reverse of migrateFlatToLane: the lock-acquiring wrapper around
- * migrateLaneToFlatLocked. Refuses a missing lane dir before locking, and
- * removes the lane dir after the lock is released unless new content landed.
- */
-export async function migrateLaneToFlat(
-  workspacePath: string,
-  lane: string,
-  opts: LaneToFlatOptions = {},
-): Promise<LaneToFlatResult> {
-  assertSafeLane(lane);
-  const laneDir = resolveLaneDir(workspacePath, lane);
-  if (!isDirectory(laneDir)) {
-    throw new Error(`lane-migrate (lane->flat): lane directory ${laneDir} not found — nothing moved`);
-  }
-  const result = await withFileLock(resolveLaneLockPath(workspacePath, lane), () =>
-    migrateLaneToFlatLocked(workspacePath, lane, opts),
-  );
-  removeDirIfEmpty(laneDir);
-  return result;
 }

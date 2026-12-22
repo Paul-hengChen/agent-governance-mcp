@@ -18,7 +18,7 @@
 ## §3 執行與驗證
 
 - tracked 建置產物是 `dist/`（`npm run build` 產生，`npx` 使用者直接執行它），在自己的 branch 上和原始碼一起 commit。
-- `.current/` 頂層要 commit 的例外只有兩個：`.current/tasks-index-receipt.json`（root `tasks.md` 索引的反向遷移 receipt：索引內容的雜湊，tracked）與 `.current/.config.json`（tracked 設定）。
+- `.current/` 頂層要 commit 的例外只有兩個：`.current/tasks-index-receipt.json`（root `tasks.md` 索引的 receipt：遷移當下索引內容的雜湊，tracked）與 `.current/.config.json`（tracked 設定）。
 - 只看已追蹤檔案的檢查：`scripts/check-md-tables.mjs` 與 `scripts/check-doc-reads.mjs` 都只看 `git ls-files` 列出的 `.md` 檔，`scripts/check-bookkeeping.mjs` 只看已追蹤的 `specs/fanout-*.md`；還沒 commit 的檔案它們看不到。
 - 常駐測試釘歷史 SHA 的例外，範例見 `test/e130-lane-default.test.mjs`。
 - code-reviewer 寫 PASS 前的全套依序是：`npm run pretest`（下一步的指令不經 npm，不會觸發 `pretest` hook，所以先跑）；`node scripts/test-lock.mjs -- node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=<file> test/*.test.mjs`（CI `Test` 步的兩組 reporter，`<file>` 是結果檔路徑）；`node scripts/check-scenario-tests.mjs --results <file>`。檢查器 exit 0 才能 PASS。不另跑一次全套（不用 `--run`，它會再跑一次全套）。

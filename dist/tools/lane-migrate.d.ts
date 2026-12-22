@@ -5,15 +5,9 @@ export interface FlatToLaneResult {
     merged: string[];
     alreadyMigrated: boolean;
 }
-export interface LaneToFlatResult {
-    moved: string[];
-    skipped: string[];
-}
 export interface FlatToLaneOptions {
     lane?: string;
     allowMissingRequired?: boolean;
-}
-export interface LaneToFlatOptions {
 }
 /**
  * Lock-free core of the flat->lane migration. The caller MUST already hold
@@ -42,18 +36,4 @@ export declare function hasFlatLaneFiles(workspacePath: string): boolean;
  * the run is refused and the dir is still empty.
  */
 export declare function migrateFlatToLane(workspacePath: string, opts?: FlatToLaneOptions): Promise<FlatToLaneResult>;
-/**
- * Lock-free core of the lane->flat migration (no sidecar merge this way); the
- * caller MUST hold the lane lock. Refuses, touching nothing, when the lane dir
- * is missing, lacks handoff.md, holds tasks.md, holds anything that is not a
- * lane file or tolerable debris, or a flat destination differs. Never deletes
- * the held lock, so the wrapper removes the lane dir after releasing it.
- */
-export declare function migrateLaneToFlatLocked(workspacePath: string, lane: string, opts?: LaneToFlatOptions): LaneToFlatResult;
-/**
- * Exact reverse of migrateFlatToLane: the lock-acquiring wrapper around
- * migrateLaneToFlatLocked. Refuses a missing lane dir before locking, and
- * removes the lane dir after the lock is released unless new content landed.
- */
-export declare function migrateLaneToFlat(workspacePath: string, lane: string, opts?: LaneToFlatOptions): Promise<LaneToFlatResult>;
 //# sourceMappingURL=lane-migrate.d.ts.map
