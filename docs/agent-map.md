@@ -158,7 +158,7 @@ Three role maps differ: `PROMPT_REGISTRY` (`tools/registry.ts:991`, the generate
 
 ## Rule enforcement
 
-Three tiers. Server = a gate or guard rejects the call; prompt = only the composed text states it; CI and scripts = a check outside the server fails a run: the CI workflow (`.github/workflows/ci.yml`) and the npm lifecycle scripts (`package.json:20-25`), listed under the third tier below. Modes: lite (`teamwork-lite`, server-read-only, constitution composed with chain=false, see the Prompt composition block) gets no chain gate; "file only" = FileHandoffStorage (the generated Gates block names each); design-armed = a `design/<feature>.md` whose Mode needs visuals (`gates/visual.ts:43`).
+Three tiers. Server = a gate or guard rejects the call; prompt = only the composed text states it; CI and scripts = a check outside the server fails a run: the CI workflow (`.github/workflows/ci.yml`) and the npm lifecycle scripts (`package.json:21-26`), listed under the third tier below. Modes: lite (`teamwork-lite`, server-read-only, constitution composed with chain=false, see the Prompt composition block) gets no chain gate; "file only" = FileHandoffStorage (the generated Gates block names each); design-armed = a `design/<feature>.md` whose Mode needs visuals (`gates/visual.ts:43`).
 
 - §3 Pre-flight read: server, ⛔ BLOCKED (`guards/session.ts:81-84`); file and SQLite.
 - §3 freshness: server, ⛔ STATE DRIFT (`guards/session.ts:71,102`, `tools/storage-sqlite.ts:247`).
@@ -170,19 +170,19 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 - Feature-close roll-up: prompt; the integrator's Stage 6 roll-up (`content/skill-integrator.md:190`). Join precondition: `tools/join-precondition.ts` checks `depends_on` lane branches are ancestors of HEAD, a build-entry self-check that fires no gate, used by the launcher (`tools/lane-launch.ts:12`).
 - §3.1 PASS evidence: server; MISSING_EVIDENCE in both modes; QA_COMPLETION_EVIDENCE_MISSING, MISSING_REVIEW_EVIDENCE, EXPECTED_RED_DIFF_MISSING, AC_EXECUTION_LOG_MISSING, PASS_TASKS_INCOMPLETE file only.
 - §2 test ownership: prompt (`content/const-05-core-standards.md:5`); the server only checks the red manifest edges, REPRO_MANIFEST_MISSING (file only).
-- §2 build gate: prompt for the role's own run (`content/const-05-core-standards.md:6-7`); the server never runs a build. CI and scripts: CI builds and tests every push and pull request (`.github/workflows/ci.yml:3-7,30-34`); `pretest` builds before every `npm test` (`package.json:24`).
+- §2 build gate: prompt for the role's own run (`content/const-05-core-standards.md:6-7`); the server never runs a build. CI and scripts: CI builds and tests every push and pull request (`.github/workflows/ci.yml:3-7,30-34`); `pretest` builds before every `npm test` (`package.json:25`).
 - §3.2 visual verdict: server, design-armed only, the VISUAL_* codes (`content/const-07-design-chain-gates.md:2-3`); who judges is prompt (`content/const-11-design-chain-32.md:4`).
 - §5 hop cap: server, HOP_CAP_EXCEEDED; `fix_try` and `read` caps: prompt (`content/const-15-core-tail.md:3-6`).
 - §1 watermark: prompt (`content/const-01-core-head.md:26`); `lib/watermark-check.ts` is used only by tests and the eval harness.
-- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,18`); `tw_*` tools never write git (`CLAUDE.md:212`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
+- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,18`); `tw_*` tools never write git (`CLAUDE.md:214`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
 - §7 external-reference policy: server via EXTERNAL_REFS_UNRESOLVED (file only); the audit itself is prompt (`content/const-15-core-tail.md:46`).
 - `dispatch_pins` tiers: server at the tool boundary, DISPATCH_PIN_TIER_REJECTED, both modes.
 
 Third tier, CI and scripts:
 
-- CI (`.github/workflows/ci.yml:3-42`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check.
+- CI (`.github/workflows/ci.yml:3-46`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the comment check (`check:no-comments`).
 - Ticket scenario tests: CI runs `scripts/check-scenario-tests.mjs` on the test results (`.github/workflows/ci.yml:36-38`); it fails when a done ticket's named test is missing or did not pass (`scripts/check-scenario-tests.mjs:162`). No other check covers this.
-- npm lifecycle (`package.json:20-25`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `node scripts/check-no-comments.mjs --ratchet` (a file without comments gains none); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
+- npm lifecycle (`package.json:21-26`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `check:no-comments` (no source file has a comment); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
 - `check:md-tables` and `check:tickets` (`package.json:15,17`) run in no npm script and no CI step; only a role whose SOP says so runs them, e.g. `check-tickets.mjs` by spec-workshop and ticket-reviewer (`content/skill-spec-workshop.md:22`, `content/skill-ticket-reviewer.md:22`).
 
 ## Process state machines and invariants
@@ -214,8 +214,8 @@ Invariants:
 - Only code-reviewer writes PASS and completes tasks: `tools/registry.ts:318`, `tools/tasks.ts:58`.
 - One active feature per workspace while its lease is held: `gates/feature-lease.ts:10`.
 - `hop_count` resets only on a new `active_feature`: `tools/transitions.ts:381`.
-- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:212`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:47`, `content/skill-ticket-reviewer.md:42`.
-- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:99-104`, `prompts/build.ts:363`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:217-231`.
+- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:214`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:47`, `content/skill-ticket-reviewer.md:42`.
+- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:99-104`, `prompts/build.ts:363`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:219-233`.
 
 ## Rulings index
 

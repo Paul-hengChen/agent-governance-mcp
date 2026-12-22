@@ -5,16 +5,7 @@ import { spawnSync } from "node:child_process";
 
 const USAGE = `usage: check-no-comments.mjs [<path>|<path>#<from>..<to> ...]
        check-no-comments.mjs --same-code <base> <target>...
-       check-no-comments.mjs --cites <base> <doc>...
-       check-no-comments.mjs --ratchet`;
-
-const BASE_REFS = [
-  "@{upstream}",
-  "refs/remotes/origin/main",
-  "refs/remotes/origin/master",
-  "refs/heads/main",
-  "refs/heads/master",
-];
+       check-no-comments.mjs --cites <base> <doc>...`;
 
 const CITATION = /`([A-Za-z0-9_./-]+):(\d+(?:-\d+|(?:,\d+)+)?)`/g;
 const SCOPED_SCRIPT = /^(?:bin|scripts|\.claude\/skills\/agc-release-engineer\/scripts)\/[^/]+\.mjs$/;
@@ -366,34 +357,6 @@ function checkCitations(base, docs) {
   });
 }
 
-function ratchet() {
-  const skip = (why) => console.error(`check-no-comments: ratchet skipped: ${why}`);
-  if (commitOf("HEAD") === null) {
-    skip("there is no git, no git work tree or no commit here");
-    return;
-  }
-  const tip = BASE_REFS.map(commitOf).find((sha) => sha !== null);
-  if (tip === undefined) {
-    skip("the branch has no upstream, and there is no main or master to compare with");
-    return;
-  }
-  const mergeBase = runGit("merge-base", "HEAD", tip);
-  if (mergeBase.status === 1) {
-    skip(`HEAD and ${tip} have no common commit`);
-    return;
-  }
-  const base = mergeBase.stdout.trim();
-  const readBase = readerAt(requireCommit(base));
-  forEachOf(scopeFiles(), (rel) => {
-    const { comments } = parseCode(rel, fs.readFileSync(rel, "utf8"));
-    if (comments.length === 0) return;
-    const baseText = readBase(rel);
-    if (baseText !== null && parseCode(rel, baseText).comments.length > 0) return;
-    const why = baseText === null ? "a new file has no comments" : `the file had none at ${base.slice(0, 12)}`;
-    for (const { line } of comments) found(`${rel}:${line}: comment; ${why}`);
-  });
-}
-
 async function main() {
   const args = process.argv.slice(2);
   const mode = args[0]?.startsWith("-") ? args.shift() : "";
@@ -401,14 +364,12 @@ async function main() {
     "": true,
     "--same-code": args.length >= 2,
     "--cites": args.length >= 2,
-    "--ratchet": args.length === 0,
   };
   if (!Object.hasOwn(accepted, mode) || !accepted[mode] || args.some((arg) => arg.startsWith("-"))) throw new Error(`wrong arguments\n${USAGE}`);
   ts = (await import("typescript")).default;
   if (mode === "") findComments(args);
   if (mode === "--same-code") sameCode(args);
   if (mode === "--cites") checkCitations(args[0], args.slice(1));
-  if (mode === "--ratchet") ratchet();
 }
 
 process.on("uncaughtException", (err) => {

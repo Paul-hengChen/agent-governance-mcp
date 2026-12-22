@@ -62,7 +62,7 @@ tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 15-step
 tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
 tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
 tools/handoff-write.ts    handoff serialize + atomic publish (writeHandoffState)
-tools/handoff-types.ts    HandoffState shape + per-field semantics
+tools/handoff-types.ts    HandoffState shape
 tools/tasks.ts            thin delegator — routes task ops through getActiveStorage()
 tools/tasks-file.ts       file-based task operations (markdown checkbox parsing)
 tools/tasks-lane-migrate.ts  root tasks.md -> lane-local .current/<lane>/tasks.md migration
@@ -104,7 +104,7 @@ tools/ticket-file.ts      ticket-file parser + checker core (scripts/check-ticke
 tools/pr-host.ts          pull-request host resolver (agc pr-host)
 tools/trial.ts            agc trial core: scratch copy of a commit, edits, run, remove
 tools/hygiene-scan.ts     information-hygiene scan, an advisory of `agc check`
-tools/comment-*.ts        comment-length scan, an advisory of `agc check`: scanner,
+tools/comment-*.ts        scan for added comments, an advisory of `agc check`: scanner,
                           per-language lexers, doc-tag rules, shared types
 gates/registry.ts         GATE_REGISTRY — one GateDefinition per gate (error code, producer, trigger edge, hint, ...)
 gates/pipeline.ts         runUpdateStatePipeline() step runner
@@ -153,6 +153,8 @@ dist/                     compiled output (committed for npx remote usage)
 - `npm run build` — `tsc` to `dist/` (`prebuild` runs `scripts/check-version.mjs`).
   Required before commit because `dist/` is shipped: the `bin` entries run from it
   for `npx github:...` consumers.
+- `npm run check:no-comments` fails on any comment in a source file (`test/` is out of
+  scope). `pretest` runs the build, `check:agent-map` and this check.
 - Adding a tool or prompt is **one entry** in `tools/registry.ts` (`TOOL_REGISTRY` /
   `PROMPT_REGISTRY`); `index.ts` iterates the registries. Use `defineTool({ name,
   description, inputSchema, zodSchema, handler })` and implement the handler in
