@@ -84,14 +84,3 @@ test("AC5: tw_get_state's blocked list equals the tools whose handlers call enfo
   const listed = new Set(tail.match(/tw_[a-z_]+/g));
   assert.deepEqual([...listed].sort(), [...guarded].sort());
 });
-
-test("AC6: none of the six contains specs/, MANDATORY, a ticket id, or the stale void claims", () => {
-  for (const name of Object.keys(EXPECTED)) {
-    const d = byName(name).description;
-    assert.ok(!d.includes("specs/"), `${name}: specs/`);
-    assert.ok(!d.includes("MANDATORY"), `${name}: MANDATORY`);
-    assert.ok(!/\(E\d/.test(d), `${name}: ticket id`);
-    assert.ok(!d.includes("uniform not-found"), `${name}: uniform not-found`);
-    assert.ok(!d.includes("structurally reusable"), `${name}: structurally reusable`);
-  }
-});

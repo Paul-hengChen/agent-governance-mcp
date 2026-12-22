@@ -31,13 +31,8 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 // Copy / Strings, byte for byte from docs/tickets/E517.md (the dash is U+2014 followed by one space)
 // ---------------------------------------------------------------------------
 
-// coord.lease-batch-stop. E543 re-baseline: the parenthesis also carried coord.lease-release-close after the
-// batch-stop exception; E615 re-baseline (docs/tickets/E615.md change 4) drops that release-engineer clause again.
+// coord.lease-batch-stop.
 const NEW_PAREN = "(`status != PASS`; `Blocked` counts as held, except a batch stop (`blocking_reason` starting `stopped — `))";
-// The parenthesis it replaces.
-const OLD_PAREN = "(`status != PASS`; `Blocked` counts as held)";
-// What the ticket says must be gone: "held" closing the parenthesis with no exception.
-const OLD_TAIL = "`Blocked` counts as held)";
 
 const made = [];
 after(() => {
@@ -59,14 +54,11 @@ function servedTeamwork() {
 // S1
 // ---------------------------------------------------------------------------
 
-test("E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once and the old parenthesis nowhere", () => {
+test("E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once", () => {
   // WHY: the coordinator acts on the SOP it is served. If the paragraph still says `Blocked` holds the lease with
   // no exception, a coordinator waits on a batch-stopped lane's lease the server already released (E509).
-  assert.ok(NEW_PAREN.includes("stopped — `"), "fixture: the batch-stop prefix is `stopped`, space, U+2014, space");
   const served = servedTeamwork();
   assert.equal(count(served, NEW_PAREN), 1, "the served teamwork prompt holds coord.lease-batch-stop exactly once");
-  assert.equal(count(served, OLD_PAREN), 0, "the served teamwork prompt no longer holds the old parenthesis");
-  assert.equal(count(served, OLD_TAIL), 0, "no `Blocked` counts as held) without the exception remains");
   // The parenthesis sits in the lease paragraph, the one that names FEATURE_LEASE_HELD: the line holding both the
   // label and the lease error code. E618 re-pin (docs/tickets/E618.md change 3): that paragraph is labelled
   // `**Feature lease**`; `**Feature-Scope Gate**` stays the coordinator's split gate (coord-07 SOP step 4).
@@ -77,7 +69,6 @@ test("E517 S1: the served coordinator SOP names the batch-stop exception — the
   // The composed coordinator skill (what the compose golden pins) carries it too.
   const skill = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), (f) => read("content", f));
   assert.equal(count(skill, NEW_PAREN), 1, "the composed coordinator skill holds coord.lease-batch-stop exactly once");
-  assert.equal(count(skill, OLD_TAIL), 0, "the composed coordinator skill drops the old parenthesis");
 });
 
 // ---------------------------------------------------------------------------

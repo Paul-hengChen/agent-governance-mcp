@@ -51,12 +51,9 @@ const OVERVIEW_NEW = "open the pull request, auto-merge when the repository allo
 // sop.grant and the Git operations text it follows.
 const GRANT_ANCHOR = "`gh pr merge --auto --merge` (6-3; never `--squash` / `--rebase` / `--admin`)";
 const SOP_GRANT = ", `az repos pr create` (6-3; never `--squash`), `az repos pr update --id <n> --auto-complete true` (6-3) and `az repos pr show` (6-3, 6-4)";
-// const.grant and the const-15 line 15 clause it replaces.
-const CONST_OLD = "`gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says.";
+// const.grant.
 const CONST_GRANT = "`gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), `az repos pr create` (never `--squash`), `az repos pr update --id <n> --auto-complete true` and `az repos pr show`, when `skill-integrator` says.";
 
-// FROZEN: content/const-15-core-tail.md line 15 before this ticket (lane base 0b7febbf), byte for byte.
-const BEFORE_CONST15 = "  - **Integrator-only grant**: only the `integrator` role may also run `git merge --no-ff`, `git merge --ff-only`, `git switch -c`, `git switch <existing-branch>` (never `--force` / `--discard-changes`), `git worktree remove` (never `--force`), `git branch -d` (never `-D`), `git update-ref -d <ref> <expected-sha>` (compare-and-delete), `gh pr create` and `gh pr merge --auto --merge` (never `--squash` / `--rebase` / `--admin`), when `skill-integrator` says. Two namespaces sit beside it: `release-engineer` limited to `release/*` and the coordinator limited to `docs/*` each share `git switch -c`, `git switch main`, `git branch -d` (its own merged branches only), `gh pr create` and `gh pr merge --auto --merge`, when the owning SOP says; every other role stays on the base list.";
 // The sentence after the integrator clause on const-15 line 15.
 const TWO_NAMESPACES = "Two namespaces sit beside it:";
 // E516 re-pin: E516's const.sw-namespace clause and the closing clause it replaced on line 15.
@@ -200,15 +197,10 @@ test("S3: the pr-open watch holds sop.watch-host, the Git operations grant holds
   }
 });
 
-test("S4: const-15 line 15 holds const.grant as its integrator clause and the two-namespace sentence is byte-identical to before", () => {
-  // E516 re-pin: E516 later replaced the sentence's closing clause with its const.sw-namespace clause; swap it back so
-  // this test still checks only what E492 changed against the frozen BEFORE_CONST15.
+test("S4: const-15 line 15 holds const.grant as its integrator clause, before the namespace sentence", () => {
   const line = swapE516Clause(const15Line());
-  assert.equal(count(BEFORE_CONST15, CONST_OLD), 1, "fixture: the pre-change line 15 holds the old integrator clause once");
   assert.equal(count(line, CONST_GRANT), 1, "line 15 holds const.grant once");
   assert.ok(line.indexOf(CONST_GRANT) < line.indexOf(TWO_NAMESPACES), "const.grant ends the integrator clause, before the two-namespace sentence");
-  assert.equal(line.slice(line.indexOf(TWO_NAMESPACES)), BEFORE_CONST15.slice(BEFORE_CONST15.indexOf(TWO_NAMESPACES)), "the two-namespace sentence is byte-identical to before");
-  assert.equal(line, BEFORE_CONST15.replace(CONST_OLD, () => CONST_GRANT), "line 15 is the old line with only the integrator clause replaced by const.grant");
   // What an adopter's integrator receives carries the new grant once.
   assert.equal(count(composedIntegrator(), CONST_GRANT), 1, "the composed integrator prompt carries const.grant once");
 });

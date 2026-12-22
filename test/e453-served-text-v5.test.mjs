@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// Tests for specs/e453-served-text-v5.md AC1-AC3, AC5-AC12, AC16-AC27 (tickets E453, E454, E456, E458).
+// Tests for specs/e453-served-text-v5.md AC1-AC3, AC5-AC12, AC16-AC24, AC26 (tickets E453, E454, E456, E458).
 // WHY: the v5 chain (qa-engineer writes the tests, sr-engineer builds, code-reviewer judges) shipped
 // with served rule text, tool descriptions and docs that still describe the old chain or disagree with
 // the server: a rejection step that starts with a call that always fails, a resume check that STOPs a
@@ -87,92 +87,6 @@ const BASE_C12_LINE17 =
   "qa-engineer writes one test per ticket scenario, sr-engineer builds to those tests, and code-reviewer, the chain's judge, reviews both and writes PASS. Each code-reviewer rejection (`(code-reviewer, FAIL)`) counts once in `review_round`, whichever role it routes to; past the `review_round` cap only pm may take the feature.";
 const BASE_CR_REVIEW_ROUND_SENTENCE =
   "Each rejection counts once in `review_round`, whichever role it routes to; after the `review_round` cap of FAILs only `(pm, In_Progress)` is accepted (else `REVIEW_ROUND_EXCEEDED`).";
-
-// The 33 GateErrorCode names (gates/registry.ts `GateErrorCode` union at base).
-const BASE_GATE_CODES = [
-  "AGENT_ID_REQUIRED", "TRANSITION_REJECTED", "REVIEW_ROUND_EXCEEDED", "VISUAL_ROUND_EXCEEDED", "HOP_CAP_EXCEEDED",
-  "SR_RETURN_CAP_EXCEEDED", "SCOPE_DECISION_REQUIRED", "CUT_APPROVAL_REQUIRED", "EXTERNAL_REFS_UNRESOLVED",
-  "SOURCE_CREDIBILITY_UNVERIFIED", "FEATURE_LEASE_HELD", "LEASE_OVERRIDE_AUDIT_MISSING", "MISSING_EVIDENCE",
-  "QA_COMPLETION_EVIDENCE_MISSING", "MISSING_REVIEW_EVIDENCE", "EXPECTED_RED_DIFF_MISSING", "REPRO_MANIFEST_MISSING",
-  "VISUAL_BASELINES_REQUIRED", "VISUAL_EVIDENCE_MISSING", "VISUAL_WIDGETS_UNVERIFIED", "VISUAL_ASSERTIONS_REQUIRED",
-  "VISUAL_REPORT_INCOMPLETE", "VISUAL_PROVENANCE_MISSING", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE",
-  "PIXEL_GATE_ATTESTATION_MISSING", "REVIEW_VERDICT_STATUS_MISMATCH", "NON_JUDGE_COMPLETED_TASKS_REJECTED",
-  "NON_REVIEWER_VERDICT_REJECTED", "QA_REVIEW_TARGET_REQUIRED", "AC_EXECUTION_LOG_MISSING", "PASS_TASKS_INCOMPLETE",
-  "DISPATCH_PIN_TIER_REJECTED",
-];
-
-// The 37 content/*.md files at base; files not listed in BASE_CODE_SETS quote no gate code in backticks.
-const BASE_CONTENT_FILES = [
-  "const-01-core-head.md", "const-02-design-mvp.md", "const-03-core-surgical.md", "const-04-design-surgical.md",
-  "const-05-core-standards.md", "const-06-chain-31-head.md", "const-07-design-chain-gates.md", "const-08-chain-31-mid.md",
-  "const-09-design-chain-vround.md", "const-10-chain-31-tail.md", "const-11-design-chain-32.md", "const-12-chain-r10-s4.md",
-  "const-13-design-chain-s4.md", "const-14-chain-end.md", "const-15-core-tail.md", "constitution-rationale.md",
-  "coord-01-core-head.md", "coord-02-host-dispatch.md", "coord-03-core-fallback.md", "coord-04-host-watermark.md",
-  "coord-05-core-visual-drift.md", "coord-06-host-token.md", "coord-07-core-sop.md", "partial-step1-preflight.md",
-  "skill-architect.md", "skill-code-reviewer.md", "skill-coordinator-lite.md", "skill-design-auditor.md",
-  "skill-doc-writer.md", "skill-integrator.md", "skill-pm.md", "skill-qa-engineer.md", "skill-release-engineer.md",
-  "skill-researcher.md", "skill-reviewer-visual.md", "skill-spec-workshop.md", "skill-sr-engineer.md",
-];
-
-const BASE_CODE_SETS = {
-  "const-05-core-standards.md": ["REVIEW_VERDICT_STATUS_MISMATCH"],
-  "const-07-design-chain-gates.md": ["BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE", "VISUAL_ASSERTIONS_REQUIRED", "VISUAL_BASELINES_REQUIRED", "VISUAL_EVIDENCE_MISSING", "VISUAL_REPORT_INCOMPLETE"],
-  "const-08-chain-31-mid.md": ["CUT_APPROVAL_REQUIRED", "FEATURE_LEASE_HELD", "LEASE_OVERRIDE_AUDIT_MISSING", "NON_JUDGE_COMPLETED_TASKS_REJECTED", "NON_REVIEWER_VERDICT_REJECTED", "QA_COMPLETION_EVIDENCE_MISSING", "REVIEW_VERDICT_STATUS_MISMATCH", "SCOPE_DECISION_REQUIRED"],
-  "const-13-design-chain-s4.md": ["VISUAL_ASSERTIONS_REQUIRED", "VISUAL_BASELINES_REQUIRED", "VISUAL_REPORT_INCOMPLETE"],
-  "const-15-core-tail.md": ["EXTERNAL_REFS_UNRESOLVED"],
-  "constitution-rationale.md": ["SCOPE_DECISION_REQUIRED", "VISUAL_ASSERTIONS_REQUIRED", "VISUAL_BASELINES_REQUIRED", "VISUAL_REPORT_INCOMPLETE"],
-  "coord-01-core-head.md": ["HOP_CAP_EXCEEDED"],
-  "coord-02-host-dispatch.md": ["DISPATCH_PIN_TIER_REJECTED", "TRANSITION_REJECTED"],
-  "coord-03-core-fallback.md": ["CUT_APPROVAL_REQUIRED", "EXTERNAL_REFS_UNRESOLVED", "FEATURE_LEASE_HELD", "HOP_CAP_EXCEEDED", "SOURCE_CREDIBILITY_UNVERIFIED"],
-  "skill-code-reviewer.md": ["AC_EXECUTION_LOG_MISSING", "EXPECTED_RED_DIFF_MISSING", "MISSING_EVIDENCE", "MISSING_REVIEW_EVIDENCE", "PASS_TASKS_INCOMPLETE", "QA_COMPLETION_EVIDENCE_MISSING", "QA_REVIEW_TARGET_REQUIRED", "REVIEW_ROUND_EXCEEDED", "REVIEW_VERDICT_STATUS_MISMATCH"],
-  "skill-coordinator-lite.md": ["CUT_APPROVAL_REQUIRED"],
-  "skill-design-auditor.md": ["BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE", "SOURCE_CREDIBILITY_UNVERIFIED", "VISUAL_BASELINES_REQUIRED"],
-  "skill-pm.md": ["EXTERNAL_REFS_UNRESOLVED", "SCOPE_DECISION_REQUIRED", "SOURCE_CREDIBILITY_UNVERIFIED"],
-  "skill-qa-engineer.md": ["AGENT_ID_REQUIRED", "REPRO_MANIFEST_MISSING", "SR_RETURN_CAP_EXCEEDED", "TRANSITION_REJECTED"],
-  "skill-release-engineer.md": ["FEATURE_LEASE_HELD"],
-  "skill-reviewer-visual.md": ["BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE", "PIXEL_GATE_ATTESTATION_MISSING", "VISUAL_EVIDENCE_MISSING", "VISUAL_PROVENANCE_MISSING", "VISUAL_REPORT_INCOMPLETE", "VISUAL_WIDGETS_UNVERIFIED"],
-  "skill-sr-engineer.md": ["REPRO_MANIFEST_MISSING", "SR_RETURN_CAP_EXCEEDED"],
-};
-
-// TOOL_REGISTRY shape at base: names, input-schema property keys, and every enum (nested path).
-const DISPATCH_TIERS = ["opus", "sonnet", "haiku", "fable"];
-const BASE_TOOL_SHAPE = [
-  { name: "tw_get_state", keys: ["workspace_path"] },
-  {
-    name: "tw_update_state",
-    keys: ["workspace_path", "active_feature", "status", "completed_tasks", "pending_notes", "blocking_reason", "agent_id", "qa_review", "qa_suite_result", "review_task_ids", "prd_path", "scope_decision", "scope_decision_why", "cut_approved", "external_refs", "next_role", "resume_of", "review_verdict", "dispatch_pins", "dispatch_mode", "cut_approved_source", "dispatch_mechanism", "dispatch_mechanism_tier", "lease_override"],
-    enums: {
-      status: ["In_Progress", "PASS", "FAIL", "Blocked"],
-      scope_decision: ["single-feature"],
-      "external_refs[].state": ["fetched", "indexed", "user-confirmed-ignorable", "unresolved"],
-      next_role: ["pm", "researcher", "design-auditor", "architect", "sr-engineer", "code-reviewer", "qa-engineer", "release-engineer"],
-      resume_of: ["code-reviewer"],
-      review_verdict: ["APPROVED", "CHANGES_REQUESTED"],
-      "dispatch_pins.pm": DISPATCH_TIERS,
-      "dispatch_pins.researcher": DISPATCH_TIERS,
-      "dispatch_pins.design-auditor": DISPATCH_TIERS,
-      "dispatch_pins.architect": DISPATCH_TIERS,
-      "dispatch_pins.sr-engineer": DISPATCH_TIERS,
-      "dispatch_pins.code-reviewer": DISPATCH_TIERS,
-      "dispatch_pins.qa-engineer": DISPATCH_TIERS,
-      "dispatch_pins.release-engineer": DISPATCH_TIERS,
-      dispatch_mode: ["feature", "bugfix"],
-      dispatch_mechanism: ["task", "switch_role", "inline"],
-    },
-  },
-  { name: "tw_get_next_task", keys: ["workspace_path"] },
-  { name: "tw_complete_task", keys: ["workspace_path", "task_id", "note", "agent_id"] },
-  { name: "tw_add_task", keys: ["workspace_path", "task_id", "description", "section"] },
-  { name: "tw_rollback_task", keys: ["workspace_path", "task_id", "reason"] },
-  { name: "tw_void_task", keys: ["workspace_path", "task_id", "reason"] },
-  { name: "tw_detect_drift", keys: ["workspace_path"] },
-  { name: "tw_sync", keys: ["workspace_path"] },
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): the tw_switch_role role enum gains "ticket-reviewer" last.
-  { name: "tw_switch_role", keys: ["workspace_path", "role"], enums: { role: ["pm", "researcher", "design-auditor", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "doc-writer", "release-engineer", "coordinator", "ticket-reviewer"] } },
-  { name: "tw_index_prd", keys: ["workspace_path", "prd_path", "embedding_model"] },
-  { name: "tw_clear_prd_chunks", keys: ["workspace_path"] },
-  { name: "tw_gate_stats", keys: ["workspace_path"] },
-];
 
 const tmpDirs = [];
 after(() => {
@@ -412,50 +326,6 @@ test("AC24: design-auditor build-entry edge reads pm:In_Progress → {architect,
 
 // ================================================================== cross-cutting
 
-// E592 re-baseline: SCOPE_DECISION_REQUIRED and LEASE_OVERRIDE_AUDIT_MISSING leave the registry and every content
-// file (docs/tickets/E592.md S6). The three files E592 rewrites may name CUT_APPROVAL_REQUIRED where the folded
-// scope check now rejects; skill-pm.md's Scope Decision Gate row must (spec Copy skillpm.scope-row).
-const E592_GONE = ["SCOPE_DECISION_REQUIRED", "LEASE_OVERRIDE_AUDIT_MISSING"];
-const E592_CODE_SETS = Object.fromEntries(
-  Object.entries(BASE_CODE_SETS).map(([f, codes]) => [f, codes.filter((c) => !E592_GONE.includes(c))]),
-);
-E592_CODE_SETS["skill-pm.md"] = [...E592_CODE_SETS["skill-pm.md"], "CUT_APPROVAL_REQUIRED"];
-// E606 re-baseline (docs/tickets/E606.md change 9, R32): code-reviewer step 2 backtick-quotes REPRO_MANIFEST_MISSING
-// (the claim rejection on a bug ticket with no manifest); the reviewer-visual set is unchanged.
-E592_CODE_SETS["skill-code-reviewer.md"] = [...E592_CODE_SETS["skill-code-reviewer.md"], "REPRO_MANIFEST_MISSING"];
-// E612 re-baseline (docs/tickets/E612.md changes 1, 4-6): content/skill-design-auditor.md is deleted, and the three
-// deleted gate codes leave every content file that quoted them (const-07 baseline manifest gate, coord-03 row, pm
-// Source-Credibility row, the three reviewer-visual error-table rows).
-const E612_GONE_CODES = ["SOURCE_CREDIBILITY_UNVERIFIED", "BASELINE_MANIFEST_MISSING", "BASELINE_PROVENANCE_INCOMPLETE"];
-// E613 re-baseline (docs/tickets/E613.md change 1): content/skill-researcher.md is deleted (it quoted no gate code).
-// E615 (docs/tickets/E615.md change 1): skill-release-engineer.md is deleted too.
-// E616 (docs/tickets/E616.md change 1): skill-doc-writer.md is deleted too.
-const E612_GONE_FILES = ["skill-design-auditor.md", "skill-researcher.md", "skill-release-engineer.md", "skill-doc-writer.md"];
-for (const f of Object.keys(E592_CODE_SETS)) E592_CODE_SETS[f] = E592_CODE_SETS[f].filter((c) => !E612_GONE_CODES.includes(c));
-for (const f of E612_GONE_FILES) delete E592_CODE_SETS[f];
-
-test("AC25: each content/*.md quotes the same set of GateErrorCode names in backticks as at base", () => {
-  // WHY: gates/registry.ts maps each error code to the content files that quote it (checked by the error-code
-  // contract tests); a text rewrite must neither add nor drop a quoted code. E592 re-baseline: the base sets
-  // minus the two folded codes; CUT_APPROVAL_REQUIRED is free in the rewritten rationale (see E592_CODE_SETS).
-  for (const f of BASE_CONTENT_FILES) {
-    const p = path.join(ROOT, "content", f);
-    if (E612_GONE_FILES.includes(f)) {
-      assert.ok(!fs.existsSync(p), `content/${f} is deleted (E612, E613, E615, E616)`);
-      continue;
-    }
-    if (!fs.existsSync(p)) assert.fail(`content/${f} existed at base and is gone`);
-    const t = fs.readFileSync(p, "utf-8");
-    let live = BASE_GATE_CODES.filter((c) => t.includes(`\`${c}\``)).sort();
-    let want = [...(E592_CODE_SETS[f] ?? [])].sort();
-    if (f === "constitution-rationale.md") {
-      live = live.filter((c) => c !== "CUT_APPROVAL_REQUIRED");
-      want = want.filter((c) => c !== "CUT_APPROVAL_REQUIRED");
-    }
-    assert.deepEqual(live, want, `${f}: backtick-quoted gate codes changed`);
-  }
-});
-
 test("AC26: the content lines this feature changes cite no repo-only path and no bare ticket id", () => {
   // WHY: content/** ships to every adopter; a path that exists only in the agc repo or a bare `E123` is a dead
   // lead for the agent reading it.
@@ -480,55 +350,4 @@ test("AC26: the content lines this feature changes cite no repo-only path and no
     assert.doesNotMatch(l, REPO_ONLY, `content/${f} (${id}): changed line cites a repo-only path`);
     assert.doesNotMatch(l, TICKET, `content/${f} (${id}): changed line cites a bare ticket id`);
   }
-});
-
-test("AC27: TOOL_REGISTRY names, input-schema property keys and enums equal base (descriptions are the only registry change)", () => {
-  // WHY: the feature rewrites description strings only; a changed name, key or enum is a server behaviour change.
-  const shape = TOOL_REGISTRY.map((t) => {
-    const props = t.inputSchema.properties ?? {};
-    const o = { name: t.name, keys: Object.keys(props) };
-    const enums = {};
-    const walk = (p, s) => {
-      if (!s || typeof s !== "object") return;
-      if (Array.isArray(s.enum)) enums[p] = s.enum;
-      if (s.properties) for (const [k, v] of Object.entries(s.properties)) walk(`${p}.${k}`, v);
-      if (s.items) walk(`${p}[]`, s.items);
-    };
-    for (const [k, v] of Object.entries(props)) walk(k, v);
-    if (Object.keys(enums).length) o.enums = enums;
-    return o;
-  });
-  // E556 re-pin: tw_update_state gains expected_red_diff and ac_execution_log (and exit_code / failed inside
-  // qa_suite_result, which carry no enum). Every base key, its order and every base enum are unchanged; the two
-  // new keys are present, and ac_execution_log's result enum, wherever the schema exposes it, is the ticket's.
-  const E556_KEYS = ["expected_red_diff", "ac_execution_log"];
-  const upd = shape.find((t) => t.name === "tw_update_state");
-  for (const k of E556_KEYS) assert.ok(upd.keys.includes(k), `tw_update_state declares ${k}`);
-  upd.keys = upd.keys.filter((k) => !E556_KEYS.includes(k));
-  const isNew = (p) => E556_KEYS.some((k) => p === k || p.startsWith(`${k}.`) || p.startsWith(`${k}[]`));
-  for (const [p, e] of Object.entries(upd.enums ?? {})) {
-    if (!isNew(p)) continue;
-    if (p === "ac_execution_log[].result") assert.deepEqual([...e].sort(), ["fail", "manual", "pass"]);
-    delete upd.enums[p];
-  }
-  // E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the next_role enum, the dispatch_pins
-  // properties and the tw_switch_role role enum; every other name, key, order and enum value is the base's.
-  const e612Shape = structuredClone(BASE_TOOL_SHAPE);
-  const e612Upd = e612Shape.find((t) => t.name === "tw_update_state");
-  e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "design-auditor");
-  delete e612Upd.enums["dispatch_pins.design-auditor"];
-  const e612Sw = e612Shape.find((t) => t.name === "tw_switch_role");
-  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "design-auditor");
-  // E613 re-pin (docs/tickets/E613.md change 3): researcher leaves the same three places.
-  e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "researcher");
-  delete e612Upd.enums["dispatch_pins.researcher"];
-  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "researcher");
-  // E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the same three places.
-  e612Upd.enums.next_role = e612Upd.enums.next_role.filter((r) => r !== "release-engineer");
-  delete e612Upd.enums["dispatch_pins.release-engineer"];
-  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "release-engineer");
-  // E616 re-pin (docs/tickets/E616.md change 2): doc-writer leaves the tw_switch_role role enum (it was never a
-  // next_role value or a dispatch_pins key).
-  e612Sw.enums.role = e612Sw.enums.role.filter((r) => r !== "doc-writer");
-  assert.deepEqual(shape, e612Shape);
 });

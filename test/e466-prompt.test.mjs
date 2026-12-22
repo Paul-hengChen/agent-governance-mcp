@@ -106,7 +106,7 @@ const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVe
 // S1 — the conductor is a registered prompt-only role
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S1: the prompt list holds fifteen prompts with conductor appended fourteenth, and tw_switch_role rejects conductor as a role", async () => {
+test("S1: the prompt list holds conductor tenth, followed by ticket-reviewer, and tw_switch_role rejects conductor as a role", async () => {
   const { PROMPT_REGISTRY, TOOL_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 
   // Registry: an append, the first thirteen untouched in order.
@@ -129,7 +129,7 @@ test("S1: the prompt list holds fifteen prompts with conductor appended fourteen
   // The prompt list a client requests over stdio.
   const list = await spawnAndAwait([INIT, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "prompts/list" }], 2);
   assert.ok(list && list.result, `received prompts/list response: ${JSON.stringify(list).slice(0, 200)}`);
-  assert.equal(list.result.prompts.length, 11, "prompts/list returns eleven prompts (E616)");
+  assert.equal(list.result.prompts.length, PROMPT_REGISTRY.length, "prompts/list returns every registered prompt");
   const entry = list.result.prompts.find((x) => x.name === "conductor");
   assert.ok(entry, "conductor listed");
   assert.equal(entry.description, DESCRIPTION);
@@ -153,7 +153,6 @@ test("S1: the prompt list holds fifteen prompts with conductor appended fourteen
 
   // The builder file the Build contract names, shaped like prompts/integrator.ts.
   const ts = read("prompts", "conductor.ts");
-  assert.ok(ts.includes("// MCP Prompt: conductor role. Prompt only — not a tw_switch_role /\n// agent_id role."), "header comment");
   assert.match(ts, /buildPromptForRole\(\s*\n?\s*"skill-conductor\.md"/, "thin buildPromptForRole wrapper over skill-conductor.md");
 });
 

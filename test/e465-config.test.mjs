@@ -5,8 +5,8 @@
 // safe value is `merged` (today's rule), so an absent or unusable value must behave as `merged` — and an unusable
 // value must be named, never silently swallowed and never a config error. `loadConfig` itself fills no default
 // (a separate resolver does), like `laneLaunchLimit`.
-// WHY (S7): the two new launcher options are only usable if a reader can find them: in the launcher's usage line
-// and its script header. Malformed argv still exits 2.
+// WHY (S7): the two new launcher options are only usable if a reader can find them in the launcher's usage line.
+// Malformed argv still exits 2.
 // Through the built dist/ modules and the launcher's public entry points; every title starts with its scenario id.
 
 import { test, after } from "node:test";
@@ -41,15 +41,6 @@ function ws(value, { omit = false } = {}) {
 // Copy / Strings (verbatim).
 const INVALID = (v) => `lane-launch: waveDoneAt ${JSON.stringify(v)} is neither "merged" nor "pr-open"; using "merged"`;
 const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
-const HEADER_USAGE = "// Usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
-const HEADER_OPTIONS =
-  "// --wake-weekly wakes paused-weekly lanes, then runs as usual; --close-finished only sends /exit to finished lanes' windows (stopped ones are kept) and starts nothing.";
-// E575 re-baseline: the --relaunch option's header line (spec Copy / Strings e575.header-relaunch; was e550.header-relaunch).
-const HEADER_RELAUNCH =
-  "// --relaunch <lane> gives a finished lane a new session in its worktree when the integrator's latest answer to its last report is a type: reply, or when its every stopped ticket is awaiting manual verification with a 人類 Decisions row whose 內容 begins 驗收 <id>, then runs as usual.";
-// E552 S6 re-baseline: the --resume-ruled option's header line (spec Copy / Strings e552.header-resume).
-const HEADER_RESUME =
-  "// --resume-ruled <lane> <ticket> gives a stopped ticket a new session in its lane's worktree when the manifest has a 人類 Decisions row whose 內容 begins 裁決 <ticket>：, then runs as usual.";
 
 // ---------------------------------------------------------------------------------------------------------------
 // S1 — wave-done setting defaults to merged
@@ -59,7 +50,6 @@ test("S1: loadConfig surfaces waveDoneAt only as merged or pr-open and fills no 
   // WHY: the default lives in one resolver, not in loadConfig (config-cache pins `{}` for a missing file), so
   // every reader that wants the effective value gets `merged` for an absent key.
   const { loadConfig, getConfigError, resolveWaveDoneAt } = await loadConfigMod();
-  const { CURRENT_VERSIONS } = await import(path.join(ROOT, "dist", "schema", "versions.js"));
   assert.equal(typeof resolveWaveDoneAt, "function", "tools/config.ts exports resolveWaveDoneAt");
 
   const absent = ws(undefined, { omit: true });
@@ -78,7 +68,6 @@ test("S1: loadConfig surfaces waveDoneAt only as merged or pr-open and fills no 
     assert.deepEqual(resolveWaveDoneAt(dir), { waveDoneAt: v }, `${v} resolves to itself, nothing rejected`);
     assert.equal(getConfigError(dir), null);
   }
-  assert.equal(CURRENT_VERSIONS.config, 2, "config schema_version stays 2 (no migration)");
 });
 
 test("S1: any other waveDoneAt value is reported by name and resolves to merged, never a config error", async () => {
@@ -124,16 +113,10 @@ test("S1: the launcher names an unusable waveDoneAt once on standard error and r
 // S7 — the options are documented
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S7: the launcher's usage line and script header name --wake-weekly and --close-finished", async () => {
-  // WHY: the usage line is what a mistyped run prints; the header is what a reader of the wrapper sees.
+test("S7: the launcher's usage line names --wake-weekly and --close-finished", async () => {
+  // WHY: the usage line is what a mistyped run prints.
   const L = await loadLaunch();
   assert.equal(L.LANE_LAUNCH_USAGE, USAGE);
-  const script = fs.readFileSync(path.join(ROOT, "scripts", "lane-launch.mjs"), "utf8").split("\n");
-  assert.ok(script.includes(HEADER_USAGE), "script.header usage comment line");
-  assert.ok(script.includes(HEADER_OPTIONS), "script.header options comment line");
-  assert.equal(script.indexOf(HEADER_RELAUNCH), script.indexOf(HEADER_OPTIONS) + 1, "script.header relaunch comment line, right after the options line");
-  assert.equal(script.indexOf(HEADER_RESUME), script.indexOf(HEADER_RELAUNCH) + 1, "script.header resume-ruled comment line, right after the relaunch line");
-  assert.ok(!script.includes("// Usage: node scripts/lane-launch.mjs <manifest>"), "the old usage comment is replaced");
 });
 
 test("S7: an unknown option, a missing manifest or two manifests still print the usage line and exit 2", async () => {

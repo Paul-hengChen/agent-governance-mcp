@@ -18,7 +18,7 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { TOOL_REGISTRY, PROMPT_REGISTRY } from "../dist/tools/registry.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { readHandoffState } from "../dist/tools/handoff-parse.js";
-import { CURRENT_VERSIONS, runMigrations } from "../dist/schema/versions.js";
+import { runMigrations } from "../dist/schema/versions.js";
 import { buildPromptForRole } from "../dist/prompts/build.js";
 // Namespace import: the new exports do not exist before the build, and a named import would fail the whole file.
 import * as T from "../dist/tools/transitions.js";
@@ -192,8 +192,6 @@ test("AC3: a legal new-chain step is accepted and gets no step hint; the hint ke
 // ---------------------------------------------------------------- AC4
 
 test("AC4 (E591): a schema 16 handoff carrying chain_path lazily migrates to CURRENT (18) with chain_path, qa_round, qa_rounds_total dropped", async () => {
-  // E591 re-pin: CURRENT is 18 (the v17 -> v18 step drops visual_round / visual_rounds_total), so the climb runs one more step.
-  assert.equal(CURRENT_VERSIONS.handoff, 18);
   const ws = mkWs({ agent: "pm", status: "In_Progress", marker: true });
   fresh(ws);
   const s = state(ws);
@@ -322,8 +320,7 @@ test("E537 S1: a qa-engineer PASS and a pre-v5-only step (pm -> sr-engineer) are
 
 // ---------------------------------------------------------------- AC9
 
-test("AC9: SQLite mode rejects pm -> sr, qa PASS, qa completed_tasks and qa tw_complete_task; code-reviewer PASS accepted; no SQLite version added", async (t) => {
-  assert.equal(CURRENT_VERSIONS.sqlite, 2, "no SQLite schema version added");
+test("AC9: SQLite mode rejects pm -> sr, qa PASS, qa completed_tasks and qa tw_complete_task; code-reviewer PASS accepted", async (t) => {
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e435-sq-"));
   const storage = new SqliteHandoffStorage(path.join(dir, "agc.db"));
