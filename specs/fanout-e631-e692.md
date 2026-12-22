@@ -132,19 +132,22 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 895283f
+- 目標分支：main @ 0a1733d
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e631-e692 @ fd3d176）
-- lane-status：primary（main ← integ/e631-e692 @ fd3d176）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+- worktree：primary（main ← integ/e631-e692 @ 50fcace）
+- lane-status：primary（main ← integ/e631-e692 @ 50fcace）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
 ### 已結案
-- 第 1 波（E632、E635、E636、E638、E639、E640、E641、E643）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/<lane>/`；finish 沒有配號，各 lane 無 `pending-tickets.md`，沒有未配號的新發現。
-- 中途裁決：E638 依 R18（PR #452）保留 AC8；E638–E641 依 R19–R21（PR #453）更新已完成票的 Verification 行；清單擁有欄經 PR #454 擴充；e638、e639、e640、e641 做過中途修 base（見 Decisions）。
+- 第 2 波（E631、E644）經 `integ/e631-e692` 合進 `main`；lane 紀錄在 `.current/history/2026-12/<lane>/`；finish 沒有配號，兩條 lane 都沒有 `pending-tickets.md`，沒有未配號的新發現。
+- 中途裁決：R20、R21（PR #456，E644 改票）與 R22、R23（PR #458，擁有欄 e647、e656、e689 各加一個已完成票檔）都已寫進本清單（見 Decisions）。第 6 波派工前要先試跑 `scripts/check-no-comments.mjs`，見 `## 派工前核對`。
+- 給第 3 波：E645 照 `tools/comment-scan.ts` 的新行為寫文件，`docs/install.md` 的掃描段落維持一行（R23）；e631 讓 `docs/install.md` 的 usage-hook 一節多 2 行，在 agent map 引用的行之後，不影響引用。teamwork 上限現在是 20047，零餘裕。
+- code-reviewer 的 optional（不開票）：`docs/discussions/2026-12-21-token-brake-and-review-leftovers.md` 結尾註記的 `content/skill-qa-engineer.md` 行號差一行，三個檔其實在 45–47；區塊註解或 docstring 裡以指令寫法開頭的那一行會被掃描放行。
 ### 待人類決定
-- 重啟 primary 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
-- code-reviewer 的 recommended 項：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635）；該檔第 7 波歸 e670（只刪註解），要不要另開票簡化由人類決定。
-- e632 選了刪除 e262 測試內的副本，`docs/lane-protocol.md:119` 的 architect-hop 行目前沒有測試釘住；要不要補由人類決定。
-- e640 的 optional：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
+- `tools/comment-tags.ts`、`tools/comment-lang-js.ts` 的 `jsTags`、`tools/comment-types.ts` 的 `LangSpec.tags` 在 E644 之後沒有人用，也沒有測試；E680–E682、E688 只刪它們的註解。要不要開票刪掉由人類決定；整合者建議開，並排在第 10 波（E681、E682）之前。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式與 coordinator 提示詞（補充規則 §5）。
+- 第 1 波留下、還沒裁決：`tools/lane-migrate.ts` 的 `planMoves` 還帶著固定的方向與布林參數（e635 的 recommended；該檔第 7 波歸 e670，只刪註解），要不要開票簡化。
+- 第 1 波留下、還沒裁決：`docs/lane-protocol.md:119` 的 architect-hop 行沒有測試釘住（e632 刪了 e262 測試內的副本），要不要補。
+- 第 1 波留下、還沒裁決（e640 的 optional）：`test/e543-coord-lease-pm-path-rule.test.mjs:89` 的 S2 標題仍描述已不檢查的條款；e445 刪 AC10 後 steps 2–5 的 generic-text 掃描沒有替代。
 ### 進行中的背景工作
 無
 
