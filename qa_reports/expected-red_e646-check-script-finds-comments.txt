@@ -1,2 +1,0 @@
-# review round 1: --same-code does not compare the line-1 shebang yet, it exits 0 when the shebang was removed or changed
-test/check-no-comments.test.mjs | E646 S17: --same-code fails, naming the file and line 1, when the line-1 shebang was removed or changed, and passes when only the comments below it were removed
