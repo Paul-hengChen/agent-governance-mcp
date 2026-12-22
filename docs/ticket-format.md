@@ -132,6 +132,14 @@ wording rather than the behaviour. A test of code that takes a document as input
 file in a temporary directory instead. The rule covers test files only: a `command` or `device-or-person`
 verification may read a document. The check is named under *Checking with this repository's tooling*.
 
+### Scenarios state the change only
+
+A scenario states what the change does. It never requires text outside the change to stay as it was: no line
+count, no byte-for-byte comparison with an earlier version, no hash of a file or of a section. Such a check
+outlives the ticket: it stays in the suite and fails on the next change to the same file, while protecting no
+rule. Whether the work stayed inside its allowed paths is checked on the diff instead, by the code reviewer and,
+when the work runs as lanes, by the fan-out check of the cut.
+
 ### Filling in the test name later
 
 Whoever writes the ticket may write `Verification: automated test` before the test exists. Once the test
