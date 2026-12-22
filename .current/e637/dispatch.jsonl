@@ -1,2 +1,5 @@
 {"ts":"2026-12-22T05:51:50.040Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-22T05:57:13.761Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:58:15.259Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:58:39.601Z","feature":"e637-ticket-format-scenario-never","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:59:32.232Z","feature":"e637-ticket-format-scenario-never","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
