@@ -8,20 +8,16 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeText } from "../dist/tools/comment-scan.js";
 import { langRegistry, langForPath, scannedExtensions } from "../dist/tools/comment-langs.js";
-import { PREFIX, check, cleanup, fixture, analyze, kinds, counted, join, run } from "./e259-lib.mjs";
+import { PREFIX, check, cleanup, fixture, analyze, kinds, flagged, join, range, run } from "./e259-lib.mjs";
 
 after(cleanup);
 
 const d8 = ".bash/.c/.cc/.cjs/.cpp/.cs/.cts/.cxx/.go/.h/.hpp/.java/.js/.jsx/.kt/.kts/.mjs/.mts/.py/.rb/.rs/.sh/.swift/.ts/.tsx/.zsh";
 const slashExts = [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".java", ".cs", ".go", ".kt", ".kts", ".swift", ".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
-const silent = (r) => assert.deepEqual(r.lines, [], r.lines.join(" | "));
 
-// Contract: a string form's body is code, so only the one real comment line is a comment and nothing is long.
-function onlyRealComment(rel, text, comments = 1) {
-  const a = analyze(rel, text);
-  assert.equal(a.commentLines, comments, `${rel}: comment lines`);
-  assert.deepEqual(a.blocks.map((b) => b.counted), comments === 1 ? [1] : a.blocks.map((b) => b.counted), rel);
-  assert.ok(a.blocks.every((b) => b.counted <= 7), rel);
+function assertFlagged(names, text, want) {
+  for (const rel of names) assert.deepEqual(flagged(rel, text), want, rel);
+  assert.deepEqual(check(Object.fromEntries(names.map((n) => [n, text]))).flagged, Object.fromEntries(names.map((n) => [n, want])));
 }
 
 test("AC1: langForPath resolves every D2 extension (also in subdirectories) and rejects the rest", () => {
@@ -46,7 +42,7 @@ test("AC2: the summary lists exactly D8, equal to the sorted registry extensions
   assert.equal(m[1], scannedExtensions().join("/"));
 });
 
-test("AC4: .cjs/.mts/.cts reuse the JS lexer — regex and template contents are not comments, only the 8-line block is reported", () => {
+test("AC4: .cjs/.mts/.cts reuse the JS lexer — regex and template contents are not comments, only the comment lines are flagged", () => {
   const src = join([
     "const re = /a\\/\\/b/g; const t = `/* open`;",
     "const u = `still // code`;",
@@ -55,62 +51,42 @@ test("AC4: .cjs/.mts/.cts reuse the JS lexer — regex and template contents are
     ...run(7, "//", "seven"),
     "y = 2",
   ]);
-  const files = Object.fromEntries([".cjs", ".mts", ".cts"].map((e) => [`a${e}`, src]));
-  const r = check(files);
-  for (const name of Object.keys(files)) assert.deepEqual(r.blocks[name], [{ line: 3, count: 8 }], name);
-  assert.equal(Object.keys(r.blocks).length, 3);
+  assertFlagged(["a.cjs", "a.mts", "a.cts"], src, [...range(3, 10), ...range(12, 18)]);
 });
 
 test("AC4: the JS path reproduces the frozen base-commit lexer output on the JS corpus (differential baseline)", () => {
-  // Contract: E259 moved lexJs verbatim; the baseline was generated once from the base commit's dist, never looked up at test time.
   const baseline = JSON.parse(fixture("js-baseline"));
   const corpora = { "js-corpus": fixture("js-corpus"), "lexer-mix": fixture("lexer-mix-copy"), "jsdoc-tags": fixture("jsdoc-tags-copy") };
   for (const [id, text] of Object.entries(corpora)) {
-    const want = baseline[id];
     for (const rel of ["c.ts", "c.cjs", "c.mts", "c.cts", "c.jsx"]) {
-      const a = analyze(rel, text);
-      const got = a.lines.map((l) => ({ blank: "b", code: "c", comment: "m" })[l.kind] + (l.delimiterOnly ? "d" : "")).join(",");
-      assert.equal(got, want.kinds, `${id} ${rel} kinds`);
-      assert.deepEqual(a.blocks.map((b) => [b.start, b.end, b.counted]), want.blocks, `${id} ${rel} blocks`);
-      assert.equal(a.nonBlank, want.nonBlank);
-      assert.equal(a.commentLines, want.commentLines);
+      const got = analyze(rel, text).lines.map((l) => ({ blank: "b", code: "c", comment: "m" })[l.kind] + (l.delimiterOnly ? "d" : "")).join(",");
+      assert.equal(got, baseline[id].kinds, `${id} ${rel} kinds`);
     }
     assert.deepEqual(analyzeText(text).lines, analyze("z.ts", text).lines, `${id}: default argument is the JS table`);
   }
 });
 
-test("AC5: a 7-line // block is silent and an 8-line one is reported in every // family", () => {
-  const src = join([...run(7, "//", "seven"), "x = 1", ...run(8, "//", "eight"), "y = 2"]);
-  const files = Object.fromEntries(slashExts.map((e) => [`f${e}`, src]));
-  const r = check(files);
-  for (const name of Object.keys(files)) assert.deepEqual(r.blocks[name], [{ line: 9, count: 8 }], name);
-  assert.equal(Object.keys(r.blocks).length, slashExts.length);
+test("AC5: each // line is flagged in every // family and the code between them is not", () => {
+  assertFlagged(slashExts.map((e) => `f${e}`), join(["// a", "x = 1", "// b", "y = 2"]), [1, 3]);
 });
 
-test("AC6: a /* */ span is one block, a trailing // is a code line, a blank line splits // runs (java, go, cs)", () => {
-  const span = ["int a = 1;", "/*", ...run(9, " *", "span"), " */"];
-  const trailing = ["int b = 2; // trailing note", ...run(7, "//", "after"), "int z = 0;"];
-  const split = [...run(5, "//", "top"), "", ...run(5, "//", "bottom"), "int c = 3;"];
+test("AC6: each line of a /* */ span and of // runs is flagged, a trailing // is a code line, a blank line is not a comment (java, go, cs)", () => {
+  const span = ["int a = 1;", "/*", ...run(2, " *", "span"), " */"];
+  const trailing = ["int b = 2; // trailing note", "// after", "int z = 0;"];
+  const split = ["// top", "", "// bottom", "int c = 3;"];
   const src = join([...span, ...trailing, ...split]);
-  const files = Object.fromEntries([".java", ".go", ".cs"].map((e) => [`f${e}`, src]));
-  const r = check(files);
-  for (const name of Object.keys(files)) assert.deepEqual(r.blocks[name], [{ line: 2, count: 9 }], name);
+  assertFlagged(["f.java", "f.go", "f.cs"], src, [2, 3, 4, 5, 7, 9, 11]);
   const k = kinds("f.java", src);
-  assert.equal(k[12], "code", "trailing comment makes its line code");
-  assert.equal(k[26], "blank");
+  assert.equal(k[5], "code", "trailing comment makes its line code");
+  assert.equal(k[9], "blank");
 });
 
 test("AC7: Rust r#\"..\"#, r##\"..\"##, b\"..\" and multi-line strings hide their // text", () => {
-  const src = fixture("rust-strings");
-  onlyRealComment("a.rs", src);
-  silent(check({ "a.rs": src }));
+  assertFlagged(["a.rs"], fixture("rust-strings"), [43]);
 });
 
-test("AC8: Rust lifetimes and char literals are not strings; the trailing // is a comment and nothing after is swallowed", () => {
-  // Contract (architecture Decision Records: char literals are complete-match forms): the closing 8-line block stays visible.
-  const src = fixture("rust-lifetimes");
-  assert.deepEqual(counted("a.rs", src), [8]);
-  assert.deepEqual(check({ "a.rs": src }).blocks["a.rs"], [{ line: 4, count: 8 }]);
+test("AC8: Rust lifetimes and char literals are not strings; the comment lines after them stay visible", () => {
+  assertFlagged(["a.rs"], fixture("rust-lifetimes"), range(4, 11));
 });
 
 test("AC9: nested block comments in rs/swift/kt, first */ closes in java/go/c/cs/ts", () => {
@@ -130,39 +106,27 @@ test("AC9: nested block comments in rs/swift/kt, first */ closes in java/go/c/cs
 });
 
 test("AC10: C++ raw strings (plain, delimiter, u8 prefix) hide // and /* text in .cpp, .h, .cc", () => {
-  const src = fixture("cpp-raw");
-  for (const rel of ["a.cpp", "a.h", "a.cc"]) onlyRealComment(rel, src);
-  silent(check({ "a.cpp": src, "a.h": src, "a.cc": src }));
+  assertFlagged(["a.cpp", "a.h", "a.cc"], fixture("cpp-raw"), [33]);
 });
 
 test("AC11: C# verbatim, interpolated-verbatim and raw strings (3 and 4 quotes) hide their // text", () => {
-  const src = fixture("csharp-strings");
-  onlyRealComment("a.cs", src);
-  silent(check({ "a.cs": src }));
+  assertFlagged(["a.cs"], fixture("csharp-strings"), [44]);
 });
 
-test("AC12: Go backtick strings hide // and /*; a // after the closing backtick is a comment", () => {
-  const src = fixture("go-backtick");
-  assert.deepEqual(counted("a.go", src), [8]);
-  assert.deepEqual(check({ "a.go": src }).blocks["a.go"], [{ line: 13, count: 8 }]);
+test("AC12: Go backtick strings hide // and /*; the // lines after the closing backtick are flagged", () => {
+  assertFlagged(["a.go"], fixture("go-backtick"), range(13, 20));
 });
 
 test("AC13: Kotlin triple-quoted strings with ${} templates hide their // text (.kt and .kts)", () => {
-  const src = fixture("kotlin-strings");
-  for (const rel of ["a.kt", "a.kts"]) onlyRealComment(rel, src);
-  silent(check({ "a.kt": src, "a.kts": src }));
+  assertFlagged(["a.kt", "a.kts"], fixture("kotlin-strings"), [13]);
 });
 
 test("AC14: Swift triple-quoted and extended-delimiter strings hide their // text", () => {
-  const src = fixture("swift-strings");
-  onlyRealComment("a.swift", src);
-  silent(check({ "a.swift": src }));
+  assertFlagged(["a.swift"], fixture("swift-strings"), [24]);
 });
 
 test("AC15: Java text blocks hide their // text", () => {
-  const src = fixture("java-textblock");
-  onlyRealComment("a.java", src);
-  silent(check({ "a.java": src }));
+  assertFlagged(["a.java"], fixture("java-textblock"), [11]);
 });
 
 test("AC25: unknown extensions, .d.mts, dist/ and wrong-case names print no hit", () => {
