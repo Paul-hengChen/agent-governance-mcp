@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// AC-Execution-Log gate predicates: a spec that declares `proof:` commands cannot
-// PASS until QA logs running them under a `## AC Execution Log` H2 in
-// qa_reports/review_<id>.md. Arms on the spec file, not a handoff field. Checks
-// existence only: never runs the commands or judges their output. File mode only.
-// Design: specs/e3-outcome-shaped-acceptance-architecture.md.
-
 import * as fs from "fs";
 import * as path from "path";
 import {
@@ -17,34 +10,24 @@ import {
 import { parseTicketFile } from "../tools/ticket-file.js";
 import { resolveTicketDir } from "../tools/config.js";
 
-// The H2 heading qa-engineer's Phase 3.5 writes (skill-qa-engineer SOP 6a).
 const DISPOSITION_HEADING = "AC Execution Log";
 
-// Arm signal: the active feature's spec declares >= 1 proof:-annotated AC.
 export interface AcArmResult {
   armed: boolean;
   specPath: string;
 }
 
-// Disposition: >= 1 PASS'd review file carries the H2. checkedPaths lists each
-// review file examined (direct, then covers:), or the direct expected path when
-// nothing is on disk, so the rejection can cite it. Deduplicated, in order.
 export interface AcDispositionResult {
   present: boolean;
   checkedPaths: string[];
 }
 
-// Arm regex: a line whose first non-whitespace token is `proof:` (case-insensitive,
-// whitespace allowed around the colon). Per-line anchor with newline-free
-// whitespace classes, so mid-line "proof:" prose never arms.
 const PROOF_LINE_RE = /^[^\S\n]*proof[^\S\n]*:/im;
 
 function judgeReportDir(workspacePath: string): string {
   return resolveJudgeReport(workspacePath).dir;
 }
 
-// Same sanitiser as expectedRedManifestPath: replace disallowed chars and collapse
-// `..` runs to `_`, so a hostile feature name cannot form a traversal path.
 export function specFilePath(workspacePath: string, activeFeature: string): string {
   const safe = activeFeature
     .replace(/[^A-Za-z0-9._-]/g, "_")
@@ -52,14 +35,10 @@ export function specFilePath(workspacePath: string, activeFeature: string): stri
   return path.join(workspacePath, "specs", `${safe}.md`);
 }
 
-// Mirrors gates/qa-review.ts evidencePath (same dir, same encodeEvidenceId stem).
 function reviewPath(workspacePath: string, taskId: string): string {
   return path.join(judgeReportDir(workspacePath), `review_${encodeEvidenceId(taskId)}.md`);
 }
 
-// Arm check: armed iff specs/<feature>.md exists and has >= 1 proof: line; a
-// missing file or no proof: line leaves it dormant (absence is non-blocking).
-// Never throws (fs errors give armed: false). Returns the spec path for errors.
 export function hasProofAnnotatedAC(
   workspacePath: string,
   activeFeature: string,
@@ -75,9 +54,6 @@ export function hasProofAnnotatedAC(
   return { armed: PROOF_LINE_RE.test(content), specPath };
 }
 
-// Arm for the judge-report field rule (E556, spec D6): armed when the spec has
-// a proof: line or cites at least one ticket file (the citation scan
-// evaluateTicketAcceptance uses). Never throws; a missing spec is not armed.
 export function acExecutionLogArmed(
   workspacePath: string,
   activeFeature: string,
@@ -93,10 +69,6 @@ export function acExecutionLogArmed(
   return { armed: findTicketCitations(workspacePath, spec).length > 0, specPath: proof.specPath };
 }
 
-// Disposition: true iff a candidate review file for the PASS'd ids has the H2
-// (match per the evidence-schema pin). Per id: direct review_<id>.md, then its
-// `covers:` file when the direct one is missing or lacks the H2 (index built
-// lazily, once per call). Never throws. Same traversal as expected-red.
 export function hasAcExecutionLogDisposition(
   workspacePath: string,
   taskIds: string[],
@@ -106,14 +78,11 @@ export function hasAcExecutionLogDisposition(
   return { present: located.content !== null, checkedPaths: located.checkedPaths };
 }
 
-// The review file the traversal chooses: content of the first candidate that
-// holds the H2 (null when none does), plus every path examined.
 interface LocatedLog {
   content: string | null;
   checkedPaths: string[];
 }
 
-// Shared traversal behind hasAcExecutionLogDisposition and the ticket path.
 function locateAcExecutionLog(
   workspacePath: string,
   taskIds: string[],
@@ -147,7 +116,6 @@ function locateAcExecutionLog(
       const content = headingContent(path.join(dir, covering));
       if (content !== null) return { content, checkedPaths };
     } else if (!directExists && !checked.has(direct)) {
-      // Nothing on disk for this id: record where the server looked.
       checked.add(direct);
       checkedPaths.push(direct);
     }
@@ -155,13 +123,6 @@ function locateAcExecutionLog(
   return { content: null, checkedPaths };
 }
 
-// ---------------------------------------------------------------------------
-// Ticket path: when the spec cites a ticket file, every scenario verified by a
-// test or a command needs a passing acceptance-record entry. Reads the spec, the
-// config, the cited ticket and judge reports only; runs nothing.
-// ---------------------------------------------------------------------------
-
-// Static tail of the ticket-path rejection (kept here so hintStatic is unchanged).
 export const AC_TICKET_HINT =
   "Under ## AC Execution Log in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count), " +
   "write one line per ticket scenario: \"- <scenario id> — <command or test> — <outcome or exit code> — pass\" " +
@@ -169,10 +130,8 @@ export const AC_TICKET_HINT =
   "device-or-person scenarios are listed for manual verification and never block. The server reads the record " +
   "and the ticket file only and runs nothing; whether each outcome is true stays with the judge.";
 
-// One acceptance-record line that names a ticket scenario id.
 export interface AcceptanceEntry {
   id: string;
-  // The last " — " field is exactly "pass".
   pass: boolean;
 }
 
@@ -181,8 +140,6 @@ export type TicketAcceptanceProblem =
   | { kind: "missing-file" }
   | { kind: "parse"; count: number; first: string };
 
-// When armed is false every list is empty, problem is null and rejected is false.
-// When problem is set the id lists are empty (the ticket was not evaluated).
 export interface TicketAcceptanceResult {
   armed: boolean;
   specPath: string;
@@ -204,7 +161,6 @@ function isFenceDelimiter(line: string): boolean {
   return t.startsWith("```") || t.startsWith("~~~");
 }
 
-// Lines outside fenced code blocks; the delimiter lines themselves are dropped.
 function unfencedLines(text: string): string[] {
   const out: string[] = [];
   let inFence = false;
@@ -218,7 +174,6 @@ function unfencedLines(text: string): string[] {
   return out;
 }
 
-// Backtick-quoted path (no closing backtick: none), else the first bare token.
 function citationToken(remainder: string): string {
   if (remainder.startsWith("`")) {
     const close = remainder.indexOf("`", 1);
@@ -228,9 +183,6 @@ function citationToken(remainder: string): string {
   return m ? m[0] : "";
 }
 
-// Ticket citations: a line-leading `Ticket:` followed by a relative .md path that
-// lies strictly inside the configured ticket directory (lexical check only).
-// Returned repo-root-relative with "/" separators, deduplicated, in document order.
 export function findTicketCitations(workspacePath: string, specContent: string): string[] {
   const ticketDir = resolveTicketDir(workspacePath);
   const out: string[] = [];
@@ -248,8 +200,6 @@ export function findTicketCitations(workspacePath: string, specContent: string):
   return out;
 }
 
-// Body of the LAST `## AC Execution Log` H2 (same heading rule as the evidence
-// reader's schema-keyed lookup), up to the next `## ` heading or EOF; null if none.
 export function sliceLastAcExecutionLog(content: string, evidenceSchema?: number): string | null {
   let bodyStart = -1;
   if (evidenceSchema === 1) {
@@ -270,9 +220,6 @@ export function sliceLastAcExecutionLog(content: string, evidenceSchema?: number
   return nextIdx === -1 ? rest : rest.slice(0, nextIdx);
 }
 
-// Entries of an acceptance record: unfenced lines, optional "- " / "* " marker,
-// split on " — " (em dash); an entry has >= 2 fields and a first field equal to
-// one of scenarioIds. Other lines (raw output, prose, unknown ids) are ignored.
 export function parseAcceptanceRecord(section: string, scenarioIds: readonly string[]): AcceptanceEntry[] {
   const out: AcceptanceEntry[] = [];
   for (const raw of unfencedLines(section)) {
@@ -294,8 +241,6 @@ function notArmed(specPath: string): TicketAcceptanceResult {
   };
 }
 
-// Per-scenario evaluation of the cited ticket against the acceptance record of
-// the review file the traversal chooses. Never throws; executes nothing.
 export function evaluateTicketAcceptance(
   workspacePath: string,
   activeFeature: string,
@@ -355,7 +300,6 @@ export function evaluateTicketAcceptance(
   };
 }
 
-// The rejection text after the `⛔ AC_EXECUTION_LOG_MISSING: <ids>. ` prefix.
 export function renderTicketAcceptanceRejection(
   result: TicketAcceptanceResult,
   evidenceSchemaLabel: string,

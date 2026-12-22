@@ -1,5 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: sr-engineer role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildSrEngineerPrompt(workspacePath: string): PromptResult {

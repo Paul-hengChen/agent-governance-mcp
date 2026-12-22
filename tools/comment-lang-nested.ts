@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Lexer tables for the nested /* */ languages: Rust, Kotlin, Swift.
-// Design: specs/e259-comment-scan-languages-architecture.md (String forms).
-
 import { charLit, dq, type Interp, type LexTable } from "./comment-lex.js";
 
 const dollarHole: Interp = { open: "${", openCh: "{", closeCh: "}" };

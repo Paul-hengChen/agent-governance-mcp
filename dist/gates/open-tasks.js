@@ -1,17 +1,7 @@
-// Coded by @sr-engineer
-// Open-task check for a final QA sign-off: which rows of the active feature's
-// own task ledger are still open and not yet signed off.
-// Spec: specs/e247-qa-pass-unticked-gate.md (Terms, D1-D3, D8).
 import * as path from "path";
 import { findTasksFile } from "../tools/config.js";
-// A `T-<ticket>-NN` row id: letters, a digit, then letters or digits.
 const TICKET_ROW_ID_RE = /^T-([a-z]+\d[a-z\d]*)-\d+$/i;
 const DORMANT = { armed: false, ledgerPath: null };
-/**
- * Resolves the feature's own lane ledger. Armed only when it sits directly in
- * `.current/<L>/`, `<L>` is not `_`-prefixed, and the lowercased feature is `<L>`
- * or starts with `<L>-`; any other ledger leaves the check off. Read-only.
- */
 export function featureLaneLedger(workspacePath, activeFeature) {
     const ledgerPath = findTasksFile(workspacePath);
     if (!ledgerPath)
@@ -28,11 +18,6 @@ export function featureLaneLedger(workspacePath, activeFeature) {
         return DORMANT;
     return { armed: true, ledgerPath };
 }
-/**
- * Lists the ids of open rows not in `completedIds`, once each, in ledger order.
- * With `activeFeature`, skips a `T-<ticket>-NN` row whose ticket is not a whole
- * hyphen part of the feature (a sibling ticket of the lane). Pure.
- */
 export function listOpenFeatureTasks(tasks, completedIds, activeFeature) {
     const featureParts = activeFeature === undefined ? null : new Set(activeFeature.toLowerCase().split("-"));
     const open = [];

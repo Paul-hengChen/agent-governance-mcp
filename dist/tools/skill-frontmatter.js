@@ -1,16 +1,9 @@
-// Coded by @sr-engineer
-// Shared parser for the leading YAML frontmatter block in content/skill-*.md
-// and in role guide SKILL.md files (prompts/role-guide.ts).
-// Consumed by tools/role.ts, prompts/build.ts, and bin/agent-governance-context.mjs
-// so the wire contract lives in exactly one place.
 import * as yaml from "js-yaml";
 export const MODEL_TIERS = ["opus", "sonnet", "haiku", "fable"];
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 function isModelTier(v) {
     return typeof v === "string" && MODEL_TIERS.includes(v);
 }
-// Parse the front matter block off `text`. `null` raw value = no block or
-// malformed YAML (reported on stderr, as for a core file).
 function splitFrontmatter(text) {
     const match = text.match(FRONTMATTER_RE);
     if (!match)
@@ -29,8 +22,6 @@ function splitFrontmatter(text) {
     }
     return { raw: null, body };
 }
-// A model tier, or undefined with the invalid-value stderr line when `rec`
-// sets `key` to anything else.
 function readModelTier(rec, key) {
     if (!(key in rec))
         return undefined;

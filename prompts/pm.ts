@@ -1,5 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: pm role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildPmPrompt(workspacePath: string): PromptResult {

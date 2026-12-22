@@ -1,11 +1,3 @@
-// Coded by @sr-engineer
-// Node test-runner adapter for scripts/check-scenario-tests.mjs (E427).
-// Default export: a test reporter emitting Node's JUnit XML with
-//   classname = the test's repo-relative file.
-// readResults(resultsPath) -> [{ file, title, status }] from that XML;
-//   title is the full nested title (" > "), status passed/skipped/failed.
-// Design: specs/e427-ci-scenario-tests.md
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { junit } from "node:test/reporters";
@@ -39,7 +31,6 @@ const ATTR = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const OPEN_TAG = /^<([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/;
 const CLOSE_TAG = /^<\/([A-Za-z_][\w:.-]*)\s*>/;
 
-/** Parses XML text into a tree of { name, attrs, children } elements. */
 function parseXml(text) {
   const root = { name: "#document", attrs: {}, children: [] };
   const stack = [root];
@@ -89,12 +80,10 @@ function parseXml(text) {
 
 const RANK = { passed: 0, skipped: 1, failed: 2 };
 
-// Node's JUnit reporter escapes a `"` in a test name twice, so a once-decoded name holds `&quot;`.
 function testName(element) {
   return (element.attrs.name ?? "").replaceAll("&quot;", '"');
 }
 
-/** Collects entries under `element`; returns the summary of its test cases. */
 function collect(element, titles, entries) {
   let status = "passed";
   let file = null;
@@ -121,11 +110,6 @@ function collect(element, titles, entries) {
   return { status, file, cases };
 }
 
-/**
- * Reads a JUnit XML results file into { file, title, status } entries.
- * Throws the fs error when the file cannot be read, and a plain Error when
- * it is not JUnit XML (no <testsuites> or <testsuite> root element).
- */
 export function readResults(resultsPath) {
   const text = fs.readFileSync(resultsPath, "utf8");
   const doc = parseXml(text);

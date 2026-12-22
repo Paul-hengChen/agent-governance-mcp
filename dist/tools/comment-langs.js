@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// Language registry for the comment-length scan: extension -> lexer + tag rule.
-// Design: specs/e259-comment-scan-languages-architecture.md.
 import { jsTags, lexJs } from "./comment-lang-js.js";
 import { lexTable } from "./comment-lex.js";
 import { cTable, csharpTable, goTable, javaTable } from "./comment-lang-c.js";

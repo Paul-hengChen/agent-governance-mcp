@@ -99,10 +99,15 @@ a window. It does not read sibling worktrees.
      and look again next retro;
    - **candidate**: neither of the above; propose retirement.
 
-   For a candidate, the error-code-to-document mapping comment in
-   `gates/registry.ts` lists the `content/*.md` files whose rule text names the
-   code; weigh whether that text still earns its cost. The retirement itself (rule text edit and gate
-   removal) is an ordinary ticket, not part of this procedure.
+   For a candidate, list the `content/*.md` files whose rule text names the code
+   (the backticks are part of the pattern):
+
+   ```bash
+   grep -l '`<ERROR_CODE>`' content/*.md
+   ```
+
+   Weigh whether that text still earns its cost. The retirement itself (rule text
+   edit and gate removal) is an ordinary ticket, not part of this procedure.
 
 ## Reading the success metrics
 

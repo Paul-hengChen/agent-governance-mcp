@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Legacy tasks.md -> lane-local `.current/<lane>/tasks.md` migration (E125a):
-// `_primary` COPIES the legacy body into the ledger and re-stamps the legacy
-// file as a v2 index plus a receipt; a feat lane MOVES its own
-// `## ` sections out, leaving one marker line per contiguous run. A v2+ legacy
-// file is an index, never a source.
-// Why: specs/e260b-rationale.md (tools/tasks-lane-migrate.ts)
 import { execFileSync } from "child_process";
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -13,11 +6,9 @@ import { isLockPayloadStale } from "../guards/file-lock.js";
 import { CURRENT_VERSIONS, runMigrations } from "../schema/versions.js";
 import { findLegacyTasksFile, resolveTaskPaths } from "./config.js";
 import { PRIMARY_LANE, resolveCurrentLanePaths, resolveLaneName } from "./lane-paths.js";
-// D-D: a legacy-path file at this version or above is an index.
 const INDEX_MIN_VERSION = 2;
 const SYNC_LOCK_MAX_WAIT_MS = 3_000;
 const SYNC_LOCK_RETRY_MS = 50;
-// Exact copy strings (spec Copy / Strings).
 const TASKS_INDEX_NOTICE = "<!-- tasks_role: index — the tw_* ledger for lane _primary is .current/_primary/tasks.md (E125a); tw_* never writes this file -->";
 function featMarker(lane, run, of, sections) {
     return `<!-- tasks_moved: lane=${lane} run=${run} of=${of} sections=${sections} -> .current/${lane}/tasks.md (E125a) -->`;
@@ -25,20 +16,15 @@ function featMarker(lane, run, of, sections) {
 function ignoredLaneAdvisory(lanePath, legacyPath) {
     return `tasks ledger: ${lanePath} is git-ignored in this workspace — lane-local migration skipped; ${legacyPath} remains the tw_* ledger (E125a option A)`;
 }
-// O-1: the ONE `## ` section-heading predicate, shared with tools/tasks-file.ts's
-// parser so the extractor and the reader agree on what a section is.
 export const SECTION_HEADING_RE = /^##\s+(.+)/;
 function headingLane(line) {
     const m = SECTION_HEADING_RE.exec(line);
     return m ? resolveLaneName(m[1].trim()) : null;
 }
-// Top-level `.current/` file, deliberately NOT a LANE_FILES entry (D7).
 const RECEIPT_FILENAME = "tasks-index-receipt.json";
 function receiptPath(workspacePath) {
     return path.join(workspacePath, ".current", RECEIPT_FILENAME);
 }
-// Same sentinel shape tools/tasks-file.ts parses, but consumes exactly ONE
-// line so the body is preserved byte-for-byte (AC4/AC7).
 const SENTINEL_LINE_RE = /^<!--\s*schema_version:\s*(\d+)\s*-->[ \t]*\r?\n/;
 function currentSentinel() {
     return `<!-- schema_version: ${CURRENT_VERSIONS.tasks} -->\n`;
@@ -49,11 +35,6 @@ function splitSentinel(raw) {
         return { version: 0, header: "", body: raw };
     return { version: Number(m[1]), header: m[0], body: raw.slice(m[0].length) };
 }
-/**
- * The lane ledger is absent but the legacy file proves one must exist — a
- * `_primary` v2+ index, `tasks_moved` markers for this feat lane, or a
- * newer-server schema. Thrown instead of reporting an empty task list. `.code` stays outside the error-code-contract harvest.
- */
 export class TasksLedgerAbsentError extends Error {
     code = "TASKS_LEDGER_ABSENT";
     constructor(lane, lanePath, legacyPath, reason) {
@@ -75,9 +56,6 @@ const sleepCell = new Int32Array(new SharedArrayBuffer(4));
 function sleepSync(ms) {
     Atomics.wait(sleepCell, 0, 0, ms);
 }
-// Synchronous twin of guards/file-lock.ts's withFileLock: same O_EXCL
-// lockfile, same {pid, acquiredAt} payload, same stale predicate, so the two
-// flavours exclude each other on one lock path.
 function withSyncLock(lockPath, fn) {
     fs.mkdirSync(path.dirname(lockPath), { recursive: true });
     const start = Date.now();
@@ -95,11 +73,8 @@ function withSyncLock(lockPath, fn) {
         catch (err) {
             if (err.code !== "EEXIST")
                 throw err;
-            // R-3: a holder in THIS process (an async withFileLock parked on the
-            // event loop Atomics.wait blocks) can never release — fail fast.
             if (lockHolderPid(lockPath) === process.pid)
                 throw new TasksMigrationBusyError(lockPath);
-            // R-2: the deadline bounds EVERY retry, including an undeletable stale lock.
             if (Date.now() - start > SYNC_LOCK_MAX_WAIT_MS)
                 throw new TasksMigrationBusyError(lockPath);
             if (isLockPayloadStale(lockPath)) {
@@ -108,7 +83,6 @@ function withSyncLock(lockPath, fn) {
                     continue;
                 }
                 catch {
-                    /* raced, or undeletable — wait, then re-check the deadline */
                 }
             }
             sleepSync(SYNC_LOCK_RETRY_MS);
@@ -122,7 +96,6 @@ function withSyncLock(lockPath, fn) {
             fs.unlinkSync(lockPath);
         }
         catch {
-            /* ignore */
         }
     }
 }
@@ -144,16 +117,11 @@ function atomicWriteRaw(filePath, content) {
 function sha256(text) {
     return crypto.createHash("sha256").update(text, "utf-8").digest("hex");
 }
-// Re-declared from bin/agc-init.mjs (applyClosedLanePointer) — bin/ is not
-// importable from tools/: the Closed Lanes heading, and the line that ends
-// its section (the next `#`/`##` heading).
 const CLOSED_LANES_HEADING_RE = /^##\s+Closed Lanes\s*$/;
 const SECTION_OR_TITLE_RE = /^#{1,2}\s/;
 function isBlank(line) {
     return line.trim() === "";
 }
-// Lines split on "\n" with the final newline reported separately, so
-// `lines.join("\n") + (trailingNewline ? "\n" : "")` is byte-exact ("" -> []).
 function splitLines(body) {
     if (body === "")
         return { lines: [], trailingNewline: false };
@@ -163,7 +131,6 @@ function splitLines(body) {
 function joinLines(lines, trailingNewline) {
     return lines.length === 0 ? "" : lines.join("\n") + (trailingNewline ? "\n" : "");
 }
-// Exactly one final "\n" (empty stays empty).
 function joinCanonical(lines) {
     return joinLines(lines, true);
 }
@@ -173,12 +140,6 @@ function trimTrailingBlank(lines) {
         end--;
     return lines.slice(0, end);
 }
-/**
- * Splits out every CL section: a `## Closed Lanes` heading through the line
- * before the next `#`/`##` heading (or EOF), plus the run of blank lines
- * immediately before the heading. `closedLanes` holds the sections' lines
- * in document order; `rest` everything else, order preserved. Pure.
- */
 function peelClosedLanes(lines) {
     const rest = [];
     const closedLanes = [];
@@ -196,11 +157,6 @@ function peelClosedLanes(lines) {
     }
     return { rest, closedLanes };
 }
-/**
- * normalizeIndexBody (spec Definitions): drop every `tasks_moved` marker
- * line, drop every CL section, drop trailing blank lines, end with exactly
- * one "\n" (empty stays empty). The identity on a canonical body. Pure.
- */
 function normalizeIndexBody(body) {
     const lines = splitLines(body).lines.filter((line) => !MARKER_LANE_RE.test(line));
     return joinCanonical(trimTrailingBlank(peelClosedLanes(lines).rest));
@@ -208,8 +164,6 @@ function normalizeIndexBody(body) {
 export function primaryIndexReceiptSha(body) {
     return sha256(normalizeIndexBody(body));
 }
-// Split a body into its preamble + `## ` blocks. A trailing newline is
-// reported separately so re-joining with "\n" is byte-exact.
 function splitBlocks(body) {
     const trailingNewline = body.endsWith("\n");
     const lines = (trailingNewline ? body.slice(0, -1) : body).split("\n");
@@ -227,12 +181,6 @@ function splitBlocks(body) {
         blocks.shift();
     return { blocks, trailingNewline };
 }
-// `_primary` forward: lane ledger first (the commit point), then the
-// receipt, then the legacy index — an interruption never hides the ledger.
-// A root `## Closed Lanes` section stays in the index only — the ledger copy
-// is the body without it (canonical trailing newline), so both round trips
-// are byte-exact. A body with no Closed Lanes section is copied verbatim.
-// (E125c)
 function migratePrimaryForward(workspacePath, legacyPath, laneTasksPath, body) {
     const split = splitLines(body);
     const { rest, closedLanes } = peelClosedLanes(split.lines);
@@ -241,9 +189,6 @@ function migratePrimaryForward(workspacePath, legacyPath, laneTasksPath, body) {
     atomicWriteRaw(receiptPath(workspacePath), `${JSON.stringify({ bodySha256: primaryIndexReceiptSha(body) })}\n`);
     atomicWriteRaw(legacyPath, `${currentSentinel()}${TASKS_INDEX_NOTICE}\n${body}`);
 }
-// Feat-lane forward (D-C). Zero matching sections: no-op (false; the first
-// tw_add_task creates the lane ledger). Lane ledger first,
-// then the marked legacy file.
 function migrateFeatForward(legacyPath, laneTasksPath, lane, legacy) {
     const { blocks, trailingNewline } = splitBlocks(legacy.body);
     const total = blocks.filter((b, i) => b.lane === lane && (i === 0 || blocks[i - 1].lane !== lane)).length;
@@ -267,16 +212,7 @@ function migrateFeatForward(legacyPath, laneTasksPath, lane, legacy) {
     atomicWriteRaw(legacyPath, legacy.header + kept.join("\n") + (trailingNewline ? "\n" : ""));
     return true;
 }
-// ---------- option A (AC4b): git-ignored lane path ----------
-// Cached per (workspace, lane path) per process: the check spawns git, and
-// readers hit it on every call while the lane ledger is absent. A
-// .gitignore change is picked up on the next server start.
 const ignoredCache = new Map();
-/**
- * true iff `git check-ignore -q <lanePath>` exits 0 in `workspacePath`
- * (read-only; stderr suppressed, the tools/feature-rollup.ts precedent).
- * Exit 1, no `.git`, no git binary, exit 128 or any error: NOT ignored.
- */
 export function isLanePathIgnored(workspacePath, lanePath) {
     const key = `${workspacePath}\0${lanePath}`;
     let ignored = ignoredCache.get(key);
@@ -296,9 +232,6 @@ export function isLanePathIgnored(workspacePath, lanePath) {
     }
     return ignored;
 }
-// A linked git worktree's `.git` is a FILE (a "gitdir: <path>" gitfile); a
-// primary checkout's is a directory. Pure fs.statSync, no git spawn: the
-// same test tools/drift.ts and bin/agc-init.mjs (isLinkedWorktree) use.
 function isLinkedWorktree(workspacePath) {
     try {
         return fs.statSync(path.join(workspacePath, ".git")).isFile();
@@ -307,11 +240,6 @@ function isLinkedWorktree(workspacePath) {
         return false;
     }
 }
-/**
- * true iff `git ls-files --error-unmatch -- <file>` exits 0 in `workspacePath`
- * (read-only; stderr suppressed). Any error, including no git binary or a
- * file outside the repo: NOT tracked, which keeps the pre-E388 resolution.
- */
 function isGitTracked(workspacePath, file) {
     try {
         execFileSync("git", ["ls-files", "--error-unmatch", "--", path.relative(workspacePath, file)], {
@@ -325,11 +253,6 @@ function isGitTracked(workspacePath, file) {
         return false;
     }
 }
-/**
- * The legacy file a feat lane in a linked worktree may use: the first
- * taskPaths candidate that findLegacyTasksFile would accept (exists, not
- * nested in a `.current/<dir>/`) and that git does not track. (E388)
- */
 function findUntrackedLegacyTasksFile(workspacePath) {
     const currentDir = path.join(workspacePath, ".current");
     return (resolveTaskPaths(workspacePath).find((p) => {
@@ -339,17 +262,6 @@ function findUntrackedLegacyTasksFile(workspacePath) {
         return !nestedInCurrent && fs.existsSync(p) && !isGitTracked(workspacePath, p);
     }) ?? null);
 }
-/**
- * The file tw_* reads and writes as the task ledger (every tools/tasks-file.ts
- * reader and writer resolves through here): the lane ledger, except in a
- * workspace whose absent lane path is git-ignored. There the legacy file stays
- * the ledger (E125a option A). For a feat lane in a linked git worktree a
- * git-tracked legacy file never counts, so lane rows are never written into
- * (and committed with) a team's tracked TODO.md or tasks.md (E388); with no
- * other legacy file that lane still gets its lane ledger, so `agc feature
- * finish` harvests it with `.current/<lane>/` (E383). Anywhere else (a primary
- * checkout, or the `_primary` lane) it is the first taskPaths candidate.
- */
 export function resolveTasksLedgerPath(workspacePath, laneTasksPath) {
     if (fs.existsSync(laneTasksPath) || !isLanePathIgnored(workspacePath, laneTasksPath))
         return laneTasksPath;
@@ -362,13 +274,11 @@ export function resolveTasksLedgerPath(workspacePath, laneTasksPath) {
         return laneTasksPath;
     return resolveTaskPaths(workspacePath)[0] ?? laneTasksPath;
 }
-/** The one-line option-A advisory (Copy `tasks.ignored-lane-advisory`), or null. */
 export function tasksLaneAdvisory(workspacePath) {
     const laneTasksPath = resolveCurrentLanePaths(workspacePath).tasksPath;
     const ledger = resolveTasksLedgerPath(workspacePath, laneTasksPath);
     return ledger === laneTasksPath ? null : ignoredLaneAdvisory(laneTasksPath, ledger);
 }
-// ---------- forward-migration decision (D13, AC6b) ----------
 function newerServerMessage(version) {
     try {
         runMigrations("tasks", { schema_version: version, body: "" });
@@ -378,14 +288,6 @@ function newerServerMessage(version) {
     }
     return `tasks on-disk version ${version}`;
 }
-/**
- * With NO lane ledger: true iff a forward migration must run. Throws
- * TasksLedgerAbsentError when the legacy file proves the ledger must exist
- * (AC6b): (c) a newer-server schema, (a) a `_primary` v2+ index, (b) a
- * `tasks_moved` marker for this feat lane. A feat lane on a v2+ root with
- * no own marker starts empty (D13 / AC14(b)). `body` is read lazily: the
- * `_primary` decision needs only the sentinel.
- */
 function mustMigrate(lane, laneTasksPath, legacyPath, version, body) {
     const absent = (reason) => new TasksLedgerAbsentError(lane, laneTasksPath, legacyPath, reason);
     if (version > CURRENT_VERSIONS.tasks)
@@ -405,7 +307,6 @@ function mustMigrate(lane, laneTasksPath, legacyPath, version, body) {
     }
     return ownSection && version < INDEX_MIN_VERSION;
 }
-// Sentinel version from the first bytes only (R-4); null if the file vanished.
 function readLegacyVersion(legacyPath) {
     let fd;
     try {
@@ -422,8 +323,6 @@ function readLegacyVersion(legacyPath) {
             fs.closeSync(fd);
     }
 }
-// Unlocked pre-scan (R-4): the steady-state no-op (a feat lane with zero own
-// sections) takes no lock and writes nothing. The locked core re-decides.
 function preScanMustMigrate(lane, laneTasksPath, legacyPath) {
     const version = readLegacyVersion(legacyPath);
     if (version === null)
@@ -437,15 +336,6 @@ function preScanMustMigrate(lane, laneTasksPath, legacyPath) {
         }
     });
 }
-/**
- * CORE: the caller MUST hold `${laneTasksPath}.lock`, where `laneTasksPath` is
- * `resolveCurrentLanePaths(ws).tasksPath` resolved ONCE by the caller, so the
- * lock held and the ledger written never diverge (spec AC1 routes every caller
- * through resolveCurrentLanePaths). Takes only the inner legacy-file lock.
- * True iff THIS call migrated; false on an existing ledger, no legacy file, a
- * git-ignored lane path or nothing to move. Throws TasksLedgerAbsentError and
- * TasksMigrationBusyError.
- */
 export function ensureTasksMigratedLocked(workspacePath, laneTasksPath) {
     const lane = path.basename(path.dirname(laneTasksPath));
     if (fs.existsSync(laneTasksPath))
@@ -467,14 +357,6 @@ export function ensureTasksMigratedLocked(workspacePath, laneTasksPath) {
         return true;
     });
 }
-/**
- * Self-acquiring wrapper for callers holding NO lock (parseTasksFromFile,
- * getNextTaskFromFile). Steady state (lane ledger present, nothing to
- * migrate, or an ignored lane path) touches no lock. Otherwise takes the
- * lane's tasks lock, then delegates to ensureTasksMigratedLocked. Returns
- * true iff this call migrated. Throws TasksLedgerAbsentError (AC6b) and
- * TasksMigrationBusyError (D14) — callers let both propagate.
- */
 export function ensureTasksMigrated(workspacePath) {
     const laneTasksPath = resolveCurrentLanePaths(workspacePath).tasksPath;
     if (fs.existsSync(laneTasksPath))
@@ -487,6 +369,5 @@ export function ensureTasksMigrated(workspacePath) {
         return false;
     return withSyncLock(`${laneTasksPath}.lock`, () => ensureTasksMigratedLocked(workspacePath, laneTasksPath));
 }
-// Any tasks_moved marker naming a lane (AC6b(b) detection).
 const MARKER_LANE_RE = /^<!-- tasks_moved: lane=([A-Za-z0-9_-]+) /;
 //# sourceMappingURL=tasks-lane-migrate.js.map

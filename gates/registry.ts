@@ -1,11 +1,3 @@
-// Coded by @sr-engineer
-// Gate registry: the single source of truth for every gate error code (producer,
-// envelope, trigger edge, arm condition, clearing artifact) and the static part of
-// each emitted hint (`hintStatic`), copied byte-for-byte from the emit sites, which
-// add the dynamic part. Runtime leaf (no imports), so the import graph stays
-// acyclic. Keyed lookup only: evaluation order is the UPDATE_STATE_GATE_PIPELINE
-// array in tools/handoff-orchestrator.ts. Design: specs/gate-registry-architecture.md.
-
 export type GateErrorCode =
   | "AGENT_ID_REQUIRED"
   | "TRANSITION_REJECTED"
@@ -35,11 +27,6 @@ export type GateErrorCode =
   | "PASS_TASKS_INCOMPLETE"
   | "DISPATCH_PIN_TIER_REJECTED";
 
-// "tool-boundary": a zod rejection raised by tools/registry.ts before the
-// UPDATE_STATE_GATE_PIPELINE runs (E300). No handler sees it, so defineTool.run
-// in tools/registry.ts emits the telemetry line itself when a zod issue message
-// starts with a registered code (E303); telemetry and gate-stats then carry the
-// producer verbatim, so the fire is counted like any other gate.
 export type GateProducer = "validateTransition" | "orchestrator" | "tool-boundary";
 export type GateEnvelope = "transition-json" | "orchestrator-json" | "plain-text";
 
@@ -47,60 +34,14 @@ export interface GateDefinition {
   readonly errorCode: GateErrorCode;
   readonly producer: GateProducer;
   readonly envelope: GateEnvelope;
-  // Human-readable, doc-facing, verbatim-sourced from today's prose:
-  readonly triggerEdge: string; // the prev/next agent+status pattern the gate fires on
-  readonly armCondition: string; // names the predicate where one exists
-  readonly clearingArtifact: string; // what satisfies the gate
-  // The STATIC portion of the emitted hint, lifted byte-for-byte from the
-  // current emit site (S02 verbatim rule). Dynamic interpolation stays at the
-  // emit site; this is the fixed-sentence part that ALSO appears (paraphrased)
-  // in constitution/skill prose and is what the generative parity check
-  // (DR-3, qa-engineer's rewritten error-code-contract test) compares against.
+  readonly triggerEdge: string;
+  readonly armCondition: string;
+  readonly clearingArtifact: string;
   readonly hintStatic: string;
-  // True iff the code is (and must stay) backtick-quoted in >=1 content/*.md.
-  // Every entry is true. SR_RETURN_CAP_EXCEEDED, E431, DISPATCH_PIN_TIER_REJECTED,
-  // E300, and NON_REVIEWER_VERDICT_REJECTED, E139, each shipped false until a content/*.md
-  // sentence quoted it — E433 in the qa-engineer and sr-engineer SOPs, E295 in coord-02, E365 in
-  // const-08. The field exists so a code-internal gate can opt out without weakening the parity test.
   readonly documentedInProse: boolean;
 }
 
-// errorCode → doc-file mapping, read by test/error-code-contract.test.mjs (specs/c12-registry-field-consumers.md AC2); rows: grep -l '`<CODE>`' content/*.md
-//   AGENT_ID_REQUIRED               skill-qa-engineer.md
-//   TRANSITION_REJECTED             coord-02-host-dispatch.md, skill-qa-engineer.md
-//   REVIEW_ROUND_EXCEEDED           skill-code-reviewer.md
-//   HOP_CAP_EXCEEDED                coord-01-core-head.md, coord-03-core-fallback.md
-//   SR_RETURN_CAP_EXCEEDED          skill-qa-engineer.md, skill-sr-engineer.md
-//   CUT_APPROVAL_REQUIRED           const-08-chain-31-mid.md, coord-03-core-fallback.md, skill-coordinator-lite.md, skill-pm.md
-//   EXTERNAL_REFS_UNRESOLVED        const-15-core-tail.md, coord-03-core-fallback.md, skill-pm.md
-//   FEATURE_LEASE_HELD              const-08-chain-31-mid.md, coord-03-core-fallback.md
-//   MISSING_EVIDENCE                skill-code-reviewer.md
-//   QA_COMPLETION_EVIDENCE_MISSING  const-08-chain-31-mid.md, skill-code-reviewer.md
-//   MISSING_REVIEW_EVIDENCE         skill-code-reviewer.md
-//   EXPECTED_RED_DIFF_MISSING       skill-code-reviewer.md
-//   REPRO_MANIFEST_MISSING          skill-code-reviewer.md, skill-qa-engineer.md, skill-sr-engineer.md
-//   VISUAL_BASELINES_REQUIRED       const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md
-//   VISUAL_EVIDENCE_MISSING         const-07-design-chain-gates.md, skill-reviewer-visual.md
-//   VISUAL_WIDGETS_UNVERIFIED       skill-reviewer-visual.md
-//   VISUAL_ASSERTIONS_REQUIRED      const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md
-//   VISUAL_REPORT_INCOMPLETE        const-07-design-chain-gates.md, const-13-design-chain-s4.md, constitution-rationale.md, skill-reviewer-visual.md
-//   VISUAL_PROVENANCE_MISSING       skill-reviewer-visual.md
-//   PIXEL_GATE_ATTESTATION_MISSING  skill-reviewer-visual.md
-//   REVIEW_VERDICT_STATUS_MISMATCH  const-05-core-standards.md, const-08-chain-31-mid.md, skill-code-reviewer.md
-//   NON_JUDGE_COMPLETED_TASKS_REJECTED  const-08-chain-31-mid.md
-//   NON_REVIEWER_VERDICT_REJECTED   const-08-chain-31-mid.md
-//   QA_REVIEW_TARGET_REQUIRED       skill-code-reviewer.md
-//   AC_EXECUTION_LOG_MISSING        skill-code-reviewer.md
-//   PASS_TASKS_INCOMPLETE           skill-code-reviewer.md
-//   DISPATCH_PIN_TIER_REJECTED      coord-02-host-dispatch.md
-
-// The 27-gate catalog, in documentation order, grouped by envelope; the one
-// tool-boundary entry (DISPATCH_PIN_TIER_REJECTED, raised by zod before the
-// pipeline) stays last. Array order is DOC order only — it MUST NOT be relied
-// on for evaluation order (DR-5; that lives in handoff-orchestrator.ts as the
-// ordered UPDATE_STATE_GATE_PIPELINE array, E35).
 export const GATE_REGISTRY: readonly GateDefinition[] = [
-  // ---- transition-json (codes 1-5) — producer: validateTransition ----
   {
     errorCode: "AGENT_ID_REQUIRED",
     producer: "validateTransition",
@@ -143,15 +84,9 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     hintStatic:
       " reaches hop cap (14). Only the (pm, In_Progress) landing is allowed; " +
       "hop_count resets only on active_feature change — human must re-scope or override.",
-    // DR-7 (d2-server-brake-accounting): the backtick-quoted literal in
-    // skill-coordinator.md lands with T-D2-03; both must ship before the C12
-    // parity test runs (T-D2-05).
     documentedInProse: true,
   },
   {
-    // E431 — sr-engineer's third return of the feature to qa-engineer
-    // (every file-mode feature since E435). Edge-specific (validateTransition step 2.6);
-    // every other write on the feature is evaluated normally.
     errorCode: "SR_RETURN_CAP_EXCEEDED",
     producer: "validateTransition",
     envelope: "transition-json",
@@ -162,10 +97,8 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     hintStatic:
       " — sr-engineer has returned this feature to qa-engineer the maximum 2 times. " +
       "Route to pm (pm:In_Progress) for a human ruling on the scenario.",
-    // Quoted in the qa-engineer and sr-engineer SOPs since E433.
     documentedInProse: true,
   },
-  // ---- orchestrator-json (codes 6-8) — producer: orchestrator ----
   {
     errorCode: "CUT_APPROVAL_REQUIRED",
     producer: "orchestrator",
@@ -209,7 +142,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "in a separate git worktree (distinct workspace_path).",
     documentedInProse: true,
   },
-  // ---- plain-text (codes 9-26) — producer: orchestrator ----
   {
     errorCode: "MISSING_EVIDENCE",
     producer: "orchestrator",
@@ -228,13 +160,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // Completion-evidence gate: closes the identity-swap gap (another role writing
-    // as the judge with pre-filled completed_tasks). A judge (code-reviewer) write
-    // that adds ids to the on-disk completed set needs per-id evidence on disk
-    // (hasEvidenceInFile from gates/qa-review.ts, covers: honored); ids already
-    // there are exempt, and no edge or verdict is. Runs after the qa_review
-    // auto-record, so a PASS or FAIL write's own evidence counts. File mode only.
-    // Spec: specs/c16-c10-role-boundary.md (the E32 amendment).
     errorCode: "QA_COMPLETION_EVIDENCE_MISSING",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -285,15 +210,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // Repro-first gate for bugfix tickets: on sr-engineer:In_Progress ->
-    // code-reviewer:In_Progress, when prevState.dispatch_mode is "bugfix" and no
-    // qa_reports/expected-red_<feature>.txt manifest exists (hasExpectedRedManifest).
-    // E432/E435: also arms on qa-engineer:In_Progress|Blocked -> sr-engineer:In_Progress
-    // on every file-mode feature unless
-    // qa_reports/no-new-test_<feature>.txt exists (hasNoNewTestRecord);
-    // that edge has its own message, no hintStatic.
-    // Plain-text family, so not in the TransitionRejection["error"] union.
-    // Design: specs/e2-bugfix-repro-gate-architecture.md.
     errorCode: "REPRO_MANIFEST_MISSING",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -423,10 +339,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // Ledger authorship: only the chain's judge (code-reviewer) may grow
-    // completed_tasks; any other identity carrying a non-empty list is rejected
-    // at the write, every storage mode. Replaces the two pre-E435 role-specific
-    // ledger codes (E435, ruling (b)).
     errorCode: "NON_JUDGE_COMPLETED_TASKS_REJECTED",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -442,11 +354,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // Authorship half of the review_verdict check (the consistency half is
-    // REVIEW_VERDICT_STATUS_MISMATCH): only the code-reviewer may stamp a
-    // verdict, so a forged APPROVED cannot advance auto-routing. Emitted by the
-    // same pipeline step as REVIEW_VERDICT_STATUS_MISMATCH; file mode only
-    // (SQLite never persists review_verdict, so there is nothing to forge).
     errorCode: "NON_REVIEWER_VERDICT_REJECTED",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -472,7 +379,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "qa_review present && agent_id=code-reviewer && status in {PASS, FAIL}",
     clearingArtifact:
       "review_task_ids=[<task-id>, ...] naming the reviewed task(s) on the write (or completed_tasks on PASS)",
-    // Spec Copy/Strings row (d9-qa-review-scoped-append) — byte-exact.
     hintStatic:
       "A qa_review write must name the reviewed task(s) via review_task_ids " +
       "(or completed_tasks on PASS) — it can no longer fall back to \"every " +
@@ -481,12 +387,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // AC-execution-log gate: the judge must log each spec `proof:` run. Arms when
-    // specs/<feature>.md has a line-leading `proof:` (gates/ac-execution.ts); clears on
-    // an `## AC Execution Log` H2 in any PASS'd id's qa_reports/review_<id>.md (covers:
-    // files count). Older specs with no `proof:` lines leave it dormant. Plain-text family,
-    // not a transition code. Design: specs/e3-outcome-shaped-acceptance-architecture.md.
-    // When the spec cites a ticket file, the same step checks each test/command scenario id for a passing acceptance-record entry (gates/ac-execution.ts).
     errorCode: "AC_EXECUTION_LOG_MISSING",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -505,10 +405,6 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     documentedInProse: true,
   },
   {
-    // PASS-time open-task gate: a judge PASS must account for every open row of the
-    // feature's own lane ledger (gates/open-tasks.ts).
-    // Shared, legacy and configured ledgers leave it dormant. File mode only.
-    // Spec: specs/e247-qa-pass-unticked-gate.md.
     errorCode: "PASS_TASKS_INCOMPLETE",
     producer: "orchestrator",
     envelope: "plain-text",
@@ -523,14 +419,7 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
       "line counts), or void a dropped task with tw_void_task, then retry the PASS.",
     documentedInProse: true,
   },
-  // ---- tool-boundary (code 27) — producer: zod at tools/registry.ts ----
   {
-    // dispatch_pins tier enum (E300): each value must be one of the four tier
-    // names. Rejected by zod before UPDATE_STATE_GATE_PIPELINE, so it has no
-    // pipeline step; file and SQLite mode alike. The zod issue path carries
-    // the role, which index.ts formatZodError prefixes as "dispatch_pins.<role>: ".
-    // An on-disk value outside the enum is surfaced by tw_get_state as
-    // dispatch_pins_advisory, never rejected on read.
     errorCode: "DISPATCH_PIN_TIER_REJECTED",
     producer: "tool-boundary",
     envelope: "plain-text",
@@ -539,13 +428,11 @@ export const GATE_REGISTRY: readonly GateDefinition[] = [
     armCondition:
       "zod z.enum on each dispatch_pins value (tools/registry.ts UpdateStateArgs); runs before UPDATE_STATE_GATE_PIPELINE",
     clearingArtifact: "dispatch_pins.<role> set to one of opus, sonnet, haiku, fable",
-    // tools/registry.ts DISPATCH_PIN_TIER_HINT — byte-exact; the received value precedes it.
     hintStatic: "is not a model tier; allowed: opus, sonnet, haiku, fable",
     documentedInProse: true,
   },
 ];
 
-// Precomputed O(1) lookup table. Built once at module load.
 const REGISTRY_BY_CODE: Record<GateErrorCode, GateDefinition> = (() => {
   const map = {} as Record<GateErrorCode, GateDefinition>;
   for (const def of GATE_REGISTRY) {
@@ -554,7 +441,6 @@ const REGISTRY_BY_CODE: Record<GateErrorCode, GateDefinition> = (() => {
   return map;
 })();
 
-// O(1) lookup; throws on unknown code (fail-loud, not silent undefined).
 export function gate(code: GateErrorCode): GateDefinition {
   const def = REGISTRY_BY_CODE[code];
   if (!def) {
@@ -563,12 +449,6 @@ export function gate(code: GateErrorCode): GateDefinition {
   return def;
 }
 
-// The 5 codes validateTransition's rejection() may emit. For tests + optional
-// Extract<> typing of validateTransition's own return — NOT for re-typing the
-// 13-member TransitionRejection["error"] union in tools/transitions.ts (see DR-8:
-// that union carries 8 additional handler-side envelope-consistency codes and
-// must stay byte-identical; non-drift is enforced by a test assertion
-// union ⊆ ALL_GATE_CODES, not by re-sourcing from here).
 export const TRANSITION_GATE_CODES: readonly GateErrorCode[] = [
   "AGENT_ID_REQUIRED",
   "TRANSITION_REJECTED",
@@ -577,5 +457,4 @@ export const TRANSITION_GATE_CODES: readonly GateErrorCode[] = [
   "SR_RETURN_CAP_EXCEEDED",
 ];
 
-// Every gate error code, in catalog order. === GATE_REGISTRY.map(g => g.errorCode).
 export const ALL_GATE_CODES: readonly GateErrorCode[] = GATE_REGISTRY.map((g) => g.errorCode);

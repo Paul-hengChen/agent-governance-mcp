@@ -1,14 +1,6 @@
-// Coded by @sr-engineer
-// Information-hygiene scan, the fifth `agc check` advisory; never changes the
-// exit code. A pure layer plus an I/O layer (listScanSet, resolveKeywordSource,
-// scanWorkspace, runHygieneScan) that alone touches git or fs.
-// Authoring rule: no pattern literal here may match this file's own source,
-// and constant names avoid UPPER_SNAKE gate-code suffixes.
-// Why: specs/e260a-tools-a-h-rationale.md, "tools/hygiene-scan.ts — authoring rule".
 import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "node:child_process";
-// D2 order; also the output order of categories within one line.
 export const hygieneCategories = Object.freeze([
     "home-path",
     "encoded-home-path",
@@ -20,12 +12,11 @@ export const hygieneCategories = Object.freeze([
     "keyword",
 ]);
 export const limits = Object.freeze({
-    maxListed: 50, // D5 cap
-    maxWalkFiles: 10000, // D4 no-git walk cap
-    maxContentBytes: 1048576, // 1 MiB, D4
-    binarySniffBytes: 8192, // D4 NUL sniff window
+    maxListed: 50,
+    maxWalkFiles: 10000,
+    maxContentBytes: 1048576,
+    binarySniffBytes: 8192,
 });
-// The D3 built-in placeholder list, lowercase, verbatim.
 export const placeholderUsernames = new Set([
     "me",
     "user",
@@ -62,19 +53,11 @@ export const placeholderUsernames = new Set([
     "x",
     "xxx",
 ]);
-// ---------------------------------------------------------------------------
-// Shape patterns (D2 coverage, architecture "Final shape patterns")
-// ---------------------------------------------------------------------------
 const backtick = "`";
-// One or two backslashes, or a slash.
 const sepFrag = String.raw `(?:\\{1,2}|/)`;
-// A path segment: runs until whitespace, a separator, a quote or a backtick.
 const segFrag = String.raw `[^\s/\\"'` + backtick + String.raw `]+`;
-// The root separator must not follow a word character, a dot, a tilde or a hyphen.
 const leftBound = String.raw `(?<![A-Za-z0-9_.~\-])`;
 const shapePatterns = Object.freeze([
-    // home-path: the macOS / Linux home roots (case-sensitive), then the Windows
-    // drive form (lowercase word and one or two backslashes accepted).
     {
         category: "home-path",
         re: new RegExp(leftBound + String.raw `[/](?:Users|home)[/](` + segFrag + ")", "g"),
@@ -85,14 +68,11 @@ const shapePatterns = Object.freeze([
         re: new RegExp(String.raw `(?<![A-Za-z0-9_])[A-Za-z]:` + sepFrag + "[Uu]sers" + sepFrag + "(" + segFrag + ")", "g"),
         home: true,
     },
-    // encoded-home-path: a flattened path; the drive form is covered because its
-    // hyphen before the Users word follows another hyphen.
     {
         category: "encoded-home-path",
         re: new RegExp(String.raw `(?<![A-Za-z0-9])-(?:Users|home)-([^\-\s/\\"'` + backtick + "]+)-", "g"),
         home: true,
     },
-    // temp-path: a further segment below the root is always required.
     {
         category: "temp-path",
         re: new RegExp(leftBound + String.raw `(?:[/]private)?[/]var[/]folders[/]` + segFrag, "g"),
@@ -108,17 +88,11 @@ const shapePatterns = Object.freeze([
         re: new RegExp("AppData" + sepFrag + "Local" + sepFrag + "Temp" + sepFrag + segFrag, "gi"),
         home: false,
     },
-    // design-file-key: the scheme is optional (the key is the secret); a template
-    // token key is rejected by the alphanumeric key class. The lookbehind also
-    // excludes a dot, so a match can start only at the head of a dotted run:
-    // without it every position after a dot is a start and a long dotted line
-    // backtracks quadratically.
     {
         category: "design-file-key",
         re: new RegExp(String.raw `(?<![A-Za-z0-9.\-])(?:[A-Za-z0-9\-]+\.)*figma\.com[/](?:file|design|proto|board|slides|make)[/][A-Za-z0-9]{10,}`, "gi"),
         home: false,
     },
-    // credential: vendor-prefixed secret shapes only.
     {
         category: "credential",
         re: new RegExp(String.raw `-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----`, "g"),
@@ -149,7 +123,6 @@ const shapePatterns = Object.freeze([
         re: new RegExp(String.raw `(?<![A-Za-z0-9_])sk-ant-[A-Za-z0-9_\-]{20,}`, "g"),
         home: false,
     },
-    // work-item-link: a scheme is required.
     {
         category: "work-item-link",
         re: new RegExp(String.raw `https?:[/][/](?:[A-Za-z0-9\-]+\.)*dev\.azure\.com(?![A-Za-z0-9.\-])`, "gi"),
@@ -165,17 +138,12 @@ const shapePatterns = Object.freeze([
         re: new RegExp(String.raw `https?:[/][/][A-Za-z0-9\-]+\.atlassian\.net[/]browse[/][A-Z][A-Z0-9_]+-[0-9]+`, "g"),
         home: false,
     },
-    // internal-host: a scheme is required; the lookahead keeps longer TLD-like
-    // labels (for example one that merely starts with "lan") silent.
     {
         category: "internal-host",
         re: new RegExp(String.raw `https?:[/][/](?:[A-Za-z0-9\-]+\.)+(?:internal|corp|intranet|lan)(?![A-Za-z0-9.\-])`, "gi"),
         home: false,
     },
 ]);
-// ---------------------------------------------------------------------------
-// Pure layer
-// ---------------------------------------------------------------------------
 const trailingPunct = new Set([".", ",", ";", ":", "!", "?", ")", "]", "}", ">", "'", '"']);
 const templateLeads = new Set(["<", "{", "[", "$", "%"]);
 const fillerChars = new Set([".", "…", "*", "_", "x", "X"]);
@@ -247,13 +215,6 @@ export function compileKeywordMatcher(keywords) {
             return found;
         },
         maskSpans(text) {
-            // Restart one whole code point after each match start, so an occurrence
-            // that overlaps an earlier, longer one is still found (and later
-            // merged). One code unit is not enough: under the u flag a lastIndex
-            // inside a surrogate pair is moved back to the pair's start, so a match
-            // opening with a non-BMP character would be found again forever. The
-            // progress guard stops the loop if exec ever fails
-            // to move past the previous start.
             const found = [];
             const scan = new RegExp(anywhere.source, anywhere.flags);
             let m;
@@ -293,8 +254,6 @@ export function maskText(text, kw) {
         start: s.start,
         end: s.end,
     }));
-    // Masking is broader than detection (D5 amendment): keyword occurrences are
-    // masked even where D1's word boundary would not count them as a hit.
     if (kw !== null)
         spans.push(...kw.maskSpans(text));
     if (spans.length === 0)
@@ -319,12 +278,7 @@ export function maskText(text, kw) {
     }
     return out + text.slice(cursor);
 }
-// C0/C1 controls, DEL, and the bidi mark/embedding/override/isolate controls.
-// A file name carrying one of these could otherwise forge extra advisory lines
-// or reorder the printed text on a terminal.
 const unsafeDisplayChars = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-// Applied after masking (spans are computed on the raw text), so escaping
-// never shifts a masked span. Each unsafe character is shown as a \u escape.
 export function escapeForDisplay(text) {
     return text.replace(unsafeDisplayChars, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
 }
@@ -369,9 +323,6 @@ export function formatReport(o, kw) {
         lines.push(hygieneCopy.skipped(o.skipped));
     return lines;
 }
-// ---------------------------------------------------------------------------
-// I/O layer
-// ---------------------------------------------------------------------------
 const gitMaxBuffer = 256 * 1024 * 1024;
 function toPosix(rel) {
     return path.sep === "/" ? rel : rel.split(path.sep).join("/");
@@ -403,7 +354,6 @@ function walkWorkspace(cwd) {
                     return false;
                 continue;
             }
-            // Regular files, symlinks (never followed) and any other non-directory entry.
             if (paths.length >= limits.maxWalkFiles) {
                 capped = true;
                 return false;
@@ -458,11 +408,6 @@ function isTrackedFile(realFile) {
         return false;
     }
 }
-// Opened non-blocking and checked with fstat on the open descriptor, so a
-// FIFO or other special file named by the env var can never block the read
-// (and cannot be swapped in between a check and the read). A non-regular
-// file takes the null path: "unreadable" for the env source, "none" for the
-// default file.
 const openNonBlocking = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
 function loadKeywordFile(file) {
     let fd = null;
@@ -484,7 +429,6 @@ function loadKeywordFile(file) {
                 fs.closeSync(fd);
             }
             catch {
-                // ignore: the read already succeeded or failed
             }
         }
     }
@@ -530,7 +474,6 @@ export function resolveKeywordSource(cwd, env, inGit) {
     }
     if (commonDir.length === 0)
         return { kind: "none" };
-    // Resolved 2: a default file that exists but cannot be read is reported as "none".
     const loaded = loadKeywordFile(path.join(path.resolve(cwd, commonDir), "agc-hygiene-keywords"));
     if (loaded === null)
         return { kind: "none" };
@@ -555,7 +498,7 @@ export function scanWorkspace(cwd, set, source, kw) {
             st = fs.lstatSync(abs);
         }
         catch {
-            continue; // missing from disk (D4)
+            continue;
         }
         record(rel, null, classifyLine(rel, kw));
         if (!st.isFile() || st.size > limits.maxContentBytes)
@@ -613,7 +556,6 @@ export function runHygieneScan(cwd, opts = {}) {
             write(hygieneCopy.error(message));
         }
         catch {
-            // never throw: the advisory must not affect agc check
         }
         return null;
     }

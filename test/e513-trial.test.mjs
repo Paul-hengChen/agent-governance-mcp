@@ -24,8 +24,6 @@ const AGC = path.join(ROOT, "bin", "agc-init.mjs");
 const TRIAL_USAGE =
   "agc trial: usage: agc trial --file <path> [--file <path>]... [--delete-line <text>] [--insert-after-h1 <text>] [--append <text>] [--ref <ref>] -- <command> [<arg>...]";
 const STR_USAGE_LINE = "  trial            run a command in an edited scratch copy of a commit, then remove the copy";
-const HEADER_LINE =
-  "//   agc trial --file <path>... [edits] [--ref <ref>] -- <command>  run it in an edited scratch copy, then remove the copy.";
 
 const TMP_DIRS = [];
 function mkTmp(prefix) {
@@ -239,19 +237,7 @@ test("S7: node_modules is reachable in the copy — the copy's node_modules is a
   assert.equal(parse(r2), null, `no node_modules in the copy when the root has none\n${r2.raw}`);
 });
 
-test("S8: agc trial is documented — the agc-init.mjs comment header and STR_USAGE each have one agc trial line", () => {
-  // WHY: a subcommand nobody can find is not a replacement for the shell line; the CLI's own header and help
-  // are where an agent looks. The init and pr-host lines stay as they were.
-  const src = fs.readFileSync(AGC, "utf-8").split("\n");
-  let end = 1;
-  while (end < src.length && src[end].startsWith("//")) end += 1;
-  const header = src.slice(1, end);
-  const trialHeader = header.filter((l) => l.includes("agc trial"));
-  assert.deepEqual(trialHeader, [HEADER_LINE], "the comment header has exactly one agc trial line, trial.header-line");
-  const prHostAt = header.findIndex((l) => l.includes("agc pr-host"));
-  assert.ok(prHostAt >= 0, "the header lists agc pr-host");
-  assert.equal(header[prHostAt + 1], HEADER_LINE, "the agc trial line sits directly after the agc pr-host line");
-
+test("S8: agc trial is documented — STR_USAGE has one agc trial line", () => {
   const ws = mkTmp("e513-help-");
   const help = spawnSync(process.execPath, [AGC, "init", "--help"], { cwd: ws, encoding: "utf-8" });
   assert.equal(help.status, 0, help.stderr);

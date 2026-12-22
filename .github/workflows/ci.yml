@@ -40,3 +40,7 @@ jobs:
       - name: Check agent map
         if: ${{ !cancelled() }}
         run: npm run check:agent-map
+
+      - name: Check no comments
+        if: ${{ !cancelled() }}
+        run: npm run check:no-comments

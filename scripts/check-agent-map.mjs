@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// Checker for the agent architecture map (ticket E558, rulings R4, R6, R8, R11, R12).
-// Usage: node scripts/check-agent-map.mjs [--map <file>] [--root <dir>]   (npm run check:agent-map)
-//
-// Exit 1, one stderr line per problem, when:
-//   - a generated block is missing, unclosed, repeated, unknown, or differs from the generator's output;
-//   - outside the generated blocks, a backticked `path:N` / `path:N-M` / `path:N,M` citation names a
-//     file under --root that does not exist or a line past its end;
-//   - a line under the rulings index heading does not end with `— docs/discussions/<file>.md <id>`,
-//     its id is the dash, the record does not exist, or the record's rulings table has no row with that id;
-//   - the map exceeds 102,400 bytes.
-// Exit 0 when none applies; exit 2 on bad arguments or an unloadable dist/. Registries come from the
-// dist/ next to this script (via scripts/agent-map.mjs), whatever --root is.
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { BLOCK_NAMES, findBlocks, generatedLines, parseArgs } from "./agent-map.mjs";
@@ -20,7 +6,6 @@ import { BLOCK_NAMES, findBlocks, generatedLines, parseArgs } from "./agent-map.
 const SIZE_CAP = 102400;
 const TAG = "check:agent-map —";
 
-/** The non-blank lines of a block's inner text, trailing whitespace trimmed. */
 const blockLines = (inner) =>
   inner
     .split("\n")
@@ -59,7 +44,6 @@ function checkBlocks(text, expected, problems) {
   }
 }
 
-/** The text with every closed block's inner text removed: citations and the index are read only outside blocks. */
 function outsideBlocks(text) {
   let out = "";
   let at = 0;
@@ -118,13 +102,11 @@ function checkCitations(text, root, problems) {
   }
 }
 
-/** Splits a markdown table row into trimmed cells, keeping escaped `\|` inside a cell. */
 function rowCells(row) {
   const body = row.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
   return body.split(/(?<!\\)\|/).map((c) => c.trim());
 }
 
-/** The first cells of the data rows of the record's rulings table, or null when it has none. */
 function rulingIds(recordText) {
   const lines = recordText.split("\n");
   const start = lines.findIndex((l) => /^##\s+Rulings\s*$/i.test(l.trim()));

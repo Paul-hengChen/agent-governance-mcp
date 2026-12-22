@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Coded by @sr-engineer
-// Lane <-> integrator mailbox watcher and sender (E177b, spec AC14-AC20; message
-// format in docs/lane-protocol.md §5). Pure node; watch, re-arm, lock and send
-// semantics and the shell loop it replaced: see specs/e260c-bin-scripts.md.
-// Watch: node scripts/mailbox-watch.mjs <file | f1 f2 ...> [--baseline <N> | k1=N1,...] [--deadline <min>] [--interval <s>]
-// Send:  node scripts/mailbox-watch.mjs <file> --send --from <lane|integrator> --type <t> --re <target> --body <text> [--hop <n>[/<cap>]] [--workspace <path>]
-// Exit codes: 0 new message / sent; 3 deadline reached (re-arm); 4 refused (file already watched); 1 runtime error; 64 usage error.
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -33,11 +25,6 @@ const USAGE = [
 
 class UsageError extends Error {}
 
-// ---------------------------------------------------------------------------
-// Pure helpers (exported for tests)
-// ---------------------------------------------------------------------------
-
-/** Number of `--- msg` blocks in mailbox text. Always a single integer (AC14). */
 export function countMessages(text) {
   if (!text) return 0;
   let n = 0;
@@ -45,7 +32,6 @@ export function countMessages(text) {
   return n;
 }
 
-/** Header fields of every message block, in file order. */
 export function parseMessageHeaders(text) {
   const out = [];
   if (!text) return out;
@@ -58,7 +44,7 @@ export function parseMessageHeaders(text) {
     }
     if (cur === null) continue;
     if (line === "---") {
-      cur = null; // header closed; body follows
+      cur = null;
       continue;
     }
     const m = /^([a-z]+):\s?(.*)$/.exec(line);
@@ -67,7 +53,6 @@ export function parseMessageHeaders(text) {
   return out;
 }
 
-/** The next seq for a mailbox file: last (max) header seq + 1; 1 when empty. */
 export function nextSeq(text) {
   let max = 0;
   for (const h of parseMessageHeaders(text)) {
@@ -77,20 +62,14 @@ export function nextSeq(text) {
   return max + 1;
 }
 
-/** UTC ISO-8601 to the second, same shape as `date -u +%FT%TZ`. */
 export function formatUtcSecond(date = new Date()) {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-/** Baseline key for a watched file: its parent directory name (the lane). */
 export function laneKeyForFile(file) {
   return path.basename(path.dirname(path.resolve(file)));
 }
 
-/**
- * Map each file to its key; throws when two files resolve to the same key
- * (AC20 / integrator note: error loudly, never overwrite).
- */
 export function assignKeys(files) {
   const byKey = new Map();
   for (const f of files) {
@@ -105,12 +84,6 @@ export function assignKeys(files) {
   return byKey;
 }
 
-/**
- * Parse a --baseline value against the watched keys. Returns Map<key, N>
- * (keys absent from the value are absent from the map).
- *   "N"            -> every key gets N
- *   "k1=N1,k2=N2"  -> per key; an unknown or repeated key throws
- */
 export function parseBaselineArg(value, keys) {
   const result = new Map();
   if (value === undefined || value === null) return result;
@@ -136,17 +109,11 @@ export function parseBaselineArg(value, keys) {
   return result;
 }
 
-/** Quote one argument for a POSIX shell only when it needs it. */
 export function shellQuote(s) {
   if (/^[A-Za-z0-9_\/.,:=@%+-]+$/.test(s)) return s;
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/**
- * The ready-to-run re-arm command (Copy/Strings watch.rearm-hint). `entries`
- * is [{ file, key, lastRead }]. Single file -> `--baseline N`; multi ->
- * `--baseline k1=N1,k2=N2,...`. Non-default --deadline/--interval are carried.
- */
 export function formatRearmCommand(entries, { deadlineMinutes, intervalSeconds } = {}) {
   const files = entries.map((e) => shellQuote(e.file)).join(" ");
   const baseline =
@@ -157,10 +124,6 @@ export function formatRearmCommand(entries, { deadlineMinutes, intervalSeconds }
   return `re-arm with: ${cmd}`;
 }
 
-/**
- * Normalize --re to §5's file-qualified form. `mailboxName` is the basename
- * of the file being written.
- */
 export function normalizeRe(target, mailboxName) {
   const t = String(target ?? "").trim();
   if (!t) throw new UsageError("--re requires a value");
@@ -173,17 +136,12 @@ export function normalizeRe(target, mailboxName) {
     if (mailboxName === "to-lane.md") return `to-integrator#${Number(bare[1])}`;
     throw new UsageError(`bare --re "${t}" is ambiguous for ${mailboxName}; write <file>#<n>`);
   }
-  return t; // short topic, kept verbatim (§5 allows it)
+  return t;
 }
 
-/** Build one §5 message block (no leading separator, trailing newline). */
 export function buildMessageBlock({ seq, from, type, re, time, hop, body }) {
   return `--- msg\nseq: ${seq}\nfrom: ${from}\ntype: ${type}\nre: ${re}\ntime: ${time}\nhop: ${hop}\n---\n${body}\n`;
 }
-
-// ---------------------------------------------------------------------------
-// Argument parsing
-// ---------------------------------------------------------------------------
 
 export function parseMailboxArgs(argv) {
   const out = {
@@ -233,10 +191,6 @@ export function parseMailboxArgs(argv) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Watch-lock (AC17)
-// ---------------------------------------------------------------------------
-
 function isPidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -247,13 +201,11 @@ function isPidAlive(pid) {
   }
 }
 
-/** Sidecar lock path for a watched mailbox file. */
 export function watchLockPath(file) {
   const abs = path.resolve(file);
   return path.join(path.dirname(abs), `.${path.basename(abs)}.watch-lock`);
 }
 
-/** Try to take the watch-lock for `file`. { ok: true, lockPath } | { ok: false, holder } */
 function takeWatchLock(file) {
   const lockPath = watchLockPath(file);
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -272,7 +224,7 @@ function takeWatchLock(file) {
     try {
       raw = fs.readFileSync(lockPath, "utf-8");
     } catch {
-      continue; // released in between
+      continue;
     }
     let holder = null;
     try {
@@ -287,11 +239,9 @@ function takeWatchLock(file) {
       try {
         mtimeMs = fs.statSync(lockPath).mtimeMs;
       } catch {
-        /* ignore */
       }
       if (Date.now() - mtimeMs <= CORRUPT_LOCK_GRACE_MS) return { ok: false, holder: { pid: "?", startedAt: "just now" } };
     }
-    // Dead holder (or long-corrupt payload): reclaim via rename-aside + verify.
     const aside = `${lockPath}.stale-${process.pid}-${Date.now()}`;
     try {
       fs.renameSync(lockPath, aside);
@@ -300,12 +250,10 @@ function takeWatchLock(file) {
         try {
           fs.linkSync(aside, lockPath);
         } catch {
-          /* ignore */
         }
       }
       fs.unlinkSync(aside);
     } catch {
-      /* another process reclaimed first — retry */
     }
   }
   return { ok: false, holder: { pid: "?", startedAt: "unknown" } };
@@ -316,13 +264,8 @@ function releaseWatchLock(lockPath) {
     const data = JSON.parse(fs.readFileSync(lockPath, "utf-8"));
     if (data && data.pid === process.pid) fs.unlinkSync(lockPath);
   } catch {
-    /* best effort */
   }
 }
-
-// ---------------------------------------------------------------------------
-// Watch mode
-// ---------------------------------------------------------------------------
 
 function readCount(file, fallback) {
   try {
@@ -334,7 +277,7 @@ function readCount(file, fallback) {
 }
 
 async function runWatch(args, io) {
-  const keysByFile = assignKeys(args.files); // throws on duplicate key
+  const keysByFile = assignKeys(args.files);
   const keys = [...keysByFile.keys()];
   const single = keys.length === 1;
   const baselines = parseBaselineArg(args.baseline, keys);
@@ -347,7 +290,6 @@ async function runWatch(args, io) {
     }
   }
 
-  // AC17 — one watch per file.
   const held = [];
   const releaseAll = () => {
     for (const l of held.splice(0)) releaseWatchLock(l);
@@ -392,8 +334,6 @@ async function runWatch(args, io) {
         const wait = Math.max(0, Math.min(intervalMs, deadlineAt - io.now()));
         await io.sleep(wait);
       }
-      // Deadline check BEFORE any fresh read: the printed baselines are the
-      // counts this watch last READ, never a re-sample taken at expiry (AC16).
       if (io.now() >= deadlineAt) {
         io.out("expiring — re-arm");
         io.out(
@@ -428,10 +368,6 @@ async function runWatch(args, io) {
     for (const s of Object.keys(signalCodes)) process.off(s, onSignal);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Send mode (AC18)
-// ---------------------------------------------------------------------------
 
 async function resolveHop(args) {
   if (args.from === "integrator") return "—";
@@ -494,10 +430,6 @@ async function runSend(args, io) {
   io.out(`sent: ${name}#${seq} (type ${type}, re ${re}, hop ${hop})`);
   return EXIT_NEW_MESSAGE;
 }
-
-// ---------------------------------------------------------------------------
-// Entry
-// ---------------------------------------------------------------------------
 
 const defaultIo = {
   out: (l) => process.stdout.write(`${l}\n`),

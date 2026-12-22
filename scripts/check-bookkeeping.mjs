@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-// Fail the build when the repository's bookkeeping files disagree with each
-// other (E299). Two checks:
-//   (1) docs/backlog.md ticket ids are unique, and every id added since the
-//       base commit is numerically above the base's maximum (a --base that
-//       does not resolve, or no base at all, is exit 2: never a silent skip);
-//   (4) the Decisions table of every tracked specs/fanout-*.md is complete.
-// Check (2), on report paths cited by closed backlog rows, was removed (E549):
-// a row cites the merged pull request number instead. Check (3), on the
-// retired docs/v4.0.0-new-tickets.md queue, was removed with that file (E586).
-// The numbers (1) and (4) are kept so they still match the tests and earlier
-// notes.
-// Exit 0 = clean (notes allowed), 1 = at least one violation, 2 = cannot run.
-//
-// Id space for (1) is the `id` cell of ticket-table rows only. `## E1 — …`
-// headings are long-form bodies of the same tickets and are never counted.
-// A trailing letter on an id (`E10a`) is a split suffix: the id passes the
-// ordering check when its parent `E10` already exists at the base.
-//
-// The table and done-mark helpers below are reproduced from
-// scripts/check-md-tables.mjs so this script stays self-contained (it is
-// copied into fixture repositories by its tests). Keep the two in step.
-
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -35,19 +13,9 @@ const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"];
 const DECIDERS = new Set(["人類", "整合者"]);
 const BASE_REF_FALLBACKS = ["origin/main", "main"];
 
-// ---------------------------------------------------------------------------
-// Helpers reproduced from scripts/check-md-tables.mjs (same semantics).
-// ---------------------------------------------------------------------------
-
-// Matches the opening of a bold marker (`**DONE`, word boundary so
-// `**PARTIALLY**` does not match). The closing `**` is not anchored: the
-// corpus mostly bolds the "— shipped vX.Y.Z" stamp inside the same span.
 const DONE_MARK_OPEN_RE = /\*\*(DONE|PARTIAL|VOID)\b/g;
 const MARK_STAMP_RE = /v\d+(?:\.\d+){1,2}|\d{4}-\d{2}-\d{2}/;
 
-// CommonMark code-span rule applied to a single-line cell: an opening run of
-// N backticks is closed by the next run of exactly N; an unpaired run is a
-// literal backtick.
 function findCodeSpanRanges(text) {
   const runs = [];
   const backtickRe = /`+/g;
@@ -76,8 +44,6 @@ function findCodeSpanRanges(text) {
   return ranges;
 }
 
-// A `*"…"*` span (this repo's style for quoting another row's text) is
-// excluded exactly like a code span; an unpaired `*"` opener yields no range.
 function findCitationQuoteRanges(text) {
   const ranges = [];
   const openRe = /(?<!\*)\*"(?!\*)/g;
@@ -93,9 +59,6 @@ function findCitationQuoteRanges(text) {
   return ranges;
 }
 
-// Returns { index, token } for the first bold DONE/PARTIAL/VOID span in
-// `cellTrimmed` that opens outside any code span and citation quote and
-// either self-closes or carries a version/date stamp; else null.
 function findGenuineDoneMark(cellTrimmed) {
   const codeSpans = findCodeSpanRanges(cellTrimmed);
   const citationQuotes = findCitationQuoteRanges(cellTrimmed);
@@ -118,8 +81,6 @@ function findGenuineDoneMark(cellTrimmed) {
   return null;
 }
 
-// Split a table row into cells: strip one optional leading/trailing pipe,
-// then split on unescaped `|` only.
 function splitRow(raw) {
   let s = raw.replace(/\r$/, "").trim();
   if (s.startsWith("|")) s = s.slice(1);
@@ -137,11 +98,6 @@ function arraysEqual(a, b) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-// Group a file's lines into table blocks: maximal runs of column-0 `|` lines
-// outside fenced code. Fence state keeps the opening char and run length, as
-// CommonMark closes a fence only on the same char, a run >= the opening's,
-// and no info string. Each block is [{ lineNo, raw }, …]; only blocks whose
-// second row is a delimiter row of the header's width are returned as tables.
 function parseTables(lines) {
   let fenceChar = null;
   let fenceLen = 0;
@@ -195,10 +151,6 @@ function parseTables(lines) {
   return tables;
 }
 
-// ---------------------------------------------------------------------------
-// Shared state and reporting.
-// ---------------------------------------------------------------------------
-
 const violations = [];
 const notes = [];
 const violation = (file, line, text) => violations.push(`${file}:${line} — ${text}`);
@@ -217,7 +169,6 @@ function readRequired(relPath) {
 }
 
 function git(args) {
-  // The base docs/backlog.md outgrows the 1 MiB default buffer; read it whole.
   return execFileSync("git", args, { cwd: root, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
 }
 
@@ -230,10 +181,6 @@ function parseArgs(argv) {
   }
   return { baseRef };
 }
-
-// ---------------------------------------------------------------------------
-// docs/backlog.md model: ticket-table rows (id space, closed state).
-// ---------------------------------------------------------------------------
 
 const TICKET_ID_RE = /^E(\d+)([A-Za-z]?)$/;
 
@@ -255,12 +202,6 @@ function backlogModel(lines) {
   return { ticketRows };
 }
 
-// ---------------------------------------------------------------------------
-// Check (1): ids unique and monotone.
-// ---------------------------------------------------------------------------
-
-// Merge-base of HEAD with --base, else the first fallback that has one.
-// Never returns without a base: an unusable base is exit 2, not a skip.
 function resolveBase(baseRef) {
   if (baseRef) {
     try {
@@ -333,10 +274,6 @@ function checkIds(ticketRows, baseRef) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Check (4): fan-out Decisions rows.
-// ---------------------------------------------------------------------------
-
 function listFanoutManifests() {
   try {
     return git(["ls-files", "--", "specs/fanout-*.md"]).split("\n").filter(Boolean);
@@ -386,10 +323,6 @@ function checkDecisions(relPath) {
   }
   return table.rows.length;
 }
-
-// ---------------------------------------------------------------------------
-// Main.
-// ---------------------------------------------------------------------------
 
 const { baseRef } = parseArgs(process.argv.slice(2));
 const backlogLines = readRequired(BACKLOG_REL_PATH);

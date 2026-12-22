@@ -1,6 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: ticket-reviewer role. Also loaded through tw_switch_role for its
-// subagent template; not an agent_id role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildTicketReviewerPrompt(workspacePath: string): PromptResult {

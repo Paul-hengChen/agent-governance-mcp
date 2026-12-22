@@ -1,67 +1,30 @@
-// Coded by @sr-engineer
-// Feature-level roll-up. Cost brakes (hop_count, rounds, telemetry, token
-// budget) are per workspace, so a feature fanned out across worktrees never
-// shows its true total in one lane. Reporting only: no gate, no cross-lane cap.
-// Degrade honestly: an unreadable or unattributable lane is carried, never
-// dropped or zero-filled, and a degraded result leads with "ROLL-UP INCOMPLETE".
-// Why: specs/e260a-tools-a-h-rationale.md, "tools/feature-rollup.ts — roll-up".
-
 import { execFileSync } from "node:child_process";
 import { parseHandoff } from "./handoff-parse.js";
 import { HOP_CAP_EXPORTED } from "./transitions.js";
 
-/** One lane's raw, lightweight state as seen by a LaneListProvider. */
 export interface LaneInfo {
   workspacePath: string;
-  /** Always known once `git worktree list` succeeds; null only for a
-   * detached-HEAD worktree or a block this parser could not read a branch
-   * line from. Not optional — every provider that derives from git
-   * porcelain output has this information available. */
   branch: string | null;
   activeFeature: string | null;
   status: string | null;
   hopCount: number | null;
   lastAgent: string | null;
   lastUpdated: string | null;
-  /** false when this lane's handoff could not be found/parsed. */
   readable: boolean;
   error?: string;
-  /** This lane's completed_tasks, when the provider
-   * already read the handoff and can populate it for free (both
-   * localFallbackLaneList and lane-registry.ts's laneRegistryList do).
-   * undefined = provider left it unpopulated (computeFeatureRollup falls
-   * back to its own parseHandoff read for this lane, preserving prior
-   * behavior for third-party providers). null is not currently produced by
-   * either built-in provider but is a legal "known absent" value. (E132) */
   completedTasks?: string[] | null;
-  /** This lane's past active_feature values, oldest to newest, best-effort.
-   * Only laneRegistryList populates this (see tools/lane-registry.ts) —
-   * localFallbackLaneList leaves it undefined, deliberately, so existing
-   * callers never pay for a history scan they did not ask for. (E132) */
   featureHistory?: string[] | null;
 }
 
-/** The result of deriving the lane list for a repo. */
 export interface LaneListResult {
   source: "lane-registry" | "local-fallback";
   lanes: LaneInfo[];
-  /** true if derivation was partial or unavailable. */
   degraded: boolean;
   degradedReason?: string;
 }
 
-/** A pluggable lane-list data source. localFallbackLaneList is the default;
- * tools/lane-registry.ts's laneRegistryList is a drop-in replacement with the
- * same signature. */
 export type LaneListProvider = (repoRoot: string) => LaneListResult;
 
-// SEAM FOR E132: this is the default provider passed to computeFeatureRollup
-// below. To use the lane registry instead, pass tools/lane-registry.ts's
-// laneRegistryList as the `laneListProvider` option — computeFeatureRollup's
-// internals do not change; only which provider is passed changes. Never
-// throws: git failures, a non-worktree tree, a lone worktree with no
-// siblings, or an unreadable lane handoff all degrade the result — they
-// never crash the caller.
 export function localFallbackLaneList(
   repoRoot: string,
   opts?: { timeoutMs?: number },
@@ -71,15 +34,7 @@ export function localFallbackLaneList(
     output = execFileSync("git", ["worktree", "list", "--porcelain"], {
       cwd: repoRoot,
       encoding: "utf-8",
-      // Capture stderr instead of inheriting it: this runs inside
-      // readHandoffState in the MCP server, whose stderr is the stdio
-      // transport's log channel, so a non-git workspace must not print
-      // `fatal: ...` there on every call. err.stderr still feeds degradedReason.
       stdio: ["ignore", "pipe", "pipe"],
-      // undefined (the default, every existing call site incl.
-      // scripts/feature-rollup.mjs) keeps the no-timeout behaviour. Only
-      // getLaneRegistrySummary (tools/lane-registry.ts) passes an explicit
-      // timeoutMs — the cost ceiling for the hottest read. (E132)
       ...(opts?.timeoutMs !== undefined && { timeout: opts.timeoutMs }),
     });
   } catch (err) {
@@ -92,17 +47,8 @@ export function localFallbackLaneList(
     };
   }
 
-  // Porcelain output is one blank-line-separated block per worktree:
-  // `worktree <path>`, `HEAD <sha>`, then `branch refs/heads/<name>` or
-  // `detached`. Parsed per block so each branch line is attributed to the
-  // right worktree path.
   const branchByPath = new Map<string, string | null>();
   const worktreePaths: string[] = [];
-  // CRLF-tolerant split (code-reviewer C2, round 1): /\n\n+/ does not match
-  // \r\n\r\n, which would collapse the entire porcelain output into one
-  // block. Matches the \r?\n convention this file already uses at
-  // FRONTMATTER_RE-adjacent line splits elsewhere (tools/lane-registry.ts:59,
-  // tools/handoff-parse.ts:197, tools/drift.ts:141).
   for (const block of output.split(/(?:\r?\n){2,}/)) {
     let blockPath: string | null = null;
     let blockBranch: string | null = null;
@@ -114,10 +60,6 @@ export function localFallbackLaneList(
     };
     for (const line of block.split(/\r?\n/)) {
       if (line.startsWith("worktree ")) {
-        // Defensive flush: a second "worktree " line inside what should have
-        // been one block (e.g. a block-detection edge case) starts a new lane
-        // instead of silently overwriting blockPath/blockBranch — converts a
-        // future parse failure into a correct parse rather than a silent drop.
         if (blockPath !== null) flush();
         const wp = line.slice("worktree ".length).trim();
         blockPath = wp !== "" ? wp : null;
@@ -126,7 +68,6 @@ export function localFallbackLaneList(
         const raw = line.slice("branch ".length).trim();
         blockBranch = raw.startsWith("refs/heads/") ? raw.slice("refs/heads/".length) : raw || null;
       }
-      // "detached" lines and anything else leave blockBranch null.
     }
     flush();
   }
@@ -170,19 +111,9 @@ export function localFallbackLaneList(
         lastAgent: state.last_agent ?? null,
         lastUpdated: state.last_updated || null,
         readable: true,
-        // Populate completedTasks for free since this branch already parsed
-        // the handoff — lets computeFeatureRollup skip its own re-read
-        // (2N -> N). featureHistory stays undefined: that's
-        // laneRegistryList's job (tools/lane-registry.ts), not this
-        // provider's — a history scan per lane is a cost this default
-        // provider's callers never asked to pay. (E132)
         completedTasks: state.completed_tasks,
       });
     } catch (err) {
-      // parseHandoff throws refuse-loud on an unparseable/future-schema
-      // handoff (schema/versions.ts). That is a legitimate per-lane failure
-      // for THIS surface's purposes — carry it as unreadable, never crash the
-      // whole roll-up over one bad lane.
       const message = err instanceof Error ? err.message : String(err);
       lanes.push({
         workspacePath,
@@ -199,10 +130,6 @@ export function localFallbackLaneList(
     }
   }
 
-  // A single worktree with no siblings is one of the Design section's named
-  // outright-failure cases ("the only worktree found is the current one with
-  // no siblings") — there is nothing to roll up, so this degrades exactly
-  // like a git failure rather than silently reporting a one-lane "total".
   if (lanes.length === 1 && !anyUnreadable) {
     return {
       source: "local-fallback",
@@ -223,19 +150,13 @@ export function localFallbackLaneList(
   };
 }
 
-/** One lane's contribution to a computed roll-up. */
 export interface RollupReportLane {
   workspacePath: string;
-  /** From the lane's own handoff (`active_feature`); null if unreadable or
-   * never set. Used to attribute the lane to `featureId` — see
-   * computeFeatureRollup. */
   activeFeature: string | null;
   ticketsCompleted: string[];
   status: string | null;
   hopCount: number | null;
   readable: boolean;
-  /** Passthrough of LaneInfo.featureHistory. Set only by providers that
-   * compute it (laneRegistryList); undefined for localFallbackLaneList lanes. */
   featureHistory?: string[] | null;
 }
 
@@ -250,18 +171,9 @@ export interface RollupReport {
     anySingleLaneReportsOverCap: boolean;
   };
   degraded: boolean;
-  /** set whenever `degraded` is true; always human-readable. */
   degradedReason?: string;
 }
 
-/**
- * Derive the lane list (via `laneListProvider`, default localFallbackLaneList)
- * and sum each lane's ticket count / hop_count against HOP_CAP_EXPORTED
- * (imported from tools/transitions.ts — never hardcoded here). Never throws:
- * a provider failure, or any individual lane's handoff being unreadable,
- * degrades the report instead of crashing the caller — see the module-level
- * comment on degrade-honestly.
- */
 export function computeFeatureRollup(
   featureId: string,
   opts?: { repoRoot?: string; laneListProvider?: LaneListProvider },
@@ -273,9 +185,6 @@ export function computeFeatureRollup(
   try {
     laneListResult = laneListProvider(repoRoot);
   } catch (err) {
-    // Defence in depth: even a custom provider that throws must not crash
-    // the roll-up — degrade instead, same posture as localFallbackLaneList
-    // itself.
     const message = err instanceof Error ? err.message : String(err);
     laneListResult = {
       source: "local-fallback",
@@ -299,10 +208,6 @@ export function computeFeatureRollup(
         featureHistory: lane.featureHistory,
       };
     }
-    // Prefer the provider's own completedTasks when it is an array (it may be
-    // null): both built-in providers already read each lane's handoff, so a
-    // second parseHandoff per lane would be wasted. Fall back to a direct read
-    // only when the provider left it unset, for older third-party providers.
     if (Array.isArray(lane.completedTasks)) {
       return {
         workspacePath: lane.workspacePath,
@@ -351,22 +256,11 @@ export function computeFeatureRollup(
     }
   });
 
-  // Attribute to featureId: active_feature is a heuristic snapshot from each
-  // lane's own handoff, not ground truth — but only matching lanes may enter
-  // totals/capComparison. Every lane (matching or not) still appears in the
-  // rendered table below.
   const matchingLanes = lanes.filter((lane) => lane.activeFeature === featureId);
   const zeroMatchingLanes = matchingLanes.length === 0;
   const anyUnattributableLane = lanes.some(
     (lane) => lane.readable && lane.activeFeature == null,
   );
-  // A lane that has since moved on to a different active_feature but whose
-  // featureHistory (laneRegistryList only) shows it previously worked
-  // featureId. Deliberately excluded from matchingLanes/totals/capComparison
-  // — summing past features could double-count against the per-workspace
-  // caps, which are anchored to the current feature — but it must not
-  // silently vanish either, so it degrades the report with a stated reason
-  // and a renderRollupReport note line (visibility, not arithmetic). (E132)
   const historicalOnlyMatchLanes = lanes.filter(
     (lane) =>
       lane.readable &&
@@ -383,10 +277,6 @@ export function computeFeatureRollup(
     (lane) => lane.hopCount !== null && lane.hopCount >= HOP_CAP_EXPORTED,
   );
 
-  // Precedence when multiple degrade conditions hold simultaneously (most
-  // actionable first, per the spec): lane-list derivation failure -> per-lane
-  // read failure -> historical-only match -> zero current matches ->
-  // unattributable lane.
   const degraded =
     laneListResult.degraded ||
     anyLaneUnreadableHere ||
@@ -420,14 +310,6 @@ export function computeFeatureRollup(
   };
 }
 
-/**
- * Render a RollupReport as a human-readable table + verdict line, suitable
- * for pasting directly into chat in front of a human (the coord-03 obligation
- * this surface backs: "quote its output"). Degrade-honestly (AC5): whenever
- * `report.degraded` is true, the FIRST line is an explicit "ROLL-UP
- * INCOMPLETE" banner — a single-lane or partial total is never presented as
- * if it were a verified feature total.
- */
 export function renderRollupReport(report: RollupReport): string {
   const lines: string[] = [];
   const totalLanes = report.lanes.length;

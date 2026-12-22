@@ -1,9 +1,3 @@
-// Coded by @sr-engineer
-// Role SOP composition shared by both render paths, buildPromptForRole
-// (prompts/build.ts) and switchRole (tools/role.ts), so the two serve the same
-// role SOP part by construction (E602). A role in ROLE_GUIDE_REGISTRY is served
-// as the agc core SOP plus the role guide named in `.current/.config.json`
-// `roleGuides`; every other role is served exactly as before.
 import * as fs from "fs";
 import * as path from "path";
 import { parseRoleGuideFile, parseSkillFile, } from "../tools/skill-frontmatter.js";
@@ -12,7 +6,6 @@ import { composeSkill, hostCapabilitiesFor } from "./skill-manifest.js";
 import { expandPartials } from "./partials-manifest.js";
 import { applyTextTransforms } from "./text-transforms.js";
 import { fillInstallRoot } from "./install-root.js";
-// Role -> the core step its role guide is loaded before.
 export const ROLE_GUIDE_REGISTRY = {
     "sr-engineer": 4,
     "qa-engineer": 4,
@@ -29,7 +22,6 @@ const folderLine = (dir) => `Role guide folder: \`${dir}\` — read the files it
 const hostLoadLine = (step, name) => `Before core step ${step}, invoke the skill \`${name}\` with the Skill tool and follow it as this role guide.`;
 const unreadableWarning = (rel) => `Warning: role guide ${rel} could not be read; this guide carries the core SOP only.`;
 const oldFormatWarning = (rel) => `Warning: role guide ${rel} calls tw_update_state( and looks like a whole role SOP; keep only your role guide in it, agc serves the core SOP.`;
-// A path Claude Code loads as a project skill: `.claude/skills/<dir>/SKILL.md`.
 const HOST_SKILL_PATH_RE = /^\.claude\/skills\/([^/]+)\/SKILL\.md$/;
 export function roleOfSkillFile(skillFile) {
     const m = /^skill-(.+)\.md$/.exec(skillFile);
@@ -40,10 +32,6 @@ function registeredStep(role) {
         return undefined;
     return ROLE_GUIDE_REGISTRY[role];
 }
-// The role guide's text, or null when it is unreadable: an absolute path, a
-// path that resolves outside the workspace once symlinks are followed (on the
-// path and on the workspace root), a missing file, a non-file, or any error.
-// Containment is checked before the one read, so no outside file is opened.
 function readRoleGuide(workspacePath, rel) {
     if (rel.length === 0 || path.isAbsolute(rel) || path.win32.isAbsolute(rel))
         return null;
@@ -75,8 +63,6 @@ export function composeRoleSop(input) {
     const role = roleOfSkillFile(skillFile);
     const step = registeredStep(role);
     const config = loadConfig(workspacePath);
-    // A registered role never reads its whole-file .current/ override (R23);
-    // fragment and partial overrides keep today's resolution.
     const coreLoad = step === undefined ? load : (f) => (f === skillFile ? loadServed(f) : load(f));
     const coreHasOverride = step === undefined ? hasOverride : (f) => f !== skillFile && hasOverride(f);
     const raw = composeSkill(skillFile, hostCapabilitiesFor(config.host), coreLoad, coreHasOverride);

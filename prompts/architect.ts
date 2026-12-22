@@ -1,5 +1,3 @@
-// Coded by @sr-engineer
-// MCP Prompt: architect role.
 import { buildPromptForRole, type PromptResult } from "./build.js";
 
 export function buildArchitectPrompt(workspacePath: string): PromptResult {

@@ -1,11 +1,3 @@
-// Coded by @sr-engineer
-// Lane observability + roll-up for the integrator (E177b): per-lane handoff,
-// git log/status, hop/round counts against caps, and claimed vs on-disk qa
-// evidence. A reporting surface only: fires no gate, writes nothing. Lanes
-// come from laneRegistryList, never a fan-out manifest; I/O lives in
-// computeLaneStatus, while roll-ups and render* are pure over a report.
-// Why: specs/e260b-rationale.md (tools/lane-status.ts)
-
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -24,61 +16,39 @@ import {
   resolveJudgeReport,
   REPORT_SIGNERS,
 } from "./evidence-file.js";
-// Only these tools/lane-paths.ts helpers, never lane-paths' resolver
-// functions: those have pinned caller allow-lists in test/lane-paths.test.mjs.
 import { LEGACY_LANE, PRIMARY_LANE, isSafeLaneName, laneFile, resolveLaneName } from "./lane-paths.js";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** `git log <base>..<branch> --oneline` for one lane. */
 export interface LaneCommits {
-  /** null when the list could not be computed (see `error`). */
   list: string[] | null;
   count: number | null;
   error?: string;
 }
 
-/** `git status --porcelain` for one lane's worktree. */
 export interface LaneGitStatus {
-  /** null when status could not be read (see `error`). */
   clean: boolean | null;
   changedFiles: number | null;
   error?: string;
 }
 
-/** Evidence cross-check for one lane (AC5). */
 export interface LaneEvidenceCheck {
-  /** completed_tasks as the handoff claims them. */
   claimedIds: string[];
-  /** Task ids independently backed by on-disk qa evidence, sorted. */
   evidenceIds: string[];
   claimedCount: number;
   evidenceCount: number;
-  /** Claimed in the handoff but no evidence file found. */
   claimedWithoutEvidence: string[];
-  /** Evidence on disk but not claimed in the handoff (the E175(d) class). */
   evidenceWithoutClaim: string[];
-  /** true iff the two id sets differ in either direction. */
   mismatch: boolean;
-  /** The feature's ticket token; null = not derivable (AC5c). */
   ticketToken: string | null;
-  /** In-scope PASS-evidence ids dropped because the lane voided them (AC5d). */
   excludedVoided: string[];
-  /** Human-readable statement of which files/ids were in scope. */
   scope: string;
 }
 
 export interface LaneStatusRow {
   workspacePath: string;
-  /** Worktree directory basename (e.g. `e177b`) — the display/selection key. */
   lane: string;
-  /** Ticket-id lane token from a `feat/<id>-...` branch, else null. */
   laneId: string | null;
   branch: string | null;
   readable: boolean;
-  /** Set whenever `readable` is false: why the handoff could not be read. */
   reason?: string;
   activeFeature: string | null;
   status: string | null;
@@ -86,35 +56,23 @@ export interface LaneStatusRow {
   lastUpdated: string | null;
   hopCount: number | null;
   reviewRound: number | null;
-  /** completed_tasks from the handoff; [] when unreadable. */
   completedTasks: string[];
   commits: LaneCommits;
   gitStatus: LaneGitStatus;
-  /** null when the lane is unreadable (no feature to scope evidence by). */
   evidence: LaneEvidenceCheck | null;
-  /** E178b cut pre-review fan-in; present ONLY when `mailboxRoot` was given
-   *  (spec decision (j): no field at all otherwise). */
   cutPrereview?: CutPrereviewCheck;
 }
 
-/** Decision (g)'s five states. */
 export type CutPrereviewState = "sent" | "missing" | "no-mailbox" | "n/a" | "not-checked";
 
-/** E178b cut pre-review check for one lane (spec decision (g), AC10-AC12). */
 export interface CutPrereviewCheck {
   state: CutPrereviewState;
-  /** Rendered text printed after `cut pre-review: ` (Copy/Strings prereview.*). */
   text: string;
-  /** Worktree-relative `specs/<active_feature>.md` checked; null when not derivable. */
   specFile: string | null;
-  /** Absolute `<mailbox-root>/<lane>/to-integrator.md`; null when not derivable. */
   mailboxFile: string | null;
-  /** Whether mailboxFile exists (state missing covers both absent and no match). */
   mailboxFileExists: boolean;
-  /** `seq:` / `re:` of the FIRST matching block (state sent only). */
   seq?: string;
   re?: string;
-  /** Why the lane was not checked (state not-checked only). */
   reason?: string;
 }
 
@@ -125,28 +83,19 @@ export interface LaneStatusReport {
   lanes: LaneStatusRow[];
   degraded: boolean;
   degradedReason?: string;
-  /** Lane-LIST derivation itself degraded (git failure, lone worktree, ...),
-   *  as opposed to individual lanes being unreadable. Lets the cross-lane
-   *  roll-up ignore an unreadable lane that was not selected. */
   listDegraded: boolean;
   listDegradedReason?: string;
 }
 
 export interface ComputeLaneStatusOptions {
   repoRoot?: string;
-  /** Ref the per-lane commit list is computed against. Default "main". */
   baseRef?: string;
-  /** Lane list source. Default `laneRegistryList` (tools/lane-registry.ts). */
   laneListProvider?: LaneListProvider;
-  /** Handoff reader for round fields. Default `parseHandoff`. */
   handoffReader?: (workspacePath: string) => HandoffState | null;
-  /** Per git subprocess timeout. Default 15000ms. */
   gitTimeoutMs?: number;
-  /** E178b: mailbox root; when set, each row carries `cutPrereview`. */
   mailboxRoot?: string;
 }
 
-/** One cap comparison. `capName` is the REAL exported constant name. */
 export interface CapCheck {
   metric: "hop" | "review_round";
   capName: "HOP_CAP_EXPORTED" | "REVIEW_ROUND_CAP_EXPORTED";
@@ -165,11 +114,8 @@ export interface RollupTotals {
 export interface SameFeatureRollup {
   mode: "feature";
   featureId: string;
-  /** Lanes whose active_feature === featureId (the summed set). */
   matchingLanes: LaneStatusRow[];
-  /** Every lane in the report, for context. */
   allLanes: LaneStatusRow[];
-  /** tickets/hop from computeFeatureRollup; review rounds summed here. */
   totals: RollupTotals;
   capChecks: CapCheck[];
   evidenceMismatches: LaneStatusRow[];
@@ -179,33 +125,18 @@ export interface SameFeatureRollup {
 
 export interface CrossLaneRollup {
   mode: "cross";
-  /** Selected lanes, each carrying its own active_feature. */
   lanes: LaneStatusRow[];
-  /** Names passed via --lanes that matched no lane. */
   missing: string[];
   distinctFeatures: string[];
-  /** Per-lane cap evaluation — never a shared cap across differing features. */
   perLaneCaps: { lane: string; activeFeature: string | null; checks: CapCheck[] }[];
-  /** Informational only — never compared against any cap. */
   combined: RollupTotals;
   evidenceMismatches: LaneStatusRow[];
   degraded: boolean;
   degradedReason?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Printed (per lane) when the feature id yields no ticket token (AC5c). */
 export const TOKEN_NOT_DERIVABLE_NOTE = "ticket token not derivable — comparing completed_tasks only";
 
-/**
- * Lowercased leading ticket-id token of a feature id, or null. Delegates to
- * tools/lane-paths.ts `resolveLaneName` (the single owner of the ticket-id
- * pattern — import-only reuse, never a restated regex), mapping its
- * LEGACY_LANE "no token" sentinel to null.
- */
 export function featureTicketToken(activeFeature: string | null): string | null {
   const lane = resolveLaneName(activeFeature ?? undefined);
   return lane === LEGACY_LANE ? null : lane;
@@ -213,7 +144,6 @@ export function featureTicketToken(activeFeature: string | null): string | null 
 
 const ID_PARTS_RE = /^(\D*)(\d+)/;
 
-/** Evidence token: a larger same-letter second ticket id, else the leading id. */
 function evidenceTicketToken(activeFeature: string | null, lead: string | null): string | null {
   if (lead === null || activeFeature === null) return lead;
   const rest = activeFeature.trim().toLowerCase().slice(lead.length + 1);
@@ -227,11 +157,8 @@ function evidenceTicketToken(activeFeature: string | null, lead: string | null):
 
 const FEAT_BRANCH_PREFIX = "feat/";
 const REVIEW_FILE_RE = /^review_(.+)\.md$/;
-// A voided ledger row: `- [-] <id> ... (voided: ...)` (tools/tasks-file.ts
-// voidTaskInFile's marker; AC5d).
 const VOIDED_ROW_RE = /^- \[-\] (\S+)(?=\s|$)/;
 
-/** Ticket-id lane token of a `feat/<id>-...` branch (via resolveLaneName), else null. */
 function laneIdFromBranch(branch: string | null): string | null {
   if (!branch || !branch.startsWith(FEAT_BRANCH_PREFIX)) return null;
   return featureTicketToken(branch.slice(FEAT_BRANCH_PREFIX.length));
@@ -247,8 +174,6 @@ function errMessage(err: unknown): string {
 }
 
 function runGit(args: string[], cwd: string, timeoutMs: number): string {
-  // execFileSync (argv array, no shell) — branch/ref names never pass through
-  // a shell, so no injection surface. stderr captured, never inherited.
   return execFileSync("git", args, {
     cwd,
     encoding: "utf-8",
@@ -261,36 +186,15 @@ function numOrNull(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
-/** Does `id` carry `token` as one delimited segment (case-insensitive)?
- *  e.g. token "e177b" matches "T-E177B-04" but not "T-E177-04". */
 export function idCarriesTicketToken(id: string, token: string): boolean {
   if (!token) return false;
   return id.toLowerCase().split(/[^a-z0-9]+/).includes(token.toLowerCase());
 }
 
-/** One path segment that cannot escape `qa_reports/archive/` (no separator,
- *  no NUL, not "." / ".."). Kept local rather than lane-paths'
- *  `isSafeLaneName` because that guard rejects dots, and dot-named archive
- *  dirs such as `wave1.5-content-catchup` exist. */
 function isSafeArchiveSegment(s: string): boolean {
   return s !== "" && s !== "." && s !== ".." && !/[\\/\0]/.test(s);
 }
 
-/**
- * Task ids backed by a PASS-bearing evidence file in `dir` (AC5b): each
- * `*.md` whose last server-recorded verdict section is PASS by a
- * REPORT_SIGNERS signer (tools/evidence-file.ts `judgeReportStanding`:
- * code-reviewer, or pre-v5.0.0 qa-engineer) contributes its own id plus every id its
- * `covers:` line names
- * (tools/evidence-file.ts `parseCoversIds`). The own id is the
- * `review_<stem>.md` stem decoded by tools/evidence-file.ts
- * `decodeEvidenceId`; a stem the encoder cannot produce (a name written by
- * the older identity sanitiser) falls back to the raw stem, so such evidence
- * keeps counting. `covers:` ids are raw ids and are not decoded. A FAIL-only
- * file contributes nothing. Not `buildCoverageIndex`: its first-seen-wins map
- * would hide a later PASS file covering an id a FAIL-only file covered first.
- * Never throws — an unlistable dir or unreadable file reads as no evidence.
- */
 function passEvidenceIdsIn(dir: string): Set<string> {
   const ids = new Set<string>();
   let entries: string[];
@@ -315,12 +219,6 @@ function passEvidenceIdsIn(dir: string): Set<string> {
   return ids;
 }
 
-/**
- * Ids voided in the lane's own task ledger (AC5d): `.current/<lane>/tasks.md`
- * (filename from tools/lane-paths.ts `laneFile("tasks")`) plus a legacy root
- * `tasks.md`. A voided id is never reusable (tools/tasks-file.ts refuses a
- * re-cut), so the union is safe. Read-only; an unsafe lane name is skipped.
- */
 function voidedTaskIds(workspacePath: string, lane: string): Set<string> {
   const voided = new Set<string>();
   const tasksFile = laneFile("tasks").filename;
@@ -341,13 +239,6 @@ function voidedTaskIds(workspacePath: string, lane: string): Set<string> {
   return voided;
 }
 
-/**
- * Independently count the task ids backed by PASS qa evidence on disk in one
- * lane's worktree (markdown in `qa_reports/` and `qa_reports/archive/<feature>/`,
- * by `review_<id>.md` name and `covers:` ids) and compare against the
- * handoff's completed_tasks, never trusting the handoff's own count. Scope,
- * token fallback and voided ids: specs/e260b-rationale.md (tools/lane-status.ts).
- */
 export function checkLaneEvidence(
   workspacePath: string,
   activeFeature: string | null,
@@ -399,23 +290,11 @@ export function checkLaneEvidence(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Cut pre-review fan-in: did each lane send its written cut for pre-review? (E178b)
-// ---------------------------------------------------------------------------
-
-/** The lane-side mailbox file, as docs/lane-protocol.md §5 names it. */
 export const LANE_TO_INTEGRATOR_FILE = "to-integrator.md";
-// Same message-start line as scripts/mailbox-watch.mjs MSG_LINE_RE.
 const MAILBOX_MSG_LINE_RE = /^--- msg(?:[ \t].*)?$/;
 const MAILBOX_HEADER_RE = /^([a-z]+):\s?(.*)$/;
 const CUT_RE_TOKEN_RE = /cut|預審/i;
 
-/**
- * Header fields of every `--- msg` block, in file order, kept at parity with
- * scripts/mailbox-watch.mjs `parseMessageHeaders` (pinned by test, AC14;
- * tools/ cannot import the script). A header closes at the first bare `---`,
- * the first occurrence of a key wins, and objects are null-prototype.
- */
 export function parseMailboxHeaders(text: string): Record<string, string>[] {
   const out: Record<string, string>[] = [];
   if (!text) return out;
@@ -428,7 +307,7 @@ export function parseMailboxHeaders(text: string): Record<string, string>[] {
     }
     if (cur === null) continue;
     if (line === "---") {
-      cur = null; // header closed; body follows
+      cur = null;
       continue;
     }
     const m = MAILBOX_HEADER_RE.exec(line);
@@ -437,14 +316,12 @@ export function parseMailboxHeaders(text: string): Record<string, string>[] {
   return out;
 }
 
-/** Decision (g) recognizer: `type: proposal` whose `re:` contains `cut` or `預審`, any case. */
 export function isCutPrereviewMessage(headers: Record<string, string>): boolean {
   return (headers.type ?? "").trim() === "proposal" && CUT_RE_TOKEN_RE.test(headers.re ?? "");
 }
 
 export interface CutPrereviewInput {
   workspacePath: string;
-  /** Worktree basename — names the `<mailbox-root>/<lane>/` directory. */
   lane: string;
   activeFeature: string | null;
   readable: boolean;
@@ -467,13 +344,6 @@ function isRegularFile(p: string): boolean {
   }
 }
 
-/**
- * Did a lane with a written cut (`specs/<active_feature>.md`) send it for
- * pre-review? Read-only; never throws. States: sent (to-integrator#<seq>),
- * missing, no-mailbox (no `<mailbox-root>/<lane>/`), n/a (no spec), and
- * not-checked (unreadable lane, no active_feature, or an unsafe lane name).
- * Policy-neutral: whether a lane must send a cut is not decided here. (E178b)
- */
 export function checkCutPrereview(input: CutPrereviewInput): CutPrereviewCheck {
   const notChecked = (reason: string): CutPrereviewCheck => ({
     state: "not-checked",
@@ -535,18 +405,6 @@ export function checkCutPrereview(input: CutPrereviewInput): CutPrereviewCheck {
   };
 }
 
-// ---------------------------------------------------------------------------
-// I/O: computeLaneStatus (AC1-AC3)
-// ---------------------------------------------------------------------------
-
-/**
- * Derive every sibling lane from `git worktree list` (via the lane-registry
- * provider — never a fan-out manifest, AC1) and, per lane, report the
- * handoff's active_feature/status/last_agent, `git log <base>..<branch>`,
- * `git status --porcelain`, round counters, and the evidence cross-check
- * (AC2, AC5). Never throws: provider failure, unreadable handoffs, and git
- * failures all degrade (AC3).
- */
 export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStatusReport {
   const repoRoot = path.resolve(opts.repoRoot ?? process.cwd());
   const baseRef = opts.baseRef ?? "main";
@@ -596,10 +454,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
           row.readable = false;
           row.reason = "handoff disappeared between lane listing and round read";
         } else if (typeof state.active_feature !== "string" || state.active_feature.trim() === "") {
-          // parseHandoff falls back to all-default fields for content with no
-          // parseable frontmatter (it does not throw) — a handoff naming no
-          // active_feature carries no usable state, so it is unreadable here
-          // (AC3), never a silently zero-filled row.
           row.readable = false;
           row.reason = "handoff has no active_feature (missing or unparseable frontmatter)";
           row.activeFeature = null;
@@ -621,7 +475,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
     }
     if (!row.readable) anyUnreadable = true;
 
-    // AC2 — commit list vs base. Run from repoRoot: every worktree shares refs.
     if (row.branch === null) {
       row.commits = { list: null, count: null, error: "detached HEAD or unknown branch — no commit range" };
     } else {
@@ -634,7 +487,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
       }
     }
 
-    // AC2 — working-tree cleanliness, run inside the lane's own worktree.
     try {
       const out = runGit(["status", "--porcelain"], info.workspacePath, timeoutMs);
       const changed = out.split(/\r?\n/).filter((l) => l.trim() !== "").length;
@@ -643,7 +495,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
       row.gitStatus = { clean: null, changedFiles: null, error: `git status failed: ${errMessage(err)}` };
     }
 
-    // AC5 — evidence cross-check (readable lanes only: needs a feature id).
     if (row.readable) {
       row.evidence = checkLaneEvidence(
         info.workspacePath,
@@ -653,7 +504,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
       );
     }
 
-    // Cut pre-review fan-in, only when a mailbox root was given. (E178b)
     if (opts.mailboxRoot !== undefined) {
       row.cutPrereview = checkCutPrereview({
         workspacePath: info.workspacePath,
@@ -685,10 +535,6 @@ export function computeLaneStatus(opts: ComputeLaneStatusOptions = {}): LaneStat
   };
 }
 
-// ---------------------------------------------------------------------------
-// Pure: roll-ups (AC4-AC6)
-// ---------------------------------------------------------------------------
-
 function capCheck(metric: CapCheck["metric"], value: number): CapCheck {
   const [capName, cap] =
     metric === "hop"
@@ -717,21 +563,10 @@ function rowsToLaneInfo(rows: LaneStatusRow[]): LaneInfo[] {
     lastUpdated: r.lastUpdated,
     readable: r.readable,
     ...(r.reason !== undefined && { error: r.reason }),
-    // Always an array for readable lanes so computeFeatureRollup never falls
-    // back to its own parseHandoff re-read (keeps this function pure).
     completedTasks: r.completedTasks,
   }));
 }
 
-/**
- * AC4 — same-feature roll-up: sum tickets / hop / review+qa rounds over the
- * lanes whose active_feature === featureId and compare each total against
- * its cap (imported constant, never hardcoded). Hop/ticket totals and the
- * attribution/degrade rules come from tools/feature-rollup.ts's
- * computeFeatureRollup, fed this report's lane list (no re-derivation);
- * only its totals and degrade verdict are kept.
- * AC5 — lanes whose evidence cross-check mismatches are collected.
- */
 export function rollupSameFeature(report: LaneStatusReport, featureId: string): SameFeatureRollup {
   const laneInfos = rowsToLaneInfo(report.lanes);
   const base = computeFeatureRollup(featureId, {
@@ -744,9 +579,6 @@ export function rollupSameFeature(report: LaneStatusReport, featureId: string): 
     }),
   });
   const matchingLanes = report.lanes.filter((r) => r.activeFeature === featureId);
-  // One source per total: tickets/hop are computeFeatureRollup's (same
-  // active_feature === featureId attribution); review rounds — which
-  // LaneInfo does not carry — are summed here.
   const rounds = sumTotals(matchingLanes);
   const totals: RollupTotals = {
     tickets: base.totals.ticketCount,
@@ -771,7 +603,6 @@ export function rollupSameFeature(report: LaneStatusReport, featureId: string): 
   };
 }
 
-/** Does a lane answer to `name`? Worktree basename, branch lane id, or branch. */
 export function laneMatchesName(row: LaneStatusRow, name: string): boolean {
   const n = name.trim().toLowerCase();
   if (!n) return false;
@@ -782,12 +613,6 @@ export function laneMatchesName(row: LaneStatusRow, name: string): boolean {
   );
 }
 
-/**
- * AC6 — cross-feature (wave-level) roll-up over explicitly named lanes (or
- * every lane with `{ all: true }`), REGARDLESS of each lane's own
- * active_feature. Caps are evaluated per lane only; the combined total is
- * informational and never compared against any cap.
- */
 export function rollupAcrossLanes(
   report: LaneStatusReport,
   selection: { all: true } | { lanes: string[] },
@@ -814,9 +639,6 @@ export function rollupAcrossLanes(
     ],
   }));
   const unreadable = lanes.filter((r) => !r.readable);
-  // Only degradation that touches the SELECTED lanes counts: the lane-list
-  // derivation itself, a named lane that was not found, or a selected lane
-  // that is unreadable. An unreadable lane outside --lanes does not.
   const reasons: string[] = [];
   if (report.listDegraded) reasons.push(report.listDegradedReason ?? "lane list degraded");
   if (missing.length > 0) reasons.push(`lane(s) not found: ${missing.join(", ")}`);
@@ -838,10 +660,6 @@ export function rollupAcrossLanes(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Pure: rendering
-// ---------------------------------------------------------------------------
-
 function show(v: string | number | null | undefined): string {
   return v === null || v === undefined || v === "" ? "-" : String(v);
 }
@@ -851,7 +669,6 @@ function gitStatusCell(g: LaneGitStatus): string {
   return g.clean ? "clean" : `dirty (${g.changedFiles} file${g.changedFiles === 1 ? "" : "s"})`;
 }
 
-/** AC5c note line for a lane whose feature yields no ticket token, else null. */
 function tokenNoteLine(r: LaneStatusRow): string | null {
   return r.evidence && r.evidence.ticketToken === null ? `[${r.lane}] ${TOKEN_NOT_DERIVABLE_NOTE}` : null;
 }
@@ -875,7 +692,6 @@ function capLine(c: CapCheck, subject: string): string | null {
   return null;
 }
 
-/** AC1-AC3 — plain lane status listing. */
 export function renderLaneStatus(report: LaneStatusReport): string {
   const out: string[] = [];
   if (report.degraded) {
@@ -925,7 +741,6 @@ export function renderLaneStatus(report: LaneStatusReport): string {
   return out.join("\n");
 }
 
-/** AC4/AC5 — same-feature roll-up report. */
 export function renderSameFeatureRollup(r: SameFeatureRollup): string {
   const out: string[] = [];
   const readable = r.allLanes.filter((l) => l.readable).length;
@@ -987,7 +802,6 @@ export const CROSS_FEATURE_BANNER = [
   "The combined total is informational only; it is not compared against any cap.",
 ] as const;
 
-/** AC6 — cross-feature (wave-level) roll-up report. */
 export function renderCrossLaneRollup(r: CrossLaneRollup): string {
   const out: string[] = [];
   if (r.degraded) {
@@ -1040,10 +854,6 @@ export function renderCrossLaneRollup(r: CrossLaneRollup): string {
   return out.join("\n");
 }
 
-// ---------------------------------------------------------------------------
-// CLI (scripts/lane-status.mjs is a thin shell over this)
-// ---------------------------------------------------------------------------
-
 export const LANE_STATUS_USAGE = [
   "Usage: node scripts/lane-status.mjs [options]",
   "  (no mode)                 list every lane: handoff state + git log/status",
@@ -1070,15 +880,10 @@ export interface LaneStatusArgs {
   baseRef?: string;
   repoRoot?: string;
   json: boolean;
-  /** --watch (E178b): polling event stream, served by `runLaneWatch`. */
   watch?: boolean;
-  /** --interval <s>, positive integer; --watch only. */
   intervalSeconds?: number;
-  /** --deadline <min>, positive integer; --watch only. */
   deadlineMinutes?: number;
-  /** Raw --baseline value; parsed against the watched lane keys at start. */
   baseline?: string;
-  /** --mailbox-root <dir> (E178b decision (g)); lane listing and --watch only. */
   mailboxRoot?: string;
 }
 
@@ -1089,7 +894,6 @@ function positiveInt(value: string, flag: string, unit: string): number {
   return Number(value);
 }
 
-/** Parse argv (without node + script). Throws Error with a usage message. */
 export function parseLaneStatusArgs(argv: string[]): LaneStatusArgs {
   const args: LaneStatusArgs = { mode: "status", json: false };
   const takeValue = (i: number, flag: string): string => {
@@ -1150,7 +954,6 @@ export function parseLaneStatusArgs(argv: string[]): LaneStatusArgs {
     }
   }
   if (args.watch) {
-    // AC6 — --watch is its own mode; --lanes restricts the watched set.
     if (args.featureId !== undefined || args.all === true || args.json) {
       throw new Error("--watch cannot be combined with --rollup, --all or --json");
     }
@@ -1173,7 +976,6 @@ export function parseLaneStatusArgs(argv: string[]): LaneStatusArgs {
   return args;
 }
 
-/** Run the CLI end to end; returns what to print and the exit code. */
 export function runLaneStatusCli(
   argv: string[],
   opts: Omit<ComputeLaneStatusOptions, "repoRoot" | "baseRef"> = {},
@@ -1185,8 +987,6 @@ export function runLaneStatusCli(
     return { output: `lane-status: ${errMessage(err)}\n${LANE_STATUS_USAGE}`, exitCode: 64, stream: "stderr" };
   }
   if (args.mode === "watch") {
-    // The watch is async and streams; scripts/lane-status.mjs routes --watch
-    // to runLaneWatch before this sync entry point is ever reached.
     return {
       output: `lane-status: --watch is served by runLaneWatch (node scripts/lane-status.mjs --watch)\n${LANE_STATUS_USAGE}`,
       exitCode: WATCH_EXIT_USAGE,
@@ -1210,46 +1010,23 @@ export function runLaneStatusCli(
   return { output: args.json ? JSON.stringify(report, null, 2) : renderLaneStatus(report), exitCode: 0, stream: "stdout" };
 }
 
-// ---------------------------------------------------------------------------
-// Watch mode (E178b)
-// ---------------------------------------------------------------------------
-// A multi-lane polling event stream, the handoff-state twin of
-// scripts/mailbox-watch.mjs's multi-file mode: runs until the deadline, then
-// prints `expiring — re-arm` with each lane's fingerprint AS THIS WATCH LAST
-// READ IT, so a transition between two watches still fires. Read-only.
-
-/** Mirrors scripts/mailbox-watch.mjs `DEFAULT_DEADLINE_MINUTES` — tools/ cannot
- *  import scripts/*.mjs under the tsconfig, so the value is declared here and
- *  pinned equal by test (spec decision (f), AC8). */
 export const WATCH_DEFAULT_DEADLINE_MINUTES = 29;
-/** The prototype's 30 s (decision (f)); a handoff changes less often than a mailbox. */
 export const WATCH_DEFAULT_INTERVAL_SECONDS = 30;
-/** Mirrors mailbox-watch.mjs `EXIT_ERROR`. */
 export const WATCH_EXIT_ERROR = 1;
-/** Mirrors mailbox-watch.mjs `EXIT_EXPIRED`. */
 export const WATCH_EXIT_EXPIRED = 3;
-/** Mirrors mailbox-watch.mjs `EXIT_USAGE`. */
 export const WATCH_EXIT_USAGE = 64;
-/** Hex characters of sha256(state line) carried in --baseline (decision (d)). */
 export const WATCH_FINGERPRINT_LENGTH = 12;
-/** Watched keys, in state-line order (decision (c)). */
 export const WATCH_STATE_KEYS = ["feature", "status", "last_agent", "next_role", "hop", "review_round"] as const;
-/** Decision (c)'s optional last key, present only under --mailbox-root. */
 export const WATCH_PREREVIEW_KEY = "cut_prereview";
-/** State line of a `--lanes`-named lane that matches no worktree. */
 export const WATCH_GONE_STATE = "gone";
 
 const FINGERPRINT_RE = new RegExp(`^[0-9a-f]{${WATCH_FINGERPRINT_LENGTH}}$`);
 
-/** One lane's watched state as of one read. */
 export interface LaneWatchState {
-  /** Watch key: the worktree basename (or the `--lanes` name as given). */
   lane: string;
   workspacePath: string;
   readable: boolean;
-  /** Set whenever `readable` is false. Single line. */
   reason?: string;
-  /** Ordered (key, display value) pairs; empty when unreadable. */
   fields: [string, string][];
 }
 
@@ -1261,11 +1038,8 @@ export interface LaneWatchIo {
 }
 
 export interface LaneWatchOptions {
-  /** Lane list source. Default `laneRegistryList` (tools/lane-registry.ts). */
   laneListProvider?: LaneListProvider;
-  /** Handoff reader. Default `parseHandoff`. */
   handoffReader?: (workspacePath: string) => HandoffState | null;
-  /** Injectable clock / sleep / output (AC7). */
   io?: Partial<LaneWatchIo>;
 }
 
@@ -1286,39 +1060,28 @@ function firstLine(s: string): string {
   return s.split(/\r?\n/)[0].trim();
 }
 
-/** Display value of one watched handoff field: `-` when absent, whitespace
- *  folded to `_` so the state line stays one line of `key=value` tokens. */
 function watchValue(v: unknown): string {
   if (v === null || v === undefined) return "-";
   const s = String(v).trim();
   return s === "" ? "-" : s.replace(/\s+/g, "_");
 }
 
-/** The state line (Copy/Strings watch.state / watch.unreadable). */
 export function formatWatchState(s: LaneWatchState | null): string {
   if (s === null) return WATCH_GONE_STATE;
   if (!s.readable) return `unreadable (${s.reason ?? "no reason given"})`;
   return s.fields.map(([k, v]) => `${k}=${v}`).join(" ");
 }
 
-/** First WATCH_FINGERPRINT_LENGTH hex chars of sha256(state line) (decision (d)). */
 export function watchFingerprint(stateLine: string): string {
   return createHash("sha256").update(stateLine, "utf8").digest("hex").slice(0, WATCH_FINGERPRINT_LENGTH);
 }
 
-/** Keys whose values moved, in `next`'s key order. [] unless both are readable. */
 export function diffWatchState(prev: LaneWatchState, next: LaneWatchState): string[] {
   if (!prev.readable || !next.readable) return [];
   const before = new Map(prev.fields);
   return next.fields.filter(([k, v]) => before.get(k) !== v).map(([k]) => k);
 }
 
-/**
- * Read one lane's watched state from its lane-list entry + its handoff
- * (decision (b)). Never throws: every failure becomes `readable: false` with
- * a one-line reason (AC3). A handoff naming no active_feature is unreadable,
- * the same rule computeLaneStatus applies.
- */
 export function readLaneWatchState(
   key: string,
   info: LaneInfo,
@@ -1349,8 +1112,6 @@ export function readLaneWatchState(
   };
   const fields = WATCH_STATE_KEYS.map((k): [string, string] => [k, watchValue(values[k])]);
   if (mailboxRoot !== undefined) {
-    // AC15 — decision (c)'s optional last key. Keyed by the worktree
-    // basename (never a --lanes spelling) like the one-shot check.
     const check = checkCutPrereview({
       workspacePath: info.workspacePath,
       lane: path.basename(info.workspacePath),
@@ -1358,20 +1119,11 @@ export function readLaneWatchState(
       readable: true,
       mailboxRoot,
     });
-    // Folded like every other field so the state line stays single
-    // `key=value` tokens; `sent` keeps its seq: `sent_(to-integrator#<seq>)`.
     fields.push([WATCH_PREREVIEW_KEY, watchValue(check.state === "sent" ? check.text : check.state)]);
   }
   return { ...base, readable: true, fields };
 }
 
-/**
- * Parse a --baseline value (`<lane>=<fp>,...`) against the watched keys,
- * validating the whole value before anything prints. A repeated key, malformed
- * entry or empty value is a usage error; so is an unknown key, unless
- * `unknownIsGone` (default watch set: a lane closed since the last watch, kept
- * in --baseline order for the caller to report as gone). (E178b, E223)
- */
 export function parseWatchBaseline(
   value: string | undefined,
   keys: readonly string[],
@@ -1399,7 +1151,6 @@ export function parseWatchBaseline(
   return result;
 }
 
-/** Quote one argument for a POSIX shell only when it needs it (mailbox-watch.mjs `shellQuote`). */
 function shellQuote(s: string): string {
   if (/^[A-Za-z0-9_/.,:=@%+-]+$/.test(s)) return s;
   return `'${s.replace(/'/g, `'\\''`)}'`;
@@ -1409,18 +1160,10 @@ export interface WatchRearmArgs {
   lanes?: string[];
   intervalSeconds: number;
   deadlineMinutes: number;
-  /** Absolute; carried only when --mailbox-root was given. */
   mailboxRoot?: string;
-  /** Absolute; carried only when --repo was given. */
   repoRoot?: string;
 }
 
-/**
- * The ready-to-run re-arm command (Copy/Strings watch.rearm). `lastRead` is
- * [key, state line as last read] in watch order; non-default --interval /
- * --deadline and any given --lanes / --mailbox-root / --repo are carried
- * (AC4). No --baseline when nothing is watched (an empty one is a usage error).
- */
 export function formatWatchRearmCommand(lastRead: [string, string][], a: WatchRearmArgs): string {
   const parts = ["node", "scripts/lane-status.mjs", "--watch"];
   if (a.lanes !== undefined) parts.push("--lanes", shellQuote(a.lanes.join(",")));
@@ -1436,13 +1179,6 @@ export function formatWatchRearmCommand(lastRead: [string, string][], a: WatchRe
 
 type WatchTick = { ok: true; lanes: Map<string, LaneWatchState> } | { ok: false; reason: string };
 
-/**
- * AC7 — one tick: the lane-list provider + one handoff read per lane, and
- * nothing else. A provider that throws, or a degraded list with zero lanes
- * (git failure), is "list unavailable" — never read as every lane gone.
- * Keys are worktree basenames; a second worktree with the same basename is
- * reported once on stderr and skipped (never merged or overwritten).
- */
 function readWatchTick(
   repoRoot: string,
   provider: LaneListProvider,
@@ -1476,7 +1212,6 @@ function readWatchTick(
   return { ok: true, lanes };
 }
 
-/** Case-insensitive worktree-basename lookup for a `--lanes` name (AC6). */
 function findNamedLane(tick: Map<string, LaneWatchState>, name: string): LaneWatchState | null {
   const n = name.toLowerCase();
   for (const [k, s] of tick) if (k.toLowerCase() === n) return { ...s, lane: name };
@@ -1502,16 +1237,8 @@ async function watchLoop(
     return WATCH_EXIT_ERROR;
   }
 
-  // Watched set: the named lanes (kept even while absent), else every lane
-  // in the list (lanes join/leave as the list changes).
   const keys = named ? [...new Set(named)] : [...first.lanes.keys()];
-  // Under --lanes an unknown key can only be a typo (absent named lanes stay
-  // watched); in the default set it is a lane closed since the last watch.
-  // Exact match only. (E223)
-  const baselines = parseWatchBaseline(args.baseline, keys, { unknownIsGone: !named }); // throws WatchUsageError
-  // Gone keys are reported once after the watched-lane start lines, in
-  // --baseline order; never counted in `armed:`, never tracked in `last`, so
-  // the next re-arm --baseline omits them. (E223)
+  const baselines = parseWatchBaseline(args.baseline, keys, { unknownIsGone: !named });
   const goneKeys = named ? [] : [...baselines.keys()].filter((k) => !keys.includes(k));
   const last = new Map<string, LaneWatchState | null>();
 
@@ -1535,8 +1262,6 @@ async function watchLoop(
   const intervalMs = intervalSeconds * 1000;
   for (;;) {
     await io.sleep(Math.max(0, Math.min(intervalMs, deadlineAt - io.now())));
-    // Expiry is checked BEFORE any fresh read: the re-arm fingerprints are
-    // the states this watch last READ (decision (d), mailbox-watch AC16).
     if (io.now() >= deadlineAt) {
       io.out("expiring — re-arm");
       io.out(
@@ -1566,8 +1291,6 @@ async function watchLoop(
       const next = named ? findNamedLane(tick.lanes, key) : (tick.lanes.get(key) ?? null);
       if (next === null) {
         if (had && prev !== null) io.out(`[${key}] gone`);
-        // Default set: a gone lane leaves the watched set and the re-arm
-        // baseline, so it is reported gone once. Named: kept. (E223)
         if (named) last.set(key, null);
         else last.delete(key);
         continue;
@@ -1579,18 +1302,13 @@ async function watchLoop(
       }
       const before = formatWatchState(prev);
       const after = formatWatchState(next);
-      if (before === after) continue; // only non-watched fields moved (AC2)
+      if (before === after) continue;
       const delta = diffWatchState(prev, next);
       io.out(delta.length > 0 ? `[${key}] changed: ${after} — Δ ${delta.join(",")}` : `[${key}] changed: ${after}`);
     }
   }
 }
 
-/**
- * AC1-AC9 — `lane-status --watch` end to end. Resolves to the exit code:
- * WATCH_EXIT_EXPIRED at the deadline, WATCH_EXIT_USAGE on a usage error,
- * WATCH_EXIT_ERROR on a runtime error. Never rejects.
- */
 export async function runLaneWatch(argv: string[], opts: LaneWatchOptions = {}): Promise<number> {
   const io: LaneWatchIo = { ...defaultWatchIo, ...opts.io };
   let args: LaneStatusArgs;

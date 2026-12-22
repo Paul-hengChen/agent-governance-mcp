@@ -1,8 +1,3 @@
-// Quick end-to-end smoke for the chain's enforcement (v5: pm → qa-engineer →
-// sr-engineer → code-reviewer PASS). Spawns dist/index.js over stdio, probes
-// each gate on the way, then exits.
-// NOT a replacement for the unit suite — this just confirms the wiring.
-
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -35,7 +30,6 @@ child.stdout.on("data", (chunk) => {
         pending.delete(msg.id);
       }
     } catch {
-      // ignore
     }
   }
 });
@@ -69,10 +63,8 @@ async function main() {
     clientInfo: { name: "smoke", version: "1.0" },
   });
 
-  // Pre-flight read
   await callTool("tw_get_state", { workspace_path: ws });
 
-  // Test 1: invalid agent_id name → AGENT_ID_REQUIRED (validateTransition rejects unknown agent)
   let r = await callTool("tw_update_state", {
     workspace_path: ws,
     active_feature: "smoke",
@@ -86,7 +78,6 @@ async function main() {
     t.slice(0, 120),
   );
 
-  // Test 2: fresh workspace, sr-engineer claiming start → TRANSITION_REJECTED (must start at pm)
   r = await callTool("tw_update_state", {
     workspace_path: ws,
     active_feature: "smoke",
@@ -100,9 +91,6 @@ async function main() {
     t.slice(0, 120),
   );
 
-  // Test 3: PASS by qa-engineer rejected at the tool boundary — code-reviewer is the only judge.
-  // Only the boundary's judge rejection counts: another failure that merely names code-reviewer
-  // (a later defence-in-depth check, a transition rejection) means the boundary check is gone.
   r = await callTool("tw_update_state", {
     workspace_path: ws,
     active_feature: "smoke",
@@ -117,7 +105,6 @@ async function main() {
     t.slice(0, 160),
   );
 
-  // Test 4: legal pm kickoff (cut approved, scope decided: the build-entry gates)
   r = await callTool("tw_update_state", {
     workspace_path: ws,
     active_feature: "smoke",
@@ -129,7 +116,6 @@ async function main() {
   t = textOf(r);
   record("pm kickoff accepted", t.includes('"success":true'), t.slice(0, 80));
 
-  // Test 5: pm→sr-engineer rejected (the tests come first)
   await callTool("tw_get_state", { workspace_path: ws });
   r = await callTool("tw_update_state", {
     workspace_path: ws,
@@ -140,7 +126,6 @@ async function main() {
   t = textOf(r);
   record("pm→sr-engineer rejected (skip qa-engineer)", t.includes("TRANSITION_REJECTED"), t.slice(0, 120));
 
-  // Test 6: pm→qa-engineer accepted
   await callTool("tw_get_state", { workspace_path: ws });
   r = await callTool("tw_update_state", {
     workspace_path: ws,
@@ -151,7 +136,6 @@ async function main() {
   t = textOf(r);
   record("pm→qa-engineer accepted", t.includes('"success":true'), t.slice(0, 80));
 
-  // Test 7: qa-engineer→sr-engineer without a red-test manifest or no-new-test record
   await callTool("tw_get_state", { workspace_path: ws });
   r = await callTool("tw_update_state", {
     workspace_path: ws,
@@ -162,7 +146,6 @@ async function main() {
   t = textOf(r);
   record("qa→sr hand-off without manifest rejected", t.includes("REPRO_MANIFEST_MISSING"), t.slice(0, 120));
 
-  // Test 8: same hand-off once qa recorded that the ticket needs no new test
   fs.mkdirSync(path.join(ws, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "qa_reports", "no-new-test_smoke.txt"), "smoke: no new test\n");
   await callTool("tw_get_state", { workspace_path: ws });
@@ -175,7 +158,6 @@ async function main() {
   t = textOf(r);
   record("qa→sr hand-off with no-new-test record accepted", t.includes('"success":true'), t.slice(0, 80));
 
-  // Test 9: sr-engineer→code-reviewer accepted
   await callTool("tw_get_state", { workspace_path: ws });
   r = await callTool("tw_update_state", {
     workspace_path: ws,
@@ -186,7 +168,6 @@ async function main() {
   t = textOf(r);
   record("sr→code-reviewer accepted", t.includes('"success":true'), t.slice(0, 80));
 
-  // Test 10: tw_complete_task without agent_id → BLOCKED, judge named
   r = await callTool("tw_complete_task", { workspace_path: ws, task_id: "T01" });
   t = textOf(r);
   record(
@@ -195,7 +176,6 @@ async function main() {
     t.slice(0, 140),
   );
 
-  // Test 11: code-reviewer PASS with missing evidence
   await callTool("tw_get_state", { workspace_path: ws });
   r = await callTool("tw_update_state", {
     workspace_path: ws,
@@ -211,8 +191,6 @@ async function main() {
     t.slice(0, 160),
   );
 
-  // Test 12: same PASS with qa_review and the suite result → server auto-records evidence and accepts.
-  // A file-mode judge PASS also needs the code-reviewer's own review file; seed it as the judge would.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_X1.md"), "# Code review X1\n\nVerdict: APPROVED\n");
   await callTool("tw_get_state", { workspace_path: ws });
@@ -224,8 +202,6 @@ async function main() {
     review_verdict: "APPROVED",
     completed_tasks: ["X1"],
     qa_review: "smoke: synthetic PASS",
-    // The feature is stamped evidence schema 4, so the judge's PASS carries
-    // the suite result with failed and exit_code.
     qa_suite_result: { passed: 1, total: 1, failed: 0, exit_code: 0, command: "smoke" },
   });
   t = textOf(r);
@@ -236,7 +212,6 @@ async function main() {
     t.slice(0, 100),
   );
 
-  // Tear down
   child.kill();
   const failed = results.filter((r) => !r.passed);
   console.log(`\n${results.length - failed.length}/${results.length} smoke tests passed.`);

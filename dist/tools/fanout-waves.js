@@ -1,26 +1,10 @@
-// Coded by @sr-engineer
-// `fanout.mjs waves`: compares a fan-out manifest that carries the `波次`
-// column with the approved spec-workshop wave table and the tickets' files.
-// It passes only when the manifest holds exactly the approved tickets, keeps
-// every approved dependency and owns no path outside the tickets' allowed
-// paths; a pass prints the reason line the integrator records as a Decisions
-// row. Contract: specs/e443a-manifest-waves.md (I4). Read-only: reads the two
-// files and primary's ticket directory; git is read only to find primary and,
-// when a 擁有 or 禁止 cell holds a bare span, the files tracked at its root.
 import fs from "node:fs";
 import path from "node:path";
 import { FANOUT_CODES, formatError, isGlobToken, isImplicitBookkeeping, lanesSectionsWithoutWave, lookupTicketFiles, manifestHasBareCandidate, matchesGlob, resolvePrimary, splitRow, ticketIds, trackedRootFiles, usageResult, validateManifest, } from "./fanout-manifest.js";
-// --- constants ---------------------------------------------------------------
-/** Exact header cells (trimmed) of the approved wave table. */
 export const WAVE_TABLE_HEADER = ["wave", "ticket", "depends on"];
-/** `depends on` cell values that mean "no dependency". */
 const NO_DEPENDENCY = new Set(["", "—", "-", "none", "無"]);
 const WAVE_RE = /^[1-9][0-9]*$/;
 const LIST_SEPARATOR_RE = /\s*[,，、]\s*/;
-/**
- * waves codes: input errors (exit 2) and broken-condition FAIL lines (exit 1).
- * CLI codes, not tw_update_state gate codes, so none ends in a gate suffix.
- */
 export const WAVES_CODES = {
     columnAbsent: "WAVES_COLUMN_ABSENT",
     tableUnreadable: "WAVE_TABLE_UNREADABLE",
@@ -33,14 +17,12 @@ export const WAVES_CODES = {
     dependencyDropped: "DEPENDENCY_DROPPED",
     ownedOutsideAllowed: "OWNED_OUTSIDE_ALLOWED",
 };
-/** Decisions-row reason line, printed last on a pass. */
 export const WAVES_REASON_LINE = (n, d) => `自動：只改順序或分組 — 票組與核准的波次表相同（${n} 張票），核准的 ${d} 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內`;
 export const WAVES_OK_LINE = (n, m, d) => `fanout waves: ok — ${n} ticket(s) in ${m} lane(s), ${d} approved dependency(ies) kept`;
 export const WAVES_FAIL_SUMMARY = (k) => `fanout waves: ${k} broken condition(s) — halt for human approval`;
 function inputErr(code, message) {
     return { code, scope: "input", message };
 }
-/** Runs of consecutive lines starting with `|`, each with its 1-based line numbers. */
 function tables(text) {
     const out = [];
     let cur = [];
@@ -61,12 +43,6 @@ function tables(text) {
     return out;
 }
 const isWaveHeader = (cells) => cells.length === WAVE_TABLE_HEADER.length && WAVE_TABLE_HEADER.every((c, i) => cells[i] === c);
-/**
- * Parse the single `| wave | ticket | depends on |` table of `text`.
- *
- * `file` is only used in messages. Every malformed row is reported; a
- * dependency must name another ticket of the same table.
- */
 export function parseWaveTable(text, file) {
     const found = tables(text).filter((t) => isWaveHeader(splitRow(t[0].text)));
     if (found.length === 0) {
@@ -126,7 +102,6 @@ export function parseWaveTable(text, file) {
     }
     return errors.length > 0 ? { ok: false, errors } : { ok: true, rows };
 }
-/** True when lane `to` is reachable from lane `from` along `相依` edges (one or more steps). */
 function reaches(byLane, from, to) {
     const seen = new Set();
     const queue = [...(byLane.get(from)?.depLanes ?? [])];
@@ -141,7 +116,6 @@ function reaches(byLane, from, to) {
     }
     return false;
 }
-/** Owned tokens that are lane bookkeeping and so never compared with allowed paths. */
 function isBookkeepingToken(token, lane) {
     return (token === "tasks.md" ||
         token.startsWith(".current/") ||
@@ -149,15 +123,9 @@ function isBookkeepingToken(token, lane) {
         token.startsWith("review_reports/") ||
         isImplicitBookkeeping(token, lane));
 }
-/** A glob token is inside only a byte-identical entry; a literal also inside a matching glob. */
 function insideAllowed(token, allowed) {
     return allowed.some((entry) => entry === token || (!isGlobToken(token) && matchesGlob(token, entry)));
 }
-/**
- * Check the three waves conditions for a validated, all-`波次` manifest.
- *
- * `tickets` must hold the ticket file of every wave-table ticket. Pure.
- */
 export function compareWaves(lanes, table, tickets) {
     const approved = new Set(table.map((r) => r.ticket));
     const infoOf = new Map(tickets.map((t) => [t.id, t]));
@@ -224,7 +192,6 @@ export function compareWaves(lanes, table, tickets) {
     }
     return { failures: [c1, c2, c3], tickets: approved.size, lanes: lanes.length, dependenciesKept: kept };
 }
-/** stdout and exit code for a comparison report (exit 0 = pass, 1 = broken condition). */
 export function formatWavesReport(r) {
     const broken = r.failures.filter((f) => f.length > 0).length;
     if (broken > 0) {
@@ -234,7 +201,6 @@ export function formatWavesReport(r) {
     const lines = [WAVES_OK_LINE(r.tickets, r.lanes, r.dependenciesKept), WAVES_REASON_LINE(r.tickets, r.dependenciesKept)];
     return { stdout: lines.join("\n") + "\n", stderr: "", exitCode: 0 };
 }
-// --- CLI ---------------------------------------------------------------------
 function fail(errors) {
     return { stdout: "", stderr: errors.map(formatError).join("\n") + "\n", exitCode: 2 };
 }
@@ -246,7 +212,6 @@ function readText(file) {
         return { reason: err.message };
     }
 }
-/** Positional operands and the single optional `--primary` value, or a usage message. */
 function parseWavesArgs(args) {
     const positional = [];
     let primary;
@@ -268,19 +233,11 @@ function parseWavesArgs(args) {
         return "waves takes <manifest> <wave-table>";
     return { positional, primary };
 }
-/**
- * `waves <manifest> <wave-table> [--primary <path>]`.
- *
- * Exit 0 = all three conditions hold, 1 = a broken condition, 2 = usage or
- * any parse/input error. Manifest and wave-table errors are reported together;
- * ticket files are looked up only once both parse.
- */
 export function runWaves(args) {
     const p = parseWavesArgs(args);
     if (typeof p === "string")
         return usageResult(p);
     const [manifestFile, tableFile] = p.positional;
-    // Resolved first: a bare 擁有 or 禁止 span is a path when primary tracks a file of that name at its root.
     let primary = p.primary;
     if (primary === undefined || primary.trim() === "")
         primary = resolvePrimary(path.dirname(path.resolve(manifestFile)));
