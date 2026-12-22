@@ -1,0 +1,12 @@
+{"ts":"2026-12-22T05:51:50.040Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:57:13.761Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:58:15.259Z","feature":"e637-ticket-format-scenario-never","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:58:39.601Z","feature":"e637-ticket-format-scenario-never","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T05:59:32.232Z","feature":"e637-ticket-format-scenario-never","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:03:02.716Z","feature":"e637-ticket-format-scenario-never","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:03:34.288Z","feature":"e637-ticket-format-scenario-never","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:03:59.157Z","feature":"e637-ticket-format-scenario-never","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:10:09.372Z","feature":"e637-ticket-format-scenario-never","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:10:43.383Z","feature":"e637-ticket-format-scenario-never","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:11:56.997Z","feature":"e637-ticket-format-scenario-never","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-22T06:17:42.251Z","feature":"e637-ticket-format-scenario-never","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

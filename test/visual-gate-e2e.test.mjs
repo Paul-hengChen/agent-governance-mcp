@@ -1,17 +1,7 @@
 // Coded by @qa-engineer
-// Tests for specs/bug-fixes-v3.14.1.md — evidence gate, round sentinel, round persistence and no-design pass-through (AC-5, AC-6, AC-7, AC-10).
+// Tests for specs/bug-fixes-v3.14.1.md — evidence gate and no-design pass-through (AC-5, AC-10).
 // They drive the primitives the tw_update_state handler calls, in its order
-// (validateTransition, visual evidence gate, computeNewRound, writeState,
-// readback), so a reorder of the gates fails here.
-// E435: computeNewRound loses its qa slot (review, visual, next, prev, notes, ...),
-// the handoff drops qa_round, validateTransition takes no prev_qa_round. The
-// visual branches are unchanged (E420 owns them): visual_round still ticks only
-// on a (qa-engineer, FAIL) carrying visual_fail:, a step no tool write reaches
-// any more, so the round-6 / cap tests below drove the counter directly.
-// E591 retires the dead counter: computeNewRound returns no visual_round (the
-// positional slot stays, ignored), the handoff has no visual_round, and the
-// VISUAL_ROUND_EXCEEDED cap is gone, so the AC-6 / AC-7 / AC-10 tests below now
-// pin the absence. The two pure-predicate AC-6 tests are left as written.
+// (validateTransition, visual evidence gate), so a reorder of the gates fails here.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,18 +11,12 @@ import * as path from "node:path";
 
 import {
   validateTransition,
-  computeNewRound,
 } from "../dist/tools/transitions.js";
 import {
   hasVisualBaselinesInDesign,
   hasVisualEvidenceInFile,
   hasDesignModeRequiringVisual,
 } from "../dist/gates/visual.js";
-import {
-  parseHandoff,
-  writeHandoffState,
-} from "../dist/tools/handoff.js";
-import { resetSession, markStateRead } from "../dist/guards/session.js";
 
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "vge-"));
@@ -109,88 +93,6 @@ test("AC-5: handler composition — no baselines → gate dormant even with no e
   // The handler skips hasVisualEvidenceInFile entirely in this branch.
 });
 
-// ---------- the visual round-6 sentinel fires once the cap is crossed (AC-6) ----------
-
-test("AC-6 (E591): Round 6 sentinel has no counter to read — prev=5 plus a visual_fail FAIL returns no visual_round", () => {
-  // Why: the sentinel keyed on result.visual_round crossing 6; E591 removes the
-  // counter (and the orchestrator's Round-6 visual sentinel with it), so the
-  // result carries no visual_round however the visual slot and notes are set.
-  const result = computeNewRound(
-    0, 5,
-    { agent: "qa-engineer", status: "FAIL" },
-    undefined,
-    ["visual_fail: pixel", "next_role: sr-engineer"],
-  );
-  assert.equal("visual_round" in result, false, "E591: no visual_round in the result");
-  assert.equal("visual_rounds_total" in result, false, "E591: no visual_rounds_total in the result");
-  assert.equal("qa_round" in result, false, "E435: no qa_round in the result");
-});
-
-test("AC-6: Round 6 sentinel — fires on cap-cross from prev<5 (migration / external bump)", () => {
-  // Why: this is the EXACT scenario the v3.14.0 `=== === ` predicate
-  // missed. If somehow prev_visual_round arrives at the handler at a value
-  // < 5 and the new counter goes to 6+ (e.g. migration bug, schema bump
-  // that inserts a different default), the sentinel MUST still fire.
-  // We can't easily synthesise this from computeNewRound (which increments
-  // by 1), so we drive the predicate directly.
-  const prev = 4;
-  const next = 6; // hypothetically arrived externally
-  const oldPredicate = next === 6 && prev === 5;
-  const newPredicate = next >= 6 && prev < 6;
-  assert.equal(oldPredicate, false, "v3.14.0 predicate would SKIP this case");
-  assert.equal(newPredicate, true, "v3.14.1 predicate MUST fire");
-});
-
-test("AC-6: Round 6 sentinel — does NOT fire when already past cap", () => {
-  // Why: predicate must be cap-CROSS, not cap-RESIDENCE. After the sentinel
-  // fires once on 5→6, a subsequent 6→7 must NOT re-inject the message.
-  const prev = 6;
-  const next = 7;
-  const newPredicate = next >= 6 && prev < 6;
-  assert.equal(newPredicate, false, "sentinel must inject exactly once");
-});
-
-// ---------- visual_round persists end-to-end across writes (AC-7) ----------
-
-test("AC-7 (E591): the positional visual_round slot of writeState is ignored — readback has no visual_round and no qa_round field", async () => {
-  // Why: E591 keeps the positional slot (R16) so no positional caller shifts,
-  // but nothing is persisted from it: the round-trip must carry no visual_round.
-  const ws = mkWorkspace();
-  resetSession();
-  parseHandoff(ws); // session warm-up
-
-  await writeHandoffState(
-    ws, "feat-vr", "FAIL", [], ["visual_fail: pixel"],
-    "Reviewer failed pixel diff", "code-reviewer",
-    0, undefined, 0, 3,  // qaRound slot (ignored since E435), prd_path=undefined, review_round=0, visual_round=3
-  );
-
-  const state = parseHandoff(ws);
-  assert.equal(state.visual_round, undefined, "E591: the visual_round slot is ignored, nothing persisted");
-  assert.equal(state.qa_round, undefined, "E435: handoff schema 17 has no qa_round");
-  assert.equal(state.review_round, 0, "review_round unaffected");
-  assert.equal(state.last_agent, "code-reviewer", "the judge (E435)");
-});
-
-test("AC-7 (E591): a read+write cycle with the visual_round slot set never brings visual_round back", async () => {
-  // Why: the lazy-migrate path triggers a fire-and-forget writeback; neither it
-  // nor a positional write with a non-zero visual slot may reintroduce the field.
-  const ws = mkWorkspace();
-  resetSession();
-  parseHandoff(ws);
-  await writeHandoffState(ws, "f1", "In_Progress", [], [], undefined, "pm", 0, undefined, 0, 4);
-
-  // simulate another agent reading and rewriting
-  resetSession();
-  const stateAfterRead = parseHandoff(ws);
-  assert.equal(stateAfterRead.visual_round, undefined, "round 1 read: no visual_round (E591)");
-  markStateRead(ws);
-  await writeHandoffState(ws, "f1", "In_Progress", [], [], undefined, "pm", 0, undefined, 0, 4);
-
-  const stateAfterCycle = parseHandoff(ws);
-  assert.equal(stateAfterCycle.visual_round, undefined, "round 2 read: still no visual_round (E591)");
-});
-
 // ---------- the visual round cap is retired (AC-10, E591) ----------
 
 test("AC-10 (E591): handler composition — no visual round cap: an old caller passing prev_visual_round 6 is not rejected", () => {
@@ -216,15 +118,6 @@ test("AC-10: handler composition — PM reset transitions through cleanly at cap
     next_pending_notes: ["pm rebudgeting visual scope"],
   });
   assert.equal(rejection, null, "pm reset MUST be accepted");
-});
-
-test("AC-10 (E591): handler composition — computeNewRound on PM re-entry returns no visual_round (the slot is ignored)", () => {
-  const next = computeNewRound(
-    0, 6,
-    { agent: "pm", status: "In_Progress" },
-  );
-  assert.equal("visual_round" in next, false, "E591: no visual counter to reset");
-  assert.equal(next.review_round, 0, "PM re-entry resets review_round");
 });
 
 // ============================================================================
