@@ -52,3 +52,43 @@ ok — one pass per file; the 1,047,000-byte probe takes about 0.1 s.
 
 ## Verdict
 CHANGES_REQUESTED — S1–S13 pass and the implementation is sound, but two decided behaviours have no scenario and no test, so the round goes to qa-engineer.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E644-01, T-E644-02, T-E644-03
+
+## Summary
+Since round 1 the lane added S14–S16 with one test each and reset the expected-red manifest to 0 entries; `tools/`, `dist/` and `bin/` are identical to `55d08c0f`. Reviewed at `7f5c90d1` over `git diff origin/main...HEAD`, 22 files, 0 out of bounds.
+
+## AC Completeness
+S1–S13 — implemented — as in round 1; the code is unchanged and each test passes again
+S14 — implemented — tools/comment-scan.ts:49-50; test/e258b-comment-scan.test.mjs:236
+S15 — implemented — tools/comment-scan.ts:54, :69; test/e258b-comment-scan.test.mjs:243
+S16 — implemented — tools/comment-scan.ts:236; test/e258b-comment-scan.test.mjs:252
+
+## Correctness
+ok
+
+## Quality
+optional — specs/e644-agc-check-comment-scan.md:19 — still open from round 1: the scenario list stops at S11 and the directive table lacks the longer openers for Python and Go. The ticket, which is the contract, has both.
+
+## Architecture
+ok
+
+## Security
+ok
+
+## Performance
+ok — the 345,000-line test takes 1.8 s in the full suite.
+
+## Notes
+- Round 1 findings: both `required` ones are closed by S14 and S15, the `recommended` large-file case by S16. Each of the five faults that round 1 found uncovered now turns exactly one test red: the three opener faults S14, the shebang fault S15, the spread `push` S16. Run on a copy outside the worktree, together with six other one-line faults, all caught.
+- The three new tests go through `agc check` only and compare the exact list of warnings, so a missing or an extra warning fails them.
+- Still open from round 1, neither blocking: the `recommended` note on the doc-tag rules that have no reader left (`tools/comment-tags.ts`, `jsTags`, `LangSpec.tags`), and the `optional` note on a directive form inside a longer block comment or docstring (tools/comment-scan.ts:60).
+- The four Copy entries of the spec match the scanner's strings word for word. The diff adds no comment to a code file, and `agc check` prints no comments warning on this branch.
+- With the ticket marked done in a scratch copy, the scenario checker resolves all 14 named E644 tests against this run's results file.
+- Coverage of dist/tools/comment-scan.js from the four test files: 95.83% of lines, the two `catch` blocks uncovered.
+- Test author, builder and judge are all pinned to opus: possible same-model bias.
+
+## Verdict
+APPROVED — S1–S16 hold, the round 1 findings are closed by tests that fail on the faults they were asked for, and no finding blocks.
