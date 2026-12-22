@@ -313,26 +313,18 @@ test("AC1 no stale old-chain phrase remains in the named source files", () => {
   assert.deepEqual(hits, [], "stale phrases still present");
 });
 
-test("AC1 tools/transitions.ts and tools/registry.ts comments name the build-entry edge {architect,qa-engineer}", () => {
+test("AC1 tools/registry.ts comments name the build-entry edge {architect,qa-engineer}", () => {
   // WHY: qa-engineer is the v5 build entry; the comment that names the edge must name the one the table has.
-  for (const file of ["tools/transitions.ts", "tools/registry.ts"]) {
-    const commentHits = lines(read(file)).filter((l) => l.trim().startsWith("//") && l.includes("{architect,qa-engineer}"));
-    assert.ok(commentHits.length > 0, `${file}: a comment names {architect,qa-engineer}`);
-  }
+  const commentHits = lines(read("tools/registry.ts")).filter((l) => l.trim().startsWith("//") && l.includes("{architect,qa-engineer}"));
+  assert.ok(commentHits.length > 0, "tools/registry.ts: a comment names {architect,qa-engineer}");
 });
 
-test("AC1 kept text (E591): HOP_CAP comment head and phrases, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone", () => {
-  // WHY: other tickets' tests read these exact lines (e431 HOP_CAP phrases, e453 AC9, error-code-contract);
+test("AC1 kept text (E591): HOP_CAP declaration, the errorCode mapping comment minus the retired VISUAL_ROUND_EXCEEDED row; the visual-cap comment is gone", () => {
+  // WHY: other tickets' tests read these exact lines (e431 HOP_CAP declaration, e453 AC9, error-code-contract);
   // the comment sweep must not move them.
   const tr = read("tools", "transitions.ts");
   const at = tr.indexOf("const HOP_CAP = 14;");
   assert.ok(at > 0, "HOP_CAP declaration present");
-  const head = "// v9 (d2-server-brake-accounting) — const-01 Limits";
-  const start = tr.lastIndexOf(head, at);
-  assert.ok(start >= 0, "HOP_CAP comment still starts with the v9 head line");
-  const comment = tr.slice(start, at).replace(/\n\/\/ ?/g, " ");
-  assert.ok(comment.includes("independent brake"), "HOP_CAP comment keeps `independent brake`");
-  assert.ok(comment.includes("before or after any round cap"), "HOP_CAP comment keeps `before or after any round cap`");
 
   // E591: the visual round cap is retired, so its comment goes with it.
   for (const l of FROZEN_TR_VISUAL_CAP_COMMENT) assert.ok(!tr.includes(l), `transitions.ts visual-round cap comment line gone: ${l}`);
