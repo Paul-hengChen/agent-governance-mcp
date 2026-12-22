@@ -130,7 +130,8 @@ function parseCode(name, text) {
     throw new Error(`${name}:${lineAt(problem.start)}: TypeScript cannot parse the file: ${why}`);
   }
 
-  const tokens = [];
+  const shebang = ts.getShebang(text) ?? "";
+  const tokens = [{ opened: "", text: shebang, start: 0, end: shebang.length }];
   let opened = "";
   const collect = (node) => {
     opened += `${node.kind} `;
@@ -145,7 +146,6 @@ function parseCode(name, text) {
 
   const comments = [];
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, false);
-  let shebang = false;
   let at = 0;
   for (const { start, end } of tokens) {
     scanner.setText(text, at, start - at);
@@ -153,15 +153,13 @@ function parseCode(name, text) {
       const position = scanner.getTokenStart();
       if (kind === SyntaxKind.SingleLineCommentTrivia || kind === SyntaxKind.MultiLineCommentTrivia) {
         comments.push({ position, line: lineAt(position) });
-      } else if (kind === SyntaxKind.ShebangTrivia) {
-        shebang = true;
       } else if (kind !== SyntaxKind.WhitespaceTrivia && kind !== SyntaxKind.NewLineTrivia) {
         throw new Error(`${name}:${lineAt(position)}: text between two tokens is neither blank nor a comment`);
       }
     }
     at = end;
   }
-  return { name, text, file, tokens, comments, shebang, lineAt };
+  return { name, text, file, tokens, comments, lineAt };
 }
 
 function parseTarget(target) {
@@ -216,7 +214,8 @@ function firstDifference(now, before) {
     let same = 0;
     while (same < here.text.length && here.text[same] === there.text[same]) same++;
     const from = Math.max(0, same - 30);
-    const show = ({ text }) => (text === "" ? "the end of the file" : JSON.stringify(text.slice(from, same + 30)));
+    const nothing = i === 0 ? "no shebang" : "the end of the file";
+    const show = ({ text }) => (text === "" ? nothing : JSON.stringify(text.slice(from, same + 30)));
     const was = `${show(there)} on line ${before.lineAt(there.start + same)}`;
     return {
       line: now.lineAt(here.start + same),
@@ -244,8 +243,7 @@ function sameCode([base, ...targets]) {
 }
 
 function codeByLine(code) {
-  const lines = splitLines(code.text);
-  const pieces = new Map(code.shebang ? [[1, [lines[0]]]] : []);
+  const pieces = new Map();
   for (const { text, start } of code.tokens) {
     if (text === "") continue;
     const first = code.lineAt(start);
