@@ -233,6 +233,34 @@ test("E644 S13: an edited line of a committed license header is exempt, while a 
   assert.deepEqual(warned(runCheck(repo).stderr), ["a.ts:4", "b.ts:1"]);
 });
 
+test("E644 S14: a directive behind a longer opener is exempt in Python and for nolint in Go, while ///go:build is flagged", () => {
+  const repo = mkRepo("e644-s14-");
+  write(repo, "a.py", join(["x = 1", "## noqa", "## type: ignore", "## why"]));
+  write(repo, "b.go", join(["package main", "///nolint", "///go:build linux", "/// why"]));
+  assert.deepEqual(warned(runCheck(repo).stderr), ["a.py:4", "b.go:3", "b.go:4"]);
+});
+
+test("E644 S15: a license comment under a Rust inner attribute on line 1 is flagged, while one above the attribute is exempt", () => {
+  const repo = mkRepo("e644-s15-");
+  const attribute = "#![allow(dead_code)]";
+  const license = ["// Copyright 2026 Example", "// SPDX-License-Identifier: MIT"];
+  write(repo, "above.rs", join([...license, attribute, "fn main() {}"]));
+  write(repo, "under.rs", join([attribute, ...license, "fn main() {}"]));
+  assert.deepEqual(warned(runCheck(repo).stderr), ["under.rs:2", "under.rs:3"]);
+});
+
+test("E644 S16: a file of 345000 added comment lines under the 1 MiB limit lists 50 warnings, the count of the rest and the summary", () => {
+  const repo = mkRepo("e644-s16-");
+  const count = 345000;
+  const file = write(repo, "big.ts", "//\n".repeat(count));
+  assert.ok(fs.statSync(file).size <= 1048576, "precondition: the scan reads a file of this size");
+  assert.deepEqual(scanLines(runCheck(repo).stderr), [
+    ...range(1, 50).map((n) => `${PREFIX}: big.ts:${n} added comment`),
+    `${PREFIX}: … ${count - 50} more warning(s) not listed`,
+    summary(count, 1),
+  ]);
+});
+
 test("AC1: exit code is identical with and without warnings — 0 with current adapters, 1 with stale ones", () => {
   for (const [version, expected] of [[VERSION, 0], ["0.0.1", 1]]) {
     const dirty = mkRepo("e258b-ac1-dirty-");
