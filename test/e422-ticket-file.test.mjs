@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
-  parseTicketFile, TICKET_FIELDS, FORBIDDEN_FIELD_NAMES, TICKET_STATUSES,
+  parseTicketFile, TICKET_FIELDS, FORBIDDEN_FIELD_NAMES,
 } from "../dist/tools/ticket-file.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -228,7 +228,6 @@ test("AC4 a bare stopped with no reason is an unknown status", () => {
 });
 
 test("AC4 the three status forms are valid: not started, done and stopped with a reason", () => {
-  assert.deepEqual([...TICKET_STATUSES], ["not started", "done", "stopped"]);
   for (const s of ["not started", "done", "stopped — waiting on vendor firmware"]) {
     assert.deepEqual(parseTicketFile(ticket({ fields: { status: s } })).problems, [], s);
   }

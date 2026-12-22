@@ -8,8 +8,6 @@ export interface TicketFieldDef {
 export declare const TICKET_FIELDS: readonly TicketFieldDef[];
 /** Field names that belong to orchestration tooling, never to a ticket. */
 export declare const FORBIDDEN_FIELD_NAMES: readonly string[];
-/** The status values; "stopped" must be written as `stopped — <reason>`. */
-export declare const TICKET_STATUSES: readonly string[];
 export type TicketVerification = {
     kind: "automated-test";
 } | {

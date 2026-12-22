@@ -49,7 +49,6 @@ export declare function formatPct(comment: number, nonBlank: number): string;
 export declare function findingsForFile(p: string, a: FileAnalysis, added: AddedLines): Finding[];
 export declare function unquoteGitPath(s: string): string;
 export declare function parseAddedLines(patch: string): Map<string, Set<number>>;
-export declare function isScannablePath(rel: string): boolean;
 export declare function formatFindings(f: Finding[]): string[];
 export declare function resolveBase(cwd: string): string | null;
 export declare function collectAdded(cwd: string, base: string): Map<string, AddedLines>;

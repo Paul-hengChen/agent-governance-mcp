@@ -150,9 +150,6 @@ export function parseAddedLines(patch) {
     }
     return out;
 }
-export function isScannablePath(rel) {
-    return langForPath(rel) !== null;
-}
 function displayPath(p) {
     return p.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 }

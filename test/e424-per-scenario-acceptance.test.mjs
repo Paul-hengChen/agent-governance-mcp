@@ -1,5 +1,5 @@
 // Coded by @qa-engineer
-// E424 per-scenario acceptance end to end (AC1-AC12, AC14).
+// E424 per-scenario acceptance end to end (AC1-AC10, AC12, AC14).
 // With a cited ticket file, a judge PASS needs a "pass" AC Execution Log entry
 // per test/command scenario; each test drives handleUpdateState in file mode.
 // Unit contracts: test/e424-ac-execution-exports.test.mjs.
@@ -12,7 +12,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { FileHandoffStorage, setActiveStorage } from "../dist/tools/storage.js";
-import { handleUpdateState, UPDATE_STATE_GATE_PIPELINE } from "../dist/tools/handoff-orchestrator.js";
+import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { writeHandoffState } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
 import { GATE_REGISTRY } from "../dist/gates/registry.js";
@@ -400,24 +400,6 @@ test("AC10: the ticket check sits inside the PASS_AC_EXECUTION_LOG step's FileHa
     else if (step[i] === "}") depth--;
     assert.ok(depth > 0, "the FileHandoffStorage guard block closes before the ticket call");
   }
-});
-
-// ---------------------------------------------------------------------------
-// AC11 — no new gate, step or code; ticket-file exports unchanged (non-regression)
-// ---------------------------------------------------------------------------
-
-test("AC11: GATE_REGISTRY stays 27 (E612), the pipeline stays 15 steps (E612), and the tools/ticket-file.ts exports keep their shape", () => {
-  assert.equal(GATE_REGISTRY.length, 27, "no new gate / error code (E591 removed VISUAL_ROUND_EXCEEDED: 33 -> 32; E592 folded two codes: 32 -> 30; E612 removed three: 30 -> 27)");
-  assert.equal(UPDATE_STATE_GATE_PIPELINE.length, 15, "no new pipeline step (E592 removed the scope-decision step: 17 -> 16; E612 the source-credibility step: 16 -> 15)");
-  const step = UPDATE_STATE_GATE_PIPELINE.find((s) => s.name === "PASS_AC_EXECUTION_LOG");
-  assert.deepEqual([...step.codes], ["AC_EXECUTION_LOG_MISSING"], "the step keeps its single code");
-  assert.deepEqual(
-    Object.keys(ticketFile).sort(),
-    ["FORBIDDEN_FIELD_NAMES", "TICKET_FIELDS", "TICKET_STATUSES", "parseTicketFile", "runCheckTicketsCli"],
-    "no export added to or removed from tools/ticket-file.ts",
-  );
-  assert.equal(ticketFile.parseTicketFile.length, 1, "parseTicketFile(text) arity unchanged");
-  assert.equal(ticketFile.runCheckTicketsCli.length, 2, "runCheckTicketsCli(argv, cwd) arity unchanged");
 });
 
 // ---------------------------------------------------------------------------

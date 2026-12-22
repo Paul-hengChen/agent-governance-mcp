@@ -178,10 +178,6 @@ export function parseAddedLines(patch: string): Map<string, Set<number>> {
   return out;
 }
 
-export function isScannablePath(rel: string): boolean {
-  return langForPath(rel) !== null;
-}
-
 function displayPath(p: string): string {
   return p.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 }
