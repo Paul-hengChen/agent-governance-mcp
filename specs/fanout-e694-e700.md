@@ -1,8 +1,8 @@
 # Fan-out: E694–E700（無人值守模式：人沒回答時 fan-out 繼續走）
-base: cbfb32ad    integration branch: integ/e694-e700
+base: a16ec365    integration branch: integ/e694-e700
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E694、E695、E696）待派工；之後第 2 波（E697、E698、E699）、第 3 波（E700）。**
+**狀態：第 1 波（E694、E695、E696）經 `integ/e694-e700` 合進 `main`；下一波是第 2 波（E697、E698、E699），之後第 3 波（E700）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-22-unattended-mode.md」，2026-12-23）。票面以 `docs/tickets/E694.md`–`E700.md` 與 `docs/discussions/2026-12-22-unattended-mode.md` 的 Q1–Q23 為準、不重開。每一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -79,9 +79,36 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e694、e695、e696、e697、e698、e699、e700：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ a16ec36
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e694-e700 @ 6963929）
+- lane-status：primary（main ← integ/e694-e700 @ 6963929）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波：E694、E695、E696 經 `integ/e694-e700` 合進 `main`，三張都 `done`，沒有停票，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/e694/`、`e695/`、`e696/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀各 lane 的 merge（`39a6eda1`、`d82cff4a`、`3435c3c0`）。
+- 給 E699：`tools/fanout-manifest.ts` 匯出 `readAgentDecision(content)`、型別 `AgentDecision` 與 `AGENT_DECIDER`，直接用它拆 `代理` 列，不要另寫標籤與引號的規則。`problems` 不是空的時候，其他欄位不可依賴；列尾多一個「；」會留在最後一部分，`檢查：無；` 讀成 `無；`。
+- 給 E698、E699：`tools/lane-launch.ts` 匯出 `heldLanes(facts)`（被擋的 lane 與擋住它的相依）與 `laneStoppedTickets(primary, lane, ticketDirRel)`；兩個狀態檔的格式沒變。`test/fixtures/e466/harness.mjs` 有 `writeLaunchRecords`：測試回報一波完成時，那一波的 lane 要有啟動紀錄。
+- 給 E697、E700：`test/e615-remove-releases.test.mjs` 的 S6 不准 `content/skill-*.md` 與 `content/coord-*.md` 出現 `releas`（連 released 都算）；E700 的「Released dependents」寫進整合者 SOP 時要換字。
+- 給 E700：(1) `docs/agent-map.md:184` 仍寫只檢查 `done` 票，E696 之後待人工驗收的票也檢查；(2) `tools/fanout-manifest.ts`、`tools/config.ts`、`tools/lane-launch.ts`、`tools/conductor.ts` 的行號都移動了，e695 只校正了自己改的那幾行；(3) 沒有相依的 `human` lane 清掉 `approval` 之後，調節器不會回頭開它，要由整合者重跑啟動器；(4) 以 `no wave can open` 結束的 run 怎麼接續，SOP 還沒寫。
+- code-reviewer 的 recommended（不開票）：發版腳本與 CI 檢查遇到 `status` 讀不到的票都不會提示（`check-tickets` 會報）；人手動開、沒有啟動紀錄、`approval` 不是 `human` 的 lane 停下時，啟動器算它停下，調節器不算；代理列裡不成對的 `"` 或反引號會讓合法的列被拒，訊息說缺部分。
+- E695 的行為只用假的視窗測過，沒有在真的終端機視窗跑過；第 2 波的調節器與啟動器是第一次真的執行它。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-23 | 人類 | 裁定 Q1–Q23、票檔 E694–E700、波次表（三波）與 *Settled while cutting* 各點 | `docs/discussions/2026-12-22-unattended-mode.md`（`## Wave table`、`## Approval`，spec-workshop 核准），commit `a0749020`（PR #469 merge `cbfb32ad`） |
 | 2026-12-23 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（7 張票），核准的 10 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄全部留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e691.md` | 本整合者 session |
+| 2026-12-23 | 整合者 | 派工：清單經 PR #470 合進 `main`（merge `a16ec365`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、`docs/lane-protocol.md`、補充規則與它們點名的腳本在該 sha 都在；完成定義每列有票；信箱 e694、e695、e696 建好、監看 baseline 0）；`lane-launch.mjs` 啟動第 1 波 | 本檔 |
+| 2026-12-23 | 整合者 | cut 預審：e694（T-E694-01..04，S1–S8，lane commit `f87ff8dd`）、e695（T-E695-01..06，S1–S13）、e696（T-E696-01..05，S1–S9，lane commit `1bfdd164`）皆 `close`；三條 `check --cut` 0 out of bounds，追加的情境只補票面 Context 已定的規則。留給 E700：`docs/agent-map.md:184` 仍寫只檢查 `done` 票並引用 `scripts/check-scenario-tests.mjs` 的行號；沒有相依的 `human` lane 清掉 `approval` 後由整合者重跑啟動器；以 `no wave can open` 結束的 run 怎麼接續 | e694 to-integrator#2、e695 to-integrator#1、e696 to-integrator#1 |
+| 2026-12-23 | 整合者 | lane 驗證：e696 @ `daed8304`，CI run 51263795417 綠，`fanout check` 21 檔 0 out of bounds，T-E696-01..05 的 PASS 證據相符，沒有新發現 | e696 to-integrator#4 |
+| 2026-12-23 | 整合者 | lane 驗證：e694 @ `725e72fd`，CI run 51266656295 綠，`fanout check` 26 檔 0 out of bounds，T-E694-01..04 的 PASS 證據相符（第 1 輪退回一次），沒有新發現；依整合者建議多匯出 `readAgentDecision`，因為 E699 的允許路徑不含 `tools/fanout-manifest.ts` | e694 to-integrator#7、#10 |
+| 2026-12-23 | 整合者 | lane 驗證並合併第 1 波：e695 @ `cea9b83c`，CI run 51271238513 綠，`fanout check` 35 檔 0 out of bounds，T-E695-01..06 的 PASS 證據相符（第 1 輪因測試缺口退回一次）；依序 `--no-ff` 合併 e695 `d82cff4a`、e694 `39a6eda1`、e696 `3435c3c0`，沒有衝突，每次 merge-invariants PASS；build 無差異，audit、`check:agent-map`、`check:no-comments`、`agc check` exit 0；三條 `finish --shipped` 沒有配號、沒有新發現 | e695 to-integrator#8 |
