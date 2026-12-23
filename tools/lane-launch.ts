@@ -429,6 +429,11 @@ const AWAITING_VERIFICATION = "stopped — awaiting manual verification";
 const isQuestionStop = (s: string | undefined): boolean => isStopped(s) && !/^stopped\s+—\s+waiting on /.test(s as string);
 const isSettled = (s: string | undefined): boolean => s === "done" || isStopped(s);
 
+const stoppedForPersonOnly = (statuses: Map<string, string | undefined>): boolean => {
+  const stopped = [...statuses.values()].filter(isStopped);
+  return stopped.length > 0 && stopped.every((s) => s === AWAITING_VERIFICATION);
+};
+
 export function ticketsSettled(statuses: Map<string, string | undefined>): boolean {
   const all = [...statuses.values()];
   return all.length > 0 && all.every((s) => s === "done" || isStopped(s)) && all.some(isStopped);
@@ -487,24 +492,28 @@ export interface FinishedProbe {
 }
 export function probeFinished(input: {
   primary: string; lane: DispatchableLane; worktree: string; mailboxFile: string | undefined; ticketDirRel: string; reportFloor: number;
-  sessionTickets?: string[]; relaunched?: boolean;
+  sessionTickets?: string[]; relaunched?: boolean; sentBack?: boolean;
 }): FinishedProbe {
   let text = "";
   try { if (input.mailboxFile !== undefined) text = fs.readFileSync(input.mailboxFile, "utf8"); } catch {}
   const reports = parseMailboxMessages(text).filter(isReport);
   const ids = ticketIds(input.lane.ticket);
   const above = reports.length > input.reportFloor;
+  const reportEnds = (statuses: Map<string, string | undefined>): boolean =>
+    above && !(input.sentBack === true && input.sessionTickets === undefined && stoppedForPersonOnly(statuses));
   let finished: FinishedHow | undefined;
   if (ids.length > 1 && input.worktree !== "" && isDir(input.worktree)) {
     const statuses = laneTicketStatuses(input.worktree, input.ticketDirRel, ids);
     const settled = (id: string): boolean => isSettled(statuses.get(id));
-    if (ids.every(settled) && above) finished = reports.slice(input.reportFloor).some(isLaneReport) ? "lane report" : "batch stop";
+    if (ids.every(settled) && reports.slice(input.reportFloor).some(isLaneReport)) finished = "lane report";
+    else if (ids.every(settled) && reportEnds(statuses)) finished = "batch stop";
     else if (hasFinishRecord(input.primary, recordNames(input.lane))) finished = "finish record";
     return { finished, reportCount: reports.length, raiseFloor: !(input.sessionTickets ?? ids).some(settled), statuses };
   }
-  const settled = input.worktree !== "" && ticketsSettled(laneTicketStatuses(input.worktree, input.ticketDirRel, ids));
+  const statuses = input.worktree !== "" ? laneTicketStatuses(input.worktree, input.ticketDirRel, ids) : new Map<string, string | undefined>();
+  const settled = ticketsSettled(statuses);
   if ((input.relaunched === true ? reports.slice(input.reportFloor) : reports).some(isLaneReport)) finished = "lane report";
-  else if (settled && above) finished = "batch stop";
+  else if (settled && reportEnds(statuses)) finished = "batch stop";
   else if (hasFinishRecord(input.primary, recordNames(input.lane))) finished = "finish record";
   return { finished, reportCount: reports.length, raiseFloor: !settled };
 }
@@ -646,6 +655,7 @@ class LaunchRun {
       reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
       relaunched: this.records[lane.lane]?.relaunch !== undefined || this.records[lane.lane]?.ruling !== undefined ||
         this.records[lane.lane]?.accepted !== undefined,
+      sentBack: this.records[lane.lane]?.relaunch !== undefined,
     });
   }
 
@@ -896,8 +906,11 @@ class LaunchRun {
     const ids = ticketIds(lane.ticket);
     const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
     const stopped = ids.filter((id) => isStopped(statuses.get(id)));
-    const acceptedRows = stopped.length > 0 && stopped.every((id) => statuses.get(id) === AWAITING_VERIFICATION)
-      ? this.acceptanceRows(stopped) : undefined;
+    const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
+    const answer = report === undefined ? undefined : latestAnswer(readText(path.join(this.mailboxRoot, laneId, "to-lane.md")), report);
+    const awaitsPerson = stoppedForPersonOnly(statuses);
+    const sendBackFirst = this.unattended && answer?.type === "reply";
+    const acceptedRows = awaitsPerson && !sendBackFirst ? this.acceptanceRows(stopped) : undefined;
     if (acceptedRows !== undefined) {
       if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") return OUT.refRelaunchNotClosed(laneId, rec.windowId);
       const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
@@ -906,10 +919,8 @@ class LaunchRun {
         (l, id) => OUT.accepted(l, id, stopped.join(", ")), { accepted: stopped });
       return undefined;
     }
-    if (anyTicketStopped(statuses)) return OUT.refRelaunchStopped(laneId);
-    const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
+    if (anyTicketStopped(statuses) && !(this.unattended && awaitsPerson)) return OUT.refRelaunchStopped(laneId);
     if (report === undefined) return OUT.refRelaunchNoReport(laneId);
-    const answer = latestAnswer(readText(path.join(this.mailboxRoot, laneId, "to-lane.md")), report);
     if (answer === undefined) return OUT.refRelaunchNoReply(laneId, report);
     if (answer.type === "close") return OUT.refRelaunchClosed(laneId, report);
     if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") return OUT.refRelaunchNotClosed(laneId, rec.windowId);
@@ -985,7 +996,7 @@ class LaunchRun {
       statuses = refTicketStatuses(this.ctx.primary, ref, this.ticketDirRel, ids, this.deps.git);
     }
     const all = [...statuses.values()];
-    return all.length > 0 && all.every((s) => s === "done");
+    return all.length > 0 && all.every((s) => s === "done" || (this.unattended && s === AWAITING_VERIFICATION));
   }
 
   private async close(lane: DispatchableLane): Promise<void> {

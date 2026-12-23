@@ -275,6 +275,7 @@ export declare function probeFinished(input: {
     reportFloor: number;
     sessionTickets?: string[];
     relaunched?: boolean;
+    sentBack?: boolean;
 }): FinishedProbe;
 export declare function lastReportNumber(toIntegrator: string): number | undefined;
 export declare function latestAnswer(toLane: string, report: number): {
