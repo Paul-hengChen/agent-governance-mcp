@@ -69,7 +69,7 @@ test("NAME2: grep -n dispatch\\.jsonl tools/dispatch-log.ts shows no second stri
 // omitted. Best-effort, never throws, never alters the ToolResult.
 // ============================================================================
 
-test("INT1: a real tw_update_state write carrying dispatch_mechanism appends exactly 1 line to .current/dispatch.jsonl, with the correct 5-key shape", async () => {
+test("INT1: a real tw_update_state write carrying dispatch_mechanism appends exactly 1 line to the lane's dispatch.jsonl, with the correct 5-key shape", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("dispatch-log-int1-");
   resetSession(ws);

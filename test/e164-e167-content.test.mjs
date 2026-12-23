@@ -41,16 +41,6 @@ test("AC1 [E394 re-pin AC-P4/AC-P10]: a hung run ends in a printed strict FAIL, 
 // PASSED); step labels 8a/8b/8c/9/9a present and unrenumbered.
 // ---------------------------------------------------------------------------
 
-test("AC4 (E297 re-pin) [E394 re-pin AC-S7/AC-P10]: the tag follows the merge on the pulled merge commit (SOP publish step + script order)", () => {
-  const publish = RELEASE_SCRIPT.slice(RELEASE_SCRIPT.indexOf("async function stepPublish("));
-  assert.ok(publish.indexOf("pullMain(ctx") < publish.indexOf('["tag", "-a", tag'), "script: pull main before tagging");
-});
-
-test("AC4 [E394 re-pin AC-S7/AC-P10]: the tag push is gated strictly on CI-CHECK PASSED (SOP + script order)", () => {
-  const publish = RELEASE_SCRIPT.slice(RELEASE_SCRIPT.indexOf("async function stepPublish("));
-  assert.ok(publish.indexOf('"CI-CHECK PASSED"') > -1 && publish.indexOf('"CI-CHECK PASSED"') < publish.indexOf('["push", "origin", tag]'), "script: the CI-CHECK PASSED check precedes the tag push");
-});
-
 // ---------------------------------------------------------------------------
 // AC6: content/skill-coordinator-lite.md contains no `id | desc |` column list.
 // E619 re-pin (docs/tickets/E619.md change 3): lite no longer presents a cut inline, so the

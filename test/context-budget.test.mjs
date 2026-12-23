@@ -165,7 +165,7 @@ test("AC2/DR-4: tools/role.ts switchRole (the second render path) also expands t
   }
 });
 
-test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any const-*.md, skill-coordinator.md, or skill-coordinator-lite.md source file", () => {
+test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any const-*.md, coord-*.md or skill-coordinator-lite.md source file", () => {
   // WHY: the SessionStart hook renders only the coordinator skills, and neither they nor the
   // const-*.md fragments go through expandPartials. A {{PARTIAL:...}} token in any of them would
   // reach the agent unexpanded; this source grep catches it earlier than a composed-output test.
@@ -1113,7 +1113,7 @@ test("AC8/HC3: build.ts arm probe uses the SAME helper as the server PASS gates"
 // Rationale: specs/e260i-comment-rationale.md (test/context-budget.test.mjs).
 // ============================================================================
 
-test("AC-P2-1: §4 visual block (S3/S4/S5 + design-auditor) is ABSENT on the non-design arm", async () => {
+test("AC-P2-1: §4 visual block (S3/S4/S5 + the design-file paragraph) is ABSENT on the non-design arm", async () => {
   // WHY: Span A is FEATURE-INERT on non-design (no visual_round can tick, no design-auditor
   // fires). On a non-design dispatch the §4 visual sentences and the whole P-AUDITOR paragraph
   // must be stripped — none of the visual codes or the auditor prose may leak.
@@ -1124,7 +1124,7 @@ test("AC-P2-1: §4 visual block (S3/S4/S5 + design-auditor) is ABSENT on the non
   assert.ok(!text.includes("design-only:start"), "non-design dispatch must not leak fence markers");
 });
 
-test("AC-P2-2: §4 visual block (S3/S4/S5 + design-auditor) is PRESENT on the design arm", async () => {
+test("AC-P2-2: §4 visual block (S3/S4/S5 + the design-file paragraph) is PRESENT on the design arm", async () => {
   // WHY: the inverse contract. On a design-armed feature (`## Mode` = figma) the full §4 visual
   // governance must load — the visual_round description, all three VISUAL_* codes, and the
   // design-auditor paragraph — unchanged.

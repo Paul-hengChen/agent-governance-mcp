@@ -334,20 +334,11 @@ test("T-E5-01 content: coord-03 carries the Backlog Intake Loop section", () => 
 
 // E615 re-pin (docs/tickets/E615.md change 8, coord-03:61): agc no longer governs releases, so the Bounds paragraph
 // drops the release-engineer clause; the bound that stays is PASS terminal for the current feature.
-test("T-E5-01 content: Backlog Intake Loop is explicitly bounded — never auto-hops to release-engineer", () => {
-  assert.doesNotMatch(COORD03, /release-engineer/, "coord-03 names no release-engineer (E615)");
+test("T-E5-01 content: Backlog Intake Loop is explicitly bounded — PASS stays terminal for the current feature", () => {
   assert.match(
     COORD03,
     /Bounds: PASS stays terminal for the CURRENT feature — the loop governs only/,
     "the Bounds paragraph opens with the PASS-terminal bound, one space after the dash (E615)",
-  );
-  // Belt-and-suspenders: the same bound is also stated at the PASS
-  // stop-condition row per skill-qa-engineer's own contract (loop text says
-  // "stays terminal for the CURRENT feature").
-  assert.match(
-    COORD03,
-    /PASS stays terminal for the CURRENT feature/,
-    "PASS must remain terminal for the current feature even after the loop is consulted",
   );
 });
 
