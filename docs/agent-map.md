@@ -182,7 +182,7 @@ Third tier, CI and scripts:
 
 - CI (`.github/workflows/ci.yml:3-46`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the comment check (`check:no-comments`).
 - Ticket scenario tests: CI runs `scripts/check-scenario-tests.mjs` on the test results (`.github/workflows/ci.yml:36-38`); it fails when a done ticket's named test is missing or did not pass (`scripts/check-scenario-tests.mjs:162`). No other check covers this.
-- npm lifecycle (`package.json:21-26`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `check:no-comments` (no source file has a comment); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
+- npm lifecycle (`package.json:21-26`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `check:no-comments` (no source file and no test file has a comment); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
 - `check:md-tables` and `check:tickets` (`package.json:15,17`) run in no npm script and no CI step; only a role whose SOP says so runs them, e.g. `check-tickets.mjs` by spec-workshop and ticket-reviewer (`content/skill-spec-workshop.md:22`, `content/skill-ticket-reviewer.md:22`).
 
 ## Process state machines and invariants
