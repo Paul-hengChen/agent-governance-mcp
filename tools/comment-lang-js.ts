@@ -7,14 +7,9 @@ const regexAfterWord = new Set([
   "return", "typeof", "instanceof", "in", "of", "new", "delete", "void",
   "throw", "case", "do", "else", "yield", "await",
 ]);
-const delimiterLines = new Set(["/*", "/**", "*/"]);
 
 function isIdentChar(c: string): boolean {
   return /[A-Za-z0-9_$]/.test(c);
-}
-
-function commentBody(raw: string): string {
-  return raw.trim().replace(/^(?:\/\/+|\/\*+|\*+(?!\/))/, "").trimStart();
 }
 
 export function lexJs(text: string): LexedLine[] {
@@ -107,12 +102,8 @@ export function lexJs(text: string): LexedLine[] {
     else if (state === "regex" || state === "regexClass") state = "code";
     wordOpen = false;
   }
-  return raw.map((s, i) => {
+  return raw.map((_, i) => {
     const kind: LineKind = hasCode[i] ? "code" : hasComment[i] ? "comment" : "blank";
-    return {
-      kind,
-      body: kind === "comment" ? commentBody(s) : "",
-      delimiterOnly: delimiterLines.has(s.trim()),
-    };
+    return { kind };
   });
 }

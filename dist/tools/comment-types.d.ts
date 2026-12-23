@@ -1,9 +1,6 @@
 export type LineKind = "blank" | "code" | "comment";
 export interface LexedLine {
     kind: LineKind;
-    body: string;
-    delimiterOnly: boolean;
-    docstring?: true;
 }
 export type LangId = "js" | "c" | "java" | "csharp" | "go" | "kotlin" | "swift" | "rust" | "python" | "shell" | "ruby";
 export interface LangSpec {

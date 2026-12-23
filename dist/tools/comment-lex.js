@@ -3,23 +3,6 @@ export function dq(multiline, interp) {
     return { first: '"', re: /"/y, close: () => closer };
 }
 export const charLit = Object.freeze({ first: "'", re: /'(?:\\.|[^\\'\n])*'/y });
-export function slashBody(raw) {
-    return raw.trim().replace(/^(?:\/\/+|\/\*+|\*+(?!\/))/, "").trimStart();
-}
-export function hashBody(raw) {
-    return raw.trim().replace(/^#+/, "").trimStart();
-}
-export function docBody(raw) {
-    return raw.trim().replace(/^[rRuU]?(?:"""|''')/, "").trimStart();
-}
-const bodies = {
-    slash: slashBody,
-    hash: hashBody,
-    beginEnd: (raw) => raw.trim(),
-    doc: docBody,
-};
-const slashDelims = new Set(["/*", "/**", "*/"]);
-const docDelim = /^[rRuU]?(?:"""|''')$/;
 const shellBreaks = new Set([" ", "\t", ";", "&", "|", "(", ")", "<", ">"]);
 function isWordChar(c) {
     return c !== undefined && /[A-Za-z0-9_]/.test(c);
@@ -45,32 +28,29 @@ function leavesHole(top, c) {
 export function lexTable(text, t) {
     const raw = text.split(/\r?\n/);
     const hasCode = raw.map(() => false);
-    const origin = raw.map(() => null);
-    const delim = raw.map(() => false);
+    const hasComment = raw.map(() => false);
     const tracker = t.docstrings?.();
     let mode = "code";
     let closer = null;
     let asComment = false;
-    let carried = "slash";
     let depth = 0;
     const frames = [];
     for (let ln = 0; ln < raw.length; ln++) {
         const s = raw[ln];
-        const mark = (o) => (origin[ln] ??= o);
         if (ln === 0 && t.shebang && s.startsWith("#!")) {
             hasCode[0] = true;
             continue;
         }
         if (mode === "beginEnd" || (mode === "code" && t.beginEnd && /^=begin(?:\s|$)/.test(s))) {
-            mark("beginEnd");
+            hasComment[ln] = true;
             if (mode === "code")
-                [mode, delim[ln]] = ["beginEnd", true];
+                mode = "beginEnd";
             else if (/^=end(?:\s|$)/.test(s))
-                [mode, delim[ln]] = ["code", true];
+                mode = "code";
             continue;
         }
         if (mode === "block" || (mode === "str" && asComment))
-            mark(carried);
+            hasComment[ln] = true;
         else if (mode === "str")
             hasCode[ln] = true;
         let escapedNewline = false;
@@ -119,12 +99,12 @@ export function lexTable(text, t) {
                 continue;
             }
             if (opensLineComment(t, s, i)) {
-                mark(t.line === "//" ? "slash" : "hash");
+                hasComment[ln] = true;
                 break;
             }
             if (t.block && s.startsWith("/*", i)) {
-                mark("slash");
-                [mode, depth, carried] = ["block", 1, "slash"];
+                hasComment[ln] = true;
+                [mode, depth] = ["block", 1];
                 i += 2;
                 continue;
             }
@@ -149,7 +129,7 @@ export function lexTable(text, t) {
             [mode, closer] = ["str", hit.closer];
             asComment = tracker !== undefined && tracker.string(hit.closer.docCandidate === true);
             if (asComment)
-                [carried, origin[ln]] = ["doc", origin[ln] ?? "doc"];
+                hasComment[ln] = true;
             else
                 hasCode[ln] = true;
         }
@@ -158,16 +138,10 @@ export function lexTable(text, t) {
         if (mode === "code")
             tracker?.lineEnd(s.endsWith("\\"));
     }
-    return raw.map((s, i) => lexedLine(t, s, hasCode[i], origin[i], delim[i]));
-}
-function lexedLine(t, s, code, o, d) {
-    const kind = code ? "code" : o !== null ? "comment" : "blank";
-    const trimmed = s.trim();
-    const delimiterOnly = d || (t.block !== undefined && slashDelims.has(trimmed)) || (t.docstrings !== undefined && docDelim.test(trimmed));
-    const line = { kind, body: kind === "comment" && o !== null ? bodies[o](s) : "", delimiterOnly };
-    if (kind === "comment" && o === "doc")
-        line.docstring = true;
-    return line;
+    return raw.map((_, i) => {
+        const kind = hasCode[i] ? "code" : hasComment[i] ? "comment" : "blank";
+        return { kind };
+    });
 }
 function matchString(t, s, i) {
     for (const f of t.strings) {
