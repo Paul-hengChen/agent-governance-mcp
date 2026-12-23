@@ -14,7 +14,7 @@ When the human does not answer in time, an agent rules on a stopped ticket and t
 
 Ticket: docs/tickets/E698.md
 
-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19
+S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24
 
 ## Persisted state
 
@@ -49,33 +49,39 @@ Before `yaml.load`, a line of the field block that starts at column 0 with `stat
 - `relaunch`, when unattended and every stopped ticket awaits a person: (1) a `type: reply` to the last report → the send-back; (2) else `acceptanceRows` for all of them → the acceptance session; (3) else today's refusals for no report, no reply, or `close`. Any other stopped ticket → today's stopped refusal. Not unattended: today's order. `acceptanceRows` is not changed.
 - `probeFinished`: a lane running on a send-back (`relaunch` in its record), with no `sessionTickets`, every ticket settled, at least one awaiting a person and none stopped otherwise, finishes on a lane report only. Without this the first progress report of the session would end it, because its tickets read as settled from the start.
 
-### Reading the manifest again (S7, S11)
+### Reading the manifest again (S7, S11, S23)
 
 - One method reads the file, runs `manifestRefusals` on the text and, when it passes, replaces every value derived from it together: manifest, text, integration branch, mailbox root. When it does not pass, or the file cannot be read, the old copy stays in use and the reasons are returned. Host checks are not repeated.
 - `drain` calls it before each request; reasons are printed as refusal lines, as at a start, and the polling goes on.
-- `fill` calls it before each lane that has no record. Then, for the row as it reads now: still in this `波次`, `approval` not `human`, dependencies met (else the `waiting` line), ticket files present, then the start commit. A lane that fails is dropped from this run's queue with one line; the next run tries it again.
+- `fill` calls it before each lane that has no record. Then, for the row as it reads now: still in this `波次`, `approval` not `human`, dependencies met as its `相依` reads now (else the `waiting` line, S23), ticket files present, then the start commit. A lane that fails is dropped from this run's queue with one line; the next run tries it again.
 - Running lanes never depend on the new text: the run keeps polling, and counting against the limit, every lane it polled before, also when its row has changed `波次` or is gone. For a lane whose row is gone the last row read is used.
 
-### Where a lane starts (S9, S10, S12, S19)
+### Where a lane starts (S9, S10, S12, S19, S20)
 
 All git calls go through `deps.git`, never `deps.ancestry`: e443b and e487 assert that every ancestry call names the start ref. Each ref is resolved to a commit once. With `"knowledge": "local"` this whole section is skipped.
 
 1. **The primary checkout is up to date (S12)**, for a new lane and for an existing worktree alike. Ref: `origin/<target>` when `refs/remotes/origin/<target>` exists, else the local target; no ref → skipped. For the lane's row and each ticket file compare the version there with the one on the merge base of that ref and `HEAD`: equal → nothing changed. Otherwise the primary checkout lacks the change, unless its present version, or a version its branch has held since the merge base, equals the target's (S19: a squashed pull request brings back what the branch already had). A removed row or file is a change. The whole row is compared here, every cell, because every cell reaches the prompt.
-2. **Existing worktree**: compare with the merge base of its branch and the primary `HEAD`. Fits → opens as today, with today's base in record and prompt. No other commit is tried.
+2. **Existing worktree**: compare with the merge base of its branch and the primary `HEAD`. Fits → opens as today, with today's base in record and prompt. No other commit is tried. When the two share no commit there is nothing to compare, and the lane does not open (S20).
 3. **New lane**: candidates in order `startRefFor`, the target branch, and, only under `waveDoneAt` `merged`, the manifest's integration branch (`integrationRef`: local, else origin). The same commit twice is tried once; a ref that does not resolve is skipped. The first that fits is the base of `agc feature start`, the record and the prompt. `feature start` gets the ref's name as today, and the commit when the integration branch exists on origin only.
 
 A commit **fits** when each ticket file of the lane is there, at the primary checkout's path, with the same content, and its manifest, when it has one that lists the lane, has the same `approval`, `擁有`, `波次` and `票`. Same content: the bytes git would check out (`cat-file --filters`) equal the working file, or the working file hashes to the same blob (`hash-object --path`); either is enough. An unreadable row there counts as not listed.
 
 Dependencies are judged against the usual commit only, as the ticket says, not against the candidate.
 
-### Landed dependencies (S14)
+### Landed dependencies (S14, S21, S22, S24)
 
 In `dependencyMet`, `waveDoneAt` `merged` only. `pr-open` keeps today's rules, and so does a depended-on branch that still exists. For a branch that is gone, or under `"knowledge": "local"` once the finish record exists, the dependency is unmet with the existing `depNotMerged` text when:
 
-- git tracks its finish record (in the primary checkout's index, or on the integration branch) and the record's directory is not on the start commit; this alone decides where the record is tracked, with or without a recorded tip; or
-- it is not tracked, the recorded tip is on the integration branch and not on the start commit, and the integration branch has not been squashed into it.
+- the start ref names no commit, neither by its own name nor as `refs/remotes/origin/<start ref>` (S24); the commit it does name, its own name first, is the *start commit* below; or
+- git tracks at least one of its finish records (in the primary checkout's index, or on the integration branch) and the directory of one of the tracked ones is not on the start commit. All of them have to be there: an older record under the same name says nothing about the later work (S21). This alone decides where a record is tracked, with or without a recorded tip; or
+- none is tracked, the recorded tip is on the integration branch and not on the start commit, and the integration branch has not been squashed into it.
 
-**Squashed** is true when a commit on the path from the tip to the integration branch has the same tree as a commit the start commit added since their merge base, or when `git cherry` marks as present a commit made by `commit-tree` from the integration branch's tree on that merge base. Tried in a scratch repository: `+` before the squash, `-` after it, also after a later edit of the same file. `commit-tree` gets a fixed identity by `-c user.name` and `-c user.email`; the object stays unreferenced. Otherwise today's answers stand, among them a finish record without any integration branch (e465 S4).
+**Squashed** is true in either of two cases:
+
+- *Equal tree*: the tip, or a commit on the path from the tip to the integration branch, has the same tree as a commit the start commit added since the merge base of **the tip** and the start commit. The range does not begin at the integration branch's merge base: once the target is merged back into the integration branch that range is empty, and the lane would wait for ever (S22).
+- *Equal patch*: `git cherry` marks as present a commit made by `commit-tree` from the integration branch's tree on the merge base of **the integration branch** and the start commit. This serves a squash onto a target that had moved (S14), where no tree is equal.
+
+Tried in a scratch repository: `+` before the squash, `-` after it, also after a later edit of the same file. `commit-tree` gets a fixed identity by `-c user.name` and `-c user.email`; the object stays unreferenced. Otherwise today's answers stand, among them a finish record without any integration branch (e465 S4).
 
 `heldLanes` and `laneStoppedTickets` keep signature and meaning: the conductor imports them, and E699 edits it in this wave.
 
@@ -92,6 +98,7 @@ In `dependencyMet`, `waveDoneAt` `merged` only. `pr-open` keeps today's rules, a
 | not-started.fit | `not started <lane> — <what> is missing on <ref>` or `… differs on <ref>`, one part for each commit tried, joined by `; ` | docs/tickets/E698.md, S9 |
 | not-started.what | `ticket <id>`, or `the manifest row of <lane> (<cells that differ>)` | authored-here — S9 wants the ticket or the row named |
 | not-started.shared-ref | `the commit <branch> shares with the primary checkout (<7-character sha>)` as `<ref>` | authored-here — an existing worktree has no ref to name |
+| not-started.no-shared | `not started <lane> — <branch> shares no commit with the primary checkout` | docs/tickets/E698.md, S20 |
 | not-started.behind | `not started <lane> — <what> changed on <ref> and the primary checkout does not have the change; bring <ref> into its branch first` | docs/tickets/E698.md, S12 |
 | not-started.moved | `not started <lane> — its row is no longer in wave <n>` | authored-here — S11 |
 | not-started.manifest | `not started <lane> — <the first reason a start would give>` | docs/tickets/E698.md, S11 |
@@ -116,7 +123,14 @@ Reused as they are: `approval is human`, `no ticket file for <id>`, the `waiting
 - No architect hop: two modules, no new data model (one optional field in a file that already grew this way three times), no API another module must follow; *Design* settles how S9–S14 work together.
 - Tests that hold launcher output word for word outside the allowed paths were looked through for this cut, some only by title, and no prototype was run against them: `test/e443b-*`, `test/e465-dependency`, `test/e487-launcher-target`, `test/e518-*`, `test/e575-*`, `test/e577-*`, `test/e583-*`, `test/e695-launcher`. None is expected to turn red, and the ticket's own trial turned none red. One that does is judged by *Batch summary* in `docs/ticket-format.md`.
 - Test data goes into each test file; `test/fixtures/**` is not touched (reading the e443b and e465 helpers is fine).
-- `serial — shared layer`: T-E698-08 to T-E698-12 edit one file. Each task stays within 300 changed source lines; build output is not counted.
+- `serial — shared layer`: T-E698-08 to T-E698-12 and T-E698-15 edit one file. Each task stays within 300 changed source lines; build output is not counted.
+- Review round 1 (`review_reports/review_T-E698-01.md`) added T-E698-13 to T-E698-15:
+  - Two findings touch existing scenarios. A squash onto a target that had moved is S14's "with a merge commit or squashed": a subtest of the S14 test, with untracked finish records, because only they reach the comparison. A changed `相依` is S11's "as the manifest reads by then", but S11 names neither the case nor its `waiting` line, so S23 states it.
+  - The other cases had no scenario: S20 (no shared commit), S21 (several finish records), S22 (target merged back).
+  - The recommended missing test for a start ref without a commit is taken in, and it is a defect: with the target branch on `origin` only, the dependency counts as landed and the lane then opens from the integration branch before the pull request has merged, which S14 forbids. S24 states it.
+  - The recommended squash case (untracked records, a target that moved before the squash, a later commit on the integration branch) is left out, see *Out of Scope*.
+  - Green or red: the tests of S20 to S23 and the S14 subtest pass on the present build. qa-engineer keeps them, lists them in the test report as green from the start, and adds no line for them to the expected-red file. For S24 only the red tests get lines: the parent and each red subtest. No existing line changes.
+  - The planner ran each case once against the present build, outside the repository, with the result stated here. For S24 a trial build with the rule of *Landed dependencies* gave the wanted answer, and the 359 tests of the launcher files (e443b, e465, e487, e518, e55x, e575, e577, e583, e695, e698) stayed green on it. The full suite was not run.
 
 ## Cut
 
@@ -134,6 +148,9 @@ Reused as they are: `approval is human`, `no ticket file for <id>`, the `waiting
 | T-E698-10 | sr-engineer: S7 — the manifest is read again before each queued request, and running lanes do not depend on the new text, with the build output | T-E698-04, T-E698-09 | 5 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*` |
 | T-E698-11 | sr-engineer: S9, S10, S11 — the check of a lane right before it opens and the choice of its start commit, with the build output | T-E698-05, T-E698-10 | 5 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*` |
 | T-E698-12 | sr-engineer: S12, S14, S19 — the target branch's changes and landed dependencies, with the build output | T-E698-06, T-E698-11 | 5 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*` |
+| T-E698-13 | qa-engineer: S20 beside S9, S23 beside S11, both green from the start | none | 2 | `test/e698-start-commit.test.mjs`, `test/e698-reread-manifest.test.mjs` |
+| T-E698-14 | qa-engineer: S21, S22 and the S14 subtest for a squash onto a target that had moved, all green from the start; S24, red, with its lines in the expected-red file | none | 1 | `test/e698-landed-dependency.test.mjs` |
+| T-E698-15 | sr-engineer: S24 — a start ref that is only on origin, or nowhere, with the build output; S20, S21, S22, S23 confirmed on the build | T-E698-12, T-E698-13, T-E698-14 | 5 | `tools/lane-launch.ts`, `dist/tools/lane-launch.*` |
 
 ## Out of Scope
 
@@ -142,3 +159,5 @@ Reused as they are: `approval is human`, `no ticket file for <id>`, the `waiting
 - A changed `.current/.config.json` during a run: it is read at the start, as today.
 - A squashed pull request under `waveDoneAt` `pr-open`, and a dependency whose branch still exists after a squash: today's answer stays.
 - A lane that has already started: whether its ticket file is current is not checked (E700).
+- Untracked finish records, a target that moved before the squash (or a rebase merge of several commits onto it), and a later commit on the integration branch: the dependent lane keeps waiting. It never opens too early, and it starts once the integration branch is deleted, as the integrator does after a merge, or made again from the target. Closing it needs a patch comparison of every commit on the way, for a case S14 does not give.
+- Which commit a lane starts from when the target branch is on `origin` only: S10's order stays, and the launcher does not fetch.

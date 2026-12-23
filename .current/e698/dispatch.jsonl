@@ -10,3 +10,4 @@
 {"ts":"2026-12-23T08:14:30.356Z","feature":"e698-launcher-agent-ruling","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T08:14:41.282Z","feature":"e698-launcher-agent-ruling","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T08:27:35.643Z","feature":"e698-launcher-agent-ruling","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T08:32:30.878Z","feature":"e698-launcher-agent-ruling","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
