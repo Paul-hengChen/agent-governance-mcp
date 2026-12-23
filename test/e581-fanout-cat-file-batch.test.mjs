@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E581-01) for docs/tickets/E581.md S1, S2 (specs/e581-fanout-cat-file-batch.md): `fanout.mjs check`
-// reads a lane's ticket files through at most one `git cat-file --batch` process per revision read (the lane
-// branch and the merge-base), never one `git show <rev>:<file>` per file, and prints and decides exactly what it
-// did before (rulings R1, R5, R9 of docs/discussions/2026-12-14-wave1-review-followups.md).
-// WHY: one child process per ticket file took this repository's `check` from about 0.3 s to about 2.6 s once
-// every ticket file was read (E572; specs/fanout-wave1-observations.md:124). The speed-up must not move any
-// verdict, so S2 pins stdout, stderr and exit status against a golden captured from the pre-change build.
-// Public interface only: `node scripts/fanout.mjs check <manifest> <lane> --base main --repo <dir>` against
-// throwaway git repos under os.tmpdir(), built with commit-tree (test/e572-own-ticket-unparsed.test.mjs style;
-// test/fixtures/e471/** read only). S1 observes the git calls through a `git` stand-in first on PATH that logs
-// its argv and execs the real git.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,7 +23,6 @@ const RAW_TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e581-cfb-"));
 const TMP = fs.realpathSync(RAW_TMP);
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
-/** Fixed identity and dates: commit ids, and so anything `check` prints about them, are stable across runs. */
 const GIT_ENV = {
   ...process.env,
   GIT_AUTHOR_NAME: "t",
@@ -47,11 +33,6 @@ const GIT_ENV = {
   GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z",
 };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Fixture text
-// ---------------------------------------------------------------------------------------------------------------
-
-/** Replace exactly one occurrence of `from` in `text` (fails loudly when the fixture drifted). */
 function edit(text, from, to) {
   const i = text.indexOf(from);
   assert.ok(i >= 0 && text.indexOf(from, i + 1) < 0, `fixture holds exactly one ${JSON.stringify(from)}`);
@@ -59,12 +40,10 @@ function edit(text, from, to) {
 }
 
 const withId = (text, from, id) => edit(text, `id: ${from}`, `id: ${id}`);
-/** TL changed outside its lane-writable parts (a Then line): the merge-base copy must be read to decide it. */
 const TL_BEYOND = edit(TL, "- Then A works", "- Then A works and logs it");
 const TM = withId(TL, "TL", "TM");
 const TN = withId(TL, "TL", "TN");
 
-/** 18 filler tickets owned by no lane: with TL and TO the ticket dir holds 20 ticket files. */
 const FILLERS = Object.fromEntries(
   Array.from({ length: 18 }, (_, i) => {
     const id = `X${String(i + 1).padStart(2, "0")}`;
@@ -72,12 +51,7 @@ const FILLERS = Object.fromEntries(
   }),
 );
 
-/** Lane la's 票 cell names three tickets for S2 (TL, TM deleted on the branch, TN added on it). */
 const MANIFEST_THREE = edit(MANIFEST_TEXT, "| la | TL |", "| la | TL、TM、TN |");
-
-// ---------------------------------------------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------------------------------------------
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -93,7 +67,6 @@ function mkRepo(name) {
   return root;
 }
 
-/** Wipe the tree, write exactly `files`, return a commit with `parents` (never checkout/commit). */
 function commitTree(root, files, parents, message) {
   if (parents.length > 0) git(["rm", "-rq", "--ignore-unmatch", "-f", "."], root);
   for (const [p, content] of Object.entries(files)) {
@@ -106,7 +79,6 @@ function commitTree(root, files, parents, message) {
   return git(["commit-tree", tree, ...parents.flatMap((p) => ["-p", p]), "-m", message], root);
 }
 
-/** `main` holds `baseFiles`; the lane-la branch holds `branchFiles` plus an owned change (src/a.ts). */
 function laneRepo(name, baseFiles, branchFiles) {
   const root = mkRepo(name);
   const common = { "README.md": "x\n", "src/a.ts": "a\n", "src/b.ts": "b\n" };
@@ -130,7 +102,6 @@ function check(root, manifestText, manifestName, env = process.env) {
 
 const show = (r) => `\n--- exit ${r.status} ---\n--- stdout ---\n${r.stdout}--- stderr ---\n${r.stderr}`;
 
-/** The real git binary, resolved from PATH before the stand-in is put in front of it. */
 function realGit() {
   for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
     if (dir === "") continue;
@@ -139,15 +110,13 @@ function realGit() {
       fs.accessSync(p, fs.constants.X_OK);
       if (fs.statSync(p).isFile()) return p;
     } catch {
-      // not here
     }
   }
   throw new Error("no git on PATH");
 }
 
-const US = "\x1f"; // argument separator in the stand-in log; one invocation per line
+const US = "\x1f";
 
-/** A `git` stand-in in its own dir: appends its argv (US-separated, one line per call) to `log`, then execs git. */
 function gitStandIn(log) {
   const dir = path.join(TMP, "standin");
   fs.mkdirSync(dir);
@@ -157,7 +126,6 @@ function gitStandIn(log) {
   return dir;
 }
 
-/** Each logged git invocation as its argv array. */
 function invocations(log) {
   if (!fs.existsSync(log)) return [];
   return fs
@@ -167,7 +135,6 @@ function invocations(log) {
     .map((l) => l.split(US).filter((a, i, all) => i < all.length - 1 || a !== ""));
 }
 
-/** The git subcommand of an argv: the first argument after any `-c <k=v>` / `-C <dir>` / leading options. */
 function subcommand(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -181,14 +148,7 @@ function subcommand(argv) {
   return { name: "", rest: [] };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — One batch process, no per-file git show
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1 — One batch process, no per-file git show", () => {
-  // WHY: a git process per ticket file is what made `check` slow; the files of one revision must come from one
-  // `cat-file --batch` process. TL changed beyond its bookkeeping parts forces the merge-base read too, so the
-  // two revisions read (branch, merge-base) allow at most two such processes in all (argv names no revision).
   const ticketsBase = { [TL_PATH]: TL, [TO_PATH]: TO, ...FILLERS };
   const ticketsBranch = { ...ticketsBase, [TL_PATH]: TL_BEYOND };
   assert.equal(Object.keys(ticketsBranch).length, 20, "the branch's ticket dir holds 20 ticket files");
@@ -198,7 +158,6 @@ test("S1 — One batch process, no per-file git show", () => {
   const env = { ...process.env, PATH: `${gitStandIn(log)}${path.delimiter}${process.env.PATH ?? ""}` };
   const r = check(root, MANIFEST_TEXT, "s1-manifest.md", env);
 
-  // The run reached the ticket comparison: TL's change beyond bookkeeping is reported out of bounds.
   assert.equal(r.status, 1, `exit 1 (TL changed beyond bookkeeping)${show(r)}`);
   assert.ok(r.stdout.split("\n").includes(`OUT  ${TL_PATH}`), `TL reported out of bounds${show(r)}`);
 
@@ -211,13 +170,6 @@ test("S1 — One batch process, no per-file git show", () => {
   assert.ok(batches.length <= 2, `at most one \`cat-file --batch\` per revision (branch, merge-base); logged ${batches.length}:\n${fmt(batches)}`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — Output unchanged
-// ---------------------------------------------------------------------------------------------------------------
-
-// Golden captured from the pre-change build: branch feat/e581-fanout-cat-file-batch at
-// a248cf509692df176bcbecc0a70392c5eeb7ef16 (tools/fanout-manifest.ts last changed at 23edc1e7), `npm run build`,
-// then this test's fixture. The temp-dir prefix is replaced by <TMP> on capture and on every run.
 const S2_EXPECTED_STATUS = 1;
 const S2_EXPECTED_STDOUT = [
   "owned (from 擁有): src/a.ts, test/a-*.test.mjs",
@@ -234,14 +186,9 @@ const S2_EXPECTED_STDOUT = [
   .join("");
 const S2_EXPECTED_STDERR = "";
 
-/** Replace the temp-dir prefix (real and as os.tmpdir() spells it) by a fixed placeholder. */
 const normalize = (s) => s.replaceAll(TMP, "<TMP>").replaceAll(RAW_TMP, "<TMP>");
 
 test("S2 — Output unchanged", () => {
-  // WHY: the speed-up is internal; what `check` prints and decides is the integrator's verdict. The fixture covers
-  // every read result the batch must reproduce: present on both revisions (TO, fillers), changed beyond
-  // bookkeeping (TL, read at the merge-base and the branch), present at the base and deleted on the branch (TM),
-  // added on the branch (TN).
   const ticketsBase = { [TL_PATH]: TL, [TO_PATH]: TO, [TM_PATH]: TM, ...FILLERS };
   const ticketsBranch = { [TL_PATH]: TL_BEYOND, [TO_PATH]: TO, [TN_PATH]: TN, ...FILLERS };
   const root = laneRepo("s2-repo", ticketsBase, ticketsBranch);

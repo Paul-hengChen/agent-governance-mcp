@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e125a-lane-local-ledgers.md AC4-AC6, AC9, AC11, AC4b, AC6b, AC14. AC1-AC3, AC12 and
-// AC13 live in other files (test/lane-paths.test.mjs, test/lane-migrate.test.mjs, the
-// schema and tasks versioning tests, the SQLite suites); AC10 is covered by
-// test/success-metrics.test.mjs and test/drift-skew.test.mjs plus the AC9 tests here.
-// Rationale: specs/e260f-comment-rationale.md (test/e125a-lane-local-ledgers.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,18 +22,10 @@ import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
 setActiveStorage(new FileHandoffStorage());
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
 function mkWorkspace(prefix = "e125a-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-// A FAKE .git (pure fs; resolveCurrentLane only reads HEAD) is enough wherever "not
-// git-ignored" behaviour is wanted: isLanePathIgnored's `git check-ignore` fails against a
-// non-repo and is treated as not ignored, the same as no .git at all. AC4b alone needs a
-// REAL repo.
 function mkFeatWorkspaceFake(lane, prefix = "e125a-feat-") {
   const ws = mkWorkspace(prefix);
   fs.mkdirSync(path.join(ws, ".git"));
@@ -90,10 +75,6 @@ function isTasksLedgerAbsent(err) {
   return true;
 }
 
-// ===========================================================================
-// AC4 — _primary forward migration
-// ===========================================================================
-
 test("AC4: _primary forward migration copies a v1 root into the lane ledger and stamps root as a v2 index; the tool's result is computed from the lane-local file", () => {
   const ws = mkWorkspace();
   const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
@@ -106,10 +87,6 @@ test("AC4: _primary forward migration copies a v1 root into the lane ledger and 
   assert.equal(readLane(ws), V2 + B, "the lane ledger must equal v2 sentinel + the original body verbatim");
   assert.equal(readRoot(ws), V2 + NOTICE + B, "root must equal v2 sentinel + the index notice + the original body");
 });
-
-// ===========================================================================
-// AC4b — ignored lane path (option A): no migration, root stays the ledger
-// ===========================================================================
 
 test("AC4b: an ignored _primary lane path skips migration — root stays the ledger, no lane file, no receipt, advisory observable, tw_add_task writes root", async () => {
   const ws = mkRealGitWorkspace("e125a-ac4b-primary-");
@@ -150,7 +127,6 @@ test("AC4b: an ignored feat-lane path (real git init + .gitignore, feat/e999-x) 
   assert.ok(!fs.existsSync(receiptPath(ws)), "no receipt may be created");
   assert.equal(readRoot(ws), V1 + B, "root must be byte-identical — no marker either");
 
-  // None of the ledger-absent refusals (TASKS_LEDGER_ABSENT, AC6b) may fire in this workspace.
   assert.doesNotThrow(() => getNextTaskFromFile(ws));
 });
 
@@ -176,10 +152,6 @@ test("AC4b: a workspace with no .git at all counts as not-ignored (control) — 
   assert.equal(result.next.id, "T01");
   assert.equal(readLane(ws), V2 + B);
 });
-
-// ===========================================================================
-// AC5 — feat forward migration
-// ===========================================================================
 
 test("AC5a: feat forward migration extracts two non-adjacent runs into the lane ledger verbatim and in order, leaves markers (with of=<N>) in root, keeps root's v1 sentinel, and leaves the unrelated section untouched", () => {
   const ws = mkFeatWorkspaceFake("e999", "e125a-ac5a-");
@@ -221,23 +193,19 @@ test("AC5b: with zero matching sections for the lane, the feat forward migration
   assert.ok(!fs.existsSync(laneTasksPath(ws, "e999")), "no lane ledger may be created for a no-op migration");
 });
 
-// ===========================================================================
-// AC6 — idempotent / no re-migration; lock contention -> TASKS_MIGRATION_BUSY
-// ===========================================================================
-
 test("AC6: a lane file that already exists is never re-migrated — running the read path again changes neither file, nor its mtime", () => {
   const ws = mkWorkspace("e125a-ac6-idem-lane-");
   const B = "# Tasks\n\n## Active\n- [ ] T01 first\n";
   writeRoot(ws, V1 + B);
   freshSession(ws);
-  getNextTaskFromFile(ws); // first migration
+  getNextTaskFromFile(ws);
 
   const laneBefore = readLane(ws);
   const rootBefore = readRoot(ws);
   const laneMtimeBefore = fs.statSync(laneTasksPath(ws)).mtimeMs;
   const rootMtimeBefore = fs.statSync(path.join(ws, "tasks.md")).mtimeMs;
 
-  getNextTaskFromFile(ws); // second call — must be a pure no-op
+  getNextTaskFromFile(ws);
 
   assert.equal(readLane(ws), laneBefore);
   assert.equal(readRoot(ws), rootBefore);
@@ -299,10 +267,6 @@ function isTasksLedgerAbsentBusy(err) {
   return true;
 }
 
-// ===========================================================================
-// AC6b — ledger absent but required: loud, never empty (review round 1, C1)
-// ===========================================================================
-
 async function assertAllThrowLedgerAbsent(ws, { skipDriftThrow = false } = {}) {
   freshSession(ws);
   assert.throws(() => getNextTaskFromFile(ws), isTasksLedgerAbsent, "tw_get_next_task must throw TASKS_LEDGER_ABSENT");
@@ -310,13 +274,6 @@ async function assertAllThrowLedgerAbsent(ws, { skipDriftThrow = false } = {}) {
   assert.throws(() => parseTasksFromFile(ws), isTasksLedgerAbsent, "listTasks (parseTasksFromFile) must throw TASKS_LEDGER_ABSENT");
   freshSession(ws);
   if (skipDriftThrow) {
-    // Case (c) only: the legacy-file-above-CURRENT check inside
-    // drift.ts's OWN pre-existing version-skew precheck (checkVersionSkew,
-    // T32/AC-6) short-circuits BEFORE detectDrift ever calls
-    // storage.listTasks — so it never reaches the TASKS_LEDGER_ABSENT throw
-    // at all. It is still loud (a first-class drift reason carrying the
-    // exact newer-server message), never a lie — just via a different,
-    // pre-existing mechanism than the other three readers.
     const report = JSON.parse(detectDrift(ws));
     assert.equal(report.driftDetected, true);
     assert.ok(
@@ -378,16 +335,12 @@ test("AC6b: a feat lane on a v2 root with NO marker for itself still starts empt
   );
 });
 
-// ===========================================================================
-// AC9 — tw_* read/write lane-local only
-// ===========================================================================
-
 test("AC9: once migrated, tw_add_task/tw_complete_task/tw_rollback_task/tw_void_task/tw_sync change ONLY the lane ledger — root stays byte-identical, mtime unchanged", async () => {
   const ws = mkWorkspace("e125a-ac9-");
   const B = "# Tasks\n\n## Active\n- [ ] T01 first\n- [ ] T02 second\n";
   writeRoot(ws, V1 + B);
   freshSession(ws);
-  getNextTaskFromFile(ws); // forward migration
+  getNextTaskFromFile(ws);
 
   const rootAfterMigration = readRoot(ws);
   const rootMtimeAfterMigration = fs.statSync(path.join(ws, "tasks.md")).mtimeMs;
@@ -411,8 +364,6 @@ test("AC9: once migrated, tw_add_task/tw_complete_task/tw_rollback_task/tw_void_
   assert.match(lane, /- \[-\] T02 second \(voided: mis-cut\)/);
   assert.match(lane, /- \[ \] T03 third/);
 
-  // tw_get_next_task / tw_detect_drift / listTasks ignore every checkbox row
-  // in root — the root's frozen "T01"/"T02" rows must never surface.
   const drift = JSON.parse(detectDrift(ws));
   assert.ok(!drift.tasksIncomplete.includes("T02"), "the voided row from the lane must not surface as drift from root's stale copy either");
 });
@@ -429,25 +380,15 @@ test("AC9: an unmigrated feat lane with no rows in root — tw_add_task creates 
   assert.equal(readRoot(ws), V1 + B, "root must not be touched by this add");
 });
 
-// ===========================================================================
-// AC11 — freshness: the lazy migration triggered by a mutating call succeeds
-// with no freshness violation, and a second mutating call in the same
-// session also succeeds
-// ===========================================================================
-
 test("AC11: a tw_get_state snapshot taken BEFORE the first migration survives the migration — the triggering mutation succeeds, and a second mutation in the same session also succeeds", async () => {
   const ws = mkWorkspace("e125a-ac11-");
   const B = "# Tasks\n\n## Active\n- [ ] T01 first\n- [ ] T02 second\n";
   writeRoot(ws, V1 + B);
-  // Snapshot taken against the PRE-migration (root) path.
   freshSession(ws);
 
-  // First mutating call triggers the migration under its own lock.
   const first = JSON.parse(await completeTaskInFile(ws, "T01"));
   assert.equal(first.success, true, "the migration-triggering mutation must succeed with no STATE DRIFT");
 
-  // Second mutating call in the SAME session must also succeed — proves the
-  // session snapshot was carried over to the new lane path (R-1).
   const second = JSON.parse(await completeTaskInFile(ws, "T02"));
   assert.equal(second.success, true, "a second mutating call in the same session must also succeed");
 
@@ -461,16 +402,9 @@ test("AC11: R-1 — a read-path migration only carries the session snapshot when
   writeRoot(ws, V1 + B);
   freshSession(ws);
 
-  // The read path triggers and completes the migration synchronously and in
-  // full within getNextTaskFromFile — verifyFreshness against the NEW lane
-  // path must not throw immediately afterward (proving the snapshot carried).
   getNextTaskFromFile(ws);
   assert.doesNotThrow(() => verifyFreshness(ws, laneTasksPath(ws), "tasks"));
 });
-
-// ===========================================================================
-// AC14 — merge interleave: every task id is live in exactly one ledger
-// ===========================================================================
 
 test("AC14-1: feat-first fixture — a hand-built _primary ledger containing a stale copy of e999's rows, plus a separately-created e999 ledger: _primary's tw_get_next_task/tw_complete_task never see or touch the e999-owned id", async () => {
   const ws = mkWorkspace("e125a-ac14-feat-first-");
@@ -527,16 +461,13 @@ test("AC14-3: emitFeatureMetrics' ticket count is unaffected by the feat-first s
   const ws = mkWorkspace("e125a-ac14-metrics-");
   fs.mkdirSync(path.join(ws, ".current", "_primary"), { recursive: true });
   fs.mkdirSync(path.join(ws, ".current", "e999"), { recursive: true });
-  // _primary's stale copy shows T-E999-01 as [x] (completed) — the exact
-  // shape a stale pre-extraction snapshot could carry; e999's OWN ledger
-  // also shows it [x]. Both must collapse to ONE counted id.
   fs.writeFileSync(
     laneTasksPath(ws, "_primary"),
     V2 + "# Tasks\n\n## Active\n- [x] T-E999-01 stale completed copy\n",
   );
   fs.writeFileSync(laneTasksPath(ws, "e999"), V2 + "## e999-x\n- [x] T-E999-01 real completed row\n");
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "0.0.0-test" }));
-  writeRoot(ws, V1 + "# Tasks\n"); // legacy root, irrelevant to the count here
+  writeRoot(ws, V1 + "# Tasks\n");
 
   emitFeatureMetrics({
     workspacePath: ws,
@@ -557,11 +488,6 @@ test("AC14-3: emitFeatureMetrics' ticket count is unaffected by the feat-first s
   assert.equal(lines[0].tickets, 1, "T-E999-01 must be counted exactly once across the root, _primary's stale copy, and e999's own ledger");
 });
 
-// A _primary section for a lane whose ledger has closed into
-// .current/history/<bucket>/<lane>/tasks.md is foreign for the same reason as a moved one:
-// makeForeignCheck in tools/tasks-file.ts ORs in hasHistoryLedger. These are the
-// history-bucket twins of AC14-1 and AC14-1(d).
-
 function historyLaneTasksPath(ws, bucket, lane) {
   return path.join(ws, ".current", "history", bucket, lane, "tasks.md");
 }
@@ -573,9 +499,6 @@ test("AC8 (e125b, X7): a _primary section for a CLOSED (history-bucket) lane is 
     laneTasksPath(ws, "_primary"),
     V2 + "# Tasks\n\n## Active\n- [ ] T-A own row\n\n## e999-x\n- [ ] T-E999-01 stale foreign row\n",
   );
-  // e999's OWN ledger is not live any more — it closed into the history
-  // bucket (e125b AC1: closed lanes move to history), exactly what `agc feature finish --shipped` would
-  // have produced.
   fs.mkdirSync(path.dirname(historyLaneTasksPath(ws, "2026-09", "e999")), { recursive: true });
   fs.writeFileSync(historyLaneTasksPath(ws, "2026-09", "e999"), V2 + "## e999-x\n- [ ] T-E999-01 real row\n");
   freshSession(ws);
@@ -611,8 +534,6 @@ test("AC8 (e125b, X7): tw_add_task refuses to add under a _primary section name 
 });
 
 test("AC8 (e125b, X7): a _primary section for a lane with NEITHER a live ledger NOR a closed-history one is genuinely NOT foreign — resolveLaneName still recognizes the id, but nothing excludes it (own-section, not a stale copy)", async () => {
-  // Guards against an over-eager hasHistoryLedger that would treat every
-  // lane-shaped section as foreign regardless of whether anything backs it.
   const ws = mkWorkspace("e125b-ac8-x7-noforeign-");
   fs.mkdirSync(path.join(ws, ".current", "_primary"), { recursive: true });
   fs.writeFileSync(laneTasksPath(ws, "_primary"), V2 + "# Tasks\n\n## e321-y\n- [ ] T-E321-01 genuinely _primary's own row\n");

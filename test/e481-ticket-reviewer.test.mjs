@@ -1,21 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E481-01) for docs/tickets/E481.md S1-S7 (specs/e480-e481-ticket-reviewer.md): an independent
-// ticket-reviewer role challenges a spec-workshop run's ticket files and discussion record before the human
-// approves them.
-// WHY: spec-workshop wrote tickets that only their author checked, and one shipped with a missing test in its
-// allowed paths and an unsourced claim in its record. The contract: (S1) the reviewer is the fifteenth prompt,
-// appended so no earlier prompt moves; (S2) tw_switch_role serves its SOP (opus) so its subagent template loads it
-// like every other template, while it stays outside the routing chain; (S3) the template pins opus and loads the
-// SOP that way; (S4) the reviewer reads only sources, never the conversation, checks seven things and writes nothing;
-// (S5) a blocking challenge closes only on a fix, re-run evidence or the human's ruling, with no round limit (E622 re-pin;
-// was "in at most two rounds");
-// (S6) spec-workshop dispatches it before approval and records the review; (S7) the registry and disk hold
-// 15 prompts, 13 templates and 15 single-file role SOPs.
-// Served text is read as an agent receives it: prompts over stdio, the SOP through tw_switch_role, the composed
-// prompts through buildPromptForRole. Served text names the real install root where the source says
-// `<agc install>`, so compares go through one stand-in (the E469 convention). Every title starts with its
-// scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,39 +27,25 @@ function mkWs(label = "e481-") {
   return ws;
 }
 
-// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
 const STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(STAND_IN), text);
 const standInPlaceholder = (text) => text.split("<agc install>").join(STAND_IN);
-
-// ---------------------------------------------------------------------------------------------------------------
-// Copy / Strings (spec), verbatim
-// ---------------------------------------------------------------------------------------------------------------
 
 const TR_DESCRIPTION =
   "Ticket reviewer — challenge a spec-workshop run's ticket files and discussion record until each challenge is closed, before the human approves. Never approves; writes no file and no handoff state.";
 const SW_DESCRIPTION =
   "Spec workshop — turn specs, design sources, issue-tracker items or an idea into dated rulings, ticket files and a wave table, in rounds with the human. Human-started; writes no handoff state.";
 
-// The prompts registered before this ticket, in order (E466 left conductor as the fourteenth).
-// E612 re-pin (docs/tickets/E612.md change 2): the design-auditor prompt is deleted; the rest keep their order.
-// E613 re-pin (docs/tickets/E613.md change 3): the researcher prompt is deleted too.
-// E615 re-pin (docs/tickets/E615.md change 2): the release-engineer prompt is deleted too.
-// E616 re-pin (docs/tickets/E616.md change 2): the doc-writer prompt is deleted too.
-// The test titles keep their original counts because docs/tickets/E481.md cites them verbatim.
 const FIRST_14 = [
   "sr-engineer", "pm", "qa-engineer", "teamwork", "teamwork-lite", "architect",
   "code-reviewer", "integrator", "spec-workshop", "conductor",
 ];
-// tw_switch_role's role enum before this ticket, in order (E612 re-pin: design-auditor is deleted; E613: researcher;
-// E615: release-engineer; E616: doc-writer).
 const ROLES_BEFORE = [
   "pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect",
   "coordinator",
 ];
 
-// content/skill-ticket-reviewer.md, the spec's Copy block byte for byte (one trailing newline).
 const SOP_COPY = [
   "---",
   "recommended_model: opus",
@@ -90,8 +58,6 @@ const SOP_COPY = [
   "",
   "## What you read",
   "",
-  // E562 re-pin: tr.map-read is appended to the end of this line; was the line without it.
-  // E622 re-pin (docs/tickets/E622.md change 11): the read list adds the design source and the design file.
   "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
@@ -99,15 +65,11 @@ const SOP_COPY = [
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
-  // E622 re-pin (change 11): check 2 also covers the design file.
   "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
-  // E497 re-pin: check 3 gains sop.tr (raw-text test-impact sentence) at its end; was the line without it.
   "3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.",
   "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
   "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
-  // E622 re-pin (change 11): check 6 lists the information-hygiene classes.
   "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
-  // E559 re-pin: the opening says seven and check 7 (premises against a real instance) follows check 6.
   "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   "",
   "## Blocking and closing",
@@ -130,7 +92,6 @@ const SOP_COPY = [
   "",
 ].join("\n");
 
-// templates/claude-code-agents/ticket-reviewer.md, the spec's Copy block byte for byte (9 lines + newline).
 const TEMPLATE_COPY = [
   "---",
   "name: ticket-reviewer",
@@ -144,23 +105,17 @@ const TEMPLATE_COPY = [
   "",
 ].join("\n");
 
-// The S4 / S5 sentences of the SOP, in source (placeholder) form.
 const S4 = {
-  // E622 re-pin (docs/tickets/E622.md change 11): the read list adds the design source and the design file.
   readOnly: "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them.",
   freshSession: "When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
   why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
   checks: [
     "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
-    // E622 re-pin (change 11): check 2 also covers the design file.
     "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
-    // E497 re-pin: check 3 gains sop.tr (raw-text test-impact sentence) at its end; was the line without it.
     "3. Redo the test-impact check of the spec-workshop SOP (its step 2): for each ticket that changes what a function returns or serves, find that function's callers in the tests, mark the ones that compare the whole output (equality, deep equality, golden file or parity), and compare the result with the ticket's allowed paths. For each file a ticket changes, also find the tests that read its raw text and match part of it (a regex, a substring or one line), and compare those whose matched part the ticket changes with the allowed paths.",
     "4. Among the tickets of one wave: overlapping allowed paths and missing dependencies.",
     "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
-    // E622 re-pin (change 11): check 6 lists the information-hygiene classes.
     "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
-    // E559 re-pin: check 7, premises confirmed against a real instance.
     "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
   ],
   neverApprove: "you return challenges, never an approval, and the approval row stays the human's.",
@@ -174,41 +129,28 @@ const S5 = {
   fixed: "- **fixed** — the ticket or the record was changed, and you re-check it;",
   refuted: "- **refuted** — the workshop answers with a `file:line` or a command output, and you re-run it; an argument alone never closes a challenge;",
   ruled: "- **ruled by the human** — the human rules on it.",
-  // E622 re-pin (docs/tickets/E622.md change 16): no round limit; was "There are at most two rounds; whatever is still
-  // open after the second goes to the human.".
   rulingAndRounds:
     "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There is no round limit: review round after round until you reply `close`.",
   close:
     "Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.",
 };
 
-// spec-workshop step 5 (S6): the anchor before, the four new sentences, the sentence after (placement contract).
 const SW = {
   anchor:
     "Verification is one of: automated test, command, device-or-person; a ticket with any device-or-person scenario sets `needs device or person: yes`.",
-  // E622 re-pin (docs/tickets/E622.md change 6): the dispatch names the reviewer's read list.
   dispatch:
     "Before asking for approval, in the full steps and the short form alike (there on the drafted ticket, before its one confirmation), dispatch the `ticket-reviewer` subagent once the checkers named below pass, naming in the dispatch the source, the design source, the discussion record, the ticket files, the design file, and the manifest or trial manifest the wave-table checker ran on; on a host without subagents, ask the human to start the `ticket-reviewer` prompt in a fresh session with the same list and paste its result back.",
   findings: "Fix a factual error it finds yourself and tell the human; a challenge to a ruling becomes the next question batch, never a defence.",
-  // E622 re-pin (change 16): no round limit.
   close: "Ask for approval only after it replies `close`; there is no round limit.",
   record: "Before the approval row, write one record line with the review's date, mode, number of challenges and how each was closed.",
-  // E622 re-pin (change 5): a design-tool file, named by class.
   next: "Each divergence between a design-tool file and a prototype is a conflict.",
   pushback:
     "Before asking for approval, if the human accepted every recommendation unchanged, say so once and ask them to confirm the rulings are theirs; a confirmation continues, and a changed answer is never required.",
-  // The short form as E480 left it; this ticket keeps it byte-identical. E622 re-pin (change 7): an item with any
-  // design source goes back to the full steps.
   shortForm:
     "## Short form\n\nFor a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.\n\n",
 };
 const SW_NEW = [SW.dispatch, SW.findings, SW.close, SW.record];
 
-// ---------------------------------------------------------------------------------------------------------------
-// Served-text scan (content/** ships to every adopter)
-// ---------------------------------------------------------------------------------------------------------------
-
-// Same patterns as test/e423-spec-workshop.test.mjs AC11 (repo-only paths and ticket ids).
 const REPO_ONLY = [
   /(?<![\w<>/-])specs\/(?!<)/,
   /(?<![\w<>/-])research\//,
@@ -222,7 +164,6 @@ const REPO_ONLY = [
 const BARE_TICKET = /\bE\d{3}\b/;
 const URL_RE = /:\/\/|\bwww\./i;
 const GATE_CODE = /`[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+`/;
-// test/e410-task-alias-content-tail.test.mjs aliasOccurrences: `Task` as the subagent-tool alias.
 const TASK_SKIP = ["TaskStop", "Task-Size", "Tasks Gate"];
 function taskAliases(line) {
   const hits = [];
@@ -243,14 +184,9 @@ function scanServedText(text, where) {
   assert.ok(!GATE_CODE.test(text), `${where}: backtick-quoted gate code ${text.match(GATE_CODE)?.[0]}`);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Helpers: stdio server, served texts
-// ---------------------------------------------------------------------------------------------------------------
-
 const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "qa-test", version: "0" } } };
 const INITIALIZED = { jsonrpc: "2.0", method: "notifications/initialized" };
 
-/** Spawns dist/index.js over stdio, sends `messages`, resolves a map id -> response once every `ids` arrived. */
 function stdio(messages, ids, waitMs = 30000) {
   return new Promise((resolve) => {
     const p = spawn("node", [path.join(ROOT, "dist", "index.js")], { stdio: ["pipe", "pipe", "pipe"] });
@@ -274,7 +210,6 @@ function stdio(messages, ids, waitMs = 30000) {
           const msg = JSON.parse(line);
           if (msg && ids.includes(msg.id)) got[msg.id] = msg;
         } catch {
-          // not a JSON-RPC line
         }
       }
       if (ids.every((id) => got[id])) finish();
@@ -286,13 +221,11 @@ function stdio(messages, ids, waitMs = 30000) {
   });
 }
 
-/** The composed prompt text an MCP client receives for `skillFile`, install root stood in. */
 function composed(skillFile, description) {
   setActiveStorage(new FileHandoffStorage());
   return standInInstall(buildPromptForRole(skillFile, description, mkWs()).messages[0].content.text);
 }
 
-/** tw_switch_role through its registered tool entry (the MCP path), parsed. */
 async function switchRoleTool(role) {
   const sw = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.ok(sw, "tw_switch_role registered");
@@ -300,7 +233,6 @@ async function switchRoleTool(role) {
   return JSON.parse(r.content[0].text);
 }
 
-/** The ticket-reviewer SOP as tw_switch_role serves it, install root stood in. */
 async function servedSop() {
   const res = await switchRoleTool("ticket-reviewer");
   assert.equal(res.error, undefined, `tw_switch_role("ticket-reviewer") served without error: ${res.error}`);
@@ -312,7 +244,6 @@ function sopFile() {
   return read("content", "skill-ticket-reviewer.md");
 }
 
-// Text from `start` up to (not including) `end`; asserts both anchors exist so a drift fails loudly.
 function between(text, start, end, label) {
   const i = text.indexOf(start);
   assert.ok(i !== -1, `${label}: start anchor missing: ${start}`);
@@ -321,13 +252,7 @@ function between(text, start, end, label) {
   return text.slice(i, j);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — The prompt is registered
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: ticket-reviewer is the last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP", async () => {
-  // WHY: an append keeps every adopter's existing prompt list where it was; the human starts this prompt in a
-  // fresh session when the host has no subagents, so it must carry the constitution and the reviewer SOP.
   assert.deepEqual(PROMPT_REGISTRY.slice(0, 10).map((e) => e.name), FIRST_14, "the ten earlier prompts keep their order");
   assert.deepEqual(PROMPT_REGISTRY.at(-1), {
     name: "ticket-reviewer",
@@ -360,20 +285,13 @@ test("S1: ticket-reviewer is the last prompt, every earlier prompt keeps its ord
   assert.ok(text.includes(S4.readOnly) && text.includes(S5.close), "the message holds the SOP body");
   assert.ok(text.indexOf("# Constitution") < text.indexOf("# Skill: ticket-reviewer"), "constitution first, then the SOP");
 
-  // The builder file (tr.prompt.ts), shaped like prompts/conductor.ts.
   assert.ok(exists("prompts", "ticket-reviewer.ts"), "prompts/ticket-reviewer.ts exists");
   const ts = read("prompts", "ticket-reviewer.ts");
   assert.match(ts, /export function buildTicketReviewerPrompt\(workspacePath: string\): PromptResult/);
   assert.match(ts, /buildPromptForRole\(\s*\n?\s*"skill-ticket-reviewer\.md"/, "thin buildPromptForRole wrapper over skill-ticket-reviewer.md");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — tw_switch_role serves the reviewer SOP
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain", async () => {
-  // WHY: the subagent template loads its SOP through tw_switch_role like every other template (ruling Q9); the
-  // enum grows by one without dropping or reordering a role, and the reviewer gets no agent_id or transition.
   const res = await switchRoleTool("ticket-reviewer");
   assert.equal(res.error, undefined, `served without error: ${res.error}`);
   assert.equal(res.role, "ticket-reviewer", "role echoed");
@@ -385,7 +303,6 @@ test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with r
   assert.ok(!sop.includes("<agc install>"), "the install placeholder is filled");
   assert.ok(sop.includes(standInPlaceholder(S4.checks[4])), "check 5 names the checkers by the serving install path");
 
-  // Both enum forms: the nine earlier roles in their order (E612: design-auditor deleted), ticket-reviewer appended.
   const sw = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.deepEqual(sw.inputSchema.properties.role.enum, [...ROLES_BEFORE, "ticket-reviewer"], "JSON Schema enum: earlier roles kept in order, ticket-reviewer last");
   for (const role of ROLES_BEFORE) {
@@ -398,20 +315,13 @@ test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with r
     "the zod enum still rejects an unknown role",
   );
 
-  // Not a routing-chain role: no transition, no next_role value, no dispatch_pins key.
   assert.ok(!/ticket-reviewer/.test(read("tools", "transitions.ts")), "tools/transitions.ts does not name ticket-reviewer");
   const us = TOOL_REGISTRY.find((t) => t.name === "tw_update_state");
   assert.ok(!us.inputSchema.properties.next_role.enum.includes("ticket-reviewer"), "next_role enum excludes ticket-reviewer");
   assert.ok(!Object.keys(us.inputSchema.properties.dispatch_pins.properties).includes("ticket-reviewer"), "dispatch_pins has no ticket-reviewer key");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — The subagent template
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(ticket-reviewer)", () => {
-  // WHY: spec-workshop dispatches the reviewer in a clean context on opus (ruling Q2); the template is how a
-  // Claude Code host gets that context, and it must load the SOP the server serves, not a copy.
   const rel = path.join("templates", "claude-code-agents", "ticket-reviewer.md");
   assert.ok(exists(rel), `${rel} exists`);
   const tpl = read(rel);
@@ -425,18 +335,10 @@ test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carri
   const get = tpl.indexOf("`tw_get_state`");
   const swi = tpl.indexOf("`tw_switch_role(\"ticket-reviewer\")`");
   assert.ok(get !== -1 && swi !== -1 && get < swi, "tw_get_state, then tw_switch_role(\"ticket-reviewer\")");
-  // The tier the template pins equals the tier the SOP recommends.
   assert.match(sopFile(), /^---\nrecommended_model: opus\n---\n/, "SOP frontmatter recommends opus too");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — What the reviewer reads and checks
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks seven things, writes nothing, never approves, and asks for a fresh session", async () => {
-  // WHY: the reviewer is independent only if it judges from the sources, not from the conversation that produced
-  // the tickets; the seven checks are what the author missed before (an unsourced fact, a missing test path, a wave
-  // the checker rejects), and the approval stays the human's.
   assert.equal(sopFile(), SOP_COPY, "content/skill-ticket-reviewer.md is the spec's Copy byte for byte");
 
   const served = await servedSop();
@@ -451,20 +353,11 @@ test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticke
     assert.ok(text.includes(S4.writesNothing), `${where}: writes no file and calls no state-writing tool`);
   }
 
-  // The whole SOP passes the content-wide rules.
   scanServedText(SOP_COPY, "SOP Copy");
   scanServedText(sopFile(), "content/skill-ticket-reviewer.md");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — Challenges close only on evidence
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, puts no limit on rounds, and replies close only when none is open", async () => {
-  // WHY: without a closing rule a review either rubber-stamps (an argument closes it) or loops (a ruling is
-  // re-argued forever); evidence the reviewer re-runs and the human's word prevent both.
-  // E622 re-pin (docs/tickets/E622.md change 16): rounds have no limit now; the title keeps "caps rounds at two"
-  // because docs/tickets/E481.md, a done ticket the scenario-test check reads, cites it verbatim.
   const served = await servedSop();
   const prompt = composed("skill-ticket-reviewer.md", TR_DESCRIPTION);
   for (const [where, text] of [["tw_switch_role", served], ["composed prompt", prompt]]) {
@@ -477,13 +370,7 @@ test("S5: the served SOP blocks only on lane-stopping challenges, closes each by
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6 — spec-workshop dispatches the reviewer before approval
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line", () => {
-  // WHY: the reviewer only helps if the workshop always runs it before asking for approval, in both forms, and
-  // on hosts without subagents too; the record line makes the review citable next to the approval row.
   const text = composed("skill-spec-workshop.md", SW_DESCRIPTION);
   const s5 = between(text, "5. **Done condition**", "6. **End without filing**", "step 5");
   assert.ok(
@@ -498,13 +385,7 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
     assert.equal(count(text, s), 1, `served exactly once: ${s.slice(0, 60)}`);
     scanServedText(s, `step 5 sentence ${s.slice(0, 40)}`);
   }
-  // The short form stays byte-identical (its coverage is the dispatch sentence above).
   assert.equal(between(text, "## Short form", "## Outputs", "short form"), SW.shortForm, "short form unchanged");
-  // Six numbered steps.
   const steps = between(read("content", "skill-spec-workshop.md"), "## Steps", "## Short form", "steps");
   assert.equal((steps.match(/^\d\. \*\*/gm) || []).length, 6, "the SOP keeps six numbered steps");
 });
-
-// ---------------------------------------------------------------------------------------------------------------
-// S7 — Registry and on-disk counts
-// ---------------------------------------------------------------------------------------------------------------

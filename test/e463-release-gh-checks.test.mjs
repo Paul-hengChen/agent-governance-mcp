@@ -1,23 +1,3 @@
-// Coded by @qa-engineer
-// T-E463-01: contract tests for E463 (a failed `gh pr view` is not a missing pull request) and E464 (the minimum
-// `gh` version is checked at each phase start) — specs/e463-release-gh-checks.md, one test per AC id.
-//
-// WHY: a transient GitHub API error once read as "no pull request" and stopped a v5.0.0 release with
-// PR_CANNOT_MERGE while the pull request was open; an old `gh` once failed deep inside the CI gate. Each AC
-// below pins one half of that contract so the release scripts cannot fall back to either failure.
-//
-// Harness: the in-process `main(argv, deps)` seam of scripts/release.mjs with an injected `sleep`. Two fixtures:
-// (A) "bare": an empty repo root and a fake `spawn` that answers `gh --version` — enough for the phase-start
-// checks, which stop (or are observed) before any repository call; (B) "real": a real repository in a throwaway
-// directory under os.tmpdir() with a bare local `origin` and a PATH `gh` shim (copied from
-// test/e394-release-script.test.mjs and extended with failure injection and `gh --version`), for the pull-request
-// lookups. No real `gh`, no network. The helper scripts/gh-compat.mjs is imported lazily inside the tests that
-// need it, so a missing helper reds only those tests.
-//
-// E614 re-pin: the release scripts live in .claude/skills/agc-release-engineer/scripts/ (R16) and the close-out
-// phase is gone (R22): its lookup tests are deleted, the phase-start checks cover start, prepare and publish, and
-// the too-old-gh stop names the moved guide.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,7 +10,6 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
 const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
 const HELPER = path.join(REPO, SKILL_SCRIPTS, "gh-compat.mjs");
-// A missing module fails each test with the load error instead of failing the file before any test registers.
 const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const helper = () => import(pathToFileURL(HELPER).href);
 
@@ -39,8 +18,6 @@ after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: tr
 const lastLine = (s) => String(s).trim().split("\n").filter(Boolean).pop() ?? "";
 const FAIL_ERR = "GraphQL: Something went wrong while executing your query on 2026-11-25T14:44:24Z. Please include `X` when reporting this issue.";
 const GH_OK = { status: 0, stdout: "gh version 2.40.0 (2023-12-07)\nhttps://github.com/cli/cli/releases/tag/v2.40.0\n", stderr: "" };
-
-// ---------------------------------------------------------------- fixture B: real repository + gh shim
 
 const STUB = `import fs from "node:fs"; import path from "node:path";
 const name = path.basename(process.argv[1]), args = process.argv.slice(2);
@@ -114,7 +91,7 @@ function layout(base, version, baseVersion) {
     STUB_CFG: path.join(fx.inputs, "stub.json"), STUB_LOG: path.join(fx.inputs, "stub.log"),
     AGC_RELEASE_MERGE_WAIT_SECONDS: "0", AGC_RELEASE_POLL_SECONDS: "1",
   };
-  delete fx.env.AGC_RELEASE_GH_RETRY_SECONDS; // a developer's shell must not change the default wait
+  delete fx.env.AGC_RELEASE_GH_RETRY_SECONDS;
   fx.put = (p, text) => { fs.mkdirSync(path.dirname(path.join(fx.root, p)), { recursive: true }); fs.writeFileSync(path.join(fx.root, p), text); };
   return fx;
 }
@@ -130,7 +107,6 @@ function buildTemplate({ baseVersion, version }) {
   put("package.json", JSON.stringify({ name: "fx", version: baseVersion }, null, 2) + "\n");
   put("index.ts", `const v = "${baseVersion}";\n`);
   put("README.md", `Install: npm i github:o/r#v${baseVersion}\n`);
-  // E521: prepare checks the install-guide pins next to the README ones, so the fixture carries the guide at the README version.
   put("docs/install.md", `Install: npm i github:o/r#v${baseVersion}\n`);
   put("CHANGELOG.md", `# Changelog\n\n## [${baseVersion}] - 2026-01-01\n- initial\n`);
   put("docs/backlog.md", "# Backlog\n\n| id | desc |\n|---|---|\n| E7 | feature seven |\n| E8 | other feature |\n");
@@ -149,7 +125,6 @@ function buildTemplate({ baseVersion, version }) {
   g("remote", "add", "origin", fx.origin); g("push", "-q", "-u", "origin", "main", `v${baseVersion}`);
   return base;
 }
-// onMain: false leaves the fixture on release/v1.2.4 (publish, prepare); true stays on main.
 function mkFixture({ onMain = false } = {}) {
   const [baseVersion, version] = ["1.2.3", "1.2.4"];
   if (!templates.has("t")) templates.set("t", buildTemplate({ baseVersion, version }));
@@ -189,7 +164,6 @@ const msgFile = (fx) => {
 };
 const prepareArgs = (fx, extra = []) => ["prepare", "--version", fx.version, "--state", stateFile(fx), "--tickets", "E7", "--message-file", msgFile(fx), ...extra];
 
-// Runs main in-process with the real spawn; `sleeps` records every injected-sleep call in milliseconds.
 async function runMain(fx, argv, { env = {} } = {}) {
   const calls = [], outs = [], errs = [], sleeps = [];
   const recorder = (bin, args, opts) => { calls.push({ bin, args: [...args] }); return spawnSync(bin, args, opts); };
@@ -208,10 +182,8 @@ async function prepared(fx) {
   assert.equal(r.code, 0, `prepare must succeed on the good fixture: ${r.err}`);
   return r;
 }
-// The stop text of stop.lookup_failed, and the retry log line of log.lookup_retry.
 const lookupStop = (branch, phase, last = FAIL_ERR) => `RELEASE_STOP GH_UNAVAILABLE: gh pr view ${branch} failed 3 times (last: exit 1 — ${last}) — a failed lookup, not a missing pull request; re-run ${phase} once gh answers`;
 const retryLine = (step, branch, n, seconds = 10) => `release: [${step}] gh pr view ${branch} failed (exit 1); attempt ${n} of 3, retrying in ${seconds}s`;
-// One call site: every lookup of `branch` fails; 3 attempts, 2 sleeps, exit 14, never a missing-PR stop.
 function assertLookupStop(r, { branch, phase, step, views, sleeps = [10000, 10000] }) {
   assert.equal(r.code, 14, `exit 14 GH_UNAVAILABLE (stop: ${stopLine(r)})`);
   assert.equal(stopLine(r), lookupStop(branch, phase));
@@ -223,10 +195,7 @@ function assertLookupStop(r, { branch, phase, step, views, sleeps = [10000, 1000
   assert.ok(!lines.includes(retryLine(step, branch, 3)), "no retry line after the last attempt");
 }
 
-// ---------------------------------------------------------------- E463
-
 test("E463-AC1 a pr view that says `no pull requests found` is one call, no retry, and reads as no pull request (publish)", async () => {
-  // WHY: gh reports a genuinely missing PR with its own message; that case must keep stopping PR_CANNOT_MERGE at once.
   for (const err of ['no pull requests found for branch "release/v1.2.4"', '\nno pull requests found for branch "release/v1.2.4"\nextra line']) {
     const fx = mkFixture();
     failLookups(fx, fx.relBranch, -1, err);
@@ -241,7 +210,6 @@ test("E463-AC1 a pr view that says `no pull requests found` is one call, no retr
 
 for (const dry of [false, true]) {
   test(`E463-AC2 every lookup fails: publish${dry ? " --dry-run" : ""} makes 3 pr view calls, sleeps twice, stops 14 stop.lookup_failed and goes no further`, async () => {
-    // WHY: a transient GitHub error must not read as "no pull request" (issue #190); the stop names gh's own error.
     const fx = mkFixture();
     await prepared(fx);
     failLookups(fx, fx.relBranch);
@@ -278,7 +246,6 @@ test("E463-AC4 prepare step 8a-6 lookup before gh pr create: 3 attempts then sto
 });
 
 test("E463-AC4 prepare step 8a-6 lookup after gh pr create: 3 attempts then stop 14", async () => {
-  // The create answers without a pull-request URL, so the number comes from the follow-up lookup.
   const fx = mkFixture();
   workTree(fx);
   ghState(fx, (s) => { s.createNoUrl = true; s.armAfterCreate = { branch: fx.relBranch, remaining: -1, err: FAIL_ERR }; });
@@ -297,7 +264,6 @@ test("E463-AC4 publish merge wait (8c-2): a failed lookup after the merge reques
 });
 
 test("E463-AC4 [E614 re-pin] a deferred lookup under --dry-run is still not run and still returns not observed (publish merge wait)", async () => {
-  // E614: close-out carried this case before; publish's 8c-2 merge-wait lookup is the deferred lookup left.
   const fx = mkFixture();
   await prepared(fx);
   const r = await runMain(fx, ["publish", "--version", fx.version, "--dry-run"]);
@@ -307,7 +273,6 @@ test("E463-AC4 [E614 re-pin] a deferred lookup under --dry-run is still not run 
 });
 
 test("E463-AC5 the wait between attempts is AGC_RELEASE_GH_RETRY_SECONDS when a number >= 0, else 10s, as milliseconds through deps.sleep", async () => {
-  // WHY: operators and tests need a short wait; a malformed value must fall back like envSeconds does elsewhere.
   const cases = [[undefined, [10000, 10000]], ["0", [0, 0]], ["abc", [10000, 10000]], ["", [10000, 10000]], ["-1", [10000, 10000]], ["2", [2000, 2000]]];
   for (const [value, want] of cases) {
     const fx = mkFixture();
@@ -327,20 +292,16 @@ test("E463-AC5 the helper exports GH_LOOKUP_ATTEMPTS (3) and GH_LOOKUP_RETRY_SEC
   assert.equal(h.GH_LOOKUP_RETRY_SECONDS, 10);
 });
 
-// ---------------------------------------------------------------- E464
-
 test("E464-AC1 MIN_GH_VERSION is 2.40.0", async () => {
   const { MIN_GH_VERSION } = await helper();
   assert.equal(MIN_GH_VERSION, "2.40.0");
 });
 
-// Fixture A: an empty repo root, a fake spawn that answers `gh --version` with `version`, every other call exit 0.
 const PHASE_ARGS = (a) => ({
   start: ["start", "--bump", "patch", "--tickets", "none", "--work-dir", a.work],
   prepare: ["prepare", "--version", "1.2.4", "--state", a.state, "--tickets", "none", "--message-file", a.msg],
   publish: ["publish", "--version", "1.2.4"], "close-out": ["close-out", "--version", "1.2.4"], record: ["record", "--version", "1.2.4"],
 });
-// E614: record and close-out stay in PHASE_ARGS only to show that naming them is a usage stop with no gh call.
 async function runBare(phase, version, { dry = false } = {}) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e463-bare-")));
   cleanup.push(base);
@@ -407,7 +368,6 @@ test("E464-AC4 [E614 re-pin] gh --version failing, unspawnable, or printing no v
 });
 
 test("E464-AC5 versions compare numerically per component; the first `gh version X.Y.Z` on the output is the one parsed", async () => {
-  // WHY: a string compare would pass 2.4.10 and fail 2.100.0; a numeric compare per component does neither.
   const out = (v) => ({ status: 0, stdout: `gh version ${v} (2024-01-01)\n`, stderr: "" });
   const tooOld = (r) => r.code === 14 && /is older than 2\.40\.0/.test(stopOf(r));
   const unverified = (r) => r.code === 14 && /gh --version/.test(stopOf(r));
@@ -435,19 +395,14 @@ test("E464-AC6 [E614 re-pin] gh-compat.mjs exports the constants and pure functi
   assert.equal(h.GH_LOOKUP_RETRY_SECONDS, 10);
   assert.ok(Object.values(h).filter((v) => typeof v === "function").length >= 2, "pure functions for the version check and the not-found test");
   assert.ok(!/child_process/.test(src), "every child call stays in release.mjs's runner");
-  // The allow-list: exactly one argument, and a read.
   assert.equal(rel.isAllowed("gh", ["--version"]), true);
   assert.equal(rel.isAllowed("gh", ["--version", "x"]), false);
   assert.equal(rel.isAllowed("gh", ["version"]), false);
   const runner = rel.createRunner({ root: os.tmpdir(), spawn: () => ({ status: 0, stdout: "", stderr: "" }), out: () => {}, err: () => {} });
   assert.equal(runner.read("gh", ["--version"], { step: "pre-2" }).status, 0, "usable as a read");
   assert.throws(() => runner.mutate("gh", ["--version"], { step: "pre-2" }), (e) => e.classId === "INTERNAL", "not a mutation");
-  // verify-release.mjs stays standalone: it never imports the helper (its byte-identity to the base is the judge's
-  // `git diff` proof in X-AC1; a test may not read repository history as a fixture, test/render-structure.test.mjs).
   assert.ok(!/gh-compat/.test(fs.readFileSync(path.join(REPO, SKILL_SCRIPTS, "verify-release.mjs"), "utf-8")), "verify-release.mjs does not import the helper");
 });
-
-// ---------------------------------------------------------------- both tickets
 
 test("X-AC1 [E614 re-pin] no exit class is added: GH_UNAVAILABLE stays code 14 in start, prepare, publish; the viewPr argv literal is intact", () => {
   const row = rel.EXIT_CLASSES.find((c) => c.id === "GH_UNAVAILABLE");

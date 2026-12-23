@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for specs/e448-judge-evidence-checks.md AC5-AC6 (E451).
-// Invariant: the visual report's table-header skip matches only a real header cell — `surface` /
-// `Surface ID` in Region Diff, `assertion id` / `Assertion ID` in Structural Assertions. A failed data row
-// whose id merely CONTAINS "surface" or "assertion id" (card-surface, Surfaces.list, assertionIdle) is a
-// failure, never a header, so a naming accident cannot carry a broken screen to PASS.
-// Tests drive the real tw_update_state tool entry on a design-armed file-mode feature at
-// code-reviewer:In_Progress; the judge PASS carries qa_review (server PASS verdict) and a review_reports/
-// file, so only the visual report decides the outcome.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -62,8 +52,6 @@ const judgePass = () => ({
   review_task_ids: ["T-1"], review_verdict: "APPROVED", qa_review: "visual verdict recorded; every AC green",
 });
 
-// A design-armed design file: `## Mode` figma, one baseline surface, one structural assertion, one audited
-// Source row (single surface: no baseline-selection provenance needed).
 const DESIGN = `# design/${F}
 
 ## Mode
@@ -91,7 +79,6 @@ figma
 
 const surfaceBlock = (id) => `### ${id}\n- baseline: sha256:4be91c02a7d3\n- diff-metric: odiff: 0.1% (threshold 0.5%, within)\n- pixel_gate_complete: true\n`;
 
-// regionRows: [[id, result]], assertionRows: [[id, result]]; header cells overridable.
 function visualReport({
   regionHeader = "surface", regionRows = [["settings.language", "pass"]],
   assertionHeader = "assertion id", assertionRows = [["focus.bar", "pass"]],
@@ -134,8 +121,6 @@ async function visualWs(prefix, visual) {
   return ws;
 }
 
-// ---------------------------------------------------------------- AC5
-
 test("AC5: a failed Region Diff row whose id contains 'surface' (card-surface, Surfaces.list) is rejected VISUAL_REPORT_INCOMPLETE naming it; real header cells (surface, Surface ID) are still skipped", async () => {
   for (const [id, result] of [["card-surface", "fail"], ["Surfaces.list", "material"]]) {
     const ws = await visualWs("e451-ac5-", visualReport({ regionRows: [["settings.language", "pass"], [id, result]] }));
@@ -145,7 +130,6 @@ test("AC5: a failed Region Diff row whose id contains 'surface' (card-surface, S
     assert.ok(text(r).includes(`region-diff fail: ${id}`), `names ${id}: ${text(r)}`);
     assert.equal(state(ws).status, "In_Progress", "no state written");
   }
-  // Header rows are not data: no failure reported for them, every data row passes -> PASS accepted.
   for (const header of ["surface", "Surface ID"]) {
     const ws = await visualWs("e451-ac5h-", visualReport({ regionHeader: header }));
     const r = await upd(ws, judgePass());
@@ -154,10 +138,7 @@ test("AC5: a failed Region Diff row whose id contains 'surface' (card-surface, S
   }
 });
 
-// ---------------------------------------------------------------- AC6
-
 test("AC6: a failed Structural Assertions row id assertionIdle is rejected VISUAL_REPORT_INCOMPLETE with structural fail: assertionIdle; header cells assertion id / Assertion ID are still skipped", async () => {
-  // Red on the base tree: its header test /assertion\s*id/i matches inside "assertionIdle".
   const ws = await visualWs("e451-ac6-", visualReport({ assertionRows: [["focus.bar", "pass"], ["assertionIdle", "fail"]] }));
   const r = await upd(ws, judgePass());
   assert.ok(rejected(r), `assertionIdle | fail must not ride to PASS: ${text(r)}`);

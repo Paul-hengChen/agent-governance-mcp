@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/d6-host-capability-compose-axis.md: host-state unit tests for
-// prompts/skill-manifest.ts (composeSkill, hostCapabilitiesFor,
-// includeSkillSegment), plus the config `host` precedence, `.current/` override
-// and unsplit-passthrough contracts its three call sites depend on.
-// Spec-to-test map and precedence coverage:
-// specs/e260h-comment-rationale.md (test/skill-manifest.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,36 +19,21 @@ const {
 const { buildPromptForRole, stripOriginTags, stripRationale } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { switchRole } = await import(path.join(ROOT, "dist", "tools", "role.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
-// The shared strip pass, plus the two stages switchRole runs it
-// after (E51, T-E51-03) — needed to prove parity rather than re-implement the pipeline here.
 const { applyTextTransforms } = await import(path.join(ROOT, "dist", "prompts", "text-transforms.js"));
 const { fillInstallRoot } = await import(path.join(ROOT, "dist", "prompts", "install-root.js"));
 const { parseSkillFile } = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
 const { expandPartials } = await import(path.join(ROOT, "dist", "prompts", "partials-manifest.js"));
 
-// The 9 per-role keys of ROLE_SKILL_MAP (tools/role.ts) whose skill file is
-// `skill-<role>.md` on disk. ROLE_SKILL_MAP also holds a 10th key, `coordinator`
-// (E392), mapped to the split logical skill `skill-coordinator.md`; it is NOT in
-// this list because the witness test below reads `skill-${role}.md` from disk and
-// that file does not exist. `teamwork` / `teamwork-lite` are prompt ids served by
-// prompts/build.ts, not switchRole roles. The coordinator switchRole path is
-// covered by test/e392-subagent-templates.test.mjs.
-// E602 (docs/tickets/E602.md change 3): a role registered in prompts/role-guide.ts is served as the core heading
-// block, then its core text (then an optional role guide, absent here: no roleGuides key). Registry: sr-engineer, qa-engineer (E605), code-reviewer (E606), pm (E607), architect (E609).
 const E602_REGISTERED_ROLES = new Set(["sr-engineer", "qa-engineer", "code-reviewer", "pm", "architect"]);
 const E602_CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 
 const ALL_SWITCHROLE_ROLES = [
   "pm",
-  // "researcher" — deleted by E613 (docs/tickets/E613.md changes 1, 3): tw_switch_role no longer serves it.
-  // "design-auditor" — deleted by E612 (docs/tickets/E612.md changes 1-2): tw_switch_role no longer serves it.
   "sr-engineer",
   "code-reviewer",
   "qa-engineer",
   "architect",
-  // "doc-writer" — deleted by E616 (docs/tickets/E616.md changes 1-2): tw_switch_role no longer serves it.
-  // "release-engineer" — deleted by E615 (docs/tickets/E615.md changes 1-2): tw_switch_role no longer serves it.
 ];
 
 function readContent(f) {
@@ -68,10 +45,6 @@ function mkWorkspace() {
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   return ws;
 }
-
-// ---------------------------------------------------------------------------
-// hostCapabilitiesFor — pure capability map (architecture Interface Contracts)
-// ---------------------------------------------------------------------------
 
 test("hostCapabilitiesFor: \"claude-code\" is the only host string that yields taskTool:true", () => {
   assert.deepEqual(hostCapabilitiesFor("claude-code"), { taskTool: true });
@@ -87,23 +60,12 @@ test("t-hostcaps-default-lean — AC3 safe default: absent/unknown/empty host al
   }
 });
 
-// ---------------------------------------------------------------------------
-// includeSkillSegment — pure predicate (mirrors constitution-manifest's includeSegment)
-// ---------------------------------------------------------------------------
-
 test("t-includeSkillSegment-pure: \"core\" always includes; \"host:claude-code\" gates strictly on caps.taskTool", () => {
   assert.equal(includeSkillSegment("core", { taskTool: true }), true);
   assert.equal(includeSkillSegment("core", { taskTool: false }), true);
   assert.equal(includeSkillSegment("host:claude-code", { taskTool: true }), true);
   assert.equal(includeSkillSegment("host:claude-code", { taskTool: false }), false);
 });
-
-// ---------------------------------------------------------------------------
-// Golden byte-identity: composeSkill under the full-capability profile
-// reproduces the retired monolith byte-for-byte (AC5). Compared against the FROZEN
-// fixture (test/fixtures/compose-golden/skill-coordinator-monolith.txt), never
-// the live content/skill-coordinator.md, which the same change retires (T-D6-04).
-// ---------------------------------------------------------------------------
 
 test("t-golden-byte-identity (AC1/AC5): composeSkill(\"skill-coordinator.md\", {taskTool:true}) === frozen golden monolith, byte-for-byte", () => {
   const golden = fs.readFileSync(GOLDEN, "utf-8");
@@ -120,21 +82,11 @@ test("t-full-includes-host (AC1): full composition contains every host-tagged fr
   assert.match(full, /Token Budget Brake/, "must include coord-06 token-budget-brake prose");
 });
 
-// ---------------------------------------------------------------------------
-// Behavioural pin for the dispatch-pin obligations (E91, E103). The golden test
-// pins bytes, which a re-baseline could make pass after an obligation was
-// dropped. This runs the coordinator's real render path (composeSkill, strip
-// frontmatter, stripOriginTags, stripRationale) and asserts the obligations
-// survive and the three retired enforcement-implying strings are absent.
-// ---------------------------------------------------------------------------
-
 test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-report framing survive strip passes; retired enforcement wording does not", () => {
   const raw = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), readContent);
   const body = raw.startsWith("---") ? raw.slice(raw.indexOf("---", 3) + 3).trimStart() : raw;
   const composed = stripRationale(stripOriginTags(body));
 
-  // The model argument is required on every Task dispatch, with an
-  // explicit resolution order and a stop-and-report escape hatch (E103 iii).
   assert.match(
     composed,
     /the `model` argument is REQUIRED on every call, omitting it is the defect/,
@@ -151,8 +103,6 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
     "coord-02's no-resolvable-tier escape hatch must survive composition",
   );
 
-  // The coordinator has no channel to confirm which model actually
-  // served a turn — pins are self-reported, not verified (E91 iii).
   assert.match(
     composed,
     /that is how a dispatch-time `model` pin gets silently dropped from the resume call/,
@@ -179,12 +129,6 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
     "coord-04's honest relay obligation must survive composition",
   );
 
-  // The three retired enforcement-implying strings must be gone from the
-  // composed bundle, not merely absent from the source diff — this is what a
-  // golden refresh alone cannot detect (a byte-identity fixture re-baselines
-  // to whatever the source currently says, so it never fails if the source
-  // regresses to the old wording AND the fixture is regenerated in the same
-  // change).
   for (const retired of [
     "the pin did not take effect",
     "verify they're honored",
@@ -196,14 +140,6 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
     );
   }
 });
-
-// ---------------------------------------------------------------------------
-// Lean composition excludes every host-tagged fragment, keeps every core
-// fragment (AC2). Verified two ways: (a) negative/positive content assertions on the
-// unique per-fragment markers above, AND (b) exact string equality against an
-// INDEPENDENTLY concatenated core-only reconstruction (hardcoded fragment list,
-// not derived from SKILL_SEGMENTS — so a registry bug can't hide from this test).
-// ---------------------------------------------------------------------------
 
 test("t-lean-excludes-host (AC2): lean composition (taskTool:false) drops every host-tagged fragment's unique content", () => {
   const lean = composeSkill("skill-coordinator.md", hostCapabilitiesFor(undefined), readContent);
@@ -222,8 +158,6 @@ test("t-lean-keeps-core (AC2/AC3): lean composition still carries the tw_switch_
 });
 
 test("t-lean-exact-core-concat (AC2): lean composition equals the exact concatenation of ONLY the core-tagged fragments, in document order", () => {
-  // Independent oracle: hardcoded fragment list (not read from SKILL_SEGMENTS)
-  // so this test would catch a registry mis-tag, not just re-confirm it.
   const expectedLean = [
     "coord-01-core-head.md",
     "coord-03-core-fallback.md",
@@ -241,11 +175,6 @@ test("SKILL_SEGMENTS registry: skill-coordinator.md's 7 fragments carry exactly 
   assert.deepEqual(tags, ["core", "host:claude-code", "core", "host:claude-code", "core", "host:claude-code", "core"]);
 });
 
-// ---------------------------------------------------------------------------
-// Unsplit-skill passthrough (precedence 3): a skill filename absent from
-// SKILL_SEGMENTS composes as the whole file, identically regardless of caps.
-// ---------------------------------------------------------------------------
-
 test("t-unsplit-passthrough: composeSkill on an unsplit skill (skill-pm.md) is whole-file passthrough, host-independent", () => {
   const whole = readContent("skill-pm.md");
   const full = composeSkill("skill-pm.md", hostCapabilitiesFor("claude-code"), readContent);
@@ -254,12 +183,6 @@ test("t-unsplit-passthrough: composeSkill on an unsplit skill (skill-pm.md) is w
   assert.equal(lean, whole, "unsplit skill under taskTool:false must ALSO equal the raw file verbatim (AC6(b): unsplit skills are byte-identical on every path)");
   assert.equal(full, lean, "unsplit skill composition must be host-independent");
 });
-
-// ---------------------------------------------------------------------------
-// Whole-file `.current/` override bypass (precedence 1): an explicit workspace
-// override wins over BOTH fragment composition and host filtering — even when
-// caps would otherwise select the lean or the full profile.
-// ---------------------------------------------------------------------------
 
 test("t-override-bypass-lean: a whole-file .current/ override returns verbatim under taskTool:false, bypassing fragment filtering", () => {
   const overrideText = "# OVERRIDDEN SKILL TEXT — workspace-local, no fragments\n";
@@ -281,13 +204,6 @@ test("composeSkill: no hasOverride callback provided (optional param) falls thro
   const out = composeSkill("skill-coordinator.md", hostCapabilitiesFor(undefined), readContent);
   assert.match(out, /Fallback \(`tw_switch_role`\)/, "with no hasOverride arg, composition proceeds via the fragment registry");
 });
-
-// ---------------------------------------------------------------------------
-// Config `host` field precedence — end-to-end through the real call site
-// (prompts/build.ts buildPromptForRole), which is what actually derives
-// hostCaps from loadConfig(workspacePath).host. composeSkill itself is
-// caps-source-agnostic; this is the integration proof the wiring works.
-// ---------------------------------------------------------------------------
 
 test("t-config-host-precedence-lean-default (AC3): buildPromptForRole with NO .current/.config.json composes skill-coordinator.md LEAN (in-server GetPrompt default)", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -329,14 +245,6 @@ test("t-config-host-precedence: a workspace-local whole-file .current/skill-coor
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// switchRole (tools/role.ts), the second render path. The 9 per-role keys listed
-// above map to unsplit skills, so host filtering has no visible effect there;
-// this pins that an unsplit skill's output is host-independent. (The one split
-// skill reachable via switchRole, `coordinator`, is host-filtered and is covered
-// by test/e392-subagent-templates.test.mjs.)
-// ---------------------------------------------------------------------------
-
 test("t-switchRole-unsplit-host-independent: switchRole(\"sr-engineer\", ws) returns identical sop text with and without host:\"claude-code\" configured", () => {
   const wsLean = mkWorkspace();
   const wsFull = mkWorkspace();
@@ -358,21 +266,9 @@ test("t-switchRole-does-not-throw: switchRole succeeds for every ROLE_SKILL_MAP 
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// Strip parity across both skill-render paths (E51). switchRole, the busier
-// path, used to skip stripOriginTags and stripRationale, so role SOPs reached
-// agents with raw origin and rationale markers. These tests pin marker-free
-// output for every role and the strip-pass contract.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/skill-manifest.test.mjs).
-// ---------------------------------------------------------------------------
-
 const ORIGIN_MARKER = "<!-- origin:";
 const RATIONALE_MARKER = "<!-- rationale:";
 
-// WHY a witness test guards AC1: "output contains no marker" passes trivially if
-// the markers were deleted from content/ instead of stripped at render time.
-// This pins that the fences still EXIST in source, so t-e51-switchRole-marker-free
-// is measuring the strip pass rather than an empty input.
 test("t-e51-witness-fences-exist-in-source: at least one switchRole-reachable skill file still carries raw origin/rationale fences on disk", () => {
   const withFences = ALL_SWITCHROLE_ROLES
     .map((role) => `skill-${role}.md`)
@@ -402,12 +298,6 @@ test("t-e51-switchRole-marker-free: switchRole sop carries zero origin/rationale
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// WHY: parity means the SAME implementation, not two functions that happen to
-// agree today. Recomputing the expected text through the strippers imported from
-// dist/prompts/build.js and asserting byte-equality would pass even if role.ts
-// held a private copy — so this asserts equality against the SHARED pass, and
-// t-e51-build-reexport-surface pins that build.js's names resolve to that same
-// module.
 test("t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextTransforms(body, {fullDetail:false}) over the same composed input", () => {
   const ws = mkWorkspace();
   for (const role of ALL_SWITCHROLE_ROLES) {
@@ -423,10 +313,6 @@ test("t-e51-switchRole-uses-the-shared-pass: sop is byte-identical to applyTextT
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// WHY: the E51 cut mandated a re-export rather than a moved export, because ~40
-// call sites in test/context-budget.test.mjs and scripts/measure-context-cost.mjs
-// import both names from dist/prompts/build.js. This pins that public surface so a
-// future tidy-up cannot quietly break every token-budget test at once.
 test("t-e51-build-reexport-surface: stripRationale/stripOriginTags remain importable from build.js and are the same functions text-transforms.js exports", async () => {
   const fromBuild = await import(path.join(ROOT, "dist", "prompts", "build.js"));
   const fromModule = await import(path.join(ROOT, "dist", "prompts", "text-transforms.js"));
@@ -436,9 +322,6 @@ test("t-e51-build-reexport-surface: stripRationale/stripOriginTags remain import
   assert.equal(fromBuild.stripOriginTags, fromModule.stripOriginTags, "build.js's stripOriginTags must BE text-transforms.js's — a copy would reintroduce the drift E51 closed");
 });
 
-// WHY: fullDetail is the one knob that must survive relocation — buildPromptForRole
-// still needs a full-detail mode that keeps rationale prose, while origin fences
-// are stripped unconditionally at every detail level.
 test("t-e51-applyTextTransforms-contract: origin stripped always, rationale only when fullDetail is false; idempotent; no-marker passthrough", () => {
   const text = [
     "Rule text<!-- origin:start --> (v9.9.9)<!-- origin:end --> continues.",
@@ -460,9 +343,6 @@ test("t-e51-applyTextTransforms-contract: origin stripped always, rationale only
   assert.equal(applyTextTransforms(plain, { fullDetail: false }), plain, "no-marker input must pass through unchanged (safety default)");
 });
 
-// WHY: the pass runs AFTER parseSkillFile, on the body only. If it ever ran over
-// the whole file, YAML frontmatter would be in scope and recommended_model — the
-// model hint the coordinator honours — could be corrupted by a fence in prose.
 test("t-e51-frontmatter-survives-strip: switchRole still surfaces recommended_model on a marker-stripped role", () => {
   const ws = mkWorkspace();
   const resp = JSON.parse(switchRole("sr-engineer", ws));
@@ -472,18 +352,12 @@ test("t-e51-frontmatter-survives-strip: switchRole still surfaces recommended_mo
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// WHY: composeSkill returns a whole-file `.current/` override verbatim, and the
-// strip pass now runs downstream of it — so overrides are stripped too. That is
-// deliberate parity with buildPromptForRole (which has always stripped
-// overrides), documented here so the behaviour is not mistaken for a leak later.
 test("t-e51-override-is-stripped: a workspace whole-file override carrying fences is delivered marker-free via switchRole", () => {
   const ws = mkWorkspace();
   fs.writeFileSync(
     path.join(ws, ".current", "skill-ticket-reviewer.md"),
     "# Skill: ticket-reviewer\n\nOverride rule<!-- origin:start --> (vX)<!-- origin:end -->.\n<!-- rationale:start -->Reason: because.<!-- rationale:end -->\nTail.\n",
   );
-  // E607 change 7: a registered role (pm since E607) never reads its .current/ override, so the override role is
-  // ticket-reviewer, which R40 never splits.
   const { sop } = JSON.parse(switchRole("ticket-reviewer", ws));
   assert.match(sop, /Override rule/, "override text must still be used");
   assert.ok(!sop.includes(ORIGIN_MARKER) && !sop.includes("(vX)"), "override origin fences are stripped, same as on the buildPromptForRole path");
@@ -491,11 +365,6 @@ test("t-e51-override-is-stripped: a workspace whole-file override carrying fence
   fs.rmSync(ws, { recursive: true, force: true });
 });
 
-// WHY: the E51 cut deliberately left bin/agent-governance-context.mjs as a
-// non-caller (governance-text-load-architecture DR-2/DR-4). This pins that
-// boundary so a future "obvious" tidy-up has to read the DR and decide on
-// purpose, rather than widening E51's scope by accident. Delete this test as part
-// of whichever ticket decides the hook SHOULD strip.
 test("t-e51-hook-remains-non-caller: the SessionStart hook does not import or call the strip passes", () => {
   const hook = fs.readFileSync(path.join(ROOT, "bin", "agent-governance-context.mjs"), "utf-8");
   for (const name of ["applyTextTransforms", "stripOriginTags", "stripRationale"]) {

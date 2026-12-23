@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Shared stand-ins for test/e466-*.test.mjs (specs/e466-conductor.md S3–S6; architecture
-// specs/e466-conductor-architecture.md, Seams — ConductorDeps).
-// WHY: the conductor script drives real iTerm2 windows, `gh`, `fanout.mjs handoff --check` and the lane
-// launcher; every automated scenario must run hermetically. Each ConductorDeps seam gets a stand-in here: a
-// scripted window driver (no iTerm2) that records every write and lets a test make a window vanish, a fake clock
-// (ready wait / resend sleeps cost no real time), recording `prState` / `handoffCheck` / `closeFinished` seams
-// with scripted answers, and recording out/err sinks. Git state is real: every case builds its own primary
-// checkout under os.tmpdir(), so the state file's place (`git rev-parse --git-common-dir`) and its untracked
-// status are checked against git itself.
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -22,7 +11,6 @@ export const SCRIPT = path.join(ROOT, "scripts", "conductor.mjs");
 export const MANIFEST_REL = "specs/fanout-e466-fixture.md";
 export const RECORD_REL = "docs/discussions/2026-11-27-e466-fixture.md";
 
-// Copy / Strings of the cut (verbatim).
 export const STATE_FILE = "agc-conductor.json";
 export const MAILBOX_DIR = "agc-conductor";
 export const INTEGRATOR_SLASH = "/mcp__agent-governance-mcp__integrator";
@@ -48,15 +36,10 @@ export const OUT = {
     `conductor: manifest ${manifest} record ${record} wave ${wave} window ${window} step ${step} mailbox ${mailbox}`,
   replyUnmet: (n, facts) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
 };
-// E488 (docs/tickets/E488.md Copy / Strings usage): `open --record` takes an optional `--target <branch>`.
-// E490 (docs/tickets/E490.md Copy / Strings usage): `wave-done` takes an optional `--pr-confirmed`.
 export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
 
-/** The module under test, imported lazily so a missing build fails each test on its own. */
 export const loadConductor = () => import(path.join(ROOT, "dist", "tools", "conductor.js"));
 export const loadLaunch = () => import(path.join(ROOT, "dist", "tools", "lane-launch.js"));
-
-// --- git ----------------------------------------------------------------------------------------------------
 
 export function git(args, cwd) {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -68,20 +51,12 @@ export function gitOk(args, cwd) {
   return r.stdout.trim();
 }
 
-// --- temp workspace -----------------------------------------------------------------------------------------
-
 const TMP = fs.realpathSync(os.tmpdir());
 const made = [];
 export function cleanup() {
   for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 }
 
-/**
- * A temp primary checkout on `main` holding a two-wave manifest (lane t1 in 波次 1, lane t2 in 波次 2, t2
- * depending on t1), a discussion-record stub, and `.current/.config.json` (`config` merged in, e.g.
- * `{ waveDoneAt: "pr-open" }`). Everything committed, so any file the conductor leaves in the working tree
- * would show up in `git status`.
- */
 export function makeEnv({ config = {}, waves = 2 } = {}) {
   const dir = fs.mkdtempSync(path.join(TMP, "e466-"));
   made.push(dir);
@@ -108,9 +83,6 @@ export function makeEnv({ config = {}, waves = 2 } = {}) {
   fs.copyFileSync(path.join(FIX, "discussion-record.md"), record);
   gitOk(["add", "-A"], primary);
   gitOk(["commit", "-q", "-m", "manifest + record"], primary);
-  // E476 (specs/e472-origin-main-reads.md, The e466 harness): the conductor reads the manifest and
-  // `.current/.config.json` from `origin/main` after a fetch, so the primary gets a local bare `origin` whose
-  // `main` holds exactly the committed manifest, record and config.
   const origin = path.join(dir, "origin.git");
   gitOk(["init", "-q", "--bare", origin], dir);
   gitOk(["remote", "add", "origin", origin], primary);
@@ -134,11 +106,6 @@ export function makeEnv({ config = {}, waves = 2 } = {}) {
 
 export const readState = (env) => JSON.parse(fs.readFileSync(env.statePath, "utf8"));
 
-/**
- * Appends one integrator wave-done report to the conductor mailbox's `to-lane.md`, in the block format
- * `mailbox-watch.mjs --send --from integrator --type report` writes, with the session-report body of
- * docs/lane-protocol.md §5 whose first item is the machine-read `report.first-item` line.
- */
 export function sendWaveDone(env, { wave, manifest = env.manifestKey, pr, firstItem }) {
   const text = fs.existsSync(env.toLane) ? fs.readFileSync(env.toLane, "utf8") : "";
   const seq = (text.match(/^--- msg/gm) ?? []).length + 1;
@@ -150,7 +117,6 @@ export function sendWaveDone(env, { wave, manifest = env.manifestKey, pr, firstI
   fs.writeFileSync(env.toLane, text + sep + block);
 }
 
-/** `--- msg` blocks of a mailbox file as { headers, body }. */
 export function messages(file) {
   if (!fs.existsSync(file)) return [];
   const out = [];
@@ -166,23 +132,6 @@ export function messages(file) {
   return out;
 }
 
-// --- stand-ins ----------------------------------------------------------------------------------------------
-
-/**
- * Scripted window driver: each window shows the ready marker at once; tests flip `exists`.
- * T-E466-13 (S10–S12): the launcher's WindowDriver now has a forced `close` action, and the conductor closes and
- * starts integrators with the launcher's shared routines (`closeWindow`, `startSession`), which read the window
- * between writes. So each window models what a real Claude Code session in an iTerm2 window does with the lines
- * submitted to it (text writes are buffered until the empty write with a newline submits them):
- *   - `onExit`: what `/exit` does — "vanish" (default: the session ends and, opened with the launcher's session
- *     command `<command>; exit`, the shell and the window end with it), "stay" (the window stays until a forced
- *     close), or "background" (a *Background work is running* prompt appears; answering `1` ends the window).
- *   - `stuck`: the forced close does nothing either (a window that will not close).
- *   - `ready: false`: the ready marker never shows.
- *   - `slashUnknown`: true → the old slash form `/mcp__agent-governance-mcp__…` prints `Unknown command` (the new
- *     form `/agent-governance-mcp:…` works); "always" → every slash line prints it.
- * `driver.windowDefaults` applies these knobs to every window opened after it is set.
- */
 export const BACKGROUND_PROMPT = "  Background work is running. Exit anyway?";
 export class FakeDriver {
   constructor(timeline) {
@@ -268,15 +217,6 @@ export class FakeClock {
   }
 }
 
-/**
- * A full stand-in ConductorDeps. `answers` scripts the seams: `pr` = the `gh pr view` state string (or
- * `{ ok: false, why }`), `handoff` = the `handoff --check` exit code, `closeFinished` = its exit code,
- * `prHost` = the pull-request host resolution (E490 `deps.prHost`; default `{ host: "github", source: "config" }`,
- * so a harness origin, a local bare repository the host table reads as `unknown`, never changes a test that does
- * not exercise the host). The `prHost` stand-in records its calls in `calls.prHost` only: no timeline entry, no
- * output line, so suites that compare timelines or count seams are unchanged.
- * `driver` reuses a driver across calls (one conductor session, or a fresh one reading the same windows).
- */
 export function makeDeps({ driver, answers = {} } = {}) {
   const timeline = [];
   const drv = driver ?? new FakeDriver(timeline);
@@ -313,8 +253,6 @@ export function makeDeps({ driver, answers = {} } = {}) {
       timeline.push({ kind: "err", line });
     },
     now: () => new Date("2026-11-28T10:30:00.000Z"),
-    // E493 (docs/tickets/E493.md Copy / Strings): the lane launcher's config and host checks that `open` runs
-    // before any window; the stand-in passes (no reason), so tests that do not exercise the checks are unchanged.
     launcherChecks: () => [],
     prHost: (primary, run) => {
       calls.prHost.push({ primary, run });
@@ -324,28 +262,18 @@ export function makeDeps({ driver, answers = {} } = {}) {
   return { deps, driver: drv, out, err, calls, timeline, answers: a };
 }
 
-/** The CLI the real script runs (`runConductorCli(argv, deps, cwd)`), cwd = primary as the conductor session. */
 export async function cli(C, env, argv, h) {
   const code = await C.runConductorCli(argv, h.deps, env.primary);
   return code;
 }
 
-/** `[text, newline]` pairs `sendText` produces for each line: text without newline, then an empty write with one. */
 export const sent = (...lines) => lines.flatMap((l) => [[l, false], ["", true]]);
 
 export const dump = (h) => `out:\n${h.out.join("\n")}\nerr:\n${h.err.join("\n")}`;
 
-// --- E515: the conductor hands over at a wave boundary --------------------------------------------------------
-// docs/tickets/E515.md Copy / Strings and specs/e515-conductor-refresh.md decisions 1-5. Additive exports only:
-// every export above stays byte-identical (decision 5).
-
-/** The `conductor` prompt's slash line, in the form the integrator line uses (`oldSlashLine("conductor")`). */
 export const CONDUCTOR_SLASH = "/mcp__agent-governance-mcp__conductor";
-/** line.conductor-takeover: sent after the slash line; `<n>` is the wave just closed. */
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
-/** The command the conductor window is opened with: the launcher's command, session name `conductor`. */
 export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions -n conductor`;
-/** The lines the script prints for a hand-over (docs/tickets/E515.md Copy / Strings, verbatim). */
 export const HANDOVER = {
   opened: (id) => `opened conductor — window ${id}; this conductor stops now`,
   prevClosed: (id) => `closed conductor — window ${id}`,
@@ -354,21 +282,12 @@ export const HANDOVER = {
   failed: (why) => `conductor not opened — ${why}; open a conductor session by hand`,
 };
 export const isHandoverFailed = (line) => line.startsWith("conductor not opened — ") && line.endsWith("; open a conductor session by hand");
-/** The three conductor-window fields of the state file, as stored. */
 export const conductorFields = (st) => ({
   conductorWindowId: st.conductorWindowId ?? null,
   previousConductorWindowId: st.previousConductorWindowId ?? null,
   conductorReminderDue: st.conductorReminderDue ?? false,
 });
 
-/**
- * E515 S1 then S2/S3, the shape every multi-wave wave-done takes after the change: `h` runs `argv` (a met
- * wave-done with a later wave) and must hand over — exit 0, one conductor window opened and started with the
- * `conductor` prompt and the hand-over line, the `opened conductor` line, step `wave-closed`, no close-finished,
- * no integrator. Then a fresh conductor session (a new deps on the same windows) runs `wave-done` at `wave-closed`,
- * which runs close-finished and opens the next wave's integrator. Returns the successor's deps `s` (its `calls`,
- * `out`, `timeline`) and the conductor window's id; `driver.opens.at(-1)` is the next integrator again.
- */
 export async function handOver(C, env, h, { argv = ["wave-done"], wave } = {}) {
   const { default: assert } = await import("node:assert/strict");
   const before = h.driver.opens.length;
@@ -386,7 +305,6 @@ export async function handOver(C, env, h, { argv = ["wave-done"], wave } = {}) {
   return { s, conductorId };
 }
 
-/** `makeEnv()` with its manifest rewritten to three waves: t1 (1), t2 (2, after t1), t3 (3, after t2); pushed. */
 export function makeThreeWaveEnv(opts = {}) {
   const env = makeEnv(opts);
   const base = gitOk(["rev-parse", "HEAD~1"], env.primary);

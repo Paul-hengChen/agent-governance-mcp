@@ -1,24 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E552-01) for docs/tickets/E552.md S1, S1a, S2, S3, S3a (specs/e552-resume-ruled-ticket.md, Mechanism and
-// Copy / Strings): a stopped batch ticket the human has ruled on gets a session again.
-// WHY: a batch lane that stops a ticket on an `## Open question` ends its session, and the launcher records the lane
-// `finished`. When the human rules mid-batch, nothing gives that ticket a session again. The integrator records the
-// ruling as a `人類` Decisions row whose 內容 begins `裁決 <ticket>：` and re-runs the launcher with
-// `--resume-ruled <lane> <ticket>`: the launcher checks the lane, the ticket, the launch record, the worktree, the
-// ticket's stop and the ruling row (the row is the authority, never the mail), closes the old window, and starts a
-// new session in the same worktree with the RECORDED base whose prompt carries the row's full text and the first step
-// (set the ticket and its `stopped — waiting on <ticket>` tickets back to `not started`). The run then goes on as a
-// plain run does, so a later ticket of the same lane gets its session through the existing next-ticket path.
-// Seams: the shared stand-ins of test/fixtures/e443b/harness.mjs (scripted window driver, fake clock whose poll
-// sleeps run test hooks, temp primary + lane worktree + mailbox, temp host paths), as the E550 relaunch tests use
-// them. Every case pre-writes the launch state recording the lane `finished` (as a run that saw the stop leaves it).
-// Driven through the public CLI entry `runLaneLaunchCli` (argv), `runLaneLaunch`, and the exported `renderPrompt` /
-// `launchCommand`.
-//
-// Interface details decided by qa-engineer (see qa_reports/tests_e552-resume-ruled-ticket.md): the Decisions row
-// number is the parsed manifest's 1-based data-row number of the Decisions table (`Decision.row`); the record field
-// is `ruling: { ticket, row }`; a malformed `ruling` makes the launch state unparseable, as a malformed `relaunch` does.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -49,7 +28,6 @@ after(cleanup);
 
 const LANE = "t1";
 
-// Copy / Strings (spec, verbatim).
 const USAGE =
   "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
@@ -57,7 +35,6 @@ const RULED = (lane, id, ticket, row) => `ruled ${lane} — window ${id} (resume
 const REF = {
   unknown: (lane) => `--resume-ruled names ${lane}, which is not a lane of the manifest`,
   notTicket: (ticket, lane) => `--resume-ruled names ${ticket}, which is not a ticket of ${lane}`,
-  // e550 strings, reused verbatim.
   notFinished: (lane, status) => `${lane} is not recorded finished (launch status: ${status})`,
   noWorktree: (lane, p) => `${lane}'s worktree ${p} does not exist`,
   notClosed: (lane, id) => `${lane}'s old window ${id} did not close; close it and re-run`,
@@ -66,7 +43,6 @@ const REF = {
   noRuling: (ticket) => `the manifest has no 人類 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
 };
 const BUSY = (pid) => `another lane-launch run is active (pid ${pid}); stop it first`;
-/** e552.prompt: three lines after the rendered batch prompt and one blank line. */
 const RULING_PARAGRAPH = (ticket, manifestAbs, row, rowLine) =>
   [
     `裁決：人類已裁決停下的票 ${ticket}，記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
@@ -82,7 +58,6 @@ const ZERO_SIGNALS = { weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 
 const ruling = (ticket, text = "照選項 B 做，範圍不變。") => ["人類", `裁決 ${ticket}：${text}`];
 const rowLine = ([decider, content]) => `| 2026-12-08 | ${decider} | ${content} | integrator session |`;
 
-/** One integrator message appended to `<mailbox>/<lane>/to-lane.md` (lane-protocol §5 format). */
 function toLane(env, lane, { seq, type, re, body }) {
   const file = path.join(env.mailbox, lane, "to-lane.md");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -92,22 +67,12 @@ function toLane(env, lane, { seq, type, re, body }) {
   );
 }
 
-/** Remove the `status:` line of one ticket file in the lane worktree. */
 function dropTicketStatus(env, lane, id) {
   const file = path.join(env.worktree(lane), "docs", "tickets", `${id.toLowerCase()}.md`);
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^status: .*\n/m, ""));
 }
 const ticketFile = (env, lane, id) => path.join(env.worktree(lane), "docs", "tickets", `${id.toLowerCase()}.md`);
 
-/**
- * A batch lane `t1` whose ticket(s) settled with a question stop in its worktree, whose stop report is in
- * `to-integrator.md`, and whose launch record says `finished` with an old window the stand-in driver still shows.
- * The primary's manifest gets the extra Decisions rows `rows` ([decider, 內容]) after the fixture's 人類 approval row
- * (data row 1), so `rows[i]` is Decisions data row `i + 2`. The recorded base is the primary's HEAD before those rows,
- * deliberately NOT the manifest's `base:`, so a prompt rendered with the recorded base is told apart.
- * Switches: `tickets`, `statuses` (id -> status in the worktree), `rows`, `worktree`, `record` (false = none),
- * `recordStatus`, `reports` (fn(env) posting to-integrator messages), `laterWave` (adds lane t2 in wave 2).
- */
 async function stoppedLane(L, opts = {}) {
   const {
     tickets = ["T1"],
@@ -164,7 +129,6 @@ async function stoppedLane(L, opts = {}) {
   return { env, driver, oldId, recordedBase, wt, manifestAbs: fs.realpathSync(env.manifest) };
 }
 
-/** The prompt a resume must send: the batch render with the recorded base and `skipTickets`, one blank line, e552.prompt. */
 async function expectedPrompt(f, { ticket, row, line, skipTickets }) {
   const { parseManifest, renderPrompt } = await loadManifestTools();
   const m = parseManifest(fs.readFileSync(f.env.manifest, "utf8"));
@@ -176,7 +140,6 @@ async function expectedPrompt(f, { ticket, row, line, skipTickets }) {
 const resumeArgv = (env, lane = LANE, ticket = "T1") => [env.manifest, "--resume-ruled", lane, ticket];
 const statSha = (env) => (fs.existsSync(env.statePath) ? sha256(env.statePath) : "absent");
 
-/** A refusal: exit 1, the refusal line, no window opened or force-closed, nothing typed, state not written. */
 async function assertRefused(L, f, reason, { argv } = {}) {
   const before = statSha(f.env);
   const opensBefore = f.driver.opens.length;
@@ -193,13 +156,7 @@ async function assertRefused(L, f, reason, { argv } = {}) {
   return h;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 / S1a
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: a ruled ticket resumes in a new session — old window closed first, new window in the lane worktree, record running with the recorded base and ruling, ruled line, then polled until a new lane report finishes it", async () => {
-  // WHY: the ruling is only acted on if a session reads it; the new session must work in the same worktree from the
-  // same base as the lane's own run, and two sessions never share a worktree, so the old window closes first.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   let midRecord;
@@ -209,7 +166,7 @@ test("S1: a ruled ticket resumes in a new session — old window closed first, n
     onPoll: (n) => {
       if (n === 1) {
         midRecord = structuredClone(laneRecord(f.env, LANE));
-        laneReport(f.env, LANE); // the resumed session reports the ticket done
+        laneReport(f.env, LANE);
       }
     },
   });
@@ -240,7 +197,6 @@ test("S1: a ruled ticket resumes in a new session — old window closed first, n
 });
 
 test("S1: an old window that does not close — refused with the reused not-closed reason, no new window, state not written", async () => {
-  // WHY: two sessions never share a worktree; if the old window survives /exit and the forced close, nothing opens.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   f.driver.stayAfterExit.add(LANE);
@@ -255,10 +211,6 @@ test("S1: an old window that does not close — refused with the reused not-clos
 });
 
 test("S1a: the new session's prompt is the batch render with the recorded base, leaving out done and other stopped tickets, then the ruling paragraph with the last matching row's line byte for byte", async () => {
-  // WHY: the lane must rule by the row's text (its worktree's manifest copy predates the row, and mail is advice),
-  // and its first step must put the ruled ticket and the tickets waiting on it back in play. A `done` ticket, a
-  // ticket stopped on another question, and one waiting on more than the ruled ticket are not this session's work.
-  // When the human ruled twice, the latest ruling governs.
   const L = await loadLaunch();
   const tickets = ["T1", "T1B", "T2", "T3"];
   const rows = [ruling("T1B", "先照選項 A。"), ["人類", "核准波次表；T1B 在第 1 波"], ruling("T1B", "改照選項 B，範圍不變。")];
@@ -289,13 +241,7 @@ test("S1a: the new session's prompt is the batch render with the recorded base, 
   assert.equal(rec.baseSha, f.recordedBase);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — no ruling row, no resume
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: no 人類 row beginning 裁決 T1： — rows that only mention T1, name an id sharing its prefix, or come from the integrator, and a type: reply in to-lane.md, resume nothing", async () => {
-  // WHY: the ruling's authority is the Decisions row, never the mail; the id must match as a whole token so a ruling
-  // on another ticket never restarts this one; a row the integrator wrote is not the human's ruling.
   const L = await loadLaunch();
   const variants = {
     "no extra row": [],
@@ -318,19 +264,13 @@ test("S2: no 人類 row beginning 裁決 T1： — rows that only mention T1, na
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// The other refusals, one each, in check order (spec Mechanism, Checks 1-5)
-// ---------------------------------------------------------------------------------------------------------------
-
 test("resume refusal 1: a lane that is not in the manifest", async () => {
-  // WHY: --resume-ruled acts only on a dispatchable lane of this manifest; a typo must not start anything.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   await assertRefused(L, f, REF.unknown("zz"), { argv: resumeArgv(f.env, "zz", "T1") });
 });
 
 test("resume refusal 2: a ticket that is not one of the lane's 票 ids — a prefix-sharing id included", async () => {
-  // WHY: the ruled ticket must be this lane's; a ticket of another lane is dispatched as the integrator does today.
   const L = await loadLaunch();
   const f = await stoppedLane(L, { rows: [ruling("T2"), ruling("T10")] });
   await assertRefused(L, f, REF.notTicket("T2", LANE), { argv: resumeArgv(f.env, LANE, "T2") });
@@ -338,7 +278,6 @@ test("resume refusal 2: a ticket that is not one of the lane's 票 ids — a pre
 });
 
 test("resume refusal 3: a lane with no launch record, and a lane recorded running, are not recorded finished (the e550 reason, reused)", async () => {
-  // WHY: a lane still running another ticket's session already has a session; it is resumed once that run exits.
   const L = await loadLaunch();
   const none = await stoppedLane(L, { record: false });
   await assertRefused(L, none, REF.notFinished(LANE, "none"));
@@ -352,15 +291,12 @@ test("resume refusal 3: a lane with no launch record, and a lane recorded runnin
 });
 
 test("resume refusal 4: a lane whose worktree does not exist (the e550 reason, reused)", async () => {
-  // WHY: the new session must run in the lane's own worktree; the launcher never re-creates one here.
   const L = await loadLaunch();
   const f = await stoppedLane(L, { worktree: false });
   await assertRefused(L, f, REF.noWorktree(LANE, f.wt));
 });
 
 test("resume refusal 5: a ticket that is not at stopped — <reason> — done, waiting on another ticket, not started, or with no status", async () => {
-  // WHY: only a ticket stopped on a question is resumed; a ticket waiting on another one resumes with that one, and
-  // a done or unstarted ticket needs no ruling.
   const L = await loadLaunch();
   for (const status of ["done", "stopped — waiting on T2", "not started"]) {
     const f = await stoppedLane(L, { statuses: { T1: status } });
@@ -371,13 +307,7 @@ test("resume refusal 5: a ticket that is not at stopped — <reason> — done, w
   await assertRefused(L, f, REF.notStopped("T1", LANE, "none"));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — same-lane dependents resume after it
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3: after the resume, A done with its report opens B's session (stopped — waiting on A, set back to not started) through the next-ticket path, with no second resume, before any later wave", async () => {
-  // WHY: the resume puts the lane back in the launcher's hands; the lane's other tickets then run one session each
-  // as for any next ticket, so the integrator never has to resume the dependents too.
   const L = await loadLaunch();
   const f = await stoppedLane(L, {
     tickets: ["T1", "T1B"],
@@ -389,7 +319,6 @@ test("S3: after the resume, A done with its report opens B's session (stopped �
     maxPolls: 3,
     onPoll: (n) => {
       if (n === 1) {
-        // the resumed session's first step
         setTicketStatus(f.env, LANE, "T1", "not started");
         setTicketStatus(f.env, LANE, "T1B", "not started");
       }
@@ -414,19 +343,10 @@ test("S3: after the resume, A done with its report opens B's session (stopped �
   assert.equal(laneStatus(f.env, LANE), "running");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3a — a resume while another launcher run of the same manifest is live is queued for that run
-// E577 re-pin (docs/tickets/E577.md, specs/e574-e577-queue.md, rulings R8 and R16): the busy refusal became a queued
-// request when the live run's lock records this manifest; an old-shape lock { pid, startedAt } keeps meaning busy
-// (pinned by test/e443b-scheduling.test.mjs and test/e577-launcher-request-queue.test.mjs S5b).
-// ---------------------------------------------------------------------------------------------------------------
-
 const QUEUED = (flag, pid) =>
   `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`;
 
 test("S3a: a resume while another launcher run of the same manifest is live is queued for that run — no window opened or closed, nothing typed", async () => {
-  // WHY: one launcher run per repository; the live run handles the resume on its next poll, so this invocation must
-  // not act on the lane's window or state itself — it only leaves the request beside the lock.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   alivePids.add(552552);
@@ -455,13 +375,7 @@ test("S3a: a resume while another launcher run of the same manifest is live is q
   assert.equal(files.length, 1, `one request file beside the lock: ${JSON.stringify(files)}`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// argv, finishing again, window-gone resume, launch-state compatibility
-// ---------------------------------------------------------------------------------------------------------------
-
 test("resume argv: --resume-ruled with fewer than two values, a value starting with -, twice, or with --close-finished or --relaunch is a usage error (exit 2, the usage line, no seam); with --wake-weekly in either order it is accepted", async () => {
-  // WHY: --resume-ruled takes exactly a lane id and a ticket id; it, --relaunch and --close-finished are
-  // alternatives, so together they are a usage error before any seam.
   const L = await loadLaunch();
   const f = await stoppedLane(L, { record: false });
   const m = f.env.manifest;
@@ -499,8 +413,6 @@ test("resume argv: --resume-ruled with fewer than two values, a value starting w
 });
 
 test("resume: a resumed one-ticket lane is not finished by a lane report sent before the stop — it stays running and polled", async () => {
-  // WHY: the old report is still in to-integrator.md; counting it would mark the resumed lane finished at the next
-  // look and drop the ruled session's own report.
   const L = await loadLaunch();
   const f = await stoppedLane(L, { reports: (env) => laneReport(env, LANE) });
   const h = makeDeps(f.env, { driver: f.driver, maxPolls: 3 });
@@ -512,8 +424,6 @@ test("resume: a resumed one-ticket lane is not finished by a lane report sent be
 });
 
 test("resume: a resumed lane whose window goes is resumed by a plain re-run with the same prompt and keeps ruling; once the row no longer rules on the ticket, the plain resume prompt is used", async () => {
-  // WHY: a window-gone resume must still carry the ruling; the paragraph is rebuilt from the manifest row the record
-  // names, so the prompt is byte-identical — and a row that no longer rules on the ticket must not be quoted as one.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   const goneOnFirstPoll = (n) => {
@@ -536,7 +446,6 @@ test("resume: a resumed lane whose window goes is resumed by a plain re-run with
   assert.equal(rec.baseSha, f.recordedBase);
   assert.equal(laneStatus(f.env, LANE), "window-gone", h2.out.join("\n"));
 
-  // The row is rewritten so it no longer begins 裁決 T1：.
   const text = fs.readFileSync(f.env.manifest, "utf8").replace(rowLine(ruling("T1")), rowLine(["人類", "撤回先前對 T1 的裁決"]));
   fs.writeFileSync(f.env.manifest, text);
   const h3 = makeDeps(f.env, { driver: f.driver, maxPolls: 1 });
@@ -550,8 +459,6 @@ test("resume: a resumed lane whose window goes is resumed by a plain re-run with
 });
 
 test("resume launch state: a record whose ruling is not { ticket: string, row: integer } makes the state refused as unparseable", async () => {
-  // WHY: `ruling` is optional, but when present it names the ticket and the Decisions row a resume rebuilds the
-  // ruling from; a malformed one must not be acted on silently.
   const L = await loadLaunch();
   const f = await stoppedLane(L);
   for (const bad of [{ ticket: "T1", row: 1.5 }, { ticket: "T1", row: "2" }, { ticket: 1, row: 2 }, { row: 2 }, { ticket: "T1" }, ["T1", 2]]) {
@@ -569,7 +476,6 @@ test("resume launch state: a record whose ruling is not { ticket: string, row: i
 });
 
 test("resume launch state: a state file written before this change (no ruling) and one with a well-formed ruling both load; the version stays 1", async () => {
-  // WHY: launch states already on disk must keep loading (LAUNCH_STATE_VERSION unchanged).
   const L = await loadLaunch();
   assert.equal(L.LAUNCH_STATE_VERSION, 1);
   const f = await stoppedLane(L);

@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for E564 (docs/tickets/E564.md S5, S6, S7; specs/e564-finish-deletes-specs.md):
-// `agc feature finish --shipped` no longer keeps a lane's untracked specs in the primary checkout.
-// Knowledge mode off: git-ignored specs are not copied to specs/archive/<ticket>/, they go with the
-// worktree. Knowledge mode on: a spec directly under specs/ the lane created (absent from its seed
-// record) is not copied back, while a seeded spec the lane changed still is (shared knowledge
-// survives, per-lane specs do not pile up). S7 checks the usage text says so; its docs half is a judge check.
-// Why: nothing reads a feature spec once its lane is merged (rulings R2, R16, R17). Each finish test
-// builds a scratch git repo in os.tmpdir() and drives the real CLI (public interface only).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,12 +37,7 @@ function initRepo(prefix) {
   return r;
 }
 
-// No harvest line may name a specs/ path (the e180 evidence line or the e447 knowledge line).
 const SPECS_HARVEST_LINE = /^agc feature finish — harvested [^\n]*specs\//m;
-
-// ---------------------------------------------------------------------------
-// S5 — knowledge mode off: git-ignored specs are not copied to specs/archive/.
-// ---------------------------------------------------------------------------
 
 test("S5: knowledge mode off — a git-ignored, untracked lane spec is not copied to primary specs/archive/e12/ and no harvest line names specs/", () => {
   const repo = initRepo("e564-s5-primary-");
@@ -75,11 +60,6 @@ test("S5: knowledge mode off — a git-ignored, untracked lane spec is not copie
   assert.notEqual(gitCode(repo, ["show-ref", "--verify", "--quiet", "refs/heads/feat/e12-login"]), 0, "branch deleted");
 });
 
-// ---------------------------------------------------------------------------
-// S6 — knowledge mode on: a lane-created spec is not copied back, a changed seeded one is.
-// ---------------------------------------------------------------------------
-
-// The rules `agc init --artifacts=local --knowledge=local` writes for a root workspace (e447 fixture).
 const MODE_ON_EXCLUDE = [
   "/.current/", "/tasks.md", "/qa_reports/", "/review_reports/",
   "/specs/", "/design/", "/research/", "/docs/tickets/", "/docs/backlog.md",
@@ -121,12 +101,6 @@ test("S6: knowledge mode — the lane-created specs/e12-login.md is not copied b
   assert.equal(fs.existsSync(lane), false, "worktree removed");
 });
 
-// ---------------------------------------------------------------------------
-// S7 — usage text and docs say the lane's specs are deleted.
-// ---------------------------------------------------------------------------
-
-// Sentences (English: split after . ; or : followed by whitespace, and at markdown " - " bullets)
-// and clauses (Chinese: split after 。；，：), whitespace collapsed so line wrapping does not matter.
 function sentences(text) {
   return text
     .replace(/\s+/g, " ")
@@ -134,22 +108,16 @@ function sentences(text) {
     .map((x) => x.trim())
     .filter(Boolean);
 }
-// "the specs the lane added are deleted": one sentence names specs, the lane adding them, and deletion.
 const EN_SAYS_DELETED = (s) =>
   /spec/i.test(s) &&
   /\b(added|created)\b/i.test(s) &&
   /(\bdelet(e|es|ed|ing)\b|\bremov(e|es|ed|ing)\b|git rm|discard|dropped|not copied)/i.test(s);
-// A sentence naming specs/archive is allowed only when it negates the copy itself
-// ("not copied", "no longer harvested", 不複製 ...), not merely some other verb ("not committed").
 const NEGATED_COPY = /\b(not|no longer|never)\s+(be\s+)?(copied|copies|copy|harvested|harvests|harvest|archived|kept|moved)\b|不再?(複製|收割|搬|保留|留)|不會(複製|收割)/i;
 
 function archiveCopyClaims(text) {
   return sentences(text).filter((s) => s.includes("specs/archive") && !NEGATED_COPY.test(s));
 }
 
-// The docs half of S7 (docs/install.md, docs/lane-protocol.md, docs/config.md) is not a test: no test
-// may read a repository document (E522 R11, test/e538-no-doc-reads.test.mjs). The judge checks it by
-// hand with the same sentence rules; see qa_reports/tests_e564-finish-deletes-specs.md.
 test("S7: the feature usage text says the specs the lane added are deleted and no sentence says shipped specs are copied to specs/archive/", () => {
   const help = spawnSync(process.execPath, [AGC_INIT, "feature", "--help"], { cwd: ROOT, encoding: "utf-8" });
   const usage = help.stdout + help.stderr;

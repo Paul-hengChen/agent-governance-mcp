@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E455-01) for specs/e455-ticket-checker-strict.md AC1-AC7: the ticket-file checker
-// (dist/tools/ticket-file.js, CLI scripts/check-tickets.mjs) and the ticketDir / sisterRepos config rules
-// (dist/tools/config.js). The checker ships to adopters as the gate a ticket passes before work starts, so
-// every rule the format doc states must be enforced, with a message that names the real problem: a merged
-// scenario id, a misleading count mismatch, a fenced example read as a scenario line, a ticket directory that
-// sweeps the repo root, or a scenario dropped without a word would each let a broken ticket through.
-// Messages are pinned verbatim from the spec's Copy / Strings table. Fixtures are written inline into a temp
-// directory; nothing reads the base tree.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,8 +21,6 @@ function freshDir() {
   return dir;
 }
 
-// ---------- Copy / Strings (verbatim) ----------
-
 const MSG = {
   headingNoSeparator: (heading) =>
     `scenario heading "${heading}" has no " — " between the id and the title, so its title is empty`,
@@ -46,12 +34,9 @@ const MSG = {
     `heading "${line}" is not read as a scenario: it is under a section after "## Added during build"`,
 };
 
-/** Unchanged messages the new rules suppress in specific cases. */
 const COUNT_MISMATCH_RE = /"needs device or person" is "[^"]*" but \d+ scenario\(s\) use device-or-person/;
 const MUST_BE_LIST = (name) => `field "${name}" must be a list`;
 const MISSING_ADDED = (id) => `scenario ${id} added during build has no "Added: <who>, <YYYY-MM-DD>, <reason>" line`;
-
-// ---------- fixture builders ----------
 
 const BASE_FIELDS = {
   id: "E900",
@@ -64,7 +49,6 @@ const BASE_FIELDS = {
   source: "",
 };
 
-/** Field block text; `over` replaces a value, a null value removes the field. */
 function block(over = {}) {
   const f = { ...BASE_FIELDS, ...over };
   const lines = Object.entries(f).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`.trimEnd());
@@ -73,7 +57,6 @@ function block(over = {}) {
 
 const GWT = ["- Given a start", "- When it happens", "- Then a result"];
 
-/** A scenario with a raw heading text (the part after `### `) and body lines. */
 function rawScenario(heading, body = [...GWT, "- Verification: automated test"]) {
   return [`### ${heading}`, "", ...body, ""].join("\n");
 }
@@ -106,7 +89,6 @@ function checkText(text) {
   return { ...check([file]), file };
 }
 
-/** Problem lines of a CLI run, with the `check-tickets: <file>: ` prefix removed. */
 function cliProblems(r) {
   const prefix = `check-tickets: ${r.file}: `;
   return r.out.split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length));
@@ -116,11 +98,7 @@ function count(list, item) {
   return list.filter((x) => x === item).length;
 }
 
-// ---------- AC1 ----------
-
 test("AC1 a scenario heading with no em-dash separator reports heading-no-separator once, keeps id = whole heading and an empty title, adds no id-shape problem, and exits 1", () => {
-  // WHY: without " — " the id swallows the title; later per-scenario records keyed by id would inherit the
-  // merged text, so the missing separator must be named, once, and not doubled by an id-shape line.
   for (const heading of ["S1 - hyphen not emdash", "S1"]) {
     const text = ticket({ scenarios: [rawScenario(heading)] });
     const res = parseTicketFile(text);
@@ -136,7 +114,6 @@ test("AC1 a scenario heading with no em-dash separator reports heading-no-separa
 });
 
 test("AC1 a scenario id that is not a letter followed by letters, digits or - reports id-shape quoting the id, and exits 1", () => {
-  // WHY: the doc defines the id shape; an id with spaces or a leading digit cannot key a later record safely.
   for (const id of ["1bad id with spaces", "S 1", "S_1"]) {
     const text = ticket({ scenarios: [rawScenario(`${id} — x`)] });
     const res = parseTicketFile(text);
@@ -151,7 +128,6 @@ test("AC1 a scenario id that is not a letter followed by letters, digits or - re
 });
 
 test("AC1 well-formed ids S1, csv-header, a and Z9-x with the separator and a title report no heading or id problem", () => {
-  // WHY: the new checks must not refuse the id shapes the doc itself gives as valid.
   const ids = ["S1", "csv-header", "a", "Z9-x"];
   const text = ticket({ scenarios: ids.map((id) => scenario(id)) });
   const res = parseTicketFile(text);
@@ -160,11 +136,7 @@ test("AC1 well-formed ids S1, csv-header, a and Z9-x with the separator and a ti
   assert.equal(checkText(text).code, 0);
 });
 
-// ---------- AC2 ----------
-
 test("AC2 a needs device or person value other than yes or no reports yes-no, not the count-mismatch line, drops the field, and exits 1", () => {
-  // WHY: before, "maybe" only surfaced as a scenario-count mismatch, sending the writer to count scenarios
-  // instead of fixing the value; the value itself is what is wrong.
   for (const value of ["maybe", "Yes", "true", "' maybe '"]) {
     const shown = value === "' maybe '" ? "maybe" : value;
     for (const sc of [scenario("S1"), scenario("S1", [...GWT, "- Verification: device-or-person: look"])]) {
@@ -182,7 +154,6 @@ test("AC2 a needs device or person value other than yes or no reports yes-no, no
 });
 
 test("AC2 yes and no, after trimming, keep the count-mismatch behaviour", () => {
-  // WHY: the two documented values must still be cross-checked against the device-or-person scenarios.
   const dop = scenario("S1", [...GWT, "- Verification: device-or-person"]);
   assert.deepEqual(parseTicketFile(ticket({ fields: { "needs device or person": "' no '" } })).problems, []);
   assert.deepEqual(
@@ -192,10 +163,7 @@ test("AC2 yes and no, after trimming, keep the count-mismatch behaviour", () => 
   assert.deepEqual(mismatch.problems, ['"needs device or person" is "no" but 1 scenario(s) use device-or-person']);
 });
 
-// ---------- AC3 ----------
-
 test("AC3 a fenced Verification line inside a valid scenario is not a second verification, for ``` and ~~~ fences", () => {
-  // WHY: quoting an example verification line in a code block must not break a valid scenario.
   for (const fence of ["```", "~~~"]) {
     for (const quoted of ["Verification: command x", "- Verification: command x"]) {
       const body = [...GWT, "- Verification: automated test", "", fence, quoted, fence];
@@ -211,7 +179,6 @@ test("AC3 a fenced Verification line inside a valid scenario is not a second ver
 });
 
 test("AC3 a Given, When or Then line found only inside a fence does not satisfy the missing-keyword check", () => {
-  // WHY: the other direction: an example in a code block must not hide a line the scenario really lacks.
   for (const [i, kw] of [[0, "Given"], [1, "When"], [2, "Then"]]) {
     for (const fence of ["```", "~~~"]) {
       const kept = GWT.filter((_, j) => j !== i);
@@ -246,15 +213,12 @@ test("AC3 an Added line found only inside a fence leaves the added-during-build 
 });
 
 test("AC3 a heading inside a fence stays ignored and the fenced lines under it are not scenario lines either", () => {
-  // WHY: existing behaviour (fenced headings ignored) must hold alongside the new fenced-line rule.
   const fenced = ["```", "### S9 — fake", "- Given g", "- Verification: automated test", "```"];
   const text = ticket({ scenarios: [scenario("S1", [...GWT, "- Verification: automated test", "", ...fenced])] });
   const res = parseTicketFile(text);
   assert.deepEqual(res.problems, []);
   assert.deepEqual(res.scenarios.map((s) => s.id), ["S1"]);
 });
-
-// ---------- AC4 ----------
 
 function ws(config, { tickets, rootFiles } = {}) {
   const dir = freshDir();
@@ -271,8 +235,6 @@ function ws(config, { tickets, rootFiles } = {}) {
 }
 
 test("AC4 a ticketDir that normalizes to the workspace root or is whitespace-only is dropped silently and the default applies", () => {
-  // WHY: "." made the no-argument checker sweep every root .md file; "  " pointed at a directory that never
-  // exists, so the checker silently checked nothing. Both are unusable, and dropping is never an error.
   for (const v of [".", "./", "a/..", "  ", "\t", " "]) {
     const dir = ws({ schema_version: 2, ticketDir: v });
     assert.ok(!("ticketDir" in loadConfig(dir)), `${JSON.stringify(v)} must be absent`);
@@ -313,8 +275,6 @@ test("AC4 with ticketDir . the no-argument checker never checks the workspace ro
 });
 
 test("AC4 sisterRepos entries whose path or owns is whitespace-only are dropped; whitespace-only backlog and contracts strings are left out; non-blank values stay verbatim", () => {
-  // WHY: the shared non-empty-string rule now trims, so a value of only spaces counts as empty everywhere it
-  // is used; a value with real text and surrounding spaces is still kept byte-verbatim.
   const dir = ws({
     schema_version: 2,
     sisterRepos: [
@@ -340,12 +300,9 @@ test("AC4 the usable ticketDir values ./x, a/../b, ..foo/tickets and work/ticket
   }
 });
 
-// ---------- AC5 ----------
-
 const BLOCK_SEQ_WITH_EMPTY_ITEM = "\n  - E1\n  -";
 
 test("AC5 a list entry that is not text reports entry-not-text with its 1-based position, not must be a list, and drops the field", () => {
-  // WHY: "must be a list" was wrong for a value that IS a list; the writer must be pointed at the entry.
   const cases = [
     ["depends on", "[E1, [x]]", [2]],
     ["depends on", "[{k: v}, E2]", [1]],
@@ -401,7 +358,6 @@ test("AC5 a list mixing not-text and blank entries reports one problem per bad e
 });
 
 test("AC5 a source list with a bad entry reports only the entry problems, never a source-entry shape line for that field", () => {
-  // WHY: one accurate message per entry; a second shape line for the same field would repeat the problem.
   const text = ticket({ fields: { source: "[[x], foo]" } });
   const res = parseTicketFile(text);
   assert.equal(count(res.problems, MSG.entryNotText("source", 1)), 1, res.problems.join(" / "));
@@ -418,10 +374,7 @@ test("AC5 a scalar written where a list is expected still reports must be a list
   }
 });
 
-// ---------- AC6 ----------
-
 test("AC6 an Added line with the documented shape but an impossible date reports added-date quoting the date, not the missing-Added line, and exits 1", () => {
-  // WHY: "2026-13-45" matched the shape and passed; the record of when a scenario was added must be a real date.
   for (const date of ["2026-13-45", "2026-02-30", "2026-00-10", "2026-04-31", "2025-02-29", "2026-01-00", "1900-02-29"]) {
     const text = ticket({ tail: `## Added during build\n\n${addedScenario(`Added: me, ${date}, why`)}` });
     const res = parseTicketFile(text);
@@ -447,12 +400,9 @@ test("AC6 a badly shaped date keeps the existing missing-Added message and no ad
   assert.ok(!res.problems.some((p) => p.includes("is not a real calendar date")));
 });
 
-// ---------- AC7 ----------
-
 const GOOD_ADDED = addedScenario("Added: the implementer, 2026-01-15, a reason");
 
 test("AC7 a ## section after Added during build is reported once per heading, quoting the heading line, and exits 1", () => {
-  // WHY: the doc makes Added during build the last section; anything after it is outside the format.
   const text = ticket({ tail: `## Added during build\n\n${GOOD_ADDED}\n## Notes\n\nSome prose.\n\n## More\n\nMore prose.\n` });
   const res = parseTicketFile(text);
   assert.equal(count(res.problems, MSG.sectionAfterAdded("## Notes")), 1, res.problems.join(" / "));
@@ -464,8 +414,6 @@ test("AC7 a ## section after Added during build is reported once per heading, qu
 });
 
 test("AC7 a ### scenario under a second Scenarios or a second Added during build section is reported as not read and is not a scenario", () => {
-  // WHY: before, a second "## Scenarios" silently re-opened scenario parsing and a "### " under "## Notes"
-  // was dropped without a word; a scenario must never disappear or slip in unannounced.
   for (const second of ["## Scenarios", "## Added during build", "## Notes"]) {
     const late = rawScenario("S9 — late", [...GWT, "- Verification: automated test", "- Added: me, 2026-01-15, why"]);
     const text = ticket({ tail: `## Added during build\n\n${GOOD_ADDED}\n${second}\n\n${late}` });

@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E622-02) for docs/tickets/E622.md S3 and the served-SOP part of S10
-// (specs/e622-spec-workshop-design-export.md).
-// WHY: ticket-reviewer is the independent check on a spec-workshop run; with a design source it must read the design
-// file and check it against the source (or the exported images), and it reviews round after round until `close`
-// (R100-R103), as spec-workshop's step 5 must say too.
-// S4 (docs/config.md) and the docs/agent-map.md part of S10 have no test here: the ticket format's *Tests never read
-// documents* rule (scripts/check-doc-reads.mjs, test/e538-no-doc-reads.test.mjs) forbids a test reading either file,
-// so the ticket is stopped on them (docs/tickets/E622.md `## Open question`).
-// Served text is read as an agent receives it: the SOP through tw_switch_role, the prompt through
-// buildPromptForRole, the install root stood in for `<agc install>` (the E469 convention). The sentences are the
-// ticket's quoted text (changes 11, 16), verbatim. Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -67,10 +54,6 @@ function between(text, start, end, label) {
   return text.slice(i, j);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Change 11 and 16, ticket-reviewer
-// ---------------------------------------------------------------------------------------------------------------
-
 const TR = {
   readOnly:
     "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them.",
@@ -93,8 +76,6 @@ const TR = {
 };
 
 test("S3: tw_switch_role and the ticket-reviewer prompt both hold the design read list then the fresh-session sentence, and exactly seven checks with checks 2, 5 and 6 reworded and 1, 3, 4 and 7 unchanged", async () => {
-  // WHY: a reviewer that never reads the design file cannot catch a baseline row no ruling backs, a missing exported
-  // image, or a design-tool file key left in a ticket; both serve paths must carry the same text.
   const served = await servedSop();
   const prompt = composedPrompt();
   for (const [where, text] of [["tw_switch_role", served], ["composed prompt", prompt]]) {
@@ -105,16 +86,9 @@ test("S3: tw_switch_role and the ticket-reviewer prompt both hold the design rea
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S10 (the two served SOPs; the agent-map part waits on the ruling)
-// ---------------------------------------------------------------------------------------------------------------
-
-// Change 16, the spec-workshop step 5 sentence.
 const SW_NO_LIMIT = "Ask for approval only after it replies `close`; there is no round limit.";
 
 test("S10: the served ticket-reviewer and spec-workshop SOPs hold no two-round limit; the reviewer SOP says there is no round limit and spec-workshop step 5 asks for approval only after close", async () => {
-  // WHY: R100-R103 removed the cap; a reviewer or a workshop told "at most two rounds" would hand open blocking
-  // challenges to the human instead of reviewing on.
   const served = await servedSop();
   const prompt = composedPrompt();
   for (const [where, text] of [["tw_switch_role", served], ["composed prompt", prompt]]) {

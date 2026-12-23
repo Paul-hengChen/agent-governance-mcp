@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// T31: .current/.config.json schema-versioning. Imports compiled dist/.
-// Each test uses a fresh tmp workspace so the module-level configCache key
-// (workspacePath) doesn't collide.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,8 +23,6 @@ function readConfigRaw(ws) {
   return fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8");
 }
 
-// ---------- AC-1: schema_version stamped on heal-write ----------
-
 test("T31 AC-1: heal-on-read stamps schema_version on a legacy config", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: ["custom/tasks.md"] });
@@ -47,29 +40,20 @@ test("T31 AC-1: returned WorkspaceConfig view does NOT carry schema_version", ()
   assert.equal(typeof cfg.taskPattern, "string");
 });
 
-// ---------- AC-2: lazy migrate on read ----------
-
 test("T31 AC-2 heal: legacy v0 config (no schema_version) heals to v1 on disk", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: ["tasks.md"] });
-  // Pre-condition: no schema_version on disk.
   assert.equal(JSON.parse(readConfigRaw(ws)).schema_version, undefined);
   loadConfig(ws);
-  // Post-condition: schema_version present at CURRENT.
   assert.equal(JSON.parse(readConfigRaw(ws)).schema_version, CURRENT_VERSIONS.config);
 });
 
 test("T31 AC-2 fast-path: a config already at CURRENT triggers no write-back (mtime unchanged)", async () => {
   const ws = mkWorkspace();
-  // Adding the "artifacts" config field (e106) bumped CURRENT_VERSIONS.config to 2 — the
-  // fast-path fixture must sit AT current, not at the old literal 1, or this
-  // now exercises the v1->v2 heal-write path instead of the no-op path it's
-  // meant to isolate.
   writeConfig(ws, { schema_version: CURRENT_VERSIONS.config, taskPaths: ["tasks.md"] });
   const cfgPath = path.join(ws, ".current", ".config.json");
   const mtimeBefore = fs.statSync(cfgPath).mtimeMs;
 
-  // Allow filesystem mtime resolution gap so a write would be detectable.
   await new Promise((r) => setTimeout(r, 20));
 
   loadConfig(ws);
@@ -84,8 +68,6 @@ test("T31 AC-2: missing config returns empty WorkspaceConfig (no crash)", () => 
   assert.deepEqual(cfg, {});
 });
 
-// ---------- AC-4: refuse-loud on future versions ----------
-
 test("T31 AC-4 (re-pinned E31): future schema_version degrades non-fatally — loadConfig returns {} and getConfigError() names the refuse-loud reason, no throw", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { schema_version: 99, taskPaths: ["tasks.md"] });
@@ -99,8 +81,6 @@ test("T31 AC-4 (re-pinned E31): future schema_version degrades non-fatally — l
   assert.match(err, new RegExp(`config on-disk version 99 > server max ${CURRENT_VERSIONS.config}`));
 });
 
-// ---------- config v1→v2 heal-on-read is stamp-only (AC15, e106) ----------
-
 test("AC15 (e106): config v1→v2 is stamp-only; artifacts stays absent", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { schema_version: 1, taskPaths: ["tasks.md"] });
@@ -113,8 +93,6 @@ test("AC15 (e106): config v1→v2 is stamp-only; artifacts stays absent", () => 
     "the on-disk file must not gain an artifacts key either — undeclared, not a fabricated default",
   );
 });
-
-// ---------- artifacts field narrow-typed, non-fatal (AC16, e106) ----------
 
 test("artifacts field narrow-typed, non-fatal on garbage input", () => {
   const wsLocal = mkWorkspace();
@@ -144,8 +122,6 @@ test("artifacts field narrow-typed, non-fatal on garbage input", () => {
   }
 });
 
-// ---------- Field round-trip ----------
-
 test("T31 round-trip: taskPattern and taskPaths survive migration", () => {
   const ws = mkWorkspace();
   writeConfig(ws, {
@@ -161,16 +137,12 @@ test("T31 round-trip: unknown JSON keys preserved on disk but stripped from type
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: ["x.md"], futureField: "value", anotherUnknown: 42 });
   const cfg = loadConfig(ws);
-  // Typed view drops unknown keys.
   assert.equal(cfg.futureField, undefined);
   assert.equal(cfg.anotherUnknown, undefined);
-  // On disk, the heal-write preserves the unknown keys for forward-compat.
   const raw = JSON.parse(readConfigRaw(ws));
   assert.equal(raw.futureField, "value");
   assert.equal(raw.anotherUnknown, 42);
 });
-
-// ---------- Boundary inputs ----------
 
 test("T31 boundary (re-pinned E31): malformed JSON degrades non-fatally — {} config + getConfigError() names the parse problem, no throw", () => {
   const ws = mkWorkspace();
@@ -202,8 +174,6 @@ test("T31 boundary: empty taskPaths array is dropped from typed view", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: [] });
   const cfg = loadConfig(ws);
-  // An empty-array taskPaths is meaningless (no candidates to search); the
-  // typed view should fall back to undefined so resolveTaskPaths uses defaults.
   assert.equal(cfg.taskPaths, undefined);
 });
 

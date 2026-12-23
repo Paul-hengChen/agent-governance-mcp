@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests that `agc init` run from a subdirectory of a git repo writes .git/info/exclude
-// rules anchored under that subdirectory and that `agc check` reads them back the same way
-// (specs/e239-init-subdir-exclude.md AC1-AC13; T-E239-02). AC3 is the existing e106 suite
-// passing unchanged. Also: a subdirectory name with a backslash or control character is
-// refused for local mode (specs/e243-init-path-escape-refusal.md AC15-AC20; T-E243-04).
-// Rationale: specs/e260f-comment-rationale.md (test/e239-init-subdir-exclude.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,19 +12,10 @@ const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 
 const ARTIFACT_EXCLUDE_RULES = ["/.current/", "/tasks.md", "/qa_reports/", "/review_reports/"];
 
-// Same four rules, re-anchored under a repo-relative prefix — exactly what
-// artifactExcludeRulesForPrefix(prefix) in bin/agc-init.mjs computes; this
-// test file re-derives it independently (black-box, CLI-level) rather than
-// importing the internal helper, mirroring how test/e106-init-artifacts-flag.test.mjs
-// asserts against the root-level ARTIFACT_EXCLUDE_RULES constant rather than
-// reaching into the module.
 function prefixedRules(prefix) {
   return ARTIFACT_EXCLUDE_RULES.map((rule) => `/${prefix}${rule}`);
 }
 
-// ---------------------------------------------------------------------------
-// Cleanup registry — mirrors test/e106-init-artifacts-flag.test.mjs.
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -44,14 +27,10 @@ test.after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -101,9 +80,6 @@ function checkIgnore(repo, relPath) {
   return spawnSync("git", ["check-ignore", "-v", relPath], { cwd: repo, encoding: "utf-8" });
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — subdir default-local writes subdir-prefixed exclude rules
-// ---------------------------------------------------------------------------
 test("AC1: subdir default-local writes subdir-prefixed exclude rules", () => {
   const repo = mkGitRepo("e239-ac1-");
   const sub = mkSub(repo);
@@ -115,16 +91,11 @@ test("AC1: subdir default-local writes subdir-prefixed exclude rules", () => {
   for (const rule of prefixedRules("sub")) {
     assert.ok(lines.has(rule), `expected ${rule} in .git/info/exclude, got: ${[...lines].join(", ")}`);
   }
-  // Never the un-prefixed root-anchored strings — this is the exact bug
-  // being fixed: writing them from a subdir would silently miss the scaffold.
   for (const rule of ARTIFACT_EXCLUDE_RULES) {
     assert.ok(!lines.has(rule), `un-prefixed rule ${rule} must NOT be written for a subdir workspace`);
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — scaffold created under subdir is actually ignored by the written rules
-// ---------------------------------------------------------------------------
 test("AC2: scaffold created under subdir is actually ignored by the written rules", () => {
   const repo = mkGitRepo("e239-ac2-");
   const sub = mkSub(repo);
@@ -137,9 +108,6 @@ test("AC2: scaffold created under subdir is actually ignored by the written rule
   assert.equal(ig2.status, 0, `sub/tasks.md must be ignored (stdout=${ig2.stdout} stderr=${ig2.stderr})`);
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — subdir already-tracked warning is subdir-prefixed and repo-root-qualified
-// ---------------------------------------------------------------------------
 test("AC4: subdir already-tracked warning is subdir-prefixed and repo-root-qualified", () => {
   const repo = mkGitRepo("e239-ac4-");
   const sub = mkSub(repo);
@@ -152,27 +120,20 @@ test("AC4: subdir already-tracked warning is subdir-prefixed and repo-root-quali
   const r = runAgc(sub, ["init", "--artifacts=local"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // Display list is subdir-prefixed.
   assert.match(r.stderr, /^  sub\/\.current\/$/m, `stderr=${r.stderr}`);
   assert.match(r.stderr, /^  sub\/tasks\.md$/m, `stderr=${r.stderr}`);
-  // Never the bare, un-prefixed display form.
   assert.doesNotMatch(r.stderr, /^  \.current\/$/m);
   assert.doesNotMatch(r.stderr, /^  tasks\.md$/m);
 
-  // Untrack command targets are subdir-prefixed, and the qualifier is present.
   assert.match(r.stderr, /Untrack them with \(run from the repository root\):/);
   assert.match(r.stderr, /git rm -r --cached sub\/\.current sub\/tasks\.md/);
   assert.match(r.stderr, /Note: history still contains these files after that command\./);
 
-  // Still tracked — agc never runs git rm itself.
   const tracked = git(repo, ["ls-files", "--", "sub/.current", "sub/tasks.md"]).trim().split("\n").filter(Boolean);
   assert.ok(tracked.includes("sub/.current/handoff.md"));
   assert.ok(tracked.includes("sub/tasks.md"));
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — subdir omitted-flag tracked detection uses subdir-prefixed paths
-// ---------------------------------------------------------------------------
 test("AC5: subdir omitted-flag tracked detection uses subdir-prefixed paths", () => {
   const repo = mkGitRepo("e239-ac5-");
   const sub = mkSub(repo);
@@ -181,7 +142,7 @@ test("AC5: subdir omitted-flag tracked detection uses subdir-prefixed paths", ()
   git(repo, ["commit", "-q", "-m", "pre-existing tracked sub/tasks.md"]);
 
   const before = readExclude(repo);
-  const r = runAgc(sub, ["init"]); // flag OMITTED
+  const r = runAgc(sub, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
   const cfg = readConfig(sub);
@@ -195,9 +156,6 @@ test("AC5: subdir omitted-flag tracked detection uses subdir-prefixed paths", ()
   assert.match(r.stderr, /re-run with --artifacts=local or --artifacts=repo to choose explicitly/);
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — subdir re-run is idempotent, no duplicate exclude lines
-// ---------------------------------------------------------------------------
 test("AC6: subdir re-run is idempotent, no duplicate exclude lines", () => {
   const repo = mkGitRepo("e239-ac6-");
   const sub = mkSub(repo);
@@ -213,24 +171,17 @@ test("AC6: subdir re-run is idempotent, no duplicate exclude lines", () => {
   assert.equal(nonCommentLines.length, 4, `expected exactly 4 non-comment lines, got: ${nonCommentLines.join(", ")}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — subdir repo mode still writes no exclude rules
-// ---------------------------------------------------------------------------
 test("AC7: subdir repo mode still writes no exclude rules", () => {
   const repo = mkGitRepo("e239-ac7-");
   const sub = mkSub(repo);
-  const before = readExclude(repo); // git init's default template
+  const before = readExclude(repo);
   const r = runAgc(sub, ["init", "--artifacts=repo"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
   assert.equal(readExclude(repo), before, ".git/info/exclude must be byte-identical — repo mode writes nothing there");
   assert.deepEqual(readConfig(sub), { schema_version: 2, host: "claude-code", artifacts: "repo" });
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — gitignore-metacharacter subdir name refuses local mode cleanly
-// ---------------------------------------------------------------------------
 test("AC8: gitignore-metacharacter subdir name refuses local mode cleanly", () => {
-  // Sub-case (a): flag omitted, nothing tracked -> would default to local -> refuses.
   {
     const repo = mkGitRepo("e239-ac8a-");
     const weird = mkSub(repo, "weird[dir]");
@@ -243,7 +194,6 @@ test("AC8: gitignore-metacharacter subdir name refuses local mode cleanly", () =
     assert.ok(!fs.existsSync(path.join(weird, ".current")), "no partial scaffold left behind");
     assert.ok(!fs.existsSync(path.join(weird, "tasks.md")), "no partial scaffold left behind");
   }
-  // Sub-case (b): explicit --artifacts=local -> also refuses.
   {
     const repo = mkGitRepo("e239-ac8b-");
     const weird = mkSub(repo, "weird[dir]");
@@ -254,9 +204,6 @@ test("AC8: gitignore-metacharacter subdir name refuses local mode cleanly", () =
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — gitignore-metacharacter subdir name is fine under explicit repo mode
-// ---------------------------------------------------------------------------
 test("AC9: gitignore-metacharacter subdir name is fine under explicit repo mode", () => {
   const repo = mkGitRepo("e239-ac9-");
   const weird = mkSub(repo, "weird[dir]");
@@ -267,9 +214,6 @@ test("AC9: gitignore-metacharacter subdir name is fine under explicit repo mode"
   assert.equal(readExclude(repo), before, "repo mode writes no exclude rules even under a wildcard-named dir");
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — agc check subdir declared-and-matching is silent
-// ---------------------------------------------------------------------------
 test("AC10: agc check subdir declared-and-matching is silent", () => {
   const repo = mkGitRepo("e239-ac10-");
   const sub = mkSub(repo);
@@ -282,11 +226,7 @@ test("AC10: agc check subdir declared-and-matching is silent", () => {
   assert.doesNotMatch(r.stderr, /artifacts (drift|undeclared)/, `stderr=${r.stderr}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — agc check subdir drift detection mirrors the root case
-// ---------------------------------------------------------------------------
 test("AC11: agc check subdir drift detection mirrors the root case", () => {
-  // Sub-case (a): declared local, subdir-prefixed rules never written.
   {
     const repo = mkGitRepo("e239-ac11a-");
     const sub = mkSub(repo);
@@ -298,7 +238,6 @@ test("AC11: agc check subdir drift detection mirrors the root case", () => {
       /artifacts drift: config declares "local" but exclude rules are missing from \.git\/info\/exclude/,
     );
   }
-  // Sub-case (b): declared local, rules present, but a subdir artifact path is tracked.
   {
     const repo = mkGitRepo("e239-ac11b-");
     const sub = mkSub(repo);
@@ -317,14 +256,10 @@ test("AC11: agc check subdir drift detection mirrors the root case", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — agc check does not cross-contaminate root and subdir artifact rule sets
-// ---------------------------------------------------------------------------
 test("AC12: agc check does not cross-contaminate root and subdir artifact rule sets", () => {
   const repo = mkGitRepo("e239-ac12-");
   const sub = mkSub(repo);
   seedConfig(sub, { schema_version: 2, host: "claude-code", artifacts: "repo" });
-  // Root's own, earlier `agc init --artifacts=local` run left root-anchored rules.
   fs.mkdirSync(path.join(repo, ".git", "info"), { recursive: true });
   fs.writeFileSync(path.join(repo, ".git", "info", "exclude"), ARTIFACT_EXCLUDE_RULES.join("\n") + "\n");
 
@@ -337,13 +272,9 @@ test("AC12: agc check does not cross-contaminate root and subdir artifact rule s
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC13 — agc check advises rather than mis-tests on a gitignore-unsafe subdir path
-// ---------------------------------------------------------------------------
 test("AC13: agc check advises rather than mis-tests on a gitignore-unsafe subdir path", () => {
   const repo = mkGitRepo("e239-ac13-");
   const weird = mkSub(repo, "weird[dir]");
-  // Hand-authored, since `agc init` itself would have refused per AC8.
   seedConfig(weird, { schema_version: 2, host: "claude-code", artifacts: "local" });
 
   const r = runAgc(weird, ["check"]);
@@ -359,17 +290,6 @@ test("AC13: agc check advises rather than mis-tests on a gitignore-unsafe subdir
   );
 });
 
-// Backslash and control-character subdirectory names (E243). The shared predicate
-// (repoRelativeWorkspacePrefix()'s unsafeSegment, via GITIGNORE_UNSAFE_SEGMENT_RE) treats a
-// literal backslash, the C0 control range (0x01-0x1F) and DEL (0x7F) as unsafe, on top of
-// the gitignore wildcards. AC15-AC20 below cover these names; AC8/AC13 above match the
-// wider refusal text (AC12). Without the refusal, init would write a `.config.json`
-// declaring "local" plus a wrong exclude rule (a backslash segment becomes `/ab/.current/`;
-// a CR writes a raw 0x0D byte into `.git/info/exclude`).
-
-// ---------------------------------------------------------------------------
-// AC15 — backslash subdir name refuses local mode cleanly (E243)
-// ---------------------------------------------------------------------------
 test("AC15: backslash subdir name refuses local mode cleanly", (t) => {
   if (process.platform === "win32") {
     t.skip(
@@ -377,7 +297,6 @@ test("AC15: backslash subdir name refuses local mode cleanly", (t) => {
     );
     return;
   }
-  // Sub-case (a): flag omitted, nothing tracked -> would default to local -> refuses.
   {
     const repo = mkGitRepo("e243-ac15a-");
     const weird = mkSub(repo, "a\\b");
@@ -390,7 +309,6 @@ test("AC15: backslash subdir name refuses local mode cleanly", (t) => {
     assert.ok(!fs.existsSync(path.join(weird, ".current")), "no partial scaffold left behind");
     assert.ok(!fs.existsSync(path.join(weird, "tasks.md")), "no partial scaffold left behind");
   }
-  // Sub-case (b): explicit --artifacts=local -> also refuses.
   {
     const repo = mkGitRepo("e243-ac15b-");
     const weird = mkSub(repo, "a\\b");
@@ -401,9 +319,6 @@ test("AC15: backslash subdir name refuses local mode cleanly", (t) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC16 — CR/LF subdir name refuses local mode cleanly (E243)
-// ---------------------------------------------------------------------------
 test("AC16: CR/LF subdir name refuses local mode cleanly", (t) => {
   if (process.platform === "win32") {
     t.skip("NTFS forbids embedding 0x00-0x1F in a filename, so a CR- or LF-bearing directory name cannot even be constructed on win32");
@@ -427,16 +342,11 @@ test("AC16: CR/LF subdir name refuses local mode cleanly", (t) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC17 — other C0/DEL subdir name refuses local mode cleanly (E243)
-// ---------------------------------------------------------------------------
 test("AC17: other C0/DEL subdir name refuses local mode cleanly", (t) => {
   if (process.platform === "win32") {
     t.skip("NTFS forbids embedding 0x00-0x1F or 0x7F in a filename, so these directory names cannot even be constructed on win32");
     return;
   }
-  // Sampled at minimum per the spec: BEL (0x07) and US (0x1F); DEL (0x7F)
-  // added since AC3 covers it explicitly alongside the C0 range.
   for (const [label, ch] of [
     ["BEL", "\x07"],
     ["US", "\x1f"],
@@ -455,9 +365,6 @@ test("AC17: other C0/DEL subdir name refuses local mode cleanly", (t) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC18 — backslash/control-character subdir name is fine under explicit repo mode (E243)
-// ---------------------------------------------------------------------------
 test("AC18: backslash/control-character subdir name is fine under explicit repo mode", (t) => {
   if (process.platform === "win32") {
     t.skip("backslash and C0/DEL directory names cannot be constructed on win32 (see AC15/AC17)");
@@ -486,9 +393,6 @@ test("AC18: backslash/control-character subdir name is fine under explicit repo 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC19 — agc check advises rather than mis-tests on a backslash/control-character path (E243)
-// ---------------------------------------------------------------------------
 test("AC19: agc check advises rather than mis-tests on a backslash/control-character path", (t) => {
   if (process.platform === "win32") {
     t.skip("backslash and C0/DEL directory names cannot be constructed on win32 (see AC15/AC17)");
@@ -500,7 +404,6 @@ test("AC19: agc check advises rather than mis-tests on a backslash/control-chara
   ]) {
     const repo = mkGitRepo(`e243-ac19-${label.toLowerCase()}-`);
     const weird = mkSub(repo, name);
-    // Hand-authored, since `agc init` itself would have refused per AC15/AC16.
     seedConfig(weird, { schema_version: 2, host: "claude-code", artifacts: "local" });
 
     const r = runAgc(weird, ["check"]);
@@ -518,15 +421,11 @@ test("AC19: agc check advises rather than mis-tests on a backslash/control-chara
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC20 — message printed for a CR/LF/ESC segment contains no raw control byte (E243)
-// ---------------------------------------------------------------------------
 test("AC20: message printed for a CR/LF/ESC segment contains no raw control byte", (t) => {
   if (process.platform === "win32") {
     t.skip("CR/LF/ESC directory names cannot be constructed on win32 (see AC16/AC17)");
     return;
   }
-  // init's refusal (AC9's message).
   for (const [label, ch, escaped] of [
     ["CR", "\r", "\\r"],
     ["LF", "\n", "\\n"],
@@ -536,10 +435,6 @@ test("AC20: message printed for a CR/LF/ESC segment contains no raw control byte
     const weird = mkSub(repo, `g${ch}h`);
     const r = runAgc(weird, ["init", "--artifacts=local"]);
     assert.equal(r.status, 2, `${label}: expected exit 2 (stderr=${JSON.stringify(r.stderr)})`);
-    // The message is everything up to the FIRST actual newline in stderr
-    // (the usage text that follows a refusal is itself multi-line, so this
-    // isolates the one-line message from that unrelated newline-bearing
-    // tail rather than asserting zero raw \n anywhere in all of stderr).
     const firstLine = r.stderr.split("\n")[0];
     assert.ok(
       firstLine.includes(`"g${escaped}h"`),
@@ -556,8 +451,6 @@ test("AC20: message printed for a CR/LF/ESC segment contains no raw control byte
     );
   }
 
-  // agc check's cannot-verify advisory (AC10's message) echoes the same
-  // escaped <segment> per the spec — same proof, the other call site.
   for (const [label, ch, escaped] of [
     ["CR", "\r", "\\r"],
     ["ESC", "\x1b", "\\x1b"],
@@ -579,9 +472,6 @@ test("AC20: message printed for a CR/LF/ESC segment contains no raw control byte
   }
 });
 
-// ---------------------------------------------------------------------------
-// Boundary / security smoke (SOP Phase 3d — always included)
-// ---------------------------------------------------------------------------
 test("boundary: a wildcard segment nested two levels deep is still refused, naming that inner segment", () => {
   const repo = mkGitRepo("e239-boundary-nested-");
   const nested = mkSub(repo, path.join("pkgs", "wei[rd]"));
@@ -592,9 +482,6 @@ test("boundary: a wildcard segment nested two levels deep is still refused, nami
 });
 
 test("boundary: an empty subdirectory name segment (repo root itself) is unaffected by the subdir fix", () => {
-  // cwd === repo root: prefix is "", so none of the new subdir behavior
-  // applies — this is the root-cwd path AC3 protects, spot-checked here from
-  // this file's own fixtures rather than relying solely on the sibling suite.
   const repo = mkGitRepo("e239-boundary-root-");
   const r = runAgc(repo, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);

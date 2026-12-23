@@ -1,18 +1,3 @@
-// Coded by @qa-engineer
-// T-E405-09: runner-path tests for the release runner's `start` plus the E401 dry-run CI gate
-// (specs/e405-release-cd.md AC-R1..R9, R11, R13, R14, E1; specs/e405-release-cd-architecture.md *Test seams*).
-// E614 re-pin: the runner lives in .claude/skills/agc-release-engineer/scripts/ (R16) and makes no governed state
-// write (R8): the opening-write, `record`, read-back and close-out tests are deleted; the orchestrator stub stays so
-// the tests that keep it can show it is never loaded.
-//
-// WHY: start runs on GitHub Actions with no agent watching. Each stop class, each ordering rule (nothing
-// written before the PASS tuple is checked) and the dry-run guarantee (nothing changes, no state write) is a
-// contract the workflow depends on, so each is pinned here against the real script.
-//
-// Harness: real git in a throwaway repo under os.tmpdir() with a local bare `origin`. `spawn` is injected: gh,
-// npm, npx and the absorbed node scripts are canned per argv (no network, no real GitHub API, no real npm);
-// git runs for real. The orchestrator is a recording fake that no phase may load.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,9 +10,7 @@ import { spawnSync } from "node:child_process";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
 const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
-// A missing module fails each test with the load error instead of failing the file before any test registers.
 const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
-// The verify-release.mjs path the runner passes to node, relative to the repository root.
 const VR = `${SKILL_SCRIPTS}/verify-release.mjs`;
 const parseMod = await import(pathToFileURL(path.join(REPO, "dist", "tools", "handoff-parse.js")).href);
 
@@ -46,12 +29,9 @@ const GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: os.devNull, GIT_TERMINAL_PROMPT: "0",
 };
 
-// ---------------------------------------------------------------- fixture
-
 const PASS_HANDOFF = '---\nschema_version: 15\nactive_feature: "feat"\nstatus: "PASS"\nlast_updated: "2026-11-04T00:00:07.123Z"\nlast_agent: "code-reviewer"\n---\n# Handoff State\n\n## Pending & Handoff Notes\n- code-reviewer: PASS\n';
 const CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n- feat (E7)\n\n## [1.2.3] - 2026-10-01\n\n- older\n";
 const BACKLOG = "# Backlog\n\n| id | desc |\n|---|---|\n| E7 | **DONE** feature seven, not yet released |\n| E8 | open thing, not yet released |\n| E9 | **DONE** done and shipped v1.0.0 |\n";
-// E521 S2: two whole-token pins move; a longer tag (#v1.2.30) and a dotted extension (#v1.2.3.1) stay.
 const INSTALL = "# Install\n\nnpx github:o/r#v1.2.3\nPinned to `#v1.2.3`.\nNot ours: #v1.2.30 and #v1.2.3.1\n";
 const GHSA = "GHSA-aaaa-bbbb-cccc";
 const AUDIT_HIGH = JSON.stringify({ vulnerabilities: { foo: { via: [{ name: "foo", severity: "high", url: `github.com/advisories/${GHSA}`, source: 1 }, "bar"] } } });
@@ -76,7 +56,6 @@ function buildTemplate() {
   put("package-lock.json", JSON.stringify({ name: "fx", version: "1.2.3", lockfileVersion: 3, packages: { "": { name: "fx", version: "1.2.3" }, "node_modules/x": { version: "1.0.0" } } }, null, 2) + "\n");
   put("index.ts", 'const server = new Server({\n  name: "fx",\n  version: "1.2.3",\n});\n');
   put("README.md", "Install: npx github:o/r#v1.2.3\n");
-  // E521: the bump moves the install-guide pins with the README ones, so the guide pins the README version.
   put("docs/install.md", INSTALL);
   put("CHANGELOG.md", CHANGELOG);
   put("docs/backlog.md", BACKLOG);
@@ -87,7 +66,6 @@ function buildTemplate() {
   put("tasks.md", "# Tasks\n- [x] T-E7-01\n");
   G(root, "init", "-q", "-b", "main"); G(root, "config", "commit.gpgsign", "false"); G(root, "config", "tag.gpgsign", "false");
   G(root, "add", "-A"); G(root, "commit", "-q", "-m", "init"); G(root, "tag", "-a", "v1.2.3", "-m", "v1.2.3");
-  // The feature's spec and review land after the previous tag, so they are in prepare's release range.
   put("specs/feat.md", "# feat\n");
   put("qa_reports/review_T-E7-01.md", "review\n");
   G(root, "add", "-A"); G(root, "commit", "-q", "-m", "feat evidence");
@@ -107,7 +85,6 @@ function mkFixture() {
   return fx;
 }
 
-// gh, npm, npx and the node scripts are canned; git is real. Every call is recorded with its env.
 function mkSpawn(fx) {
   return (bin, argv, opts) => {
     const isNode = bin === process.execPath, name = isNode ? path.basename(argv[0]) : null;
@@ -116,7 +93,6 @@ function mkSpawn(fx) {
     const cfg = fx.cfg, res = (o) => ({ status: 0, stdout: "", stderr: "", ...o });
     if (bin === "gh") {
       const k = argv.slice(0, 2).join(" ");
-      // E463/E464: the phase-start `gh --version` check; answered without a ghLog entry (ghLog holds mutating calls only).
       if (k === "--version") return res({ stdout: "gh version 2.40.0 (2023-12-07)\nhttps://github.com/cli/cli/releases/tag/v2.40.0\n" });
       if (k === "auth status") return cfg.authFail ? res({ status: 1, stderr: "not logged in" }) : res({});
       if (k === "pr view") { const pr = fx.ghPrs[argv[2]]; return pr ? res({ stdout: JSON.stringify(pr) }) : res({ status: 1, stderr: "no pull requests found" }); }
@@ -153,7 +129,6 @@ function mkSpawn(fx) {
   };
 }
 
-// A recording stand-in for dist/tools/handoff-orchestrator.js. `mode` picks the server's behaviour.
 function mkOrch(fx, mode = "accept", initial = { active_feature: "feat", last_agent: "release-engineer", status: "In_Progress" }) {
   const o = { imports: 0, calls: [], last: initial };
   o.load = async () => {
@@ -208,8 +183,6 @@ const isMutatingCall = (c) => (c.bin === "git" && MUTATING_GIT.has(c.args[0] ===
   || (c.bin === "gh" && ["pr create", "pr merge", "release create"].includes(c.args.slice(0, 2).join(" ")))
   || (c.bin === "npm" && c.args[0] === "install");
 
-// ---------------------------------------------------------------- pure helpers
-
 test("AC-R4 deriveVersion: patch, minor and major from main's version; a non x.y.z version stops", () => {
   assert.equal(rel.deriveVersion("1.2.3", "patch"), "1.2.4");
   assert.equal(rel.deriveVersion("1.2.9", "patch"), "1.2.10", "no digit-wise carry");
@@ -233,7 +206,6 @@ test("AC-R5 pure bump helpers: CHANGELOG move, version targets found exactly onc
   assert.match(out.packageText, /"version": "1\.2\.4"/);
   assert.match(out.indexText, /version: "1\.2\.4"/);
   assert.equal(out.readmeText, "#v1.2.4 and #v1.2.30 and #v1.2.3.1\n", "only the whole-token pin moves");
-  // E521 S2/S3: the install guide's pins move exactly as the README's; a guide with no #v<old> pin stops, naming the file.
   assert.equal(out.installText, "a #v1.2.4\nb #v1.2.30 c #v1.2.3.1 d #v1.2.4.\n", "only the whole-token install pins move");
   for (const installText of ["no pin", "#v1.2.30 only", "", undefined]) {
     assert.throws(() => rel.bumpVersionFiles({ ...base, installText }), (e) => e.classId === "VERSION_INCOHERENT" && /docs\/install\.md/.test(e.message), String(installText));
@@ -279,18 +251,14 @@ test("AC-E1 [E614 re-pin] classifyCiState: the verdict table", () => {
   assert.equal(rel.classifyCiState(CI.unverified), "unverified");
   assert.equal(rel.classifyCiState({ status: 0, stdout: "all fine\n", stderr: "" }), "unverified", "a silent exit 0 is not passed");
   assert.equal(rel.classifyCiState({}), "unverified");
-  // The two FAIL phrasings classifyCiState keys on must still be what verify-release.mjs prints.
   const src = fs.readFileSync(path.join(REPO, VR), "utf-8");
   assert.ok(src.includes('concluded "${conclusion}"') && src.includes("no completed CI run for "), "verify-release.mjs still prints the phrasings the dry-run gate classifies");
 });
-
-// ---------------------------------------------------------------- AC-R1
 
 test("AC-R1 (E435) the main handoff must be (code-reviewer, PASS) before anything is written; a qa-engineer PASS is not a release gate", async () => {
   const absent = [
     ["not PASS", '---\nschema_version: 15\nactive_feature: "feat"\nstatus: "In_Progress"\nlast_updated: "2026-11-04T00:00:00.000Z"\nlast_agent: "release-engineer"\n---\n# H\n'],
     ["wrong agent", PASS_HANDOFF.replace('last_agent: "code-reviewer"', 'last_agent: "sr-engineer"')],
-    // E435: no historical fallback and no marker branch (architecture Decision Records, "Release gate").
     ["qa-engineer PASS", PASS_HANDOFF.replace('last_agent: "code-reviewer"', 'last_agent: "qa-engineer"')],
     ["qa-engineer PASS, old marker", PASS_HANDOFF.replace('last_agent: "code-reviewer"', 'chain_path: "test-first"\nlast_agent: "qa-engineer"')],
     ["no active_feature", PASS_HANDOFF.replace('active_feature: "feat"\n', "")],
@@ -309,14 +277,12 @@ test("AC-R1 (E435) the main handoff must be (code-reviewer, PASS) before anythin
     assert.ok(!fs.existsSync(path.join(fx.work, "state.md")) && !fs.existsSync(path.join(fx.work, "message.txt")), `${why}: nothing written to the work dir`);
     assert.ok(!fx.calls.some(isMutatingCall), `${why}: no mutating child call`);
   }
-  // A missing handoff file and an unparsable one stop the same way.
   for (const mutate of [(fx) => fs.rmSync(path.join(fx.root, ".current/_primary/handoff.md")), (fx) => fx.put(".current/_primary/handoff.md", "\u0000\u0001 not a handoff")]) {
     const fx = mkFixture();
     mutate(fx);
     const r = await run(fx, startArgs(fx));
     assert.equal(r.code, code("PRECONDITION_NOT_PASS"), stopOf(r));
   }
-  // The tuple names itself in the detail.
   const fx = mkFixture();
   fx.put(".current/_primary/handoff.md", PASS_HANDOFF.replace('status: "PASS"', 'status: "Blocked"'));
   assert.match(stopOf(await run(fx, startArgs(fx))), /is \(code-reviewer, Blocked\), expected \(code-reviewer, PASS\)/);
@@ -331,12 +297,9 @@ test("AC-R1 [E614 re-pin] given PASS the handoff is copied byte for byte outside
   assert.deepEqual(fs.readFileSync(copy), fs.readFileSync(path.join(fx.root, ".current/_primary/handoff.md")), "byte for byte");
   assert.ok(r.out.indexOf("[s1] wrote") >= 0, "state.md is written at s1");
   assert.ok(!/tw_(get|update)_state/.test(r.out), "E614: no state call is planned or made after the copy");
-  // A work dir inside the repository is refused, and is never created.
   const bad = await run(fx, ["start", "--bump", "patch", "--tickets", "E7", "--work-dir", path.join(fx.root, "inside")]);
   assert.equal(bad.code, 2);
 });
-
-// ---------------------------------------------------------------- AC-R3
 
 test("AC-R3 [E614 re-pin] lenient pre-flight CI: red stops, a warning continues", async () => {
   const fx = mkFixture();
@@ -353,15 +316,12 @@ test("AC-R3 [E614 re-pin] lenient pre-flight CI: red stops, a warning continues"
   const warn = await run(fy, startArgs(fy));
   assert.equal(warn.code, 0, warn.err);
   assert.match(warn.out, /WARN: CI ground-truth/);
-  // The real run keeps the runner's wait budget; a dry run never waits (wait budget 0 for that child only).
   assert.equal(fy.calls.find((c) => c.args[0] === VR).env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
   const fz = mkFixture();
   await run(fz, startArgs(fz, { dry: true }));
   assert.equal(fz.calls.find((c) => c.args[0] === VR).env.AGC_VERIFY_CI_WAIT_SECONDS, "0");
   assert.equal(fz.sleeps, 0);
 });
-
-// ---------------------------------------------------------------- AC-R4
 
 test("AC-R4 version derivation per bump kind and an existing release branch stops", async () => {
   for (const [bump, want] of [["patch", "1.2.4"], ["minor", "1.3.0"], ["major", "2.0.0"]]) {
@@ -371,7 +331,6 @@ test("AC-R4 version derivation per bump kind and an existing release branch stop
     assert.equal(lastLine(r.out), `release: start DRY-RUN OK (v${want}) — nothing changed`);
     assert.equal(fs.readFileSync(path.join(fx.work, "version"), "utf-8"), `${want}\n`);
   }
-  // A leftover branch, locally or on origin, is never reused or deleted, and no branch is created.
   for (const where of ["local", "origin"]) {
     const fx = mkFixture();
     if (where === "local") G(fx.root, "branch", "release/v1.2.4"); else G(fx.root, "push", "-q", "origin", "HEAD:refs/heads/release/v1.2.4");
@@ -383,20 +342,16 @@ test("AC-R4 version derivation per bump kind and an existing release branch stop
     assert.equal(snapshot(fx).branch, "main");
     assert.equal(snapshot(fx).files, before.files, `${where}: no file written before the stop`);
   }
-  // A real run switches to the new branch from the up-to-date main head.
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx));
   assert.equal(r.code, 0, r.err);
   assert.ok(r.cmds.includes("git switch -c release/v1.2.4"));
   assert.equal(G(fx.root, "rev-parse", "--abbrev-ref", "HEAD"), "release/v1.2.4");
-  // A non x.y.z version on main stops VERSION_INCOHERENT.
   const fv = mkFixture();
   fv.put("package.json", JSON.stringify({ name: "fx", version: "1.2" }));
   G(fv.root, "add", "-A"); G(fv.root, "commit", "-q", "-m", "v"); G(fv.root, "push", "-q", "origin", "main");
   assert.equal((await run(fv, startArgs(fv))).code, code("VERSION_INCOHERENT"));
 });
-
-// ---------------------------------------------------------------- AC-R5
 
 test("AC-R5 bumps, CHANGELOG Unreleased becomes the version entry, lockfile parity", async () => {
   const fx = mkFixture();
@@ -417,7 +372,6 @@ test("AC-R5 bumps, CHANGELOG Unreleased becomes the version entry, lockfile pari
   assert.equal(d.code, code("LOCKFILE_DRIFT"));
   assert.match(stopOf(d), /LOCKFILE_DRIFT: .*"packages" beyond the root version/);
 
-  // An empty Unreleased stops before any write or branch.
   const empty = mkFixture();
   empty.put("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n## [1.2.3] - x\n");
   G(empty.root, "add", "-A"); G(empty.root, "commit", "-q", "-m", "e"); G(empty.root, "push", "-q", "origin", "main");
@@ -428,8 +382,6 @@ test("AC-R5 bumps, CHANGELOG Unreleased becomes the version entry, lockfile pari
 });
 
 test("E521-S2 start rewrites every whole-token #v<old> pin in docs/install.md and leaves it among the bumped files", async () => {
-  // WHY (E521 R2): the install guide fell one release behind each time because only README moved; the bump
-  // must move the guide's pins exactly as README's (whole tokens only) and leave the guide in the release tree.
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx));
   assert.equal(r.code, 0, r.err);
@@ -440,8 +392,6 @@ test("E521-S2 start rewrites every whole-token #v<old> pin in docs/install.md an
 });
 
 test("E521-S3 start stops VERSION_INCOHERENT naming docs/install.md when it has no #v<old> pin, before any bumped file is written", async () => {
-  // WHY (E521 R2): a guide with no old pin cannot be bumped coherently; every bump is computed before the
-  // first write, so the stop leaves package.json, index.ts, README.md, CHANGELOG.md and the guide untouched.
   const fx = mkFixture();
   fx.put("docs/install.md", "# Install\n\nnpx github:o/r#v1.2.30\nSee the README for the current pin.\n");
   G(fx.root, "add", "-A"); G(fx.root, "commit", "-q", "-m", "guide without pin"); G(fx.root, "push", "-q", "origin", "main");
@@ -453,8 +403,6 @@ test("E521-S3 start stops VERSION_INCOHERENT naming docs/install.md when it has 
   for (const p of bumped) assert.equal(fx.read(p), before[p], `${p} not written`);
   assert.ok(!r.cmds.includes("npm install --package-lock-only"), "no lockfile refresh after the stop");
 });
-
-// ---------------------------------------------------------------- AC-R6
 
 test("AC-R6 build, test and advisory stops, each its own class", async () => {
   const cases = [
@@ -473,7 +421,6 @@ test("AC-R6 build, test and advisory stops, each its own class", async () => {
     assert.match(stopOf(r), new RegExp(`^RELEASE_STOP ${id}: .*`));
     assert.match(stopOf(r), re, why);
   }
-  // An unrecorded HIGH advisory stops at s3 naming the package and id, before any branch.
   const fx = mkFixture();
   fx.put("docs/dependency-advisories.md", "# Advisories\n");
   G(fx.root, "add", "-A"); G(fx.root, "commit", "-q", "-m", "a"); G(fx.root, "push", "-q", "origin", "main");
@@ -482,13 +429,11 @@ test("AC-R6 build, test and advisory stops, each its own class", async () => {
   assert.equal(u.code, code("ADVISORY_UNDISPOSED"));
   assert.ok(stopOf(u).includes(`npm audit flagged foo (${GHSA}) with no disposition in docs/dependency-advisories.md`), stopOf(u));
   assert.ok(!fx.calls.some((c) => c.bin === "git" && c.args[0] === "switch"), "stopped before any branch");
-  // A recorded advisory continues and is named in the log (both audits).
   const fy = mkFixture();
   fy.cfg.audit = { status: 1, stdout: AUDIT_HIGH };
   const ok = await run(fy, startArgs(fy));
   assert.equal(ok.code, 0, ok.err);
   assert.equal(ok.out.split("\n").filter((l) => l.includes(`advisory foo (${GHSA}) recorded in docs/dependency-advisories.md`)).length, 2, "named at s3 and s9");
-  // An advisory that first appears at s9 (after the test) still stops.
   const fz = mkFixture();
   fz.put("docs/dependency-advisories.md", "# Advisories\n");
   G(fz.root, "add", "-A"); G(fz.root, "commit", "-q", "-m", "a"); G(fz.root, "push", "-q", "origin", "main");
@@ -497,8 +442,6 @@ test("AC-R6 build, test and advisory stops, each its own class", async () => {
   assert.equal(late.code, code("ADVISORY_UNDISPOSED"));
   assert.ok(late.cmds.includes("npm test"), "the s9 audit runs after npm test");
 });
-
-// ---------------------------------------------------------------- AC-R7
 
 test("AC-R7 automatic done-mark amends only the named pre-marked rows", async () => {
   const fx = mkFixture();
@@ -523,8 +466,6 @@ test("AC-R7 automatic done-mark amends only the named pre-marked rows", async ()
   }
 });
 
-// ---------------------------------------------------------------- AC-R8
-
 test("AC-R8 commit message file outside the root, derived summary, no trailer", async () => {
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx));
@@ -536,19 +477,14 @@ test("AC-R8 commit message file outside the root, derived summary, no trailer", 
   assert.ok(!/Co-Authored-By|Generated with/i.test(text), "no attribution trailer");
   assert.ok(!text.includes(fx.root) && !/\/(Users|home)\//.test(text), "no repository path in the message");
   assert.match(text, /^Release gate: feat \(code-reviewer PASS committed to main\)\.$/m);
-  // `version` is the last write of start; the workflow reads it for $GITHUB_OUTPUT.
   assert.equal(fs.readFileSync(path.join(fx.work, "version"), "utf-8"), "1.2.4\n");
   const wrote = [...r.out.matchAll(/^release: \[s\d+\] wrote .*[/\\](\S+)$/gm)].map((m) => m[1]);
   assert.deepEqual(wrote, ["state.md", "message.txt", "version"], "order of the work-dir writes");
   assert.match(lastLine(r.out), /^release: start OK \(v1\.2\.4\) — release\/v1\.2\.4 bumped, built and tested$/);
-  // The message is acceptable to prepare's own subject rule.
   assert.match(text.split("\n")[0], /^chore\(release\): v1\.2\.4 — .+$/);
-  // The release-tree prepare would stage: only the files start touched (no work-dir file inside the root).
   const status = spawnSync("git", ["status", "--porcelain=v1"], { cwd: fx.root, encoding: "utf-8", env: GIT_ENV }).stdout.split("\n").filter(Boolean).map((l) => l.slice(3)).sort();
   assert.deepEqual(status, ["CHANGELOG.md", "README.md", "docs/backlog.md", "docs/install.md", "index.ts", "package-lock.json", "package.json"], "start leaves exactly the bumps and the done-mark in the tree (the fake server writes no handoff)");
 });
-
-// ---------------------------------------------------------------- AC-R14 and the three phases
 
 test("AC-R14 [E614 re-pin] runner dry run mutates nothing and writes no state", async () => {
   const fx = mkFixture(), before = snapshot(fx), orch = mkOrch(fx);
@@ -568,13 +504,10 @@ test("AC-R14 [E614 re-pin] runner dry run mutates nothing and writes no state", 
 });
 
 test("AC-R14 [E614 re-pin] no mutate or state action is executed under --dry-run, for all three phases", async () => {
-  // WHY: the dry-run guarantee is per phase. start is driven above and again below; prepare and publish run on
-  // a tree a real start produced, so the whole chain is exercised end to end.
   const phases = {};
   const fx = mkFixture();
   const s = await run(fx, startArgs(fx));
   assert.equal(s.code, 0, s.err);
-  // The release commit, branch push and pull request are what a real prepare makes; the test stages them by hand.
   G(fx.root, "add", "-A");
   G(fx.root, "commit", "-q", "-F", path.join(fx.work, "message.txt"));
   G(fx.root, "push", "-q", "-u", "origin", "release/v1.2.4");
@@ -609,8 +542,6 @@ test("AC-R14 [E614 re-pin] no mutate or state action is executed under --dry-run
   assert.deepEqual(Object.keys(phases), ["prepare", "publish"]);
 });
 
-// ---------------------------------------------------------------- AC-E1
-
 async function openPrFixture() {
   const fx = mkFixture();
   const s = await run(fx, startArgs(fx));
@@ -625,8 +556,6 @@ async function openPrFixture() {
 }
 
 test("AC-E1 [E614 re-pin] publish --dry-run reports the CI state without waiting", async () => {
-  // WHY (E401): a dry run that polls CI for minutes is mistaken for the real gate. It polls once (wait budget 0 for the
-  // gate child only), prints one line naming the state, and continues; only a completed red run stops.
   const line = (fx, text) => `release: DRY-RUN [8b-2] CI state of ${fx.head}: ${text} — not waited for under --dry-run`;
   for (const [state, text] of [["passed", "passed"], ["pending", "not completed yet"], ["unverified", "unverified — FAIL: CI ground-truth — gh run list failed"]]) {
     const fx = await openPrFixture();
@@ -646,7 +575,6 @@ test("AC-E1 [E614 re-pin] publish --dry-run reports the CI state without waiting
     assert.equal(fx.sleeps, 0, `${state}: the script never sleeps`);
     assert.deepEqual(snapshot(fx), before, `${state}: nothing changed`);
   }
-  // A completed red run still stops CI_GATE_FAILED.
   const red = await openPrFixture();
   red.cfg.ciStrict = CI.red;
   const r = await run(red, ["publish", "--version", "1.2.4", "--dry-run"]);
@@ -672,8 +600,6 @@ test("AC-E1 [E614 re-pin] the real run keeps --ci-check --strict --sha with its 
   assert.ok(ok.calls.some((c) => c.bin === "gh" && c.args.slice(0, 2).join(" ") === "pr merge"), `a passed gate proceeds to the merge (exit ${r.code}: ${stopOf(r)})`);
 });
 
-// ---------------------------------------------------------------- AC-R11, env scrub
-
 test("AC-R11 only the enumerated npm and npx shapes are admitted", async () => {
   const fx = mkFixture();
   const r = await run(fx, startArgs(fx));
@@ -683,14 +609,12 @@ test("AC-R11 only the enumerated npm and npx shapes are admitted", async () => {
   assert.ok(pkg.length >= 5 && pkg.every((c) => allowed.has(c)), `every npm / npx call is an enumerated shape: ${pkg}`);
   for (const want of allowed) assert.ok(pkg.includes(want), `exercised ${want}`);
   assert.ok(fx.calls.every((c) => Array.isArray(c.args) && c.args.every((a) => typeof a === "string")), "array argv throughout");
-  // The runner itself refuses anything else, whichever call kind carries it.
   const runner = rel.createRunner({ root: fx.root, dryRun: false, spawn: () => { throw new Error("must not spawn"); }, env: {}, out: () => {}, err: () => {} });
   for (const [cmd, args] of [["npm", ["ci"]], ["npm", ["install", "left-pad"]], ["npm", ["publish"]], ["npm", ["run", "build"]], ["npx", ["eslint"]], ["npx", ["--yes", "tsc"]]]) {
     for (const kind of ["read", "deferred", "mutate"]) {
       assert.throws(() => runner[kind](cmd, args, { step: "x" }), (e) => e.classId === "INTERNAL", `${kind} ${cmd} ${args.join(" ")}`);
     }
   }
-  // Static: still one child-process call site, no shell.
   const src = fs.readFileSync(SCRIPT, "utf-8");
   assert.equal((src.match(/spawn\(bin, argv/g) ?? []).length, 1);
   assert.ok(!/shell\s*:\s*true/.test(src));
@@ -711,8 +635,6 @@ test("AC-R11 [E614 re-pin] npm and npx children lose GH_TOKEN, GITHUB_TOKEN and 
   assert.equal(ci.env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
 });
 
-// ---------------------------------------------------------------- AC-R13
-
 test("AC-R13 the stop line the workflow reads equals the last stderr line", async () => {
   const fx = mkFixture();
   fx.put(".current/_primary/handoff.md", PASS_HANDOFF.replace('status: "PASS"', 'status: "Blocked"'));
@@ -721,19 +643,16 @@ test("AC-R13 the stop line the workflow reads equals the last stderr line", asyn
   assert.match(stopOf(r), /^RELEASE_STOP PRECONDITION_NOT_PASS: /);
   assert.equal(r.stop, `${stopOf(r)}\n`, "the stop file holds the same bytes as the last stderr line");
   assert.equal(r.err.split("\n").filter((l) => l.startsWith("RELEASE_STOP ")).length, 1);
-  // A multi-line detail is flattened to one line in both.
   const fy = mkFixture();
   fy.cfg.test = { status: 1, stdout: "# fail 2\nnot ok 1 - a\nnot ok 2 - b\n" };
   const t = await run(fy, startArgs(fy));
   assert.equal(t.stop, `${stopOf(t)}\n`);
   assert.ok(!t.stop.slice(0, -1).includes("\n"), "a single line");
-  // A later stop replaces an earlier one; a success writes no file.
   const fz = mkFixture();
   fs.writeFileSync(fz.stopFile, "stale\n");
   const ok = await run(fz, startArgs(fz, { dry: true }));
   assert.equal(ok.code, 0);
   assert.equal(ok.stop, "stale\n", "a successful run does not touch the stop file");
-  // Every phase writes it, the three manual ones included; an unwritable path never masks the stop.
   const fp = mkFixture();
   const p = await run(fp, ["publish", "--version", "1.2.4"]);
   assert.notEqual(p.code, 0);
@@ -742,7 +661,6 @@ test("AC-R13 the stop line the workflow reads equals the last stderr line", asyn
   const bad = await run(fq, ["record", "--version", "1.2.4"], { env: { AGC_RELEASE_STOP_FILE: path.join(fq.base, "no-such-dir", "stop.txt") }, noStopFile: true });
   assert.equal(bad.code, 2);
   assert.match(stopOf(bad), /^RELEASE_STOP USAGE: /, "the stop line still prints");
-  // Through a real child process the last stderr line is the stop line and the file matches it.
   const fc = mkFixture();
   const child = spawnSync(process.execPath, [SCRIPT, "start", "--bump", "nope", "--tickets", "E7", "--work-dir", fc.work], { cwd: fc.root, encoding: "utf-8", env: { ...process.env, AGC_RELEASE_STOP_FILE: fc.stopFile } });
   assert.equal(child.status, 2);
@@ -750,8 +668,6 @@ test("AC-R13 the stop line the workflow reads equals the last stderr line", asyn
 });
 
 test("AC-R10 [E614 re-pin] one exit code per runner class (the ten runner-only rows)", async () => {
-  // WHY: the table's manual rows are driven by the E394 release-script test; the runner-only rows are driven here.
-  // E614: 61 and 62 are gone with the state writes; 51 LANE_UNRESOLVED now belongs to start alone (close-out is gone).
   const t = {
     PRECONDITION_NOT_PASS: async () => { const fx = mkFixture(); fx.put(".current/_primary/handoff.md", PASS_HANDOFF.replace('status: "PASS"', 'status: "Blocked"')); return run(fx, startArgs(fx)); },
     LANE_UNRESOLVED: async () => { const fx = mkFixture(); return run(fx, startArgs(fx), { lanePaths: async () => { throw new Error("no lane"); } }); },

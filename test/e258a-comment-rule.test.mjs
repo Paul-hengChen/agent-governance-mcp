@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: specs/e258a-comment-rule.md (lane e258a, T-E258A-02).
-// WHY: the rule is prose, so a silent regression (trimmed clause, retyped scan prefix) fails nothing.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,7 +12,6 @@ const REVIEWER = fs.readFileSync(path.join(ROOT, "content", "skill-code-reviewer
 
 const LEAD = "- **Comment discipline**:";
 
-// The bullet = from its lead line up to the next blank line (bullets here are one paragraph).
 function bulletOf(text) {
   const i = text.indexOf(LEAD);
   assert.notEqual(i, -1, "Comment discipline bullet missing");
@@ -62,8 +57,6 @@ test("S1 — The constitution says no comments > code carries no comments, names
   }
 });
 
-// Modes per constitution-manifest: lite and chain, each design-armed and not. "teamwork"
-// uses the chain + design-armed constitution (buildPromptForRole with the coordinator skill).
 const MODES = [
   ["lite non-design", { chain: false, design: false }],
   ["lite design-armed", { chain: false, design: true }],

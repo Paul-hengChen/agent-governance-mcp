@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/compose-not-strip-overlays.md: additive constitution composition must
-// emit exactly what the pre-refactor strip pipeline emitted, byte for byte, per dispatch mode
-// (lite/full, design/non-design, fullDetail), against goldens in test/fixtures/compose-golden/.
-// Also covers the hook byte-equivalence and that the fragments concatenate to the raw fragment snapshot.
-// More: specs/e260e-comment-rationale.md (compose-equivalence.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,9 +13,6 @@ const GOLDEN_DIR = path.join(ROOT, "test", "fixtures", "compose-golden");
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 
-// E469: buildPromptForRole replaces `<agc install>` with the serving install root (this checkout). Goldens
-// stay machine-independent: the composed text is compared with every spelling of the install root replaced by
-// the fixed stand-in below, and the recaptured goldens hold that stand-in, never an absolute local path.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 function standInInstallRoot(text) {
@@ -34,8 +24,6 @@ function readGolden(file) {
   return fs.readFileSync(path.join(GOLDEN_DIR, file), "utf-8");
 }
 
-// Mirrors scripts/capture-constitution-golden.mjs's makeWorkspace exactly — the fixture and
-// the replay MUST construct an identical state shape or the comparison proves nothing.
 const FEATURE = "cnso-golden-feat";
 async function makeWorkspace({ design }) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "cnso-equiv-"));
@@ -52,8 +40,6 @@ async function makeWorkspace({ design }) {
   return ws;
 }
 
-// Constitution portion = everything before the first skill separator — mirrors the capture
-// script's slice exactly (buildPromptForRole's constitution text never contains "\n\n---\n\n").
 const BUILD_SEP = "\n\n---\n\n";
 function constitutionOf(promptText) {
   const i = promptText.indexOf(BUILD_SEP);
@@ -64,7 +50,6 @@ function constitutionOf(promptText) {
 const LITE_SKILL = "skill-coordinator-lite.md";
 const CHAIN_SKILL = "skill-sr-engineer.md";
 
-// The 8 build.ts fixtures — full cross product per the architecture's Golden-Snapshot table.
 const BUILD_MODES = [
   ["build-lite-nondesign.txt",    LITE_SKILL,  false, false],
   ["build-lite-design.txt",       LITE_SKILL,  true,  false],
@@ -90,8 +75,6 @@ for (const [file, skillFile, design, fullDetail] of BUILD_MODES) {
     }
   });
 }
-
-// --- AC9: hook byte-equivalence -------------------------------------------
 
 async function captureHookNow(env) {
   const ws = await makeWorkspace({ design: false });
@@ -119,7 +102,6 @@ async function captureHookNow(env) {
 }
 
 test("compose-equivalence: SessionStart hook (lite/default env) matches the current golden snapshot hook-lite.txt", async () => {
-  // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
   const actual = standInInstallRoot(await captureHookNow({}));
   const golden = readGolden("hook-lite.txt");
   assert.ok(!golden.includes("<agc install>"), "hook-lite.txt holds no raw <agc install> placeholder (E617 S2)");
@@ -127,7 +109,6 @@ test("compose-equivalence: SessionStart hook (lite/default env) matches the curr
 });
 
 test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches the current golden snapshot hook-full.txt", async () => {
-  // E617 S2: the hook fills `<agc install>` like the build path, so it is compared after the same stand-in.
   const actual = standInInstallRoot(await captureHookNow({ AGC_DEFAULT_SKILL: "full" }));
   const golden = readGolden("hook-full.txt");
   assert.ok(!golden.includes("<agc install>"), "hook-full.txt holds no raw <agc install> placeholder (E617 S2)");
@@ -135,20 +116,13 @@ test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches th
   assert.equal(actual, golden, "hook full-mode constitution output must be byte-identical to hook-full.txt");
 });
 
-// --- AC8: single source of truth — cat(fragments) === raw fragment snapshot -
-
-// --- Dependencies: constitution-rationale.md §X refs still resolve -------
-// (both directions — the rationale doc's forward refs must target a heading that still
-// exists, AND the constitution's own forward-refs-into-rationale (at old L57/L74, now living
-// inside const-08/const-11) must still point at a doc that has that section.)
-
 test("compose-equivalence: every 'Constitution §X' reference in constitution-rationale.md resolves to a heading present in exactly one fragment", () => {
   const rationale = fs.readFileSync(path.join(ROOT, "content", "constitution-rationale.md"), "utf-8");
   const refs = [...rationale.matchAll(/see Constitution §([0-9]+(?:\.[0-9]+)?)/gi)].map((m) => m[1]);
   assert.ok(refs.length > 0, "rationale doc must contain at least one 'see Constitution §X' reference to check");
 
   const fragmentFiles = fs.readdirSync(path.join(ROOT, "content")).filter((f) => /^const-\d\d-/.test(f));
-  const headingOwners = new Map(); // "1" -> [file, file, ...] (should be exactly 1 owner per section id)
+  const headingOwners = new Map();
   for (const f of fragmentFiles) {
     const text = fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
     for (const m of text.matchAll(/^#{2,3}\s+(\d+(?:\.\d+)?)[.\s]/gm)) {
@@ -178,7 +152,6 @@ test("compose-equivalence: constitution-rationale.md's declared scope (§1, §3.
   const allFragmentText = fragmentFiles
     .map((f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8"))
     .join("\n");
-  // Declared scope line in the rationale header: "Scope: §1, §3.1, §3.2, §5, §6, §7."
   for (const [needle, label] of [
     ["## 1. Output Directives", "§1"],
     ["### 3.1 Server-enforced chain", "§3.1"],

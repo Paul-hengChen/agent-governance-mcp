@@ -1,4 +1,3 @@
-// Coded by @qa-engineer
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,7 +17,6 @@ const CORE = [
 ];
 const ALIAS = "`Task(...)` throughout this SOP is shorthand for Claude Code's subagent-dispatch tool, named `Agent`";
 
-// "Task-free": drop tasks.md / _task / completed_tasks substrings, then no `Task` remains.
 const taskLines = (text) =>
   text.split("\n").filter((l) => l.replace(/tasks\.md|_task|completed_tasks/g, "").includes("Task"));
 
@@ -86,9 +84,6 @@ test("AC5: lite template load line ends with the forbid + tier sentences; no ser
   assert.match(lines.at(-1), /— @lite \(haiku\)/, "haiku example suffix stays last");
 });
 
-// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the map, and the comment's release-engineer
-// sentence goes with it.
-// E616 re-pin (docs/tickets/E616.md change 2): doc-writer leaves the map, and its post-chain comment goes with it.
 test("AC6 (E435, E615, E616): role.ts has no post-chain role — no doc-writer, no release-engineer, no comment naming them", () => {
   const src = read("tools", "role.ts");
   assert.ok(!src.includes("qa-engineer:PASS"), "E435: the removed qa-engineer:PASS edge is not named");

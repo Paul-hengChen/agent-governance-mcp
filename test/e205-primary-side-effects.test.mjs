@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E205 (T-E196-06): `agc feature start` snapshots the primary checkout's git status and
-// `agc feature finish` warns about every path that is new in primary since. Spec:
-// specs/e196-agc-init-lane-checks.md (AC-E205-1..5, 7; -6 is a code-review item). Why: a lane
-// session that writes into primary by mistake is invisible until someone commits it; the
-// warning (never a refusal) names the paths. The comparison is between path sets, not contents,
-// so primary's own in-flight work is never flagged. Every fixture is a temp repo.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,8 +44,6 @@ function makeRepo() {
   writeFile(path.join(r, "tracked.txt"), "t\n");
   git(r, ["add", "-A"]);
   git(r, ["commit", "-qm", "init"]);
-  // An empty node_modules keeps start's no-node_modules warning off stderr (e291 precedent);
-  // git does not list an empty directory, so primary's status is unaffected.
   fs.mkdirSync(path.join(r, "node_modules"));
   return r;
 }
@@ -116,18 +106,16 @@ test("AC-E205-2: --abandoned names the same paths; worktree removed, branch kept
 
 test("AC-E205-3: paths already dirty in primary at start are never named, even when their content changed", () => {
   const repo = makeRepo();
-  writeFile(path.join(repo, "pre.txt"), "p1\n"); // untracked at start
-  writeFile(path.join(repo, "tracked.txt"), "m1\n"); // modified at start
+  writeFile(path.join(repo, "pre.txt"), "p1\n");
+  writeFile(path.join(repo, "tracked.txt"), "m1\n");
   const { lane } = start(repo);
   writeFile(path.join(repo, "pre.txt"), "p2 changed after start\n");
   writeFile(path.join(repo, "tracked.txt"), "m2 changed after start\n");
-  // Only pre-existing paths changed: no e205 output at all.
   const quiet = feature(repo, ["finish", LANE, "--abandoned"]);
   assert.equal(quiet.status, 0, quiet.stderr);
   assert.equal(countOf(quiet.stderr, HEAD_TAIL), 0, quiet.stderr);
   assert.ok(!fs.existsSync(lane));
 
-  // Positive control on a fresh lane: a genuinely new path is named, the pre-existing ones are not.
   const repo2 = makeRepo();
   writeFile(path.join(repo2, "pre.txt"), "p1\n");
   writeFile(path.join(repo2, "tracked.txt"), "m1\n");
@@ -143,7 +131,6 @@ test("AC-E205-4: finish's own outputs are not flagged; a re-run after a refused 
   const repo = makeRepo();
   const { lane } = start(repo);
   merge(repo);
-  // An untracked, non-ignored file makes `git worktree remove` refuse after finish has mutated.
   writeFile(path.join(lane, "dirty.txt"), "d\n");
   const first = feature(repo, ["finish", LANE, "--shipped"]);
   assert.notEqual(first.status, 0, "first finish refused by the dirty lane worktree");
@@ -182,7 +169,7 @@ test("AC-E205-7: after --shipped, the snapshot exists nowhere under primary and 
       if (e.isDirectory()) walk(path.join(dir, e.name));
     }
   };
-  walk(repo); // includes primary's own .git: the admin dir went away with the worktree
+  walk(repo);
   assert.deepEqual(found, []);
   assert.ok(!git(repo, ["worktree", "list", "--porcelain"]).includes(`branch refs/heads/${BRANCH}`));
   assert.equal(tracked(repo), false, "never committed");

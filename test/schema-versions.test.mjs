@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for schema/versions.ts — pure runner; no I/O. Imports compiled output
-// in dist/. Each test resets the registry via _clearRegistryForTests so
-// fixtures don't bleed.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -19,16 +14,7 @@ function reset() {
   _clearRegistryForTests();
 }
 
-// ---------- CURRENT_VERSIONS / VERSION_WHEN_ABSENT ----------
-
 test("CURRENT_VERSIONS exposes the four kinds at their E591 levels (handoff 18; tasks, sqlite, config unchanged)", () => {
-  // Each handoff bump from v6 to v16 added frontmatter fields, v17 (E435)
-  // drops chain_path, qa_round and qa_rounds_total and v18 (E591) drops
-  // visual_round and visual_rounds_total; sqlite stays at
-  // 2 (only hop_count reached it, via an idempotent ALTER). tasks v2 is
-  // stamp-only, its meaning carried by the file's lane-local path; config v2
-  // added the optional "artifacts" key, stamp-only.
-  // Version history: specs/e260h-comment-rationale.md (test/schema-versions.test.mjs).
   assert.equal(CURRENT_VERSIONS.handoff, 18);
   assert.equal(CURRENT_VERSIONS.tasks, 2);
   assert.equal(CURRENT_VERSIONS.sqlite, 2);
@@ -38,8 +24,6 @@ test("CURRENT_VERSIONS exposes the four kinds at their E591 levels (handoff 18; 
 test("VERSION_WHEN_ABSENT is 0", () => {
   assert.equal(VERSION_WHEN_ABSENT, 0);
 });
-
-// ---------- registerMigration ----------
 
 test("registerMigration accepts adjacent integer step", () => {
   reset();
@@ -98,10 +82,6 @@ test("registerMigration rejects negative from/to", () => {
 
 test("registerMigration idempotent overwrite — last write wins", () => {
   reset();
-  // Register v0→v1 twice (overwrite test); also register v1→v2, v2→v3, v3→v4, v4→v5,
-  // v5→v6, v6→v7, v7→v8, v8→v9, v9→v10, v10→v11, v11→v12, v12→v13, v13→v14, and
-  // v14→v15, v15→v16, v16→v17 and v17→v18 since CURRENT_VERSIONS.handoff is now 18 (the E591 field-drop
-  // bump) — the runner must climb the full chain.
   registerMigration({ kind: "handoff", from: 0, to: 1, up: () => ({ schema_version: 1, who: "first" }) });
   registerMigration({ kind: "handoff", from: 0, to: 1, up: () => ({ schema_version: 1, who: "second" }) });
   registerMigration({ kind: "handoff", from: 1, to: 2, up: (input) => ({ ...input, schema_version: 2 }) });
@@ -121,13 +101,9 @@ test("registerMigration idempotent overwrite — last write wins", () => {
   registerMigration({ kind: "handoff", from: 15, to: 16, up: (input) => ({ ...input, schema_version: 16 }) });
   registerMigration({ kind: "handoff", from: 16, to: 17, up: (input) => ({ ...input, schema_version: 17 }) });
   registerMigration({ kind: "handoff", from: 17, to: 18, up: (input) => ({ ...input, schema_version: 18 }) });
-  const result = runMigrations("handoff", { /* no schema_version → v0 */ });
-  // Overwrite semantics: the second v0→v1 registration is the one that runs;
-  // its `who: "second"` field threads through the v1→v2→...→v18 steps unchanged.
+  const result = runMigrations("handoff", {});
   assert.equal(result.payload.who, "second");
 });
-
-// ---------- peekVersion ----------
 
 test("peekVersion reads numeric schema_version from object", () => {
   assert.equal(peekVersion({ schema_version: 3 }), 3);
@@ -174,18 +150,11 @@ test("peekVersion returns 0 when schema_version field missing", () => {
 });
 
 test("peekVersion handles array as non-object payload", () => {
-  // Arrays are typeof 'object' so they pass the first guard, but lack
-  // schema_version → fall through to default 0.
   assert.equal(peekVersion([1, 2, 3]), 0);
 });
 
-// ---------- runMigrations: no-op + composition ----------
-
 test("runMigrations no-op when current === target (handoff at 18, E591)", () => {
   reset();
-  // CURRENT_VERSIONS.handoff === 18 (E591 field-drop bump); payload
-  // already at v18. Must register all steps so the runner can reach v18 from
-  // v0 in other tests.
   registerMigration({ kind: "handoff", from: 0, to: 1, up: (input) => ({ ...input, schema_version: 1 }) });
   registerMigration({ kind: "handoff", from: 1, to: 2, up: (input) => ({ ...input, schema_version: 2 }) });
   registerMigration({ kind: "handoff", from: 2, to: 3, up: (input) => ({ ...input, schema_version: 3 }) });
@@ -213,11 +182,6 @@ test("runMigrations no-op when current === target (handoff at 18, E591)", () => 
 
 test("runMigrations applies single v1→v2 step", () => {
   reset();
-  // The config schema is now at version 2 (e106-init-artifacts-flag), so every
-  // kind's target is now >= 2 — no kind stops at v1 any more. Isolate the
-  // single-step path by starting the input AT v1 (current=1) with only the
-  // 1->2 step registered, the same shift the real config migration itself
-  // underwent (was 0->1 stopping at target=1; now 1->2 stopping at target=2).
   registerMigration({
     kind: "config",
     from: 1,
@@ -232,12 +196,8 @@ test("runMigrations applies single v1→v2 step", () => {
   assert.equal(result.payload.legacy, "field");
 });
 
-// ---------- runMigrations: refuse-loud (AC-4) ----------
-
 test("runMigrations refuses-loud when on-disk version > current (AC-4; server max 18, E591)", () => {
   reset();
-  // CURRENT_VERSIONS.handoff === 18 (E591 field-drop bump), so the
-  // "server max" surfaced in the refuse-loud error tracks the bumped value.
   assert.throws(
     () => runMigrations("handoff", { schema_version: 99 }),
     /on-disk version 99 > server max 18/
@@ -254,20 +214,14 @@ test("runMigrations refuse-loud message names the kind", () => {
 
 test("runMigrations refuses-loud on missing step", () => {
   reset();
-  // No migration registered, but current(0) < target(1) → missing-step error.
   assert.throws(
-    () => runMigrations("handoff", { /* v0 */ }),
+    () => runMigrations("handoff", {}),
     /missing migration step handoff v0→v1/
   );
 });
 
-// ---------- runMigrations: multi-step composition ----------
-
 test("runMigrations composes a multi-step chain v0→v2 (now the real config target)", () => {
   reset();
-  // The config schema is now at version 2 (e106-init-artifacts-flag), so this is
-  // no longer hypothetical: a fresh config genuinely walks two real steps
-  // (0->1, 1->2) to reach CURRENT. Register both and assert full composition.
   registerMigration({
     kind: "config",
     from: 0,
@@ -289,18 +243,12 @@ test("runMigrations composes a multi-step chain v0→v2 (now the real config tar
 
 test("runMigrations threads payload through steps (output of N = input of N+1)", () => {
   reset();
-  // Build a fake v0 payload and register BOTH real "tasks" steps
-  // (CURRENT_VERSIONS.tasks is now 2, e125a-lane-local-ledgers), so this
-  // exercises the actual v0->v1->v2 chain: v1->v2's `up` asserts its input is
-  // literally v0->v1's output object (no double-wrap), which is a strictly
-  // stronger version of the original single-step assertion.
   const sentinel = Symbol("threaded");
   registerMigration({
     kind: "tasks",
     from: 0,
     to: 1,
     up: (input) => {
-      // Confirm the input is the original raw object passed to runMigrations.
       assert.equal(input.original, true);
       return { schema_version: 1, midpoint: true };
     },
@@ -310,8 +258,6 @@ test("runMigrations threads payload through steps (output of N = input of N+1)",
     from: 1,
     to: 2,
     up: (input) => {
-      // Confirm v0->v1's OUTPUT is literally this step's INPUT — no
-      // double-wrap, no field loss threading through the chain.
       assert.equal(input.midpoint, true);
       return { schema_version: 2, threaded: sentinel };
     },
@@ -320,13 +266,9 @@ test("runMigrations threads payload through steps (output of N = input of N+1)",
   assert.equal(result.payload.threaded, sentinel);
 });
 
-// ---------- _clearRegistryForTests ----------
-
 test("_clearRegistryForTests empties the registry", () => {
   registerMigration({ kind: "handoff", from: 0, to: 1, up: (x) => x });
   _clearRegistryForTests();
-  // After clearing, runMigrations against a v0 payload should fail with
-  // missing-step (proving the registry is empty).
   assert.throws(
     () => runMigrations("handoff", {}),
     /missing migration step/

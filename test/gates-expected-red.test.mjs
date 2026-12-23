@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the expected-red manifest check in gates/expected-red.ts (specs/c15-expected-red-manifest.md):
-// U1-U13 unit-test the arm and disposition predicates, I1-I5 the PASS gate. The server checks only that a
-// `## Expected-Red Diff` section EXISTS in qa_reports/review_<id>.md; it never runs the suite or parses manifest rows.
-// Rationale: specs/e260g-comment-rationale.md (test/gates-expected-red.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -39,10 +33,6 @@ function writeReview(ws, taskId, body) {
   fs.writeFileSync(path.join(dir, `review_${taskId}.md`), body, "utf-8");
 }
 
-// ============================================================================
-// U1-U5 — hasExpectedRedManifest (arm check)
-// ============================================================================
-
 test("U1: absent manifest file -> present:false (gate dormant, zero-cost non-red feature)", () => {
   const ws = mkWorkspace();
   const r = hasExpectedRedManifest(ws, "feat-x");
@@ -77,11 +67,6 @@ test("U5: `..` runs in active_feature collapse to `_` (same v3.14.1 hardening as
   assert.ok(r.manifestPath.endsWith("_feat.txt"));
 });
 
-// ============================================================================
-// U6-U12 — hasExpectedRedDisposition (disposition check: direct file, covers:
-// fallback, never-throws)
-// ============================================================================
-
 test("U6: no review files at all -> present:false", () => {
   const ws = mkWorkspace();
   const r = hasExpectedRedDisposition(ws, ["T01"]);
@@ -107,8 +92,6 @@ test("U8: direct review_<id>.md contains ## Expected-Red Diff H2 -> present:true
 });
 
 test("U9: direct file for the id is MISSING, but a covers: file satisfies it (fallback on miss)", () => {
-  // Mirrors hasEvidenceInFile's fallback-on-miss precedent: no review_T02.md
-  // exists, but review_T01.md carries `covers: T01, T02` AND the H2.
   const ws = mkWorkspace();
   writeReview(
     ws,
@@ -156,13 +139,6 @@ test("U13: empty task id list -> present:false (no ids to satisfy the gate)", ()
   assert.equal(r.present, false);
 });
 
-// ============================================================================
-// I1-I4 — Integration: handleUpdateState composition (EXPECTED_RED_DIFF_MISSING)
-// Drives the real orchestrator, as test/qa-flow.test.mjs does. The qa_review text on the PASS write is appended
-// to qa_reports/review_<id>.md before the evidence checks run, so a "## Expected-Red Diff" string there becomes
-// the on-disk disposition section.
-// ============================================================================
-
 async function seedQaInProgress(ws, feature) {
   resetSession(ws);
   markStateRead(ws);
@@ -175,8 +151,6 @@ async function seedQaInProgress(ws, feature) {
     lastAgent: "code-reviewer",
   });
   forceSeedStamp(ws);
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id; these
-  // scenarios test the expected-red check, so every id they PASS has its code-review report.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   for (const id of ["T01", "T02"]) fs.writeFileSync(path.join(ws, "review_reports", `review_${id}.md`), "# Code review\n\nVerdict: APPROVED\n");
 }
@@ -232,7 +206,6 @@ test("I3: PASS succeeds with zero overhead when no manifest exists (backwards-co
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
   const feature = "c15-int-no-manifest";
-  // Intentionally NO manifest file written.
   await seedQaInProgress(ws, feature);
 
   resetSession(ws);
@@ -250,7 +223,6 @@ test("I3: PASS succeeds with zero overhead when no manifest exists (backwards-co
   assert.ok(!result.isError, `PASS must succeed when no manifest was declared (non-red feature); got: ${text}`);
   assert.ok(!text.includes("EXPECTED_RED_DIFF_MISSING"), "gate must never fire when the manifest was never armed");
 
-  // E435: code-reviewer is the judge on every feature; the same PASS from qa-engineer is rejected naming code-reviewer, before any evidence gate runs.
   const ws2 = mkWorkspace(); await seedQaInProgress(ws2, feature);
   resetSession(ws2); markStateRead(ws2);
   const qa = await handleUpdateState({
@@ -262,18 +234,12 @@ test("I3: PASS succeeds with zero overhead when no manifest exists (backwards-co
 });
 
 test("I4: partial disposition — manifest armed, one of two PASS'd ids' file carries the H2 -> PASS succeeds (one-recorded-diff-covers-the-round contract)", async () => {
-  // Why: AC-4 requires AT LEAST ONE candidate file among the PASS'd ids to carry
-  // the section — not every id's own file. This mirrors MISSING_EVIDENCE's
-  // per-round (not strictly per-id) evidence-recording convention for a single
-  // suite-wide Phase 0.5 diff.
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
   const feature = "c15-int-partial";
   writeManifest(ws, feature);
   await seedQaInProgress(ws, feature);
 
-  // Pre-seed T02's review file with the disposition section directly (T01's
-  // will be auto-recorded from qa_review with no section).
   writeReview(ws, "T02", "## Expected-Red Diff\nPhase 0.5: clean (2/2 confirmed red)\n");
 
   resetSession(ws);
@@ -291,12 +257,6 @@ test("I4: partial disposition — manifest armed, one of two PASS'd ids' file ca
   assert.ok(!result.isError, `PASS must succeed when at least one PASS'd id's file carries the section; got: ${text}`);
 });
 
-// ============================================================================
-// I5 — AC-5: file-mode-only guard (SQLite-mode skip)
-// The gate sits behind `storage instanceof FileHandoffStorage` (convention of test/cut-approval-gate.test.mjs);
-// a plain fake storage object fails that check, so no SQLite DB is needed.
-// ============================================================================
-
 test("I5: gate is wrapped in instanceof FileHandoffStorage — a non-file storage fails the check (SQLite-mode skip, AC-5)", () => {
   const fakeNonFileStorage = { parse() { return null; }, writeState() {} };
   assert.equal(
@@ -313,10 +273,6 @@ test("I5: gate is wrapped in instanceof FileHandoffStorage — a non-file storag
 });
 
 test("I5b: source pins the guard — both hasExpectedRedManifest call sites are FileHandoffStorage-guarded (e2-bugfix-repro-gate re-baseline)", () => {
-  // Why: I5 proves the predicate; this pins the real call sites in tools/handoff-orchestrator.ts. There are two
-  // hasExpectedRedManifest(parsed.workspace_path...) calls: the bugfix reproduction check behind a multi-line
-  // `if (storage instanceof FileHandoffStorage && ...)`, and the PASS-path check behind a single-line literal.
-  // A bare `src.indexOf(...)` lands on the first one, so the test tells the two apart.
   const root = path.resolve(import.meta.dirname, "..");
   const src = fs.readFileSync(path.join(root, "tools", "handoff-orchestrator.ts"), "utf-8");
 
@@ -330,19 +286,11 @@ test("I5b: source pins the guard — both hasExpectedRedManifest call sites are 
     "exactly two hasExpectedRedManifest(parsed.workspace_path...) call sites are expected",
   );
 
-  // Site 1 (the bugfix reproduction check, T-E2-02): guarded by the compound multi-line
-  // `if (storage instanceof FileHandoffStorage && ...)`. Assert the
-  // substring immediately precedes the call site with no intervening block
-  // close, and that it contains the compound `&&` continuation (not the
-  // bare single-line literal).
   const compoundGuardIdx = src.lastIndexOf("if (\n          storage instanceof FileHandoffStorage &&", firstIdx);
   assert.ok(compoundGuardIdx !== -1, "site 1 (repro-first gate) must be wrapped in the compound FileHandoffStorage guard");
   const between1 = src.slice(compoundGuardIdx, firstIdx);
   assert.ok(!between1.includes("\n        }\n"), "site 1's compound guard must directly wrap the call (no intervening block close)");
 
-  // Site 2 (original EXPECTED_RED_DIFF_MISSING PASS-path gate): still the
-  // single-line literal `if (storage instanceof FileHandoffStorage)`,
-  // byte-unchanged (AC-5 feature-mode parity).
   const singleLineGuardIdx = src.lastIndexOf("if (storage instanceof FileHandoffStorage)", secondIdx);
   assert.ok(singleLineGuardIdx !== -1, "site 2 (PASS-path gate) must be wrapped in the single-line FileHandoffStorage guard");
   assert.ok(singleLineGuardIdx > firstIdx, "site 2's guard must be its own (post-site-1) guard, not site 1's compound guard");

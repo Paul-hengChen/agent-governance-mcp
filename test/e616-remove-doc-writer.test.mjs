@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for docs/tickets/E616.md (specs/e616-remove-doc-writer.md): S1 to S3. S4 (the full suite) is a command:
-// `node scripts/test-lock.mjs -- npm test`.
-//
-// WHY: doc-writer is never started by the routed flows, writes no governed state, and nothing reads what it writes;
-// doc edits that belong to a change are made inside the chain (ruling R1). So the role leaves agc entirely: nothing
-// served may offer it (S1), the open-task check stops exempting its rows so every open ledger row counts at PASS (S2,
-// R3), and the shipped content and templates stop naming it (S3, R2, R6).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -39,8 +30,6 @@ function mkWs(prefix) {
   return ws;
 }
 
-// ------------------------------------------------------------------ server harness (the real tool entries)
-
 const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 const text = (r) => r?.content?.[0]?.text ?? "";
 const rejected = (r) => Boolean(r?.isError) || text(r).startsWith("⛔");
@@ -69,7 +58,6 @@ async function upd(ws, args) {
   }
 }
 
-// Every file under a directory, relative to the repository root.
 function walk(rel) {
   const abs = path.join(ROOT, rel);
   return fs.readdirSync(abs, { withFileTypes: true }).flatMap((d) => {
@@ -78,19 +66,14 @@ function walk(rel) {
   });
 }
 
-// ================================================================== S1
-
 test("S1 — doc-writer is gone from the served surface", async () => {
-  // The prompt list: none of them doc-writer, none loading the deleted SOP.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-doc-writer.md"), "no prompt loads the deleted SOP");
 
-  // ROLE_SKILL_MAP: no key and no value naming the role.
   assert.ok(!Object.keys(ROLE_SKILL_MAP).includes(ROLE), `ROLE_SKILL_MAP has no ${ROLE} key`);
   assert.ok(!Object.values(ROLE_SKILL_MAP).includes("skill-doc-writer.md"), "ROLE_SKILL_MAP maps to no doc-writer SOP");
 
-  // tw_switch_role: the JSON-schema enum holds no doc-writer, and the zod boundary refuses it.
   const sw = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   const roleEnum = sw.inputSchema.properties.role.enum;
   assert.ok(!roleEnum.includes(ROLE), `tw_switch_role role enum holds no ${ROLE}: ${roleEnum.join(", ")}`);
@@ -103,12 +86,10 @@ test("S1 — doc-writer is gone from the served surface", async () => {
   assert.ok(swResult.isError, `tw_switch_role(${ROLE}) is refused at the tool boundary: ${text(swResult)}`);
   assert.ok(!/## Core SOP|# Skill: doc-writer/.test(text(swResult)), "no SOP text is returned");
 
-  // The shipped templates: no file named for the role.
   for (const rel of walk("templates")) {
     assert.ok(!rel.includes(ROLE), `no template file named for ${ROLE}: ${rel}`);
   }
 
-  // The three deleted files.
   for (const rel of [
     "content/skill-doc-writer.md",
     "prompts/doc-writer.ts",
@@ -118,10 +99,6 @@ test("S1 — doc-writer is gone from the served surface", async () => {
   }
 });
 
-// ================================================================== S2
-
-// The PASS_TASKS_INCOMPLETE hint after the ticket: the existing hint with its last (exempt-rows) sentence deleted.
-// Source: specs/e616-remove-doc-writer.md ## Copy / Strings, hint.PASS_TASKS_INCOMPLETE.
 const HINT =
   "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to " +
   "completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then " +
@@ -130,7 +107,6 @@ const HINT =
 test("S2 — An open doc-writer row blocks the judge's PASS", async () => {
   const F = "e900-x";
   const ws = mkWs("e616-s2-");
-  // A feature lane: branch feat/e900-x, lane ledger .current/e900/tasks.md (the open-task gate is armed).
   fs.mkdirSync(path.join(ws, ".git"));
   fs.writeFileSync(path.join(ws, ".git", "HEAD"), "ref: refs/heads/feat/e900-x\n");
   const ledger = path.join(ws, ".current", "e900", "tasks.md");
@@ -161,13 +137,10 @@ test("S2 — An open doc-writer row blocks the judge's PASS", async () => {
   assert.ok(!/exempt/i.test(text(r)), `the rejection carries no sentence about exempt rows: ${text(r)}`);
   assert.notEqual(state(ws).status, "PASS", "no state written");
 
-  // The registered hint is the shortened text, with no exempt-rows sentence.
   const gate = GATE_REGISTRY.find((g) => g.errorCode === "PASS_TASKS_INCOMPLETE");
   assert.ok(gate, "PASS_TASKS_INCOMPLETE is registered");
   assert.equal(gate.hintStatic, HINT, "the hint is the existing hint with its exempt-rows sentence deleted");
 });
-
-// ================================================================== S3
 
 test("S3 — The content no longer names the role", () => {
   const hits = [];

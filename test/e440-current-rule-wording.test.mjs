@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E440 (prompt-content-hygiene): a sentence that describes how the prompt CHANGED ("is REMOVED", "is retired",
-// "pre-v3.20.0 behavior", "no remaining routing convention") makes the agent read history instead of the rule in
-// force. The six sites of the spec's E440 table are restated as the current rule (site 2 is deleted outright).
-// Sentences that still guide the reading of OLD state files ("a legacy `resume_of:` line ... is inert") describe
-// the present behaviour toward legacy input, so they stay byte-identical.
-//   AC-E440-1  each of the six sites reads exactly as the rewritten text, and no content/*.md carries the old phrases;
-//   AC-E440-2  the legacy-inert sentences are kept verbatim.
-// Spec: specs/e437-prompt-content-hygiene.md (E440 table, AC-E440-1..2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -82,7 +73,6 @@ test("AC-E440-2: the legacy-inert sentences are byte-identical (they guide the r
     1,
     "skill-pm Amend-Resume declaration sentence kept",
   );
-  // every `legacy ... inert` sentence in content/** is kept: the count is the base count (4), none was rewritten away
   const total = fs
     .readdirSync(CONTENT)
     .filter((f) => f.endsWith(".md"))
@@ -90,8 +80,6 @@ test("AC-E440-2: the legacy-inert sentences are byte-identical (they guide the r
   assert.equal(total, 4, "all four `legacy … inert` sentences in content/** remain");
 });
 
-// E435: resume_of accepts only "code-reviewer"; the current-rule sentences that set the field name that one
-// target, and no content/*.md describes qa-engineer as a resume_of value (pm -> qa-engineer is an ordinary edge).
 test("AC-E440-2 (E435): the resume_of rule sentences name code-reviewer as the only resume target", () => {
   assert.equal(count(src("const-08-chain-31-mid.md"), "setting the first-class `resume_of` handoff field to `code-reviewer`"), 1, "const-08 Amend-Resume Edge");
   assert.equal(count(src("skill-pm.md"), 'set the first-class `resume_of` field to `"code-reviewer"`'), 1, "skill-pm Amend-Resume declaration");

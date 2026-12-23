@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/d2-server-brake-accounting.md: the token-usage sidecar
-// (tools/usage-accounting.ts), the brake's second breaker next to hop_count, and
-// its SubagentStop writer (bin/agent-governance-usage-hook.mjs). The append is
-// best-effort, lock-free and never throws, outside the mutating-tool contract.
-// Pins the pure module, the opt-in hook end to end and crash survival.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/usage-accounting.test.mjs).
-// E182 — runHook's spawn timeout: default HOOK_TIMEOUT_MS = 20000 (was a fixed 5000 that a
-// hook spawn exceeded under concurrent-lane load, killing the child so `status` was null),
-// overridable with AGC_USAGE_HOOK_TEST_TIMEOUT_MS (a non-numeric or non-positive value falls
-// back to the default). Always finite, so a genuinely hung hook still fails. 20000 matches the
-// ceiling test/teamwork-lite.test.mjs's spawnAndAwait uses.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,13 +11,6 @@ import {
   appendUsageRecord,
   sumUsageForFeature,
 } from "../dist/tools/usage-accounting.js";
-// tools/usage-accounting.ts's OWN usagePath() is deliberately UNFLIPPED —
-// spec Out of Scope: "tw_gate_stats / tools/usage-accounting.ts cross-lane-
-// directory aggregation" is a separate ticket (e123c). But the usage HOOK
-// (bin/agent-governance-usage-hook.mjs) reads active_feature FROM handoff.md
-// via resolveCurrentLanePaths (a sanctioned L3 caller, spec AC1) — so a raw
-// handoff.md fixture the hook is meant to read must be seeded at the LANE
-// path, not the flat one.
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,11 +23,6 @@ function mkWs(prefix = "usage-") {
   return ws;
 }
 
-// appendUsageRecord's write target moved from the flat
-// usagePath(ws) to the CURRENT LANE's usage.jsonl (resolveCurrentLanePaths).
-// readUsageLines is this file's own test-helper "what did the writer just
-// produce" reader, so it must read from the same place the writer now
-// targets — never the (now-unwritten) flat path (e123c, AC7).
 function currentUsagePath(ws) {
   return resolveCurrentLanePaths(ws).usagePath;
 }
@@ -63,17 +38,9 @@ function readUsageLines(ws) {
     .map((l) => JSON.parse(l));
 }
 
-// ============================================================================
-// usagePath
-// ============================================================================
-
 test("t-usagepath: usagePath resolves to <ws>/.current/usage.jsonl", () => {
   assert.equal(usagePath("/tmp/some-ws"), path.join("/tmp/some-ws", ".current", "usage.jsonl"));
 });
-
-// ============================================================================
-// appendUsageRecord: durable, best-effort append (AC-5)
-// ============================================================================
 
 test("t-append-creates-file: appendUsageRecord creates .current/usage.jsonl and writes one JSON line", () => {
   const ws = mkWs();
@@ -92,7 +59,6 @@ test("t-append-creates-file: appendUsageRecord creates .current/usage.jsonl and 
 
 test("t-append-creates-current-dir: appendUsageRecord creates .current/ if missing entirely", () => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "usage-nodir-"));
-  // Note: no .current/ dir created (unlike mkWs).
   assert.equal(fs.existsSync(path.join(ws, ".current")), false);
   appendUsageRecord(ws, {
     ts: "2026-07-10T00:00:00.000Z",
@@ -117,8 +83,6 @@ test("t-append-appends-not-truncates: multiple appendUsageRecord calls accumulat
 });
 
 test("t-append-never-throws: appendUsageRecord swallows a write failure instead of throwing (best-effort, D3 discipline)", () => {
-  // Point workspacePath at a location where ".current" cannot be created —
-  // a FILE (not a directory) already occupies that path segment.
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "usage-blocked-"));
   fs.writeFileSync(path.join(ws, ".current"), "i am a file, not a directory");
   assert.doesNotThrow(() => {
@@ -130,13 +94,6 @@ test("t-append-never-throws: appendUsageRecord swallows a write failure instead 
     });
   }, "an fs failure inside appendUsageRecord must be swallowed, never thrown");
 });
-
-// ============================================================================
-// appendUsageRecord's write target is the CURRENT LANE's usage.jsonl —
-// never the flat path — even on a workspace whose checked-out branch names
-// a real lane (not just the no-.git PRIMARY_LANE fallback every other test
-// above exercises) (AC7, e123c).
-// ============================================================================
 
 test("AC7: on a workspace checked out to feat/e123c-cross-lane-aggregation, appendUsageRecord writes to .current/e123c/usage.jsonl — never .current/usage.jsonl", () => {
   const ws = mkWs();
@@ -155,10 +112,6 @@ test("AC7: on a workspace checked out to feat/e123c-cross-lane-aggregation, appe
   assert.ok(fs.existsSync(expectedLanePath), "appendUsageRecord must write to the current lane's usage.jsonl");
   assert.equal(fs.existsSync(usagePath(ws)), false, "appendUsageRecord must NEVER write to the flat legacy path (usagePath()) any more");
 });
-
-// ============================================================================
-// sumUsageForFeature: feature-scoped running total (AC-5, DR-5)
-// ============================================================================
 
 test("t-sum-absent-file: sumUsageForFeature returns 0 when usage.jsonl does not exist (hook not wired / no dispatches yet)", () => {
   const ws = mkWs();
@@ -189,7 +142,6 @@ test("t-sum-all-four-usage-keys: sumUsageForFeature sums all 4 canonical usage.*
 test("t-sum-skips-malformed-lines: sumUsageForFeature skips torn/unparseable lines without throwing", () => {
   const ws = mkWs();
   appendUsageRecord(ws, { ts: "t1", feature: "feat-torn", dispatch: "sr-engineer", usage: { input_tokens: 10, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } });
-  // Simulate a torn concurrent-append line: append a raw, malformed fragment.
   fs.appendFileSync(usagePath(ws), '{"ts":"t2","feature":"feat-to\n', "utf-8");
   appendUsageRecord(ws, { ts: "t3", feature: "feat-torn", dispatch: "sr-engineer", usage: { input_tokens: 5, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } });
   assert.doesNotThrow(() => sumUsageForFeature(ws, "feat-torn"));
@@ -220,12 +172,6 @@ test("t-sum-empty-file: sumUsageForFeature returns 0 for a zero-byte usage.jsonl
   assert.equal(sumUsageForFeature(ws, "anything"), 0);
 });
 
-// ============================================================================
-// sumUsageForFeature reads live, history and flat sidecars exactly as
-// tw_gate_stats does, with the same dedup: a live-vs-history duplicate and a
-// half-merged flat file are skipped, a distinct-lane history copy is not.
-// ============================================================================
-
 function usageRecordLine(feature, tokens) {
   return JSON.stringify({
     ts: "2026-09-01T00:00:00.000Z",
@@ -237,27 +183,20 @@ function usageRecordLine(feature, tokens) {
 
 test("AC6: sumUsageForFeature aggregates across live/history/flat with the same content-based dedup rule as tw_gate_stats", () => {
   const ws = mkWs();
-  const laneALine1 = usageRecordLine("f1", 100); // also flat's + laneA-history's content
+  const laneALine1 = usageRecordLine("f1", 100);
   const laneALine2 = usageRecordLine("f1", 50);
   const laneBHistoryLine = usageRecordLine("f1", 25);
-  const otherFeatureLine = usageRecordLine("f2", 9999); // must never contribute to sumUsageForFeature(ws, "f1")
+  const otherFeatureLine = usageRecordLine("f2", 9999);
 
-  // Live lane "laneA": two records (150 total for f1).
   fs.mkdirSync(path.join(ws, ".current", "laneA"), { recursive: true });
   fs.writeFileSync(path.join(ws, ".current", "laneA", "usage.jsonl"), `${laneALine1}\n${laneALine2}\n${otherFeatureLine}\n`);
 
-  // Closed history, SAME lane name "laneA": bytes identical to/a prefix of
-  // the live copy above (a mid-move artifact) — must be skipped, not summed.
   fs.mkdirSync(path.join(ws, ".current", "history", "2026-09", "laneA"), { recursive: true });
   fs.writeFileSync(path.join(ws, ".current", "history", "2026-09", "laneA", "usage.jsonl"), `${laneALine1}\n`);
 
-  // Closed history, DISTINCT lane name "laneB": no live counterpart, so it
-  // is never a candidate for the live-vs-history skip — always counted.
   fs.mkdirSync(path.join(ws, ".current", "history", "2026-09", "laneB"), { recursive: true });
   fs.writeFileSync(path.join(ws, ".current", "history", "2026-09", "laneB", "usage.jsonl"), `${laneBHistoryLine}\n`);
 
-  // Flat: bytes are a PREFIX of the live laneA copy (an interrupted
-  // flat->lane merge that died before unlinking the flat source) — skipped.
   fs.writeFileSync(usagePath(ws), `${laneALine1}\n`);
 
   const total = sumUsageForFeature(ws, "f1");
@@ -267,15 +206,8 @@ test("AC6: sumUsageForFeature aggregates across live/history/flat with the same 
     "150 (live laneA, both f1 records) + 25 (history laneB, distinct lane, never skipped) = 175; " +
       "history laneA (identical-to-live) and flat (prefix-of-live) must each be counted exactly once, via their authority copy, never twice, never dropped",
   );
-  // laneA's live copy legitimately also carries an f2 record (present to
-  // prove sumUsageForFeature filters by feature WITHIN a counted source,
-  // not just across sources) — it must count toward f2, not f1.
   assert.equal(sumUsageForFeature(ws, "f2"), 9999, "f2's own record, inside the counted live laneA copy, must be summed under its own feature key");
 });
-
-// ============================================================================
-// usage.jsonl vs telemetry.jsonl: disjoint key sets (AC-7)
-// ============================================================================
 
 test("t-ac7-disjoint-keys: a usage.jsonl record's key set is disjoint from telemetry.jsonl's documented shape", () => {
   const ws = mkWs();
@@ -287,8 +219,6 @@ test("t-ac7-disjoint-keys: a usage.jsonl record's key set is disjoint from telem
   });
   const [record] = readUsageLines(ws);
   const usageKeys = new Set(Object.keys(record));
-  // telemetry.jsonl's documented shape (tools/telemetry.ts / D3 spec):
-  // { ts, gate, error_code, agent_id, feature }.
   const telemetryOnlyKeys = ["gate", "error_code", "agent_id"];
   for (const k of telemetryOnlyKeys) {
     assert.ok(!usageKeys.has(k), `usage.jsonl record must not carry telemetry-only key "${k}"`);
@@ -306,16 +236,8 @@ test("t-ac7-separate-files: usage.jsonl and telemetry.jsonl are two distinct fil
   assert.equal(fs.existsSync(path.join(ws, ".current", "telemetry.jsonl")), false, "the flat telemetry.jsonl must also remain untouched");
 });
 
-// ============================================================================
-// Crash/compaction: a fresh read (no in-memory total) reconstructs the
-// feature-scoped token total purely from disk (AC-4)
-// ============================================================================
-
 test("t-crash-reconstruct: N independent appendUsageRecord calls (simulating N separate dispatch processes) sum correctly on a completely fresh read", () => {
   const ws = mkWs();
-  // Each call here is independent — no shared in-memory accumulator is ever
-  // threaded between them, exactly as if each were a separate coordinator
-  // dispatch's PostToolUse hook invocation (a fresh node process in reality).
   const perDispatch = [1000, 2500, 750, 4200, 300];
   for (const n of perDispatch) {
     appendUsageRecord(ws, {
@@ -326,8 +248,6 @@ test("t-crash-reconstruct: N independent appendUsageRecord calls (simulating N s
     });
   }
   const expected = perDispatch.reduce((a, b) => a + b, 0);
-  // The "coordinator" reconstructing after a crash/compaction calls
-  // sumUsageForFeature fresh — it holds no running total of its own.
   assert.equal(sumUsageForFeature(ws, "crash-recon-feat"), expected);
 });
 
@@ -340,15 +260,6 @@ test("t-crash-reconstruct-mixed-features: reconstruction stays feature-scoped ev
   assert.equal(sumUsageForFeature(ws, "feat-alpha"), 400, "feat-alpha's crash-time total must reconstruct to exactly its own lines' sum");
   assert.equal(sumUsageForFeature(ws, "feat-beta"), 600, "feat-beta's crash-time total must reconstruct independently");
 });
-
-// ============================================================================
-// Opt-in hook contract: bin/agent-governance-usage-hook.mjs (AC-9, E630)
-// E630 (R26, R29): the hook records only on hook_event_name "SubagentStop".
-// It reads the finished subagent's transcript (agent_transcript_path, JSONL)
-// and sums each reply's message.usage once per message.id; a background Agent
-// dispatch carries no usage in a PostToolUse tool_response, so PostToolUse
-// writes nothing (an old PostToolUse registration must not double-count).
-// ============================================================================
 
 const HOOK_TIMEOUT_MS = (() => {
   const n = Number(process.env.AGC_USAGE_HOOK_TEST_TIMEOUT_MS);
@@ -378,11 +289,6 @@ function seedLaneHandoff(ws, feature) {
   );
 }
 
-// A subagent transcript the way Claude Code writes it today (the hooks
-// reference does not document the line format, R26): JSONL, one object per
-// line; assistant lines carry message.id and message.usage, and one reply
-// spans several lines that repeat the same id and usage. Written OUTSIDE the
-// workspace, as Claude Code keeps transcripts under its own projects directory.
 function writeTranscript(lines) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "usage-transcript-"));
   const p = path.join(dir, "agent-transcript.jsonl");
@@ -441,7 +347,6 @@ test("t-hook-noop-config-without-budget-key: .config.json present but tokenBudge
 for (const badBudget of [0, -100, NaN, Infinity, "500000"]) {
   test(`t-hook-noop-invalid-budget-${String(badBudget)}: tokenBudgetPerFeature=${String(badBudget)} (non-positive/non-finite/non-numeric) -> no sidecar write`, () => {
     const ws = mkWs();
-    // NaN/Infinity don't survive JSON.stringify as themselves; write raw JSON text directly to exercise the exact on-disk shape.
     const raw = typeof badBudget === "string"
       ? JSON.stringify({ tokenBudgetPerFeature: badBudget })
       : `{"tokenBudgetPerFeature": ${Number.isFinite(badBudget) ? badBudget : (Number.isNaN(badBudget) ? "null" : '"Infinity"')}}`;
@@ -461,8 +366,6 @@ test("t-hook-noop-malformed-config-json: malformed .config.json (unparseable) ->
 });
 
 test("t-hook-noop-wrong-event-name: hook_event_name other than SubagentStop -> no-op even with a valid opt-in config and transcript (R29)", () => {
-  // Replaces t-hook-noop-wrong-tool-name: R31 drops the tool matcher, so the
-  // event name is now the only selector.
   for (const event of ["Stop", "PreToolUse", "SessionStart", undefined]) {
     const ws = mkWs();
     writeConfig(ws, { tokenBudgetPerFeature: 500000 });
@@ -506,7 +409,7 @@ test("t-hook-missing-usage-fields-default-zero: a transcript message.usage with 
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
   const transcript = writeTranscript([
-    assistantLine("msg_partial", { input_tokens: 42, output_tokens: "lots", cache_read_input_tokens: null /* cache_creation absent */ }),
+    assistantLine("msg_partial", { input_tokens: 42, output_tokens: "lots", cache_read_input_tokens: null }),
   ]);
   const result = runHook(subagentStop(ws, transcript, "qa-engineer"), { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
@@ -530,7 +433,6 @@ test("t-hook-no-usage-anywhere-all-zeros: a transcript whose usage fields are al
 test("t-hook-feature-null-when-no-handoff: dispatch.feature is null when handoff.md is absent (best-effort, never throws)", () => {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  // No handoff.md written in this workspace.
   const result = runHook(subagentStop(ws, oneReplyTranscript({ input_tokens: 5, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }), "pm"), { cwd: ws });
   assert.equal(result.status, 0, `hook must exit 0; stderr: ${result.stderr}`);
   const lines = readUsageLines(ws);
@@ -539,12 +441,6 @@ test("t-hook-feature-null-when-no-handoff: dispatch.feature is null when handoff
   assert.equal(lines[0].dispatch, "pm");
 });
 
-// ============================================================================
-// E630 scenarios (docs/tickets/E630.md). E628 S1/S2 (PostToolUse Agent/Task
-// recorded) are reversed by R29 and replaced by E630 S2 (R34); E628 S3 and S6
-// stand below — under E630 they hold because PostToolUse writes nothing.
-// ============================================================================
-
 function e630OptedInWorkspace(feature) {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
@@ -552,8 +448,6 @@ function e630OptedInWorkspace(feature) {
   return ws;
 }
 
-// A decoy in the workspace root: the deleted agent-*.jsonl fallback read the
-// newest such file's usage. Its presence must never produce a line (S3).
 function seedRootAgentDecoy(ws) {
   fs.writeFileSync(
     path.join(ws, "agent-decoy.jsonl"),
@@ -569,13 +463,11 @@ test("E630 S1: a finished subagent's transcript is summed once per reply", () =>
   const NO_ID = { input_tokens: 11, output_tokens: 5, cache_read_input_tokens: 13, cache_creation_input_tokens: 17 };
   const transcript = writeTranscript([
     { type: "user", message: { role: "user", content: "the brief" } },
-    // Reply A spans three lines repeating the same id and usage: counted once.
     assistantLine("msg_A", A),
     assistantLine("msg_A", A),
     assistantLine("msg_A", A),
     { type: "user", message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } },
     assistantLine("msg_B", B),
-    // A line with a usage and no message.id counts once on its own.
     assistantLine(undefined, NO_ID),
   ]);
   const result = runHook(subagentStop(ws, transcript, "code-reviewer"), { cwd: ws });
@@ -613,7 +505,6 @@ test("E630 S3: no usable transcript means no line", () => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "usage-s3-"));
   const cases = [
     { label: "transcript absent", transcript: path.join(scratch, "does-not-exist.jsonl") },
-    // A directory at the path: reading it as a file fails (unreadable).
     { label: "transcript unreadable (a directory)", transcript: fs.mkdtempSync(path.join(os.tmpdir(), "usage-s3-dir-")) },
     {
       label: "transcript holds no message.usage",
@@ -660,16 +551,10 @@ test("E630 S9: no test title names the reversed E628 S1 or S2", () => {
   const src = fs.readFileSync(__filename, "utf-8");
   const reversed = ["E628 S1:", "E628 S2:"];
   for (const prefix of reversed) {
-    // Built from parts so this assertion's own source does not match itself.
     const needle = 'test("' + prefix;
     assert.equal(src.includes(needle), false, `no test title may start with ${prefix} (R34: replaced by E630 S2)`);
   }
 });
-
-// ============================================================================
-// E628 S3 and S6 stand (done ticket E628 names them). Under E630 a PostToolUse
-// input writes nothing whatever its tool or usage, so both still hold.
-// ============================================================================
 
 const E628_USAGE = { input_tokens: 321, output_tokens: 123, cache_read_input_tokens: 7, cache_creation_input_tokens: 3 };
 
@@ -709,18 +594,9 @@ test("E628 S6: no usage found means no line", () => {
   }
 });
 
-// ============================================================================
-// The hook's readActiveFeature caller falls back to the FLAT handoff.md
-// when no lane-scoped copy exists, so an unmigrated workspace records its
-// real active_feature instead of null (AC9, e123c, J2-NEW-3).
-// ============================================================================
-
 test("AC9: hook records active_feature from the FLAT handoff.md on an unmigrated workspace (no .current/<lane>/ dir at all)", () => {
   const ws = mkWs();
   writeConfig(ws, { tokenBudgetPerFeature: 500000 });
-  // Deliberately FLAT: .current/handoff.md directly, no lane subdirectory —
-  // the shape a workspace has before it is ever touched by a lane-aware
-  // tw_* call.
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     `---\nschema_version: 9\nactive_feature: "foo"\nstatus: "In_Progress"\nlast_updated: "2026-07-10T00:00:00.000Z"\n---\n# Handoff\n`,

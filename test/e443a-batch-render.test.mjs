@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443A-01) for specs/e443a-manifest-waves.md A1-9..A1-11: `fanout.mjs render <manifest> <lane> --batch`.
-// WHY: a lane started in batch has no human at its keyboard, so its prompt must (a) end with the stop-the-ticket
-// rule instead of "wait for me to type", (b) take its one-line summary and reading list from the lane's ticket
-// files — the single prompt source, nothing typed by hand — and (c) start by confirming the session already sits
-// in the right worktree and branch, instead of telling it to create one. The batch prompt is derived from the one
-// dispatch template, so apart from the two replaced lines it must equal the hand-started prompt byte for byte.
-// A1-12 (hand-started render byte-identical) is verified by the existing render tests and goldens staying green
-// unmodified plus a git diff against the lane's dispatch base: a command scenario listed in
-// qa_reports/tests_e443a-manifest-waves.md, not a resident test (no test diffs against a fixed sha).
-// Fixtures: test/fixtures/e443a/manifest-batch.md and tickets-batch/** copied into a temporary primary under
-// os.tmpdir() (docs/tickets/, including a ReadMe.md and a subdirectory file the lookup must skip).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,7 +16,6 @@ after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 const MAILBOX = path.join(TMP, "mailbox");
 let seq = 0;
 
-// Copy / Strings (verbatim blocks) and the two hand-started template texts they replace.
 const BATCH_FIRST_STEP_LINE =
   "worktree 已建好，這個 session 就開在裡面；先用兩次各自獨立的 Bash 呼叫跑 `pwd` 與 `git branch --show-current`，確認前者是 <worktree>、後者是 <branch>，不符就停下來回報。";
 const BATCH_CLOSING_LINE = "需要人類裁定的事一律停票：照 lane 規則的「批次 lane」把問題寫進票檔的 `## Open question`、回報整合者，不等打字核准。";
@@ -37,7 +23,6 @@ const HAND_FIRST_STEP_LINE =
   "`feature start` 建好 worktree 之後，呼叫 `EnterWorktree`（path = <worktree>）把這個 session 切進去；這個工具不能用時，每個 Bash 指令照舊自帶 `cd <worktree> &&`。";
 const HAND_CLOSING = "需要我核准的事，等我在這裡親手打字。";
 
-// What the lane's ticket files say (tickets-batch/first-ticket.md, second-ticket.md).
 const SUMMARY = "First batch title；Second batch title";
 const READING = ["docs/tickets/first-ticket.md的 ## Scenarios（X1-1、X1-2）", "docs/tickets/second-ticket.md的 ## Scenarios（X2-1、X2-9）"];
 
@@ -49,7 +34,6 @@ function copyDir(from, to) {
   }
 }
 
-/** A temporary primary: docs/tickets/ = tickets-batch/**, plus `files` (rel → text) and an optional config. */
 function primary({ files = {}, config } = {}) {
   const dir = path.join(TMP, `primary-${seq++}`);
   copyDir(path.join(FIX, "tickets-batch"), path.join(dir, "docs", "tickets"));
@@ -73,45 +57,29 @@ const hand = (lane, prim) =>
   cli(["render", MANIFEST, lane, "--summary", SUMMARY, ...READING.flatMap((r) => ["--reading", r]), "--primary", prim, "--mailbox-root", MAILBOX]);
 const errLines = (r) => r.stderr.split("\n").filter((l) => l.startsWith("fanout: error:"));
 
-/** The resolved worktree, read from the prompt's own fields line (`- branch: … worktree: … lane: …`). */
 function worktreeOf(prompt) {
   const m = /^- branch: (\S+) {4}worktree: (.+) {4}lane: (\S+)$/m.exec(prompt);
   assert.ok(m, "the prompt carries the fields line");
   return { branch: m[1], worktree: m[2], lane: m[3] };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-9 — the batch prompt ends with the stop-the-ticket closing line
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-9: render --batch exits 0 and the prompt ends with BATCH_CLOSING_LINE, never the wait-for-typing sentence", () => {
-  // WHY: a batch lane waiting for typed approval would hang with nobody at the keyboard; it must stop the ticket.
   const r = batch("lx", primary());
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.endsWith(BATCH_CLOSING_LINE + "\n"), `prompt ends with BATCH_CLOSING_LINE + one newline:\n${r.stdout.slice(-200)}`);
   assert.ok(!r.stdout.endsWith("\n\n"), "exactly one trailing newline");
   assert.ok(!r.stdout.includes(HAND_CLOSING), "the hand-started closing sentence is gone");
-  // the flag may stand anywhere after <lane> among the flags
   const mid = cli(["render", MANIFEST, "lx", "--primary", primary(), "--batch", "--mailbox-root", MAILBOX]);
   assert.equal(mid.status, 0, mid.stderr);
   assert.ok(mid.stdout.endsWith(BATCH_CLOSING_LINE + "\n"));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-10 — summary and reading list come from the ticket files
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-10: render --batch takes the summary and reading list from the lane's ticket files", async (t) => {
-  // WHY: one prompt source — a hand-typed --summary / --reading could drift from the approved tickets.
   await t.test("first line holds the titles joined by ；, reading line holds each ticket's scenario ids", () => {
     const r = batch("lx", primary());
     assert.equal(r.status, 0, r.stderr);
     const lines = r.stdout.split("\n");
     assert.equal(lines[0], "開始做 e443a batch-render fixture，你只負責 lx lane 的 TX1、TX2（First batch title；Second batch title）。");
-    // file paths are relative to primary with `/`; ids in file order, `## Added during build` ones included;
-    // matched by the id field (file names differ), ReadMe.md and the subdirectory file are never read.
-    // E469 S3: the generic rules are named by absolute path under the install (this checkout, which holds
-    // scripts/fanout.mjs), compared through the fixed stand-in so no local path is pinned.
     const standIn = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length).reduce((t, r) => t.split(r).join("<AGC_INSTALL_ROOT>"), lines[2]);
     assert.equal(standIn, `先完整讀 <AGC_INSTALL_ROOT>/docs/lane-protocol.md（共同規則，包括信箱與回報格式），再讀 ${READING.join(" + ")}。`);
     assert.ok(!r.stdout.includes(TMP + "/docs/tickets"), "ticket file paths are never absolute");
@@ -135,13 +103,7 @@ test("A1-10: render --batch takes the summary and reading list from the lane's t
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-11 — the first step confirms the worktree instead of creating it
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-11: render --batch puts BATCH_FIRST_STEP_LINE after the reading line, drops feature start / EnterWorktree, keeps the two-layer pointer", async (t) => {
-  // WHY: the launcher already created the worktree and opened the session in it; re-running `feature start` or
-  // switching worktrees would act on the wrong checkout, so the lane only confirms where it is and stops if wrong.
   await t.test("line after the reading line is BATCH_FIRST_STEP_LINE with <worktree> and <branch> filled", () => {
     const r = batch("lx", primary());
     assert.equal(r.status, 0, r.stderr);
@@ -155,7 +117,6 @@ test("A1-11: render --batch puts BATCH_FIRST_STEP_LINE after the reading line, d
     assert.ok(!r.stdout.includes("EnterWorktree"), "no EnterWorktree");
   });
   await t.test("apart from the two replaced lines, the batch prompt equals the hand-started prompt", () => {
-    // WHY: the batch template is derived from the one dispatch template — no second copy that could drift.
     const prim = primary();
     const b = batch("lx", prim);
     const h = hand("lx", prim);
@@ -181,10 +142,6 @@ test("A1-11: render --batch puts BATCH_FIRST_STEP_LINE after the reading line, d
     assert.ok(r.stdout.endsWith(BATCH_CLOSING_LINE + "\n"));
   });
 });
-
-// ---------------------------------------------------------------------------------------------------------------
-// Smoke (I2 / I3 input boundaries) — each pins an error message the spec fixes
-// ---------------------------------------------------------------------------------------------------------------
 
 test("smoke: batch render lookup errors — empty 票 cell, duplicate and invalid ticket files, all collected", async (t) => {
   await t.test("a 票 cell naming no ticket id is TICKET_CELL_EMPTY", () => {

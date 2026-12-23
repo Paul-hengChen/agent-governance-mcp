@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for tools/lane-ticket-allocation.ts: turning lane-filed pending tickets into real backlog ids, and finding
-// lanes whose worktree is gone (specs/e124-lane-ticket-allocation.md AC1-AC8).
-// AC9 (no `disposition` parameter on allocateTicketIds or markApplied) is checked by reading the signatures,
-// not by a runnable test.
-// Deliberately untested: a block after an existing `## Applied` section is silently archived, and a stray unmatched
-// fence swallows the next block. Both are tracked as follow-up work; asserting them would turn bugs into contracts.
-// Rationale: specs/e260g-comment-rationale.md (test/lane-ticket-allocation.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -23,8 +14,6 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
-/** Builds a PendingTicketEntry-shaped object for allocateTicketIds tests
- *  that don't need to go through the text parser. */
 function entry(overrides = {}) {
   return {
     laneLocalId: "L-X-NEW-1",
@@ -36,10 +25,6 @@ function entry(overrides = {}) {
     ...overrides,
   };
 }
-
-// ---------------------------------------------------------------------------
-// AC1 — file format: only fenced pending-ticket blocks carry data
-// ---------------------------------------------------------------------------
 
 test("parsePendingTickets ignores NEW-TICKETS.md-shaped prose and extracts only fenced pending-ticket blocks", () => {
   const fileText = `
@@ -68,10 +53,6 @@ counted.
   assert.equal(entries[0].laneLocalId, "L-X-NEW-2");
   assert.equal(entries[0].title, "Real candidate");
 });
-
-// ---------------------------------------------------------------------------
-// AC2 — parsePendingTickets: degrade-honest parsing
-// ---------------------------------------------------------------------------
 
 test("parses N valid blocks", () => {
   const fileText = `
@@ -105,12 +86,11 @@ depends_on: L-X-NEW-1
     entries.map((e) => e.laneLocalId),
     ["L-X-NEW-1", "L-X-NEW-2", "L-X-NEW-3"],
   );
-  // `lane` comes from the function argument, never parsed out of the file.
   assert.ok(entries.every((e) => e.lane === "e124"));
   assert.deepEqual(entries[0].dependsOn, ["E109"]);
   assert.equal(entries[0].source, "found by qa-engineer");
-  assert.equal(entries[1].dependsOn.length, 0); // omitted depends_on -> []
-  assert.deepEqual(entries[2].dependsOn, ["L-X-NEW-1"]); // single-string form
+  assert.equal(entries[1].dependsOn.length, 0);
+  assert.deepEqual(entries[2].dependsOn, ["L-X-NEW-1"]);
 });
 
 test("a malformed block is skipped and reported, siblings still parse", () => {
@@ -143,10 +123,6 @@ priority: P3
   assert.match(errors[0], /lane_local_id/);
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — allocateTicketIds: sequential, deterministic, in input order
-// ---------------------------------------------------------------------------
-
 test("allocateTicketIds assigns sequential ids across batches in input order", () => {
   const batches = [
     {
@@ -178,10 +154,6 @@ test("allocateTicketIds assigns sequential ids across batches in input order", (
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — dependency remapping
-// ---------------------------------------------------------------------------
-
 test("resolves same-batch lane-local dependency to its allocated id", () => {
   const a = entry({
     laneLocalId: "L-X-NEW-1",
@@ -194,8 +166,6 @@ test("resolves same-batch lane-local dependency to its allocated id", () => {
     batches: [{ lane: "e124", entries: [a, b] }],
   });
   const [ta, tb] = result.allocated;
-  // An existing E<n>-shaped reference passes through unchanged; a
-  // same-batch lane-local reference is rewritten to the real id.
   assert.deepEqual(ta.dependsOn, ["E109", tb.id]);
   assert.equal(result.unresolvedDependencies.length, 0);
 });
@@ -214,13 +184,8 @@ test("an unresolvable depends_on is surfaced in unresolvedDependencies, not sile
   assert.equal(result.unresolvedDependencies.length, 1);
   assert.equal(result.unresolvedDependencies[0].reference, "L-GHOST-NEW-9");
   assert.equal(result.unresolvedDependencies[0].laneLocalId, "L-X-NEW-1");
-  // Never left as a dangling lane-local token inside the shipped row.
   assert.doesNotMatch(result.allocated[0].backlogRow, /L-GHOST-NEW-9/);
 });
-
-// ---------------------------------------------------------------------------
-// AC5 — collision-freedom across sequential applies
-// ---------------------------------------------------------------------------
 
 test("two sequential allocateTicketIds calls with re-derived currentMaxId never repeat an id", () => {
   const first = allocateTicketIds({
@@ -233,7 +198,7 @@ test("two sequential allocateTicketIds calls with re-derived currentMaxId never 
     ],
   });
   const second = allocateTicketIds({
-    currentMaxId: first.maxAllocatedId, // re-derived from the first apply's result
+    currentMaxId: first.maxAllocatedId,
     batches: [
       {
         lane: "e137",
@@ -247,14 +212,7 @@ test("two sequential allocateTicketIds calls with re-derived currentMaxId never 
   assert.ok(second.allocated.every((t) => Number(t.id.slice(1)) > first.maxAllocatedId));
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — extractMaxBacklogId: fixed fixture, never the live backlog
-// ---------------------------------------------------------------------------
-
 test("extractMaxBacklogId counts suffixed ids by base number and ignores prose-embedded ids, using a fixed fixture", () => {
-  // Fixture is the spec's own AC6 example, embedded here verbatim — never a
-  // read of the live docs/backlog.md, so this test never breaks as the real
-  // backlog grows.
   const fixture = [
     "| E1 | first ticket, mentions E999 in prose | P2 | none | 1 | — |",
     "| E9A | split-lettered ticket | P1 | E1 | 1 | — |",
@@ -264,15 +222,11 @@ test("extractMaxBacklogId counts suffixed ids by base number and ignores prose-e
   assert.equal(extractMaxBacklogId(fixture), 174);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — detectOrphanLanes: branch-vs-branch, never branch-vs-lane
-// ---------------------------------------------------------------------------
-
 test("detectOrphanLanes finds branches with a pending file whose worktree is gone, ignores branches without one", () => {
   const branches = [
-    { branch: "feat/e124-lane-ticket-allocation", hasUnappliedPendingTickets: true }, // worktree gone
-    { branch: "feat/e137-render-sanitise", hasUnappliedPendingTickets: true }, // still live
-    { branch: "feat/e999-no-findings", hasUnappliedPendingTickets: false }, // worktree also gone, but no findings
+    { branch: "feat/e124-lane-ticket-allocation", hasUnappliedPendingTickets: true },
+    { branch: "feat/e137-render-sanitise", hasUnappliedPendingTickets: true },
+    { branch: "feat/e999-no-findings", hasUnappliedPendingTickets: false },
   ];
   const liveWorktreeBranches = ["feat/e137-render-sanitise"];
   const { orphans } = detectOrphanLanes(branches, liveWorktreeBranches);
@@ -280,10 +234,6 @@ test("detectOrphanLanes finds branches with a pending file whose worktree is gon
 });
 
 test("a branch-name vs lane-name mismatch does not falsely orphan a live branch", () => {
-  // The lane name ("e124") is never the branch name
-  // ("feat/e124-lane-ticket-allocation"). detectOrphanLanes must compare
-  // branch to branch — comparing branch to lane would flag every real,
-  // still-live branch as an orphan.
   const branches = [
     { branch: "feat/e124-lane-ticket-allocation", hasUnappliedPendingTickets: true },
   ];
@@ -295,10 +245,6 @@ test("a branch-name vs lane-name mismatch does not falsely orphan a live branch"
 test("detectOrphanLanes returns [] on empty input", () => {
   assert.deepEqual(detectOrphanLanes([], []), { orphans: [] });
 });
-
-// ---------------------------------------------------------------------------
-// AC8 — markApplied: archive, never delete
-// ---------------------------------------------------------------------------
 
 test("markApplied archives the named entries and leaves the rest parseable", () => {
   const fileText = `
@@ -316,26 +262,18 @@ priority: P2
 `;
   const applied = markApplied(fileText, ["L-X-NEW-1"]);
 
-  // Re-parsing no longer returns the archived entry; the untouched one
-  // still parses cleanly.
   const after = parsePendingTickets(applied, "e124");
   assert.equal(after.errors.length, 0);
   assert.equal(after.entries.length, 1);
   assert.equal(after.entries[0].laneLocalId, "L-X-NEW-2");
 
-  // Archived verbatim under an "## Applied" section, not deleted.
   assert.match(applied, /## Applied/);
   assert.match(applied, /L-X-NEW-1/);
   assert.match(applied, /To be applied/);
 
-  // Idempotent: re-running with the same (now-archived) id is a no-op.
   const reapplied = markApplied(applied, ["L-X-NEW-1"]);
   assert.equal(reapplied, applied);
 });
-
-// ---------------------------------------------------------------------------
-// Boundary / security smoke tests (skill-qa-engineer Phase 3.d)
-// ---------------------------------------------------------------------------
 
 test("boundary: empty inputs never throw and return empty results", () => {
   assert.deepEqual(parsePendingTickets("", "e124"), { entries: [], errors: [] });
@@ -366,14 +304,6 @@ priority: P1
   assert.equal(errors.length, 1);
   assert.match(errors[0], /id/);
 });
-
-// ---------------------------------------------------------------------------
-// parsePendingTickets(text, lane, opts?): archived
-// blocks are inspected ONLY when opts.appliedLaneLocalIds is given; with it,
-// an archived block whose lane_local_id has no matching provenance is
-// reported (it will never be allocated), never removed from `entries`
-// either way (archived stays archived regardless). (e179 AC6, ruling R1)
-// ---------------------------------------------------------------------------
 
 const AC6_ARCHIVED_FIXTURE = `
 ## Applied
@@ -409,13 +339,6 @@ test("AC6 proof (3): opts.appliedLaneLocalIds contains the block's own lane_loca
   assert.equal(entries.length, 0);
   assert.equal(errors.length, 0, "a backlog row exists for this id — legitimately archived, not reported");
 });
-
-// ---------------------------------------------------------------------------
-// A pending-ticket opener swallowed by an enclosing non-pending fence is
-// reported in TWO sub-cases (unclosed-at-eof, closes-enclosing-fence),
-// never in `entries`; a strictly-longer enclosing fence (legitimate
-// CommonMark nesting) stays silent under both. (e179 AC7, ruling (b))
-// ---------------------------------------------------------------------------
 
 test("AC7 proof (1) unclosed-at-eof: an outer fence opened and never closed, containing a pending-ticket opener, is reported and never becomes an entry", () => {
   const fileText = [
@@ -473,13 +396,6 @@ test("AC7 proof (3): a pending-ticket example correctly nested inside a STRICTLY
   assert.equal(entries.length, 0, "inert documentation content — prose, not a live block, per the existing fence-depth design");
 });
 
-// ---------------------------------------------------------------------------
-// Unneeded parser features (tilde fences, comma-separated depends_on, the
-// post-loop isSafeInteger(next) overflow throw) are removed. The tests above
-// exercise only retained behaviour; these probe that the removed features
-// stay gone, plus a grep proof. (e179 AC9)
-// ---------------------------------------------------------------------------
-
 test("AC9: a tilde-fenced pending-ticket-shaped block is now inert prose — tilde fences are no longer recognized", () => {
   const fileText = ["", "~~~pending-ticket", "lane_local_id: L-TILDE-NEW-1", "title: Should not parse", "priority: P1", "~~~"].join("\n");
   const { entries, errors } = parsePendingTickets(fileText, "e179");
@@ -522,9 +438,6 @@ test("backlogRow escapes pipe characters and collapses newlines in free-form tit
   });
   const row = result.allocated[0].backlogRow;
   assert.equal(row.includes("\n"), false);
-  // Exactly 6 table columns (7 structural "|" delimiters) survive despite
-  // literal "|" characters embedded in title/body — those must come through
-  // escaped ("\|"), never as unescaped column separators.
   let structuralPipes = 0;
   for (let i = 0; i < row.length; i++) {
     if (row[i] === "|" && row[i - 1] !== "\\") structuralPipes++;

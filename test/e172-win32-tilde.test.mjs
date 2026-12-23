@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E172 (lane e359, specs/e359-server-core-fixes.md AC-E172-1..3). Invariant: a Windows-form "~\x"
-// workspace path expands to the home directory on win32 only; on POSIX "\" is a legal filename
-// character so it stays literal. The platform is injected, so no case depends on the host OS.
-// Tails are single-segment so the host's path flavour cannot change the expected value.
-// AC-E172-4 (wiring) is proven by the spawned AC2 tests in test/prompt-state-footer.test.mjs.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as os from "node:os";

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Guard: every golden fixture the suite asserts against must have a capture in
-// scripts/capture-constitution-golden.mjs, so a fixture can never exist only as a
-// hand-built file the regeneration tool cannot reproduce. The check is STATIC (reads the
-// script's source) because running the script would overwrite the committed fixtures.
-// Rationale: specs/e260g-comment-rationale.md (test/e90-golden-capture-completeness.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,10 +11,6 @@ const SCRIPT_PATH = path.join(ROOT, "scripts", "capture-constitution-golden.mjs"
 const COMPOSE_EQUIV_PATH = path.join(ROOT, "test", "compose-equivalence.test.mjs");
 const SKILL_MANIFEST_TEST_PATH = path.join(ROOT, "test", "skill-manifest.test.mjs");
 
-// The 8-entry `["file.txt", ...]` cross product both the script and
-// compose-equivalence.test.mjs declare independently (the duplication is
-// accepted on purpose). Extracted, not hand-copied, so this file can't
-// itself drift from either source.
 function extractBuildModesFilenames(source, label) {
   const m = source.match(/const BUILD_MODES = \[([\s\S]*?)\n\];/);
   assert.ok(m, `could not locate a "const BUILD_MODES = [...]" array literal in ${label}`);
@@ -34,11 +23,6 @@ function extractBuildModesFilenames(source, label) {
   return filenames;
 }
 
-// Matches `fnName("literal.txt"` (with or without a newline between the paren
-// and the opening quote, per the script's own multi-line call style) —
-// deliberately requires the FIRST ARG to be a string literal, so calls that
-// pass a variable (e.g. the BUILD_MODES loop's `writeFixture(file, ...)`) are
-// correctly excluded rather than double-counted.
 function extractCallLiteralFilenames(source, fnName) {
   const re = new RegExp(`${fnName}\\(\\s*\\n?\\s*"([^"]+\\.txt)"`, "g");
   return [...source.matchAll(re)].map((mm) => mm[1]);
@@ -48,20 +32,12 @@ const scriptSrc = fs.readFileSync(SCRIPT_PATH, "utf-8");
 const compareEquivSrc = fs.readFileSync(COMPOSE_EQUIV_PATH, "utf-8");
 const skillManifestTestSrc = fs.readFileSync(SKILL_MANIFEST_TEST_PATH, "utf-8");
 
-// --- capturedSet: what scripts/capture-constitution-golden.mjs actually writes ---
-// 8 (BUILD_MODES loop) + 2 (captureHook literal calls) + 2 (direct writeFixture
-// literal calls for the two monolith fixtures).
 const capturedSet = new Set([
   ...extractBuildModesFilenames(scriptSrc, "scripts/capture-constitution-golden.mjs"),
   ...extractCallLiteralFilenames(scriptSrc, "captureHook"),
   ...extractCallLiteralFilenames(scriptSrc, "writeFixture"),
 ]);
 
-// --- assertedSet: what the two consuming suites actually read back ---------
-// compose-equivalence.test.mjs: its own BUILD_MODES (8) + 3 literal
-// readGolden(...) calls (hook-lite.txt, hook-full.txt, constitution-monolith.txt).
-// skill-manifest.test.mjs: the single GOLDEN path.join(...) constant
-// (skill-coordinator-monolith.txt).
 const goldenConstMatch = skillManifestTestSrc.match(/"compose-golden",\s*\n?\s*"([^"]+\.txt)"/);
 assert.ok(
   goldenConstMatch,
@@ -73,24 +49,15 @@ const assertedSet = new Set([
   goldenConstMatch[1],
 ]);
 
-// --- onDiskSet: the actual committed fixture directory ----------------------
 const onDiskSet = new Set(
   fs.readdirSync(GOLDEN_DIR).filter((f) => f.endsWith(".txt")),
 );
 
 test("E90 class guard: capturedSet has no accidental duplicates and is exactly 11", () => {
-  // A duplicate literal (e.g. the same filename passed to writeFixture twice)
-  // would silently overwrite one fixture with another's derivation and this
-  // Set would still report the right SIZE by coincidence if the duplicate
-  // happened to collide with an already-distinct name — pin the raw count too.
   assert.equal(capturedSet.size, 11, `expected 11 distinct captured filenames, got: ${[...capturedSet].sort().join(", ")}`);
 });
 
 test("E90 class guard: the set of fixtures scripts/capture-constitution-golden.mjs captures equals the set present in test/fixtures/compose-golden/", () => {
-  // This is the script's OWN completeness guard (lines ~218-232), replayed
-  // here so it fires on every `npm test`, not only when a human remembers to
-  // run the regeneration tool. A fixture that exists on disk but that the
-  // script never writes (or the reverse) fails here.
   assert.deepEqual(
     [...capturedSet].sort(),
     [...onDiskSet].sort(),
@@ -100,12 +67,6 @@ test("E90 class guard: the set of fixtures scripts/capture-constitution-golden.m
 });
 
 test("E90 class guard: every fixture the consuming suites assert against (readGolden / GOLDEN) has a capture in the script", () => {
-  // Stronger than the previous test: ties the ASSERTIONS themselves (not just
-  // the directory listing) to the capture set. A fixture an assertion
-  // depends on that is absent from disk AND has no capture is invisible to an onDisk-minus-
-  // captured diff (both sets simply omit it), but IS visible here because
-  // assertedSet is derived independently from the test files' own source, not
-  // from the directory.
   assert.deepEqual(
     [...assertedSet].sort(),
     [...capturedSet].sort(),

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e423-spec-workshop.md (ticket E423): the prompt-only `spec-workshop` role, the integrator
-// Stage 2 wave-table exception, coordinator prototype-export detection, design mode `prototype` with the
-// dual-source rule, and the server arming on a declared-but-unrecognised design mode. One group per AC
-// (AC1-AC4, AC6-AC17; AC5 is test/skill-frontmatter.test.mjs). Anchors are the spec's Copy / Strings rows,
-// quoted verbatim. Resident-test hygiene: stable structure of growable files only, no fixed base sha.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,12 +40,7 @@ const DESCRIPTION =
 const NO_HANDOFF =
   "**Never call `tw_update_state`, `tw_add_task`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task` or `tw_sync`**, and never write any `.current/` file; `tw_get_state` and `tw_detect_drift` are allowed for reading.";
 
-// ---------------------------------------------------------------------------
-// A. Prompt registration
-// ---------------------------------------------------------------------------
-
 test("AC1: spec-workshop is the ninth PROMPT_REGISTRY entry, conductor then ticket-reviewer follow it, the first 8 untouched in order", () => {
-  // WHY: the spec-workshop prompt must be an append — a reorder would change every adopter's prompt list.
   assert.equal(PROMPT_REGISTRY[9].name, "conductor", "the conductor prompt follows spec-workshop");
   assert.equal(PROMPT_REGISTRY[10].name, "ticket-reviewer", "the ticket-reviewer prompt follows conductor");
   assert.deepEqual(
@@ -88,7 +76,6 @@ function spawnAndAwait(messages, targetId, waitMs = 30000) {
           const msg = JSON.parse(line);
           if (msg && msg.id === targetId) { finish(msg); return; }
         } catch {
-          // partial line: reprocessed on the next data event
         }
       }
     });
@@ -120,7 +107,6 @@ test("AC2: stdio prompts/list names spec-workshop with its description; prompts/
 });
 
 test("AC3: tw_switch_role rejects role spec-workshop; role.ts and transitions.ts never mention it", async () => {
-  // WHY: spec-workshop is prompt-only; admitting it as a routing role would put a human-dialogue role in the chain.
   const entry = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role registered");
   const ws = mkWs("e423-ac3-");
@@ -146,10 +132,6 @@ test("AC4: prompts/spec-workshop.ts is a thin buildPromptForRole wrapper; no sub
   assert.equal(fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "spec-workshop.md")), false);
 });
 
-// ---------------------------------------------------------------------------
-// B. The SOP
-// ---------------------------------------------------------------------------
-
 const SW_BUNDLE = (() => {
   const ws = mkWs("e423-bundle-");
   setActiveStorage(new FileHandoffStorage());
@@ -157,7 +139,6 @@ const SW_BUNDLE = (() => {
 })();
 
 test("AC6: composed prompt carries all seven SOP step units (six steps + the short form)", () => {
-  // WHY: a dropped step silently changes the role's contract; counts steps INCLUDING the short form.
   const anchors = [
     "# Skill: spec-workshop",
     "## Steps",
@@ -211,21 +192,15 @@ test("AC9: outputs — rulings table, dated/replacing rulings, ticket format, wa
 });
 
 test("AC10: done condition (one verification, device-or-person flag, conflict rulings) and the no-filing ends", () => {
-  // E462 re-pin: the done condition also excludes an open `needs prototype` question (sw.done).
-  // E622 re-pin (docs/tickets/E622.md change 4): the done condition also needs every design reference fetched and
-  // exported or ruled ignorable, and the design file written with every baseline row traced to a ruling.
   assert.ok(SOP.includes("every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, no `needs prototype` question is open, every design reference has been fetched and exported or ruled ignorable by the human, and, when the work has a design source, the design file is written and every row of its `## Visual Baselines` traces to a ruling."));
   assert.ok(SOP.includes("automated test, command, device-or-person"));
   assert.ok(SOP.includes("`needs device or person: yes`"));
-  // E622 re-pin (change 5): a design tool is named by its class, not by product.
   assert.ok(SOP.includes("Each divergence between a design-tool file and a prototype is a conflict."));
   assert.ok(SOP.includes("`not doing`") && SOP.includes("`not ready to cut`"));
   assert.ok(/list the open questions/.test(SOP));
   assert.ok(/file nothing/.test(SOP));
 });
 
-// The text an agent receives: rationale and origin spans removed. Added text carries no rationale, but the
-// pre-existing design-auditor line that now also carries `prototype` cites a repo path INSIDE a rationale fence.
 const dispatchView = (t) => stripRationale(stripOriginTags(t));
 const REPO_ONLY = [
   /(?<![\w<>/-])specs\/(?!<)/,
@@ -243,8 +218,6 @@ function addedLines(text, needles) {
 }
 
 test("AC11: spec-workshop SOP and the added text in coord-01 / integrator cite no repo-only path or ticket id", () => {
-  // E612: content/skill-design-auditor.md is deleted, so its scope leaves this scan.
-  // WHY: content/** ships to every adopter; a path or id that exists only in this repo is a dead lead.
   const scopes = [
     ["skill-spec-workshop.md", dispatchView(SOP).split("\n")],
     ["coord-01-core-head.md", addedLines(COORD1, ["prototype", "spec-workshop", "ticket file"])],
@@ -257,16 +230,10 @@ test("AC11: spec-workshop SOP and the added text in coord-01 / integrator cite n
   assert.ok(SOP.includes("`<agc install>/docs/ticket-format.md`") && SOP.includes("`<agc install>/templates/ticket.md`"));
 });
 
-// ---------------------------------------------------------------------------
-// C. Integrator Stage 2 exception
-// ---------------------------------------------------------------------------
-
 test("AC12: integrator Stage 2 carries the wave-table exception with both Decisions rows and the halt rule", () => {
   const para = INTEG.split("\n").filter((l) => l.includes("**Wave table approved in `spec-workshop`**"));
   assert.equal(para.length, 1, "exception sits on exactly one line");
   const l = para[0];
-  // Re-pinned by E443a (specs/e443a-manifest-waves.md, SOP_STAGE2_WAVES): the exception is now decided by the
-  // `fanout.mjs waves` comparison instead of "the conversion changes nothing"; the Decisions rows and the halt stay.
   assert.ok(l.includes("**Wave table approved in `spec-workshop`** — a stated exception to Constitution §3.1's rule that only a directly witnessed approval counts. "));
   assert.ok(l.includes("When the manifest was built from a committed `spec-workshop` wave table and carries the `波次` column, run `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`."));
   assert.ok(l.includes("On a pass (exit 0), Stage 2 does not halt"));
@@ -274,17 +241,10 @@ test("AC12: integrator Stage 2 carries the wave-table exception with both Decisi
   assert.ok(l.includes("`整合者`") && l.includes("whose `內容` is the reason line the command printed, starting `自動：只改順序或分組 — `"));
   assert.ok(l.includes("On a failure (non-zero exit), on a manifest without the `波次` column, or with any open choice, halt here as above and name each condition the command reported."));
   assert.ok(!l.includes("the conversion changed nothing"), "the old 整合者 row wording is gone");
-  // pre-existing Stage 2 sentences remain on the same line
   assert.ok(l.includes("Without the human's explicit yes in this session, do not enter stage 3."));
-  // E620 re-pin (docs/tickets/E620.md change 4): the Stage 0 sentence is replaced in place by the Dispatch pins sentence.
   assert.ok(l.includes("Show the manifest's `## Dispatch pins` section with the tables; one approval covers the lanes and their pins."));
-  // the SOP never mentions a later relaxation
   assert.ok(!/E443|relax/i.test(l));
 });
-
-// ---------------------------------------------------------------------------
-// D. Coordinator design-source detection
-// ---------------------------------------------------------------------------
 
 test("AC13: composed coordinator SOP matches local prototype exports; no design file -> hint only; a ticket's design file -> PM", () => {
   const composed = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), (f) => read("content", f));
@@ -292,9 +252,7 @@ test("AC13: composed coordinator SOP matches local prototype exports; no design 
   assert.ok(sec.length > 0, "Design-source detection section found");
   const bullet = "- Local prototype exports: a local directory or `.html` page exported from a design tool as a prototype (a single-screen prototype page or a runnable demo app), or local files the prose calls a `prototype`, `原型` or `プロトタイプ` of the design.";
   assert.ok(sec.includes(bullet), "coord.match-prototype");
-  // the new bullet joins the existing match list, before the "If ≥ 1 hit" paragraph; the existing bullets remain
   const iBullet = sec.indexOf(bullet);
-  // E611 change 5: the "If ≥ 1 hit" paragraph routes by the ticket's `design` field and never to design-auditor.
   const iHit = sec.indexOf("If ≥ 1 hit: when the ticket's `design` field points to a design file, route to PM as usual");
   assert.ok(iHit > iBullet, "existing 'If ≥ 1 hit' paragraph follows the match list");
   for (const old of ["- Host patterns: `figma.com`", "- File extensions referenced as design:", "- Keywords (any language): `mockup`"]) {
@@ -303,15 +261,6 @@ test("AC13: composed coordinator SOP matches local prototype exports; no design 
   assert.ok(sec.includes("reply only with \"No design file for this design source — start the `spec-workshop` prompt first.\" and stop (no chain)"));
   assert.ok(sec.includes("A ticket file is a Markdown file in the ticket format, by default under `docs/tickets/` (`ticketDir` in `.current/.config.json`)."));
 });
-
-// ---------------------------------------------------------------------------
-// E. design-auditor mode `prototype` — AC14 and AC14 (D5) pinned the design-auditor SOP, deleted by E612
-// (docs/tickets/E612.md change 1); the mode itself stays a known server mode (F below).
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// F. Server mode parsing (gates/visual.ts)
-// ---------------------------------------------------------------------------
 
 const BAD_ROW = [
   "| medium | pointer | fetched | status | credibility | reason |",
@@ -324,8 +273,6 @@ function dws(modeBlock) {
   fs.writeFileSync(path.join(dir, "design", "feat.md"), `# design/feat\n\n${modeBlock}\n\n## Source\n\n${BAD_ROW}\n`, "utf-8");
   return dir;
 }
-// E612: the Figma-only credibility check (checkSourceCredibility) is deleted; the mode is read through
-// hasDesignModeRequiringVisual alone.
 function both(modeBlock) {
   const dir = dws(modeBlock);
   const a = hasDesignModeRequiringVisual(dir, "feat");
@@ -333,13 +280,11 @@ function both(modeBlock) {
 }
 
 test("AC15: `mode: prototype` (inline, bullet, H2) is a known mode that arms the checks", () => {
-  // WHY: prototype is a known mode, read whatever form it is declared in.
   for (const block of ["mode: prototype", "- **Mode** — `prototype`", "## Mode\n\nprototype"]) {
     const r = both(block);
     assert.equal(r.mode, "prototype", block);
     assert.equal(r.required, true, block);
   }
-  // control: figma is read as figma
   assert.equal(both("mode: figma").mode, "figma", "control: figma");
 });
 
@@ -360,10 +305,8 @@ test("AC16 (security smoke): a 100 000-character token is cut to 40 characters p
   assert.equal(r.mode, `${"y".repeat(40)}…`);
   assert.equal(r.mode.length, 41);
   assert.equal(r.required, true);
-  // boundary: exactly 40 is returned whole, 41 is cut
   assert.equal(both(`mode: ${"z".repeat(40)}`).mode, "z".repeat(40));
   assert.equal(both(`mode: ${"z".repeat(41)}`).mode, `${"z".repeat(40)}…`);
-  // special characters in the prose after the token do not leak into the value
   assert.equal(both("mode: mockup <script>alert(1)</script>").mode, "mockup");
 });
 
@@ -380,10 +323,7 @@ test("AC18 (regression guard): a known mode on a later candidate beats an unknow
   );
 });
 
-// AC17 — end to end through the real orchestrator.
 test("AC17: judge PASS on a feature whose design declares `mode: mockup` with no Visual Baselines -> VISUAL_BASELINES_REQUIRED naming mode=mockup", async () => {
-  // WHY: before E423 this design file left the visual checks silently unarmed (adopter report); the PASS-time
-  // gate must now reject it and name the unrecognised value so the operator can fix the file.
   const ws = mkWs("e423-e2e-");
   const feature = "e423-mockup";
   fs.mkdirSync(path.join(ws, "design"), { recursive: true });
@@ -397,8 +337,6 @@ test("AC17: judge PASS on a feature whose design declares `mode: mockup` with no
     status: "In_Progress",
     completedTasks: [],
     pendingNotes: ["code-reviewer: claiming review"],
-    // E435: code-reviewer is the only PASS writer; a qa-engineer PASS stops at the judge guard
-    // before the visual gate, so the seed is code-reviewer:In_Progress.
     lastAgent: "code-reviewer",
   });
   forceSeedStamp(ws);

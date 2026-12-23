@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Behavioural tests for the sr_return counter paths (feature-change reset, feature-change cap bypass, the
-// schema 16 -> 17 read heal, the next_role lookahead annotation) and the SQLite RAG chunk cleanup on the
-// judge's PASS. WHY: each path stayed green in the suite when broken in a scratch copy, so a regression
-// could merge unseen. Every test drives the real tool entry (tw_update_state .run, zod + orchestrator) or
-// the tw_get_state read path on a temp workspace; none reads server source text. Titles start with the AC
-// id of specs/e461-mutation-test-gaps.md.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,7 +12,6 @@ import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { forceSeedStamp, forceSeedStampIfExists, SAFE_SEED_STAMP } from "./e148-seed-stamp.mjs";
 
-// Without the native binding the SQLite case skips with a visible reason, never a silent pass.
 const SqliteHandoffStorage = (await import("../dist/tools/storage-sqlite.js").catch(() => ({}))).SqliteHandoffStorage;
 
 const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
@@ -33,7 +24,6 @@ const rejected = (r) => Boolean(r?.isError) || text(r).startsWith("⛔") || text
 const hpath = (ws) => resolveCurrentLanePaths(ws).handoffPath;
 const state = (ws) => new FileHandoffStorage().parse(ws);
 
-// A no-new-test record for both features, so the qa -> sr hand-off gate is never what a test observes.
 function mkWs(prefix) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -42,7 +32,6 @@ function mkWs(prefix) {
   return ws;
 }
 
-// Seed through the real writer, then pin last_updated to an old stamp so no feature lease is held.
 async function seed(ws, agent, status, srReturnCount) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -54,7 +43,6 @@ async function seed(ws, agent, status, srReturnCount) {
   forceSeedStamp(ws);
 }
 
-// One client write: zod + orchestrator. A zod failure surfaces as the rejection a client sees.
 async function upd(ws, args) {
   setActiveStorage(new FileHandoffStorage());
   forceSeedStampIfExists(ws);
@@ -67,10 +55,7 @@ async function upd(ws, args) {
   }
 }
 
-// ---------------------------------------------------------------- sr_return counter
-
 test("AC4: a return that opens a new feature restarts the sr_return count: 2 on feature A becomes 1 on feature B", async () => {
-  // The count is per feature; carrying A's returns into B would spend B's cap before B had any return.
   const ws = mkWs("e461-ac4-");
   await seed(ws, "sr-engineer", "In_Progress", 2);
   assert.equal(state(ws).sr_return_count, 2, "seed carries two returns on A");
@@ -82,7 +67,6 @@ test("AC4: a return that opens a new feature restarts the sr_return count: 2 on 
 });
 
 test("AC5: at the sr_return cap a return that opens a new feature is not rejected SR_RETURN_CAP_EXCEEDED", async () => {
-  // The cap guards one feature's returns; a feature change must bypass it, or the lane could never move on.
   const ws = mkWs("e461-ac5-");
   await seed(ws, "sr-engineer", "In_Progress", 2);
   const r = await upd(ws, { active_feature: B, status: "In_Progress", agent_id: "qa-engineer" });
@@ -91,7 +75,6 @@ test("AC5: at the sr_return cap a return that opens a new feature is not rejecte
 });
 
 test("AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_count on disk, so the cap still holds after the heal", async () => {
-  // A heal that dropped the counter would silently reset the cap and let a third return through.
   const ws = mkWs("e461-ac6-");
   fs.mkdirSync(path.dirname(hpath(ws)), { recursive: true });
   fs.writeFileSync(hpath(ws), [
@@ -105,7 +88,6 @@ test("AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_co
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
   JSON.parse(readHandoffState(ws));
-  // The heal write is fire-and-forget: wait for the v18 file before reading it (E591: CURRENT is 18).
   let disk = "";
   for (let i = 0; i < 100; i++) {
     disk = fs.readFileSync(hpath(ws), "utf-8");
@@ -120,9 +102,6 @@ test("AC6: the schema 16 -> CURRENT (18 since E591) read heal keeps sr_return_co
 });
 
 test("AC7: at sr_return_count 2 the next_role lookahead marks qa-engineer:In_Progress as legal only on a new feature; at 1 it does not", async () => {
-  // The lookahead must see the live count: advertising the return as legal at the cap sends the chain into a rejection.
-  // E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the next_role enum; architect is off the
-  // sr-engineer:In_Progress row too.
   const warningsAt = async (count) => {
     const ws = mkWs(`e461-ac7-${count}-`);
     await seed(ws, "sr-engineer", "In_Progress", count);
@@ -140,8 +119,6 @@ test("AC7: at sr_return_count 2 the next_role lookahead marks qa-engineer:In_Pro
   assert.ok(!belowCap.includes(NEW_FEATURE_ONLY), `below the cap it carries no new-feature annotation: ${belowCap}`);
 });
 
-// ---------------------------------------------------------------- SQLite RAG cleanup
-
 function chunk(id) {
   return {
     chunk_id: id, section: "S", text: `body ${id}`, embedding: [0.1, 0.2, 0.3], prd_path: "/x/PRD.md",
@@ -151,7 +128,6 @@ function chunk(id) {
 
 test("AC8: in SQLite mode the judge's PASS drops the workspace's PRD chunks; a non-PASS write keeps them", async (t) => {
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed: the SQLite RAG cleanup case cannot run");
-  // The next feature must not retrieve the finished feature's PRD; only the judge's PASS ends a feature.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e461-sq-"));
   const ws = path.join(dir, "ws");
   fs.mkdirSync(ws);
@@ -183,7 +159,7 @@ test("AC8: in SQLite mode the judge's PASS drops the workspace's PRD chunks; a n
     assert.equal(storage.getPrdIndexMeta(ws), null, "the judge's PASS dropped the workspace's chunks");
   } finally {
     setActiveStorage(new FileHandoffStorage());
-    try { storage.close(); } catch { /* best effort */ }
+    try { storage.close(); } catch {}
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

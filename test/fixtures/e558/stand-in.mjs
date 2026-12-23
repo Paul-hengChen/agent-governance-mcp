@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Shared helpers for the E558 scenario tests: build a stand-in map in a temp directory and run the two scripts
-// on it with --map and --root (tests never read docs/agent-map.md). Expected block contents come from the dist/
-// registries, so an ordinary code edit moves the expectation; the line formats are pinned in
-// qa_reports/tests_e558-agent-map-skeleton.md (Open Interface Details).
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -21,12 +15,6 @@ export const CLOSE = "<!-- /agent-map:generated -->";
 
 const dist = (rel) => import(pathToFileURL(path.join(REPO_ROOT, "dist", rel)).href);
 
-/**
- * The lines each generated block must hold, in order, from the dist/ registries. Formats:
- * tools `- <name>`; prompts `- <id> — <skill file> — tw_switch_role: yes|no`; gates `- <code> — <producer> — <arm>`;
- * pipeline `- <step> — <code>, …`; composition `- constitution chain=<b> design=<b>: <fragment>, …` (ff, ft, tf, tt),
- * then per SKILL_SEGMENTS skill `- <skill> host=claude-code: …` and `- <skill> host=other: …`.
- */
 export async function expectedBlocks() {
   const { TOOL_REGISTRY, PROMPT_REGISTRY } = await dist("tools/registry.js");
   const { ROLE_SKILL_MAP } = await dist("tools/role.js");
@@ -66,7 +54,6 @@ export async function expectedBlocks() {
   };
 }
 
-/** Extracts every generated block: [{ name, inner, start, end }] where inner is the text between the markers. */
 export function blocksOf(text) {
   const re = /<!-- agent-map:generated:([a-z]+) -->([\s\S]*?)<!-- \/agent-map:generated -->/g;
   const out = [];
@@ -78,14 +65,12 @@ export function blocksOf(text) {
   return out;
 }
 
-/** The non-blank lines of a block's inner text, trailing whitespace trimmed. */
 export const blockLines = (inner) =>
   inner
     .split("\n")
     .map((l) => l.trimEnd())
     .filter((l) => l !== "");
 
-/** The text with every generated block's inner text removed: what the generator must leave byte-identical. */
 export function outsideBlocks(text) {
   let out = "";
   let at = 0;
@@ -96,10 +81,6 @@ export function outsideBlocks(text) {
   return out + text.slice(at);
 }
 
-/**
- * A stand-in map: hand-written text around five marker pairs holding `stale` text, then a `## Notes` section
- * (where `notes` goes) and a `## Rulings index` heading last, followed by `rulings` lines.
- */
 export function standInMap({ notes = "", rulings = [] } = {}) {
   const parts = [
     "# Agent map (stand-in)\n",
@@ -113,26 +94,22 @@ export function standInMap({ notes = "", rulings = [] } = {}) {
   return parts.join("");
 }
 
-/** A fresh temp directory used as --root; the map is written at <root>/docs/agent-map.md. */
 export function tempRoot(prefix) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(root, "docs", "discussions"), { recursive: true });
   return { root, map: path.join(root, "docs", "agent-map.md") };
 }
 
-/** Copies the stand-in discussion records into <root>/docs/discussions/. */
 export function installRecords(root) {
   fs.cpSync(FIXTURE_DISCUSSIONS, path.join(root, "docs", "discussions"), { recursive: true });
 }
 
-/** Runs a script with --map and --root, from cwd = root (never the repository), so neither default is used. */
 function run(script, map, root) {
   return spawnSync(process.execPath, [script, "--map", map, "--root", root], { cwd: root, encoding: "utf8" });
 }
 export const runGenerator = (map, root) => run(GENERATOR, map, root);
 export const runChecker = (map, root) => run(CHECKER, map, root);
 
-/** Byte-exact: pads `text` with hand-written filler inside its `## Notes` section to exactly `size` bytes. */
 export function padToBytes(text, size) {
   const anchor = "Hand-written notes.\n";
   const i = text.indexOf(anchor);

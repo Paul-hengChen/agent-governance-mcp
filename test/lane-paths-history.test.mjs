@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the closed-lane history resolvers in tools/lane-paths.ts (resolveHistoryBucket, resolveHistoryLaneDir,
-// hasHistoryLedger; specs/e125b-lane-close-writeback.md AC6, AC8): a UTC YYYY-MM bucket, no path outside
-// .current/history/<bucket>/, and a pure-fs archive check that never throws.
-// Scoped to the pure resolvers; the write into history lives in test/agc-feature-finish-history.test.mjs and the
-// refuse integration in test/e125a-lane-local-ledgers.test.mjs.
-// Rationale: specs/e260g-comment-rationale.md (test/lane-paths-history.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,20 +17,13 @@ function mkWorkspace(t) {
   return dir;
 }
 
-// ============================================================================
-// AC6 — resolveHistoryBucket: the UTC year-month, always HISTORY_BUCKET_RE.
-// ============================================================================
-
 test("BUCKET1: resolveHistoryBucket(now) returns the UTC YYYY-MM of `now`, zero-padded", () => {
   assert.equal(resolveHistoryBucket(new Date("2026-09-25T15:54:04.044Z")), "2026-09");
   assert.equal(resolveHistoryBucket(new Date("2026-01-05T00:00:00.000Z")), "2026-01", "single-digit month must be zero-padded");
 });
 
 test("BUCKET2: resolveHistoryBucket uses UTC, not local time — a date whose local rendering would cross a month/year boundary still reports the UTC month", () => {
-  // 2025-12-31T23:30:00Z is still December in UTC regardless of the host's
-  // local timezone offset (every offset stays within the same UTC instant).
   assert.equal(resolveHistoryBucket(new Date("2025-12-31T23:30:00.000Z")), "2025-12");
-  // 2026-01-01T00:30:00Z is already January in UTC.
   assert.equal(resolveHistoryBucket(new Date("2026-01-01T00:30:00.000Z")), "2026-01");
 });
 
@@ -46,12 +31,6 @@ test("BUCKET3: resolveHistoryBucket defaults to `new Date()` when called with no
   const bucket = resolveHistoryBucket();
   assert.match(bucket, HISTORY_BUCKET_RE);
 });
-
-// ============================================================================
-// AC6 — resolveHistoryLaneDir: <workspacePath>/.current/history/<bucket>/<lane>,
-// throws on a malformed bucket or an unsafe lane — never silently returns a
-// path outside .current/history/<bucket>/.
-// ============================================================================
 
 test("HISTDIR1: resolveHistoryLaneDir(ws, bucket, lane) composes .current/history/<bucket>/<lane> exactly", () => {
   const result = resolveHistoryLaneDir("/some/workspace", "2026-09", "e125b");
@@ -111,11 +90,6 @@ test("HISTDIR6: distinct buckets for the same lane resolve to distinct, sibling 
   assert.equal(path.dirname(b), path.join("/ws", ".current", "history", "2026-10"));
 });
 
-// ============================================================================
-// AC8 (X7) — hasHistoryLedger: pure fs, scans every HISTORY_BUCKET_RE bucket
-// under .current/history/ for <bucket>/<lane>/<filename>, never throws.
-// ============================================================================
-
 function writeHistoryFile(ws, bucket, lane, filename, content = "content") {
   const dir = path.join(ws, ".current", "history", bucket, lane);
   fs.mkdirSync(dir, { recursive: true });
@@ -147,7 +121,6 @@ test("HASHIST4: hasHistoryLedger returns false when the lane closed but under a 
 
 test("HASHIST5: hasHistoryLedger ignores a bucket-shaped-looking directory that does NOT match HISTORY_BUCKET_RE", (t) => {
   const ws = mkWorkspace(t);
-  // "2026-9" is one digit short of YYYY-MM — must never be scanned as a bucket.
   writeHistoryFile(ws, "2026-9", "e125b", "tasks.md");
   assert.equal(hasHistoryLedger(ws, "e125b", "tasks.md"), false);
 });
@@ -169,7 +142,6 @@ test("HASHIST7: hasHistoryLedger never throws — an unsafe lane, an unsafe file
     assert.doesNotThrow(() => hasHistoryLedger(ws, "e125b", filename));
     assert.equal(hasHistoryLedger(ws, "e125b", filename), false);
   }
-  // A workspace path that does not exist at all.
   assert.doesNotThrow(() => hasHistoryLedger(path.join(ws, "does-not-exist"), "e125b", "tasks.md"));
   assert.equal(hasHistoryLedger(path.join(ws, "does-not-exist"), "e125b", "tasks.md"), false);
 });

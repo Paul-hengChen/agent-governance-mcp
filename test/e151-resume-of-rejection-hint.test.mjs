@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: specs/e230-pm-amend-and-resume-hint.md (AC9-AC14, E151). A rejected
-// pm:In_Progress -> code-reviewer:In_Progress write must name the Amend-Resume edge
-// and the resume_of field that opens it; every other rejection keeps the static hint,
-// plus the E435 step hint on a removed old-path step. E537: that step hint no longer points
-// at the deleted pre-v5 migration guide (docs/tickets/E537.md S1).
-// E435 (specs/e435-remove-old-path-architecture.md): pm -> qa-engineer is an ordinary
-// edge, so resume_of names only code-reviewer and only one conditional entry remains.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,8 +11,6 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
-// E448 re-pin (E458 item 8): hint.transition_rejected — the rejection JSON already carries the allowed list,
-// so the hint points there instead of at a repo-only architecture spec.
 const HINT_STATIC = " in ALLOWED_TRANSITIONS; pick a next state from the allowed list in this rejection.";
 
 function req(prev, next, extra = {}) {
@@ -29,8 +18,6 @@ function req(prev, next, extra = {}) {
 }
 const PM = { agent: "pm", status: "In_Progress" };
 
-// E435 copy texts (architecture Copy / Strings), frozen here so a wording drift shows up red.
-// E537 S1: no rejection text names the deleted guide or the pre-v5 chain.
 const OLD_CHAIN_POINTERS = ["docs/migration-v5.md", "pre-v5 chain"];
 const PM_TO_SR_HINT = (a) =>
   ` The build entry is qa-engineer: hand off ${a}:In_Progress → qa-engineer:In_Progress; qa-engineer writes the scenario tests, or records that the ticket needs no new test, before sr-engineer builds.`;
@@ -55,10 +42,7 @@ function staticPmList() {
   return row.map((c) => ({ new_agent: c.agent, new_status: c.status }));
 }
 
-// E612 re-pin (docs/tickets/E612.md change 3): design-auditor leaves the pm:In_Progress row, six -> five.
-// E613 re-pin (docs/tickets/E613.md change 4): researcher leaves it too, five -> four.
 test("AC9 (E435): allowed = four static pm:In_Progress entries (qa-engineer the build entry, no sr-engineer) then the one code-reviewer conditional entry", () => {
-  // WHY: the writer sees the edge exists and what field opens it, without the static table changing.
   const r = validateTransition(req(PM, { agent: "code-reviewer", status: "In_Progress" }));
   assert.ok(r);
   assert.equal(r.error, "TRANSITION_REJECTED");
@@ -76,12 +60,10 @@ test("AC10: hint is S1 byte-for-byte with received=absent", () => {
 });
 
 test("AC11 (E435): wrong-role resume_of on the code-reviewer resume keeps the AC9 list and names the received value; on pm -> qa-engineer it is irrelevant", () => {
-  // pm -> qa-engineer is an ordinary table edge now: a resume_of naming another role cannot close it.
   const a = validateTransition(
     req(PM, { agent: "qa-engineer", status: "In_Progress" }, { next_resume_of: "code-reviewer" }),
   );
   assert.equal(a, null);
-  // A stale pre-v5 value reaching validateTransition directly (the zod boundary rejects it on the tool path).
   const b = validateTransition(
     req(PM, { agent: "code-reviewer", status: "In_Progress" }, { next_resume_of: "qa-engineer" }),
   );
@@ -90,9 +72,6 @@ test("AC11 (E435): wrong-role resume_of on the code-reviewer resume keeps the AC
 });
 
 test("AC12 (E435, E537 S1): every other rejection has no requires entry and the static hint, plus only the step hint on a removed old-path step, never a pre-v5 pointer", () => {
-  // WHY: enrichment must not leak onto unrelated rejections (envelope stays byte-identical);
-  // a removed old-path step (S1, S4) appends its step hint and nothing after it (E537: the
-  // migration guide is deleted, so no hint may point at it or at the pre-v5 chain).
   const cases = [
     [PM, { agent: "qa-engineer", status: "PASS" }, {}, QA_JUDGE_HINT],
     [PM, { agent: "code-reviewer", status: "FAIL" }, {}, ""],

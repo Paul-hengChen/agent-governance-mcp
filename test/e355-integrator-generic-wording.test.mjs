@@ -1,9 +1,3 @@
-// Coded by @qa-engineer: pins for specs/e262-sop-text-fixes.md AC-E355-1..2 (T-E355-02).
-// WHY: the integrator SOP ships to every adopter, so it must not state facts true only in this repo
-// (CI trigger, full-suite command, retired findings file, post-merge restart, load-sensitive list).
-// Each becomes a generic phrase in the SOP.
-// Reads only content files; no real specs/fanout-*.md, no fixed base sha, no platform dependence.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

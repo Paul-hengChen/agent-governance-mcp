@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for refusing a re-cut of a voided task id (a re-cut used to inherit the voided
-// incarnation's review and QA evidence) in both storage modes. Headline cases live in
-// test/e117-void-task.test.mjs; this file is the matrix: 1 nine-indent forms, 2 no false
-// refusal for a marker embedded in another row, 3 id-boundary controls, 4 SQLite parity and
-// per-workspace tombstones.
-// Rationale: specs/e260f-comment-rationale.md (test/e120-void-recut-refusal.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,26 +8,14 @@ import { voidTask, addTask, getNextTask } from "../dist/tools/tasks.js";
 import { markStateRead, resetSession } from "../dist/guards/session.js";
 import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency — skip the
-// SQLite-mode blocks gracefully if it isn't installed locally (same guard as
-// test/e117-void-task.test.mjs / test/reviewer-completed-tasks-gate.test.mjs).
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode e120 tests skipped");
 }
 
-// ---------------------------------------------------------------------------
-// File-mode helpers (mirrors test/e117-void-task.test.mjs).
-// ---------------------------------------------------------------------------
-
-// Fixtures seed the lane-local ledger directly at `.current/_primary/tasks.md` (no .git, so
-// the lane is the primary lane): a root-level v2 file is the index shape and tw_* would
-// throw TASKS_LEDGER_ABSENT. Same approach as test/e117-void-task.test.mjs; migration has
-// its own tests in test/e125a-lane-local-ledgers.test.mjs.
 function laneTasksPath(ws) {
   return path.join(ws, ".current", "_primary", "tasks.md");
 }
@@ -61,14 +41,6 @@ function mkSqliteWorkspace(prefix = "e120-recut-sql-") {
   const dbPath = path.join(dir, "agc.db");
   return { dir, dbPath };
 }
-
-// ===========================================================================
-// Section 1 — the nine-indent matrix (round 2 R2-C1 / round 3 independent
-// re-verification). Four sites must agree on what "leading whitespace"
-// means; this is the reproduction that caught two successive incomplete
-// fixes (round 1's `\b`-only fix, round 2's `[ \t]*` subset fix), so it is
-// the single highest-value regression guard in this cut.
-// ===========================================================================
 
 const INDENT_FORMS = [
   ["flat (no indent)", ""],
@@ -96,15 +68,10 @@ for (const [label, indent] of INDENT_FORMS) {
     assert.equal(readd.success, undefined, `re-add must be refused under indent ${label}`);
     assert.equal(readd.voided, true, `refusal must carry voided:true under indent ${label}`);
 
-    // The healthy control row must keep parsing in every case — the indent
-    // character must not corrupt the file globally, only defeat (or, after
-    // the fix, correctly not defeat) the void-marker scan for T-A.
     const next = JSON.parse(getNextTask(ws));
     assert.equal(next.next.id, "T-KEEP", `the control row must still be offered under indent ${label}`);
     assert.equal(next.progress.total, 1, `only the control row may count as live under indent ${label}`);
 
-    // No live re-cut row for T-A may coexist with its void marker — the
-    // exact end-state the re-cut refusal exists to prevent (E120).
     assert.equal(
       readTasks(ws).match(/^\s*- \[ \] T-A\b/m),
       null,
@@ -112,13 +79,6 @@ for (const [label, indent] of INDENT_FORMS) {
     );
   });
 }
-
-// ===========================================================================
-// Section 2 — no false refusal: a `- [-] <id>` marker appearing inside
-// another row's description/note text must not block adding that id. Round
-// 3 measured this narrower than round 2's rejected `m`-flag intermediate,
-// which would have produced these exact false refusals.
-// ===========================================================================
 
 test("no false refusal: a void marker embedded in another row's plain text does not block adding that id", async () => {
   const ws = mkWorkspaceWithTasks("## P\n- [ ] T-A see also - [-] T-Y for context\n");
@@ -145,12 +105,6 @@ test("no false refusal: a void marker embedded after an embedded U+2028 on the s
     "an embedded U+2028 does not split the \\n-delimited line either (JS-only terminator, not a real newline for split(\"\\n\")), so the marker is not at line-start",
   );
 });
-
-// ===========================================================================
-// Section 3 — id-boundary controls: escapeRegExp holds, and the id-boundary
-// assertion (?=\s|$) neither leaks across a prefix collision nor falsely
-// blocks an unrelated shorter id.
-// ===========================================================================
 
 test("id boundary: voiding T-12 does not block adding the unrelated shorter id T-1", async () => {
   const ws = mkWorkspaceWithTasks("## P\n- [ ] T-12 a task\n");
@@ -191,11 +145,6 @@ test("id boundary: a regex-metacharacter id (T-A+B) is escaped correctly and doe
   const unrelated = JSON.parse(await addTask(ws, "T-AB", "a genuinely different, unrelated id", "P"));
   assert.equal(unrelated.success, true, "escapeRegExp must prevent the '+' from being interpreted as a quantifier and leaking into T-AB");
 });
-
-// ===========================================================================
-// Section 4 — SQLite parity: refusal after void, alreadyVoided vs a distinct
-// never-existed, and workspace-scoped tombstones.
-// ===========================================================================
 
 sqliteTest("SQLite: a re-cut of a voided id is refused with voided:true, matching file mode", async () => {
   const { dir, dbPath } = mkSqliteWorkspace();

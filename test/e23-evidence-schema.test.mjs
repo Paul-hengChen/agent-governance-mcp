@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for evidence-schema versioning: the handoff carries a server-stamped,
-// feature-scoped integer `evidence_schema` (handoff v13) that the visual-report and
-// AC-execution heading checks read, so tightening a heading rule mid-feature never
-// invalidates evidence already written. Rejection envelopes name the missing section, the
-// file path and the schema version (specs/e23-evidence-schema-versioning.md AC1-AC6, D1-D3).
-// Rationale: specs/e260f-comment-rationale.md (test/e23-evidence-schema.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -40,14 +32,10 @@ function mkWorkspace(prefix = "e23-") {
   return ws;
 }
 
-// writeRaw always seeds a RAW pre-migration fixture (flat, deliberately).
 function writeRaw(ws, body) {
   fs.writeFileSync(path.join(ws, ".current", "handoff.md"), body);
 }
 
-// readRaw is always called AFTER a real writer call, which writes to the
-// lane-scoped path — these fixture workspaces carry no `.git`, so that's
-// `_primary`. (e123b9 J2, spec AC1)
 function readRaw(ws) {
   return fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
 }
@@ -75,8 +63,6 @@ function writeVisual(ws, taskId, body) {
   fs.writeFileSync(path.join(dir, `visual_${taskId}.md`), body, "utf-8");
 }
 
-// Drives the REAL tw_update_state orchestrator (matches test/ac-execution.test.mjs
-// I1-I3b convention: handleUpdateState directly, not the TOOL_REGISTRY wrapper).
 async function dispatch(ws, args) {
   forceSeedStampIfExists(ws);
   resetSession(ws);
@@ -84,13 +70,6 @@ async function dispatch(ws, args) {
   return handleUpdateState({ workspace_path: ws, completed_tasks: [], pending_notes: [], ...args });
 }
 
-// ============================================================================
-// AC1 — evidence_schema server-stamped, feature-scoped: stamp / carry / drop-restamp
-// ============================================================================
-
-// E448 re-pin (E452): EVIDENCE_SCHEMA_CURRENT is 3 (v2 plus the accepted-surface listing rule).
-// E556 re-pin: EVIDENCE_SCHEMA_CURRENT is 4 (v3 plus the judge-report field rules), so a new feature is stamped 4;
-// the stamp / carry / drop-restamp mechanics are unchanged.
 test("AC1-1: first write of a new active_feature stamps evidence_schema: 4 on disk (EVIDENCE_SCHEMA_CURRENT)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
@@ -116,11 +95,6 @@ test("AC1-2: a subsequent same-feature write (no client arg exists to set it) pr
 test("AC1-3: an active_feature change drops a stale pin and re-stamps EVIDENCE_SCHEMA_CURRENT — never carries the old value forward", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
-  // Hand-author a v13 handoff for an "old" feature pinned at v1, as if an
-  // older feature were still in flight when a stricter rule shipped. If the
-  // pin were carried across a feature change instead of dropped, this test
-  // would observe evidence_schema staying 1 on the NEW feature — the exact
-  // bug the feature-scoped drop rule exists to prevent. (spec D1)
   writeRaw(
     ws,
     `---
@@ -146,13 +120,6 @@ evidence_schema: 1
 `,
   );
   resetSession(ws);
-  // Use the REAL pre-flight entry point (readHandoffState), not a raw
-  // markStateRead — this fixture is still at the legacy FLAT path, and only
-  // readHandoffState sequences "migrate, THEN snapshot" correctly (AC3).
-  // A raw markStateRead here would snapshot the (not-yet-existing) lane path
-  // as null, and the dispatch() write below — whose OWN migration then
-  // creates that lane file — would spuriously trip STATE DRIFT comparing its
-  // real post-migration mtime against that stale null snapshot.
   readHandoffState(ws);
   const before = parseHandoff(ws);
   assert.equal(before.evidence_schema, 1, "sanity: hand-authored pin is 1 before the active_feature change");
@@ -167,12 +134,6 @@ evidence_schema: 1
 test("AC1-4: evidence_schema is not a client-settable arg — a hostile write_options field never reaches disk (no zod plumbing, D1)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
-  // writeHandoffState's options object accepts arbitrary extra keys structurally
-  // (JS has no runtime object-shape enforcement), but WriteHandoffStateOptions
-  // has no `evidenceSchema` passthrough from a hostile caller trying to smuggle
-  // one in under a different option name; only the orchestrator's own internal
-  // `evidenceSchema: feature_changed ? EVIDENCE_SCHEMA_CURRENT : undefined`
-  // ever sets it ("server-stamped, never client-supplied", spec D1).
   resetSession(ws);
   markStateRead(ws);
   await writeHandoffState({
@@ -182,7 +143,7 @@ test("AC1-4: evidence_schema is not a client-settable arg — a hostile write_op
     completedTasks: [],
     pendingNotes: [],
     lastAgent: "pm",
-    evidence_schema: 999, // wrong key name — NOT the `evidenceSchema` option field
+    evidence_schema: 999,
   });
   assert.equal(parseHandoff(ws).evidence_schema, undefined, "a wrong-cased/unknown option key must never leak into the stamped field");
 });
@@ -246,13 +207,6 @@ evidence_schema: 1
   assert.equal(parseHandoff(ws).evidence_schema, 1, "a legally-pinned v1 value must survive parse verbatim (only the sanitiser rejects illegal values, not legal ones)");
 });
 
-// ============================================================================
-// AC3 — incident-replay heading `## Phase 3.5 — AC Execution Log` clears under
-// pin 2/absent, still FAILS under pin 1 (exact replay of the 104447-F0 incident)
-// ============================================================================
-
-// The EXACT heading from the original case (spec AC3): a prefixed H2 that
-// used to fail on its heading PREFIX alone, never on missing content.
 const INCIDENT_HEADING = "## Phase 3.5 — AC Execution Log";
 
 test("AC3-1: the incident heading clears the AC-execution disposition gate under pin 2 (D2 normalized-contains)", () => {
@@ -276,13 +230,6 @@ test("AC3-3: the SAME incident heading still FAILS under pin 1 (legacy exact-anc
   assert.equal(r.present, false, "pin 1 (exact-anchored) must reject a heading with a prefix before 'AC Execution Log' — reproducing the original 104447-F0 rejection exactly");
 });
 
-// ============================================================================
-// AC4 — validateVisualReport: suffixed/prefixed headings pass section presence
-// under pin 2; missing sections still reject
-// ============================================================================
-
-// A fully-clearing report (mirrors test/visual-report-schema-validation.test.mjs's
-// GOOD fixture), then re-headed with prefixes/suffixes per the spec's own example.
 const GOOD_REPORT = `# Visual — T01
 ## Widget Shape Verification
 - [x] widget.stepper — rendered
@@ -331,11 +278,6 @@ test("AC4-2: missing sections still reject under pin 2 — the pin only widens H
   assert.ok(v.missingSections.includes("Structural Assertions"), "a genuinely absent section must still be reported missing under pin 2");
 });
 
-// ============================================================================
-// AC5 — each of the three rejection envelopes names the missing section(s)/
-// expected string, the file path checked, and the evidence-schema version
-// ============================================================================
-
 async function seedInProgress(ws, feature, lastAgent = "code-reviewer") {
   resetSession(ws);
   markStateRead(ws);
@@ -346,11 +288,6 @@ async function seedInProgress(ws, feature, lastAgent = "code-reviewer") {
     completedTasks: [],
     pendingNotes: ["QA: claiming review"],
     lastAgent,
-    // Simulates a feature already dispatched under EVIDENCE_SCHEMA_CURRENT (the
-    // orchestrator's real stamp on the feature's first accepted write, spec D1) so
-    // the PASS write below (same active_feature, no change) carries the pin
-    // forward and the envelope names a concretely-stamped "v2", not the
-    // absent-pin default label.
     evidenceSchema: 2,
   });
   forceSeedStamp(ws);
@@ -366,7 +303,6 @@ test("AC5-1 (E435): on a code-reviewer PASS, VISUAL_EVIDENCE_MISSING names the e
     "# design\n\nmode: figma\n\n## Visual Baselines\n\n| surface | baseline | impl | notes |\n|---|---|---|---|\n| home | design/home.png | screenshots/home.png | - |\n",
   );
   await seedInProgress(ws, feature);
-  // No qa_reports/visual_T01.md written — VISUAL_EVIDENCE_MISSING must fire.
 
   resetSession(ws);
   markStateRead(ws);
@@ -395,7 +331,6 @@ test("AC5-2 (E435): on a code-reviewer PASS, VISUAL_REPORT_INCOMPLETE names the 
     feature,
     "# design\n\nmode: figma\n\n## Visual Baselines\n\n| surface | baseline | impl | notes |\n|---|---|---|---|\n| home | design/home.png | screenshots/home.png | - |\n\n## Visual Structural Assertions\n\n| assertion id | surface | required element/state | source node/token |\n|---|---|---|---|\n| primary.button.accent | all | accent #3C5AAA | token |\n",
   );
-  // A report missing the Structural Assertions section entirely.
   writeVisual(
     ws,
     "T01",
@@ -439,8 +374,6 @@ test("AC5-3 (E435): on a code-reviewer PASS, AC_EXECUTION_LOG_MISSING names the 
     ].join("\n"),
   );
   await seedInProgress(ws, feature);
-  // No ## AC Execution Log anywhere — the direct review file, once auto-recorded
-  // by the PASS write's qa_review text, still lacks the disposition heading.
 
   resetSession(ws);
   markStateRead(ws);
@@ -461,17 +394,7 @@ test("AC5-3 (E435): on a code-reviewer PASS, AC_EXECUTION_LOG_MISSING names the 
   assert.match(text, /Evidence schema:\s*v2/, `envelope must name the evidence-schema version; got: ${text}`);
 });
 
-// ============================================================================
-// AC6 — full suite green (verified by the QA regression run); no change to
-// any client zod schema (tw_update_state arg surface unchanged)
-// ============================================================================
-
 test("AC6-1: tw_update_state's zod arg surface carries no evidence_schema key (server-stamped only, D1)", () => {
-  // tools/registry.ts's cut_approved_source zod-arg comment legitimately contrasts itself
-  // against evidence_schema (spec AC6 calls out this contrast), so a blind substring search
-  // of the whole file false-positives. AC6's real invariant is narrower: no zod schema key
-  // and no hand-written JSON-Schema property may be NAMED evidence_schema, so the check
-  // looks for exactly that shape. (e114-cut-approval-inheritance)
   const registrySrc = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "registry.ts"), "utf-8");
   assert.ok(
     !/\bevidence_schema:\s*z\./.test(registrySrc),

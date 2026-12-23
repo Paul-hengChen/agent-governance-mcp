@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// E513 (docs/tickets/E513.md, specs/e513-trial-scratch-copy.md) S9-S12: the full-suite verification becomes one plain
-// command (`node scripts/check-scenario-tests.mjs --run`, which makes and removes its result file in Node), the ticket
-// checker refuses a command verification that runs `rm` or `rmdir` (the host stops before a shell removal and a batch
-// lane cannot answer), and the twelve E511 lines that carried a shell `rm` are rewritten to `agc trial` / `--run`.
-// One test per scenario S9, S10 and S12.
-//
-// S9 runs `--run` in a scratch workspace with its own small test/ and ticket directory, never on this repository's
-// suite.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,7 +11,6 @@ const CHECKER = path.join(ROOT, "scripts", "check-scenario-tests.mjs");
 const REPORTER = path.join(ROOT, "scripts", "scenario-results-node.mjs");
 const CHECK_TICKETS = path.join(ROOT, "scripts", "check-tickets.mjs");
 
-// Copy / Strings (specs/e513-trial-scratch-copy.md).
 const P = "check-scenario-tests:";
 const CST_USAGE = `${P} usage: node scripts/check-scenario-tests.mjs (--results <file> [--adapter <module>] | --run) [--tickets <dir>]`;
 const noRm = (id) => `scenario ${id} has a command verification that runs rm or rmdir; use agc trial for a check on an edited scratch copy`;
@@ -36,7 +25,6 @@ after(() => {
   for (const d of TMP_DIRS) fs.rmSync(d, { recursive: true, force: true });
 });
 
-/** Env for a child that may itself run `node --test`: not a child of this run, `node` first on PATH, own TMPDIR. */
 function childEnv(tmpdir) {
   const env = { ...process.env, PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ""}` };
   delete env.NODE_TEST_CONTEXT;
@@ -49,7 +37,6 @@ function node(cwd, args, { tmpdir, timeout = 300000 } = {}) {
   return { code: r.status, out: lines(r.stdout), err: lines(r.stderr), raw: `exit ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}` };
 }
 
-/** A ticket file in the docs/ticket-format.md format; `scenarios` is a list of [id, verification text]. */
 function ticket(id, status, scenarios) {
   const body = scenarios
     .map(([sid, v]) => `### ${sid} — scenario ${sid}\n\n- Given a starting point\n- When something happens\n- Then a result shows\n- Verification: ${v}\n`)
@@ -58,7 +45,6 @@ function ticket(id, status, scenarios) {
     "needs device or person: no", `status: ${status}`, "---", "", "## Scenarios", "", body].join("\n");
 }
 
-/** Every file under `dir`, relative, sorted. */
 function listing(dir) {
   const out = [];
   const walk = (d) => {
@@ -76,10 +62,6 @@ const passing = (title) => `import test from "node:test";\ntest(${JSON.stringify
 const failing = (title) => `import test from "node:test";\ntest(${JSON.stringify(title)}, () => { throw new Error("red"); });\n`;
 
 test("S9: check-scenario-tests runs the suite itself with --run — in a scratch workspace it runs every test/*.test.mjs with the sibling reporter into a Node-made temp file, gives the same report and exit status as --results, leaves no file behind, works with --tickets, and rejects --run with --results or --adapter (or neither) with exit 2 and the usage line", () => {
-  // WHY: the full-suite verification line needed `r=$(mktemp) … rm -f "$r"` in the shell; --run makes and removes
-  // the result file in Node so the line is one plain command. It must check exactly what --results checks on the
-  // same run — only test/*.test.mjs (not test/helper.mjs, not a *.test.mjs outside test/), reporter found next to the
-  // script (this workspace has no scripts/ directory) — and a failing suite still yields the report, not a crash.
   const ws = mkTmp("e513-cst-ws-");
   fs.mkdirSync(path.join(ws, "test"));
   fs.mkdirSync(path.join(ws, "other"));
@@ -89,7 +71,6 @@ test("S9: check-scenario-tests runs the suite itself with --run — in a scratch
   fs.writeFileSync(path.join(ws, "test", "helper.mjs"), failing("S4: helper"));
   fs.writeFileSync(path.join(ws, "other", "c.test.mjs"), failing("S5: outside"));
 
-  // The reference: the suite run by hand over test/*.test.mjs with the same reporter, checked with --results.
   const refDir = mkTmp("e513-cst-ref-");
   const results = path.join(refDir, "results.xml");
   const ref = node(ws, ["--test", `--test-reporter=${REPORTER}`, `--test-reporter-destination=${results}`, "test/a.test.mjs", "test/b.test.mjs"]);
@@ -126,9 +107,6 @@ test("S9: check-scenario-tests runs the suite itself with --run — in a scratch
 });
 
 test("S10: the ticket checker rejects shell rm in a command verification — rm or rmdir as a command word (start, after whitespace, ;, &, |, ( or a quote, before whitespace or the end, inside bash -c too) is a problem naming agc trial; format and --rm are not", () => {
-  // WHY: a ticket command that runs rm stops a batch lane at the host's permission prompt; the checker is where a
-  // new ticket is caught before it is merged. Only the command word counts — a word or flag that merely contains
-  // the letters rm (format, --rm, rm-tool, charm) is not a removal.
   const reported = [
     ["R1", "command rm -rf build"],
     ["R2", "command make clean && rm -f out.txt"],
@@ -167,8 +145,6 @@ test("S10: the ticket checker rejects shell rm in a command verification — rm 
   assert.equal(ok.code, 0, `a ticket whose commands only contain rm inside a word or flag passes\n${ok.raw}`);
 });
 
-// The six E511 tickets' S1 test files at the cut base (frozen fixture: the rewrite must keep the same files in the
-// same order) and the three served files every S1 edits.
 const E511_TESTS = {
   E511a: ["test/e474-question-relay.test.mjs", "test/e476-origin-main-reads.test.mjs", "test/e488-sop-reads.test.mjs", "test/e490-wave-done-host.test.mjs", "test/e493-launcher-precheck.test.mjs", "test/e466-prompt.test.mjs"],
   E511b: ["test/e410-task-alias-content-tail.test.mjs", "test/e443a-integrator-sop.test.mjs", "test/e466-integrator-sop.test.mjs", "test/e472-integrator-merge.test.mjs", "test/e473-close-before-finish.test.mjs"],
@@ -181,7 +157,6 @@ const SERVED = ["content/skill-integrator.md", "content/skill-conductor.md", "do
 const s1Line = (tests) =>
   `- Verification: command node bin/agc-init.mjs trial ${SERVED.map((f) => `--file ${f}`).join(" ")} --insert-after-h1 "trial line" --append '## Trial section\\n\\ntrial text' -- node --test ${tests.join(" ")}`;
 
-/** Splits a command line the way the shell would for plain words, "double" and 'single' quoted parts (no expansion). */
 function words(cmd) {
   const out = [];
   let cur = null;
@@ -204,8 +179,6 @@ function words(cmd) {
 }
 
 test("S12: each rewritten E511 S1 command parses as the shell would — node first, the trial line and the trial section kept whole", () => {
-  // WHY: the agc trial rewrite of each E511 S1 line must hand node the same words a shell would — node first, and
-  // the quoted trial line and trial section each one argument — or the trial edits differ from the ones intended.
   const commands = [];
   for (const [id, tests] of Object.entries(E511_TESTS)) {
     commands.push([id, s1Line(tests).slice("- Verification: command ".length)]);

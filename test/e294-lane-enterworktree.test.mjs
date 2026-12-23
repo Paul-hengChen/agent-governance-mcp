@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e285-integrator-session-handoff.md, E294 half (AC-E294-5 structural half). WHY: section 1 of
-// docs/lane-protocol.md is descriptive prose only: the dispatch prompt template (`PROMPT_TEMPLATE_3B`) owns the
-// imperative EnterWorktree sentence, and test/e177a-manifest.test.mjs AC7 forbids any lane-protocol line from
-// being copied into the rendered prompt. E526 (R11): these tests no longer read the real document; each writes its
-// own docs/lane-protocol.md under a temporary install root (the RenderOptions.installRoot seam), renders the frozen
-// e177a fixture against it, and checks that the rendered prompt points at the file without copying its lines.
-// AC-E294-4 (only section 1 changed vs the dispatch base) is a review-time diff.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,7 +12,6 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e294-fake-"))
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
 
-/** Render the frozen e177a fixture (key unset) against an install root whose docs/lane-protocol.md is `protocol`. */
 function renderWith(protocol) {
   const install = path.join(TMP, `install-${seq++}`);
   fs.mkdirSync(path.join(install, "docs"), { recursive: true });
@@ -33,7 +23,6 @@ function renderWith(protocol) {
   return r.prompt;
 }
 
-// A fake section 1 of EnterWorktree prose; every non-heading line is over 20 chars.
 const FAKE_SEC1 = [
   "# Fake lane protocol",
   "",

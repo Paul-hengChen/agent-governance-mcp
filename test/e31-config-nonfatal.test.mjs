@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests that loadConfig NEVER throws on a corrupt, unparseable, unreadable,
-// non-object or future-schema .current/.config.json (the tw_get_state pre-flight
-// reads it, so a throw blocks every call); getConfigError(ws) reports the failure.
-// Accepted: under a corrupt config the custom taskPaths/taskPattern are ignored
-// (completeTaskInFile errors loudly, addTaskInFile writes the lane ledger).
-// Rationale: specs/e260g-comment-rationale.md (test/e31-config-nonfatal.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -58,11 +50,6 @@ function isRoot() {
   return typeof process.getuid === "function" && process.getuid() === 0;
 }
 
-// ============================================================================
-// Envelope purity: clean/absent config must add NO key (byte-identical to
-// the envelope shape before config errors were surfaced, E31).
-// ============================================================================
-
 test("E31 envelope purity: no .config.json at all + no handoff.md -> exists:false envelope carries no config_error key", () => {
   const ws = mkWorkspace();
   resetSession(ws);
@@ -98,11 +85,6 @@ test("E31 envelope purity: clean config on the exists:false shape (fresh project
   assert.equal(parsed.exists, false);
   assert.ok(!("config_error" in parsed));
 });
-
-// ============================================================================
-// Error message content: getConfigError() must name the config path AND the
-// specific problem for every fatality mode.
-// ============================================================================
 
 test("E31 error message: unparseable JSON names the path and the parse problem", () => {
   const ws = mkWorkspace();
@@ -158,19 +140,12 @@ test(
   },
 );
 
-// ============================================================================
-// mtime-cache invalidation: fixing the corrupt file must clear the cached
-// error on the NEXT call (self-heal, no server restart).
-// ============================================================================
-
 test("E31 cache invalidation: fixing a corrupt config file clears the cached config_error", async () => {
   const ws = mkWorkspace();
   const cfgPath = writeConfig(ws, "{ broken");
   assert.ok(getConfigError(ws), "precondition: corrupt config produces a cached error");
   assert.deepEqual(loadConfig(ws), {});
 
-  // Allow filesystem mtime resolution gap so the fix is detectable as a
-  // distinct mtime (mirrors T31 AC-2's fast-path test convention).
   await new Promise((r) => setTimeout(r, 20));
   fs.writeFileSync(cfgPath, JSON.stringify({ host: "claude-code" }), "utf-8");
 
@@ -190,14 +165,6 @@ test("E31 cache invalidation: breaking a previously-clean config file (mtime bum
   assert.deepEqual(loadConfig(ws), {}, "a freshly-broken file must degrade on the very next call");
   assert.match(getConfigError(ws), /Failed to parse/);
 });
-
-// ============================================================================
-// Under a corrupt config the task tools resolve DEFAULT_TASK_PATHS /
-// DEFAULT_TASK_REGEX instead of the custom taskPaths/taskPattern: completeTaskInFile
-// then returns a loud error and addTaskInFile writes the lane ledger. These tests
-// document that by-design behavior; they do not change it. ("QA probe 1", raised in
-// code review)
-// ============================================================================
 
 const CUSTOM_TASK_PATTERN = "^\\* (DONE|TODO) (\\S+) (.+)$";
 const CUSTOM_TASK_REL = "custom-tasks.md";
@@ -223,16 +190,11 @@ test("E31 QA probe 1 baseline: a clean config with custom taskPattern+taskPaths 
 });
 
 test("E31 QA probe 1: corrupting the SAME workspace's config after the precondition read already migrated the task file into the lane ledger leaves it discoverable — e125a's lane ledger no longer depends on config taskPaths once migrated", () => {
-  // The precondition read is the first task-list access, so it migrates the custom
-  // task file into the lane ledger (lane "_primary", no .git here); after that config
-  // taskPaths no longer affect discovery. The never-migrated case is the addTaskInFile
-  // probe below (specs/e125a-lane-local-ledgers.md AC13).
   const ws = mkWorkspace();
   writeConfig(ws, { taskPattern: CUSTOM_TASK_PATTERN, taskPaths: [CUSTOM_TASK_REL] });
   writeCustomTasksFile(ws);
   assert.ok(parseTasksFromFile(ws), "precondition: custom config resolves the file (and, e125a, migrates it into the lane-local ledger)");
 
-  // Corrupt the config in place.
   writeConfig(ws, "{ this breaks the custom taskPattern/taskPaths config");
 
   let tasks;
@@ -243,15 +205,7 @@ test("E31 QA probe 1: corrupting the SAME workspace's config after the precondit
     tasks,
     "with the lane-local ledger already established by the precondition read, config corruption must NOT un-discover the task FILE (spec D-F/AC9 — tw_* reads only the lane copy from then on); tasks must be an array, never null",
   );
-  // The FILE stays discoverable (the assertion above), but the custom
-  // taskPattern is lost along with the rest of the corrupted config — with
-  // resolveTaskRegex() back to DEFAULT_TASK_REGEX, the custom-format row
-  // ("* TODO CUSTOM-1 ...") no longer matches, so the row itself silently
-  // stops parsing. Two independent degradations compose here: the FILE path
-  // one, which the lane-local ledger removes (above), and the ROW PATTERN
-  // one, documented as by-design; both are non-fatal. (E31, e125a)
   assert.equal(tasks.length, 0, "the custom-format row no longer parses under the reverted DEFAULT_TASK_REGEX — non-fatal, not a crash");
-  // The degradation is still loudly recorded.
   assert.ok(getConfigError(ws), "the corrupt config is still loudly recorded via getConfigError, for the tw_get_state envelope to surface");
 });
 
@@ -270,13 +224,8 @@ test("E31 QA probe 1: completeTaskInFile against a config-degraded workspace ret
 });
 
 test("E31 QA probe 1: addTaskInFile against a config-degraded workspace silently targets the lane-local ledger instead of the workspace's custom taskPaths (documented fallback, not fixed — e125a moved the fallback destination itself)", async () => {
-  // No lane ledger and no legacy file exist yet (the "migration never happened" case),
-  // so addTaskInFile falls back to the current lane's ledger `.current/<lane>/tasks.md`,
-  // never a config-resolved path, and the configured custom path stays unused while
-  // config is corrupt (specs/e125a-lane-local-ledgers.md AC13).
   const ws = mkWorkspace();
   writeConfig(ws, { taskPattern: CUSTOM_TASK_PATTERN, taskPaths: [CUSTOM_TASK_REL] });
-  // No pre-existing task file this time — addTaskInFile creates one.
   writeConfig(ws, { schema_version: 999999, taskPattern: CUSTOM_TASK_PATTERN, taskPaths: [CUSTOM_TASK_REL] });
 
   let raw;

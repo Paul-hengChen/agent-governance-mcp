@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests that the telemetry and metrics sidecar files are located through the lane-path
-// resolver (no separate spec file). AC1: telemetryPath()/metricsPath() derive their
-// location only from resolveCurrentLanePaths(workspacePath), never a hand-rolled
-// path.join(workspacePath, ".current", "<literal>"); the location depends on the branch's
-// lane (LANE1/LANE2/LANE3) only through the resolver.
-// Rationale: specs/e260f-comment-rationale.md (test/e123b2-sidecars-lane-paths.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,25 +8,14 @@ import { emitGateTelemetry } from "../dist/tools/telemetry.js";
 import { emitFeatureMetrics } from "../dist/tools/metrics.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
-// Hand-built `.git/HEAD` (no `git init` needed — resolveCurrentLane only ever
-// does statSync/readFileSync on `.git` and HEAD, per tools/lane-paths.ts's
-// headFilePath doc comment; a real git init is explicitly not required).
 function mkLaneWorkspace(branch, prefix) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(ws, ".git"), { recursive: true });
   fs.writeFileSync(path.join(ws, ".git", "HEAD"), `ref: refs/heads/${branch}\n`);
-  // emitFeatureMetrics's outer try/catch treats a missing tasks.md as a
-  // whole-record no-op (it reads tasks.md before ever reaching
-  // fs.appendFileSync) — give it a minimal, real tasks.md so the write
-  // actually happens and we can assert on the sidecar path.
   fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E999-01 placeholder\n");
   return ws;
 }
 
-// The sidecar's expected location is now lane-scoped (lane flip, e123b9 J2,
-// spec AC1) — derived from resolveCurrentLanePaths itself, so this stays
-// the single source of truth rather than a second, independently-restated
-// path shape.
 function expectedTelemetryPath(ws) {
   return resolveCurrentLanePaths(ws).telemetryPath;
 }
@@ -43,10 +24,6 @@ function expectedMetricsPath(ws) {
   return resolveCurrentLanePaths(ws).metricsPath;
 }
 
-// Assert that emitGateTelemetry/emitFeatureMetrics wrote to EXACTLY the
-// lane-scoped <ws>/.current/<lane>/*.jsonl path (AC1/AC4) — no stray file
-// anywhere else under the lane dir, and the file that does exist is
-// readable/parseable JSONL.
 function assertWroteExactlyLaneSidecars(t, ws, label) {
   emitGateTelemetry(ws, "SOME_GATE_CODE", "qa-engineer", "e999-x");
   emitFeatureMetrics({
@@ -70,16 +47,12 @@ function assertWroteExactlyLaneSidecars(t, ws, label) {
     `[${label}] emitFeatureMetrics must write to ${metricsFile}`,
   );
 
-  // No sidecar landed anywhere BUT the lane dir itself (e.g. no accidental
-  // flat .current/telemetry.jsonl — that would mean a caller reverted to
-  // building its own flat path instead of using the resolver's answer).
   const laneDirEntries = fs.readdirSync(path.dirname(telemetryFile)).sort();
   assert.deepEqual(
     laneDirEntries,
     ["metrics.jsonl", "telemetry.jsonl"],
     `[${label}] the lane dir must contain exactly the two sidecar files, found: ${laneDirEntries.join(", ")}`,
   );
-  // ...and nothing landed flat at the workspace-root .current/ either.
   const flatDirEntries = fs.readdirSync(path.join(ws, ".current")).filter((f) => f !== path.basename(path.dirname(telemetryFile)) && f !== ".git");
   assert.deepEqual(flatDirEntries, [], `[${label}] no sidecar may land at the retired flat .current/ path, found: ${flatDirEntries.join(", ")}`);
 

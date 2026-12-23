@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Orchestrator end-to-end regression guard (E128): a same-agent Blocked->Blocked repair
-// write must land through the real 19-step pipeline, not just pass validateTransition.
-// Drives handleUpdateState from dist/ against a scratch workspace, replaying the 2026-09-15
-// release incident. After the repair: fields persist, status stays Blocked, hop_count and
-// next_role are untouched, and the feature lease is not released.
-// Rationale: specs/e260f-comment-rationale.md (test/e128-orchestrator-blocked-repair.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,13 +16,6 @@ function mkWs(prefix = "e128orc-") {
   return ws;
 }
 
-// Seeds a cut-approved pm:In_Progress state directly via the library writer
-// (bypassing the orchestrator, same pattern as feature-lease.test.mjs's
-// seedFileState / repro-first-gate.test.mjs's seedSrEngineerBugfixState) —
-// only the edges under test are driven through the real handleUpdateState
-// pipeline. No design/<feature>.md exists in this workspace, so the
-// arm-gated scope check (part of the cut-approval step since E592) never fires and cut_approved alone
-// clears CUT_APPROVAL_REQUIRED for the qa-engineer build-entry hop below.
 async function seedCutApprovedPm(ws, feature) {
   resetSession(ws);
   markStateRead(ws);
@@ -52,9 +37,6 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
   const feature = "e128orc-incident";
   await seedCutApprovedPm(ws, feature);
 
-  // Hops 1-2: pm -> qa-engineer (the build entry since E435) -> sr-engineer, driven
-  // through the orchestrator so hop_count ticks via the real pipeline, not a seeded
-  // value. The no-new-test record clears REPRO_MANIFEST_MISSING on qa -> sr.
   resetSession(ws);
   markStateRead(ws);
   const entry = await handleUpdateState({
@@ -79,9 +61,6 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
   assert.ok(!build.isError, `qa-engineer -> sr-engineer hop must succeed: ${build.content?.[0]?.text}`);
   assert.equal(parseHandoff(ws).hop_count, 2, "the two build hops must tick hop_count to 2");
 
-  // Hop 2: sr-engineer halts with a malformed payload — the incident's own
-  // shape (an argument tag leaked, so pending_notes landed empty and its
-  // content was absorbed into blocking_reason as literal markup).
   const halt = await handleUpdateState({
     workspace_path: ws,
     active_feature: feature,
@@ -96,10 +75,6 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
   assert.equal(afterHalt.status, "Blocked");
   assert.equal(afterHalt.hop_count, 2, "a same-agent status change (In_Progress -> Blocked) is not a role transition and must not tick hop_count");
 
-  // Hop 3 (THE FIX UNDER TEST): sr-engineer repairs its OWN Blocked record —
-  // same agent, same status. Before the fix this was TRANSITION_REJECTED (no edge
-  // sr-engineer:Blocked -> sr-engineer:Blocked existed); now the step-3
-  // fast path admits it (E128).
   const repair = await handleUpdateState({
     workspace_path: ws,
     active_feature: feature,
@@ -115,7 +90,6 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
   );
 
   const afterRepair = parseHandoff(ws);
-  // 1 + 2: corrected fields persist, status is not misstated.
   assert.equal(afterRepair.status, "Blocked", "status must stay Blocked — the repair must never misstate progress as In_Progress");
   assert.equal(
     afterRepair.blocking_reason,
@@ -128,15 +102,9 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
     "the corrected notes must persist to disk, replacing the malformed content",
   );
   assert.equal(afterRepair.last_agent, "sr-engineer", "last_agent must still be sr-engineer after its own self-loop");
-  // 3: hop_count is untouched by the repair self-loop.
   assert.equal(afterRepair.hop_count, 2, "hop_count must NOT move across the Blocked->Blocked repair (self-loops are not counted role transitions, DR-9)");
-  // 4: no next_role terminal marker was recorded by the repair write itself.
   assert.equal(afterRepair.next_role, undefined, "the repair write must record no next_role terminal marker");
 
-  // 5 (THE PROPERTY THE BACKLOG ROW ACTUALLY ASKS FOR): the feature lease
-  // must still be held — proven by driving a DIFFERENT feature's pm entry
-  // through the real FEATURE_LEASE gate, mirroring feature-lease.test.mjs
-  // FM2 ("Blocked incumbent also rejects a cross-feature write").
   const intruder = await handleUpdateState({
     workspace_path: ws,
     active_feature: "e128orc-a-different-feature",
@@ -152,18 +120,12 @@ test("E128-ORC: sr-engineer self-repairs a malformed Blocked record through the 
   );
   assert.match(intruder.content[0].text, /FEATURE_LEASE_HELD/, "the rejection must be the feature-lease gate specifically, not some other gate");
 
-  // And the incumbent must be untouched by the rejected intruding write —
-  // the workspace slot still belongs to the repaired, still-Blocked feature.
   const final = parseHandoff(ws);
   assert.equal(final.active_feature, feature, "the incident feature must remain active_feature — no clobber from the rejected intruder");
   assert.equal(final.status, "Blocked", "the incident feature must remain Blocked, still awaiting the human release decision");
 });
 
 test("E128-ORC-2 (negative control): before the repair, the SAME malformed record has no self-correcting edge other than the one E128 adds — a status-misstating edge is what the incident actually hit", () => {
-  // Pins the negative shape of the incident, so a reader sees both halves:
-  // sr-engineer:Blocked historically reached only In_Progress/pm/design-auditor, never
-  // itself (the pipeline test above shows the fix). Imports from the pure module; dist/
-  // path convention.
   return import("../dist/tools/transitions.js").then(({ ALLOWED_TRANSITIONS }) => {
     const row = ALLOWED_TRANSITIONS.get("sr-engineer:Blocked") ?? [];
     const hasStaticSelfLoop = row.some((c) => c.agent === "sr-engineer" && c.status === "Blocked");

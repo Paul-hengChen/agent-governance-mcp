@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e428-tracker-mirror.md AC1-AC12 (ticket E428): an opt-in, one-way issue-tracker mirror
-// written as SOP and format text only. Each title starts with its AC id. C_* constants are the spec's Copy /
-// Strings blocks verbatim; text is checked on the raw source AND on the served text of the two composed roles
-// (spec-workshop, teamwork coordinator). Each check finds the Copy and the text next to it by their own text, and
-// AC12 scans the Copy's own lines.
-// AC13 (full suite, goldens, caps) has no dedicated test here: see qa_reports/tests_e428-tracker-mirror.md.
-// Amended after review round 1 (finding F1, T-E428-06): C-IN1 also counts an item the ticket file's `source`
-// field lists (private repository), and C-TF1 bullet 2 names which source item a child item goes under.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,14 +20,9 @@ after(() => {
   for (const d of made) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// Copy / Strings (spec blocks, verbatim)
-// ---------------------------------------------------------------------------
-
 const C_SW1 =
   "`source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository, where the tracker map holds the item instead (*Tracker mirror*).";
 
-// C-SW2 paragraph, one sentence per constant (joined with one space it is the spec's one-line paragraph).
 const SW2 = {
   request: "Only when the human asks for it in this session; without that request write nothing to any tracker (reading the items the human names stays allowed).",
   create: "After the approval row is written, use the host's own tracker tools to create one item for each ticket file that has none, holding the ticket's id, title and file path and saying the file is the record.",
@@ -58,7 +43,6 @@ const IN_B = [
   "- **One way only** — never copy tracker content into a ticket file. Where an item and its ticket file differ, the file wins; report the difference.",
 ];
 const C_IN1 = ["## Tracker items", "", IN_INTRO, "", ...IN_B].join("\n");
-// The pre-amendment C-IN1 wording (approved cut, shipped at review round 1): it must be gone.
 const OLD_IN = {
   intro: "Only a ticket with a row in the tracker map gets tracker writes",
   noWrite: "No row, no write.",
@@ -114,7 +98,6 @@ const C_TF1 = [
   "- A ticket has at most one `mirror` or `child` row.",
 ].join("\n");
 
-// A Markdown list item with its two-space continuation lines, in order.
 function bulletsOf(block) {
   const out = [];
   for (const l of block.split("\n")) {
@@ -123,21 +106,14 @@ function bulletsOf(block) {
   }
   return out;
 }
-const TF_B = bulletsOf(C_TF1.slice(0, C_TF1.indexOf("### Tracker map"))); // the six format bullets
-const TF_MAP_B = bulletsOf(C_TF1.slice(C_TF1.indexOf("### Tracker map"))); // the three map bullets
+const TF_B = bulletsOf(C_TF1.slice(0, C_TF1.indexOf("### Tracker map")));
+const TF_MAP_B = bulletsOf(C_TF1.slice(C_TF1.indexOf("### Tracker map")));
 const MAP_ONE_ROW = "- A ticket has at most one `mirror` or `child` row.";
-
-// ---------------------------------------------------------------------------
-// Frozen base text (pre-edit anchors the Copy must sit next to, byte for byte)
-// ---------------------------------------------------------------------------
 
 const OLD_SW_SENTENCE =
   "One ticket file maps to at most one tracker item; `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository.";
 const BASE_SW_TICKET_FILES =
   "- **Ticket files** — written only by this role, in the ticket format: `<agc install>/docs/ticket-format.md` and `<agc install>/templates/ticket.md` (`<agc install>` = agc's install directory, not the workspace). They go in the ticket directory (`ticketDir` in `.current/.config.json`, default `docs/tickets/`). One ticket file maps to at most one tracker item; `source` = `<item number> rev <revision>`, the number only, never a link, and empty in a public repository. Describe internal URLs, codenames and people by class, never by name. When the project keeps a backlog, add one index line per ticket.";
-// Re-pinned by E516 (specs/e516-spec-workshop-git-grant.md): the last Outputs bullet is sop.sw-outputs-last.
-// Re-pinned by E622 (docs/tickets/E622.md change 10): the commit sentence names the design file, the exported files
-// and the backlog lines (record only under "knowledge": "local"), and prAutoMerge false skips the auto-merge.
 const BASE_SW_OUTPUTS_LAST =
   "- After the approval row is written, commit together, per the repository's commit rules, the record, the ticket files, the design file with everything exported under `design/<name>/`, and the backlog lines, so the commit can be cited; the commit holds no product code. With `\"knowledge\": \"local\"` in `.current/.config.json`, commit only the record, with one line in it saying that the ticket files, the design file, the exported files and the backlog stay in the primary checkout. Where the main branch is protected, do it without asking again — the approval is the human's consent — but only from `main` brought up to date with `git -c pull.rebase=false pull --ff-only`; on any other branch, ask the human. Then `git switch -c docs/<YYYY-MM-DD>-<topic>`, named after the record's file, commit, push and, when the pull-request host is `github` (`prHost` in `.current/.config.json`, else the origin URL), run `gh pr create` and, unless `prAutoMerge` in `.current/.config.json` is `false`, `gh pr merge --auto --merge`; when it is `false`, ask the human to merge the pull request. On any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request. Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.";
 const BASE_CO_NO_TICKET =
@@ -145,11 +121,6 @@ const BASE_CO_NO_TICKET =
 
 const count = (hay, needle) => hay.split(needle).length - 1;
 
-// ---------------------------------------------------------------------------
-// Served text (the composed prompts an agent receives)
-// ---------------------------------------------------------------------------
-
-// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
@@ -170,7 +141,6 @@ const servedIntegrator = () =>
   served("skill-integrator.md", "Integrator — plan parallel lanes, pre-review cuts, verify lane reports, merge, tear down. Cross-lane; writes no handoff state.");
 
 const linesOf = (t) => t.split("\n");
-// The text of the `## <heading>` section (heading line included) up to the next `## ` heading.
 function h2Section(text, heading) {
   const ls = linesOf(text);
   const i = ls.findIndex((l) => l === heading);
@@ -180,7 +150,6 @@ function h2Section(text, heading) {
   return ls.slice(i, j).join("\n");
 }
 
-// Parses a tracker map: one `write-back:` line, one table, the spec's header, known kinds, no link.
 function assertMapShape(text) {
   const ls = linesOf(text).filter((l) => l.trim() !== "");
   const wb = ls.filter((l) => /^write-back:/.test(l));
@@ -200,30 +169,17 @@ function assertMapShape(text) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — spec-workshop creates mirror items on request
-// ---------------------------------------------------------------------------
-
 test("AC1: spec-workshop has `## Tracker mirror` (C-SW2) directly after the unchanged last Outputs bullet and before `## Governance state`; served text carries it", () => {
-  // WHY: the mirror is created only after approval, with the host's tools, one item per ticket, and recorded by
-  // number in an untracked map; placing it as its own section keeps the Outputs list and every frozen pin intact.
   const sop = read(SW_FILE);
   assert.equal(count(sop, BASE_SW_OUTPUTS_LAST + "\n\n" + C_SW2 + "\n\n## Governance state\n"), 1, "C-SW2 sits between the unchanged last Outputs bullet and ## Governance state, one blank line each side");
   assert.equal(count(sop, "## Tracker mirror"), 1, "one Tracker mirror section");
   assert.equal(h2Section(sop, "## Tracker mirror"), C_SW2 + "\n", "section body is exactly C-SW2");
   assert.ok(C_SW2.includes(SW2.create) && C_SW2.includes(SW2.record), "sanity: create + record sentences are in the block");
-  // E469: served text names the serving install root where the SOP says `<agc install>`; compared through the
-  // one fixed stand-in.
   const text = standInInstall(servedSW());
   assert.ok(text.includes(standInPlaceholder(C_SW2)), "served spec-workshop prompt carries C-SW2 verbatim");
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — imported tickets: no second item, child only on request
-// ---------------------------------------------------------------------------
-
 test("AC2: imported tickets get no new item, a child item only on request, at most one created item (C-SW2, C-TF1 bullet 2, map rule)", () => {
-  // WHY: a ticket cut from a tracker item already has a public face there; a second item would split the discussion.
   const sop = read(SW_FILE);
   assert.ok(sop.includes(`${SW2.imported} ${SW2.one}`), "C-SW2 imported-ticket and one-created-item sentences, in order");
   assert.ok(TF_B[1].startsWith("- A ticket file gets at most one tracker item created for it:"), "sanity: bullet 2 is the first-level rule");
@@ -233,12 +189,7 @@ test("AC2: imported tickets get no new item, a child item only on request, at mo
   assert.ok(text.includes(`${SW2.imported} ${SW2.one}`), "served spec-workshop carries the imported-ticket sentences");
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — no request, no write; reading stays allowed
-// ---------------------------------------------------------------------------
-
 test("AC3: without a mirror request nothing is written — C-SW2 opens with the request condition, C-TF1 bullet 6, C-IN1 `No item, no write.`, C-CO1 ends read-only", () => {
-  // WHY: the tracker is shared with people outside the chain; a default write would publish without consent.
   const sop = read(SW_FILE);
   assert.ok(h2Section(sop, "## Tracker mirror").startsWith("## Tracker mirror\n\n" + SW2.request + " "), "C-SW2 opens with the request condition and its reading carve-out");
   assert.ok(TF_B[5].startsWith("- Without a mirror request nothing is written to a tracker. "), "sanity: bullet 6");
@@ -253,13 +204,7 @@ test("AC3: without a mirror request nothing is written — C-SW2 opens with the 
   assert.ok(servedCoord().includes(C_CO1), "served teamwork coordinator carries C-CO1 with its read-only ending");
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — ticket files hold numbers only in `source`, none in a public repository
-// ---------------------------------------------------------------------------
-
 test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item sentence; e423 fragments kept; C-TF1 bullet 3", () => {
-  // WHY: the one-item limit now counts created items only (moved to C-SW2); the recording rule must keep item
-  // numbers out of public repositories, and the field definition itself must not move.
   const sop = read(SW_FILE);
   const want = BASE_SW_TICKET_FILES.replace(OLD_SW_SENTENCE, () => C_SW1);
   assert.notEqual(want, BASE_SW_TICKET_FILES, "sanity: the frozen bullet holds the old sentence");
@@ -273,12 +218,7 @@ test("AC4: the Ticket files bullet carries C-SW1 in place of the old one-item se
   assert.ok(servedSW().includes(C_SW1), "served spec-workshop carries C-SW1");
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — the tracker map: documented placement and a real-git behaviour check
-// ---------------------------------------------------------------------------
-
 test("AC5 (format text): the C-TF1 copy is an intro and six bullets", () => {
-  // WHY: the other tests index the six C-TF1 bullets by position (TF_B[0]..TF_B[5]).
   assert.equal(TF_B.length, 6, "sanity: intro + six bullets");
 });
 
@@ -289,8 +229,6 @@ function git(cwd, ...args) {
 }
 
 test("AC5 (behaviour): a map written into `git rev-parse --git-common-dir` is untracked with no ignore rule and is the same file from a linked worktree", () => {
-  // WHY: lanes run in linked worktrees; the documented location must be shared by every checkout and must
-  // never show up in git status, or adopters would need an ignore rule (or would commit item numbers).
   const box = fs.mkdtempSync(path.join(os.tmpdir(), "e428-map-"));
   made.push(box);
   const primary = path.join(box, "primary");
@@ -305,7 +243,6 @@ test("AC5 (behaviour): a map written into `git rev-parse --git-common-dir` is un
   assertMapShape(map);
   fs.writeFileSync(mapPath, map);
 
-  // Control: the same file in the working tree IS reported, so an empty status below is not vacuous.
   fs.writeFileSync(path.join(primary, "agc-tracker-map.md"), map);
   assert.match(git(primary, "status", "--porcelain", "--ignored"), /agc-tracker-map\.md/, "control: a working-tree copy shows in status");
   fs.rmSync(path.join(primary, "agc-tracker-map.md"));
@@ -321,19 +258,12 @@ test("AC5 (behaviour): a map written into `git rev-parse --git-common-dir` is un
   assert.ok(!fs.existsSync(exclude) || !fs.readFileSync(exclude, "utf-8").includes("agc-tracker-map"), "no info/exclude rule was needed");
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — integrator keeps mirrored items current
-// ---------------------------------------------------------------------------
-
 test("AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your own commits* paragraph and before `## Git operations`", () => {
-  // WHY: the updates span stages 3-6, so the section follows Stage 6, after its *Your own commits* rule; the
-  // `### Sessions outside a lane` → `## Stage 5` adjacency stays in place.
   const integ = read(IN_FILE);
   assert.equal(count(integ, C_IN1 + "\n\n## Git operations\n"), 1, "C-IN1 occurs once, directly before ## Git operations after one blank line");
   assert.ok(IN_B[0].includes("in progress at dispatch") && IN_B[0].includes("the reason after `stopped — `") && IN_B[0].includes("the pull request's number once it is open") && IN_B[0].includes("done at merge"), "sanity: bullet 1 names all four moments");
   const ls = linesOf(integ);
   const ti = ls.indexOf("## Tracker items");
-  // The paragraph right before the section (its previous non-blank line) is Stage 6's *Your own commits* rule.
   const prevPara = ls.slice(0, ti).filter((l) => l.trim() !== "").pop();
   assert.ok(prevPara.startsWith("**Your own commits**"), "the line before ## Tracker items is the *Your own commits* paragraph");
   assert.ok(prevPara.includes("never local `main`"), "the *Your own commits* paragraph still says: never local `main`");
@@ -344,12 +274,7 @@ test("AC6: integrator `## Tracker items` (C-IN1) sits after the Stage 6 *Your ow
   assert.equal(ls.slice(so + 1).find((l) => l.startsWith("#")), "## Stage 5 — Verify and integrate", "### Sessions outside a lane is still followed directly by ## Stage 5");
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — a stop's question is drafted, never posted
-// ---------------------------------------------------------------------------
-
 test("AC7: a stop shows the stopped state and reason; the open question is drafted, never posted (C-IN1 bullet 3, C-TF1 bullet 5)", () => {
-  // WHY: what is said in public is the human's decision; a tool posting the question would speak for them.
   const integ = read(IN_FILE);
   assert.ok(integ.includes(IN_B[2]), "integrator carries C-IN1 bullet 3");
   assert.ok(IN_B[2].includes("is never posted, whatever the item:"), "sanity: bullet 3 covers every item kind (mirror, child, source)");
@@ -358,12 +283,6 @@ test("AC7: a stop shows the stopped state and reason; the open question is draft
   assert.ok(TF_B[4].includes("A stop's open question is never posted by a tool: it is drafted for a person to post or not."), "sanity: bullet 5");
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — write-back to source items is off by default, switched in the local map only
-// ---------------------------------------------------------------------------
-
-// The AC8 worked example: ticket E900 cut from item 1234. Each rule below is applied only when the given text
-// states it verbatim, so the outcome follows the shipped text (old text: no `source`-field item, no write).
 const RULE = {
   fieldCounts: "Only a ticket with a tracker item gets tracker writes: an item its ticket file's `source` field lists, or a row in the tracker map",
   onlyOn: "only when the map's `write-back` line reads `on`",
@@ -384,15 +303,11 @@ function sourceWrites(integ, ticket, map) {
 }
 
 test("AC8: source items (the ticket file's `source` field or a `source` row) are written only when the map's `write-back` reads `on`, row or no row (private repository); off by default; no config key", () => {
-  // WHY: in a private repository a source item lives only in the ticket file's `source` field, so the switch must
-  // reach it without a map row (review round 1, F1); yet a source item belongs to whoever filed it, so writing
-  // needs a person's explicit opt-in, kept in the untracked local map (human Q3 (B)), not a tracked config key.
   const integ = read(IN_FILE);
   assert.ok(IN_INTRO.startsWith(RULE.fieldCounts + " — "), "sanity: the intro admits an item the `source` field lists");
   assert.ok(IN_B[1].includes(RULE.onlyOn) && IN_B[1].includes(RULE.noRowNeeded), "sanity: bullet 2 needs `on`, not a row");
   assert.ok(TF_MAP_B[0].startsWith("- `write-back` is `on` or `off`. " + RULE.offDefault + ";"), "sanity: map bullet on write-back");
 
-  // Private repository: the item is only in the ticket file; the map holds the switch and no E900 row.
   const one = ticketFile("[1234 rev 7]");
   const two = ticketFile("[1234 rev 7, 1301 rev 3]");
   const otherRow = [...MAP_HEAD, "| E899 | 1240 | mirror | — |"].join("\n");
@@ -403,7 +318,6 @@ test("AC8: source items (the ticket file's `source` field or a `source` row) are
     ["write-back line missing", one, otherRow + "\n", []],
     ["write-back: yes (any other value)", one, "write-back: yes\n", []],
     ["no map file", one, null, []],
-    // Public repository: `source` empty, the item is in a `source` row.
     ["public: `source` row, write-back: on", ticketFile("").replace("source: ", "source:"), ["write-back: on", "", ...MAP_HEAD, "| E900 | 1234 | source | 7 |"].join("\n"), ["1234"]],
   ];
   for (const [label, text] of [["raw", integ], ["served", servedIntegrator()]]) {
@@ -423,12 +337,7 @@ test("AC8: source items (the ticket file's `source` field or a `source` row) are
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — a tracker number with a ticket file → work from the file
-// ---------------------------------------------------------------------------
-
 test("AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file paragraph and before `## Auto-Routing`; served teamwork carries it", () => {
-  // WHY: starting by a tracker number must not bypass the ticket of record; the no-ticket-file rule stays as is.
   const coord = read(CO_FILE);
   assert.equal(count(coord, BASE_CO_NO_TICKET), 1, "the no-ticket-file paragraph is byte-identical");
   assert.equal(count(coord, BASE_CO_NO_TICKET + "\n\n" + C_CO1 + "\n\n## Auto-Routing\n"), 1, "C-CO1 is its own paragraph directly after it, then ## Auto-Routing");
@@ -437,34 +346,19 @@ test("AC9: coord-01 carries C-CO1 directly after the unchanged no-ticket-file pa
   assert.ok(text.includes(C_CO1), "served teamwork carries C-CO1 verbatim");
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — revision compare at work start and before acceptance
-// ---------------------------------------------------------------------------
-
 test("AC10: the source item's revision is compared at work start and before each code-reviewer dispatch; a change is reported, never copied (C-CO1 sentence 2, C-TF1 bullet 4)", () => {
-  // WHY: a source item edited after the cut may change what acceptance means; the human rules on it before PASS.
   assert.ok(read(CO_FILE).includes(CO[1]), "coord-01 carries C-CO1 sentence 2");
   assert.ok(servedCoord().includes(CO[1]), "served teamwork carries C-CO1 sentence 2");
   assert.ok(TF_B[3].startsWith("- Before work starts and again before acceptance,"), "sanity: bullet 4");
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — the file wins; differences are reported, never read back
-// ---------------------------------------------------------------------------
-
 test("AC11: where tracker content differs, the ticket file wins and the difference is reported (C-TF1 bullet 1, C-IN1 bullet 4, C-CO1 sentence 1)", () => {
-  // WHY: one-way mirroring keeps one source of truth; reading tracker edits back would make the tracker a second record.
   assert.ok(TF_B[0].startsWith("- Direction is fixed, repository to tracker."), "sanity: bullet 1");
   assert.ok(read(IN_FILE).includes(IN_B[3]), "integrator carries C-IN1 bullet 4");
   assert.ok(read(CO_FILE).includes(CO[0]), "coord-01 carries C-CO1 sentence 1");
   assert.ok(servedCoord().includes(CO[0]), "served teamwork carries C-CO1 sentence 1");
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — added lines are adopter-safe
-// ---------------------------------------------------------------------------
-
-// Whole-word, case-insensitive tracker vendor / product names (the spec's list plus a few more).
 const VENDORS = ["jira", "azure devops", "azure boards", "ado", "github issues", "github", "gitlab", "bitbucket", "linear", "asana", "trello", "youtrack", "bugzilla", "redmine", "clickup", "monday", "notion", "shortcut", "pivotal tracker", "servicenow"];
 const ALLOWED_IDS = new Set(["E900", "E899"]);
 
@@ -475,10 +369,7 @@ const COPY_OF = {
 };
 
 test("AC12: every added or changed line in the three files holds no URL, repo-only path, bare ticket id, version label, quoted error code or vendor name", () => {
-  // WHY: these files ship to every adopter; a repo path or id is a dead lead, a vendor name ties a generic rule to
-  // one product, and tracker actions must be named by capability so any host's own tools fit.
   for (const rel of [SW_FILE, IN_FILE, CO_FILE]) {
-    // Scan the lines of the file's Copy, each block found once in the file.
     const added = [];
     for (const [label, block] of COPY_OF[rel]) {
       assert.equal(count(read(rel), block), 1, `${rel}: carries ${label} once (the lines scanned are the file's)`);
@@ -501,7 +392,6 @@ test("AC12: every added or changed line in the three files holds no URL, repo-on
       for (const v of VENDORS) assert.doesNotMatch(l, new RegExp(`\\b${v.replace(" ", "\\s+")}\\b`, "i"), `vendor name "${v}" in ${short}`);
     }
   }
-  // Tracker actions named by capability only.
   assert.ok(SW2.create.includes("use the host's own tracker tools to create one item"), "spec-workshop: create");
   assert.ok(IN_INTRO.endsWith("Use the host's own tracker tools (update an item's state, add a comment):"), "integrator: update an item's state, add a comment");
 });

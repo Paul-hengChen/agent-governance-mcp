@@ -1,9 +1,3 @@
-// E320 (T-E320-02): `verify-release.mjs --ci-check --sha <sha>` finds the run by
-// commit (not by the checkout's branch) and never degrades "could not verify"
-// into PASSED. The real script runs in a throwaway git fixture; only `gh` is a
-// PATH shim (same pattern as test/verify-release.test.mjs). Poll budgets are a
-// few seconds and no assertion bounds wall-clock time, so load cannot flake them.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -13,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { spawnSync, execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// E614: verify-release.mjs lives in this repository's release skill (R16); fixtures place it at the same depth.
 const SKILL_SCRIPTS = path.join(".claude", "skills", "agc-release-engineer", "scripts");
 const REAL_PATH = path.join(ROOT, SKILL_SCRIPTS, "verify-release.mjs");
 const REAL_SCRIPT = fs.existsSync(REAL_PATH) ? fs.readFileSync(REAL_PATH, "utf-8") : "";
@@ -35,14 +28,11 @@ function resolveOnPath(bin) {
       fs.accessSync(c, fs.constants.X_OK);
       return c;
     } catch {
-      /* keep walking */
     }
   }
   throw new Error(`cannot find ${bin} on PATH`);
 }
 
-// Fixture: `main` (checked out) plus a lane branch holding one extra commit.
-// Returns the lane commit's full sha — a sha that is NOT on the checked-out branch.
 function mkFixture({ detach = false } = {}) {
   const root = tmp("e320-fixture-");
   git(["init", "-q"], root);
@@ -64,7 +54,6 @@ function mkFixture({ detach = false } = {}) {
   return { root, laneSha };
 }
 
-// PATH dir with a logging `git` wrapper (so "git never called" is observable) and `cat`.
 function mkToolPath() {
   const dir = tmp("e320-tools-");
   const logPath = path.join(dir, "git.log");
@@ -78,8 +67,6 @@ function mkToolPath() {
   return { dir, logPath };
 }
 
-// gh shim: appends argv to a log, answers responses[i] on call i (last repeats);
-// a response of {exit: n} exits non-zero instead.
 function mkGh(responses) {
   const dir = tmp("e320-gh-");
   const argvLog = path.join(dir, "argv.log");

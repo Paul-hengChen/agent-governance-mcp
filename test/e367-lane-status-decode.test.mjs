@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E367-02) for decodeEvidenceId (tools/evidence-file.ts) and its use in
-// tools/lane-status.ts passEvidenceIdsIn (specs/e367-evidence-and-feature-path-encoding.md,
-// AC-E367-1..6). Why: E136 made evidence filenames injective-encoded; lane-status must read
-// the id back, otherwise a task with real PASS evidence looks like claimedWithoutEvidence.
-// Fixtures are built in temp dirs; nothing here asserts on real qa_reports/ content.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -68,7 +61,6 @@ test("AC-E367-2: stems the encoder cannot produce decode to null; non-null resul
     const d = decodeEvidenceId(s);
     if (d !== null) assert.equal(encodeEvidenceId(d), s, `non-null decode must re-encode for ${JSON.stringify(s)}`);
   }
-  // Boundary: hostile / oversized input never throws.
   assert.doesNotThrow(() => decodeEvidenceId("_".repeat(100000)));
   assert.doesNotThrow(() => decodeEvidenceId("\0../x"));
   assert.equal(decodeEvidenceId(""), "");

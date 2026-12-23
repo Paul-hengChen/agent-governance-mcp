@@ -1,11 +1,3 @@
-// Coded by @qa-engineer: pins for specs/e226-integrator-sop-portable.md AC-E349-1..2 (T-E349-02).
-// WHY: the integrator SOP is generic, so this repo's own facts (shared-artifact list, build, dependency
-// audit, bookkeeping check, CI check, repo-relative tool calls) belong in docs/lane-protocol-addendum.md
-// or Constitution §6, not in the SOP text. AC-E349-3 (hard-condition tests e290/e294/e177a/e246/e289) is
-// run by qa as its own command; those files are not edited by this lane.
-// Reads only content files (no real specs/fanout-*.md, no fixed base sha).
-// Creation of this file was pre-authorized in the E226 qa dispatch brief (Test-file placement).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,24 +18,16 @@ test("AC-E349-1: the SOP states none of this repo's facts, and carries the gener
     assert.equal(count(SOP, banned), 0, `SOP must not contain ${banned}`);
   }
   const mustHave = [
-    // sop.stage1-shared (Stage 1 step 3)
     "a shared generated artifact (the repo addendum lists them) belongs to exactly one lane per wave",
-    // sop.basefix-5
     "5. Then `git -C <worktree> merge --no-ff origin/<target>`; `node <agc install>/scripts/merge-invariants.mjs HEAD <worktree>` (absolute path); the repo's build (the addendum names it) and the dependency audit Constitution §6 requires, in the worktree; a resume notice to the lane (`type: close` on the pause topic, carrying the merge sha and naming any rebuilt tracked build output the lane must commit); one Decisions row.",
-    // sop.verifier-build
     "- the worktree's `status --porcelain` taken **after** a local run of the repo's build command (the addendum names it) — non-empty is itself a finding (tracked build output not rebuilt at commit);",
-    // sop.5b-4
     "Tracked build output is never hand-resolved: rebuild it after merging.",
     "After merging, run the repo's build, plus the post-merge restart the addendum names, if any (so the next `tw_*` call runs the merged code).",
-    // sop.5b-5
     "(a build-output or golden regeneration is not substantive)",
-    // sop.5b-6
     "6. All merged: the repo's build (commit the rebuilt tracked output) → `git push -u origin integ/<feature>` → the repo's CI check on `<HEAD>`.",
-    // sop.5c-3
     "Before the bookkeeping commit, run the repo's bookkeeping check when the addendum names one, and require exit 0.",
   ];
   for (const s of mustHave) assert.equal(count(SOP, s), 1, `exactly once: ${s.slice(0, 60)}`);
-  // placement: the strings sit in the step the spec names, not merely somewhere in the file
   const at = (prefix) => sopLines.filter((l) => l.startsWith(prefix));
   assert.ok(at("3. **Hard constraints**").every((l) => l.includes(mustHave[0])) && at("3. **Hard constraints**").length === 1);
   assert.ok(at("5. Then `git -C <worktree> merge --no-ff origin/<target>`").length === 1);
@@ -54,7 +38,6 @@ test("AC-E349-1: the SOP states none of this repo's facts, and carries the gener
 });
 
 test("AC-E349-2: the SOP calls fanout, mailbox-watch, lane-status, merge-invariants, test-lock and batch-summary through the install path", () => {
-  // every tool the SOP calls through the install path
   const called = new Set([...SOP.matchAll(/node <agc install>\/scripts\/([a-z-]+)\.mjs/g)].map((m) => m[1]));
   for (const t of ["fanout", "mailbox-watch", "lane-status", "merge-invariants", "test-lock", "batch-summary"]) assert.ok(called.has(t), `SOP calls ${t}`);
 });

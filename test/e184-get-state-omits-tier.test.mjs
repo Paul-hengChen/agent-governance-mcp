@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e161-qa-claim-and-state-reads.md E184 (AC-E184-1..3; AC-E184-4 is the unmodified
-// test/dispatch-log.test.mjs plus test/dispatch-mechanism.test.mjs run at lane close).
-// Invariant: tw_get_state is the read every writer does first, so it must not show the previous hop's
-// dispatch_mechanism_tier (a self-report the next writer would be tempted to copy). The record itself is untouched:
-// the handoff file and the library read keep the value. Only the read view drops the one top-level key; everything
-// else, including dispatch_mechanism and the E300 advisory, is exactly what storage.readState returns.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -60,7 +52,6 @@ test("AC-E184-1: handleGetState omits dispatch_mechanism_tier; every other key a
   assert.deepEqual(out, expected, "all other keys and values (dispatch_mechanism included) are unchanged");
   assert.equal(out.dispatch_mechanism, "task");
 
-  // The record is untouched: file bytes and the library read still carry the tier (AC-E184-4's contract).
   assert.match(fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8"), /^dispatch_mechanism_tier: "?opus"?$/m);
   assert.equal(JSON.parse(readHandoffState(ws)).dispatch_mechanism_tier, "opus");
 });
@@ -74,7 +65,6 @@ test("AC-E184-2: with no tier present, handleGetState text is byte-identical to 
     "file mode, no tier",
   );
 
-  // A nested key that merely shares the name is not the top-level key: left alone, text byte-identical.
   const ws2 = mkWorkspace();
   await seed(ws2, { pendingNotes: ["dispatch_mechanism_tier: opus is mentioned in a note"] });
   const text2 = (await handleGetState({ workspace_path: ws2 })).content[0].text;

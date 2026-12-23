@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// Shared helpers for the e259-*.test.mjs comment-scan language tests.
-// Sample sources live in test/fixtures/e259/*.fixture.txt, never scanned.
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";

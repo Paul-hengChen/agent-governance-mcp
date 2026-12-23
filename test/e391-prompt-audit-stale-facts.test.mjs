@@ -1,8 +1,3 @@
-// E391 — prompt-audit stale facts. Pins AC-G2-02..AC-G2-26: the removed stale
-// strings stay gone and the new pointers resolve. Reads only content/**
-// (no fanout manifest, no fixed base sha, no line numbers), so it
-// stays valid as the files grow. Why: these facts are prose that silently rots;
-// a pointer that names a label/heading must keep resolving to a real target.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -36,7 +31,6 @@ test("AC-G2-06: const-08 names the writer-obligation label, which exists in coor
 });
 
 test("AC-G2-08: constitution file names are const-*.md", () => {
-  // E616 (R5): content/skill-doc-writer.md is deleted, so its coord-*.md listing check goes with it.
   for (const f of ["constitution-rationale.md"]) {
     assert.equal(count(C(f), "content/constitution.md"), 0, f);
   }
@@ -55,10 +49,6 @@ test("AC-G2-12: the judge and its visual sub-skill reference each other as <agc 
   const qe = C("skill-qa-engineer.md");
   const cr = C("skill-code-reviewer.md");
   const rv = C("skill-reviewer-visual.md");
-  // E434: the visual sub-skill is code-reviewer's (skill-reviewer-visual.md); code-reviewer step 6a loads it by
-  // the install-relative path, and every <agc install>/content/ cross-reference it carries resolves to a
-  // shipped content file. qa-engineer (test author since E433) names neither the old nor the new file name
-  // as something to load.
   assert.equal(count(qe, "skill-qa-visual"), 0);
   assert.equal(count(cr, "`<agc install>/content/skill-reviewer-visual.md`"), 1);
   assert.equal(count(rv, "`<agc install>/content/skill-qa-engineer.md`"), 0, "the old qa-SOP pointer moved to skill-code-reviewer");
@@ -73,7 +63,6 @@ test("AC-G2-12: the judge and its visual sub-skill reference each other as <agc 
 test("AC-G2-18: bare skill names in const-08 / lite; const-08 review_round cap names the cap (E393: no bare Round 4)", () => {
   assert.doesNotMatch(C("const-08-chain-31-mid.md"), /`skill-(coordinator|pm)\.md`/);
   assert.equal(count(C("skill-coordinator-lite.md"), "`skill-coordinator.md`"), 0);
-  // E393 (AC-C03): the bare "(Round 4 of `review_round`)" restatement became a named cap.
   assert.equal(count(C("const-08-chain-31-mid.md"), "(Round 4 of `review_round`)"), 0);
   assert.equal(count(C("const-08-chain-31-mid.md"), "cap of code-reviewer FAILs is exhausted"), 1);
 });

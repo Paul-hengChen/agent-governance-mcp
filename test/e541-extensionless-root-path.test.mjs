@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E541-01) for docs/tickets/E541.md S1-S6 (specs/e541-extensionless-root-path.md): under ruling R8 a
-// backtick span with no `/` and no file extension is a path exactly when the repository tracks a file of that name
-// at its root (e.g. `Dockerfile`); every other bare span (`PROMPT_REGISTRY`, an untracked `LICENSE`, a tracked
-// directory `scripts`, `.`, `..`, non-ASCII) stays prose, as before.
-// WHY: a lane that owns `Dockerfile` was silently dropped from its owned / forbidden sets, so `waves` never checked
-// it against the approved allowed paths (a false pass skips a human stop), `check --cut` refused the cut (the
-// manifest tier was lost to a tool limit) and the end-of-work `check` reported it out of bounds (a false OUT).
-// Public interface only: `node scripts/fanout.mjs waves | check | check --cut`, run against throwaway git
-// repositories built under os.tmpdir() and removed with fs.rmSync. Which repository each command reads (R11):
-// `waves` the --primary, `check` the --repo, `check --cut` the working tree holding the spec.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,10 +19,6 @@ after(() => {
   for (const d of TMP_DIRS) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------------------------------------------
-
 const git = (cwd, args, env = process.env) =>
   execFileSync("git", args, { cwd, encoding: "utf-8", env, stdio: ["ignore", "pipe", "pipe"] }).trim();
 const writeFile = (abs, content) => {
@@ -45,7 +29,6 @@ const writeAll = (root, files) => {
   for (const [rel, body] of Object.entries(files)) writeFile(path.join(root, rel), body);
 };
 
-/** A plain git checkout on `main` whose first commit tracks exactly `tracked`; `untracked` is written but not added. */
 function repo(tracked, untracked = {}) {
   const root = mkTmp("e541-repo-");
   git(root, ["-c", "init.defaultBranch=main", "init", "-q"]);
@@ -59,7 +42,6 @@ function repo(tracked, untracked = {}) {
   return root;
 }
 
-/** True when no directory at or above `dir` has a `.git` entry (the "not a git repository" precondition). */
 function noGitEntryAbove(dir) {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, ".git"))) return false;
@@ -74,7 +56,6 @@ function fanout(args, { cwd = ROOT, env = process.env } = {}) {
 const show = (r) => `\n--- stdout ---\n${r.stdout}--- stderr ---\n${r.stderr}`;
 const firstErr = (r) => r.stderr.split("\n")[0];
 
-/** A git shim first on PATH that logs every git invocation (test/e500-cut-rebaseline.test.mjs pattern). */
 function gitShim() {
   const shimDir = mkTmp("e541-shim-");
   const log = path.join(shimDir, "git-calls.log");
@@ -89,16 +70,11 @@ function gitShim() {
   return { env, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf-8") : "") };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Inline fixtures
-// ---------------------------------------------------------------------------------------------------------------
-
 const BT = "`";
 const q = (s) => BT + s + BT;
 const HEADER = ["lane", "票", "branch", "worktree", "擁有", "禁止", "範圍切線", "相依", "波次"];
 const rowOf = (cells) => `| ${cells.join(" | ")} |`;
 
-/** A 9-column wave manifest; each lane `{ lane, tickets, owned, forbidden, wave }`; one 人類 Decisions row. */
 function manifest(lanes) {
   return [
     "# Fan-out: e541 extensionless root path fixture (in-test)",
@@ -123,7 +99,6 @@ function manifest(lanes) {
   ].join("\n");
 }
 
-/** A ticket file with the given id and allowed paths (YAML flow list body). */
 const ticket = (id, allowed) =>
   [
     "---",
@@ -148,7 +123,6 @@ const ticket = (id, allowed) =>
     "",
   ].join("\n");
 
-/** A spec whose `## Cut` holds one ticket row touching `touches` (raw cell text). */
 const spec = (touches) =>
   [
     "# la spec",
@@ -164,20 +138,12 @@ const spec = (touches) =>
 const MANIFEST_REL = "specs/fanout-e541.md";
 const SPEC_REL = "specs/la-spec.md";
 
-/** check --cut with repo-relative operands, run from `cwd` (the lane-protocol call form). */
 const cut = (cwd, env = process.env) => fanout(["check", "--cut", MANIFEST_REL, "la", SPEC_REL], { cwd, env });
-// Copy / Strings cut.malformed.notPathToken (specs/e541-extensionless-root-path.md), quoted verbatim.
 const NOT_PATH_TOKEN =
   "is not a repo path token (a path with a / or a file extension, or the name of a file tracked at the repository root; no :line, #anchor, spaces, backslashes or non-ASCII) — write the file path alone, or move prose to desc";
 const cutSummary = (r) => r.lines.find((l) => l.startsWith("fanout check --cut: "));
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — waves checks an owned extensionless root file against the allowed paths
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1 — waves reports OWNED_OUTSIDE_ALLOWED for an owned tracked root Dockerfile outside the allowed paths", () => {
-  // WHY: `waves` lets the integrator skip the human stop only when every owned path is inside the approved
-  // allowed paths; a tracked root file silently dropped from the owned set is a false pass.
   const text = manifest([{ lane: "ld", tickets: "TD", owned: `${q("Dockerfile")}、${q("src/d.ts")}` }]);
   const table = "## Wave table\n\n| wave | ticket | depends on |\n|---|---|---|\n| 1 | TD | — |\n";
   const run = (allowed) => {
@@ -202,13 +168,7 @@ test("S1 — waves reports OWNED_OUTSIDE_ALLOWED for an owned tracked root Docke
   assert.ok(!inside.stdout.includes("FAIL  "), `no FAIL line${show(inside)}`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — a cut may name an owned extensionless root file
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2 — check --cut accepts a cut touching an owned tracked root Dockerfile and counts it in bounds", () => {
-  // WHY: a non-zero `check --cut` loses the manifest tier and stops the lane for a person; a cut naming a file the
-  // lane owns must pass when the spec's working tree tracks that file at its root.
   const text = manifest([{ lane: "la", tickets: "TL", owned: `${q("Dockerfile")}、${q("src/a.ts")}` }]);
   const root = repo({
     Dockerfile: "FROM scratch\n",
@@ -223,11 +183,6 @@ test("S2 — check --cut accepts a cut touching an owned tracked root Dockerfile
   assert.equal(cutSummary(r), "fanout check --cut: la — 1 ticket(s), 2 token(s), 0 out of bounds", show(r));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — the end-of-work check accepts the owned file
-// ---------------------------------------------------------------------------------------------------------------
-
-/** A repo tracking root Dockerfile on main; the lane branch feat/la-fixture changes `changed` (path -> body). */
 function laneRepo(manifestText, changed) {
   const root = repo({ Dockerfile: "FROM scratch\n", "src/a.ts": "a\n", "README.md": "r\n" });
   git(root, ["checkout", "-qb", "feat/la-fixture"]);
@@ -240,7 +195,6 @@ function laneRepo(manifestText, changed) {
 }
 
 test("S3 — check does not report an owned tracked root Dockerfile changed on the lane branch as out of bounds", () => {
-  // WHY: a false OUT at lane close forces a Decisions row to excuse a change the manifest already allowed.
   const text = manifest([{ lane: "la", tickets: "TL", owned: `${q("Dockerfile")}、${q("src/a.ts")}` }]);
   const { root, m } = laneRepo(text, { Dockerfile: "FROM alpine\n", "src/a.ts": "a2\n" });
   const r = fanout(["check", m, "la", "--base", "main", "--repo", root]);
@@ -249,13 +203,7 @@ test("S3 — check does not report an owned tracked root Dockerfile changed on t
   assert.ok(r.lines.includes("fanout check: la — 2 file(s) changed, 0 out of bounds"), show(r));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — a bare span that names no tracked root file stays prose
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S4 — PROMPT_REGISTRY, an untracked LICENSE and a tracked directory scripts stay prose in owned cells and cuts", async (t) => {
-  // WHY: earlier manifests' owned cells hold ~60 bare code names; only an exact tracked root file may become a
-  // path, so a name that is not one must keep today's reading — never owned, never an error, refused in a cut.
   const owned = `${q("PROMPT_REGISTRY")}、${q("LICENSE")}、${q("scripts")}、${q("src/a.ts")}`;
   const text = manifest([{ lane: "la", tickets: "TL", owned }]);
   const files = { Dockerfile: "FROM scratch\n", "src/a.ts": "a\n", "scripts/run.sh": "echo\n", [MANIFEST_REL]: text };
@@ -292,14 +240,7 @@ test("S4 — PROMPT_REGISTRY, an untracked LICENSE and a tracked directory scrip
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6 — the forbidden cell reads the same rule
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S6 — a forbidden cell listing a tracked root Dockerfile puts it in the lane's forbidden set", () => {
-  // WHY: the forbidden set names files another lane owns; a tracked root file dropped from it loses the 禁止
-  // annotation that tells the integrator the OUT is a collision, not just an unowned file.
-  // Observable: check's OUT line for the changed Dockerfile carries `(禁止: Dockerfile)`.
   const text = manifest([{ lane: "la", tickets: "TL", owned: q("src/a.ts"), forbidden: `${q("Dockerfile")}、${q("src/zz-forbidden.ts")}` }]);
   const { root, m } = laneRepo(text, { Dockerfile: "FROM alpine\n", "src/a.ts": "a2\n" });
   const r = fanout(["check", m, "la", "--base", "main", "--repo", root]);
@@ -307,13 +248,7 @@ test("S6 — a forbidden cell listing a tracked root Dockerfile puts it in the l
   assert.deepEqual(r.lines.filter((l) => l.startsWith("OUT  ")), ["OUT  Dockerfile  (禁止: Dockerfile)"], show(r));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — dot and non-ASCII spans stay malformed
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5 — `.`, `..` and a non-ASCII span stay CUT_TOUCHES_MALFORMED_PATH in and outside a git working tree", async (t) => {
-  // WHY: `.` and `..` would name the repository root or escape it, and non-ASCII look-alikes (e.g. a fullwidth
-  // slash) were how earlier rounds smuggled prose past the path check; no tracked root file may make them paths.
   const text = manifest([{ lane: "la", tickets: "TL", owned: q("src/a.ts") }]);
   const spans = [".", "..", "Dockérfile", "tools／registry"];
   const check = (root, span, env) => {
@@ -324,7 +259,6 @@ test("S5 — `.`, `..` and a non-ASCII span stay CUT_TOUCHES_MALFORMED_PATH in a
   };
 
   await t.test("the refusal carries the Copy / Strings cut.malformed.notPathToken text", () => {
-    // WHY: the refusal tells the PM what a path token is; it must now name the tracked-root-file case (spec Copy).
     const d = mkTmp("e541-copy-");
     writeAll(d, { [MANIFEST_REL]: text, [SPEC_REL]: spec(`${q("src/a.ts")}、${q("..")}`) });
     const r = check(d, "..");
@@ -345,8 +279,6 @@ test("S5 — `.`, `..` and a non-ASCII span stay CUT_TOUCHES_MALFORMED_PATH in a
       const root = repo({ Dockerfile: "FROM scratch\n", "src/a.ts": "a\n", [MANIFEST_REL]: text, [SPEC_REL]: spec(`${q("src/a.ts")}、${q(span)}`) });
       const shim = gitShim();
       check(root, span, shim.env);
-      // Build constraint (spec): the one read-only `git ls-files` runs only when a candidate bare span exists;
-      // `.`, `..` and non-ASCII are never candidates.
       assert.equal(shim.calls(), "", `${span}: no git command`);
     }
   });

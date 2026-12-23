@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// E614 (docs/tickets/E614.md S1-S4): this repository's release tooling moves into its own release skill
-// .claude/skills/agc-release-engineer/ (R16), the runner stops making governed state writes (R8), and the record
-// and close-out phases go (R22).
-//
-// WHY: agc no longer governs releases (R7). The runner's opening write would hit the `release-engineer` agent id
-// E615 removes, so `start` must read the judge's PASS and write nothing to the handoff; a whole release must still
-// run start, prepare and publish from the moved script; and the deleted phases must be usage stops, not silent
-// no-ops a stale workflow could call.
-//
-// Harness (S2, S4): the e405 runner harness — real git in a throwaway repo under os.tmpdir() with a local bare
-// `origin`; gh, npm, npx and the absorbed node scripts are canned per argv through the injected `spawn`; the
-// orchestrator is a recording stub that counts every load and call. No network, no real GitHub, no real npm.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,7 +11,6 @@ import yaml from "js-yaml";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
 const SCRIPT = path.join(REPO, SKILL_SCRIPTS, "release.mjs");
-// A missing module fails each test that reads it with the load error instead of failing the file at load.
 const rel = await import(pathToFileURL(SCRIPT).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const parseMod = await import(pathToFileURL(path.join(REPO, "dist", "tools", "handoff-parse.js")).href);
 
@@ -43,8 +28,6 @@ const G = (cwd, ...a) => {
   if (r.status !== 0) throw new Error(`git ${a.join(" ")}: ${r.stderr}`);
   return r.stdout.trim();
 };
-
-// ---------------------------------------------------------------- fixture (the e405 runner fixture)
 
 const PASS_HANDOFF = '---\nschema_version: 15\nactive_feature: "feat"\nstatus: "PASS"\nlast_updated: "2026-11-04T00:00:07.123Z"\nlast_agent: "code-reviewer"\n---\n# Handoff State\n\n## Pending & Handoff Notes\n- code-reviewer: PASS\n';
 const CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n- feat (E7)\n\n## [1.2.3] - 2026-10-01\n\n- older\n";
@@ -79,7 +62,6 @@ function mkFixture() {
   return { base, root, origin, work: path.join(base, "work"), stopFile: path.join(base, "stop-line.txt"), ghPrs: {}, calls: [] };
 }
 
-// gh, npm, npx and the node scripts are canned; git is real.
 function mkSpawn(fx) {
   return (bin, argv, opts) => {
     const isNode = bin === process.execPath, name = isNode ? path.basename(argv[0]) : null;
@@ -115,7 +97,6 @@ function mkSpawn(fx) {
   };
 }
 
-// A recording stand-in for dist/tools/handoff-orchestrator.js: every load and every call is recorded.
 function mkOrch() {
   const o = { imports: 0, calls: [] };
   o.load = async () => {
@@ -140,10 +121,7 @@ async function run(fx, argv, orch = mkOrch()) {
 }
 const startArgs = (fx) => ["start", "--bump", "patch", "--tickets", "E7", "--work-dir", fx.work];
 
-// ---------------------------------------------------------------- S1
-
 test("S1 — The release tooling lives in the release skill", () => {
-  // WHY (R16, R20): the tooling is this repository's own, not agc's; the workflow must run it from the skill.
   for (const old of ["scripts/release.mjs", "scripts/verify-release.mjs", "scripts/gh-compat.mjs", "docs/release-cd.md"]) {
     assert.equal(fs.existsSync(path.join(REPO, old)), false, `${old} no longer exists`);
   }
@@ -157,11 +135,7 @@ test("S1 — The release tooling lives in the release skill", () => {
   for (const t of targets) assert.ok(t.startsWith(`${SKILL_SCRIPTS}/`), `the workflow's node command runs ${t}, not a script under ${SKILL_SCRIPTS}/`);
 });
 
-// ---------------------------------------------------------------- S2
-
 test("S2 — The start phase writes no governed state", async () => {
-  // WHY (R8): start keeps the judge's (code-reviewer, PASS) precondition but makes no tw_update_state call, so the
-  // release-engineer agent id E615 removes is never written and the handoff stays as the judge left it.
   const fx = mkFixture(), handoff = path.join(fx.root, ".current", "_primary", "handoff.md");
   const before = fs.readFileSync(handoff), orch = mkOrch();
   const r = await run(fx, startArgs(fx), orch);
@@ -174,10 +148,7 @@ test("S2 — The start phase writes no governed state", async () => {
   assert.equal(sha(fs.readFileSync(handoff)), sha(before), "the handoff file is byte-identical");
 });
 
-// ---------------------------------------------------------------- S3
-
 test("S3 — The record and close-out phases are gone", () => {
-  // WHY (R8, R22): a deleted phase must be a usage stop, never a silent success a stale workflow step could rely on.
   for (const phase of ["record", "close-out"]) {
     const r = spawnSync(process.execPath, [SCRIPT, phase, "--version", "1.2.3"], { cwd: REPO, encoding: "utf-8", env: { ...process.env, AGC_RELEASE_STOP_FILE: "" } });
     assert.equal(r.status, 2, `${phase} exits 2 (stderr: ${lastLine(r.stderr)})`);
@@ -188,11 +159,7 @@ test("S3 — The record and close-out phases are gone", () => {
   for (const gone of [50, 52, 53, 54, 55, 56, 61, 62]) assert.ok(!codes.includes(gone), `EXIT_CLASSES has no ${gone}`);
 });
 
-// ---------------------------------------------------------------- S4
-
 test("S4 — A whole release still runs start, prepare and publish", async () => {
-  // WHY: moving the runner must not break the phases the Release workflow keeps; prepare and publish read the tree a
-  // real start produced, so the chain is exercised end to end from the moved script.
   const fx = mkFixture();
   const s = await run(fx, startArgs(fx));
   assert.equal(s.code, 0, `start: ${lastLine(s.err)}`);
@@ -200,7 +167,6 @@ test("S4 — A whole release still runs start, prepare and publish", async () =>
   const p = await run(fx, ["prepare", "--version", "1.2.4", "--state", path.join(fx.work, "state.md"), "--tickets", "E7", "--message-file", path.join(fx.work, "message.txt"), "--dry-run"]);
   assert.equal(p.code, 0, `prepare --dry-run: ${lastLine(p.err)}`);
   assert.match(lastLine(p.out), /^release: prepare DRY-RUN OK \(v1\.2\.4\)/);
-  // The release commit, branch push and pull request a real prepare makes, staged by hand for publish to find.
   G(fx.root, "add", "-A");
   G(fx.root, "commit", "-q", "-F", path.join(fx.work, "message.txt"));
   G(fx.root, "push", "-q", "-u", "origin", "release/v1.2.4");

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e114-cut-approval-inheritance.md. Test names carry the AC number. F1 and
-// F2 pin two review findings: a malformed write must not destroy a valid record (the
-// preserve branch is feature-scoped, not a blind keep), and 'inherited:' with only
-// whitespace reads back undefined.
-// Rationale: specs/e260f-comment-rationale.md
-// (test/e114-cut-approval-inheritance.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,39 +22,26 @@ const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
 const UPDATE_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 
-// ---- helpers ---------------------------------------------------------------
-
 function mkWs(prefix = "e114-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   return ws;
 }
 
-// writeRaw always seeds a RAW pre-migration fixture (flat, deliberately).
 function writeRaw(ws, body) {
   fs.writeFileSync(path.join(ws, ".current", "handoff.md"), body, "utf-8");
 }
 
-// readRaw is always called AFTER a real writer call (writeHandoffState/
-// readHandoffState), which now writes to the lane-scoped path (e123b9 J2,
-// spec AC1) — these fixture workspaces carry no `.git`, so that's `_primary`.
 function readRaw(ws) {
   return fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
 }
 
-// Drives the REAL tw_update_state orchestrator via TOOL_REGISTRY (zod schema
-// + gate pipeline), matching test/e23-evidence-schema.test.mjs's dispatch()
-// convention.
 async function dispatch(ws, args) {
   forceSeedStampIfExists(ws);
   resetSession(ws);
   markStateRead(ws);
   return UPDATE_STATE_ENTRY.run({ workspace_path: ws, completed_tasks: [], pending_notes: [], ...args });
 }
-
-// ============================================================================
-// AC1 — v13->v14 migration is stamp-only and seeds nothing
-// ============================================================================
 
 test("AC1 (E591): v13->v14 migration is stamp-only — bumps schema_version only, seeds no cut_approved_source", () => {
   const v13Payload = {
@@ -84,10 +63,6 @@ test("AC1 (E591): v13->v14 migration is stamp-only — bumps schema_version only
 });
 
 test("AC1 (E435): a real v13 handoff file migrates to v14 on disk via readHandoffState's fire-and-forget heal (real registry), stamp-only", async () => {
-  // parseHandoff runs migrations in-memory only and never writes back
-  // (tools/handoff-parse.ts's own doc comment); readHandoffState is the
-  // fire-and-forget heal path that persists the migrated payload, mirroring
-  // test/dispatch-pins.test.mjs's M1b convention.
   const ws = mkWs();
   writeRaw(
     ws,
@@ -121,12 +96,7 @@ visual_rounds_total: 0
   assert.equal(json.active_feature, "ac1-real-v13-feat", "sibling field survives losslessly");
 });
 
-// ============================================================================
-// AC2 — absence === non-inherited (its own case, not incidental)
-// ============================================================================
-
 test("AC2 (E435): a handoff with no cut_approved_source reads back undefined — absence is the non-inherited default, never a false negative/positive", async () => {
-  // Case 1: a legacy (v13, written before this field existed) handoff that never had the field at all.
   const legacyWs = mkWs("e114-legacy-");
   writeRaw(
     legacyWs,
@@ -152,7 +122,6 @@ visual_round: 0
   assert.match(readRaw(legacyWs), /schema_version:\s*18/, "sanity: the legacy fixture migrated to CURRENT (18)");
   assert.equal(legacyJson.cut_approved_source, undefined, "a pre-E114 handoff must read cut_approved_source as undefined, not a false 'not inherited' or false 'inherited'");
 
-  // Case 2: a fresh, current-schema write that simply never set the field.
   const freshWs = mkWs("e114-fresh-");
   resetSession(freshWs);
   markStateRead(freshWs);
@@ -163,17 +132,12 @@ visual_round: 0
     completedTasks: [],
     pendingNotes: [],
     lastAgent: "pm",
-    // cutApprovedSource intentionally omitted.
   });
   resetSession(freshWs);
   const freshState = parseHandoff(freshWs);
   assert.equal(freshState.cut_approved_source, undefined, "a write that never sets cut_approved_source must read back undefined — the absence default, not a fabricated attestation");
   assert.doesNotMatch(readRaw(freshWs), /cut_approved_source:/, "the key must not even appear on disk when never set (emit-only-when-set)");
 });
-
-// ============================================================================
-// AC3 — tw_update_state write round-trips verbatim
-// ============================================================================
 
 test("AC3: a tw_update_state write of cut_approved_source: inherited:<feature> round-trips verbatim", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -195,10 +159,6 @@ test("AC3: a tw_update_state write of cut_approved_source: inherited:<feature> r
   const getStateResult = JSON.parse(readHandoffState(ws));
   assert.equal(getStateResult.cut_approved_source, "inherited:parent-feature-x", "a subsequent tw_get_state-equivalent read must return it unchanged");
 });
-
-// ============================================================================
-// AC4 — malformed values drop defensively at parse, never throw
-// ============================================================================
 
 test("AC4-1: a tw_update_state write with a malformed cut_approved_source (no 'inherited:' prefix) is accepted at the zod boundary but drops to undefined at parse", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -263,12 +223,6 @@ cut_approved_source: ${yamlValue}
   }
 });
 
-// ============================================================================
-// AC5 — feature-scoped carry-forward; drop on active_feature change; NO
-// PM-re-entry re-arm (mirrors the dispatch_mode/dispatch_pins carry-forward
-// tests in test/dispatch-pins.test.mjs W3/W4/W5)
-// ============================================================================
-
 test("AC5-1: a write omitting cut_approved_source on the SAME active_feature carries the value forward unchanged", async () => {
   const ws = mkWs();
   resetSession();
@@ -282,7 +236,6 @@ test("AC5-1: a write omitting cut_approved_source on the SAME active_feature car
     lastAgent: "coordinator",
     cutApprovedSource: "inherited:parent-a",
   });
-  // Downstream role write omits cutApprovedSource entirely.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -292,7 +245,6 @@ test("AC5-1: a write omitting cut_approved_source on the SAME active_feature car
     completedTasks: [],
     pendingNotes: ["sr-engineer: implementing"],
     lastAgent: "sr-engineer",
-    // cutApprovedSource intentionally omitted.
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -321,7 +273,6 @@ test("AC5-2: active_feature change drops cut_approved_source (feature-scoped res
     completedTasks: [],
     pendingNotes: [],
     lastAgent: "pm",
-    // cutApprovedSource omitted — must NOT leak across the feature boundary.
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -341,7 +292,6 @@ test("AC5-3: PM re-entry WITHOUT cut_approved_source preserves the value — NO 
     lastAgent: "coordinator",
     cutApprovedSource: "inherited:parent-a",
   });
-  // PM re-enters (e.g. after a QA-FAIL bounce) WITHOUT passing cutApprovedSource.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -351,17 +301,11 @@ test("AC5-3: PM re-entry WITHOUT cut_approved_source preserves the value — NO 
     lastAgent: "pm",
     completedTasks: [],
     pendingNotes: ["pm: re-evaluating after QA FAIL"],
-    // cutApprovedSource intentionally omitted — must NOT re-arm/drop.
   });
   resetSession();
   const state = parseHandoff(ws);
   assert.equal(state.cut_approved_source, "inherited:parent-a", "PM re-entry omitting cut_approved_source must PRESERVE the existing value (no re-arm, unlike cut_approved) — inheritance is a stable fact about the lane, not a per-cut approval");
 });
-
-// ============================================================================
-// AC6 — the zod arg accepts cut_approved_source as client-settable (contrast
-// evidence_schema's AC6-1 absence-from-client pin in test/e23-evidence-schema.test.mjs)
-// ============================================================================
 
 test("AC6: tw_update_state's zod arg surface DOES accept cut_approved_source as a client-settable string (contrast evidence_schema's server-stamped-only posture)", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -375,18 +319,10 @@ test("AC6: tw_update_state's zod arg surface DOES accept cut_approved_source as 
   assert.ok(!res.isError, `cut_approved_source must be accepted as a client-settable zod arg: ${res.content?.[0]?.text}`);
   assert.equal(parseHandoff(ws).cut_approved_source, "inherited:some-parent", "the client-supplied value must actually take effect (not silently discarded despite being 'accepted')");
 
-  // Positive-declaration check, the mirror image of e23's AC6-1 (which asserts
-  // evidence_schema is NEVER declared as a client arg): cut_approved_source
-  // MUST be declared, both as a zod schema key and as a hand-written
-  // JSON-Schema property, since it IS client-settable by design (spec decision 2).
   const registrySrc = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "registry.ts"), "utf-8");
   assert.match(registrySrc, /cut_approved_source:\s*z\./, "tools/registry.ts MUST declare a cut_approved_source zod arg — AC6");
   assert.match(registrySrc, /cut_approved_source:\s*\{/, "tools/registry.ts MUST declare a cut_approved_source hand-written JSON-Schema property — AC6");
 });
-
-// ============================================================================
-// AC9 — zero gates read the field
-// ============================================================================
 
 test("AC9: no gate predicate in gates/ reads cut_approved_source", () => {
   const gatesDir = path.join(PROJECT_ROOT, "gates");
@@ -397,12 +333,6 @@ test("AC9: no gate predicate in gates/ reads cut_approved_source", () => {
     assert.ok(!src.includes("cut_approved_source"), `gates/${file} must not reference cut_approved_source (AC9 — recording-only, no gate widening in this ticket)`);
   }
 });
-
-// ============================================================================
-// F1 — a malformed write must not destroy a valid record; the preserve
-// branch is feature-scoped, not a blind keep-whatever-was-there
-// (review_reports/review_T-E114-01.md Finding 1).
-// ============================================================================
 
 test("F1-1: a malformed cut_approved_source write leaves a valid SAME-feature record intact (does not overwrite or delete it)", async () => {
   const ws = mkWs();
@@ -426,7 +356,7 @@ test("F1-1: a malformed cut_approved_source write leaves a valid SAME-feature re
     completedTasks: [],
     pendingNotes: [],
     lastAgent: "pm",
-    cutApprovedSource: "lane:x", // malformed — must not overwrite the valid record
+    cutApprovedSource: "lane:x",
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -450,12 +380,12 @@ test("F1-2: the preserve branch is feature-scoped, not a blind keep — a malfor
   markStateRead(ws);
   await writeHandoffState({
     workspacePath: ws,
-    activeFeature: "f1-feature-b", // active_feature CHANGES here
+    activeFeature: "f1-feature-b",
     status: "In_Progress",
     completedTasks: [],
     pendingNotes: [],
     lastAgent: "pm",
-    cutApprovedSource: "lane:x", // malformed, on a NEW feature
+    cutApprovedSource: "lane:x",
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -465,11 +395,6 @@ test("F1-2: the preserve branch is feature-scoped, not a blind keep — a malfor
     "a malformed write on a DIFFERENT feature must NOT phantom-inherit the old feature's value — proves the preserve branch is feature-scoped, not a blind 'keep whatever was there'",
   );
 });
-
-// ============================================================================
-// F2 — 'inherited:' and 'inherited:   ' (whitespace-only suffix) both read
-// back undefined (review_reports/review_T-E114-01.md Finding 2).
-// ============================================================================
 
 test("F2: 'inherited:' and 'inherited:   ' (whitespace-only feature suffix) both read back undefined, never a persisted claim naming no parent", () => {
   for (const raw of ["inherited:", "inherited:   ", "inherited:\t\n "]) {

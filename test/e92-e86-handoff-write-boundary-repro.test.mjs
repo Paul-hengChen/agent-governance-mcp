@@ -1,10 +1,3 @@
-// Coded by @sr-engineer
-// Minimal reproduction tests for the two handoff-write boundary bugs in
-// specs/e92-e86-handoff-write-boundary.md: a pending_notes entry ending in leftover
-// tool-call markup must be rejected with its own message, and a wholly dropped note must
-// leave an omission marker. Written to fail against the unfixed code first.
-// Full AC1-AC5 coverage: test/e92-e86-handoff-write-boundary.test.mjs.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,16 +38,11 @@ test("E86 repro: pending_notes entry ending in leftover tool-call tag markup is 
   );
 });
 
-// Re-pinned by T-E138-04 (e135 lane, spec AC7/AC9): the omission marker is no longer a trailing
-// "…[n further note(s) omitted …]" entry. The read view keeps note[0] and the newest whole notes
-// and puts ONE "⟦agc read-view⟧ n note(s) omitted here …" marker at the elision point. The E92
-// intent survives: a wholly dropped note must never vanish silently.
 test("E92 repro (re-pinned by E138): a wholly-dropped pending_notes entry leaves one omission marker at the elision point, not at the end", async () => {
   const ws = mkWorkspace();
   resetSession(ws);
   markStateRead(ws);
 
-  // Four 1000-char notes exceed the 3000-char read-view budget by one whole note. (spec AC3)
   const notes = [0, 1, 2, 3].map((i) => `n${i}-`.padEnd(1000, "x"));
   await writeHandoffState(ws, "e92-e86-handoff-write-boundary", "In_Progress", [], notes, undefined, "sr-engineer");
 

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e234-hygiene-scan.md AC1-AC18: the advisory information-hygiene scan run
-// by `agc check` (tools/hygiene-scan.ts, bin/agc-init.mjs runCheck()). Hit-bearing input is
-// built at runtime in a temp repo, keywords are synthetic, and hit-shaped literals are
-// assembled by concatenation (see `shape`) so this file never trips the scan. Every
-// child run uses `baseEnv()`: no AGC_HYGIENE_KEYWORDS, git isolated from global config.
-// Rationale: specs/e260f-comment-rationale.md (test/e234-hygiene-scan.test.mjs).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,17 +20,12 @@ const AGC_VERSION = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.
 
 const PREFIX = "agc check — hygiene: ";
 
-// ---------------------------------------------------------------------------
-// Temp dirs + hermetic env
-// ---------------------------------------------------------------------------
-
 const tmpDirs = [];
 after(() => {
   for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
 });
 
 function mkTmp(prefix) {
-  // realpath: on macOS os.tmpdir() is itself a symlinked path.
   const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   tmpDirs.push(d);
   return d;
@@ -50,10 +37,8 @@ fs.writeFileSync(emptyGitConfig, "");
 function baseEnv(extra = {}) {
   const env = { ...process.env };
   delete env.AGC_HYGIENE_KEYWORDS;
-  // Keep the ambient system/global git config (global excludes, hooks) out.
   env.GIT_CONFIG_NOSYSTEM = "1";
   env.GIT_CONFIG_GLOBAL = emptyGitConfig;
-  // A non-git temp dir must never be resolved into some enclosing repo.
   env.GIT_CEILING_DIRECTORIES = fs.realpathSync(os.tmpdir());
   for (const [k, v] of Object.entries(extra)) {
     if (v === undefined) delete env[k];
@@ -94,15 +79,10 @@ function runCheck(cwd, envExtra = {}, script = AGC_INIT) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-// ---------------------------------------------------------------------------
-// Output parsing
-// ---------------------------------------------------------------------------
-
 function hygieneLines(stderr) {
   return stderr.split("\n").filter((l) => l.startsWith(PREFIX));
 }
 
-// Parses hyg.hit / hyg.hit.name lines; other hygiene lines return null.
 function parseHit(line) {
   const body = line.slice(PREFIX.length);
   let m = /^(.+) \(file name\) ([a-z-]+)$/.exec(body);
@@ -120,16 +100,11 @@ function hitKeys(stderr) {
   return hits(stderr).map((h) => `${h.path}:${h.line === null ? "name" : h.line} ${h.category}`);
 }
 
-// ---------------------------------------------------------------------------
-// Hit-shaped inputs, assembled by concatenation so no contiguous literal in
-// this file matches a pattern. Keywords are synthetic nonsense.
-// ---------------------------------------------------------------------------
-
-const SEG = "zqvuserx"; // a non-placeholder username segment
+const SEG = "zqvuserx";
 const KW_A = "zorblax";
 const KW_B = "quuxfrob";
 const FILE_KEY = "Qm7Rt2Wx9Lp4Kz";
-const CRED_BODY = "Zq9Wm3Rt7Yp2".repeat(3); // 36 alphanumerics
+const CRED_BODY = "Zq9Wm3Rt7Yp2".repeat(3);
 
 const shape = {
   "home-path": (seg = SEG) => "/" + "Us" + "ers" + "/" + seg + "/proj",
@@ -146,8 +121,6 @@ function adapterStamp(ws, version) {
   fs.writeFileSync(path.join(ws, "CLAUDE.md"), `<!-- agc-version: ${version} -->\n# adapter\n`);
 }
 
-// A repo holding one hit per category (every shape category + a keyword from
-// the repo's own default keyword file), optionally with the hits removed.
 function mkEveryCategoryRepo(prefix, { withHits }) {
   const repo = mkGitRepo(prefix);
   fs.writeFileSync(path.join(repo, ".git", "agc-hygiene-keywords"), KW_A + "\n");
@@ -157,14 +130,7 @@ function mkEveryCategoryRepo(prefix, { withHits }) {
   return repo;
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — exit-code invariance
-// ---------------------------------------------------------------------------
-
 test("AC1: agc check exit code is the same with and without hits — 0 with current adapters, 1 with stale ones", () => {
-  // Contract: the scan is advisory. Whatever it finds, agc check's exit code
-  // is decided by the adapter-stamp check alone ("never changes the exit
-  // code in any branch"), so CI can never fail over a hygiene finding. (spec D5)
   for (const [version, expected] of [
     [AGC_VERSION, 0],
     ["0.0.1", 1],
@@ -183,14 +149,7 @@ test("AC1: agc check exit code is the same with and without hits — 0 with curr
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — shape coverage with 1-based line numbers
-// ---------------------------------------------------------------------------
-
 test("AC2: each of the seven shape categories reports a hit line with the correct 1-based line number", () => {
-  // Contract: every shape in the spec's shape table is detected, and the line
-  // number points at the offending line (grep/IDE-clickable), counted from 1.
-  // (spec D2)
   const repo = mkGitRepo("e234-ac2-");
   SHAPE_CATEGORIES.forEach((c, i) => {
     const pad = Array.from({ length: i + 1 }, () => "clean line");
@@ -206,16 +165,8 @@ test("AC2: each of the seven shape categories reports a hit line with the correc
   assert.equal(keys.length, SHAPE_CATEGORIES.length, `exactly one hit per category file; got ${keys}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — no echo
-// ---------------------------------------------------------------------------
-
 test("AC3: neither stdout nor stderr ever contains a matched substring", () => {
-  // Contract: the scan exists to stop leaks, so its own output must never
-  // become one — no keyword, username segment, file key or credential body,
-  // in content hits or in printed paths.
   const repo = mkEveryCategoryRepo("e234-ac3-", { withHits: true });
-  // A printed path that itself carries the keyword (masked in the report).
   write(repo, `dir/${KW_A}-note.txt`, shape["home-path"]() + "\n");
   const r = runCheck(repo);
   assert.equal(r.status, 0);
@@ -226,31 +177,19 @@ test("AC3: neither stdout nor stderr ever contains a matched substring", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — file-name hits, masked
-// ---------------------------------------------------------------------------
-
 test("AC4: an untracked file whose name holds a keyword gets a masked (file name) keyword line", () => {
-  // Contract: file names are scanned too (human ruling 1), and a printed name
-  // is masked so the report cannot reveal the keyword it found.
   const repo = mkGitRepo("e234-ac4-");
   fs.writeFileSync(path.join(repo, ".git", "agc-hygiene-keywords"), KW_A + "\n");
   write(repo, "README.md", "clean\n");
   commitAll(repo);
-  write(repo, `notes-${KW_A}.md`, "clean body\n"); // untracked, not ignored
+  write(repo, `notes-${KW_A}.md`, "clean body\n");
   const r = runCheck(repo);
   assert.equal(r.status, 0);
   assert.deepEqual(hitKeys(r.stderr), ["notes-***.md:name keyword"]);
   assert.ok(!(r.stdout + r.stderr).toLowerCase().includes(KW_A), "keyword must appear nowhere");
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — scan set
-// ---------------------------------------------------------------------------
-
 test("AC5: tracked and untracked-non-ignored files are scanned; a gitignored file is not", () => {
-  // Contract: the scan set is `git ls-files --cached --others --exclude-standard`,
-  // so new drafts are caught before commit and ignored files never are. (spec D4)
   const repo = mkGitRepo("e234-ac5-");
   write(repo, ".gitignore", "ignored.txt\n");
   write(repo, "tracked.txt", shape["home-path"]() + "\n");
@@ -262,13 +201,7 @@ test("AC5: tracked and untracked-non-ignored files are scanned; a gitignored fil
   assert.deepEqual(hitKeys(r.stderr).sort(), ["tracked.txt:1 home-path", "untracked.txt:1 home-path"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — keyword source precedence
-// ---------------------------------------------------------------------------
-
 test("AC6: a non-empty AGC_HYGIENE_KEYWORDS wins; unset or empty falls back to the git-common-dir default, shared by linked worktrees", () => {
-  // Contract: keyword-source precedence. The default file sits in the git
-  // common dir so every worktree of one repo shares one untracked list. (spec D1)
   const repo = mkGitRepo("e234-ac6-");
   fs.writeFileSync(path.join(repo, ".git", "agc-hygiene-keywords"), KW_A + "\n");
   write(repo, "a.txt", `${KW_A}\n${KW_B}\n`);
@@ -285,13 +218,7 @@ test("AC6: a non-empty AGC_HYGIENE_KEYWORDS wins; unset or empty falls back to t
   assert.deepEqual(kwKeys(runCheck(wt)), ["a.txt:1 keyword"], "linked worktree uses the shared common dir default");
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — no keyword source / unreadable source
-// ---------------------------------------------------------------------------
-
 test("AC7: with no keyword source shape hits still report plus exactly one hyg.kw.none; a missing env path prints one hyg.kw.unreadable without the path", () => {
-  // Contract: the keyword layer degrades to a one-line explanation, never to
-  // silence or an error, and the explanation never echoes a path.
   const repo = mkGitRepo("e234-ac7-");
   write(repo, "a.txt", shape["home-path"]() + "\n");
   commitAll(repo);
@@ -315,13 +242,7 @@ test("AC7: with no keyword source shape hits still report plus exactly one hyg.k
   assert.deepEqual(hitKeys(un.stderr), ["a.txt:1 home-path"], "shape layer still runs");
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — never under .current/
-// ---------------------------------------------------------------------------
-
 test("AC8: a keyword list under the workspace's .current/ is refused and no keyword hit is reported", () => {
-  // Contract: .current/ is tracked in repo mode, so a keyword list there would
-  // itself be the leak; it is refused by construction (human ruling 2).
   const repo = mkGitRepo("e234-ac8-");
   const kwFile = write(repo, ".current/kw.txt", KW_A + "\n");
   write(repo, "a.txt", `${KW_A}\n`);
@@ -335,14 +256,7 @@ test("AC8: a keyword list under the workspace's .current/ is refused and no keyw
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — keyword file format + word boundaries
-// ---------------------------------------------------------------------------
-
 test("AC9: comments, blanks, whitespace and 1-char entries are ignored; matching is case-insensitive, ASCII-word-bounded and literal", () => {
-  // Contract: keyword-file format and matching. A word boundary keeps a
-  // keyword from firing inside a longer identifier; literal matching means a
-  // keyword with regex metacharacters can never widen into a pattern. (spec D1)
   const repo = mkGitRepo("e234-ac9-");
   write(repo, "main.txt", ["Zorblax-app", "zorblaxing", "zorblax_x", "a lone q here", "qwyxxc appears"].join("\n") + "\n");
   write(repo, "meta.txt", ["vq.zk", "vqazk", "(rr)+", "rrrr", "p|w", "p w"].join("\n") + "\n");
@@ -367,13 +281,7 @@ test("AC9: comments, blanks, whitespace and 1-char entries are ignored; matching
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — placeholder usernames
-// ---------------------------------------------------------------------------
-
 test("AC10: placeholder username segments are skipped and counted, only the real one is listed (home-path and encoded-home-path)", () => {
-  // Contract: docs use placeholder home paths; those are counted in one
-  // skipped line instead of flooding the report. (spec D3, human ruling 3)
   for (const cat of ["home-path", "encoded-home-path"]) {
     const repo = mkGitRepo("e234-ac10-");
     const segs = ["me", "<name>", "$USER", "…", SEG];
@@ -387,19 +295,13 @@ test("AC10: placeholder username segments are skipped and counted, only the real
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — keyword file self-exclusion + tracked warning
-// ---------------------------------------------------------------------------
-
 test("AC11: an in-workspace keyword list is never content-scanned; a tracked one prints hyg.kw.tracked once", () => {
-  // Contract: the list necessarily contains every keyword, so scanning it
-  // would always hit; and a tracked list is itself a leak worth one warning.
   const tracked = PREFIX + "warning: the keyword list is a tracked file — move it outside the repo and untrack it";
 
   const repo = mkGitRepo("e234-ac11-");
   write(repo, "README.md", "clean\n");
   commitAll(repo);
-  write(repo, "kwlist.txt", `${KW_A}\n${shape["home-path"]()}\n`); // untracked, not ignored
+  write(repo, "kwlist.txt", `${KW_A}\n${shape["home-path"]()}\n`);
   const r1 = runCheck(repo, { AGC_HYGIENE_KEYWORDS: "kwlist.txt" });
   assert.equal(r1.status, 0);
   assert.deepEqual(hits(r1.stderr).filter((h) => h.path === "kwlist.txt" && h.line !== null), []);
@@ -412,13 +314,7 @@ test("AC11: an in-workspace keyword list is never content-scanned; a tracked one
   assert.deepEqual(hits(r2.stderr).filter((h) => h.path === "kwlist.txt" && h.line !== null), []);
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — output cap + summary
-// ---------------------------------------------------------------------------
-
 test("AC12: 60 hits list exactly 50 lines, then a more line naming 10 and a summary naming 60", () => {
-  // Contract: a cap on printed hits keeps the output readable; the summary
-// still counts all. (spec D5)
   const repo = mkGitRepo("e234-ac12-");
   write(repo, "many.txt", Array.from({ length: 60 }, (_, i) => shape["home-path"](SEG + i)).join("\n") + "\n");
   commitAll(repo);
@@ -435,13 +331,7 @@ test("AC12: 60 hits list exactly 50 lines, then a more line naming 10 and a summ
   assert.equal(lines[hitIdx[49] + 2], summary, "summary follows the more line");
 });
 
-// ---------------------------------------------------------------------------
-// AC13 — binary / large / symlink skip
-// ---------------------------------------------------------------------------
-
 test("AC13: a NUL-bearing file, a >1 MiB file and a tracked symlink give no content hit; a hit in a name still reports", () => {
-  // Contract: binaries, huge files and symlink targets are not read; file
-  // names are still checked. (spec D4)
   const repo = mkGitRepo("e234-ac13-");
   const hit = shape["home-path"]() + "\n";
   write(repo, "blob.dat", Buffer.concat([Buffer.from("x\0y\n"), Buffer.from(hit)]));
@@ -456,14 +346,7 @@ test("AC13: a NUL-bearing file, a >1 MiB file and a tracked symlink give no cont
   assert.deepEqual(hitKeys(r.stderr), ["link-***:name keyword"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC14 — no-git workspace
-// ---------------------------------------------------------------------------
-
 test("AC14: outside git the walk reports shape and keyword hits, skips node_modules/, and keeps the exit code", () => {
-  // Contract: outside a git repo the scan walks the directory. The env keyword
-  // source is still honoured, and vendored dependencies are skipped because
-  // they are not the maintainer's text. (spec D4)
   const ws = mkTmp("e234-ac14-");
   write(ws, "hit.txt", `${shape["home-path"]()}\n${KW_A}\n`);
   write(ws, "node_modules/pkg/hit.txt", `${shape["home-path"]()}\n${KW_A}\n`);
@@ -475,10 +358,6 @@ test("AC14: outside git the walk reports shape and keyword hits, skips node_modu
   assert.deepEqual(hitKeys(r.stderr), ["hit.txt:1 home-path", "hit.txt:2 keyword"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC15 — silence + resilience
-// ---------------------------------------------------------------------------
-
 function mkPkgCopy(prefix, stubModule) {
   const pkg = mkTmp(prefix);
   fs.mkdirSync(path.join(pkg, "bin"));
@@ -489,8 +368,6 @@ function mkPkgCopy(prefix, stubModule) {
 }
 
 test("AC15: a clean workspace with a keyword list prints no hygiene line; a module that fails to load or throws prints one hyg.error line and keeps the exit code", () => {
-  // Contract: silence (no noise when nothing is wrong) and resilience (the
-  // advisory can never break agc check). (spec D5)
   const clean = mkGitRepo("e234-ac15-clean-");
   fs.writeFileSync(path.join(clean, ".git", "agc-hygiene-keywords"), KW_A + "\n");
   write(clean, "README.md", "nothing to see\n");
@@ -513,7 +390,6 @@ test("AC15: a clean workspace with a keyword list prints no hygiene line; a modu
     assert.match(lines[0], errLine, label);
   }
 
-  // In-module throw: runHygieneScan catches, prints one hyg.error, never throws.
   const out = [];
   const env = new Proxy({}, { get() { throw new Error("env boom"); } });
   assert.equal(runHygieneScan(clean, { env, write: (l) => out.push(l) }), null);
@@ -521,14 +397,7 @@ test("AC15: a clean workspace with a keyword list prints no hygiene line; a modu
   assert.match(out[0], errLine);
 });
 
-// ---------------------------------------------------------------------------
-// AC18 — masking ignores word boundaries
-// ---------------------------------------------------------------------------
-
 test("AC18: a keyword glued to an underscore in a file name is masked in a content-hit path, and is not a keyword hit", () => {
-  // Contract: detection keeps the keyword word boundaries, masking does not,
-  // so a printed path can never leak a keyword the detector skipped.
-  // (spec D5 amendment, D1)
   const repo = mkGitRepo("e234-ac18-");
   fs.writeFileSync(path.join(repo, ".git", "agc-hygiene-keywords"), KW_A + "\n");
   write(repo, `${KW_A}_notes.md`, shape["home-path"]() + "\n");
@@ -539,28 +408,17 @@ test("AC18: a keyword glued to an underscore in a file name is masked in a conte
   assert.ok(!(r.stdout + r.stderr).toLowerCase().includes(KW_A), "keyword must appear nowhere");
 });
 
-// ---------------------------------------------------------------------------
-// Cases an earlier code review found by running the scan (T-E234-01)
-// ---------------------------------------------------------------------------
-
 test("regression (review round 1): design-file-key stays linear on a long dotted line", () => {
-  // Contract: one file must not be able to stall agc check (a release gate).
-  // Before the fix a 40k-char dotted run took ~1.4 s and grew quadratically;
-  // 200k chars would take tens of seconds. Linear time is a few ms.
   const line = "a.".repeat(100_000);
   const t0 = process.hrtime.bigint();
   const found = findShapeMatches(line);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   assert.deepEqual(found, []);
   assert.ok(ms < 1000, `findShapeMatches took ${ms.toFixed(1)} ms on a 200k-char dotted line`);
-  // The positive shape still matches after the lookbehind change.
   assert.deepEqual(findShapeMatches(shape["design-file-key"]()).map((s) => s.category), ["design-file-key"]);
 });
 
 test("regression (review round 2): maskText terminates and masks a keyword that starts with a non-BMP code point", { timeout: 10_000 }, () => {
-  // Contract: under the u flag a lastIndex inside a surrogate pair snaps back,
-  // so a hand-rolled exec loop that advanced one code unit never ended and
-  // agc check died out of memory (exit 134). Keywords may be non-ASCII. (spec D1)
   const emojiKw = String.fromCodePoint(0x1f9ea, 0x1f9f2);
   const extBKw = String.fromCodePoint(0x20bb7) + "q";
   const m = compileKeywordMatcher([emojiKw, extBKw]);
@@ -568,6 +426,5 @@ test("regression (review round 2): maskText terminates and masks a keyword that 
   assert.equal(maskText(`dir/${emojiKw}_notes.md`, m), "dir/***_notes.md");
   assert.equal(maskText(`${emojiKw}${emojiKw}.md`, m), "***.md");
   assert.equal(maskText(`x_${extBKw}_${extBKw.toUpperCase()}.md`, m), "x_***_***.md");
-  // A lone leading non-BMP char that is not a keyword is left alone.
   assert.equal(maskText(String.fromCodePoint(0x1f9ea) + "_plain.md", m), String.fromCodePoint(0x1f9ea) + "_plain.md");
 });

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E178B-04) for the cut pre-review fan-in check in tools/lane-status.ts: whether a
-// lane's written cut was sent to the integrator for pre-review (E178b;
-// specs/e178b-lane-watch-tooling.md decisions (g)/(h)/(j), AC10-AC14). A written cut with no
-// cut proposal in to-integrator.md is reported `missing`; a non-proposal mentioning a cut
-// does not count; report-only (exit 0), silent without --mailbox-root.
-// Rationale: specs/e260f-comment-rationale.md (test/e178b-cut-prereview.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,18 +19,12 @@ const ROOT = path.resolve(path.dirname(__filename), "..");
 const MAILBOX = path.join(ROOT, "test", "fixtures", "e178b", "mailbox");
 const FEATURE = "e901-fixture-feature";
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
-/** A temp parent dir holding one workspace dir per lane (basename = lane). */
 function mkParent(t) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e178b-prereview-")));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-/** One lane workspace; `spec: true` writes specs/<feature>.md (the "has a cut" signal). */
 function mkLane(parent, lane, { spec = true, feature = FEATURE } = {}) {
   const ws = path.join(parent, lane);
   fs.mkdirSync(ws, { recursive: true });
@@ -49,17 +35,13 @@ function mkLane(parent, lane, { spec = true, feature = FEATURE } = {}) {
   return ws;
 }
 
-/**
- * Synthetic LaneListProvider over the given lanes. `readable: false` models a
- * lane whose handoff could not be read; `feature: null` a lane with none.
- */
 function provider(lanes) {
   return () => ({
     source: "local-fallback",
     degraded: false,
     lanes: lanes.map((l) => ({
       workspacePath: l.ws,
-      branch: null, // no commit range: keeps the one-shot path off real git refs
+      branch: null,
       activeFeature: l.feature === undefined ? FEATURE : l.feature,
       status: "In_Progress",
       hopCount: 1,
@@ -72,7 +54,6 @@ function provider(lanes) {
   });
 }
 
-/** Handoff reader matching the provider: a handoff naming the lane's feature. */
 function reader(lanes) {
   return (ws) => {
     const l = lanes.find((x) => x.ws === ws);
@@ -90,17 +71,8 @@ function check(ws, lane, extra = {}) {
 
 const mailboxFile = (lane) => path.join(MAILBOX, lane, LANE_TO_INTEGRATOR_FILE);
 
-// ---------------------------------------------------------------------------
-// A proposal is present: reported as sent (AC10)
-// ---------------------------------------------------------------------------
-
 test("AC10 sent", { timeout: 30000 }, (t) => {
   const parent = mkParent(t);
-  // Every recognized `re:` variant from decision (g), each in its own lane.
-  // sent-first carries a question and a report that mention "cut" BEFORE the
-  // first proposal (seq 3) and a second matching proposal AFTER it (seq 4):
-  // the state must name the FIRST matching block, not the first block and not
-  // the last match.
   const cases = [
     ["sent-first", "3", "E177a PM cut pre-review"],
     ["v-cut-draft", "1", "cut-draft"],
@@ -121,7 +93,6 @@ test("AC10 sent", { timeout: 30000 }, (t) => {
     assert.equal(c.specFile, `specs/${FEATURE}.md`);
   }
 
-  // The same state reaches both CLI surfaces.
   const lanes = [{ ws: path.join(parent, "sent-first") }];
   const text = cli(["--mailbox-root", MAILBOX], lanes);
   assert.equal(text.exitCode, 0);
@@ -131,30 +102,21 @@ test("AC10 sent", { timeout: 30000 }, (t) => {
   assert.equal(json.lanes[0].cutPrereview.seq, "3");
 });
 
-// ---------------------------------------------------------------------------
-// Written cut but no proposal: `missing`; non-proposal messages ignored (AC11)
-// ---------------------------------------------------------------------------
-
 test("AC11 missing explicit", { timeout: 30000 }, (t) => {
   const parent = mkParent(t);
 
-  // (a) mailbox file present, no matching block.
   const wsA = mkLane(parent, "no-match");
   const a = check(wsA, "no-match");
   assert.equal(a.state, "missing");
   assert.equal(a.mailboxFileExists, true);
   assert.equal(a.text, `missing — specs/${FEATURE}.md exists but ${mailboxFile("no-match")} has no cut proposal`);
 
-  // (b) the lane's mailbox dir exists but to-integrator.md does not: still
-  // `missing` (decision (g)), distinguished only by mailboxFileExists.
   const wsB = mkLane(parent, "empty-dir");
   const b = check(wsB, "empty-dir");
   assert.equal(b.state, "missing");
   assert.equal(b.mailboxFileExists, false);
   assert.equal(b.text, `missing — specs/${FEATURE}.md exists but ${mailboxFile("empty-dir")} has no cut proposal`);
 
-  // One-shot text: the explicit line under that lane's block — the whole
-  // point is that the skip is SAID, not implied by an absent line.
   const lanes = [{ ws: wsA }, { ws: wsB }];
   const out = cli(["--mailbox-root", MAILBOX], lanes).output.split("\n");
   for (const [ws, lane] of [[wsA, "no-match"], [wsB, "empty-dir"]]) {
@@ -168,23 +130,18 @@ test("AC11 missing explicit", { timeout: 30000 }, (t) => {
     );
   }
 
-  // JSON rows carry cutPrereview: { state: "missing", ... }.
   const json = JSON.parse(cli(["--mailbox-root", MAILBOX, "--json"], lanes).output);
   assert.deepEqual(json.lanes.map((r) => r.cutPrereview.state), ["missing", "missing"]);
   assert.equal(json.lanes[0].cutPrereview.mailboxFile, mailboxFile("no-match"));
 });
 
 test("AC11 non-proposal ignored", () => {
-  // The no-match fixture holds a proposal about something else, a report and
-  // an ack whose re: both mention a cut, and body lines that LOOK like
-  // `type: proposal` / `re: cut pre-review` after the header closed.
   const text = fs.readFileSync(mailboxFile("no-match"), "utf8");
   const headers = parseMailboxHeaders(text);
   assert.deepEqual(headers.map((h) => h.type), ["proposal", "report", "ack"]);
   assert.equal(headers[0].re, "api shape for the watch line", "body lines never overwrite header fields");
   assert.equal(headers.some(isCutPrereviewMessage), false);
 
-  // The recognizer in isolation: type must be exactly proposal.
   assert.equal(isCutPrereviewMessage({ type: "report", re: "cut pre-review" }), false);
   assert.equal(isCutPrereviewMessage({ type: "ack", re: "cut 預審" }), false);
   assert.equal(isCutPrereviewMessage({ type: "question", re: "cut" }), false);
@@ -194,25 +151,17 @@ test("AC11 non-proposal ignored", () => {
   assert.equal(isCutPrereviewMessage({ type: "proposal", re: "預審" }), true);
 });
 
-// ---------------------------------------------------------------------------
-// The other states: n/a, not-checked, no-mailbox (AC12)
-// ---------------------------------------------------------------------------
-
 test("AC12 other states", { timeout: 30000 }, (t) => {
   const parent = mkParent(t);
 
-  // No spec -> n/a, even though the lane's mailbox has a matching proposal.
   const wsNa = mkLane(parent, "sent-first", { spec: false });
   assert.equal(check(wsNa, "sent-first").state, "n/a");
   assert.equal(check(wsNa, "sent-first").text, "n/a");
 
-  // Unreadable lane -> not-checked (nothing to scope the spec by).
   assert.equal(check(wsNa, "sent-first", { readable: false }).state, "not-checked");
-  // No active_feature -> not-checked.
   assert.equal(check(wsNa, "sent-first", { activeFeature: null }).state, "not-checked");
   assert.equal(check(wsNa, "sent-first", { activeFeature: "  " }).state, "not-checked");
 
-  // Spec but no <dir>/<lane>/ -> no-mailbox, printed explicitly.
   const wsNm = mkLane(parent, "lane-without-mailbox");
   const nm = check(wsNm, "lane-without-mailbox");
   assert.equal(nm.state, "no-mailbox");
@@ -227,15 +176,12 @@ test("AC12 other states", { timeout: 30000 }, (t) => {
   const json = JSON.parse(cli(["--mailbox-root", MAILBOX, "--json"], lanes).output);
   assert.deepEqual(json.lanes.map((r) => r.cutPrereview.state), ["n/a", "no-mailbox", "not-checked"]);
 
-  // Decision (j): without --mailbox-root, no line and no JSON field at all.
   const plain = cli([], lanes).output;
   assert.doesNotMatch(plain, /cut pre-review/);
   const plainJson = JSON.parse(cli(["--json"], lanes).output);
   for (const row of plainJson.lanes) {
     assert.equal(Object.hasOwn(row, "cutPrereview"), false, "no cutPrereview key without --mailbox-root");
   }
-  // --mailbox-root is scoped to the lane listing (and --watch): the roll-up
-  // renderers never read it, so accepting it there would be a silent no-op.
   for (const mode of [["--rollup", FEATURE], ["--lanes", "a"], ["--all"]]) {
     const r = cli([...mode, "--mailbox-root", MAILBOX], lanes);
     assert.equal(r.exitCode, 64, `${mode[0]} + --mailbox-root is a usage error`);
@@ -243,19 +189,14 @@ test("AC12 other states", { timeout: 30000 }, (t) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Exit code is unchanged by the check's findings (AC13)
-// ---------------------------------------------------------------------------
-
 test("AC13 exit code unchanged", { timeout: 30000 }, (t) => {
   const parent = mkParent(t);
-  // One lane in each of the five states in the same report.
   const lanes = [
-    { ws: mkLane(parent, "v-cut-draft") }, // sent
-    { ws: mkLane(parent, "no-match") }, // missing
-    { ws: mkLane(parent, "lane-without-mailbox") }, // no-mailbox
-    { ws: mkLane(parent, "v-upper", { spec: false }) }, // n/a
-    { ws: mkLane(parent, "unreadable-lane"), readable: false }, // not-checked
+    { ws: mkLane(parent, "v-cut-draft") },
+    { ws: mkLane(parent, "no-match") },
+    { ws: mkLane(parent, "lane-without-mailbox") },
+    { ws: mkLane(parent, "v-upper", { spec: false }) },
+    { ws: mkLane(parent, "unreadable-lane"), readable: false },
   ];
   for (const argv of [["--mailbox-root", MAILBOX], ["--mailbox-root", MAILBOX, "--json"]]) {
     const r = cli(argv, lanes);
@@ -269,16 +210,7 @@ test("AC13 exit code unchanged", { timeout: 30000 }, (t) => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Header parsing matches the mailbox watch script (AC14)
-// ---------------------------------------------------------------------------
-
 test("AC14 header parser parity", () => {
-  // tools/ cannot import scripts/mailbox-watch.mjs, so lane-status.ts carries
-  // its own reader; this pins the two to the same type/re/seq per block over
-  // every fixture, including parity-edge (preamble lines, duplicate keys,
-  // CRLF, `--- msg <words>`, `---msg` non-start, header without a close,
-  // `key:value` with no space, a capitalized key).
   const pick = (hs) => hs.map((h) => ({ type: h.type, re: h.re, seq: h.seq }));
   const files = fs.readdirSync(MAILBOX).map((d) => path.join(MAILBOX, d, LANE_TO_INTEGRATOR_FILE)).filter((f) => fs.existsSync(f));
   assert.ok(files.length >= 8, `fixture corpus present (${files.length} files)`);
@@ -291,8 +223,6 @@ test("AC14 header parser parity", () => {
   for (const text of ["", "no blocks here\n", "--- msg\n", "--- msg\n---\n"]) {
     assert.deepEqual(pick(parseMailboxHeaders(text)), pick(parseMessageHeaders(text)), JSON.stringify(text));
   }
-  // The edge fixture's specific reading, so a shared regression in BOTH
-  // parsers cannot pass as "parity".
   const edge = pick(parseMailboxHeaders(fs.readFileSync(mailboxFile("parity-edge"), "utf8")));
   assert.deepEqual(edge, [
     { type: "proposal", re: "first re wins", seq: "1" },
@@ -300,10 +230,6 @@ test("AC14 header parser parity", () => {
     { type: " proposal ", re: "no space after colon", seq: "4" },
   ]);
 });
-
-// ---------------------------------------------------------------------------
-// Security smoke
-// ---------------------------------------------------------------------------
 
 test("security smoke: a path-shaped active_feature or lane name is never joined into a path", (t) => {
   const parent = mkParent(t);

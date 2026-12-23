@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E346-02) for specs/e384-design-mode-and-handoff-target.md AC-E346-1..3: a `sisterRepos` path is a usable
-// sister repo only when it IS a repository top level. A plain directory nested in another repo's working tree (or a
-// subdirectory of the sister repo itself) must be SISTER_REPO_NOT_GIT, never silently read as the enclosing repo, because
-// `handoff --check` would then report the wrong repo's branch sha as the sister's. A symlinked root and a linked-worktree
-// root are real top levels and stay accepted (realpath comparison). Fixtures: temp git repos under os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -54,10 +47,6 @@ const MANIFEST = [
 const HEADER = "| repo | 票 | branch | sha | 協定出處 |\n|---|---|---|---|---|";
 
 let n = 0;
-/**
- * root/primary (main, clean, committed v2 config declaring `sisterRepos`) with the generated section pasted, plus
- * root/sister (main + feat/x). `paths` maps entry name -> declared path (relative to primary).
- */
 function makeWave(paths) {
   const root = path.join(TMP, `w${n++}`);
   const primary = path.join(root, "primary");
@@ -92,7 +81,6 @@ const rowsFor = (w, names) => {
 };
 
 test("AC-E346-1 a plain directory nested in another repo's working tree -> exit 2 SISTER_REPO_NOT_GIT, no path echoed", () => {
-  // WHY: `git rev-parse --git-dir` succeeds inside the enclosing repo, so the old check read the OUTER repo's branch sha.
   const w = makeWave({ nested: "../outer/nested-plain" });
   const outer = path.join(w.root, "outer");
   fs.mkdirSync(path.join(outer, "nested-plain"), { recursive: true });
@@ -100,7 +88,7 @@ test("AC-E346-1 a plain directory nested in another repo's working tree -> exit 
   fs.writeFileSync(path.join(outer, "a.txt"), "x\n");
   git(outer, "add", "a.txt");
   git(outer, "commit", "-q", "-m", "o1");
-  git(outer, "branch", "feat/x"); // the enclosing repo even has the branch: the wrong-repo read would "succeed"
+  git(outer, "branch", "feat/x");
   fs.appendFileSync(w.M, rowsFor(w, ["nested"]));
   const r = run(["--check", w.M]);
   assert.equal(r.status, 2, r.stdout + r.stderr);

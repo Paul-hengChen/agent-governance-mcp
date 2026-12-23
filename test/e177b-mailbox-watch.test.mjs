@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E177B-06) for scripts/mailbox-watch.mjs (specs/e177b-lane-status-tooling.md,
-// AC14-AC20). Case names carry the AC. AC16/AC20 inject a fake clock (`now`/`sleep` in the
-// `io` object main() accepts) to place a message exactly around the deadline check;
-// AC15/AC19 use real timers with fractional --interval/--deadline; AC17 spawns two real OS
-// processes because the refusal is a cross-process lock-file guarantee.
-// Rationale: specs/e260f-comment-rationale.md (test/e177b-mailbox-watch.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -44,18 +36,12 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const MAILBOX_SCRIPT = path.join(ROOT, "scripts", "mailbox-watch.mjs");
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
 function mkTmpDir(t, prefix) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-/** A mailbox file at `<tmp>/<laneDirName>/<filename>` — laneKeyForFile keys
- *  off the parent directory's basename, so this is how tests control it. */
 function mkMailboxFile(t, laneDirName, filename = "to-integrator.md") {
   const root = mkTmpDir(t, "e177b-mbx-");
   const dir = path.join(root, laneDirName);
@@ -77,7 +63,6 @@ function appendMsg(file, overrides = {}) {
   fs.appendFileSync(file, block);
 }
 
-/** Collects io.out/io.err calls into arrays instead of the real stdio. */
 function collectIo(extra = {}) {
   const outLines = [];
   const errLines = [];
@@ -101,7 +86,6 @@ async function waitFor(predicate, { timeoutMs = 3000, intervalMs = 10 } = {}) {
   }
 }
 
-/** Spawn the real script as a child process; resolves once it exits. */
 function spawnMailbox(args, opts = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [MAILBOX_SCRIPT, ...args], { cwd: ROOT, ...opts });
@@ -115,16 +99,10 @@ function spawnMailbox(args, opts = {}) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// AC14 — correct counting; the exact armed line; no spurious fire when empty
-// ---------------------------------------------------------------------------
-
 test("AC14: an empty mailbox prints the exact armed line and never fires spuriously", { timeout: 20000 }, async (t) => {
   const file = mkMailboxFile(t, "e177b-ac14");
   fs.writeFileSync(file, "");
   const { outLines, io } = collectIo();
-  // A short real deadline so the watch terminates instead of running forever
-  // (nothing ever changes this file in this test).
   const code = await main([file, "--baseline", "0", "--deadline", "0.002", "--interval", "0.02"], io);
   assert.equal(code, EXIT_EXPIRED);
   assert.equal(outLines[0], "armed: baseline 0, current 0");
@@ -135,24 +113,13 @@ test("AC14 (unit): countMessages is exactly one integer per `--- msg` line, immu
   assert.equal(countMessages(""), 0);
   assert.equal(countMessages("no messages here\njust text\n"), 0);
   assert.equal(countMessages("--- msg\nseq: 1\n---\nbody\n--- msg\nseq: 2\n---\nbody\n"), 2);
-  // A line that merely CONTAINS "--- msg" as a substring, not as the whole
-  // marker, must not count (boundary input).
   assert.equal(countMessages("this has --- msg embedded mid-line\n"), 0);
 });
-
-// ---------------------------------------------------------------------------
-// AC15 / AC19 — mid-watch detection: single-file exits naming the count;
-// multi-file names which file changed and keeps watching the rest.
-// ---------------------------------------------------------------------------
 
 test("AC15: single-file mode detects a message appended mid-watch within one poll interval and exits 0 naming the new count", { timeout: 20000 }, async (t) => {
   const file = mkMailboxFile(t, "e177b-ac15");
   fs.writeFileSync(file, "");
   const { outLines, io } = collectIo();
-  // A short real deadline (not the 5-minute-unsafe value this test used to
-  // carry): if message detection somehow fails, this must expire in ~9s
-  // instead of hanging the whole in-process test for 5 real minutes — the
-  // node:test `timeout` above is the hard backstop either way.
   const watchPromise = main([file, "--baseline", "0", "--interval", "0.05", "--deadline", "0.15"], io);
   setTimeout(() => appendMsg(file), 120);
   const code = await watchPromise;
@@ -165,8 +132,6 @@ test("AC19/AC15: multi-file mode names WHICH file changed and keeps watching the
   const fileB = mkMailboxFile(t, "e180");
   fs.writeFileSync(fileA, "");
   fs.writeFileSync(fileB, "");
-  // Fake clock (as AC16): the append lands inside the first sleep, strictly after arming and
-  // strictly before the next poll's read, so the outcome never races a real timer.
   let clock = 0;
   let injected = false;
   const { outLines, io } = collectIo({
@@ -187,24 +152,13 @@ test("AC19/AC15: multi-file mode names WHICH file changed and keeps watching the
   assert.ok(!outLines.some((l) => l.includes("changed: e180")), "the untouched file must never report a change");
 });
 
-// ---------------------------------------------------------------------------
-// AC16 — re-arm baseline is the LAST-READ count, never a fresh re-sample;
-// a message landing in the expiry-to-rearm gap must still be detected.
-// ---------------------------------------------------------------------------
-
 test("AC16: the printed re-arm baseline is the count last READ (not a fresh re-sample), and a message in the expiry-to-rearm gap is still detected once re-armed", { timeout: 20000 }, async (t) => {
   const file = mkMailboxFile(t, "e177b-ac16");
   fs.writeFileSync(file, "");
 
-  // A fully fake clock: `now()` only ever advances inside `sleep()`, and the
-  // "gap" message is appended INSIDE the final sleep that lands exactly at
-  // the deadline — i.e. strictly after this watch's last real file read, and
-  // strictly before its deadline check on the next loop iteration (which the
-  // source runs BEFORE any fresh read). This pins the exact ordering AC16
-  // requires, which real timers cannot guarantee deterministically.
   let clock = 0;
   let injected = false;
-  const deadlineMinutes = 1; // 60_000ms — the exact interval below lands on it
+  const deadlineMinutes = 1;
   const deadlineMs = deadlineMinutes * 60_000;
   const { outLines, io } = collectIo({
     now: () => clock,
@@ -212,7 +166,7 @@ test("AC16: the printed re-arm baseline is the count last READ (not a fresh re-s
     sleep: async (ms) => {
       clock += ms;
       if (!injected) {
-        appendMsg(file); // the gap message "arrives" exactly at expiry time
+        appendMsg(file);
         injected = true;
       }
     },
@@ -228,9 +182,6 @@ test("AC16: the printed re-arm baseline is the count last READ (not a fresh re-s
     `the printed baseline must be the STALE (pre-gap-message) count, not a fresh re-sample: ${rearmLine}`,
   );
 
-  // Re-arm with the printed baseline (0) against the REAL, now-current file
-  // (which already contains the gap message) — the new watch must detect it
-  // immediately rather than treating it as already-seen.
   const { io: io2 } = collectIo();
   const code2 = await main([file, "--baseline", "0"], io2);
   assert.equal(code2, EXIT_NEW_MESSAGE, "a message that arrived in the expiry-to-rearm gap must still be detected once re-armed, never swallowed");
@@ -249,28 +200,17 @@ test("AC16 (unit): formatRearmCommand's printed --baseline is exactly the given 
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC17 — a second concurrent watch on the SAME file refuses to start
-// (real, separate OS processes)
-// ---------------------------------------------------------------------------
-
 test("AC17: a second, independent mailbox-watch process on the SAME file refuses to start (non-zero exit, clear reason)", { timeout: 20000 }, async (t) => {
   const file = mkMailboxFile(t, "e177b-ac17");
   fs.writeFileSync(file, "");
   const lockPath = watchLockPath(file);
 
-  // A GENEROUS deadline on the first watch (never raced): it is killed explicitly below. A
-  // short self-expiring deadline is a suite-load hazard, since a first watch that expired
-  // and released its lock before the second process started would let that process run a
-  // real unbounded watch instead of being refused (the hang the integrator caught, E182).
-  // The 20s test timeout is the hard backstop.
   let firstChild = null;
   t.after(() => {
     if (firstChild) {
       try {
         firstChild.kill("SIGKILL");
       } catch {
-        /* already gone */
       }
     }
   });
@@ -280,16 +220,9 @@ test("AC17: a second, independent mailbox-watch process on the SAME file refuses
       firstChild = child;
     },
   });
-  // E224: the first watch's spawn-to-lock latency, not the product, is what this waits out; a fixed
-  // 3000 ms went red under multi-lane load. Raised to 15000 ms (inside the 20 s test timeout),
-  // overridable via AGC_E177B_WAIT_MS (non-numeric or non-positive falls back to 15000). Still finite.
   const lockWaitMs = Number(process.env.AGC_E177B_WAIT_MS);
   await waitFor(() => fs.existsSync(lockPath), { timeoutMs: Number.isFinite(lockWaitMs) && lockWaitMs > 0 ? lockWaitMs : 15000 });
 
-  // Defensive --deadline on the probe too: IF refusal somehow does not fire
-  // (a genuine product bug), this must still terminate promptly rather than
-  // hang for its would-be 29-minute default — turning a hang into a fast,
-  // loud test failure instead of stalling the whole suite.
   const second = await spawnMailbox([file, "--baseline", "0", "--deadline", "0.05"], { cwd: ROOT });
   assert.equal(
     second.code,
@@ -299,7 +232,7 @@ test("AC17: a second, independent mailbox-watch process on the SAME file refuses
   assert.match(second.stderr, /refusing to start/);
   assert.match(second.stderr, /already being watched by pid \d+/);
 
-  firstChild.kill("SIGTERM"); // handled: releases the lock, exits 143
+  firstChild.kill("SIGTERM");
   await first;
   assert.equal(fs.existsSync(lockPath), false, "the lock must be released once the first watch exits");
 });
@@ -308,10 +241,6 @@ test("AC17 (unit): watchLockPath is a sidecar dotfile next to the mailbox file, 
   const lockPath = watchLockPath("/a/b/to-lane.md");
   assert.equal(lockPath, "/a/b/.to-lane.md.watch-lock");
 });
-
-// ---------------------------------------------------------------------------
-// AC18 — --send auto-stamps seq/time/re/hop per docs/lane-protocol.md §5
-// ---------------------------------------------------------------------------
 
 test("AC18: --send auto-stamps seq (last+1), a real UTC time, file-qualified re, and an explicit --hop, appending exactly one block", { timeout: 20000 }, async (t) => {
   const file = mkMailboxFile(t, "e177b-ac18-a", "to-integrator.md");
@@ -445,11 +374,6 @@ test("Security/boundary (AC18): --send rejects an empty/whitespace-only --body a
   assert.equal(badHop, EXIT_USAGE);
 });
 
-// ---------------------------------------------------------------------------
-// AC20 — multi-file expiring line carries EACH file's own last-read baseline;
-// default deadline stays below the Monitor tool's 30-minute cap
-// ---------------------------------------------------------------------------
-
 test("AC20: DEFAULT_DEADLINE_MINUTES is fixed below the Monitor tool's 30-minute expiry cap, and is adjustable via --deadline (single- and multi-file share the same flag/default)", { timeout: 20000 }, () => {
   assert.ok(DEFAULT_DEADLINE_MINUTES < 30, `default deadline must announce its own expiry before Monitor's 30-minute cap: got ${DEFAULT_DEADLINE_MINUTES}`);
   assert.equal(DEFAULT_DEADLINE_MINUTES, 29);
@@ -464,7 +388,7 @@ test("AC20: a multi-file watch's expiring line carries EACH file's own last-read
   const fileA = mkMailboxFile(t, "e204b");
   const fileB = mkMailboxFile(t, "e180b");
   fs.writeFileSync(fileA, "");
-  appendMsg(fileB); // fileB starts with ONE message already on disk
+  appendMsg(fileB);
   appendMsg(fileB);
 
   let clock = 0;
@@ -507,10 +431,6 @@ test("AC20 (unit): parseBaselineArg — a bare integer arms every watched key at
   assert.throws(() => parseBaselineArg("e204=1,e204=2", keys), /given twice/);
   assert.throws(() => parseBaselineArg("", keys), /empty --baseline/);
 });
-
-// ---------------------------------------------------------------------------
-// Security / boundary smoke
-// ---------------------------------------------------------------------------
 
 test("Security/boundary: laneKeyForFile and formatUtcSecond never throw on boundary inputs", { timeout: 20000 }, () => {
   assert.equal(laneKeyForFile("to-lane.md"), path.basename(path.dirname(path.resolve("to-lane.md"))));

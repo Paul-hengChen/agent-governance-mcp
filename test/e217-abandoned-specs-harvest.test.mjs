@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E217 (T-E217-03) re-pinned by E565 (docs/tickets/E565.md, rulings R9, R13, R18): `agc feature finish
-// <ticket> --abandoned` no longer copies a lane's git-ignored `specs/` files into the primary checkout's
-// specs/abandoned/<ticket>/ — they go with the worktree — and a tracked spec the lane added is deleted
-// on the kept branch. So none of the old copy, refusal or escape paths fire any more. Spec:
-// specs/e217-lane-lifecycle-gaps.md (AC-E217-1..9, 12; AC-E217-10/11 are the e213 / e180 suites). Every fixture repository is built in
-// os.tmpdir() at runtime; nothing here reads the real repo's specs/ or diffs against a fixed sha.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,7 +39,6 @@ const exists = (p) => {
   }
 };
 
-// Primary repo. `gitignore` defaults to ignoring specs/ and the evidence dirs (the "all-ignored" shape).
 function makePrimary({ gitignore = "/specs/\nqa_reports/\nreview_reports/\n", backlog = false } = {}) {
   const r = mkTmp("e217-primary-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -68,7 +59,6 @@ function makePrimary({ gitignore = "/specs/\nqa_reports/\nreview_reports/\n", ba
   return r;
 }
 
-// Starts lane `<ticket>-x`; returns the lane path and branch.
 function startLane(repo, ticket) {
   const lane = path.join(mkTmp(`e217-lane-${ticket}-`), "lane");
   const res = feature(repo, ["start", `${ticket}-x`, "--path", lane]);
@@ -90,9 +80,6 @@ function snapshot(repo, lane, branch) {
   };
 }
 
-// ============================================================================
-// AC-E217-1 — git-ignored specs, at any depth and with any name, are not copied (E565)
-// ============================================================================
 test("AC-E217-1: git-ignored specs at any depth are not copied to primary specs/abandoned/ — they go with the worktree (E565)", () => {
   const t = "e217a";
   const repo = makePrimary();
@@ -112,9 +99,6 @@ test("AC-E217-1: git-ignored specs at any depth are not copied to primary specs/
   assert.ok(branchExists(repo, branch), "branch kept");
 });
 
-// ============================================================================
-// AC-E217-2 — a tracked spec the lane added is deleted on the kept branch (E565, was: stays put)
-// ============================================================================
 test("AC-E217-2: a spec the lane added and committed is deleted in a new commit on the kept branch and gets no primary copy (E565)", () => {
   const t = "e217b";
   const repo = makePrimary();
@@ -135,12 +119,9 @@ test("AC-E217-2: a spec the lane added and committed is deleted in a new commit 
   assert.ok(branchExists(repo, branch), "branch kept");
 });
 
-// ============================================================================
-// AC-E217-3 — specs linked outside the worktree: no copy
-// ============================================================================
 test("AC-E217-3: a specs symlink resolving outside the worktree is never copied", () => {
   const t = "e217c";
-  const repo = makePrimary({ gitignore: "/specs\nqa_reports/\n" }); // no trailing slash: ignores a symlink too
+  const repo = makePrimary({ gitignore: "/specs\nqa_reports/\n" });
   const { lane } = startLane(repo, t);
   const outside = mkTmp("e217-outside-specs-");
   writeFile(path.join(outside, `${t}-shared.md`), "shared outside\n");
@@ -154,9 +135,6 @@ test("AC-E217-3: a specs symlink resolving outside the worktree is never copied"
   assert.ok(exists(path.join(outside, `${t}-shared.md`)), "the linked target is untouched");
 });
 
-// ============================================================================
-// AC-E217-4 / AC-E217-6 — specs/ is no longer walked, so neither case refuses any more (E565)
-// ============================================================================
 test("AC-E217-4: a differing primary specs/abandoned/<ticket>/ file an earlier finish made no longer refuses — finish completes and leaves it untouched (E565)", () => {
   const t = "e217d";
   const repo = makePrimary();
@@ -189,9 +167,6 @@ test("AC-E217-6: a dangling symlink under git-ignored specs/ no longer refuses �
   assert.ok(branchExists(repo, branch));
 });
 
-// ============================================================================
-// AC-E217-5 — identical destination is idempotent; failed run + fixed re-run converges
-// ============================================================================
 test("AC-E217-5: an identical primary copy neither refuses nor copies again", () => {
   const t = "e217e";
   const repo = makePrimary();
@@ -216,7 +191,6 @@ test(
     const { lane } = startLane(repo, t);
     writeFile(path.join(lane, "specs", "one.md"), "one\n");
     writeFile(path.join(lane, "specs", "sub", "two.md"), "two\n");
-    // The .current/<ticket>/ harvest fails on an unreadable file.
     const unreadable = path.join(lane, ".current", t, "unreadable.jsonl");
     writeFile(unreadable, "cannot read\n");
     fs.chmodSync(unreadable, 0o000);
@@ -237,15 +211,11 @@ test(
       try {
         fs.chmodSync(unreadable, 0o644);
       } catch {
-        // worktree already removed
       }
     }
   },
 );
 
-// ============================================================================
-// AC-E217-7 — resolvable symlinks under specs/ are not copied either (E565)
-// ============================================================================
 test("AC-E217-7: resolvable symlinks in git-ignored specs/ are not copied — the primary checkout gains no file and no link (E565)", () => {
   const t = "e217h";
   const repo = makePrimary();
@@ -262,12 +232,9 @@ test("AC-E217-7: resolvable symlinks in git-ignored specs/ are not copied — th
   assert.ok(!exists(lane));
 });
 
-// ============================================================================
-// AC-E217-8 — untracked, NOT ignored: the existing precondition refusal is unchanged
-// ============================================================================
 test("AC-E217-8: an untracked spec that is not git-ignored hits the existing refusal, nothing moved", () => {
   const t = "e217i";
-  const repo = makePrimary({ gitignore: "qa_reports/\n" }); // specs/ NOT ignored
+  const repo = makePrimary({ gitignore: "qa_reports/\n" });
   const { lane, branch } = startLane(repo, t);
   writeFile(path.join(lane, "specs", "visible.md"), "untracked and visible\n");
   const before = snapshot(repo, lane, branch);
@@ -281,10 +248,6 @@ test("AC-E217-8: an untracked spec that is not git-ignored hits the existing ref
   assert.ok(exists(path.join(lane, "specs", "visible.md")));
 });
 
-// ============================================================================
-// AC-E217-9 — control characters: since E565 specs/ is neither walked nor copied, so a control-character
-// name never reaches the output raw and never makes finish refuse
-// ============================================================================
 const CTL_NAME = "ctl\nname\x1bx.md";
 const noRawCtl = (s) =>
   assert.ok(!/[\x00-\x09\x0b-\x1f\x7f]/.test(s), "no raw control byte (other than the line feed ending a line)");
@@ -355,7 +318,6 @@ test(
       try {
         fs.chmodSync(f, 0o644);
       } catch {
-        // worktree already removed
       }
     }
   },
@@ -374,8 +336,6 @@ test(
     fs.chmodSync(dir, 0o000);
     try {
       const r = feature(repo, ["finish", t, "--abandoned"]);
-      // git cannot delete an unreadable directory, so `git worktree remove` refuses; that is git's
-      // error, not finish's specs walk.
       assert.ok(!r.stderr.includes("could not read "), r.stderr);
       noRawCtl(r.stderr);
       assert.ok(!exists(path.join(repo, "specs")), "nothing under specs/ reaches the primary checkout");
@@ -387,10 +347,6 @@ test(
   },
 );
 
-// ============================================================================
-// AC-E217-12 — usage text: the old e217.usage-abandoned lines are gone (E565; the new wording is
-// sr-engineer's and is checked by test/e565-abandon-no-copies.test.mjs S6)
-// ============================================================================
 test("AC-E217-12: feature usage no longer carries the e217.usage-abandoned move/copy lines (E565)", () => {
   const r = feature(PROJECT_ROOT, []);
   const usage = r.stdout + r.stderr;
@@ -401,7 +357,6 @@ test("AC-E217-12: feature usage no longer carries the e217.usage-abandoned move/
   assert.ok(usage.includes("feature finish <ticket-id>"), "the finish block is printed");
   assert.ok(!usage.includes(oldBlock), "the old move/copy lines are gone");
   assert.ok(!usage.includes("specs/abandoned/<ticket-id>/"), "no specs/abandoned/ destination in the usage text");
-  // The e291.usage-start lines stay (pinned in full by test/e291-start-link-locations.test.mjs).
   assert.ok(usage.includes("symlinked to primary's (root, or the directories listed in\n"));
   assert.ok(usage.includes(".current/.config.json nodeModulesLinks), .env byte-copied.\n"));
 });

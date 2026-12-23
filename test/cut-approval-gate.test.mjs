@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: specs/pm-cut-approval-gate.md. Covers the handoff schema v5 field, hasCutApproval,
-// reset semantics, gate fire/clear (AC-1/AC-2), SQLite-mode skip (D5), v4→v5 migration purity
-// (AC-6/AC-7) and verbatim Copy/Strings gate text. Encodes the contract, esp. the judge FAIL→PM re-entry reset (R5).
-// Spec-to-Test map: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -33,15 +27,10 @@ import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
-// Relocated by the registry-pattern refactor: the tw_update_state gate-orchestration
-// body (including the cut-approval gate's S01/S02 strings) compiles into
-// dist/tools/handoff-orchestrator.js, not dist/index.js.
 const DIST_INDEX = fs.readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "tools", "handoff-orchestrator.js"),
   "utf-8",
 );
-
-// ---- helpers ---------------------------------------------------------------
 
 function tmpWs() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "agc-cag-"));
@@ -49,20 +38,14 @@ function tmpWs() {
   return ws;
 }
 
-// Raw legacy-shaped fixture seeds always write the flat path deliberately
-// (that's the shape from before the lane-scoped handoff path, e123b9 J2, being simulated).
 function writeRawHandoff(ws, body) {
   fs.writeFileSync(path.join(ws, ".current", "handoff.md"), body, "utf-8");
 }
 
-// readRawHandoff is always called AFTER writeHandoffState/seedHandoff (the
-// real writer), which now writes to the lane-scoped path (e123b9 J2, spec
-// AC1) — these fixture workspaces carry no `.git`, so that's `_primary`.
 function readRawHandoff(ws) {
   return fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
 }
 
-// Seed handoff via the writer (triggers migration heal if needed).
 async function seedHandoff(ws, opts) {
   resetSession();
   markStateRead(ws);
@@ -77,13 +60,7 @@ async function seedHandoff(ws, opts) {
   });
 }
 
-// ============================================================================
-// hasCutApproval helper (pure predicate)
-// ============================================================================
-
 test("hasCutApproval: returns true only for boolean true", () => {
-  // WHY: strict === true is the contract; false, null, undefined, "true" all
-  // must fail to prevent accidental gate bypasses via YAML type coercion.
   assert.equal(hasCutApproval({ cut_approved: true }), true);
   assert.equal(hasCutApproval({ cut_approved: false }), false);
   assert.equal(hasCutApproval({ cut_approved: undefined }), false);
@@ -93,18 +70,10 @@ test("hasCutApproval: returns true only for boolean true", () => {
 });
 
 test("hasCutApproval: rejects string 'true' (YAML strict parse contract)", () => {
-  // WHY: if a YAML parser returns the string "true" (e.g. from a quoted value),
-  // the gate must not silently pass. Strict === true catches this.
   assert.equal(hasCutApproval({ cut_approved: "true" }), false);
 });
 
-// ============================================================================
-// Schema v5 field: parse + emit round-trip
-// ============================================================================
-
 test("R-schema-1: writeHandoffState emits cut_approved: true in YAML when passed", async () => {
-  // WHY: verifies the PM approval write path emits the field so the gate can read it.
-  // Re-baselined for the bugfix repro gate (e2): schema_version bumped 10->11; earlier bumps: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
   const ws = tmpWs();
   await seedHandoff(ws, { cutApproved: true });
   const raw = readRawHandoff(ws);
@@ -113,8 +82,6 @@ test("R-schema-1: writeHandoffState emits cut_approved: true in YAML when passed
 });
 
 test("R-schema-2: writeHandoffState does NOT emit cut_approved: false", async () => {
-  // WHY: absence is the unapproved sentinel (AC-6/AC-7). Emitting false is a
-  // redundant materialization of absence that could confuse a YAML parser.
   const ws = tmpWs();
   await seedHandoff(ws, { cutApproved: false });
   const raw = readRawHandoff(ws);
@@ -122,8 +89,6 @@ test("R-schema-2: writeHandoffState does NOT emit cut_approved: false", async ()
 });
 
 test("R-schema-3: parseHandoff reads cut_approved: true from YAML frontmatter", async () => {
-  // WHY: confirms the read path correctly surfaces the field so hasCutApproval
-  // returns true when the PM wrote it.
   const ws = tmpWs();
   await seedHandoff(ws, { cutApproved: true });
   resetSession();
@@ -132,8 +97,6 @@ test("R-schema-3: parseHandoff reads cut_approved: true from YAML frontmatter", 
 });
 
 test("R-schema-4: parseHandoff returns cut_approved=undefined when field absent", () => {
-  // WHY: legacy/migrated handoffs have no cut_approved; the gate must see undefined
-  // (not false) so it fires correctly. The spread-guard in handoff.ts ensures absence.
   const ws = tmpWs();
   writeRawHandoff(ws, `---
 schema_version: 5
@@ -159,12 +122,7 @@ visual_round: 0
   assert.equal(hasCutApproval(state), false, "gate must fire when field is absent");
 });
 
-// ============================================================================
-// Reset semantics (§1 architecture — the load-bearing part)
-// ============================================================================
-
 test("R1: PM writes cut_approved=true → field becomes true", async () => {
-  // WHY: standard PM approval path. If this does not work, the gate can never be cleared.
   const ws = tmpWs();
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
   resetSession();
@@ -173,9 +131,6 @@ test("R1: PM writes cut_approved=true → field becomes true", async () => {
 });
 
 test("R2: same-tuple PM amendment WITHOUT cut_approved keeps the approval (E230 amendment clause)", async () => {
-  // WHY: a pm:In_Progress write over an on-disk pm:In_Progress tuple of the same feature is an
-  // amendment of the current tuple, not a re-entry (E230). Dropping the human's approval there
-  // forced a second approval of an already-approved cut, so the approval must be carried.
   const ws = tmpWs();
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
   resetSession();
@@ -187,7 +142,6 @@ test("R2: same-tuple PM amendment WITHOUT cut_approved keeps the approval (E230 
     lastAgent: "pm",
     completedTasks: [],
     pendingNotes: ["amending notes"],
-    // cutApproved intentionally omitted — amendment carries it
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -196,8 +150,6 @@ test("R2: same-tuple PM amendment WITHOUT cut_approved keeps the approval (E230 
 });
 
 test("R2b: PM re-entry from a non-pm:In_Progress predecessor WITHOUT cut_approved re-arms the gate", async () => {
-  // WHY: the PM re-entry re-arm clause still holds for every predecessor that is not a
-  // pm:In_Progress tuple (here sr-engineer:In_Progress); only the amendment shape is exempt.
   const ws = tmpWs();
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
   resetSession();
@@ -227,13 +179,8 @@ test("R2b: PM re-entry from a non-pm:In_Progress predecessor WITHOUT cut_approve
 });
 
 test("R3: non-PM same-feature write carries cut_approved forward", async () => {
-  // WHY: after PM approves, build roles (architect, sr-engineer) write state
-  // without passing cutApproved. The flag must survive these writes so the gate
-  // does not re-fire mid-build on every handoff step.
   const ws = tmpWs();
-  // PM approves.
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
-  // Architect self-progresses (non-PM, same feature, no cutApproved arg).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -243,7 +190,6 @@ test("R3: non-PM same-feature write carries cut_approved forward", async () => {
     lastAgent: "architect",
     completedTasks: [],
     pendingNotes: ["building"],
-    // cutApproved intentionally omitted
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -252,17 +198,13 @@ test("R3: non-PM same-feature write carries cut_approved forward", async () => {
 });
 
 test("R4: active_feature change drops cut_approved (cross-feature isolation)", async () => {
-  // WHY: the gate is feature-scoped. Approval for feature-A must never carry into
-  // feature-B — that would be a false attestation for an un-reviewed cut.
   const ws = tmpWs();
-  // PM approves for feature-A.
   await seedHandoff(ws, { activeFeature: "feature-a", lastAgent: "pm", status: "In_Progress", cutApproved: true });
-  // Any role writes state for a different feature (feature-b).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
     workspacePath: ws,
-    activeFeature: "feature-b",   // different feature — must drop cut_approved
+    activeFeature: "feature-b",
     status: "In_Progress",
     lastAgent: "sr-engineer",
     completedTasks: [],
@@ -275,15 +217,8 @@ test("R4: active_feature change drops cut_approved (cross-feature isolation)", a
 });
 
 test("R5: judge FAIL → PM same-feature re-entry drops cut_approved (load-bearing stale-true closure)", async () => {
-  // WHY: this is the critical reset that closes the stale-true hole. Without it,
-  // a judge FAIL followed by PM re-entry on the SAME feature would carry a stale
-  // cut_approved:true into the next build entry, bypassing the gate silently.
-  // The algorithm's "PM re-entry re-arms unconditionally" clause is what makes
-  // the gate robust across judge FAIL bounces.
   const ws = tmpWs();
-  // Step 1: PM approved and build proceeded.
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
-  // Step 2: judge FAIL bounce — code-reviewer writes FAIL (no cutApproved, same feature).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -294,7 +229,6 @@ test("R5: judge FAIL → PM same-feature re-entry drops cut_approved (load-beari
     completedTasks: [],
     pendingNotes: ["failing: wrong scope"],
   });
-  // Step 3: PM re-enters (same feature, no cutApproved arg — models the re-entry path).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -304,7 +238,6 @@ test("R5: judge FAIL → PM same-feature re-entry drops cut_approved (load-beari
     lastAgent: "pm",
     completedTasks: [],
     pendingNotes: ["revised scope"],
-    // cutApproved intentionally absent — PM must explicitly re-approve
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -314,33 +247,20 @@ test("R5: judge FAIL → PM same-feature re-entry drops cut_approved (load-beari
     "gate must re-arm after judge FAIL bounce even when feature unchanged");
 });
 
-// ============================================================================
-// Gate fire / clear via hasCutApproval + dist/index.js composition
-// ============================================================================
-
 test("G1: gate fires when prevState has no cut_approved (AC-1)", async () => {
-  // WHY: AC-1 — the gate must block the pm→build edge when cut_approved is absent.
-  // This mirrors the index.ts handler decision: hasCutApproval(prevState) === false →
-  // return CUT_APPROVAL_REQUIRED. We test the predicate composition rather than
-  // spawning the full MCP server, consistent with the gate-composition test pattern.
   const ws = tmpWs();
-  await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress" /* no cutApproved */ });
+  await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress" });
   resetSession();
   const prevState = parseHandoff(ws);
 
   const onGatedEdge =
     (prevState.last_agent === "pm" && prevState.status === "In_Progress") &&
-    /* next would be architect or sr-engineer:In_Progress */
     true;
   assert.equal(onGatedEdge, true, "test pre-condition: handoff is on the gated edge");
   assert.equal(hasCutApproval(prevState), false, "gate MUST fire (no approval recorded)");
 });
 
 test("G2: gate fires when prevState has cut_approved: false (literal false treated as absent)", async () => {
-  // WHY: the spec says "A literal `false` is treated identically to absence by the
-  // gate (gate fires unless === true)". This ensures there is no escape hatch via
-  // an explicit false that looks semantically different from absence.
-  // Inject raw YAML with cut_approved: false to simulate a hypothetical malformed write.
   const ws = tmpWs();
   writeRawHandoff(ws, `---
 schema_version: 5
@@ -363,13 +283,10 @@ visual_round: 0
 `);
   resetSession();
   const state = parseHandoff(ws);
-  // The parser normalizes false → undefined (strict boolean read).
   assert.equal(hasCutApproval(state), false, "explicit false must fail gate same as absence");
 });
 
 test("G3: gate clears when cut_approved === true (AC-2)", async () => {
-  // WHY: AC-2 — when PM has recorded cut_approved:true, the build-entry transition
-  // must succeed. This is the primary gate-clear path.
   const ws = tmpWs();
   await seedHandoff(ws, { lastAgent: "pm", status: "In_Progress", cutApproved: true });
   resetSession();
@@ -377,14 +294,7 @@ test("G3: gate clears when cut_approved === true (AC-2)", async () => {
   assert.equal(hasCutApproval(prevState), true, "gate MUST NOT fire when cut_approved === true");
 });
 
-// ============================================================================
-// SQLite-mode skip (D5)
-// ============================================================================
-
 test("S1: gate skips when active storage is not FileHandoffStorage (SQLite-mode skip)", () => {
-  // WHY: D5 — cut_approved is handoff-YAML frontmatter only, so in SQLite/HTTP mode the gate would
-  // always fire; it is guarded by `getActiveStorage() instanceof FileHandoffStorage`. This verifies
-  // the predicate directly instead of swapping in a real SQLite storage (which needs a DB).
   const fakeNonFileStorage = { writeState: () => {}, readState: () => {}, parse: () => null };
   assert.equal(
     fakeNonFileStorage instanceof FileHandoffStorage,
@@ -392,7 +302,6 @@ test("S1: gate skips when active storage is not FileHandoffStorage (SQLite-mode 
     "a plain object must not satisfy instanceof FileHandoffStorage (SQLite-skip predicate fails as expected)",
   );
 
-  // Verify the real FileHandoffStorage DOES satisfy the check (so the gate IS armed in file mode).
   const fileStorage = new FileHandoffStorage();
   assert.equal(
     fileStorage instanceof FileHandoffStorage,
@@ -401,14 +310,7 @@ test("S1: gate skips when active storage is not FileHandoffStorage (SQLite-mode 
   );
 });
 
-// ============================================================================
-// v4 → v5 migration purity (AC-6 / AC-7)
-// ============================================================================
-
 test("M3: legacy file (no schema_version) migrates to v5 and has no cut_approved (AC-6)", async () => {
-  // WHY: AC-6 — an existing handoff at any version < 5 must come out of migration
-  // with cut_approved absent (undefined), so the gate fires. This is the "legacy
-  // file → unapproved" invariant.
   const ws = tmpWs();
   writeRawHandoff(ws, `---
 active_feature: "legacy"
@@ -433,9 +335,6 @@ qa_round: 0
 });
 
 test("M4: v4 file with scope_decision migrates to v5 with no cut_approved seeded (AC-6/AC-7)", async () => {
-  // WHY: this is the most common real-world legacy case — a v3.30.0 handoff that
-  // has scope_decision (v4 feature) but no cut_approved. The v4→v5 migration must
-  // add ONLY the version bump, leaving scope_decision intact and cut_approved absent.
   const ws = tmpWs();
   writeRawHandoff(ws, `---
 schema_version: 4
@@ -459,20 +358,12 @@ visual_round: 0
 `);
   resetSession();
   const state = parseHandoff(ws);
-  // Migration must preserve scope_decision and must NOT seed cut_approved.
   assert.equal(state.scope_decision, "single-feature", "scope_decision must survive v4→v5 migration");
   assert.equal(state.cut_approved, undefined, "v4→v5 migration must NOT seed cut_approved");
   assert.equal(hasCutApproval(state), false, "gate must fire on a freshly-migrated v4 file");
 });
 
-// ============================================================================
-// Copy/Strings verbatim gate text in dist/index.js (S01 / S02)
-// ============================================================================
-
 test("C1: S01 — 'CUT_APPROVAL_REQUIRED' error code present verbatim in dist/index.js", () => {
-  // WHY: S01 is the error code emitted in the gate envelope. Any rename or typo
-  // in the compiled artifact breaks clients that match on this code to provide
-  // user-facing guidance.
   assert.ok(
     DIST_INDEX.includes("CUT_APPROVAL_REQUIRED"),
     "dist/index.js must contain the verbatim error code CUT_APPROVAL_REQUIRED (S01)",
@@ -480,11 +371,6 @@ test("C1: S01 — 'CUT_APPROVAL_REQUIRED' error code present verbatim in dist/in
 });
 
 test("C3: S03 — inline cut draft table header present verbatim in skill-pm.md", () => {
-  // WHY: S03 is the exact table header PM must present inline; drift shows the reviewer a different
-  // layout than the spec mandates. Re-baselined for the parallel-lane PM template (e110, AC8): the
-  // 6-column header adds `touches` before `design-link`. E608 re-pin (R8): the `design-link` column is dropped,
-  // so the header is the five-column one, quoted with its closing backtick so the old six-column header (whose
-  // first five cells are the same) cannot satisfy it. More: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
   const SKILL_PM = fs.readFileSync(
     path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "content", "skill-pm.md"),
     "utf-8",
@@ -497,12 +383,6 @@ test("C3: S03 — inline cut draft table header present verbatim in skill-pm.md"
 });
 
 test("C4: S04 — cut-approval gate stop-condition present in skill-coordinator.md Auto-Routing section", async () => {
-  // WHY: S04 is the coordinator stop-condition that prevents auto-routing from
-  // hopping through the cut-approval gate. Without it, the auto-routing loop
-  // would route to build before human approval.
-  // content/skill-coordinator.md is retired — reconstruct the full monolith via
-  // the real composer (taskTool:true reproduces it byte-for-byte, AC5) instead
-  // of raw-reading the deleted file (d6-host-capability-compose-axis, T-D6-04).
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   const { composeSkill, hostCapabilitiesFor } = await import(path.join(root, "dist", "prompts", "skill-manifest.js"));
   const COORD = composeSkill(
@@ -510,8 +390,6 @@ test("C4: S04 — cut-approval gate stop-condition present in skill-coordinator.
     hostCapabilitiesFor("claude-code"),
     (f) => fs.readFileSync(path.join(root, "content", f), "utf-8"),
   );
-  // Check that the key S04 semantics are present: cut-approval gate reference +
-  // the condition (next_role: architect/sr-engineer with no cut_approved) + the action.
   assert.ok(
     COORD.includes("Cut-approval gate") || COORD.includes("cut-approval gate"),
     "skill-coordinator.md must reference the cut-approval gate in Auto-Routing",
@@ -526,16 +404,7 @@ test("C4: S04 — cut-approval gate stop-condition present in skill-coordinator.
   );
 });
 
-// ============================================================================
-// External-ref ledger — EXTERNAL_REFS_UNRESOLVED gate (b8, B8-QA). Same file-mode-only, pm-predecessor
-// shape as CUT_APPROVAL_REQUIRED but inverse polarity (absence, empty or all-resolved clears) and no PM
-// re-entry re-arm (DR-3, DR-4). Spec-to-Test map: specs/e260e-comment-rationale.md (cut-approval-gate.test.mjs).
-// ============================================================================
-
 test("X-pred-1: hasUnresolvedRefs/listUnresolvedRefs fire on a mixed ledger, listing only the unresolved refs in order", () => {
-  // WHY: AC-1 — a ledger with a mix of states must still fire, and the hint must
-  // enumerate ONLY the unresolved entries, in their original order (deterministic
-  // hint interpolation).
   const state = {
     external_refs: [
       { ref: "https://figma.com/a", state: "fetched" },
@@ -549,8 +418,6 @@ test("X-pred-1: hasUnresolvedRefs/listUnresolvedRefs fire on a mixed ledger, lis
 });
 
 test("X-pred-2: hasUnresolvedRefs returns false when external_refs is absent (AC-2)", () => {
-  // WHY: absence is the INVERSE-polarity sentinel vs cut_approved — "PM found zero
-  // external references", not "unresolved". Absence must clear, not block.
   assert.equal(hasUnresolvedRefs({}), false);
   assert.equal(hasUnresolvedRefs(null), false);
   assert.equal(hasUnresolvedRefs(undefined), false);
@@ -575,10 +442,6 @@ test("X-pred-4: hasUnresolvedRefs returns false when every entry is resolved (fe
 });
 
 test("X-malformed: hasUnresolvedRefs/listUnresolvedRefs never throw on hostile/malformed input", () => {
-  // WHY: gates/external-refs.ts predicates are deliberately loose-typed
-  // (`state: string`, not the closed enum) so a hand-edited or partially-migrated
-  // handoff can never crash the gate. Entries that are not objects, or lack the
-  // expected shape, must be tolerated (via optional-chaining), not thrown on.
   assert.doesNotThrow(() => hasUnresolvedRefs({ external_refs: "not-an-array" }));
   assert.equal(hasUnresolvedRefs({ external_refs: "not-an-array" }), false);
   assert.doesNotThrow(() => hasUnresolvedRefs({ external_refs: [null, undefined, 42, "str", {}] }));
@@ -588,10 +451,6 @@ test("X-malformed: hasUnresolvedRefs/listUnresolvedRefs never throw on hostile/m
 });
 
 test("X-malformed-parse: parseHandoff drops malformed external_refs entries from raw YAML without throwing (DR-3)", async () => {
-  // WHY: tools/handoff.ts's parseExternalRefs is the OTHER defensive layer — it
-  // filters malformed frontmatter entries (missing ref, empty ref, out-of-enum
-  // state) before the gate ever sees them, and collapses an all-malformed result
-  // to undefined (absence), never seeding a phantom unresolved sentinel.
   const ws = tmpWs();
   writeRawHandoff(ws, `---
 schema_version: 6
@@ -628,9 +487,6 @@ visual_round: 0
 });
 
 test("X-empty: writing external_refs: [] elides the field from disk and clears the gate (AC-2/AC-6)", async () => {
-  // WHY: an empty array is NOT serialized (empty === absence === non-blocking) —
-  // the two states must be behaviorally identical on round-trip, not merely
-  // both individually non-blocking.
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -652,8 +508,6 @@ test("X-empty: writing external_refs: [] elides the field from disk and clears t
 });
 
 test("XR-schema-1: writeHandoffState emits external_refs as a YAML block sequence and parses it back verbatim", async () => {
-  // WHY: AC-6/DR-1 — external_refs is the FIRST array-of-object handoff frontmatter
-  // field; this pins the write->YAML->read round-trip for the new shape.
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -683,11 +537,6 @@ test("XR-schema-1: writeHandoffState emits external_refs as a YAML block sequenc
 });
 
 test("XR1: PM re-entry WITHOUT external_refs preserves the ledger — NO re-arm (DR-4, contrast with cut_approved R2)", async () => {
-  // WHY (the load-bearing contrast): cut_approved RE-ARMS to undefined on every
-  // PM re-entry that omits it (absence BLOCKS there). external_refs has INVERSE
-  // polarity (absence CLEARS) — re-arming it the same way would silently DISCARD
-  // a valid ledger and UN-BLOCK the gate, which is unsafe. So a PM re-entry that
-  // omits external_refs on the SAME feature must carry the ledger forward.
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -700,7 +549,6 @@ test("XR1: PM re-entry WITHOUT external_refs preserves the ledger — NO re-arm 
     lastAgent: "pm",
     externalRefs: [{ ref: "JIRA-9", state: "unresolved" }],
   });
-  // PM re-enters (e.g. after a QA-FAIL bounce) WITHOUT passing external_refs.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -710,7 +558,6 @@ test("XR1: PM re-entry WITHOUT external_refs preserves the ledger — NO re-arm 
     lastAgent: "pm",
     completedTasks: [],
     pendingNotes: ["re-evaluating"],
-    // externalRefs intentionally omitted — DR-4: must NOT re-arm/drop.
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -720,9 +567,6 @@ test("XR1: PM re-entry WITHOUT external_refs preserves the ledger — NO re-arm 
 });
 
 test("XR2: non-PM same-feature write carries external_refs forward unchanged", async () => {
-  // WHY: mirrors cut_approved's R3 — after PM records the ledger, downstream
-  // build-role writes (architect, sr-engineer) omit external_refs; it must
-  // survive so the gate state stays consistent mid-build.
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -752,8 +596,6 @@ test("XR2: non-PM same-feature write carries external_refs forward unchanged", a
 });
 
 test("XR3: active_feature change drops external_refs (feature-scoped reset)", async () => {
-  // WHY: AC-6 — the ledger is feature-scoped. A stale ledger from feature-A must
-  // never leak into feature-B (whether it would block or clear the gate there).
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -783,9 +625,6 @@ test("XR3: active_feature change drops external_refs (feature-scoped reset)", as
 });
 
 test("XR4: passing external_refs REPLACES the array wholesale, including clearing a prior unresolved ledger with []", async () => {
-  // WHY: AC-6 — same semantics as completed_tasks: never merged/appended. This is
-  // the PM-resolves-the-refs happy path from the architecture sequence diagram —
-  // PM re-writes the ledger with everything resolved (or clears it outright).
   const ws = tmpWs();
   resetSession();
   markStateRead(ws);
@@ -801,7 +640,6 @@ test("XR4: passing external_refs REPLACES the array wholesale, including clearin
       { ref: "r2", state: "unresolved" },
     ],
   });
-  // PM resolves r1, drops r2 entirely, adds a new resolved ref — REPLACE, not merge.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -819,7 +657,6 @@ test("XR4: passing external_refs REPLACES the array wholesale, including clearin
     "write must REPLACE the whole array, not merge — r2 must be gone");
   assert.equal(hasUnresolvedRefs(state), false, "gate clears once the replacement ledger is fully resolved");
 
-  // Clearing with [] must also work (REPLACE semantics apply to the empty case too).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -852,10 +689,6 @@ test("XG2: gate clears when prevState is absent/empty/all-resolved (AC-2)", () =
 });
 
 test("XG-both-edges (E435): the build-entry edges are pm->architect and pm->qa-engineer; pm->sr-engineer is no edge (AC-4)", async () => {
-  // WHY: AC-4 — the external-refs gate fires on the SAME build-entry edges CUT_APPROVAL_REQUIRED gates
-  // (it also carries the design-armed scope check since E592). Since E435 those are pm -> {architect, qa-engineer}; pm -> sr-engineer
-  // is not an edge, so it is TRANSITION_REJECTED before any build-entry gate. Driven through the real
-  // tw_update_state entry (public interface) instead of grepping compiled source.
   const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
   const refs = [{ ref: "JIRA-1", state: "unresolved" }];
   async function attempt(agent) {
@@ -881,28 +714,14 @@ test("XG-both-edges (E435): the build-entry edges are pm->architect and pm->qa-e
 });
 
 test("XG-nonpm: non-pm predecessor is never gated, regardless of ledger contents (AC-3)", () => {
-  // WHY: AC-3 — architect:In_Progress -> sr-engineer:In_Progress (or any self-loop)
-  // has prev.agent !== "pm"; the orchestrator's arm condition requires
-  // prevTuple.agent === "pm", so a ledger populated on an earlier PM write must
-  // never re-block a downstream resume/self-loop. We assert the ARM CONDITION
-  // directly (composition-test convention, same as G1 above) rather than the
-  // predicate itself — hasUnresolvedRefs has no agent-awareness by design; the
-  // pm-pinning lives in the orchestrator's `if` guard, not the predicate.
   const prevTuple = { agent: "architect", status: "In_Progress" };
   const onGatedEdge = prevTuple.agent === "pm" && prevTuple.status === "In_Progress";
   assert.equal(onGatedEdge, false, "a non-pm predecessor must never satisfy the gate's arm condition");
-  // Even with an unresolved ledger sitting in prevState, the predicate alone
-  // (without the orchestrator's pm-pinning guard) would say "fire" — proving the
-  // pm-pinning guard, not the predicate, is what protects resume/self-loop edges.
   const prevState = { last_agent: "architect", external_refs: [{ ref: "r", state: "unresolved" }] };
   assert.equal(hasUnresolvedRefs(prevState), true, "predicate alone is agent-agnostic by design");
 });
 
 test("XS1: gate skips when active storage is not FileHandoffStorage (SQLite-mode skip, AC-5)", () => {
-  // WHY: D5/AC-5 — external_refs is handoff-YAML frontmatter only. In SQLite/HTTP
-  // mode the parsed prev-state never carries it, so the gate would always see an
-  // empty/absent ledger anyway — but the orchestrator skips explicitly rather
-  // than relying on an always-empty read (same guard as CUT_APPROVAL_REQUIRED).
   const fakeNonFileStorage = { writeState: () => {}, readState: () => {}, parse: () => null };
   assert.equal(
     fakeNonFileStorage instanceof FileHandoffStorage,
@@ -925,10 +744,6 @@ test("XC1: EXTERNAL_REFS_UNRESOLVED error code present verbatim in dist/tools/ha
 });
 
 test("E418: the PM-only CUT_APPROVAL_REQUIRED hint is complemented by served prose naming the coordinator-attested writer", () => {
-  // WHY: the gate's rejection hint names only the PM path ("PM must present ... Set cut_approved: true on
-  // the pm:In_Progress write"). Under subagent dispatch the PM ends its turn after presenting the draft,
-  // so the writer that can clear the gate is the coordinator. E418 shortened the served prose; this pins
-  // that the two places that tell a role about the coordinator path survived the trim.
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const const08 = fs.readFileSync(path.join(root, "content", "const-08-chain-31-mid.md"), "utf-8");
   const coord03 = fs.readFileSync(path.join(root, "content", "coord-03-core-fallback.md"), "utf-8");

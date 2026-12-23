@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E424 unit contracts for the new gates/ac-execution.ts exports.
-// Pins citation parsing, the last-section rule, entry shape, rejection order,
-// which the end-to-end e424-per-scenario-acceptance tests do not reach.
-// Namespace import keeps each test independent while an export is missing.
-// Rationale: specs/e424-per-scenario-acceptance-architecture.md.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -102,7 +95,6 @@ test("contract 3 (OQ-6): sliceLastAcExecutionLog returns the body of the LAST ma
   assert.ok(!body.includes("fail"), "the earlier round's section must not leak in");
   assert.ok(!body.includes("after"), "the body ends at the next ## heading");
   assert.equal(slice("# Review\n## Summary\nnothing\n"), null);
-  // Schema >= 2 / no pin: a normalized-contains heading also matches; schema 1 keeps the exact anchor.
   const loose = "## Phase 3.5 — AC Execution Log\n- S1 — t — 0 — pass\n";
   assert.ok(slice(loose)?.includes("pass"), "no pin: normalized-contains heading matches");
   assert.equal(slice(loose, 1), null, "evidence schema 1: only the exact anchor matches");

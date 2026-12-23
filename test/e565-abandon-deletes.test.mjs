@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests for E565 (docs/tickets/E565.md S1, S2, S2a, S5, S7; specs/e564-e565-abandon.md):
-// `agc feature finish <ticket> --abandoned` deletes, in one commit on the kept branch, the lane's
-// tracked ticket-named reports directly under qa_reports/ and review_reports/ and the specs the lane
-// itself added (first level of specs/, added by a non-merge commit on the branch's first-parent chain
-// after the recorded fork point .current/<lane>/base-sha, never specs/fanout-*.md). Nothing is moved
-// into an abandoned/ folder; the branch itself is kept (its code may be reused).
-// Why (rulings R9, R11, R13, R18): a re-picked ticket is re-planned from the current state, so the old
-// reports and specs are stale documents that only look authoritative; but finish must never delete a
-// document the lane did not write (a changed spec, a fan-out manifest, a spec merged in from the target
-// branch), and with no fork point it cannot tell, so it deletes no spec. An untracked report git does
-// not ignore is neither deleted nor moved: git's own worktree-removal refusal protects it (S7).
-// Each test builds a scratch git repo in os.tmpdir() and drives the real CLI (public interface only).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -34,7 +20,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -66,7 +51,6 @@ function runAgc(cwd, args) {
   return spawnSync(process.execPath, [AGC_INIT, "feature", ...args], { cwd, encoding: "utf-8" });
 }
 
-// A primary repo on `main` (nothing git-ignored). `files` go into the first commit.
 function makePrimaryRepo(files = {}) {
   const repo = mkTmp("e565-primary-");
   git(repo, ["init", "-b", "main"]);
@@ -80,7 +64,6 @@ function makePrimaryRepo(files = {}) {
   return repo;
 }
 
-// `agc feature start <slug>`: branch feat/<slug>, worktree in a scratch dir, fork point recorded.
 function startLane(repo, slug) {
   const lane = path.join(mkTmp("e565-lane-"), "lane");
   const r = runAgc(repo, ["start", slug, "--path", lane]);
@@ -93,7 +76,6 @@ function commitInLane(lane, files, msg) {
   git(lane, ["commit", "-m", msg]);
 }
 
-// The branch tip commit: { subject, changes: [[status, path], ...] }.
 function tipCommit(repo, branch) {
   const subject = git(repo, ["log", "-1", "--format=%s", `refs/heads/${branch}`]).trim();
   const changes = git(repo, ["show", "--name-status", "--no-renames", "--format=", `refs/heads/${branch}`])
@@ -102,7 +84,6 @@ function tipCommit(repo, branch) {
     .map((l) => l.split("\t"));
   return { subject, changes };
 }
-// Commits on the branch in (from, tip], with their changes.
 function commitsSince(repo, from, branch) {
   const out = git(repo, ["log", "--format=@@%H%x09%s", "--name-status", "--no-renames", `${from}..refs/heads/${branch}`]);
   const commits = [];
@@ -119,7 +100,6 @@ function commitsSince(repo, from, branch) {
 const deletesUnder = (commits, prefix) =>
   commits.some((c) => c.changes.some(([s, p]) => s === "D" && p.startsWith(prefix)));
 
-// Copy / Strings (specs/e564-e565-abandon.md).
 const SUBJECT = (t) => `chore(lane): abandon ${t} — reports and specs removed`;
 const COMMITTED = (branch) => `agc feature finish — committed the report and spec removal on ${branch}`;
 const UNKNOWN = (t) =>
@@ -127,7 +107,6 @@ const UNKNOWN = (t) =>
 const HINT = (rels) =>
   `untracked report(s) git does not ignore stay in the worktree: ${rels.join(", ")} — ` +
   "git add + commit them in the lane and re-run, or remove the worktree by hand";
-// e565.removed-reports-line / e565.removed-specs-line: one line, paths in any order; null when absent.
 function listedLine(stdout, prefix) {
   const line = stdout.split("\n").find((l) => l.startsWith(prefix));
   return line === undefined ? null : line.slice(prefix.length).split(", ").sort();
@@ -135,10 +114,6 @@ function listedLine(stdout, prefix) {
 const reportsPrefix = (n, t, branch) => `agc feature finish — removed ${n} tracked report(s) of ${t} on ${branch}: `;
 const specsPrefix = (n, t, branch) => `agc feature finish — removed ${n} spec(s) lane ${t} added on ${branch}: `;
 const ABANDONED_PATH = /(^|\/)abandoned\//;
-
-// ---------------------------------------------------------------------------
-// S1 — tracked reports and the spec the lane added are deleted on the kept branch.
-// ---------------------------------------------------------------------------
 
 test("S1: the kept branch's last commit deletes the lane's tracked reports and the spec it added; no abandoned/ path; branch kept", () => {
   const repo = makePrimaryRepo({ "specs/keep-me.md": "a spec no lane added\n" });
@@ -181,17 +156,12 @@ test("S1: the kept branch's last commit deletes the lane's tracked reports and t
   assert.ok(branchExists(repo, branch), "the branch is still present (R11)");
 });
 
-// ---------------------------------------------------------------------------
-// S2 — specs the lane did not add stay on the branch.
-// ---------------------------------------------------------------------------
-
 test("S2: a spec the lane only changed and a specs/fanout-*.md it added both stay on the kept branch", () => {
   const repo = makePrimaryRepo({ "specs/auth-overview.md": "# auth overview\n" });
   const branch = "feat/e12-login";
   const lane = startLane(repo, "e12-login");
   commitInLane(lane, { "specs/auth-overview.md": "# auth overview\n\nchanged by lane e12\n" }, "E12 change shared spec");
   commitInLane(lane, { "specs/fanout-e12.md": "# Fan-out: e12\n" }, "E12 fan-out manifest");
-  // A tracked report, so finish makes its removal commit: that commit must not sweep these specs in.
   commitInLane(lane, { "qa_reports/review_T-E12-01.md": "qa report\n" }, "E12 report");
   const before = git(repo, ["rev-parse", `refs/heads/${branch}`]).trim();
 
@@ -210,17 +180,12 @@ test("S2: a spec the lane only changed and a specs/fanout-*.md it added both sta
   assert.ok(branchExists(repo, branch));
 });
 
-// ---------------------------------------------------------------------------
-// S2a — a spec merged in from the target branch stays.
-// ---------------------------------------------------------------------------
-
 test("S2a: a spec brought in by a merge --no-ff of main into the lane stays on the kept branch; only the lane's own spec is deleted", () => {
   const repo = makePrimaryRepo();
   const branch = "feat/e12-login";
   const lane = startLane(repo, "e12-login");
   commitInLane(lane, { "specs/e12-login.md": "# e12 login spec\n" }, "E12 spec");
 
-  // main moves on with a spec of its own; the lane takes it by a mid-wave base fix merge.
   writeFile(path.join(repo, "specs", "release-cd-v9.9.9.md"), "# release spec on main\n");
   git(repo, ["add", "--", "specs/release-cd-v9.9.9.md"]);
   git(repo, ["commit", "-m", "release spec on main"]);
@@ -241,10 +206,6 @@ test("S2a: a spec brought in by a merge --no-ff of main into the lane stays on t
   assert.ok(!fs.existsSync(lane));
   assert.ok(branchExists(repo, branch));
 });
-
-// ---------------------------------------------------------------------------
-// S5 — unknown fork point deletes no spec; the reports are still deleted.
-// ---------------------------------------------------------------------------
 
 test("S5: with the base-sha record missing, the lane's spec stays on the kept branch, its reports are deleted, and one line says the fork point is unknown", () => {
   const repo = makePrimaryRepo();
@@ -272,10 +233,6 @@ test("S5: with the base-sha record missing, the lane's spec stays on the kept br
   assert.ok(branchExists(repo, branch), "the branch is kept");
 });
 
-// ---------------------------------------------------------------------------
-// S7 — an untracked report git does not ignore stays in the worktree.
-// ---------------------------------------------------------------------------
-
 test("S7: an untracked, not git-ignored report is neither moved nor copied, stays in the worktree, git's worktree removal refuses, and one hint line names it", () => {
   const repo = makePrimaryRepo();
   const branch = "feat/e12-login";
@@ -298,18 +255,9 @@ test("S7: an untracked, not git-ignored report is neither moved nor copied, stay
     assert.equal(git(repo, ["rev-parse", `refs/heads/${branch}`]).trim(), before, "nothing tracked to remove, so no commit on the branch");
     assert.ok(branchExists(repo, branch));
   } finally {
-    gitTry(repo, ["worktree", "remove", "--force", lane]); // cleanup (agc-feature-lifecycle AC22 precedent)
+    gitTry(repo, ["worktree", "remove", "--force", lane]);
   }
 });
-
-// ---------------------------------------------------------------------------
-// S8 — a tracked report with an uncommitted edit is never discarded.
-// Why: the dirty-tree precondition lets a tracked ticket-named report with an uncommitted
-// modification through (it is one of the lane's own reports). finish must not lose that edit:
-// before E565 the move carried it and git's worktree removal refused, so it survived. Whatever
-// finish does now (refuse up front, or fail the removal), the edit must still be in the
-// worktree byte for byte, the kept branch must gain no commit, and the worktree must stay.
-// ---------------------------------------------------------------------------
 
 test("S8: a tracked report with an uncommitted edit survives --abandoned byte for byte; no new commit on the kept branch; the worktree stays", () => {
   const repo = makePrimaryRepo();
@@ -333,6 +281,6 @@ test("S8: a tracked report with an uncommitted edit survives --abandoned byte fo
     assert.ok(!fs.existsSync(path.join(lane, "review_reports", "abandoned")), "not moved into an abandoned/ folder");
     assert.ok(!fs.existsSync(path.join(repo, "review_reports")), "not copied into the primary checkout");
   } finally {
-    gitTry(repo, ["worktree", "remove", "--force", lane]); // cleanup only
+    gitTry(repo, ["worktree", "remove", "--force", lane]);
   }
 });

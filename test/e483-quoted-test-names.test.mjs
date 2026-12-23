@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E483-01) for docs/tickets/E483.md S1-S3, ruling R1: Node's junit reporter writes a `"` in a test name as
-// `&amp;quot;`, so readResults() in scripts/scenario-results-node.mjs must turn the once-decoded `&quot;` back into
-// `"` in every name attribute (testcase and testsuite), and decode every other character exactly once. Otherwise
-// the CI scenario-test check reports a passed test missing because its title never equals the ticket's title.
-// Each test runs the real `node --test` with the repo's adapter reporter, so it exercises the Node version CI uses.
-
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,7 +24,6 @@ function cleanEnv() {
   return env;
 }
 
-/** Runs the fixture file under the real Node runner with the adapter reporter; returns the results path. */
 function runReporter(xml) {
   const node = spawnSync(
     process.execPath,
@@ -60,8 +52,6 @@ before(async () => {
 });
 
 test('S1 a name with a double quote reads back as written: calls tw_switch_role("ticket-reviewer"), suite "q", suite "q" > inner "y"', () => {
-  // WHY: a ticket's Verification line names the test as written in source; a `"` read back as `&quot;` makes CI
-  // report a passed test missing. Both testcase names and the testsuite name a nested title is built from count.
   for (const want of [QUOTED, 'suite "q"', 'suite "q" > inner "y"']) {
     assert.ok(titles.includes(want), `title ${JSON.stringify(want)} read back; got ${JSON.stringify(titles)}`);
   }
@@ -69,20 +59,15 @@ test('S1 a name with a double quote reads back as written: calls tw_switch_role(
 });
 
 test("S2 the other escaped characters still read back as written, decoded exactly once", () => {
-  // WHY: the fix must touch only `&quot;`; decoding the whole attribute twice would turn a test literally named
-  // `plain &amp; literal` into `plain & literal`, so it would no longer match its ticket.
   for (const want of ["a 'single' <lt> >gt & amp", "plain &amp; literal"]) {
     assert.ok(titles.includes(want), `title ${JSON.stringify(want)} read back; got ${JSON.stringify(titles)}`);
   }
 });
 
 test('S3 the CI check finds a done ticket\'s quoted test name calls tw_switch_role("ticket-reviewer") passed and exits 0', () => {
-  // WHY: the end-to-end promise: a done ticket naming a passed test whose name holds `"` passes the CI step,
-  // using results the real runner wrote, read through the checker's default adapter.
   const dir = path.join(TMP, "s3");
   fs.mkdirSync(path.join(dir, "tickets"), { recursive: true });
   const text = fs.readFileSync(TICKET_FIXTURE, "utf8");
-  // Precondition: the fixture ticket is valid and names the quoted title, so a red result is the checker's.
   assert.deepEqual(parseTicketFile(text).problems, [], "fixture ticket must be valid");
   assert.ok(text.includes(`Verification: test ${FIXTURE} — ${QUOTED}`), "fixture ticket names the quoted test");
   fs.writeFileSync(path.join(dir, "tickets", "q1.md"), text);

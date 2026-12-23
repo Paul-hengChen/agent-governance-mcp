@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E622-03) for docs/tickets/E622.md S5, S6 and S9 (specs/e622-spec-workshop-design-export.md, change 13):
-// `agc feature start` checks, at the base commit, that every open ticket naming a design file has that file on
-// the base, and refuses, creating nothing, when one is missing.
-// WHY: a lane is a worktree of the base; a design file that is only in the primary checkout (or nowhere) is
-// invisible to the lane, so its roles would build a design surface from nothing. The check reads the base commit,
-// not the working tree, covers every open ticket (a lane may hold several), skips `design: ignored`, done tickets
-// and `"knowledge": "local"` (where design files are never committed), and never stops a lane on a ticket file it
-// cannot parse (R94). When it passes it prints nothing, so start's output is unchanged.
-// Every scratch repo lives under os.tmpdir() with a local git identity and is removed in the `after` hook. Every
-// title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -32,7 +20,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -42,7 +29,6 @@ const branchExists = (repo, branch) =>
   spawnSync("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repo }).status === 0;
 const worktreeCount = (repo) => git(repo, ["worktree", "list", "--porcelain"]).split("\n").filter((l) => l.startsWith("worktree ")).length;
 
-// A valid ticket file (passes the ticket checker's field and scenario rules) with the given status and design.
 function ticket(id, { status = "not started", design = "" } = {}) {
   return [
     "---",
@@ -77,14 +63,8 @@ function ticket(id, { status = "not started", design = "" } = {}) {
 
 const DESIGN_REL = "design/demo.md";
 const DESIGN_BODY = "# demo design\n";
-// A ticket file whose field block cannot be parsed: the YAML flow sequence never closes.
 const UNPARSEABLE = "---\nid: E701\ntitle: [unclosed\nstatus: not started\n---\n\n## Scenarios\n";
 
-/**
- * A primary repo on local `main` whose base commit holds docs/tickets/E700.md and the given extra files.
- * `uncommitted` files are written to the working tree after the commit; `config` is written to
- * .current/.config.json (untracked, as `agc init` leaves it).
- */
 function makeRepo(prefix, { ticketOpts = {}, committed = {}, uncommitted = {}, config } = {}) {
   const repo = mkTmp(prefix);
   git(repo, ["init", "-q", "-b", "main"]);
@@ -100,15 +80,12 @@ function makeRepo(prefix, { ticketOpts = {}, committed = {}, uncommitted = {}, c
   for (const [rel, body] of Object.entries(committed)) write(rel, body);
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-q", "-m", "init"]);
-  // An empty node_modules keeps start's no-node_modules warning off stderr (the e205 / e291 precedent); git does
-  // not list an empty directory.
   fs.mkdirSync(path.join(repo, "node_modules"));
   for (const [rel, body] of Object.entries(uncommitted)) write(rel, body);
   if (config) write(".current/.config.json", JSON.stringify(config, null, 2) + "\n");
   return repo;
 }
 
-// The slug names another ticket (e702): the check covers every open ticket, not only the lane's own.
 const SLUG = "e702-demo-lane";
 const LANE = "e702";
 
@@ -121,16 +98,9 @@ function cleanup(repo, lanePath) {
   spawnSync("git", ["worktree", "remove", "--force", lanePath], { cwd: repo });
 }
 const lastLine = (s) => s.trim().split("\n").pop();
-// Any line the design-file check could print.
 const CHECK_LINE = /design\/demo\.md|not on the base|could not be parsed|design file was not checked/;
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5: agc feature start exits 1, names the open ticket and its design file on the first line, and creates nothing when the design file is not in the base commit", async (t) => {
-  // WHY: an uncommitted design file in the primary checkout is not in the worktree git creates from the base, so
-  // the check must read the base commit; any refusal must come before the branch and worktree exist.
   const variants = [
     ["absent", {}],
     ["present only as an uncommitted file in the primary checkout", { uncommitted: { [DESIGN_REL]: DESIGN_BODY } }],
@@ -157,13 +127,7 @@ test("S5: agc feature start exits 1, names the open ticket and its design file o
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S6: agc feature start creates the lane with unchanged output when the design file is on the base, the ticket is done, the ticket says design: ignored, or knowledge is local", async (t) => {
-  // WHY: the check must not stop a lane that has nothing to check, and a passing check prints nothing, so start's
-  // existing output contract (empty stderr, `lane: <id>` last) holds.
   const variants = [
     ["design/demo.md committed on the base", { committed: { [DESIGN_REL]: DESIGN_BODY } }, true],
     ["the ticket is status: done", { ticketOpts: { status: "done" } }, true],
@@ -188,13 +152,7 @@ test("S6: agc feature start creates the lane with unchanged output when the desi
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S9
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S9: agc feature start creates the lane and prints exactly one warning naming a ticket file it cannot parse at the base", () => {
-  // WHY (R94): one malformed ticket file must not block every lane of the repository; the warning tells the human
-  // which design file went unchecked.
   const repo = makeRepo("e622-s9-", { committed: { [DESIGN_REL]: DESIGN_BODY, "docs/tickets/E701.md": UNPARSEABLE } });
   const r = start(repo);
   try {

@@ -1,24 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E505-01) for docs/tickets/E505.md S1–S9 (specs/e505-wave-done-prs.md, Design decisions 1–6, Constraints
-// C1–C7; rulings R4 and R11 of the 2026-12-05 discussion record).
-// WHY: a human may land one wave in several pull requests (a ticket waiting on a person's manual check). The
-// conductor must not close the wave's integrator until EVERY listed pull request is where `waveDoneAt` needs it —
-// closing on the first merged one would abandon a half-landed wave — and it must name each holding pull request on
-// its own, so the integrator and the human know exactly which one to act on. The contract this file pins:
-//   - the wave-done report's first item may list several numbers separated by `, #`; one number reads as today
-//     (S1, S4); any other separator is the existing unreadable-report fact, never a guess (S6);
-//   - each distinct number is asked about once (S1, S9); an unmet one adds its own fact to the reply (S2), an
-//     unverifiable one prints its own unverifiable line and is never replied to the integrator (S8);
-//   - `pr-open` accepts open pull requests for every number (S3);
-//   - `--pr-confirmed` confirms every listed number at once, one line each, with no host query (S5);
-//   - the integrator and conductor SOPs state the list form and the plural (S7), leaving the conductor SOP's
-//     `## Limits` section unread (C5: later lanes edit it).
-// Driven through runConductorCli over the shared e466 stand-ins (scripted windows, fake clock, recording seams) and
-// a real temp git primary with a local bare origin. The harness `prState` seam answers one state for every number,
-// so each test replaces `h.deps.prState` with a per-number answer map that records its own calls (C4). The harness
-// manifest has two waves; these scenarios report wave 2 and S1 needs a next wave, so `makeEnv3` rewrites it to
-// three waves (t3 in 波次 3) and pushes it to origin. Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,15 +10,12 @@ import { manifestText } from "./fixtures/e443b/harness.mjs";
 
 after(cleanup);
 
-// --- Copy / Strings (verbatim from docs/tickets/E505.md and the E490 strings they keep) --------------------------
-
 const PR_UNVERIFIABLE = (n, why) =>
   `pull request #${n} state cannot be verified (${why}) — ask the human; once they confirm it, run conductor.mjs wave-done --pr-confirmed`;
 const PR_CONFIRMED = (n) => `pull request #${n} taken as confirmed by the human (--pr-confirmed)`;
 const FACT_REPORT = (n, manifest) => `the wave-done report does not read "wave ${n} of ${manifest}, pull request #<number>"`;
 const firstItem = (manifest, list) => `- 做了什麼：wave 2 of ${manifest}, pull request ${list}`;
 
-// S7 served text.
 const INTEGRATOR_FIRST_ITEM = "its first item reading `- 做了什麼：wave <n> of <manifest>, pull request #<number>[, #<number>…]`";
 const INTEGRATOR_FIRST_ITEM_OLD = "its first item reading `- 做了什麼：wave <n> of <manifest>, pull request #<number>`";
 const CONDUCTOR_STEP3_FACT = "every pull request of the wave has merged (`merged`, the default) or is open (`pr-open`)";
@@ -51,12 +27,9 @@ const STEP3_HEAD = "3. **Wave-done report**";
 const FACT_UNMET_HEAD = "   - A fact unmet: the integrator stays open and the script replies to it naming the unmet fact; keep watching.";
 const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
-// --- helpers ------------------------------------------------------------------------------------------------------
-
 const count = (hay, needle) => hay.split(needle).length - 1;
 const allLines = (h) => [...h.out, ...h.err];
 
-/** The lines of the `## <title>` section of a markdown file, up to the next `## ` heading (heading excluded). */
 function h2Section(raw, title) {
   const lines = raw.split("\n");
   const at = lines.indexOf(`## ${title}`);
@@ -65,10 +38,6 @@ function h2Section(raw, title) {
   return lines.slice(at + 1, end < 0 ? lines.length : end);
 }
 
-/**
- * The e466 harness env with its manifest rewritten to three waves (t1 → 1, t2 → 2 depending on t1, t3 → 3
- * depending on t2), committed and pushed to the local bare origin, so a wave-2 report has a next wave to open.
- */
 function makeEnv3(opts = {}) {
   const env = makeEnv(opts);
   const base = /^base: (\S+)/m.exec(fs.readFileSync(env.manifest, "utf8"))[1];
@@ -84,7 +53,6 @@ function makeEnv3(opts = {}) {
   return env;
 }
 
-/** Opens the wave-2 integrator through the CLI and returns its driver, window id and write count after the open. */
 async function openWave2(C, env) {
   const h = makeDeps();
   assert.equal(await cli(C, env, ["open", "--manifest", env.manifest, "--wave", "2"], h), 0, dump(h));
@@ -93,11 +61,6 @@ async function openWave2(C, env) {
   return { driver, id, writes: driver.win(id).writes.length, opens: driver.opens.length };
 }
 
-/**
- * Harness deps for one wave-done run whose `prState` seam answers per pull-request number: `states[n]` is a state
- * string (`MERGED`, `OPEN`, `CLOSED`) or `{ ok: false, why }`; a number not in the map fails the test. Every call is
- * recorded in `asked` (the numbers, in call order).
- */
 function depsWithStates(driver, states, answers = {}) {
   const h = makeDeps({ driver, answers: { handoff: 0, ...answers } });
   const asked = [];
@@ -110,7 +73,6 @@ function depsWithStates(driver, states, answers = {}) {
   return { h, asked };
 }
 
-/** The wave-2 integrator is untouched: no /exit, its window still there, no window opened, no close-finished. */
 function assertKeptOpen(h, w, label) {
   const win = w.driver.win(w.id);
   assert.equal(win.writes.length, w.writes, `${label}: no /exit to the integrator\n${dump(h)}`);
@@ -120,12 +82,6 @@ function assertKeptOpen(h, w, label) {
   assert.equal(readState(w.env).step, "integrator-open", `${label}: the state step is kept`);
 }
 
-/**
- * The wave-2 integrator closed (/exit, window gone) and the wave done. Re-baselined for E515 S1 (only the
- * assertions that conflict with it changed): with wave 3 to come, the met call hands over to a fresh conductor —
- * one conductor window started with the hand-over line, no close-finished, state at wave-closed; the fresh
- * conductor, not this call, runs close-finished and opens wave 3's integrator.
- */
 function assertWaveDone(h, w, label) {
   const win = w.driver.win(w.id);
   assert.deepEqual(win.writes.slice(w.writes), sent(EXIT), `${label}: /exit to the wave-2 integrator\n${dump(h)}`);
@@ -141,15 +97,12 @@ function assertWaveDone(h, w, label) {
   assert.equal(messages(w.env.toIntegrator).length, 0, `${label}: no reply when every fact holds`);
 }
 
-/** A three-wave env with the wave-2 integrator open and one wave-2 report whose first item lists `list`. */
 async function setup(C, list, config) {
   const env = makeEnv3(config ? { config } : {});
   const w = { env, ...(await openWave2(C, env)) };
   sendWaveDone(env, { wave: 2, firstItem: firstItem(env.manifestKey, list) });
   return w;
 }
-
-// ---------------------------------------------------------------------------------------------------------------
 
 test("S1: a wave-done report listing #256, #257, both merged, asks the host about each once and closes the wave like one merged pull request", async () => {
   const C = await loadConductor();
@@ -190,7 +143,6 @@ test("S3: under waveDoneAt pr-open, a report listing #256, #257, both open, coun
 
 test("S4: a report naming one pull request #42 asks the host about #42 only, with today's outcome merged and open", async () => {
   const C = await loadConductor();
-  // Open: the same reply and kept window as before this change.
   const wo = await setup(C, "#42");
   const ho = depsWithStates(wo.driver, { 42: "OPEN" });
   assert.equal(await cli(C, wo.env, ["wave-done"], ho.h), 1, dump(ho.h));
@@ -199,7 +151,6 @@ test("S4: a report naming one pull request #42 asks the host about #42 only, wit
   assert.ok(ho.h.err.includes(OUT.unmet(2, fact)), dump(ho.h));
   assert.deepEqual(messages(wo.env.toIntegrator).map((m) => m.body.trim()), [OUT.replyUnmet(2, [fact])]);
   assertKeptOpen(ho.h, wo, "one open");
-  // Merged: the wave closes and the next one opens, as before this change.
   const wm = await setup(C, "#42");
   const hm = depsWithStates(wm.driver, { 42: "MERGED" });
   assert.equal(await cli(C, wm.env, ["wave-done"], hm.h), 0, dump(hm.h));
@@ -210,7 +161,6 @@ test("S4: a report naming one pull request #42 asks the host about #42 only, wit
 test("S5: wave-done --pr-confirmed on a two-number report prints the confirmed line for #256 and for #257 and never queries the host", async () => {
   const C = await loadConductor();
   const w = await setup(C, "#256, #257");
-  // The host cannot be verified: any query would come back unverifiable.
   const unverifiable = { ok: false, why: "gh: not logged in" };
   const { h, asked } = depsWithStates(w.driver, { 256: unverifiable, 257: unverifiable });
   assert.equal(await cli(C, w.env, ["wave-done", "--pr-confirmed"], h), 0, dump(h));
@@ -223,9 +173,6 @@ test("S5: wave-done --pr-confirmed on a two-number report prints the confirmed l
 
 test("S6: a first item listing #256 #257 without the comma separator is refused as an unreadable report, and other malformed lists too", async () => {
   const C = await loadConductor();
-  // The scenario, plus boundary forms (security smoke): no space after the comma, a trailing separator, an empty
-  // number, a number beyond the safe-integer range, and a shell-looking tail. Each is the unreadable-report fact,
-  // never a partial read: no host query, no handoff check, the window kept.
   for (const list of ["#256 #257", "#256,#257", "#256, #", "#256, ", "#, #257", "#256, #99999999999999999999", "#256, #$(rm -rf ~)"]) {
     const w = await setup(C, list);
     const { h, asked } = depsWithStates(w.driver, {});
@@ -266,7 +213,6 @@ test("S7: the integrator SOP shows the first item as a list of pull requests, an
   const integrator = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8");
   assert.equal(count(integrator, INTEGRATOR_FIRST_ITEM), 1, "the report-format sentence shows the list form once");
   assert.equal(count(integrator, INTEGRATOR_FIRST_ITEM_OLD), 0, "the single-number form is replaced, not kept beside it");
-  // The full pre-existing heading (`## Stage 3 — Dispatch`), matched exactly: E505 leaves every SOP heading unchanged.
   const stage3 = h2Section(integrator, "Stage 3 — Dispatch");
   assert.equal(stage3.filter((l) => l.includes(INTEGRATOR_FIRST_ITEM)).length, 1, "on one Stage 3 line");
 

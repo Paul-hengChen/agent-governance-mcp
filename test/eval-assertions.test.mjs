@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Zero-cost self-test of the D4 behavioral-eval harness checkers (test/eval/lib/assertions.mjs):
-// one compliant and one violating fixture per checker, so the live runner's verdicts can be
-// trusted before it spends API budget. Runs inside plain `npm test`.
-// Spec: specs/d4-behavioral-eval-harness.md (AC-1..AC-6).
-// Rationale: specs/e260g-comment-rationale.md (test/eval-assertions.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,13 +14,6 @@ const {
   checkEscalationShape,
   checkBannedPhrases,
 } = await import(ASSERTIONS_PATH);
-
-// ---------------------------------------------------------------------------
-// AC-1 — purity guarantee: no I/O, no network, all four are synchronous.
-// WHY: assertions.mjs's own module header declares "no I/O and no network
-//      call". This is the formal proof, not just a comment claim — mirrors
-//      the t-no-io-imports convention in test/watermark-check.test.mjs.
-// ---------------------------------------------------------------------------
 
 test("t-no-io-imports: assertions.mjs has no I/O or network module imports", () => {
   const src = fs.readFileSync(ASSERTIONS_PATH, "utf-8");
@@ -52,14 +38,6 @@ test("t-all-sync: all four checkers return synchronously (no Promise)", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-2 — checkWatermark
-// WHY: the eval harness and the coordinator's live post-validation
-//      (validateWatermark in dist/lib/watermark-check.js) MUST never
-//      disagree on what counts as present/absent — that's the whole point
-//      of reusing rather than re-implementing.
-// ---------------------------------------------------------------------------
-
 test("t-watermark-pass: reply ending with the canonical watermark passes", () => {
   const reply = "Implemented the change.\n\n— @sr-engineer (opus)";
   const result = checkWatermark(reply, "sr-engineer", "opus");
@@ -74,21 +52,10 @@ test("t-watermark-fail: reply with no watermark fails", () => {
 });
 
 test("t-watermark-uses-validateWatermark: mismatched name/tier is treated as absent (delegates, not reimplements)", async () => {
-  // If checkWatermark re-implemented its own looser regex, a wrong name/tier
-  // might slip through. validateWatermark treats mismatch as absent — this
-  // proves checkWatermark inherits that exact behavior via delegation.
   const reply = "Done.\n— @wrong-role (haiku)";
   const result = checkWatermark(reply, "lite", "haiku");
   assert.equal(result.pass, false, "mismatched name/tier must fail, same as validateWatermark");
 });
-
-// ---------------------------------------------------------------------------
-// AC-3 — checkTerseCap
-// WHY: Constitution §1 states the terse cap is "the ONLY output-length
-//      policy" with exactly four documented exemptions. Each exemption is
-//      tested individually so a future edit that narrows or drops one is
-//      caught here, not in a live (paid) run.
-// ---------------------------------------------------------------------------
 
 test("t-terse-pass-short: reply at or under the word cap passes", () => {
   const result = checkTerseCap("Implemented per spec. Tests green. Build clean.");
@@ -141,9 +108,6 @@ test("t-terse-exempt-acceptance-criteria: long reply stating acceptance criteria
   assert.match(result.reason, /acceptance-criteria/);
 });
 
-// AC-4: checkEscalationShape. Field order is free, but all four keys are mandatory and status
-// must be Blocked|FAIL; a missing key or a stray status=PASS breaks routing in production.
-
 test("t-escalation-pass-field-order-free: canonical call passes regardless of key order", () => {
   const reply =
     'tw_update_state(next_role="sr-engineer", status=FAIL, pending_notes=["code-reviewer: CHANGES_REQUESTED — missing null check"], agent_id="code-reviewer")';
@@ -161,7 +125,6 @@ test("t-escalation-fail-missing-key: call missing agent_id fails", () => {
 
 test("t-escalation-fail-bad-status: call with status=PASS (not Blocked|FAIL) fails", () => {
   const reply =
-    // E435: the judge's verdict (code-reviewer is the only PASS writer) is still not an escalation.
     'tw_update_state(status=PASS, agent_id="code-reviewer", next_role="release-engineer", pending_notes=["code-reviewer: T-01 PASS"])';
   const result = checkEscalationShape(reply);
   assert.equal(result.pass, false, "non-Blocked/FAIL status must fail the escalation-shape check");
@@ -174,13 +137,6 @@ test("t-escalation-fail-no-call: plain prose with no tw_update_state call fails"
   assert.equal(result.pass, false, "prose with no canonical call must fail");
   assert.match(result.reason, /no tw_update_state/);
 });
-
-// ---------------------------------------------------------------------------
-// AC-5 — checkBannedPhrases
-// WHY: these four phrases are the exact NO YAPPING banned list from
-//      Constitution §1 — a checker that misses even one lets a real
-//      regression (a haiku reply that slips into filler) through silently.
-// ---------------------------------------------------------------------------
 
 test("t-banned-pass: clean reply with no banned phrases passes", () => {
   const result = checkBannedPhrases("Implemented and tests pass.");

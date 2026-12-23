@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests that the decision "may qa-engineer create a new test file?" is made by the
-// dispatcher at brief time, not asked of the user by a subagent that cannot ask
-// (Constitution §2, Conditional test writing). The checks assert the shape of the
-// rule (branches partition, the label agrees across three files), not exact wording.
-// Rationale: specs/e260g-comment-rationale.md (test/e43-test-file-ask-at-dispatch.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,13 +15,8 @@ const CONST05 = read("const-05-core-standards.md");
 const COORD02 = read("coord-02-host-dispatch.md");
 const QA_SOP = read("skill-qa-engineer.md");
 
-// The label the dispatcher writes, the SOP reads, and §2 branch (a) points at. One string,
-// three files — drift here is silent (the brief carries a line nobody is told to read).
 const PLACEMENT_LABEL = "Test-file placement";
 
-// Self-contained fixture: the exact §2 sentence from before this fix. Embedded as a literal,
-// NOT read from git history, because test/render-structure.test.mjs forbids tests that read
-// fixtures out of git history. (E77)
 const PRE_E43_BULLET =
   "- **Conditional test writing** (qa-engineer): Not every task needs new tests. If existing test files cover the scope, modify them. If NO relevant test file exists, qa-engineer MUST ask the user before creating any — do not assume.";
 
@@ -38,16 +26,10 @@ function conditionalBullet(text) {
   return line;
 }
 
-// Split the bullet into its lettered branches: "(a) ... ; (b) ... ; (c) ... ." Returns the
-// span of each branch, keyed by letter, so assertions target a branch rather than the line.
 function branches(bullet) {
   const out = new Map();
   const re = /\(([a-z])\)\s([^;]*?)(?=;\s\([a-z]\)\s|\.\s[A-Z])/g;
   let m;
-  // FIRST match per letter wins: the bullet's trailing rationale sentence legitimately
-  // says "never compliant under (c)", and a last-wins parser would silently overwrite the
-  // real branch span with that back-reference — which is exactly how a parser bug turns
-  // these pins into decoration.
   while ((m = re.exec(bullet)) !== null) if (!out.has(m[1])) out.set(m[1], m[2]);
   return out;
 }
@@ -57,10 +39,6 @@ test("t-e43-branches-partition-with-catch-all (round-1 F2): §2's branches are o
   const letters = [...b.keys()];
   assert.deepEqual(letters, ["a", "b", "c"], `expected exactly branches a,b,c — got ${letters.join(",")}`);
 
-  // The class invariant, not an instance pin: whatever the last branch says, its predicate
-  // must be residual ("otherwise"), so no acting context can fall through all of them. The
-  // first draft of the fix failed exactly here — (b) required a reachable human and (c)
-  // required Task dispatch, leaving an unattended inline run uncovered.
   const last = b.get(letters[letters.length - 1]);
   assert.match(last, /^otherwise\b/i, `the last branch must be a catch-all beginning "otherwise" — got: ${last.slice(0, 80)}`);
   assert.match(last, /no reachable human/i, "the catch-all must name the no-reachable-human case, not only Task dispatch");
@@ -90,9 +68,6 @@ test("t-e43-no-silent-create-or-skip: both unaccountable outcomes are barred, no
 });
 
 test("t-e43-retired-form-absent-everywhere: the unexecutable pre-E43 instruction survives in no content file", () => {
-  // Checks every constitution fragment and role SOP, not just the two files this change
-  // edited: this instruction cannot be followed under Task dispatch, so a copy of it
-  // anywhere is the same defect. (E43)
   const files = fs.readdirSync(CONTENT).filter((f) => /^(const-\d\d-|coord-\d\d-|skill-).*\.md$/.test(f));
   assert.ok(files.length > 20, "sanity: the content/ sweep must actually be finding fragments");
   const offenders = files.filter((f) => /MUST ask the user before creating/i.test(read(f)) || /ask the user whether tests are needed/i.test(read(f)));
@@ -110,9 +85,6 @@ test("t-e43-coord02-rule-is-target-conditional: every 'included ONLY when' rule 
   const fence = COORD02.split("````")[1] ?? "";
   const prose = COORD02.split("````").slice(2).join("````");
 
-  // Class assertion: the fill-instructions prose and the fence must not drift apart. Each
-  // conditional-inclusion rule must govern a line the fence actually has; otherwise the
-  // template grows lines nobody is told when to include, or documents lines it lost.
   const governed = [...prose.matchAll(/`([^`]+)` line is (?:likewise )?(?:target-conditional|included ONLY when)/g)].map((m) => m[1]);
   assert.ok(governed.length >= 2, `expected at least the cut_approved and ${PLACEMENT_LABEL} rules — found: ${governed.join(", ")}`);
   for (const label of governed) {
@@ -120,9 +92,6 @@ test("t-e43-coord02-rule-is-target-conditional: every 'included ONLY when' rule 
   }
   assert.ok(governed.includes(PLACEMENT_LABEL), `${PLACEMENT_LABEL} must be one of the target-conditional lines`);
 
-  // ...and the placement rule must stay CONDITIONAL on a qa-engineer target. Made
-  // unconditional it would re-break every non-qa brief, which is why this is pinned
-  // separately from mere presence.
   const ruleSentence = prose.split(/(?<=\.)\s/).find((s) => s.includes(PLACEMENT_LABEL));
   assert.ok(ruleSentence, "the placement inclusion rule must be stated in prose, not left implicit");
   assert.match(ruleSentence, /ONLY when/, "the placement line must be target-conditional, never unconditional");
@@ -136,29 +105,18 @@ test("t-e43-qa-sop-defers-to-const2: Phase 3a reads the brief first and defers t
     "Phase 3a must tell qa to read the brief's placement line — the dispatcher's resolution is useless if the acting role is never pointed at it");
   assert.match(phase3a, /Constitution §2/, "Phase 3a must defer to §2 by reference");
 
-  // The constitution preamble forbids skills restating its rules. Enumerating the branches
-  // here would fork the rule into two copies that can drift — which is how this SOP came to
-  // carry a contradicting copy of the ask in the first place.
   assert.doesNotMatch(phase3a, /\(a\).*\(b\).*\(c\)/s, "Phase 3a must NOT re-enumerate §2's branches");
 });
 
 test("t-e43-placement-label-is-one-string: the dispatcher, the SOP, and §2 agree on one label", () => {
   assert.ok(COORD02.includes(PLACEMENT_LABEL), "coord-02 (dispatcher side) must use the label");
   assert.ok(QA_SOP.includes(PLACEMENT_LABEL), "skill-qa-engineer (reader side) must use the same label");
-  // §2 refers to the mechanism generically ("your dispatch brief names ..."), so it is
-  // pinned on the concept, not the literal — but it must point at the coordinator SOP that
-  // owns the line, so a reader can find it.
   const bullet = conditionalBullet(CONST05);
   assert.match(bullet, /skill-coordinator/, "§2 must point at the coordinator SOP that owns the brief line");
   assert.match(bullet, /Dispatch Brief Template/, "§2 must name the template by its heading");
 });
 
 test("t-e43-branches-survive-strip: the normative branch text is delivered in NON-fullDetail bundles too", () => {
-  // Guards against a tempting size saving that an earlier code review pointed out: marking
-  // part of this bullet as rationale would strip it from every non-fullDetail bundle.
-  // Fencing the CAUSAL clause is a legitimate future option; fencing any part of the three
-  // branches, or the halting prohibition, would silently delete the rule from the bundle
-  // every dispatched role actually receives. (T-E43-01)
   const rendered = applyTextTransforms(CONST05, { fullDetail: false });
   const bullet = conditionalBullet(rendered);
   const b = branches(bullet);
@@ -168,9 +126,6 @@ test("t-e43-branches-survive-strip: the normative branch text is delivered in NO
 });
 
 test("t-e43-assertions-red-against-pre-e43-text (guard-the-guard): the pins above genuinely detect the pre-E43 wording", () => {
-  // A regression check that cannot fail against the defect it names proves nothing. Replay
-  // the three key assertions against the self-contained pre-fix literal and require each to
-  // throw: show the check fails on the old text, don't only show it passes on the new (E69, E76, E77).
   assert.throws(() => {
     const b = branches(PRE_E43_BULLET);
     assert.deepEqual([...b.keys()], ["a", "b", "c"]);
@@ -184,9 +139,6 @@ test("t-e43-assertions-red-against-pre-e43-text (guard-the-guard): the pins abov
     assert.doesNotMatch(PRE_E43_BULLET, /MUST ask the user before creating/i);
   }, "the retired-form sweep must red on the pre-E43 bullet");
 
-  // And the first draft of the fix (branches present, but (c) limited to Task dispatch and
-  // to creating a file) must fail BOTH checks the code reviewer asked for — otherwise the
-  // F1/F2 checks would have passed the very draft the reviewer rejected.
   const ROUND1_BULLET =
     "- **Conditional test writing** (qa-engineer): If NO relevant test file exists, resolve placement by the channel actually available to you: (a) your dispatch brief names the target test file(s) or pre-authorizes creation → proceed on it, no ask; (b) no such line, but a human is reachable in your own context → ask before creating; (c) Task-dispatched, brief silent, no ask channel → decide, create, and disclose the choice in BOTH `pending_notes` and `qa_review`. Never create silently.";
   const r1 = branches(ROUND1_BULLET);

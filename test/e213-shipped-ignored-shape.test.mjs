@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for `agc feature finish <ticket> --shipped` where root tasks.md and .current/ are
-// both git-ignored (specs/e213-shipped-ignored-shape.md AC1-AC17; E213, E214, E216):
-// the command must not fail on the ignored tasks.md nor delete ignored evidence with the
-// worktree. AC14/AC15 (once the E216 --abandoned `moved` line fix) now pin E565: --abandoned
-// neither copies nor moves a report; a tracked one is deleted on the kept branch. Each file owns its helpers (match e180's); test names carry the AC number.
-// Rationale: specs/e260f-comment-rationale.md (test/e213-shipped-ignored-shape.test.mjs).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,9 +10,6 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 
-// ---------------------------------------------------------------------------
-// Cleanup registry (test/agc-feature-lifecycle.test.mjs precedent).
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -32,14 +21,10 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// ---------------------------------------------------------------------------
-// git / agc helpers, same shape as test/e180-abandoned-harvest.test.mjs's.
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -88,13 +73,10 @@ function mergeLane(repo, branch) {
   git(repo, ["merge", "--no-ff", "-m", `merge ${branch}`, branch]);
 }
 
-// `.current/history/<bucket>/` bucket format (lanePaths.resolveHistoryBucket
-// precedent, mirrored in test/e180-abandoned-harvest.test.mjs).
 function historyBucket(now = new Date()) {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-// Literal-substring-safe regex builder for exact Copy/Strings assertions.
 function escRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -104,19 +86,11 @@ function writeFile(abs, content) {
   fs.writeFileSync(abs, content);
 }
 
-// Commits `.current/<ticket>/` on the lane's own branch. AC1 uses this shape
-// to test the git-ignored tasks.md line on its own, apart from the separate
-// untracked-.current/ copy message that AC2 tests: `tracked` then reads true
-// from the primary's own perspective after the merge, and the close step
-// takes the `git mv` branch instead of the plain file-copy branch.
 function commitLaneCurrentDir(lanePath, ticketId) {
   git(lanePath, ["add", "-f", "--", `.current/${ticketId}`]);
   git(lanePath, ["commit", "-m", `track .current/${ticketId}/`]);
 }
 
-// A pre-commit hook that unconditionally fails every commit made against
-// this repo from this point on — used once, right before the call under
-// test, in a repo whose earlier fixture-setup commits have already landed.
 function installFailingPreCommitHook(repo) {
   const hookPath = path.join(repo, ".git", "hooks", "pre-commit");
   fs.mkdirSync(path.dirname(hookPath), { recursive: true });
@@ -131,31 +105,21 @@ function readTasksMd(repo) {
   return fs.readFileSync(path.join(repo, "tasks.md"), "utf-8");
 }
 
-// ============================================================================
-// Root tasks.md is git-ignored: the lane-close pointer is written to the
-// file directly, with no `git add`. (AC1-AC5, E213)
-// ============================================================================
-
 test("AC1: tasks.md git-ignored — fs-only pointer write, no git add, fsonly-line once", () => {
   const repo = makePrimaryRepo({ gitignore: "tasks.md\n" });
   const lane = path.join(mkTmp("e213t1-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t1-tasks-fsonly", "--path", lane]).status, 0);
-  // Committed .current/<ticket>/ isolates this test from the separate,
-  // always-fires untracked-.current/ advisory (that's AC2's own point).
   commitLaneCurrentDir(lane, "e213t1");
   mergeLane(repo, "feat/e213t1-tasks-fsonly");
 
   const r = runAgc(repo, ["finish", "e213t1", "--shipped"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
 
-  // The spec's exact message for a git-ignored tasks.md, printed exactly
-  // once. (Copy / Strings e213.tasks-fsonly-line)
   const fsonly =
     /agc feature finish — tasks\.md is git-ignored here: wrote the lane-close pointer to it directly \(fs write, not committed\)/g;
   const matches = r.stdout.match(fsonly) ?? [];
   assert.equal(matches.length, 1, `expected the fsonly-line exactly once, got: ${r.stdout}`);
 
-  // `git add -- tasks.md` was never attempted: tasks.md stays untracked.
   assert.equal(
     gitTry(repo, ["ls-files", "--error-unmatch", "--", "tasks.md"]).status,
     1,
@@ -173,8 +137,6 @@ test("AC2: tasks.md git-ignored + untracked .current/ harvest — both advisorie
   const repo = makePrimaryRepo({ gitignore: "tasks.md\n" });
   const lane = path.join(mkTmp("e213t2-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t2-both-advisories", "--path", lane]).status, 0);
-  // Default `.current/<ticket>/` (base-sha only) is untracked, never committed
-  // on the branch — the fs-copy harvest branch fires independently of tasks.md.
   mergeLane(repo, "feat/e213t2-both-advisories");
 
   const r = runAgc(repo, ["finish", "e213t2", "--shipped"]);
@@ -196,8 +158,6 @@ test("AC3: tasks.md git-ignored + zero-write .current/ — nocommit-line replace
   const repo = makePrimaryRepo({ gitignore: "tasks.md\n" });
   const lane = path.join(mkTmp("e213t3-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t3-zero-write", "--path", lane]).status, 0);
-  // Remove .current/<ticket>/ entirely (the AC9-ZEROWRITE shape this spec's
-  // AC3 explicitly reuses) so no fs harvest applies at all.
   fs.rmSync(path.join(lane, ".current", "e213t3"), { recursive: true, force: true });
   mergeLane(repo, "feat/e213t3-zero-write");
 
@@ -206,8 +166,6 @@ test("AC3: tasks.md git-ignored + zero-write .current/ — nocommit-line replace
 
   assert.doesNotMatch(r.stdout, /harvested untracked \.current/, "nothing exists to harvest — no harvest line");
   assert.doesNotMatch(r.stdout, /recorded lane e213t3 under/, "the plain recorded-lane line must be replaced, not just supplemented");
-  // The spec's exact message when nothing was committed, verbatim.
-  // (Copy / Strings e213.tasks-nocommit-line)
   assert.match(
     r.stdout,
     /agc feature finish — lane e213t3 closed with no primary commit \(nothing here is git-tracked: tasks\.md and \.current\/e213t3\/ are both git-ignored\) — the fs-only writes above are this lane's only durable record/,
@@ -218,7 +176,7 @@ test("AC3: tasks.md git-ignored + zero-write .current/ — nocommit-line replace
 });
 
 test("AC4: tasks.md NOT git-ignored — neither new E213 line ever prints (byte-for-byte unchanged shape)", () => {
-  const repo = makePrimaryRepo(); // no .gitignore — tasks.md is the ordinary tracked/untracked-but-not-ignored default
+  const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e213t4-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t4-tasks-tracked", "--path", lane]).status, 0);
   mergeLane(repo, "feat/e213t4-tasks-tracked");
@@ -229,7 +187,6 @@ test("AC4: tasks.md NOT git-ignored — neither new E213 line ever prints (byte-
   assert.doesNotMatch(r.stdout, /is git-ignored here: wrote the lane-close pointer/);
   assert.doesNotMatch(r.stdout, /closed with no primary commit/);
   assert.match(r.stdout, /recorded lane e213t4 under tasks\.md ## Closed Lanes/);
-  // The existing add+commit path still runs: tasks.md IS tracked afterward.
   assert.equal(gitTry(repo, ["ls-files", "--error-unmatch", "--", "tasks.md"]).status, 0);
 
   assert.ok(!fs.existsSync(lane));
@@ -237,11 +194,9 @@ test("AC4: tasks.md NOT git-ignored — neither new E213 line ever prints (byte-
 });
 
 test("AC5: a later step failing after a successful untracked harvest leaves no stale harvest line in stdout; re-run is safe", () => {
-  const repo = makePrimaryRepo(); // tasks.md untracked-but-NOT-ignored — it gets `git add`ed, then committed
+  const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e213t5-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t5-later-fail", "--path", lane]).status, 0);
-  // Default untracked .current/<ticket>/ (base-sha only) — the fs-copy
-  // harvest branch fires and succeeds BEFORE the commit step below fails.
   mergeLane(repo, "feat/e213t5-later-fail");
 
   installFailingPreCommitHook(repo);
@@ -252,8 +207,6 @@ test("AC5: a later step failing after a successful untracked harvest leaves no s
     assert.match(first.stderr, /git commit on main failed/);
     assert.match(first.stderr, /lane close not applied, worktree and branch left in place \(re-running finish is safe\)/);
 
-    // Rollback must actually hold: no leftover history dir, tasks.md pointer
-    // absent, worktree and branch both still present.
     const bucket = historyBucket();
     assert.ok(
       !fs.existsSync(path.join(repo, ".current", "history", bucket, "e213t5")),
@@ -266,8 +219,6 @@ test("AC5: a later step failing after a successful untracked harvest leaves no s
     removePreCommitHook(repo);
   }
 
-  // "re-running finish is safe" — the retry must actually complete cleanly,
-  // now printing the harvest line it withheld on the failing run.
   const second = runAgc(repo, ["finish", "e213t5", "--shipped"]);
   assert.equal(second.status, 0, `stderr=${second.stderr}`);
   assert.match(second.stdout, /harvested untracked \.current\/e213t5\//);
@@ -275,15 +226,6 @@ test("AC5: a later step failing after a successful untracked harvest leaves no s
   assert.ok(!fs.existsSync(lane));
 });
 
-// ============================================================================
-// `--shipped` used to copy git-ignored evidence to the primary checkout before
-// the worktree is removed (E214, AC16, AC17). Since E547 it no longer copies
-// qa_reports/ or review_reports/, and since E564 (docs/tickets/E564.md S5) it no
-// longer copies specs/ either: nothing reads a merged lane's reports or specs, so
-// they go with the worktree. AC6-AC12, AC16 and AC17 are re-pinned to that.
-// ============================================================================
-
-// No harvest line may name a report directory (E547 S1) or specs/ (E564 S5).
 const REPORT_HARVEST_LINE = /harvested git-ignored evidence (qa_reports|review_reports)\//;
 const SPECS_HARVEST_LINE = /harvested git-ignored evidence specs\//;
 
@@ -304,7 +246,6 @@ test("AC6: git-ignored qa_reports/, review_reports/ (E547) and specs/ (E564) are
   assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "no report file is harvested any more — reports go with the worktree");
   assert.ok(!fs.existsSync(path.join(repo, "qa_reports")), "the primary checkout gains no qa_reports/ (no archive/<lane>/ copy)");
   assert.ok(!fs.existsSync(path.join(repo, "review_reports")), "the primary checkout gains no review_reports/");
-  // E564 S5: specs/ goes with the worktree too, nested files included.
   assert.doesNotMatch(r.stdout, SPECS_HARVEST_LINE, "no spec file is harvested any more");
   assert.ok(!fs.existsSync(path.join(repo, "specs")), "the primary checkout gains no specs/ (no archive/<lane>/ copy)");
 
@@ -317,8 +258,6 @@ test("AC7: an evidence dir symlinked outside the worktree gets no primary copy",
   const lane = path.join(mkTmp("e213t7-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t7-symlinked-outside", "--path", lane]).status, 0);
 
-  // The symlink is committed on the lane branch so it is tracked; otherwise
-  // `git worktree remove` (never --force) refuses over it as untracked content.
   const outside = mkTmp("e213t7-outside-evidence-");
   fs.symlinkSync(outside, path.join(lane, "qa_reports"));
   git(lane, ["add", "-A"]);
@@ -341,7 +280,6 @@ test("AC8: a differing primary qa_reports/archive/<lane>/ file no longer refuses
   assert.equal(runAgc(repo, ["start", "e213t8-conflict-differs", "--path", lane]).status, 0);
   writeFile(path.join(lane, "qa_reports", "conflict.md"), "lane content\n");
   writeFile(path.join(lane, "review_reports", "safe.md"), "safe review content\n");
-  // An archive folder an earlier finish made: out of scope, never touched.
   writeFile(path.join(repo, "qa_reports", "archive", "e213t8", "conflict.md"), "DIFFERENT primary content\n");
   mergeLane(repo, "feat/e213t8-conflict-differs");
 
@@ -364,7 +302,6 @@ test("AC9: a differing specs/archive/<lane>/ file no longer refuses — finish c
   const lane = path.join(mkTmp("e213t9-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t9-conflict-specs", "--path", lane]).status, 0);
   writeFile(path.join(lane, "specs", "conflict.md"), "lane content\n");
-  // An archive folder an earlier finish made: out of scope, never touched.
   writeFile(path.join(repo, "specs", "archive", "e213t9", "conflict.md"), "DIFFERENT primary content\n");
   mergeLane(repo, "feat/e213t9-conflict-specs");
 
@@ -382,7 +319,7 @@ test("AC9: a differing specs/archive/<lane>/ file no longer refuses — finish c
 });
 
 test("AC10: an untracked-but-not-ignored file is left to git's own refusal; an ignored report sibling is not copied (E547)", () => {
-  const repo = makePrimaryRepo({ gitignore: "qa_reports/ignored-*.md\n" }); // pattern-scoped — qa_reports/ itself is NOT ignored
+  const repo = makePrimaryRepo({ gitignore: "qa_reports/ignored-*.md\n" });
   const lane = path.join(mkTmp("e213t10-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t10-plain-untracked", "--path", lane]).status, 0);
   writeFile(path.join(lane, "qa_reports", "ignored-evidence.md"), "at risk\n");
@@ -402,14 +339,13 @@ test("AC10: an untracked-but-not-ignored file is left to git's own refusal; an i
   assert.ok(fs.existsSync(lane), "the worktree must be left in place — git itself refused the removal");
   assert.ok(fs.existsSync(path.join(lane, "qa_reports", "plain-not-ignored.md")));
 
-  gitTry(repo, ["worktree", "remove", "--force", lane]); // cleanup: git refused the removal above (e180 AC5)
+  gitTry(repo, ["worktree", "remove", "--force", lane]);
 });
 
 test("AC11: no files under any evidence dir — no harvest attempted, nothing errors", () => {
   const repo = makePrimaryRepo({ gitignore: "/qa_reports/\n/review_reports/\n/specs/\n" });
   const lane = path.join(mkTmp("e213t11-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t11-no-evidence", "--path", lane]).status, 0);
-  // qa_reports/ and specs/ absent entirely; review_reports/ present but empty.
   fs.mkdirSync(path.join(lane, "review_reports"), { recursive: true });
   mergeLane(repo, "feat/e213t11-no-evidence");
 
@@ -424,11 +360,6 @@ test("AC11: no files under any evidence dir — no harvest attempted, nothing er
   assert.ok(!branchExists(repo, "feat/e213t11-no-evidence"));
 });
 
-// ============================================================================
-// AC12 — the adopter-shaped workspace, end-to-end
-// (specs/e73-adopter-acceptance-2026-09-27.md Run A/A').
-// ============================================================================
-
 test("AC12: the adopter-shaped workspace — .current/ harvested, reports (E547) and specs (E564) left with the worktree", () => {
   const repo = makePrimaryRepo({
     gitignore: ".current/\ntasks.md\n/qa_reports/\n/review_reports/\n/specs/\n",
@@ -438,7 +369,6 @@ test("AC12: the adopter-shaped workspace — .current/ harvested, reports (E547)
 
   writeFile(path.join(lane, "qa_reports", "review_T01.md"), "qa evidence\n");
   writeFile(path.join(lane, "review_reports", "review_T01.md"), "review evidence\n");
-  // AC17's recursion requirement — a nested specs/<subdir>/<file>.
   writeFile(path.join(lane, "specs", "sub", "e213t12-shipped-ignored-shape.md"), "spec evidence\n");
   mergeLane(repo, "feat/e213t12-adopter-shape");
 
@@ -463,23 +393,16 @@ test("AC12: the adopter-shaped workspace — .current/ harvested, reports (E547)
   assert.ok(!branchExists(repo, "feat/e213t12-adopter-shape"), "the branch must be deleted (--shipped, unlike --abandoned, which keeps it)");
 });
 
-// ============================================================================
-// `--abandoned` (AC14, AC15; E216 re-pinned by E565): no report is copied to the primary
-// checkout or moved inside the lane, so no `moved` line of either shape prints.
-// ============================================================================
-
 test("AC14: --abandoned neither copies nor moves a git-ignored report — no harvest line, no moved line (E565)", () => {
   const repo = makePrimaryRepo({ gitignore: "qa_reports/\n" });
   const lane = path.join(mkTmp("e213t14-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t14-qualified-move", "--path", lane]).status, 0);
-  // A ticket-named report, the kind planAbandonEvidence picks up.
   writeFile(path.join(lane, "qa_reports", "review_e213t14-01.md"), "ignored content\n");
 
   const r = runAgc(repo, ["finish", "e213t14", "--abandoned"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
 
   assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "no harvest line (E565)");
-  // Neither the qualified (e216.moved-qualified-line) nor the plain moved line prints.
   assert.doesNotMatch(r.stdout, /moved qa_reports\/review_e213t14-01\.md/);
   assert.doesNotMatch(r.stdout, /inside the lane worktree only/);
   assert.ok(!fs.existsSync(path.join(repo, "qa_reports")), "the primary checkout gains no qa_reports/");
@@ -489,7 +412,7 @@ test("AC14: --abandoned neither copies nor moves a git-ignored report — no har
 });
 
 test("AC15: --abandoned deletes a tracked report on the kept branch and prints no moved line (E565)", () => {
-  const repo = makePrimaryRepo(); // no .gitignore — the file below is tracked
+  const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e213t15-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t15-plain-move", "--path", lane]).status, 0);
   writeFile(path.join(lane, "qa_reports", "review_e213t15-01.md"), "tracked content\n");
@@ -501,8 +424,6 @@ test("AC15: --abandoned deletes a tracked report on the kept branch and prints n
 
   assert.doesNotMatch(r.stdout, REPORT_HARVEST_LINE, "a tracked file is never harvested");
   assert.doesNotMatch(r.stdout, /moved qa_reports\/review_e213t15-01\.md/, "no moved line (E565)");
-  // git cat-file -e exits 128 with "path ... does not exist in ..." for a path absent from an
-  // existing ref; the message tells a deleted file apart from an unresolvable ref.
   const reportProbe = gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e213t15-plain-move:qa_reports/review_e213t15-01.md"]);
   assert.equal(reportProbe.status, 128, "the tracked report is deleted on the kept branch");
   assert.match(reportProbe.stderr, /does not exist in/, `the path is absent, not the ref: ${reportProbe.stderr}`);
@@ -515,16 +436,11 @@ test("AC15: --abandoned deletes a tracked report on the kept branch and prints n
   assert.ok(branchExists(repo, "feat/e213t15-plain-move"));
 });
 
-// ============================================================================
-// AC16 — an identical specs/archive/<lane>/ file an earlier finish made is left alone (E564).
-// ============================================================================
-
 test("AC16: an identical specs/archive/<lane>/ file from an earlier finish is left as it was and nothing is harvested (E564)", () => {
   const repo = makePrimaryRepo({ gitignore: "/specs/\n" });
   const lane = path.join(mkTmp("e213t16-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t16-specs-harvest", "--path", lane]).status, 0);
   writeFile(path.join(lane, "specs", "e213t16-shipped-ignored-shape.md"), "spec content\n");
-  // An archive file an earlier finish made (out of scope for E564): left untouched.
   writeFile(path.join(repo, "specs", "archive", "e213t16", "e213t16-shipped-ignored-shape.md"), "spec content\n");
   mergeLane(repo, "feat/e213t16-specs-harvest");
 
@@ -539,17 +455,11 @@ test("AC16: an identical specs/archive/<lane>/ file from an earlier finish is le
   assert.ok(!fs.existsSync(lane));
 });
 
-// ============================================================================
-// AC17 — symlinks under git-ignored specs/ and qa_reports/: since E564 nothing is harvested,
-// so a resolving link is not copied and a dangling one no longer refuses.
-// ============================================================================
-
 test("AC17a: a resolving symlink under specs/ or qa_reports/ is not copied — the primary checkout gains no file and no link (E547, E564)", () => {
   const repo = makePrimaryRepo({ gitignore: "/qa_reports/\n/specs/\n" });
   const lane = path.join(mkTmp("e213t17a-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e213t17a-symlink-deref", "--path", lane]).status, 0);
   writeFile(path.join(lane, "specs", "real.md"), "real content\n");
-  // A symlink INSIDE the walked tree whose target exists. (E207)
   fs.symlinkSync(path.join(lane, "specs", "real.md"), path.join(lane, "specs", "link-to-real.md"));
   writeFile(path.join(lane, "qa_reports", "real.md"), "qa content\n");
   fs.symlinkSync(path.join(lane, "qa_reports", "real.md"), path.join(lane, "qa_reports", "link-to-real.md"));

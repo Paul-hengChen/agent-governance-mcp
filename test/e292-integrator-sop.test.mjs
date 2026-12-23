@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E292-04) for specs/e292-sister-repos.md AC-E292-9: the integrator SOP's six new copy literals
-// (two-layer lane-rules wording from the E290 knock-on, and the sister-repo wording) each occur exactly once, inside
-// the section the spec's copy table names, and the replaced wordings are gone. WHY: the SOP is the only place an
-// integrator learns that shared lane rules live in two layers and that `sisterRepos` / `## 外部依賴` exist; a literal
-// in the wrong section or a stale old sentence left beside the new one gives a contradictory instruction.
-// Section-scoped content assertions only: no line numbers, no sha, no assertion on real specs/fanout-*.md.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,7 +8,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOP = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
 const count = (text, needle) => text.split(needle).length - 1;
 
-/** Lines from the heading up to the next `## ` heading (a `###` stays inside). */
 function h2(heading) {
   const out = [];
   let on = false;
@@ -34,13 +25,11 @@ const lineStarting = (lines, prefix) => {
   return hits[0];
 };
 
-// Copy literals, verbatim from the spec's Copy / Strings table (outer code span removed).
 const COPY = {
   premises:
     "for every instruction the prompt and the lane rules it points at give (agc's generic `docs/lane-protocol.md`, plus the repo addendum named by `laneProtocolAddendum` in `.current/.config.json` when that key is set), confirm by command against the repo's current state",
   renderLayers:
     "Shared rules live in two layers only — agc's generic `docs/lane-protocol.md` and, when `laneProtocolAddendum` is set in `.current/.config.json`, the repo addendum it names (`render` points the lane at both); the prompt carries lane-specific fields only.",
-  // E620 re-pin (docs/tickets/E620.md change 3): the lane protocol is named as agc's generic one.
   stage4Layers:
     "Message format, lane-side rules and the report format: agc's generic `docs/lane-protocol.md` §5 and §6 — the only copy; a repo's own lane rules live in the addendum named by `laneProtocolAddendum`.",
   statusSister:
@@ -91,8 +80,6 @@ test("AC-E292-9 sop.takeover-sister is appended to Take-over step 4", () => {
 
 test("AC-E292-9 sop.stage1-ext is appended to Stage 1 step 6", () => {
   const line = lineStarting(h2("## Stage 1"), "6. **Write the manifest**");
-  // Re-pinned by E443a (specs/e443a-manifest-waves.md, SOP_STAGE1_WAVES): step 6 now ends with this copy, one
-  // space, then the wave-and-dependency-columns sentence block, on the same line.
   const at = line.indexOf(COPY.stage1Ext);
   assert.ok(at >= 0, "step 6 carries the copy");
   const tail = line.slice(at + COPY.stage1Ext.length);
@@ -107,6 +94,5 @@ test("AC-E292-9 the replaced wordings occur zero times", () => {
 });
 
 test("AC-E292-9 the new wording names only the shipped key, never a file of the sister lane", () => {
-  // WHY: manifest D8 / G13 — no dependency on e290's addendum file contents.
   for (const text of Object.values(COPY)) assert.ok(!text.includes("lane-protocol-addendum"));
 });

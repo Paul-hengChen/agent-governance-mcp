@@ -1,26 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E575-01, T-E575-02) for docs/tickets/E575.md S1–S6 (specs/e575-relaunch-accepted.md, Implementation
-// surfaces and Copy / Strings): `--relaunch <lane>` restarts a batch lane whose every stopped ticket the human
-// accepted, with a session that only marks those tickets `done`, commits and reports.
-// WHY: a batch ticket with a device-or-person scenario stops at `stopped — awaiting manual verification` after
-// code-reviewer PASS. Once the human accepts it, nothing set it `done`: `--relaunch` refused any lane with a stopped
-// ticket and wanted a `type: reply` to the last report, and `--resume-ruled` rebuilds the ticket. The acceptance is
-// recorded once, as a `人類` Decisions row whose 內容 begins `驗收 <id>` + `：` or a space (the id a whole token), in
-// the manifest of the primary checkout; that row — not the mail — is the session's basis, so a `type: close` on the
-// old report does not block it. Every other stopped lane keeps today's refusal, so an acceptance never smuggles an
-// unanswered question back into a build.
-// Seams: the shared stand-ins of test/fixtures/e443b/harness.mjs (scripted window driver, fake clock whose poll
-// sleeps run test hooks, temp primary + lane worktree + mailbox, temp host paths), as the E550 relaunch and E552
-// resume tests use them. Every case pre-writes the launch state recording the lane `finished`.
-// Driven through the public CLI entry `runLaneLaunchCli` (argv) and the exported `renderPrompt` / `launchCommand`.
-// Tests never read documents (ticket format): `docs/lane-protocol.md`'s extended bullet is held here as a frozen
-// literal; S6's command (code-reviewer) checks the document itself. The SOP is a `content/` file and is read.
-//
-// Interface details decided by qa-engineer (see qa_reports/tests_e575-relaunch-accepted.md): the prompt is the
-// batch render with the recorded base and no skipTickets (as the e550 relaunch renders), one blank line, then the
-// acceptance paragraph; `${manifestAbs}` is the real path of the primary's manifest (as e552); the record marker's
-// field name is not pinned — only its effect (the old lane report does not finish the relaunched lane).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,25 +29,19 @@ const LANE = "t1";
 const AWAITING = "stopped — awaiting manual verification";
 const QUESTION = "stopped — the scenario needs a ruling on the export format";
 
-// Copy / Strings (spec, verbatim).
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
-/** e575.ref-stopped */
 const REF_STOPPED = (lane) =>
   `${lane} has a stopped ticket; --relaunch restarts only a lane whose tickets are all done, or whose every stopped ticket is awaiting manual verification and accepted by a 人類 Decisions row whose 內容 begins 驗收 <id>`;
-/** e575.out-accepted (`tickets` = accepted ids joined with `, ` in 票 order) */
 const ACCEPTED = (lane, id, tickets) => `relaunched ${lane} — window ${id} (accepted ${tickets})`;
-/** e575.accept-paragraph: line 1, each acceptance row's manifest line byte for byte in 票 order, last line. */
 const ACCEPT_PARAGRAPH = (tickets, manifestAbs, rowLines) =>
   [
     `驗收：人類已驗收停在 \`stopped — awaiting manual verification\` 的票 ${tickets}，記在 ${manifestAbs} 的 Decisions 表；這個 session 以下面各列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
     ...rowLines,
     `這個 session 只做這件事：先 tw_get_state，只把 ${tickets} 票檔的 \`status:\` 那一行改成 \`done\`，不改其他東西，commit；再照 lane protocol §6 送一份收工回報，點名那個 commit，然後結束 session，不等 close。`,
   ].join("\n");
-/** e575.sop-accept */
 const SOP_ACCEPT =
   "**Relaunch after the human accepts a ticket awaiting manual verification**: when the human accepts, in your session, a batch-lane ticket at `stopped — awaiting manual verification`, record it as a `人類` row of the manifest's Decisions table whose `內容` begins `驗收 <ticket id>` followed by `：` or a space, and run `node <agc install>/scripts/lane-launch.mjs <manifest> --relaunch <lane>` as a background process; no `type: reply` is needed, and a `type: close` on the lane's last report does not block it. Once every stopped ticket of the lane is accepted this way, the launcher reads the rows from the manifest in the primary checkout, closes the lane's old window and starts a new session in the same worktree with the base it recorded, its prompt carrying each acceptance row's full text; the session only sets those tickets' status to `done`, commits and sends one lane report, which finishes the lane. A lane with any other stopped ticket is refused as before.";
 const RESUME_PREFIX = "**Resume after a ruling on a stopped batch ticket**: ";
-/** docs/lane-protocol.md:69 before this change, and e575.lp-accept appended to it on the same line. */
 const LP_BEFORE =
   "- **待人工驗收**：票上有任何 `device-or-person` 情境時，照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`、commit，在收工回報寫明；整合者不 merge 這條 lane，等人驗收。";
 const LP_ACCEPT =
@@ -81,7 +52,6 @@ const ZERO_SIGNALS = { weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 
 const rowLine = ([decider, content]) => `| 2026-12-12 | ${decider} | ${content} | integrator session |`;
 const accept = (content) => ["人類", content];
 
-/** One integrator message appended to `<mailbox>/<lane>/to-lane.md` (lane-protocol §5 format). */
 function toLane(env, lane, { seq, type, re, body = "noted" }) {
   const file = path.join(env.mailbox, lane, "to-lane.md");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -91,14 +61,6 @@ function toLane(env, lane, { seq, type, re, body = "noted" }) {
   );
 }
 
-/**
- * A finished batch lane `t1` whose tickets settled in its worktree as `statuses`, whose final lane report is message
- * 2 of `to-integrator.md` (a progress report is message 1) and was answered `type: close` (to-lane#1), and whose
- * launch record says `finished` with an old window the stand-in driver still shows. The primary's manifest gets the
- * extra Decisions rows `rows` ([decider, 內容]) after the fixture's 人類 approval row. The recorded base is the
- * primary's HEAD before those rows, NOT the manifest's `base:`, so a prompt rendered with the recorded base is told
- * apart from one rendered afresh.
- */
 async function acceptedLane(L, opts = {}) {
   const { tickets = ["T1"], statuses = { T1: AWAITING }, rows = [accept("驗收 T1 S1：通過，外接螢幕上看過。")], answer = "close" } = opts;
   const env = makeEnv({ lanes: [{ lane: LANE, tickets, wave: 1 }] });
@@ -116,8 +78,8 @@ async function acceptedLane(L, opts = {}) {
   const wt = env.worktree(LANE);
   gitOk(["worktree", "add", "-q", "-b", branchOf(LANE), wt, env.baseSha], env.primary);
   for (const [id, s] of Object.entries(statuses)) setTicketStatus(env, LANE, id, s);
-  progressReport(env, LANE, 5); // to-integrator#1
-  laneReport(env, LANE); // to-integrator#2: the final report
+  progressReport(env, LANE, 5);
+  laneReport(env, LANE);
   if (answer) toLane(env, LANE, { seq: 1, type: answer, re: "to-integrator#2" });
   const driver = new FakeDriver();
   const oldId = await driver.open(L.launchCommand(wt, LANE));
@@ -142,7 +104,6 @@ async function acceptedLane(L, opts = {}) {
   return { env, driver, oldId, recordedBase, wt, manifestAbs: fs.realpathSync(env.manifest) };
 }
 
-/** The prompt an acceptance relaunch must send: the batch render with the recorded base, one blank line, the paragraph. */
 async function expectedPrompt(f, tickets, rowLines) {
   const { parseManifest, renderPrompt } = await loadManifestTools();
   const m = parseManifest(fs.readFileSync(f.env.manifest, "utf8"));
@@ -154,7 +115,6 @@ async function expectedPrompt(f, tickets, rowLines) {
 const relaunchArgv = (env) => [env.manifest, "--relaunch", LANE];
 const statSha = (env) => (fs.existsSync(env.statePath) ? sha256(env.statePath) : "absent");
 
-/** A refusal: exit 1, the stopped-ticket refusal line, no window opened or closed, nothing typed, state not written. */
 async function assertStoppedRefusal(L, f) {
   const before = statSha(f.env);
   const h = makeDeps(f.env, { driver: f.driver, maxPolls: 2 });
@@ -170,15 +130,7 @@ async function assertStoppedRefusal(L, f) {
   return h;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — an accepted ticket's lane is relaunched
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1 — an accepted ticket's lane is relaunched", async () => {
-  // WHY: the acceptance row is the basis, so a close on the last report does not block it; the new session must
-  // work in the same worktree from the recorded base (two sessions never share a worktree, so the old window closes
-  // first), carry the row's text byte for byte, and only set `done`, commit and report. The lane's OLD final report
-  // must not finish the relaunched lane — only the new session's lane report does, and the run then ends.
   const L = await loadLaunch();
   const row = accept("驗收 T1 S1：通過，外接螢幕上看過。");
   const f = await acceptedLane(L, { rows: [row] });
@@ -188,8 +140,8 @@ test("S1 — an accepted ticket's lane is relaunched", async () => {
     maxPolls: 5,
     onPoll: (n) => {
       if (n === 2) {
-        midRecord = structuredClone(laneRecord(f.env, LANE)); // after at least one look at the old report
-        laneReport(f.env, LANE); // to-integrator#3: the acceptance session's lane report
+        midRecord = structuredClone(laneRecord(f.env, LANE));
+        laneReport(f.env, LANE);
       }
     },
   });
@@ -229,13 +181,7 @@ test("S1 — an accepted ticket's lane is relaunched", async () => {
   assert.equal(laneStatus(f.env, LANE), "finished");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — the acceptance prefix is a whole id followed by a colon or a space
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2 — the acceptance prefix is a whole id followed by a colon or a space", async () => {
-  // WHY: `驗收 T1` must name T1 and only T1: `驗收 T10：` accepts another ticket, so a lane whose only row is that
-  // stays a stopped lane. Both the colon and the space form are what integrators write (`驗收 E569 S1：…`).
   const L = await loadLaunch();
   for (const content of ["驗收 T1：通過。", "驗收 T1 S1：通過。"]) {
     const row = accept(content);
@@ -253,14 +199,7 @@ test("S2 — the acceptance prefix is a whole id followed by a colon or a space"
   await assertStoppedRefusal(L, f);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — no acceptance row, no relaunch
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3 — no acceptance row, no relaunch", async () => {
-  // WHY: only a `人類` row beginning `驗收 <id>` accepts: a ruling row (`裁決 T1：`, the --resume-ruled flow) and an
-  // `驗收 T1：` row decided by someone else are near-misses that must not restart the lane. A `type: reply` does not
-  // help a stopped lane either — the stopped-ticket refusal comes first.
   const L = await loadLaunch();
   const nearMisses = [accept("裁決 T1：照選項 B 做。"), ["整合者", "驗收 T1：通過。"]];
   const closed = await acceptedLane(L, { rows: nearMisses });
@@ -269,15 +208,7 @@ test("S3 — no acceptance row, no relaunch", async () => {
   await assertStoppedRefusal(L, replied);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — another stopped ticket keeps the refusal
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S4 — another stopped ticket keeps the refusal", async () => {
-  // WHY: the acceptance session only sets accepted tickets to `done`; a lane that also holds a ticket stopped on a
-  // question would end that session with the question unanswered, so every stopped ticket must be an accepted
-  // `awaiting manual verification` one. An acceptance row for the question ticket does not count either: its stop
-  // is not `awaiting manual verification`.
   const L = await loadLaunch();
   const f = await acceptedLane(L, {
     tickets: ["T1", "T2"],
@@ -293,14 +224,7 @@ test("S4 — another stopped ticket keeps the refusal", async () => {
   await assertStoppedRefusal(L, both);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — the integrator SOP names the acceptance relaunch
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5 — the integrator SOP names the acceptance relaunch", async () => {
-  // WHY: the launcher only relaunches an accepted lane if the integrator knows to record the `人類` 驗收 row and run
-  // `--relaunch`; the integrator acts on its SOP's served text. The paragraph sits after the resume paragraph so the
-  // pinned send-back / resume adjacency (e550 / e552 rules-text tests) is untouched.
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8");
   const count = (hay, needle) => hay.split(needle).length - 1;
   assert.equal(count(raw, SOP_ACCEPT), 1, "the acceptance paragraph occurs exactly once in content/skill-integrator.md");
@@ -322,14 +246,7 @@ test("S5 — the integrator SOP names the acceptance relaunch", async () => {
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6 — the lane protocol names the acceptance relaunch (frozen literal; S6's command checks the document)
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S6 — the lane protocol names the acceptance relaunch", () => {
-  // WHY: the lane reads the lane protocol; its 待人工驗收 bullet must say how an accepted ticket reaches `done`.
-  // The text is appended to the same line (the file keeps its line count for the agent map's citations), so the
-  // bullet's one line contains `--relaunch` — what S6's grep command checks in the document.
   const line = `${LP_BEFORE}${LP_ACCEPT}`;
   assert.ok(!line.includes("\n"), "one line");
   assert.ok(line.startsWith("- **待人工驗收**"), "the same bullet");
@@ -338,15 +255,7 @@ test("S6 — the lane protocol names the acceptance relaunch", () => {
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// E582 S1 — two accepted tickets relaunch the lane once (docs/tickets/E582.md, specs/e582-two-accepted-relaunch.md)
-// ---------------------------------------------------------------------------------------------------------------
-
 test("E582 S1 — two accepted tickets relaunch the lane once", async () => {
-  // WHY: every other passing case has one stopped ticket, so a launcher that read only the first acceptance row
-  // would pass them all. With T1 and T2 both awaiting manual verification and both accepted, the lane is relaunched
-  // exactly once (one new window, after the old one's /exit), and the one prompt carries BOTH rows' full manifest
-  // lines in ticket order (T1 before T2) — the session marks both tickets `done`, so it must see both acceptances.
   const L = await loadLaunch();
   const rowT1 = accept("驗收 T1 S1：通過，外接螢幕上看過。");
   const rowT2 = accept("驗收 T2 S2：通過，手機上看過。");
@@ -359,7 +268,7 @@ test("E582 S1 — two accepted tickets relaunch the lane once", async () => {
     driver: f.driver,
     maxPolls: 5,
     onPoll: (n) => {
-      if (n === 2) laneReport(f.env, LANE); // the acceptance session's lane report ends the run
+      if (n === 2) laneReport(f.env, LANE);
     },
   });
   const r = await runCli(L, relaunchArgv(f.env), h.deps);

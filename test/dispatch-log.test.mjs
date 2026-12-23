@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the dispatch-log sidecar: append on write, isolation from the other sidecars, and where its
-// filename comes from (specs/e123a-lane-layout-migration.md AC13/AC14/AC15; T-E123A3-08, covering
-// T-E123A3-04). Spec-to-Test map: specs/e260e-comment-rationale.md (dispatch-log.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,10 +16,6 @@ function mkWorkspace(prefix = "dispatch-log-") {
   return ws;
 }
 
-// Sidecars are LANE_FILES entries — resolve through the lane-aware resolver
-// (these fixture workspaces carry no `.git`, so this resolves to
-// `.current/_primary/`), matching tools/telemetry.ts / tools/metrics.ts
-// (e123b9 J2, spec AC1/AC9).
 function telemetryPath(ws) {
   return resolveCurrentLanePaths(ws).telemetryPath;
 }
@@ -43,11 +34,6 @@ function readLines(p) {
 
 const FIVE_KEYS = ["ts", "feature", "agent_id", "dispatch_mechanism", "dispatch_mechanism_tier"].sort();
 
-// ============================================================================
-// AC15 — the sidecar filename is imported FROM LANE_FILES, not a second
-// hardcoded literal.
-// ============================================================================
-
 test("NAME1 (e123b9 J2, spec AC1 — FLIPPED): dispatchLogPath(ws) resolves to <ws>/.current/_primary/<LANE_FILES' dispatch entry filename> — not a second hardcoded literal", () => {
   const ws = "/some/workspace";
   assert.equal(dispatchLogPath(ws), resolveCurrentLanePaths(ws).dispatchLogPath);
@@ -64,11 +50,6 @@ test("NAME2: grep -n dispatch\\.jsonl tools/dispatch-log.ts shows no second stri
   assert.equal(codeLines.length, 0, `tools/dispatch-log.ts must not hardcode the literal "dispatch.jsonl" anywhere outside a comment — found: ${JSON.stringify(codeLines)}`);
 });
 
-// ============================================================================
-// AC13 — exactly 1 line appended when dispatch_mechanism is carried; 0 when
-// omitted. Best-effort, never throws, never alters the ToolResult.
-// ============================================================================
-
 test("INT1: a real tw_update_state write carrying dispatch_mechanism appends exactly 1 line to the lane's dispatch.jsonl, with the correct 5-key shape", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("dispatch-log-int1-");
@@ -78,7 +59,7 @@ test("INT1: a real tw_update_state write carrying dispatch_mechanism appends exa
     workspace_path: ws,
     active_feature: "int1-feat",
     status: "In_Progress",
-    agent_id: "pm", // fresh workspace: null -> pm:In_Progress is a legal starting transition
+    agent_id: "pm",
     completed_tasks: [],
     pending_notes: [],
     dispatch_mechanism: "task",
@@ -109,7 +90,6 @@ test("INT2: a real tw_update_state write that OMITS dispatch_mechanism appends N
     agent_id: "pm",
     completed_tasks: [],
     pending_notes: [],
-    // dispatch_mechanism intentionally omitted.
   });
   assert.ok(!res.isError, `expected an accepted write: ${res.content?.[0]?.text}`);
   assert.equal(fs.existsSync(dispatchLogPath(ws)), false, "no dispatch.jsonl should exist after a write that never carried dispatch_mechanism");
@@ -120,9 +100,6 @@ test("INT3: a REJECTED write (illegal transition) carrying dispatch_mechanism ap
   const ws = mkWorkspace("dispatch-log-int3-");
   resetSession(ws);
   markStateRead(ws);
-  // Fresh workspace: null -> sr-engineer:In_Progress is an illegal starting
-  // edge (must start at pm) — the exact scenario
-  // test/telemetry.test.mjs's INT1 uses to force TRANSITION_REJECTED.
   const res = await handleUpdateState({
     workspace_path: ws,
     active_feature: "int3-feat",
@@ -162,21 +139,13 @@ test("INT4: a second write on the same feature that omits dispatch_mechanism doe
     agent_id: "architect",
     completed_tasks: [],
     pending_notes: [],
-    // dispatch_mechanism omitted on this second write.
   });
   assert.equal(readLines(dispatchLogPath(ws)).length, 1, "an omitting write must not append a second line — the sidecar only grows on writes that CARRY dispatch_mechanism");
 });
 
-// ---------------------------------------------------------------------------
-// THROW — AC13: best-effort append never throws and never alters the real
-// ToolResult, even when the append itself fails (a REAL filesystem throw:
-// dispatch.jsonl's path is occupied by a directory, so appendFileSync hits
-// EISDIR). Mirrors test/telemetry.test.mjs's THROW1/THROW2 convention.
-// ---------------------------------------------------------------------------
-
 test("THROW1: appendDispatchRecord itself never throws even when the target path is a directory (EISDIR) or the workspace path is bogus (ENOTDIR)", () => {
   const ws = mkWorkspace("dispatch-log-throw1-");
-  fs.mkdirSync(dispatchLogPath(ws), { recursive: true }); // occupy the sidecar path with a directory (lane dir first)
+  fs.mkdirSync(dispatchLogPath(ws), { recursive: true });
   assert.doesNotThrow(() =>
     appendDispatchRecord(ws, { feature: "throw1-feat", agent_id: "pm", dispatch_mechanism: "task", dispatch_mechanism_tier: undefined }),
   );
@@ -192,7 +161,6 @@ test("THROW1: appendDispatchRecord itself never throws even when the target path
 test("THROW2: when the dispatch-log append fails (EISDIR), handleUpdateState's returned ToolResult has the identical shape/success as the same write on a healthy workspace — only the workspace-specific path/timestamp legitimately differ", async () => {
   setActiveStorage(new FileHandoffStorage());
 
-  // Control: real workspace, real dispatch-log append succeeds.
   const goodWs = mkWorkspace("dispatch-log-throw2-good-");
   resetSession(goodWs);
   markStateRead(goodWs);
@@ -208,9 +176,6 @@ test("THROW2: when the dispatch-log append fails (EISDIR), handleUpdateState's r
   });
   assert.ok(fs.existsSync(dispatchLogPath(goodWs)), "control run must have actually appended a dispatch-log line");
 
-  // Experiment: pre-create dispatch.jsonl AS A DIRECTORY so the real
-  // appendFileSync call inside appendDispatchRecord hits EISDIR. The handoff
-  // write itself must still succeed identically.
   const badWs = mkWorkspace("dispatch-log-throw2-bad-");
   fs.mkdirSync(dispatchLogPath(badWs), { recursive: true });
   resetSession(badWs);
@@ -227,11 +192,6 @@ test("THROW2: when the dispatch-log append fails (EISDIR), handleUpdateState's r
   });
 
   assert.equal(badResult.isError, goodResult.isError, "isError must be identical regardless of dispatch-log append success/failure");
-  // path/updated_at are inherently workspace- and time-specific (different
-  // tmpdir, different wall-clock instant) — normalize those two volatile
-  // fields out before comparing, so the assertion isolates exactly the
-  // invariant under test (AC13): the dispatch-log append's success/failure
-  // must never leak into the tool's own response shape.
   const goodPayload = JSON.parse(goodResult.content[0].text);
   const badPayload = JSON.parse(badResult.content[0].text);
   assert.equal(badPayload.success, goodPayload.success, "success must be identical regardless of dispatch-log append success/failure");
@@ -242,17 +202,9 @@ test("THROW2: when the dispatch-log append fails (EISDIR), handleUpdateState's r
   );
 });
 
-// ============================================================================
-// AC14 — sidecar isolation: metrics.jsonl/telemetry.jsonl are NEVER written
-// to by the dispatch-log append path.
-// ============================================================================
-
 test("ISO1: a dispatch-log append never creates or modifies .current/metrics.jsonl or .current/telemetry.jsonl", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("dispatch-log-iso1-");
-  // Pre-seed both OTHER sidecars with known, unrelated content so we can
-  // assert they are byte-unchanged afterward (not just "still absent"). The
-  // lane dir (.current/_primary) doesn't exist yet on a fresh workspace.
   fs.mkdirSync(path.dirname(telemetryPath(ws)), { recursive: true });
   fs.writeFileSync(telemetryPath(ws), '{"ts":"seed","gate":"seed","error_code":"seed","agent_id":"seed","feature":"seed"}\n');
   fs.writeFileSync(metricsPath(ws), '{"ts":"seed","feature":"seed"}\n');

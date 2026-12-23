@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E396 reproduction record (spec AC11): gates/expected-red.ts consulted a batched `covers:` review file only when
-// an id's own review_<id>.md was missing, so once QA_REVIEW_RECORD or an earlier FAIL created a per-id file
-// without the `## Expected-Red Diff` H2, PASS was rejected. Red before 0f67342, green after.
-// U1: no per-id files (control). U2: per-id files without the H2 for every id.
-// I: integration through handleUpdateState with per-id files created by the qa_review record.
-// Each case asserts the correct behaviour.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -66,14 +58,12 @@ test("E396 U2: per-id file without the H2 exists for every id, covering file has
   );
 });
 
-// E435: the judge is code-reviewer on every feature; the PASS comes from code-reviewer:In_Progress.
 async function passFrom(agent) {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
   const feature = "e396-int";
   fs.writeFileSync(expectedRedManifestPath(ws, feature), "some/test.mjs | a test name\n", "utf-8");
   writeCoveringFile(ws);
-  // E448 re-pin: a file-mode judge PASS needs a code-review report for every reviewed id (one covers: file).
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_e396.md"), `# Code review\n\ncovers: ${IDS.join(", ")}\n`, "utf-8");
   resetSession(ws);

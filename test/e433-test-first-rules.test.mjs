@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e433-test-first-rules.md AC1-AC9 (non-golden parts) (E433).
-// WHY: after E432 the server accepts both chains, but every served rule still described the old one
-// (qa judges and writes PASS). E433 switches the served text to the test-first chain (qa-engineer writes
-// the scenario tests, sr-engineer builds, code-reviewer judges and writes PASS) and removes the old-chain
-// text in the same change. These tests pin the contract: the five composed prompts carry one chain and
-// no old-judge phrase, each SOP says what the spec requires, and nothing the ticket promised to leave
-// alone moved. Each title starts with its AC id: `--test-name-pattern "AC<n>:"` runs one AC.
-// E435 (one chain, old path removed): the `chain_path` marker, `qa_round` and the qa judge leave the served
-// text and the server, so the checks below pin the marker-free wording (specs/e435-remove-old-path-
-// architecture.md *Copy*). Re-pinned titles carry `(E435)`.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,11 +16,7 @@ const { GATE_REGISTRY } = await import(path.join(ROOT, "dist", "gates", "registr
 const { PROMPT_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 const { PROMPT_TEMPLATE_3B } = await import(path.join(ROOT, "dist", "tools", "fanout-manifest.js"));
 
-// ------------------------------------------------------------------ Copy / Strings (spec, verbatim)
-
 const COPY = {
-  // E612 re-pin (docs/tickets/E612.md change 5): design-auditor leaves the const-12 chain line.
-  // E613 re-pin (docs/tickets/E613.md change 5): researcher leaves it too.
   chainMain: "pm → architect (if complex) → qa-engineer → sr-engineer → code-reviewer",
   forbidden: [
     "sr-engineer ↔ code-reviewer → qa-engineer",
@@ -42,7 +26,6 @@ const COPY = {
     "(qa-engineer, PASS)",
     "`qa_round` cap",
     "`(code-reviewer, In_Progress) → (qa-engineer, In_Progress)`",
-    // E435: the marker, the qa round counter and the removed ledger code are gone from every served text.
     "chain_path",
     "qa_round",
     "QA_ROUND_EXCEEDED",
@@ -58,29 +41,24 @@ const COPY = {
     "qa_reports/expected-red_<feature>.txt is declared but no ## Expected-Red Diff section was found in any " +
     "qa_reports/review_<id>.md for the PASS'd ids (covers: files count). Run the Expected-Red Diff step " +
     "(skill-code-reviewer) — diff the actual suite reds against the manifest and record the disposition before PASS.",
-  // E435 architecture Copy (T-36 / T-32), verbatim.
   const06Line7: "- `status=PASS` and `tw_complete_task` require the chain's judge, `agent_id=\"code-reviewer\"`.",
   qaLine13Tail: "Because you never write FAIL, no qa round is counted; the loops",
   qaLine31: "A `TRANSITION_REJECTED` on the claim: stop and report it with the rejection's hint.",
   archHandoff: "(`architect → sr-engineer` is not an edge)",
 };
 
-// E556 (spec specs/e556-judge-report-fields.md Copy e556.hint.er / e556.hint.ac), verbatim.
 const E556_HINT_ER =
   "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS with manifest_entries equal to its entry count (non-blank lines not starting with #) and every still-red or off-manifest red test listed; the server writes the ## Expected-Red Diff section. With no manifest, omit the field or pass \"skipped-no-manifest\". Features pinned below evidence schema v4 may instead record a ## Expected-Red Diff section in a qa_reports/review_<id>.md for the PASS'd ids (covers: files count).";
 const E556_HINT_AC =
   "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. Features pinned below evidence schema v4 may instead record that section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2). The server checks presence and per-scenario results only — the proofs' truthfulness stays with the judge.";
 
-// The Builder ≠ judge bullet exactly as at base (frozen in-test fixture; unchanged by E433, AC2 (c)).
 const BUILDER_NE_JUDGE =
   "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.";
-
-// ------------------------------------------------------------------ composed prompts (non-design, as served)
 
 const tmpDirs = [];
 after(() => {
   for (const d of tmpDirs) {
-    try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ }
+    try { fs.rmSync(d, { recursive: true, force: true }); } catch {}
   }
 });
 
@@ -91,7 +69,6 @@ setActiveStorage(new FileHandoffStorage());
 await new FileHandoffStorage().writeState(WS, FEATURE, "In_Progress", [], []);
 assert.ok(!fs.existsSync(path.join(WS, "design")), "fixture workspace is non-design");
 
-// The five roles: stripOriginTags + stripRationale are applied by buildPromptForRole (fullDetail=false).
 const FIVE = {
   "qa-engineer": "skill-qa-engineer.md",
   "sr-engineer": "skill-sr-engineer.md",
@@ -104,24 +81,16 @@ for (const [role, skill] of Object.entries(FIVE)) {
   BUNDLE[role] = buildPromptForRole(skill, role, WS).messages[0].content.text;
 }
 
-// ------------------------------------------------------------------ AC1
-
-// Pairing rule: a clause that gives qa-engineer a judge action (PASS, tw_complete_task, completed_tasks) and
-// neither negates it nor names the judge is a violation. Clause-level pairing catches an affirmative
-// sentence whatever verb it uses, which a keyword filter on the sentence misses.
 const JUDGE_TERM = /status=PASS|\bPASS\b(?!_)|tw_complete_task|completed_tasks/;
 const QA_ACTOR = /qa-engineer(?!'s)/;
 const NEGATED = /\b(never|not|no|cannot|can't|don't|nor|must not)\b/i;
 const JUDGE_NAMED = /code-reviewer|the chain's judge/;
-// A comma followed by a backticked name continues a list of names under the same verb, so it does not end the
-// clause (E605: "never call `tw_update_state`, `tw_complete_task` or `tw_rollback_task`" is one negated clause).
 function clauses(text) {
   return text
     .split(/(?<=[.;!?])\s+|\n+/)
     .flatMap((s) => s.split(/, (?!`)| — |: |(?= then )/))
     .filter((c) => c.trim() !== "");
 }
-// everyClauseIsQa: the raw qa SOP addresses qa-engineer as "you", so every clause there has the qa actor.
 function judgePairing(text, { everyClauseIsQa = false } = {}) {
   const judgeClauses = clauses(text).filter((c) => JUDGE_TERM.test(c));
   const violations = judgeClauses.filter(
@@ -142,7 +111,6 @@ for (const role of Object.keys(FIVE)) {
       [],
       `${role}: affirmative clause pairs qa-engineer with a judge action`,
     );
-    // Positive: the judge is named where PASS is assigned, and the ownership bullet names code-reviewer.
     assert.ok(
       text.includes("`status=PASS` and `tw_complete_task` require the chain's judge, `agent_id=\"code-reviewer\"`"),
       `${role}: const-06 PASS identity sentence`,
@@ -154,18 +122,14 @@ for (const role of Object.keys(FIVE)) {
   });
 }
 
-// ------------------------------------------------------------------ AC2
-
 test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b), builder ≠ judge unchanged (c), Limits (d), ownership + disclosure (e), build gate (f), state update (g)", () => {
   const c06 = content("const-06-chain-31-head.md");
   const c05 = content("const-05-core-standards.md");
   const c01 = content("const-01-core-head.md");
 
-  // (a) E435: the judge clause is unconditional — const-06 line 7 is the Copy text, no marker anywhere.
   assert.equal(c06.split("\n")[6], COPY.const06Line7, "(a) const-06 line 7 names the judge, agent_id code-reviewer, no marker condition");
   assert.ok(!c06.includes("chain_path"), "(a) const-06 no longer names the chain_path marker");
 
-  // (b)
   const ownership = c05.split("\n").find((l) => l.startsWith("- **Test ownership**"));
   assert.ok(ownership, "(b) Test ownership bullet exists");
   assert.ok(ownership.includes("ONLY qa-engineer writes test files"), "(b) keeps 'ONLY qa-engineer writes test files'");
@@ -176,10 +140,8 @@ test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b
   );
   assert.ok(ownership.includes("sr-engineer never edits a test qa-engineer wrote"), "(b) sr never edits a qa-written test");
 
-  // (c) frozen base bullet, exactly once
   assert.equal(count(c05, BUILDER_NE_JUDGE), 1, "(c) Builder ≠ judge bullet byte-identical to base");
 
-  // (d)
   assert.ok(!c01.split("\n").some((l) => /^\| `qa_round`/.test(l)), "(d) no qa_round Limits row");
   const row = c01.split("\n").find((l) => l.startsWith("| `sr_return` cap"));
   assert.ok(row, "(d) sr_return cap row exists");
@@ -187,7 +149,6 @@ test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b
   assert.equal(cells[1], "2", "(d) sr_return value 2");
   assert.ok(cells[2].includes("Max sr-engineer returns to qa-engineer between two `(pm, In_Progress)` writes; past it only that return is rejected. File mode only: SQLite/HTTP mode counts no returns."), "(d) sr_return meaning");
 
-  // (e)
   const ownerLine = c05.split("\n").find((l) => l.startsWith("- **`tw_complete_task` ownership**"));
   assert.ok(ownerLine.includes("code-reviewer"), "(e) tw_complete_task ownership names code-reviewer");
   const cond = c05.split("\n").find((l) => l.startsWith("- **Conditional test writing**"));
@@ -196,13 +157,11 @@ test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b
     "(e) Conditional test writing (c) discloses in pending_notes and the qa test report, not qa_review",
   );
 
-  // (f)
   const gate = c05.split("\n").find((l) => l.startsWith("- **Build gate**"));
   assert.ok(gate.includes("on the qa-engineer → sr-engineer hand-off only, compile errors are allowed solely in test files listed in `qa_reports/expected-red_<feature>.txt`, each entry with its reason"), "(f) R1 = (a)");
   assert.ok(gate.includes("An sr-engineer return of a test to qa-engineer"), "(f) D19 return clause");
   assert.ok(gate.includes("may carry back only those listed errors and adds none"), "(f) D19 carries back only listed errors, adds none");
   assert.ok(gate.includes("Every other hand-off, sr-engineer → code-reviewer included, stays at zero"), "(f) every other hand-off stays at zero");
-  // (f) D21: the allowance covers sr's stop to pm as well; sr -> code-reviewer stays zero
   assert.ok(
     gate.includes("or its stop to pm (`sr_return` cap reached, or a scenario cannot be built), may carry back only those listed errors and adds none"),
     "(f) D21 allowance covers sr-engineer's stop to pm (both cases)",
@@ -212,7 +171,6 @@ test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b
     "(f) D21 sr-engineer → code-reviewer is named as zero after the allowance, not inside it",
   );
 
-  // (g) D21: State update — a role the server accepts no write from stops and reports; a writable role takes over
   const upd = c05.split("\n").find((l) => l.startsWith("- **State update**"));
   assert.ok(upd, "(g) State update bullet exists");
   assert.ok(
@@ -221,8 +179,6 @@ test("AC2 (E435): constitution fragments — judge clause (a), test ownership (b
   );
   assert.ok(upd.includes("On crash/failure, still call it with the failure summary in `pending_notes`."), "(g) existing crash/failure sentence kept");
 });
-
-// ------------------------------------------------------------------ AC3
 
 test("AC3 (E435): skill-qa-engineer.md alone makes qa the test author (scenarios, public interface, open interface details, manifest, no verdict, return loops, bug ticket)", () => {
   const qa = content("skill-qa-engineer.md");
@@ -251,22 +207,17 @@ test("AC3 (E435): skill-qa-engineer.md alone makes qa the test author (scenarios
   assert.ok(!qa.includes("skill-qa-visual"), "no skill-qa-visual");
   assert.ok(!qa.includes("recommended_model: sonnet"), "no recommended_model: sonnet");
   assert.ok(qa.startsWith("---\nrecommended_model: opus\n---\n"), "frontmatter is recommended_model: opus");
-  // E435: no qa round, no marker — line 13 tail and the claim's rejection sentence are the Copy texts.
   assert.ok(qa.includes(COPY.qaLine13Tail), "line 13 tail: no qa round is counted");
   assert.ok(qa.includes(COPY.qaLine31), "claim rejection sentence carries no marker diagnosis");
   for (const s of ["qa_round", "QA_ROUND_EXCEEDED", "chain_path"]) assert.ok(!qa.includes(s), `qa SOP no longer names ${s}`);
-  // Pairing rule over the raw SOP: no affirmative clause hands qa-engineer a judge action.
   const { judgeClauses, violations } = judgePairing(qa, { everyClauseIsQa: true });
   assert.ok(judgeClauses.length > 0, "the scan saw at least one judge-term clause (vacuity guard)");
   assert.deepEqual(violations.map((c) => c.slice(0, 160)), [], "qa SOP clause gives qa-engineer a judge action");
-  // Step 7 hands off to sr-engineer and names no other next role (qa never routes to the judge).
   const step7 = qa.split("\n").find((l) => l.startsWith("7. **Hand off to sr-engineer**"));
   assert.ok(step7, "step 7 hand-off line exists");
   assert.ok(step7.includes('next_role="sr-engineer"'), 'step 7 carries next_role="sr-engineer"');
   assert.deepEqual(step7.match(/next_role="[^"]*"/g), ['next_role="sr-engineer"'], "step 7 names no other next_role");
 });
-
-// ------------------------------------------------------------------ AC4
 
 test("AC4: skill-sr-engineer.md builds to pre-written tests, has both return routes with Escalation Routes rows, and no QA Round Reply", () => {
   const sr = content("skill-sr-engineer.md");
@@ -293,13 +244,10 @@ test("AC4: skill-sr-engineer.md builds to pre-written tests, has both return rou
   const row1 = routes.split("\n").find((l) => l.includes("(return route 1)"));
   const row2 = routes.split("\n").find((l) => l.includes("(return route 2)"));
   assert.ok(row1 && /\| qa-engineer \|$/.test(row1.trim()), "return route 1 row routes to qa-engineer");
-  // A return keeps the feature moving (In_Progress); Blocked would stall it instead of handing qa the test.
   assert.equal(row1.split("|").map((c) => c.trim())[2], "In_Progress", "return route 1 status cell is In_Progress");
   assert.ok(row2 && /\| Blocked \|/.test(row2) && /\| pm \|$/.test(row2.trim()), "return route 2 row is Blocked to pm");
   assert.ok(routes.includes("`sr_return` cap reached"), "a row for the cap");
 });
-
-// ------------------------------------------------------------------ AC5
 
 test("AC5 (E435): skill-code-reviewer.md is the chain's judge (tests vs scenarios, full suite, Expected-Red Diff, AC Execution, audits, PASS and rejection rows, clean-context carve-outs)", () => {
   const cr = content("skill-code-reviewer.md");
@@ -312,13 +260,11 @@ test("AC5 (E435): skill-code-reviewer.md is the chain's judge (tests vs scenario
     "load-bearing",
     "**AC Execution**",
     "`## AC Execution Log`",
-    // E556 re-pin: step 8 now has the judge pass ac_execution_log (spec Copy e556.sop.step8).
     "pass `ac_execution_log`, one `{ scenario_id, ran, outcome, result }` per ticket scenario (per spec AC with no ticket file",
     "command or test, outcome / exit code, `pass` / `fail` / `manual`",
     "**Copy audit**",
     "**Visual-token audit**",
     "confirm the fix addresses the cause, not only the scenario",
-    // E556 re-pin: the PASS row and the rejection row name the judge-report fields.
     '`tw_update_state(status=PASS, agent_id="code-reviewer", review_verdict="APPROVED", completed_tasks=[<ids>], qa_review="<summary>", qa_suite_result={passed, total, failed, exit_code, command}, expected_red_diff, ac_execution_log)`',
     'Then `tw_complete_task(<task-id>, agent_id="code-reviewer")` per id',
     "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, expected_red_diff, ac_execution_log, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
@@ -336,16 +282,12 @@ test("AC5 (E435): skill-code-reviewer.md is the chain's judge (tests vs scenario
   assert.ok(/\| qa-engineer \|$/.test(byCause("test defect").trim()), "test defect routes to qa-engineer");
   assert.ok(/\| sr-engineer \|$/.test(byCause("implementation only").trim()), "implementation only routes to sr-engineer");
   assert.ok(/\| pm \|$/.test(byCause("scenario defect").trim()), "scenario defect routes to pm");
-  // No row hands APPROVED to qa-engineer: the PASS row routes to a human, never to qa.
   assert.ok(!/APPROVED[^\n]*\|\s*qa-engineer\s*\|/.test(routes), "no APPROVED → qa-engineer row");
   assert.ok(/\| PASS \| PASS \|[^|]*\| human \|/.test(byCause("| PASS |")), "PASS row ends the chain at the human");
-  // E435: the judge needs no marker, so the "The marker" bullet and its removed code are gone.
   assert.ok(!cr.includes("**The marker**"), "no 'The marker' bullet");
   assert.ok(!cr.includes("REVIEWER_COMPLETED_TASKS_REJECTED"), "no REVIEWER_COMPLETED_TASKS_REJECTED");
   assert.ok(!cr.includes("chain_path"), "code-reviewer SOP no longer names chain_path");
 });
-
-// ------------------------------------------------------------------ AC6
 
 test("AC6 (E435): pm routes architect or qa-engineer with no marker, bugfix mode, amend path and counters; architect routes to qa-engineer", () => {
   const pm = content("skill-pm.md");
@@ -382,10 +324,7 @@ test("AC6 (E435): pm routes architect or qa-engineer with no marker, bugfix mode
   assert.ok(coord.includes("never write the ticket's scenarios yourself"), "no scenario is written for a bare tracker id");
 });
 
-// ------------------------------------------------------------------ AC7
-
 test("AC7: integrator names the judge's PASS; PROMPT_TEMPLATE_3B scope line; PROMPT_REGISTRY descriptions", () => {
-  // E615: skill-release-engineer.md is deleted; E616 (R1, R5): skill-doc-writer.md is deleted, so only integrator is checked.
   for (const f of ["skill-integrator.md"]) {
     const t = content(f);
     assert.ok(t.includes("(code-reviewer, PASS)"), `${f} names (code-reviewer, PASS)`);
@@ -393,7 +332,6 @@ test("AC7: integrator names the judge's PASS; PROMPT_TEMPLATE_3B scope line; PRO
     assert.ok(!t.includes("qa PASS"), `${f} has no 'qa PASS'`);
   }
 
-  // PROMPT_TEMPLATE_3B: scope line, and its unchanged properties.
   const lines = PROMPT_TEMPLATE_3B.split("\n");
   assert.equal(count(PROMPT_TEMPLATE_3B, COPY.scopeLine), 1, "the scope line is tpl.scope_line, once");
   assert.ok(!PROMPT_TEMPLATE_3B.includes("走到 qa PASS"), "old scope line gone");
@@ -405,8 +343,6 @@ test("AC7: integrator names the judge's PASS; PROMPT_TEMPLATE_3B scope line; PRO
   assert.equal(byName["qa-engineer"], COPY.descQa, "desc.qa");
   assert.equal(byName["code-reviewer"], COPY.descCodeReviewer, "desc.code_reviewer");
 });
-
-// ------------------------------------------------------------------ AC8
 
 function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -431,20 +367,15 @@ test("AC8: templates pin qa-engineer opus (tpl.qa_desc), code-reviewer opus (tpl
   }
 });
 
-// ------------------------------------------------------------------ AC9
-
 test("AC9: hints — the two rewritten hints name steps that exist in skill-code-reviewer.md", () => {
   const live = Object.fromEntries(GATE_REGISTRY.map((g) => [g.errorCode, g]));
   const cr = content("skill-code-reviewer.md");
 
-  // E556 re-pin: both hints now name the judge-report fields (spec Copy e556.hint.er / e556.hint.ac); the E435
-  // hint.expected_red text (COPY.hintExpectedRed) is kept above for the record but is no longer live.
   assert.equal(live.EXPECTED_RED_DIFF_MISSING.hintStatic, E556_HINT_ER);
   assert.equal(live.AC_EXECUTION_LOG_MISSING.hintStatic, E556_HINT_AC);
   assert.ok(live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("truthfulness stays with the judge."));
   assert.ok(!live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("Phase 3.5"), "no dangling qa Phase 3.5 pointer");
   assert.ok(!live.AC_EXECUTION_LOG_MISSING.hintStatic.includes("qa-engineer / code-reviewer"), "old truthfulness owner gone");
-  // each step the hints name exists by that label in the code-reviewer SOP
   assert.ok(cr.includes("**Expected-Red Diff**"), "Expected-Red Diff step label exists");
   assert.ok(cr.includes("**AC Execution**"), "AC Execution step label exists");
 });

@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E603-01) for docs/tickets/E603.md S1, S2, S3, S5 (specs/e603-sr-engineer-core.md): sr-engineer's bundled
-// SOP is cut to agc's process, and the craft it carried (persona, geometry and render self-checks, type/lint,
-// security checklist) becomes this repository's own role guide, served by the host through `roleGuides`.
-// WHY: agc ships every adopter the same sr-engineer core; craft that only fits one stack (Figma reads, CSS geometry,
-// tsc/mypy) belongs in a role guide the adopter owns (E602), so the core must hold process only, and other role
-// SOPs must stop pointing at sr-engineer steps that no longer exist in it.
-// S4 (full suite), S6 (grep of the role guide) and S7 (role guide body vs test/fixtures/e603/role-guide-body.txt)
-// are command-verified; no test here. The role guide file is a tracked document, which tests may not read
-// (test/e538-no-doc-reads.test.mjs), so S2 checks only what the composition serves for it.
-// No absolute local path or sha is pinned.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,8 +19,6 @@ const { fillInstallRoot } = await imp("dist/prompts/install-root.js");
 const content = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 const lineStarting = (text, prefix) => text.split("\n").find((l) => l.startsWith(prefix));
 
-// The whole of content/skill-sr-engineer.md after the change: the kept text of the file at 8ea7111c with only
-// revision changes 1 to 8 applied, the role guide checks line as step 5, and steps 5 (type/lint), 6 and 7a gone.
 const EXPECTED_CORE_LINES = [
   "---",
   "recommended_model: opus",
@@ -85,7 +71,6 @@ const EXPECTED_CORE_LINES = [
 ];
 const EXPECTED_CORE = EXPECTED_CORE_LINES.join("\n");
 
-// Ticket strings, verbatim.
 const STEP1A =
   '1a. **Claim**: before any file edit, `tw_update_state(status=In_Progress, agent_id="sr-engineer", pending_notes=["sr-engineer: building <task-ids>"])`. A claim rejected with `REPRO_MANIFEST_MISSING` means qa-engineer handed over neither the red-test manifest nor the no-new-test record: stop, edit no file, write no further state, and report the rejection so qa-engineer is dispatched again to write one of them.';
 const STEP5 = "5. **Role guide checks**: before handoff, run every check your role guide lists; if it lists none, skip this step.";
@@ -95,7 +80,6 @@ const ROUND_REPLY_2 =
   "2. Address each CHANGES_REQUESTED finding in code only; write nothing in the review report. A note code-reviewer's round needs goes in your own `pending_notes` in step 3.";
 const SECURITY_LINE = "- **Security** — injection vectors, hardcoded secrets, unvalidated boundaries.";
 
-// E602 render strings, verbatim (docs/tickets/E602.md strings table).
 const CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 const GUIDE_DIR = ".claude/skills/agc-sr-engineer";
@@ -106,7 +90,6 @@ const GUIDE_BLOCK =
 const HINT = "Recommended model for this role:";
 const SEP = "\n\n---\n\n";
 
-/** sr-engineer's core text as served: shipped content/, partial expansion, transforms, install-root fill (as e602). */
 function coreText(host) {
   const load = (f) => content(f);
   const raw = composeSkill("skill-sr-engineer.md", hostCapabilitiesFor(host), load, () => false);
@@ -114,7 +97,6 @@ function coreText(host) {
   return fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
 }
 
-/** The role SOP part of a role prompt: after the constitution's separator, before the model hint / state. */
 function promptPart(text) {
   const start = text.indexOf(SEP);
   assert.notEqual(start, -1, "the prompt has a constitution / skill separator");
@@ -127,12 +109,7 @@ function promptPart(text) {
 
 const trimEnd = (s) => s.replace(/\s+$/, "");
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("E603 S1: content/skill-sr-engineer.md holds only the kept process — kept steps and sections with revision changes 1-8, the role guide checks line as step 5, no Persona, no step 6, no step 7a, no removed 3a items", () => {
-  // WHY: the core is what agc serves every adopter (R3, R6-R9); it keeps its file name and front matter
-  // (`recommended_model: opus`, R15/R31), and nothing but the ticket's edits may change the kept text, so the whole
-  // file is compared with the expected text.
   const sr = content("skill-sr-engineer.md");
   assert.ok(sr.startsWith("---\nrecommended_model: opus\n---\n# Skill: sr-engineer\n"), "front matter and title kept");
   assert.ok(!sr.includes("## Persona"), "no ## Persona section");
@@ -155,9 +132,6 @@ test("E603 S1: content/skill-sr-engineer.md holds only the kept process — kept
 });
 
 test("E603 S2: composing tw_switch_role(\"sr-engineer\") in this repository serves the core, then a role guide block with the host-load line naming step 4 and agc-sr-engineer", async () => {
-  // WHY: the removed craft is not dropped, it is this repository's own role guide (R32); with `host: "claude-code"`
-  // and a `.claude/skills/` path E602 hands it to the host to load, so the composed SOP names the skill and pastes
-  // none of its body. Both render paths must serve the same role SOP part.
   setActiveStorage(new FileHandoffStorage());
   assert.ok(fs.existsSync(path.join(ROOT, GUIDE_DIR, "SKILL.md")), "the role guide file exists");
   const res = JSON.parse(switchRole("sr-engineer", ROOT));
@@ -176,20 +150,12 @@ test("E603 S2: composing tw_switch_role(\"sr-engineer\") in this repository serv
 });
 
 test("E603 S3: the architect line names the sr-engineer render self-check only when its role guide has one, and the code-reviewer Security line ends after \"unvalidated boundaries\"", () => {
-  // WHY: the core no longer has a Scoped Render Self-Check or a security checklist (R34, R35), so other role SOPs
-  // must not cite them as if every adopter's sr-engineer ran them.
-  // E609 re-pin (docs/tickets/E609.md Test impact, R12): the architect Per-region structural numbers line left
-  // content/skill-architect.md for this repository's qa-engineer role guide, a tracked document tests may not read;
-  // E609 S5 checks it by command against test/fixtures/e609/qa-guide-tail.txt. Only the code-reviewer half stays.
   const cr = content("skill-code-reviewer.md");
   assert.equal(lineStarting(cr, "- **Security** —"), SECURITY_LINE, "code-reviewer Security line ends after unvalidated boundaries");
   assert.ok(!cr.includes("sr-engineer security checklist"), "no citation of the removed security checklist");
 });
 
 test("E603 S5: the core's process fixes — step 1a claim after the partial, agent_id on the three hand-off calls, the 3b rewording, no impl path, step 4 reads Added during build, Round Reply step 2 writes nothing in the report, the task oversized note", () => {
-  // WHY: findings S1-S8 of the 2026-12-18 process review (R25, R27, R28, R30): each fixes a process step the server
-  // already enforces differently (the claim is where REPRO_MANIFEST_MISSING fires; every write needs agent_id; the
-  // review report is the judge's evidence; step 7a duplicated qa-engineer's manifest).
   const sr = content("skill-sr-engineer.md");
   const lines = sr.split("\n");
   const partial = lines.indexOf("{{PARTIAL:step1-preflight}}");

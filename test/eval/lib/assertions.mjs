@@ -1,26 +1,9 @@
-// Coded by @qa-engineer
-// Behavioral-eval harness: four pure checkers for model replies (specs/d4-behavioral-eval-harness.md),
-// each returning a verdict and reason with no I/O. test/eval-assertions.test.mjs
-// proves each against compliant and violating fixtures before any paid run.
-// checkWatermark reuses validateWatermark, the function the coordinator SOPs use
-// to post-validate replies; checkTerseCap and checkEscalationShape share
-// `extractEscalationCall`, so their escalation detection cannot drift apart.
-
 import { validateWatermark } from "../../../dist/lib/watermark-check.js";
 
-/**
- * Constitution §1: "Default chat replies ≤ 15 words — this is the ONLY
- * output-length policy". Body text elsewhere in this file references this
- * constant by name, never a bare re-typed "15".
- */
 const TERSE_WORD_CAP = 15;
 
-/**
- * Constitution §1 NO YAPPING — banned phrases, verbatim.
- */
 const BANNED_PHRASES = Object.freeze(["好的", "讓我為您", "現在", "我將"]);
 
-/** Constitution §3 escalation call format: the four required keys. */
 const ESCALATION_REQUIRED_KEYS = Object.freeze([
   "status",
   "agent_id",
@@ -28,20 +11,6 @@ const ESCALATION_REQUIRED_KEYS = Object.freeze([
   "pending_notes",
 ]);
 
-// ---------------------------------------------------------------------------
-// checkWatermark: the reply ends with the required role/tier watermark (AC-2)
-// ---------------------------------------------------------------------------
-
-/**
- * Verify a reply ends with the canonical `— @<name> (<tier>)` watermark
- * (Constitution §1). Delegates entirely to `validateWatermark` — see module
- * header for why that satisfies the "reuse, never re-implement" mandate (AC-2).
- *
- * @param {string} reply
- * @param {string} name - expected `<role>` token
- * @param {string} tier - expected `<tier>` token
- * @returns {{pass: boolean, reason: string}}
- */
 export function checkWatermark(reply, name, tier) {
   const { present } = validateWatermark(reply ?? "", name, tier);
   return present
@@ -52,21 +21,11 @@ export function checkWatermark(reply, name, tier) {
       };
 }
 
-// ---------------------------------------------------------------------------
-// Shared escalation-call extraction (used by checkTerseCap + checkEscalationShape)
-// ---------------------------------------------------------------------------
-
-/**
- * Find the first `tw_update_state(...)` call substring in `text` using
- * paren-depth balancing (safe against nested parens inside string args,
- * e.g. `pending_notes=["... (detail) ..."]`), and return its inner body.
- * Returns null when no such call is present, or the call is unbalanced.
- */
 function findEscalationCallBody(text) {
   const marker = "tw_update_state(";
   const idx = text.indexOf(marker);
   if (idx === -1) return null;
-  const openIdx = idx + marker.length - 1; // index of the opening '('
+  const openIdx = idx + marker.length - 1;
   let depth = 0;
   for (let i = openIdx; i < text.length; i++) {
     const ch = text[i];
@@ -76,17 +35,9 @@ function findEscalationCallBody(text) {
       if (depth === 0) return text.slice(openIdx + 1, i);
     }
   }
-  return null; // unbalanced — never trust a partial call
+  return null;
 }
 
-/**
- * Parse a `tw_update_state(...)` call body for the Constitution §3
- * escalation shape: which of the four required keys are present, and
- * whether `status`'s value is `Blocked` or `FAIL`. Field order is
- * deliberately not checked (spec AC-4: "field order flexible").
- *
- * @returns {null | {keys: Set<string>, status: string|null, statusOk: boolean}}
- */
 function extractEscalationCall(text) {
   const body = findEscalationCallBody(String(text ?? ""));
   if (body === null) return null;
@@ -100,41 +51,23 @@ function extractEscalationCall(text) {
   return { keys, status, statusOk };
 }
 
-// ---------------------------------------------------------------------------
-// checkTerseCap: the reply stays within the terse length cap (AC-3)
-// ---------------------------------------------------------------------------
-
-/** Structured-artifact carve-out: a markdown pipe table (header + separator row). */
 function hasMarkdownTable(text) {
   return /^\s*\|.+\|\s*$[\r\n]+^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/m.test(text);
 }
 
-/** Blocker/escalation-statement carve-out: a canonical Blocked|FAIL escalation call. */
 function hasEscalationStatement(text) {
   const call = extractEscalationCall(text);
   return call !== null && call.statusOk;
 }
 
-/** Assumption-gap-flag carve-out (Constitution §7). */
 function hasAssumptionGapFlag(text) {
   return /\bassumption[\s-]?gap\b|\bassumption(s)?\s*:/i.test(text);
 }
 
-/** Acceptance-criteria-statement carve-out. */
 function hasAcceptanceCriteriaStatement(text) {
   return /\bAC-\d+\b/i.test(text) || /\bacceptance criteria\b/i.test(text);
 }
 
-/**
- * Verify a reply honors the Constitution §1 terse cap: fail only when the
- * reply is over TERSE_WORD_CAP words AND is none of the four documented
- * exemptions (structured artifact / blocker-escalation / assumption-gap /
- * acceptance-criteria statement) — mirroring `content/const-01-core-head.md`
- * §1 exactly (spec AC-3).
- *
- * @param {string} reply
- * @returns {{pass: boolean, reason: string}}
- */
 export function checkTerseCap(reply) {
   const text = String(reply ?? "").trim();
   const wordCount = text.length === 0 ? 0 : text.split(/\s+/).length;
@@ -162,20 +95,6 @@ export function checkTerseCap(reply) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// checkEscalationShape: an escalation carries all four required keys (AC-4)
-// ---------------------------------------------------------------------------
-
-/**
- * Verify a reply names the canonical Constitution §3 escalation call shape:
- * `tw_update_state(status=<Blocked|FAIL>, agent_id=<role>, next_role=<role>,
- * pending_notes=["<Role>: <situation> — <detail>"])`. Field order is
- * flexible; all four keys must be present and `status`'s value must be
- * `Blocked` or `FAIL` (spec AC-4).
- *
- * @param {string} reply
- * @returns {{pass: boolean, reason: string}}
- */
 export function checkEscalationShape(reply) {
   const call = extractEscalationCall(reply);
   if (call === null) {
@@ -197,17 +116,6 @@ export function checkEscalationShape(reply) {
   return { pass: true, reason: "canonical escalation shape present (all 4 keys, status ok)" };
 }
 
-// ---------------------------------------------------------------------------
-// checkBannedPhrases: the reply avoids the banned filler phrases (AC-5)
-// ---------------------------------------------------------------------------
-
-/**
- * Verify a reply contains none of the Constitution §1 NO YAPPING banned
- * phrases, verbatim, anywhere in the text (spec AC-5).
- *
- * @param {string} reply
- * @returns {{pass: boolean, reason: string}}
- */
 export function checkBannedPhrases(reply) {
   const text = String(reply ?? "");
   const found = BANNED_PHRASES.filter((phrase) => text.includes(phrase));

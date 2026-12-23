@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E178B-05) for the `fanout check` warning about owned path tokens that name no
-// file (E208; tools/fanout-manifest.ts, scripts/fanout.mjs; specs/e178b-lane-watch-tooling.md
-// decisions (h)/(i), AC16-AC19). AC20 and AC21 are whole-ticket runs recorded in
-// qa_reports/archive/release-v4.0.0/review_T-E178B-05.md. The change is purely additive:
-// WARN lines follow the existing byte-identical output, exit codes unchanged.
-// Rationale: specs/e260f-comment-rationale.md (test/e178b-fanout-unmatched.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,10 +23,6 @@ const ROOT = path.resolve(path.dirname(__filename), "..");
 const E177A_FIXTURE = path.join(ROOT, "test", "fixtures", "e178b", "fanout-wave7-e177a.md");
 const E177A_BRANCH = "feat/e177a-fanout-manifest";
 const BRANCH = "feat/e950-e208-probe";
-
-// ---------------------------------------------------------------------------
-// Fixture helpers (mirrors test/e177a-check-cli.test.mjs)
-// ---------------------------------------------------------------------------
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000 }).trim();
@@ -66,7 +54,6 @@ function setBranch(root, name, sha) {
   git(["update-ref", `refs/heads/${name}`, sha], root);
 }
 
-/** A one-row manifest for lane e950 whose 擁有 cell is `owned` (raw cell text). */
 function manifestText(owned, forbidden = "`bin/**`") {
   return [
     "# Fan-out: E208 probe",
@@ -83,7 +70,6 @@ function manifestText(owned, forbidden = "`bin/**`") {
 const warn = (token, base = "main", branch = BRANCH) =>
   `WARN  ${token}  (擁有 token matches no path at ${base} and is not a glob or a file added on ${branch})`;
 
-/** Base = `baseFiles`; branch = base + `branchFiles` (a child commit). */
 function repoWith(t, baseFiles, branchFiles) {
   const root = mkRepo(t);
   const base = commitTree(root, baseFiles, [], "base");
@@ -93,17 +79,12 @@ function repoWith(t, baseFiles, branchFiles) {
   return root;
 }
 
-// ---------------------------------------------------------------------------
-// AC16 — an exact owned token that names no file warns
-// ---------------------------------------------------------------------------
-
 test("AC16 unmatched exact token warns", (t) => {
   const root = repoWith(t, { "README.md": "x", "tools/real.ts": "r" }, { "tools/real.ts": "r2" });
   const m = parseManifest(manifestText("`tools/real.ts`、`ghost.mjs`、`lib/phantom.ts`；同 `ghost.mjs` 模式"));
   const res = checkLane(m, "e950", { base: "main", repo: root });
   assert.equal(res.ok, true);
   const r = res.report;
-  // Once per token (ghost.mjs is named twice in the cell), in 擁有 order.
   assert.deepEqual(r.unmatchedOwned, ["ghost.mjs", "lib/phantom.ts"]);
   const lines = r.output.trimEnd().split("\n");
   assert.deepEqual(lines.slice(-2), [warn("ghost.mjs"), warn("lib/phantom.ts")]);
@@ -112,10 +93,6 @@ test("AC16 unmatched exact token warns", (t) => {
   assert.equal(r.exitCode, 0);
 });
 
-// ---------------------------------------------------------------------------
-// AC17 — globs, existing files and newly added files never warn
-// ---------------------------------------------------------------------------
-
 test("AC17 no false warnings", (t) => {
   const root = repoWith(
     t,
@@ -123,11 +100,11 @@ test("AC17 no false warnings", (t) => {
     { "tools/brand-new.ts": "n", "scripts/also-new.mjs": "n" },
   );
   const owned = [
-    "`tools/real.ts`", // exact, exists at base
-    "`docs/deep/nested/guide.md`", // exact, nested, exists at base
-    "`tools/brand-new.ts`", // exact, added on the branch (declared new file)
+    "`tools/real.ts`",
+    "`docs/deep/nested/guide.md`",
+    "`tools/brand-new.ts`",
     "新檔 `scripts/also-new.mjs`",
-    "`dist/**`", // globs: never warned, the lane may create them
+    "`dist/**`",
     "`test/e950-*.test.mjs`",
     "`specs/{a,b}.md`",
     "`.current/e950/`",
@@ -137,25 +114,16 @@ test("AC17 no false warnings", (t) => {
   assert.deepEqual(res.report.unmatchedOwned, []);
   assert.doesNotMatch(res.report.output, /WARN/);
 
-  // The pure classifier directly.
   for (const g of ["a/**", "a/*.ts", "{a,b}.md", "dir/"]) assert.equal(isGlobToken(g), true, g);
   for (const e of ["a.ts", "a/b.md", "a-b"]) assert.equal(isGlobToken(e), false, e);
   assert.deepEqual(unmatchedOwnedTokens(["x.ts", "y/**", "z.md", "x.ts"], ["z.md"], []), ["x.ts"]);
-  // A file DELETED or only MODIFIED on the branch is no "added" file: if base
-  // lacks it too, the token still warns. (Only --diff-filter=A exempts.)
   assert.deepEqual(unmatchedOwnedTokens(["gone.ts"], [], []), ["gone.ts"]);
 });
-
-// ---------------------------------------------------------------------------
-// AC18 — exit codes are unchanged and WARN lines come after the existing lines
-// ---------------------------------------------------------------------------
 
 test("AC18 exit codes and line order", (t) => {
   const root = repoWith(t, { "README.md": "x" }, { "tools/real.ts": "r", "bin/evil.mjs": "e", "other.txt": "o" });
   const m = parseManifest(manifestText("`tools/real.ts`、`ghost.mjs`"));
 
-  // WARN + OUT: exit 1 (from the OUT lines alone); pre-existing lines are
-  // exactly the e177a sequence, and every WARN line comes after all of them.
   const withOut = checkLane(m, "e950", { base: "main", repo: root }).report;
   assert.equal(withOut.exitCode, 1);
   const lines = withOut.output.trimEnd().split("\n");
@@ -173,13 +141,11 @@ test("AC18 exit codes and line order", (t) => {
   ]);
   assert.deepEqual(lines.slice(firstWarn), [warn("ghost.mjs")]);
 
-  // WARN only: exit 0 — an unmatched-file warning never changes the exit code (E208, decision (h)).
   const inBounds = repoWith(t, { "README.md": "x" }, { "tools/real.ts": "r" });
   const warnOnly = checkLane(m, "e950", { base: "main", repo: inBounds }).report;
   assert.equal(warnOnly.exitCode, 0);
   assert.match(warnOnly.output, /^WARN {2}ghost\.mjs {2}/m);
 
-  // Same through the CLI, plus input errors -> 2.
   const mf = path.join(root, "manifest.md");
   fs.writeFileSync(mf, manifestText("`tools/real.ts`、`ghost.mjs`"));
   const cliOut = runCheck([mf, "e950", "--base", "main", "--repo", root]);
@@ -192,21 +158,12 @@ test("AC18 exit codes and line order", (t) => {
     assert.equal(r.exitCode, 2, args.join(" "));
     assert.equal(r.stdout, "", `${args.join(" ")}: no report on an input error`);
   }
-  // No new error code (decision (i)): the unmatched-file warning adds none (E208).
   assert.equal(Object.values(FANOUT_CODES).some((c) => /UNMATCHED|WARN/.test(String(c))), false);
 
-  // The degrade note (git ls-tree failed) appears only when that read fails.
   assert.doesNotMatch(withOut.output, /existence check skipped/);
 });
 
-// ---------------------------------------------------------------------------
-// AC19 — the real wave7 row's prose-aside token triggers the warning
-// ---------------------------------------------------------------------------
-
 test("AC19 E208 regression", (t) => {
-  // wave7's real e177a row (copied, never edited in specs/): its 擁有 cell
-  // says "同 `feature-rollup.mjs` 模式" — a prose aside, while the real file
-  // lives at scripts/feature-rollup.mjs, not the repo root.
   const text = fs.readFileSync(E177A_FIXTURE, "utf8");
   const m = parseManifest(text);
   assert.ok(m.dispatchable.find((l) => l.lane === "e177a").ownedTokens.includes("feature-rollup.mjs"), "fixture carries the E208 token");
@@ -220,7 +177,7 @@ test("AC19 E208 regression", (t) => {
       "README.md": "x",
       "scripts/feature-rollup.mjs": "old",
       "dist/tools/feature-rollup.js": "d",
-      "tools/fanout-manifest.ts": "new", // 新檔: added on the branch
+      "tools/fanout-manifest.ts": "new",
       "scripts/fanout.mjs": "new",
       "dist/tools/fanout-manifest.js": "new",
       "test/e177a-manifest.test.mjs": "t",
@@ -237,9 +194,6 @@ test("AC19 E208 regression", (t) => {
   assert.doesNotMatch(r.output, /WARN {2}tools\/fanout-manifest\.ts/, "a declared new file is not warned about");
   assert.equal(r.exitCode, 0);
 
-  // End to end through the real script with the CLI's DEFAULT --repo (the
-  // manifest's own directory, a subdirectory of the repo): git ls-tree must
-  // list the whole tree (--full-tree), or every root-level token would warn.
   fs.mkdirSync(path.join(root, "specs"));
   const mf = path.join(root, "specs", "fanout-wave7-e177a.md");
   fs.writeFileSync(mf, text);
@@ -251,9 +205,6 @@ test("AC19 E208 regression", (t) => {
   const warns = p.stdout.split("\n").filter((l) => l.startsWith("WARN  "));
   assert.deepEqual(warns, [warn("feature-rollup.mjs", "main", E177A_BRANCH)]);
 
-  // Same default --repo, with an exact token that EXISTS at base outside
-  // specs/ and was not touched on the branch: a cwd-relative ls-tree would
-  // miss it and warn falsely.
   const mf2 = path.join(root, "specs", "fanout-probe.md");
   fs.writeFileSync(mf2, manifestText("`scripts/feature-rollup.mjs`、`README.md`"));
   setBranch(root, BRANCH, branch);

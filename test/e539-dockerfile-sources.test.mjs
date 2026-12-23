@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E539 S1 (docs/tickets/E539.md, specs/e539-dockerfile-sources.md): the
-// Dockerfile's builder stage must copy every source `npm run build` reads
-// before it runs that build. The required list is derived from tsconfig.json's
-// `include` array (directories via getTsConfigSourceDirs, single-file entries
-// read directly) plus the one spec file the postbuild transitions-sync check
-// reads, so a source root added to tsconfig.json later fails this test instead
-// of silently breaking `docker build` again.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,24 +7,12 @@ import { getTsConfigSourceDirs } from "../dist/lib/tsconfig-source-dirs.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// The postbuild script (scripts/check-transitions-sync.mjs) exits 1 when this
-// file is missing, so the image build needs it even though tsc does not.
-// E563 S3: the matrix moved from specs/ to docs/ so deleting finished specs
-// never removes a build input. E625 S4: the matrix moved again, into the
-// architecture guide, and the retired blueprint is gone.
 const POSTBUILD_SPEC = "docs/architecture.md";
 
-/** Normalise a COPY source or include entry for comparison: no leading "./", no trailing "/". */
 function normalise(p) {
   return p.replace(/^\.\//, "").replace(/\/+$/, "");
 }
 
-/**
- * Return the source paths of every COPY instruction in the builder stage
- * (first FROM up to the second FROM) that appears before the first
- * `RUN npm run build`. Line continuations are joined; flags such as
- * `--chown=` are dropped; the last argument (the destination) is dropped.
- */
 function builderCopySourcesBeforeBuild(dockerfileText) {
   const logical = dockerfileText
     .replace(/\\\r?\n/g, " ")
@@ -76,8 +55,6 @@ test("S1 — The builder stage copies everything `npm run build` reads", () => {
     .filter((e) => typeof e === "string" && !e.includes("/"))
     .map(normalise);
 
-  // Sanity: guards against a broken helper import or an emptied include list
-  // turning this test vacuously green.
   for (const d of ["gates", "schema", "lib"]) {
     assert.ok(dirs.includes(d), `getTsConfigSourceDirs must return '${d}'`);
   }

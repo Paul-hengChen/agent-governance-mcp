@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E376 (lane e359, specs/e359-server-core-fixes.md AC-E376-1, 2, 4). Invariant: the state block injected into
-// every role prompt and the SessionStart hook omits the previous hop's dispatch_mechanism_tier, like
-// tw_get_state does since E184, so the next writer self-reports instead of copying. The record on disk
-// is untouched, and every other key (dispatch_mechanism included) renders as before, in the same order.
-// AC-E376-3 and AC-E376-5 are proven by running the named unmodified suites and the golden capture.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -46,7 +39,6 @@ async function seed(ws, extra = {}) {
   resetSession(ws);
 }
 
-// First fenced ```json block after the state heading (the fence is >= 3 backticks).
 function stateJson(text) {
   const start = text.indexOf("## 📍 Current Project State");
   assert.ok(start >= 0, "state heading present");
@@ -78,7 +70,7 @@ test("AC-E376-1: buildPromptForRole state block has no dispatch_mechanism_tier, 
   const expectedKeys = Object.keys(state).filter((k) => k !== "dispatch_mechanism_tier");
   assert.deepEqual(Object.keys(parsed), expectedKeys, "same keys in the same order, minus the one key");
   for (const k of expectedKeys) {
-    if (k === "pending_notes") continue; // free text is sanitized (backticks added), covered by e137 round-trip
+    if (k === "pending_notes") continue;
     assert.deepEqual(parsed[k], JSON.parse(JSON.stringify(state[k])), `key ${k} unchanged`);
   }
 });

@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E158-03) for specs/e158-range-subject-audit.md: a check whose subject comes from a commit range must
-// fail loudly when the range is empty, because a for-all over nothing passes without inspecting anything.
-// Covered: AC-E158-1 (verify-release Check 1 refuses an empty commit), AC-E158-4 (check-bookkeeping --base that does
-// not resolve, and the post-cut-approval extension: --base with no merge-base), AC-E158-4b (no base at all; a base
-// without docs/backlog.md keeps the note), AC-E158-5 (fanout check), AC-E158-6 (fanout owners --range).
-// AC-E158-2 (zero-commit enumeration) cannot be reached from a real repo; code review judges it by reading.
-// Every fixture is an in-test git repo under os.tmpdir() and is removed afterwards. Nothing here reads a real
-// specs/fanout-*.md or diffs against a fixed base sha (AC-LANE-4). Creation pre-authorized in the dispatch brief.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,7 +8,6 @@ import { spawnSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = (name) => fs.readFileSync(path.join(ROOT, "scripts", name), "utf-8");
-// E614: verify-release.mjs moved into this repository's release skill (R16); check-version.mjs stays in scripts/.
 const SKILL_SCRIPTS = ".claude/skills/agc-release-engineer/scripts";
 const SKILL_SCRIPT = (name) => fs.readFileSync(path.join(ROOT, SKILL_SCRIPTS, name), "utf-8");
 const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
@@ -47,10 +36,6 @@ function mkdir(prefix) {
   return fs.mkdtempSync(path.join(TMP, prefix));
 }
 
-// ---------------------------------------------------------------------------
-// AC-E158-1: verify-release Check 1 (tag-at-HEAD range tolerance).
-// ---------------------------------------------------------------------------
-
 const VERSION = "1.0.0";
 
 function mkReleaseFixture() {
@@ -75,7 +60,6 @@ const verify = (root) =>
   spawnSync(process.execPath, [path.join(root, SKILL_SCRIPTS, "verify-release.mjs"), `v${VERSION}`], { cwd: root, encoding: "utf8" });
 
 test("AC-E158-1: a commit that lists no changed path is an offender; Check 1 FAILs naming its 12-char sha and prints no tolerance NOTE", () => {
-  // WHY: an `--allow-empty` commit has badPaths = [], so the old for-all counted it as bookkeeping-only and passed.
   const root = mkReleaseFixture();
   git(root, "commit", "-q", "--allow-empty", "-m", "empty commit after the tag");
   const sha12 = git(root, "rev-parse", "HEAD").slice(0, 12);
@@ -115,10 +99,6 @@ test("AC-E158-1 (control): a range made only of bookkeeping-path commits is stil
   assert.match(r.stdout, /OK: tag-at-HEAD/);
 });
 
-// ---------------------------------------------------------------------------
-// AC-E158-4 / 4b: check-bookkeeping base resolution.
-// ---------------------------------------------------------------------------
-
 const TICKET_HEAD = "| id | desc | priority | depends_on | est. files | design-link |\n|---|---|---|---|---|---|\n";
 const trow = (id, desc) => `| ${id} | ${desc} | P3 | none | 1 | N/A |\n`;
 
@@ -135,7 +115,6 @@ const bookkeeping = (root, args = []) =>
   spawnSync(process.execPath, [path.join(root, "scripts", "check-bookkeeping.mjs"), ...args], { cwd: root, encoding: "utf8" });
 
 test("AC-E158-4: an explicit --base that does not resolve exits 2 with exactly one stderr line, and never falls back to main", () => {
-  // WHY: main resolves in this fixture, so the old fall-through silently swapped the typo for a different base.
   const root = mkBookkeepingFixture();
   const r = bookkeeping(root, ["--base", "nope"]);
   assert.equal(r.status, 2, `stdout: ${r.stdout} stderr: ${r.stderr}`);
@@ -144,7 +123,6 @@ test("AC-E158-4: an explicit --base that does not resolve exits 2 with exactly o
 });
 
 test("AC-E158-4 (extension): a --base that resolves but shares no history with HEAD exits 2 with exactly one stderr line", () => {
-  // WHY: before the extension this also fell through to origin/main/main with no message (audit row 6).
   const root = mkBookkeepingFixture();
   git(root, "checkout", "-q", "--orphan", "unrelated");
   git(root, "rm", "-rqf", ".");
@@ -178,7 +156,6 @@ test("AC-E158-4b: no --base and neither origin/main nor main resolves exits 2 wi
 });
 
 test("AC-E158-4b (audit row 8): a base that resolves but holds no docs/backlog.md keeps the note and exits 0", () => {
-  // WHY: the comparison set is empty, not the subject: this is the legitimate first-introduction case.
   const root = mkBookkeepingFixture();
   git(root, "rm", "-q", "docs/backlog.md");
   git(root, "commit", "-q", "-m", "drop backlog");
@@ -188,10 +165,6 @@ test("AC-E158-4b (audit row 8): a base that resolves but holds no docs/backlog.m
   assert.match(r.stdout, /docs\/backlog\.md — id ordering not checked: no base commit found \(pass --base <ref>\)/);
   assert.equal(r.stderr, "");
 });
-
-// ---------------------------------------------------------------------------
-// AC-E158-5 / 6: fanout check and owners --range on an empty A...B diff.
-// ---------------------------------------------------------------------------
 
 const MANIFEST = path.join(TMP, "m.md");
 fs.writeFileSync(
@@ -220,7 +193,6 @@ fs.writeFileSync(
   ].join("\n"),
 );
 
-/** main; feat/same = main; feat/net0 adds then reverts a file (commits, zero net paths); feat/work adds tools/a.ts. */
 function mkFanoutRepo() {
   const repo = mkdir("fo-");
   git(repo, "init", "-q", "-b", "main");
@@ -257,7 +229,6 @@ function assertRangeEmpty(r, linePattern) {
 }
 
 test("AC-E158-5: fanout check on a lane branch equal to base exits 2 RANGE_EMPTY, stdout empty, one stderr line", () => {
-  // WHY: "0 file(s) changed, 0 out of bounds" over an empty range reads as a clean boundary check after inspecting nothing.
   assertRangeEmpty(
     fanout(["check", MANIFEST, "same", "--base", "main", "--repo", REPO]),
     /^fanout: error: RANGE_EMPTY: git diff main\.\.\.feat\/same lists no committed change in .+ — nothing was checked; commit the lane's work first \(uncommitted and untracked work is never checked\) \(E158\)$/,

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e462-stale-comments-wording.md (tickets E462 (1)-(7) and E461 (3)):
-// the resume_of normalisation, the judge-report directory in the completion-evidence message, the new judge
-// report heading, the unknown design mode reported as written with its `no-design` hint, the design-mode
-// mutation guards and the spec-workshop step 4 / step 5 wording.
-// Every test title starts with its AC id and a space (`AC1 ...`), so `--test-name-pattern "^AC<n> "` selects
-// exactly that AC. Strings are the spec's Copy / Strings rows, verbatim.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,8 +9,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf-8");
 const imp = (...p) => import(path.join(ROOT, ...p));
 
-// E612 re-pin (docs/tickets/E612.md change 3): checkSourceCredibility is deleted with its gate, so the mode is
-// read from hasDesignModeRequiringVisual alone.
 const { hasDesignModeRequiringVisual } = await imp("dist", "gates", "visual.js");
 const { writeHandoffState } = await imp("dist", "tools", "handoff.js");
 const { markStateRead, resetSession } = await imp("dist", "guards", "session.js");
@@ -33,33 +23,23 @@ const { EVIDENCE_SCHEMA_CURRENT } = await imp("dist", "gates", "evidence-schema.
 const { gate } = await imp("dist", "gates", "registry.js");
 const { forceSeedStamp } = await import("./e148-seed-stamp.mjs");
 
-// ---------------------------------------------------------------------------
-// Copy / Strings (spec table), verbatim
-// ---------------------------------------------------------------------------
-
 const COPY = {
   evidenceCovers: (dir) => `(or an existing report in ${dir} covering the id via a covers: line). `,
   reportHeading: (id) => `# Review — ${id}`,
   unknownModeNote: (mode) => `"${mode}" is not a known design mode; write ` + "`no-design`" + ` if there is no design source. `,
   swReopen: "When an answer shows an earlier ruling should change, reopen that question in the next batch.",
-  // E622 re-pin (docs/tickets/E622.md change 4): sw.done as that ticket extends it (design references, design file).
   swDone:
     "the work is ready to cut when every scenario has one verification, every device-or-person scenario is marked, every conflict between sources has a ruling, no " +
     "`needs prototype`" +
     " question is open, every design reference has been fetched and exported or ruled ignorable by the human, and, when the work has a design source, the design file is written and every row of its `## Visual Baselines` traces to a ruling.",
 };
 
-// Text the ticket replaces (from the cut base), used for "gone" checks.
 const OLD = {
   reopen: "When an answer shows an earlier ruling should change, reopen that question in the next batch; its new ruling names the one it replaces.",
   ruling: "Write each ruling to the record the moment it is made, with its date; a ruling that replaces an earlier one names the one it replaces.",
   evidenceCovers: "(or an existing qa_reports/ report covering the id via a covers: line). ",
   reportHeadingPrefix: "# QA review — ",
 };
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 const lines = (t) => t.split("\n");
 const text = (r) => r?.content?.[0]?.text ?? "";
@@ -81,7 +61,6 @@ function put(ws, rel, body) {
   return p;
 }
 
-// Seed a file-mode handoff as `agent:status` for `feature`, then mark it read so the next write is fresh.
 async function seed(ws, feature, agent, status = "In_Progress", completedTasks = []) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -105,8 +84,6 @@ const frontmatter = (ws) => {
   return m[1];
 };
 
-// The design-mode reader. AC4 asked for the same reported value from both readers; E612 deleted
-// checkSourceCredibility, so hasDesignModeRequiringVisual is the only one left.
 function modeOf(designBody) {
   const ws = mkWs("e462-mode-");
   const feature = "e462-mode";
@@ -114,7 +91,6 @@ function modeOf(designBody) {
   return hasDesignModeRequiringVisual(ws, feature);
 }
 
-// A judge PASS on `feature` whose design file is `designBody`; returns the rejection text.
 async function judgePass(designBody, { feature = "e462-vis", withEvidence = false } = {}) {
   const ws = mkWs("e462-vis-");
   put(ws, path.join("design", `${feature}.md`), designBody);
@@ -134,19 +110,13 @@ async function judgePass(designBody, { feature = "e462-vis", withEvidence = fals
   return text(r);
 }
 
-// ---------------------------------------------------------------------------
-// AC2 — resume_of normalised once
-// ---------------------------------------------------------------------------
-
 test("AC2 both consumers read parsed.resume_of", () => {
-  // WHY: one normalisation at the handler entry keeps the two consumers from drifting apart.
   const src = read("tools", "handoff-orchestrator.ts");
   assert.match(src, /next_resume_of:\s*parsed\.resume_of\s*[,\n}]/, "validateTransition input reads parsed.resume_of");
   assert.match(src, /resumeOf:\s*parsed\.resume_of\s*[,\n}]/, "handoff write option reads parsed.resume_of");
 });
 
 test("AC2 a non-code-reviewer resume_of on pm -> code-reviewer:In_Progress is rejected exactly as an absent one", async () => {
-  // WHY: only code-reviewer resumes (v5); a stale or empty value must not open the edge nor change the hint.
   for (const value of ["qa-engineer", "sr-engineer", ""]) {
     const ws = mkWs("e462-ac2a-");
     await seed(ws, "e462-resume", "pm");
@@ -167,7 +137,6 @@ test("AC2 a non-code-reviewer resume_of on pm -> code-reviewer:In_Progress is re
 });
 
 test("AC2 a stale resume_of on an edge legal without it lands and is not persisted", async () => {
-  // WHY: the normalised value is undefined, so nothing about the stale value reaches the handoff file.
   const ws = mkWs("e462-ac2b-");
   await seed(ws, "e462-resume", "sr-engineer");
   const r = await handleUpdateState({
@@ -183,7 +152,6 @@ test("AC2 a stale resume_of on an edge legal without it lands and is not persist
 });
 
 test("AC2 resume_of code-reviewer still opens pm -> code-reviewer:In_Progress and is persisted", async () => {
-  // WHY: the Amend-Resume edge is unchanged behaviour.
   const ws = mkWs("e462-ac2c-");
   await seed(ws, "e462-resume", "pm");
   const r = await handleUpdateState({
@@ -198,12 +166,7 @@ test("AC2 resume_of code-reviewer still opens pm -> code-reviewer:In_Progress an
   assert.match(frontmatter(ws), /^resume_of:\s*"?code-reviewer"?\s*$/m, "handoff carries resume_of: code-reviewer");
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — judge-report directory and report heading
-// ---------------------------------------------------------------------------
-
 test("AC3 QA_COMPLETION_EVIDENCE_MISSING names the judge report directory from resolveJudgeReport", async () => {
-  // WHY: the message must name the directory the server actually reads, so it stays right if that moves.
   const ws = mkWs("e462-ac3a-");
   await seed(ws, "e462-ev", "sr-engineer");
   const r = await handleUpdateState({
@@ -224,7 +187,6 @@ test("AC3 QA_COMPLETION_EVIDENCE_MISSING names the judge report directory from r
 });
 
 test("AC3 a new judge report starts with `# Review — <id>`, then the unchanged auto-append marker and verdict section", async () => {
-  // WHY: the evidence file is the judge's record, so its title is not QA's; everything a reader keys on is unchanged.
   for (const [status, extra] of [
     ["PASS", {}],
     ["FAIL", { review_verdict: "CHANGES_REQUESTED", blocking_reason: "AC2 red" }],
@@ -253,7 +215,6 @@ test("AC3 a new judge report starts with `# Review — <id>`, then the unchanged
     assert.match(got, want, `${status}: heading, marker, verdict section`);
     assert.ok(!got.startsWith(OLD.reportHeadingPrefix), `${status}: no new report starts with the old heading`);
   }
-  // The public record function writes the same heading.
   const ws = mkWs("e462-ac3b2-");
   await recordReviewInFile(ws, ["T-E462-R"], "PASS", "code-reviewer", "ok");
   const body = fs.readFileSync(path.join(resolveJudgeReport(ws).dir, "review_T-E462-R.md"), "utf-8");
@@ -261,7 +222,6 @@ test("AC3 a new judge report starts with `# Review — <id>`, then the unchanged
 });
 
 test("AC3 an old-heading report with a server PASS section still credits the id, and a later append adds no second heading", async () => {
-  // WHY: readers key on the verdict heading, never the H1, so reports written before the retitle stay valid.
   const ws = mkWs("e462-ac3c-");
   const id = "T-E462-OLD";
   const feature = "e462-old";
@@ -273,7 +233,6 @@ test("AC3 an old-heading report with a server PASS section still credits the id,
   assert.ok(hasEvidenceAnywhere(ws, [id]).has(id), "drift evidence credits it");
   assert.deepEqual(checkLaneEvidence(ws, feature, [id]).evidenceIds, [id], "lane-status credits it");
 
-  // The real PASS gate, on a write that carries no qa_review of its own.
   await seed(ws, feature, "code-reviewer");
   put(ws, path.join("review_reports", `review_${id}.md`), "# Code review\n\nVerdict: APPROVED\n");
   const r = await handleUpdateState({
@@ -294,18 +253,10 @@ test("AC3 an old-heading report with a server PASS section still credits the id,
 });
 
 test("AC3 EVIDENCE_SCHEMA_CURRENT is not bumped by the retitle (4 since E556)", () => {
-  // WHY: the H1 is not an evidence heading, so the retitle needs no evidence-schema bump.
-  // E556 re-pin: E556 moved the pin 3 -> 4 for its judge-report field rules, not for the retitle.
   assert.equal(EVIDENCE_SCHEMA_CURRENT, 4);
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — unknown design mode reported as written, with the `no-design` hint
-// ---------------------------------------------------------------------------
-
 test("AC4 an unknown declared mode is reported as written (case kept, not cut at `/`) and arms", () => {
-  // WHY: `mode: N/A` reported as `n` hides what the adopter wrote; showing it lets them fix the file in one step.
-  // Human ruling 2026-11-25: none / n/a / tbd stay unknown and arm.
   for (const [decl, want] of [
     ["mode: N/A", "N/A"],
     ["mode: n/a", "n/a"],
@@ -321,7 +272,6 @@ test("AC4 an unknown declared mode is reported as written (case kept, not cut at
 });
 
 test("AC4 only no-design disarms; known modes are still lowercased", () => {
-  // WHY: the report change must not move any arming decision or the known-mode spelling.
   for (const [decl, want, required] of [
     ["mode: no-design", "no-design", false],
     ["mode: no-design-yet", "no-design", false],
@@ -335,7 +285,6 @@ test("AC4 only no-design disarms; known modes are still lowercased", () => {
 });
 
 test("AC4 the reported value is the first word only and a very long word is cut to 40 characters plus `…`", () => {
-  // WHY: the value is echoed into an error message; markup after the word and unbounded input must not ride along.
   assert.equal(modeOf("mode: mockup <script>alert(1)</script>\n").mode, "mockup");
   for (const [decl, want] of [
     ["mode: Mock*up", "Mock"],
@@ -358,7 +307,6 @@ test("AC4 the reported value is the first word only and a very long word is cut 
 });
 
 test("AC4 VISUAL_BASELINES_REQUIRED reports mode=N/A and the no-design note before the static hint", async () => {
-  // WHY: the rejection shows what the adopter wrote and tells them the one-word fix.
   const t = await judgePass("# design\n\nmode: N/A\n");
   assert.match(t, /VISUAL_BASELINES_REQUIRED/);
   assert.ok(t.includes("(mode=N/A, at "), `reports the raw value: ${t}`);
@@ -381,7 +329,6 @@ test("AC4 VISUAL_ASSERTIONS_REQUIRED carries the same note after `Assertions is 
 });
 
 test("AC4 a known mode gets no unknown-mode note in either message", async () => {
-  // WHY: the hint is for a value the server does not know; a figma design must read as before.
   const t1 = await judgePass("# design\n\nmode: figma\n");
   assert.match(t1, /VISUAL_BASELINES_REQUIRED/);
   assert.ok(t1.includes("(mode=figma, at "));
@@ -393,33 +340,21 @@ test("AC4 a known mode gets no unknown-mode note in either message", async () =>
   assert.ok(!t2.includes("is not a known design mode"), t2);
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — design-mode mutation guards (E461 (3)), against the AC4 format
-// ---------------------------------------------------------------------------
-
 test("AC5 `prototype-v2` resolves to prototype (prototype stays a known mode)", () => {
-  // Mutation guard: with prototype dropped from KNOWN_MODES the result becomes `prototype-v2`.
   assert.equal(modeOf("# design\n\nmode: prototype-v2\n").mode, "prototype");
 });
 
 test("AC5 an inline `mode: prototype` wins over an H2 `## Mode` of figma (prototype stays a known mode)", () => {
-  // Mutation guard: with prototype dropped from KNOWN_MODES the inline value is unknown and the H2 figma wins.
   assert.equal(modeOf("# design\n\nmode: prototype\n\n## Mode\n\nfigma\n").mode, "prototype");
 });
 
 test("AC5 the first unknown token wins: inline mockup over an H2 N/A", () => {
-  // Mutation guard: if the last unknown token won, the result would be `N/A`.
   assert.equal(modeOf("# design\n\nmode: mockup\n\n## Mode\n\nN/A\n").mode, "mockup");
 });
 
 test("AC5 the first unknown token wins: inline N/A over an H2 mockup", () => {
-  // Mutation guard: if the last unknown token won, the result would be `mockup`.
   assert.equal(modeOf("# design\n\nmode: N/A\n\n## Mode\n\nmockup\n").mode, "N/A");
 });
-
-// ---------------------------------------------------------------------------
-// AC6 — spec-workshop SOP
-// ---------------------------------------------------------------------------
 
 const SW = () => read("content", "skill-spec-workshop.md");
 const stepLine = (sop, n) => {
@@ -429,7 +364,6 @@ const stepLine = (sop, n) => {
 };
 
 test("AC6 step 4 keeps the ruling sentence and states the reopen rule once, as sw.reopen", () => {
-  // WHY: the supersede clause already sits in the ruling sentence; saying it twice reads as two rules.
   const s4 = stepLine(SW(), 4);
   assert.ok(s4.includes(OLD.ruling), "the dated/replacing ruling sentence is kept");
   assert.ok(s4.includes(`${OLD.ruling} ${COPY.swReopen} `), "sw.reopen follows the ruling sentence directly");
@@ -438,7 +372,6 @@ test("AC6 step 4 keeps the ruling sentence and states the reopen rule once, as s
 });
 
 test("AC6 step 5's first sentence is sw.done (no open `needs prototype` question)", () => {
-  // WHY: step 4 ends a run with an open `needs prototype` question as not ready to cut; step 5 must agree.
   const s5 = stepLine(SW(), 5);
   assert.ok(s5.startsWith(`5. **Done condition** — ${COPY.swDone} `), `step 5 opens with sw.done: ${s5}`);
 });

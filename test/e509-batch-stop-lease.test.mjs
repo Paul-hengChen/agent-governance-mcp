@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E509 — a batch-lane ticket stop releases its feature lease (ticket docs/tickets/E509.md S1-S5,
-// spec specs/e509-batch-stop-lease.md, ruling R6). A batch lane runs its tickets one after another in
-// one worktree, so they share one lane handoff. When a ticket stops, the stopping role writes
-// status=Blocked with blocking_reason "stopped — <reason>"; that handoff must hold no lease, or the
-// lane's next ticket is rejected FEATURE_LEASE_HELD for up to 30 minutes. Every other Blocked or FAIL
-// handoff keeps holding the lease. blocking_reason must reach the gate in file mode AND SQLite mode,
-// so every scenario runs through handleUpdateState in both modes.
-
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,16 +15,11 @@ let SqliteHandoffStorage;
 try {
   ({ SqliteHandoffStorage } = await import("../dist/tools/storage-sqlite.js"));
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — E509 SQLite-mode tests skipped");
 }
 
-// The batch-stop prefix: "stopped", a space, U+2014 EM DASH, a space (spec Copy / Strings).
 const STOP_PREFIX = "stopped — ";
 
-// Each scenario's incumbent handoff. The incumbent agent is chosen so that the incoming
-// pm:In_Progress write is an allowed transition (sr-engineer:Blocked -> pm, code-reviewer:FAIL -> pm);
-// the only gate that can reject it is therefore the feature lease.
 const SCENARIOS = {
   S1: { agent: "sr-engineer", status: "Blocked", reason: `${STOP_PREFIX}the scenario needs a schema change`, held: false },
   S2: { agent: "sr-engineer", status: "Blocked", reason: "awaiting an independent judge", held: true },
@@ -65,23 +51,15 @@ function assertOutcome(id, result, readFeature) {
   const sc = SCENARIOS[id];
   const text = result.content?.[0]?.text ?? "";
   if (sc.held) {
-    // WHY: only a Blocked handoff whose reason OPENS with "stopped — " is a batch stop. Any other
-    // Blocked/FAIL incumbent is still the workspace's unfinished owner and must not be clobbered.
     assert.ok(result.isError, `${id}: the incumbent must still hold the lease; got success`);
     assert.match(text, /FEATURE_LEASE_HELD/, `${id}: the rejection must be the feature lease`);
     assert.equal(readFeature(), "e900-a", `${id}: the incumbent must stay active_feature after the rejection`);
   } else {
-    // WHY: a batch stop leaves the ticket stopped and the lane free; the lane's next ticket must
-    // start at once rather than wait out the 30-minute lease window.
     assert.ok(!/FEATURE_LEASE_HELD/.test(text), `${id}: a batch stop must not hold the lease; got: ${text}`);
     assert.ok(!result.isError, `${id}: the next ticket's write must be accepted; got: ${text}`);
     assert.equal(readFeature(), "e900-b", `${id}: the next ticket must take the lane handoff`);
   }
 }
-
-// ============================================================================
-// File mode (FileHandoffStorage)
-// ============================================================================
 
 function mkWs(id) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), `e509-${id.toLowerCase()}-`));
@@ -107,7 +85,6 @@ describe("E509 file mode", () => {
           lastAgent: sc.agent,
           ...(sc.reason !== undefined ? { blockingReason: sc.reason } : {}),
         });
-        // Written 1 minute ago: well inside the 30-minute lease window.
         forceSeedStamp(ws, nonSuspectStampAt(-60_000));
         const seeded = parseHandoff(ws);
         assert.equal(seeded.blocking_reason, sc.reason, `${id}: sanity — the seed persisted the blocking_reason`);
@@ -123,10 +100,6 @@ describe("E509 file mode", () => {
   }
 });
 
-// ============================================================================
-// SQLite mode (SqliteHandoffStorage) — blocking_reason must reach the gate here too
-// ============================================================================
-
 describe("E509 SQLite mode", () => {
   for (const id of Object.keys(SCENARIOS)) {
     const title = `${TITLES[id]} (SQLite mode)`;
@@ -140,7 +113,6 @@ describe("E509 SQLite mode", () => {
       try {
         const storage = new SqliteHandoffStorage(path.join(dir, "agc.db"));
         setActiveStorage(storage);
-        // SQLite stamps last_updated at write time: seconds old, inside the lease window.
         await storage.writeState({
           workspacePath: dir,
           activeFeature: "e900-a",
@@ -164,10 +136,6 @@ describe("E509 SQLite mode", () => {
   }
 });
 
-// ============================================================================
-// Registry entry for FEATURE_LEASE_HELD (spec design constraints 3 and 4)
-// ============================================================================
-
 describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
   const entry = () => {
     const e = GATE_REGISTRY.find((g) => g.errorCode === "FEATURE_LEASE_HELD");
@@ -176,7 +144,6 @@ describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
   };
 
   test("R1 — the hint text is byte-unchanged", () => {
-    // WHY: the ticket fixes the hint as it is; agents and docs quote it verbatim.
     assert.equal(
       entry().hintStatic,
       "A second feature cannot take the workspace slot while the incumbent feature's lease is live " +
@@ -187,17 +154,14 @@ describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
   });
 
   test("R2 — armCondition still names isFeatureLeaseHeld, unchanged", () => {
-    // WHY: its camelCase names are checked literally against the orchestrator; no new identifier.
     assert.equal(entry().armCondition, "isFeatureLeaseHeld(prevState, incoming active_feature, now, LEASE_TTL_MIN)");
   });
 
   test("R4 — triggerEdge names the batch stop as the exception, with no role:Status pair", () => {
-    // WHY: the doc-facing trigger must no longer say every Blocked handoff holds the lease.
     const t = entry().triggerEdge;
     assert.ok(t.includes(STOP_PREFIX), `triggerEdge must name the "${STOP_PREFIX}" prefix: ${t}`);
     assert.match(t, /Blocked/, "triggerEdge must say the exception is a Blocked handoff");
     assert.match(t, /blocking_reason/, "triggerEdge must say the prefix is on blocking_reason");
-    // The entry is on the free-English allowlist in test/error-code-contract.test.mjs.
     assert.doesNotMatch(t, /\b[a-z][a-z-]*:(In_Progress|PASS|FAIL|Blocked)\b/, "no role:Status pair in triggerEdge");
     assert.doesNotMatch(t, /(^|\s)\/[A-Za-z]|https?:\/\//, "no absolute path or host URL");
   });
@@ -206,7 +170,6 @@ describe("E509 registry: FEATURE_LEASE_HELD entry", () => {
     const c = entry().clearingArtifact;
     assert.ok(c.includes(STOP_PREFIX), `clearingArtifact must name the "${STOP_PREFIX}" prefix: ${c}`);
     assert.match(c, /Blocked/, "clearingArtifact must say the batch stop is a Blocked handoff");
-    // The existing release routes stay listed.
     assert.match(c, /PASS/);
     assert.match(c, /LEASE_TTL_MIN/);
     assert.match(c, /worktree/);

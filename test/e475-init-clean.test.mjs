@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// Tests for E475 — a freshly initialised repository stays clean after the first state read
-// (specs/e475-init-clean.md, docs/tickets/E475.md S1–S2).
-//
-// Contract under test: `agc init` must scaffold exactly the layout the server expects, so the
-// server's first reads (the Pre-Flight sequence tw_get_state -> tw_detect_drift, plus
-// tw_get_next_task) find nothing to migrate and write nothing; and re-running `agc init` on an
-// existing workspace must never rewrite the task ledger or anything under `.current/`.
-//
-// Harness: public interfaces only — `node bin/agc-init.mjs init ...` as a CLI, and the real
-// stdio MCP server `dist/index.js` driven over JSON-RPC. Scratch repos are real git repos
-// under os.tmpdir() with a local identity; this checkout is never written.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -35,7 +22,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -44,7 +30,6 @@ function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
 
-// Real scratch repo with a local identity; never depends on the global git config.
 function mkGitRepo(prefix) {
   const repo = fs.realpathSync(mkTmp(prefix));
   git(repo, ["init", "-q", "-b", "main"]);
@@ -69,8 +54,6 @@ function porcelain(repo) {
   return git(repo, ["status", "--porcelain", "--untracked-files=all"]);
 }
 
-// Minimal MCP stdio client: initialize, then call the named tools in order, one server
-// process per sequence (a fresh process == an agent's first session on the workspace).
 async function callToolsInFreshServer(workspace, toolNames) {
   const child = spawn(process.execPath, [SERVER], {
     cwd: workspace,
@@ -138,7 +121,6 @@ async function callToolsInFreshServer(workspace, toolNames) {
   }
 }
 
-// Snapshot of tasks.md and every file under .current/ (relative path -> bytes).
 function snapshotLedger(ws) {
   const snap = new Map();
   const tasks = path.join(ws, "tasks.md");
@@ -166,15 +148,6 @@ function assertSnapshotsEqual(before, afterSnap, label) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// S1 — The first read leaves no change
-// ---------------------------------------------------------------------------
-// WHY: an adopter who runs `agc init`, commits the scaffold and then opens a session must not
-// find uncommitted ledger rewrites after the very first Pre-Flight read; otherwise every fresh
-// --artifacts=repo adoption drags migration churn into an unrelated pull request. The literal
-// tw_get_state-only read is asserted first; then the full Pre-Flight read sequence
-// (tw_get_state -> tw_detect_drift, plus tw_get_next_task), which is where the task-ledger
-// migration fires today. The --artifacts=local case guards that the default mode stays clean.
 test("S1 — The first read leaves no change: after agc init + commit, the server's first reads leave git status --porcelain empty", async () => {
   for (const mode of ["repo", "local"]) {
     const repo = mkGitRepo(`e475-s1-${mode}-`);
@@ -182,11 +155,9 @@ test("S1 — The first read leaves no change: after agc init + commit, the serve
     commitAll(repo, "agc init scaffold");
     assert.equal(porcelain(repo), "", `[${mode}] precondition: tree clean after committing the scaffold`);
 
-    // The literal ticket wording: the first tw_get_state alone.
     await callToolsInFreshServer(repo, ["tw_get_state"]);
     assert.equal(porcelain(repo), "", `[${mode}] tw_get_state alone dirtied the tree`);
 
-    // The Pre-Flight read sequence an agent actually runs on its first session.
     await callToolsInFreshServer(repo, ["tw_get_state", "tw_detect_drift", "tw_get_next_task"]);
     assert.equal(
       porcelain(repo),
@@ -196,14 +167,7 @@ test("S1 — The first read leaves no change: after agc init + commit, the serve
   }
 });
 
-// ---------------------------------------------------------------------------
-// S2 — Init on an existing workspace changes nothing new
-// ---------------------------------------------------------------------------
-// WHY: re-running `agc init` (e.g. to refresh adapter stamps) must never rewrite an adopter's
-// ledger or state — including an already-initialised workspace from before this change, whose
-// v1 tasks.md has no .current/_primary/ trio (migrating those is out of scope for init).
 test("S2 — Init on an existing workspace changes nothing new: re-running agc init leaves tasks.md and every file under .current/ byte-identical", () => {
-  // (a) workspaces produced by agc init itself, both artifact modes.
   for (const mode of ["repo", "local"]) {
     const repo = mkGitRepo(`e475-s2-${mode}-`);
     runInit(repo, [`--artifacts=${mode}`]);
@@ -213,12 +177,9 @@ test("S2 — Init on an existing workspace changes nothing new: re-running agc i
     assertSnapshotsEqual(before, snapshotLedger(repo), `[${mode}] re-init`);
   }
 
-  // (b) an earlier-version workspace: v1 tasks.md (the pre-E475 init template) and .current/
-  // with no _primary trio. Re-init must not add the trio nor touch tasks.md.
   const repo = mkGitRepo("e475-s2-v1-");
   const v1Tasks =
     "# Tasks\n\n<!-- Append via tw_add_task. -->\n\n## Completed\n\n<!-- tw_complete_task will move items here -->\n";
-  // Build it from a real init, then rewind the ledger to the pre-E475 shape.
   runInit(repo, ["--artifacts=repo"]);
   fs.writeFileSync(path.join(repo, "tasks.md"), v1Tasks);
   fs.rmSync(path.join(repo, ".current", "_primary", "tasks.md"), { force: true });

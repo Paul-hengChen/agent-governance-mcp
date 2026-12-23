@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E322-01) for specs/e283-fanout-handoff-and-ref-check.md AC-E322-1..9: `fanout.mjs owners` names every
-// lane whose 擁有 cell (or implicit bookkeeping set) owns any path of a ref range or a path list, so the integrator's
-// mid-wave base-fix condition 2 is mechanical. Fixtures are in-test manifests and a temp git repo under os.tmpdir();
-// nothing reads the committed specs/fanout-*.md and nothing is diffed against a fixed sha.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -74,7 +68,6 @@ test("AC-E322-1 paths with hits", () => {
 });
 
 test("AC-E322-1 output is de-duplicated and sorted by code unit", () => {
-  // WHY: deterministic output is the contract the integrator diffs and pipes.
   const r = cli(["owners", M, "--paths", paths("tools/b.ts", "tools/a.ts", "tools/b.ts", "tools/a.ts")]);
   assert.deepEqual(hitLines(r), ["HIT  tools/a.ts  (a: tools/a.ts)", "HIT  tools/b.ts  (b: tools/b.ts)"]);
   assert.ok(r.stdout.includes("2 path(s), 2 hit(s)"), r.stdout);
@@ -97,7 +90,6 @@ test("AC-E322-3 no hits", () => {
 });
 
 test("AC-E322-4 stdin equals the file form (HIT lines, summary, exit code)", () => {
-  // WHY: `--paths -` differs only in the source note line (ruled by reviewer + integrator).
   const list = "tools/a.ts\r\n  test/a-x.test.mjs  \n\nREADME.md\n";
   const viaFile = cli(["owners", M, "--paths", tmpFile("p.txt", list)]);
   const viaStdin = cli(["owners", M, "--paths", "-"], list);
@@ -108,7 +100,6 @@ test("AC-E322-4 stdin equals the file form (HIT lines, summary, exit code)", () 
   assert.equal(summary(viaStdin), summary(viaFile));
 });
 
-// --- range: a temp git repo ---------------------------------------------------------------------------------
 function git(repo, ...args) {
   const r = spawnSync("git", ["-c", "user.name=qa", "-c", "user.email=qa@example.invalid", "-c", "commit.gpgsign=false", ...args], {
     cwd: repo,
@@ -141,7 +132,6 @@ test("AC-E322-5 range", () => {
   const repo = makeRepo();
   const r = cli(["owners", RM, "--range", "lane...target", "--repo", repo]);
   assert.equal(r.status, 1, r.stderr);
-  // rename reported as both the old and the new path (--no-renames); docs/x.md is not owned
   assert.deepEqual(hitLines(r), [
     "HIT  tools/a.ts  (a: tools/a.ts)",
     "HIT  tools/new.ts  (a: tools/new.ts)",
@@ -152,7 +142,6 @@ test("AC-E322-5 range", () => {
 });
 
 test("AC-E322-5 three-dot semantics: only changes on <b> since the merge-base count", () => {
-  // WHY: a change made on the lane branch after the fork must not be attributed to the base fix.
   const repo = makeRepo();
   git(repo, "checkout", "-q", "lane");
   fs.writeFileSync(path.join(repo, "tools", "b.ts"), "export const b = 1;\n");
@@ -169,8 +158,6 @@ test("AC-E322-6 input errors", () => {
     assert.equal(r.status, 2, bad);
     assert.ok(errCodes(r).includes("RANGE_INVALID"), `${bad}: ${r.stderr}`);
   }
-  // QA note: the implementation is STRICTER than the spec — a side containing `..` or starting/ending with `.` is also
-  // RANGE_INVALID (git refs cannot hold those). Accepted by reviewer + integrator; pinned so a loosening is noticed.
   for (const strict of ["a....b", ".a...b", "a....b"]) {
     const r = cli(["owners", RM, "--range", strict, "--repo", repo]);
     assert.equal(r.status, 2, strict);
@@ -206,35 +193,29 @@ test("AC-E322-7 usage", () => {
 
 test("AC-E322-8 manifest errors and provisional lanes", () => {
   const p = paths("tools/a.ts");
-  // Lanes row error is fatal (a dropped row could be the owning lane)
   const rowErr = mkManifest([row("a", "`tools/a.ts`"), row("bad id", "`tools/b.ts`")]);
   const fatal = cli(["owners", rowErr, "--paths", p]);
   assert.equal(fatal.status, 2);
   assert.deepEqual(hitLines(fatal), []);
   assert.ok(fatal.stderr.includes("fanout: error:"), fatal.stderr);
-  // Decisions / Dispatch pins format errors do not block
   const decBad = mkManifest([row("a", "`tools/a.ts`")], {
     tail: [...TAIL.slice(0, -2), "| not a date | 人類 | x | s |", ""],
   });
   assert.equal(cli(["owners", decBad, "--paths", p]).status, 1);
   const pinsBad = mkManifest([row("a", "`tools/a.ts`")], { tail: TAIL.map((l) => (l.startsWith("- a：") ? "- a：garbage" : l)) });
   assert.equal(cli(["owners", pinsBad, "--paths", p]).status, 1);
-  // provisional table: lanes named as not checked
   const prov = mkManifest([row("a", "`tools/a.ts`")], {
     extra: ["", "## Lanes (later)", "| lane | 票 | branch |", "|---|---|---|", "| z | E9 | feat/z |"],
   });
   const r = cli(["owners", prov, "--paths", p]);
   assert.equal(r.status, 1, r.stderr);
   assert.ok(r.stdout.includes("note: 1 provisional lane(s) not checked: z\n"), r.stdout);
-  // and no provisional note when there is none
   assert.ok(!cli(["owners", M, "--paths", p]).stdout.includes("provisional"));
 });
 
 const sha = (f) => createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 
 test("AC-E322-9 generic usage lists owners; owners usage unchanged; read-only", () => {
-  // WHY: the generic usage is the CLI's discoverable index, so it names every subcommand (E330 re-pin); the
-  // owners-specific usage line printed on owners usage errors stays the same text.
   const g = cli([]);
   assert.equal(g.status, 2);
   const cont = g.stderr.split("\n").filter((l) => l.startsWith("       node scripts/fanout.mjs"));
@@ -245,7 +226,6 @@ test("AC-E322-9 generic usage lists owners; owners usage unchanged; read-only", 
   const ownersBad = cli(["owners"]);
   assert.equal(ownersBad.status, 2);
   assert.ok(ownersBad.stderr.split("\n").includes(OWNERS_USAGE), ownersBad.stderr);
-  // read-only: manifest, path file, repo HEAD and worktree untouched
   const repo = makeRepo();
   const pf = paths("tools/a.ts", "docs/x.md");
   const before = [sha(RM), sha(pf), git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain"), git(repo, "branch", "--list")];

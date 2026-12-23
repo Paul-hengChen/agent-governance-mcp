@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests that a write's qa_review text is recorded only against the task(s) the
-// write names, never copied into every open task's evidence
-// (specs/d9-qa-review-scoped-append.md AC1-AC4). The defect was end-to-end, so
-// this mirrors test/reviewer-completed-tasks-gate.test.mjs: handleUpdateState
-// against both storage backends.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/qa-review-scoped-append.test.mjs).
-// E435: code-reviewer is the judge on every feature and in both storage modes, so every
-// recording or rejecting write below is a code-reviewer write from code-reviewer:In_Progress.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,9 +11,6 @@ import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip the
-// SQLite-mode block gracefully if it's not installed locally — same guard as
-// test/reviewer-completed-tasks-gate.test.mjs / test/visual-round-sqlite.test.mjs.
 let SqliteHandoffStorage;
 let Database;
 try {
@@ -32,13 +19,8 @@ try {
   const dbMod = await import("better-sqlite3");
   Database = dbMod.default;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode qa-review-scoped-append tests skipped");
 }
-
-// ---------------------------------------------------------------------------
-// File-mode helpers
-// ---------------------------------------------------------------------------
 
 function mkWorkspace(prefix = "qrsa-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -60,13 +42,6 @@ async function seedFileState(ws, feature, agent, status) {
   forceSeedStamp(ws);
 }
 
-// Builds the shape that used to break: a tasks.md with N > 1 open
-// (incomplete) tasks, which the removed `storage.listTasks(...)
-// .filter((t) => !t.completed)` fallback used to fan out into. Also seeds a
-// pre-existing qa_reports/ evidence file for each "other" task, so the test
-// can assert their content is byte-identical afterward — not merely that no
-// NEW file appeared, because the old bug appended text into existing,
-// unrelated files rather than only creating new ones. (D8)
 function seedOpenTasksAndPriorEvidence(ws, targetId, otherIds) {
   const lines = [`- [ ] ${targetId} the task actually under review`];
   for (const id of otherIds) lines.push(`- [ ] ${id} an unrelated open task`);
@@ -84,11 +59,6 @@ function seedOpenTasksAndPriorEvidence(ws, targetId, otherIds) {
   return priorContent;
 }
 
-// ---------------------------------------------------------------------------
-// FM1 / AC1 / AC4 — FAIL write naming exactly one task via review_task_ids,
-// among N > 1 open tasks, touches ONLY that task's evidence file (file mode).
-// ---------------------------------------------------------------------------
-
 test("FM1/AC1/AC4 (E435): code-reviewer FAIL write with review_task_ids=[T-X] among N open tasks touches ONLY T-X's evidence file — nothing else changes (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("qrsa-fm1-");
@@ -105,22 +75,18 @@ test("FM1/AC1/AC4 (E435): code-reviewer FAIL write with review_task_ids=[T-X] am
     active_feature: "qrsa-fm1",
     status: "FAIL",
     agent_id: "code-reviewer",
-    completed_tasks: [], // FAIL always has this empty per the Escalation call format
+    completed_tasks: [],
     review_task_ids: [targetId],
     qa_review: "FAIL — full test suite regression, see qa_reports/review_T-QRSA-TARGET.md",
     pending_notes: [`QA: ${targetId} FAIL`],
   });
   assert.ok(!result.isError, `expected acceptance; got: ${result.content?.[0]?.text}`);
 
-  // The named task's evidence file must exist and carry the FAIL text.
   const targetPath = path.join(ws, "qa_reports", `review_${targetId}.md`);
   assert.ok(fs.existsSync(targetPath), "the named task's review file must be created");
   const targetBody = fs.readFileSync(targetPath, "utf-8");
   assert.match(targetBody, /FAIL — full test suite regression/, "target file must carry the FAIL text");
 
-  // Every OTHER open task's evidence file must be BYTE-IDENTICAL to its
-  // pre-write content — the old bug broke exactly this by appending a copy
-  // of the review text into unrelated files. (D8)
   for (const id of otherIds) {
     const otherPath = path.join(ws, "qa_reports", `review_${id}.md`);
     const afterBody = fs.readFileSync(otherPath, "utf-8");
@@ -136,23 +102,14 @@ test("FM1/AC1/AC4 (E435): code-reviewer FAIL write with review_task_ids=[T-X] am
     );
   }
 
-  // Exactly 1 file under qa_reports/ (out of N=4 total open tasks) was
-  // written to as a RESULT of this write — the other 3 pre-existed
-  // untouched. Confirms "exactly 1, not N" per AC4.
   const qaFiles = fs.readdirSync(path.join(ws, "qa_reports")).filter((f) => f.endsWith(".md"));
   assert.equal(qaFiles.length, 1 + otherIds.length, "no spurious extra files created for untouched tasks");
 });
-
-// ---------------------------------------------------------------------------
-// FM2 / AC2 — PASS via completed_tasks (review_task_ids omitted) is
-// unchanged back-compat behavior (file mode).
-// ---------------------------------------------------------------------------
 
 test("FM2/AC2 (E435): code-reviewer PASS write with completed_tasks=[T-Y,T-Z] and review_task_ids OMITTED records for exactly T-Y and T-Z (back-compat, file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("qrsa-fm2-");
   const otherIds = ["T-QRSA2-OTHER-1"];
-  // Y/Z are themselves open tasks in tasks.md too (PASS completes them).
   fs.writeFileSync(
     path.join(ws, "tasks.md"),
     ["- [ ] T-QRSA2-Y do the thing", "- [ ] T-QRSA2-Z do the other thing", "- [ ] T-QRSA2-OTHER-1 unrelated"].join("\n") + "\n",
@@ -160,7 +117,6 @@ test("FM2/AC2 (E435): code-reviewer PASS write with completed_tasks=[T-Y,T-Z] an
   );
 
   await seedFileState(ws, "qrsa-fm2", "code-reviewer", "In_Progress");
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   for (const id of ["T-QRSA2-Y", "T-QRSA2-Z"]) fs.writeFileSync(path.join(ws, "review_reports", `review_${id}.md`), "# Code review\n\nVerdict: APPROVED\n");
   resetSession(ws);
@@ -172,7 +128,6 @@ test("FM2/AC2 (E435): code-reviewer PASS write with completed_tasks=[T-Y,T-Z] an
     status: "PASS",
     agent_id: "code-reviewer",
     completed_tasks: ["T-QRSA2-Y", "T-QRSA2-Z"],
-    // review_task_ids intentionally omitted — must fall back to completed_tasks.
     qa_review: "PASS — all green",
     pending_notes: ["QA: PASS"],
   });
@@ -183,19 +138,12 @@ test("FM2/AC2 (E435): code-reviewer PASS write with completed_tasks=[T-Y,T-Z] an
     assert.ok(fs.existsSync(p), `${id} evidence file must exist (back-compat PASS path)`);
     assert.match(fs.readFileSync(p, "utf-8"), /PASS — all green/);
   }
-  // The unrelated open task must have received NO evidence file at all.
   assert.equal(
     fs.existsSync(path.join(ws, "qa_reports", "review_T-QRSA2-OTHER-1.md")),
     false,
     "unrelated open task must get no evidence file on a completed_tasks-scoped PASS",
   );
 });
-
-// ---------------------------------------------------------------------------
-// FM3 / AC3 — both review_task_ids and completed_tasks empty on a
-// qa_review-bearing write is REJECTED with QA_REVIEW_TARGET_REQUIRED, and
-// records NOTHING (file mode).
-// ---------------------------------------------------------------------------
 
 test("FM3/AC3 (E435): code-reviewer qa_review write with review_task_ids AND completed_tasks both empty is REJECTED with QA_REVIEW_TARGET_REQUIRED, recording nothing (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -216,8 +164,7 @@ test("FM3/AC3 (E435): code-reviewer qa_review write with review_task_ids AND com
     active_feature: "qrsa-fm3",
     status: "FAIL",
     agent_id: "code-reviewer",
-    completed_tasks: [], // FAIL always has this empty
-    // review_task_ids omitted entirely — the exact "forgot to name the reviewed task" shape AC3 describes.
+    completed_tasks: [],
     qa_review: "FAIL — forgot to name the task under review",
     pending_notes: ["QA: forgot review_task_ids"],
   });
@@ -228,21 +175,12 @@ test("FM3/AC3 (E435): code-reviewer qa_review write with review_task_ids AND com
     `expected QA_REVIEW_TARGET_REQUIRED; got: ${result.content[0].text}`,
   );
 
-  // Nothing recorded anywhere — no fall back to "every open task" (old
-  // behavior) and no silent no-op-and-drop-the-evidence either: the
-  // qa_reports/ dir must not even exist, since neither open task got touched.
   assert.equal(
     fs.existsSync(path.join(ws, "qa_reports")),
     false,
     "no evidence directory/file may be created when the write is rejected",
   );
 });
-
-// ---------------------------------------------------------------------------
-// FM4 — full TOOL_REGISTRY dispatch smoke test (zod parse -> handler ->
-// orchestrator) for the both-empty reject, mirroring
-// test/reviewer-completed-tasks-gate.test.mjs's FM3 crash-safety pattern.
-// ---------------------------------------------------------------------------
 
 const UPDATE_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 
@@ -261,17 +199,10 @@ test("FM4 (E435): tw_update_state full dispatch — code-reviewer qa_review with
     agent_id: "code-reviewer",
     qa_review: "FAIL — no target named",
     pending_notes: ["QA: forgot review_task_ids"],
-    // completed_tasks and review_task_ids both omitted — zod defaults completed_tasks to [].
   });
   assert.ok(result.isError, "full-dispatch both-empty qa_review write must be rejected, not silently accepted");
   assert.match(result.content[0].text, /QA_REVIEW_TARGET_REQUIRED/);
 });
-
-// ---------------------------------------------------------------------------
-// SQLite mode — mirrors FM1/FM2/FM3 against SqliteHandoffStorage, proving the
-// scoped-append fix holds identically across both storage backends (the spec's
-// AC4 explicitly requires SQLite `reports` table row-count coverage too).
-// ---------------------------------------------------------------------------
 
 const sqliteDescribe = (name, fn) =>
   SqliteHandoffStorage ? fn() : test(name + " (skipped — no better-sqlite3)", () => {});
@@ -320,8 +251,6 @@ sqliteDescribe("SQLite mode: QA_REVIEW_TARGET_REQUIRED / scoped-append gate matr
         pendingNotes: ["seed"],
         lastAgent: "code-reviewer",
       });
-      // Seed N pre-existing report rows for OTHER tasks — the SQLite
-      // counterpart of the unrelated review files the old bug appended into.
       await storage.recordReview(dir, ["T-QRSA-SQL-OTHER-1", "T-QRSA-SQL-OTHER-2"], "PASS", "code-reviewer", "prior unrelated PASS");
       resetSession(dir);
       storage.readState(dir);
@@ -338,8 +267,6 @@ sqliteDescribe("SQLite mode: QA_REVIEW_TARGET_REQUIRED / scoped-append gate matr
       });
       assert.ok(!result.isError, `expected acceptance; got: ${result.content?.[0]?.text}`);
 
-      // Total rows: the 2 seeded prior rows + exactly 1 new row for the
-      // target — never N+1 fanning into every open task.
       assert.equal(countReportsRows(dbPath, dir), 3, "expected exactly 1 new reports row written (2 seeded + 1 new)");
       const ids = reportedTaskIds(dbPath, dir);
       assert.ok(ids.includes("T-QRSA-SQL-TARGET"), "target task must have a reports row");

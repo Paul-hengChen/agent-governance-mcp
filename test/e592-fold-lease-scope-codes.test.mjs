@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for E592 (docs/tickets/E592.md, S0-S5; S7 is the `npm run check:agent-map` command scenario,
-// S8-S10 are re-baselines of existing tests).
-// Contract: two gate codes that never fire on their own fold into their neighbours (rulings R6/R18, R7, R20).
-// An unaudited lease_override is an ordinary FEATURE_LEASE_HELD rejection whose hint names the missing
-// `lease-override:` first note; an audited one still passes. On the design-armed build entry the cut-approval
-// step also requires a scope decision (.current/feature-split.md or scope_decision: single-feature), and a
-// missing one is a CUT_APPROVAL_REQUIRED rejection naming it: one rejection naming both when both are missing.
-// Tests drive public surfaces only: the tw_update_state tool entry a client calls (zod + orchestrator) against
-// temp file-mode workspaces.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -53,9 +42,6 @@ function armDesign(ws, feature) {
   fs.writeFileSync(path.join(ws, "design", `${feature}.md`), ARMED_DESIGN, "utf-8");
 }
 
-// Seed a handoff through the real writer. `stamp` replaces the wall-clock last_updated with a server-shaped
-// one: a fixed past date for build-entry tests (no lease in play, same feature), or one minute ago for the
-// lease tests, so the incumbent's lease is fresh and FEATURE_LEASE_HELD really holds.
 async function seed(ws, { feature, agent = "pm", cutApproved = false, scopeDecision, stamp } = {}) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -75,7 +61,6 @@ async function seed(ws, { feature, agent = "pm", cutApproved = false, scopeDecis
   markStateRead(ws);
 }
 
-// One client write through the tool entry (zod + orchestrator); a zod failure surfaces as a rejection.
 async function upd(ws, args) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -95,11 +80,7 @@ const buildEntry = (feature, extra = {}) => ({
   ...extra,
 });
 
-// ---------------------------------------------------------------- S0
-
 test("S0 — Both records missing give one rejection naming both", async (t) => {
-  // Why (R20): a PM entering build on a design-armed feature clears the edge in one retry only when the one
-  // rejection names everything missing; two codes on the same edge from the same predecessor was one too many.
   const ws = scratch(t, "e592-s0-");
   const F = "e592-s0";
   armDesign(ws, F);
@@ -119,11 +100,7 @@ test("S0 — Both records missing give one rejection naming both", async (t) => 
   assert.equal(handoffBytes(ws), before, "a rejected write leaves the handoff untouched");
 });
 
-// ---------------------------------------------------------------- S1
-
 test("S1 — An override without the note gets the lease rejection", async (t) => {
-  // Why (R6/R18): there is one lease code to learn. An override without its audit note gets the ordinary
-  // FEATURE_LEASE_HELD rejection, and the hint alone tells the writer how to repair it.
   for (const [label, notes] of [["no note", []], ["a first note without the prefix", ["pm: starting a new feature"]]]) {
     const ws = scratch(t, "e592-s1-");
     await seed(ws, { feature: "e592-incumbent", agent: "sr-engineer", stamp: nonSuspectStampAt(-60_000) });
@@ -144,11 +121,7 @@ test("S1 — An override without the note gets the lease rejection", async (t) =
   }
 });
 
-// ---------------------------------------------------------------- S2
-
 test("S2 — An audited override still passes", async (t) => {
-  // Why: folding the code must not take away the human-attested bypass; classifyLeaseOverride still decides
-  // that an audited override goes through.
   const ws = scratch(t, "e592-s2-");
   await seed(ws, { feature: "e592-incumbent", agent: "sr-engineer", stamp: nonSuspectStampAt(-60_000) });
 
@@ -161,11 +134,7 @@ test("S2 — An audited override still passes", async (t) => {
   assert.equal(new FileHandoffStorage().parse(ws).active_feature, "e592-new", "the new feature took the slot");
 });
 
-// ---------------------------------------------------------------- S3
-
 test("S3 — A design-armed cut without a scope decision is a cut-approval rejection", async (t) => {
-  // Why (R7): the scope check lives in the cut-approval step now; its rejection carries that step's code and
-  // tells the PM which record is missing.
   const ws = scratch(t, "e592-s3-");
   const F = "e592-s3";
   armDesign(ws, F);
@@ -183,10 +152,7 @@ test("S3 — A design-armed cut without a scope decision is a cut-approval rejec
   assert.equal(handoffBytes(ws), before, "a rejected write leaves the handoff untouched");
 });
 
-// ---------------------------------------------------------------- S4
-
 test("S4 — Either scope record clears it", async (t) => {
-  // Why: both clearing artifacts of the old gate (gates/scope-decision.ts, reused) still clear the folded check.
   const wsAttest = scratch(t, "e592-s4a-");
   const F = "e592-s4";
   armDesign(wsAttest, F);
@@ -204,11 +170,7 @@ test("S4 — Either scope record clears it", async (t) => {
   assert.equal(new FileHandoffStorage().parse(wsSplit).last_agent, "qa-engineer");
 });
 
-// ---------------------------------------------------------------- S5
-
 test("S5 — Non-design work is untouched", async (t) => {
-  // Why: the scope decision is required only when the design file is armed; non-design work needs the cut
-  // approval alone, as before.
   const ws = scratch(t, "e592-s5-");
   const F = "e592-s5";
   await seed(ws, { feature: F, cutApproved: true });

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E381-06) for specs/e381-fanout-and-ledger-fixes.md AC-E388-1..5 (D-E388): in a repo that git-ignores
-// `.current/` but COMMITS a team `TODO.md` / root `tasks.md`, a linked lane worktree must not adopt that tracked team
-// file as its `tw_*` ledger (the lane's rows would be written into, and committed with, a team file). The lane ledger
-// .current/<lane>/tasks.md is used instead. Only tracked candidates are skipped; primary checkouts and the `_primary`
-// lane keep today's resolution. AC-E388-6 is the unedited e125a / e383 suites. Fixtures are real `git init` +
-// `git worktree add` repos in os.tmpdir() (the test/e383-lane-ledger-worktree.test.mjs pattern).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -35,7 +27,6 @@ function git(cwd, args) {
 const TODO_BODY = "# Team TODO\n\n- [ ] ship the thing\n";
 const TASKS_BODY = "# Team tasks\n\n- [ ] team row\n";
 
-/** A primary on `main` that ignores `.current/` and commits the named team files (plus `extraIgnore` lines). */
 function makeRepo({ files, extraIgnore = "" }) {
   const repo = mkTmp("e388-primary-");
   git(repo, ["init", "-q", "-b", "main"]);
@@ -74,7 +65,6 @@ async function assertLaneLedgerUsed(wt, lane, id, teamFiles) {
 }
 
 test("AC-E388-1 tracked TODO.md is skipped: the row lands in .current/e996/tasks.md, TODO.md untouched, worktree clean", async () => {
-  // WHY: the lane's agc rows must never be written into, or committed with, the team's own TODO.md.
   const repo = makeRepo({ files: { "TODO.md": TODO_BODY } });
   const wt = addWorktree(repo, "feat/e996-q");
   await assertLaneLedgerUsed(wt, "e996", "T-E996-01", { "TODO.md": TODO_BODY });
@@ -92,7 +82,6 @@ test("AC-E388-2 tracked root tasks.md is skipped, alone and together with a trac
 });
 
 test("AC-E388-3 only tracked candidates are skipped: an ignored, untracked TODO.md is still the ledger and the advisory names it", async () => {
-  // WHY: E383 AC-E383-4 contract — an ignored legacy file is the lane's own scratch ledger, not a team file.
   const repo = makeRepo({ files: { "tasks.md": TASKS_BODY }, extraIgnore: "/TODO.md\n" });
   const wt = addWorktree(repo, "feat/e996-q");
   const todo = path.join(wt, "TODO.md");
@@ -111,7 +100,6 @@ test("AC-E388-3 only tracked candidates are skipped: an ignored, untracked TODO.
 });
 
 test("AC-E388-4 primary checkout is unchanged, on main and on a feat branch: writes TODO.md, ignored-lane advisory names it", async () => {
-  // WHY: the skip is scoped to linked lane worktrees; a primary checkout keeps the E125a option-A behaviour.
   for (const branch of ["main", "feat/e995-p"]) {
     const repo = makeRepo({ files: { "TODO.md": TODO_BODY } });
     if (branch !== "main") git(repo, ["checkout", "-q", "-b", branch]);

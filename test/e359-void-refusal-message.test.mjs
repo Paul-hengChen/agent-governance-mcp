@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E359 (lane e359, specs/e359-server-core-fixes.md AC-E359-1..5). Invariant: tw_void_task's refusal
-// text names the step that actually clears the state that caused it. With E150's carry-forward the
-// handoff completed_tasks ledger can hold an id while the task row is open (an off-SOP rollback), and
-// the old advice "roll it back first" is wrong there. The refusal predicate (row completed OR ledger
-// holds the id) is unchanged; only the text varies, and file and SQLite modes must return identical text.
-// AC-E359-6 is proven by running the named unmodified suites, not here.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,10 +22,6 @@ try {
 const sqliteTest = (name, fn) =>
   SqliteHandoffStorage ? test(name, fn) : test(name, { skip: "better-sqlite3 not installed" }, () => {});
 
-// Copy / Strings (spec), quoted verbatim: the contract under test.
-// E435 (T-E435-49): the ledger and both texts name code-reviewer, the one judge whose FAIL write with
-// review_task_ids removes an id from completed_tasks; a qa-engineer FAIL is no longer an edge. Only the
-// role name moved; every other byte is the E359 text.
 const ROW = (id) =>
   `Task ${id} is already completed and cannot be voided — roll it back first (tw_rollback_task) if it needs to be undone.`;
 const LEDGER = (id) =>
@@ -115,7 +103,6 @@ test("AC-E359-1/2/3 boundary: a ledger holding only a prefix-similar id (T-B2) d
 });
 
 test("AC-E359-5 (E435): the step the ledger message names (code-reviewer FAIL write with review_task_ids) really unblocks the void", async () => {
-  // E435: the judge is code-reviewer; its CHANGES_REQUESTED (status=FAIL) is the write that drops ids.
   const ws = mkWs("- [ ] T-A first\n- [ ] T-B second\n");
   await seedLedger(ws, ["T-B"], "code-reviewer");
   const refused = JSON.parse(await voidTask(ws, "T-B", "mis-cut"));
@@ -140,9 +127,6 @@ test("AC-E359-5 (E435): the step the ledger message names (code-reviewer FAIL wr
   assert.match(fs.readFileSync(tasksPath(ws), "utf-8"), /- \[-\] T-B second \(voided: mis-cut\)/);
 });
 
-// ---------------------------------------------------------------------------
-// AC-E359-4: SQLite returns the same bytes for the same three states and never deletes the row.
-// ---------------------------------------------------------------------------
 async function sqliteCase({ rowDone, ledger, expected }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e359-sql-"));
   try {

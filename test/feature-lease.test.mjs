@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the feature lease: while one feature is fresh and unfinished, a write that starts a
-// DIFFERENT feature is rejected with FEATURE_LEASE_HELD instead of overwriting its state. The lease
-// is a pure predicate over active_feature/status/last_updated, so file and SQLite mode behave alike.
-// LEASE_TTL_MIN = 30, and a Blocked incumbent still holds the lease.
-// Spec: specs/e1-feature-scoped-state-design.md; code: gates/feature-lease.ts.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,38 +22,22 @@ try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode feature-lease tests skipped");
 }
 
 const LEASE_TTL_MIN = 30;
 
-// ============================================================================
-// isFeatureLeaseHeld — pure predicate unit tests
-// ============================================================================
-
 test("P1: same-feature write never gates, regardless of status/age (feature_changed=false short-circuit)", () => {
-  // WHY: the lease exists to stop a DIFFERENT feature from clobbering the
-  // slot. A feature continuing to write to itself — the overwhelmingly common
-  // case, every ordinary In_Progress hop — must never be blocked, even when
-  // ancient (last_updated far outside the TTL) or non-terminal.
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: new Date(0).toISOString() };
   assert.equal(isFeatureLeaseHeld(prev, "feat-x", Date.now(), LEASE_TTL_MIN), false);
 });
 
 test("P2: incumbent at status=PASS releases the lease (terminal), even seconds old", () => {
-  // WHY: PASS is the ONLY status the predicate treats as terminal (spec
-  // Decision: status ∉ { "PASS" }). A brand-new PASS must not block the next
-  // feature — that would defeat the entire point of a release-time handoff.
   const prev = { active_feature: "feat-x", status: "PASS", last_updated: new Date().toISOString() };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
 
 test("P3: incumbent at status=Blocked counts as lease-held (PM-ratified, not a fallthrough)", () => {
-  // WHY: the ratified Open Question explicitly calls out Blocked as still
-  // "the workspace's owner awaiting human recovery, not free to be
-  // clobbered" — this is the one status a naive implementer might mistake
-  // for "not actively building, so probably safe to preempt."
   const prev = { active_feature: "feat-x", status: "Blocked", last_updated: new Date().toISOString() };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
 });
@@ -78,10 +55,6 @@ test("P4a: just UNDER the TTL boundary (29m59s old) — lease still held", () =>
 });
 
 test("P4b: EXACTLY at the TTL boundary (age === ttlMin*60000ms) — lease released (strict <)", () => {
-  // WHY: the spec's clause is `(now - last_updated) < ttlMin*60000` — strict
-  // less-than. At exactly the boundary, age === threshold, and `age < threshold`
-  // is false, so the lease must be released, not held. This is the load-bearing
-  // off-by-one the ratified formula pins.
   const now = Date.now();
   const last_updated = new Date(now - LEASE_TTL_MIN * 60_000).toISOString();
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated };
@@ -96,10 +69,6 @@ test("P4c: just OVER the TTL boundary (30m01s old) — lease released", () => {
 });
 
 test("P5a: unparseable last_updated (Date.parse -> NaN) fails open — lease NOT held", () => {
-  // WHY: a corrupt/hand-edited last_updated cannot prove freshness. The
-  // predicate's only defensible posture is fail-open (never falsely block the
-  // workspace on unreadable data) — mirrors the file-lock's own stale
-  // self-heal posture.
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: "not-a-real-date" };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
@@ -114,10 +83,6 @@ test("P6: null/undefined prevState never gates (fresh workspace — no incumbent
   assert.equal(isFeatureLeaseHeld(undefined, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
 
-// ============================================================================
-// Orchestrator FEATURE_LEASE_HELD gate — FILE storage mode
-// ============================================================================
-
 function mkWs(prefix = "flease-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -127,8 +92,6 @@ function mkWs(prefix = "flease-") {
 function backdateLastUpdated(ws, minutesAgo) {
   const p = resolveCurrentLanePaths(ws).handoffPath;
   const raw = fs.readFileSync(p, "utf-8");
-  // nonSuspectStampAt gives the same real seconds as a plain now()-based
-  // backdate with a non-zero ms part, so the stamp has the shape the server writes.
   const stamp = nonSuspectStampAt(-minutesAgo * 60_000);
   fs.writeFileSync(p, raw.replace(/^last_updated:\s*"[^"]*"$/m, `last_updated: "${stamp}"`), "utf-8");
 }
@@ -144,14 +107,6 @@ async function seedFileState(ws, feature, agent, status) {
     pendingNotes: ["seed"],
     lastAgent: agent,
   });
-  // Replace the seed's wall-clock last_updated with a server-shaped stamp
-  // (non-zero ms), but keep it FRESH (unlike test/e148-seed-stamp.mjs's
-  // default SAFE_SEED_STAMP, a fixed 2026-01-01 date). Many tests here (FM1/FM2,
-  // the lease-override AC1/AC2/AC5 series) need the seeded incumbent to be
-  // fresh relative to Date.now() so FEATURE_LEASE_HELD actually holds; a fixed
-  // past stamp would let the lease expire and silently break them. (E148)
-  // One minute in the past: well inside the TTL, and never after the gate's own clock read
-  // (a stamp ahead of it has a negative age, which the lease predicate treats as not held).
   forceSeedStamp(ws, nonSuspectStampAt(-60_000));
 }
 
@@ -173,7 +128,6 @@ test("FM1: a write for a NEW active_feature is REJECTED with FEATURE_LEASE_HELD 
   });
   assert.ok(result.isError, "cross-feature write must be rejected while the incumbent lease is live");
   assert.match(result.content[0].text, /FEATURE_LEASE_HELD/);
-  // The incumbent must be untouched — no clobber.
   const state = parseHandoff(ws);
   assert.equal(state.active_feature, "flease-a", "the incumbent feature must remain active_feature after the rejected write");
 });
@@ -257,10 +211,6 @@ test("FM5: a same-feature write is NEVER gated by the lease, even while In_Progr
   });
   assert.ok(!result.isError, `same-feature write must never trip the lease gate: ${result.content?.[0]?.text}`);
 });
-
-// ============================================================================
-// Orchestrator FEATURE_LEASE_HELD gate — SQLite storage mode
-// ============================================================================
 
 const sqliteDescribe = (name, fn) =>
   SqliteHandoffStorage ? fn() : test(name + " (skipped — no better-sqlite3)", () => {});
@@ -373,12 +323,6 @@ sqliteDescribe("SQLite mode: FEATURE_LEASE_HELD gate matrix", () => {
   });
 });
 
-// ============================================================================
-// Skill-text pinning: the coordinator's escalation row (E615: the release SOP
-// and its pins are deleted) must keep describing the lease, so an edit to the prose cannot silently
-// drop it. Same grep-based style as the other skill-text pins. (T-E1-02, T-E1-03)
-// ============================================================================
-
 function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 }
@@ -392,40 +336,21 @@ test("S6: content/coord-03-core-fallback.md carries the FEATURE_LEASE_HELD Escal
   );
 });
 
-// E1A: a future-dated last_updated never holds the lease (a negative age must not count as fresh).
-// E615 re-pin (R11): the release closing write no longer releases the lease — agc no longer governs
-// releases, so that state is an ordinary fresh non-terminal incumbent and HOLDS like any other. Spec: specs/e1-feature-scoped-state-design.md,
-// "Amendment (2026-07-12)" (AC-E1A-1..7).
-
 test("E1A-4a: future-dated last_updated (negative age) is NOT lease-held, regardless of ttlMin (AC-E1A-4)", () => {
-  // WHY: the incident this item fixes — a last_updated ~6.2h in the future
-  // (clock skew / hand-edited state) made `ageMs < ttlMin*60000` trivially
-  // true forever (any negative number is less than any positive threshold),
-  // turning the ratified 30-min TTL into a de-facto multi-hour cooldown. A
-  // future-dated stamp cannot prove a trustworthy elapsed time, so it must
-  // fail open (not held) — mirrors the NaN posture, no skew-grace window.
   const now = Date.now();
-  const last_updated = new Date(now + 6.2 * 60 * 60 * 1000).toISOString(); // ~6.2h in the future
+  const last_updated = new Date(now + 6.2 * 60 * 60 * 1000).toISOString();
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", now, LEASE_TTL_MIN), false);
-  // Regardless of ttlMin (even an enormous TTL cannot rescue a negative age).
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", now, 10_000), false);
 });
 
 test("E1A-4b: ageMs === 0 boundary (last_updated exactly \"now\") still HOLDS — zero is non-negative and fresh (AC-E1A-4 boundary)", () => {
-  // WHY: pins that the negative-age fix is a STRICT `ageMs >= 0` guard, not an
-  // accidental `> 0` that would also reject a legitimately-fresh same-instant
-  // write. Zero age is the freshest possible state and must remain held.
   const now = Date.now();
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: new Date(now).toISOString() };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", now, LEASE_TTL_MIN), true);
 });
 
 test("E1A-5a: unparseable last_updated (NaN) posture is UNCHANGED by the negative-age fix — still not held (AC-E1A-5 regression guard)", () => {
-  // WHY: the negative-age fix (`ageMs >= 0 && ageMs < ttl`) must not
-  // accidentally flip the pre-existing NaN behavior. `NaN >= 0` is `false`,
-  // identical in effect to the pre-amendment `NaN < ttl` also being `false` —
-  // same outcome, different (now more explicit) code path.
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: "not-a-real-date" };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
@@ -434,25 +359,6 @@ test("E1A-5b: empty-string last_updated posture is UNCHANGED by the negative-age
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: "" };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
-
-// ============================================================================
-// S8: the release SOP's informational success-metrics note (step 11b) must
-// sit alongside the unchanged step-12 lease-release contract; adding one
-// must not overwrite the other. Same pinning style as S7 above.
-// (e8-success-telemetry, T-E8-05/T-E8-07)
-// ============================================================================
-
-// E13: the release-closing marker must survive a later heal-write that drops next_role, so a
-// durable closing signature in pending_notes still releases the lease. E13-R1 reproduces the
-// original bug and failed against the old predicate. Spec: specs/e13-terminal-marker-advisory.md.
-
-// ============================================================================
-// E13-AC4: SQLite-mode orchestrator path — the call site passes
-// `pending_notes: undefined` for non-FileHandoffStorage, so the closing-
-// signature branch can never fire in SQLite mode even when the persisted
-// row's pending_notes would otherwise match it. In SQLite mode the lease
-// is still released only by the TTL (spec AC4).
-// ============================================================================
 
 sqliteDescribe("SQLite mode: a stale incumbent", () => {
   test("SQ4: a stale incumbent (last_updated older than LEASE_TTL_MIN) does NOT block the next feature (TTL auto-expiry, SQLite mode)", async () => {
@@ -468,12 +374,6 @@ sqliteDescribe("SQLite mode: a stale incumbent", () => {
         pendingNotes: ["seed"],
         lastAgent: "sr-engineer",
       });
-      // Backdate the SQLite-persisted last_updated column directly (test
-      // setup only — bypasses writeState, which always stamps `now`). Mirrors
-      // the file-mode backdateLastUpdated() helper's intent for the SQLite
-      // row shape; `storage.db` is a plain runtime property (TS `private` is
-      // compile-time only), so this is a same-process direct-row poke, not a
-      // new public API.
       const backdated = new Date(Date.now() - (LEASE_TTL_MIN + 1) * 60_000).toISOString();
       storage.db
         .prepare("UPDATE handoff_state SET last_updated = ? WHERE workspace_path = ?")
@@ -505,11 +405,6 @@ sqliteDescribe("SQLite mode: a stale incumbent", () => {
   });
 });
 
-// E10: `lease_override` is a human-attested bypass of FEATURE_LEASE_HELD on any edge. It is file-mode
-// only, applies to one write and is never persisted, so no schema bump. The migration heal-write keeps
-// the pre-heal last_updated (AC4). Spec: specs/e10-lease-override.md (AC1-AC9). The test named
-// "AC4 (e10): ..." must keep its name: the fix's reproduction list uses it.
-
 test("E10-AC1: an audited lease_override (pending_notes[0] matching /^lease-override:/) bypasses FEATURE_LEASE_HELD for THIS write only (file mode, spec AC1)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e10ac1-");
@@ -531,9 +426,6 @@ test("E10-AC1: an audited lease_override (pending_notes[0] matching /^lease-over
   assert.equal(parseHandoff(ws).active_feature, "flease-b", "the bypassed write must actually claim the new feature's slot");
 });
 
-// E592 re-pin (docs/tickets/E592.md S1, rulings R6/R18): LEASE_OVERRIDE_AUDIT_MISSING is folded into
-// FEATURE_LEASE_HELD. An unaudited override is still never accepted; it now gets the ordinary lease rejection,
-// whose hint names the missing lease-override: first note.
 test("E10-AC2a: lease_override:true with EMPTY pending_notes is rejected FEATURE_LEASE_HELD (E592: the audit code is folded) — never silently accepted, and the hint names the missing lease-override: note (spec AC2)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e10ac2a-");
@@ -555,8 +447,6 @@ test("E10-AC2a: lease_override:true with EMPTY pending_notes is rejected FEATURE
   assert.match(result.content[0].text, /^⛔ FEATURE_LEASE_HELD\n/, "rejected with the ordinary lease code (E592)");
   assert.doesNotMatch(result.content[0].text, /LEASE_OVERRIDE_AUDIT_MISSING/, "the folded code is never emitted (E592)");
   assert.equal(parseHandoff(ws).active_feature, "flease-a", "the incumbent must remain untouched after the rejected write");
-  // E418 hint sufficiency: const-08 states the rule in one line; the rejection hint alone must tell the
-  // writer how to repair (which field slot, which prefix).
   const hint = JSON.parse(result.content[0].text.slice(result.content[0].text.indexOf("{"))).hint;
   assert.match(hint, /pending_notes\[0\]/, "hint names the audit-note slot");
   assert.match(hint, /lease-override:/, "hint names the required note prefix");
@@ -598,7 +488,6 @@ test("E10-AC3: lease_override is transient — write N's bypass does NOT leak fo
   resetSession(ws);
   markStateRead(ws);
 
-  // Write N: audited override claims flease-b, bypassing the flease-a lease.
   const writeN = await handleUpdateState({
     workspace_path: ws,
     active_feature: "flease-b",
@@ -612,9 +501,6 @@ test("E10-AC3: lease_override is transient — write N's bypass does NOT leak fo
   assert.ok(!writeN.isError, `write N (audited override) must succeed: ${writeN.content?.[0]?.text}`);
   assert.equal(parseHandoff(ws).active_feature, "flease-b");
 
-  // Write N+1: a DIFFERENT feature, omitting lease_override. flease-b is now the fresh incumbent,
-  // so the normal FEATURE_LEASE_HELD predicate must hold; no bypass carries forward from write N.
-  // Reseed a fresh stamp before N+1 so the lease predicate sees a live incumbent.
   forceSeedStamp(ws, nonSuspectStampAt(-60_000));
   resetSession(ws);
   markStateRead(ws);
@@ -632,20 +518,10 @@ test("E10-AC3: lease_override is transient — write N's bypass does NOT leak fo
   assert.equal(parseHandoff(ws).active_feature, "flease-b", "flease-b must remain the incumbent after the correctly-rejected write");
 });
 
-// --- AC4: the migration heal-write keeps the original last_updated ---
-//
-// The test name must stay exactly as written: the fix's reproduction list
-// names it. The assertion fails if `preserveLastUpdated: true` is removed from
-// the heal call site in readHandoffState, because last_updated is then stamped
-// to now(); it passes with the fix in place (T-E10-01).
 test("AC4 (e10): migration heal-write preserves pre-heal last_updated verbatim", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("flease-e10ac4-");
   const ORIGINAL_LAST_UPDATED = "2026-05-01T00:00:00.000Z";
-  // v0-shaped handoff.md — no schema_version key at all (peekVersion collapses
-  // absence to VERSION_WHEN_ABSENT=0), so the read below trips the full
-  // v0->CURRENT migration chain and fires readHandoffState's fire-and-forget
-  // heal-write.
   const v0Content = `---
 active_feature: "flease-e10ac4-legacy"
 status: "In_Progress"
@@ -667,10 +543,6 @@ last_agent: "pm"
   assert.ok(!/schema_version/.test(v0Content), "sanity: fixture must be v0-shaped (no schema_version key)");
   resetSession(ws);
 
-  // The read triggers runMigrations (v0 -> CURRENT), which fires the
-  // fire-and-forget heal-write in readHandoffState. Await one macrotask so
-  // the (internally-async, fire-and-forget) heal write settles on disk
-  // before we assert.
   readHandoffState(ws);
   await new Promise((resolve) => setImmediate(resolve));
 
@@ -681,9 +553,6 @@ last_agent: "pm"
     "the migration heal-write must preserve the pre-heal last_updated verbatim, not stamp now() (AC4)",
   );
 
-  // Practical consequence (the AC4 pin): the SUBSEQUENT different-feature write is
-  // evaluated against the ORIGINAL (~2 months stale) age, not a heal-refreshed fresh
-  // one, so TTL auto-expiry releases the lease immediately.
   const result = await handleUpdateState({
     workspace_path: ws,
     active_feature: "flease-e10ac4-next",
@@ -699,8 +568,6 @@ last_agent: "pm"
   );
   assert.equal(parseHandoff(ws).active_feature, "flease-e10ac4-next");
 });
-
-// --- AC9 (SQLite mode: lease_override inert) ---
 
 sqliteDescribe("SQLite mode: E10 lease_override is inert (AC9)", () => {
   test("E10-AC9a: SQLite mode — lease_override:true (even correctly audited) has NO effect; the plain FEATURE_LEASE_HELD rejection stands unchanged (spec AC9)", async () => {
@@ -743,14 +610,6 @@ sqliteDescribe("SQLite mode: E10 lease_override is inert (AC9)", () => {
   });
 });
 
-// --- AC8 (const-08 §3.1 Lease-Override bullet pinning) ---
-//
-// Convention: mirrors the skill-text pinning tests above (E13-AC6 and the
-// S1-S8 series) — grep-based, targets the
-// exact heading/bold-label + load-bearing substrings rather than the full
-// prose (prose wording is free-text, not pinned verbatim beyond the load-
-// bearing clauses spec AC8 calls out).
-
 test("E10-AC8a: content/const-08-chain-31-mid.md carries the Lease-Override bullet — sanctioned-writer rule, any-edge scope, stricter audit requirement, transient/write-scoped, file-mode only (spec AC8a)", () => {
   const const08 = readContentFile("const-08-chain-31-mid.md");
   assert.ok(const08.includes("**Lease-Override"), "must carry the Lease-Override bullet heading");
@@ -765,11 +624,8 @@ test("E10-AC8a: content/const-08-chain-31-mid.md carries the Lease-Override bull
     const08.includes("`pending_notes[0]`") && const08.includes("/^lease-override:/"),
     "must document the stricter audit-note-format requirement",
   );
-  // E592 re-pin (const08.lease-else): the ELSE clause names no separate code; the folded code is gone.
   assert.ok(!const08.includes("LEASE_OVERRIDE_AUDIT_MISSING"), "must not name the folded audit-gate code (E592)");
   assert.ok(const08.includes("transient"), "must state the transient/write-scoped lifetime");
-  // E418 re-pin: the predicate is stated in words (content/** ships to adopters, so it must not cite
-  // the repo-only source path gates/feature-lease.ts); pin the stated predicate and the path's absence.
   assert.ok(const08.includes("incumbent feature non-terminal and fresh"), "must state the lease predicate in words");
   assert.ok(!const08.includes("gates/feature-lease.ts"), "must not cite a repo-only source path from adopter-served content");
 });

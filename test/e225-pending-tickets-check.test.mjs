@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E225 / E353 (T-E196-05): `agc check` reports malformed `pending-ticket` blocks while the lane
-// is still open, and the orphan-lane advisory never goes silent on a branch whose findings are
-// all malformed. Spec: specs/e196-agc-init-lane-checks.md (AC-E225-1..4). Why: finish refuses a
-// malformed block only after the lane has merged, costing a second lane commit and merge; and a
-// malformed-only file used to read as "no unapplied findings", dropping them without a warning.
-// Every fixture is a temp repo; expected error text comes from the parser, not a literal.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -63,7 +55,6 @@ function startLane(repo) {
 }
 
 const GOOD = "```pending-ticket\nlane_local_id: L1\ntitle: good one\npriority: P3\ndepends_on: []\nbody: |\n  b\n```\n";
-// One YAML-invalid block and one block missing `title`: two distinct parser errors.
 const BAD_YAML = "```pending-ticket\nlane_local_id: B1\ntitle: [unclosed\npriority: P3\n```\n";
 const NO_TITLE = "```pending-ticket\nlane_local_id: B2\npriority: P3\ndepends_on: []\nbody: |\n  b\n```\n";
 const MALFORMED = BAD_YAML + "\n" + NO_TITLE;
@@ -99,16 +90,12 @@ test("AC-E225-1: in a linked lane worktree, one head line then one item per pars
 test("AC-E225-2: silent when the file is absent, clean, in the primary checkout, or in a lane-less worktree", () => {
   const repo = makeRepo();
   const lane = startLane(repo);
-  // absent
   assert.equal(countOf(agc(lane, ["check"]).stderr, "pending-tickets.md has"), 0);
-  // clean
   writeFile(path.join(lane, PEND), GOOD);
   assert.equal(countOf(agc(lane, ["check"]).stderr, "pending-tickets.md has"), 0);
-  // primary checkout (not a linked worktree), even with a malformed file at the lane path
   writeFile(path.join(repo, PEND), MALFORMED);
   const p = agc(repo, ["check"]);
   assert.equal(countOf(p.stderr, "pending-tickets.md has"), 0, p.stderr);
-  // linked worktree whose branch names no lane
   const wt = path.join(mkTmp("e225-nolane-"), "wt");
   git(repo, ["worktree", "add", "-q", "-b", "scratch", wt]);
   writeFile(path.join(wt, ".current", "scratch", "pending-tickets.md"), MALFORMED);

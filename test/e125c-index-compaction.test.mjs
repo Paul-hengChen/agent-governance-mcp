@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e125c-index-compaction.md AC6, AC11: the forward migration's receipt
-// and the consumers of the compacted ledger. AC11 reads frozen copies of two tasks files
-// from test/fixtures/e125c-frozen/, never the live repo tree (a live read drifted red when
-// the primary ledger gained a row).
-// Rationale: specs/e260f-comment-rationale.md (test/e125c-index-compaction.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,26 +13,13 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 
 setActiveStorage(new FileHandoffStorage());
 
-// Hermetic fixture rule: no test file may read repository history (git show, git log, a
-// pinned sha ref). AC11 reads frozen, checked-in copies under
-// test/fixtures/e125c-frozen/ via plain fs, never the live tree. Refreshing them is a
-// deliberate, reviewed fixture update.
 const __filename = fileURLToPath(import.meta.url);
 const FIXTURES = path.resolve(path.dirname(__filename), "fixtures", "e125c-frozen");
-
-// ---------------------------------------------------------------------------
-// Fixture helpers (mirrors test/e125a-lane-local-ledgers.test.mjs's shapes;
-// re-declared locally — test files do not import each other).
-// ---------------------------------------------------------------------------
 
 function mkWorkspace(prefix = "e125c-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-// A pure-fs fake .git is enough for every test below: `git check-ignore`
-// spawned against it fails (not a real repo) and that failure is treated as
-// "not ignored", the same fallback as "no .git at all" — none of these
-// fixtures exercise the option-A ignored-lane path.
 function mkPrimaryWorkspace(prefix = "e125c-") {
   const ws = mkWorkspace(prefix);
   fs.mkdirSync(path.join(ws, ".git"));
@@ -65,7 +45,6 @@ function receiptPath(ws) {
 function sha256(text) {
   return crypto.createHash("sha256").update(text, "utf-8").digest("hex");
 }
-// Frozen-fixture file names, keyed by the live repo path they pin (E204).
 const FROZEN = {
   "tasks.md": "root-tasks.md",
   ".current/_primary/tasks.md": "primary-tasks.md",
@@ -84,12 +63,6 @@ const NOTICE =
 function marker(lane, run, of, sections) {
   return `<!-- tasks_moved: lane=${lane} run=${run} of=${of} sections=${sections} -> .current/${lane}/tasks.md (E125a) -->`;
 }
-
-// ===========================================================================
-// AC6 — the no-CL "forward unchanged" condition (amended by the integrator,
-// to-lane#2: the receipt MAY differ for a marker-bearing no-CL body — see F1 in
-// review_reports/review_T-E125C-04.md).
-// ===========================================================================
 
 test("AC6 forward unchanged without CL: a marker-free canonical body forwards to ledger/root/receipt byte-identical to the pre-change forward (receipt === sha256(body) too)", () => {
   const ws = mkPrimaryWorkspace("e125c-ac6-nocl-plain-");
@@ -112,14 +85,9 @@ test("AC6 forward unchanged without CL: a marker-bearing no-CL body still forwar
 
   getNextTaskFromFile(ws);
 
-  // Ledger and root index: byte-identical to what the pre-change forward
-  // would have written (verbatim copy — untouched by markers, since there is
-  // no CL to peel).
   assert.equal(readLane(ws), V2 + B, "ledger must still be the raw body verbatim (markers included) — integrator condition (ii), ledger half");
   assert.equal(readRoot(ws), V2 + NOTICE + B, "root index must still be the raw body verbatim — integrator condition (ii), root half");
 
-  // Receipt: the disclosed deviation. It is NOT sha256(raw body) any more, but
-  // it IS primaryIndexReceiptSha(body).
   const receipt = JSON.parse(fs.readFileSync(receiptPath(ws), "utf-8"));
   assert.notEqual(
     receipt.bodySha256,
@@ -128,10 +96,6 @@ test("AC6 forward unchanged without CL: a marker-bearing no-CL body still forwar
   );
   assert.equal(receipt.bodySha256, primaryIndexReceiptSha(B), "the receipt IS primaryIndexReceiptSha(body) — required so AC3 can hold");
 });
-
-// ===========================================================================
-// AC11 — no tw_* consumer regresses on the compacted ledger.
-// ===========================================================================
 
 test("AC11 consumer parity: parseTasksFromFile returns only the kept sections' rows; getNextTaskFromFile reports allComplete; emitFeatureMetrics' E125A ticket count is unchanged (7)", () => {
   const rootReal = readCommitted("tasks.md");

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E619 (docs/tickets/E619.md, spec specs/e619-lite-post-split.md): coordinator-lite after the role splits.
-// WHY: lite must escalate no later than /teamwork's Complexity Scope Gate (two source files), its scope example ships
-// to every adopter so it must not cite this repo's own paths, a ticket cut is chain work the server cannot gate in
-// lite (lite is server-read-only), lite dispatches no subagent so a watermark-validation section is dead text, and the
-// `lite` subagent's watermark under a pinned model must match what coord-04 checks (`— @lite (<tier>)`).
-// Each scenario is checked on the raw SOP AND on the served `teamwork-lite` prompt (the text an agent actually reads).
-// Resident hygiene: reads content/** and the built dist/ prompt builder only; no fixed-sha diff.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,7 +44,6 @@ test("S2 — A needed ticket cut stops for /teamwork", () => {
   for (const [label, text] of SOURCES) {
     const lines = linesOf(text);
     assert.equal(lines.filter((l) => l === CUT_BULLET).length, 1, `${label}: one Hard-rules bullet "Ticket cuts go to /teamwork." verbatim (change 3)`);
-    // the bullet sits in ## Hard rules (before ## SOP)
     const hard = text.indexOf("## Hard rules");
     const sop = text.indexOf("## SOP", hard);
     const at = text.indexOf(CUT_BULLET);
@@ -78,12 +69,10 @@ test("S3 — No watermark-validation section, and the lite subagent's tier is st
     assert.ok(!text.includes("Coordinator-lite is non-subagent:"), `${label}: the old own-watermark line is replaced (change 5)`);
     assert.equal(linesOf(text).filter((l) => l === WATERMARK_LINE).length, 1, `${label}: change 5's watermark line, verbatim`);
   }
-  // Raw SOP: ## Watermark is the last section and holds the change-5 line.
   const headings = linesOf(RAW).filter((l) => /^## /.test(l));
   assert.equal(headings[headings.length - 1], "## Watermark", "the last section of the lite SOP is ## Watermark");
   const tail = RAW.slice(RAW.lastIndexOf("\n## Watermark\n"));
   assert.ok(tail.includes(WATERMARK_LINE), "the ## Watermark section carries change 5's line");
-  // Served prompt: the lite SOP's last section is ## Watermark too (no lite heading after it before the state block).
   const sStart = SERVED.indexOf("# Skill: coordinator-lite");
   const sWm = SERVED.indexOf("\n## Watermark\n", sStart);
   assert.ok(sStart > -1 && sWm > sStart, "served prompt carries the lite SOP's ## Watermark section");

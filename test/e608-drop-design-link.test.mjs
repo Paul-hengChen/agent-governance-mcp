@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E608-01) for docs/tickets/E608.md S1 and S2 (specs/e608-drop-design-link.md): the pm cut table loses its
-// `design-link` column. When a design file was armed, that column asked for a full design-tool URL, which embeds the
-// file key the constitution's information-hygiene rule keeps out of every durable output, and the table is copied
-// into the spec's `## Cut`. Its only reader was the human approving the cut (`check --cut` reads only `id` and
-// `touches`), so the pm core drops the rule and the header cell, and the checker accepts only the five-column header.
-// S3 (full suite) is command-verified; no test here. All check --cut fixtures are in-test manifests / specs under
-// os.tmpdir(); nothing reads a real specs/fanout-*.md.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,17 +18,13 @@ const lineStarting = (text, prefix) => {
   return hits[0];
 };
 
-// Ticket strings, verbatim (docs/tickets/E608.md Context 1; spec Copy / Strings pm.cut-header).
 const NEW_HEADER = "id | desc | depends_on | est. files | touches";
 const OLD_HEADER = "id | desc | depends_on | est. files | touches | design-link";
-// The row text on either side of the deleted passage: "…below this table." then directly the dispatch branch.
 const JOIN = "One row per ticket with the exact header quoted below this table. **Dispatch branch (who sets the flag)**:";
 const DISPATCH_BRANCH =
   "**Dispatch branch (who sets the flag)**: Same-context dispatch (full non-subagent or tw_switch_role fallback): if you directly witness the approval yourself, set cut_approved: true on your own step-8 write. Subagent dispatch: if your turn ends after presenting this draft, do NOT set cut_approved — end your turn with the draft in your final reply; the coordinator sets it before routing to build. Under the Constitution §3.1 manifest tier the writer may set the flag without the halt; you still present the cut and still halt. |";
 
 test("S1 — The pm guide has no design-link column", () => {
-  // WHY: a design-tool URL in the cut table carries a file key into the durable spec; the column and the rule that
-  // fills it are gone, while the rest of the Cut-Approval row (who sets cut_approved) is process every pm still needs.
   const pm = readPm();
   const headerIntro = "Cut-Approval inline cut table header (exact, one row per ticket):";
   const lines = pm.split("\n");
@@ -53,8 +40,6 @@ test("S1 — The pm guide has no design-link column", () => {
   assert.ok(row.endsWith(DISPATCH_BRANCH), "the dispatch branch text is unchanged and still closes the row");
   assert.ok(!/node id|canonical URL|fileKey/.test(row), "no design-tool node id / URL instruction is left in the row");
 });
-
-// --- S2: check --cut on an in-test lane ---------------------------------------------------------------------------
 
 let seq = 0;
 function tmpFile(name, text) {
@@ -108,8 +93,6 @@ const runCut = (text) => cli(["check", "--cut", MANIFEST, "a", tmpFile("spec.md"
 const ROW5 = ["T-X-01", "x", "none", "1", "`tools/a.ts`"];
 
 test("S2 — The cut checker takes only the five-column header", () => {
-  // WHY: the pm core quotes exactly one header; the checker must accept that header and reject the old one with the
-  // existing code, so a spec written before the change fails loudly instead of being half-read.
   const ok = runCut(spec(NEW_HEADER, ROW5));
   assert.equal(ok.status, 0, `five-column header inside the owned set exits 0: ${ok.stderr}`);
   assert.deepEqual(errCodes(ok), [], "no error line");
@@ -119,8 +102,6 @@ test("S2 — The cut checker takes only the five-column header", () => {
   assert.equal(old.status, 2, "a spec-side format error is exit 2");
   assert.deepEqual(errCodes(old), ["CUT_HEADER_DIFFERS"], `the old header fails with CUT_HEADER_DIFFERS only: ${old.stderr}`);
 
-  // Boundary: the old header over five-cell rows (only the header left behind) is still the header error, not
-  // silently accepted as a five-column table.
   const halfMoved = runCut(spec(OLD_HEADER, ROW5));
   assert.equal(halfMoved.status, 2);
   assert.equal(errCodes(halfMoved)[0], "CUT_HEADER_DIFFERS", `old header with five-cell rows: ${halfMoved.stderr}`);

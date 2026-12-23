@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// E303 AC10 end-to-end: a zod-boundary rejection (DISPATCH_PIN_TIER_REJECTED)
-// reaches the telemetry sidecar and tw_gate_stats lists it under `fired`, not
-// `zero_fire`. WHY: before E303 the code was invisible to the E6 retro forever.
-// Spec: specs/e308-tier-enum-and-zod-telemetry.md (AC8, AC10).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -49,9 +43,6 @@ test("E303-E2E2: with zero telemetry the code stays under zero_fire", async () =
   assert.equal(report.fired.length, 0);
 });
 
-// E317: a workspace_path that IS the `.current` directory must emit no telemetry
-// (it would land in <ws>/.current/.current/<lane>/telemetry.jsonl). The original
-// validation error must still reach the caller unchanged.
 async function rejectWithError(ws) {
   try {
     await UPDATE.run({

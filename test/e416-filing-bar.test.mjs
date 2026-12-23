@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// E416 pins: the ticket filing bar is stated at the shipped sites. WHY: without a bar,
-// finished tickets spawn follow-up tickets (a loop); these pins keep the bar's key
-// clauses from being edited away. Regexes tolerate line wrapping and light rewording.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

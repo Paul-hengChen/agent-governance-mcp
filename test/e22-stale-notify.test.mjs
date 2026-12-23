@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the opt-in stale-dispatch watch-file notify: `notifyStaleDispatch` in
-// tools/stale-notify.ts, wired by tools/handoff-parse.ts into the v10 `stale_dispatch` advisory
-// and armed by the `staleDispatchNotifyFile` key in tools/config.ts (E22, T-E22-01; the
-// backlog row is the spec). Fail direction: LOUD, never SILENT, never THROWN; errors land
-// in `stale_dispatch.notify.error`. Test ids: I* integration, U* unit, S1 no schema bump.
-// Rationale: specs/e260f-comment-rationale.md (test/e22-stale-notify.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,8 +9,6 @@ import { readHandoffState } from "../dist/tools/handoff.js";
 import { resetSession } from "../dist/guards/session.js";
 import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
-
-// ---- helpers ---------------------------------------------------------------
 
 function mkWorkspace(prefix = "e22-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -44,10 +34,6 @@ function isoMinutesAgo(n) {
   return new Date(Date.now() - n * 60000).toISOString();
 }
 
-// Writes the handoff wherever the live one currently lives: the first call in a test lands
-// at the flat (legacy) path, a second call (I5) lands at the lane path once the first read
-// has migrated, because a second flat write would leave two handoff files and trip
-// HANDOFF_LAYOUT_CONFLICT. (e123b9 J2)
 function writeRawHandoff(ws, { staleStamp, nextRole = "sr-engineer", schemaVersion = CURRENT_VERSIONS.handoff }) {
   const lanePath = resolveCurrentLanePaths(ws).handoffPath;
   const target = fs.existsSync(lanePath) ? lanePath : path.join(ws, ".current", "handoff.md");
@@ -93,10 +79,6 @@ function isRoot() {
   return typeof process.getuid === "function" && process.getuid() === 0;
 }
 
-// ============================================================================
-// U1-U3 — disarmed: null return, zero behavior, unit-level
-// ============================================================================
-
 test("U1: no .current/.config.json at all -> disarmed, returns null", () => {
   const ws = mkWorkspace();
   const result = notifyStaleDispatch(ws, advisory());
@@ -117,10 +99,6 @@ test("U3: staleDispatchNotifyFile present but empty string -> treated as absent 
   const result = notifyStaleDispatch(ws, advisory());
   assert.equal(result, null, "an empty-string key must be filtered to absent by loadConfig's non-empty-string guard, not treated as an armed empty path");
 });
-
-// ============================================================================
-// U4-U5 — armed emit: correct payload, atomic publish
-// ============================================================================
 
 test("U4: armed + stale -> emits the advisory + workspace + emitted_at to the configured watch-file, atomically", () => {
   const ws = mkWorkspace();
@@ -152,11 +130,6 @@ test("U5: an absolute configured path is honored as-is (path.resolve, not worksp
   assert.equal(result.path, absTarget, "an absolute path must not be re-rooted under the workspace");
   assert.equal(fs.existsSync(absTarget), true);
 });
-
-// ============================================================================
-// U6-U9 — dedupe cursor: skip on repeat, re-arm on fresh dispatch/role,
-// fresh emit after hand-deletion
-// ============================================================================
 
 test("U6: a second call with the SAME (dispatched_at, role) is skipped as a duplicate, file left untouched", () => {
   const ws = mkWorkspace();
@@ -215,11 +188,6 @@ test("U9: hand-deleting the watch-file causes a FRESH emit on the next call for 
   assert.equal(second.skipped_duplicate, undefined);
   assert.equal(fs.existsSync(watchPath(ws)), true, "the file must be recreated");
 });
-
-// ============================================================================
-// U10-U15 — never-throws: corrupt/future config, unwritable dir,
-// dir-as-target, corrupt prior watch-file
-// ============================================================================
 
 test("U10: corrupt (unparsable JSON) .config.json -> never throws, returns a loud error outcome (not disarmed-null, not emitted)", () => {
   const ws = mkWorkspace();
@@ -299,10 +267,6 @@ test("U15: the configured path is itself an existing directory -> never throws, 
   assert.equal(fs.statSync(dirTarget).isDirectory(), true, "the pre-existing directory must be left intact, not partially clobbered");
 });
 
-// ============================================================================
-// I1-I2 — end-to-end (readHandoffState): disarmed byte-identical envelope
-// ============================================================================
-
 test("I1: no .config.json at all + stale dispatch -> stale_dispatch has EXACTLY the 5 pre-E22 fields, no `notify` key", () => {
   const ws = mkWorkspace();
   resetSession();
@@ -326,11 +290,6 @@ test("I2: a config present WITHOUT the key + stale dispatch -> still byte-identi
   assert.ok(parsed.stale_dispatch);
   assert.equal(parsed.stale_dispatch.notify, undefined, "a valid config lacking staleDispatchNotifyFile must not be perturbed by the E22 wiring");
 });
-
-// ============================================================================
-// I3-I5 — end-to-end: armed emit + dedupe + re-arm through the real
-// tw_get_state read path (not calling notifyStaleDispatch directly)
-// ============================================================================
 
 test("I3: armed config + stale dispatch, read via tw_get_state -> stale_dispatch.notify.emitted true, file written with matching content", () => {
   const ws = mkWorkspace();
@@ -374,7 +333,6 @@ test("I5: a fresh dispatch (new dispatched_at, different next_role) written betw
   const first = JSON.parse(readHandoffState(ws));
   assert.equal(first.stale_dispatch.notify.emitted, true);
 
-  // Simulate the dispatched role writing back and a NEW dispatch going stale.
   writeRawHandoff(ws, { staleStamp: isoMinutesAgo(16), nextRole: "qa-engineer" });
   const second = JSON.parse(readHandoffState(ws));
   assert.equal(second.stale_dispatch.role, "qa-engineer");
@@ -392,13 +350,6 @@ test("I6: armed config but the dispatch is still WITHIN the threshold window -> 
   assert.equal(fs.existsSync(watchPath(ws)), false);
 });
 
-// I7-I9: a corrupt or future-schema config combined with a stale dispatch. The state read
-// must stay loud but never throw: loadConfig degrades to defaults and surfaces the failure
-// via getConfigError(), which tools/handoff-parse.ts spreads onto the envelope as `config_error`;
-// notifyStaleDispatch checks it first, so the advisory's notify sub-object carries a
-// matching error (tools/stale-notify.ts). I7b/I8b show the same non-throw on a bare
-// workspace, so the protection lives in loadConfig itself. (E31, e31-config-nonfatal)
-
 test("I7 (re-pinned E31): corrupt (unparsable) .config.json + stale dispatch -> tw_get_state returns an envelope carrying config_error, never throws", () => {
   const ws = mkWorkspace();
   resetSession();
@@ -414,9 +365,6 @@ test("I7 (re-pinned E31): corrupt (unparsable) .config.json + stale dispatch -> 
     typeof parsed.config_error === "string" && /Failed to parse .*\.config\.json/.test(parsed.config_error),
     "the degradation must be loud on the envelope, naming the config path and the parse problem",
   );
-  // notifyStaleDispatch's own getConfigError() short-circuit (tools/stale-notify.ts)
-  // means the stale_dispatch advisory still fires but its notify sub-object
-  // surfaces the same config failure rather than emitting or going silent.
   assert.ok(parsed.stale_dispatch, "the underlying stale-dispatch advisory is unaffected by the config failure");
   assert.equal(parsed.stale_dispatch.notify.emitted, false);
   assert.match(parsed.stale_dispatch.notify.error, /\.config\.json/);
@@ -445,9 +393,6 @@ test("I7b/I8b (re-pinned E31) — pre-existing-scope pin still holds: the SAME n
   const ws = mkWorkspace();
   resetSession();
   writeConfig(ws, "{ this is broken json");
-  // No handoff.md written at all — there is no next_role/dispatched_at, so
-  // there is nothing for the stale-dispatch wiring to even react to. The
-  // (non-)throw is entirely a task-path config-resolution behavior.
   let parsed;
   assert.doesNotThrow(() => {
     parsed = JSON.parse(readHandoffState(ws));
@@ -475,12 +420,6 @@ test("I9: armed config but the watch-file's target path is an existing directory
   assert.equal(parsed.stale_dispatch.notify.emitted, false);
   assert.ok(typeof parsed.stale_dispatch.notify.error === "string" && parsed.stale_dispatch.notify.error.length > 0);
 });
-
-// The Crash-Resume pointer appended to `stale_dispatch.message` (tools/handoff-parse.ts) must
-// reach the watch-file payload through the real readHandoffState -> notifyStaleDispatch
-// wiring, and must not disturb the (dispatched_at, role) dedupe (the key is that pair, not
-// the message). The unit-level advisory() helper builds its own message, so only these two
-// tests check the real one. (E29, T-E29-01)
 
 test("E29a: the watch-file payload's message carries the E29 Crash-Resume pointer end-to-end (not just the base Copy/Strings sentence)", () => {
   const ws = mkWorkspace();
@@ -520,9 +459,5 @@ test("E29b (probe 3): a longer E29 message does not break the (dispatched_at, ro
   const second = JSON.parse(readHandoffState(ws));
   assert.equal(second.stale_dispatch.notify.emitted, false, "dedupe key is (dispatched_at, role), not message content — repeat read must still be a skip");
   assert.equal(second.stale_dispatch.notify.skipped_duplicate, true);
-  // message content itself is irrelevant to the dedupe decision, but it
-  // should still carry the Crash-Resume pointer on the advisory even on the
-  // deduped read (the advisory is recomputed fresh every read; only the
-  // WATCH-FILE emit is skipped).
   assert.match(second.stale_dispatch.message, /Crash-Resume/);
 });

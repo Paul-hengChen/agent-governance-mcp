@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: agc-cross-agent-adapter-scaffolding: bin/agc-init.mjs adapter scaffolding
-// (T-TEMPLATES, T-INIT-EXTEND, T-AGC-CHECK) and sub-command routing (AC-9). All workspace I/O uses
-// fs.mkdtempSync temp dirs, never the repo root, which already has pre-staged adapter files.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,19 +10,15 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 
-// Read the installed agc version from the real package.json (not the target ws).
 const AGC_VERSION = JSON.parse(
   fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf-8"),
 ).version;
 
-// Adapter filenames the CLI is expected to write.
 const ADAPTERS = [
   { rel: "CLAUDE.md", mode: "upsert" },
   { rel: "AGENTS.md", mode: "skip" },
   { rel: ".antigravityrules", mode: "skip" },
 ];
-
-// --- helpers ----------------------------------------------------------------
 
 function mkTmp(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -40,15 +31,7 @@ function runAgc(cwd, args) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// AC-2: agc init writes all three adapters, stamped with AGC_VERSION
-// ---------------------------------------------------------------------------
-
 test("AC-2: agc init creates all three adapter files stamped with the installed agc version", () => {
-  // Contract: in a fresh temp dir (none of CLAUDE.md/AGENTS.md/.antigravityrules
-  // exist), `agc init` must create all three adapter files. The {{AGC_VERSION}}
-  // placeholder must be replaced with the version from the agc package's own
-  // package.json, and stdout must report each file as created.
   const ws = mkTmp("agc-adapters-ac2-");
   const r = runAgc(ws, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
@@ -62,26 +45,18 @@ test("AC-2: agc init creates all three adapter files stamped with the installed 
       content.includes(`agc-version: ${AGC_VERSION}`),
       `${rel} must contain agc-version: ${AGC_VERSION} (got: ${content.slice(0, 200)})`,
     );
-    // The raw placeholder must NOT survive in the written file.
     assert.ok(
       !content.includes("{{AGC_VERSION}}"),
       `${rel} must not contain raw {{AGC_VERSION}} placeholder`,
     );
   }
 
-  // stdout must report the adapters as created.
   assert.match(r.stdout, /CLAUDE\.md/, "stdout must mention CLAUDE.md");
   assert.match(r.stdout, /AGENTS\.md/, "stdout must mention AGENTS.md");
   assert.match(r.stdout, /\.antigravityrules/, "stdout must mention .antigravityrules");
 });
 
-// ---------------------------------------------------------------------------
-// AC-3: idempotency — skip-mode adapters not overwritten; CLAUDE.md upserted
-// ---------------------------------------------------------------------------
-
 test("AC-3a: agc init skips AGENTS.md and .antigravityrules when they already exist", () => {
-  // Contract: mode=skip files (AGENTS.md, .antigravityrules) are left byte-for-byte
-  // unchanged when they already exist, and stdout reports them as skipped.
   const ws = mkTmp("agc-adapters-ac3a-");
   const sentinel = "# custom user content — must not be clobbered\n";
   fs.writeFileSync(path.join(ws, "AGENTS.md"), sentinel);
@@ -105,58 +80,41 @@ test("AC-3a: agc init skips AGENTS.md and .antigravityrules when they already ex
 });
 
 test("AC-3b: agc init upserts CLAUDE.md idempotently — BEGIN marker count stays 1, user prose preserved", () => {
-  // Contract: CLAUDE.md uses mode=upsert. A second init must:
-  //   1. Replace the marker block in place (BEGIN count stays 1, not 2).
-  //   2. Leave user prose outside the markers untouched.
-  // This is the key difference between CLAUDE.md and the two skip-mode files.
   const ws = mkTmp("agc-adapters-ac3b-");
 
-  // First init to create the file.
   const r1 = runAgc(ws, ["init"]);
   assert.equal(r1.status, 0, `first init failed: ${r1.stderr}`);
 
-  // Inject user prose after the marker block.
   const claudePath = path.join(ws, "CLAUDE.md");
   const afterFirstInit = fs.readFileSync(claudePath, "utf-8");
   const USER_PROSE = "\n## My custom section\n\nUser content preserved across re-inits.\n";
   fs.appendFileSync(claudePath, USER_PROSE);
 
-  // Second init — must upsert, not append a second block.
   const r2 = runAgc(ws, ["init"]);
   assert.equal(r2.status, 0, `second init failed: ${r2.stderr}`);
 
   const after = fs.readFileSync(claudePath, "utf-8");
 
-  // BEGIN marker must appear exactly once.
   const beginCount = (after.match(/<!-- BEGIN agc-adapter -->/g) || []).length;
   assert.equal(beginCount, 1, `CLAUDE.md must have exactly 1 BEGIN marker after 2 inits, got ${beginCount}`);
 
-  // User prose must be preserved.
   assert.ok(
     after.includes("User content preserved across re-inits."),
     "User prose outside markers must survive a second init",
   );
 
-  // After re-init the stamp must be the current version.
   assert.ok(
     after.includes(`agc-version: ${AGC_VERSION}`),
     `CLAUDE.md must contain agc-version: ${AGC_VERSION} after re-init`,
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-4: version stamp present and readable
-// ---------------------------------------------------------------------------
-
 test("AC-4: version stamp in AGENTS.md and .antigravityrules uses # comment form", () => {
-  // Contract: AGENTS.md and .antigravityrules use Markdown headings / line-comments.
-  // The stamp line must be present, near the top, and exactly `# agc-version: <ver>`.
   const ws = mkTmp("agc-adapters-ac4-");
   assert.equal(runAgc(ws, ["init"]).status, 0);
 
   for (const rel of ["AGENTS.md", ".antigravityrules"]) {
     const lines = fs.readFileSync(path.join(ws, rel), "utf-8").split("\n");
-    // Find the stamp line — it may be the 1st line.
     const stampLine = lines.find((l) => l.startsWith("# agc-version:"));
     assert.ok(stampLine, `${rel} must contain a "# agc-version:" line`);
     assert.equal(stampLine, `# agc-version: ${AGC_VERSION}`, `${rel} stamp must match installed version`);
@@ -164,8 +122,6 @@ test("AC-4: version stamp in AGENTS.md and .antigravityrules uses # comment form
 });
 
 test("AC-4: CLAUDE.md version stamp uses HTML comment form inside the marker block", () => {
-  // Contract: CLAUDE.md uses <!-- agc-version: <ver> --> (HTML comment form)
-  // inside the BEGIN/END marker block, per the claude.md template design.
   const ws = mkTmp("agc-adapters-ac4b-");
   assert.equal(runAgc(ws, ["init"]).status, 0);
 
@@ -177,17 +133,9 @@ test("AC-4: CLAUDE.md version stamp uses HTML comment form inside the marker blo
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-5: agc check detects stale adapters → exit 1, stale message on stderr
-// ---------------------------------------------------------------------------
-
 test("AC-5: agc check exits 1 and prints stale message to stderr when adapter stamp is old", () => {
-  // Contract: if an adapter file contains an agc-version stamp that does not match
-  // the installed version, `agc check` must write a warning to stderr for each
-  // stale file and exit with code 1.
   const ws = mkTmp("agc-adapters-ac5-");
 
-  // Write adapters with a fake stale version.
   const OLD_VERSION = "0.0.1";
   fs.writeFileSync(path.join(ws, "AGENTS.md"), `# agc-version: ${OLD_VERSION}\n# stale file\n`);
   fs.writeFileSync(path.join(ws, ".antigravityrules"), `# agc-version: ${OLD_VERSION}\n# stale file\n`);
@@ -195,7 +143,6 @@ test("AC-5: agc check exits 1 and prints stale message to stderr when adapter st
   const r = runAgc(ws, ["check"]);
   assert.equal(r.status, 1, `exit code must be 1 when stale adapters found (stderr=${r.stderr})`);
 
-  // Each stale file must appear in stderr with the version gap.
   assert.match(
     r.stderr,
     /agc check.*stale adapter.*AGENTS\.md/,
@@ -213,13 +160,6 @@ test("AC-5: agc check exits 1 and prints stale message to stderr when adapter st
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-6: agc check exits 0 when all adapters are current
-// ---------------------------------------------------------------------------
-
-// agc check now always runs the advisory hygiene scan, which may add its own
-// `agc check — hygiene` lines (e.g. hyg.kw.none). These assertions are about
-// the other checks, so they drop those lines first (E234).
 function withoutHygieneLines(stderr) {
   return stderr
     .split("\n")
@@ -228,8 +168,6 @@ function withoutHygieneLines(stderr) {
 }
 
 test("AC-6: agc check exits 0 with OK message when all adapters match installed version", () => {
-  // Contract: after a successful `agc init`, every adapter file is stamped with
-  // the current AGC_VERSION; `agc check` must exit 0 and print the OK message.
   const ws = mkTmp("agc-adapters-ac6-");
   assert.equal(runAgc(ws, ["init"]).status, 0, "init must succeed before check");
 
@@ -241,20 +179,12 @@ test("AC-6: agc check exits 0 with OK message when all adapters match installed 
     new RegExp(AGC_VERSION.replace(/\./g, "\\.")),
     "OK message must include the installed version",
   );
-  // No stale warnings expected.
   r.stderr = withoutHygieneLines(r.stderr);
   assert.equal(r.stderr, "", "stderr must be empty when all adapters are current");
 });
 
-// ---------------------------------------------------------------------------
-// AC-7: agc check exits 0 silently when no adapter files are present
-// ---------------------------------------------------------------------------
-
 test("AC-7: agc check exits 0 and produces no output when no adapters are present", () => {
-  // Contract: absent adapters (pre-init workspace) must not trigger a false alarm.
-  // This preserves the behaviour for unmanaged projects that happen to have agc installed.
   const ws = mkTmp("agc-adapters-ac7-");
-  // Fresh temp dir — no CLAUDE.md, AGENTS.md, .antigravityrules.
 
   const r = runAgc(ws, ["check"]);
   assert.equal(r.status, 0, `exit code must be 0 when no adapters present (stderr=${r.stderr})`);
@@ -263,18 +193,7 @@ test("AC-7: agc check exits 0 and produces no output when no adapters are presen
   assert.equal(r.stderr, "", "stderr must be empty");
 });
 
-// ---------------------------------------------------------------------------
-// AC-8: no verbatim constitution rule line appears in any adapter
-// ---------------------------------------------------------------------------
-
 test("AC-8: no verbatim constitution line appears in any adapter template (pointer-only)", async () => {
-  // Contract: adapter files are entry-pointers to the governance server, NOT copies
-  // of the constitution. Any line that appears verbatim in the composed constitution
-  // must not appear in any adapter template. (Programmatic line-intersection —
-  // the same check the code-reviewer ran independently.)
-  // compose-not-strip: content/constitution.md is retired, and
-  // composeConstitution({chain:true,design:true}) reproduces it byte-for-byte,
-  // so this mechanical swap changes no assertion (ticket A9).
   const { composeConstitution } = await import(path.join(PROJECT_ROOT, "dist", "prompts", "build.js"));
   const constitutionLines = new Set(
     composeConstitution({ chain: true, design: true })
@@ -302,42 +221,24 @@ test("AC-8: no verbatim constitution line appears in any adapter template (point
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-9: sub-command routing — no sub → exit 1 + usage; bogus → exit 2 + usage
-// ---------------------------------------------------------------------------
-
 test("AC-9a: no subcommand exits 1 and prints usage listing both init and check to stderr", () => {
-  // Contract: STR-USAGE must list both `init` and `check`. Exit code 1 for
-  // the "missing command" case. No files should be written.
-  // NOTE: this test owns the assertion at p0-onboarding-lite-default.test.mjs:136
-  //       per the code-reviewer §2 ruling — that pre-existing test was updated to
-  //       /Usage: agc <command>/ + \binit\b + \bcheck\b (forced by STR_USAGE change).
   const ws = mkTmp("agc-adapters-ac9a-");
   const r = runAgc(ws, []);
   assert.equal(r.status, 1, "no subcommand must exit 1");
   assert.match(r.stderr, /Usage: agc <command>/, "stderr must include Usage: agc <command>");
   assert.match(r.stderr, /\binit\b/, "usage must list 'init' subcommand");
   assert.match(r.stderr, /\bcheck\b/, "usage must list 'check' subcommand");
-  // Nothing must be written to the workspace.
   assert.equal(fs.existsSync(path.join(ws, ".current")), false, "no .current dir on no-subcommand");
   assert.equal(fs.existsSync(path.join(ws, "tasks.md")), false, "no tasks.md on no-subcommand");
 });
 
 test("AC-9b: bogus subcommand exits 2 and prints usage to stderr", () => {
-  // Contract: an unrecognised subcommand must exit 2 (distinct from missing command
-  // which exits 1), to allow callers to distinguish "no args" from "typo".
   const ws = mkTmp("agc-adapters-ac9b-");
   const r = runAgc(ws, ["notacommand"]);
   assert.equal(r.status, 2, "bogus subcommand must exit 2");
   assert.match(r.stderr, /Usage: agc <command>/, "stderr must include usage even for bogus subcommand");
 });
 
-// ---------------------------------------------------------------------------
-// AC22 (specs/e108-agc-eject.md) — top-level usage text lists eject
-// (qa-owned additive extension of this file, per that spec's lane
-// ownership carve-out — see test/e108-eject.test.mjs for the rest of the
-// agc eject coverage (E108); this is the one AC that spec assigns here instead.)
-// ---------------------------------------------------------------------------
 test("AC22: top-level usage text lists eject", () => {
   const ws = mkTmp("agc-adapters-ac22-");
   const r = runAgc(ws, []);
@@ -347,31 +248,17 @@ test("AC22: top-level usage text lists eject", () => {
   assert.match(r.stderr, /\bcheck\b/, "usage must still list 'check'");
   assert.match(r.stderr, /\bfeature\b/, "usage must still list 'feature'");
   assert.match(r.stderr, /\beject\b/, "usage must list the new 'eject' subcommand");
-  // One-line description matching specs/e108-agc-eject.md's Copy/Strings
-  // eject.usage.summary verbatim.
   assert.match(
     r.stderr,
     /eject \[--yes\] \[--purge-knowledge\]\n\s+Print \(default\) or execute \(--yes\) the removal plan for agc's own\n\s+runtime artifacts, process evidence, and host traces\. --purge-knowledge\n\s+additionally offers to remove design\/ and specs\/ \(never by default\)\.\n\s+Never interactive\. See docs\/install\.md for the full disposition table\./,
   );
 
-  // A bogus subcommand's usage output must list it too (same block, shared code path).
   const r2 = runAgc(ws, ["notacommand"]);
   assert.equal(r2.status, 2);
   assert.match(r2.stderr, /\beject\b/, "bogus-subcommand usage must also list 'eject'");
 });
 
-// ---------------------------------------------------------------------------
-// T-LABEL-FIX regression: existing CLAUDE.md (no agc block) → Updated, not Created
-// ---------------------------------------------------------------------------
-
 test("T-LABEL-FIX: agc init reports CLAUDE.md under Updated when file exists without an agc block", () => {
-  // Contract: when CLAUDE.md already exists in the workspace but contains NO
-  // <!-- BEGIN agc-adapter --> block, `agc init` must:
-  //   1. Report CLAUDE.md under "Updated:" in stdout, NOT under "Created:".
-  //   2. Preserve the pre-existing prose (it must still be present after init).
-  //   3. Append exactly one BEGIN agc-adapter block (count === 1).
-  // This is the direct regression test for the bug that let "appended" fall into
-  // the "Created" list instead of "Updated".
   const ws = mkTmp("agc-label-fix-update-");
 
   const PRIOR_PROSE = "# My Project\n\nPre-existing user content — must survive agc init.\n";
@@ -380,7 +267,6 @@ test("T-LABEL-FIX: agc init reports CLAUDE.md under Updated when file exists wit
   const r = runAgc(ws, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // 1. stdout must list CLAUDE.md under Updated, NOT Created.
   assert.match(r.stdout, /Updated:.*CLAUDE\.md/, "stdout must report CLAUDE.md under Updated:");
   assert.doesNotMatch(
     r.stdout,
@@ -390,21 +276,16 @@ test("T-LABEL-FIX: agc init reports CLAUDE.md under Updated when file exists wit
 
   const after = fs.readFileSync(path.join(ws, "CLAUDE.md"), "utf-8");
 
-  // 2. Prior prose must be preserved.
   assert.ok(
     after.includes("Pre-existing user content — must survive agc init."),
     "pre-existing user prose must be preserved after init",
   );
 
-  // 3. Exactly one BEGIN agc-adapter block must be present.
   const beginCount = (after.match(/<!-- BEGIN agc-adapter -->/g) || []).length;
   assert.equal(beginCount, 1, `CLAUDE.md must have exactly 1 BEGIN agc-adapter block, got ${beginCount}`);
 });
 
 test("T-LABEL-FIX complement: agc init reports CLAUDE.md under Created in a truly-fresh dir (over-correction guard)", () => {
-  // Contract: when NO CLAUDE.md exists at all, `agc init` must still report it
-  // under "Created:" — not "Updated:". Guards against any over-correction that
-  // would move every CLAUDE.md outcome into the Updated bucket.
   const ws = mkTmp("agc-label-fix-create-");
 
   const r = runAgc(ws, ["init"]);
@@ -418,25 +299,14 @@ test("T-LABEL-FIX complement: agc init reports CLAUDE.md under Created in a trul
   );
 });
 
-// ---------------------------------------------------------------------------
-// Version resolution is cwd-poison-immune
-// ---------------------------------------------------------------------------
-
 test("version-poison: stamp and check use the agc package version, not the target workspace's package.json", () => {
-  // Contract: `agc init` and `agc check` resolve the version from the agc package
-  // itself (via import.meta.url → pkgRoot), NOT from process.cwd(). If a target
-  // workspace has its own package.json with a different version, it must be
-  // completely ignored. This prevents cross-contamination in monorepos.
   const ws = mkTmp("agc-adapters-version-poison-");
 
-  // Seed a fake package.json in the target workspace that would return v9.9.9
-  // if the CLI accidentally read it.
   fs.writeFileSync(
     path.join(ws, "package.json"),
     JSON.stringify({ name: "fake-project", version: "9.9.9" }),
   );
 
-  // init must stamp with the real agc version, not 9.9.9.
   assert.equal(runAgc(ws, ["init"]).status, 0, "init must succeed");
 
   for (const { rel } of ADAPTERS) {
@@ -451,18 +321,10 @@ test("version-poison: stamp and check use the agc package version, not the targe
     );
   }
 
-  // check must also compare against the real agc version.
   const r = runAgc(ws, ["check"]);
   assert.equal(r.status, 0, `check must exit 0 (all adapters at agc version ${AGC_VERSION})`);
   assert.match(r.stdout, /agc check.*OK/, "check must print OK, not a stale warning");
 });
-
-// =============================================================================
-// E100/E101 (T-E100-02) — .current/.config.json "host" upsert + adapter content
-// =============================================================================
-// Pins the host upsert (existing keys and formatting preserved, a declared host never overwritten,
-// malformed JSON never clobbered), the per-host adapter content, and the reparse-guard proof.
-// Spec-to-Test map and re-derivation note: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
 
 function readConfig(ws) {
   return fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8");
@@ -478,16 +340,11 @@ function findTmpFiles(dir) {
   return fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"));
 }
 
-// --- config class (1)/(2)/(3)/(4) — the brief's four named cases ----------
-
 test("E100 config class (1): fresh agc init writes host:\"claude-code\" into a brand-new .current/.config.json", () => {
   const ws = mkTmp("e100-cfg-fresh-");
   const r = runAgc(ws, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
   const cfg = JSON.parse(readConfig(ws));
-  // schema_version is now 2, and a fresh workspace outside git (this fixture
-  // uses a plain mkdtemp, not a git repo) defaults to "artifacts": "local"
-  // (init --artifacts flag, e106 AC14).
   assert.deepEqual(cfg, { schema_version: 2, host: "claude-code", artifacts: "local" });
   assert.match(r.stdout, /Created:.*\.current\/\.config\.json/, "fresh config must be reported under Created:");
 });
@@ -503,11 +360,7 @@ test("E100 config class (2): an EXISTING host-less .config.json gains \"host\" o
   assert.match(r.stdout, /Updated:.*\.current\/\.config\.json/, "must be reported under Updated:, not Skipped");
 
   const raw = readConfig(ws);
-  const cfg = JSON.parse(raw); // must still be valid JSON
-  // This fixture's schema_version (1) is NOT rewritten by the CLI (only the
-  // server's lazy migration bumps it); the fixture runs outside git, so
-  // "artifacts" is independently upserted to "local" alongside "host"
-  // (init --artifacts flag, e106 AC5/AC14).
+  const cfg = JSON.parse(raw);
   assert.deepEqual(cfg, {
     schema_version: 1,
     cutApprovalAutoTier: { "T1": "auto" },
@@ -518,11 +371,6 @@ test("E100 config class (2): an EXISTING host-less .config.json gains \"host\" o
 });
 
 test("E100 config class (3): an existing \"host\": \"cursor\" is preserved (over-correction guard); artifacts is independently upserted since none was declared", () => {
-  // With the init --artifacts flag (e106), this fixture (outside git, no "artifacts" key
-  // declared) now ALSO gains "artifacts": "local" on the same run — the file
-  // is no longer byte-identical and the bucket is "Updated", not "Skipped".
-  // The host-specific guarantee (never overwritten) is unaffected and is
-  // asserted directly below.
   const ws = mkTmp("e100-cfg-cursor-");
   const before = JSON.stringify({ schema_version: 1, host: "cursor" }, null, 2) + "\n";
   seedConfig(ws, before);
@@ -540,7 +388,7 @@ test("E100 config class (3): an existing \"host\": \"cursor\" is preserved (over
 
 test("E100 config class (4): malformed/unparseable .config.json is never clobbered — exit 0, byte-identical, reported under 'Not updated'", () => {
   const ws = mkTmp("e100-cfg-malformed-");
-  const before = "{schema_version: 1,}"; // unquoted key + trailing comma: invalid JSON
+  const before = "{schema_version: 1,}";
   seedConfig(ws, before);
   const r = runAgc(ws, ["init"]);
   assert.equal(r.status, 0, "a pre-existing broken config must not hard-fail agc init");
@@ -552,8 +400,6 @@ test("E100 config class (4): malformed/unparseable .config.json is never clobber
   );
   assert.match(r.stderr, /could not add "host"/, "the specific reason must be on stderr");
 });
-
-// --- falsy-host repair class ------------------------------------------------
 
 test("E100: falsy host values (\"\", null, false, 0) are all treated as absent and repaired to \"claude-code\", not silently left declared", () => {
   for (const falsy of ["", null, false, 0]) {
@@ -568,8 +414,6 @@ test("E100: falsy host values (\"\", null, false, 0) are all treated as absent a
       `host=${JSON.stringify(falsy)} must be repaired (reported Updated), not treated as a deliberate declaration`,
     );
     const cfg = JSON.parse(readConfig(ws));
-    // With the init --artifacts flag (e106), this fixture runs outside git with no
-    // "artifacts" key declared, so it also gains "artifacts": "local".
     assert.deepEqual(
       cfg,
       { schema_version: 1, host: "claude-code", driftBaselineIds: ["x"], artifacts: "local" },
@@ -578,26 +422,16 @@ test("E100: falsy host values (\"\", null, false, 0) are all treated as absent a
   }
 });
 
-// --- reparse-guard proof (re-derived, not ratified from the review) --------
-
 test("E100 reparse-guard proof: truthy-but-unusable host shapes a plain !host check would miss are still repaired or safely rejected", () => {
-  // A number is truthy but not the consumer's accepted shape (tools/config.ts
-  // requires typeof === "string" && length > 0) — must repair like any other
-  // unusable value.
   const wsNum = mkTmp("e100-guard-number-");
   seedConfig(wsNum, JSON.stringify({ schema_version: 1, host: 42 }));
   const rNum = runAgc(wsNum, ["init"]);
   assert.equal(rNum.status, 0);
-  // With the init --artifacts flag (e106): outside git, no "artifacts" declared -> also
-  // gains "artifacts": "local".
   assert.deepEqual(JSON.parse(readConfig(wsNum)), { schema_version: 1, host: "claude-code", artifacts: "local" });
   assert.match(rNum.stdout, /Updated:.*\.current\/\.config\.json/);
 });
 
 test("E100 reparse-guard proof: a wrong-occurrence splice never proceeds — nested \"host\" sorting before a falsy top-level \"host\" leaves the file byte-identical", () => {
-  // The case that proves the reparse guard in bin/agc-init.mjs is load-bearing: the unanchored
-  // KEY_VALUE_RE matches the nested "host" first, so without the guard the wrong occurrence is spliced.
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
   const ws = mkTmp("e100-guard-shadowed-");
   const before = JSON.stringify({ host: { a: 1 }, n: { host: "x" } });
   seedConfig(ws, before);
@@ -614,8 +448,6 @@ test("E100 reparse-guard proof: a wrong-occurrence splice never proceeds — nes
   );
 });
 
-// --- formatting-preservation class ------------------------------------------
-
 test("E100 formatting preservation: CRLF line endings, tab indentation, single-line, and {} are each preserved except for the one spliced line", () => {
   const cases = [
     { name: "CRLF", content: '{\r\n  "schema_version": 1,\r\n  "driftBaselineIds": ["a","b"]\r\n}\r\n' },
@@ -629,7 +461,6 @@ test("E100 formatting preservation: CRLF line endings, tab indentation, single-l
     const r = runAgc(ws, ["init"]);
     assert.equal(r.status, 0, `${name}: exit code (stderr=${r.stderr})`);
     const after = readConfig(ws);
-    // Must still parse and carry the correct logical content.
     const parsed = JSON.parse(after);
     assert.equal(parsed.host, "claude-code", `${name}: host must be present`);
     if (content.includes("\r\n")) {
@@ -654,19 +485,11 @@ test("E100 formatting preservation: a large real-shaped driftBaselineIds array i
   const after = readConfig(ws);
   const beforeLines = before.split("\n");
   const afterLines = after.split("\n");
-  // With the init --artifacts flag (e106), this fixture (outside git, no "artifacts" key)
-  // now gets TWO keys spliced in — "artifacts" then "host" — each inserted
-  // right after the opening brace, so exactly two lines are added, not one.
   assert.equal(afterLines.length, beforeLines.length + 2, "exactly two lines must be added (artifacts + host)");
-  // Every array-entry line must be byte-identical between before and after
-  // (both keys are inserted right after the opening brace, so array lines
-  // are shifted by a fixed offset but otherwise untouched).
   const beforeArrayLines = beforeLines.filter((l) => l.trim().startsWith('"T'));
   const afterArrayLines = afterLines.filter((l) => l.trim().startsWith('"T'));
   assert.deepEqual(afterArrayLines, beforeArrayLines, "driftBaselineIds array lines must be byte-identical");
 });
-
-// --- no .tmp residue ---------------------------------------------------------
 
 test("E100: no *.tmp residue is left in .current/ after any config mutation (updated, falsy-repair, or rejected malformed)", () => {
   const scenarios = [
@@ -685,10 +508,7 @@ test("E100: no *.tmp residue is left in .current/ after any config mutation (upd
   }
 });
 
-// --- CLAUDE.md atomic-write prose survival (T-E100-03) ---------------------
-
 test("T-E100-03: CLAUDE.md adopter prose survives the atomic write on BOTH mutating branches (\"updated\" and \"appended\"), and no CLAUDE.md.*.tmp remains", () => {
-  // "appended" branch: file exists, no agc block yet.
   const wsAppended = mkTmp("e100-claude-appended-");
   const proseAppended = "# Adopter project\n\nSome custom prose above.\n\nMore custom prose below.\n";
   fs.writeFileSync(path.join(wsAppended, "CLAUDE.md"), proseAppended);
@@ -699,8 +519,6 @@ test("T-E100-03: CLAUDE.md adopter prose survives the atomic write on BOTH mutat
   assert.ok(afterAppended.includes("More custom prose below."), "appended: prose below must survive");
   assert.equal(findTmpFiles(wsAppended).length, 0, "appended: no CLAUDE.md.*.tmp residue in workspace root");
 
-  // "updated" branch: file exists WITH an agc block already, plus prose both
-  // above and below the markers.
   const wsUpdated = mkTmp("e100-claude-updated-");
   const first = runAgc(wsUpdated, ["init"]);
   assert.equal(first.status, 0);
@@ -720,12 +538,7 @@ test("T-E100-03: CLAUDE.md adopter prose survives the atomic write on BOTH mutat
   assert.equal(findTmpFiles(wsUpdated).length, 0, "updated: no CLAUDE.md.*.tmp residue in workspace root");
 });
 
-// --- symlinked CLAUDE.md is now written THROUGH, not replaced (E102 R3-A) ---
-
 test("E102/R3-A: a symlinked CLAUDE.md is written through the link (fs.realpathSync resolves target before deriving tmpPath) — link, prose, and mode all survive", () => {
-  // Inverts the earlier KNOWN BEHAVIOUR (R3-A) pin: symlinks are a supported layout (human decision
-  // 2026-09-16, docs/backlog.md E102), so atomicWriteFile resolves the real path and the link is never replaced.
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
   const ws = mkTmp("e102-symlink-through-");
   fs.mkdirSync(path.join(ws, "dotfiles"), { recursive: true });
   const canonical = path.join(ws, "dotfiles", "CLAUDE.md");
@@ -733,7 +546,7 @@ test("E102/R3-A: a symlinked CLAUDE.md is written through the link (fs.realpathS
     canonical,
     "# Canonical\nprose above\n\n<!-- BEGIN agc-adapter -->\nold block\n<!-- END agc-adapter -->\n\nprose below\n",
   );
-  fs.chmodSync(canonical, 0o600); // R3-C: mode preservation must survive the write-through too
+  fs.chmodSync(canonical, 0o600);
   const link = path.join(ws, "CLAUDE.md");
   fs.symlinkSync(path.join("dotfiles", "CLAUDE.md"), link);
 
@@ -756,22 +569,13 @@ test("E102/R3-A: a symlinked CLAUDE.md is written through the link (fs.realpathS
   assert.equal(findTmpFiles(path.join(ws, "dotfiles")).length, 0, "no CLAUDE.md.*.tmp residue beside the resolved (canonical) target");
   assert.equal(findTmpFiles(ws).length, 0, "no CLAUDE.md.*.tmp residue in the workspace root either");
 
-  // agc check must now report OK against the REAL file, not a detached
-  // copy — this is the observable end of the silent-failure chain of a
-  // symlinked CLAUDE.md being replaced by a detached copy (E102).
   const check = spawnSync(process.execPath, [AGC_INIT, "check"], { cwd: ws, encoding: "utf-8" });
   assert.equal(check.status, 0, `agc check (stderr=${check.stderr})`);
 });
 
-// --- dangling CLAUDE.md symlink is repaired, not left silently broken (E102, backlog 0f) ---
-
 test("E102/backlog-0f: agc init against a DANGLING CLAUDE.md symlink repairs it — exit 0, link preserved, canonical target created with the block (bin/agc-init.mjs:88-89)", () => {
-  // Dangling-symlink obligation (backlog row 0f): existsSync is false for a dangling link, so
-  // writeClaudeBlock's !existsSync branch writes through the link and creates the canonical file.
-  // atomicWriteFile's own ENOENT catch is unreachable from the public CLI surface.
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
   const ws = mkTmp("e102-dangling-");
-  fs.mkdirSync(path.join(ws, "dotfiles"), { recursive: true }); // parent dir exists; the file inside it does NOT -> the link is dangling, not doubly-broken
+  fs.mkdirSync(path.join(ws, "dotfiles"), { recursive: true });
   const link = path.join(ws, "CLAUDE.md");
   fs.symlinkSync(path.join("dotfiles", "CLAUDE.md"), link);
 
@@ -788,12 +592,7 @@ test("E102/backlog-0f: agc init against a DANGLING CLAUDE.md symlink repairs it 
   assert.match(canonicalContent, /<!-- END agc-adapter -->/, "the newly-created canonical file must contain the agc adapter block");
 });
 
-// --- a failed write strands no .tmp and leaves target + link intact (E102 R3-C) ---
-
 test("E102/R3-C: a failed write (read-only canonical directory) propagates the error and strands no .tmp, leaving the canonical file and the symlink untouched", () => {
-  // Failure branch 1 of the write guarantee: a read-only canonical dir propagates the error, strands
-  // no .tmp, and leaves canonical file and link untouched. The rename-fails branch is unreachable via the CLI.
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
   const ws = mkTmp("e102-failed-write-");
   fs.mkdirSync(path.join(ws, "dotfiles"), { recursive: true });
   const canonical = path.join(ws, "dotfiles", "CLAUDE.md");
@@ -803,7 +602,7 @@ test("E102/R3-C: a failed write (read-only canonical directory) propagates the e
   fs.symlinkSync(path.join("dotfiles", "CLAUDE.md"), link);
 
   const dotfilesDir = path.join(ws, "dotfiles");
-  fs.chmodSync(dotfilesDir, 0o500); // r-x: readable/traversable, but no write -> tmp file can never be created
+  fs.chmodSync(dotfilesDir, 0o500);
   try {
     const r = runAgc(ws, ["init"]);
     assert.notEqual(r.status, 0, "a write that cannot even create its tmp file must propagate as a failure, not report success");
@@ -814,11 +613,9 @@ test("E102/R3-C: a failed write (read-only canonical directory) propagates the e
     assert.equal(canonicalContent, before, "the canonical file must be byte-identical to before the failed write");
     assert.ok(fs.lstatSync(link).isSymbolicLink(), "the symlink must remain intact after a failed write");
   } finally {
-    fs.chmodSync(dotfilesDir, 0o755); // restore for cleanup (may be bypassed by root)
+    fs.chmodSync(dotfilesDir, 0o755);
   }
 });
-
-// --- adapter-content class: codex.md and antigravity.md carry no standing request (T-E101-01) ---
 
 test("E101: codex.md and antigravity.md do NOT carry the standing request", () => {
   const tplDir = path.join(PROJECT_ROOT, "templates", "agent-adapters");
@@ -835,9 +632,6 @@ test("E101: codex.md and antigravity.md do NOT carry the standing request", () =
 });
 
 test("E101 (E435): claude.md's judge-dispatch sentence names code-reviewer as the in-context judge and qa-engineer as the test author (Copy)", () => {
-  // Why: on the single judge path code-reviewer is the only judge; qa-engineer is still
-  // Task-dispatched, but as the test author kept out of the builder's context. The old
-  // "judging in-context" clause lumped both roles together as judges.
   const claudeTpl = fs.readFileSync(path.join(PROJECT_ROOT, "templates", "agent-adapters", "claude.md"), "utf-8");
   const sentence =
     "`code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`.";
@@ -845,26 +639,17 @@ test("E101 (E435): claude.md's judge-dispatch sentence names code-reviewer as th
   assert.ok(!claudeTpl.includes("subagent tool): judging in-context voids"), "the old clause naming no judge is gone");
 });
 
-// --- dogfood payoff (the mechanism must actually pay off) -------------------
-
 test("E100 dogfood payoff: agc-init-written host:\"claude-code\" flows through to hostCapabilitiesFor().taskTool === true via the real loadConfig() pipeline", async () => {
-  // Presence of the "host" key is the mechanism, not the acceptance: this closes the gap between
-  // `agc init` writing the real file and the coordinator's host-tagged fragments rendering
-  // (real CLI write -> real loadConfig() -> real hostCapabilitiesFor()).
-  // More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
   const { loadConfig } = await import(path.join(PROJECT_ROOT, "dist", "tools", "config.js"));
   const { hostCapabilitiesFor, composeSkill } = await import(
     path.join(PROJECT_ROOT, "dist", "prompts", "skill-manifest.js")
   );
 
-  // Fresh workspace via the real CLI.
   const wsFresh = mkTmp("e100-payoff-fresh-");
   assert.equal(runAgc(wsFresh, ["init"]).status, 0);
   const capsFresh = hostCapabilitiesFor(loadConfig(wsFresh).host);
   assert.equal(capsFresh.taskTool, true, "a fresh agc-init workspace must resolve taskTool: true");
 
-  // Pre-existing host-less workspace, re-run through the real CLI (the
-  // dogfood migration shape).
   const wsMigrated = mkTmp("e100-payoff-migrated-");
   seedConfig(wsMigrated, JSON.stringify({ schema_version: 1 }));
   const capsBefore = hostCapabilitiesFor(loadConfig(wsMigrated).host);
@@ -873,8 +658,6 @@ test("E100 dogfood payoff: agc-init-written host:\"claude-code\" flows through t
   const capsAfter = hostCapabilitiesFor(loadConfig(wsMigrated).host);
   assert.equal(capsAfter.taskTool, true, "post-migration (re-run agc init) workspace must resolve taskTool: true");
 
-  // Confirm the capability actually changes composed output content, not
-  // just the boolean flag — this is the "renders" half of the payoff claim.
   const readContent = (f) => fs.readFileSync(path.join(PROJECT_ROOT, "content", f), "utf-8");
   const composedWithHost = composeSkill("skill-coordinator.md", capsAfter, readContent);
   const composedWithoutHost = composeSkill("skill-coordinator.md", capsBefore, readContent);
@@ -885,18 +668,7 @@ test("E100 dogfood payoff: agc-init-written host:\"claude-code\" flows through t
   assert.notEqual(composedWithHost, composedWithoutHost, "host-tagged fragment content must actually differ, not just be present/absent as a flag");
 });
 
-// --- research/ tracked-binary advisory (E104 prevention (c)) ----------------
-//
-// E104(i): a fixture repo including a non-ASCII filename (git ls-files without -z C-quotes it and the
-// allowlist regex would miss it). The standing assertion on this repo's own research/ (E104(ii)) was
-// deleted by E586 (R7): this repo no longer tracks research/.
-// More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
-
 test("E104(i): agc check warns on tracked binaries under research/, INCLUDING a non-ASCII (CJK) filename, and stays silent on a text decoy and on a nested out-of-pathspec binary", () => {
-  // Contract: checkResearchBinaries() must catch the exact class of file
-  // this control exists for (a third-party client asset with a localized
-  // name), not just the ASCII-safe fixture — that was the whole Round 1
-  // defect. Zero exit throughout: the check is advisory, never a hard fail.
   const ws = mkTmp("e104-research-binaries-");
   execSync("git init -q", { cwd: ws });
   execSync("git config user.email a@b.c && git config user.name t", { cwd: ws });
@@ -942,14 +714,6 @@ test("E104(i): agc check warns on tracked binaries under research/, INCLUDING a 
   );
 });
 
-// --- Linked-worktree evidence advisory (bin/agc-init.mjs checkWorktreeEvidence()) (E111) ---
-// A fixture is mandatory: this repo tracks all three evidence dirs, so it cannot reproduce the
-// defect. Since E385 the advisory is flipped: a real evidence dir (empty, untracked, ignored) and
-// a symlink resolving INSIDE the worktree are silent (`agc feature finish` harvests them); a
-// symlink resolving OUTSIDE the worktree, or a dangling one, warns. Assert only warn/silent
-// stderr text and exit code, never which git command fires.
-// More: specs/e260e-comment-rationale.md (agc-adapters.test.mjs).
-
 function mkWorktreeFixture(prefix) {
   const primary = mkTmp(`${prefix}primary-`);
   execSync("git init -q", { cwd: primary });
@@ -957,9 +721,6 @@ function mkWorktreeFixture(prefix) {
   fs.writeFileSync(path.join(primary, "README.md"), "primary checkout\n");
   execSync("git add -A && git commit -q -m init", { cwd: primary });
 
-  // `git worktree add` creates its target path itself — it must not exist
-  // yet. mkdtempSync gives us a guaranteed-unique path cheaply; remove the
-  // directory it created and hand that same unique path to `worktree add`.
   const worktree = mkTmp(`${prefix}wt-`);
   fs.rmdirSync(worktree);
   execSync(`git worktree add -q -b ${prefix.replace(/[^a-zA-Z0-9-]/g, "")}branch ${JSON.stringify(worktree)}`, {
@@ -971,11 +732,9 @@ function mkWorktreeFixture(prefix) {
 test("E111(i) re-pinned by E385: agc check stays SILENT on a plain untracked real evidence dir (W1) and on a gitignored dir holding a force-added tracked .gitkeep beside untracked evidence (W3) — real dirs are the expected shape, finish harvests them", () => {
   const { worktree } = mkWorktreeFixture("e111-w1w3-");
 
-  // W1: plain untracked real dir — nothing tracked, not gitignored.
   fs.mkdirSync(path.join(worktree, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(worktree, "qa_reports", "review_T1.md"), "evidence\n");
 
-  // W3: gitignored dir + force-added tracked .gitkeep + untracked real evidence beside it.
   fs.writeFileSync(path.join(worktree, ".gitignore"), "review_reports/\n");
   fs.mkdirSync(path.join(worktree, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(worktree, "review_reports", ".gitkeep"), "");
@@ -1003,17 +762,12 @@ test("E111(ii) re-pinned by E385: agc check WARNS (worktree-evidence.outside-lin
 test("E111(iii): agc check stays silent on every tracked-evidence shape — fully tracked and clean (W6), tracked content plus an untracked straggler which is THIS REPO's own shape (W5), and tracked content with a locally modified tracked file (W7)", () => {
   const { worktree } = mkWorktreeFixture("e111-w5w6w7-");
 
-  // W6: qa_reports fully tracked, clean.
   fs.mkdirSync(path.join(worktree, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(worktree, "qa_reports", "review_T1.md"), "tracked\n");
 
-  // W5: review_reports tracked content + an untracked straggler (e.g. an
-  // uncommitted report mid-review) — a regression here would fire on every
-  // `agc check` this repo itself runs.
   fs.mkdirSync(path.join(worktree, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(worktree, "review_reports", "review_T2.md"), "tracked\n");
 
-  // W7: specs tracked content, later locally modified without committing.
   fs.mkdirSync(path.join(worktree, "specs"), { recursive: true });
   fs.writeFileSync(path.join(worktree, "specs", "feature.md"), "tracked v1\n");
 

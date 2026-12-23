@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E427-01) for specs/e427-ci-scenario-tests.md AC1-AC9, AC11-AC13: scripts/check-scenario-tests.mjs is the
-// CI check that a `done` ticket's named tests (`Verification: test <file> — <title>`) exist and passed in the test
-// runner's own result file. The point of the check is that the result comes from CI, not from any agent's report, so
-// every test here drives the real CLI as a child process from a temporary directory holding a fixture ticket
-// directory and a results file, and asserts on the exact Copy / Strings lines and the D9 exit codes.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -33,10 +26,6 @@ const failedLine = (t, s, f, ti) => `${P} ${t} ${s}: test failed: ${f} — ${ti}
 const okSummary = (n, m) => `${P} ok — ${n} named test(s) in ${m} done ticket(s) passed`;
 const problemSummary = (k, n, m) => `${P} ${k} problem(s) in ${n} named test(s) from ${m} done ticket(s)`;
 
-/**
- * A ticket file in the docs/ticket-format.md format. `scenarios` is a list of [id, verification text].
- * `needs device or person` is derived the way the format requires (yes iff a device-or-person scenario).
- */
 function ticket(id, status, scenarios) {
   const dop = scenarios.some(([, v]) => v.startsWith("device-or-person")) ? "yes" : "no";
   const body = scenarios
@@ -60,13 +49,11 @@ function ticket(id, status, scenarios) {
 }
 
 let caseNo = 0;
-/** A fresh temp working directory with tickets/<name>.md for each given [name, text]; validity-checked. */
 function workspace(tickets, { validate = true } = {}) {
   const dir = path.join(BASE_TMP, `case-${++caseNo}`);
   fs.mkdirSync(path.join(dir, "tickets"), { recursive: true });
   for (const [name, text] of tickets) {
     if (validate) {
-      // Precondition: the fixture ticket is itself valid, so a red result is the checker's, not the fixture's.
       assert.deepEqual(parseTicketFile(text).problems, [], `fixture ticket ${name} must be valid`);
     }
     fs.writeFileSync(path.join(dir, "tickets", name), text);
@@ -90,7 +77,6 @@ function run(cwd, args) {
 const A = "test/a.test.mjs";
 
 test("AC1 a done ticket whose named test passed exits 0 and prints the ok summary", () => {
-  // WHY: the happy path must stay quiet but positive: a done ticket whose test really passed in CI is accepted.
   const dir = withResults(workspace([["t1.md", ticket("T1", "done", [["S1", `test ${A} — passing case`]])]]));
   const r = run(dir, ["--results", "results.xml", "--tickets", "tickets"]);
   assert.equal(r.code, 0, r.raw);
@@ -98,7 +84,6 @@ test("AC1 a done ticket whose named test passed exits 0 and prints the ok summar
 });
 
 test("AC2 a done ticket naming a test absent from the results exits 1 with the notFound line and the problem summary", () => {
-  // WHY: a ticket must not be marked done on a test that does not exist; the line names ticket, scenario, file and title.
   const dir = withResults(workspace([["t2.md", ticket("T2", "done", [["S1", `test ${A} — missing case`]])]]));
   const r = run(dir, ["--results", "results.xml", "--tickets", "tickets"]);
   assert.equal(r.code, 1, r.raw);
@@ -107,7 +92,6 @@ test("AC2 a done ticket naming a test absent from the results exits 1 with the n
 });
 
 test("AC3 a named test recorded as skipped, and one recorded as todo, each fail with the skipped line", () => {
-  // WHY: a skipped or todo test did not check anything, so it cannot back a done scenario (D5: both are not passed).
   const dir = withResults(
     workspace([["t3.md", ticket("T3", "done", [["S1", `test ${A} — skipped case`], ["S2", `test ${A} — todo case`]])]]),
   );
@@ -119,7 +103,6 @@ test("AC3 a named test recorded as skipped, and one recorded as todo, each fail 
 });
 
 test("AC4 a named test recorded as failed exits 1 with the failed line", () => {
-  // WHY: the core promise: a done ticket whose test fails in CI fails the CI step, whatever any agent reported.
   const dir = withResults(workspace([["t4.md", ticket("T4", "done", [["S1", `test ${A} — failing case`]])]]));
   const r = run(dir, ["--results", "results.xml", "--tickets", "tickets"]);
   assert.equal(r.code, 1, r.raw);
@@ -128,8 +111,6 @@ test("AC4 a named test recorded as failed exits 1 with the failed line", () => {
 });
 
 test("AC5 with no done ticket (not started / stopped, or no ticket directory) the checker exits 0 with the none line and never opens the results", () => {
-  // WHY: only done tickets are a claim; unfinished tickets may name tests that do not exist yet. A repo without
-  // tickets (this one, D12) must pass even though the results file it points at does not exist.
   const missing = path.join(BASE_TMP, "does-not-exist", "test-results.xml");
   const dir = workspace([
     ["open.md", ticket("T5A", "not started", [["S1", `test ${A} — not written yet`]])],
@@ -145,8 +126,6 @@ test("AC5 with no done ticket (not started / stopped, or no ticket directory) th
 });
 
 test("AC6 a done ticket still naming a renamed test fails with the notFound line naming the old title and the rename instruction", () => {
-  // WHY: renaming a test silently orphans the ticket's claim; CI must point at the ticket to update (D6), using
-  // results produced by the real runner with the repo's adapter reporter, not a hand-written file.
   const dir = workspace([
     ["t6.md", ticket("T6", "done", [["S1", "test test/fixtures/e427/rename-target.mjs — header row comes first"]])],
   ]);
@@ -175,8 +154,6 @@ test("AC6 a done ticket still naming a renamed test fails with the notFound line
 });
 
 test("AC7 the ticket must name the full nested title and the exact file; a leading ./ on the file is accepted", () => {
-  // WHY: a bare leaf name or a partial path could match an unrelated test (same title in another suite or file),
-  // so only the full ` > `-joined title in the named file counts (D4).
   const cases = [
     [`${A} — outer > inner > leaf`, 0],
     [`./${A} — outer > inner > leaf`, 0],
@@ -198,8 +175,6 @@ test("AC7 the ticket must name the full nested title and the exact file; a leadi
 });
 
 test("AC8 only `test` verifications are checked; automated test, command and device-or-person scenarios are not", () => {
-  // WHY: an unnamed test has nothing to look up, and command / device-or-person checks are not runner results;
-  // counting them would fail every honest ticket that uses them.
   const mixed = workspace([
     [
       "t8.md",
@@ -232,8 +207,6 @@ test("AC8 only `test` verifications are checked; automated test, command and dev
 });
 
 test("AC9 a missing results file exits 2 with cannotReadResults, a non-JUnit file exits 2 with cannotParseResults (stderr)", () => {
-  // WHY: when there is something to check but no readable result, the check cannot run; passing would hide every
-  // missing test and failing as "not found" would blame the tickets (D8, D9).
   const dir = workspace([["t9.md", ticket("T9", "done", [["S1", `test ${A} — passing case`]])]]);
   const missing = path.join(dir, "no-results.xml");
   const r1 = run(dir, ["--results", missing, "--tickets", "tickets"]);
@@ -254,12 +227,9 @@ test("AC9 a missing results file exits 2 with cannotReadResults, a non-JUnit fil
 });
 
 test("AC11 --adapter uses another module's readResults; a module without readResults exits 2 with adapterInvalid", () => {
-  // WHY: adopters on other runners reuse the checker by supplying one function (D3/D10); the checker must use it
-  // instead of its own JUnit reader, and refuse a module that does not provide it.
   const dir = workspace([["t11.md", ticket("T11", "done", [["S1", "test spec/fixed.spec.js — fixed suite > fixed title"]])]]);
   fs.copyFileSync(path.join(FIXTURES, "fixed-adapter.mjs"), path.join(dir, "fixed-adapter.mjs"));
   fs.copyFileSync(path.join(FIXTURES, "no-read-adapter.mjs"), path.join(dir, "no-read-adapter.mjs"));
-  // The results file exists but is not XML: exit 0 proves no XML was parsed.
   fs.copyFileSync(path.join(FIXTURES, "not-junit.txt"), path.join(dir, "results.txt"));
 
   const r1 = run(dir, ["--results", "results.txt", "--tickets", "tickets", "--adapter", "./fixed-adapter.mjs"]);
@@ -275,7 +245,6 @@ test("AC11 --adapter uses another module's readResults; a module without readRes
 });
 
 test("AC12 a done ticket with format problems exits 1 with the ticketProblems line", () => {
-  // WHY: check-tickets does not run in CI, so a malformed done ticket could hide scenarios from this check (D7).
   const bad = [
     "---",
     "id: T12",
@@ -309,7 +278,6 @@ test("AC12 a done ticket with format problems exits 1 with the ticketProblems li
 });
 
 test("AC13 a missing --results or an unknown option exits 2 with the usage line on stderr", () => {
-  // WHY: a CI step with a typo must not pass silently; a usage error is "cannot run", not "nothing to check".
   const dir = workspace([]);
   const r1 = run(dir, ["--tickets", "tickets"]);
   assert.equal(r1.code, 2, r1.raw);
@@ -323,19 +291,14 @@ test("AC13 a missing --results or an unknown option exits 2 with the usage line 
 });
 
 test("AC18 an adapter that cannot be imported prints adapterInvalid then adapterLoadError with the reason; a module without readResults prints no adapterLoadError", () => {
-  // WHY: a typo in --adapter and a module lacking readResults used to print the same line, so the CI log gave no
-  // clue which one happened (amendment 2026-11-25, R2). The adapterInvalid line stays as it was (AC11's anchored
-  // assertion), and only an import that threw adds the reason line directly after it; exit stays 2 (cannot run).
   const dir = withResults(workspace([["t18.md", ticket("T18", "done", [["S1", `test ${A} — passing case`]])]]));
   fs.copyFileSync(path.join(FIXTURES, "no-read-adapter.mjs"), path.join(dir, "no-read-adapter.mjs"));
-  // Written at run time, never tracked: a deliberately unparseable module must not sit in the repo for other tooling.
   fs.writeFileSync(path.join(dir, "broken-adapter.mjs"), "export function readResults( {\n");
 
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const invalidRe = (name) => new RegExp(`^check-scenario-tests: adapter \\S*${esc(name)} has no readResults function$`);
   const loadErrorRe = (name) => new RegExp(`^check-scenario-tests: cannot load adapter \\S*${esc(name)}: (.+)$`);
 
-  // A path that does not exist, and a module that exists but does not parse: both are import failures.
   for (const name of ["missing-adapter.mjs", "broken-adapter.mjs"]) {
     const r = run(dir, ["--results", "results.xml", "--tickets", "tickets", "--adapter", `./${name}`]);
     assert.equal(r.code, 2, `${name}: ${r.raw}`);
@@ -346,7 +309,6 @@ test("AC18 an adapter that cannot be imported prints adapterInvalid then adapter
     assert.ok(m[1].trim().length > 0, `${name}: the reason is non-empty\n${r.raw}`);
   }
 
-  // The AC11 case: the import succeeds, so there is no load error to report.
   const r3 = run(dir, ["--results", "results.xml", "--tickets", "tickets", "--adapter", "./no-read-adapter.mjs"]);
   assert.equal(r3.code, 2, r3.raw);
   assert.ok(r3.err.some((l) => invalidRe("no-read-adapter.mjs").test(l)), r3.raw);

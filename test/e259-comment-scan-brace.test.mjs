@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e259-comment-scan-languages.md AC1-AC15 and AC25: the
-// comment scan on brace-family languages, the JS identity proof and the
-// extension set. Samples are test/fixtures/e259/*.fixture.txt, written into
-// temp repos under their real names at run time.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeText } from "../dist/tools/comment-scan.js";

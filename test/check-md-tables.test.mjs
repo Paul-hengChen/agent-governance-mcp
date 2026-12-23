@@ -1,8 +1,3 @@
-// Coded by @qa-engineer: tests for the markdown table integrity checker (T-E74-02).
-// This file is new, created under a pre-authorization (T-E74-02). Each fixture is a real throwaway git repo with the real script copied into
-// `<fixture>/scripts/`; no fixture may read this repo's git history (render-structure meta-test).
-// Spec-to-test map and the by-hand oracle: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,8 +13,6 @@ const REAL_SCRIPT = fs.readFileSync(
   "utf-8",
 );
 
-// Sanity: fail loudly (not silently pass) if the real script's shape drifts
-// out from under this fixture builder's assumptions about its message text.
 assert.ok(
   REAL_SCRIPT.includes("EXCLUDED_DIR_PREFIXES"),
   "fixture assumes the real script still excludes qa_reports/ and review_reports/; update if the F2 exclusion is removed",
@@ -44,12 +37,6 @@ function run(root) {
     encoding: "utf-8",
   });
 }
-
-// ============================================================================
-// Naive reconstruction of the pre-fix checker, one discriminator at a time (`escapeAware`, `fenceMode`,
-// `columnZeroOnly`): each defaults to the fixed behaviour and a test flips exactly one to the naive value.
-// More: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-// ============================================================================
 
 function naiveSplitRow(raw, { escapeAware }) {
   let s = raw.replace(/\r$/, "").trim();
@@ -91,7 +78,6 @@ function naiveCheck(raw, opts) {
           fenceLen = 0;
         }
       } else {
-        // "toggle": any fence-marker line flips state, char/length ignored.
         fenceChar = fenceChar === null ? "x" : null;
       }
       if (run.length) {
@@ -140,11 +126,6 @@ function naiveCheck(raw, opts) {
   return violations;
 }
 
-// ============================================================================
-// GD-1..GD-4 — guard-the-guard: each discriminator, real script correct,
-// naive reconstruction red.
-// ============================================================================
-
 test("GD-1 (discriminator i): a correctly-escaped `\\|` is a literal, not a cell separator — naive bare-pipe split misreports it, the real script does not", () => {
   const content = "| Col1 | Col2 |\n|---|---|\n| A\\| B | C |\n";
   const root = mkFixtureRepo({ "t.md": content });
@@ -171,12 +152,6 @@ test("GD-2a (discriminator ii, basic): a pipe-bearing line inside a fenced block
 });
 
 test("GD-2b (discriminator ii, F1 regression): a 4-backtick block containing a single inner 3-backtick fence-marker line breaks a naive parity-toggle tracker, silently hiding a real defect after the true close — the real (run-length-aware) script still catches it", () => {
-  // Marker lines: L1 "````text" (4-tick open), L3 "```" (3-tick, does not
-  // close a 4-tick-opened fence per CommonMark), L5 "````" (4-tick, true
-  // close) — 3 marker lines, ODD parity. A naive toggle ends up "still in
-  // fence" after L5 (verified by hand: MARK/MARK/MARK sequence leaves
-  // inFence=true), so the genuine defect below is never scanned — this is
-  // the exact "reported OK over a real defect" shape (F1).
   const content = "````text\nintro\n```\nafter\n````\n\n| A | B |\n|---|---|\n| 1 | 2 | 3 |\n";
   const root = mkFixtureRepo({ "t.md": content });
   const result = run(root);
@@ -213,13 +188,6 @@ test("GD-4 (discriminator iv): the delimiter row is skipped by the cell-count ch
   assert.match(result.stderr, /t\.md:4 — row has 2 cell\(s\), header declares 3/, "the violation must be attributed to the bad data row's own line, not the header (1) or delimiter (2)");
 });
 
-// ============================================================================
-// MSG-A/B/C — message correctness: the three causes behind "no-delimiter"
-// (blank-split / missing-delimiter / mis-sized-delimiter) each emit the
-// cause-specific text, AND following the prescribed remedy actually clears
-// the violation — not merely detected, but correctly diagnosed and fixable (F6).
-// ============================================================================
-
 test("MSG-A (F6 cause a, blank-split): message names the severing blank line and prescribes deleting it — following that remedy clears the violation", () => {
   const preFix = "| A | B |\n|---|---|\n| 1 | 2 |\n\n| C | D |\n| 3 | 4 |\n";
   const root = mkFixtureRepo({ "t.md": preFix });
@@ -230,7 +198,6 @@ test("MSG-A (F6 cause a, blank-split): message names the severing blank line and
     /t\.md:5-6 — table block split from its header by the blank line at t\.md:4 — fix there/,
   );
 
-  // Remedy: delete the blank line at t.md:4.
   const postFix = "| A | B |\n|---|---|\n| 1 | 2 |\n| C | D |\n| 3 | 4 |\n";
   fs.writeFileSync(path.join(root, "t.md"), postFix);
   const after = run(root);
@@ -248,7 +215,6 @@ test("MSG-B (F6 cause b, missing-delimiter): message says to add a delimiter row
   );
   assert.doesNotMatch(before.stderr, /split from its header/, "cause (b) must not be confused with cause (a) — the preceding non-blank line here is a heading, not a table row");
 
-  // Remedy: insert a delimiter row after the header.
   const postFix = "# Heading\n\n| E | F |\n|---|---|\n| 5 | 6 |\n";
   fs.writeFileSync(path.join(root, "t.md"), postFix);
   const after = run(root);
@@ -266,20 +232,11 @@ test("MSG-C (F6 cause c, mis-sized-delimiter): message reports BOTH cell counts 
   );
   assert.doesNotMatch(before.stderr, /has no delimiter row/, "cause (c) must not be reported as 'no delimiter row' — a delimiter row IS present, just the wrong width");
 
-  // Remedy: widen the delimiter row to match the header's column count.
   const postFix = "| a | b |\n|---|---|\n| 1 | 2 |\n";
   fs.writeFileSync(path.join(root, "t.md"), postFix);
   const after = run(root);
   assert.equal(after.status, 0, `following the mis-sized-delimiter remedy must clear the violation; stderr: ${after.stderr}`);
 });
-
-// ============================================================================
-// EDGE-1 — round-3 review's suspect edge case: the nearest non-blank line
-// above a defective, blank-preceded block is an INDENTED `|` continuation
-// (not a real column-0 table row). Must classify as (b) missing-delimiter,
-// never (a) blank-split — an indented line can never be "the header this
-// block was severed from".
-// ============================================================================
 
 test("EDGE-1: an indented `|` continuation immediately above a blank-preceded defective block does not trigger cause (a) — classified (b), same as if nothing preceded it", () => {
   const content = "- [ ] item text\n  | continuation looks like a table row |\n\n| P | Q |\n| 1 | 2 |\n";
@@ -290,17 +247,11 @@ test("EDGE-1: an indented `|` continuation immediately above a blank-preceded de
   assert.doesNotMatch(result.stderr, /split from its header/);
 });
 
-// ============================================================================
-// MASK-1/2/3 — class-level reproduction of the masking mechanism (F4): a whole-block violation hides a
-// per-row defect, so fixing the blank line changes the composition, not the count (T-E74-02 item 1).
-// More: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-// ============================================================================
-
 const MASK_PRE_FIX =
   "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| p | q |\n\n| r | s | t |\n| u | v | w | z |\n| m | n | o |\n";
-const MASK_PARTIAL_FIX = // only the stray blank line removed
+const MASK_PARTIAL_FIX =
   "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| p | q |\n| r | s | t |\n| u | v | w | z |\n| m | n | o |\n";
-const MASK_FULL_FIX = // blank line removed AND both bad rows corrected
+const MASK_FULL_FIX =
   "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| p | q | . |\n| r | s | t |\n| u | v | w |\n| m | n | o |\n";
 
 test("MASK-1 (pre-fix tree reds): a genuine cell-count row PLUS a blank-severed second block are both reported, but the block violation MASKS the cell-count defect hiding inside it — 2 sites reported, not 3", () => {
@@ -330,10 +281,6 @@ test("MASK-3 (full fix exits 0): once the blank line is removed AND both defecti
   assert.match(result.stdout, /OK \(1 file/);
 });
 
-// ============================================================================
-// SMOKE-* — boundary / security smoke tests (Phase 3d).
-// ============================================================================
-
 test("SMOKE-EMPTY-REPO: zero tracked .md files -> exits 0, reports 0 scanned, does not crash", () => {
   const root = mkFixtureRepo({ ".gitkeep": "" });
   const result = run(root);
@@ -357,21 +304,15 @@ test("SMOKE-CRLF: CRLF line endings do not defeat the delimiter/row parsing — 
 test("SMOKE-DELETED (F5 regression): a git-tracked but on-disk-deleted .md file does not crash the scan — it is skipped, and other files are still checked", () => {
   const root = mkFixtureRepo({
     "deleted.md": "| A | B |\n|---|---|\n| 1 | 2 |\n",
-    "kept.md": "| C | D |\n|---|---|\n| 1 | 2 | 3 |\n", // genuine defect, must still be caught
+    "kept.md": "| C | D |\n|---|---|\n| 1 | 2 | 3 |\n",
   });
-  fs.unlinkSync(path.join(root, "deleted.md")); // stays in the git index, gone from disk
+  fs.unlinkSync(path.join(root, "deleted.md"));
   const result = run(root);
   assert.notEqual(result.status, 0, "kept.md's genuine defect must still be reported");
   assert.doesNotMatch(result.stderr, /ENOENT/, "a tracked-but-deleted file must not surface a raw crash");
   assert.doesNotMatch(result.stderr, /Error/, "must fail loud on the real defect, not on the missing file");
   assert.match(result.stderr, /kept\.md:3 — row has 3 cell\(s\), header declares 2/);
 });
-
-// ============================================================================
-// How the checker tells the three no-delimiter causes apart: (a) blank-split, (b) missing delimiter,
-// (c) mis-sized delimiter (E105-* tests, T-E88E105-02). Fixture-based; the strongest pin applies the
-// prescribed remedy and re-runs to confirm the violation clears. More: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-// ============================================================================
 
 test("E105-B (AC2, missing-delimiter): two adjacent tables with DIFFERENT header cell counts, second headerless with no delimiter row at all — cause must be missing-delimiter, never blank-split", () => {
   const content = "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n\n| D | E |\n| 4 | 5 |\n";
@@ -385,12 +326,6 @@ test("E105-B (AC2, missing-delimiter): two adjacent tables with DIFFERENT header
   );
   assert.doesNotMatch(before.stderr, /split from its header/, "cause must NOT be blank-split — the two tables' header cell counts (3 vs 2) differ, so the prior run is a different, complete table");
 
-  // OLD (pre-fix) remedy: delete the blank line, as a presence-only
-  // discriminator would have prescribed. This MERGES the two distinct
-  // tables and demotes "D | E" to a data row of the first table — it does
-  // NOT clear the defect, it produces 2 fresh cell-count violations. This
-  // is the corruption the fix exists to prevent (E105); pinning it here so a future
-  // reader can see the old remedy was actively harmful, not just unhelpful.
   const oldRemedy = "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| D | E |\n| 4 | 5 |\n";
   fs.writeFileSync(path.join(root, "t.md"), oldRemedy);
   const afterOldRemedy = run(root);
@@ -399,8 +334,6 @@ test("E105-B (AC2, missing-delimiter): two adjacent tables with DIFFERENT header
   assert.match(afterOldRemedy.stderr, /t\.md:4 — row has 2 cell\(s\), header declares 3/);
   assert.match(afterOldRemedy.stderr, /t\.md:5 — row has 2 cell\(s\), header declares 3/);
 
-  // NEW (prescribed) remedy: add a delimiter row to the second table. This
-  // actually clears the violation.
   const newRemedy = "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n\n| D | E |\n|---|---|\n| 4 | 5 |\n";
   fs.writeFileSync(path.join(root, "t.md"), newRemedy);
   const afterNewRemedy = run(root);
@@ -418,7 +351,6 @@ test("E105-C (AC2, mis-sized-delimiter): two adjacent tables with DIFFERENT head
   );
   assert.doesNotMatch(before.stderr, /split from its header/, "cause must NOT be blank-split even though a delimiter-shaped row is present");
 
-  // Prescribed remedy: widen the second table's own delimiter row.
   const fixed = "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n\n| D | E |\n|---|---|\n| 4 | 5 |\n";
   fs.writeFileSync(path.join(root, "t.md"), fixed);
   const after = run(root);
@@ -444,16 +376,6 @@ test("E105-ADJACENT-EQUAL-COUNT (intended, not a bug — pinned per round-2 revi
     "documented as intended behaviour — do NOT 'fix' this later without a PM decision; the tie-break has no way to tell a coincidentally-equal-width second table from a real continuation",
   );
 });
-
-// ============================================================================
-// ADV-* — done-mark position rule (T-E88-01, AC4-AC7; promoted from an advisory to a failure by
-// E299 / T-E299-04, re-targeted in T-E299-05). A genuine mark buried mid-cell in the designated
-// docs/backlog.md column now exits 1 with the stderr header `check:md-tables — <n> done-mark position
-// violation(s) (docs/backlog.md E88):`; leading marks, non-designated columns and files other than
-// docs/backlog.md stay silent and exit 0. The done-mark count is its own list, never merged into the
-// malformed-table count. Class assertions, not instance pins (convention since E66/E69) — none of
-// these hardcode a docs/backlog.md line number.
-// ============================================================================
 
 test("ADV-ORDER-TABLE (AC4): order-table-shaped fixture (`order | ticket | intake | why here`) with a buried DONE marker in why-here is a fatal done-mark position violation naming the file/line/column, exit 1", () => {
   const content =
@@ -513,7 +435,6 @@ test("ADV-NON-BACKLOG (AC6): a file at a path OTHER than docs/backlog.md, contai
 });
 
 test("ADV-NONFATAL-BOTH-DIRECTIONS (name kept for the manifest; now the FATAL contract): a buried-mark-only tree exits 1 with only the done-mark list; the SAME mark alongside a genuinely malformed table elsewhere exits 1 with BOTH lists, each counted separately (a done-mark is never counted as a malformed table)", () => {
-  // Direction 1: buried mark only.
   const markOnly =
     "| id | desc | priority | depends_on | est. files | design-link |\n" +
     "|---|---|---|---|---|---|\n" +
@@ -525,7 +446,6 @@ test("ADV-NONFATAL-BOTH-DIRECTIONS (name kept for the manifest; now the FATAL co
   assert.doesNotMatch(result1.stderr, /malformed table/, "no malformed table in this tree — the mark must not be counted as one");
   assert.match(result1.stderr, /check:md-tables — FAILED/);
 
-  // Direction 2: same mark PLUS a separate, genuinely malformed table.
   const markPlusMalformed = markOnly + "\n| X | Y |\n| 1 | 2 | 3 |\n";
   const root2 = mkFixtureRepo({ "docs/backlog.md": markPlusMalformed });
   const result2 = run(root2);
@@ -556,12 +476,6 @@ test("RESIDUAL-COINCIDENTAL-COLUMN-SHIFT (intended, not a bug — pinned per rou
   assert.equal(result.status, 0, "coincidentally-equal cell count must not trip rule 1 either — this pins the shape, not just the advisory silence");
   assert.doesNotMatch(result.stderr, /done-mark position violation/, "the marker exists in the row but not in the desc-indexed slice after the coincidental shift — must stay silent, never guess");
 });
-
-// ============================================================================
-// CS-* — findCodeSpanRanges() / findGenuineDoneMark() discriminator tests, re-derived from CommonMark's
-// code-span rule (a run of N backticks closes at the next run of exactly N; unmatched is literal).
-// More: specs/e260e-comment-rationale.md (check-md-tables.test.mjs).
-// ============================================================================
 
 test("CS-UNMATCHED-BACKTICK: a single backtick with no same-length partner anywhere in the cell is a literal, not a code-span opener — the marker after it still fires", () => {
   const content =
@@ -662,13 +576,6 @@ test("CS-ESCAPED-PIPE-ADJACENT: an escaped `\\|` sitting next to a code span, wi
   assert.match(result.stderr, /done-mark \*\*DONE\*\* is buried mid-cell in the desc column/);
 });
 
-// ============================================================================
-// CQ-* — findCitationQuoteRanges() / citation-exclusion discriminator tests (T-E145-02): the 9 cases
-// named in review_reports/archive/e145-md-tables-cited-donemark/review_T-E145-01.md, on the ticket-table
-// shape, asserting class behaviour
-// (advisory fires / stays silent), never a fixed offset.
-// ============================================================================
-
 test("CQ-CITED-MARK-SUPPRESSED: a done-mark that appears only inside a `*\"…\"*` citation-quote span is not the row's OWN mark — no advisory", () => {
   const content =
     "| id | desc | priority | depends_on | est. files | design-link |\n" +
@@ -768,10 +675,6 @@ test("CQ-RESIDUAL-SPAN-SWALLOW (pins C3 as a RECORDED residual, currently silent
   assert.equal(result.status, 0, `stderr: ${result.stderr}`);
   assert.doesNotMatch(result.stderr, /done-mark position violation/, "this is the documented C3 residual: the close search is unbound and not code-span-aware, so a `*\" ` opener inside a code span can pair with a distant `\"*` and swallow a genuine mark; it fails toward the safe (silent) direction and is pinned here so a future one-line hardening (skip an opener whose index is insideCodeSpan) flips this test on purpose");
 });
-
-// ============================================================================
-// Wiring sanity: the npm script exists and points at this file.
-// ============================================================================
 
 test("WIRING: package.json's check:md-tables script invokes scripts/check-md-tables.mjs", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf-8"));

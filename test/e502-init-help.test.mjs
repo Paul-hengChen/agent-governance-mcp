@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for `agc init --help` / `-h` and the unknown-argument usage error (ticket E502,
-// specs/e502-init-help.md). Each test title names its scenario id. The contract under test:
-// reading the help, or mistyping an argument, must never modify the user's repository —
-// help and the usage error are both decided before anything is written. Scratch repos are
-// real git repos under os.tmpdir() with a local identity and an isolated HOME, never this
-// checkout. "Nothing created or changed" is proved by a byte snapshot of the repo tree
-// (every path outside .git/, directories included) taken before and after the run.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,7 +21,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -58,7 +48,6 @@ function runInit(cwd, args) {
   });
 }
 
-// Map of every path under root except .git/ → file bytes (base64) or "<dir>".
 function snapshot(root) {
   const out = {};
   const walk = (dir) => {
@@ -78,9 +67,6 @@ function snapshot(root) {
   return out;
 }
 
-// The usage text the CLI prints, extracted verbatim from the STR_USAGE string literal
-// (the same literal-extraction convention as test/e351-lane-protocol-gaps.test.mjs
-// constText, but without collapsing whitespace, so the comparison is exact).
 function usageText() {
   const src = fs.readFileSync(AGC_INIT, "utf-8");
   const start = src.indexOf("const STR_USAGE =");

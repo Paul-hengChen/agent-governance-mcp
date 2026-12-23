@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e383-lane-ledger-and-worktree-evidence.md AC-E383-1..5
-// (E383: in a linked lane worktree of a repo that git-ignores agc files, the lane ledger
-// .current/<lane>/tasks.md is the ledger when no legacy task file exists, so
-// `agc feature finish` harvests it). AC-E383-6 is the unedited existing suites.
-// Fixtures are real `git init` + `git worktree add` repos in os.tmpdir(); this repo's own
-// artifacts:"repo" state never reproduces the ticket.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,7 +28,6 @@ function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
 
-// A primary checkout on `main` whose agc paths are git-ignored (artifacts:"local" shape).
 function makeIgnoredPrimary(prefix = "e383-primary-") {
   const repo = mkTmp(prefix);
   git(repo, ["init", "-q", "-b", "main"]);
@@ -50,7 +41,6 @@ function makeIgnoredPrimary(prefix = "e383-primary-") {
   return repo;
 }
 
-// A linked worktree on `branch`; `git worktree add` needs a path that does not exist yet.
 function addWorktree(repo, branch) {
   const wt = path.join(mkTmp("e383-wt-"), "lane");
   git(repo, ["worktree", "add", "-q", "-b", branch, wt]);
@@ -63,8 +53,6 @@ async function addRow(ws, id = "T-E999-01") {
 function nextId(next) {
   return next.next?.id;
 }
-
-// ---------------------------------------------------------------------------
 
 test("AC-E383-1: ignored repo, linked lane worktree, no legacy file -> lane ledger is the ledger, no advisory", async () => {
   const repo = makeIgnoredPrimary();
@@ -83,7 +71,6 @@ test("AC-E383-1: ignored repo, linked lane worktree, no legacy file -> lane ledg
   assert.ok(!("advisory" in next), "no ignored-lane advisory once the lane ledger is the ledger");
 });
 
-// AC-E383-2: the ledger the lane wrote is carried into primary's history by finish.
 function bucket(now = new Date()) {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }

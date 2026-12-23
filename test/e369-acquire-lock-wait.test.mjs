@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E369-02) for specs/e158-range-subject-audit.md AC-E369-1..5: `acquireLock` must wait (sleep, honour
-// --max-wait) while a reclaim guard blocks it, instead of re-running its loop with no sleep and burning a core.
-// Why a call-count bound: `now` is injected and is read a fixed small number of times per loop pass, so a bounded
-// number of `now` calls over a bounded wait proves the loop slept between passes. A busy spin would call it
-// millions of times in the same window (and, before the fix, never returned at all). Each case also runs under a
-// node:test timeout, so a regression to the spin fails fast instead of hanging the suite.
-// Fixtures live under os.tmpdir() and are removed afterwards. Creation pre-authorized in the dispatch brief.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,10 +15,8 @@ after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 const MAX_WAIT_MS = 300;
 const POLL_MS = 50;
-// Spec bound: 8 + 3 * ceil(maxWait / poll) reads of `now` (setup + three reads per pass).
 const NOW_CALL_BOUND = 8 + 3 * Math.ceil(MAX_WAIT_MS / POLL_MS);
 
-/** A pid that is certainly dead: a child that has already exited and been reaped. */
 function deadPid() {
   const r = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
   return Number(r.stdout);
@@ -37,7 +26,6 @@ function guardFor(lockPath, raw) {
   return `${lockPath}.reclaim-${createHash("sha256").update(raw).digest("hex").slice(0, 16)}`;
 }
 
-/** A lock held by a dead pid plus (via `makeGuard`) the reclaim guard that blocks its reclaimer. */
 function mkBlocked(name, makeGuard) {
   const dir = fs.mkdtempSync(path.join(TMP, `${name}-`));
   const lockPath = path.join(dir, "agc-test.lock");
@@ -112,7 +100,6 @@ test("AC-E369-4: removing the blocking guard mid-wait lets the acquirer reclaim 
   assert.ok(finishedAt - releaseAt < 1500, `acquired ${finishedAt - releaseAt} ms after the guard went away: more than a few polls`);
   const reclaiming = c.calls.logs.filter((l) => l.startsWith("test-lock: reclaiming stale lock from dead pid"));
   assert.equal(reclaiming.length, 1, `reclaim line logged ${reclaiming.length} times for one observed content`);
-  // ~250 ms / 50 ms polls plus the final pass, three reads each: far below a spin, with headroom for a slow host.
   assert.ok(c.calls.now <= 8 + 3 * (Math.ceil((finishedAt - (releaseAt - 250)) / POLL_MS) + 2), `now() called ${c.calls.now} times`);
 });
 

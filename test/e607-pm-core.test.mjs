@@ -1,19 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E607-01) for docs/tickets/E607.md S1-S7 (specs/e607-pm-core.md): pm's bundled SOP is cut to agc's process
-// and registered for role guides (load step 2, beside sr-engineer, qa-engineer and code-reviewer), its five craft
-// blocks move to this repository's role guide, its process faults are fixed and every pm stop routes through one
-// Escalation Routes table.
-// WHY: agc ships every adopter the same pm core; one maintainer's spec craft (persona, Problem Statement / User
-// Stories / Out of Scope sections, an example spec) belongs in a role guide the adopter owns (E602), and process text
-// that names Figma, writes ad-hoc Blocked calls, routes to design-auditor or has pm plan lanes sends every adopter's
-// planner the wrong way.
-// S8 (full suite) and S9 (role guide body vs test/fixtures/e607/role-guide-body.txt) are command-verified; no test
-// here. The role guide file is a tracked document, which tests may not read (test/e538-no-doc-reads.test.mjs): S3
-// checks only what the composition serves for the guide. Tests may not read git history, so the expected core is the
-// frozen fixture test/fixtures/e607/expected-core.md (the core before this ticket with only ticket changes 2, 3, 9
-// and 10 applied) and the removed text is test/fixtures/e607/role-guide-body.txt. No absolute local path or sha is
-// pinned.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,13 +29,9 @@ const lineStarting = (text, prefix) => {
 const count = (hay, needle) => hay.split(needle).length - 1;
 const trimEnd = (s) => s.replace(/\s+$/, "");
 
-// The five removed blocks (ticket change 2), split from the S9 fixture: blocks in file order, one blank line apart.
-// The example spec holds no blank-line-separated paragraph of its own except between its H2 sections, so it is
-// rejoined from the fifth block onward.
 const BODY_PARTS = fixture("role-guide-body.txt").replace(/\n$/, "").split("\n\n");
 const REMOVED_BLOCKS = [...BODY_PARTS.slice(0, 4), BODY_PARTS.slice(4).join("\n\n")];
 
-// Ticket strings, verbatim (docs/tickets/E607.md changes 3, 9, 10; spec Copy / Strings).
 const SPEC_SCHEMA_HEAD =
   "Every spec MUST contain these H2 sections, in order; sections your role guide adds may go before, between or after them:";
 const STEP6 =
@@ -99,12 +79,11 @@ const ESCALATION_SECTION = [
 const TOUCHES_LINE =
   "`touches` = the actual repo paths/globs the ticket writes, excluding governance bookkeeping (`tasks.md`, `.current/**`, `qa_reports/**`, `review_reports/**`); lane tickets' sets must be disjoint.";
 
-// E602 render strings, verbatim (docs/tickets/E602.md strings table).
 const CORE_HEADING = "## Core SOP (agc)";
 const CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 const GUIDE_HEADING = "## Role guide";
-const PM_STEP = 2; // ticket change 1: pm's role guide is loaded before core step 2
+const PM_STEP = 2;
 const GUIDE_DIR = ".claude/skills/agc-pm";
 const GUIDE_BLOCK =
   "## Role guide\n" +
@@ -118,7 +97,6 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e607-pm-core-
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
 
-/** A temp managed workspace with a handoff (no design arm) and an optional .current/.config.json. */
 async function workspace({ roleGuides } = {}) {
   const ws = path.join(TMP, `ws-${seq++}`);
   fs.mkdirSync(ws, { recursive: true });
@@ -130,7 +108,6 @@ async function workspace({ roleGuides } = {}) {
   return ws;
 }
 
-/** pm's core text as served: shipped content/, partial expansion, transforms, install-root fill (as e602). */
 function coreText(host) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const raw = composeSkill(PM_FILE, hostCapabilitiesFor(host), load, () => false);
@@ -138,7 +115,6 @@ function coreText(host) {
   return fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
 }
 
-/** The role SOP part of a role prompt: after the constitution's separator, before the model hint / state. */
 function promptPart(text) {
   const start = text.indexOf(SEP);
   assert.notEqual(start, -1, "the prompt has a constitution / skill separator");
@@ -149,28 +125,17 @@ function promptPart(text) {
   return rest.slice(0, end);
 }
 
-/** The Gate Summary row whose first cell is `**<name>**` (optionally followed by more text). */
 function gateRow(pm, name) {
   return lineStarting(pm, `| **${name}**`);
 }
-/** The last cell (clearing action) of a three-cell Gate Summary row. */
 function clearing(row) {
   const parts = row.replace(/ \|$/, "").split(" | ");
   assert.equal(parts.length, 3, `the row has three cells: ${row.slice(0, 50)}`);
   return parts[2];
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("E607 S1: content/skill-pm.md keeps only process — the kept parts with unchanged text, the R4 Spec Schema head, the R3 step 6, steps 1 to 8, none of the five removed blocks", () => {
-  // WHY: the core is what agc serves every adopter (R1); nothing but the ticket's edits may change the kept text, and
-  // the step numbers stay so cross-references ("step 8", "step 5") keep pointing at the same steps.
   const pm = readPm();
-  // E612 re-pin (docs/tickets/E612.md change 6, S6): the Gate Summary row **Source-Credibility Gate** is deleted, 88
-  // lines; test/fixtures/e607/expected-core.md follows. The title keeps "89 lines" because docs/tickets/E611.md S8 and
-  // docs/tickets/E607.md cite it verbatim.
-  // E615 re-pin (docs/tickets/E615.md change 8, S9): the Release-bookkeeping ownership rule paragraph and the blank
-  // line after it are deleted, 86 lines; test/fixtures/e607/expected-core.md follows.
   assert.ok(pm.startsWith("---\nrecommended_model: sonnet\n---\n# Skill: pm\n"), "front matter and title kept");
   assert.equal(REMOVED_BLOCKS.length, 5, "the fixture holds the five removed blocks");
   assert.ok(REMOVED_BLOCKS[0].startsWith("## Persona\n"), "fixture block 1 is the Persona section");
@@ -185,15 +150,12 @@ test("E607 S1: content/skill-pm.md keeps only process — the kept parts with un
   assert.equal(lineStarting(pm, "6. "), STEP6, "step 6 is the R3 text");
   const sop = pm.slice(pm.indexOf("\n## SOP\n"), pm.indexOf("\n## Gate Summary\n"));
   const steps = sop.split("\n").map((l) => /^(\d+)\. /.exec(l)?.[1]).filter(Boolean);
-  // Step 1 is the {{PARTIAL:step1-preflight}} token in the raw file.
   assert.ok(sop.includes("\n{{PARTIAL:step1-preflight}}\n"), "step 1 is the preflight partial");
   assert.deepEqual(steps, ["2", "3", "4", "5", "6", "7", "8"], "steps 2 to 8 follow step 1, numbers unchanged");
   assert.equal(pm, fixture("expected-core.md"), "the whole file equals the kept text with only changes 2, 3, 9 and 10 applied");
 });
 
 test("E607 S2: with no roleGuides key, the pm prompt and tw_switch_role(\"pm\") each serve the core heading, the core sentence and the pm core text, with no role guide heading and no warning, identical on both paths", async () => {
-  // WHY: registering pm (R2) makes agc's core always served under the fixed heading block that tells the agent the
-  // core wins over any role guide; a workspace that names no guide gets the core alone, without noise.
   const ws = await workspace();
   const res = JSON.parse(switchRole("pm", ws));
   assert.equal(res.error, undefined, `switchRole(pm) served without error: ${res.error}`);
@@ -208,9 +170,6 @@ test("E607 S2: with no roleGuides key, the pm prompt and tw_switch_role(\"pm\") 
 });
 
 test("E607 S3: composing tw_switch_role(\"pm\") in this repository serves the core, then a role guide block with the host-load line naming step 2 and agc-pm", () => {
-  // WHY: the removed craft is not dropped, it is this repository's own role guide (R5); with `host: "claude-code"`
-  // and a `.claude/skills/` path E602 hands it to the host to load, so the composed SOP names the skill and pastes
-  // none of its body. Both render paths must serve the same role SOP part.
   setActiveStorage(new FileHandoffStorage());
   assert.ok(fs.existsSync(path.join(ROOT, GUIDE_DIR, "SKILL.md")), "the role guide file exists");
   const res = JSON.parse(switchRole("pm", ROOT));
@@ -229,8 +188,6 @@ test("E607 S3: composing tw_switch_role(\"pm\") in this repository serves the co
 });
 
 test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes section; every pm stop names its row as *Escalation Routes: <situation>*; no tw_update_state(status=Blocked is left", () => {
-  // WHY: every pm stop must reach the human with one known note through one table (P2); an ad-hoc Blocked call
-  // bypasses that table.
   const pm = readPm();
   assert.ok(pm.endsWith(`${TOUCHES_LINE}\n\n${ESCALATION_SECTION}\n`), "the touches definition, one blank line, then the Escalation Routes section closes the file");
   assert.equal(count(pm, "## Escalation Routes"), 1, "one Escalation Routes section");
@@ -251,7 +208,6 @@ test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes 
       assert.ok(line.includes(route(s)), `${prefix} names ${route(s)}`);
     }
   }
-  // Every *Escalation Routes: <situation>* cited names an existing row.
   const rows = ESCALATION_SECTION.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| situation"));
   const situations = rows.map((r) => r.slice(2).split(" | ")[0].replace(/ \(.*\)$/, ""));
   assert.deepEqual(situations, ["copy missing source", "visual token missing source", "widget missing source", "design gap", "ambiguous requirements", "multiple features"]);
@@ -263,8 +219,6 @@ test("E607 S4: content/skill-pm.md ends with the change 10 ## Escalation Routes 
 });
 
 test("E607 S5: the Resource Audit Gate holds the **Design sources** text; the Visual Widgets bullet stops on a design file with no ## Visual Widgets section; Copy / Strings, Visual Tokens and Visual Widgets name the design file's `source node` and no Figma", () => {
-  // WHY: pm takes design values only from the design file spec-workshop froze (R74, R75, R84); a Figma node id or a
-  // re-fetch of the design tool bypasses that file, and an authored-here value for a designed string drifts from it.
   const pm = readPm();
   const audit = gateRow(pm, "Resource Audit Gate");
   assert.ok(audit.includes(`passing the field REPLACES the array wholesale. ${DESIGN_SOURCES} An entry left \`unresolved\``),
@@ -286,8 +240,6 @@ test("E607 S5: the Resource Audit Gate holds the **Design sources** text; the Vi
 });
 
 test("E607 S6: no *Integrator Stage 0 cut* row and no Deferred-surface gate; `.current/feature-split.md` only in the sentence that says pm never writes it; the Parallel-Lane Cut clearing action is the change 9 text; the Cut-Approval same-context parenthesis has no lite", () => {
-  // WHY: the integrator plans lanes and waves and owns its own cut (R18, R36); a pm-written split file or lane
-  // template gives the fan-out plan two authors, and lite mode has no chain to dispatch pm in.
   const pm = readPm();
   assert.ok(!pm.includes("Integrator Stage 0 cut"), "no Integrator Stage 0 cut row");
   assert.ok(!pm.includes("Deferred-surface gate"), "no Deferred-surface gate");
@@ -305,8 +257,6 @@ test("E607 S6: no *Integrator Stage 0 cut* row and no Deferred-surface gate; `.c
 });
 
 test("E607 S7: the Output rule, step 2's first sentence, step 7's task cut, step 8's counters sentence, Bugfix mode without (AC1) and AC4, and the Cut bullet's *Batch summary* parenthesis hold the change 9 text", () => {
-  // WHY: the final reply names where pm's output lives now (the lane ledger), research notes are the human's input
-  // not a role's artifact, the loop counters include hop_count, and stale AC labels and parentheses point nowhere.
   const pm = readPm();
   const out = pm.slice(pm.indexOf("## Output rule\n"));
   assert.equal(out.split("\n")[1], OUTPUT_RULE, "the Output rule is the change 9 text");

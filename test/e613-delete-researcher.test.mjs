@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for docs/tickets/E613.md (specs/e613-delete-researcher.md): S1 to S3. S4 (the research skill equals
-// test/fixtures/e613/research-body.txt) and S5 (the full suite) are commands.
-//
-// WHY: no routed flow ever started researcher, so 6.0.0 deletes the role outright (rulings R1, R3): nothing served
-// may still offer it, no transition may reach or leave it, and no exit is kept for a handoff a researcher left
-// (the human, its only user, edits such a handoff by hand). The chain line and the routing table stop naming it.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -40,8 +32,6 @@ function mkWs(prefix) {
   return ws;
 }
 
-// ------------------------------------------------------------------ server harness (the real tool entries)
-
 const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 const text = (r) => r?.content?.[0]?.text ?? "";
 const rejected = (r) => Boolean(r?.isError) || text(r).startsWith("⛔");
@@ -70,7 +60,6 @@ async function upd(ws, args) {
   }
 }
 
-// Every file under a directory, relative to the repository root.
 function walk(rel) {
   const abs = path.join(ROOT, rel);
   return fs.readdirSync(abs, { withFileTypes: true }).flatMap((d) => {
@@ -79,15 +68,11 @@ function walk(rel) {
   });
 }
 
-// ================================================================== S1
-
 test("S1 — researcher is gone from the served surface", async () => {
-  // The prompt list: none of them researcher, none loading the deleted SOP.
   const prompts = PROMPT_REGISTRY.map((p) => p.name);
   assert.ok(!prompts.includes(ROLE), `prompt list holds no ${ROLE}: ${prompts.join(", ")}`);
   assert.ok(!PROMPT_REGISTRY.some((p) => p.skillFile === "skill-researcher.md"), "no prompt loads the deleted SOP");
 
-  // tw_switch_role: the JSON schema enum, and the zod boundary refuses the role.
   const sw = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   const roleEnum = sw.inputSchema.properties.role.enum;
   assert.ok(!roleEnum.includes(ROLE), `tw_switch_role role enum holds no ${ROLE}: ${roleEnum.join(", ")}`);
@@ -99,7 +84,6 @@ test("S1 — researcher is gone from the served surface", async () => {
   }
   assert.ok(swResult.isError, `tw_switch_role(${ROLE}) is refused at the tool boundary: ${text(swResult)}`);
 
-  // tw_update_state: the next_role enum and the dispatch_pins keys, in the schema and at the boundary.
   const props = UPD.inputSchema.properties;
   assert.ok(!props.next_role.enum.includes(ROLE), `next_role enum holds no ${ROLE}`);
   assert.ok(!Object.keys(props.dispatch_pins.properties).includes(ROLE), `dispatch_pins properties hold no ${ROLE}`);
@@ -111,27 +95,21 @@ test("S1 — researcher is gone from the served surface", async () => {
   const routed = await upd(pinWs, { active_feature: F, status: "In_Progress", agent_id: "pm", next_role: ROLE });
   assert.ok(rejected(routed), `next_role ${ROLE} is refused: ${text(routed)}`);
 
-  // PIN_ROLES (the fan-out manifest's dispatch-pins line).
   assert.ok(!PIN_ROLES.includes(ROLE), `PIN_ROLES holds no ${ROLE}: ${PIN_ROLES.join(", ")}`);
 
-  // The shipped templates: no file named for the role, no text naming it.
   for (const rel of walk("templates")) {
     assert.ok(!rel.includes(ROLE), `no template file named for ${ROLE}: ${rel}`);
     assert.ok(!fs.readFileSync(path.join(ROOT, rel), "utf-8").includes(ROLE), `${rel} does not name ${ROLE}`);
   }
 
-  // The three deleted files.
   for (const rel of ["content/skill-researcher.md", "prompts/researcher.ts", "templates/claude-code-agents/researcher.md"]) {
     assert.ok(!fs.existsSync(path.join(ROOT, rel)), `${rel} does not exist`);
   }
 });
 
-// ================================================================== S2
-
 test("S2 — No transition reaches or leaves researcher", async () => {
   const F = "e613-s2-feat";
 
-  // A write with agent_id "researcher" from a fresh workspace and from pm:In_Progress is rejected AGENT_ID_REQUIRED.
   for (const [agent, status] of [[null, null], ["pm", "In_Progress"]]) {
     const ws = mkWs("e613-s2-id-");
     if (agent !== null) await seed(ws, F, agent, status);
@@ -141,7 +119,6 @@ test("S2 — No transition reaches or leaves researcher", async () => {
     if (agent !== null) assert.equal(state(ws).last_agent, agent, "no state written");
   }
 
-  // A handoff left by researcher (In_Progress): no exit key, so pm's take-over is rejected TRANSITION_REJECTED.
   const oldWs = mkWs("e613-s2-old-");
   await seed(oldWs, F, ROLE, "In_Progress");
   const pm = await upd(oldWs, { active_feature: F, status: "In_Progress", agent_id: "pm", pending_notes: ["pm: taking over"] });
@@ -149,7 +126,6 @@ test("S2 — No transition reaches or leaves researcher", async () => {
   assert.match(text(pm), /TRANSITION_REJECTED/, text(pm));
   assert.equal(state(oldWs).last_agent, ROLE, "no state written");
 
-  // The table: no researcher:* key and no researcher destination.
   const keys = [...ALLOWED_TRANSITIONS.keys()];
   assert.deepEqual(keys.filter((k) => k.startsWith(`${ROLE}:`)), [], `no ${ROLE}:* key`);
   for (const [k, targets] of ALLOWED_TRANSITIONS.entries()) {
@@ -157,10 +133,7 @@ test("S2 — No transition reaches or leaves researcher", async () => {
   }
 });
 
-// ================================================================== S3
-
 test("S3 — Routing and the chain no longer name the role", () => {
-  // content/ and templates/ hold no "researcher".
   const hits = [];
   for (const rel of [...walk("content"), ...walk("templates")]) {
     fs.readFileSync(path.join(ROOT, rel), "utf-8").split("\n").forEach((line, i) => {
@@ -169,11 +142,8 @@ test("S3 — Routing and the chain no longer name the role", () => {
   }
   assert.deepEqual(hits, [], `no hits for ${ROLE}:\n${hits.join("\n")}`);
 
-  // The composed constitution's chain line, on every arm.
   for (const design of [false, true]) {
     const lines = composeConstitution({ chain: true, design }).split("\n");
-    // The chain line is the one unindented line that ends with the chain's tail; indented lines below it (the
-    // rejection routes) also contain "→ qa-engineer → sr-engineer → code-reviewer" and are not the chain line.
     const chain = lines.filter((l) => /^\S/.test(l) && l.endsWith("→ qa-engineer → sr-engineer → code-reviewer"));
     assert.deepEqual(chain, [CHAIN_LINE], `design=${design}: the chain line reads ${CHAIN_LINE}`);
     assert.ok(!lines.some((l) => l.includes(ROLE)), `design=${design}: the composed constitution names no ${ROLE}`);

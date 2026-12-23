@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for docs/tickets/E556.md S2, S3, S6, S12, S12a, S13, S14, S15, S16 (spec
-// specs/e556-judge-report-fields.md, decisions D1, D5-D8, Copy e556.suite-line / e556.er-* / e556.ac-*).
-// Invariant: the server, not the judge, writes the judge report qa_reports/review_<id>.md from the fields of a
-// code-reviewer PASS / FAIL write: suite line, qa_review text, ## Expected-Red Diff, ## AC Execution Log, in that
-// order, so a section typed inside qa_review can never override a field (readers take the last heading). The file
-// name, headings and line format are today's, so every reader keeps working; a feature pinned below 4 keeps the
-// hand-written route byte for byte; a refused write leaves the report as it was. Writes go through the real tool
-// entry (TOOL_REGISTRY.run -> zod -> orchestrator) against temp workspaces under os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -42,7 +32,6 @@ const put = (ws, rel, body) => {
 const report = (ws, id) => fs.readFileSync(path.join(ws, "qa_reports", `review_${id}.md`), "utf-8");
 const reportPath = (ws, id) => path.join(ws, "qa_reports", `review_${id}.md`);
 
-// A feature at code-reviewer:In_Progress; `pin` undefined seeds no evidence_schema at all.
 async function judgeWs(prefix, feature, { pin, ids = ["T-1"], opts = {} } = {}) {
   const ws = mkWs(prefix);
   setActiveStorage(new FileHandoffStorage());
@@ -80,7 +69,6 @@ const PASS = (feature, ids, extra = {}) => ({
 });
 const CLEAN = { passed: 4, total: 4, failed: 0, exit_code: 0 };
 
-// Ticket fixture in docs/ticket-format.md shape; `scenarios`: [{ id, verification }].
 function ticketText(scenarios) {
   const person = scenarios.some((s) => s.verification.startsWith("device-or-person")) ? "yes" : "no";
   const out = ["---", "id: E900", "title: Fixture ticket", "priority: P2", "depends on: []", "allowed paths: [src/x.ts]",
@@ -120,18 +108,13 @@ function snapshot(dir) {
   return out;
 }
 
-// The last H2 section of `text` whose heading line is exactly `heading` (readers take the last one).
 function lastSection(text, heading) {
   const at = text.lastIndexOf(`\n${heading}\n`);
   if (at < 0) return null;
   return text.slice(at + heading.length + 2).split(/\n(?=## )/)[0];
 }
 
-// ---------------------------------------------------------------- S2
-
 test("S2: a pin-3 and an unpinned feature keep the hand-written judge report; the appended text is byte-identical to today's", async () => {
-  // Why: a feature judged under an older pin is never re-judged (R97); its record must be exactly what the
-  // server wrote before this ticket, with no server-written section.
   const HAND = "# QA review — T-1\n\n## Expected-Red Diff\n\nclean (1/1 manifest entries confirmed red, now green — built)\n\n" +
     "## AC Execution Log\n\n- AC1 — node --test x — exit 0 — pass\n";
   for (const [pin, suite] of [[3, { passed: 3, total: 3, command: "npm test" }], [undefined, undefined]]) {
@@ -143,7 +126,6 @@ test("S2: a pin-3 and an unpinned feature keep the hand-written judge report; th
     const review = "  Verified by hand.\n\n";
     const r = await run(ws, PASS(F, ["T-1"], { qa_review: review, ...(suite ? { qa_suite_result: suite } : {}) }));
     assertAccepted(r, `pin ${pin}`);
-    // Today's record of the same notes, through the unchanged record primitive.
     const ref = mkWs("e556-s2ref-");
     put(ref, "qa_reports/review_T-1.md", HAND);
     const notes = suite
@@ -156,11 +138,7 @@ test("S2: a pin-3 and an unpinned feature keep the hand-written judge report; th
   }
 });
 
-// ---------------------------------------------------------------- S3
-
 test("S3: a pin-3 feature may pass the fields instead; both sections are written and no pin-4 rule refuses an unclean run", async () => {
-  // Why: the fields are accepted under every pin (R97); only pin 4 adds rules, so a pin-3 PASS with failed: 2 and
-  // no listed row is recorded, not refused.
   const F = "e556-s3";
   for (const [label, suite] of [["clean", { passed: 6, total: 6, failed: 0, exit_code: 0 }], ["failed 2, no row", { passed: 4, total: 6, failed: 2, exit_code: 1 }]]) {
     const ws = await judgeWs("e556-s3-", F, { pin: 3 });
@@ -181,10 +159,7 @@ test("S3: a pin-3 feature may pass the fields instead; both sections are written
   }
 });
 
-// ---------------------------------------------------------------- S6
-
 test("S6: a pin-4 FAIL needs no field, and the fields a FAIL carries are written", async () => {
-  // Why: a rejection's figures are the record the builder fixes against; the rules gate PASS only.
   const F = "e556-s6";
   const FAIL = (extra) => ({
     active_feature: F, status: "FAIL", agent_id: "code-reviewer", review_verdict: "CHANGES_REQUESTED",
@@ -219,11 +194,7 @@ test("S6: a pin-4 FAIL needs no field, and the fields a FAIL carries are written
   assert.match(er, /^- red off manifest: 0$/m);
 });
 
-// ---------------------------------------------------------------- S12
-
 test("S12: when a ticket arms the check, a pin-4 PASS needs ac_execution_log, and the per-scenario check reads the written section", async () => {
-  // Why: the log is the judge's proof that each scenario ran; without the field there is nothing to check, and
-  // the existing per-scenario rule (a pass line per test/command scenario) applies to what the server wrote.
   const F = "e556-s12";
   const SCEN = [
     { id: "S1", verification: "test test/x.test.mjs — behaviour" },
@@ -262,8 +233,6 @@ test("S12: when a ticket arms the check, a pin-4 PASS needs ac_execution_log, an
   assert.match(lastSection(report(ws4, "T-1"), "## AC Execution Log"), /^- S3 — open the file — not run by the judge — manual$/m);
 });
 
-// ---------------------------------------------------------------- S12a
-
 test("S12a: when a proof: line arms the check with no ticket, a pin-4 PASS needs ac_execution_log; an AC1 entry clears it", async () => {
   const F = "e556-s12a";
   const ws1 = await judgeWs("e556-s12aa-", F, { pin: 4 });
@@ -279,11 +248,7 @@ test("S12a: when a proof: line arms the check with no ticket, a pin-4 PASS needs
   assert.match(lastSection(report(ws2, "T-1"), "## AC Execution Log"), /^- AC1 — node --test x — exit 0 — pass$/m);
 });
 
-// ---------------------------------------------------------------- S13
-
 test("S13: an AC Execution Log typed inside qa_review cannot override the field; the write is refused and the report is unchanged", async () => {
-  // Why: the readers take the last matching heading, so the server's section comes after qa_review; a judge who
-  // types a passing log into qa_review must not turn the field's fail into a pass.
   const F = "e556-s13";
   const ws = await judgeWs("e556-s13-", F, { pin: 4 });
   armTicket(ws, F, TWO_TESTS);
@@ -300,10 +265,7 @@ test("S13: an AC Execution Log typed inside qa_review cannot override the field;
   assert.deepEqual(snapshot(path.join(ws, "qa_reports")), snap, "the judge report is unchanged");
 });
 
-// ---------------------------------------------------------------- S14
-
 test("S14: a pin-4 chain with no ticket, no proof: line and no manifest needs only the suite result; the report holds the suite line", async () => {
-  // Why: a release-gate feature has no scenarios and no declared reds; the suite result alone is its evidence.
   const F = "release-gate-e556";
   const ws = await judgeWs("e556-s14-", F, { pin: 4, ids: ["T-REL"] });
   put(ws, `specs/${F}.md`, `# ${F}\n\n## Acceptance Criteria\n\n- **AC1** — the release is cut.\n`);
@@ -315,11 +277,7 @@ test("S14: a pin-4 chain with no ticket, no proof: line and no manifest needs on
   assert.doesNotMatch(text, /^## Expected-Red Diff$|^## AC Execution Log$/m, "no field, no section");
 });
 
-// ---------------------------------------------------------------- S15
-
 test("S15: the server writes each id's judge report in order — verdict heading, suite line, qa_review, Expected-Red Diff, AC Execution Log — and the readers see the PASS", async () => {
-  // Why: one write over several ids puts the same sections into each id's file (R94), in the order that lets a
-  // field override anything typed in qa_review, and the lane status and evidence lookup keep reading the verdict.
   const F = "e556-s15";
   const IDS = ["T-E556-A", "T-E556-B"];
   const ws = await judgeWs("e556-s15-", F, { pin: 4, ids: IDS });
@@ -366,11 +324,7 @@ test("S15: the server writes each id's judge report in order — verdict heading
   assert.equal(lane.mismatch, false);
 });
 
-// ---------------------------------------------------------------- S16
-
 test("S16: a pin-4 PASS refused by the per-scenario check after the record step leaves the earlier judge report byte-identical", async () => {
-  // Why: the sections are part of the text the record step appends, so its undo must remove them too; a refused
-  // write is no evidence.
   const F = "e556-s16";
   const ws = await judgeWs("e556-s16-", F, { pin: 4 });
   put(ws, `qa_reports/expected-red_${F}.txt`, "test/x.test.mjs | S1: a\n");

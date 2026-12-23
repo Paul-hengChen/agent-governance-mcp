@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E296-05) for specs/e296-manifest-tier-cut-approval.md AC1-AC12, AC14, AC15: the cut-approval
-// manifest tier (content literals, config key), the optional 9th `approval` Lanes column, and the
-// `check --cut` runner with its whitelist grammar. Each AC is pinned by its spec `proof:` pattern.
-// Fixtures are spec files written to os.tmpdir(). The manifest under test is MANIFEST_TEXT below: a frozen,
-// in-test copy of the wave-3 manifest (lane e296's 擁有 / 禁止 cells verbatim, a fixed Decisions table), NOT
-// the committed specs/fanout-post-v4-w3.md — that file is a living document integrators keep appending to
-// (Decisions rows, close-out sections, lane bookkeeping), so asserting on its content made AC11 rot (T-E296-08).
-// Nothing here writes into the repo and no test runs git or diffs against a fixed base sha (E323).
-// The goldens, ceilings and re-pins (AC13, AC14 re-pins) live in their own existing test files.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -23,10 +12,8 @@ const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e296-qa-"));
 let seq = 0;
 
-/** grep -c: number of lines containing `needle` (string) or matching `re`. */
 const grepC = (text, needle) =>
   text.split("\n").filter((l) => (needle instanceof RegExp ? needle.test(l) : l.includes(needle))).length;
-/** awk '/start/,/end/' — first range, end line included. */
 function awkRange(text, start, end) {
   const out = [];
   let on = false;
@@ -49,13 +36,6 @@ function tmpFile(name, text) {
   fs.writeFileSync(p, text);
   return p;
 }
-/**
- * Frozen wave-3 manifest (8-column Lanes table, two lanes). Lane e296's 擁有 / 禁止 cells are copied verbatim
- * from specs/fanout-post-v4-w3.md as it stood at wave close (they drive every containment case below);
- * 範圍切線 and the whole e308 row are shortened, since no assertion reads them. The Decisions table is fixed
- * by design: 3 人類 rows whose latest date (2026-10-15) is neither the last row nor the table-wide maximum —
- * the later 整合者 row (2026-10-16) must not count — so the fact line pins count AND max-of-人類-dates.
- */
 const MANIFEST_TEXT = [
   "# Fan-out: post-v4 佇列第 3 波（frozen test copy）",
   "base: db542da    integration branch: integ/post-v4-w3",
@@ -99,7 +79,6 @@ const MANIFEST_TEXT = [
 ].join("\n");
 const MANIFEST = tmpFile("w3-frozen.md", MANIFEST_TEXT);
 
-/** Run `check --cut` on spec text against a manifest (default: the frozen wave-3 copy, lane e296). */
 function runCut(specText, { manifest = MANIFEST, lane = "e296" } = {}) {
   return cli(["check", "--cut", manifest, lane, tmpFile("spec.md", specText)]);
 }
@@ -118,14 +97,9 @@ const mk = (rows, { pre = "", post = "", sep = SEP, hdr = HDR } = {}) =>
 const oneRow = (touches) => mk([row("T-X-01", touches)]);
 const C = q("tools/config.ts");
 
-// ---------------------------------------------------------------------------
-// AC1-AC6, AC14 — content literals (the spec proofs, as in-process greps)
-// ---------------------------------------------------------------------------
-
 const AUDIT = "cut-approved: manifest-tier (<manifest path>, Decisions <date>)";
 
 test("AC1: const-08 §3.1 auto-tier bullet carries the manifest tier, audit line and the existing arming key", () => {
-  // WHY: the audit line is the only trace of a writer-attested approval; it must be exactly one grep-able literal.
   const t = read("content/const-08-chain-31-mid.md");
   assert.equal(grepC(t, AUDIT), 1);
   assert.ok(grepC(t, "cutApprovalAutoTier") >= 2);
@@ -158,10 +132,7 @@ test("AC5: skill-integrator Stage 2 names the approval column", () => {
 });
 
 test("AC6: Stage 6-4 BEHIND remedy is CI-first; the integrator still cannot reach the target branch itself, and the old full-suite-and-push wording is gone", () => {
-  // WHY: E298's CI-first rule must hold for every layer; test/e295-hop-cap-and-sop-halves.test.mjs (run in the
-  // full suite, untouched) pins the 5a / 5c strings that this one-sentence edit must not move.
   const t = read("content/skill-integrator.md");
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): step 5 reads `git switch <target>` and step 4 names `<target>`; was `git switch main` / "cannot reach `main`".
   const step4 = awkRange(t, /^4\. Wait for the merge/, /^5\. `git switch <target>`/);
   assert.equal(grepC(step4, "the repo's CI check on `<HEAD>`"), 1);
   assert.equal(grepC(step4, "the full suite, and a push"), 0);
@@ -177,12 +148,7 @@ test("AC14: integrator role tier is opus with no fable fallback clause", () => {
   assert.equal(grepC(t, "fable, with opus as the fallback"), 0);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 / AC8 — config key
-// ---------------------------------------------------------------------------
-
 test("AC7: cutApprovalAutoTier.manifest is a strict boolean (true,'true',1,{},absent -> true,false,false,false,false)", async () => {
-  // WHY: a truthy-but-not-true value must never arm an approval bypass; fail closed.
   const { loadConfig, CUT_APPROVAL_AUTO_TIER_DEFAULTS } = await import("../dist/tools/config.js");
   const got = [];
   for (const v of [true, "true", 1, {}, undefined]) {
@@ -203,11 +169,6 @@ test("AC7: a present key without `manifest` still arms the threshold tier exactl
   assert.deepEqual(loadConfig(ws).cutApprovalAutoTier, { maxFiles: 5, maxPriority: "P3", allowSchemaChange: false, allowDesignArmed: false, manifest: false });
 });
 
-// ---------------------------------------------------------------------------
-// AC9 / AC10 / AC12 — approval column, render, usage
-// ---------------------------------------------------------------------------
-
-/** The frozen manifest with a 9th `approval` column added to the Lanes table (value `v` on every lane row). */
 function nineCol(v, { header = "approval" } = {}) {
   const lines = MANIFEST_TEXT.split("\n");
   const start = lines.findIndex((l) => l.startsWith("## Lanes"));
@@ -230,7 +191,6 @@ test("AC9: an approval value outside {human, —, empty} is APPROVAL_VALUE_UNKNO
   const bad = cli(["validate", tmpFile("m9bad.md", nineCol("auto"))]);
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /APPROVAL_VALUE_UNKNOWN/);
-  // a 9-column header whose 9th cell is not exactly `approval` is not dispatchable: the table stays provisional
   const hdrFile = tmpFile("m9hdr.md", nineCol("human", { header: "approvals" }));
   assert.match(cli(["validate", hdrFile]).stdout, /0 dispatchable lane\(s\), 2 provisional/);
   const prov = cli(["render", hdrFile, "e296", "--summary", "x", "--reading", "y"]);
@@ -248,7 +208,7 @@ test("AC9: the 8-column header is still accepted exactly and a short row is stil
   assert.equal(cli(["validate", MANIFEST]).status, 0);
   const lines = MANIFEST_TEXT.split("\n");
   const i = lines.findIndex((l) => l.startsWith("| e296 |"));
-  lines[i] = lines[i].replace(/\|[^|]*\|\s*$/, "|"); // drop the last cell: 7 cells under an 8-col header
+  lines[i] = lines[i].replace(/\|[^|]*\|\s*$/, "|");
   const r = cli(["validate", tmpFile("short.md", lines.join("\n"))]);
   assert.equal(r.status, 2, r.stdout + r.stderr);
 });
@@ -261,8 +221,6 @@ test("AC9: LANE_PROVISIONAL says '8- or 9-column'", () => {
 });
 
 test("AC10: render of the frozen 8-column manifest carries the lane's own fields", async () => {
-  // E323: replaces the former HEAD-vs-fixed-base-code render comparison, which rotted under legitimate later
-  // fanout edits. This asserts stable structure of the render of the frozen in-test manifest instead.
   const { parseManifest } = await import("../dist/tools/fanout-manifest.js");
   const lane = parseManifest(MANIFEST_TEXT).dispatchable.find((l) => l.lane === "e296");
   assert.ok(lane, "frozen manifest has dispatchable lane e296");
@@ -273,7 +231,6 @@ test("AC10: render of the frozen 8-column manifest carries the lane's own fields
   for (const [what, v] of [["branch", lane.branch], ["擁有 cell", lane.owned], ["禁止 cell", lane.forbidden], ["--summary", "SUMMARY-MARK"], ["--reading", "READING-MARK"], ["--base", BASE], ["mailbox path", path.join(TMP, "e296")]]) {
     assert.ok(v && r.stdout.includes(v), `render must contain the lane's ${what}: ${JSON.stringify(v)}`);
   }
-  // the lane cells legitimately contain `cut-approval` in file names; only a bare header word would be the column
   assert.ok(!/(?<![\w-])approval(?![\w-])/.test(r.stdout), "render must not carry the approval column header");
 });
 
@@ -291,7 +248,6 @@ test("AC12: usage has the fourth `check --cut` line; check <manifest> <lane> is 
   assert.equal(r.status, 2);
   assert.equal(grepC(r.stderr, "check --cut <manifest> <lane> <spec>"), 1);
   assert.equal(r.stderr.split("\n").filter((l) => l.startsWith("       node scripts/fanout.mjs")).length, 6, "usage has six continuation lines (owners and handoff included, E330; waves added by E443a)");
-  // unchanged: plain check on an unknown lane and on a repo lacking the branch
   const nolane = cli(["check", MANIFEST, "nolane"]);
   assert.equal(nolane.status, 2);
   assert.match(nolane.stderr, /LANE_NOT_FOUND/);
@@ -306,10 +262,6 @@ test("AC12: usage has the fourth `check --cut` line; check <manifest> <lane> is 
   assert.equal(bad.status, 2, "--cut with too few operands is a usage error");
   assert.match(bad.stderr, /USAGE/);
 });
-
-// ---------------------------------------------------------------------------
-// AC11 — check --cut: containment, facts, exit codes
-// ---------------------------------------------------------------------------
 
 test("AC11: in-bounds cut exits 0 and prints the approval / human-decisions fact lines", () => {
   const r = runCut(oneRow(C));
@@ -413,12 +365,7 @@ test("AC11: check --cut never writes (the spec file and manifest are byte-identi
   assert.deepEqual([fs.readFileSync(p, "utf8"), fs.readFileSync(MANIFEST, "utf8")], before);
 });
 
-// ---------------------------------------------------------------------------
-// AC15 — whitelist grammar: every enumerated input, exit code and code
-// ---------------------------------------------------------------------------
-
 test("AC15 C4: any text outside backtick spans in touches is exit 2 CUT_TOUCHES_UNQUOTED_PATH", () => {
-  // WHY: rounds 1-3 failed open by searching free Markdown for paths; leftover text is refused, never guessed at.
   const after = [
     "tools/registry.ts:12", "'tools/registry.ts'", '"tools/registry.ts"', "*tools/registry.ts*", "**tools/registry.ts**",
     "<code>tools/registry.ts</code>", "<kbd>tools/registry.ts</kbd>", "[tools/registry.ts](x)", "「tools/registry.ts」",
@@ -479,7 +426,6 @@ test("AC15 rounds 1-3 regression: malformed spans (:line, #anchor, ./.. segments
     ".current/e296/x/..", ".current/e296/.", "qa_reports/../tools/e296.ts", "specs/e296-x/../../tools/registry.ts",
     "./tools/registry.ts", "-tools/registry.ts", ":tools/registry.ts", "tools\\registry.ts",
     "tools/\tregistry.ts", "tools/​registry.ts", "tools/registry․ts", "tools/ｒegistry.ts",
-    // documented behaviour changes
     "./tools/config.ts", "tools//config.ts",
   ];
   for (const span of spans) {
@@ -508,20 +454,19 @@ test("AC15 edges: empty touches, prose-only cell (UNQUOTED + EMPTY), en dash, un
 });
 
 test("AC15 bare CR: a carriage return not followed by a line feed anywhere in the spec is exit 2 CUT_ROW_MALFORMED; CRLF parses", () => {
-  // WHY: Markdown renders a bare CR as a line break, so a CR can split or hide a row the LF-based parser never sees.
   const base = mk([row("T-X-01", C), R2]);
   const lf = base.replace(/\n/g, "\r\n");
   const bare = [
-    base.replace("| T-X-02", "\r| T-X-02"),                          // CR inside the table, between rows
-    base.replace("## Cut\n\n", "## Cut\r\r"),                             // CR in the heading line
-    base.replace("# x\n\n", "# x\r\r"),                                   // CR in the title line
-    "\r" + base,                                                      // CR at start of file
-    base + "\r",                                                      // trailing CR, LF file
-    lf + "\r",                                                        // trailing CR, CRLF file
-    lf.replace(/\r\n/g, "\r\r\n"),                                    // \r\r\n endings
-    base.replace(C, BT + "tools/\rconfig.ts" + BT),                   // CR inside a backtick span
-    base + "\n## Notes\n\nx\ry\n",                                    // CR in a far section
-    "# x\n\n## Notes\n\nx\r## Cut\r\r" + HDR + "\r" + SEP + "\r" + R2 + "\n", // forged heading hidden under another section
+    base.replace("| T-X-02", "\r| T-X-02"),
+    base.replace("## Cut\n\n", "## Cut\r\r"),
+    base.replace("# x\n\n", "# x\r\r"),
+    "\r" + base,
+    base + "\r",
+    lf + "\r",
+    lf.replace(/\r\n/g, "\r\r\n"),
+    base.replace(C, BT + "tools/\rconfig.ts" + BT),
+    base + "\n## Notes\n\nx\ry\n",
+    "# x\n\n## Notes\n\nx\r## Cut\r\r" + HDR + "\r" + SEP + "\r" + R2 + "\n",
   ];
   bare.forEach((text, i) => {
     const r = runCut(text);

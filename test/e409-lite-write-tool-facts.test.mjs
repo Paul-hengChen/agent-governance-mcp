@@ -1,8 +1,3 @@
-// E409 - the handler facts behind content/skill-coordinator-lite.md "Server-read-only".
-// Why: the lite SOP claims tw_update_state / tw_complete_task are server-rejected and
-// tw_add_task / tw_rollback_task / tw_void_task are only SOP-forbidden. That claim is a
-// statement about handler source; if a handler gains or loses an agent gate the SOP
-// line goes stale silently. Bodies are located by function name (no line numbers).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -23,7 +18,6 @@ function body(src, name) {
 const tasks = read("tools/tasks.ts");
 
 test("AC2 (E435): handleCompleteTask is agent-gated (requireJudge), so lite's server-rejected claim holds", () => {
-  // E435: the one chain's judge gate is requireJudge; the qa-only gate was removed.
   const b = body(tasks, "handleCompleteTask");
   assert.match(b, /requireJudge\(/, FIX);
   assert.doesNotMatch(b, /requireQaEngineer\(/, "the removed qa-only gate must not return (E435)");

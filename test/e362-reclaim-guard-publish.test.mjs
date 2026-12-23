@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E362-02) for the E362 fix in scripts/test-lock.mjs (specs/e362-test-lock-guard.md,
-// AC-E362-1, -2, -3): the reclaim guard `<target>.reclaim-<digest>` must never be observable
-// empty, so a reclaimer stalled for >= CORRUPT_GRACE_MS cannot have its guard taken by a second
-// reclaimer and later unlink a live lock that an acquirer published in the meantime.
-//
-// Interposition: patch the CommonJS node:fs object, then syncBuiltinESMExports() so the script's
-// `import * as fs` namespace sees it (same technique as test/e209-test-lock-publish.test.mjs).
-// Deterministic: no sleeps, no races, and acquireLock is never called while a live guard blocks a
-// dead-pid target (acquireLock would busy-spin there: finding E362-NEW-1, out of scope).
-// The script under test is the working tree. E362_SCRIPT_UNDER_TEST (a file path) lets qa point
-// the same cases at a temp copy of the pre-fix script to record the red run; the suite itself
-// never sets it and pins no historical sha.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,7 +33,6 @@ function backdate(p) {
   fs.utimesSync(p, old, old);
 }
 
-/** Patch cjsFs[name] for the duration of fn; always restored. Returns fn's result. */
 function withPatched(name, wrapperFactory, fn) {
   const original = cjsFs[name];
   cjsFs[name] = wrapperFactory(original);
@@ -61,11 +46,6 @@ function withPatched(name, wrapperFactory, fn) {
 }
 
 test("AC-E362-1: a reclaimer stalled past the corrupt grace cannot unlink a live lock published after a second reclaimer took S", (t) => {
-  // WHY: base created the guard empty (openSync "wx") and wrote its payload later. A second
-  // reclaimer read that empty guard as corrupt, and once it was older than the grace period
-  // reclaimed it one level down, so both reclaimers acted on the same stale content S. The
-  // stalled one then unlinked the live lock L. Invariant: whoever was told it holds a lock
-  // still has it after the first reclaimer returns.
   const dir = tmpDir(t);
   const lockPath = path.join(dir, "test.lock");
   const S = deadContent();
@@ -78,21 +58,17 @@ test("AC-E362-1: a reclaimer stalled past the corrupt grace cannot unlink a live
   let readHooked = false;
   let acquirerPublished = false;
 
-  // Fires once, the first moment R1's guard exists: base = right after openSync "wx",
-  // fix = right after linkSync publishes it. Simulates a >= grace stall, then runs R2.
   const onGuard = (p) => {
     if (guardSeen || p !== guardPath || !fs.existsSync(p)) return;
     guardSeen = true;
     guardEmptyWhenSeen = fs.readFileSync(p, "utf-8") === "";
     backdate(p);
-    reclaimStale(lockPath, S); // R2
+    reclaimStale(lockPath, S);
   };
-  // Fires once, when R1 has read the target and found S: run R2 again, and if S is gone an
-  // acquirer publishes the live lock L (written directly: acquireLock would spin here).
   const onTargetRead = (p) => {
     if (readHooked || !guardSeen || p !== lockPath) return;
     readHooked = true;
-    reclaimStale(lockPath, S); // R2 again
+    reclaimStale(lockPath, S);
     if (!fs.existsSync(lockPath)) {
       fs.writeFileSync(lockPath, L);
       acquirerPublished = true;
@@ -125,7 +101,7 @@ test("AC-E362-1: a reclaimer stalled past the corrupt grace cannot unlink a live
       onTargetRead(a[0]);
       return r;
     });
-    reclaimStale(lockPath, S); // R1
+    reclaimStale(lockPath, S);
   } finally {
     while (un.length) un.pop()();
   }
@@ -146,7 +122,6 @@ test("AC-E362-1: a reclaimer stalled past the corrupt grace cannot unlink a live
 });
 
 test("AC-E362-2: after a reclaim the directory holds no .reclaim- file, and the stale target is gone", (t) => {
-  // WHY: the guard temp file starts with `<guardPath>.`, so a leftover would show as .reclaim-*.
   const dir = tmpDir(t);
   const lockPath = path.join(dir, "test.lock");
   const S = deadContent();
@@ -194,8 +169,6 @@ test("AC-E362-2: a non-EEXIST link error does not throw and leaves no temp file"
 });
 
 test("AC-E362-2: every guard observed at the moment of publication is non-empty, including nested guards", (t) => {
-  // WHY: nested (depth 1) guards are published the same way. A dead guard is reclaimed one level
-  // down on the first call; the second call then reclaims the target.
   const dir = tmpDir(t);
   const lockPath = path.join(dir, "test.lock");
   const S = deadContent();
@@ -227,7 +200,6 @@ test("AC-E362-2: every guard observed at the moment of publication is non-empty,
 });
 
 test("AC-E362-3: a legacy empty guard is reclaimed only after the corrupt grace, never before", (t) => {
-  // WHY: a pre-fix crash can leave a zero-byte guard; it must still be treated as corrupt.
   const dir = tmpDir(t);
   const lockPath = path.join(dir, "test.lock");
   const S = deadContent();

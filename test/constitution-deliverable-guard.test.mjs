@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Regression guard for the false-PASS class: a constitution deliverable reported done while its
-// marker strings were never written. Pins each v3.27.0 edit (A1-A4, B1-B3 of
-// constitution-v3.27-sync-consistency) by asserting load-bearing marker strings, so CI turns red
-// when a required phrase is removed or was never written; test names carry the edit ids.
-// More: specs/e260e-comment-rationale.md (constitution-deliverable-guard.test.mjs).
-
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -14,29 +7,16 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 
-// content/constitution.md is retired (AC8); composeConstitution({chain:true,
-// design:true}) reproduces it byte-for-byte (the chosen composition option,
-// architecture DR-1), so every marker-string assertion below is unaffected by
-// this mechanical swap (compose-not-strip, ticket A9, DR-6).
 const { composeConstitution } = await import(
   path.join(ROOT, "dist", "prompts", "build.js")
 );
 const CONSTITUTION = composeConstitution({ chain: true, design: true });
 
-// ---------------------------------------------------------------------------
-// REQUIRED_VISUAL_SECTIONS is parsed from the TypeScript source of gates/visual.ts (fs.readFileSync, no
-// dist import; the array sits near gates/visual.ts:251) so the test self-syncs when the array changes.
-// ---------------------------------------------------------------------------
 const { REQUIRED_VISUAL_SECTIONS_EXPORT } = await (async () => {
-  // gates/visual.ts does not export REQUIRED_VISUAL_SECTIONS (it is `const`,
-  // not `export const`), so parse the TS source for the array literal
-  // instead of importing it.
   const src = fs.readFileSync(
     path.join(ROOT, "gates", "visual.ts"),
     "utf-8",
   );
-  // Match the REQUIRED_VISUAL_SECTIONS array literal in gates/visual.ts.
-  // Sync point: gates/visual.ts near line 251 — REQUIRED_VISUAL_SECTIONS.
   const m = src.match(
     /const REQUIRED_VISUAL_SECTIONS\s*=\s*\[([\s\S]*?)\]\s*as const/,
   );
@@ -53,12 +33,6 @@ const { REQUIRED_VISUAL_SECTIONS_EXPORT } = await (async () => {
 })();
 
 describe("constitution-deliverable-guard (v3.27.0)", () => {
-  // -------------------------------------------------------------------------
-  // A3 — Version-free header (E411)
-  // Asserts: the constitution header is exactly "# Constitution", with no version
-  // number and no HTML comment, in all four compositions. Why: nothing bumps a
-  // header version, so it rots; the CHANGELOG is the record of constitution changes.
-  // -------------------------------------------------------------------------
   test("A3 (t-a3-version-header): header is exactly '# Constitution' (no version, no comment) in all four compositions", () => {
     const firstLine = CONSTITUTION.split("\n")[0];
     assert.equal(firstLine, "# Constitution", "First line must be exactly '# Constitution'");
@@ -74,19 +48,12 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     }
   });
 
-  // -------------------------------------------------------------------------
-  // A1 — tw_sync in §3 pre-flight context
-  // Asserts: `tw_sync` appears in the pre-flight bullet (§3) so the state-sync
-  // rules explicitly include the new reconcile operation.
-  // -------------------------------------------------------------------------
   test("A1 (t-a1-tw-sync-preflight): tw_sync is listed in the §3 pre-flight bullet", () => {
-    // The pre-flight bullet starts with "**Pre-flight read**" and must enumerate tw_sync.
     const preflightIdx = CONSTITUTION.indexOf("**Pre-flight read**");
     assert.ok(
       preflightIdx !== -1,
       "§3 Pre-flight read bullet not found in constitution",
     );
-    // Find the bullet line (extends to the next newline).
     const bulletEnd = CONSTITUTION.indexOf("\n", preflightIdx);
     const bulletLine =
       bulletEnd === -1
@@ -98,10 +65,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // A2 — Visual report schema gate error codes
-  // Asserts: both new error-code names appear in the constitution text.
-  // -------------------------------------------------------------------------
   test("A2 (t-a2-visual-report-incomplete): VISUAL_REPORT_INCOMPLETE error code present", () => {
     assert.ok(
       CONSTITUTION.includes("VISUAL_REPORT_INCOMPLETE"),
@@ -116,7 +79,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     );
   });
 
-  // A2 — Required visual sections
   test("A2 (t-a2-required-sections): all REQUIRED_VISUAL_SECTIONS names appear verbatim in constitution", () => {
     for (const name of REQUIRED_VISUAL_SECTIONS_EXPORT) {
       assert.ok(
@@ -126,12 +88,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     }
   });
 
-  // -------------------------------------------------------------------------
-  // A4 — Wording correction: "accepted and owned by the qa chain at PASS time"
-  // replaces the old "authored under the qa chain".
-  // -------------------------------------------------------------------------
-  // E434 re-pin: on the test-first chain the judge is code-reviewer, so §3.2's enforcement sentence names the
-  // judge's PASS instead of "the qa chain" (keeping the qa wording would keep a false sentence).
   test("A4 (t-a4-new-wording-present): §3.2 enforcement says the visual report is accepted at the judge's (code-reviewer) PASS, not by the qa chain", () => {
     const s32 = CONSTITUTION.slice(CONSTITUTION.indexOf("### 3.2"));
     const at = s32.indexOf("**Enforcement:**");
@@ -143,8 +99,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     assert.ok(!/qa-engineer|qa chain/.test(enforcement), "the enforcement clause gives the report to no qa role");
   });
 
-  // E435 (T-41 Copy): with one chain left, the PASS restriction is unconditional; the enforcement clause
-  // names no chain condition.
   test("A4 (E435): §3.2 enforcement restricts status=PASS to code-reviewer with no test-first chain condition", () => {
     const s32 = CONSTITUTION.slice(CONSTITUTION.indexOf("### 3.2"));
     const at = s32.indexOf("**Enforcement:**");
@@ -153,10 +107,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     assert.ok(!/test-first/.test(enforcement), "no test-first chain condition");
   });
 
-  // -------------------------------------------------------------------------
-  // B1 — Terse carve-outs: §1 word cap must not apply to assumption gaps or
-  // acceptance criteria.
-  // -------------------------------------------------------------------------
   test("B1 (t-b1-assumption-gap): terse carve-out 'assumption gap' is present", () => {
     assert.ok(
       CONSTITUTION.includes("assumption gap"),
@@ -171,10 +121,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // B2 — Design-baseline scope: new §1 MVP exception prose must include the
-  // canonical phrases that define the design-baseline concept.
-  // -------------------------------------------------------------------------
   test("B2 (t-b2-scope-baseline): 'scope baseline' phrase is present", () => {
     assert.ok(
       CONSTITUTION.includes("scope baseline"),
@@ -189,11 +135,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // B3 — Intra-document priority tie-breaker
-  // Asserts: the override line for §1 by §2/§3/§6/§7 and a circuit-breaker phrase
-  // are present, AND the inter-document priority line is preserved.
-  // -------------------------------------------------------------------------
   test("B3 (t-b3-override-markers): intra-constitution override line mentions safety/correctness sections overriding efficiency/style", () => {
     assert.ok(
       CONSTITUTION.includes("safety/correctness rules"),
@@ -206,7 +147,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
   });
 
   test("B3 (t-b3-circuit-breaker): §5 circuit-breaker phrase is present under Document Priority", () => {
-    // The tie-breaker section references §5 anti-loop as the circuit breaker.
     assert.ok(
       CONSTITUTION.includes("anti-loop trips"),
       "'anti-loop trips' circuit-breaker phrase must be in constitution — deliverable B3 not landed",
@@ -214,7 +154,6 @@ describe("constitution-deliverable-guard (v3.27.0)", () => {
   });
 
   test("B3 (t-b3-inter-document-priority): inter-document priority line is preserved", () => {
-    // The Document Priority section must still carry the workspace/CLAUDE.md > Constitution order.
     assert.ok(
       CONSTITUTION.includes("Document Priority"),
       "'Document Priority' section must still exist — B3 must not have removed it",
