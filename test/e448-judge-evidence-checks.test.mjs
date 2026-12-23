@@ -245,7 +245,7 @@ test("AC3: SQLite judge PASS with no code-review rows is accepted", async (t) =>
 
 // ---------------------------------------------------------------- AC4
 
-test("AC4: MISSING_REVIEW_EVIDENCE registry entry carries hint.missing_review_evidence and a triggerEdge naming the code-reviewer PASS write; the step's comment no longer names a qa-engineer hand-off", () => {
+test("AC4: MISSING_REVIEW_EVIDENCE registry entry carries hint.missing_review_evidence and a triggerEdge naming the code-reviewer PASS write; the step arms on a PASS write and names no qa-engineer", () => {
   // Why: the registry is the documented contract of each code; it must describe where the check really arms.
   const g = GATE_REGISTRY.find((x) => x.errorCode === "MISSING_REVIEW_EVIDENCE");
   assert.ok(g, "entry present");

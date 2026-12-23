@@ -42,7 +42,7 @@ test("AC-E350-1: const-08 condition 3 carries const08.cond3 (path token only)", 
   assert.ok(CONST08.includes("check --cut")); // e296 AC2 literal
 });
 
-test("AC-E350-1: coord-03 writer action and roll-up obligation carry coord03.writer / coord03.rollup", () => {
+test("AC-E350-1: coord-03 writer action carries coord03.writer", () => {
   assert.equal(count(COORD03, "`node <agc install>/scripts/fanout.mjs check --cut <manifest> <lane> <spec>` exits 0 on that cut"), 1);
   // E618 re-pin (docs/tickets/E618.md change 4): the roll-up obligation left coord-03 (the integrator's Stage 6
   // roll-up does it), so coord03.rollup is no longer counted; the writer-action assertion stays. Title kept.

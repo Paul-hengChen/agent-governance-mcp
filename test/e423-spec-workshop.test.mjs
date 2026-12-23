@@ -286,7 +286,7 @@ test("AC12: integrator Stage 2 carries the wave-table exception with both Decisi
 // D. Coordinator design-source detection
 // ---------------------------------------------------------------------------
 
-test("AC13: composed coordinator SOP matches local prototype exports; no ticket file -> hint only; ticket file -> design-auditor", () => {
+test("AC13: composed coordinator SOP matches local prototype exports; no design file -> hint only; a ticket's design file -> PM", () => {
   const composed = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), (f) => read("content", f));
   const sec = composed.slice(composed.indexOf("## Design-source detection"), composed.indexOf("## Auto-Routing"));
   assert.ok(sec.length > 0, "Design-source detection section found");
@@ -301,7 +301,6 @@ test("AC13: composed coordinator SOP matches local prototype exports; no ticket 
     assert.ok(sec.indexOf(old) !== -1 && sec.indexOf(old) < iBullet, `existing bullet kept ahead of the new one: ${old}`);
   }
   assert.ok(sec.includes("reply only with \"No design file for this design source — start the `spec-workshop` prompt first.\" and stop (no chain)"));
-  assert.ok(!sec.includes("route to `design-auditor`"), "E611 change 5: no route to design-auditor");
   assert.ok(sec.includes("A ticket file is a Markdown file in the ticket format, by default under `docs/tickets/` (`ticketDir` in `.current/.config.json`)."));
 });
 

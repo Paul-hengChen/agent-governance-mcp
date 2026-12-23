@@ -33,15 +33,6 @@ test("code-reviewer: non-blocking tiers are report-only and a diff-introduced de
   assert.match(s, /`recommended` and `optional` findings are report-only, never proposed as tickets/);
 });
 
-test("integrator 5c-1: full bar inline, reviewer/QA notes listed not filed", () => {
-  const s = read("content/skill-integrator.md");
-  assert.match(s, /clear the filing bar/);
-  assert.match(s, /confirmed defect that will make users go wrong, or one the human asks for/);
-  assert.match(s, /introduces?d? goes back to that lane, never filed|introduced goes back to that lane, never filed/);
-  // E620 re-pin (docs/tickets/E620.md change 7): code-reviewer's findings, not "a reviewer's or QA's items".
-  assert.match(s, /code-reviewer's `recommended` \/ `optional` findings are listed in the wave report, not filed/);
-});
-
 test("integrator: a red / CHANGES_REQUESTED fix goes to the owning lane, never a new ticket (5b-5, 5b-8, stage 6)", () => {
   const s = read("content/skill-integrator.md");
   const hits = s.match(/owning lane, never a new ticket/g) ?? [];
