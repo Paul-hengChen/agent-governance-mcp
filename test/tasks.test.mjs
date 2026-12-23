@@ -1,8 +1,3 @@
-// Coded by @sr-engineer
-// Tests for tools/tasks.ts — completeTask, rollbackTask, getNextTask.
-// Covers regex-escape correctness, annotation-suffix handling, and the
-// section-boundary checkpoint flag. Run via `node --test`.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -13,12 +8,6 @@ import { completeTask, rollbackTask, getNextTask } from "../dist/tools/tasks.js"
 import { markStateRead, resetSession } from "../dist/guards/session.js";
 
 function mkWorkspaceWithTasks(taskBody) {
-  // Seeded at the workspace ROOT, unstamped (v0/legacy shape) — no .git, so
-  // resolveCurrentLane(ws) is PRIMARY_LANE ("_primary"). The lazy forward
-  // migration to per-lane ledgers copies this into `.current/_primary/tasks.md` (the
-  // live ledger tw_* actually reads/writes) on the FIRST
-  // task-list access below — transparent to every test that only inspects
-  // getNextTask/completeTask/rollbackTask's own return value.
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "twtasks-"));
   fs.writeFileSync(path.join(ws, "tasks.md"), taskBody);
   resetSession(ws);
@@ -26,11 +15,6 @@ function mkWorkspaceWithTasks(taskBody) {
   return ws;
 }
 
-// After the first access migrates the root fixture above into the lane
-// ledger, every subsequent tw_* write lands ONLY there — so a post-mutation
-// file-content check must read from wherever the ledger currently lives, not
-// unconditionally from root (root freezes into a read-only v2 index the
-// instant migration happens). (e125a, spec D-F/AC9 and D-C/AC4)
 function laneTasksPath(ws) {
   return path.join(ws, ".current", "_primary", "tasks.md");
 }
@@ -92,8 +76,6 @@ test("completeTask returns an error when the task is already completed", async (
 });
 
 test("completeTask escapes regex metacharacters in the task id", async () => {
-  // T.1 must not match T_1, T+1, etc. The escape function is the only thing
-  // standing between us and a cross-task false match.
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T_1 wrong target\n- [ ] T.1 right target\n`);
   const result = JSON.parse(await completeTask(ws, "T.1"));
   assert.equal(result.success, true);
@@ -118,8 +100,6 @@ test("rollbackTask strips a prior note annotation but keeps the description", as
 });
 
 test("rollbackTask preserves parentheses inside the description (e.g. fix(auth))", async () => {
-  // Only known annotation suffixes (note:|reverted:) must be stripped — arbitrary
-  // parens that are part of the description text must survive intact.
   const ws = mkWorkspaceWithTasks(`## P\n- [x] T01 fix(auth) login bug\n`);
   await rollbackTask(ws, "T01", "missed edge");
   const body = readTasks(ws);

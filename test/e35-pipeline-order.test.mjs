@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Pins the order of the checks a state write runs through: the ordered array
-// UPDATE_STATE_GATE_PIPELINE (gates/pipeline.ts + tools/handoff-orchestrator.ts).
-// Pins the step NAME sequence (15 steps since E612, 16 since E592) and each step's CODES, so a reorder, rename
-// or dropped/added code fails a test; codes are cross-checked against gates/registry.ts.
-// Imports from dist/ (npm test's prebuild builds it).
-// Rationale: specs/e260g-comment-rationale.md (test/e35-pipeline-order.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -16,13 +8,6 @@ const { ALL_GATE_CODES, TRANSITION_GATE_CODES } = await import(
   "../dist/gates/registry.js"
 );
 
-// The fixed 16-step sequence, copied from tools/handoff-orchestrator.ts
-// (the source of truth). Order matters — this array IS the order pin. (E35)
-// E592: the SCOPE_DECISION_REQUIRED step is gone (its check folds into the
-// cut-approval step) and FEATURE_LEASE emits only FEATURE_LEASE_HELD (an
-// unaudited lease_override is a FEATURE_LEASE_HELD rejection); 17 -> 16 steps.
-// E612 (docs/tickets/E612.md change 4): the SOURCE_CREDIBILITY_UNVERIFIED step goes and the two BASELINE_* codes
-// leave PASS_VISUAL_SUBGATES; 16 -> 15 steps.
 const EXPECTED_PIPELINE = [
   { name: "TRANSITION_VALIDATION", codes: TRANSITION_GATE_CODES },
   { name: "FEATURE_LEASE", codes: ["FEATURE_LEASE_HELD"] },
@@ -30,11 +15,6 @@ const EXPECTED_PIPELINE = [
   { name: "EXTERNAL_REFS_UNRESOLVED", codes: ["EXTERNAL_REFS_UNRESOLVED"] },
   { name: "REPRO_MANIFEST_MISSING", codes: ["REPRO_MANIFEST_MISSING"] },
   { name: "REVIEW_VERDICT_STATUS_MISMATCH", codes: ["REVIEW_VERDICT_STATUS_MISMATCH", "NON_REVIEWER_VERDICT_REJECTED"] },
-  // Step 7 since E612, step 8 since E592, step 9 before (E435, ruling (b)): one code. It rejects a non-empty completed_tasks
-  // from any agent_id other than the judge (code-reviewer), qa-engineer
-  // included. It replaces REVIEWER_COMPLETED_TASKS_REJECTED and
-  // NON_QA_COMPLETED_TASKS_REJECTED and keeps the old step's position: after
-  // REVIEW_VERDICT_STATUS_MISMATCH, before QA_REVIEW_RECORD.
   { name: "NON_JUDGE_COMPLETED_TASKS_REJECTED", codes: ["NON_JUDGE_COMPLETED_TASKS_REJECTED"] },
   { name: "QA_REVIEW_RECORD", codes: ["QA_REVIEW_TARGET_REQUIRED"] },
   { name: "QA_COMPLETION_EVIDENCE_MISSING", codes: ["QA_COMPLETION_EVIDENCE_MISSING"] },
@@ -105,11 +85,6 @@ test("t-order-exact: TRANSITION_VALIDATION.codes is the registry-exported TRANSI
   );
 });
 
-// E435: validateTransition emits 6 codes (QA_ROUND_EXCEEDED left with the qa
-// round cap); E591: 5 (VISUAL_ROUND_EXCEEDED left with the visual round cap);
-// pinned as a literal so step 1 cannot gain or lose a code unseen. E592: the scope step left, so the
-// NON_JUDGE step moved from index 8 (step 9) to index 7 (step 8).
-// E612: the source-credibility step left, so NON_JUDGE is at index 6 (step 7).
 test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 7 is NON_JUDGE_COMPLETED_TASKS_REJECTED", () => {
   assert.deepEqual([...TRANSITION_GATE_CODES], [
     "AGENT_ID_REQUIRED",
@@ -123,14 +98,10 @@ test("E591: TRANSITION_GATE_CODES is the 5 transition codes, step 7 is NON_JUDGE
 
 test("t-codes-registry-parity: the union of every step's codes[] equals ALL_GATE_CODES minus tool-boundary codes (registry is single source of truth)", async () => {
   const { GATE_REGISTRY } = await import("../dist/gates/registry.js");
-  // E300: a "tool-boundary" producer is a zod rejection raised in tools/registry.ts BEFORE the
-  // pipeline runs, so by design it has no pipeline step. Every other producer must have one.
   const toolBoundary = GATE_REGISTRY.filter((g) => g.producer === "tool-boundary").map((g) => g.errorCode);
   const expectedCodes = ALL_GATE_CODES.filter((c) => !toolBoundary.includes(c));
   const flattened = UPDATE_STATE_GATE_PIPELINE.flatMap((s) => s.codes);
 
-  // No duplicate codes across steps — each error code belongs to exactly
-  // one gate step in the pipeline.
   const asSet = new Set(flattened);
   assert.equal(
     asSet.size,

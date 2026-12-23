@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E422-03) for specs/e422-ticket-file-format.md AC1-AC7 and AC10: the ticket-file parser
-// (dist/tools/ticket-file.js) and the checker CLI (scripts/check-tickets.mjs). A ticket file is the
-// contract a person or a later tool starts work from, so every format rule the doc promises must be
-// caught before work starts, with a message naming the field or scenario and the right exit code
-// (0 valid, 1 problem found, 2 cannot run). Fixtures are written inline into a temp directory.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -40,7 +33,6 @@ const BASE_FIELDS = {
   source: "",
 };
 
-/** Field block text; `over` replaces a value, a null value removes the field, extra keys are added. */
 function block(over = {}) {
   const f = { ...BASE_FIELDS, ...over };
   const lines = Object.entries(f).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`.trimEnd());
@@ -79,10 +71,7 @@ function checkText(text, name = "t.md") {
   return { ...check([file]), file };
 }
 
-// ---------- AC1 ----------
-
 test("AC1 a ticket that follows the template with 3 scenarios exits 0 and prints the ok and summary lines", () => {
-  // WHY: the ok line carries the scenario count a human reads to confirm the whole file was seen.
   const text = ticket({ scenarios: [scenario("S1"), scenario("S2"), scenario("S3")] });
   const r = checkText(text);
   assert.equal(r.code, 0, r.out + r.err);
@@ -102,22 +91,18 @@ test("AC1 the parser returns the fields and scenarios of a valid ticket with no 
 
 test("AC1 the exported field list names the eight documented fields and only source is optional", () => {
   assert.deepEqual(TICKET_FIELDS.map((f) => f.name), [
-    // E611 change 2: the optional `design` field follows `source`.
     "id", "title", "priority", "depends on", "allowed paths", "needs device or person", "status", "source", "design",
   ]);
   assert.deepEqual(TICKET_FIELDS.filter((f) => !f.required).map((f) => f.name), ["source", "design"]);
 });
 
 test("AC1 values stay text: no, 007 and a bare date are not coerced", () => {
-  // WHY: a YAML type coercion would turn `no` into false and break the yes/no check.
   const res = parseTicketFile(ticket({ fields: { priority: "007", title: "2026-01-01" } }));
   assert.deepEqual(res.problems, []);
   assert.equal(res.fields.priority, "007");
   assert.equal(res.fields.title, "2026-01-01");
   assert.equal(res.fields["needs device or person"], "no");
 });
-
-// ---------- AC2 ----------
 
 test("AC2 a scenario with no verification line exits 1 naming the scenario", () => {
   const text = ticket({ scenarios: [scenario("S1"), scenario("S2", { verification: [] })] });
@@ -158,8 +143,6 @@ test("AC2 all four verification forms parse to their documented kind", () => {
   }
 });
 
-// ---------- AC3 ----------
-
 test("AC3 a next_role field is refused as forbidden, quoting the name as written", () => {
   const r = checkText(ticket({ fields: { next_role: "qa-engineer" } }));
   assert.equal(r.code, 1);
@@ -168,7 +151,6 @@ test("AC3 a next_role field is refused as forbidden, quoting the name as written
 });
 
 test("AC3 Review Round, lane, dispatch mechanism and Review-Round are all refused as forbidden", () => {
-  // WHY: renamed tooling vocabulary must not slip through as a merely unknown field.
   for (const name of ["Review Round", "lane", "dispatch mechanism", "Review-Round", "agent id", "handoff"]) {
     const r = checkText(ticket({ fields: { [name]: "x" } }));
     assert.equal(r.code, 1, name);
@@ -181,7 +163,6 @@ test("AC3 the field name id is not forbidden even though agent_id contains the w
 });
 
 test("AC3 forbidden names match whole words: a rounding field is unknown, not forbidden", () => {
-  // WHY: round is listed, rounding is a different word; a substring match would refuse ordinary names.
   const r = checkText(ticket({ fields: { rounding: "x" } }));
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /unknown field "rounding"/);
@@ -194,8 +175,6 @@ test("AC3 the forbidden list holds the seven documented names in order", () => {
     ["next_role", "agent_id", "handoff", "lane", "round", "evidence", "dispatch"],
   );
 });
-
-// ---------- AC4 ----------
 
 test("AC4 a ticket missing allowed paths exits 1 with the missing-field line", () => {
   const r = checkText(ticket({ fields: { "allowed paths": null } }));
@@ -242,7 +221,6 @@ test("AC4 source absent, empty, or a list of number rev revision entries is vali
 });
 
 test("AC4 a source entry that is a URL is refused with the source-entry line", () => {
-  // WHY: the tracker item number is the only thing allowed in a public repository, never a link.
   const url = "'https://tracker.example/item/1234'";
   const r = checkText(ticket({ fields: { source: `[${url}]` } }));
   assert.equal(r.code, 1);
@@ -255,16 +233,12 @@ test("AC4 a list field written as text, and a text field written as a list, name
   assert.match(checkText(ticket({ fields: { title: "[a, b]" } })).out, /field "title" must be text/);
 });
 
-// ---------- AC5 ----------
-
 test("AC5 an unknown field owner exits 1 with the unknown-field line", () => {
   const r = checkText(ticket({ fields: { owner: "alice" } }));
   assert.equal(r.code, 1);
   assert.match(r.out, /unknown field "owner"/);
   assert.doesNotMatch(r.out, /forbidden field name "owner"/);
 });
-
-// ---------- AC6 ----------
 
 test("AC6 needs device or person no with a device-or-person scenario exits 1 with the mismatch line", () => {
   const sc = scenario("S1", { verification: ["- Verification: device-or-person"] });
@@ -334,8 +308,6 @@ test("AC6 a field block that is a list instead of name: value lines is reported 
   assert.match(r.out, /field block is not valid YAML/);
 });
 
-// ---------- AC7 ----------
-
 const ADDED = [
   "### S4 — Added later", "", "- Given a g", "- When a w", "- Then a t",
   "- Verification: command npm test",
@@ -374,8 +346,6 @@ test("AC7 a ticket with only an Added during build scenario and no ordinary scen
 test("AC7 a scenario in the ordinary section does not need an Added line", () => {
   assert.deepEqual(parseTicketFile(ticket()).problems, []);
 });
-
-// ---------- AC10 ----------
 
 function workspaceWithTickets(files, config) {
   const ws = freshDir();
@@ -425,8 +395,6 @@ test("AC10 the readme exclusion ignores case and the listing does not recurse in
 });
 
 test("AC10 the readme exclusion ignores case for a name the .md filter keeps (ReadMe.md)", () => {
-  // WHY: ReadMe.md ends in .md, so only the case-insensitive README check keeps it out of the listing.
-  // One README spelling per directory: case-folding file systems would merge two spellings into one file.
   const ws = workspaceWithTickets({ "ReadMe.md": "# not a ticket\n", "t.md": ticket() });
   const r = check([], ws);
   assert.equal(r.code, 0, r.out);
@@ -484,8 +452,6 @@ test("AC10 several files with problems exit 1, list every problem and count them
   assert.match(r.out, /2 file\(s\), 2 scenario\(s\), 2 problem\(s\)/);
 });
 
-// ---------- boundary and robustness (security smoke) ----------
-
 test("boundary an empty file and a whitespace-only file report no field block and never throw", () => {
   for (const text of ["", "\n\n  \n"]) {
     const res = parseTicketFile(text);
@@ -521,7 +487,6 @@ test("boundary special characters in values and a 500-scenario file are handled 
 });
 
 test("boundary the checker never writes: the checked directory is byte-identical afterwards", () => {
-  // WHY: the module is documented read-only; a checker that edits tickets would hide the problems it reports.
   const dir = freshDir();
   const file = writeTicket(dir, "t.md", ticket({ fields: { owner: "x" } }));
   const before = fs.readFileSync(file, "utf8");

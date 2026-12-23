@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// E308 / E303 source-level proofs (specs/e308-tier-enum-and-zod-telemetry.md AC1, AC2, AC4,
-// AC5, AC6, AC11): the model-tier vocabulary has one source, stale wording is gone, and the
-// zod-telemetry emission lives in tools/, not index.ts. Grep-style on purpose —
-// they guard against a second literal copy creeping back.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -66,7 +60,6 @@ test("E303-AC11a: gates/registry.ts names the four tiers once in the DISPATCH_PI
 });
 
 test("E303-AC11c: index.ts carries no zod-telemetry emission; it lives in tools/registry.ts", () => {
-  // Content check, not a diff against a lane base, so the release version-literal bump cannot trip it.
   const INDEX = read("index.ts");
   assert.equal(/emit\w*Telemetry/.test(INDEX), false);
   assert.ok(REGISTRY.includes("emitZodGateTelemetry"));

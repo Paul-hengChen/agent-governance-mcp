@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests the baseline-provenance gate: parseVisualProvenanceRows(content), a pure parser, and
-// checkVisualProvenance(workspacePath, ids), the composition helper. Covers missing baseline or
-// diff-metric, carry-forward exemption, the LLM fallback, the presence-gated opt-in and the
-// placeholder blacklist.
-// Spec: specs/qa-visual-baseline-provenance.md.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,8 +9,6 @@ import {
   checkVisualProvenance,
 } from "../dist/gates/visual.js";
 
-// ---- helpers ----------------------------------------------------------------
-
 function tmpWs() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "agc-prov-"));
 }
@@ -28,21 +19,14 @@ function writeVisual(ws, id, body) {
   fs.writeFileSync(path.join(dir, `visual_${id}.md`), body, "utf-8");
 }
 
-// Verbatim tokens required by spec Copy/Strings — must match ac-3/ac-4 exactly.
 const CARRY_FORWARD_TOKEN = "pass (carried forward — git diff confirms source untouched)";
 const B1_UNAVAILABLE_TOKEN = "B1 tool unavailable — LLM fallback";
 
-// A minimal well-formed Region Diff section with one normally-diffed surface.
 function regionDiffWith(surfaceId, extraBodyLines) {
   return `## Region Diff\n| surface | result |\n|---|---|\n| ${surfaceId} | pass |\n\n### ${surfaceId}\n${extraBodyLines}\n`;
 }
 
-// ===========================================================================
-// parseVisualProvenanceRows — pure parser
-// ===========================================================================
-
 test("AC-9 purity: empty string → empty array (no I/O)", () => {
-  // Calling with empty string must return [] and not throw or read any file.
   const rows = parseVisualProvenanceRows("");
   assert.deepEqual(rows, []);
 });
@@ -70,10 +54,6 @@ test("AC-9: parser return shape — all five fields present", () => {
   assert.ok("isCarryForward" in r, "isCarryForward field");
   assert.ok("isFallback" in r, "isFallback field");
 });
-
-// ---------------------------------------------------------------------------
-// Baseline line parsing
-// ---------------------------------------------------------------------------
 
 test("D1: well-formed baseline line captured correctly", () => {
   const content = regionDiffWith("panel", "- baseline: node:0:1234\n- diff-metric: 0 px");
@@ -125,19 +105,11 @@ test("D1 placeholder blacklist: bare dash → fingerprint null", () => {
 });
 
 test("D1 placeholder blacklist: empty value (bare colon, last line) → fingerprint null", () => {
-  // 'baseline:' (nothing after colon) as the last line in the block should yield null.
-  // The regex requires at least 1 non-empty char after the separator; bare 'baseline:' → no match → null.
   const [row] = parseVisualProvenanceRows(regionDiffWith("s", "baseline:\n"));
   assert.equal(row.fingerprint, null);
 });
 
 test("D1 placeholder blacklist: whitespace-only value before next field → fingerprint null", () => {
-  // BUG SENTINEL: 'baseline:   ' followed by '- diff-metric: x' on the next line.
-  // The BASELINE_LINE_RE's trailing \s*$ can consume a newline and capture the next line
-  // as the fingerprint. This test documents the correct expected behavior (null) — the
-  // parser must not capture the diff-metric line as the baseline value.
-  // If this test fails, the regex in BASELINE_LINE_RE uses .+? which crosses newlines via \s*$;
-  // fix: use [^\n]+? instead of .+? in both BASELINE_LINE_RE and DIFF_METRIC_LINE_RE.
   const [row] = parseVisualProvenanceRows(regionDiffWith("s", "baseline:   \n- diff-metric: x"));
   assert.equal(row.fingerprint, null,
     "Whitespace-only baseline: must yield null fingerprint — regex must not cross the line boundary to capture the diff-metric line");
@@ -148,10 +120,6 @@ test("D1: missing baseline line entirely → fingerprint null", () => {
   const [row] = parseVisualProvenanceRows(content);
   assert.equal(row.fingerprint, null);
 });
-
-// ---------------------------------------------------------------------------
-// diff-metric line parsing
-// ---------------------------------------------------------------------------
 
 test("diff-metric: numeric value captured", () => {
   const content = regionDiffWith("s", "- baseline: abc123\n- diff-metric: ImageMagick AE: 0");
@@ -164,10 +132,6 @@ test("diff-metric: absent → diffMetric null", () => {
   const [row] = parseVisualProvenanceRows(content);
   assert.equal(row.diffMetric, null);
 });
-
-// ---------------------------------------------------------------------------
-// Carry-forward detection
-// ---------------------------------------------------------------------------
 
 test("AC-3: carry-forward token sets isCarryForward=true", () => {
   const body = `${CARRY_FORWARD_TOKEN}\nsome extra text`;
@@ -182,16 +146,11 @@ test("AC-3: non-carry-forward surface has isCarryForward=false", () => {
   assert.equal(row.isCarryForward, false);
 });
 
-// ---------------------------------------------------------------------------
-// B1-unavailable fallback detection
-// ---------------------------------------------------------------------------
-
 test("AC-4: B1 fallback token sets isFallback=true", () => {
   const body = `- baseline: node:1:99\n- diff-metric: ${B1_UNAVAILABLE_TOKEN}`;
   const content = regionDiffWith("surface-b1", body);
   const [row] = parseVisualProvenanceRows(content);
   assert.equal(row.isFallback, true);
-  // When the token is used as the diff-metric value the diff-metric is non-null
   assert.ok(row.diffMetric !== null);
 });
 
@@ -200,10 +159,6 @@ test("AC-4: normal surface without fallback token has isFallback=false", () => {
   const [row] = parseVisualProvenanceRows(content);
   assert.equal(row.isFallback, false);
 });
-
-// ---------------------------------------------------------------------------
-// Multi-surface reports
-// ---------------------------------------------------------------------------
 
 test("parser returns one row per sub-heading, in source order", () => {
   const content = `## Region Diff
@@ -234,17 +189,8 @@ ${CARRY_FORWARD_TOKEN}
   assert.equal(rows[2].isFallback, true);
 });
 
-// ===========================================================================
-// checkVisualProvenance — composition helper + gate logic
-// ===========================================================================
-
-// ---------------------------------------------------------------------------
-// AC-6 / D2: presence-gated opt-in
-// ---------------------------------------------------------------------------
-
 test("AC-6: report with ZERO baseline lines → gate dormant (ok:true)", () => {
   const ws = tmpWs();
-  // Legacy report: no baseline: line anywhere in Region Diff prose.
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
 |---|---|
@@ -262,7 +208,6 @@ Some prose but no baseline or diff-metric lines.
 
 test("AC-6: at least one baseline: line → strict mode arms whole report", () => {
   const ws = tmpWs();
-  // Surface A has baseline:, surface B has neither → B is an offense once A opts in.
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
 |---|---|
@@ -284,10 +229,6 @@ No provenance fields here.
   const offenses = result.offendingByTaskId["T01"];
   assert.ok(offenses.some((o) => o.includes("B") && o.includes("no baseline:")));
 });
-
-// ---------------------------------------------------------------------------
-// AC-1: missing baseline → flagged
-// ---------------------------------------------------------------------------
 
 test("AC-1: diffed surface missing baseline: → flagged with 'no baseline:'", () => {
   const ws = tmpWs();
@@ -313,15 +254,7 @@ test("AC-1: diffed surface missing baseline: → flagged with 'no baseline:'", (
     `expected 'panel: no baseline:' in ${JSON.stringify(offenses)}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC-2: missing diff-metric → flagged
-// ---------------------------------------------------------------------------
-
 test("AC-2: diffed surface missing diff-metric: → flagged with 'invalid diff-metric value'", () => {
-  // v3.42.0: checkVisualProvenance now uses isPlaceholderDiffMetric to evaluate the
-  // diff-metric field. A missing/absent diff-metric is null, which isPlaceholderDiffMetric
-  // treats as a placeholder (null → true), so the offense message changed from
-  // "no diff-metric:" to "invalid diff-metric value \"\"" to match the AC-9 hint format.
   const ws = tmpWs();
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
@@ -345,13 +278,8 @@ test("AC-2: diffed surface missing diff-metric: → flagged with 'invalid diff-m
     `expected 'panel: invalid diff-metric value ...' in ${JSON.stringify(offenses)}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC-3: carry-forward exempt
-// ---------------------------------------------------------------------------
-
 test("AC-3: carry-forward surface exempt — no baseline or diff-metric required", () => {
   const ws = tmpWs();
-  // surface A opts the report in; surface B is carry-forward → exempt.
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
 |---|---|
@@ -393,10 +321,6 @@ ${CARRY_FORWARD_TOKEN}
   assert.equal(result.ok, true);
 });
 
-// ---------------------------------------------------------------------------
-// AC-4: B1-unavailable fallback satisfies diff-metric, but baseline still required
-// ---------------------------------------------------------------------------
-
 test("AC-4: B1 fallback satisfies diff-metric when baseline is present → ok", () => {
   const ws = tmpWs();
   writeVisual(ws, "T01", `## Region Diff
@@ -417,7 +341,6 @@ test("AC-4: B1 fallback satisfies diff-metric when baseline is present → ok", 
 
 test("AC-4: B1 fallback still requires baseline: — missing baseline is flagged", () => {
   const ws = tmpWs();
-  // D4 asymmetry: a fallback must still record a baseline it read.
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
 |---|---|
@@ -439,13 +362,8 @@ test("AC-4: B1 fallback still requires baseline: — missing baseline is flagged
   assert.ok(offenses.some((o) => o.startsWith("hero") && o.includes("no baseline:")));
 });
 
-// ---------------------------------------------------------------------------
-// Multi-task gate
-// ---------------------------------------------------------------------------
-
 test("multi-task: offense in one task does not penalize a clean task", () => {
   const ws = tmpWs();
-  // T01 is fully provenance-clean.
   writeVisual(ws, "T01", `## Region Diff
 | surface | result |
 |---|---|
@@ -457,7 +375,6 @@ test("multi-task: offense in one task does not penalize a clean task", () => {
 
 ## Verdict — PASS
 `);
-  // T02 is opted-in but missing diff-metric for 'panel'.
   writeVisual(ws, "T02", `## Region Diff
 | surface | result |
 |---|---|
@@ -474,20 +391,12 @@ test("multi-task: offense in one task does not penalize a clean task", () => {
   assert.ok("T02" in result.offendingByTaskId, "T02 must appear in offenses");
 });
 
-// ---------------------------------------------------------------------------
-// Missing visual file — skipped silently (existence enforced upstream)
-// ---------------------------------------------------------------------------
-
 test("missing visual file is skipped (gate is dormant for absent files)", () => {
   const ws = tmpWs();
   const result = checkVisualProvenance(ws, ["T99"]);
   assert.equal(result.ok, true);
   assert.deepEqual(result.offendingByTaskId, {});
 });
-
-// ---------------------------------------------------------------------------
-// Clean report — fully provenance-compliant → ok
-// ---------------------------------------------------------------------------
 
 test("fully-compliant report → ok:true with empty offendingByTaskId", () => {
   const ws = tmpWs();

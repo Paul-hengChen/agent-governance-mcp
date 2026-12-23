@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e235a-relative-prd-path.md AC1-AC4. In file mode `prd_path` is stored
-// relative to the workspace, because the absolute form leaks the OS account name into
-// committed handoff history (Constitution §6), and is resolved back to absolute in memory
-// at read time; an out-of-bounds value is dropped as if absent and never echoed (AC4,
-// architecture DR-2/DR-3). Unit-level against dist/ helpers and parse/write entry points.
-// Rationale: specs/e260f-comment-rationale.md (test/e235a-relative-prd-path.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,9 +20,6 @@ function mkWorkspace(prefix = "e235a-") {
   return ws;
 }
 
-// Read side: the real lane-scoped path if it exists (e.g. after a
-// writeHandoffState call has run), else the flat legacy path — same
-// existsSync-gated fallback readAndMigrate itself uses.
 function handoffPath(ws) {
   const lanePath = resolveCurrentLanePaths(ws).handoffPath;
   return fs.existsSync(lanePath) ? lanePath : path.join(ws, ".current", "handoff.md");
@@ -40,19 +29,10 @@ function readRawHandoff(ws) {
   return fs.readFileSync(handoffPath(ws), "utf-8");
 }
 
-// Write side for hand-built raw fixtures: the flat legacy `.current/handoff.md`
-// path (no lane directory has been created yet in a brand-new temp workspace).
-// readAndMigrate falls back to this exact path when the lane-scoped path
-// doesn't exist yet — same convention test/handoff-migration.test.mjs uses.
 function writeRaw(ws, content) {
   fs.writeFileSync(path.join(ws, ".current", "handoff.md"), content, "utf-8");
 }
 
-// Minimal CURRENT_VERSIONS.handoff raw fixture builder (E435: no literal, no qa_round line) — schema_version
-// already at CURRENT so readAndMigrate applies zero migrations (no heal
-// write, no unrelated field-default noise), mirroring the v3/v5 legacy
-// fixtures in test/handoff-migration.test.mjs but pinned at the current
-// version so this file's assertions are about prd_path alone.
 function rawFixture({ prdPathLine }) {
   return `---
 schema_version: ${CURRENT_VERSIONS.handoff}
@@ -72,8 +52,6 @@ ${prdPathLine}
 - next_role: sr-engineer
 `;
 }
-
-// ---------- AC1 — write-time relativize ----------
 
 test("AC1: write stores relative prd_path in frontmatter, not the raw absolute value", async () => {
   const ws = mkWorkspace();
@@ -95,14 +73,9 @@ test("AC1: write stores relative prd_path in frontmatter, not the raw absolute v
   assert.match(raw, /prd_path: "specs\/foo\.md"/, "on-disk frontmatter must store the workspace-relative form");
   assert.doesNotMatch(raw, /prd_path: ".*foo\.md.*e235a-/, "on-disk frontmatter must never contain the raw absolute value");
 
-  // Round-trip: tw_get_state-equivalent read resolves it back to the exact
-  // absolute path the caller originally supplied (AC2, exercised here as
-  // AC1's own round-trip proof).
   const state = parseHandoff(ws);
   assert.equal(state.prd_path, absPrdPath, "read-back must resolve to the original absolute path");
 });
-
-// ---------- AC2 — read-time resolve to absolute ----------
 
 test("AC2: read resolves relative prd_path to absolute (workspace_path + the stored value)", () => {
   const ws = mkWorkspace();
@@ -117,8 +90,6 @@ test("AC2: read resolves relative prd_path to absolute (workspace_path + the sto
   );
 });
 
-// ---------- AC3 — legacy absolute passthrough ----------
-
 test("AC3: a legacy in-bounds absolute prd_path parses unchanged, verbatim, with no forced rewrite", () => {
   const ws = mkWorkspace();
   resetSession();
@@ -129,15 +100,9 @@ test("AC3: a legacy in-bounds absolute prd_path parses unchanged, verbatim, with
   const state = parseHandoff(ws);
   assert.equal(state.prd_path, legacyAbs, "legacy absolute value must be returned verbatim, no re-encoding");
 
-  // parseHandoff (unlike readHandoffState) never heals/write-backs on a plain
-  // read, and no migration ran (schema_version already CURRENT) — so the
-  // on-disk bytes must be untouched. This is the "no forced rewrite" half of
-  // AC3, distinct from the value-equality assertion above.
   const rawAfter = readRawHandoff(ws);
   assert.equal(rawAfter, rawBefore, "a read must never rewrite a legacy absolute prd_path on disk");
 });
-
-// ---------- AC4 — resolved-path traversal guard ----------
 
 test("AC4: resolved-path traversal guard — a stored relative value that escapes the workspace via '..' resolves to absent", () => {
   const ws = mkWorkspace();
@@ -147,9 +112,6 @@ test("AC4: resolved-path traversal guard — a stored relative value that escape
   const state = parseHandoff(ws);
   assert.equal(state.prd_path, undefined, "a traversal-escaping relative value must be dropped, not resolved");
 
-  // Unit-level pin on the shared helper directly (the read path's own
-  // building block), so a future regression is caught at the smallest unit,
-  // not only through the full parseHandoff integration above.
   assert.equal(resolveStoredPrdPath(ws, "../outside.md"), undefined);
   assert.equal(isInsideWorkspace(ws, path.resolve(ws, "../outside.md")), false);
 });
@@ -157,10 +119,6 @@ test("AC4: resolved-path traversal guard — a stored relative value that escape
 test("AC4: resolved-path traversal guard — a stored value that resolves to exactly the workspace root itself is out-of-bounds (rel === '')", () => {
   const ws = mkWorkspace();
   resetSession();
-  // "." resolves to workspace_path itself — isInsideWorkspace requires a
-  // NON-EMPTY relative remainder, so the workspace root is not a valid
-  // prd_path (there is no file there, and rel === "" is the documented
-  // exclusion in the isInsideWorkspace contract).
   writeRaw(ws, rawFixture({ prdPathLine: 'prd_path: "."' }));
 
   const state = parseHandoff(ws);
@@ -171,10 +129,6 @@ test("AC4: resolved-path traversal guard — a stored value that resolves to exa
 test("AC4: resolved-path traversal guard — an absolute sibling directory that merely string-prefixes the workspace path is rejected", () => {
   const ws = mkWorkspace();
   resetSession();
-  // Classic path-traversal false-accept trap: a naive `startsWith(workspacePath)`
-  // string check would wrongly ACCEPT "<ws>-sibling/evil.md" because the
-  // string "<ws>-sibling" starts with "<ws>". The real guard is
-  // path.relative-based (isInsideWorkspace), which must correctly REJECT it.
   const siblingPath = `${ws}-sibling/evil.md`;
   writeRaw(ws, rawFixture({ prdPathLine: `prd_path: "${siblingPath}"` }));
 
@@ -183,8 +137,6 @@ test("AC4: resolved-path traversal guard — an absolute sibling directory that 
   assert.equal(isInsideWorkspace(ws, siblingPath), false);
   assert.equal(resolveStoredPrdPath(ws, siblingPath), undefined);
 
-  // The write-side helper must reject the identical shape too — same bound,
-  // one source (architecture DR-1/DR-2: isInsideWorkspace is shared).
   assert.equal(relativizePrdPath(ws, siblingPath), undefined);
 });
 
@@ -216,10 +168,6 @@ test("AC4: resolved-path traversal guard — the out-of-bounds warning never ech
   resetSession();
   parseHandoff(ws);
 
-  // A distinctive marker substring that MUST NOT appear in the logged
-  // message, proving the warning is a constant string, not an interpolation
-  // of the caller-supplied path (Constitution §6: never echo a raw path/
-  // value that could carry sensitive local info into a log or evidence file).
   const marker = "SHOULD-NEVER-BE-LOGGED-e235a";
   const outOfBoundsPath = path.join(ws + "-sibling", `${marker}.md`);
 

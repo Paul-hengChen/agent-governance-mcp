@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// E181 (lane e135, feature e135-handoff-notes-ledger): every pending_notes entry and every
-// completed_tasks id that tw_update_state accepts must read back from handoff.md exactly as
-// written (notes: modulo trim). Anything that cannot be stored losslessly is rejected at the
-// tool boundary (zod), before any gate runs and before anything is written.
-// Spec: specs/e135-handoff-notes-ledger.md AC1-AC6 (AC5a included);
-// architecture: specs/e135-handoff-notes-ledger-architecture.md (E181 boundary rules, DR-7, DR-8).
-// Repro discipline: red against a copy of base 2ad039d (the base accepts and corrupts), green at HEAD.
-// Why these tests exist: a note that silently changes on read-back means the next role acts on
-// text nobody wrote (forged "- [x] T-FORGED-99" ledger ids, lost handover lines).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -23,7 +12,6 @@ const getStateTool = TOOL_REGISTRY.find((t) => t.name === "tw_get_state");
 const updateStateTool = TOOL_REGISTRY.find((t) => t.name === "tw_update_state");
 assert.ok(getStateTool && updateStateTool, "tw_get_state / tw_update_state must be registered");
 
-// Spec Copy/Strings oracle, transcribed verbatim ({i} filled in by msg()).
 const COPY = {
   multiline: (i) =>
     `pending_notes[${i}] contains a line break. handoff.md stores each note as one list line, so a multi-line note would be split or forged on read-back. Send each line as its own note.`,
@@ -37,8 +25,6 @@ const COPY = {
     `completed_tasks[${i}] contains a line break. handoff.md stores each completed id as one "- [x]" line, so the id would be split, or forge another id, on read-back.`,
 };
 
-// Real tw_get_state -> tw_update_state round trip, the way an agent calls it. Each call gets a
-// fresh workspace so one case's accepted write cannot shape the next.
 async function freshWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e181-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -64,10 +50,6 @@ function assertNothingWritten(ws) {
   assert.equal(parseHandoff(ws), null, "a rejected call must not create handoff.md");
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — the PM's reproduction: the six lossy shapes. Base accepts and corrupts them
-// (read-back ["line one","first","forged note","padded","sec"]); HEAD rejects each, writes nothing.
-// ---------------------------------------------------------------------------
 test("AC1: the six lossy notes from the Problem Statement are rejected and nothing is written", async () => {
   const ws = await freshWorkspace();
   const notes = [
@@ -101,9 +83,6 @@ test("AC1: a rejected write leaves previously stored notes untouched", async () 
   assert.deepEqual(parseHandoff(ws).pending_notes, ["kept note"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — line breaks: \n, \r, U+2028, U+2029 (architecture DR-7, human ruling OQ2).
-// ---------------------------------------------------------------------------
 const BREAKS = [
   ["LF", "\n"],
   ["CR", "\r"],
@@ -130,9 +109,6 @@ test("AC2: a trailing line break after trimmable text is still a line break", as
   assert.ok(issues?.some((i) => i.message === COPY.multiline(0)));
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — "[" -led and empty / sentinel notes.
-// ---------------------------------------------------------------------------
 for (const [label, note] of [
   ["bracket-led", "[P0] task"],
   ["bracket after leading whitespace", "   [x] done"],
@@ -169,7 +145,6 @@ test("AC3: near-misses that DO round-trip are not over-rejected", async () => {
   assert.deepEqual(parseHandoff(ws).pending_notes, notes);
 });
 
-// DR-8: at most one E181 issue per note, precedence multiline -> read-view -> bracket-led -> sentinel.
 test("DR-8: a note that is both multi-line and bracket-led yields exactly one issue (multiline)", async () => {
   const ws = await freshWorkspace();
   const issues = await issuesOf(ws, { pending_notes: ["[x]\nmore"] });
@@ -177,9 +152,6 @@ test("DR-8: a note that is both multi-line and bracket-led yields exactly one is
   assert.equal(issues[0].message, COPY.multiline(0));
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — round-trip property: whatever the boundary accepts reads back as note.trim(), same count.
-// ---------------------------------------------------------------------------
 function mulberry32(a) {
   return function () {
     a |= 0;
@@ -216,7 +188,6 @@ test("AC4: accepted arrays read back as trimmed notes with an unchanged count (f
   const accepted = [];
   for (const cand of [...fixed, ...seeded]) {
     const t = cand.trim();
-    // Anything the boundary is specified to refuse is outside the property's domain.
     if (t === "" || t === "(none)" || t === "無" || /^\s*\[/.test(cand) || /[\r\n\u2028\u2029]/.test(cand)) continue;
     accepted.push(cand);
   }
@@ -227,9 +198,6 @@ test("AC4: accepted arrays read back as trimmed notes with an unchanged count (f
   assert.deepEqual(got, accepted.slice(0, 50).map((n) => n.trim()));
 });
 
-// ---------------------------------------------------------------------------
-// AC5 / AC5a — completed_tasks ids take the same path.
-// ---------------------------------------------------------------------------
 for (const [label, br] of BREAKS) {
   test(`AC5: a completed_tasks id containing ${label} is rejected with ledger.multiline before any gate`, async () => {
     const ws = await freshWorkspace();
@@ -264,9 +232,6 @@ for (const [label, id] of [
   });
 }
 
-// ---------------------------------------------------------------------------
-// AC6 — no existing rejection or message changes (E86 stays byte-identical and keeps its slot).
-// ---------------------------------------------------------------------------
 test("AC6: E86's trailing-tag message is unchanged and still emitted for a note the E181 rules accept", async () => {
   const ws = await freshWorkspace();
   const issues = await issuesOf(ws, { pending_notes: ['bleed tail <parameter name="pending_notes">'] });
@@ -281,9 +246,6 @@ test("AC6: E86's trailing-tag message is unchanged and still emitted for a note 
   );
 });
 
-// ---------------------------------------------------------------------------
-// Security smoke: boundary inputs.
-// ---------------------------------------------------------------------------
 test("smoke: an empty pending_notes array and omitted pending_notes are still accepted", async () => {
   const ws = await freshWorkspace();
   await updateStateTool.run(updateArgs(ws, { pending_notes: [] }));

@@ -1,7 +1,3 @@
-// Coded by @qa-engineer: pin for specs/e262-sop-text-fixes.md AC-E340-1 (T-E340-02).
-// WHY: no tool edits an unchecked task's description or depends_on, and void + add changes the task id
-// that evidence files are named after. const-05 therefore carries one narrow in-place exception.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

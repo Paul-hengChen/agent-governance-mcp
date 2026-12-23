@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E583-01) for docs/tickets/E583.md S1–S5: the launcher's request queue survives a run that throws, crash
-// leftovers of request writers are cleaned, a request older than the run is announced, and a lock with no pid yet is
-// held while young (10 s by the injected clock) and stale only after. Seams: test/fixtures/e443b/harness.mjs.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,10 +25,8 @@ after(cleanup);
 
 const T1 = "t1";
 const T2 = "t2";
-/** The fake clock's start (test/fixtures/e443b/harness.mjs FakeClock): every invocation's `now` before it sleeps. */
 const CLOCK_START = Date.parse("2026-11-27T09:00:00.000Z");
 
-// Copy / Strings (ticket and spec, verbatim; e550 / e552 / e577 strings reused).
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 const BUSY = (pid) => `another lane-launch run is active (pid ${pid}); stop it first`;
 const QUEUED = (flag, pid) =>
@@ -44,7 +37,6 @@ const QUEUED_BEFORE_RUN_PREFIX = "lane-launch: handling a request queued at ";
 
 const ZERO_SIGNALS = { weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 };
 
-/** Thrown by a poll hook: an error of the run itself, not the fake clock's poll cap (StopRun). */
 class RunBoom extends Error {
   constructor(why) {
     super(why);
@@ -61,11 +53,6 @@ function toLane(env, lane, { seq, type, re, body = "CI run is red: test/x.test.m
   );
 }
 
-/**
- * The E577 fixture (test/e577-launcher-request-queue.test.mjs `twoLanes`, relaunch kind): lane `t1` finished in a
- * previous run with its old window still shown, its final report answered with a reply, so a direct `--relaunch t1`
- * is accepted; lane `t2` has no record, so a plain run starts it and polls it.
- */
 async function twoLanes(L) {
   const env = makeEnv({
     lanes: [
@@ -77,8 +64,8 @@ async function twoLanes(L) {
   const wt = env.worktree(T1);
   gitOk(["worktree", "add", "-q", "-b", branchOf(T1), wt, env.baseSha], env.primary);
   setTicketStatus(env, T1, "T1", "done");
-  progressReport(env, T1, 5); // to-integrator#1
-  laneReport(env, T1); // to-integrator#2: the final report
+  progressReport(env, T1, 5);
+  laneReport(env, T1);
   toLane(env, T1, { seq: 1, type: "reply", re: "to-integrator#2" });
   const driver = new FakeDriver();
   const oldId = await driver.open(L.launchCommand(wt, T1));
@@ -105,7 +92,6 @@ async function twoLanes(L) {
 
 const relaunchArgv = (env) => [env.manifest, "--relaunch", T1];
 
-/** Every file under an `agc-lane-launch*` entry of the git common dir other than the launch state and the lock. */
 function requestFiles(env) {
   const out = [];
   const walk = (p, rel) => {
@@ -131,15 +117,7 @@ const show = (h) => `out:\n${h.out.join("\n")}\nerr:\n${h.err.join("\n")}`;
 const pad16 = (ms) => String(ms).padStart(16, "0");
 const listDir = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — a run that throws still handles the queued requests
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1 — A run that throws still handles the queued requests: after releasing the lock it re-takes it, relaunches the queued lane once as a direct --relaunch would, and ends with the original error; a later error is printed to stderr and dropped", async () => {
-  // WHY: the second invocation already told the integrator "queued" and exited 0; if the running run's error skipped
-  // the look at the queue after its release, the request would wait for some later run of the manifest. The
-  // original error must still leave runLaneLaunch (a crash is not hidden), and an error while handling the queue
-  // must not replace it.
   const L = await loadLaunch();
   for (const secondError of [false, true]) {
     const what = secondError ? "a second error while handling the queue" : "one error";
@@ -155,12 +133,12 @@ test("S1 — A run that throws still handles the queued requests: after releasin
         if (n === 1) {
           const hB = makeDeps(f.env, { driver: new FakeDriver(), maxPolls: 2 });
           b = { hB, r: await runCli(L, relaunchArgv(f.env), hB.deps) };
-          throw boom; // inside the hook, after the request is queued (the poll cap throws before the hook)
+          throw boom;
         }
         if (f.driver.of(T1).length === 2) {
           lockWhileHandling ??= readLock(f.env);
           if (secondError) throw boom2;
-          laneReport(f.env, T1); // the relaunched session reports again
+          laneReport(f.env, T1);
           laneReport(f.env, T2);
         }
       },
@@ -196,14 +174,7 @@ test("S1 — A run that throws still handles the queued requests: after releasin
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — a dead writer's temp file is removed at start
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2 — A dead writer's temp file is removed at start: a run that takes the lock removes the request temp file whose name carries a dead pid and keeps the live writer's and the one with no pid", async () => {
-  // WHY: a writer that crashed between its temp write and its rename leaves `.<name>.tmp`, which the queue never
-  // reads and nothing else removes. Only a dead writer's file is debris: a live writer may be about to rename its own,
-  // and a file whose name does not carry a pid cannot be judged, so both stay.
   const L = await loadLaunch();
   const f = await twoLanes(L);
   const dir = L.launchRequestDir(f.env.gitCommonDir);
@@ -241,14 +212,7 @@ test("S2 — A dead writer's temp file is removed at start: a run that takes the
   assert.deepEqual(listDir(dir), [live, noPid].sort(), "after the run, only the live writer's and the no-pid file remain");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — a request older than the run is handled with a note
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3 — A request older than the run is handled with a note: a request whose time is before the run's start is announced on stdout with its ISO time, then handled as a direct --relaunch; one written at the run's start time gets no note", async () => {
-  // WHY: a request left over from a run that crashed is picked up by the next run of the manifest; acting on it
-  // silently would surprise the integrator, so the run says when it was queued. A request from the run's own
-  // lifetime (time not before its start) is ordinary and stays quiet.
   const L = await loadLaunch();
   for (const [label, at, noted] of [
     ["one minute before the run started", CLOCK_START - 60_000, true],
@@ -289,11 +253,6 @@ test("S3 — A request older than the run is handled with a note: a request whos
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — a just-created lock with no pid is held
-// ---------------------------------------------------------------------------------------------------------------
-
-/** A lock file with no readable pid (created, not yet written) whose mtime is `ageMs` before the clock's start. */
 function noPidLock(env, ageMs) {
   fs.writeFileSync(env.lockPath, "");
   const t = new Date(CLOCK_START - ageMs);
@@ -301,10 +260,6 @@ function noPidLock(env, ageMs) {
 }
 
 test("S4 — A just-created lock with no pid is held: with its mtime 5 s (and exactly 10 s) before the injected now, a plain run and a --relaunch leave the file, print the busy refusal with pid -1, exit 1 and queue nothing", async () => {
-  // WHY: between a run's exclusive create of the lock and its write of the pid, the file has no pid; a second
-  // invocation that removed it would delete a live run's lock and two runs would drive the same lanes. Age is
-  // measured by the injected clock, so the refusal is the ordinary busy one and no request is queued for a holder
-  // whose manifest is unknown.
   const L = await loadLaunch();
   for (const ageMs of [5_000, 10_000]) {
     for (const [label, argvOf] of [
@@ -328,13 +283,7 @@ test("S4 — A just-created lock with no pid is held: with its mtime 5 s (and ex
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — an old lock with no pid is stale
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5 — An old lock with no pid is stale: with its mtime 15 s before the injected now, an invocation removes the file and takes the lock", async () => {
-  // WHY: a run that died between its create and its pid write leaves a pid-less lock forever; past the 10 s window
-  // it cannot be a live run's fresh lock, so it must not block every later run.
   const L = await loadLaunch();
   const f = await twoLanes(L);
   noPidLock(f.env, 15_000);

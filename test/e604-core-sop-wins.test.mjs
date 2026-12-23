@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E604-01) for docs/tickets/E604.md S1 and S2 (specs/e604-core-sop-wins.md): the core SOP wins over a
-// user's role guide. S1: every Claude Code dispatch brief tells the subagent to load the core SOP through
-// tw_switch_role, because a user may rewrite the subagent template that used to say so. S2: the constitution's
-// Document Priority ranks the core SOP above the role guide, and const-04 stops pointing at sr-engineer text that
-// E603 moved out of agc.
-// S3 (the user docs) is command-verified: tests never read a document (docs/ticket-format.md, *Tests never read
-// documents*; test/e538-no-doc-reads.test.mjs). S4 (the full suite) is command-verified.
-//
-// Resident-test hygiene: no line number, sha or cap is pinned. The three lines checked byte for byte are the exact
-// text the ticket fixes (Context items 1, 2 and 4); every other line of the fragments is someone else's.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,8 +13,6 @@ const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts", "constitution-manifest.js"));
 
-// The exact texts the ticket fixes.
-// E618 re-pin (docs/tickets/E618.md change 7): the line names the role reviewer-visual loads (code-reviewer).
 const ROLE_GUIDE_LINE =
   "Role guide: after `tw_get_state`, call `tw_switch_role(\"<role>\")` (for `reviewer-visual`: `tw_switch_role(\"code-reviewer\")`) and follow the SOP it returns; where it has a core SOP section, that section wins over any role guide of your own.";
 const DP_LINE = "Workspace `.antigravityrules` / `CLAUDE.md` > Constitution > Skill (its core SOP, then its role guide) > Templates.";
@@ -50,7 +36,6 @@ const CONSTITUTION_GOLDENS = [
   "build-full-design-fd.txt",
   "hook-lite.txt",
   "hook-full.txt",
-  "constitution-monolith.txt",
 ];
 const DESIGN_GOLDENS = new Set([
   "build-lite-design.txt",
@@ -59,7 +44,6 @@ const DESIGN_GOLDENS = new Set([
   "build-full-design-fd.txt",
   "hook-lite.txt",
   "hook-full.txt",
-  "constitution-monolith.txt",
 ]);
 
 const made = [];
@@ -73,7 +57,6 @@ function tempDir(prefix) {
   return d;
 }
 
-/** The `teamwork` prompt as served to the Claude Code host (coord-02 is a host:claude-code segment). */
 function servedTeamwork() {
   const entry = PROMPT_REGISTRY.find((p) => p.name === "teamwork");
   assert.ok(entry, "the teamwork prompt is registered");
@@ -84,7 +67,6 @@ function servedTeamwork() {
   return buildPromptForRole(entry.skillFile, entry.description, ws).messages[0].content.text;
 }
 
-/** The Dispatch Brief Template fence body and the prose paragraph after the closing fence. */
 function briefTemplate(served) {
   const head = served.indexOf("**Dispatch Brief Template**");
   assert.ok(head >= 0, "the served coordinator prompt holds the Dispatch Brief Template");
@@ -100,9 +82,6 @@ function briefTemplate(served) {
 }
 
 test("E604 S1: every brief tells the subagent to load the core SOP — the Role guide line is an invariant line of the claude-code Dispatch Brief Template, directly after the dispatch_mechanism line, and Red-test manifest still directly follows Test-file placement", () => {
-  // WHY: a Task-dispatched Claude Code subagent gets agc's core SOP only if it calls tw_switch_role. The subagent
-  // template used to be the only place saying so, and the user may rewrite it; the brief is the coordinator's, so
-  // the instruction must ride in every brief, unconditionally, and must say the core SOP wins over a role guide.
   const { fence, prose } = briefTemplate(servedTeamwork());
   const lines = fence.split("\n");
   const hits = lines.filter((l) => l.startsWith("Role guide:"));
@@ -114,18 +93,14 @@ test("E604 S1: every brief tells the subagent to load the core SOP — the Role 
   assert.equal(lines[at + 1], "", "a blank line follows the Role guide line (it stays above `Assignment:`)");
   assert.ok(lines[at + 2]?.startsWith("Assignment:"), "the `Assignment:` delta line follows that blank line");
 
-  // Invariant, not target-conditional: no prose rule restricts it to some dispatch targets.
   const sentences = prose.split(/(?<=\.)\s+/);
   const conditional = sentences.filter((s) => /`Role guide`/.test(s) && /ONLY when/.test(s));
   assert.deepEqual(conditional, [], "no fill-instruction sentence makes the Role guide line target-conditional");
 
-  // The E593 placement survives: Red-test manifest stays directly after Test-file placement.
   const manifestAt = lines.findIndex((l) => l.startsWith("Red-test manifest:"));
   assert.ok(manifestAt > 0 && lines[manifestAt - 1].startsWith("Test-file placement:"),
     "`Red-test manifest:` still directly follows `Test-file placement:`");
 });
-
-// ---- S2 -----------------------------------------------------------------------------------------------------
 
 const FEATURE = "e604-compose-feat";
 async function makeWorkspace({ design }) {
@@ -157,7 +132,6 @@ async function hookConstitution(env) {
   return parts[1];
 }
 
-/** Asserts the Document Priority block and, where present, the const-04 Self-converge line. */
 function checkComposition(label, text, { design }) {
   const lines = text.split("\n");
   const head = lines.indexOf("## Document Priority");
@@ -182,9 +156,6 @@ function checkComposition(label, text, { design }) {
 }
 
 test("E604 S2: the constitution ranks core SOP above role guide — every composition (lite and chain, design and not, full detail or not, the SessionStart hook, the fragment concatenation) serves the new Document Priority line followed by the conflict rule, and a design composition's Self-converge relaxation no longer names skill-sr-engineer; the goldens hold the same lines", async () => {
-  // WHY: after E602/E603 a role's guide is agc's core SOP plus the user's role guide. If Document Priority keeps
-  // ranking "Skill" as one undivided document, a conflicting role guide can claim equal rank with the core and
-  // override agc's process. And const-04 must not send sr-engineer to text E603 removed from agc.
   const modes = [];
   for (const skill of ["skill-coordinator-lite.md", "skill-sr-engineer.md"]) {
     for (const design of [false, true]) {
@@ -196,16 +167,12 @@ test("E604 S2: the constitution ranks core SOP above role guide — every compos
     const text = constitutionOf(buildPromptForRole(skill, "e604-check", ws, fullDetail).messages[0].content.text);
     checkComposition(`build(${skill}, design=${design}, fullDetail=${fullDetail})`, text, { design });
   }
-  // The SessionStart hook serves every fragment (no design gating), so it carries the const-04 line.
   checkComposition("hook (lite)", await hookConstitution({}), { design: true });
   checkComposition("hook (AGC_DEFAULT_SKILL=full)", await hookConstitution({ AGC_DEFAULT_SKILL: "full" }), { design: true });
   const catted = CONSTITUTION_SEGMENTS.map((s) => fs.readFileSync(path.join(ROOT, "content", s.file), "utf-8")).join("");
-  // The raw concatenation still holds origin markers inside the bold label; check the Document Priority block and
-  // the Self-converge wording, which carry no marker.
   assert.ok(catted.includes(`## Document Priority\n\n${DP_LINE}\n${DP_NEXT}\n`), "fragments: the Document Priority block is the new line then the conflict rule");
   assert.ok(catted.includes(SELF_CONVERGE_NEW) && !catted.includes(SELF_CONVERGE_OLD), "fragments: const-04 carries the new Self-converge wording only");
 
-  // The regenerated goldens carry the same lines (byte identity with the composition is compose-equivalence's).
   for (const file of CONSTITUTION_GOLDENS) {
     const g = fs.readFileSync(path.join(GOLDEN_DIR, file), "utf-8");
     assert.ok(g.includes(`${DP_LINE}\n${DP_NEXT}\n`), `${file}: holds the new Document Priority line followed by the conflict rule`);

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Regression cases for the fan-out manifest's `worktree` column, which may be written
-// relative to the primary checkout. Pins the resolveWorktree / isAbsoluteWorktree contract,
-// the row errors WORKTREE_EMPTY / WORKTREE_TILDE, the non-fatal validate WARN, and that
-// checkLane and lane-status behave as before (specs/e235b-relative-manifest-worktree.md
-// AC1-AC3, AC6; architecture R1-R11, the test names; T-E235B-06/07). Fixtures: throwaway repos.
-// Rationale: specs/e260f-comment-rationale.md (test/e235b-relative-worktree.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,8 +20,6 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const F177A = path.join(ROOT, "test", "fixtures", "e177a");
 
-// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S3). The frozen
-// golden keeps its relative pointer line; both sides are compared with the install path as one fixed stand-in.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
@@ -39,10 +29,6 @@ const goldenWithStandIn = (golden) => {
   return golden.replace(RELATIVE_POINTER, `先完整讀 ${AGC_INSTALL_STAND_IN}/docs/lane-protocol.md（`);
 };
 const E177A_BRANCH = "feat/e177a-fanout-manifest";
-
-// ---------------------------------------------------------------------------
-// Manifest builder — mirrors test/e177a-manifest.test.mjs's manifestText().
-// ---------------------------------------------------------------------------
 
 function manifestText({
   title = "# Fan-out: Test Plan",
@@ -71,15 +57,10 @@ function rowWithWorktree(cell) {
   return `| e1 | T1 | feat/e1-x | ${cell} | \`src/a.ts\` | \`other/**\` | 做：a　不做：b | 無 |`;
 }
 
-// ---------------------------------------------------------------------------
-// git repo helpers (mirrors test/e177a-check-cli.test.mjs mkRepo/commitTree)
-// ---------------------------------------------------------------------------
-
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-/** A fresh, throwaway repo under os.tmpdir() — never inside this repo. Realpath'd so macOS's /tmp -> /private/tmp symlink never causes a path-identity mismatch. */
 function mkRepo(prefix = "e235b-worktree-repo-") {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q"], { cwd: root });
@@ -105,22 +86,12 @@ function setBranch(root, name, sha) {
   git(["update-ref", `refs/heads/${name}`, sha], root);
 }
 
-// ---------------------------------------------------------------------------
-// A relative worktree cell is resolved against the primary checkout's path
-// in the rendered lane prompt. (R1)
-// ---------------------------------------------------------------------------
-
 test("R1 relative resolves", () => {
   const m = parseManifest(manifestText({ lanesRows: [rowWithWorktree("../lanes/e1")] }));
   const r = renderPrompt(m, "e1", { summary: "S", reading: ["R"], mailboxRoot: "/m", primary: "/p" });
   assert.equal(r.ok, true);
   assert.match(r.prompt, /worktree: \/lanes\/e1 {4}lane: e1/);
 });
-
-// ---------------------------------------------------------------------------
-// An absolute worktree cell is rendered exactly as written, trailing slash
-// included, so existing manifests keep their output. (R2)
-// ---------------------------------------------------------------------------
 
 test("R2 absolute passes through byte-verbatim", () => {
   const m = parseManifest(manifestText({ lanesRows: [rowWithWorktree("/tmp/e1/")] }));
@@ -129,13 +100,7 @@ test("R2 absolute passes through byte-verbatim", () => {
   assert.match(r.prompt, /worktree: \/tmp\/e1\/ {4}lane: e1/, "trailing slash must be kept, not normalized");
 });
 
-// ---------------------------------------------------------------------------
-// An absolute cell renders byte-identically to the golden except the one
-// worktree line, which equals the absolute cell verbatim. (R3, AC2)
-// ---------------------------------------------------------------------------
-
 test("R3 AC2 golden", () => {
-  // E469 (ruling Q15): the pointer line is compared with the install path replaced by the fixed stand-in.
   const golden = goldenWithStandIn(fs.readFileSync(path.join(F177A, "render-e177a.golden.txt"), "utf8"));
   const relativeText = fs.readFileSync(path.join(F177A, "fanout-wave7.md"), "utf8");
   const absoluteText = relativeText.replace(
@@ -153,7 +118,6 @@ test("R3 AC2 golden", () => {
   assert.equal(promptLines.length, goldenLines.length);
   for (let i = 0; i < goldenLines.length; i++) {
     if (goldenLines[i].includes("/agm-lanes/e177a")) {
-      // The fields line and the EnterWorktree line (E289) both carry the worktree path.
       assert.equal(
         promptLines[i],
         goldenLines[i].replaceAll("/agm-lanes/e177a", "/abs/agm-lanes/e177a"),
@@ -165,11 +129,6 @@ test("R3 AC2 golden", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// An empty worktree cell is refused with WORKTREE_EMPTY instead of rendering
-// a prompt with no worktree. (R4)
-// ---------------------------------------------------------------------------
-
 test("R4 empty cell", () => {
   const text = manifestText({ lanesRows: [rowWithWorktree("")] });
   const m = parseManifest(text);
@@ -180,11 +139,9 @@ test("R4 empty cell", () => {
   assert.equal(err.scope, "row");
   assert.deepEqual(err.lanes, ["e1"]);
 
-  // validateManifest never inspects the worktree column.
   const { errors } = validateManifest(text);
   assert.ok(!errors.some((e) => e.code === "WORKTREE_EMPTY"), "validate must not raise a worktree error");
 
-  // check on a real branch is unaffected by an empty worktree cell.
   const root = mkRepo();
   const base = commitTree(root, { "README.md": "x" }, [], "base");
   setBranch(root, "main", base);
@@ -195,11 +152,6 @@ test("R4 empty cell", () => {
   assert.equal(res.report.exitCode, 0);
 });
 
-// ---------------------------------------------------------------------------
-// A cell starting with `~` is refused with WORKTREE_TILDE, because the tilde
-// would not be expanded and would name a different directory per user. (R5)
-// ---------------------------------------------------------------------------
-
 test("R5 tilde cell", () => {
   for (const cell of ["~/lanes/e1", "~", "~user/lanes/e1"]) {
     const m = parseManifest(manifestText({ lanesRows: [rowWithWorktree(cell)] }));
@@ -207,21 +159,13 @@ test("R5 tilde cell", () => {
     assert.equal(r.ok, false, `cell "${cell}" must be refused`);
     const err = r.errors.find((e) => e.code === "WORKTREE_TILDE");
     assert.ok(err, `WORKTREE_TILDE must be reported for "${cell}"`);
-    // Never shell-expanded: the message must not contain a real home directory.
     assert.ok(!err.message.includes(os.homedir()), "the tilde must never be expanded to a real home directory");
   }
-  // A leading-dot cell that merely contains "~" later is a normal relative path.
   const ok = resolveWorktree("./~x", "/p");
   assert.deepEqual(ok, { ok: true, path: "/p/~x" });
 });
 
-// ---------------------------------------------------------------------------
-// When the primary checkout cannot be found, only PRIMARY_NOT_FOUND is
-// reported, with no extra worktree error piled on top. (R6)
-// ---------------------------------------------------------------------------
-
 test("R6 primary absent", () => {
-  // manifestDir is not a git repo: only PRIMARY_NOT_FOUND, no worktree error.
   const notRepo = fs.mkdtempSync(path.join(os.tmpdir(), "e235b-notrepo-"));
   const m = parseManifest(manifestText({ lanesRows: [rowWithWorktree("../lanes/e1")] }));
   const r = renderPrompt(m, "e1", { summary: "S", reading: ["R"], mailboxRoot: "/m", manifestDir: notRepo });
@@ -232,19 +176,12 @@ test("R6 primary absent", () => {
     "worktree resolution must be skipped when there is no primary to resolve against",
   );
 
-  // manifestDir IS a git repo: resolves the cell against that repo root
-  // (resolvePrimary's `git worktree list --porcelain` finds it).
   const root = mkRepo("e235b-primary-repo-");
   commitTree(root, { "README.md": "x" }, [], "init");
   const r2 = renderPrompt(m, "e1", { summary: "S", reading: ["R"], mailboxRoot: "/m", manifestDir: root });
   assert.equal(r2.ok, true);
   assert.match(r2.prompt, new RegExp(`worktree: ${path.resolve(root, "../lanes/e1").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} {4}lane: e1`));
 });
-
-// ---------------------------------------------------------------------------
-// checkLane output is byte-identical whether the worktree cell is relative
-// or absolute, because checkLane never reads that column. (R7, AC3)
-// ---------------------------------------------------------------------------
 
 test("R7 check unaffected (AC3)", () => {
   const relative = parseManifest(manifestText({ lanesRows: [rowWithWorktree("../lanes/e1")] }));
@@ -264,22 +201,12 @@ test("R7 check unaffected (AC3)", () => {
   assert.equal(relRes.report.exitCode, absRes.report.exitCode);
 });
 
-// ---------------------------------------------------------------------------
-// Parsing keeps the raw cell, and parse errors do not depend on which form
-// it is. (R8)
-// ---------------------------------------------------------------------------
-
 test("R8 parse unaffected", () => {
   const relative = parseManifest(manifestText({ lanesRows: [rowWithWorktree("../lanes/e1")] }));
   const absolute = parseManifest(manifestText({ lanesRows: [rowWithWorktree("/abs/lanes/e1")] }));
   assert.equal(relative.dispatchable[0].worktree, "../lanes/e1", "the cell must be kept raw, not resolved");
   assert.deepEqual(relative.errors, absolute.errors);
 });
-
-// ---------------------------------------------------------------------------
-// tools/lane-status.ts does not depend on the fan-out manifest, and a
-// relative-cell manifest under specs/ does not change its listing. (R9, AC3)
-// ---------------------------------------------------------------------------
 
 test("R9 lane-status unaffected (AC3)", async () => {
   const src = fs.readFileSync(path.join(ROOT, "tools", "lane-status.ts"), "utf8");
@@ -330,11 +257,6 @@ test("R9 lane-status unaffected (AC3)", async () => {
   fs.rmSync(withManifest, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// The validate CLI still exits 0 on an absolute cell but prints a WARN line
-// that never echoes the absolute value; a relative cell prints no WARN. (R10)
-// ---------------------------------------------------------------------------
-
 test("R10 validate warning (CLI)", () => {
   const absoluteFile = writeTmp(manifestText({ lanesRows: [rowWithWorktree("/abs/lanes/e1")] }));
   const r = runValidate([absoluteFile]);
@@ -354,10 +276,6 @@ test("R10 validate warning (CLI)", () => {
   assert.equal(badResult.exitCode, 2);
   assert.equal(badResult.stdout, "", "no warnings are printed when there are errors");
 });
-
-// ---------------------------------------------------------------------------
-// Every fixture manifest is already in the relative form and validates with zero WARN lines. (R11, AC6)
-// ---------------------------------------------------------------------------
 
 function mdFiles(dir, filterFn = () => true) {
   return fs

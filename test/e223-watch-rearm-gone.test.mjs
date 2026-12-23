@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// In the default `lane-status --watch` set (no --lanes), a --baseline key naming no lane in
-// the current list is a lane that CLOSED since the last watch: it is reported `[<lane>]
-// gone`, not a usage error (specs/e223-watch-rearm-gone.md (a)-(g), AC1-AC4; E223).
-// AC5 lives in test/e178b-lane-watch.test.mjs; AC6 is a one-time check. Harness:
-// in-process runLaneWatch with injected lane provider, handoff reader and fake clock.
-// Rationale: specs/e260f-comment-rationale.md (test/e223-watch-rearm-gone.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as path from "node:path";
@@ -17,10 +9,6 @@ import {
   WATCH_EXIT_EXPIRED,
   WATCH_EXIT_USAGE,
 } from "../dist/tools/lane-status.js";
-
-// ---------------------------------------------------------------------------
-// In-process harness (mirrors test/e178b-lane-watch.test.mjs)
-// ---------------------------------------------------------------------------
 
 function handoff(feature, over = {}) {
   return {
@@ -37,7 +25,6 @@ function handoff(feature, over = {}) {
   };
 }
 
-/** The per-lane state line the watch prints, spelled out independently of the tool so a format change is caught (e178b decision (c)). E435: ends at review_round (qa_round watch key out, OQ (a) drop). */
 function stateLine(h) {
   const v = (x) => (x === null || x === undefined || String(x).trim() === "" ? "-" : String(x).trim().replace(/\s+/g, "_"));
   return [
@@ -51,7 +38,6 @@ function stateLine(h) {
 }
 
 const fp = (line) => createHash("sha256").update(line, "utf8").digest("hex").slice(0, 12);
-/** Any well-formed fingerprint (value irrelevant for a gone key). */
 const FP = fp("closed lane, state no longer readable");
 
 function mkWorld(entries, base = "/fake/agm-lanes") {
@@ -103,30 +89,21 @@ async function runWatch(argv, world) {
   return { code, out, err };
 }
 
-/** The --baseline value of a printed re-arm command, or null when it has none. */
 const baselineOf = (cmd) => {
   const m = / --baseline (\S+)$/.exec(cmd);
   return m ? m[1] : null;
 };
 
-// ---------------------------------------------------------------------------
-// AC1 gone key on start in the default set
-// ---------------------------------------------------------------------------
-
 test("AC1 gone key on start in the default set", async () => {
   const a = handoff("e901-alpha");
   const b = handoff("e902-beta");
   const world = mkWorld([["alpha", a], ["beta", b]]);
-  // alpha is known (fingerprint matches), zeta names no listed lane: its
-  // worktree was removed after the previous watch printed this command.
   const r = await runWatch(["--watch", "--deadline", "1", "--baseline", `alpha=${fp(stateLine(a))},zeta=${FP}`], world);
 
   assert.notEqual(r.code, WATCH_EXIT_USAGE, `must not be a usage error:\n${r.err.join("\n")}`);
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
   assert.deepEqual(r.err, [], "no usage/error message for a closed lane");
-  // armed: N counts only the lanes in the current list (decision (d)).
   assert.equal(r.out[0], "armed: watching 2 lane(s) — interval 30s, deadline 1 min");
-  // Watched-lane block unchanged and first (decision (c)); gone line last.
   assert.deepEqual(r.out.slice(1, 4), [
     `[alpha] baseline: ${stateLine(a)}`,
     `[beta] baseline: ${stateLine(b)}`,
@@ -136,28 +113,20 @@ test("AC1 gone key on start in the default set", async () => {
   assert.equal(r.out[4], "expiring — re-arm", "[zeta] gone is the last start line");
 });
 
-// ---------------------------------------------------------------------------
-// AC2 gone ordering
-// ---------------------------------------------------------------------------
-
 test("AC2 gone ordering", async () => {
   const a = handoff("e901-alpha");
   const b = handoff("e902-beta");
   const world = mkWorld([["alpha", a], ["beta", b]]);
-  // Gone keys interleaved with known ones and deliberately NOT sorted, so the
-  // assertion distinguishes "--baseline order" from alphabetical/list order.
   const moved = handoff("e902-beta", { status: "PASS" });
   const value = [`zeta=${FP}`, `beta=${fp(stateLine(b))}`, `omega=${FP}`, `alpha=${fp(stateLine(a))}`, `kappa=${FP}`].join(",");
-  world.lanes.get("beta").handoff = moved; // beta moved between watches
+  world.lanes.get("beta").handoff = moved;
   const r = await runWatch(["--watch", "--deadline", "1", "--baseline", value], world);
 
   assert.equal(r.code, WATCH_EXIT_EXPIRED, r.err.join("\n"));
   assert.equal(r.out[0], "armed: watching 2 lane(s) — interval 30s, deadline 1 min");
   assert.deepEqual(r.out.slice(1, 6), [
-    // watched lanes first, in lane-list order, with their normal start kinds
     `[alpha] baseline: ${stateLine(a)}`,
     `[beta] changed since last watch: ${stateLine(moved)}`,
-    // then one gone line per gone key, in --baseline order
     "[zeta] gone",
     "[omega] gone",
     "[kappa] gone",
@@ -168,10 +137,6 @@ test("AC2 gone ordering", async () => {
   assert.equal(r.out.filter((l) => l.endsWith(" gone")).length, 3, "no watched lane reported gone");
 });
 
-// ---------------------------------------------------------------------------
-// AC3 gone keys are not carried
-// ---------------------------------------------------------------------------
-
 test("AC3 gone keys are not carried", async () => {
   const a = handoff("e901-alpha");
   const world = mkWorld([["alpha", a]]);
@@ -181,17 +146,12 @@ test("AC3 gone keys are not carried", async () => {
   assert.equal(cmd, `node scripts/lane-status.mjs --watch --deadline 1 --baseline alpha=${fp(stateLine(a))}`);
   assert.doesNotMatch(cmd, /zeta/, "gone key dropped from the re-arm --baseline (decision (e))");
 
-  // Fed back in with the world unchanged: the closed lane is NOT re-reported,
-  // and nothing reads as changed.
   const again = await runWatch(["--watch", "--deadline", "1", "--baseline", baselineOf(cmd)], world);
   assert.equal(again.code, WATCH_EXIT_EXPIRED, again.err.join("\n"));
   assert.equal(again.out.filter((l) => l.includes("gone")).length, 0, again.out.join("\n"));
   assert.equal(again.out.filter((l) => l.includes("changed since last watch")).length, 0, again.out.join("\n"));
   assert.equal(again.out.at(-1), cmd, "an unchanged world re-arms with the same (valid) command");
 
-  // All-gone baseline + empty lane list: not "empty" (decision (b)) — the
-  // watch starts, says every closed lane, and re-arms WITHOUT --baseline
-  // (an empty --baseline would itself be a usage error).
   const empty = mkWorld([]);
   const allGone = await runWatch(["--watch", "--deadline", "1", "--baseline", `alpha=${FP},zeta=${FP}`], empty);
   assert.equal(allGone.code, WATCH_EXIT_EXPIRED, allGone.err.join("\n"));
@@ -202,68 +162,48 @@ test("AC3 gone keys are not carried", async () => {
   ]);
   assert.equal(allGone.out.at(-1), "node scripts/lane-status.mjs --watch --deadline 1");
   assert.equal(baselineOf(allGone.out.at(-1)), null, "no --baseline flag at all");
-  // ...and that re-arm command is itself runnable with zero gone lines.
   const next = await runWatch(["--watch", "--deadline", "1"], empty);
   assert.equal(next.code, WATCH_EXIT_EXPIRED);
   assert.equal(next.out.filter((l) => l.includes("gone")).length, 0);
 });
 
-// ---------------------------------------------------------------------------
-// AC4 --lanes unknown key stays a usage error
-// ---------------------------------------------------------------------------
-
 test("AC4 --lanes unknown key stays a usage error", async () => {
   const a = handoff("e901-alpha");
   const b = handoff("e902-beta");
   const world = mkWorld([["alpha", a], ["beta", b]]);
-  // Under --lanes an absent named lane is kept in the watched set, so an
-  // unknown key cannot mean "closed" — only a typo. Both a pure-typo value
-  // and a typo mixed with valid keys must be rejected before any output.
   for (const value of [`zeta=${FP}`, `alpha=${fp(stateLine(a))},zeta=${FP}`, `alhpa=${fp(stateLine(a))}`]) {
     const r = await runWatch(["--watch", "--lanes", "a,b", "--deadline", "1", "--baseline", value], world);
     assert.equal(r.code, WATCH_EXIT_USAGE, `--lanes a,b --baseline ${value}`);
     assert.match(r.err[0], /^lane-status: /, "usage message on stderr");
     assert.deepEqual(r.out, [], "empty stdout — nothing armed");
   }
-  // Same with the lanes actually named: a key naming neither is still 64.
   const r = await runWatch(["--watch", "--lanes", "alpha,beta", "--deadline", "1", "--baseline", `zeta=${FP}`], world);
   assert.equal(r.code, WATCH_EXIT_USAGE);
   assert.match(r.err[0], /^lane-status: .*zeta/);
   assert.deepEqual(r.out, []);
-  // Control: a correct --lanes baseline is accepted (the rejection is about
-  // the unknown key, not about --lanes + --baseline in general).
   const ok = await runWatch(["--watch", "--lanes", "alpha,beta", "--deadline", "1", "--baseline", `alpha=${fp(stateLine(a))}`], world);
   assert.equal(ok.code, WATCH_EXIT_EXPIRED, ok.err.join("\n"));
 });
 
-// ---------------------------------------------------------------------------
-// Security smoke: boundary inputs at the parser (unit level)
-// ---------------------------------------------------------------------------
-
 test("parseWatchBaseline boundary inputs", () => {
   const keys = ["alpha"];
   const gone = { unknownIsGone: true };
-  // Undefined -> empty map (no --baseline given); not an error.
   assert.equal(parseWatchBaseline(undefined, keys, gone).size, 0);
-  // Gone keys retained in --baseline order, alongside known ones.
   assert.deepEqual([...parseWatchBaseline(`zeta=${FP},alpha=${FP},eta=${FP}`, keys, gone).keys()], ["zeta", "alpha", "eta"]);
-  // Validation is unchanged even with unknownIsGone (decision (b)).
   for (const bad of [
-    "", // empty string
-    ",", // no entries
-    `zeta=${FP},zeta=${FP}`, // repeated gone key
-    `zeta=${FP.toUpperCase()}`, // uppercase hex
-    `zeta=${FP}0`, // wrong length
-    "zeta=", // empty fingerprint
-    `=${FP}`, // empty key
-    `ze ta;rm -rf /=${FP}x`, // special characters + bad fp
-    `${"z".repeat(10_000)}=nothex`, // oversized key, bad fp
+    "",
+    ",",
+    `zeta=${FP},zeta=${FP}`,
+    `zeta=${FP.toUpperCase()}`,
+    `zeta=${FP}0`,
+    "zeta=",
+    `=${FP}`,
+    `ze ta;rm -rf /=${FP}x`,
+    `${"z".repeat(10_000)}=nothex`,
   ]) {
     assert.throws(() => parseWatchBaseline(bad, keys, gone), `--baseline ${JSON.stringify(bad.slice(0, 40))} must throw`);
   }
-  // Without the flag (the --lanes path), an unknown key throws.
   assert.throws(() => parseWatchBaseline(`zeta=${FP}`, keys), /names no watched lane/);
-  // Exact match only (decision (f)): case differs -> unknown.
   assert.throws(() => parseWatchBaseline(`Alpha=${FP}`, keys), /names no watched lane/);
   assert.deepEqual([...parseWatchBaseline(`Alpha=${FP}`, keys, gone).keys()], ["Alpha"]);
 });

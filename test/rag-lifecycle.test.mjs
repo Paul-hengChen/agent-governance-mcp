@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the RAG lifecycle automation: prd_path parse, serialize and
-// preservation (tools/handoff.ts), the SQLite prd_path column, chunk deletion and
-// tombstone sweep, the shared in-flight registry (tools/rag-coalesce.ts) and lazy
-// reindex in prompts/build.ts. Real embeddings are left to scripts/smoke-rag.mjs;
-// the reindex failure path is tested with a missing PRD.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,10 +19,6 @@ import {
   deleteInflight,
   awaitAllInflightFor,
 } from "../dist/tools/rag-coalesce.js";
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 function mkTmp(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `twlife-${prefix}-`));
@@ -64,10 +53,6 @@ function makeResult(text) {
   return { description: "x", messages: [{ role: "user", content: { type: "text", text } }] };
 }
 
-// ============================================================================
-// prd_path schema, round-trip and preservation across writes (AC1, AC12)
-// ============================================================================
-
 test("prd_path round-trip: file mode writes and reads back the path", async () => {
   const tmp = mkTmp("file-rt");
   try {
@@ -98,7 +83,6 @@ test("prd_path preserved when writeState called without it: file mode", async ()
     const prdAbs = path.join(tmp, "PRD.md");
     fs.writeFileSync(prdAbs, "# P");
     await storage.writeState(tmp, "feat", "In_Progress", [], [], undefined, "pm", 0, prdAbs);
-    // Subsequent write without prd_path argument — must preserve prior value.
     await storage.writeState(tmp, "feat", "In_Progress", [], [], undefined, "sr-engineer", 0);
     const state = parseHandoff(tmp);
     assert.equal(state.prd_path, prdAbs, "prd_path must persist across subsequent writes");
@@ -132,17 +116,12 @@ test("schema: re-opening SQLite DB does not throw on prd_path migration", async 
     const dbPath = path.join(tmp, "tw.db");
     const a = new SqliteHandoffStorage(dbPath);
     a.close();
-    // Second open must not throw (duplicate column ALTER is swallowed).
     const b = new SqliteHandoffStorage(dbPath);
     b.close();
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
-
-// ============================================================================
-// resolvePrdPath: locating the PRD file for a workspace (AC2)
-// ============================================================================
 
 test("resolvePrdPath: returns state.prd_path when it exists on disk", () => {
   const tmp = mkTmp("rpp1");
@@ -223,12 +202,6 @@ test("resolvePrdPath: PRD.md at root precedes docs/PRD.md", () => {
   }
 });
 
-// ============================================================================
-// appendSpecContext behaviour: how retrieved PRD context is appended to the prompt (AC3-AC7, AC13)
-// ============================================================================
-
-// Mock storage helpers — used to drive appendSpecContext without spinning SQLite.
-
 function makeLazyReindexCapableMock({
   meta = null,
   upsertCalls,
@@ -290,28 +263,19 @@ test("appendSpecContext: matching invalidation key skips upsertPrdChunks (fresh 
 });
 
 test("appendSpecContext: stale mtime triggers reindex (real buildPrdChunks against missing PRD → graceful no-op)", async () => {
-  // Strategy: set state.prd_path to a non-existent file so buildPrdChunks
-  // returns { error }, ensureIndexFresh returns false, appendSpecContext
-  // degrades to returning prompt unchanged.
   setActiveStorage(
     makeLazyReindexCapableMock({
       meta: { prd_mtime: 999, chunker_version: "1.0", embedding_model: "Xenova/all-MiniLM-L6-v2" },
       parseState: { active_feature: "feat", prd_path: "/nonexistent/PRD.md", completed_tasks: [], pending_notes: [], qa_round: 0, status: "In_Progress", last_updated: "x" },
     }),
   );
-  // Because state.prd_path doesn't exist, resolvePrdPath falls through to
-  // auto-discover; with no PRD.md in /tmp/foo, it returns null → no reindex
-  // attempted, query proceeds normally.
   const out = await appendSpecContext(makeResult("PROMPT"), "/tmp/twlife-stale-missing-ws", "sr-engineer");
   assert.match(out.messages[0].content.text, /SPEC_BLOCK/, "should still query and inject when no PRD found");
 });
 
 test("appendSpecContext: null meta triggers reindex; failure degrades gracefully", async () => {
-  // Same strategy: ensure reindex attempt fails (no real PRD), prompt unchanged.
   const tmp = mkTmp("null-meta");
   try {
-    // Workspace has no PRD candidates; resolvePrdPath returns null → no reindex
-    // attempted. The "null meta + no PRD" path: query still runs.
     setActiveStorage(
       makeLazyReindexCapableMock({
         meta: null,
@@ -334,15 +298,10 @@ test("appendSpecContext: reindex failure (upsertPrdChunks throws) returns prompt
       parse: () => ({ active_feature: "feat", prd_path: prdAbs, completed_tasks: [], pending_notes: [], qa_round: 0, status: "In_Progress", last_updated: "x" }),
       listTasks: () => null,
       queryPrdSpec: async () => "SPEC_BLOCK",
-      // Force stale meta so reindex is attempted.
       getPrdIndexMeta: () => ({ prd_mtime: -1, chunker_version: "0.0", embedding_model: "x/y" }),
       upsertPrdChunks: () => { throw new Error("simulated DB failure"); },
     });
     const out = await appendSpecContext(makeResult("PROMPT"), tmp, "sr-engineer");
-    // Reindex tried, real buildPrdChunks ran on the tiny PRD, then
-    // upsertPrdChunks throws → ensureIndexFresh returns false → unchanged.
-    // (We accept either "PROMPT" exact, or that no SPEC_BLOCK appears, because
-    // the contract is "degrade silently".)
     assert.equal(
       /SPEC_BLOCK/.test(out.messages[0].content.text),
       false,
@@ -353,18 +312,12 @@ test("appendSpecContext: reindex failure (upsertPrdChunks throws) returns prompt
   }
 });
 
-// ============================================================================
-// Coalescing: the in-flight indexing registry lets concurrent runs share one (AC5)
-// ============================================================================
-
 test("rag-coalesce: setInflight / getInflight round-trip + deleteInflight clears", async () => {
-  // Use a sentinel promise so it persists until cleared.
   let resolveSentinel;
   const sentinel = new Promise((res) => { resolveSentinel = res; });
   const key = getInflightKey("/ws-coalesce", "/ws-coalesce/PRD.md");
   setInflight(key, sentinel);
 
-  // Direct re-import to grab the current state of the inflight registry.
   const { getInflight, deleteInflight } = await import("../dist/tools/rag-coalesce.js");
   assert.equal(getInflight(key), sentinel, "getInflight must return the registered promise");
   deleteInflight(key);
@@ -381,7 +334,6 @@ test("rag-coalesce: awaitAllInflightFor resolves only after in-flight promise se
   let awaited = false;
   const p = awaitAllInflightFor("/ws-await").then(() => { awaited = true; });
 
-  // Microtask flush — awaited must still be false.
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(awaited, false, "must not resolve before inner promise settles");
@@ -395,19 +347,13 @@ test("rag-coalesce: awaitAllInflightFor resolves only after in-flight promise se
 test("rag-coalesce: awaitAllInflightFor swallows rejections from in-flight promises", async () => {
   const key = getInflightKey("/ws-reject", "/ws-reject/PRD.md");
   setInflight(key, Promise.reject(new Error("boom")));
-  // Must NOT throw — PASS cleanup hook depends on this.
   await awaitAllInflightFor("/ws-reject");
   deleteInflight(key);
 });
 
 test("rag-coalesce: awaitAllInflightFor for unrelated workspace is a no-op", async () => {
-  // Should resolve immediately with no in-flight matches.
   await awaitAllInflightFor("/no-such-workspace");
 });
-
-// ============================================================================
-// deletePrdChunks: clearing a workspace's indexed PRD chunks (AC8, AC11)
-// ============================================================================
 
 test(
   "deletePrdChunks: removes all chunks for workspace and returns count",
@@ -455,31 +401,20 @@ test("FileHandoffStorage: lacks deletePrdChunks method (file-mode no-op contract
   assert.equal(typeof s.deletePrdChunks, "undefined", "file mode must not advertise deletePrdChunks");
 });
 
-// ============================================================================
-// Tombstone sweep: dropping chunks of workspaces whose directory is gone (AC10)
-// ============================================================================
-
 test(
   "tombstone: drops chunks for workspaces whose directory no longer exists",
   async () => {
     await withSqliteStorage(async (storage) => {
-      // Seed chunks for two workspaces: one real (tmp dir), one fake.
       const realDir = mkTmp("tomb-real");
       const fakeDir = "/tmp/tomb-DOES-NOT-EXIST-" + Date.now();
       try {
         storage.upsertPrdChunks(realDir, [makeChunk("c000")]);
         storage.upsertPrdChunks(fakeDir, [makeChunk("c000")]);
-        // First seed already triggered the sweep (via upsertPrdChunks).
-        // Reset the flag by reaching into the private field for THIS test
-        // only — we explicitly seeded BEFORE the workspace existed for the
-        // fake one, so we need a fresh sweep to GC it.
-        // Simplest: instantiate a fresh storage on the same DB.
       } finally {
         fs.rmSync(realDir, { recursive: true, force: true });
       }
     });
 
-    // Re-open the DB on the SAME file path to get a fresh _tombstoneSwept = false.
     const tmp = mkTmp("tomb-restart");
     try {
       const { SqliteHandoffStorage } = await import("../dist/tools/storage-sqlite.js");
@@ -491,9 +426,7 @@ test(
       stage1.upsertPrdChunks(fakeDir, [makeChunk("c000")]);
       stage1.close();
 
-      // Now realDir still exists; fakeDir never did. Re-open with fresh sweep.
       const stage2 = new SqliteHandoffStorage(dbPath);
-      // Trigger sweep via any RAG op.
       stage2.getPrdIndexMeta(realDir);
       assert.equal(stage2.listPrdChunks(realDir).length, 1, "real workspace chunks survive");
       assert.equal(stage2.listPrdChunks(fakeDir).length, 0, "fake workspace chunks tombstoned");
@@ -514,14 +447,10 @@ test(
       const dbPath = path.join(tmp, "tw.db");
       const s = new SqliteHandoffStorage(dbPath);
 
-      // First op fires the sweep (no chunks yet → no-op but flag flips).
       s.getPrdIndexMeta("/tmp/ws-anything");
 
-      // Now insert chunks for a fake workspace AFTER the sweep has fired.
-      // Subsequent RAG ops MUST NOT re-sweep them.
       const fakeDir = "/tmp/tomb-AFTER-SWEEP-" + Date.now();
       s.upsertPrdChunks(fakeDir, [makeChunk("c000")]);
-      // upsertPrdChunks called ensureTombstoneSwept, but flag already set → skipped.
       const rows = s.listPrdChunks(fakeDir);
       assert.equal(rows.length, 1, "fake-workspace chunks survive because sweep already ran");
       s.close();
@@ -530,13 +459,6 @@ test(
     }
   },
 );
-
-// ============================================================================
-// Path-traversal guard for UpdateStateArgs.prd_path
-// (Mirrors index.ts:UpdateStateArgs.refine — the schema isn't exported,
-// so we replicate the predicate the same way test/rag.test.mjs does for
-// IndexPrdArgs.)
-// ============================================================================
 
 function isPrdInsideWorkspace(ws, prd) {
   if (!path.isAbsolute(prd)) return false;
@@ -556,10 +478,6 @@ test("path guard: prd_path traversal rejected at zod boundary (.. resolution)", 
 test("path guard: prd_path accepted when inside workspace", () => {
   assert.equal(isPrdInsideWorkspace("/Users/me/proj", "/Users/me/proj/docs/PRD.md"), true);
 });
-
-// ============================================================================
-// Cleanup
-// ============================================================================
 
 after(() => {
   setActiveStorage(new FileHandoffStorage());

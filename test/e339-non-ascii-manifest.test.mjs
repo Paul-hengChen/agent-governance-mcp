@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E339-01) for specs/e289-render-addendum.md AC-E339-1..2: `handoff`'s git status fact reads paths
-// unquoted (`-c core.quotePath=false`). By default git prints a non-ASCII path as a quoted, octal-escaped string,
-// which escapes the manifest self-exclusion (pasting the section dirties the manifest itself) and makes a clean
-// `handoff --check` report a difference that is not there. Fixture: a temp git primary (with a bare origin) whose
-// committed manifest is `specs/fanout-波次.md`, built under os.tmpdir(); nothing reads the repo's own manifests.
-// AC-E339-3 (HANDOFF_GIT_FAILED still names `status`) is a code-reading criterion covered by the code review.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -48,7 +40,6 @@ const MANIFEST = [
   "",
 ].join("\n");
 
-/** A primary on main == origin/main, clean, holding the committed manifest `specs/fanout-波次.md`. */
 async function makeRepo(name) {
   const root = path.join(TMP, name);
   const primary = path.join(root, "primary");
@@ -62,7 +53,6 @@ async function makeRepo(name) {
   git(primary, "commit", "-q", "-m", "base");
   git(primary, "remote", "add", "origin", path.join(root, "origin.git"));
   git(primary, "push", "-q", "origin", "main");
-  // The primary lane-status row needs a readable handoff state (.current/ is git-ignored, so the tree stays clean).
   resetSession();
   await writeHandoffState({
     workspacePath: primary,
@@ -83,7 +73,6 @@ const run = (args) => {
 const fact = (text, key) => new RegExp(`^- ${key}：(.*)$`, "m").exec(text)?.[1];
 
 test("AC-E339-1 a pasted section in a non-ASCII-named manifest checks clean", async () => {
-  // WHY: the manifest's own status line must be recognised (and left out) whatever its file name's script.
   const w = await makeRepo("paste");
   const g = run([w.M]);
   assert.equal(g.status, 0, g.stderr);
@@ -102,7 +91,6 @@ test("AC-E339-1 a pasted section in a non-ASCII-named manifest checks clean", as
 });
 
 test("AC-E339-2 an untracked non-ASCII file is listed unquoted", async () => {
-  // WHY: quoted output ("\346\226\260...") is unreadable and cannot be matched against the manifest path.
   const w = await makeRepo("untracked");
   fs.writeFileSync(path.join(w.primary, "新檔.txt"), "x\n");
   const g = run([w.M]);

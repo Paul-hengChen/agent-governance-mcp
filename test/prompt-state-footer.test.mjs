@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the state footer on every role prompt: a missing or unreadable
-// handoff is reported loudly with the paths checked, and the constitution is
-// delivered once per session (specs/c6-c11-prompt-state-injection.md). index.ts
-// connects stdio at import, so server-level cases spawn the compiled server and
-// speak JSON-RPC; footer cases call buildPromptForRole directly.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/prompt-state-footer.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,35 +14,23 @@ const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "d
 
 setActiveStorage(new FileHandoffStorage());
 
-// resolveCurrentLanePaths is lane-scoped. None of this file's fixture
-// workspaces carry a `.git` (they're plain
-// mkdtempSync temp dirs), so resolveCurrentLane falls back to PRIMARY_LANE
-// ("_primary") for every one of them — prompts/build.ts (a sanctioned
-// resolveCurrentLanePaths caller) resolves the same way in production.
-// (e123b9 J2, spec AC1)
 const HANDOFF_REL = path.join(".current", "_primary", "handoff.md");
-// The older flat path the read-only parser falls back to (Copy/Strings
-// footer.bothpaths, E137).
 const FLAT_HANDOFF_REL = path.join(".current", "handoff.md");
 const S03_HEADLINE = "constitution already in context via hook — omitted";
 const S03_RECOVERY = "(If you do NOT see the governance constitution earlier in this session, " +
   "it was not actually delivered: call tw_switch_role to load the role SOP " +
   "and treat the constitution as required — do not proceed ungoverned.)";
 
-// --- fixture helpers ---------------------------------------------------
-
 function mkTempWorkspace(prefix = "twpsf-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-// Managed (has .current/) but no handoff.md yet — S01b territory (AC-1).
 function managedEmptyWorkspace() {
   const ws = mkTempWorkspace();
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   return ws;
 }
 
-// Unmanaged: no .current/, no tasks.md — S01a territory (AC-2).
 function unmanagedWorkspace() {
   return mkTempWorkspace();
 }
@@ -64,9 +44,6 @@ async function realHandoffWorkspace(feature) {
 
 function corruptYamlWorkspace() {
   const ws = managedEmptyWorkspace();
-  // Unterminated quoted scalar -> js-yaml throws on load (tools/handoff.ts
-  // readAndMigrate, ~line 115) -> buildPromptForRole must capture it as
-  // stateError, never as "file not found".
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     '---\nactive_feature: "unterminated\nstatus: In_Progress\n---\n',
@@ -76,8 +53,6 @@ function corruptYamlWorkspace() {
 
 function futureSchemaVersionWorkspace() {
   const ws = managedEmptyWorkspace();
-  // schema_version newer than CURRENT_VERSIONS.handoff (5) -> runMigrations
-  // refuse-loud throws (schema/versions.ts) -> same S02 branch as a YAML error.
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     "---\nschema_version: 999\nactive_feature: foo\nstatus: In_Progress\n---\n",
@@ -89,19 +64,12 @@ function rm(ws) {
   fs.rmSync(ws, { recursive: true, force: true });
 }
 
-// ---------------------------------------------------------------------------
-// AC-1 / S01b — genuinely fresh managed workspace
-// ---------------------------------------------------------------------------
-
 test("AC-1/S01b: genuinely fresh managed workspace names the resolved path + source, never bare 'Fresh project'", () => {
   const ws = managedEmptyWorkspace();
   try {
     const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg", false)
       .messages[0].content.text;
     assert.ok(text.includes(path.join(ws, HANDOFF_REL)), "footer must name the exact resolved handoff path");
-    // The read path falls back lane -> flat, so the "not found" diagnostic must
-    // name BOTH absolute paths that were looked at, verbatim. (E137 AC7, spec
-    // ruling item 4, Copy/Strings footer.bothpaths)
     assert.ok(
       text.includes(`No handoff.md found at ${path.join(ws, HANDOFF_REL)} or at the legacy flat path ${path.join(ws, FLAT_HANDOFF_REL)}`),
       "S01b must name both the lane path and the legacy flat path (E137 footer.bothpaths)",
@@ -131,10 +99,6 @@ test("AC-1: S01b threads all three resolution-source values verbatim", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-2 / S01a — wrong/unmanaged path is visible, never masked as fresh
-// ---------------------------------------------------------------------------
-
 test("AC-2/S01a: unmanaged path renders 'resolution suspect', names path+source, never bare 'Fresh project'", () => {
   const ws = unmanagedWorkspace();
   try {
@@ -142,7 +106,6 @@ test("AC-2/S01a: unmanaged path renders 'resolution suspect', names path+source,
       .messages[0].content.text;
     assert.ok(text.includes("resolution suspect"), "an unmanaged path must render the S01a stronger lead");
     assert.ok(text.includes(ws), "footer must name the resolved (wrong) path — this is what makes a mismatch diffable (AC-2)");
-    // S01a (wrong path) names both absolute paths too. (E137 AC7, footer.bothpaths)
     assert.ok(
       text.includes(`No handoff.md found at ${path.join(ws, HANDOFF_REL)} or at the legacy flat path ${path.join(ws, FLAT_HANDOFF_REL)}`),
       "S01a must name both the lane path and the legacy flat path (E137 footer.bothpaths)",
@@ -158,10 +121,6 @@ test("AC-2/S01a: unmanaged path renders 'resolution suspect', names path+source,
     rm(ws);
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC-3 / S02 — read/parse errors surface loudly, NEVER as "no state"
-// ---------------------------------------------------------------------------
 
 test("AC-3/S02: malformed YAML frontmatter never renders as fresh; footer names path + error text", () => {
   const ws = corruptYamlWorkspace();
@@ -192,11 +151,6 @@ test("AC-3/S02: a future schema_version (refuse-loud migration throw) also rende
   }
 });
 
-// ---------------------------------------------------------------------------
-// Normal handoff -> state JSON block UNCHANGED: the loud footer is added only
-// on the not-found/error branches; the happy path is untouched. (C6, task item 2)
-// ---------------------------------------------------------------------------
-
 test("normal handoff: state parses -> JSON state block renders exactly as before C6 (no S01/S02 text)", async () => {
   const ws = await realHandoffWorkspace("normal-handoff-feat");
   try {
@@ -211,10 +165,6 @@ test("normal handoff: state parses -> JSON state block renders exactly as before
     rm(ws);
   }
 });
-
-// ---------------------------------------------------------------------------
-// DR-6 — buildPromptForRole purity
-// ---------------------------------------------------------------------------
 
 test("DR-6: buildPromptForRole is pure — repeated omit=false calls on the same workspace are byte-identical", async () => {
   const ws = await realHandoffWorkspace("purity-feat");
@@ -234,10 +184,6 @@ test("DR-6: omitConstitution=true changes ONLY the constitution slice — skill 
   try {
     const full = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", false).messages[0].content.text;
     const omitted = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", true).messages[0].content.text;
-    // Anchor on the skill's own title heading (stable across omit=true/false —
-    // it lives entirely AFTER the constitution slice) rather than re-deriving
-    // composeConstitution's output, which would just re-test production logic
-    // against itself.
     const anchor = "# Skill: sr-engineer";
     const aIdx = full.indexOf(anchor);
     const bIdx = omitted.indexOf(anchor);
@@ -255,12 +201,6 @@ test("DR-6: omitConstitution=true changes ONLY the constitution slice — skill 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-6 — resolvePrdPath's existsSync guard: a stale prd_path pointing at a
-// missing file is dropped. No production change here; these tests keep the
-// existing guard from being removed. (C6-03, DR-7)
-// ---------------------------------------------------------------------------
-
 function fixtureState(prdPath) {
   return {
     active_feature: "f",
@@ -275,7 +215,7 @@ function fixtureState(prdPath) {
 }
 
 test("C6-03/AC-6: a stale (nonexistent) state.prd_path degrades to null when no auto-discover file exists — never throws", () => {
-  const ws = unmanagedWorkspace(); // no PRD.md / docs/PRD.md / specs/PRD.md either
+  const ws = unmanagedWorkspace();
   try {
     const state = fixtureState("/nonexistent/home-dir-rename/PRD.md");
     assert.doesNotThrow(() => resolvePrdPath(ws, state), "resolvePrdPath must never throw on a stale prd_path");
@@ -324,19 +264,6 @@ test("C6-03/AC-6: a LIVE (existing) state.prd_path is still trusted verbatim (co
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-4 / AC-7 / AC-8 / DR-5 — end-to-end through the real server process,
-// since resolveWorkspacePath, the L1 dedup Set and hookMarkerFresh live in
-// index.ts and cannot be imported in-process.
-// ---------------------------------------------------------------------------
-
-// Response-driven: resolves as soon as every id-bearing request sent (the
-// initialize handshake plus each entry in `requests`) has a matching
-// response on stdout, parsed incrementally as data arrives. `waitMs` is a
-// generous ceiling — a failure backstop, not the expected runtime — so the
-// test resolves fast under normal load and only pays the full wait when the
-// server genuinely never replies (cold-start-under-full-suite-concurrency
-// made an older fixed-sleep-then-kill version flaky). (E15)
 function sendPromptRequests(spawnOpts, requests, waitMs = 20000) {
   return new Promise((resolve) => {
     const dist = path.join(ROOT, "dist", "index.js");
@@ -358,8 +285,6 @@ function sendPromptRequests(spawnOpts, requests, waitMs = 20000) {
       resolve(byId);
     };
 
-    // Decode stdout as one UTF-8 stream: a per-chunk d.toString() splits a multi-byte character that straddles a
-    // pipe-chunk boundary (E611 S10).
     p.stdout.setEncoding("utf8");
     p.stdout.on("data", (d) => {
       stdout += d;
@@ -369,13 +294,11 @@ function sendPromptRequests(spawnOpts, requests, waitMs = 20000) {
           const msg = JSON.parse(line);
           if (msg && msg.id != null) byId.set(msg.id, msg);
         } catch {
-          // Partial line mid-chunk — full stdout is reprocessed on the next
-          // data event, so this line will parse successfully once complete.
         }
       }
       if ([...expectedIds].every((id) => byId.has(id))) finish();
     });
-    p.stderr.on("data", () => {}); // suppress server startup banner noise
+    p.stderr.on("data", () => {});
     p.on("close", finish);
 
     const send = (msg) => p.stdin.write(JSON.stringify(msg) + "\n");
@@ -405,16 +328,8 @@ test("AC-4/AC-7/AC-8/DR-5/e2e: env threading, arg-priority-over-env, L1 same-pro
     const byId = await sendPromptRequests(
       { env: { CLAUDE_PROJECT_DIR: wsEnv } },
       [
-        // 1st fetch, resolved via CLAUDE_PROJECT_DIR env (no arg) -> full constitution.
         { id: 2, name: "teamwork", arguments: {} },
-        // 2nd fetch, SAME resolved workspace (still no arg -> still wsEnv via
-        // env) -> L1 dedup (AC-8: two different /teamwork* prompts in one
-        // session) -> S03, not a second full copy.
         { id: 3, name: "teamwork-lite", arguments: {} },
-        // 3rd fetch, EXPLICIT arg overriding the env for a DIFFERENT
-        // workspace -> proves arg > env priority (DR-1) AND that L1 is keyed
-        // per-workspace, not a global flag (a fresh workspace still gets the
-        // full constitution even mid-session).
         { id: 4, name: "teamwork", arguments: { workspace_path: wsArg } },
       ],
     );
@@ -473,7 +388,7 @@ test("C11/AC-7 L2 fail-safe: stale (>120s), malformed, and absent markers all de
   fs.writeFileSync(path.join(wsStale, ".current", ".agc-hook-marker.json"), JSON.stringify({ ts: Date.now() - 130_000, pid: 1 }));
   const wsMalformed = managedEmptyWorkspace();
   fs.writeFileSync(path.join(wsMalformed, ".current", ".agc-hook-marker.json"), "{not json");
-  const wsAbsent = managedEmptyWorkspace(); // no marker file at all
+  const wsAbsent = managedEmptyWorkspace();
   try {
     const byId = await sendPromptRequests({}, [
       { id: 2, name: "teamwork", arguments: { workspace_path: wsStale } },
@@ -491,14 +406,6 @@ test("C11/AC-7 L2 fail-safe: stale (>120s), malformed, and absent markers all de
     rm(wsAbsent);
   }
 });
-
-// ---------------------------------------------------------------------------
-// A workspace_path arg that does not look like a path is ignored: Claude Code
-// puts any text typed after "/teamwork ..." into that one slot, so
-// looksLikePath() sends free text to the CLAUDE_PROJECT_DIR/cwd chain instead
-// of treating it as a path (specs/d1-prompt-arg-workspace-fallback.md). Spawns
-// the real server, like the block above.
-// ---------------------------------------------------------------------------
 
 test("D1/AC-1: non-path-shaped (free-text) arg falls through to the CLAUDE_PROJECT_DIR env chain, never treated as a path", async () => {
   const ws = managedEmptyWorkspace();
@@ -590,14 +497,6 @@ test("D1/AC-5: absent workspace_path arg is byte-identical to pre-D1 — still r
     rm(ws);
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC2 (normalizeWorkspacePath, prompts/build.ts, re-exported by index.ts): the resolved workspace is absolute and
-// normalized for every source: "~" and "~/x" expand to os.homedir(), a relative
-// path resolves against the server cwd, an absolute one is unchanged. Tilde
-// fixtures point HOME at a temp dir. Each is a fresh workspace, so the footer
-// names the exact resolved handoff path, proving the expansion.
-// ---------------------------------------------------------------------------
 
 test("AC2/tilde-bare: a bare \"~\" workspace_path arg expands to os.homedir() ($HOME override) and resolves to the real managed workspace living there", async () => {
   const fakeHome = mkTempWorkspace("twpsf-ac2-home-");

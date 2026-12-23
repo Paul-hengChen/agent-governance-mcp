@@ -147,14 +147,13 @@ The pre-flight check (`enforcePreFlight`) is in-memory per process. The freshnes
 
 There is **no single constitution file**. Assembly is additive: a fragment ships when its tag's predicate holds for the dispatch mode, and the other fragments never load. So "what does role X receive?" is answered by which files got concatenated. Pick by what you are doing:
 
-**Read the whole thing.** A composed full-text copy is committed:
+**Read the whole thing.** `cat content/const-*.md` prints all 15 fragments in order. A composed full-text copy of the coordinator SOP is committed:
 
 ```
-test/fixtures/compose-golden/constitution-monolith.txt      # all 15 fragments
 test/fixtures/compose-golden/skill-coordinator-monolith.txt # all coord-*.md fragments
 ```
 
-These are **golden test fixtures, not the source of truth**. `test/compose-equivalence.test.mjs` and `test/skill-manifest.test.mjs` assert they stay byte-identical to the live composition; the other fixtures in that directory pin the composed prompt per dispatch mode and the SessionStart hook output. They cannot silently go stale, but **editing any fragment turns those tests red until you re-baseline the golden**. That is expected and deliberate: every constitution wording change becomes an explicit, reviewable diff.
+It is a **golden test fixture, not the source of truth**. `test/skill-manifest.test.mjs` asserts it stays byte-identical to the live composition; the other fixtures in that directory pin the composed prompt per dispatch mode and the SessionStart hook output (`test/compose-equivalence.test.mjs`). They cannot silently go stale, but **editing any fragment turns those tests red until you re-baseline the golden**. That is expected and deliberate: every constitution wording change becomes an explicit, reviewable diff.
 
 Re-baseline with the capture script, never by hand-editing a fixture:
 
@@ -164,7 +163,7 @@ node scripts/capture-constitution-golden.mjs
 git diff --stat test/fixtures/compose-golden/   # review the wording diff before committing
 ```
 
-The script regenerates every fixture in `test/fixtures/compose-golden/` from the current `content/` sources (the two monoliths use the same composition the two tests compute), prints each fixture's size, and exits non-zero if the directory holds a fixture it does not produce. Run with no fragment edits pending, it changes nothing. Expect to re-baseline the context-budget caps in `test/context-budget.test.mjs` too when a fragment grows.
+The script regenerates every fixture in `test/fixtures/compose-golden/` from the current `content/` sources (`skill-coordinator-monolith.txt` uses the same composition `test/skill-manifest.test.mjs` computes), prints each fixture's size, and exits non-zero if the directory holds a fixture it does not produce. Run with no fragment edits pending, it changes nothing. Expect to re-baseline the context-budget caps in `test/context-budget.test.mjs` too when a fragment grows.
 
 **Edit it.** The 15 `content/const-*.md` fragments are the source. Document order is the order in `CONSTITUTION_SEGMENTS` (`prompts/constitution-manifest.ts`), which the filename number prefixes mirror, so `cat content/const-*.md` reads correctly. Each fragment carries one tag:
 

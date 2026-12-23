@@ -77,8 +77,6 @@ interface PlannedMove {
 function planMoves(
   srcDir: string,
   destDir: string,
-  direction: string,
-  mergeSidecars: boolean,
   requiredMayBeAbsent = false,
 ): { plan: PlannedMove[]; skipped: string[] } {
   const plan: PlannedMove[] = [];
@@ -94,7 +92,7 @@ function planMoves(
       if (entry.required && requiredMayBeAbsent) continue;
       if (entry.required) {
         throw new Error(
-          `lane-migrate (${direction}): required lane file ${entry.filename} not found at ${src} — nothing moved`,
+          `lane-migrate (flat->lane): required lane file ${entry.filename} not found at ${src} — nothing moved`,
         );
       }
       skipped.push(entry.filename);
@@ -105,7 +103,7 @@ function planMoves(
       const destIsFile = isFile(dest);
       const srcBytes = fs.readFileSync(src);
       const destBytes = destIsFile ? fs.readFileSync(dest) : null;
-      const sidecarMerge = mergeSidecars && !entry.required && isAppendLog(entry) && destIsFile;
+      const sidecarMerge = !entry.required && isAppendLog(entry) && destIsFile;
       if (destBytes !== null && destBytes.equals(srcBytes)) {
         action = "drop";
       } else if (sidecarMerge && destBytes !== null && isBytePrefix(srcBytes, destBytes)) {
@@ -114,7 +112,7 @@ function planMoves(
         action = "merge";
       } else {
         throw new Error(
-          `lane-migrate (${direction}): destination ${dest} already exists with different ` +
+          `lane-migrate (flat->lane): destination ${dest} already exists with different ` +
             `content than ${src} — refusing to clobber; nothing moved`,
         );
       }
@@ -195,7 +193,7 @@ export function migrateFlatToLaneLocked(
       `lane-migrate (flat->lane): ${laneDir} exists and is not a directory — nothing moved`,
     );
   }
-  const { plan, skipped } = planMoves(flatDir, laneDir, "flat->lane", true, missingRequired.length > 0);
+  const { plan, skipped } = planMoves(flatDir, laneDir, missingRequired.length > 0);
   if (alreadyInLane && plan.length === 0) {
     return { lane, moved: [], skipped: [], merged: [], alreadyMigrated: true };
   }

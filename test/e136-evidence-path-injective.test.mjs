@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e139-evidence-verdict-integrity.md E136 (AC-E136-1..5, AC-E136-7).
-// Invariant: the evidence filename stem is an injective, case-fold-safe, path-safe encoding of the
-// task id, so one task's evidence can never satisfy another task's gate. AC-E136-6 (path traversal)
-// is proven by the re-pinned test in test/qa-flow.test.mjs. No assertion reads the real qa_reports/.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,7 +19,6 @@ function mkWorkspace(prefix = "e136-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-// Test-local inverse of the documented table: "__HHHH" -> unit, "_X" -> lower-case x, else literal.
 function decode(stem) {
   let out = "";
   for (let i = 0; i < stem.length; ) {
@@ -54,7 +47,6 @@ test("AC-E136-1: encodeEvidenceId implements the documented table and examples e
   assert.equal(encodeEvidenceId("\u0000"), "__0000");
   assert.equal(encodeEvidenceId("é"), "__00E9");
   assert.equal(encodeEvidenceId("\uD800"), "__D800");
-  // UTF-16 code units, not code points: an astral char is two lone-surrogate tokens
   assert.equal(encodeEvidenceId("\u{1F600}"), "__D83D__DE00");
   assert.equal(encodeEvidenceId(""), "");
 });
@@ -70,7 +62,6 @@ test("AC-E136-2: canonical ids encode to themselves and every site yields the pr
     assert.equal(qaEvidencePath(ws, id), path.join(ws, "qa_reports", `review_${id}.md`));
     assert.equal(visualEvidencePath(ws, id), path.join(ws, "qa_reports", `visual_${id}.md`));
   }
-  // code-review, ac-execution, expected-red, visual and evidence-lookup sites: observe by writing at the legacy path.
   fs.mkdirSync(path.join(ws, "qa_reports"), { recursive: true });
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   for (const id of CANONICAL) {
@@ -112,38 +103,32 @@ test("AC-E136-3: injective, case-fold-safe, and invertible over a generated corp
 
 test("AC-E136-4: each of the six sites derives its stem from encodeEvidenceId, and none keeps a taskId.replace( call", async () => {
   const ws = mkWorkspace();
-  const id = "t-x/1"; // non-canonical on purpose: distinguishes the encoder from the old sanitiser
+  const id = "t-x/1";
   const enc = encodeEvidenceId(id);
   assert.notEqual(enc, legacy(id));
 
   assert.equal(qaEvidencePath(ws, id), path.join(ws, "qa_reports", `review_${enc}.md`));
   assert.equal(visualEvidencePath(ws, id), path.join(ws, "qa_reports", `visual_${enc}.md`));
 
-  // code-review site: record then observe the filename actually written
   await recordCodeReviewInFile(ws, [id], "APPROVED", "code-reviewer", "ok");
   assert.deepEqual(fs.readdirSync(path.join(ws, "review_reports")), [`review_${enc}.md`]);
   assert.deepEqual(hasCodeReviewEvidenceInFile(ws, [id]).present, [id]);
 
-  // judge-review record (code-reviewer, E435) + hasEvidenceAnywhere
   await recordReviewInFile(ws, [id], "PASS", "code-reviewer", "## Expected-Red Diff\nx\n## AC Execution Log\nx\n");
   assert.deepEqual(fs.readdirSync(path.join(ws, "qa_reports")), [`review_${enc}.md`]);
   assert.ok(hasEvidenceAnywhere(ws, [id]).has(id));
 
-  // expected-red and ac-execution lookups read that same file
   assert.equal(hasExpectedRedDisposition(ws, [id]).present, true);
   const ac = hasAcExecutionLogDisposition(ws, [id]);
   assert.equal(ac.present, true);
   assert.deepEqual(ac.checkedPaths, [path.join(ws, "qa_reports", `review_${enc}.md`)]);
 
-  // a missing id names the encoded direct path in checkedPaths
   const miss = hasAcExecutionLogDisposition(ws, ["t-y/2"]);
   assert.deepEqual(miss.checkedPaths, [path.join(ws, "qa_reports", `review_${encodeEvidenceId("t-y/2")}.md`)]);
 
-  // visual lookup
   fs.writeFileSync(visualEvidencePath(ws, id), "x\n");
   assert.deepEqual(hasVisualEvidenceInFile(ws, [id]).missing, []);
 
-  // source pin: none of the six files still derives the stem with taskId.replace(
   for (const f of [
     "gates/qa-review.ts", "gates/code-review.ts", "gates/ac-execution.ts",
     "gates/expected-red.ts", "gates/visual.ts", "tools/evidence-lookup.ts",
@@ -163,10 +148,8 @@ test("AC-E136-5: evidence for T-X-01 never satisfies t-x-01 (the E120 door), QA 
   assert.deepEqual(hasEvidenceInFile(ws, ["t-x-01"]).missing, ["t-x-01"]);
   assert.deepEqual(hasCodeReviewEvidenceInFile(ws, ["t-x-01"]).missing, ["t-x-01"]);
   assert.equal(hasEvidenceAnywhere(ws, ["t-x-01"]).has("t-x-01"), false);
-  // positive control: the exact id is still found
   assert.deepEqual(hasEvidenceInFile(ws, ["T-X-01"]).present, ["T-X-01"]);
   assert.deepEqual(hasCodeReviewEvidenceInFile(ws, ["T-X-01"]).present, ["T-X-01"]);
-  // a sanitiser-collision pair: T-A_1 does not borrow T-A/1's file
   fs.writeFileSync(path.join(ws, "qa_reports", `review_${encodeEvidenceId("T-A/1")}.md`), "x\n");
   assert.deepEqual(hasEvidenceInFile(ws, ["T-A_1"]).missing, ["T-A_1"]);
   assert.deepEqual(hasEvidenceInFile(ws, ["T-A/1"]).present, ["T-A/1"]);
@@ -178,7 +161,6 @@ test("AC-E136-7: the active_feature sanitisers keep the old lossy behaviour (byt
   assert.equal(specFilePath(ws, "..feat"), path.join(ws, "specs", "_feat.md"));
   assert.equal(expectedRedManifestPath(ws, "a/b c"), path.join(ws, "qa_reports", "expected-red_a_b_c.txt"));
   assert.equal(expectedRedManifestPath(ws, "lower-Case"), path.join(ws, "qa_reports", "expected-red_lower-Case.txt"));
-  // designFilePath is module-private, so pin its source
   const vis = fs.readFileSync(path.join(ROOT, "gates", "visual.ts"), "utf-8");
   assert.ok(vis.includes('.replace(/[^A-Za-z0-9._-]/g, "_")'));
   assert.ok(vis.includes('.replace(/\\.\\.+/g, "_")'));

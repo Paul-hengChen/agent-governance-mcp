@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e453-served-text-v5.md AC15 (ticket E457: doc numbers).
-// WHY: AC15 runs the doc-number checker on mutated text against the live `UPDATE_STATE_GATE_PIPELINE.length` /
-// `GATE_REGISTRY.length` (read from dist/), so a checker that silently matches nothing cannot pass. Text checks
-// normalise runs of whitespace to one space.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as path from "node:path";
@@ -17,11 +11,6 @@ const { GATE_REGISTRY } = await imp("dist", "gates", "registry.js");
 const { UPDATE_STATE_GATE_PIPELINE } = await imp("dist", "tools", "handoff-orchestrator.js");
 const LIVE = { steps: UPDATE_STATE_GATE_PIPELINE.length, gates: GATE_REGISTRY.length };
 
-// ------------------------------------------------------------------ the doc-number checker (AC15)
-
-// A statement is `<n>-step` / `<n> steps` (pipeline length) or `<n> entries` / `<n> gate definitions` /
-// `<n> gates` (gate count). A number preceded by `§`, `.` or a digit is not a statement (`§3.1 gates`).
-// Returns one finding per statement whose number differs from the live count.
 function checkDocNumbers(text, live) {
   const findings = [];
   const re = /(?<![§.\d])(\d+)(-step\b| steps\b| entries\b| gate definitions\b| gates\b)/g;
@@ -33,10 +22,7 @@ function checkDocNumbers(text, live) {
   return findings;
 }
 
-// ================================================================== AC15
-
 test("AC15: the doc-number checker reports mutated numbers and passes correct, § and dotted numbers", () => {
-  // Checker sanity on mutated text first: each wrong statement is reported, correct and § numbers are not.
   const wrongSteps = LIVE.steps + 1;
   const wrongGates = LIVE.gates + 2;
   for (const s of [`the ${wrongSteps}-step pipeline`, `${wrongGates} entries`, `${wrongGates} gate definitions`, `${wrongSteps} gates`]) {

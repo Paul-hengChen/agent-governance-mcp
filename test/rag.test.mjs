@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the RAG pipeline (tools/rag.ts, the RAG methods of
-// tools/storage-sqlite.ts, appendSpecContext in prompts/build.ts and the
-// IndexPrdArgs refinements in index.ts), run from dist/. Loading the real
-// embedding model is left to scripts/smoke-rag.mjs, so CI skips its cold start.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,10 +11,6 @@ import {
 } from "../dist/tools/rag.js";
 import { appendSpecContext } from "../dist/prompts/build.js";
 import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
-
-// ============================================================================
-// chunkMarkdown
-// ============================================================================
 
 test("chunkMarkdown: returns single 'document' chunk for text without headings", () => {
   const chunks = chunkMarkdown("just some plain text without any headings");
@@ -43,7 +33,6 @@ test("chunkMarkdown: emits preamble chunk for content before first heading", () 
 });
 
 test("chunkMarkdown: splits oversized sections with overlap and preserves heading prefix", () => {
-  // Build a section >2048 chars
   const big =
     "## Big\n\n" +
     Array.from({ length: 30 }).map((_, i) => `paragraph ${i} ${"x".repeat(80)}`).join("\n\n");
@@ -63,10 +52,6 @@ test("chunkMarkdown: does not treat H4+ as section dividers", () => {
   assert.match(chunks[0].text, /H4 line/, "H4 must remain inside H1's content");
 });
 
-// ============================================================================
-// cosineSim
-// ============================================================================
-
 test("cosineSim: identical vectors → 1.0", () => {
   const v = [0.3, -0.5, 0.8, 0.1];
   assert.ok(Math.abs(cosineSim(v, v) - 1.0) < 1e-10);
@@ -84,20 +69,11 @@ test("cosineSim: zero vector returns 0 (no NaN from div-by-zero)", () => {
   assert.equal(cosineSim([0, 0, 0], [1, 2, 3]), 0);
 });
 
-// ============================================================================
-// buildPrdChunks error path
-// ============================================================================
-
 test("buildPrdChunks: returns { error } when PRD file does not exist", async () => {
   const result = await buildPrdChunks("/nonexistent/path/to/prd.md");
   assert.ok("error" in result, "expected error object");
   assert.match(result.error, /not found/i);
 });
-
-// ============================================================================
-// Path-traversal guard (mirrors index.ts:IndexPrdArgs .refine logic)
-// Follow-up: extract to tools/path-guard.ts so this test can import it.
-// ============================================================================
 
 function isInsideWorkspace(ws, p) {
   if (!path.isAbsolute(p)) return false;
@@ -122,10 +98,6 @@ test("path guard: accepts file inside workspace", () => {
   assert.equal(isInsideWorkspace("/Users/me/proj", "/Users/me/proj/docs/PRD.md"), true);
 });
 
-// ============================================================================
-// Embedding-model allowlist regex (mirrors index.ts:EMBEDDING_MODEL_RE)
-// ============================================================================
-
 const MODEL_RE = /^[A-Za-z0-9._\-]+\/[A-Za-z0-9._\-]+$/;
 
 test("model regex: accepts standard HuggingFace identifiers", () => {
@@ -146,10 +118,6 @@ test("model regex: rejects whitespace and shell metacharacters", () => {
 test("model regex: rejects missing namespace separator", () => {
   assert.equal(MODEL_RE.test("noNamespace"), false);
 });
-
-// ============================================================================
-// appendSpecContext (mocked storage)
-// ============================================================================
 
 function makeMockStorage(impl) {
   const base = new FileHandoffStorage();
@@ -257,10 +225,6 @@ test("appendSpecContext: query construction uses active_feature + next task desc
   );
 });
 
-// ============================================================================
-// SqliteHandoffStorage RAG methods
-// ============================================================================
-
 function makeChunk(id, section, embedding, mtime = 1, model = "Xenova/all-MiniLM-L6-v2") {
   return {
     chunk_id: id,
@@ -351,8 +315,6 @@ test(
   }),
 );
 
-// Restore default storage so any subsequent test files in the same process see
-// FileHandoffStorage (defensive — node --test isolates per file, but cheap).
 after(() => {
   setActiveStorage(new FileHandoffStorage());
 });

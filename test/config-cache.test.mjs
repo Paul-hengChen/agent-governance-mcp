@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for tools/config.ts configCache mtime-based invalidation (specs/c5-c18-watermark-configcache.md, AC-4/AC-5).
-// Contract: every loadConfig call re-stats the config file and compares existence and mtime, so a
-// same-process content change or an absent/create/delete/recreate cycle is never served stale.
-// One workspace is reused across several loadConfig calls per test; utimesSync pins exact mtimes.
-// More: specs/e260e-comment-rationale.md (config-cache.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,13 +17,6 @@ function configPathOf(ws) {
   return path.join(ws, ".current", ".config.json");
 }
 
-// Writes the config body (always stamped at CURRENT schema_version, so
-// loadConfig's migrate-on-read heal-write path never fires — a heal-write
-// rewrites the file via a fresh fs.writeFileSync+renameSync, which would
-// stomp the mtime we're about to pin below and confound these tests with an
-// unrelated code path) and pins the file's mtime to an exact millisecond
-// value, so cache-hit/miss decisions are deterministic rather than dependent
-// on filesystem timestamp resolution or wall-clock gaps.
 function writeConfig(ws, body, mtimeMs) {
   const p = configPathOf(ws);
   fs.writeFileSync(p, JSON.stringify({ schema_version: CURRENT_VERSIONS.config, ...body }));
@@ -41,17 +27,12 @@ function writeConfig(ws, body, mtimeMs) {
   return p;
 }
 
-// ---------- AC-4: in-process mtime-driven reload ----------
-
 test("T-C5C18-07 AC-4: content change + mtime bump is visible without restart", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: ["a.md"] }, 1_700_000_000_000);
   const first = loadConfig(ws);
   assert.deepEqual(first.taskPaths, ["a.md"]);
 
-  // Mutate content AND bump mtime forward — simulates a release-engineer
-  // driftBaselineIds append landing on disk mid-process (the exact C18
-  // symptom: the append must not require a server restart to be seen).
   writeConfig(ws, { taskPaths: ["b.md"] }, 1_700_000_010_000);
   const second = loadConfig(ws);
   assert.deepEqual(
@@ -80,15 +61,9 @@ test("T-C5C18-07 AC-4 fast path: identical mtime serves the cached value (docume
   const ws = mkWorkspace();
   writeConfig(ws, { taskPaths: ["a.md"] }, 1_700_000_000_000);
   const first = loadConfig(ws);
-  // Re-read WITHOUT touching the file at all — must hit the cache.
   const second = loadConfig(ws);
   assert.deepEqual(second, first);
 
-  // Rewrite the file with DIFFERENT content but pin the SAME mtime the cache
-  // already recorded. The cache keys strictly off mtime equality, so this
-  // serves a stale hit — an accepted trade-off per the spec (strictly better
-  // than the prior never-invalidate cache; real driftBaselineIds appends have
-  // an ample time gap), not a regression.
   writeConfig(ws, { taskPaths: ["z.md"] }, 1_700_000_000_000);
   const third = loadConfig(ws);
   assert.deepEqual(
@@ -98,17 +73,13 @@ test("T-C5C18-07 AC-4 fast path: identical mtime serves the cached value (docume
   );
 });
 
-// ---------- AC-5: existence-transition cases ----------
-
 test("T-C5C18-07 AC-5: absent -> create -> delete -> recreate, no crash, no stale caching", () => {
   const ws = mkWorkspace();
   const p = configPathOf(ws);
 
-  // 1. Absent.
   const absent1 = loadConfig(ws);
   assert.deepEqual(absent1, {}, "missing config returns empty WorkspaceConfig");
 
-  // 2. Create.
   writeConfig(ws, { taskPaths: ["created.md"] }, 1_700_000_000_000);
   const created = loadConfig(ws);
   assert.deepEqual(
@@ -117,7 +88,6 @@ test("T-C5C18-07 AC-5: absent -> create -> delete -> recreate, no crash, no stal
     "creating the file after an absent-cache hit must be visible immediately (null -> number mtime transition)",
   );
 
-  // 3. Delete again.
   fs.rmSync(p);
   const deleted = loadConfig(ws);
   assert.deepEqual(
@@ -126,7 +96,6 @@ test("T-C5C18-07 AC-5: absent -> create -> delete -> recreate, no crash, no stal
     "deleting the file after a present-cache hit must fall back to {} (number -> null mtime transition), not a stale positive",
   );
 
-  // 4. Recreate with different content.
   writeConfig(ws, { taskPaths: ["recreated.md"] }, 1_700_000_050_000);
   const recreated = loadConfig(ws);
   assert.deepEqual(
@@ -152,12 +121,11 @@ test("T-C5C18-07 AC-5: existence flip beats mtime equality (delete+recreate at s
   const p = configPathOf(ws);
   const t = 1_700_000_000_000;
   writeConfig(ws, { taskPaths: ["first.md"] }, t);
-  loadConfig(ws); // caches { config: { taskPaths: ["first.md"] }, mtimeMs: t }
+  loadConfig(ws);
 
   fs.rmSync(p);
-  loadConfig(ws); // caches { config: {}, mtimeMs: null }
+  loadConfig(ws);
 
-  // Recreate at the exact same mtime the file had before deletion.
   writeConfig(ws, { taskPaths: ["second.md"] }, t);
   const result = loadConfig(ws);
   assert.deepEqual(

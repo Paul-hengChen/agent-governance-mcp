@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E381-05) for specs/e381-fanout-and-ledger-fixes.md AC-E390-1..6 (D-E390): `fanout.mjs check <manifest>
-// <lane>` without --base uses the target branch the manifest's `### 核對 primary` section RECORDED (`目標分支：<branch>
-// @ <sha>`), as `handoff --check` does (E386), so a repo whose integration branch is not `main` is not stopped at a
-// `main` default it never chose. With nothing usable recorded the default stays `main`; an explicit --base is
-// unchanged. Each base REF_NOT_FOUND path has its own Copy-table message, asserted verbatim. AC-E390-7 (usage text)
-// is a lane-level check; AC-E390-5's unedited part is test/e177a-check-cli.test.mjs. Fixtures are temp repos under
-// os.tmpdir() (one with only `develop`) and in-test manifests; nothing reads real specs/fanout-*.md or a fixed sha.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,7 +27,6 @@ const cli = (args) => {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 
-// Copy table (specs/e381-fanout-and-ledger-fixes.md), verbatim.
 const COPY_FLAG = (x, repo) => `base ref "${x}" does not resolve (git rev-parse --verify) in ${repo}`;
 const COPY_RECORDED = (b, repo) =>
   `base "${b}" is the target branch recorded in the manifest (目標分支 under ### 核對 primary) and does not resolve (git rev-parse --verify) in ${repo} — pass --base <ref> to check against another ref`;
@@ -66,7 +56,6 @@ const manifestText = () =>
   ].join("\n");
 
 let n = 0;
-/** primary whose only integration branch is `branch`, a bare origin, a lane branch feat/a with one in-bounds commit, and the manifest at specs/fanout-fx.md. */
 function makeRepo(branch) {
   const root = path.join(TMP, `r${n++}`);
   const primary = path.join(root, "primary");
@@ -87,7 +76,6 @@ function makeRepo(branch) {
   git(primary, "checkout", "-q", branch);
   return { root, primary, M };
 }
-/** Generate with an explicit target and paste the section into the manifest (uncommitted, as an integrator would). */
 function withSection(w, target) {
   const g = runHandoff([w.M, "--target", target]);
   assert.equal(g.exitCode, 0, g.stderr);
@@ -102,10 +90,7 @@ const rewriteTarget = (w, value) => {
 const check = (w, ...extra) => cli(["check", w.M, "a", ...extra]);
 const repoOf = (w) => path.dirname(path.resolve(w.M));
 
-// --- AC-E390-1 ------------------------------------------------------------------------------------------------
-
 test("AC-E390-1 develop-only repo: check without --base diffs develop...feat/a from the recorded target, no REF_NOT_FOUND", () => {
-  // WHY: the section already says which branch the lane was cut against; a `main` default stopped a valid check.
   const w = makeRepo("develop");
   withSection(w, "develop");
   const r = check(w);
@@ -113,8 +98,6 @@ test("AC-E390-1 develop-only repo: check without --base diffs develop...feat/a f
   assert.ok(r.stdout.includes("git diff --no-renames --name-only develop...feat/a"), r.stdout);
   assert.ok(!r.stdout.includes("REF_NOT_FOUND") && !r.stderr.includes("REF_NOT_FOUND"));
 });
-
-// --- AC-E390-2 ------------------------------------------------------------------------------------------------
 
 const sameAsMain = (w) => {
   const dflt = check(w);
@@ -145,7 +128,6 @@ test("AC-E390-2 an unparseable recorded value (<待填：…>): byte-identical t
 });
 
 test("AC-E390-2 the 目標分支 line twice is ambiguous, so main: byte-identical to --base main", () => {
-  // WHY: one fact line is the contract; with two, picking either would be a guess (reviewer note: falls back to main).
   const w = makeRepo("main");
   withSection(w, "main");
   const text = fs.readFileSync(w.M, "utf8");
@@ -153,8 +135,6 @@ test("AC-E390-2 the 目標分支 line twice is ambiguous, so main: byte-identica
   fs.writeFileSync(w.M, text.replace(line, `${line}\n${line.replace(/：.*$/, "：other @ abc1234")}`));
   sameAsMain(w);
 });
-
-// --- AC-E390-3 / 4 --------------------------------------------------------------------------------------------
 
 test("AC-E390-3 develop-only repo, manifest records no target: exit 2 and err.base-default verbatim", () => {
   const w = makeRepo("develop");
@@ -171,8 +151,6 @@ test("AC-E390-4 a recorded target that does not resolve: exit 2 and err.base-rec
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.equal(r.stderr, refNotFound(COPY_RECORDED("gone-branch", repoOf(w))));
 });
-
-// --- AC-E390-5 ------------------------------------------------------------------------------------------------
 
 test("AC-E390-5 an explicit --base wins over the recorded target", () => {
   const w = makeRepo("develop");
@@ -199,10 +177,7 @@ test("AC-E390-5 library checkLane without base still reports base main", () => {
   assert.equal(res.report.base, "main");
 });
 
-// --- AC-E390-6 ------------------------------------------------------------------------------------------------
-
 test("AC-E390-6 check and handoff --check agree on the recorded target (develop)", () => {
-  // WHY: the resolver is duplicated rather than imported (module cycle); this pins the two against drift.
   const w = makeRepo("develop");
   withSection(w, "develop");
   const c = check(w);

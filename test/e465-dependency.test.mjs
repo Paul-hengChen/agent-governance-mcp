@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E465-02) for docs/tickets/E465.md S2, S3, S4 (specs/e465-launcher-wave-done.md, Build contract and
-// Copy / Strings dep.not-merged / dep.no-tip).
-// WHY: under `waveDoneAt: "pr-open"` the next wave starts while the previous pull request is still open, so a
-// deleted branch plus a finish record no longer proves the depended-on work is in the ref the dependent lane
-// starts from. A dependent lane may start only once that work is an ancestor of its start ref — checked on the
-// branch, or, once `agc feature finish --shipped` deleted it, on the branch tip the launcher recorded while the
-// branch existed. Under `merged` (absent, "merged" or unusable) nothing changes.
-// Each story is real: wave 1 runs through the launcher (so the launcher sees and records the lane's branch), the
-// finish removes worktree and branch, the merge is a real `git merge` into main. All window, clock and
-// feature-start seams are the E443b stand-ins (no iTerm2). Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { loadLaunch, makeEnv, cleanup, makeBranch, historyRecord, laneRecord, laneStatus } from "./fixtures/e443b/harness.mjs";
@@ -17,19 +5,15 @@ import { lane, runLaneToFinish, finishShipped, mergeIntoMain, makeDeps, runCore,
 
 after(cleanup);
 
-// A = t1 (wave 1); C = t3 (wave 2, depends on A); D = t4 (wave 2, depends on nothing).
 const LANES = [lane("t1", "T1", 1), lane("t3", "T3", 2, ["t1"]), lane("t4", "T4", 2)];
 const PR_OPEN = { waveDoneAt: "pr-open" };
-// Copy / Strings (verbatim).
 const NOT_MERGED = (l, dep, ref) => `waiting ${l} — depends on ${dep}: ${dep}'s work has not merged into ${ref}`;
 const NO_TIP = (l, dep, branch, ref) =>
   `waiting ${l} — depends on ${dep}: branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${ref}`;
-// The E443b reasons (merged mode, unchanged).
 const NOT_ANCESTOR = (l, dep, branch, ref) => `waiting ${l} — depends on ${dep}: branch ${branch} is not an ancestor of ${ref}`;
 const GONE_NO_RECORD = (l, dep, branch) => `waiting ${l} — depends on ${dep}: branch ${branch} is gone and ${dep} has no finish record`;
 const NOT_FINISHED_LOCAL = (l, dep) => `waiting ${l} — depends on ${dep}: agc feature finish --shipped has not run for ${dep}`;
 
-/** A wave-2 run in which every lane it opens posts its lane report on the next poll. */
 async function runWave(L, env) {
   let h;
   const reported = new Set();
@@ -42,7 +26,6 @@ async function runWave(L, env) {
   return { r, h };
 }
 
-/** S2's situation: A started and finished through the launcher, then shipped (worktree + branch gone), not merged. */
 async function shippedNotMerged(L, config) {
   const env = makeEnv({ lanes: LANES, config });
   const tip = await runLaneToFinish(L, env, "t1");
@@ -51,13 +34,7 @@ async function shippedNotMerged(L, config) {
   return { env, tip };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — in pr-open mode a dependency waits for merged code
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: pr-open, A shipped but its pull request not merged — D starts, C waits naming A's work as not merged into main", async () => {
-  // WHY: the finish record and the deleted branch say A is done, not that A's code is in main; C must not start
-  // from a main that lacks A.
   const L = await loadLaunch();
   const { env } = await shippedNotMerged(L, PR_OPEN);
   const { r, h } = await runWave(L, env);
@@ -69,7 +46,6 @@ test("S2: pr-open, A shipped but its pull request not merged — D starts, C wai
 });
 
 test("S2: pr-open, A's branch still exists but is not merged — C waits with the not-merged reason", async () => {
-  // WHY: under pr-open the reason speaks of A's work, whichever way (branch or recorded tip) it was checked.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: LANES, config: PR_OPEN });
   makeBranch(env, "feat/t1-fx");
@@ -82,8 +58,6 @@ test("S2: pr-open, A's branch still exists but is not merged — C waits with th
 });
 
 test("S2: pr-open, A's branch is gone and the launcher never recorded a tip — a finish record alone does not meet the dependency", async () => {
-  // WHY: a lane started by hand was never seen by the launcher; with its branch gone nothing tells whether its
-  // work merged, so its dependents wait (start them by hand) rather than start on a guess.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: LANES, config: PR_OPEN });
   laneReport(env, "t1");
@@ -95,8 +69,6 @@ test("S2: pr-open, A's branch is gone and the launcher never recorded a tip — 
 });
 
 test("S2: pr-open with knowledge local — the finish record is still required, and the merged check applies too", async () => {
-  // WHY: under knowledge local the dependent lane's knowledge comes from the finish copy-back (today's rule), and
-  // under pr-open the code must also be merged; neither alone is enough.
   const L = await loadLaunch();
   const cfg = { artifacts: "local", knowledge: "local", waveDoneAt: "pr-open" };
 
@@ -118,13 +90,7 @@ test("S2: pr-open with knowledge local — the finish record is still required, 
   assert.ok(!b.h.driver.opens.some((o) => o.lane === "t3"));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — the waiting lane starts once the work has merged
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3: after the pull request carrying A merges into main, a re-run starts C from main and does not start D again", async () => {
-  // WHY: the waiting is only until the merge; the re-run must find A's recorded tip in main although A's branch
-  // is gone, start C from that ref, and never start an already recorded lane a second time.
   const L = await loadLaunch();
   const { env, tip } = await shippedNotMerged(L, PR_OPEN);
   const first = await runWave(L, env);
@@ -143,17 +109,10 @@ test("S3: after the pull request carrying A merges into main, a re-run starts C 
   assert.ok(h.out.some((l) => l.startsWith("started t3 — window ")), h.out.join("\n"));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — merged mode keeps today's dependency rule
-// ---------------------------------------------------------------------------------------------------------------
-
-// absent, "merged", and an unusable value (which resolves to merged).
 const MERGED_CONFIGS = [{}, { waveDoneAt: "merged" }, { waveDoneAt: "PR-OPEN" }];
 const tag = (cfg) => JSON.stringify(cfg);
 
 test("S4: merged mode — a shipped lane with a finish record meets the dependency even though its recorded tip is not in main", async () => {
-  // WHY: under merged the next wave runs only after the previous pull request merged, so today's rule (deleted
-  // branch + finish record = merged) holds; the recorded tip must not be consulted.
   const L = await loadLaunch();
   for (const cfg of MERGED_CONFIGS) {
     const { env } = await shippedNotMerged(L, cfg);
@@ -165,7 +124,6 @@ test("S4: merged mode — a shipped lane with a finish record meets the dependen
 });
 
 test("S4: merged mode — the E443b dependency reasons are unchanged (not an ancestor; gone without finish record; knowledge local)", async () => {
-  // WHY: every case the existing launcher tests cover must give the same result as before this ticket.
   const L = await loadLaunch();
   for (const cfg of MERGED_CONFIGS) {
     const notAncestor = makeEnv({ lanes: LANES, config: cfg });

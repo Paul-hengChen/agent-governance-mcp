@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// E410: the `Task(...)` alias is defined once, in coord-02 (host:claude-code). The constitution, lite
-// and integrator skills load on every host and must not use it undefined. WHY: an agent on a host
-// without Claude Code's subagent tool would look for an undefined `Task` tool. Claude Code meaning must
-// not move (coord-* untouched). Resident hygiene: reads content/** only; no fixed-sha diff, no specs/fanout-*.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,7 +10,6 @@ const read = (f) => fs.readFileSync(path.join(CONTENT, f), "utf-8");
 const files = fs.readdirSync(CONTENT).filter((f) => /^(const|skill)-.*\.md$/.test(f)).sort();
 
 const SKIP_STARTS = ["TaskStop", "Task-Size", "Task ordering", "Task Format", "Task <id>", "Task list", "Tasks in", "Tasks with", "Tasks →"];
-// Occurrence-level alias rule (case-sensitive). Lines containing tasks.md are NOT excluded wholesale.
 function aliasOccurrences(line) {
   const hits = [];
   let i = -1;
@@ -42,12 +36,6 @@ test("AC1 control: the rule is occurrence-level (flags tasks.md lines; skips the
   assert.equal(aliasOccurrences("Task-spawned (`Task(x)`)").length, 2);
 });
 
-// [file, old span, new span]. Each site is found by a search of the whole file for its new span, not by a
-// line number, so an unrelated insert elsewhere in the file moves no row (the rule is the span, not its line).
-// E620 re-pin (docs/tickets/E620.md change 1): the three Stage 0 PM rows of skill-integrator.md are deleted with
-// Stage 0.
-// E619 re-pin (docs/tickets/E619.md change 4): the two skill-coordinator-lite.md rows are deleted with the lite
-// Subagent Reply Watermark Validation section.
 const ROWS = [
   ["const-01-core-head.md", "Task-spawned with `model:` pinned by the parent (`Task(subagent_type=…)`)", "Subagent-dispatched with `model:` pinned by the parent"],
   ["const-05-core-standards.md", "Task-dispatched with a silent brief", "dispatched with a silent brief"],
@@ -75,8 +63,6 @@ test("AC3: no span grows (per-row new <= old; WHY: budget caps are not raised)",
   const pm109Old = "Consolidate them into ONE upfront `AskUserQuestion` call covering ≤ 4 questions (split into 2 batches if more). Record every answer inline in the spec's **Dependencies / Prerequisites** section.";
   const pm109New = "Batch them upfront, inline, numbered, ≤ 4 (2 batches if more), each with a recommended answer; end the turn (as a subagent: via the coordinator). Answers go in **Dependencies / Prerequisites**.";
   const all = [...ROWS.map(([, o, n]) => [o, n]), [pm109Old, pm109New]];
-  // E620 re-pin (docs/tickets/E620.md change 1): three Stage 0 rows left ROWS; was 16.
-  // E619 re-pin (docs/tickets/E619.md change 4): the two lite watermark-section rows left ROWS; was 13.
   assert.equal(all.length, 11);
   let sum = 0;
   for (const [o, n] of all) { assert.ok(n.length <= o.length, `grew: ${n}`); sum += n.length - o.length; }

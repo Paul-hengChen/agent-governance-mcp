@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Deterministic regression tests for the read-path flat<->lane migration race
-// (specs/e312-read-path-migration-race.md, AC5). The read path's layout checks run
-// without the lane lock, so a sibling's atomic rename can land between two of its
-// existsSync calls. Each case injects exactly such a rename at a chosen existsSync call
-// (the node:fs CJS export is wrapped; ESM bindings are re-synced and restored in finally)
-// and asserts the reader still sees the moved state instead of a false conflict or a
-// spurious "no state". Stable dual presence must keep failing loud (AC4).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,7 +18,6 @@ function body(feature) {
   return `---\nschema_version: 16\nactive_feature: "${feature}"\nstatus: "In_Progress"\nlast_updated: "2026-01-01T00:00:00.000Z"\nlast_agent: "pm"\nchain_path: "test-first"\nqa_round: 0\nqa_rounds_total: 0\nreview_round: 0\nvisual_round: 0\n---\n## Completed\n- (none)\n\n## Pending & Handoff Notes\n- (none)\n`;
 }
 
-// layout: "flat" (only .current/handoff.md) or "lane" (only the lane handoff.md).
 function mkFixture(layout) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e312-race-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -39,9 +29,6 @@ function mkFixture(layout) {
   return { ws, flat, lane };
 }
 
-// Runs fn with existsSync wrapped. Calls on the lane/flat handoff paths are counted
-// (1-based); `trigger(n, p, result)` decides whether the injected rename runs right
-// after that call returns its (already computed) answer. The rename fires at most once.
 function withInjection({ flat, lane }, from, to, trigger, fn) {
   const real = cjsFs.existsSync;
   const src = from === "flat" ? flat : lane;
@@ -52,8 +39,6 @@ function withInjection({ flat, lane }, from, to, trigger, fn) {
     const result = real.call(cjsFs, p);
     if (p === flat || p === lane) {
       n += 1;
-      // A real sibling renames only while holding the lane lock, so an unlocked reader
-      // can never overlap the in-process migration; skip injections while it is held.
       const lockHeld = real.call(cjsFs, resolveLaneLockPath(path.dirname(path.dirname(flat)), resolveCurrentLane(path.dirname(path.dirname(flat)))));
       if (!fired && !lockHeld && real.call(cjsFs, src) && trigger(n, p, result)) {
         fired = true;
@@ -91,14 +76,11 @@ const readers = {
 function assertFixtureState(state, why) {
   assert.ok(state, `${why}: reader returned no state`);
   assert.equal(state.active_feature, FEATURE, `${why}: wrong state`);
-  // E435 (AC4): the raced read still runs the v16 -> v17 step, so the dropped fields are gone.
   for (const k of ["chain_path", "qa_round", "qa_rounds_total"]) {
     assert.equal(state[k], undefined, `${why}: ${k} must be dropped by the v16 -> v17 migration`);
   }
 }
 
-// Sweep every injection point so the test does not depend on how many existsSync calls
-// the implementation happens to make before the window it protects.
 const POINTS = [1, 2, 3, 4, 5, 6];
 
 for (const [name, read] of Object.entries(readers)) {

@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E447 (T-E447-01) AC10 (acceptance f): with "knowledge" absent or "repo", nothing changes — init
-// writes no knowledge rule, start copies no knowledge file and writes no seed record, finish prints
-// none of the new lines and (since E564 S5) copies no git-ignored spec to specs/archive/<lane>/, and check --cut stays
-// a pure file check. The byte-for-byte "finish as before" half rests on the existing finish suites
-// (e180, e213, e217, e287, e335, agc-feature-finish-history, agc-feature-lifecycle), which pin their
-// exact stdout/stderr and must stay green unedited; this file adds the targeted mode-off checks.
-// Spec: specs/e447-local-knowledge-files.md AC10. Scratch git repos under os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -43,7 +34,6 @@ const excludeLines = (repo) => {
 const readConfig = (ws) => JSON.parse(fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8"));
 
 const KNOWLEDGE_RULES = ["/specs/", "/design/", "/research/", "/docs/tickets/", "/docs/backlog.md"];
-// Every new e447 output fragment (Copy / Strings); none may appear with the mode off.
 const NEW_FRAGMENTS = [
   "knowledge file",
   "knowledge-seed.json",
@@ -64,8 +54,6 @@ function makeRepo() {
   return r;
 }
 
-// Mode-off primary with the knowledge paths ignored all the same (so only the config key differs
-// from a mode-on fixture). `knowledge`: undefined = key absent, else its value.
 function makeOffRepo(knowledge) {
   const r = makeRepo();
   fs.appendFileSync(
@@ -98,7 +86,6 @@ test("AC10: mode off -> init writes no knowledge rule; --knowledge=repo records 
   assert.equal(r2.status, 0, r2.stderr);
   assert.equal(readConfig(repoMode).knowledge, "repo", "a re-run keeps the declared value");
 
-  // local -> repo: the key flips, the rules stay (as --artifacts=repo leaves its rules).
   const flip = makeRepo();
   assert.equal(agc(flip, ["init", "--knowledge=local"]).status, 0);
   const r3 = agc(flip, ["init", "--knowledge=repo"]);
@@ -119,7 +106,6 @@ test("AC10: mode off (key absent, and \"repo\") -> start copies no knowledge fil
     assert.equal(fs.existsSync(path.join(lane, ".current", "e9", "knowledge-seed.json")), false, `${label}: no seed record`);
     for (const f of NEW_FRAGMENTS) assert.ok(!(s.stdout + s.stderr).includes(f), `${label}: start prints no "${f}"`);
 
-    // E564 S5: an ignored, untracked spec goes with the worktree (no specs/archive/<lane>/); design/ is not harvested.
     writeFile(path.join(lane, "specs", "lane-spec.md"), "# lane spec\n");
     writeFile(path.join(lane, "design", "x.md"), "# x\n");
     writeFile(
@@ -157,7 +143,6 @@ test("AC10: mode off -> check --cut in a lane never reports MANIFEST_CHANGED; ou
   ].join("\n");
   const SPEC = "# s\n\n## Cut\n\n| id | desc | depends_on | est. files | touches |\n|---|---|---|---|---|\n| T-E9-01 | x | none | 1 | `src/a.ts` |\n";
 
-  // In a lane of a mode-off repo where the manifest is tracked and the primary copy then differs.
   const repo = makeRepo();
   writeFile(path.join(repo, ".current", ".config.json"), JSON.stringify({ schema_version: 2, artifacts: "local" }) + "\n");
   fs.appendFileSync(path.join(repo, ".git", "info", "exclude"), "/.current/\n");
@@ -175,7 +160,6 @@ test("AC10: mode off -> check --cut in a lane never reports MANIFEST_CHANGED; ou
   assert.equal(inLane.status, 0, inLane.stdout + inLane.stderr);
   assert.ok(!(inLane.stdout + inLane.stderr).includes("MANIFEST_CHANGED"));
 
-  // Outside any git repo: a git shim first on PATH logs every invocation; check --cut must make none.
   const dir = mkTmp("e447-off-nogit-");
   writeFile(path.join(dir, "m.md"), MANIFEST);
   writeFile(path.join(dir, "s.md"), SPEC);
@@ -185,7 +169,6 @@ test("AC10: mode off -> check --cut in a lane never reports MANIFEST_CHANGED; ou
   writeFile(path.join(shimDir, "git"), `#!/bin/sh\necho "$@" >> '${log}'\nexec '${path.join(realGit, "git")}' "$@"\n`);
   fs.chmodSync(path.join(shimDir, "git"), 0o755);
   const env = { ...process.env, PATH: `${shimDir}${path.delimiter}${process.env.PATH}` };
-  // Shim sanity: a git call through this PATH is logged and still works.
   const probe = spawnSync("git", ["--version"], { cwd: dir, encoding: "utf-8", env });
   assert.equal(probe.status, 0, probe.stderr);
   assert.match(fs.readFileSync(log, "utf-8"), /--version/, "fixture sanity: the shim logs git calls");
@@ -196,12 +179,6 @@ test("AC10: mode off -> check --cut in a lane never reports MANIFEST_CHANGED; ou
   assert.equal(fs.existsSync(log) ? fs.readFileSync(log, "utf-8") : "", "", "no git command outside a worktree");
 });
 
-// AC10 as amended by A1 (T-E447-08; D9 as built, O4 (a)): inside a mode-off linked worktree check --cut
-// may run one `git worktree list` and read the primary config, but its observable output must be
-// today's. WHY: "same report, same exit code" is the contract adopters without the mode rely on;
-// "today" is the same operands and bytes checked in a plain directory, where no comparison can run
-// (AC10 above pins the no-git half there). Both an in-bounds cut (exit 0) and an out-of-bounds cut
-// (a FAIL line, non-zero exit) are compared, with the key absent and "repo".
 test("AC10 (amended): mode off -> check --cut in a lane prints the same stdout/stderr with the same exit code as the same operands outside any worktree", () => {
   const MANIFEST = [
     "# Fan-out: off wave",
@@ -237,7 +214,6 @@ test("AC10 (amended): mode off -> check --cut in a lane prints the same stdout/s
       git(repo, ["commit", "-qm", "manifest"]);
       const lane = path.join(mkTmp("e447-off-amended-lane-"), "lane");
       assert.equal(agc(repo, ["feature", "start", "e9-x", "--path", lane]).status, 0, why);
-      // The primary's copy then differs: the case a mode-on lane would report as MANIFEST_CHANGED.
       fs.appendFileSync(path.join(repo, "specs", "fanout-x.md"), "| 2026-11-25 | 人類 | 追加 | 整合者 session |\n");
 
       const plain = mkTmp("e447-off-amended-plain-");

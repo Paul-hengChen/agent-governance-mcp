@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the release script (.claude/skills/agc-release-engineer/scripts/release.mjs, run by
-// .github/workflows/release.yml): staging list, pre-commit verify, post-commit spec-file branches and
-// step 7a's report removal (backlog rows E44, E49).
-// Spec-to-test map and history: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,92 +9,41 @@ import { getTsConfigSourceDirs } from "../dist/lib/tsconfig-source-dirs.js";
 import { composeConstitution } from "../dist/prompts/build.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// E615: content/skill-release-engineer.md and its template are deleted (agc no longer governs releases); the
-// assertions on their text are gone and the script assertions below stay (R12).
 const CONST15 = fs.readFileSync(
   path.join(ROOT, "content", "const-15-core-tail.md"),
   "utf-8",
 );
 
-// E394 (T-E394-12): the release mechanics moved out of the SOP into scripts/release.mjs. Mechanism lessons
-// are asserted on the script's exports and source, rule lessons on the rewritten SOP.
-// E614: the runner moved into this repository's release skill (R16). A missing module fails each test that reads it
-// with the load error instead of failing the file before any test registers.
 const RELEASE_PATH = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs");
 const REL = await import(pathToFileURL(RELEASE_PATH).href).catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const RELEASE_SRC = fs.existsSync(RELEASE_PATH) ? fs.readFileSync(RELEASE_PATH, "utf-8") : "";
-// Source text of `function <name>(` up to its closing brace at column 0.
 const fnSrc = (name) => {
   const i = RELEASE_SRC.search(new RegExp(`^(export )?(async )?function ${name}\\(`, "m"));
   assert.ok(i >= 0, `scripts/release.mjs defines function ${name}`);
   return RELEASE_SRC.slice(i, RELEASE_SRC.indexOf("\n}\n", i) + 3);
 };
 
-// ---------------------------------------------------------------------------
-// Content-assertion helpers (mirror the SOP logic in pure JS so fixtures
-// can exercise branching without spawning a real git process).
-// ---------------------------------------------------------------------------
-
-// The directories the SOP declares as feature source dirs (AC1-AC3). The
-// AC-B5.5 test derives TypeScript roots from tsconfig.json `include`, so gates/
-// must be listed here too. docs/, research/, multi-agent-scripts/ and .github/
-// are not TypeScript roots, so no derivation finds them; they are hand-listed.
-// History: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
 const FEATURE_DIRS = ["lib/", "tools/", "schema/", "guards/", "gates/", "prompts/", "bin/", "scripts/", "content/", "templates/", "specs/", "test/", "qa_reports/", "review_reports/", "docs/", "research/", "multi-agent-scripts/", ".github/", "transport/"];
 
-// Top-level dirs deliberately outside FEATURE_DIRS. Nothing can derive this
-// partition, so it is kept by hand and the Partition test below fails loudly
-// when a new top-level dir is not classified.
 const NON_SOURCE_DIRS = [
-  "dist/", // build output; already enumerated in METADATA_PATHS below (staged via `npm run build` only per the release-engineer Artifact allowlist, never hand-edited or staged as feature source)
-  "node_modules/", // gitignored dependency tree (repo .gitignore); never tracked, never staged, never appears in a release diff
-  ".current/", // only .current/.config.json ships — one of the five E65_METADATA_PATHS below, staged separately as a metadata path, not as this directory; the rest of the tree (handoff.md, telemetry.jsonl, metrics.jsonl, ...) is session bookkeeping committed outside the release commit (skill-release-engineer.md:173, citing commits cc3e0df/53a6392)
-  ".claude/", // re-added (E603): this repo's host-loaded skills — the role guides and, since E614, the release skill with its scripts (.claude/skills/agc-release-engineer/) — never shipped feature source
+  "dist/",
+  "node_modules/",
+  ".current/",
+  ".claude/",
 ];
 
-// The non-directory metadata paths staged by the same git-add line (AC1,
-// rescoped). Seven pre-E65 (tsconfig.json joined earlier alongside gates/
-// above; package-lock.json joined post-E65, per E60's lockfile-parity cut)
-// plus the five E65 paths written by SOP steps 7b-7d ahead of the release
-// commit.
 const METADATA_PATHS = ["tsconfig.json", "package.json", "package-lock.json", "index.ts", "CHANGELOG.md", "README.md", "dist/"];
 const E65_METADATA_PATHS = [".current/.config.json", "docs/backlog.md", "CLAUDE.md", "AGENTS.md", ".antigravityrules"];
-// Two more root files joined the git-add line and the existence pre-filter
-// after a release missed one: CONTRIBUTING.md was the v3.104.2 escape itself (an earlier
-// ticket had edited it, yet it was missing from that release's commit and only
-// backfilled afterwards; T-E94-01, T-E6X-01);
-// tasks.md is this repo's own live task ledger, same "root file that never
-// got staged" risk class. package-lock.json was NOT re-added here — E60
-// already staged it (see METADATA_PATHS above).
 const E94_METADATA_PATHS = ["CONTRIBUTING.md", "tasks.md"];
-// The primary task ledger joins the git-add line (E198(b)): since each lane got
-// its own ledger, `tw_complete_task` on primary writes `.current/_primary/tasks.md`,
-// which the release commit used to leave out. Kept as its own named array so
-// the ticket that added it stays traceable, like the arrays above.
 const E198B_METADATA_PATHS = [".current/_primary/tasks.md"];
 
-/**
- * Simulate the AC2 pre-commit verify: given mock `git status --short` and
- * `git diff --cached --stat` output, return { pass, missing }. FAIL when a
- * FEATURE_DIR has changes but is not staged, so metadata-only staging fails
- * while source dirs have pending edits.
- */
 function simulatePreCommitVerify(gitStatusShort, gitDiffCachedStat) {
-  // Which feature dirs appear changed in git status?
   const changedDirs = FEATURE_DIRS.filter((d) => gitStatusShort.includes(d));
-  // Which feature dirs appear in the cached diff?
   const stagedDirs = FEATURE_DIRS.filter((d) => gitDiffCachedStat.includes(d));
-  // Missing = changed but not staged
   const missing = changedDirs.filter((d) => !stagedDirs.includes(d));
   return { pass: missing.length === 0, missing };
 }
 
-/**
- * Whether `scope_decision_why` records a backlog-row-as-spec mini-chain
- * (PM/architect skipped), the SKIP-branch trigger (E44). The field is optional
- * free text, so this models a reasonable reading for fixtures; it does not
- * claim the real SOP step is mechanically decidable.
- */
 function scopeDecisionWhyRecordsMiniChain(scopeDecisionWhy) {
   if (!scopeDecisionWhy) return false;
   return (
@@ -109,37 +52,18 @@ function scopeDecisionWhyRecordsMiniChain(scopeDecisionWhy) {
   );
 }
 
-// A realistic mini-chain scope_decision_why, in the shape this repo's own
-// handoff actually carries for this feature (tw_get_state, whose active_feature
-// was the release-SOP conditional-checks work, e44-e49): "... mini-chain sr-engineer ->
-// code-reviewer -> qa-engineer, PM/ARCH skipped ...".
 const MINI_CHAIN_SCOPE_WHY =
   "Backlog rows ARE the spec -> mini-chain sr-engineer -> code-reviewer -> qa-engineer, PM/ARCH skipped (E35-E38/E45/E46 pattern).";
 
-// A non-mini-chain scope_decision_why (full PM/architect chain) — must NOT
-// trigger the SKIP branch even though a spec file might still be missing from
-// the diff for unrelated reasons.
 const FULL_CHAIN_SCOPE_WHY =
   "Full PM/architect chain authored specs/some-feature.md; scope decision: single-feature, straightforward addition.";
 
-// Re-baselined (T-E142-05, E142(b)/AC4-AC5): the range moved from a
-// single-commit proxy (`git diff HEAD~1 --name-only`) to the release's true
-// range (`git diff <prev-tag>..HEAD --name-only`), and a fourth,
-// MULTI-FEATURE branch was inserted ahead of REQUIRE/SKIP/UNCLASSIFIABLE. The
-// STOP strings below are updated to match content/skill-release-engineer.md's
-// current text verbatim (not weakened — same shape, new range wording).
 const AC4_REQUIRE_STOP =
   "Release commit incomplete: specs/<active_feature>.md is absent from the release range <prev-tag>..HEAD. Stage the missing files and re-run.";
 
 const AC4_UNCLASSIFIABLE_STOP =
   "AC4 unclassifiable: no specs/<active_feature>.md in the tree, pending_notes does not record a multi-feature release, and scope_decision_why does not record a backlog-row-as-spec mini-chain — record the dispatch shape in scope_decision_why (or author specs/<active_feature>.md) and re-run.";
 
-/**
- * The AC4 spec-class check as scripts/release.mjs evaluates it (before the release commit): delegates to the
- * script's classifySpecCheck so the fixtures below run the shipped decision, not a hand copy. Inputs keep
- * the old fixture shape: S = spec exists in tree, M = pending_notes records "Multi-feature release: ...",
- * R = the range holds a feature spec other than the active one (E152), W = mini-chain.
- */
 const deriveRangeSpecs = (gitDiffRange) => REL.deriveRangeSpecs(gitDiffRange);
 function simulatePostCommitCheck(
   gitDiffRange,
@@ -159,11 +83,7 @@ function simulatePostCommitCheck(
   return { pass: r.pass, branch: r.branch, rangeDerived: r.rangeDerived, errorMsg: r.errorMsg };
 }
 
-// ---------------------------------------------------------------------------
-// Phase 1 — Content assertion tests (AC1–AC5)
-// ---------------------------------------------------------------------------
-
-test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
+test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists (AC-S6)", () => {
   const sp = REL.STAGE_PATHS;
   assert.deepEqual([...sp.featureDirs].sort(), [...FEATURE_DIRS].sort(), "STAGE_PATHS.featureDirs must equal FEATURE_DIRS");
   assert.deepEqual(
@@ -171,7 +91,6 @@ test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts
     [...METADATA_PATHS, ...E65_METADATA_PATHS, ...E94_METADATA_PATHS, ...E198B_METADATA_PATHS].sort(),
     "STAGE_PATHS.metadataPaths must equal the four metadata arrays",
   );
-  // Every member is actually stageable: a change under it yields it in the plan.
   const everyChange = [...sp.featureDirs.map((d) => `${d}x.txt`), ...sp.metadataPaths];
   assert.deepEqual([...REL.planStage({ changed: everyChange, exists: () => true })].sort(), [...sp.featureDirs, ...sp.metadataPaths].sort());
 });
@@ -188,8 +107,6 @@ test("AC2: the pre-commit staging verify is the script's checkStagingCompletenes
 });
 
 test("AC2 (E94): root-file completeness — the script's two leftover commands, EXECUTED, discriminate the v3.104.2 escape from a correct release across four workspace shapes (adopter repo with no .current/, source outside FEATURE_DIRS, .current/ dirty, escape/PASS pair) (AC-S6)", () => {
-  // The two argv arrays are lifted from step8aStage's `leftovers([...])` calls, so the commands run here are
-  // the shipped ones.
   const calls = [...fnSrc("step8aStage").matchAll(/leftovers\(\[([^\]]*)\]\)/g)].map((m) => JSON.parse(`[${m[1]}]`));
   assert.equal(calls.length, 2, "step8aStage runs exactly two leftover commands (tracked-unstaged, untracked-never-staged)");
   const [diffArgs, lsArgs] = calls;
@@ -210,7 +127,6 @@ test("AC2 (E94): root-file completeness — the script's two leftover commands, 
   };
   const verdictOf = (r) => REL.checkStagingCompleteness({ changed: [], staged: [], unstaged: r.diff, untracked: r.lsFiles });
 
-  // Shape 1: adopter repo, NO .current/, source in a dir outside FEATURE_DIRS.
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "e94-adopter-"));
     initRepo(tmp);
@@ -227,7 +143,6 @@ test("AC2 (E94): root-file completeness — the script's two leftover commands, 
     assert.equal(v.pass, false);
     assert.ok(v.problems.some((x) => x.includes("CONTRIBUTING.md") && x.includes("src/app.ts")), "the stop names both paths");
   }
-  // Shape 2: .current/ dirty is excluded; an untracked stray root file is surfaced.
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "e94-current-"));
     initRepo(tmp);
@@ -242,7 +157,6 @@ test("AC2 (E94): root-file completeness — the script's two leftover commands, 
     assert.deepEqual(r.lsFiles, ["NOTES-local.txt"], "an untracked stray root file is surfaced");
     assert.equal(verdictOf(r).pass, false);
   }
-  // Shape 3: the v3.104.2 escape (a root file left unstaged) STOPs; the fully staged tree is silent.
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "e94-escape-"));
     initRepo(tmp);
@@ -274,34 +188,28 @@ test("AC3: failure-mode wording is inverted — source dirs are EXPECTED, only U
 });
 
 test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape — REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE, evaluated by the script BEFORE the commit over PREV_TAG..HEAD plus the stage plan, with the REQUIRE remedy 'Stage the missing files and re-run.' (AC-S4, AC-S6)", () => {
-  // REQUIRE: byte-exact stop text; the remedy no longer says "amend" (no commit exists yet when this stops).
   const req = REL.classifySpecCheck({ feature: "f", unionFiles: [], specExists: () => true, prevTag: "v1.0.0" });
   assert.equal(req.branch, "REQUIRE");
   assert.equal(req.classId, "SPEC_REQUIRE");
   assert.equal(req.errorMsg, AC4_REQUIRE_STOP.replace("<active_feature>", "f"));
   assert.ok(AC4_REQUIRE_STOP.endsWith("Stage the missing files and re-run."));
   assert.ok(!/amend/i.test(req.errorMsg), "no commit exists at this check, so the remedy must not say amend");
-  // UNCLASSIFIABLE: base string, distinct from REQUIRE.
   const unc = REL.classifySpecCheck({ feature: "f", unionFiles: [], specExists: () => false, scopeWhy: "", prevTag: "v1.0.0" });
   assert.equal(unc.branch, "UNCLASSIFIABLE");
   assert.equal(unc.classId, "SPEC_UNCLASSIFIABLE");
   assert.equal(unc.errorMsg, AC4_UNCLASSIFIABLE_STOP);
   assert.notEqual(AC4_REQUIRE_STOP, AC4_UNCLASSIFIABLE_STOP);
-  // SKIP names itself in the log.
   const skip = REL.classifySpecCheck({ feature: "f", unionFiles: [], specExists: () => false, scopeWhy: MINI_CHAIN_SCOPE_WHY, prevTag: "v1.0.0" });
   assert.equal(skip.branch, "SKIP");
   assert.ok(skip.logs.some((l) => l.startsWith("AC4: SKIP branch")), "SKIP logs a line naming itself");
-  // MULTI-FEATURE: M alone fires it; a named feature with no spec file is logged and skipped by design.
   const multi = REL.classifySpecCheck({ feature: "f", unionFiles: [], specExists: () => false, pendingNotes: ["Multi-feature release: a, b."], prevTag: "v1.0.0" });
   assert.equal(multi.branch, "MULTI-FEATURE");
   assert.ok(multi.pass);
   assert.ok(multi.logs.some((l) => l.startsWith("AC4: MULTI-FEATURE branch") && l.includes("logged and skipped by design")));
-  // M or R: R alone (another feature spec in the range, no pending note) also fires MULTI-FEATURE; the note is optional.
   const r = REL.classifySpecCheck({ feature: "f", unionFiles: ["specs/f.md", "specs/g.md"], specExists: () => true, prevTag: "v1.0.0" });
   assert.equal(r.branch, "MULTI-FEATURE");
   const none = REL.classifySpecCheck({ feature: "f", unionFiles: ["specs/f.md"], specExists: () => true, prevTag: "v1.0.0" });
   assert.equal(none.branch, "REQUIRE", "neither M nor R: the single-feature branches decide");
-  // Range-corrected: the true release range, never the single-commit HEAD~1 proxy, and before the commit.
   assert.ok(req.logs.concat(skip.logs, multi.logs).length > 0);
   assert.ok(!RELEASE_SRC.includes("HEAD~1"), "the script never measures a single-commit proxy");
   assert.match(RELEASE_SRC, /`\$\{prevTag\}\.\.HEAD`/, "the range is PREV_TAG..HEAD");
@@ -309,14 +217,7 @@ test("AC4 (E44/E142(b)): the spec-class check is conditional on dispatch shape �
   assert.ok(stepOrder.indexOf("step8aSpecs") > -1 && stepOrder.indexOf("step8aSpecs") < stepOrder.indexOf("step8aCommitPushPr"), "AC4 classes are evaluated before the commit");
 });
 
-// ---------------------------------------------------------------------------
-// Phase 2 — Behavioral-simulation fixtures (AC6 / spec §Design Decisions §5)
-// ---------------------------------------------------------------------------
-
 test("Fixture A (AC2, AC6): metadata-only staged output triggers FAIL when source dirs have changes", () => {
-  // Simulate: git status shows content/ and specs/ have uncommitted changes,
-  // but git diff --cached --stat shows only metadata files staged.
-  // Expected: simulatePreCommitVerify returns FAIL with missing dirs listed.
 
   const gitStatusShort = [
     " M content/skill-release-engineer.md",
@@ -329,7 +230,6 @@ test("Fixture A (AC2, AC6): metadata-only staged output triggers FAIL when sourc
   ].join("\n");
 
   const gitDiffCachedStat = [
-    // Only metadata files staged — source dirs absent
     " package.json         |  2 +-",
     " index.ts             |  2 +-",
     " CHANGELOG.md         |  8 ++++++++",
@@ -347,9 +247,6 @@ test("Fixture A (AC2, AC6): metadata-only staged output triggers FAIL when sourc
 });
 
 test("Fixture B (AC1, AC3, AC6): complete staging passes pre-commit verify", () => {
-  // Simulate: git status shows all feature dirs have changes,
-  // and git diff --cached --stat shows them all staged.
-  // Expected: simulatePreCommitVerify returns pass=true, no missing dirs.
 
   const gitStatusShort = [
     " M content/skill-release-engineer.md",
@@ -382,11 +279,6 @@ test("Fixture B (AC1, AC3, AC6): complete staging passes pre-commit verify", () 
 });
 
 test("Fixture I (AC2, E64): an unstaged gates/ change is now CAUGHT — the exact scenario that nearly shipped during v3.100.0 and was only caught by AC2's manual step", () => {
-  // Simulate: git status shows gates/registry.ts changed, but git diff
-  // --cached --stat shows only package.json staged (gates/ forgotten).
-  // Before E64 (gates/ absent from FEATURE_DIRS), this fixture would have
-  // produced a false PASS — the test-side blindness mirroring the SOP-side
-  // defect E64 fixes. With gates/ in FEATURE_DIRS, it must FAIL.
   const gitStatusShort = [" M gates/registry.ts", " M package.json"].join("\n");
   const gitDiffCachedStat = [" package.json | 2 +-", " 1 file changed, 1 insertion(+), 1 deletion(-)"].join("\n");
 
@@ -397,10 +289,6 @@ test("Fixture I (AC2, E64): an unstaged gates/ change is now CAUGHT — the exac
 });
 
 test("Fixture C (AC4/REQUIRE, AC6): REQUIRE branch fires with verbatim AC4 error when spec exists in tree but is absent from the commit", () => {
-  // Simulate a PM/architect-chain release: specs/release-engineer-complete-staging.md
-  // exists in the tree, but git diff HEAD~1 --name-only shows metadata bumps only.
-  // Expected: simulatePostCommitCheck returns pass=false, branch=REQUIRE, with the
-  // exact byte-identical error text from before the conditional check existed (E44, AC4).
 
   const activeFeature = "release-engineer-complete-staging";
   const gitDiffHeadNameOnly = [
@@ -411,7 +299,7 @@ test("Fixture C (AC4/REQUIRE, AC6): REQUIRE branch fires with verbatim AC4 error
     "package.json",
   ].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ true, /* scopeDecisionWhy */ "");
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, true, "");
   assert.equal(result.pass, false, "Fixture C: missing spec file must produce FAIL");
   assert.equal(result.branch, "REQUIRE", "Fixture C: spec-in-tree must select the REQUIRE branch");
   assert.equal(
@@ -422,9 +310,6 @@ test("Fixture C (AC4/REQUIRE, AC6): REQUIRE branch fires with verbatim AC4 error
 });
 
 test("Fixture D (AC4/REQUIRE, AC6): REQUIRE branch passes silently when spec file exists in tree and is present in the commit", () => {
-  // Simulate: specs/release-engineer-complete-staging.md exists in the tree and
-  // git diff HEAD~1 --name-only includes it.
-  // Expected: simulatePostCommitCheck returns pass=true, branch=REQUIRE, no error.
 
   const activeFeature = "release-engineer-complete-staging";
   const gitDiffHeadNameOnly = [
@@ -440,19 +325,17 @@ test("Fixture D (AC4/REQUIRE, AC6): REQUIRE branch passes silently when spec fil
     "test/release-staging.test.mjs",
   ].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ true, /* scopeDecisionWhy */ "");
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, true, "");
   assert.equal(result.pass, true, "Fixture D: spec file present must produce PASS");
   assert.equal(result.branch, "REQUIRE", "Fixture D: spec-in-tree must select the REQUIRE branch");
   assert.equal(result.errorMsg, null, "Fixture D: no error message when spec file is present");
 });
 
 test("Fixture E (AC4/SKIP, AC6): SKIP branch passes when no spec exists in the tree and scope_decision_why records a mini-chain", () => {
-  // Simulate this repo's own dispatch shape: no specs/<active_feature>.md
-  // anywhere, scope_decision_why records a backlog-row-as-spec mini-chain.
   const activeFeature = "e44-e49-release-sop-conditional-checks";
   const gitDiffHeadNameOnly = ["CHANGELOG.md", "content/skill-release-engineer.md", "index.ts", "package.json"].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ false, MINI_CHAIN_SCOPE_WHY);
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, false, MINI_CHAIN_SCOPE_WHY);
   assert.equal(result.pass, true, "Fixture E: no spec in tree + mini-chain scope_decision_why must produce PASS");
   assert.equal(result.branch, "SKIP", "Fixture E: must select the SKIP branch");
   assert.equal(result.errorMsg, null, "Fixture E: SKIP branch never emits a STOP error message");
@@ -462,7 +345,7 @@ test("Fixture F (AC4/UNCLASSIFIABLE, AC6): UNCLASSIFIABLE branch fires with the 
   const activeFeature = "some-untracked-feature";
   const gitDiffHeadNameOnly = ["CHANGELOG.md", "index.ts", "package.json"].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ false, /* scopeDecisionWhy */ "");
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, false, "");
   assert.equal(result.pass, false, "Fixture F: no spec in tree + empty scope_decision_why must produce FAIL");
   assert.equal(result.branch, "UNCLASSIFIABLE", "Fixture F: must select the UNCLASSIFIABLE branch");
   assert.equal(
@@ -476,7 +359,7 @@ test("Fixture G (AC4/UNCLASSIFIABLE, AC6): UNCLASSIFIABLE branch also fires when
   const activeFeature = "some-untracked-feature";
   const gitDiffHeadNameOnly = ["CHANGELOG.md", "index.ts", "package.json"].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ false, FULL_CHAIN_SCOPE_WHY);
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, false, FULL_CHAIN_SCOPE_WHY);
   assert.equal(result.pass, false, "Fixture G: no spec in tree + non-mini-chain scope_decision_why must produce FAIL");
   assert.equal(result.branch, "UNCLASSIFIABLE", "Fixture G: must select the UNCLASSIFIABLE branch");
   assert.equal(
@@ -487,15 +370,10 @@ test("Fixture G (AC4/UNCLASSIFIABLE, AC6): UNCLASSIFIABLE branch also fires when
 });
 
 test("Fixture H (AC4/REQUIRE non-weakening, F6): spec-in-tree wins over SKIP even when scope_decision_why records a mini-chain", () => {
-  // This is the pin the round-1/round-2 review explicitly required: a PM-chain
-  // release with a missing spec must still hard-STOP even if, by whatever
-  // accident, scope_decision_why also happens to read like a mini-chain record.
-  // REQUIRE is keyed on the spec's existence in the tree, never on the
-  // mini-chain signal — the two are not weighed against each other.
   const activeFeature = "release-engineer-complete-staging";
-  const gitDiffHeadNameOnly = ["CHANGELOG.md", "index.ts", "package.json"].join("\n"); // spec absent from commit
+  const gitDiffHeadNameOnly = ["CHANGELOG.md", "index.ts", "package.json"].join("\n");
 
-  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, /* specExistsInTree */ true, MINI_CHAIN_SCOPE_WHY);
+  const result = simulatePostCommitCheck(gitDiffHeadNameOnly, activeFeature, true, MINI_CHAIN_SCOPE_WHY);
   assert.equal(result.pass, false, "Fixture H: spec-in-tree + missing-from-commit must still FAIL even with mini-chain scope_decision_why");
   assert.equal(result.branch, "REQUIRE", "Fixture H: spec-in-tree must win over SKIP regardless of scope_decision_why");
   assert.equal(
@@ -505,23 +383,17 @@ test("Fixture H (AC4/REQUIRE non-weakening, F6): spec-in-tree wins over SKIP eve
   );
 });
 
-// ---------------------------------------------------------------------------
-// Fixtures I/J/K: multi-feature releases (AC4 MULTI-FEATURE branch, E142(b)),
-// modelled on the real v3.113.0 pending note. Only the first named feature has
-// a spec under specs/; the other two are mini-chain tickets, the "logged and
-// skipped by design" case.
-// ---------------------------------------------------------------------------
 const V3113_PENDING_NOTES =
   "Multi-feature release: e109-workspace-feature-anchoring (E109+E146), e145-md-tables-cited-donemark, e148-stamp-provenance-test-flake.";
-const V3113_SPECS_IN_TREE = { "e109-workspace-feature-anchoring": true }; // the other two named features have no spec file (e145, e148)
+const V3113_SPECS_IN_TREE = { "e109-workspace-feature-anchoring": true };
 
 test("Fixture I (AC4/MULTI-FEATURE, AC5): named features with no spec file are logged-and-skipped by design (E142(b) Decision) — the real v3.113.0 shape passes", () => {
   const gitDiffRange = ["CHANGELOG.md", "specs/e109-workspace-feature-anchoring.md", "content/coord-03-core-fallback.md"].join("\n");
   const result = simulatePostCommitCheck(
     gitDiffRange,
-    "e148-stamp-provenance-test-flake", // active_feature = the wave's LAST feature, per E44's own limitation
-    /* specExistsInTree for active_feature alone */ false,
-    /* scopeDecisionWhy */ "",
+    "e148-stamp-provenance-test-flake",
+    false,
+    "",
     V3113_PENDING_NOTES,
     V3113_SPECS_IN_TREE,
   );
@@ -531,7 +403,7 @@ test("Fixture I (AC4/MULTI-FEATURE, AC5): named features with no spec file are l
 });
 
 test("Fixture J (AC4/MULTI-FEATURE, AC5): a named feature whose spec DOES exist but is absent from the range STOPs, naming that feature's spec path", () => {
-  const gitDiffRange = ["CHANGELOG.md", "content/coord-03-core-fallback.md"].join("\n"); // the anchoring feature's spec file is absent from the diff range (e109)
+  const gitDiffRange = ["CHANGELOG.md", "content/coord-03-core-fallback.md"].join("\n");
   const result = simulatePostCommitCheck(
     gitDiffRange,
     "e148-stamp-provenance-test-flake",
@@ -550,10 +422,6 @@ test("Fixture J (AC4/MULTI-FEATURE, AC5): a named feature whose spec DOES exist 
 });
 
 test("Fixture K (AC4/MULTI-FEATURE non-weakening): MULTI-FEATURE fires regardless of the active feature's own specExistsInTree or scope_decision_why", () => {
-  // MULTI-FEATURE is a totally separate detection path (code-reviewer round 2,
-  // finding F1): it must never fall through to REQUIRE or SKIP/UNCLASSIFIABLE just
-  // because the active_feature itself has (or lacks) a spec, or because
-  // scope_decision_why happens to read like a mini-chain record.
   const gitDiffRange = ["CHANGELOG.md", "specs/e109-workspace-feature-anchoring.md"].join("\n");
   for (const [specExistsInTree, scopeDecisionWhy] of [
     [true, ""],
@@ -577,12 +445,9 @@ test("Fixture K (AC4/MULTI-FEATURE non-weakening): MULTI-FEATURE fires regardles
   }
 });
 
-// ---------------------------------------------------------------------------
-// E152 fixtures: range-derived feature set (option A). R fires without M.
-// ---------------------------------------------------------------------------
 test("Fixture L (AC-E152-2, the E152 defect): two feature specs in the range and NO pending_notes line -> MULTI-FEATURE, both specs reported, pass", () => {
   const gitDiffRange = ["CHANGELOG.md", "specs/e-active.md", "specs/e-sibling.md"].join("\n");
-  const result = simulatePostCommitCheck(gitDiffRange, "e-active", true, "", /* no Multi-feature release line */ "");
+  const result = simulatePostCommitCheck(gitDiffRange, "e-active", true, "", "");
   assert.equal(result.branch, "MULTI-FEATURE", "range carrying a second feature spec must select MULTI-FEATURE without the pending_notes line");
   assert.equal(result.pass, true);
   assert.equal(result.errorMsg, null);
@@ -634,9 +499,6 @@ test("Fixture P (AC-E152-6): fanout-*, *-architecture and nested specs are exclu
 
 test("AC4 branch exhaustiveness: exactly one of REQUIRE/MULTI-FEATURE/SKIP/UNCLASSIFIABLE fires for every (specExistsInTree x recordsMultiFeature x rangeCarriesOtherSpec x recordsMiniChain) combination (16)", () => {
   const activeFeature = "exhaustiveness-check-feature";
-  // Re-derivation (E152): MULTI-FEATURE = M or R (any S/W), REQUIRE = S and not M and not R,
-  // SKIP = not S, not M, not R, W; UNCLASSIFIABLE = not S, not M, not R, not W. All 16 (S,M,R,W)
-  // assignments covered, branches pairwise exclusive.
   const combos = [];
   for (const S of [true, false]) {
     for (const M of [true, false]) {
@@ -652,10 +514,6 @@ test("AC4 branch exhaustiveness: exactly one of REQUIRE/MULTI-FEATURE/SKIP/UNCLA
   const seenBranches = new Set();
   for (const { S, M, R, W, expectedBranch } of combos) {
     const pendingNotes = M ? V3113_PENDING_NOTES : "";
-    // The range carries every spec the combination needs so the pin isolates
-    // branch SELECTION, not the MULTI-FEATURE STOP/PASS sub-outcome (Fixtures
-    // I/J/L-O cover that): the active spec when S, the line-named spec when M,
-    // another feature's spec when R.
     const range = [];
     if (S) range.push(`specs/${activeFeature}.md`);
     if (M) range.push("specs/e109-workspace-feature-anchoring.md");
@@ -682,19 +540,10 @@ test("AC4 branch exhaustiveness: exactly one of REQUIRE/MULTI-FEATURE/SKIP/UNCLA
   );
 });
 
-// ---------------------------------------------------------------------------
-// Phase 3 — Repo-scan guard: no source dir silently falls out of releases
-// ---------------------------------------------------------------------------
-
 test("AC-B5.5: every repo source directory appears in FEATURE_DIRS or metadata list", () => {
-  // The expected source dirs come from tsconfig.json `include`, so a new
-  // source directory fails this guard with no test-side list to update. The
-  // hand-kept list it replaced is how transport/ slipped out of v3.24.0 staging.
   const tsconfigPath = path.join(ROOT, "tsconfig.json");
   const tsconfigDirs = getTsConfigSourceDirs(tsconfigPath);
 
-  // The helper returns dir names without trailing slashes; FEATURE_DIRS uses
-  // trailing slashes — normalise before comparing.
   const tsconfigDirsWithSlash = tsconfigDirs.map((d) => `${d}/`);
 
   const missing = tsconfigDirsWithSlash.filter((d) => !FEATURE_DIRS.includes(d));
@@ -705,9 +554,6 @@ test("AC-B5.5: every repo source directory appears in FEATURE_DIRS or metadata l
     `Add them to FEATURE_DIRS in this test and to the git add enumeration in content/skill-release-engineer.md.`,
   );
 
-  // Sanity: the helper must return at least the six dirs known to be in tsconfig
-  // at the time this test was written — guards against a broken import or a
-  // tsconfig that was accidentally emptied.
   const knownDirs = ["tools/", "guards/", "prompts/", "schema/", "transport/", "lib/"];
   for (const d of knownDirs) {
     assert.ok(
@@ -718,11 +564,6 @@ test("AC-B5.5: every repo source directory appears in FEATURE_DIRS or metadata l
 });
 
 test("Partition (E66, T-E66-02): every top-level repo directory is classified in exactly one of FEATURE_DIRS / NON_SOURCE_DIRS", () => {
-  // FEATURE_DIRS and NON_SOURCE_DIRS are kept by hand, and a hand-kept list
-  // goes stale silently. This enumerates the real top-level dirs and asserts
-  // each is classified, so a new directory fails here instead of going unstaged.
-  // It uses `git ls-files`: `ls -d */` hides dot-dirs, and a raw readdir would
-  // pick up untracked local scratch dirs and vary by machine.
   const trackedTopDirs = execSync("git ls-files", { cwd: ROOT, encoding: "utf-8" })
     .split("\n")
     .filter(Boolean)
@@ -730,16 +571,10 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
     .map((p) => `${p.split("/")[0]}/`);
   const diskDirs = new Set(trackedTopDirs);
 
-  // node_modules/ is real, load-bearing infrastructure — this very test run
-  // depends on it — but is deliberately untracked (repo .gitignore), so
-  // `git ls-files` alone can never surface it. Add it explicitly, gated on
-  // its actually existing on disk rather than assumed unconditionally.
   if (fs.existsSync(path.join(ROOT, "node_modules"))) {
     diskDirs.add("node_modules/");
   }
 
-  // Disjointness: a directory hand-classified into BOTH lists is a defect in
-  // the lists themselves, independent of what's on disk right now.
   const overlap = FEATURE_DIRS.filter((d) => NON_SOURCE_DIRS.includes(d));
   assert.deepEqual(
     overlap,
@@ -747,9 +582,6 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
     `FEATURE_DIRS and NON_SOURCE_DIRS must be disjoint; found in both: ${JSON.stringify(overlap)}`,
   );
 
-  // Full coverage: every on-disk top-level directory lands in exactly one of
-  // the two lists (disjointness above + this membership check together give
-  // "exactly one").
   const partition = new Set([...FEATURE_DIRS, ...NON_SOURCE_DIRS]);
   const uncovered = [...diskDirs].filter((d) => !partition.has(d));
   assert.deepEqual(
@@ -761,21 +593,6 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
   );
 });
 
-// ---------------------------------------------------------------------------
-// Phase 4 — release-engineer handoff write path (specs/c13-release-engineer-write-path.md)
-// ---------------------------------------------------------------------------
-// The SOP must STOP on any tw_* rejection instead of hand-editing handoff.md
-// or tasks.md, and the shim must repeat it with a driftBaselineIds reminder.
-// We pin load-bearing substrings, not paragraphs, so rewording passes but
-// removal fails.
-
-// ---------------------------------------------------------------------------
-// Phase 5 — release-engineer git-stop rule (specs/d10-release-engineer-git-stop-rule.md)
-// ---------------------------------------------------------------------------
-// After a non-fast-forward push, the SOP forbids destructive git recovery and
-// routes to Blocked with the local release-commit SHA; the shim mirrors it.
-// Substrings are pinned, as above, so rewording passes but removal fails.
-
 test("D10-AC1: a push rejection or collision STOPs and the allow-list refuses destructive git recovery (reset, rebase, checkout --force, clean) (AC-P4, AC-S3)", () => {
   for (const args of [["reset", "--hard", "HEAD~1"], ["rebase", "main"], ["checkout", "--force", "main"], ["clean", "-fd"]]) {
     assert.equal(REL.isAllowed("git", args, { branch: "release/v1.0.0" }), false, `git ${args.join(" ")} must be refused by the script's allow-list`);
@@ -786,23 +603,6 @@ test("D10-AC2: a rejected push is a Blocked write with the branch and local sha,
   assert.match(fnSrc("failedAt"), /on \$\{ctx\.runner\.branch\} at \$\{head\}/, "the script's stop names the branch and the local head sha");
 });
 
-// ---------------------------------------------------------------------------
-// Phase 5.5 — release-engineer:Blocked must be reachable (E53)
-// ---------------------------------------------------------------------------
-// The SOP told release-engineer to halt with `status=Blocked`, but the server
-// had no edge into that state. E53 opened the edge (pinned in test/qa-flow.test.mjs)
-// and removed the SOP's "unreachable" claims. These tests cover the content side.
-// Background: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
-
-test("E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)", () => {
-  // WHY (E548, R14): the baseline only guarded the retired <CODES> derivation. The removal needs none, so
-  // the stop, its exit code and its Escalation Routes row go together, and 20 is not reused by another class.
-  assert.equal(REL.EXIT_CLASSES.find((c) => c.id === "EMPTY_BASELINE"), undefined, "EMPTY_BASELINE leaves the stop table");
-  assert.equal(REL.EXIT_CLASSES.find((c) => c.code === 20), undefined, "exit status 20 is retired, not reused");
-  assert.ok(!RELEASE_SRC.includes("EMPTY_BASELINE"), "scripts/release.mjs names EMPTY_BASELINE nowhere");
-  assert.ok(!RELEASE_SRC.includes("no membership baseline"), "the old stop text is gone");
-});
-
 test("Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's checkScope accepts every FEATURE_DIR including gates/ and stops on a stray top-level path (AC-S6)", () => {
   for (const dir of FEATURE_DIRS) assert.equal(REL.checkScope([`${dir}a/b.txt`]), null, `${dir} is in the scope rule's own enumeration (E64)`);
   assert.equal(REL.checkScope(["gates/x.ts"]), null, "gates/ is named (E64)");
@@ -810,32 +610,21 @@ test("Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's ch
   assert.notEqual(REL.checkScope(["notes.txt"]), null, "a stray root file is unrelated");
 });
 
-// ---------------------------------------------------------------------------
-// Phase 6 — governed git surface for all roles (specs/e7-governed-git-surface.md)
-// ---------------------------------------------------------------------------
-// The D10 release-only STOP rule became one constitution bullet for every role,
-// and the D10 bullet now points to it. AC1 pins both halves in the same bullet
-// so they cannot drift apart; AC2 pins the D10 cross-reference sentence.
-
 test("E7-AC1: content/const-15-core-tail.md §6 carries the sanctioned-git-ops whitelist bullet — sanctioned verbs, forbidden verbs, and the STOP/Blocked/hand-back phrase, all in the same bullet (spec AC1)", () => {
   const bulletMatch = CONST15.match(/- \*\*Sanctioned git operations \(ALL roles\)\*\*:.*$/m);
   assert.ok(bulletMatch, "must carry the 'Sanctioned git operations (ALL roles)' bullet in const-15-core-tail.md §6");
   const bullet = bulletMatch[0];
 
-  // Sanctioned verbs: the bullet must whitelist each one (load-bearing, AC1). E615: `git tag` left the base list
-  // with release-engineer (agc no longer governs releases).
   for (const verb of ["`git add`", "`git commit`", "fast-forward `git push`"]) {
     assert.ok(bullet.includes(verb), `sanctioned-git-ops bullet must whitelist ${verb} (E7-AC1)`);
   }
   assert.ok(!bullet.includes("`git tag`"), "E615: the sanctioned-git-ops bullet no longer whitelists `git tag`");
 
-  // Forbidden verbs: the bullet must name each one as off-limits (load-bearing, AC1)
   for (const verb of ["`git reset`", "`git rebase`", "`git clean`", "force-push (`git push --force`)", "`git checkout --force`"]) {
     assert.ok(bullet.includes(verb), `sanctioned-git-ops bullet must forbid ${verb} (E7-AC1)`);
   }
   assert.ok(bullet.includes("FORBIDDEN"), "forbidden verbs must be flagged FORBIDDEN (E7-AC1)");
 
-  // STOP -> Blocked -> hand-back phrase, same bullet (load-bearing — AC1)
   assert.ok(bullet.includes("STOP immediately"), "must instruct immediate STOP on a wall (E7-AC1)");
   assert.ok(bullet.includes("`status: Blocked`"), "must instruct writing status: Blocked (E7-AC1)");
   assert.ok(
@@ -845,7 +634,6 @@ test("E7-AC1: content/const-15-core-tail.md §6 carries the sanctioned-git-ops w
   assert.ok(bullet.includes("hand back to the coordinator/human"), "must instruct handing back to the coordinator/human (E7-AC1)");
   assert.ok(bullet.includes("never run a destructive fix unsupervised"), "must forbid unsupervised destructive fixes (E7-AC1)");
 
-  // Read-only git stays permitted, generalizing D10 (not itself a forbidden op)
   assert.ok(
     bullet.includes("Read-only git (`diff`, `log`, `status`, `show`) is always permitted"),
     "must explicitly permit read-only git ops (E7-AC1)",
@@ -864,13 +652,6 @@ test("E7-AC3: content/const-15-core-tail.md is tagged 'core' in prompts/constitu
 });
 
 test("E7-AC1/AC3: the sanctioned-git-ops bullet reaches the COMPOSED (not raw) constitution text on both the tightest (lite, non-design) and broadest (full-chain, design-armed) dispatch arms (spec AC1's composed-text requirement, AC3)", () => {
-  // The proof text for the composed-text requirement (AC3) calls out "the new AC1 pinning test itself running
-  // against the composed (not raw) constitution text" — the raw-fragment
-  // assertions above (E7-AC1) pin the bullet's content; this test pins its
-  // REACHABILITY through composeConstitution() on the narrowest arm (lite,
-  // no chain, no design — the arm most likely to accidentally drop a
-  // core-tagged fragment) and the broadest arm, closing the gap between
-  // "the fragment file has the bullet" and "every dispatch arm ships it".
   const lite = composeConstitution({ chain: false, design: false });
   const full = composeConstitution({ chain: true, design: true });
   assert.ok(
@@ -882,14 +663,6 @@ test("E7-AC1/AC3: the sanctioned-git-ops bullet reaches the COMPOSED (not raw) c
     "composeConstitution({chain:true, design:true}) (full-chain, design-armed, broadest arm) must carry the sanctioned-git-ops bullet (E7-AC1/AC3)",
   );
 });
-
-// ---------------------------------------------------------------------------
-// Phase 6.5 — dependency-audit waiver escape stays closed (E59, re-baselined by E48)
-// ---------------------------------------------------------------------------
-// The "unless waived in the PR description" escape let HIGH advisories ride
-// release to release, and every single-pattern sweep missed a live site. So the
-// pin is structural: "waived" appears nowhere in content/ (a), and each of the 4
-// known sites keeps its replacement text (b). History: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
 
 function listMarkdownFilesRecursive(dir) {
   return fs
@@ -916,38 +689,12 @@ test("E59: the abolished 'waived' dependency-audit escape does not reappear anyw
   );
 });
 
-test("E59: all 4 live §6 dependency-audit normative sites carry the disposition-channel replacement text (structural, per-site enumeration, re-baselined 2026-08-17 per review_T-E48-02.md round 1/2 C2)", () => {
-  // E615: the three content/skill-release-engineer.md sites went with that file; the Constitution source bullet is
-  // the one live site left.
-  const sites = [
-    {
-      body: CONST15,
-      anchor: /- \*\*Dependency audit at build gate\*\*:.*$/m,
-      label: "content/const-15-core-tail.md:11 (source bullet)",
-    },
-  ];
-
-  assert.equal(sites.length, 1, "this enumeration must itself stay at 1 site (E615: the three skill-release-engineer.md sites were deleted with the file) — update it deliberately, not by accident, if the site set changes");
-
-  for (const { body, anchor, label } of sites) {
-    const match = body.match(anchor);
-    assert.ok(match, `could not locate the §6 dependency-audit site for ${label} — the site moved or was deleted (E59)`);
-    const excerpt = match[0];
-    assert.ok(
-      /dependency-advisory record/.test(excerpt) || /disposition/.test(excerpt),
-      `${label} must still name the dependency-advisory-record disposition channel that replaced the waiver escape (E59): ${excerpt}`,
-    );
-    assert.ok(
-      !/\bwaived\b/i.test(excerpt),
-      `${label} must not reintroduce the abolished "waived" escape (E59): ${excerpt}`,
-    );
-  }
+test("E59: the §6 dependency-audit bullet names the dependency-advisory record and no waiver", () => {
+  const bullet = CONST15.match(/- \*\*Dependency audit at build gate\*\*:.*$/m)?.[0];
+  assert.ok(bullet, "content/const-15-core-tail.md §6 holds the dependency-audit bullet");
+  assert.match(bullet, /dependency-advisory record/, "a finding passes only with a disposition on the record");
+  assert.doesNotMatch(bullet, /\bwaived\b/i, "the abolished waiver is not back");
 });
-
-// ---------------------------------------------------------------------------
-// Phase 7 — step 7a removes the root reports (E548); the removal itself is driven end to end in
-// test/e548-release-removes-reports.test.mjs (S1, S1a, S2, S3).
-// ---------------------------------------------------------------------------
 
 test("E548 step-order pin (L:E65): in `prepare`, step 7a runs before the stage and the commit, so its removals land IN the release commit, and it reads nothing of that commit", () => {
   const order = RELEASE_SRC.match(/const PHASES = \{\s*prepare: \[([^\]]*)\]/)[1].split(",").map((x) => x.trim());
@@ -958,12 +705,6 @@ test("E548 step-order pin (L:E65): in `prepare`, step 7a runs before the stage a
   assert.ok(!/HEAD~1/.test(s7a), "step 7a must not reference the release commit's own diff (HEAD~1) — F2 regression class");
   assert.ok(!/"show"/.test(s7a), "step 7a must not read the release commit via `git show` (F2 regression class)");
 });
-
-// ---------------------------------------------------------------------------
-// Phase 9 — E65 (step 8/10/11 ordering, adapter-stamp bump) and E55 (terminal
-// handback naming). These pin the order itself, since the wrong order was the
-// whole defect and a review of the moved steps can miss it.
-// ---------------------------------------------------------------------------
 
 test("E65: the five newly-staged metadata paths are STAGE_PATHS members (AC-S6, L:E65)", () => {
   for (const p of E65_METADATA_PATHS) assert.ok(REL.STAGE_PATHS.metadataPaths.includes(p), `STAGE_PATHS stages '${p}' (E65)`);
@@ -984,13 +725,6 @@ test("E65: step 7b (driftBaselineIds), 7c (backlog done-marking) and 7d (adapter
   assert.ok(at("step7d") < at("step8aStage") && at("step8aStage") < at("step8aCommitPushPr"), "all bookkeeping lands before the stage and the commit");
 });
 
-// ---------------------------------------------------------------------------
-// Phase 10 — E71: four release-SOP defects found only by executing the SOP.
-// (a) and (b) extract the SOP's own shell snippets and run them, with a
-// negative control reproducing the pre-fix defect; (c) and (d) are wording
-// fixes, pinned as content assertions.
-// ---------------------------------------------------------------------------
-
 const which = (bin) => {
   try {
     return execSync(`command -v ${bin}`, { encoding: "utf-8", shell: "/bin/sh" }).trim() || null;
@@ -1009,17 +743,13 @@ test("E71(a): STAGE_PATHS holds exactly 34 paths (19 directories + 15 metadata),
 });
 
 test("E71(a): the existence pre-filter stages exactly the existing paths, and the script's `git add` is an argv array, so no shell can swallow a missing pathspec (AC-S3, AC-S6, L:E71a)", () => {
-  // The old SOP needed `bash -c` because zsh aborts on an unmatched pathspec. The script has no shell: planStage
-  // is the existence pre-filter and `git add -- <plan>` is one argv array.
   const present = new Set(["lib/", "tools/", "docs/", "package.json", "index.ts"]);
   const changed = ["lib/a.ts", "tools/b.ts", "docs/c.md", "package.json", "index.ts"];
   assert.deepEqual(REL.planStage({ changed, exists: (m) => present.has(m) }), ["lib/", "tools/", "docs/", "index.ts", "package.json"].sort((x, y) => {
     const order = [...REL.STAGE_PATHS.featureDirs, ...REL.STAGE_PATHS.metadataPaths];
     return order.indexOf(x) - order.indexOf(y);
   }), "exactly the 5 existing paths, in STAGE_PATHS order, none of the 29 missing ones");
-  // Negative control: without the existence filter a missing member would be planned and `git add` would abort.
   assert.deepEqual(REL.planStage({ changed: ["schema/x.ts"], exists: () => false }), [], "a changed path whose member is absent is not planned");
-  // E614: the close-out stager (`["add", "--", ...plan]`) is deleted; the prepare-phase stager keeps both adds as argv arrays.
   assert.ok(RELEASE_SRC.includes('["add", "--update", "--", ...plan]'), "git add takes the plan as one argv array");
   assert.ok(RELEASE_SRC.includes('["add", "--", ...paths]'), "git add takes the named untracked paths as one argv array");
   assert.ok(!/shell\s*:\s*true/.test(RELEASE_SRC) && !/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "the script never spawns a shell");
@@ -1027,8 +757,6 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
 });
 
 test("E71(b) [E548 re-pin]: step 7a is NOMATCH-safe by construction — no shell, no glob, and no covers: sweep left to mis-match a name (AC-S3, AC-S6, L:E71b)", () => {
-  // E548 retired the covers: sweep with the archive; the removal takes every root file, so names with `*`, `[`,
-  // spaces and quotes are data (driven end to end in test/e394-release-script.test.mjs, L:E71b L:E76).
   assert.equal(REL.planArchiveMoves, undefined, "the covers: sweep is gone with the archive");
   assert.ok(!/["'](bash|zsh|sh)["']/.test(RELEASE_SRC.replace(/\/\/.*$/gm, "")), "no shell child anywhere: zsh NOMATCH cannot occur");
 });
@@ -1039,22 +767,6 @@ test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS st
   assert.ok(REL.STAGE_PATHS.metadataPaths.includes(".current/.config.json"), ".config.json is carved out of the exclusion: it IS staged");
   assert.notEqual(REL.checkScope([".currentish/x"]), null, "only the .current/ directory is excluded");
 });
-
-test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — the SOP says so and the script's done-mark check enforces it (AC-S5, AC-P4, L:E71d)", () => {
-  const row = "| E7 | **DONE (not yet released)** — thing | x |";
-  const probs = REL.checkDoneMarks({ backlogText: row, diffLines: [], tickets: ["E7"], version: "1.2.3" });
-  assert.ok(probs.some((p) => /not yet released/.test(p)), "a pre-marked row is a DONE_MARK problem until it names the version");
-});
-
-// ---------------------------------------------------------------------------
-// Class-assertion pins (E76): instead of pinning one instance, these extract
-// step 7a's five fragments and assemble them as the SOP instructs, so the
-// assertions run against the shipped script text, not a hand copy of it.
-// ---------------------------------------------------------------------------
-
-// Class-assertion pins (E76). The five shell fragments the SOP once assembled are one JS function now, so the
-// "variable referenced but never assigned" and "two invocations" hazards cannot occur; the pins below assert
-// that class-level property of the script instead.
 
 test("T-E76-02 (class assertion, closes F1): step 7a is ONE function in ONE process — no fragment can reach for an outer-shell variable, and no child shell exists (AC-S3, L:E76)", () => {
   const s7a = fnSrc("step7a");

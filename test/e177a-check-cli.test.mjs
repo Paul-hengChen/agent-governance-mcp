@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E177A-07) for checkLane() and the thin scripts/fanout.mjs CLI
-// (specs/e177a-fanout-manifest.md, AC9-AC12, AC15); test/e177a-manifest.test.mjs covers
-// AC1-AC8, AC13, AC14. AC16 (build + suite) has no in-file assertion, see
-// qa_reports/archive/release-v4.0.0/review_T-E177A-06.md. Fixtures are real throwaway git
-// repos (committed refs only) plus the real test/fixtures/e177a/fanout-wave7.md.
-// Rationale: specs/e260f-comment-rationale.md (test/e177a-check-cli.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,15 +14,10 @@ const F = path.join(ROOT, "test", "fixtures", "e177a");
 const MANIFEST = fs.readFileSync(path.join(F, "fanout-wave7.md"), "utf8");
 const E177A_BRANCH = "feat/e177a-fanout-manifest";
 
-// ---------------------------------------------------------------------------
-// Fixture helpers (mirrors test/e126-merge-invariants.test.mjs)
-// ---------------------------------------------------------------------------
-
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-/** A fresh, throwaway repo under os.tmpdir() — never inside this repo. Realpath'd so macOS's /tmp -> /private/tmp symlink never causes a path-identity mismatch. */
 function mkRepo() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e177a-check-")));
   execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q"], { cwd: root });
@@ -40,11 +27,6 @@ function mkRepo() {
   return root;
 }
 
-/**
- * Wipe the tree then write exactly `files`, producing a commit object with
- * the given `parents` via `commit-tree` — never `git checkout`/`git commit`,
- * so this never depends on which branch (if any) is checked out.
- */
 function commitTree(root, files, parents, message) {
   if (parents.length > 0) git(["rm", "-rq", "--ignore-unmatch", "-f", "."], root);
   for (const [p, content] of Object.entries(files)) {
@@ -61,14 +43,9 @@ function setBranch(root, name, sha) {
   git(["update-ref", `refs/heads/${name}`, sha], root);
 }
 
-/** manifest with lane e177a's real (spec) 擁有/禁止/branch. */
 function fanoutManifest() {
   return parseManifest(MANIFEST);
 }
-
-// ---------------------------------------------------------------------------
-// AC9 — check passes when every changed file is in bounds
-// ---------------------------------------------------------------------------
 
 test("AC9 check in bounds", () => {
   const root = mkRepo();
@@ -101,21 +78,14 @@ test("AC9 check in bounds", () => {
   assert.ok(!r.output.includes("OUT  "), "no OUT lines when everything is in bounds");
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — check fails when a changed file is out of bounds
-// ---------------------------------------------------------------------------
-
 test("AC10 check out of bounds", () => {
   const root = mkRepo();
-  // Base carries the pre-rename path tools/x.ts.
   const base = commitTree(root, { "README.md": "x", "tools/x.ts": "old" }, [], "base");
   setBranch(root, "main", base);
   const branch = commitTree(
     root,
     {
       "README.md": "x",
-      // tools/x.ts -> tools/fanout-manifest.ts: with --no-renames the old
-      // path is a plain delete, so it must still show up as OUT.
       "tools/fanout-manifest.ts": "code",
       "dist/tools/fanout-manifest.js": "code",
       ".current/e177a/tasks.md": "t",
@@ -155,15 +125,10 @@ test("AC10 check out of bounds", () => {
   assert.match(r.output, /fanout check: e177a — 9 file\(s\) changed, 4 out of bounds/);
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — report disclaimers (committed-only scope, prose limits unchecked)
-// ---------------------------------------------------------------------------
-
 test("AC11 E158 disclaimer", () => {
   const e158 = /note: only committed changes were checked \(git diff --no-renames --name-only main\.\.\.feat\/e177a-fanout-manifest\); uncommitted and untracked work in the worktree was NOT checked \(E158\)\./;
   const prose = /note: prose restrictions inside 擁有 \(e\.g\. （只限 …）\) are not machine-checked\./;
 
-  // exit 0 run (reuse AC9's shape)
   {
     const root = mkRepo();
     const base = commitTree(root, { "README.md": "x" }, [], "base");
@@ -177,7 +142,6 @@ test("AC11 E158 disclaimer", () => {
     assert.match(res.report.output, prose);
   }
 
-  // exit 1 run (reuse AC10's shape)
   {
     const root = mkRepo();
     const base = commitTree(root, { "README.md": "x" }, [], "base");
@@ -192,10 +156,6 @@ test("AC11 E158 disclaimer", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — base ref and branch refs
-// ---------------------------------------------------------------------------
-
 test("AC12 check base and refs", () => {
   const root = mkRepo();
   const empty = commitTree(root, {}, [], "empty");
@@ -205,29 +165,22 @@ test("AC12 check base and refs", () => {
   const branch = commitTree(root, { "README.md": "x", "tools/fanout-manifest.ts": "code" }, [base], "branch");
   setBranch(root, E177A_BRANCH, branch);
 
-  // --base omitted -> base is "main"
   const defaultBase = checkLane(fanoutManifest(), "e177a", { repo: root });
   assert.equal(defaultBase.ok, true);
   assert.equal(defaultBase.report.base, "main");
   assert.deepEqual(defaultBase.report.changed, ["tools/fanout-manifest.ts"]);
 
-  // --base other -> diff uses other...branch (other has no README.md either,
-  // so README.md now also shows up as changed).
   const otherBase = checkLane(fanoutManifest(), "e177a", { base: "other", repo: root });
   assert.equal(otherBase.ok, true);
   assert.equal(otherBase.report.base, "other");
   assert.deepEqual(otherBase.report.changed, ["README.md", "tools/fanout-manifest.ts"]);
 
-  // A base ref that does not resolve -> REF_NOT_FOUND naming the ref.
   const badBase = checkLane(fanoutManifest(), "e177a", { base: "does-not-exist", repo: root });
   assert.equal(badBase.ok, false);
   const baseErr = badBase.errors.find((e) => e.code === "REF_NOT_FOUND");
   assert.ok(baseErr);
   assert.match(baseErr.message, /does-not-exist/);
 
-  // A branch ref that does not resolve -> REF_NOT_FOUND naming the ref
-  // (build a manifest whose e177a row points at a branch that was never
-  // created in this repo).
   const noBranchRepo = mkRepo();
   const nbBase = commitTree(noBranchRepo, { "README.md": "x" }, [], "base");
   setBranch(noBranchRepo, "main", nbBase);
@@ -237,16 +190,11 @@ test("AC12 check base and refs", () => {
   assert.ok(branchErr);
   assert.match(branchErr.message, new RegExp(E177A_BRANCH.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
-  // --repo not inside a git repository -> REPO_NOT_GIT
   const notRepo = fs.mkdtempSync(path.join(os.tmpdir(), "e177a-notrepo-"));
   const notGit = checkLane(fanoutManifest(), "e177a", { base: "main", repo: notRepo });
   assert.equal(notGit.ok, false);
   assert.ok(notGit.errors.some((e) => e.code === "REPO_NOT_GIT"));
 });
-
-// ---------------------------------------------------------------------------
-// AC15 — CLI exit and output contract
-// ---------------------------------------------------------------------------
 
 function runCli(args, cwd = ROOT) {
   try {

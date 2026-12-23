@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for verify-release.mjs (specs/e9-release-self-check.md and its
-// follow-ups). E614 re-pin: the script lives in .claude/skills/agc-release-engineer/scripts/
-// (R16) and its --close-out mode is gone (R22); check-version.mjs stays in scripts/, so
-// each fixture places both at their repository depths. Each test copies the real script into a temp root and runs it
-// against a real git repo with a local bare "origin", so the shipped git logic
-// is exercised, not a reimplementation; Check 6 swaps only `gh` for a PATH shim.
-// E615: content/skill-release-engineer.md is deleted, so its SOP-wording tests are gone (R12).
-// Spec-to-test map (VR-1..VR-34): specs/e260h-comment-rationale.md (test/verify-release.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,15 +10,12 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const SKILL_SCRIPTS = path.join(".claude", "skills", "agc-release-engineer", "scripts");
 const VERIFY_PATH = path.join(ROOT, SKILL_SCRIPTS, "verify-release.mjs");
-// E614: read lazily-safe — a missing script leaves "" so every test fails on its own, not the file at load.
 const REAL_VERIFY_SCRIPT = fs.existsSync(VERIFY_PATH) ? fs.readFileSync(VERIFY_PATH, "utf-8") : "";
 const REAL_CHECK_VERSION_SCRIPT = fs.readFileSync(
   path.join(ROOT, "scripts", "check-version.mjs"),
   "utf-8",
 );
 
-// Sanity: fail loudly (not silently skip) if the real script's shape drifts
-// out from under this fixture builder. E614: checked per fixture, so a missing script reds each test.
 const assertFixtureShape = () => assert.ok(
   REAL_VERIFY_SCRIPT.includes('name:\\s*"agent-governance-mcp",\\s*version:\\s*"([^"]+)"'),
   `fixture assumes verify-release.mjs's committed-dist Server() literal regex at ${VERIFY_PATH}; update fixtures if this changes`,
@@ -78,14 +65,6 @@ function defaultChangelog(version) {
   return `# Changelog\n\n## [${version}] - 2026-01-01\n### Added\n- fixture entry\n`;
 }
 
-/**
- * Build a real git repo with a local bare "origin" to drive the script's git
- * logic; returns { root, run }. Options: version (default "1.0.0"),
- * indexVersion and distVersion (default to version), distContent and changelog
- * (null omits the file), tag (fixture shape, default "at-head"; the tag block
- * below explains each), origin ("pushed", "no-upstream", "not-pushed",
- * "unreachable", "none") and distUncommitted (dirty dist/index.js after commit).
- */
 function mkFixtureRepo({
   version = "1.0.0",
   indexVersion = version,
@@ -118,34 +97,19 @@ function mkFixtureRepo({
   if (origin === "pushed") {
     git(["push", "-q", "-u", "origin", "main"], root);
   } else if (origin === "not-pushed") {
-    // Push the first commit, then add a second local-only commit so HEAD
-    // diverges from the upstream tracking branch.
     git(["push", "-q", "-u", "origin", "main"], root);
     fs.writeFileSync(path.join(root, "NOTES.md"), "local-only change\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "local only"], root);
   }
-  // "no-upstream": origin remote exists but no push / no upstream tracking ref.
-  // "unreachable": origin remote points at a nonexistent path (fetch fails).
-  // "none": no origin remote configured at all (fetch fails "not found").
 
   if (tag === "behind-head") {
-    // A REAL, non-bookkeeping change after the tag — never tolerated.
-    // Deliberately pathed under src/ (not on the bookkeeping allowlist)
-    // so this fixture cannot be mistaken for a bookkeeping-only commit (the
-    // behind-head test VR-2 was re-pointed here — the fixture must stay unambiguous
-    // even though the earlier name "AFTER-TAG.md" was already technically
-    // off the allowlist) (AC2/AC3, E141; T-E141-02).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, "src"), { recursive: true });
     fs.writeFileSync(path.join(root, "src", "real-change.js"), "// real change after tag\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "after tag: real change"], root);
   } else if (tag === "behind-head-bookkeeping") {
-    // The v3.111.0 shape — exactly ONE commit after the tag
-    // touching ONLY SOP step 13a's bookkeeping paths. Must be tolerated:
-    // Check 1 OK with an explicit NOTE naming the tolerated count, never a
-    // silent pass (AC2, E141).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "handoff.md"), "status: PASS\n");
@@ -154,10 +118,6 @@ function mkFixtureRepo({
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping"], root);
   } else if (tag === "behind-head-bookkeeping-delete") {
-    // Deleting an allowlisted bookkeeping path is tolerated — the path is
-    // bookkeeping either way (a non-blocking code-reviewer observation, pinned
-    // here as current behaviour: T-E141-01 review observation 4). The file must
-    // exist BEFORE the tag so the post-tag commit can delete it.
     fs.mkdirSync(path.join(root, ".current"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "telemetry.jsonl"), "{}\n");
     git(["add", "-A"], root);
@@ -166,12 +126,6 @@ function mkFixtureRepo({
     git(["rm", "-q", ".current/telemetry.jsonl"], root);
     git(["commit", "-q", "-m", "chore(governance): drop stale telemetry sidecar"], root);
   } else if (tag === "behind-head-bookkeeping-lane") {
-    // Since bookkeeping moved into per-lane directories, SOP step 13a stages
-    // `.current/<lane>/...` paths, not the flat `.current/...` forms VR-27 above
-    // already pins (E174a; lane layout change E123).
-    // One post-tag commit touching ONLY lane-scoped bookkeeping paths across
-    // two lanes (_primary's handoff.md + telemetry.jsonl, a ticket lane's
-    // dispatch.jsonl + usage.jsonl) must still be tolerated as a whole.
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "_primary"), { recursive: true });
     fs.mkdirSync(path.join(root, ".current", "e174a"), { recursive: true });
@@ -182,39 +136,24 @@ function mkFixtureRepo({
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (lane-scoped)"], root);
   } else if (tag === "behind-head-bookkeeping-archived-lane") {
-    // A lane literally NAMED "archived" is a distinct, safe lane
-    // segment — NOT the excluded "archive" directory (NON_LANE_DIRS).
-    // Must be tolerated like any other lane (E174a).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "archived"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "archived", "handoff.md"), "status: PASS\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (archived lane)"], root);
   } else if (tag === "behind-head-bookkeeping-tasks-primary") {
-    // A lane's tw_add_task / tw_complete_task write touches
-    // `.current/_primary/tasks.md` exactly as it already touches that lane's
-    // handoff.md/*.jsonl — one post-tag commit touching ONLY that literal
-    // path must still be tolerated, mirroring VR-39's shape one-for-one but
-    // for tasks.md (E126 T-E126-04/T-E126-06, spec AC10; E174a).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "_primary"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "_primary", "tasks.md"), "- [x] done\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (_primary tasks.md)"], root);
   } else if (tag === "behind-head-bookkeeping-tasks-lane") {
-    // The lane-scoped counterpart: `.current/<lane>/tasks.md` is tolerated too,
-    // mirroring VR-39's lane-scoped handoff.md/*.jsonl shape for tasks.md
-    // (tickets T-E126-04/T-E126-06, spec AC10).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "e126x"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "e126x", "tasks.md"), "- [x] done\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (lane tasks.md)"], root);
   } else if (tag === "behind-head-bookkeeping-archive-dir") {
-    // `.current/archive/...` is the excluded aggregation directory
-    // (NON_LANE_DIRS), never a lane (E174a) — a commit touching it must NOT be
-    // tolerated even though the shape otherwise mimics a lane-scoped
-    // bookkeeping path.
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "archive", "2026-01", "e001"), { recursive: true });
     fs.writeFileSync(
@@ -224,8 +163,6 @@ function mkFixtureRepo({
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (archive dir)"], root);
   } else if (tag === "behind-head-bookkeeping-history-dir") {
-    // `.current/history/...` is the other excluded directory
-    // (NON_LANE_DIRS) — same non-tolerance as the archive-dir case above (E174a).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "history", "2026-01", "e001"), { recursive: true });
     fs.writeFileSync(
@@ -235,57 +172,36 @@ function mkFixtureRepo({
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (history dir)"], root);
   } else if (tag === "behind-head-a1-nested-lane") {
-    // A human-mandated negative case: a two-segment path under .current/
-    // is never a lane — LANE_SEGMENT_RE_SRC/isSafeLaneName only ever match a
-    // single path segment. Must NOT be tolerated.
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "a", "b"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "a", "b", "handoff.md"), "status: PASS\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (nested path)"], root);
   } else if (tag === "behind-head-a1-dot-lane") {
-    // A dot-prefixed lane name is not a safe path segment (human-mandated negative case)
-    // (isSafeLaneName's first-char class excludes "."). Must NOT be
-    // tolerated.
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", ".x"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", ".x", "handoff.md"), "status: PASS\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (dot lane)"], root);
   } else if (tag === "behind-head-a1-config") {
-    // .current/.config.json is explicitly NOT a lane file (per the lane-path
-    // scope note in the backlog, E174a) and must stay top-level / out of the
-    // allowlist (human-mandated negative case).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", ".config.json"), "{}\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (config)"], root);
   } else if (tag === "behind-head-a1-feature-split") {
-    // .current/<lane>/feature-split.md is not a LANE_FILES entry (only
-    // handoff.md + the *.jsonl sidecars are) — must NOT be tolerated even
-    // though it sits directly under a valid lane dir (human-mandated negative case).
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current", "_primary"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "_primary", "feature-split.md"), "# split\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): post-release bookkeeping (feature-split)"], root);
   } else if (tag === "behind-head-nonascii") {
-    // A non-ASCII allowlisted filename fails closed (a non-blocking code-reviewer
-    // observation, pinned here as current behaviour: T-E141-01 review observation 5) under default
-    // core.quotePath — git emits it quoted/octal-escaped, which matches no
-    // allowlist regex, so the commit is (correctly) treated as a
-    // non-bookkeeping offender rather than silently tolerated.
     git(["tag", `v${version}`], root);
     fs.mkdirSync(path.join(root, ".current"), { recursive: true });
     fs.writeFileSync(path.join(root, ".current", "métrics.jsonl"), "{}\n");
     git(["add", "-A"], root);
     git(["commit", "-q", "-m", "chore(governance): add metrics sidecar (non-ascii name)"], root);
   } else if (tag === "diverged") {
-    // The tag exists but is NOT an ancestor of HEAD (wrong branch /
-    // rewritten history) (AC4, E141). Ancestry is a precondition of the tolerance, never
-    // a substitute for it — the ORIGINAL "does not point at HEAD" FAIL must
-    // stay byte-identical, with no range enumeration appended.
     git(["checkout", "-q", "-b", "release-branch"], root);
     fs.writeFileSync(path.join(root, "RELEASE-ONLY.md"), "tagged on a side branch\n");
     git(["add", "-A"], root);
@@ -298,7 +214,6 @@ function mkFixtureRepo({
   } else if (tag === "at-head") {
     git(["tag", `v${version}`], root);
   }
-  // "none": no tag created.
 
   if (distUncommitted) {
     fs.writeFileSync(
@@ -318,11 +233,6 @@ function runVerify(root, args = []) {
   );
 }
 
-/**
- * Shim `gh` with a real executable on PATH, so the script's own
- * `spawnSync("gh", ...)` lookup runs. `runVerifyWithPath` sets the child's
- * PATH so it finds the shim (or no `gh` at all) while `git` still resolves.
- */
 function mkGhShim(scriptBody) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gh-shim-"));
   const ghPath = path.join(dir, "gh");
@@ -331,10 +241,6 @@ function mkGhShim(scriptBody) {
   return dir;
 }
 
-/**
- * Resolve an executable via a manual PATH walk (no shelling out to
- * `which`/`where`, which would itself be a PATH-resolution dependency).
- */
 function resolveOnPath(bin) {
   const exts = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
   const dirs = (process.env.PATH || "").split(path.delimiter);
@@ -345,17 +251,12 @@ function resolveOnPath(bin) {
         fs.accessSync(candidate, fs.constants.X_OK);
         return candidate;
       } catch {
-        // not here — keep walking
       }
     }
   }
   throw new Error(`resolveOnPath: could not find '${bin}' on PATH=${process.env.PATH}`);
 }
 
-// A PATH holding only the binaries these tests need, and never `gh`: `git`, and
-// `cat` for the shims' heredoc bodies (`node` runs via process.execPath). It is
-// built from this runner's own PATH because a fixed "/usr/bin:/bin" is not
-// gh-less on hosted CI runners, which install `gh` at /usr/bin/gh.
 let _noGhSystemPathDir;
 function noGhSystemPath() {
   if (_noGhSystemPathDir) return _noGhSystemPathDir;
@@ -367,11 +268,6 @@ function noGhSystemPath() {
   return dir;
 }
 
-// `extraEnv` merges OVER `process.env` (after `PATH`) — every bounded-poll test (E80)
-// uses this to pin AGC_VERIFY_CI_WAIT_SECONDS explicitly rather than relying
-// on this test process's own (unset) shell inheritance, so a developer's
-// exported value can never silently change test behavior (T-E80-01 review
-// heads-up).
 function runVerifyWithPath(root, pathValue, args = [], extraEnv = {}) {
   return spawnSync(
     process.execPath,
@@ -384,11 +280,6 @@ function ghJsonShim(json) {
   return `#!/bin/sh\ncat <<'EOF'\n${json}\nEOF\n`;
 }
 
-// A `gh` shim that returns a DIFFERENT canned response on each successive
-// invocation (last response repeats for any calls beyond the list) — used to
-// prove the bounded poll loop (E80) actually re-queries `gh` rather than caching its
-// first answer. Each response is written to its own file so a multi-line
-// JSON payload never has to survive re-quoting inside the shell script body.
 function mkGhSequenceShim(jsons) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gh-shim-seq-"));
   const counterPath = path.join(dir, "counter");
@@ -405,12 +296,6 @@ function mkGhSequenceShim(jsons) {
   return dir;
 }
 
-// A `gh` shim that always returns the same canned response but records how
-// many times it was invoked, via a counter file the test reads back
-// afterward — used to prove `AGC_VERIFY_CI_WAIT_SECONDS=0` calls `gh` exactly
-// once rather than merely completing quickly (a slow-but-single call and a
-// fast-multi-call loop could otherwise both look "instant" to a wall-clock
-// assertion alone).
 function mkGhCallCounterShim(json) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gh-shim-count-"));
   const counterPath = path.join(dir, "calls");
@@ -423,9 +308,6 @@ function mkGhCallCounterShim(json) {
   return { dir, counterPath };
 }
 
-// ---------------------------------------------------------------------------
-// The release tag is missing (VR-1, AC1)
-// ---------------------------------------------------------------------------
 test("VR-1 (AC1): tag does not exist -> exit non-zero, failure line names the tag and says it does not exist", () => {
   const { root } = mkFixtureRepo({ version: "1.2.3", tag: "none" });
   const result = runVerify(root, ["v1.2.3"]);
@@ -437,12 +319,6 @@ test("VR-1 (AC1): tag does not exist -> exit non-zero, failure line names the ta
   );
 });
 
-// ---------------------------------------------------------------------------
-// VR-2: the tag is behind HEAD because of a real (non-bookkeeping) commit. Since
-// the bookkeeping tolerance (E141), tag != HEAD fails only for such a commit,
-// so the fixture commits src/real-change.js ("behind-head"). The FAIL must name
-// the offending sha and path (AC2, AC3).
-// ---------------------------------------------------------------------------
 test("VR-2 (AC2/AC3): tag exists but HEAD moved on with a REAL (non-bookkeeping) commit -> exit non-zero, failure line names both commits, sha, and offending path; no tolerance note fires", () => {
   const { root, firstCommitSha } = mkFixtureRepo({ version: "2.0.0", tag: "behind-head" });
   const headSha = git(["rev-parse", "HEAD"], root);
@@ -468,9 +344,6 @@ test("VR-2 (AC2/AC3): tag exists but HEAD moved on with a REAL (non-bookkeeping)
   );
 });
 
-// ---------------------------------------------------------------------------
-// Push-status checks: no upstream / not pushed / fetch failure (VR-3, AC3)
-// ---------------------------------------------------------------------------
 test("VR-3 (AC3): no upstream tracking branch configured -> exit non-zero, reports 'no upstream tracking branch configured'", () => {
   const { root } = mkFixtureRepo({ version: "3.0.0", tag: "at-head", origin: "no-upstream" });
   const result = runVerify(root, ["v3.0.0"]);
@@ -509,13 +382,10 @@ test("VR-3 (AC3): no origin remote configured at all -> exit non-zero (fetch fai
   assert.match(result.stderr, /FAIL: could not verify against origin:/);
 });
 
-// ---------------------------------------------------------------------------
-// When check-version.mjs itself fails, its stderr is propagated verbatim (VR-4, AC4)
-// ---------------------------------------------------------------------------
 test("VR-4 (AC4): check-version.mjs failing (package.json/index.ts mismatch) -> non-zero exit, its stderr surfaced verbatim, not re-implemented", () => {
   const { root } = mkFixtureRepo({
     version: "4.0.0",
-    indexVersion: "4.0.1", // mismatch trips check-version.mjs's own guard
+    indexVersion: "4.0.1",
     tag: "at-head",
     origin: "pushed",
   });
@@ -528,9 +398,6 @@ test("VR-4 (AC4): check-version.mjs failing (package.json/index.ts mismatch) -> 
   );
 });
 
-// ---------------------------------------------------------------------------
-// The CHANGELOG has no entry for the target version (VR-5, AC5)
-// ---------------------------------------------------------------------------
 test("VR-5 (AC5): CHANGELOG.md missing entirely -> exit non-zero, failure line names the missing version", () => {
   const { root } = mkFixtureRepo({ version: "5.0.0", changelog: null, tag: "at-head" });
   const result = runVerify(root, ["v5.0.0"]);
@@ -549,13 +416,10 @@ test("VR-5 (AC5): CHANGELOG.md present but has no heading for the target version
   assert.match(result.stderr, /FAIL: CHANGELOG\.md has no entry for v5\.0\.1/);
 });
 
-// ---------------------------------------------------------------------------
-// dist/ has uncommitted working-tree changes (VR-6, AC6)
-// ---------------------------------------------------------------------------
 test("VR-6 (AC6): dist/ has uncommitted changes -> exit non-zero, says dist must be rebuilt and committed; AC7 sub-check still runs independently and reports OK", () => {
   const { root } = mkFixtureRepo({
     version: "6.0.0",
-    distVersion: "6.0.0", // committed dist matches target; only working tree is dirty
+    distVersion: "6.0.0",
     tag: "at-head",
     distUncommitted: true,
   });
@@ -574,13 +438,10 @@ test("VR-6 (AC6): dist/ has uncommitted changes -> exit non-zero, says dist must
   );
 });
 
-// ---------------------------------------------------------------------------
-// The committed dist/index.js at HEAD carries the wrong version (VR-7, AC7)
-// ---------------------------------------------------------------------------
 test("VR-7 (AC7): committed dist/index.js at HEAD has a stale version -> exit non-zero, failure line names both versions", () => {
   const { root } = mkFixtureRepo({
     version: "7.0.0",
-    distVersion: "6.9.9", // committed artifact is stale
+    distVersion: "6.9.9",
     tag: "at-head",
   });
   const porcelain = git(["status", "--porcelain", "--", "dist/"], root);
@@ -605,12 +466,6 @@ test("VR-7 (AC7): dist/index.js absent at HEAD (never committed) -> exit non-zer
   assert.match(result.stderr, /FAIL: dist\/index\.js not found at HEAD — was it committed\?/);
 });
 
-// ---------------------------------------------------------------------------
-// VR-8: all six checks report OK. The fixture origin is a local bare repo, so
-// `gh run list` cannot resolve a host and Check 6 degrades to WARN, which still
-// reports OK with exit 0. Deliberately not gh-shimmed: it pins what a plain
-// `npm test` run hits.
-// ---------------------------------------------------------------------------
 test("VR-8 (AC8): all 6 checks report OK -> one OK line per check, final ALL CHECKS PASSED line, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "8.0.0", tag: "at-head", origin: "pushed" });
   const result = runVerify(root, ["v8.0.0"]);
@@ -631,9 +486,6 @@ test("VR-8 (AC8): all 6 checks report OK -> one OK line per check, final ALL CHE
     "",
     "a fully passing run must not print anything to stderr — Check 6's graceful degradation warns on stdout only (VR-8 pin)",
   );
-  // Check 6 cannot resolve a GitHub host from the fixture's local-bare-repo
-  // origin, so it degrades — document that this test's "all OK" run still
-  // legitimately includes a WARN (not a masked failure).
   assert.match(
     result.stdout,
     /WARN: CI ground-truth —/,
@@ -642,18 +494,12 @@ test("VR-8 (AC8): all 6 checks report OK -> one OK line per check, final ALL CHE
 });
 
 test("VR-8 (AC8): multi-cause failure surfaces every FAIL in one run (no short-circuit)", () => {
-  // Note: dist VERSION mismatch is deliberately avoided here — check-version.mjs
-  // independently reads the same working-tree dist/index.js, so a version
-  // mismatch would also trip its own gate and mask the "check-version still
-  // OK" assertion below. distUncommitted (AC6) with a matching version keeps
-  // check-version.mjs green while still failing verify-release's own
-  // dist-committed+parity check, isolating the four intended failures.
   const { root } = mkFixtureRepo({
     version: "8.1.0",
-    tag: "none", // the release tag is missing, so the tag check fails (AC1)
-    changelog: null, // no CHANGELOG entry, so the changelog check fails (AC5)
-    distUncommitted: true, // dirty dist/ fails the dist-clean check (AC6); the version itself still matches
-    origin: "no-upstream", // no upstream branch, so the pushed check fails (AC3)
+    tag: "none",
+    changelog: null,
+    distUncommitted: true,
+    origin: "no-upstream",
   });
   const result = runVerify(root, ["v8.1.0"]);
   assert.notEqual(result.status, 0);
@@ -665,12 +511,6 @@ test("VR-8 (AC8): multi-cause failure surfaces every FAIL in one run (no short-c
   assert.match(result.stderr, /check:release — FAILED \(4 check\(s\) failed\)/);
 });
 
-// ---------------------------------------------------------------------------
-// VR-11: a red completed CI run at the release commit STOPs the release, and
-// every other check still runs and reports OK. The shimmed headSha is the
-// fixture's real HEAD (`git rev-parse HEAD`, as the script does): a dummy sha
-// would only WARN under sha-matching (E78) and pass for the wrong reason.
-// ---------------------------------------------------------------------------
 test("VR-11 (E14): shimmed gh reports a red completed run AT the release commit -> exit non-zero, FAIL names conclusion+headSha+url, other 5 checks still OK", () => {
   const { root } = mkFixtureRepo({ version: "10.0.0", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -704,12 +544,6 @@ test("VR-11 (E14): shimmed gh reports a red completed run AT the release commit 
   assert.match(result.stderr, /check:release — FAILED \(1 check\(s\) failed\)/);
 });
 
-// ---------------------------------------------------------------------------
-// Check 6: a green completed CI run AT THE RELEASE COMMIT reports OK with no
-// WARN (VR-12; E14; retargeted by T-E78-02, E78). Same retarget rationale as
-// the red-run test VR-11 above: the dummy `headSha: "1111...1"` never matched a real fixture
-// HEAD, so under E78's sha-matched code this degraded to WARN instead of OK.
-// ---------------------------------------------------------------------------
 test("VR-12 (E14): shimmed gh reports a successful completed run AT the release commit -> OK line, exit 0, no WARN emitted, empty stderr", () => {
   const { root } = mkFixtureRepo({ version: "10.0.1", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -736,11 +570,6 @@ test("VR-12 (E14): shimmed gh reports a successful completed run AT the release 
   assert.equal(result.stderr, "", "a fully passing run (including a real green Check 6) must not print to stderr");
 });
 
-// ---------------------------------------------------------------------------
-// VR-17: a green run at a different commit must WARN, not satisfy the check.
-// This is the v3.102.2 stale-green regression, where an earlier commit's green
-// run was accepted while the release's own CI was still running.
-// ---------------------------------------------------------------------------
 test("VR-17 (E78): shimmed gh reports a green completed run at a DIFFERENT commit -> WARN (stale-green, v3.102.2 regression), never OK, exit 0, empty stderr", () => {
   const { root } = mkFixtureRepo({ version: "10.0.6", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -758,9 +587,6 @@ test("VR-17 (E78): shimmed gh reports a green completed run at a DIFFERENT commi
       ]),
     ),
   );
-  // wait=0 (T-E80-02): this test drives the sha-not-found branch, which now
-  // bounded-polls by default — pin the budget explicitly rather than let this
-  // process's own (unset) env silently give the child a 600s budget.
   const result = runVerifyWithPath(root, `${shimDir}:${noGhSystemPath()}`, ["v10.0.6"], {
     AGC_VERIFY_CI_WAIT_SECONDS: "0",
   });
@@ -774,12 +600,6 @@ test("VR-17 (E78): shimmed gh reports a green completed run at a DIFFERENT commi
   assert.equal(result.stderr, "", "a WARN-only degradation must not print to stderr");
 });
 
-// ---------------------------------------------------------------------------
-// A red run at another commit does not block (VR-18; E78, T-E78-02): a
-// completed RED run at a DIFFERENT commit must not block the release either
-// — it is just as much "the wrong answer" as a stale green, not a fatal
-// mismatch. Only a red run AT the release commit (VR-11) is a FAIL.
-// ---------------------------------------------------------------------------
 test("VR-18 (E78): shimmed gh reports a red completed run at a DIFFERENT commit -> WARN, does not block, exit 0, empty stderr", () => {
   const { root } = mkFixtureRepo({ version: "10.0.7", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -797,9 +617,6 @@ test("VR-18 (E78): shimmed gh reports a red completed run at a DIFFERENT commit 
       ]),
     ),
   );
-  // Wait budget pinned to 0: same reasoning as the stale-green test VR-17 above —
-  // this drives the sha-not-found branch, so pin the budget rather than inherit
-  // it (T-E80-02).
   const result = runVerifyWithPath(root, `${shimDir}:${noGhSystemPath()}`, ["v10.0.7"], {
     AGC_VERIFY_CI_WAIT_SECONDS: "0",
   });
@@ -809,12 +626,6 @@ test("VR-18 (E78): shimmed gh reports a red completed run at a DIFFERENT commit 
   assert.equal(result.stderr, "");
 });
 
-// ---------------------------------------------------------------------------
-// Window coverage (VR-19, E78): the release commit's run is not runs[0] — it
-// is buried at position 8 of a 10-run `--limit 10` window, behind several
-// unrelated completed runs. Proves the window is genuinely searched with
-// `.find`, not just `runs[0]` (which pre-E78 code effectively assumed).
-// ---------------------------------------------------------------------------
 test("VR-19 (E78): a matching red run found deep in the 10-run window (position 8 of 10) still FAILs", () => {
   const { root } = mkFixtureRepo({ version: "10.0.8", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -844,10 +655,6 @@ test("VR-19 (E78): a matching red run found deep in the 10-run window (position 
   assert.match(result.stderr, /check:release — FAILED \(1 check\(s\) failed\)/);
 });
 
-// ---------------------------------------------------------------------------
-// VR-20 (E80): a run for this commit that appears on a later `gh` call, not the
-// first, resolves to OK, which proves the poll re-queries `gh`.
-// ---------------------------------------------------------------------------
 test("VR-20 (E80): sha absent on the first gh call, present+success on a later call -> OK, no WARN, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.9", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -869,10 +676,6 @@ test("VR-20 (E80): sha absent on the first gh call, present+success on a later c
   ]);
   const shimDir = mkGhSequenceShim([notFoundJson, foundJson]);
   const start = Date.now();
-  // budget=5s: POLL_INTERVAL_SECONDS is 20s, so a 5s budget forces exactly
-  // one sleep of min(20s, remaining) = 5s between the miss and the match,
-  // keeping this test fast while still genuinely exercising the poll-then-
-  // resolve path (not just wait=0's single-call shortcut, covered by VR-22).
   const result = runVerifyWithPath(root, `${shimDir}:${noGhSystemPath()}`, ["v10.0.9"], {
     AGC_VERIFY_CI_WAIT_SECONDS: "5",
   });
@@ -888,12 +691,6 @@ test("VR-20 (E80): sha absent on the first gh call, present+success on a later c
   assert.ok(elapsedMs < 15000, `poll-then-resolve must complete well within the 5s budget + overhead; took ${elapsedMs}ms`);
 });
 
-// ---------------------------------------------------------------------------
-// Poll budget expiry (VR-21; E80, T-E80-02(b)): the poll's own budget can expire
-// with the sha STILL absent — the sha-matching contract must stay intact on this
-// path: the SAME WARN text as the earlier immediate-miss branch (VR-17/VR-18), the check
-// still green, exit 0. No new FAIL mode is introduced by adding the poll.
-// ---------------------------------------------------------------------------
 test("VR-21 (E80): poll budget expires with the sha still absent -> byte-identical pre-E80 WARN text, check green, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.10", tag: "at-head", origin: "pushed" });
   const releaseSha = git(["rev-parse", "HEAD"], root);
@@ -926,12 +723,6 @@ test("VR-21 (E80): poll budget expires with the sha still absent -> byte-identic
   assert.ok(elapsedMs < 15000, `budget expiry must not run long past the configured 2s budget; took ${elapsedMs}ms`);
 });
 
-// ---------------------------------------------------------------------------
-// Wait-seconds opt-out (VR-22; E80, T-E80-02(c)): AGC_VERIFY_CI_WAIT_SECONDS=0 is
-// the documented opt-out — it must perform EXACTLY one `gh` call (not "return fast", which
-// a slow single call could also satisfy) and incur no wall-clock wait at
-// all, preserving the pre-E80 single-call behavior byte-for-byte.
-// ---------------------------------------------------------------------------
 test("VR-22 (E80): AGC_VERIFY_CI_WAIT_SECONDS=0 performs exactly one gh call and no wall-clock wait", () => {
   const { root } = mkFixtureRepo({ version: "10.0.11", tag: "at-head", origin: "pushed" });
   const notFoundJson = JSON.stringify([
@@ -955,12 +746,6 @@ test("VR-22 (E80): AGC_VERIFY_CI_WAIT_SECONDS=0 performs exactly one gh call and
   );
 });
 
-// ---------------------------------------------------------------------------
-// VR-13: with no `gh` binary, Check 6 WARNs on stdout and still reports OK.
-// Only a red completed run fails; every path that cannot get ground truth
-// degrades. Uses noGhSystemPath() (see above): a fixed PATH resolved the real
-// `gh` on hosted CI runners and turned this test red.
-// ---------------------------------------------------------------------------
 test("VR-13 (E14 degradation): gh binary not on PATH -> WARN on stdout naming gh unavailability, check still OK, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.2", tag: "at-head", origin: "pushed" });
   const result = runVerifyWithPath(root, noGhSystemPath(), ["v10.0.2"]);
@@ -973,10 +758,6 @@ test("VR-13 (E14 degradation): gh binary not on PATH -> WARN on stdout naming gh
   assert.equal(result.stderr, "", "a WARN-only degradation must not print to stderr");
 });
 
-// ---------------------------------------------------------------------------
-// Check 6 degradation: gh exits non-zero (auth/network/API error) -> WARN on
-// stdout carrying gh's own error detail, never a FAIL (VR-14, E14).
-// ---------------------------------------------------------------------------
 test("VR-14 (E14 degradation): gh exits non-zero (API/auth error) -> WARN on stdout with gh's error surfaced, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.3", tag: "at-head", origin: "pushed" });
   const shimDir = mkGhShim(
@@ -992,10 +773,6 @@ test("VR-14 (E14 degradation): gh exits non-zero (API/auth error) -> WARN on std
   assert.equal(result.stderr, "");
 });
 
-// ---------------------------------------------------------------------------
-// Check 6 degradation: zero completed CI runs found (e.g. a brand-new repo, or
-// CI renamed/disabled) -> WARN on stdout, never a FAIL (VR-15, E14).
-// ---------------------------------------------------------------------------
 test("VR-15 (E14 degradation): zero completed CI runs on main -> WARN on stdout, never a FAIL, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.4", tag: "at-head", origin: "pushed" });
   const shimDir = mkGhShim(ghJsonShim("[]"));
@@ -1011,13 +788,6 @@ test("VR-15 (E14 degradation): zero completed CI runs on main -> WARN on stdout,
   assert.equal(result.stderr, "");
 });
 
-// ---------------------------------------------------------------------------
-// Check 6 degradation, bonus coverage: unparseable gh stdout (malformed JSON)
-// -> WARN on stdout, never a FAIL (VR-16, E14). Beyond the task's named three
-// degradation paths (gh missing / API error / zero runs), but exercises the
-// JSON.parse try/catch branch the code-reviewer called out by name in
-// review_T-EB-03.md as verified-but-not-yet-test-pinned.
-// ---------------------------------------------------------------------------
 test("VR-16 (E14 degradation, bonus): unparseable gh output -> WARN on stdout, never a FAIL, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.5", tag: "at-head", origin: "pushed" });
   const shimDir = mkGhShim("#!/bin/sh\necho 'not json at all'\n");
@@ -1031,39 +801,14 @@ test("VR-16 (E14 degradation, bonus): unparseable gh output -> WARN on stdout, n
   assert.equal(result.stderr, "");
 });
 
-// ---------------------------------------------------------------------------
-// VR-9b (E82): an earlier step 9a wording hardcoded "~10 minutes" and went stale
-// when the default changed. This pins the property instead: the poll-budget
-// sentence has no duration literal, and the constant it names exists in
-// scripts/verify-release.mjs.
-// ---------------------------------------------------------------------------
-test("VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-poll-budget text carries no hardcoded duration literal and sources it from the named knob/constant; DEFAULT_WAIT_SECONDS is still a real constant", () => {
-
-
-
-  // (c) The named constant must be a real numeric constant in the script (value deliberately not pinned; VR-23 pins behaviour).
-  assert.match(
-    REAL_VERIFY_SCRIPT,
-    /const\s+DEFAULT_WAIT_SECONDS\s*=\s*\d+\s*;/,
-    "scripts/verify-release.mjs must still define DEFAULT_WAIT_SECONDS as a numeric constant — if this fails, the history's citation now points at nothing",
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Security smoke tests — boundary inputs (skill-qa-engineer Phase 3d)
-// ---------------------------------------------------------------------------
 test("VR-SEC-1: no version argument -> defaults to package.json's version, still runs all checks", () => {
   const { root } = mkFixtureRepo({ version: "9.0.0", tag: "at-head" });
-  const result = runVerify(root, []); // no arg at all ("null" boundary — omitted CLI input)
+  const result = runVerify(root, []);
   assert.equal(result.status, 0, `expected default-version resolution to succeed; stderr: ${result.stderr}`);
   assert.match(result.stdout, /target version v9\.0\.0/);
 });
 
 test("VR-SEC-2: empty-string version argument -> falsy CLI arg falls back to package.json's version (same branch as omitted), not a crash or an injection surface", () => {
-  // `""` is falsy in JS, so `rawArg ? ... : packageJsonVersion` takes the
-  // same fallback branch as no argument at all (VR-SEC-1) — documented here
-  // as observed behavior, not a bug: an empty string never reaches the
-  // regex-validation branch, and it never reaches git/fs unvalidated.
   const { root } = mkFixtureRepo({ version: "9.0.1", tag: "at-head" });
   const result = runVerify(root, [""]);
   assert.equal(result.status, 0, `expected fallback-to-default to succeed; stderr: ${result.stderr}`);
@@ -1087,15 +832,6 @@ test("VR-SEC-4: oversized version argument -> rejected by regex validation, exit
   assert.match(result.stderr, /invalid target version/);
 });
 
-// ---------------------------------------------------------------------------
-// The 480s default poll budget, per specs/e82-e84-release-verify-tooling.md AC1 (T-E8284-02, E82).
-// E614 (R22): the --close-out mode (AC3/AC4, VR-24..VR-26) is deleted with the close-out phase.
-// ---------------------------------------------------------------------------
-
-// VR-23 (E82): with AGC_VERIFY_CI_WAIT_SECONDS unset the budget defaults to 480s,
-// read from the script's first "...left in budget" line, not grepped from source:
-// a grep passes when a comment says 480 and the constant differs. The child is
-// spawned and killed at the first poll line, so the test takes milliseconds.
 test("VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line reports ~480s left in budget, never ~600s", async () => {
   const { root } = mkFixtureRepo({ version: "10.0.12", tag: "at-head", origin: "pushed" });
   const decoyJson = JSON.stringify([
@@ -1108,7 +844,7 @@ test("VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line repo
   ]);
   const shimDir = mkGhShim(ghJsonShim(decoyJson));
   const env = { ...process.env, PATH: `${shimDir}:${noGhSystemPath()}` };
-  delete env.AGC_VERIFY_CI_WAIT_SECONDS; // must be genuinely unset, not inherited from this test's own shell
+  delete env.AGC_VERIFY_CI_WAIT_SECONDS;
 
   const child = spawn(
     process.execPath,
@@ -1155,28 +891,11 @@ test("VR-23 (AC1, E82): AGC_VERIFY_CI_WAIT_SECONDS unset -> first poll line repo
   );
 });
 
-// ---------------------------------------------------------------------------
-// Check 1's bookkeeping-commit tolerance (specs/e141-tag-at-head-bookkeeping-tolerance.md):
-// the tolerance itself, its two guard rails (the ancestry precondition and
-// Check 2's independence) and two code-reviewer observations worth a pin.
-// ---------------------------------------------------------------------------
-
-// Bookkeeping-only range is tolerated (VR-27; AC2, E141): the human's stated
-// bar, half 1 — a single post-tag commit touching ONLY the SOP step 13a bookkeeping paths (the v3.111.0
-// shape: .current/handoff.md + .current/metrics.jsonl + tasks.md in one
-// commit) must be TOLERATED — Check 1 OK, with an explicit NOTE naming the
-// tolerated commit count so the audit trail shows a tolerance fired rather
-// than a silent pass.
 test("VR-27 (AC2, E141): one post-tag commit touching only .current/handoff.md + .current/*.jsonl + tasks.md -> Check 1 OK with tolerance NOTE, exit 0 (v3.111.0 shape)", () => {
   const { root } = mkFixtureRepo({ version: "3.111.0", tag: "behind-head-bookkeeping" });
   const tagSha = git(["rev-list", "-n", "1", "v3.111.0"], root);
   const headSha = git(["rev-parse", "HEAD"], root);
   assert.notEqual(tagSha, headSha, "sanity: the bookkeeping commit must move HEAD past the tag");
-  // Push the bookkeeping commit too, so this test isolates Check 1's
-  // tolerance in a fully-clean run (Check 2's own unpushed scenario is
-  // pinned separately by VR-30) — mkFixtureRepo pushes origin BEFORE the
-  // tag block runs, so any post-tag commit is unpushed by construction
-  // unless re-pushed here.
   git(["push", "-q", "origin", "main"], root);
 
   const result = runVerify(root, ["v3.111.0"]);
@@ -1190,10 +909,6 @@ test("VR-27 (AC2, E141): one post-tag commit touching only .current/handoff.md +
   assert.equal(result.stderr, "", "a tolerated pass must not print anything to stderr");
 });
 
-// Tag == HEAD is unchanged (VR-28; AC1, E141): it stays byte-identical to the
-// behaviour before the tolerance existed — the equality path returns before any new code runs, so no
-// tolerance note is ever printed even though the tolerance machinery now
-// exists in the same check.
 test("VR-28 (AC1, E141): tag == HEAD -> plain 'OK: tag-at-HEAD', no tolerance note, byte-identical to pre-E141 behaviour", () => {
   const { root } = mkFixtureRepo({ version: "4.0.0", tag: "at-head" });
 
@@ -1207,11 +922,6 @@ test("VR-28 (AC1, E141): tag == HEAD -> plain 'OK: tag-at-HEAD', no tolerance no
   );
 });
 
-// Ancestry precondition (VR-29; AC4, E141): ancestry is a precondition of the
-// tolerance, never a substitute for it. A tag on a divergent branch (not an ancestor of HEAD)
-// keeps the ORIGINAL "does not point at HEAD" FAIL, with no range
-// enumeration appended — the tolerance code path is never reached because
-// the ancestry check short-circuits first.
 test("VR-29 (AC4, E141): tag is NOT an ancestor of HEAD (diverged branch) -> original FAIL preserved, no range enumeration, no tolerance note", () => {
   const { root } = mkFixtureRepo({ version: "5.0.0", tag: "diverged" });
   const tagSha = git(["rev-list", "-n", "1", "v5.0.0"], root);
@@ -1236,9 +946,6 @@ test("VR-29 (AC4, E141): tag is NOT an ancestor of HEAD (diverged branch) -> ori
   assert.doesNotMatch(result.stdout, /NOTE: tag-at-HEAD/);
 });
 
-// VR-30 (E141): a tolerated Check 1 must never make an unpushed release look
-// clean; Check 2 compares HEAD with @{u} directly. mkFixtureRepo pushes before
-// the tag block runs, so this fixture's bookkeeping commit is unpushed.
 test("VR-30 (AC5, E141): genuinely unpushed bookkeeping commit -> Check 1 tolerates it (OK+NOTE) but Check 2 still FAILs 'local commits not pushed'", () => {
   const { root } = mkFixtureRepo({
     version: "6.0.0",
@@ -1264,14 +971,8 @@ test("VR-30 (AC5, E141): genuinely unpushed bookkeeping commit -> Check 1 tolera
   );
 });
 
-// Deleting a bookkeeping path is tolerated (VR-31): a post-tag commit that
-// DELETES an allowlisted bookkeeping path is tolerated — a non-blocking
-// code-reviewer observation, pinned as documented current behaviour. The path
-// is bookkeeping either way, whether it is written or removed; see review
-// observation 4 in T-E141-01 (E141).
 test("VR-31 (E141, observation 4 pin): a post-tag commit deleting an allowlisted bookkeeping file is tolerated -> Check 1 OK with tolerance NOTE", () => {
   const { root } = mkFixtureRepo({ version: "7.0.0", tag: "behind-head-bookkeeping-delete" });
-  // Push the tolerated commit too, isolating Check 1 (see VR-27's comment).
   git(["push", "-q", "origin", "main"], root);
 
   const result = runVerify(root, ["v7.0.0"]);
@@ -1279,12 +980,6 @@ test("VR-31 (E141, observation 4 pin): a post-tag commit deleting an allowlisted
   assert.match(result.stdout, /NOTE: tag-at-HEAD — tolerated 1 governance-bookkeeping commit\(s\)/);
 });
 
-// A non-ASCII filename fails closed (VR-32): a non-ASCII allowlisted filename
-// fails CLOSED — a non-blocking code-reviewer observation, pinned as documented
-// current behaviour (E141, T-E141-01 review observation 5). Under default core.quotePath, git reports the path
-// quoted/octal-escaped, which matches none of the allowlist regexes, so the
-// commit is (correctly) treated as touching a non-bookkeeping path rather
-// than silently tolerated.
 test("VR-32 (E141, observation 5 pin): a non-ASCII allowlisted filename fails CLOSED -> Check 1 FAIL naming the offending (quoted) path, no tolerance note", () => {
   const { root } = mkFixtureRepo({ version: "8.0.0", tag: "behind-head-nonascii" });
 
@@ -1297,11 +992,6 @@ test("VR-32 (E141, observation 5 pin): a non-ASCII allowlisted filename fails CL
   );
   assert.doesNotMatch(result.stdout, /NOTE: tag-at-HEAD/);
 });
-
-// ---------------------------------------------------------------------------
-// Lane-path shapes of Check 1's bookkeeping tolerance (VR-39..VR-42, E174a):
-// per-lane bookkeeping files, plus archive/ and history/, which are never lanes.
-// ---------------------------------------------------------------------------
 
 test("VR-39 (E174a): a post-tag commit touching only .current/_primary/{handoff.md,telemetry.jsonl} + .current/e174a/{dispatch.jsonl,usage.jsonl} -> Check 1 OK with tolerance NOTE", () => {
   const { root } = mkFixtureRepo({ version: "11.0.0", tag: "behind-head-bookkeeping-lane" });
@@ -1354,13 +1044,6 @@ test("VR-42 (E174a): a post-tag commit touching .current/history/... is NOT tole
   assert.doesNotMatch(result.stdout, /NOTE: tag-at-HEAD/);
 });
 
-// ---------------------------------------------------------------------------
-// Look-alike lane paths are rejected (VR-43..VR-46; human-mandated negative
-// cases, E174a): each of these paths superficially resembles an allowlisted lane-scoped bookkeeping path
-// but must NOT be tolerated. Each fixture's post-tag commit touches exactly
-// one such path; Check 1 must FAIL, not silently pass.
-// ---------------------------------------------------------------------------
-
 test("VR-43 (A1): .current/a/b/handoff.md (two-segment path, never a lane) is NOT tolerated -> Check 1 FAIL", () => {
   const { root } = mkFixtureRepo({ version: "12.0.0", tag: "behind-head-a1-nested-lane" });
 
@@ -1400,30 +1083,16 @@ test("VR-46 (A1): .current/_primary/feature-split.md is NOT tolerated -> Check 1
   assert.doesNotMatch(result.stdout, /NOTE: tag-at-HEAD/);
 });
 
-// ---------------------------------------------------------------------------
-// VR-47: drift guard between the script's LANE_SEGMENT_RE_SRC (plus its
-// archive/history exclusion) and dist/tools/lane-paths.js (isSafeLaneName,
-// NON_LANE_DIRS). It reads the regex source from the committed script through
-// `new Function`, so escaping is read as node reads it, and checks both sides
-// over a probe set; changing either side alone fails.
-// ---------------------------------------------------------------------------
-
 test("VR-47 (A2): verify-release.mjs's LANE_SEGMENT_RE_SRC + archive/history exclusion stay mirrored to dist/tools/lane-paths.js isSafeLaneName / NON_LANE_DIRS", async () => {
   const { isSafeLaneName, NON_LANE_DIRS } = await import("../dist/tools/lane-paths.js");
 
-  // Extract LANE_SEGMENT_RE_SRC's runtime value from the REAL committed
-  // script text via the real JS engine, not a hand-rolled string unescaper.
   const declMatch = REAL_VERIFY_SCRIPT.match(/const LANE_SEGMENT_RE_SRC = "[^\n]*";/);
   assert.ok(
     declMatch,
     "scripts/verify-release.mjs must define LANE_SEGMENT_RE_SRC as a single-line string const — update this test's extraction if the declaration shape changes",
   );
-  // eslint-disable-next-line no-new-func -- literal is the script's own committed source text, not external input.
   const laneSegSrc = new Function(`${declMatch[0]}\nreturn LANE_SEGMENT_RE_SRC;`)();
 
-  // The archive/history exclusion, parsed out of the extracted source
-  // itself (never hand-typed), then compared against NON_LANE_DIRS by set
-  // equality — the human-mandated requirement (A2), not just a spot-check.
   const lookaheadMatch = laneSegSrc.match(/^\(\?!\(\?:([A-Za-z|]+)\)\\\/\)/);
   assert.ok(
     lookaheadMatch,
@@ -1436,9 +1105,6 @@ test("VR-47 (A2): verify-release.mjs's LANE_SEGMENT_RE_SRC + archive/history exc
     "verify-release.mjs's excluded-directory names must set-equal dist/tools/lane-paths.js's NON_LANE_DIRS — either side changing alone must turn this red",
   );
 
-  // Acceptance is derived from the dist exports over a probe set (SAFE_LANE_RE
-  // is not exported). The exclusion lookahead peeks for a following "/", so it
-  // is tested inside a full `.current/<lane>/handoff.md` path.
   const scriptRe = new RegExp(`^\\.current\\/${laneSegSrc}\\/handoff\\.md$`);
   const scriptAccepts = (candidate) => scriptRe.test(`.current/${candidate}/handoff.md`);
   const distAccepts = (candidate) => isSafeLaneName(candidate) && !NON_LANE_DIRS.has(candidate);
@@ -1477,11 +1143,6 @@ test("VR-47 (A2): verify-release.mjs's LANE_SEGMENT_RE_SRC + archive/history exc
   }
 });
 
-// ---------------------------------------------------------------------------
-// VR-33 (E147): tag at commit A, a bookkeeping-only commit B on top. Check 6
-// used to resolve the sha from HEAD (B), missing A's run and even failing on
-// B's deliberately red run; it now resolves from the tag (A) first.
-// ---------------------------------------------------------------------------
 test("VR-33 (AC1, E147): tag at commit A, bookkeeping-only commit B on top (HEAD) -> Check 6 resolves/matches against A, never polls or matches B", () => {
   const { root, firstCommitSha } = mkFixtureRepo({
     version: "10.1.0",
@@ -1492,10 +1153,6 @@ test("VR-33 (AC1, E147): tag at commit A, bookkeeping-only commit B on top (HEAD
   const headSha = git(["rev-parse", "HEAD"], root);
   assert.equal(releaseTagSha, firstCommitSha, "sanity: the tag names commit A");
   assert.notEqual(headSha, firstCommitSha, "sanity: HEAD (B, the bookkeeping commit) must have moved past A");
-  // Push B too, so this test isolates Check 6 in an otherwise fully-clean run
-  // (mkFixtureRepo pushes origin BEFORE the tag block runs, so the post-tag
-  // bookkeeping commit is unpushed by construction unless re-pushed here —
-  // same reasoning as VR-27).
   git(["push", "-q", "origin", "main"], root);
 
   const shimDir = mkGhShim(
@@ -1503,15 +1160,11 @@ test("VR-33 (AC1, E147): tag at commit A, bookkeeping-only commit B on top (HEAD
       JSON.stringify([
         {
           conclusion: "success",
-          headSha: firstCommitSha, // A — the commit the release tag actually names
+          headSha: firstCommitSha,
           url: "https://example.com/actions/runs/100",
           updatedAt: "2026-01-01T00:00:00Z",
         },
         {
-          // B — the bookkeeping commit at HEAD. If Check 6 regressed to
-          // resolving releaseSha from HEAD instead of the tag, it would match
-          // THIS entry instead and FAIL the release off a bookkeeping
-          // commit's (fabricated, deliberately red) CI status.
           conclusion: "failure",
           headSha,
           url: "https://example.com/actions/runs/101",
@@ -1544,10 +1197,6 @@ test("VR-33 (AC1, E147): tag at commit A, bookkeeping-only commit B on top (HEAD
   assert.match(result.stdout, /check:release — ALL CHECKS PASSED \(v10\.1\.0\)/);
 });
 
-// ---------------------------------------------------------------------------
-// VR-34 (E147): with no tag, Check 6 falls back to HEAD. A shimmed green run at
-// HEAD's sha must still match; VR-1 and VR-8 only show no crash without a tag.
-// ---------------------------------------------------------------------------
 test("VR-34 (AC2, E147): no tag exists yet -> Check 6's releaseSha falls back to HEAD (unchanged), matches a green run recorded against HEAD's own sha", () => {
   const { root } = mkFixtureRepo({ version: "10.2.0", tag: "none", origin: "pushed" });
   const headSha = git(["rev-parse", "HEAD"], root);
@@ -1566,9 +1215,6 @@ test("VR-34 (AC2, E147): no tag exists yet -> Check 6's releaseSha falls back to
   );
 
   const result = runVerifyWithPath(root, `${shimDir}:${noGhSystemPath()}`, ["v10.2.0"]);
-  // Check 1 (tag-at-HEAD) still FAILs (no tag exists) — Check 6 runs
-  // independently (no short-circuit, per VR-8's pin) and must still
-  // resolve/match against HEAD, unchanged.
   assert.match(result.stderr, /FAIL: tag v10\.2\.0 does not exist/);
   assert.match(
     result.stdout,
@@ -1578,13 +1224,6 @@ test("VR-34 (AC2, E147): no tag exists yet -> Check 6's releaseSha falls back to
   assert.ok(!result.stdout.includes("WARN: CI ground-truth"));
 });
 
-// ---------------------------------------------------------------------------
-// Check 6 derives the CI branch from the checkout (deriveCIBranch, E165), so a
-// release from a maintenance branch queries that branch's runs, not main's.
-// VR-35..VR-38: branch and workflow flags, detached HEAD lenient and strict,
-// fallback to the local branch. Existing fixtures push "main", so earlier tests
-// are unaffected. This shim records its own argv to prove which flags `gh` got,
-// or that it was never called.
 function mkGhArgvCaptureShim() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gh-shim-argv-"));
   const argvPath = path.join(dir, "argv");
@@ -1598,8 +1237,6 @@ function mkGhArgvCaptureShim() {
 
 test("VR-35 (E165): non-main fixture branch -> gh run list receives --branch <that branch> AND --workflow CI", () => {
   const { root } = mkFixtureRepo({ version: "10.3.0", tag: "none", origin: "pushed" });
-  // A release cut from a maintenance/hotfix branch, not main — the shape
-  // this file's branch-derivation comment names as the motivating regression (E165).
   git(["checkout", "-q", "-b", "release/10.3.x"], root);
   git(["push", "-q", "-u", "origin", "release/10.3.x"], root);
 
@@ -1656,10 +1293,6 @@ test("VR-37 (E165): detached HEAD, --ci-check --strict -> gh is NEVER invoked, F
 
 test("VR-38 (E165): no upstream tracking configured -> falls back to the current local branch name for the CI query", () => {
   const { root } = mkFixtureRepo({ version: "10.3.3", tag: "none", origin: "no-upstream" });
-  // "no-upstream" (mkFixtureRepo): origin remote exists but main was never
-  // pushed/tracked. Move to a second local-only branch so a pass here can
-  // only be explained by the current-branch fallback, never by an upstream
-  // this fixture deliberately never configured.
   git(["checkout", "-q", "-b", "hotfix/local-only"], root);
 
   const { dir, argvPath } = mkGhArgvCaptureShim();
@@ -1675,12 +1308,6 @@ test("VR-38 (E165): no upstream tracking configured -> falls back to the current
   );
   assert.match(argv, /(^|\s)--workflow CI(\s|$)/, `argv: ${argv}`);
 });
-
-// ---------------------------------------------------------------------------
-// Tasks-ledger bookkeeping tolerance (VR-48, VR-49; E126): `.current/_primary/tasks.md`
-// and `.current/<lane>/tasks.md`, mirroring VR-39 and VR-40. The lane regex reuses
-// LANE_SEGMENT_RE_SRC, which VR-47 already pins, so the drift guard is not extended.
-// ---------------------------------------------------------------------------
 
 test("VR-48 (E126 AC10): a post-tag commit touching only .current/_primary/tasks.md -> Check 1 OK with tolerance NOTE", () => {
   const { root } = mkFixtureRepo({ version: "13.0.0", tag: "behind-head-bookkeeping-tasks-primary" });
@@ -1712,13 +1339,6 @@ test("VR-49 (E126 AC10): a post-tag commit touching only .current/<lane>/tasks.m
   assert.equal(result.stderr, "", "a tolerated pass must not print anything to stderr");
 });
 
-// ---------------------------------------------------------------------------
-// E326 (option A, AC-E326-7): Check 6 of the full release run polls an empty
-// branch-scoped list within the budget like --ci-check does (one shared rule,
-// E163), then degrades through the unchanged lenient WARN. WHY: a freshly
-// pushed branch has no completed run yet; an immediate WARN there is the same
-// "CI not finished" condition the sha-not-listed path already waits for.
-// ---------------------------------------------------------------------------
 test("E326 AC-E326-7: Check 6 with [] and a non-zero budget polls (>= 2 gh calls), then the unchanged WARN, exit 0", () => {
   const { root } = mkFixtureRepo({ version: "10.0.40", tag: "at-head", origin: "pushed" });
   const { dir: shimDir, counterPath } = mkGhCallCounterShim("[]");

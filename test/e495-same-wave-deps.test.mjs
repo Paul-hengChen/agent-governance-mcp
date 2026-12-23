@@ -1,20 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E495-01) for docs/tickets/E495.md S1..S5 (specs/e486-e495-same-wave-deps.md, Copy / Strings code,
-// message and sop.deps). S6 is the full suite (command npm test), with the two test/fixtures/e443a/ manifests
-// moved to earlier-wave dependencies and the re-pins in test/e443a-wave-columns.test.mjs,
-// test/e443a-integrator-sop.test.mjs, test/e443b-scheduling.test.mjs and test/e428-tracker-mirror.test.mjs.
-// WHY: a lane that depends on another must start after the other has merged, so the two can never share a wave.
-// The integrator SOP allowed a same-wave 相依 entry and `fanout.mjs validate` passed it, but the lane launcher
-// refuses it: a manifest the human approved at Stage 2 was then refused at Stage 3, and fixing it needed the
-// human again. The SOP now allows only earlier waves and validate refuses a same-wave entry (DEPS_SAME_WAVE,
-// exit 2 like every other manifest error), so the mistake is caught before approval. The launcher keeps its own
-// refusal as the last guard and, since it runs validation first, now names the validation error too.
-// S1..S3 run the real `node scripts/fanout.mjs validate` on manifests written to a temp dir; S4 drives the
-// launcher core through the stand-in seams of test/fixtures/e443b/harness.mjs (read-only: no window, no
-// worktree, nothing started); S5 reads the COMPOSED integrator prompt (what an adopter's integrator receives)
-// and the content file, finding Stage 1 step 6 by its section and number (E511d: no line count, no frozen
-// before-text). Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -44,23 +27,16 @@ const tmpFile = (name, text) => {
   return p;
 };
 
-// FROZEN: Copy / Strings of docs/tickets/E495.md, verbatim.
 const CODE = "DEPS_SAME_WAVE";
 const message = (lane, n) => `相依 cell names "${lane}", which is in the same wave (${n})`;
 const SOP_DEPS = "each in an earlier wave — a lane never depends on a lane of its own wave";
-// The phrase sop.deps replaces.
 const OLD_DEPS = "each in the same or an earlier wave";
-// Rule anchors of Stage 1 step 6 (E511d, R3): the step is found by its own number in `## Stage 1` and must still
-// carry these sentences of its rule, so removing one of them turns S5 red while an unrelated edit elsewhere does not.
 const STEP6_ANCHORS = [
   "**Write the manifest**",
   "**Wave and dependency columns**",
   "Notes go in `範圍切線`, never in `相依`",
 ];
 
-// --- validate (S1..S3) -----------------------------------------------------------------------------------------
-
-/** A two-lane manifest: lane b lists lane a in 相依. `waves` = [a's wave, b's wave]; `null` = no 波次 column. */
 function twoLaneManifest(waves) {
   const head = ["lane", "票", "branch", "worktree", "擁有", "禁止", "範圍切線", "相依"];
   const rows = [
@@ -101,15 +77,11 @@ function validate(text) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 const errLines = (r) => r.stderr.split("\n").filter((l) => l.startsWith("fanout: error:"));
-/** 1-based line of lane `lane`'s row in `text`. */
 const lineOf = (text, lane) => text.split("\n").findIndex((l) => l.startsWith(`| ${lane} |`)) + 1;
-/** The lane-attributed row-error line validate prints for every row error (section + line). */
 const rowError = (lane, text, msg) => `fanout: error: ${CODE}: lane ${lane} (section "## Lanes" line ${lineOf(text, lane)}): ${msg}`;
 const OK_TWO = "fanout: ok — 2 dispatchable lane(s), 0 provisional, 1 decision(s)\n";
 
 test("S1: validate exits 2 and reports DEPS_SAME_WAVE with the message for lane b when b lists a lane of its own wave", () => {
-  // Wave 1 is the scenario's case; wave 2 shows <n> is the shared wave, not a constant. Lane b's row has no
-  // other problem, so DEPS_SAME_WAVE is the only error, attributed to b (not to a).
   for (const n of [1, 2]) {
     const text = twoLaneManifest([n, n]);
     const r = validate(text);
@@ -119,7 +91,6 @@ test("S1: validate exits 2 and reports DEPS_SAME_WAVE with the message for lane 
 });
 
 test("S2: the same manifest with lane b moved to wave 2 validates with exit 0", () => {
-  // An earlier-wave dependency is the supported shape: the dependent lane starts after the other has merged.
   const r = validate(twoLaneManifest([1, 2]));
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, OK_TWO);
@@ -127,22 +98,16 @@ test("S2: the same manifest with lane b moved to wave 2 validates with exit 0", 
 });
 
 test("S3: a manifest without the 波次 column reports no DEPS_SAME_WAVE and validates as before", () => {
-  // Without 波次 there are no waves to compare and 相依 stays free text, so every manifest written before the
-  // column existed must validate exactly as it did.
   const r = validate(twoLaneManifest(null));
   assert.ok(!(r.stdout + r.stderr).includes(CODE), `no ${CODE}:\n${r.stdout}${r.stderr}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, OK_TWO);
 });
 
-// --- launcher (S4) ---------------------------------------------------------------------------------------------
-
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 const lane = (id, wave, deps = []) => ({ lane: id, tickets: [id.toUpperCase()], wave, deps });
 
 test("S4: the launcher refuses the same-wave manifest, names the DEPS_SAME_WAVE validation error before each same-wave pair, and starts nothing", async () => {
-  // The launcher test's manifest (test/e443b-scheduling.test.mjs A2-22): t2 depends on t1 in wave 1, t4 on t3 in
-  // wave 2. Its own same-wave refusal stays as the last guard, so each pair is still named; validation runs first.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", 1), lane("t2", 1, ["t1"]), lane("t3", 2), lane("t4", 2, ["t3"])] });
   const text = fs.readFileSync(env.manifest, "utf8");
@@ -167,9 +132,6 @@ test("S4: the launcher refuses the same-wave manifest, names the DEPS_SAME_WAVE 
   assert.ok(!fs.existsSync(env.lockPath), "no lock file left behind");
 });
 
-// --- SOP (S5) --------------------------------------------------------------------------------------------------
-
-/** The composed integrator prompt text, built the way the registered `integrator` prompt builds it. */
 function composedIntegrator() {
   const entry = PROMPT_REGISTRY.find((p) => p.name === "integrator");
   assert.ok(entry, "the integrator prompt is registered");
@@ -183,7 +145,6 @@ function composedIntegrator() {
   }
 }
 
-/** The single `6. ` line of the `## Stage 1` section. */
 function stage1Step6(text) {
   const lines = text.split("\n");
   const at = lines.findIndex((l) => l.startsWith("## Stage 1"));
@@ -195,14 +156,11 @@ function stage1Step6(text) {
 }
 
 test("S5: Stage 1 step 6 of the integrator SOP holds sop.deps in place of the same-or-earlier phrase", () => {
-  // Served text: what an integrator actually reads.
   const served = composedIntegrator();
   const servedStep6 = stage1Step6(served);
   assert.equal(count(servedStep6, SOP_DEPS), 1, "served Stage 1 step 6 holds sop.deps verbatim");
   assert.equal(count(servedStep6, OLD_DEPS), 0, "served Stage 1 step 6 no longer allows a same-wave dependency");
 
-  // Content file: step 6 holds sop.deps once and not the old phrase, still carries the rest of its rule, and the
-  // code is not quoted in the SOP (it ships to every adopter; the rule is prose).
   const sop = fs.readFileSync(SOP_FILE, "utf8");
   const step6 = stage1Step6(sop);
   assert.equal(count(step6, SOP_DEPS), 1, "content Stage 1 step 6 holds sop.deps once");

@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// E489 (docs/tickets/E489.md, specs/e489-pr-host.md): one answer to "which pull-request host is
-// this repository on?" — the repository-level `prHost` config key when set, else the host part of
-// the `origin` remote's URL — computed by one exported resolver so the conductor and the
-// integrator never disagree, recorded only by `agc init --pr-host=<value>` and shown by a
-// read-only `agc pr-host`. Test titles start with the ticket scenario id (S1..S11) or name the
-// Copy / Strings row or the interface detail they pin.
-//
-// Fixture repos are scratch git repos under os.tmpdir(); agc runs as the CLI. Azure DevOps https
-// origins are assembled from parts so this file never carries a literal https URL on that host
-// (test/e234-hygiene-scan.test.mjs AC16 scans committed files).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -33,14 +21,10 @@ after(() => {
   for (const d of TMP_DIRS) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// The module under test is loaded lazily so a missing build reads as a red test with a clear
-// message, not as a file-level import crash that hides every other scenario.
 async function prHostModule() {
   return import(pathToFileURL(PR_HOST_JS).href);
 }
 
-// ---------------------------------------------------------------- origin URLs (test data)
-// Built from parts: the scheme and the host never sit next to each other in this file.
 const HTTPS = "https" + ":" + "//";
 const AZ_DEV_HTTPS = HTTPS + "org@" + "dev.azure.com" + "/org/proj/_git/app";
 const AZ_SSH = "git@ssh.dev.azure.com:v3/org/proj/app";
@@ -51,11 +35,6 @@ const GH_SCP = "git@github.com:o/r.git";
 const GH_SSH = "ssh://git@github.com/o/r.git";
 const GITLAB_HTTPS = HTTPS + "gitlab.example.com/o/r.git";
 
-// ---------------------------------------------------------------- git seam fakes
-// The seam is the existing GitRunner shape (tools/lane-launch.ts, used by tools/conductor.ts):
-// (args: string[], cwd: string) => { status, stdout, stderr }. The resolver asks for
-// `git remote get-url origin` in `primary`; the fake answers exactly that call the way git does
-// (stdout ends with a newline; no origin is exit 2 with git's own error text) and records calls.
 function fakeGit(originUrl) {
   const calls = [];
   const run = (args, cwd) => {
@@ -71,7 +50,6 @@ function fakeGit(originUrl) {
 
 const PRIMARY = "/nonexistent-e489-primary";
 
-// ---------------------------------------------------------------- CLI helpers
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
 const agc = (cwd, args, script = AGC_INIT) =>
   spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf-8" });
@@ -82,7 +60,6 @@ const writeConfig = (ws, obj) => {
   fs.writeFileSync(configAbs(ws), `${JSON.stringify(obj, null, 2)}\n`);
 };
 
-// Scratch repo with one commit on main and no agc files; `origin` set when given.
 function makeRepo(origin = null) {
   const r = mkTmp("e489-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -96,8 +73,6 @@ function makeRepo(origin = null) {
   return r;
 }
 
-// Every file under the repo except .git/ internals, plus the two .git files agc may touch
-// (info/exclude, config), as rel -> base64 bytes: "nothing written" means this map is unchanged.
 function snapshot(root) {
   const out = {};
   const walk = (dir, rel) => {
@@ -121,7 +96,6 @@ function snapshot(root) {
 
 const stdoutLines = (r) => r.stdout.split("\n");
 
-// ---------------------------------------------------------------- Copy / Strings
 const COPY = {
   hintNotSet: (host, originHost) =>
     `prHost not set — detected ${host} from origin (${originHost}); run agc init --pr-host=${host} to record it`,
@@ -140,8 +114,6 @@ const COPY = {
   prHostUnknown: (originHost) => `unknown (origin ${originHost}; prHost not set)`,
 };
 
-// Any of the four pr-host init.* lines (the other "agc init — ..." notices, such as the
-// info/exclude one, are not pr-host lines).
 const PR_HOST_INIT_PREFIXES = [
   "agc init — detected ",
   "agc init — no origin remote",
@@ -149,12 +121,6 @@ const PR_HOST_INIT_PREFIXES = [
   "agc init — prHost ",
 ];
 const prHostInitLines = (r) => stdoutLines(r).filter((l) => PR_HOST_INIT_PREFIXES.some((p) => l.startsWith(p)));
-
-// ============================================================================
-// Resolver (T-E489-01): S1..S4 + the host table and hint.not-set Copy rows.
-// WHY: the conductor (E490) and the integrator's `agc pr-host` call this one function; if it
-// guessed differently per caller the two would open pull requests with different tools.
-// ============================================================================
 
 test("S1: the prHost config key wins over a dev.azure.com origin — host github, source config", async () => {
   const { resolvePrHost } = await prHostModule();
@@ -171,7 +137,6 @@ test("S2: GitHub https and scp-like origins resolve to github from origin, origi
     assert.equal(r.host, "github", url);
     assert.equal(r.source, "origin", url);
     assert.equal(r.originHost, "github.com", url);
-    // The probe runs in the primary checkout, through the seam it was given.
     assert.ok(g.calls.some((c) => c.cwd === PRIMARY), "git seam called with cwd = primary");
   }
 });
@@ -187,7 +152,6 @@ test("S3: dev.azure.com https, ssh.dev.azure.com scp-like and <org>.visualstudio
     const r = resolvePrHost(PRIMARY, {}, fakeGit(url));
     assert.equal(r.host, "azure-devops", originHost);
     assert.equal(r.source, "origin", originHost);
-    // The host part, without the user-info before "@".
     assert.equal(r.originHost, originHost, "origin host is the URL's host part");
   }
 });
@@ -215,7 +179,6 @@ test("Copy host table: ssh:// GitHub, vs-ssh.visualstudio.com, a local path and 
   for (const [url, host, originHost] of cases) {
     const r = resolvePrHost(PRIMARY, {}, fakeGit(url));
     assert.deepEqual([r.host, r.source, r.originHost], [host, "origin", originHost], url);
-    // The table itself is exported so a caller holding a URL needs no git seam.
     assert.deepEqual(prHostFromOriginUrl(url), { host, originHost }, `prHostFromOriginUrl(${url})`);
   }
 });
@@ -225,12 +188,6 @@ test("Copy hint.not-set: prHostNotSetHint(host, originHost) is the exact sentenc
   assert.equal(prHostNotSetHint("azure-devops", "dev.azure.com"), COPY.hintNotSet("azure-devops", "dev.azure.com"));
   assert.equal(prHostNotSetHint("github", "github.com"), COPY.hintNotSet("github", "github.com"));
 });
-
-// ============================================================================
-// loadConfig (T-E489-01): S5.
-// WHY: the key is read by long-running server code; only the three values the resolver knows
-// may reach it, and a key outside them reads as unset (fall back to the origin), never an error.
-// ============================================================================
 
 test("S5: loadConfig surfaces prHost azure-devops, drops bitbucket and adds no prHost when absent", async () => {
   const { loadConfig } = await import(pathToFileURL(CONFIG_JS).href);
@@ -247,14 +204,7 @@ test("S5: loadConfig surfaces prHost azure-devops, drops bitbucket and adds no p
   assert.ok(!Object.hasOwn(absent, "prHost"), "no default is filled");
 });
 
-// ============================================================================
-// agc init (T-E489-02): S6, S7, S11.
-// WHY: without the flag init only reports what it detected — the user confirms by re-running
-// with the flag — so agc never records a host the user did not choose.
-// ============================================================================
-
 test("S6: agc init without --pr-host reports what it detected on stdout and writes no prHost key", () => {
-  // dev.azure.com origin, no config yet.
   const az = makeRepo(AZ_DEV_HTTPS);
   const r1 = agc(az, ["init"]);
   assert.equal(r1.status, 0, r1.stderr);
@@ -262,7 +212,6 @@ test("S6: agc init without --pr-host reports what it detected on stdout and writ
   assert.ok(!r1.stderr.includes("agc init — detected"), "init.* lines go to stdout, not stderr");
   assert.ok(!Object.hasOwn(readConfig(az), "prHost"), "no prHost written without the flag");
 
-  // No origin remote: init.no-remote, and git's own error text never reaches the user.
   const bare = makeRepo(null);
   const r2 = agc(bare, ["init"]);
   assert.equal(r2.status, 0, r2.stderr);
@@ -270,14 +219,12 @@ test("S6: agc init without --pr-host reports what it detected on stdout and writ
   assert.ok(!/No such remote|fatal:/.test(r2.stderr), `the origin probe writes nothing to stderr: ${r2.stderr}`);
   assert.ok(!Object.hasOwn(readConfig(bare), "prHost"));
 
-  // Unknown host: init.unknown with that origin host.
   const gl = makeRepo(GITLAB_HTTPS);
   const r3 = agc(gl, ["init"]);
   assert.equal(r3.status, 0, r3.stderr);
   assert.ok(stdoutLines(r3).includes(COPY.initUnknown("gitlab.example.com")), r3.stdout);
   assert.ok(!Object.hasOwn(readConfig(gl), "prHost"));
 
-  // The key already set: no pr-host init.* line, and the key is kept.
   const set = makeRepo(AZ_DEV_HTTPS);
   writeConfig(set, { schema_version: 2, host: "claude-code", artifacts: "local", prHost: "github" });
   const r4 = agc(set, ["init"]);
@@ -287,7 +234,6 @@ test("S6: agc init without --pr-host reports what it detected on stdout and writ
 });
 
 test("S7: agc init --pr-host=azure-devops records the key; --pr-host=bitbucket exits 2 with init.bad-value before writing anything", () => {
-  // The same workspace as S6: dev.azure.com origin, an existing config without prHost.
   const ws = makeRepo(AZ_DEV_HTTPS);
   assert.equal(agc(ws, ["init"]).status, 0);
   assert.ok(!Object.hasOwn(readConfig(ws), "prHost"));
@@ -300,14 +246,11 @@ test("S7: agc init --pr-host=azure-devops records the key; --pr-host=bitbucket e
   assert.equal(cfg.host, "claude-code");
   assert.ok(stdoutLines(r).includes(COPY.initRecorded("azure-devops")), r.stdout);
 
-  // With the flag an existing key is overwritten and init.recorded printed (Copy / Strings).
   const over = agc(ws, ["init", "--pr-host=none"]);
   assert.equal(over.status, 0, over.stderr);
   assert.equal(readConfig(ws).prHost, "none");
   assert.ok(stdoutLines(over).includes(COPY.initRecorded("none")), over.stdout);
 
-  // A bad value: exit 2, the exact message on stderr, nothing written — on the existing config
-  // and on a fresh repo with no agc file at all.
   for (const dir of [ws, makeRepo(AZ_DEV_HTTPS)]) {
     const before = snapshot(dir);
     const bad = agc(dir, ["init", "--pr-host=bitbucket"]);
@@ -327,12 +270,6 @@ test("S11: agc init --pr-host=github on a fresh repo creates a config holding pr
   assert.equal(cfg.schema_version, 2);
   assert.ok(stdoutLines(r).includes(COPY.initRecorded("github")), r.stdout);
 });
-
-// ============================================================================
-// agc pr-host (T-E489-02): S8 + the missing-module interface detail.
-// WHY: the integrator runs this before Stage 6 to pick its pull-request tool; it must print the
-// same answer the conductor computes, say where it came from, and change nothing.
-// ============================================================================
 
 test("S8: agc pr-host prints pr-host.config / .origin / .none / .unknown, exits 0 and writes nothing", () => {
   const keyed = makeRepo(AZ_DEV_HTTPS);
@@ -354,7 +291,6 @@ test("S8: agc pr-host prints pr-host.config / .origin / .none / .unknown, exits 
 });
 
 test("Interface: agc pr-host exits 1 naming dist/tools/pr-host.js when the module cannot be loaded", () => {
-  // A sandbox install holding only the script and package.json: no dist/ at all.
   const pkg = mkTmp("e489-sandbox-");
   fs.mkdirSync(path.join(pkg, "bin"));
   fs.copyFileSync(AGC_INIT, path.join(pkg, "bin", "agc-init.mjs"));

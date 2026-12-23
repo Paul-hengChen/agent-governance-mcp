@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests the write-time next_role lookahead warning: when a state write names a
-// next_role that cannot legally act from the state just written, the success
-// envelope's `warnings` lists the roles that can. Unit under test:
-// tools/handoff-orchestrator.ts; it never rejects. Tests go through the
-// tw_update_state boundary, since false warnings and empty remedy lists matter.
-// Rationale: specs/e260g-comment-rationale.md (test/e38-next-role-lookahead.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,10 +19,6 @@ function mkWs() {
   return ws;
 }
 
-// Seeds a prior handoff state directly (bypassing tool-level gates, exactly
-// like test/e28-shrink-warning.test.mjs and test/hop-count-transitions.test.mjs
-// do), then arms the session so the SINGLE follow-up tw_update_state call
-// under test is the only write exercising the gate pipeline.
 async function seedAndRead(opts) {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs();
@@ -68,28 +56,12 @@ function envelopeOf(result) {
   return JSON.parse(result.content[0].text);
 }
 
-// Extracts the "Actual allowed next (agent:status) pair(s): X." segment from
-// a next_role warning string, so tests assert on the NAMED successors rather
-// than merely "the string is non-empty" — an earlier defect printed a
-// non-empty-LOOKING but categorically FALSE message, so presence alone is
-// not a sufficient check.
 function remedyOf(warning) {
   const m = warning.match(/pair\(s\): (.*?)\. next_role is advisory-only/);
   assert.ok(m, `warning must contain the "pair(s): ..." remedy segment; got: ${warning}`);
   return m[1];
 }
 
-// ============================================================================
-// L1: fires correctly on the live 2026-07-23 shape. E435: the FAIL is the
-// judge's (code-reviewer); qa-engineer never writes FAIL.
-// ============================================================================
-
-// E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the next_role enum, so the probes that named it
-// used researcher, which is likewise off the code-reviewer:FAIL row and on the code-reviewer:PASS row.
-// E613 re-pin (docs/tickets/E613.md change 3): researcher leaves the enum too; the probes use release-engineer, the
-// one other role off the code-reviewer:FAIL row and on the code-reviewer:PASS row.
-// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves the enum too. The off-row probes use
-// architect (off the code-reviewer:FAIL row); the silent code-reviewer:PASS probes use pm, its one successor.
 test("L1 (E435, E615): code-reviewer:FAIL + next_role=architect warns, remedy names pm, sr-engineer and qa-engineer In_Progress", async () => {
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 3 });
   const result = await runUpdate(ws, {
@@ -109,15 +81,6 @@ test("L1 (E435, E615): code-reviewer:FAIL + next_role=architect warns, remedy na
   assert.match(remedy, /qa-engineer:In_Progress/, "remedy must name the test-defect route back to qa-engineer (E435 code-reviewer:FAIL row)");
 });
 
-// ============================================================================
-// S-E37-lo / S-E37-hi: silent on the legal code-reviewer:PASS -> pm (design-auditor before E612,
-// researcher before E613, release-engineer before E615)
-// edge (E435: the judge's PASS; was qa-engineer:PASS), at hop 2 AND hop 10. Hop 10 matters most: a hardcoded
-// feature_changed:false computed a SMALLER allowed set at the hop cap and
-// warned wrongly on exactly this edge, repeating as a warning the false
-// rejection that making this edge legal had just removed. (E37)
-// ============================================================================
-
 test("S-E37-lo (E435, E615): code-reviewer:PASS + next_role=pm is silent at hop_count=2", async () => {
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 2 });
   const result = await runUpdate(ws, {
@@ -131,10 +94,6 @@ test("S-E37-lo (E435, E615): code-reviewer:PASS + next_role=pm is silent at hop_
 });
 
 test("S-E37-hi (ROUND-1 REGRESSION PIN, E435, E615): code-reviewer:PASS + next_role=pm is silent at hop_count=10 (HOP_CAP)", async () => {
-  // PASS from code-reviewer:In_Progress is a same-agent status change, not a
-  // role transition (DR-9) — hop_count does NOT increment on this write, so
-  // seeding hopCount=10 reproduces new_hop_count=10 exactly, the counters
-  // effectiveAllowedSuccessors is evaluated against.
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 10 });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
@@ -150,13 +109,7 @@ test("S-E37-hi (ROUND-1 REGRESSION PIN, E435, E615): code-reviewer:PASS + next_r
   );
 });
 
-// ============================================================================
-// S-RESUME / S-ROUNDCAP / S-SELFLOOP: silent on each of the three whitelists
-// the backlog row mandates.
-// ============================================================================
-
 test("S-RESUME: pm:In_Progress + next_role=code-reviewer is silent (resume_of whitelist)", async () => {
-  // E613 re-seed (docs/tickets/E613.md Test impact): researcher has no key any more; architect:In_Progress -> pm is legal.
   const ws = await seedAndRead({ lastAgent: "architect", status: "In_Progress" });
   const result = await runUpdate(ws, {
     agent_id: "pm",
@@ -173,7 +126,6 @@ test("S-RESUME: pm:In_Progress + next_role=code-reviewer is silent (resume_of wh
 });
 
 test("S-ROUNDCAP (E435): review_round at cap collapses the allowed set to pm alone, and next_role=pm is silent", async () => {
-  // E435: the qa round cap is gone; the review round cap is the one a judge FAIL charges.
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", reviewRound: 3 });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
@@ -191,8 +143,6 @@ test("S-ROUNDCAP (E435): review_round at cap collapses the allowed set to pm alo
 });
 
 test("S-SELFLOOP (E435): sr-engineer:In_Progress self-loop (next_role=sr-engineer) is silent", async () => {
-  // E435: pm -> sr-engineer is no longer an edge, so the seed is sr-engineer
-  // itself and the write under test is the true In_Progress self-loop.
   const ws = await seedAndRead({ lastAgent: "sr-engineer", status: "In_Progress" });
   const result = await runUpdate(ws, {
     agent_id: "sr-engineer",
@@ -207,22 +157,12 @@ test("S-SELFLOOP (E435): sr-engineer:In_Progress self-loop (next_role=sr-enginee
   );
 });
 
-// ============================================================================
-// R-QA-IP / R-PM-BLOCKED: guards the emptied-remedy-list defect. An over-broad
-// `e.agent === nextTuple.agent` filter emptied the remedy list on exactly
-// these two states (every legal successor is same-agent), printing the
-// categorically false "(none ...)" fallback. Assert the REAL successors are
-// named, not merely that the string is non-empty.
-// ============================================================================
-
 test("R-QA-IP (ROUND-2 REGRESSION PIN, E435): qa-engineer:In_Progress remedy names Blocked and the sr-engineer hand-off, no PASS/FAIL, excludes the self-loop", async () => {
-  // E435: qa-engineer is reached from sr-engineer (the test return), not from
-  // code-reviewer, and its row is {qa-engineer:Blocked, sr-engineer:In_Progress}.
   const ws = await seedAndRead({ lastAgent: "sr-engineer", status: "In_Progress" });
   const result = await runUpdate(ws, {
     agent_id: "qa-engineer",
     status: "In_Progress",
-    next_role: "architect", // deliberately bogus, to force the warning path
+    next_role: "architect",
   });
   const envelope = envelopeOf(result);
   assert.ok(Array.isArray(envelope.warnings) && envelope.warnings.length === 1);
@@ -245,7 +185,7 @@ test("R-PM-BLOCKED (ROUND-2 REGRESSION PIN): pm:Blocked remedy names pm:In_Progr
     agent_id: "pm",
     status: "Blocked",
     blocking_reason: "e38 pm:Blocked probe",
-    next_role: "architect", // deliberately bogus, to force the warning path
+    next_role: "architect",
   });
   const envelope = envelopeOf(result);
   assert.ok(Array.isArray(envelope.warnings) && envelope.warnings.length === 1);
@@ -259,26 +199,19 @@ test("R-PM-BLOCKED (ROUND-2 REGRESSION PIN): pm:Blocked remedy names pm:In_Progr
   assert.notEqual(remedy, "(none — no successor is currently reachable from this state)");
 });
 
-// ============================================================================
-// N-NEVERREJECT: the advisory is provably incapable of failing a write, even
-// with a next_role that is not just wrong but wildly implausible.
-// ============================================================================
-
 test("N-NEVERREJECT (E435): a write carrying a bogus next_role still succeeds and still persists", async () => {
   const ws = await seedAndRead({ lastAgent: "code-reviewer", status: "In_Progress", hopCount: 1 });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "FAIL",
     blocking_reason: "e38 never-reject probe",
-    next_role: "architect", // not in {sr-engineer, pm, qa-engineer} — the actual allowed set (E615: was release-engineer)
+    next_role: "architect",
   });
   assert.ok(!result.isError, "the write itself must never be rejected by the advisory");
   const envelope = JSON.parse(result.content[0].text);
   assert.equal(envelope.success, true);
   assert.ok(Array.isArray(envelope.warnings) && envelope.warnings.length === 1, "it still warns — just never rejects");
 
-  // Confirm the underlying state write actually persisted, independent of
-  // the advisory's own success.
   const storage = new FileHandoffStorage();
   const persisted = storage.parse(ws);
   assert.equal(persisted.active_feature, FEATURE);
@@ -286,24 +219,18 @@ test("N-NEVERREJECT (E435): a write carrying a bogus next_role still succeeds an
   assert.equal(persisted.last_agent, "code-reviewer");
 });
 
-// ============================================================================
-// C-E28COEXIST: a write that trips BOTH the shrink warning (dispatch_pins
-// lost an entry) and the lookahead warning must carry both entries in
-// `warnings`, neither clobbering the other. (E28, E38)
-// ============================================================================
-
 test("C-E28COEXIST (E435): a single write triggering both a shrink warning and a lookahead advisory yields both, uncorrupted", async () => {
   const ws = await seedAndRead({
     lastAgent: "code-reviewer",
     status: "In_Progress",
-    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } }, // E615: architect replaces release-engineer
+    seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {
     agent_id: "code-reviewer",
     status: "FAIL",
     blocking_reason: "e38/e28 coexistence probe",
-    dispatch_pins: { "sr-engineer": "fable" }, // drops architect -> shrink warning (E28)
-    next_role: "architect", // not in {sr-engineer, pm, qa-engineer} for code-reviewer:FAIL -> lookahead warning (E38); E612: was design-auditor; E613: was researcher; E615: was release-engineer
+    dispatch_pins: { "sr-engineer": "fable" },
+    next_role: "architect",
   });
   const envelope = envelopeOf(result);
   assert.ok(Array.isArray(envelope.warnings), "warnings array must be present");

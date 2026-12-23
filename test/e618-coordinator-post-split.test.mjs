@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for docs/tickets/E618.md S1–S6 (specs/e618-coordinator-post-split.md, T-E618-01).
-// WHY: after the role splits (E601–E616) the coordinator must route design requests through pm, run research
-// directly, keep the feature lease apart from the split gate it shares a name with (and drop the roll-up duty the
-// integrator owns), ask for a ticket file per split row instead of a Figma link, end the turn on a design-source stop
-// reply, write no state after direct work, and open its `docs/*` pull request the way the workspace's host allows.
-// The coordinator acts on the text it is served, so every assertion reads the served `teamwork` prompt (the real
-// composer, per host) and, for the `<agc install>` placeholder, the composed coordinator skill.
-// S7 and S8 are command-verified (the ticket's grep command; the full suite): tests never read documents.
-// Resident-test hygiene: no sha, line number or cap is pinned; the exact texts are the ticket's quoted changes.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,7 +15,6 @@ const { INSTALL_ROOT } = await import(path.join(ROOT, "dist", "prompts", "instal
 const count = (hay, needle) => hay.split(needle).length - 1;
 const readContent = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 
-// ---- The ticket's quoted texts, verbatim (docs/tickets/E618.md Context changes 1–13 and 16).
 const DESIGN_ROW = "| design, architecture, interface contract | `pm`, which decides whether the chain goes through `architect` (Constitution §4) |";
 const DESIGN_ROW_OLD = "| design, architecture, interface contract | `architect` |";
 const DIRECT_ROW = "| Q&A, status check, doc tweak, research, investigate, compare, feasibility | execute directly |";
@@ -53,14 +41,12 @@ const HOOK = "(written per dispatch by the opt-in SubagentStop hook `<agc instal
 const CITE_PR = "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path.";
 const CITE_INTEGRATOR = "The integrator's done-marks, written before that pull request exists, cite the lane's merge sha on `integ/<feature>` and the manifest path instead.";
 
-// ---- Composition helpers.
 const made = [];
 after(() => {
   for (const d of made) fs.rmSync(d, { recursive: true, force: true });
 });
 
 const BUILD_SEP = "\n\n---\n\n";
-/** The coordinator guide (the role SOP part) of the `teamwork` prompt as served to `host`. */
 function servedGuide(host) {
   const entry = PROMPT_REGISTRY.find((p) => p.name === "teamwork");
   assert.ok(entry, "the teamwork prompt is registered");
@@ -75,7 +61,6 @@ function servedGuide(host) {
   return text.slice(i + BUILD_SEP.length);
 }
 
-/** The text from `heading` (a line) up to the next `## ` heading outside a code fence. */
 function section(text, heading) {
   const lines = text.split("\n");
   const at = lines.findIndex((l) => l === heading || l.startsWith(`${heading}<`) || l.startsWith(`${heading} `));
@@ -89,14 +74,12 @@ function section(text, heading) {
   return [lines[at], ...(end < 0 ? rest : rest.slice(0, end))].join("\n");
 }
 
-/** The one line of `text` holding `marker`. */
 function lineWith(text, marker, label) {
   const hits = text.split("\n").filter((l) => l.includes(marker));
   assert.equal(hits.length, 1, `${label}: exactly one line holds ${JSON.stringify(marker)} — found ${hits.length}`);
   return hits[0];
 }
 
-// The host axis: coord-01/03/07 are core, served to every host; coord-02/06 only to claude-code.
 const HOSTS = [["claude-code", "claude-code"], ["cursor", "a host without subagents (cursor)"]];
 
 test("S1 — Design and research requests route as ruled", () => {
@@ -186,28 +169,22 @@ test("S5 — The `docs/*` pull request follows the host and auto-merge setting",
 
 test("S6 — Smaller wording fixes", () => {
   const guide = servedGuide("claude-code");
-  // Change 7: the Dispatch Brief Template's Role guide line.
   const roleLines = guide.split("\n").filter((l) => l.startsWith("Role guide:"));
   assert.deepEqual(roleLines, [ROLE_GUIDE_LINE], "the brief's Role guide line is the line of change 7");
-  // Change 8: the inline attestation names no coordinator-lite.
   const inline = lineWith(guide, "**Dispatch attestation (`inline`)**", "inline attestation");
   assert.ok(inline.includes(INLINE_PAREN), "the attestation names the coordinator writing directly under a role");
   assert.ok(!inline.includes("coordinator-lite"), "the attestation names no coordinator-lite");
-  // Change 9: Opt-out.
   const optOut = lineWith(guide, "**Opt-out**", "Opt-out");
   assert.ok(optOut.includes(OPT_OUT), "Opt-out waits until the human says continue or starts the role's prompt");
   assert.ok(!optOut.includes("issue `tw_switch_role`"), "Opt-out no longer waits for the human to issue tw_switch_role");
-  // Change 10: the Backlog Intake Loop's first item.
   const loop = section(guide, "## Backlog Intake Loop");
   const items = loop.split("\n").filter((l) => /^\d+\. /.test(l));
   assert.equal(items[0], LOOP_ITEM_0, "the loop's first item is item 0 of change 10");
   assert.ok(items[1]?.startsWith("1. Read the workspace backlog in its own declared order"), "item 1 follows item 0");
-  // Change 16: the Evidence-Citation Convention.
   const cite = section(guide, "## Evidence-Citation Convention");
   assert.equal(count(guide, CITE_PR), 1, "the kept pull-request sentence occurs once");
   assert.equal(count(guide, CITE_INTEGRATOR), 1, "the integrator done-mark sentence occurs once");
   assert.equal(count(cite, `${CITE_PR} ${CITE_INTEGRATOR}`), 1, "the kept sentence is followed by one space and change 16's sentence");
-  // Change 13: the Token Budget Brake names the usage hook under the agc install; served, the placeholder is filled.
   const composed = composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), readContent);
   assert.equal(count(composed, HOOK), 1, "the composed guide names <agc install>/bin/agent-governance-usage-hook.mjs and <agc install>/docs/install.md");
   const brake = section(guide, "## Token Budget Brake");

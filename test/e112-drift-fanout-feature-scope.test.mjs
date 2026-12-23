@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Drift-detector fixes (tools/drift.ts, tools/evidence-lookup.ts): ids with qualifying QA
-// evidence (last verdict section PASS, or none) go to evidenceBackedIds instead of flipping
-// driftDetected, while a FAIL-only or PASS-then-FAIL file does not; fanoutAdvisory is
-// advisory and never flips driftDetected or enters `details`.
-// Rationale: specs/e260f-comment-rationale.md
-// (test/e112-drift-fanout-feature-scope.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,10 +9,6 @@ import { writeHandoffState, parseHandoff } from "../dist/tools/handoff.js";
 import { recordReviewInFile } from "../dist/gates/qa-review.js";
 import { resetSession } from "../dist/guards/session.js";
 
-// ---------------------------------------------------------------------------
-// Helpers (mirroring test/drift-archived-tasks.test.mjs / drift-baseline.test.mjs)
-// ---------------------------------------------------------------------------
-
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "twdrift-e112-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -29,7 +17,7 @@ function mkWorkspace() {
 
 async function seedHandoff(ws, completedTasks = [], status = "In_Progress", feature = "feat") {
   resetSession();
-  parseHandoff(ws); // pre-seed snapshot so writeHandoffState doesn't trip freshness
+  parseHandoff(ws);
   await writeHandoffState(ws, feature, status, completedTasks, [], undefined, "pm", 0);
 }
 
@@ -62,7 +50,6 @@ function failSection(id, reviewer = "qa-engineer") {
   return `## ${new Date().toISOString()} — FAIL — by ${reviewer}\n\n${id} does not meet AC.\n\n`;
 }
 
-/** True if any (possibly compressed) drift detail mentions the task id. */
 function detailsMention(report, id) {
   return report.details.some((d) => new RegExp(`\\b${id}\\b`).test(d));
 }
@@ -70,10 +57,6 @@ function detailsMention(report, id) {
 function vibeDriftLines(report) {
   return report.details.filter((d) => /vibe-coding drift|completed in task list/.test(d));
 }
-
-// ===========================================================================
-// Case (b) — the four quadrants
-// ===========================================================================
 
 test("case(b) Q1: [x] task with root qa_reports/review_<id>.md PASS diverts to evidenceBackedIds, not vibe drift", async () => {
   const ws = mkWorkspace();
@@ -103,7 +86,6 @@ test("case(b) Q3: [x] task reached ONLY via a covers: line diverts to evidenceBa
   const ws = mkWorkspace();
   await seedHandoff(ws, []);
   writeTasks(ws, "## Active\n- [x] T-Q3 covers-only evidence\n");
-  // No review_T-Q3.md at all — only a batched report naming it via covers:.
   writeReviewFile(ws, "review_BATCH.md", `covers: T-Q3, T-OTHER\n\n${passSection("T-Q3")}`);
 
   const report = JSON.parse(detectDrift(ws));
@@ -128,10 +110,6 @@ test("case(b) Q4: [x] task with NO evidence anywhere keeps the verbatim vibe-cod
   );
   assert.equal(report.evidenceBackedIds.length, 0, "no id should be diverted");
 });
-
-// ===========================================================================
-// Case (b) — evidence resolution branches (must resolve)
-// ===========================================================================
 
 test("evidence branch: covers: line pointing at a report with NO verdict section still resolves (branch 2, hand-authored trust class)", async () => {
   const ws = mkWorkspace();
@@ -159,13 +137,6 @@ test("evidence branch (DELIBERATE, do not 'fix'): a zero-byte review_<id>.md sti
       "this assertion pins the trade-off as INTENDED, not a bug to be fixed later",
   );
 });
-
-// ===========================================================================
-// Case (b) — C1 regression pins (round-1's hole, closed in round 2).
-// Uses the REAL server write path (gates/qa-review.ts recordReviewInFile) so
-// these pins exercise the exact shape the server produces, not a hand-typed
-// approximation of it.
-// ===========================================================================
 
 test("C1 regression: a server-written FAIL-only round still counts as vibe drift (round-1's exploit, closed)", async () => {
   const ws = mkWorkspace();
@@ -231,11 +202,6 @@ test("C1 regression: a covers: report whose own last verdict is FAIL is REJECTED
   assert.equal(report.evidenceBackedIds.includes("T-C1E"), false);
 });
 
-// Mixed-bucket pins: diverting evidence-backed ids changes the surviving vibe-drift bucket
-// size and can re-tier it across DRIFT_COMPRESS_THRESHOLD (5). Pins all three tiers, plus
-// the invariant that driftDetected is computed after details.push(buildEvidenceBackedLine),
-// safe only because compressDriftDetails returns a fresh array.
-
 test("mixed tier 1: 1 drifted + 1 evidence-backed -> driftDetected true, details.length===2, single-id tier preserved", async () => {
   const ws = mkWorkspace();
   await seedHandoff(ws, []);
@@ -293,13 +259,6 @@ test("mixed tier 3: 7 completed (1 evidenced) -> remaining 6 use the compressed-
   assert.doesNotMatch(compressed, /T-M3-EVID/, "the evidence-backed id must not appear in the compressed range");
 });
 
-// ===========================================================================
-// driftBaselineIds runs FIRST — a baselined id is excluded BEFORE the
-// evidence lookup even runs. Baselining and evidence-backing must never
-// double-count: a baselined id with PASS evidence on disk is excluded via the
-// baseline path, not diverted to evidenceBackedIds.
-// ===========================================================================
-
 test("driftBaselineIds precedence: a baselined id with PASS evidence on disk is excluded via baseline, NOT diverted to evidenceBackedIds", async () => {
   const ws = mkWorkspace();
   writeConfig(ws, ["T-BASE-EVID"]);
@@ -317,11 +276,6 @@ test("driftBaselineIds precedence: a baselined id with PASS evidence on disk is 
   );
   assert.ok(!report.tasksCompleted.includes("T-BASE-EVID"), "baseline suppression from tasksCompleted is unchanged");
 });
-
-// ===========================================================================
-// Regression pins — driftBaselineIds, the archived-## Completed filter,
-// handoff-ahead, and FAIL/Blocked must be behaviourally UNCHANGED by the fan-out/feature-scope fix (E112).
-// ===========================================================================
 
 test("regression: driftBaselineIds still fully suppresses drift with no evidence file present at all", async () => {
   const ws = mkWorkspace();
@@ -388,10 +342,6 @@ test("regression: FAIL-status incomplete-tasks passthrough still fires alongside
   assert.ok(report.evidenceBackedIds.includes("T-FAIL-EVID"));
 });
 
-// ===========================================================================
-// Case (a) — fan-out advisory
-// ===========================================================================
-
 test("case(a) NDI shape: 7 rows, 1 [x] ledger-recorded, 6 unrecorded -> headline no longer claims 'synchronized', fanoutAdvisory names the 6", async () => {
   const ws = mkWorkspace();
   await seedHandoff(ws, ["SRCL-S0"]);
@@ -423,7 +373,6 @@ test("case(a) NDI shape: 7 rows, 1 [x] ledger-recorded, 6 unrecorded -> headline
     assert.match(report.fanoutAdvisory, new RegExp(`\\b${id}\\b`), `fanoutAdvisory must name ${id}`);
   }
   assert.doesNotMatch(report.fanoutAdvisory, /SRCL-S0\b/, "the already-recorded id should not appear as unrecorded");
-  // Never a drift signal, never merged into details, never flips driftDetected.
   assert.ok(!report.details.some((d) => d.includes(report.fanoutAdvisory)), "fanoutAdvisory must never be inlined into a details[] entry");
 });
 
@@ -489,17 +438,8 @@ test("case(a) lane signals: a normal .git DIRECTORY (ordinary checkout) is not m
   assert.doesNotMatch(report.fanoutAdvisory, /linked git worktree/, "a real .git directory must not read as a linked worktree");
 });
 
-// ===========================================================================
-// New DriftReport fields present on ALL FIVE return paths, including the
-// four early returns. Compiler-enforced (TS2741 on omission per round-2's
-// negative compile test) but pinned here at runtime too.
-// ===========================================================================
-
 test("field presence (early return 1/4): version skew -> fanoutAdvisory null, evidenceBackedIds []", async () => {
   const ws = mkWorkspace();
-  // No handoff.md at all; tasks.md sentinel is a schema version newer than
-  // the server understands, forcing checkVersionSkew to fire before either
-  // storage.parse() or storage.listTasks() runs.
   fs.writeFileSync(path.join(ws, "tasks.md"), "<!-- schema_version: 9999 -->\n## Active\n- [ ] T-SKEW pending\n", "utf-8");
 
   const report = JSON.parse(detectDrift(ws));
@@ -512,7 +452,6 @@ test("field presence (early return 1/4): version skew -> fanoutAdvisory null, ev
 
 test("field presence (early return 2/4): fresh project (no handoff, no tasks) -> fanoutAdvisory null, evidenceBackedIds []", async () => {
   const ws = mkWorkspace();
-  // Deliberately nothing written beyond the bare .current/ directory.
 
   const report = JSON.parse(detectDrift(ws));
 
@@ -537,7 +476,6 @@ test("field presence (early return 3/4): tasks exist but handoff is missing -> f
 test("field presence (early return 4/4): handoff exists but no tasks file -> fanoutAdvisory null, evidenceBackedIds []", async () => {
   const ws = mkWorkspace();
   await seedHandoff(ws, ["T-X"]);
-  // Deliberately no tasks.md written.
 
   const report = JSON.parse(detectDrift(ws));
 
@@ -547,15 +485,8 @@ test("field presence (early return 4/4): handoff exists but no tasks file -> fan
   assert.deepEqual(report.evidenceBackedIds, []);
 });
 
-// Measured incident (three-lane merge, 2026-09-18): a handoff conflict kept one feature's
-// ledger while tasks.md kept every lane's [x] marks. T-E148-01/02 have qa_reports evidence,
-// T-E145-01/02 have none. The root cause is a missing ledger home (E150); this fix must
-// still stop calling the evidenced ids drift.
-
 test("measured incident (2026-09-18 shape): merged-lane ledger reset — evidenced ids are no longer vibe drift, unevidenced sibling-lane ids still report incomplete", async () => {
   const ws = mkWorkspace();
-  // The ledger reset to a DIFFERENT feature and holds none of the merged
-  // lanes' completions (active_feature changed, completed_tasks emptied).
   await seedHandoff(ws, [], "In_Progress", "e114-cut-approval-inheritance");
   writeTasks(
     ws,

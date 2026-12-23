@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// E413: the PM Question Batch Gate told PM to use the AskUserQuestion tool, which a subagent-dispatched
-// PM does not have and which /teamwork operators do not use. WHY: clarifications are presented inline,
-// numbered, with a recommended answer, and the turn ends; a subagent PM routes them via the coordinator.
-// The Cut-Approval prohibition on AskUserQuestion must stay.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

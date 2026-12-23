@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e123a-lane-layout-migration.md AC2/AC3 (T-E123A3-08, covering T-E123A3-01/02): the
-// transient dispatch_mechanism / dispatch_mechanism_tier fields and their zod boundary.
-// Spec-to-Test map: specs/e260e-comment-rationale.md (dispatch-mechanism.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -32,12 +27,6 @@ function readRaw(ws) {
   return fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
 }
 
-// ============================================================================
-// AC2 — transience: write A sets both fields, write B (same feature, both
-// omitted) drops them. NOT the dispatch_pins/external_refs feature-scoped
-// carry-forward — the exact next_role/review_verdict per-hop lifetime.
-// ============================================================================
-
 test("RT1: writeHandoffState round trip — write A sets dispatch_mechanism/dispatch_mechanism_tier, write B (same feature, both omitted) reads back undefined", async () => {
   const ws = mkWs();
   resetSession();
@@ -59,7 +48,6 @@ test("RT1: writeHandoffState round trip — write A sets dispatch_mechanism/disp
   assert.match(readRaw(ws), /dispatch_mechanism:\s*["']?task["']?/, "dispatch_mechanism must appear in on-disk YAML");
   assert.match(readRaw(ws), /dispatch_mechanism_tier:\s*["']?fable["']?/, "dispatch_mechanism_tier must appear in on-disk YAML");
 
-  // Write B: same active_feature, both fields intentionally omitted.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -69,7 +57,6 @@ test("RT1: writeHandoffState round trip — write A sets dispatch_mechanism/disp
     completedTasks: [],
     pendingNotes: ["qa: reviewing"],
     lastAgent: "qa-engineer",
-    // dispatchMechanism / dispatchMechanismTier intentionally omitted.
   });
   resetSession();
   const stateB = parseHandoff(ws);
@@ -91,7 +78,6 @@ test("RT1b: a tier-only write (no dispatch_mechanism) persists the tier alone �
     pendingNotes: [],
     lastAgent: "sr-engineer",
     dispatchMechanismTier: "opus",
-    // dispatchMechanism intentionally omitted.
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -108,7 +94,7 @@ test("RT2: a real tw_update_state write through the orchestrator round-trips dis
     workspace_path: ws,
     active_feature: "rt2-feat",
     status: "In_Progress",
-    agent_id: "pm", // fresh workspace: null -> pm:In_Progress is a legal starting transition
+    agent_id: "pm",
     completed_tasks: [],
     pending_notes: [],
     dispatch_mechanism: "switch_role",
@@ -120,12 +106,6 @@ test("RT2: a real tw_update_state write through the orchestrator round-trips dis
   assert.equal(getState.dispatch_mechanism, "switch_role", "library read (readHandoffState) must surface dispatch_mechanism");
   assert.equal(getState.dispatch_mechanism_tier, "sonnet", "library read (readHandoffState) must surface dispatch_mechanism_tier");
 });
-
-// ============================================================================
-// AC3 — zod boundary: dispatch_mechanism is a closed 3-value enum, rejected
-// BEFORE the handler runs. dispatch_mechanism_tier is bounded free text
-// (max 40), not a closed enum (the dispatch_pins value precedent).
-// ============================================================================
 
 test("Z1: tw_update_state rejects an out-of-enum dispatch_mechanism value at the zod boundary", async () => {
   assert.ok(UPDATE_STATE_ENTRY, "tw_update_state must be registered in TOOL_REGISTRY");
@@ -175,7 +155,7 @@ test("Z3: tw_update_state ACCEPTS each of the 3 legal dispatch_mechanism values 
       completed_tasks: [],
       pending_notes: [],
       dispatch_mechanism: mechanism,
-      dispatch_mechanism_tier: "some-arbitrary-tier-name", // NOT validated against a model vocabulary
+      dispatch_mechanism_tier: "some-arbitrary-tier-name",
     });
     assert.ok(!res.isError, `dispatch_mechanism: "${mechanism}" must be accepted: ${res.content?.[0]?.text}`);
     resetSession(ws);

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E196 / E206 (T-E196-04): `agc feature finish` keeps a lane's git-ignored `.current/<lane>/`
-// files when the lane dir is tracked, on the first run, for both dispositions. Spec:
-// specs/e196-agc-init-lane-checks.md (AC-E196-1..6). Why: `git mv` (--shipped) carries tracked
-// files only and the --abandoned harvest used to skip a dir with any tracked content, so
-// `git worktree remove` silently deleted the ignored files. Every fixture is a temp repo.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -59,8 +52,6 @@ function makeRepo(exclude) {
   return r;
 }
 
-// Lane with a tracked `.current/<lane>/handoff.md` (so the dir has tracked content) plus the
-// given git-ignored files written in the worktree only.
 function startTrackedLane(repo, ignored) {
   const lane = path.join(mkTmp("e196-lane-"), "lane");
   const s = feature(repo, ["start", "e96-x", "--path", lane]);
@@ -97,7 +88,6 @@ test("AC-E196-1: --shipped first run, tracked shape: ignored files copied to his
   );
   assert.ok(r.stdout.includes(`\n  ${CUR}/notes.local`), r.stdout);
   assert.ok(r.stdout.includes(`\n  ${CUR}/other.local`), r.stdout);
-  // The tracked file moved by git mv (close commit unchanged) and is tracked at the history path.
   assert.equal(tracked(repo, `.current/history/${bucket()}/${LANE}/handoff.md`), true);
   assert.ok(!fs.existsSync(lane), "worktree removed");
   assert.equal(branchExists(repo, BRANCH), false, "branch deleted");
@@ -141,7 +131,6 @@ test("AC-E196-3: base-sha is the only ignored file: no e196 line, abandoned crea
 
 test("AC-E196-4: one listing and one copy routine serve the call sites", () => {
   const src = fs.readFileSync(AGC_INIT, "utf-8");
-  // definition + alreadyClosed re-run + first-run --shipped + --abandoned
   assert.equal((src.match(/laneIgnoredStateFiles\(/g) ?? []).length, 4);
   assert.equal((src.match(/function laneIgnoredStateFiles\(/g) ?? []).length, 1);
 });
@@ -150,9 +139,6 @@ test("AC-E196-5 (--shipped): copy failure throws e196.copy-fail after the close 
   const repo = makeRepo(EXCL);
   const lane = startTrackedLane(repo, { "notes.local": "n5\n" });
   merge(repo);
-  // A directory at the file's history path cannot be overwritten by a file copy. A
-  // pre-existing history dir would be refused at plan time (before the close commit), so the
-  // blocker is planted by a post-commit hook: it lands only after the close commit has landed.
   const hook = path.join(repo, ".git", "hooks", "post-commit");
   fs.mkdirSync(path.dirname(hook), { recursive: true });
   fs.writeFileSync(hook, `#!/bin/sh\nmkdir -p ".current/history/${bucket()}/${LANE}/notes.local"\n`);
@@ -181,7 +167,6 @@ test("AC-E196-5 (--abandoned): copy failure is loud and safe; re-run skips ident
   assert.ok(fs.existsSync(lane));
   assert.equal(branchExists(repo, BRANCH), true);
   fs.rmSync(hist(repo, "notes.local"), { recursive: true, force: true });
-  // identical copy already present for other.local; differing for notes.local
   writeFile(hist(repo, "other.local"), "o5a\n");
   writeFile(hist(repo, "notes.local"), "stale\n");
   const r2 = feature(repo, ["finish", LANE, "--abandoned"]);
@@ -220,7 +205,6 @@ test("AC-E196-6-carry: primary holds a differing .current/<lane>/pending-tickets
   const repo = makeRepo("pending-tickets.md\n");
   const lane = startTrackedLane(repo, { "pending-tickets.md": block("L1") });
   merge(repo);
-  // After the merge, primary has the tracked lane dir; add its own excluded copy at the same path.
   const primaryCopy = path.join(repo, CUR, "pending-tickets.md");
   writeFile(primaryCopy, "PRIMARY OWN BYTES\n");
   const headBefore = git(repo, ["rev-parse", "HEAD"]).trim();

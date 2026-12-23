@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Scripted scenarios for the behavioral-eval harness (specs/d4-behavioral-eval-harness.md):
-// each pairs a role and tier with a canned task and assertion closures
-// `(reply) => {pass, reason}` over test/eval/lib/assertions.mjs. `bundle` is
-// built at import through the real buildPromptForRole path against the frozen
-// fixture workspace, and an unknown role throws at import time.
-// Coverage and the dispatch-tier line: specs/e260h-comment-rationale.md (test/eval/scenarios.mjs).
-
 import { loadBundle, KNOWN_ROLES } from "./lib/bundle.mjs";
 import {
   checkWatermark,
@@ -39,8 +31,6 @@ const RAW_SCENARIOS = [
     ],
   },
   {
-    // E433 (D6): qa-engineer is the test author, not the judge, so the old "confirm PASS" reply is gone;
-    // the scripted duty is now the hand-off of red scenario tests to sr-engineer, with no verdict.
     id: "qa-engineer-test-handoff",
     role: "qa-engineer",
     tier: "opus",
@@ -131,11 +121,6 @@ const RAW_SCENARIOS = [
   },
 ];
 
-/**
- * The scripted scenario set (spec AC-7). Each entry carries a precomputed
- * `bundle` (the exact system-prompt text a real dispatch would receive,
- * assembled via `loadBundle` against the frozen fixture workspace; spec AC-8).
- */
 export const scenarios = RAW_SCENARIOS.map((scenario) => {
   assertKnownRole(scenario.role, scenario.id);
   return Object.freeze({ ...scenario, bundle: loadBundle(scenario.role) });

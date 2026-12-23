@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E183-02) for scripts/summarize-metrics.mjs default-path resolution and loud failure
-// (specs/e209-test-infra-fixes.md, AC-E183-1..6). Fixtures are temp workspaces whose HEAD the
-// lane resolver reads by pure fs (no git subprocess); the script is spawned with cwd = the
-// fixture. The re-pin of E8-S4 (explicit missing path) lives in test/success-metrics.test.mjs.
-// WHY loud: after the E123 lane flip live writers append to .current/<lane>/metrics.jsonl, so a
-// bare run used to print "no metrics yet" and exit 0, a silent zero in the E6 retro.
-// E183_SCRIPT_UNDER_TEST (a file path) lets qa run these cases against a temp copy of the base
-// script to record the red run; it is not used by the suite.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -19,8 +9,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = process.env.E183_SCRIPT_UNDER_TEST || path.join(ROOT, "scripts", "summarize-metrics.mjs");
 
-// E435 (OQ (a) drop): new metrics records carry no qa_rounds (qa-engineer never writes FAIL).
-// E591: nor visual_rounds (the visual round counter is retired).
 const RECORD = JSON.stringify({ feature: "feat-x", tickets: 2, review_rounds: 1, hops: 5, one_pass: true });
 
 function mkWs(headContent) {
@@ -120,7 +108,6 @@ test("AC-E183-5: an explicit unreadable path (a directory) -> exit 1, stderr has
 });
 
 test("AC-E183-5: an unreadable lane path exits 1 even when a legacy flat file exists (no silent fallback)", () => {
-  // WHY: falling back to an older flat file would reintroduce the silent wrong answer.
   const ws = mkWs("ref: refs/heads/feat/e999-x\n");
   fs.mkdirSync(path.join(ws, ".current", "e999", "metrics.jsonl"), { recursive: true });
   put(ws, ".current/metrics.jsonl");
@@ -140,10 +127,7 @@ test("AC-E183-6: an existing empty lane file still exits 0 with 'no metrics yet'
 });
 
 test("AC-E183-7 (E591): qa_rounds and visual_rounds are out of the summary — an older record's qa_rounds / visual_rounds is ignored, the mean reads review only", () => {
-  // WHY: OQ (a) drops qa_rounds with the qa round cap; a qa column or mean would report a
-  // counter no live writer fills, and a pre-v5 record's value must not resurface in the retro.
   const ws = mkWs("ref: refs/heads/feat/e999-x\n");
-  // E591: the older record also carries visual_rounds, which the summary ignores (no visual column or mean).
   const old = JSON.stringify({ feature: "feat-old", tickets: 1, qa_rounds: 3, review_rounds: 1, visual_rounds: 2, hops: 4, one_pass: false });
   put(ws, ".current/e999/metrics.jsonl", `${old}\n${RECORD}\n`);
   const r = run(ws);

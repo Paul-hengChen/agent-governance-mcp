@@ -1,19 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E606-01) for docs/tickets/E606.md S1-S4 and S6-S8 (specs/e606-code-reviewer-core.md): code-reviewer's
-// bundled SOP is cut to agc's process and registered for role guides (beside sr-engineer and qa-engineer), its step 6a
-// reads only the bundled visual sub-skill, its process text is corrected (claim rejection, checkpoint, the two reports,
-// the verdict and design-defect routes, the integrator's merge-review row), and the visual sub-skill records findings
-// and leaves every state write to code-reviewer.
-// WHY: agc ships every adopter the same code-reviewer core; one maintainer's review craft (persona, the different-model
-// recommendation, the coverage bar) belongs in a role guide the adopter owns (E602), and process text that misstates
-// who writes state or where a defect goes sends every adopter's judge the wrong way.
-// S5 (full suite) and S10 (role guide body vs test/fixtures/e606/role-guide-body.txt) are command-verified; S9 is the
-// existing test/error-code-contract.test.mjs c12 test; no test here. The role guide file and docs/config.md are tracked
-// documents, which tests may not read (test/e538-no-doc-reads.test.mjs): S3 checks only what the composition serves
-// for the guide, and S4's docs/config.md half is a command listed in qa_reports/tests_e606-code-reviewer-core.md.
-// Tests may not read git history, so the expected core is the frozen fixture test/fixtures/e606/expected-core.md (the
-// core before this ticket with only ticket changes 2-5, 9 and 10 applied). No absolute local path or sha is pinned.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,10 +29,8 @@ const lineStarting = (text, prefix) => text.split("\n").find((l) => l.startsWith
 const count = (hay, needle) => hay.split(needle).length - 1;
 const trimEnd = (s) => s.replace(/\s+$/, "");
 
-// The three removed blocks (ticket change 2), split from the S10 fixture: blocks in file order, one blank line apart.
 const REMOVED_BLOCKS = fixture("role-guide-body.txt").replace(/\n$/, "").split("\n\n");
 
-// Ticket strings, verbatim (docs/tickets/E606.md changes 3-5, 9, 10; spec Copy / Strings).
 const ROLE_GUIDE_CHECKS =
   "Role guide checks: run every check your role guide lists on the tests and the diff; each failed check is a finding at the tier the role guide gives it, `required` when it gives none; if it lists none, skip this.";
 const PERFORMANCE_END = "This is review for *obvious* regressions only.";
@@ -90,12 +72,11 @@ const INTEGRATOR_SECTION = [
   "| Integrator merge review | none: steps 1, 2 and 6 to 9 do not apply; never call `tw_update_state`, `tw_complete_task` or `tw_rollback_task` | `review_reports/review_merge-<short-sha>.md` per the Review Report Schema, with `AC Completeness: SKIP — merge review` as its AC Completeness line and `APPROVED` or `CHANGES_REQUESTED` as its Verdict, left uncommitted for the integrator to commit; final reply `Done. Review in review_reports/review_merge-<short-sha>.md.` | only the conflict resolution of the merge commit the brief names, as `git show --remerge-diff <merge-sha>` shows it, judged per steps 4 to 5d on the hunks it changes; no suite run (the integration branch's CI run is the integration verdict) |",
 ].join("\n");
 
-// E602 render strings, verbatim (docs/tickets/E602.md strings table).
 const CORE_HEADING = "## Core SOP (agc)";
 const CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 const GUIDE_HEADING = "## Role guide";
-const CR_STEP = 4; // ticket change 1: code-reviewer's role guide is loaded before core step 4
+const CR_STEP = 4;
 const GUIDE_DIR = ".claude/skills/agc-code-reviewer";
 const GUIDE_BLOCK =
   "## Role guide\n" +
@@ -109,7 +90,6 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e606-cr-core-
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
 
-/** A temp managed workspace with a handoff (no design arm) and an optional .current/.config.json. */
 async function workspace({ roleGuides } = {}) {
   const ws = path.join(TMP, `ws-${seq++}`);
   fs.mkdirSync(ws, { recursive: true });
@@ -121,7 +101,6 @@ async function workspace({ roleGuides } = {}) {
   return ws;
 }
 
-/** code-reviewer's core text as served: shipped content/, partial expansion, transforms, install-root fill (as e602). */
 function coreText(host) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const raw = composeSkill(CR_FILE, hostCapabilitiesFor(host), load, () => false);
@@ -129,7 +108,6 @@ function coreText(host) {
   return fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
 }
 
-/** The role SOP part of a role prompt: after the constitution's separator, before the model hint / state. */
 function promptPart(text) {
   const start = text.indexOf(SEP);
   assert.notEqual(start, -1, "the prompt has a constitution / skill separator");
@@ -140,7 +118,6 @@ function promptPart(text) {
   return rest.slice(0, end);
 }
 
-/** Compose `role` through both render paths. */
 function both(role, ws) {
   const res = JSON.parse(switchRole(role, ws));
   assert.equal(res.error, undefined, `switchRole(${role}) served without error: ${res.error}`);
@@ -148,7 +125,6 @@ function both(role, ws) {
   return { res, sop: res.sop, prompt: promptPart(promptText) };
 }
 
-/** The data rows of the markdown table that follows `heading` (header and separator rows excluded). */
 function tableRows(text, heading, headerStart) {
   const at = text.indexOf(`\n${heading}\n`);
   assert.ok(at >= 0, `${heading} present`);
@@ -161,11 +137,7 @@ function tableRows(text, heading, headerStart) {
 
 const cells = (row) => row.replace(/^\| /, "").replace(/ \|$/, "").split(" | ");
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("E606 S1: content/skill-code-reviewer.md keeps only process — the kept parts with changes 9 and 10, the role guide checks sentence in place of the coverage sentence, the Performance line ending \"regressions only.\", the new step 6a, unchanged step numbers, none of the three removed blocks", () => {
-  // WHY: the core is what agc serves every adopter (R1, R2); nothing but the ticket's edits may change the kept text,
-  // and the step numbers stay so cross-references ("step 5c", "step 6a", "steps 7, 8") keep pointing at the same steps.
   const cr = readCr();
   assert.ok(cr.startsWith("---\nrecommended_model: opus\n---\n# Skill: code-reviewer\n"), "front matter and title kept");
   assert.equal(REMOVED_BLOCKS.length, 3, "the fixture holds the three removed blocks");
@@ -190,8 +162,6 @@ test("E606 S1: content/skill-code-reviewer.md keeps only process — the kept pa
 });
 
 test("E606 S2: with no roleGuides key, the code-reviewer prompt and tw_switch_role(\"code-reviewer\") each serve the core heading, the core sentence and the code-reviewer core text, with no role guide heading and no warning, identical on both paths", async () => {
-  // WHY: registering code-reviewer (R5) makes agc's core always served under the fixed heading block that tells the
-  // agent the core wins over any role guide; a workspace that names no guide gets the core alone, without noise.
   const ws = await workspace();
   const { sop, prompt, res } = both("code-reviewer", ws);
   assert.equal(sop, CORE_BLOCK + coreText(undefined), "core heading block, then the code-reviewer core text");
@@ -203,9 +173,6 @@ test("E606 S2: with no roleGuides key, the code-reviewer prompt and tw_switch_ro
 });
 
 test("E606 S3: composing tw_switch_role(\"code-reviewer\") in this repository serves the core, then a role guide block with the host-load line naming step 4 and agc-code-reviewer", () => {
-  // WHY: the removed craft is not dropped, it is this repository's own role guide (R6); with `host: "claude-code"`
-  // and a `.claude/skills/` path E602 hands it to the host to load, so the composed SOP names the skill and pastes
-  // none of its body. Both render paths must serve the same role SOP part.
   setActiveStorage(new FileHandoffStorage());
   assert.ok(fs.existsSync(path.join(ROOT, GUIDE_DIR, "SKILL.md")), "the role guide file exists");
   const res = JSON.parse(switchRole("code-reviewer", ROOT));
@@ -224,9 +191,6 @@ test("E606 S3: composing tw_switch_role(\"code-reviewer\") in this repository se
 });
 
 test("E606 S4: with a workspace .current/skill-reviewer-visual.md, the served code-reviewer step 6a names only the install path of skill-reviewer-visual.md and not the workspace file", async () => {
-  // WHY: the visual sub-skill is all core (R2) and is not registered (R3); a workspace copy would let an adopter's
-  // file replace agc's visual process, so step 6a reads only the bundled file and the workspace copy is never named.
-  // The docs/config.md half of S4 is a command (tests may not read docs): see the test report.
   const ws = await workspace();
   const marker = "E606-S4-WORKSPACE-RV-COPY";
   fs.writeFileSync(path.join(ws, ".current", RV_FILE), `# Skill: reviewer-visual\n\nWorkspace copy. Marker ${marker}.\n`);
@@ -242,9 +206,6 @@ test("E606 S4: with a workspace .current/skill-reviewer-visual.md, the served co
 });
 
 test("E606 S6: code-reviewer's Clean context, Artifact lines, step 2, step 5c, step 6, step 9 and scenario defect row hold the change 9 text; the Escalation Routes table has six data rows ending with the design defect row (Blocked, human), and the Design defect row bullet's call carries no next_role", () => {
-  // WHY: the judge must know what it may read on a design feature, which report it appends and which the server
-  // appends, what a REPRO_MANIFEST_MISSING claim rejection means (stop, no state), how to checkpoint with a valid
-  // agent_id, and that a design defect is a Blocked stop for the human, not a rejection routed to a role.
   const cr = readCr();
   const clean = lineStarting(cr, "- **Clean context**");
   assert.ok(clean && clean.includes(CLEAN_CONTEXT_INSERT), "Clean context holds the design-file / visual-records insert");
@@ -275,8 +236,6 @@ test("E606 S6: code-reviewer's Clean context, Artifact lines, step 2, step 5c, s
 });
 
 test("E606 S7: a ## Integrator dispatch section sits between step 9 and ## Escalation Routes with the change 10 sentence and table verbatim, one data row named Integrator merge review whose state-writes cell allows no tw_* write", () => {
-  // WHY: an integrator's merge review must not run the full SOP or write state (R37, finding I3); the row sits in its
-  // own section so the Escalation Routes table, which other tests count, keeps exactly its routes.
   const cr = readCr();
   const step9 = cr.indexOf("\n9. **Verdict**");
   const sec = cr.indexOf("\n## Integrator dispatch\n");
@@ -297,15 +256,11 @@ test("E606 S7: a ## Integrator dispatch section sits between step 9 and ## Escal
   }
 });
 
-// Gate codes reviewer-visual backtick-quotes before this ticket (change 11 keeps every code).
-// E612 re-pin (docs/tickets/E612.md change 6, S7): the three Source-manifest error rows go, so
-// BASELINE_MANIFEST_MISSING and BASELINE_PROVENANCE_INCOMPLETE leave the quoted set (and the registry).
 const RV_CODES = [
   "PIXEL_GATE_ATTESTATION_MISSING", "VISUAL_EVIDENCE_MISSING",
   "VISUAL_PROVENANCE_MISSING", "VISUAL_REPORT_INCOMPLETE", "VISUAL_WIDGETS_UNVERIFIED",
 ];
 
-// Change 11 replacement texts, verbatim (docs/tickets/E606.md change 11; spec Copy rv.change-11).
 const RV = {
   oneReport: "absence triggers `VISUAL_EVIDENCE_MISSING`. Write one report per task id in the round: a `covers:` line batches review reports only and does not stand in for a visual report.",
   overRead: "Only a surface `over` threshold has its `baseline path` image and its actual image read (Step B2). A capture or diff check that is red is not judged here: step 7 handles it, except a diff check red on a dimension mismatch, which takes the dimension row of the error table.",
@@ -331,10 +286,6 @@ const RV = {
 };
 
 test("E606 S8: content/skill-reviewer-visual.md holds the change 11 text at each anchor, writes no state, has no impl path, Step B0, carry-forward row, canonical-exemplar sentence, Missing impl capture row, user-supplied baseline, Figma node id fingerprint or <agc install> path, names the threshold column with default 0, and quotes the same gate codes", () => {
-  // WHY: the visual sub-skill runs inside code-reviewer's review; when it wrote its own FAIL / Blocked calls, step 9
-  // was not the one place a visual rejection or design-defect stop is written, and a design defect went to pm, which
-  // cannot fix a design file (R35, R80). The design file's threshold column and the actual image the diff check
-  // records replace the retired `impl path` column and carry-forward (R24, R34, X1).
   const rv = readRv();
   const line = (prefix) => lineStarting(rv, prefix);
   assert.ok(line("code-reviewer's visual sub-skill,").endsWith(RV.oneReport), ":6 ends with the one-report-per-task-id sentence");
@@ -370,17 +321,14 @@ test("E606 S8: content/skill-reviewer-visual.md holds the change 11 text at each
   assert.ok(row("| Dimension/scale mismatch —")[2].endsWith(RV.rowScale), "dimension row records the mismatch in the visual report");
   assert.ok(rows.includes(RV.rowProvenance), ":101 provenance row without carry-forward");
   assert.ok(rows.includes(RV.rowAttest), ":102 attestation row without carry-forward");
-  // E612 re-pin (docs/tickets/E612.md change 6): the :98-:100 Source-manifest rows are deleted.
   for (const prefix of ["| Step A.0: Source manifest or its frozen node-id list absent |", "| Armed design's `## Source` manifest has zero `status: audited` rows", "| Multi-surface manifest (≥ 2 audited rows)"]) {
     assert.ok(!rows.some((r) => r.startsWith(prefix)), `row deleted by E612: ${prefix}`);
   }
 
-  // Absences.
   assert.ok(!/tw_update_state\(/.test(rv), "no tw_update_state call");
   for (const gone of ["impl path", "Step B0", "| Carry-forward", "canonical exemplar", "| Missing impl capture", "user-supplied baseline", "<agc install>", "Non-carry-forward", "carried forward"]) {
     assert.ok(!rv.includes(gone), `gone: ${gone}`);
   }
-  // Gate codes: the same backtick-quoted set as before.
   const quoted = GATE_REGISTRY.map((g) => g.errorCode).filter((c) => rv.includes(`\`${c}\``)).sort();
   assert.deepEqual(quoted, [...RV_CODES].sort(), "the same set of gate codes is backtick-quoted");
 });

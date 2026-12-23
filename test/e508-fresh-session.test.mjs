@@ -1,24 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E508-01a) for docs/tickets/E508.md S1-S11 (specs/e508-fresh-session-per-ticket.md): a multi-ticket
-// batch lane gets a fresh session for each ticket.
-// WHY: a batch lane that runs every ticket in one session carries each earlier ticket's context into the next.
-// Rulings R8 / R10 make each ticket its own session: the session works one ticket, reports and stops; the launcher
-// sees a settled ticket plus a report that arrived after the last look with nothing settled, closes the window and
-// opens a fresh session in the same worktree (same recorded base) whose prompt lists only the tickets still neither
-// `done` nor `stopped — …`; the lane finishes only when every ticket has settled and a report followed. A status
-// change alone never ends a session (the report may still be on its way); a lane report for a ticket that is not
-// the last never finishes the lane; one-ticket lanes, the plain `render --batch` and launch records written before
-// this change behave exactly as today.
-// Seams: the shared stand-ins of test/fixtures/e443b/harness.mjs (scripted window driver, fake clock whose poll
-// sleeps edit ticket statuses / post mailbox messages, temp primary + lane worktree, temp host paths). Tickets
-// E901-E903 come from test/fixtures/e508/tickets/. S8 compares against a baseline captured from the code before
-// this change (test/fixtures/e508/render-batch-three-tickets.expected.txt; temp dir, install root and base sha
-// replaced by <TMP>, <ROOT>, <BASE>). Each title starts with its scenario id.
-//
-// Interface details decided by qa-engineer (spec Build contract leaves the names open; see
-// qa_reports/tests_e508-fresh-session-per-ticket.md): the launch record's optional session list is
-// `sessionTickets: string[]` (ticket ids the current session's prompt lists, in manifest order).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -49,37 +28,28 @@ const TICKETS = path.join(FIX, "tickets");
 const THREE = ["E901", "E902", "E903"];
 const LANE = "t1";
 
-// Copy / Strings (spec out.next-ticket, verbatim shape).
 const NEXT = (lane, id, ticket, how) => `next ticket ${lane} — window ${id} (after ${ticket} ${how})`;
 const FINISHED = (lane, how) => `finished ${lane} — ${how}`;
 const RESUMED = (lane, id) => `resumed ${lane} — window ${id} (its window was gone)`;
 
 const envOf = (tickets = THREE) => makeEnv({ lanes: [{ lane: LANE, tickets, wave: 1 }], tickets: TICKETS });
 
-/** The lane-protocol §6 report naming one ticket: `## Lane report: <lane> / <ticket>`. */
 const ticketReport = (env, ticket) =>
   postMessage(env, LANE, { re: "lane report", body: `## Lane report: ${LANE} / ${ticket}\n\n- outcome: code-reviewer PASS\n` });
-/** The §3 *怎麼停* (e) stop report (a plain type: report). */
 const stopReport = (env, ticket) =>
   postMessage(env, LANE, { body: `ticket ${ticket} stopped: the scenario needs a schema change` });
 
-/** The prompt the launcher sent into `windowId` (the one send that carries the reading list). */
 function promptOf(driver, windowId) {
   const sends = driver.writes.filter((w) => w.id === windowId && !w.newline && w.text.includes("## Scenarios"));
   assert.equal(sends.length, 1, `exactly one prompt send into window ${windowId}`);
   return sends[0].text;
 }
 
-/** Ticket ids whose file the prompt's reading list names (docs/tickets/<id>.md) and whose title its summary names. */
 function ticketsNamed(prompt) {
   return THREE.filter((id) => prompt.includes(`docs/tickets/${id.toLowerCase()}.md`) || prompt.includes(`fixture ticket ${id}`));
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: a done ticket starts a fresh session for the rest — window closed, new window in the same worktree, reading list E902 + E903, next-ticket line", async () => {
-  // WHY: the next ticket must not inherit E901's context; the launcher opens it only once E901 is done AND a
-  // report arrived since the last look with nothing settled (Build contract 3-4).
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -112,8 +82,6 @@ test("S1: a done ticket starts a fresh session for the rest — window closed, n
 });
 
 test("S2: a status change alone does not end the session — the window stays open and no new session starts", async () => {
-  // WHY: the ticket's `done` commit lands before its lane report; closing on the status alone would cut the
-  // session off before it reports.
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -134,7 +102,6 @@ test("S2: a status change alone does not end the session — the window stays op
 });
 
 test("S3: a stopped ticket also starts the next session — its prompt names E902 and E903", async () => {
-  // WHY: a stop ends the stopping ticket's session; the unrelated tickets are carried by the launcher's next session.
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -156,8 +123,6 @@ test("S3: a stopped ticket also starts the next session — its prompt names E90
 });
 
 test("S4: the first ticket's lane report does not finish the lane", async () => {
-  // WHY: a multi-ticket lane is finished only when every ticket has settled; finishing on E901's lane report would
-  // free the slot and leave E902 / E903 unrun.
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -177,7 +142,6 @@ test("S4: the first ticket's lane report does not finish the lane", async () => 
 });
 
 test("S5: the last ticket finishes the lane — third session, E903's lane report finishes it and no new session opens", async () => {
-  // WHY: the integrator verifies the lane once, after its last ticket; the lane frees its slot only then.
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -211,8 +175,6 @@ test("S5: the last ticket finishes the lane — third session, E903's lane repor
 });
 
 test("S6: a dependent stopped with its prerequisite leaves nothing to run — no new session, finished by a batch stop", async () => {
-  // WHY: E902 / E903 `stopped — waiting on E901` are settled; opening a session with nothing to list would run
-  // tickets that must wait. The existing batch-stop finish applies.
   const L = await loadLaunch();
   const env = envOf();
   const h = makeDeps(env, {
@@ -236,7 +198,6 @@ test("S6: a dependent stopped with its prerequisite leaves nothing to run — no
 });
 
 test("S7: a one-ticket lane behaves as today — done with a lane report finishes it", async () => {
-  // WHY: per-ticket sessions are for multi-ticket lanes only (out of scope: one-ticket lanes).
   const L = await loadLaunch();
   const env = envOf(["E901"]);
   const h = makeDeps(env, {
@@ -258,8 +219,6 @@ test("S7: a one-ticket lane behaves as today — done with a lane report finishe
 });
 
 test("S8: the plain batch render is unchanged — `fanout.mjs render --batch` for a three-ticket lane is byte-identical to the pre-change baseline", () => {
-  // WHY: the skip list is a launcher-only render option; the CLI gains no flag and a render without it prints
-  // every ticket exactly as before (Build contract 1).
   const env = envOf();
   const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "fanout.mjs"), "render", MANIFEST_REL, LANE, "--batch"], {
     cwd: env.primary,
@@ -271,7 +230,6 @@ test("S8: the plain batch render is unchanged — `fanout.mjs render --batch` fo
   assert.equal(normalized, expected);
 });
 
-// S9 — the texts (spec Copy / Strings, verbatim).
 const INT = {
   lifecycleOld: "the lane launcher opens one session per lane (a wave it refuses:",
   lifecycleNew: "the lane launcher opens one session per lane, one per ticket of a multi-ticket batch lane (a wave it refuses:",
@@ -290,7 +248,6 @@ function block(lines, isStart, isEnd) {
 }
 
 test("S9: the texts say one session per ticket — the served integrator SOP Lifecycle row 4, launcher sentence and 5a", async () => {
-  // WHY: the integrator acts on these texts; an integrator verifying each ticket's report would close the lane too early.
   const { stripOriginTags } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
   const sop = stripOriginTags(fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8"));
   const sopLines = sop.split("\n");
@@ -308,7 +265,6 @@ test("S9: the texts say one session per ticket — the served integrator SOP Lif
 });
 
 test("S10: a resumed lane gets the filtered list — after E901 turned done and its window went, the re-run's prompt names E902 and E903", async () => {
-  // WHY: a window-gone resume must not hand the next session a ticket that is already settled (Build contract 6).
   const L = await loadLaunch();
   const env = envOf();
   const h1 = makeDeps(env, {
@@ -317,7 +273,7 @@ test("S10: a resumed lane gets the filtered list — after E901 turned done and 
       if (n === 1) progressReport(env, LANE, 5);
       if (n === 2) {
         setTicketStatus(env, LANE, "E901", "done");
-        h1.driver.of(LANE)[0].exists = false; // the window is gone before any next session opened
+        h1.driver.of(LANE)[0].exists = false;
       }
     },
   });
@@ -337,8 +293,6 @@ test("S10: a resumed lane gets the filtered list — after E901 turned done and 
 });
 
 test("S11: a launch record from before this change still loads — accepted, and the lane is handled as today", async () => {
-  // WHY: `bin/agc-init.mjs` and earlier runs write records without the session list; rejecting them would make
-  // the launcher refuse a state file it wrote itself (Build contract 2).
   const L = await loadLaunch();
   const env = envOf();
   const h1 = makeDeps(env, { maxPolls: 1 });

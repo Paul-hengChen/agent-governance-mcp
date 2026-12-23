@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E286-03) for specs/e286-integrator-trust-and-git.md AC1-AC9: the integrator SOP's mid-wave base fix
-// (five ordered conditions, stop rule, decision-rights row, merge-tree read-only ruling), the O10 lane-session
-// approval test, the O4 deciders sentence and the O5 own-manifest watch.
-// Assertions are section-scoped content pins: a section runs from its heading line to the next heading of any
-// level (the spec's own sec() helper). No line numbers, no historical sha, no real specs/fanout-*.md content.
-// AC4 / AC10 (base-sha diff, owned-test pass) are verified as evidence, not resident assertions.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,7 +8,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const SOP = read("content/skill-integrator.md");
 
-/** Mirror of the spec's sec(): heading line through the line before the next heading of any level. */
 function sec(heading, text) {
   const lines = text.split("\n");
   const start = lines.findIndex((l) => l.startsWith(heading));
@@ -91,7 +82,6 @@ test("AC2: Decision rights gains the base-fix row; the pinned rows and header ar
   need(dr, [
     "| integrator decides alone | always the human |",
     "| accepting a mechanical out-of-bounds edit | cut approval |",
-    // E620 re-pin (docs/tickets/E620.md change 13): no queue and no milestone.
     "| a new backlog row's priority and depends-on | policy rulings |",
     "| folding a finding into an existing row | whether a new ticket enters a wave of this manifest |",
     "| sending a lane back | relaxing a definition of done |",
@@ -119,9 +109,7 @@ test("AC7: lane-session approval is recorded without re-asking only under the th
     "(c) it is visible on the lane branch", "`裁決者` `人類`", "`出處`",
     "ask in this session", "The mailbox still never carries approval", "void",
   ], "O10");
-  // Written-back-then-approved-in-lane is NOT re-asked: (a)-(c) apply again after the write-back.
   assert.match(bullet, /write it into its spec for the human to approve in the lane, after which \(a\)–\(c\) apply/);
-  // The pinned sentence is unchanged.
   assert.ok(SOP.includes("The human approves each lane **once**, typed in that lane's own session. The mailbox never carries approval."));
 });
 

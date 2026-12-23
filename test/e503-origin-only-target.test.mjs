@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E503-01) for docs/tickets/E503.md S1–S8 (specs/e503-origin-only-target.md).
-// WHY: an adopting repository may keep its target branch only on origin (no local branch of that name). Rulings
-// R1, R2, R5, R8 and R11 say `fanout.mjs handoff` and `fanout.mjs check` must then use the remote-tracking commit
-// `origin/<b>` while still naming the branch `<b>`; a target written `origin/<b>` names branch `<b>` and asks for
-// the remote-tracking commit even when a local `<b>` exists; `handoff --check` treats `origin/<b>` and `<b>` as one
-// branch, and reads the recorded "no local branch" value as MOVED once a local `<b>` exists. A branch missing both
-// locally and on origin still fails with today's REF_NOT_FOUND text, and a local branch still wins.
-// Fixtures: temp repos under os.tmpdir() (a primary with a bare `origin`), in-test manifests; the public CLI
-// (scripts/fanout.mjs) is spawned from the temp primary. Nothing reads a real specs/fanout-*.md and nothing is
-// compared with a fixed sha. Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -23,7 +11,6 @@ import { resetSession } from "../dist/guards/session.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
-// realpath: on some hosts os.tmpdir() sits under a symlink, while git reports resolved worktree paths.
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e503-")));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
@@ -35,17 +22,14 @@ function git(cwd, ...args) {
     timeout: 30_000,
   }).trim();
 }
-/** The public CLI, run from the temp primary so nothing can fall back to this checkout. */
 const cli = (cwd, args) => {
   const r = spawnSync(process.execPath, [FANOUT, ...args], { cwd, encoding: "utf8", timeout: 60_000 });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 const sha7 = (w, ref) => git(w.primary, "rev-parse", "--short=7", ref);
 
-// Copy / Strings (docs/tickets/E503.md), verbatim.
 const ORIGIN_ONLY = (b) => `本機無 ${b}，以 origin/${b} 為準`;
 const LOCAL_CREATED = (b) => `（本機已建 ${b}）`;
-// Today's REF_NOT_FOUND texts for a target named by the `target:` line (S7: unchanged, byte for byte).
 const COPY_CHECK_TARGET = (b, repo) =>
   `base "${b}" is the target branch named by the manifest's target: line and does not resolve (git rev-parse --verify) in ${repo} — pass --base <ref> to check against another ref`;
 const COPY_HANDOFF_TARGET = (b) =>
@@ -55,7 +39,6 @@ const refNotFound = (msg) => `fanout: error: REF_NOT_FOUND: ${msg}\n`;
 const OPEN_STATUS = "**狀態：人類核准 2026-10-13。**";
 const CLOSED_STATUS = "**狀態：已結案 2026-10-17。**";
 
-/** A manifest; `target` inserts the `target:` header line, `lanes` adds rows `feat/<id>` owning `tools/<id>.ts`. */
 const manifestText = ({ target, lanes = [], status = OPEN_STATUS } = {}) =>
   [
     "# Fan-out: fixture",
@@ -85,13 +68,6 @@ async function writeState(ws, { feature, status = "In_Progress", lastAgent = "sr
 }
 
 let n = 0;
-/**
- * A primary whose integration trunk is `trunk`, pushed to a bare origin, with the manifest committed at
- * specs/fanout-fx.md. `local`:
- *   "none"   — no local `trunk`: the primary sits on `integ/fx` (equal to origin/trunk) and `trunk` is deleted;
- *   "behind" — the primary is on a local `trunk` one commit behind origin/trunk;
- *   "absent" — origin has no `trunk` either (only `main` exists, locally and on origin).
- */
 function makeRepo(text, { local = "none" } = {}) {
   const root = path.join(TMP, `r${n++}`);
   const primary = path.join(root, "primary");
@@ -118,7 +94,6 @@ function makeRepo(text, { local = "none" } = {}) {
   }
   return { root, primary, M };
 }
-/** A local lane branch feat/<id> off `from` with one in-bounds commit (tools/<id>.ts); `worktree` puts it at ../lanes/<id>. */
 function addLane(w, id, from, { worktree = false } = {}) {
   let cwd = w.primary;
   if (worktree) {
@@ -137,7 +112,6 @@ function addLane(w, id, from, { worktree = false } = {}) {
   return cwd;
 }
 
-/** `- <key>：<value>` lines of a section, as a Map. */
 function facts(text) {
   const m = new Map();
   for (const l of text.split("\n")) {
@@ -150,11 +124,7 @@ const diffLines = (r) => r.stdout.split("\n").filter((l) => l.startsWith("DIFF  
 const movedLines = (r) => r.stdout.split("\n").filter((l) => l.startsWith("MOVED  "));
 const keyOf = (line) => /^(?:DIFF|MOVED)  (.+?): handoff「/.exec(line)?.[1];
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1 handoff resolves an origin-only target: exit 0, 目標分支 trunk @ origin/trunk, 本機無 trunk, lane commits vs origin/trunk", async () => {
-  // WHY (R1, R5): with no local `trunk` the command must use origin/trunk's commit, still name the branch `trunk`,
-  // say the local branch is missing instead of `一致`, and count lane commits against the commit it actually used.
   const w = makeRepo(manifestText({ target: "trunk", lanes: ["a"] }));
   await writeState(w.primary, { feature: "wave-fx", status: "PASS", lastAgent: "qa-engineer", hop: 7 });
   const wt = addLane(w, "a", "origin/trunk", { worktree: true });
@@ -172,8 +142,6 @@ test("S1 handoff resolves an origin-only target: exit 0, 目標分支 trunk @ or
 });
 
 test("S2 check resolves an origin-only target: diffs origin/trunk...feat/a instead of exiting 2 with REF_NOT_FOUND", () => {
-  // WHY (R1): the default base comes from the `target:` line; with only origin/trunk present it must still resolve.
-  // Open detail (qa-engineer): `check` prints the ref it diffs, origin/trunk, so the printed git command runs as is.
   const w = makeRepo(manifestText({ target: "trunk", lanes: ["a"] }));
   addLane(w, "a", "origin/trunk");
   const r = cli(w.primary, ["check", w.M, "a"]);
@@ -183,7 +151,6 @@ test("S2 check resolves an origin-only target: diffs origin/trunk...feat/a inste
 });
 
 test("S3 a target written origin/trunk names branch trunk and no line contains origin/origin/", () => {
-  // WHY (R2): `origin/<b>` names branch `<b>`; prefixing `origin/` again produced the bogus `origin/origin/<b>`.
   const w = makeRepo(manifestText({ target: "trunk" }));
   const r = cli(w.primary, ["handoff", w.M, "--target", "origin/trunk"]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -193,7 +160,6 @@ test("S3 a target written origin/trunk names branch trunk and no line contains o
 });
 
 test("S4 a local trunk still wins: 目標分支 carries the local commit and 目標分支對 origin reads 本機落後 1", () => {
-  // WHY (R1): the origin fallback only applies when no local branch exists; with one, nothing changes.
   const w = makeRepo(manifestText({ target: "trunk" }), { local: "behind" });
   assert.notEqual(sha7(w, "trunk"), sha7(w, "origin/trunk"), "fixture: local trunk is behind origin/trunk");
   const r = cli(w.primary, ["handoff", w.M]);
@@ -203,10 +169,6 @@ test("S4 a local trunk still wins: 目標分支 carries the local commit and 目
   assert.equal(f.get("目標分支對 origin"), "本機落後 1", r.stdout);
 });
 
-/**
- * The wave's close: primary on integ/fx (one wave commit on top of origin/trunk, no local trunk), the --closing
- * section generated and pasted into the closed manifest and committed; `rewrite` edits the section text first.
- */
 async function closeWave(target, args, rewrite = (s) => s) {
   const w = makeRepo(manifestText({ target }));
   await writeState(w.primary, { feature: "wave-fx", status: "PASS", lastAgent: "qa-engineer", hop: 7 });
@@ -223,7 +185,6 @@ async function closeWave(target, args, rewrite = (s) => s) {
   git(w.primary, "commit", "-q", "-m", "close wave");
   return { ...w, old7, head7, section };
 }
-/** The integration branch merges into trunk on origin; primary moves onto a local trunk at that merge; integ/fx is gone. */
 function mergeOnOrigin(w) {
   git(w.primary, "checkout", "-q", "-b", "trunk", "origin/trunk");
   git(w.primary, "merge", "-q", "--no-ff", "-m", "merge wave", "integ/fx");
@@ -233,8 +194,6 @@ function mergeOnOrigin(w) {
 }
 
 test("S5 handoff --check after the merge: 目標分支, worktree, lane-status MOVED; 目標分支對 origin MOVED （本機已建 trunk）; exit 0", async () => {
-  // WHY (R8): the closing section recorded `本機無 trunk，以 origin/trunk 為準`; after the merge a local trunk exists,
-  // which is the expected course of a wave's close, not a broken handoff — so it is MOVED, not DIFF.
   const w = await closeWave("trunk", []);
   const f = facts(w.section);
   assert.equal(f.get("目標分支"), `trunk @ ${w.old7}`, w.section);
@@ -250,9 +209,6 @@ test("S5 handoff --check after the merge: 目標分支, worktree, lane-status MO
 });
 
 test("S6 a section recorded as origin/trunk is the same branch: 目標分支, worktree, lane-status MOVED; origin/origin/ value DIFF; exit 1", async () => {
-  // WHY (R2): a section written before this change spells the branch `origin/trunk`; after the merge the current
-  // target is `trunk`, the same branch. The legacy `origin/origin/trunk 不存在` value is not covered and stays DIFF.
-  // The pre-change section shape is rebuilt from a generated one (only the branch spelling and that value differ).
   const toPreChange = (s) => {
     const out = s
       .replace(/^- 目標分支：(?:origin\/)?trunk @ /m, "- 目標分支：origin/trunk @ ")
@@ -274,7 +230,6 @@ test("S6 a section recorded as origin/trunk is the same branch: 目標分支, wo
 });
 
 test("S7 a branch missing everywhere: handoff and check exit 2 with today's REF_NOT_FOUND text, unchanged", () => {
-  // WHY: the origin fallback must not swallow a real typo; REF_NOT_FOUND fires only when neither ref resolves.
   const w = makeRepo(manifestText({ target: "trunk", lanes: ["a"] }), { local: "absent" });
   addLane(w, "a", "main");
   const h = cli(w.primary, ["handoff", w.M]);
@@ -286,8 +241,6 @@ test("S7 a branch missing everywhere: handoff and check exit 2 with today's REF_
 });
 
 test("S8 origin/trunk with a local trunk present: 目標分支 trunk @ origin/trunk, 目標分支對 origin 本機落後 1", () => {
-  // WHY (R11): an explicit `origin/<b>` asks for the remote-tracking commit even when a local `<b>` exists, and the
-  // origin relation still compares the local `<b>` with `origin/<b>` as usual.
   const w = makeRepo(manifestText({ target: "trunk" }), { local: "behind" });
   const r = cli(w.primary, ["handoff", w.M, "--target", "origin/trunk"]);
   assert.equal(r.status, 0, r.stdout + r.stderr);

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E324 (T-E324-02): a zod-boundary rejection emits NO telemetry when workspace_path is any directory
-// at or below a `.current` segment (E317 only covered the bare `.current` dir). WHY: emitting there
-// creates a stray nested <...>/.current/**/telemetry tree under the lane/history dir. The guard is a
-// whole-segment test on the normalized path, so a name merely containing the text still emits and a
-// path that normalizes out of `.current` is judged after normalization. Spec AC-E324-1/2.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

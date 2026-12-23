@@ -1,15 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E559-01) for docs/tickets/E559.md S1-S4 (specs/e559-premise-check.md, Copy / Strings tr.opening,
-// tr.check7).
-// WHY: the ticket reviewer's first check confirms each cited file:line matches its source, so a ticket that cites a
-// correct rule line and still draws a wrong conclusion from it passed review. The contract: (S1) the served Checks
-// list has seven items, the opening says seven, and item 7 asks to confirm every claim about what an artifact
-// contains, who reads it, or what a process can or cannot do against a real instance or the enforcing code, not
-// only the cited rule text; (S2) a depended-on claim the instance contradicts, or nothing can confirm, blocks;
-// (S3) item 7 is generic, since content/** ships to every adopter; (S4) nothing else in the SOP moves.
-// Served text is read as an agent receives it: through tw_switch_role (the MCP tool entry) and through the composed
-// ticket-reviewer prompt (buildPromptForRole). Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,10 +24,6 @@ function mkWs() {
   return ws;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Copy / Strings (spec), verbatim
-// ---------------------------------------------------------------------------------------------------------------
-
 const TR_OPENING =
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:";
 const TR_CHECK7 =
@@ -47,15 +31,10 @@ const TR_CHECK7 =
 const TR_DESCRIPTION =
   "Ticket reviewer — challenge a spec-workshop run's ticket files and discussion record until each challenge is closed, before the human approves. Never approves; writes no file and no handoff state.";
 
-// The opening line and the anchor line on the cut base (what this ticket replaces and inserts after).
 const BASE_OPENING =
   "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check six things:";
-// E622 re-pin (docs/tickets/E622.md change 11): check 6 lists the information-hygiene classes; was "6. No internal URL
-// or codename.".
 const CHECK6 = "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.";
 
-// content/skill-ticket-reviewer.md on the cut base, frozen byte for byte (one trailing newline). A frozen copy, not
-// a git lookup, so the test needs no history and does not drift when a later ticket rebases this lane.
 const BASE_SOP = [
   "---",
   "recommended_model: opus",
@@ -68,9 +47,6 @@ const BASE_SOP = [
   "",
   "## What you read",
   "",
-  // E562 re-pin: tr.map-read (specs/e562-agent-map-index.md) is appended to the end of this line; was the line without it.
-  // E622 re-pin (docs/tickets/E622.md changes 11 and 16): the read list, checks 2, 5 and 6 and the rounds sentence are
-  // as that ticket leaves them.
   "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
@@ -104,8 +80,6 @@ const BASE_SOP = [
   "",
 ].join("\n");
 
-// The SOP after this ticket, derived from the frozen base: only the opening line changes, and item 7 is inserted
-// directly after check 6 (before the blank line that precedes "## Blocking and closing").
 function expectedSop() {
   const lines = BASE_SOP.split("\n");
   const o = lines.indexOf(BASE_OPENING);
@@ -116,18 +90,12 @@ function expectedSop() {
   return lines.join("\n");
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------------------------------------------
-
-// Served text names the real install root where the source says `<agc install>`; one stand-in maps both.
 const STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(STAND_IN), text);
 
 const sopFile = () => fs.readFileSync(SOP_PATH, "utf-8");
 
-/** The ticket-reviewer SOP as tw_switch_role serves it (the MCP tool entry). */
 async function servedSop() {
   const sw = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.ok(sw, "tw_switch_role registered");
@@ -136,13 +104,11 @@ async function servedSop() {
   return standInInstall(res.sop);
 }
 
-/** The composed ticket-reviewer prompt text an MCP client receives. */
 function composedPrompt() {
   setActiveStorage(new FileHandoffStorage());
   return standInInstall(buildPromptForRole("skill-ticket-reviewer.md", TR_DESCRIPTION, mkWs()).messages[0].content.text);
 }
 
-/** The numbered lines of the Checks list: from the "Ask of every ticket" line up to "## Blocking and closing". */
 function checksOf(text, where) {
   const i = text.indexOf("Ask of every ticket why it is cut this way");
   assert.ok(i !== -1, `${where}: Checks opening present`);
@@ -156,14 +122,7 @@ async function servedTexts() {
   return [["tw_switch_role", await servedSop()], ["composed prompt", composedPrompt()]];
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — The reviewer is told to check premises against an instance
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: the served Checks list has seven items, the opening says seven, and item 7 confirms each claim about an artifact, its readers or a process against a real instance or the enforcing code, not only the cited rule text", async () => {
-  // WHY: E553's ticket cited a real SOP line and still misread what a spec holds; every citation matched, so check 1
-  // passed it. Only a check against a real instance (an existing file of that kind, or the enforcing code) catches
-  // a correct citation with a wrong conclusion, and it must reach the agent in the served text.
   for (const [where, text] of await servedTexts()) {
     const { opening, items } = checksOf(text, where);
     assert.equal(opening, TR_OPENING, `${where}: the opening sentence says seven (tr.opening)`);
@@ -171,7 +130,6 @@ test("S1: the served Checks list has seven items, the opening says seven, and it
     assert.deepEqual(items.map((l) => l.match(/^(\d+)\. /)[1]), ["1", "2", "3", "4", "5", "6", "7"], `${where}: numbered 1-7 in order`);
     const c7 = items[6];
     assert.equal(c7, TR_CHECK7, `${where}: item 7 is tr.check7 verbatim`);
-    // The three kinds of claim, the instance or enforcing code, and "not only the cited rule text".
     for (const part of [
       "what an artifact contains",
       "who reads it",
@@ -183,14 +141,7 @@ test("S1: the served Checks list has seven items, the opening says seven, and it
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — An unconfirmed premise blocks
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: the served item 7 makes a depended-on claim a blocking challenge when an instance contradicts it or nothing can confirm it", async () => {
-  // WHY: a premise check that only advises would let a ticket built on a misread rule reach approval; the
-  // Blocking and closing rules block only blocking challenges, so item 7 must name its failures blocking, and both
-  // failures count: a contradicting instance and a claim nothing can confirm.
   const BLOCKS =
     "A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.";
   for (const [where, text] of await servedTexts()) {
@@ -202,13 +153,7 @@ test("S2: the served item 7 makes a depended-on claim a blocking challenge when 
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — The wording names nothing of this repository
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3: item 7 in content/skill-ticket-reviewer.md has no / inside a code span, no ticket id and no repository-only token", () => {
-  // WHY: content/** ships to every project that uses agc; a path, ticket id or artifact name of this repository
-  // would point an adopter's reviewer at files that do not exist in its project.
   const c7 = checksOf(sopFile(), "content/skill-ticket-reviewer.md").items.find((l) => l.startsWith("7. "));
   assert.ok(c7, "content/skill-ticket-reviewer.md: item 7 present (the check is not vacuous)");
   for (const span of c7.match(/`[^`]*`/g) || []) assert.ok(!span.includes("/"), `item 7: "/" inside code span ${span}`);
@@ -218,16 +163,9 @@ test("S3: item 7 in content/skill-ticket-reviewer.md has no / inside a code span
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — The other checks are unchanged
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S4: content/skill-ticket-reviewer.md is its cut-base text byte for byte apart from the opening count and the new item 7", () => {
-  // WHY: the ticket rules out touching the other six checks, the blocking and closing rules and the rest of the SOP;
-  // pinning the file to the frozen base with only the two allowed edits makes any other byte change red.
   const now = sopFile();
   assert.equal(now, expectedSop(), "file = frozen cut base with only tr.opening and tr.check7 changed");
-  // The same contract read the other way: undo the two edits and the frozen base comes back.
   const lines = now.split("\n");
   const at = lines.indexOf(TR_CHECK7);
   assert.ok(at !== -1, "tr.check7 is a whole line of the file");

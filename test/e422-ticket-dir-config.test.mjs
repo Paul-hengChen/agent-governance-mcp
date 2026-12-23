@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E422-03) for specs/e422-ticket-file-format.md AC9: the `ticketDir` config key. The loader
-// surfaces the key only when it holds a usable value (so no existing config consumer sees a new field
-// by default), and `resolveTicketDir` applies the default `docs/tickets` otherwise; a bad value is
-// dropped silently, never an error, so it cannot break unrelated tools. Fixtures are temp workspaces;
-// each case uses a fresh path (no mtime cache reuse).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -40,7 +33,6 @@ test("AC9 a configured ticketDir is surfaced verbatim by loadConfig and joined u
 });
 
 test("AC9 a ticketDir that merely contains dots in a name, such as ..foo or a/../b, is usable", () => {
-  // WHY: only a path whose FIRST normalized segment is .. escapes the workspace.
   for (const v of ["..foo/tickets", "a/../b", "./x"]) {
     const dir = ws({ schema_version: 2, ticketDir: v });
     assert.equal(loadConfig(dir).ticketDir, v, v);
@@ -48,7 +40,6 @@ test("AC9 a ticketDir that merely contains dots in a name, such as ..foo or a/..
 });
 
 test("AC9 with the key absent loadConfig has no ticketDir and resolveTicketDir returns the default", () => {
-  // WHY: surfacing the default in loadConfig would add a field to every existing config consumer's result.
   const dir = ws({ schema_version: 2, host: "claude-code" });
   const cfg = loadConfig(dir);
   assert.ok(!("ticketDir" in cfg));

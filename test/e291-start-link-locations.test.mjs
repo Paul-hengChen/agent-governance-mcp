@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E291 (T-E291-03): `agc feature start` links the node_modules locations listed in the primary
-// checkout's .current/.config.json `nodeModulesLinks`, and behaves exactly as before without the key.
-// Spec: specs/e291-start-link-locations.md (AC-E291-1..13, D1-D6). Every fixture repo is built in
-// os.tmpdir() at runtime. The pre-E291 root-only strings are pinned below as frozen literals, so the
-// key-absent cases prove byte identity without diffing against any fixed revision.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,8 +45,6 @@ const exists = (p) => {
   }
 };
 
-// Frozen pre-E291 root-only strings (<P> = primary repo root, <L> = lane path). Pinned literally so
-// a template change that drifts the root rendering by one byte fails here.
 const STATIC_ADDED = "agc feature start — added .env, /node_modules, /.current/**/base-sha to the shared info/exclude";
 const ROOT_LINKED = "agc feature start — linked node_modules -> <P>/node_modules";
 const ROOT_SHARED =
@@ -66,7 +57,6 @@ const ROOT_MISSING =
   "`npm install` in the primary checkout first; the lane was created without a node_modules link";
 const created = (ticket) => `agc feature start — created branch feat/${ticket}-x (from main) and worktree <L>`;
 
-// Copy / Strings rows rendered for a non-root location.
 const subLinked = (loc) => `agc feature start — linked ${loc}/node_modules -> <P>/${loc}/node_modules`;
 const subShared = (loc) =>
   `agc feature start — warning: ${loc}/node_modules is shared with the primary checkout (symlink) — never ` +
@@ -88,8 +78,6 @@ const invalidEntry = (entry) =>
 const NOT_ARRAY =
   "agc feature start — warning: .current/.config.json nodeModulesLinks is not an array — ignored, linking the root node_modules only";
 
-// Primary fixture. `config`: raw text for <repo>/.current/.config.json (undefined = no file).
-// `tracked`: files committed on main. `rootNm` / `subNm`: primary-only installs (untracked).
 function makeRepo({ config, tracked = {}, rootNm = false, subNm = [], links = {} } = {}) {
   const r = mkTmp("e291-primary-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -110,7 +98,6 @@ function makeRepo({ config, tracked = {}, rootNm = false, subNm = [], links = {}
   return r;
 }
 
-// Starts lane <ticket>-x and returns its output with absolute paths normalized to <P> / <L>.
 function start(repo, ticket = "e9", agcPath = AGC_INIT) {
   const lane = path.join(mkTmp("e291-lane-"), "lane");
   const res = runAgc(repo, ["start", `${ticket}-x`, "--path", lane], agcPath);
@@ -129,10 +116,6 @@ const nmLines = (lines) => lines.filter((l) => /node_modules/.test(l) && !l.incl
 
 const WEB_TRACKED = { "web/index.js": "web\n" };
 const cfg = (value) => JSON.stringify({ schema_version: 2, nodeModulesLinks: value });
-
-// ============================================================================
-// AC-E291-1 — key absent: byte-identical to the pre-E291 root-only behavior
-// ============================================================================
 
 const KEY_ABSENT_VARIANTS = [
   ["no config file", undefined],
@@ -166,9 +149,6 @@ for (const [label, config] of KEY_ABSENT_VARIANTS) {
   });
 }
 
-// D4: with the key absent, start must not load dist/tools/config.js at all. A sandbox install whose
-// config.js throws on import proves it; the key-present run in the same sandbox shows the load is
-// real, happens before `git worktree add`, and creates nothing when it fails.
 test("AC-E291-1/D4: key absent never loads dist/tools/config.js; key present with a broken config.js creates nothing", () => {
   const inst = mkTmp("e291-install-");
   writeFile(path.join(inst, "bin", "agc-init.mjs"), fs.readFileSync(AGC_INIT));
@@ -193,10 +173,6 @@ test("AC-E291-1/D4: key absent never loads dist/tools/config.js; key present wit
   assert.ok(!exists(p.lane), "no worktree created");
   assert.notEqual(gitStatus(present, ["show-ref", "--verify", "--quiet", "refs/heads/feat/e9-x"]), 0, "no branch created");
 });
-
-// ============================================================================
-// AC-E291-2 / AC-E291-3 — subdir-only and root+subdir
-// ============================================================================
 
 test("AC-E291-2: [\"web\"] links only web/node_modules, no root link, no root primary-missing warning", () => {
   const repo = makeRepo({ config: cfg(["web"]), tracked: WEB_TRACKED, subNm: ["web"] });
@@ -239,10 +215,6 @@ test("AC-E291-3: list order decides print order ([\"web\", \".\"] prints web/ fi
   assert.deepEqual(nmLines(out), [subLinked("web"), subShared("web"), ROOT_LINKED, ROOT_SHARED]);
 });
 
-// ============================================================================
-// AC-E291-4 — exclude rules
-// ============================================================================
-
 test("AC-E291-4: /web/node_modules is added after the static rules, exactly once across two starts; lane status clean", () => {
   const repo = makeRepo({ config: cfg(["web"]), tracked: WEB_TRACKED, subNm: ["web"] });
   const first = start(repo, "e9");
@@ -262,10 +234,6 @@ test("AC-E291-4: /web/node_modules is added after the static rules, exactly once
   assert.deepEqual(excludeRules(repo), [".env", "/node_modules", "/.current/**/base-sha", "/web/node_modules"]);
 });
 
-// ============================================================================
-// AC-E291-5 / 6 / 7 — per-location warnings (D6)
-// ============================================================================
-
 test("AC-E291-5: [\"web\"] with no primary web/node_modules -> exit 0, lane created, no link, e291.primary-missing", () => {
   const repo = makeRepo({ config: cfg(["web"]), tracked: WEB_TRACKED, rootNm: true });
   const { res, lane, out, err } = start(repo);
@@ -278,7 +246,7 @@ test("AC-E291-5: [\"web\"] with no primary web/node_modules -> exit 0, lane crea
 });
 
 test("AC-E291-6: lane checkout has no web/ -> exit 0, nothing created under the lane's web path, e291.lane-dir-missing", () => {
-  const repo = makeRepo({ config: cfg(["web"]), subNm: ["web"] }); // primary has web/node_modules, web/ untracked
+  const repo = makeRepo({ config: cfg(["web"]), subNm: ["web"] });
   const { res, lane, out, err } = start(repo);
   assert.equal(res.status, 0, res.stderr);
   assert.ok(!exists(path.join(lane, "web")), "the directory is never created");
@@ -326,7 +294,6 @@ test("AC-E291-7: base branch tracks web/node_modules -> left as checked out, bas
     config: cfg(["web"]),
     tracked: { "web/index.js": "w\n", "web/node_modules/keep.txt": "tracked\n" },
   });
-  // A primary-side install next to the tracked file, so D6 step (2) passes and step (3) decides.
   writeFile(path.join(repo, "web", "node_modules", "dep", "index.js"), "web dep\n");
   const { res, lane, out, err } = start(repo);
   assert.equal(res.status, 0, res.stderr);
@@ -338,14 +305,9 @@ test("AC-E291-7: base branch tracks web/node_modules -> left as checked out, bas
   assert.deepEqual(nmLines(out), []);
 });
 
-// ============================================================================
-// AC-E291-8 / 9 / 10 — validation, non-array, empty list
-// ============================================================================
-
 const SPEC_INVALID = ["/abs", "C:/x", "../up", "a/../b", "./web", "", "a//b", "w*b", "a\\b", 42, null];
 
 test("AC-E291-8: each invalid entry warns once, in list order, before any per-location line; web linked once", () => {
-  // "missing" is valid but has no lane dir, so it yields a per-location line that must come last.
   const list = ["/abs", "C:/x", "../up", "missing", "a/../b", "./web", "", "a//b", "w*b", "a\\b", 42, null, "web", "web/"];
   const repo = makeRepo({ config: cfg(list), tracked: WEB_TRACKED, subNm: ["web"] });
   const { res, lane, out, err } = start(repo);
@@ -361,7 +323,6 @@ test("AC-E291-8 (security smoke): control characters, wildcards and newline inje
   const repo = makeRepo({ config: cfg(hostile), rootNm: true });
   const { res, err } = start(repo);
   assert.equal(res.status, 0, res.stderr);
-  // "." is valid (root) and "/" is invalid: every other entry is rejected with one line each.
   const rejected = hostile.filter((e) => e !== ".");
   assert.deepEqual(err, rejected.map(invalidEntry));
   assert.ok(!res.stderr.includes("a\nb"), "the raw newline is JSON-escaped in the warning");
@@ -401,8 +362,6 @@ test("AC-E291-10: [] links nothing, prints no node_modules line, still upserts t
   assert.deepEqual(excludeRules(repo), [".env", "/node_modules", "/.current/**/base-sha"]);
 });
 
-// Security smoke (reviewer's through-link probe): the root link is created first, so a location under
-// node_modules/ is reached through that link and must be refused, never written into primary's install.
 test("AC-E291-6 (security smoke): [\".\", \"node_modules/dep\"] never writes into the primary install through the root link", () => {
   const repo = makeRepo({ config: cfg([".", "node_modules/dep"]), rootNm: true });
   const before = fs.readdirSync(path.join(repo, "node_modules", "dep")).sort();
@@ -411,10 +370,6 @@ test("AC-E291-6 (security smoke): [\".\", \"node_modules/dep\"] never writes int
   assert.deepEqual(err, [laneDirMissing("node_modules/dep")]);
   assert.deepEqual(fs.readdirSync(path.join(repo, "node_modules", "dep")).sort(), before, "primary install untouched");
 });
-
-// ============================================================================
-// AC-E291-11 — tools/config.ts parser and loadConfig surface
-// ============================================================================
 
 test("AC-E291-11: parseNodeModulesLinks returns the D2 result for the AC-E291-8 list", () => {
   const list = ["/abs", "C:/x", "../up", "a/../b", "./web", "", "a//b", "w*b", "a\\b", 42, null, "web", "web/"];
@@ -462,10 +417,6 @@ test("AC-E291-11: loadConfig surfaces the normalized list only for an array valu
   }
 });
 
-// ============================================================================
-// AC-E291-12 — finish after a subdir link
-// ============================================================================
-
 for (const flag of ["--shipped", "--abandoned"]) {
   test(`AC-E291-12: finish ${flag} after a ["web"] start removes the worktree without --force; primary web/node_modules untouched`, () => {
     const repo = makeRepo({ config: cfg(["web"]), tracked: WEB_TRACKED, subNm: ["web"] });
@@ -485,10 +436,6 @@ for (const flag of ["--shipped", "--abandoned"]) {
     assert.deepEqual(fs.readdirSync(path.join(repo, "web", "node_modules")), ["dep"]);
   });
 }
-
-// ============================================================================
-// The usage text (Copy / Strings e291.usage-start)
-// ============================================================================
 
 test("Copy e291.usage-start: the feature usage names the nodeModulesLinks key", () => {
   const r = spawnSync(process.execPath, [AGC_INIT, "feature"], { encoding: "utf-8" });

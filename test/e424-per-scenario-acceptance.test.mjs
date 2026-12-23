@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E424 per-scenario acceptance end to end (AC1-AC10, AC12, AC14).
-// With a cited ticket file, a judge PASS needs a "pass" AC Execution Log entry
-// per test/command scenario; each test drives handleUpdateState in file mode.
-// Unit contracts: test/e424-ac-execution-exports.test.mjs.
-// Rationale: specs/e424-per-scenario-acceptance-architecture.md.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,7 +15,6 @@ import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-// Copy `ac.ticket.*` strings, quoted verbatim from the spec's Copy table.
 const HINT =
   "Under ## AC Execution Log in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count), " +
   "write one line per ticket scenario: \"- <scenario id> — <command or test> — <outcome or exit code> — pass\" " +
@@ -38,10 +30,6 @@ const manual = (ids) => `Awaiting manual verification (does not block PASS): ${i
 const missingFile = (p) => `The cited ticket file could not be read: ${p}. `;
 const NO_TICKET_FRAGMENT = "declares ≥1 proof:-annotated AC but no ## AC Execution Log section was found";
 
-// ---------------------------------------------------------------------------
-// Fixture builders
-// ---------------------------------------------------------------------------
-
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e424-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -52,7 +40,6 @@ function specPathOf(ws, feature) {
   return path.join(ws, "specs", `${feature}.md`);
 }
 
-/** Spec with an optional `Ticket:` citation line and an optional `proof:` line. */
 function writeSpec(ws, feature, { ticket = null, proof = false, extraLines = [] } = {}) {
   const lines = [`# ${feature}`, ""];
   if (ticket !== null) lines.push(`Ticket: \`${ticket}\``, "");
@@ -64,10 +51,6 @@ function writeSpec(ws, feature, { ticket = null, proof = false, extraLines = [] 
   fs.writeFileSync(specPathOf(ws, feature), lines.join("\n"), "utf-8");
 }
 
-/**
- * A ticket file in docs/ticket-format.md shape. `scenarios`: [{id, verification, added?}],
- * where verification is the text after "Verification: ".
- */
 function ticketText(scenarios) {
   const needsPerson = scenarios.some((s) => s.verification.startsWith("device-or-person")) ? "yes" : "no";
   const out = [
@@ -107,7 +90,6 @@ function writeTicket(ws, rel, scenarios) {
   return text;
 }
 
-// Three blocking scenarios: a named test, an unnamed automated test (OQ-2) and a command.
 const THREE_BLOCKING = [
   { id: "S1", verification: "test test/x.test.mjs — first behaviour" },
   { id: "S2", verification: "automated test" },
@@ -134,7 +116,6 @@ async function seedJudgeInProgress(ws, feature) {
   fs.writeFileSync(path.join(ws, "review_reports", "review_T01.md"), "# Code review\n\nVerdict: APPROVED\n");
 }
 
-/** The code-reviewer PASS write under test. Returns { isError, text }. */
 async function passWrite(ws, feature, qaReview) {
   setActiveStorage(new FileHandoffStorage());
   await seedJudgeInProgress(ws, feature);
@@ -165,10 +146,6 @@ function assertTicketRejection(r, why) {
   assert.ok(r.text.startsWith("⛔ AC_EXECUTION_LOG_MISSING: T01. "), `${why}; got: ${r.text}`);
 }
 
-// ---------------------------------------------------------------------------
-// AC1-AC7 — the ticket path
-// ---------------------------------------------------------------------------
-
 test("AC1: ticket with three blocking scenarios and a pass entry for each id -> PASS accepted", async () => {
   const ws = mkWorkspace();
   writeTicket(ws, TICKET_REL, THREE_BLOCKING);
@@ -183,7 +160,6 @@ test("AC2: pass entries for two of three ids -> rejected, the missing id named u
   writeSpec(ws, FEATURE, { ticket: TICKET_REL });
   const r = await passWrite(ws, FEATURE, recordLines([["S1", "pass"], ["S3", "pass"]]));
   assertTicketRejection(r, "a blocking scenario with no entry must block PASS (a partial log cannot wave it through)");
-  // Full Copy `ac.ticket.order` shape: prefix + lead + no_entry ... Inspected / Evidence schema ... hint.
   const head = "⛔ AC_EXECUTION_LOG_MISSING: T01. " + lead(specPathOf(ws, FEATURE), TICKET_REL) + noEntry(["S2"]);
   assert.ok(r.text.startsWith(head), `text must open with the lead and name exactly S2 missing;\nwant prefix: ${head}\ngot: ${r.text}`);
   assert.ok(!r.text.includes("Entry not marked pass"), "no not-pass sub-reason when every recorded entry passes");
@@ -208,14 +184,12 @@ test("AC4: an added-during-build blocking scenario without an entry blocks PASS;
     { id: "S2", verification: "command npm test -- x" },
     { id: "S9", verification: "command npm test -- added", added: true },
   ];
-  // First half: no entry for S9.
   const ws1 = mkWorkspace();
   writeTicket(ws1, TICKET_REL, scenarios);
   writeSpec(ws1, FEATURE, { ticket: TICKET_REL });
   const r1 = await passWrite(ws1, FEATURE, recordLines([["S1", "pass"], ["S2", "pass"]]));
   assertTicketRejection(r1, "a scenario under ## Added during build blocks like any other");
   assert.ok(r1.text.includes(noEntry(["S9"])), `text must name the added id S9; got: ${r1.text}`);
-  // Second half: S9 recorded as pass.
   const ws2 = mkWorkspace();
   writeTicket(ws2, TICKET_REL, scenarios);
   writeSpec(ws2, FEATURE, { ticket: TICKET_REL });
@@ -229,13 +203,11 @@ test("AC5: device-or-person never blocks — (a) accepted without its entry; (b)
     { id: "S2", verification: "command npm test -- x" },
     { id: "S3", verification: "device-or-person: open the file and compare the columns" },
   ];
-  // (a) every blocking scenario passes, S3 has no entry.
   const wsA = mkWorkspace();
   writeTicket(wsA, TICKET_REL, scenarios);
   writeSpec(wsA, FEATURE, { ticket: TICKET_REL });
   const rA = await passWrite(wsA, FEATURE, recordLines([["S1", "pass"], ["S2", "pass"]]));
   assertAccepted(rA, "a device-or-person scenario must never block the judge's PASS");
-  // (b) S2 missing -> rejection lists S3 only as awaiting manual verification.
   const wsB = mkWorkspace();
   writeTicket(wsB, TICKET_REL, scenarios);
   writeSpec(wsB, FEATURE, { ticket: TICKET_REL });
@@ -251,7 +223,6 @@ test("AC5: device-or-person never blocks — (a) accepted without its entry; (b)
 });
 
 test("AC6: no ## AC Execution Log at all — (a) no proof: line -> every blocking id under no_entry; (b) proof: line -> today's text alone", async () => {
-  // (a) citation alone arms the ticket check.
   const wsA = mkWorkspace();
   writeTicket(wsA, TICKET_REL, THREE_BLOCKING);
   writeSpec(wsA, FEATURE, { ticket: TICKET_REL, proof: false });
@@ -259,7 +230,6 @@ test("AC6: no ## AC Execution Log at all — (a) no proof: line -> every blockin
   assertTicketRejection(rA, "a ticket citation alone arms the per-scenario check");
   assert.ok(rA.text.includes(noEntry(["S1", "S2", "S3"])), `every blocking id must be named, in ticket order; got: ${rA.text}`);
 
-  // (b) proof: + citation + no section -> byte-identical to the same write with no citation line.
   const wsB = mkWorkspace();
   writeTicket(wsB, TICKET_REL, THREE_BLOCKING);
   writeSpec(wsB, FEATURE, { ticket: TICKET_REL, proof: true });
@@ -278,7 +248,6 @@ test("AC6: no ## AC Execution Log at all — (a) no proof: line -> every blockin
 });
 
 test("AC7: cited ticket file missing or unparsable -> rejected (fail closed) with ac.ticket.missing_file / ac.ticket.parse", async () => {
-  // Missing file.
   const ws1 = mkWorkspace();
   writeSpec(ws1, FEATURE, { ticket: TICKET_REL });
   const r1 = await passWrite(ws1, FEATURE, recordLines([["S1", "pass"]]));
@@ -287,7 +256,6 @@ test("AC7: cited ticket file missing or unparsable -> rejected (fail closed) wit
   assert.ok(r1.text.includes(missingFile(TICKET_REL)), `ac.ticket.missing_file expected; got: ${r1.text}`);
   assert.ok(!r1.text.includes("Awaiting manual verification"), "the ticket was not evaluated: no manual list");
 
-  // Unparsable file: the parser's own first problem is shown verbatim with the count.
   const ws2 = mkWorkspace();
   const broken = ticketText(THREE_BLOCKING).replace("status: not started\n", "");
   const parsed = ticketFile.parseTicketFile(broken);
@@ -302,13 +270,8 @@ test("AC7: cited ticket file missing or unparsable -> rejected (fail closed) wit
   assert.ok(r2.text.includes(parseLine), `ac.ticket.parse expected:\n${parseLine}\ngot: ${r2.text}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — no-ticket path byte-identical (non-regression; green before and after the build)
-// ---------------------------------------------------------------------------
-
 test("AC8: no ticket citation -> today's behaviour byte-for-byte (proof: with/without heading, dormant, out-of-dir Ticket: line)", async () => {
   const hintStatic = GATE_REGISTRY.find((g) => g.errorCode === "AC_EXECUTION_LOG_MISSING").hintStatic;
-  // The text today's emit site builds (tools/handoff-orchestrator.ts at base), reproduced literally.
   const todayText = (ws) =>
     "⛔ AC_EXECUTION_LOG_MISSING: T01. " +
     `Spec ${specPathOf(ws, FEATURE)} declares ≥1 proof:-annotated AC but no ` +
@@ -318,30 +281,25 @@ test("AC8: no ticket citation -> today's behaviour byte-for-byte (proof: with/wi
     "Evidence schema: absent pin (v2 normalized-contains default). " +
     hintStatic;
 
-  // (b) proof: and no heading -> today's exact text.
   const wsB = mkWorkspace();
   writeSpec(wsB, FEATURE, { proof: true });
   const rB = await passWrite(wsB, FEATURE, "Looks good; no execution log.");
   assert.equal(rB.isError, true);
   assert.equal(rB.text, todayText(wsB), "no-ticket rejection text must be byte-identical to today's");
 
-  // (a) proof: and the heading present (prose content, no entry lines) -> accepted.
   const wsA = mkWorkspace();
   writeSpec(wsA, FEATURE, { proof: true });
   const rA = await passWrite(wsA, FEATURE, "## AC Execution Log\nAC1: ran it, exit 0. PASS.\n");
   assertAccepted(rA, "no-ticket path: heading presence alone still satisfies the step");
 
-  // Dormant: no proof:, no citation.
   const wsD = mkWorkspace();
   writeSpec(wsD, FEATURE, {});
   assertAccepted(await passWrite(wsD, FEATURE, "Looks good."), "no proof: and no citation -> step dormant");
 
-  // A Ticket: line outside the ticket directory (this repo's specs write these) is not a citation.
   const wsO = mkWorkspace();
   writeSpec(wsO, FEATURE, { proof: true, extraLines: ["Ticket: E109 (`docs/backlog.md` E109 row)", "Ticket: `docs/backlog.md` E109", ""] });
   const rO = await passWrite(wsO, FEATURE, "Looks good; no execution log.");
   assert.equal(rO.text, todayText(wsO), "an out-of-dir Ticket: line must leave today's text unchanged");
-  // The rejection's telemetry line is the same as for the write with no Ticket: line.
   const telemetryOf = (ws) =>
     fs.readFileSync(resolveCurrentLanePaths(ws).telemetryPath, "utf-8").replace(/"ts":"[^"]*"/g, '"ts":"<t>"');
   assert.equal(telemetryOf(wsO), telemetryOf(wsB), "telemetry for the no-ticket rejection must be unchanged");
@@ -349,17 +307,12 @@ test("AC8: no ticket citation -> today's behaviour byte-for-byte (proof: with/wi
   writeSpec(wsO2, FEATURE, { proof: false, extraLines: ["Ticket: `docs/backlog.md` E109", ""] });
   assertAccepted(await passWrite(wsO2, FEATURE, "Looks good."), "an out-of-dir Ticket: line alone does not arm anything");
 
-  // On-disk state of an accepted no-ticket write is the same as without any Ticket: line.
   const handoffOf = (ws) =>
     fs.readFileSync(path.join(ws, ".current", "_primary", "handoff.md"), "utf-8")
       .replace(/^(last_updated|dispatched_at|updated_at):.*$/gm, "$1: <t>")
       .split(ws).join("<WS>");
   assert.equal(handoffOf(wsO2), handoffOf(wsD), "an accepted no-ticket write leaves the same handoff state");
 });
-
-// ---------------------------------------------------------------------------
-// AC9 — reads files only, executes nothing
-// ---------------------------------------------------------------------------
 
 test("AC9: the ticket check runs no scenario command and imports no child_process", async () => {
   const ws = mkWorkspace();
@@ -370,18 +323,12 @@ test("AC9: the ticket check runs no scenario command and imports no child_proces
   ]);
   writeSpec(ws, FEATURE, { ticket: TICKET_REL });
   const r = await passWrite(ws, FEATURE, recordLines([["S1", "pass"]]));
-  // The ticket path must have read the ticket (S2 named as missing) ...
   assertTicketRejection(r, "the ticket was read and S2 has no entry");
   assert.ok(r.text.includes(noEntry(["S2"])), `S2 must be named missing; got: ${r.text}`);
-  // ... without running its command.
   assert.equal(fs.existsSync(marker), false, "the server must never run a scenario's command");
   const src = fs.readFileSync(path.join(ROOT, "gates", "ac-execution.ts"), "utf-8");
   assert.ok(!src.includes("child_process"), "gates/ac-execution.ts must not import child_process");
 });
-
-// ---------------------------------------------------------------------------
-// AC10 — file mode only
-// ---------------------------------------------------------------------------
 
 test("AC10: the ticket check sits inside the PASS_AC_EXECUTION_LOG step's FileHandoffStorage guard (SQLite dormant)", () => {
   const src = fs.readFileSync(path.join(ROOT, "tools", "handoff-orchestrator.ts"), "utf-8");
@@ -393,7 +340,6 @@ test("AC10: the ticket check sits inside the PASS_AC_EXECUTION_LOG step's FileHa
   assert.ok(callIdx !== -1, "the step must call evaluateTicketAcceptance(");
   const guardIdx = step.lastIndexOf("if (storage instanceof FileHandoffStorage)", callIdx);
   assert.ok(guardIdx !== -1, "a FileHandoffStorage guard must precede the call inside the step");
-  // The guard's block is still open at the call: brace depth from the guard's `{` stays > 0.
   let depth = 0;
   for (let i = step.indexOf("{", guardIdx); i < callIdx; i++) {
     if (step[i] === "{") depth++;
@@ -402,16 +348,10 @@ test("AC10: the ticket check sits inside the PASS_AC_EXECUTION_LOG step's FileHa
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — code-reviewer step 8 states the record format and the ticket rule
-// ---------------------------------------------------------------------------
-
 test("AC12 (E556 re-pin): skill-code-reviewer.md step 8 carries Copy e556.sop.step8 verbatim — the judge passes ac_execution_log and the server writes the lines", () => {
   const body = fs.readFileSync(path.join(ROOT, "content", "skill-code-reviewer.md"), "utf-8");
   const step8 = body.split("\n").find((l) => l.startsWith("8. **AC Execution**"));
   assert.ok(step8, "step 8 line must exist");
-  // E556 re-pin: step 8 no longer tells the judge to hand-write the section; it names the field, the line format
-  // the server writes (the format the per-scenario check reads) and both arming rules.
   const sopStep8 = "8. **AC Execution**<!-- origin:start --> (v3.77.0, E3)<!-- origin:end -->: pass `ac_execution_log`, one `{ scenario_id, ran, outcome, result }` per ticket scenario (per spec AC with no ticket file, `proof:` lines included): command or test, outcome / exit code, `pass` / `fail` / `manual`. A scenario you cannot run is logged with a one-line reason, never skipped. Any fail is a rejection. ONE log per round covers every id. The server writes each entry under `## AC Execution Log` as `- <scenario id> — <ran> — <outcome> — <result>`. When the spec has a `proof:` line or a line `Ticket: <path to the ticket file>`, PASS without the field is rejected `AC_EXECUTION_LOG_MISSING`, and with a ticket file also while a scenario verified by a test or a command (added-during-build ones included) has no `pass` entry; device-or-person scenarios never block. The server runs nothing.";
   assert.equal(step8, sopStep8, "step 8 is Copy e556.sop.step8 verbatim");
   assert.ok(!step8.includes("Write each entry as one line"), "the hand-write instruction is gone");
@@ -424,22 +364,16 @@ test("AC12 (E556 re-pin): skill-code-reviewer.md step 8 carries Copy e556.sop.st
   ]) {
     assert.ok(step8.includes(s), `step 8 keeps: ${s}`);
   }
-  // Ships to adopters: no repo-only path and no bare ticket id outside the origin tag.
   const served = step8.replace(/<!-- origin:start -->.*?<!-- origin:end -->/g, "");
   assert.doesNotMatch(served, /\b(specs|gates|tools|docs)\/[\w.-]+/, "no repo-only path in step 8");
   assert.doesNotMatch(served, /\bE\d+\b/, "no bare ticket id in step 8");
 });
-
-// ---------------------------------------------------------------------------
-// AC14 — additive, never a relaxation (non-regression guard; green before the build)
-// ---------------------------------------------------------------------------
 
 test("AC14: proof: + all-device-or-person ticket — no section rejects with today's text; section accepts; no proof: and no section accepts", async () => {
   const allPerson = [
     { id: "S1", verification: "device-or-person: look at it" },
     { id: "S2", verification: "device-or-person: ask a person" },
   ];
-  // (a) proof: + citation + no section == the same write with the citation removed.
   const wsA = mkWorkspace();
   writeTicket(wsA, TICKET_REL, allPerson);
   writeSpec(wsA, FEATURE, { ticket: TICKET_REL, proof: true });
@@ -454,7 +388,6 @@ test("AC14: proof: + all-device-or-person ticket — no section rejects with tod
     rRef.text.split(wsRef).join("<WS>"),
     "rejection text must equal the same write without the Ticket: line, byte-for-byte",
   );
-  // (b) section present (any content) -> accepted.
   const wsB = mkWorkspace();
   writeTicket(wsB, TICKET_REL, allPerson);
   writeSpec(wsB, FEATURE, { ticket: TICKET_REL, proof: true });
@@ -462,7 +395,6 @@ test("AC14: proof: + all-device-or-person ticket — no section rejects with tod
     await passWrite(wsB, FEATURE, "## AC Execution Log\nmanual checks pending.\n"),
     "zero blocking scenarios and today's heading present -> PASS lands",
   );
-  // (c) no proof:, no section -> accepted.
   const wsC = mkWorkspace();
   writeTicket(wsC, TICKET_REL, allPerson);
   writeSpec(wsC, FEATURE, { ticket: TICKET_REL, proof: false });

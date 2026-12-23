@@ -1,6 +1,3 @@
-// Coded by @qa-engineer
-// E395 (specs/e395-claude-md-template-tail): keeps only the tools/ directory listing check (no CLAUDE.md read).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

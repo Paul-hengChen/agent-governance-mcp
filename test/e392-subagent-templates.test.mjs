@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Acceptance tests for specs/e392-subagent-templates.md (AC1-AC5, AC7-AC9, AC12).
-// WHY: `coordinator` is a context-loading switchRole destination ONLY (never a
-// chain role), and the teamwork template, release-engineer tier and Task alias
-// must agree with the code. Asserts stable structure; never diffs a base sha.
-// Requires a built tree (`npm run build`).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,10 +45,6 @@ function expectedSop(host) {
 }
 
 const coord01Model = parseSkillFile(readContent("coord-01-core-head.md")).frontmatter.recommended_model;
-
-// ---------------------------------------------------------------------------
-// AC1 / AC2 / AC3 — switchRole("coordinator") renders the host-filtered SOP
-// ---------------------------------------------------------------------------
 
 test("AC1: switchRole(\"coordinator\") on a claude-code workspace returns the full coordinator SOP with host:claude-code fragments", () => {
   const ws = mkWorkspace({ host: "claude-code" });
@@ -106,16 +95,7 @@ for (const [label, config, host] of [
   });
 }
 
-// ---------------------------------------------------------------------------
-// AC4 — both enums accept `coordinator`
-// ---------------------------------------------------------------------------
-
 test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 7-value set", async () => {
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S2): ticket-reviewer joins the role enum (was a 10-value set).
-  // Re-pinned by E612 (docs/tickets/E612.md change 2): design-auditor leaves the role enum (11 -> 10).
-  // Re-pinned by E613 (docs/tickets/E613.md change 3): researcher leaves the role enum (10 -> 9).
-  // Re-pinned by E615 (docs/tickets/E615.md change 2): release-engineer leaves the role enum (9 -> 8).
-  // Re-pinned by E616 (docs/tickets/E616.md change 2): doc-writer leaves the role enum (8 -> 7).
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
@@ -128,8 +108,6 @@ test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator 
   assert.equal(enumVals.length, 7, "5 existing roles + coordinator + ticket-reviewer");
   assert.equal(new Set(enumVals).size, 7, "no duplicates");
 
-  // Registry entries expose inputSchema + run (not zodSchema): zod acceptance is
-  // observed through run(). Every inputSchema value must pass zod; an outsider must not.
   const ws = mkWorkspace();
   try {
     for (const role of enumVals) {
@@ -146,10 +124,6 @@ test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — coordinator is NOT a chain role
-// ---------------------------------------------------------------------------
-
 test("AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role enum, dispatch_pins properties)", () => {
   for (const key of ALLOWED_TRANSITIONS.keys()) {
     assert.ok(!key.startsWith("coordinator:"), `ALLOWED_TRANSITIONS must not key on coordinator (got ${key})`);
@@ -161,19 +135,12 @@ test("AC5: coordinator is not a chain role (ALLOWED_TRANSITIONS keys, next_role 
   const props = update.inputSchema.properties;
   assert.ok(!props.next_role.enum.includes("coordinator"), "next_role enum must not include coordinator");
   assert.ok(!Object.keys(props.dispatch_pins.properties).includes("coordinator"), "dispatch_pins must not include coordinator");
-  // E612 re-pin: design-auditor leaves dispatch_pins, 8 -> 7. E613 re-pin: researcher leaves it, 7 -> 6.
-  // E615 re-pin: release-engineer leaves it, 6 -> 5.
   assert.equal(Object.keys(props.dispatch_pins.properties).length, 5, "dispatch_pins keeps its 5 role names");
 });
-
-// ---------------------------------------------------------------------------
-// AC7 — teamwork template line 9 (+ E280 tightened regex)
-// ---------------------------------------------------------------------------
 
 const TEAMWORK_LOAD =
   "This subagent runs the agc coordinator (full) SOP under a pinned Sonnet tier. On invocation, call `tw_get_state` then `tw_detect_drift`, then load the SOP via `tw_switch_role(\"coordinator\")` and follow it exclusively. `content/skill-coordinator.md` is only the SOP's logical name — no such file exists on disk; the server composes the SOP from the ordered `content/coord-01..07-*.md` fragments per `prompts/skill-manifest.ts`, filtered by the workspace's `.current/.config.json` `host`.";
 
-// The pre-E392 line 9, quoted as a fixture: the tightened regex must reject it.
 const PRE_E392_LINE9 =
   "This subagent runs the agc coordinator (full) SOP from `content/skill-coordinator.md` under a pinned Sonnet tier. On invocation, call `tw_get_state` then `tw_detect_drift`, then follow the coordinator SOP exclusively (load it via the Read tool, NOT via tw_switch_role — coordinator is not in the RoleName enum).";
 
@@ -195,32 +162,12 @@ test("AC7: FILE_PATH_DELEGATES.teamwork regex matches the new line 9 and rejects
   assert.ok(!re.test(PRE_E392_LINE9), "tightened regex must NOT match the pre-E392 line 9");
 });
 
-// ---------------------------------------------------------------------------
-// AC8 / AC9 — release-engineer leaves the haiku tier
-// ---------------------------------------------------------------------------
-
-// AC8 deleted by E615 (docs/tickets/E615.md change 1): templates/claude-code-agents/release-engineer.md is deleted.
-test("AC8 [E615 re-pin]: the release-engineer template is deleted", () => {
-  assert.ok(!fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md")));
-});
-
-test("AC9 [E418 re-pin]: no haiku-tier list names @release-engineer in coord-04 or the claude-code composition; the tier comes from dispatch_pins/model frontmatter", () => {
-  // E418 trimmed coord-04 to a three-line rule and dropped the enumerated haiku list; the
-  // surviving invariant is that release-engineer is never described as haiku-tier, and that
-  // coord-04 resolves the expected tier from the pin / frontmatter instead of a role list.
+test("AC9: coord-04 and the claude-code composition take the expected tier from the dispatch_pins entry, else from the model frontmatter", () => {
   const coord04 = readContent("coord-04-host-watermark.md");
   const composed = expectedSop("claude-code");
-  const haikuWithRelease = /haiku[^\n]*@release-engineer|@release-engineer[^\n]*haiku/i;
-  assert.ok(!haikuWithRelease.test(coord04), "coord-04 must not pair release-engineer with haiku");
-  assert.ok(!haikuWithRelease.test(composed), "composition must not pair release-engineer with haiku");
-  assert.ok(!coord04.includes("Haiku-tier subagents"), "the enumerated haiku list is gone from coord-04");
-  assert.ok(coord04.includes("`dispatch_pins` entry, else its `model` frontmatter"), "coord-04 states the tier rule that replaced the list");
+  assert.ok(coord04.includes("`dispatch_pins` entry, else its `model` frontmatter"), "coord-04 states the tier rule");
   assert.ok(composed.includes("`dispatch_pins` entry, else its `model` frontmatter"), "composition carries the tier rule");
 });
-
-// ---------------------------------------------------------------------------
-// AC12 — Task(...) alias defined once
-// ---------------------------------------------------------------------------
 
 test("AC12: coord-02 defines the Task(...) alias exactly once, directly after the dispatch heading on line 1", () => {
   const raw = readContent("coord-02-host-dispatch.md");

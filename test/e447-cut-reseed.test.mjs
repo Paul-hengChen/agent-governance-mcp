@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E447 (T-E447-01): with "knowledge": "local" the lane branch carries no fan-out manifest, so the
-// Manifest tier reads the lane's seeded copy; `fanout.mjs check --cut` run in the lane accepts it only
-// while it is byte-identical to the primary checkout's copy (else MANIFEST_CHANGED, exit 1), and
-// `agc feature reseed <path>...` is the one sanctioned way to refresh a seeded copy (refused for a
-// file the lane changed). Spec: specs/e447-local-knowledge-files.md AC9 (Fix 5, D9, O2 (a)), Copy /
-// Strings e447.cut-manifest-changed, e447.reseed-*. Scratch git repos under os.tmpdir(); "mode on" is
-// built by hand (config keys + exclude rules). The manifest is a frozen in-test fixture.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,7 +38,6 @@ const MODE_ON_CONFIG = JSON.stringify({ schema_version: 2, artifacts: "local", k
 
 const MANIFEST_REL = "specs/fanout-x.md";
 const SPEC_REL = "specs/e9-spec.md";
-// Frozen manifest: lane e9 owns src/**, no approval column, one 人類 Decisions row -> check --cut exit 0.
 const MANIFEST = [
   "# Fan-out: e447 test wave",
   "base: abc1234    integration branch: integ/test-wave",
@@ -64,7 +54,6 @@ const MANIFEST = [
   "| 2026-11-20 | 人類 | 核准本清單 | 整合者 session |",
   "",
 ].join("\n");
-// A later 人類 row: the integrator's mid-wave amendment made in the primary checkout.
 const AMENDED = MANIFEST + "| 2026-11-25 | 人類 | 追加一列 | 整合者 session |\n";
 const SPEC = [
   "# e9 spec",
@@ -79,7 +68,6 @@ const SPEC = [
 
 const CHANGED_LINE = "FAIL  MANIFEST_CHANGED: manifest changed since lane start — re-seed";
 
-// `tracked`: extra committed files, force-added past the exclude rules (T-E447-08 AC17 (i)).
 function makeModeOnRepo({ config = MODE_ON_CONFIG, tracked = {} } = {}) {
   const r = mkTmp("e447-cut-primary-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -106,11 +94,9 @@ function startOk(repo, { seeded = true } = {}) {
 }
 const readSeed = (p) => JSON.parse(fs.readFileSync(p, "utf-8"));
 
-// check --cut run in the lane, operands repo-relative (the lane-protocol call form).
 const cutInLane = (lane) =>
   spawnSync(process.execPath, [FANOUT, "check", "--cut", MANIFEST_REL, "e9", SPEC_REL], { cwd: lane, encoding: "utf-8" });
 
-// "What it is today for that cut": the same manifest + spec bytes checked outside any git repo.
 function exitToday(manifestText) {
   const d = mkTmp("e447-cut-today-");
   writeFile(path.join(d, "m.md"), manifestText);
@@ -119,10 +105,6 @@ function exitToday(manifestText) {
   assert.ok(!(r.stdout + r.stderr).includes("MANIFEST_CHANGED"), "fixture sanity: no comparison outside a lane");
   return r.status;
 }
-
-// ============================================================================
-// AC9 (acceptance e, Fix 5, O2 (a))
-// ============================================================================
 
 test("AC9 match: in the lane, the seeded manifest equal to the primary's -> no MANIFEST_CHANGED, exit as today", () => {
   const repo = makeModeOnRepo();
@@ -142,7 +124,6 @@ test("AC9 changed: the primary's manifest changed after start -> MANIFEST_CHANGE
   const r = cutInLane(lane);
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.ok((r.stdout + r.stderr).split("\n").includes(CHANGED_LINE), r.stdout + r.stderr);
-  // A missing primary copy counts as changed (D9).
   fs.rmSync(path.join(repo, MANIFEST_REL));
   const gone = cutInLane(lane);
   assert.equal(gone.status, 1, gone.stdout + gone.stderr);
@@ -190,8 +171,6 @@ test("AC9 reseed refuses: a file the lane changed -> exit 1, e447.reseed-refuse-
   assert.ok(read(seedPath).equals(seedBefore), "seed record unchanged");
 });
 
-// Boundary inputs for the new command (Copy / Strings e447.reseed-not-knowledge, e447.reseed-not-lane):
-// a non-knowledge or escaping path is refused before any write; reseed outside a mode-on lane refuses.
 test("AC9 reseed boundaries: non-knowledge and escaping paths exit 2; outside a mode-on lane exits 1; nothing written", () => {
   const repo = makeModeOnRepo();
   const { lane, seedPath } = startOk(repo);
@@ -210,7 +189,6 @@ test("AC9 reseed boundaries: non-knowledge and escaping paths exit 2; outside a 
   assert.equal(inPrimary.status, 1, inPrimary.stdout + inPrimary.stderr);
   assert.ok(inPrimary.stderr.includes(NOT_LANE), inPrimary.stderr);
 
-  // A lane of a mode-off workspace ("knowledge" absent) is not a reseed target either.
   const off = makeModeOnRepo({ config: JSON.stringify({ schema_version: 2, artifacts: "local" }) + "\n" });
   const offLane = startOk(off, { seeded: false }).lane;
   const r = agc(offLane, ["feature", "reseed", MANIFEST_REL]);
@@ -218,13 +196,6 @@ test("AC9 reseed boundaries: non-knowledge and escaping paths exit 2; outside a 
   assert.ok(r.stderr.includes(NOT_LANE), r.stderr);
 });
 
-// ============================================================================
-// [A1] T-E447-08: AC17 (agc feature reseed cases, R2 d) and AC19 (check --cut outside D9's comparison,
-// R2 f). Spec: specs/e447-local-knowledge-files.md AC17, AC19, Copy rows e447.reseed-* [A1].
-// ============================================================================
-
-// The lane's knowledge files plus its seed record, as rel -> base64 bytes. WHY: every refused reseed
-// must leave exactly these untouched (all or nothing), whatever else the lane holds.
 function laneKnowledgeState(lane) {
   const out = {};
   const walk = (dir, rel) => {
@@ -297,8 +268,6 @@ test("AC17 (iv): reseed with no operand -> exit 2, e447.reseed-no-operand, nothi
   assert.deepEqual(laneKnowledgeState(lane), before);
 });
 
-// WHY all or nothing: a partial reseed would leave the record describing a mix the operator never
-// asked for, and the retry after fixing the refused operand would see a different starting point.
 test("AC17 (v): two operands, one refused -> exit 1, neither copied, the record byte-unchanged (either order)", () => {
   for (const operands of [[MANIFEST_REL, "specs/none.md"], ["specs/none.md", MANIFEST_REL]]) {
     const repo = makeModeOnRepo();
@@ -334,9 +303,6 @@ test("AC17 (vi): a primary file absent in the lane and absent from the record ->
   assert.deepEqual(filesAfter, { ...filesBefore, [LATE]: sha(Buffer.from(LATE_BODY)) }, "only the new entry is added");
 });
 
-// AC19 [A1] (R2 f): check --cut compares only inside D9's case. WHY: an unreadable primary config must
-// not turn every cut red (it counts as mode off), and a manifest that is not the lane's own seeded copy
-// has nothing to be compared against.
 test("AC19 (a): the primary .current/.config.json is not valid JSON -> counts as mode off: no MANIFEST_CHANGED, exit as today", () => {
   const repo = makeModeOnRepo();
   const { lane } = startOk(repo);

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tasks-file schema-versioning sentinel and migration, from dist/. Since
-// lane-local ledgers (tasks v2), tw_* reads only `.current/<lane>/tasks.md` and a
-// workspace with no .git is lane "_primary", so fixtures use
-// `.current/_primary/tasks.md`. The root-to-lane migration is covered in
-// test/e125a-lane-local-ledgers.test.mjs.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,14 +14,9 @@ import {
 import { resetSession } from "../dist/guards/session.js";
 
 function mkWorkspace() {
-  // With no .git, the current lane resolves to "_primary" (PRIMARY_LANE); this is the lane-local ledger layout (e125a).
-  // No pre-seeded root tasks.md — addTaskInFile creates the lane ledger
-  // fresh (spec AC9's "unmigrated feat/primary lane with no rows in root").
   return fs.mkdtempSync(path.join(os.tmpdir(), "twtv-"));
 }
 
-// The lane-local ledger path tasks-file.ts actually reads/writes for a
-// .git-less workspace (PRIMARY_LANE).
 function laneTasksPath(ws) {
   return path.join(ws, ".current", "_primary", "tasks.md");
 }
@@ -44,11 +32,7 @@ function read(ws) {
   return fs.readFileSync(laneTasksPath(ws), "utf-8");
 }
 
-// CURRENT_VERSIONS.tasks is now 2 (e125a spec AC3/D-D) — the stamp-only v1->v2
-// step leaves the body untouched; only the sentinel digit changes here.
 const SENTINEL_LINE = "<!-- schema_version: 2 -->";
-
-// ---------- every write stamps the version sentinel (AC-1) ----------
 
 test("AC-1: addTaskInFile creates new tasks.md with sentinel on line 1", async () => {
   const ws = mkWorkspace();
@@ -62,7 +46,7 @@ test("AC-1: completeTaskInFile preserves sentinel after mutation", async () => {
   const ws = mkWorkspace();
   resetSession();
   await addTaskInFile(ws, "T01", "first task");
-  parseTasksFromFile(ws); // mark state read for freshness
+  parseTasksFromFile(ws);
   await completeTaskInFile(ws, "T01");
   const content = read(ws);
   assert.ok(content.startsWith(`${SENTINEL_LINE}\n`));
@@ -88,19 +72,13 @@ test("AC-1: re-write idempotent — sentinel not duplicated", async () => {
   await addTaskInFile(ws, "T01", "a");
   await addTaskInFile(ws, "T02", "b");
   const content = read(ws);
-  // exactly one sentinel line
   const matches = content.match(/<!--\s*schema_version:/g) || [];
   assert.equal(matches.length, 1, "expected exactly one sentinel");
 });
 
-// ---------- getNextTaskFromFile heals a missing sentinel on read (AC-2) ----------
-
 test("AC-2: getNextTaskFromFile heals sentinel-less tasks.md on first read", () => {
   const ws = mkWorkspace();
   resetSession();
-  // Pre-versioning file: no sentinel. Written DIRECTLY at the lane path, so
-  // migrateForRead's existsSync fast-path short-circuits before touching the
-  // (here, nonexistent) legacy root at all.
   writeTasksFile(
     ws,
     `# Tasks
@@ -116,8 +94,6 @@ test("AC-2: getNextTaskFromFile heals sentinel-less tasks.md on first read", () 
   const result = JSON.parse(getNextTaskFromFile(ws));
   assert.equal(result.next.id, "T01");
 
-  // Heal-on-read is synchronous in tasks (unlike handoff's async fire-and-forget).
-  // v0 -> v2 heals through BOTH registered steps (v0->v1, v1->v2) in one call.
   const after = read(ws);
   assert.ok(after.startsWith(`${SENTINEL_LINE}\n`), "file was healed");
 });
@@ -162,8 +138,6 @@ test("AC-2 boundary: parseTasksFromFile does NOT trigger heal-on-read (drift pat
   const after = read(ws);
   assert.equal(after, before, "parseTasksFromFile must be read-only (drift relies on this)");
 });
-
-// ---------- a file from a newer version is refused loudly (AC-4) ----------
 
 test("AC-4: parseTasksFromFile refuses-loud when sentinel version > CURRENT", () => {
   const ws = mkWorkspace();
@@ -215,8 +189,6 @@ test("AC-4: completeTaskInFile refuses-loud on future sentinel (mutation path)",
   );
 });
 
-// ---------- boundary cases ----------
-
 test("boundary: malformed sentinel value falls into v0 and heals", () => {
   const ws = mkWorkspace();
   resetSession();
@@ -227,7 +199,6 @@ test("boundary: malformed sentinel value falls into v0 and heals", () => {
 - [ ] T01 valid task
 `,
   );
-  // The malformed line doesn't match the version regex → treated as v0 → heals.
   const result = JSON.parse(getNextTaskFromFile(ws));
   assert.equal(result.next.id, "T01");
   assert.ok(read(ws).startsWith(`${SENTINEL_LINE}\n`));
@@ -246,7 +217,6 @@ test("boundary: sentinel with extra whitespace still matches as v2 (CURRENT)", (
   const mtimeBefore = fs.statSync(laneTasksPath(ws)).mtimeMs;
   const result = JSON.parse(getNextTaskFromFile(ws));
   assert.equal(result.next.id, "T01");
-  // version is 2 → CURRENT → no heal write
   const mtimeAfter = fs.statSync(laneTasksPath(ws)).mtimeMs;
   assert.equal(mtimeAfter, mtimeBefore);
 });

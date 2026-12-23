@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e285-integrator-session-handoff.md, E285 half (AC-E285-1 ... AC-E285-7).
-// WHY: the integrator SOP needs a session rhythm so a long wave does not live in one ever-growing
-// session: the close handoff is always written (it is the take-over source), the final report never
-// proposes the next wave, a fresh session can take over via `接手 <manifest>` only when the handoff
-// still matches the repo, an idle watch stops after two hours, every local full suite runs in the
-// verifier, and the human is advised when the session already holds another role's work.
-// Section-scoped content assertions only: no line numbers, no historical sha, and no assertion on the
-// content of real `specs/fanout-*.md` files.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,7 +7,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOP = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf-8");
 
-// Heading line up to the next heading of any level (the spec's `sec`).
 function sec(heading) {
   const out = [];
   let on = false;
@@ -48,7 +37,6 @@ test("AC-E285-2: final report drops 'next-step recommendation', never proposes t
 });
 
 test("AC-E285-3: four modes in Invocation, Take-over section placed directly before Status, Work overview row", () => {
-  // E620 re-pin (docs/tickets/E620.md change 1): Stage 0 is deleted, the fan-out mode covers stages 1–3; was "(stages 0–3)".
   need("## Lifecycle", "`fan-out <feature or wave>` (stages 1–3)", "`fan-in` (stages 4–6)", "`status` (read-only)", "`接手 <manifest>`");
   assert.ok(count(SOP, "`接手 <manifest>`") >= 3, "mode named in Invocation, Work overview row and the section heading");
   need("## Take-over", "## 接手步驟", "Decisions", "handoff --check <manifest>", "MOVED", "DIFF", "watch baseline", "stop");
@@ -78,8 +66,6 @@ test("AC-E285-4: Stage 4 two-hour idle stop writes the watch-stop handoff and ke
 test("AC-E285-5: every local full suite runs in the verifier; repeated tables shown as differences", () => {
   need("### 5a", "MUST", "pre-push", "never in your own context");
   need("## Output", "differences");
-  // E511f (R13): the watermark rule is pinned to its own section, not to the file's last line, so a section
-  // appended after ## Output does not turn this test red.
   const out = sec("## Output");
   assert.ok(out.includes("- End every reply with the watermark `— @integrator` (no tier: an MCP-prompt invocation is not a subagent, Constitution §1)."),
     "the watermark bullet is inside ## Output");
@@ -104,15 +90,8 @@ test("AC-E285-7: every fanout.mjs handoff mention matches the shipped usage; --c
   }
 });
 
-// --- E344 (specs/e292-sister-repos.md AC-E344-1, AC-E344-2) ---------------------------------------------------
-// WHY: the idle-stop resume must tell the integrator to simply restart the `lane-status.mjs --watch` (it has no
-// baseline in the handoff, so "re-arm from the baseline" cannot apply to it), and the close-handoff timing must
-// not claim the manifest is primary's only uncommitted change (false whenever primary holds its usual `.current/`
-// working files); the sentence names the bookkeeping edits that must not be uncommitted, and why.
-
 const IDLE_RESUME =
   "Resuming — the human says so in this session, or a `接手 <manifest>` session takes over — re-arms the mailbox watch from that section's `watch baseline` line, never the current count, and simply restarts `node <agc install>/scripts/lane-status.mjs --watch` with the same options (it has no baseline in the handoff).";
-// E620 re-pin (docs/tickets/E620.md change 10): no queue entries and no plan document; was "(queue entries, backlog rows and done-marks, the plan document)".
 const HANDOFF_TIMING =
   "Run it after the last lane's finish while none of the other bookkeeping edits (backlog rows and done-marks) is uncommitted — before making them, or after committing them: the tool records every uncommitted path except the manifest in its `git status` fact and marks the primary `lane-status` row `dirty`, so a bookkeeping edit left uncommitted then is gone from both facts once the pull request merges, and a later `handoff --check <manifest>` (step 7 continue, *Take-over*) reports both as `DIFF` and stops; a file that stays uncommitted across the merge, such as primary's own `.current/` working files, leaves both facts unchanged.";
 

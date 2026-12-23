@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E289-01) for specs/e289-render-addendum.md AC-E289-1..2: the `laneProtocolAddendum` config key.
-// `render` points a lane at a repo's own lane-rules addendum, so the loader must hand the path through
-// byte-verbatim and treat every other shape as "unset" without ever failing the config (a bad value must not
-// break unrelated tools); and the key is additive-optional, so the config schema version must not move.
-// Fixtures are temp workspaces under os.tmpdir(); nothing reads this repo's own .current/.config.json.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,7 +10,6 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e289-cfg-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 let n = 0;
-/** A fresh workspace (fresh path => no mtime-cache reuse) whose config holds `body`. */
 function ws(body) {
   const dir = path.join(TMP, `w${n++}`);
   fs.mkdirSync(path.join(dir, ".current"), { recursive: true });
@@ -26,7 +18,6 @@ function ws(body) {
 }
 
 test("AC-E289-1 a non-empty string is surfaced byte-verbatim", () => {
-  // WHY: render writes the value into the prompt as typed; any normalization here would desync it.
   for (const v of ["docs/lane-protocol-addendum.md", "a b/ç 檔.md", "./x/../y.md", "docs//x.md "]) {
     const dir = ws({ schema_version: 2, laneProtocolAddendum: v });
     assert.equal(loadConfig(dir).laneProtocolAddendum, v);
@@ -35,7 +26,6 @@ test("AC-E289-1 a non-empty string is surfaced byte-verbatim", () => {
 });
 
 test("AC-E289-1 absent, empty and non-string values are treated as unset, never as an error", () => {
-  // WHY: non-fatal filter convention (staleDispatchNotifyFile) — a malformed optional key must not break the config.
   const cases = [
     { schema_version: 2 },
     { schema_version: 2, laneProtocolAddendum: "" },

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// E447 (T-E447-01): `agc init --knowledge=local|repo` keeps specs/, design/, research/, the ticket
-// directory and docs/backlog.md out of git, so an adopter in a team repo leaves no agc file in the
-// repository or its history. Spec: specs/e447-local-knowledge-files.md (AC1, AC2, Copy / Strings
-// e447.usage-init, e447.init-*, e447.usage-feature, e447.feature-unknown). Every fixture repo is a
-// scratch git repo under os.tmpdir(); agc runs as the CLI. Test titles start with the AC id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -39,10 +32,8 @@ const excludeLines = (repo) =>
 const readConfig = (ws) => JSON.parse(fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8"));
 const porcelain = (repo) => git(repo, ["status", "--porcelain", "--untracked-files=all"]);
 
-// The rules the mode adds (spec AC1 / DOC-CFG): root-anchored, one per knowledge path.
 const KNOWLEDGE_RULES = ["/specs/", "/design/", "/research/", "/docs/tickets/", "/docs/backlog.md"];
 
-// Scratch repo with one commit on main and no agc files. `tracked`: extra committed files.
 function makeRepo({ tracked = {} } = {}) {
   const r = mkTmp("e447-init-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -56,7 +47,6 @@ function makeRepo({ tracked = {} } = {}) {
   return r;
 }
 
-// Every file under `root` except .git/, as rel -> bytes (symlinks as "-> target").
 function snapshotTree(root) {
   const out = {};
   const walk = (dir, rel) => {
@@ -78,12 +68,6 @@ const BACKLOG = "# B\n\n| id | desc | priority | status |\n|---|---|---|---|\n| 
 const PENDING =
   "```pending-ticket\nlane_local_id: L1\ntitle: found in lane\npriority: P3\ndepends_on: []\nbody: |\n  b\n```\n";
 
-// ============================================================================
-// AC1 (acceptance a): zero agc footprint in git, from init through a whole lane.
-// WHY: the mode exists so teammates who do not use agc never see an agc file in the repo or its
-// history; one leaked path (an adapter, a backlog edit, a numbered finding) defeats the purpose.
-// ============================================================================
-
 test("AC1: init --knowledge=local -> clean status and all rules; lane start/commit/merge/finish keeps status clean and history free of agc files", () => {
   const repo = makeRepo();
   const init = agc(repo, ["init", "--knowledge=local"]);
@@ -94,14 +78,12 @@ test("AC1: init --knowledge=local -> clean status and all rules; lane start/comm
   for (const rule of [...KNOWLEDGE_RULES, "/AGENTS.md", "/.antigravityrules", "/CLAUDE.local.md"]) {
     assert.ok(lines.includes(rule), `exclude must hold ${rule}:\n${lines.join("\n")}`);
   }
-  // D2: with the mode on and no --adapter, the agc block goes to CLAUDE.local.md, not a new CLAUDE.md.
   assert.ok(!fs.existsSync(path.join(repo, "CLAUDE.md")), "no untracked CLAUDE.md is created");
   assert.ok(fs.existsSync(path.join(repo, "CLAUDE.local.md")));
   const cfg = readConfig(repo);
   assert.equal(cfg.knowledge, "local");
   assert.equal(cfg.artifacts, "local");
 
-  // The primary checkout's untracked backlog receives the lane's numbered finding later.
   writeFile(path.join(repo, "docs", "backlog.md"), BACKLOG);
   writeFile(path.join(repo, "specs", "s1.md"), "spec\n");
   assert.equal(porcelain(repo), "", "knowledge files written after init stay invisible to git");
@@ -142,11 +124,6 @@ test("AC1: init --knowledge=local -> clean status and all rules; lane start/comm
   );
   assert.deepEqual(leaked, [], "no agc file in any commit");
 });
-
-// ============================================================================
-// AC2 (Fix 1): init's rules follow the workspace, never touch a team file, and refuse bad input
-// before writing anything.
-// ============================================================================
 
 test("AC2 (a): a ticketDir of work/tickets yields /work/tickets/ instead of /docs/tickets/", () => {
   const repo = makeRepo();
@@ -222,7 +199,6 @@ test("AC2 (e): --knowledge=foo exits 2 with the bad-value message and writes not
   assert.deepEqual(snapshotTree(repo), before);
   const exAfter = fs.existsSync(excludePath(repo)) ? fs.readFileSync(excludePath(repo), "utf-8") : null;
   assert.equal(exAfter, exBefore);
-  // Boundary inputs: empty value and the separate-argument form are refused the same way.
   const empty = agc(repo, ["init", "--knowledge="]);
   assert.equal(empty.status, 2, empty.stderr);
   assert.ok(empty.stderr.includes('agc init: --knowledge must be "local" or "repo" (got "")'), empty.stderr);
@@ -240,11 +216,6 @@ test("AC2 (f): a subdirectory workspace sub/ gets /sub/specs/ etc.", () => {
     assert.ok(!lines.includes(rule), `the root-anchored ${rule} must not be written for a sub workspace`);
   }
 });
-
-// ============================================================================
-// Copy / Strings: usage text and the feature subcommand list (e447.usage-init, e447.usage-feature,
-// e447.feature-unknown). WHY: the usage is the only in-tool documentation of the flag and of reseed.
-// ============================================================================
 
 test("Copy e447.usage-init / e447.usage-feature: usage names --knowledge, the start snapshot and feature reseed", () => {
   const r = spawnSync(process.execPath, [AGC_INIT], { encoding: "utf-8" });
@@ -284,12 +255,6 @@ test("Copy e447.feature-unknown: the subcommand list names reseed", () => {
   assert.equal(none.status, 2, none.stderr);
   assert.ok(none.stderr.includes("agc feature: missing subcommand (start | finish | reseed)"), none.stderr);
 });
-
-// ============================================================================
-// AC18 [A1] (T-E447-08, review round 1 R2 e): init refuses a ticketDir that cannot be written as an
-// exact exclude rule. WHY: a gitignore rule built from `work/tick*ts` would be a pattern, excluding
-// other paths the team tracks; refusing before any write keeps the repo exactly as it was.
-// ============================================================================
 
 test("AC18: ticketDir \"work/tick*ts\" -> init --knowledge=local --artifacts=local exits 2 with e447.init-ticketdir-unsafe; config, exclude and adapter files byte-unchanged", () => {
   const repo = makeRepo();

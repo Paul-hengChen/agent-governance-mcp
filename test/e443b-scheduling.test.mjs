@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-1..A2-6, A2-11..A2-14, A2-22, A2-26, A2-27:
-// the lane launcher's scheduling, refusals and launch state (tools/lane-launch.ts, scripts/lane-launch.mjs).
-// WHY: the launcher starts lanes with nobody at the keyboard, so it may start only what the approved manifest
-// allows (a human Decisions row, the manifest tier, a 波次 column, no same-wave dependency, batch lanes only),
-// never more lanes than the parallel limit, never a lane twice, never a lane whose depended-on lane is not met,
-// and it must never write the manifest or any tracked path. A lane frees its slot only on its final report
-// (the lane-protocol §6 lane report, or a report after a §3 batch stop) — a progress report never finishes it.
-// Seams (architecture `LaunchDeps`): every run uses the stand-ins of test/fixtures/e443b/harness.mjs — a scripted
-// window driver, a fake clock whose poll sleeps post mailbox reports / edit ticket statuses, temp host paths and
-// a feature-start runner that only runs `git worktree add` in a temp primary. No real window, session or
-// `agc feature start`. Only the A2-11 / A2-12 refusal cases spawn the real `node scripts/lane-launch.mjs`
-// (they end before any host seam; HOME points at an empty temp dir). Each title starts with its AC id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,7 +33,6 @@ const WAVE1 = (ids) => ids.map((id) => lane(id, id.toUpperCase()));
 const EXIT = (n) => `lane-launch: no lane of wave ${n} is running — exiting`;
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 
-/** Each poll posts the final report of the earliest-opened lane whose report is not posted yet. */
 function finishOnePerPoll(env, holder) {
   return () => {
     const next = holder.h.driver.opens.map((o) => o.lane).find((l) => !holder.track.reported.has(l));
@@ -58,7 +43,6 @@ function finishOnePerPoll(env, holder) {
   };
 }
 
-/** Number of poll sleeps that happened before the driver opened `laneId`'s first window. */
 function pollsBeforeOpen(h, laneId) {
   let polls = 0;
   for (const e of h.timeline) {
@@ -68,7 +52,6 @@ function pollsBeforeOpen(h, laneId) {
   return -1;
 }
 
-/** Nothing reached a host seam or the launch-state / lock files. */
 function assertNothingStarted(env, h) {
   assert.equal(h.driver.opens.length, 0, "no window opened");
   assert.equal(h.driver.writes.length, 0, "no text sent");
@@ -76,12 +59,7 @@ function assertNothingStarted(env, h) {
   assert.ok(!fs.existsSync(env.lockPath), "no lock file left behind");
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-1 / A2-2 — parallel limit
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-1: a wave of four lanes under laneLaunchLimit 2 never has more than two running and starts all four", async () => {
-  // WHY: the limit protects the one shared account quota; lanes over it queue and start as others finish.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: WAVE1(["t1", "t2", "t3", "t4"]), config: { laneLaunchLimit: 2 } });
   const holder = {};
@@ -103,7 +81,6 @@ test("A2-1: a wave of four lanes under laneLaunchLimit 2 never has more than two
 });
 
 test("A2-2: with no laneLaunchLimit key a wave of five lanes runs at most three at once", async () => {
-  // WHY: the default (3) applies when the key is absent; the config loader fills no default itself.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: WAVE1(["t1", "t2", "t3", "t4", "t5"]) });
   const holder = {};
@@ -119,19 +96,14 @@ test("A2-2: with no laneLaunchLimit key a wave of five lanes runs at most three 
   assert.ok(h.out.includes("queued t5 — parallel limit 3"), h.out.join("\n"));
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-3 / A2-4 / A2-14 — dependencies (Q1 (b))
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-3: a lane whose depended-on lane is not merged is not started and is listed as waiting on it", async (t) => {
-  // WHY: a dependent lane started before its dependency merged would build on code that is not in its base.
   const L = await loadLaunch();
   const lanes = [lane("t1", "T1", 1), lane("t2", "T2", 2, ["t1"])];
 
   await t.test("the depended-on branch exists but is not an ancestor of main", async () => {
     const env = makeEnv({ lanes });
     makeBranch(env, "feat/t1-fx");
-    laneReport(env, "t1"); // wave 1 is finished, so wave 2 is current
+    laneReport(env, "t1");
     const h = makeDeps(env);
     const r = await runCore(L, env, h.deps);
     assert.equal(r.code, 0);
@@ -153,8 +125,6 @@ test("A2-3: a lane whose depended-on lane is not merged is not started and is li
 });
 
 test("A2-4: with knowledge local a merged depended-on lane without a finish record keeps its dependent waiting", async (t) => {
-  // WHY: under knowledge local the dependent lane's knowledge files come from the finish copy-back, so a merge
-  // alone is not enough — `agc feature finish --shipped` must have run for the depended-on lane.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1", 1), lane("t2", "T2", 2, ["t1"])], config: { artifacts: "local", knowledge: "local" } });
   makeBranch(env, "feat/t1-fx", { merge: true });
@@ -181,8 +151,6 @@ test("A2-4: with knowledge local a merged depended-on lane without a finish reco
 });
 
 test("A2-14: after wave 1 finished and merged, wave 2 lanes whose depended-on lanes are met start from main; an unmet one waits", async () => {
-  // WHY: the launcher is re-run after each 波次's pull request merged; the next wave branches from main, and
-  // its prompt carries main's sha as the base.
   const L = await loadLaunch();
   const { parseManifest, renderPrompt } = await loadManifestTools();
   const env = makeEnv({
@@ -207,13 +175,7 @@ test("A2-14: after wave 1 finished and merged, wave 2 lanes whose depended-on la
   assert.ok(sent.includes(expected.prompt), "the prompt is render --batch with main's sha as the base");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-5 / A2-6 — launch state and the manifest (CLI level, in-process)
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-5: a second run starts no running or finished lane again and the launch-state file stays untracked", async () => {
-  // WHY: the integrator re-runs the launcher (next wave, after a usage limit); a lane started twice would put two
-  // sessions on one worktree. The state lives in the git common dir, so no tracked or untracked path appears.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: WAVE1(["t1", "t2", "t3"]) });
   const before = gitOk(["status", "--porcelain"], env.primary);
@@ -244,7 +206,6 @@ test("A2-5: a second run starts no running or finished lane again and the launch
 });
 
 test("A2-6: no launcher run, a refusal included, changes the manifest's bytes", async (t) => {
-  // WHY: the manifest is the human-approved plan (R4: the launcher only reads it).
   const L = await loadLaunch();
   const check = async (name, setup, expectCode, extra = () => {}) => {
     await t.test(name, async () => {
@@ -276,12 +237,7 @@ test("A2-6: no launcher run, a refusal included, changes the manifest's bytes", 
   );
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-11 / A2-12 / A2-22 — manifest refusals
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-11: no 人類 Decisions row, or cutApprovalAutoTier.manifest not true, refuses, names the reason, exits non-zero and starts nothing", async (t) => {
-  // WHY: batch lanes skip typed approval only under an approved manifest and the manifest tier.
   const L = await loadLaunch();
   await t.test("no 人類 Decisions row", async () => {
     const env = makeEnv({ lanes: WAVE1(["t1"]), human: false });
@@ -328,7 +284,6 @@ test("A2-11: no 人類 Decisions row, or cutApprovalAutoTier.manifest not true, 
 });
 
 test("A2-12: a manifest with no 波次 column is refused with the reason and a non-zero exit", async (t) => {
-  // WHY: without 波次 the launcher cannot tell which lanes may run together; such a wave stays hand-started.
   const L = await loadLaunch();
   const NO_WAVE = REFUSED("the manifest has no 波次 column; add it at Stage 1 or start the lanes by hand");
   await t.test("core", async () => {
@@ -356,8 +311,6 @@ test("A2-12: a manifest with no 波次 column is refused with the reason and a n
 });
 
 test("A2-22: a 相依 cell naming a lane of the same 波次 refuses the run, naming both lanes and the wave", async () => {
-  // WHY (G1 (b)): two lanes of one wave run at the same time, so a dependency between them cannot be met; the
-  // integrator moves the dependent lane to a later wave at Stage 1.
   const L = await loadLaunch();
   const env = makeEnv({
     lanes: [lane("t1", "T1", 1), lane("t2", "T2", 1, ["t1"]), lane("t3", "T3", 2), lane("t4", "T4", 2, ["t3"])],
@@ -367,18 +320,11 @@ test("A2-22: a 相依 cell naming a lane of the same 波次 refuses the run, nam
   assert.equal(r.code, 1);
   assert.ok(h.err.includes(REFUSED("lane t2 depends on t1 in the same wave 1; move t2 to a later wave")), h.err.join("\n"));
   assert.ok(h.err.includes(REFUSED("lane t4 depends on t3 in the same wave 2; move t4 to a later wave")), "one line per pair, any wave");
-  // Flipped by E495 (specs/e486-e495-same-wave-deps.md, ruling R18): validate now refuses a same-wave 相依 entry with
-  // DEPS_SAME_WAVE, so the launcher also names that validation error; was the assertion that no line says does not validate.
   assert.ok(h.err.some((l) => l.startsWith(REFUSED("the manifest does not validate: DEPS_SAME_WAVE "))), "the refusal names the DEPS_SAME_WAVE validation error");
   assertNothingStarted(env, h);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-13 — batch-lane filter
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-13: a lane with approval human or a ticket without a ticket file is not started and listed; the others start", async () => {
-  // WHY: only batch lanes (lane-protocol §3) may run without typed approval.
   const L = await loadLaunch();
   const env = makeEnv({
     approval: true,
@@ -399,12 +345,7 @@ test("A2-13: a lane with approval human or a ticket without a ticket file is not
   assert.ok(!fs.existsSync(env.worktree("t1")) && !fs.existsSync(env.worktree("t2")), "no worktree for a lane not started");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-26 / A2-27 — the finished signal (Q2 (a))
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-26: progress reports never finish a lane: it stays running, keeps its slot and the queued lane waits", async (t) => {
-  // WHY: lanes send a type: report at every hop; freeing the slot on one would start a lane over the limit.
   const L = await loadLaunch();
   const lanes = [{ lane: "t1", tickets: ["T1", "T1B"], wave: 1 }, lane("t2", "T2")];
 
@@ -439,7 +380,6 @@ test("A2-26: progress reports never finish a lane: it stays running, keeps its s
 });
 
 test("A2-27: a lane report, or a report while every ticket is done or stopped (one stopped), finishes the lane and frees its slot", async (t) => {
-  // WHY: the two final reports of lane-protocol §6 and §3 (e); only they hand the slot to the queued lane.
   const L = await loadLaunch();
   const lanes = [{ lane: "t1", tickets: ["T1", "T1B"], wave: 1 }, lane("t2", "T2")];
 
@@ -448,8 +388,6 @@ test("A2-27: a lane report, or a report while every ticket is done or stopped (o
     let h;
     h = makeDeps(env, {
       onPoll: (n) => {
-        // E508 re-baseline (docs/tickets/E508.md S14): a multi-ticket lane finishes on a lane report only once every
-        // ticket has settled, so both of t1's tickets are marked done before its lane report.
         if (n === 1) {
           setTicketStatus(env, "t1", "T1", "done");
           setTicketStatus(env, "t1", "T1B", "done");

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E269 / E274: keeps a cap number in a test TITLE equal to the number the test ASSERTS.
-// WHY: zero-headroom caps are re-measured and bumped on nearly every content wave, and the
-// title is a second place to forget (fixed by hand three times before this check existed).
-// Scope limit: only titles carrying a literal number after "≤" or "<=" are checked; prose such as
-// "~1830 lighter" is not. Spec: specs/e269-rule-text-budget.md (AC6, E274 check decision).
-// E269_TITLE_SYNC_TARGET overrides the file under check (negative controls run on a copy
-// outside the worktree).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,8 +7,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET = process.env.E269_TITLE_SYNC_TARGET ?? path.join(ROOT, "test", "context-budget.test.mjs");
 
-// Splits source into top-level test() blocks: a block runs from a line starting `test(` (or
-// indented `test(` inside a loop) to the line before the next one.
 export function splitTestBlocks(src) {
   const lines = src.split("\n");
   const blocks = [];
@@ -41,8 +31,6 @@ export function titleCapMismatches(src) {
     if (!m) continue;
     checked++;
     const titleN = m[1];
-    // An asserted cap is a comparison `x <= N` directly followed by "," (the assert message
-    // follows); numbers inside message strings never end in a comma, so they are not counted.
     const asserted = [...body.matchAll(/<=\s*(\d+)\s*,/g)].map((x) => x[1]);
     if (!asserted.includes(titleN)) {
       bad.push(`title says ${titleN} but body asserts [${asserted.join(", ") || "none"}]: ${title.trim()}`);

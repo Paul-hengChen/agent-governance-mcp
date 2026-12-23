@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443A-01) for specs/e443a-manifest-waves.md A1-1..A1-3: the optional `波次` Lanes column (right after
-// `相依`) and the restricted `相依` format that `fanout.mjs validate` checks only while `波次` is present.
-// WHY: a wave manifest is compared mechanically with the approved wave table, so a typo in a dependency must be
-// caught at validate time, before a lane starts too early; and every manifest written before this column existed
-// must validate exactly as it did, because integrators and other tests depend on those results.
-// Fixtures: test/fixtures/e443a/manifest-waves.md (header shape 3) and manifest-8col.md; shape 4 and the
-// 9-column `approval` shape are derived in-test, one-cell mutations are written to os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -37,13 +28,10 @@ function cli(args, cwd = ROOT) {
 const errLines = (r) => r.stderr.split("\n").filter((l) => l.startsWith("fanout: error:"));
 const loadManifestModule = () => import("../dist/tools/fanout-manifest.js");
 
-// --- manifest text helpers -------------------------------------------------------------------------------------
-
 const rowIndex = (lines, lane) => lines.findIndex((l) => l.startsWith(`| ${lane} |`));
 const cellsOf = (row) => row.split("|").slice(1, -1).map((c) => c.trim());
 const rowOf = (cells) => `| ${cells.join(" | ")} |`;
 
-/** The manifest with lane `lane`'s cell under header `column` set to `value` (one cell, one line). */
 function setCell(text, lane, column, value) {
   const lines = text.split("\n");
   const header = cellsOf(lines.find((l) => l.startsWith("| lane |")));
@@ -57,10 +45,8 @@ function setCell(text, lane, column, value) {
   return lines.join("\n");
 }
 
-/** 1-based line of lane `lane`'s row. */
 const lineOf = (text, lane) => rowIndex(text.split("\n"), lane) + 1;
 
-/** Append an `approval` column to the Lanes table; `values` maps lane → cell (default `—`). */
 function withApproval(text, values = {}) {
   const lines = text.split("\n");
   const h = lines.findIndex((l) => l.startsWith("| lane |"));
@@ -73,11 +59,8 @@ function withApproval(text, values = {}) {
   return lines.join("\n");
 }
 
-/** The row-error line `validate` prints (existing row-error path: lane-attributed, section + line). */
 const rowError = (code, lane, text, message) =>
   `fanout: error: ${code}: lane ${lane} (section "## Lanes" line ${lineOf(text, lane)}): ${message}`;
-
-// --- throwaway git repo for `check` ----------------------------------------------------------------------------
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -106,13 +89,7 @@ function repoWithLaneBranch(branch, changed) {
   return root;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-1 — a valid wave manifest validates, checks, and parses wave + depLanes
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-1: a Lanes table with 波次 (shapes 3 and 4) validates, checks clean, and parses wave and depLanes", async (t) => {
-  // WHY: the 波次 column is only useful if a manifest that carries it is dispatchable like any other — validate,
-  // render and check must accept it — and the comparison reads each lane's wave and dependency list from parseManifest.
   const shape4 = withApproval(WAVES, { la: "human", lb: "" });
   const { parseManifest } = await loadManifestModule();
 
@@ -126,7 +103,6 @@ test("A1-1: a Lanes table with 波次 (shapes 3 and 4) validates, checks clean, 
   });
 
   await t.test("parseManifest gives each lane its wave and depLanes (`, `  `、`  `，` separators, 無 = none)", () => {
-    // Re-pinned by E495 (specs/e486-e495-same-wave-deps.md): ld moved to wave 3 and le to wave 4 so every 相依 entry names an earlier wave; was ld wave 2, le wave 3.
     const expected = {
       la: { wave: 1, depLanes: [] },
       lb: { wave: 1, depLanes: [] },
@@ -148,7 +124,6 @@ test("A1-1: a Lanes table with 波次 (shapes 3 and 4) validates, checks clean, 
     assert.equal(lanes.find((l) => l.lane === "la").approval, "human");
     assert.equal(lanes.find((l) => l.lane === "lb").approval, undefined, "empty approval cell");
     assert.equal(lanes.find((l) => l.lane === "lc").approval, undefined, "— approval cell");
-    // a shape-4 row whose approval cell holds a wave-like value is still an approval error, not a wave
     const bad = cli(["validate", tmpFile("bad-approval.md", withApproval(WAVES, { la: "1" }))]);
     assert.equal(bad.status, 2);
     assert.match(bad.stderr, /APPROVAL_VALUE_UNKNOWN: lane la /);
@@ -164,15 +139,7 @@ test("A1-1: a Lanes table with 波次 (shapes 3 and 4) validates, checks clean, 
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-2 — malformed 波次 / 相依 cells are row errors
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-2: a bad 波次 or 相依 cell exits 2 with exactly one lane-attributed row error naming the cell", async (t) => {
-  // WHY: 相依 is the machine-read edge of the dependency graph once 波次 is present; prose, a self-edge, an unknown
-  // lane or an edge into a later wave would let a lane start before the work it needs, so validate refuses it.
-  // Lane lb (wave 1) is named in lc's and le's 相依, so its bad 波次 also proves the later-wave check is skipped
-  // when a wave cell is itself in error, and that a lane with a row error is still a known lane.
   const cases = [
     ["波次 0", "lb", "波次", "0", "WAVE_NOT_INTEGER", '波次 cell is "0" — must be a positive integer'],
     ["波次 1.5", "lb", "波次", "1.5", "WAVE_NOT_INTEGER", '波次 cell is "1.5" — must be a positive integer'],
@@ -184,7 +151,6 @@ test("A1-2: a bad 波次 or 相依 cell exits 2 with exactly one lane-attributed
     ["相依 unknown lane", "lc", "相依", "la, zz", "DEPS_LANE_UNKNOWN", '相依 cell names "zz", which is not a lane of a Lanes table with 波次 in this manifest'],
     ["相依 self", "lc", "相依", "lc", "DEPS_SELF", "相依 cell names the lane itself"],
     ["相依 later wave", "la", "相依", "lc", "DEPS_LATER_WAVE", '相依 cell names "lc", which is in a later wave (2 > 1)'],
-    // boundary inputs (I1): empty cell, empty entry, 無 combined with names
     ["相依 empty", "lc", "相依", "", "DEPS_NOT_LANE_LIST", '相依 cell "" is not 無 or a comma-separated list of lane names — notes go in 範圍切線'],
     ["相依 empty entry", "lc", "相依", "la,,lb", "DEPS_NOT_LANE_LIST", '相依 cell "la,,lb" is not 無 or a comma-separated list of lane names — notes go in 範圍切線'],
     ["相依 無 plus a name", "lc", "相依", "無、la", "DEPS_NOT_LANE_LIST", '相依 cell "無、la" is not 無 or a comma-separated list of lane names — notes go in 範圍切線'],
@@ -208,13 +174,7 @@ test("A1-2: a bad 波次 or 相依 cell exits 2 with exactly one lane-attributed
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-3 — manifests without 波次 behave exactly as before
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-3: manifests without 波次 keep their pre-ticket validate results; 相依 stays free text", async (t) => {
-  // WHY: the 波次 / 相依 checks are opt-in per Lanes table; every existing manifest (and every adopter's) must
-  // validate exactly as before, prose in 相依 included, or the new format would break plans already approved.
   const { parseManifest } = await loadManifestModule();
 
   await t.test("an 8-column manifest (prose in 相依) validates with the pinned pre-ticket output", () => {

@@ -1,8 +1,8 @@
 # Fan-out: E691（刪 `test/` 的註解、過時測試與標題、清理的遺留項）
-base: b4ba91fb    integration branch: integ/e691
+base: 74ae60ae    integration branch: integ/e691
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E691）派工中。只有一波、一條 lane。**
+**狀態：已結案 2026-12-23。第 1 波（E691）經 `integ/e691` 合進 `main`；只有一波、一張票，已完成，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-22-comment-cleanup-leftovers.md」，2026-12-23）。票面以 `docs/tickets/E691.md` 與 `docs/discussions/2026-12-22-comment-cleanup-leftovers.md` 的 R1–R6 為準、不重開。一個 PR 合進 `main`。發版不在本清單。
 
@@ -63,9 +63,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e691：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 74ae60a
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e691 @ 2b0f684）
+- lane-status：primary（main ← integ/e691 @ 2b0f684）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波（E691）經 `integ/e691` 合進 `main`，本清單唯一的票完成，沒有停票；backlog E693 隨它關閉。lane 紀錄在 `.current/history/2026-12/e691/`；finish 沒有配號，沒有 `pending-tickets.md`，沒有未配號的新發現。還沒發版。
+- 給之後的票：`test/` 的 `.mjs` 也不能再有註解，`pretest` 與 CI 的 `check:no-comments` 都會擋。`test/` 的行號大幅位移，以前寫的測試行號引用不再準；要看刪掉的註解，讀刪註解的 commit `e1525fe6` 的前一版。
+- code-reviewer 的 optional（不開票）：`test/feature-lease.test.mjs` 的 SQ4 仍用舊的暫存目錄前綴 `flease-e13ac4b-`，失敗訊息仍寫 unchanged from pre-E13；`test/e448-judge-evidence-checks.test.mjs` 的一則失敗訊息仍寫 (code and comments)；本票之前就沒人用、票上沒列的名稱留在原處。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票（E631–E693 這一批與本清單）都還沒發版。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）；本波沒有改變工具行為。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-23 | 人類 | 裁定 R1–R6、票檔 E691（58 個測試刪除、25 個改標題、三個沒人讀的測試資料檔）、backlog 列 E691 與 E693、波次表（一張票、一波） | `docs/discussions/2026-12-22-comment-cleanup-leftovers.md`（`## Wave table`、`## Approval`，spec-workshop 核准），commit `bfb59ffc`（PR #466 merge `b4ba91fb`） |
 | 2026-12-23 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e631-e692.md` | 本整合者 session |
+| 2026-12-23 | 整合者 | 派工：清單經 PR #467 合進 `main`（merge `74ae60ae`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（允許路徑在該 sha 都對得到檔案；`docs/lane-protocol.md`、補充規則、`scripts/check-no-comments.mjs`、`bin/agc-init.mjs`、`scripts/lane-launch.mjs` 都在；完成定義每列有票；信箱 e691 建好、監看 baseline 0）；`lane-launch.mjs` 啟動第 1 波 | 本檔 |
+| 2026-12-23 | 整合者 | cut 預審：e691（T-E691-01..19，lane commit `c941440e`）`close`；`check --cut` 0 out of bounds；人類列的 58 與 25 只算 R5 的測試，票檔兩張表是 59 與 27，多出的三列（E693 的快照比對、E517 S3 的標題、e90 標題的數字）在核准的討論紀錄與票檔內，範圍相同 | e691 to-integrator#2、#3 |
+| 2026-12-23 | 整合者 | lane 驗證並合併：e691 @ `fdd44ac5`，CI run 51247984104 綠（Node 20、22），`fanout check` 0 out of bounds，19 份 PASS 證據相符，刪註解的 commit `e1525fe6` 由整合者重跑 `--same-code` exit 0；`--no-ff` 合併 `d90f9ed2`，無衝突，merge-invariants PASS，build 無差異，audit、`check:agent-map`、`check:no-comments` exit 0；`finish e691 --shipped` 沒有配號、沒有新發現 | e691 to-integrator#9 |

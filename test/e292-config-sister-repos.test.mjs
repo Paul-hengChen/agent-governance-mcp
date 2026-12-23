@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E292-01) for specs/e292-sister-repos.md AC-E292-1..2: the `sisterRepos` config key. The integrator reads
-// each sister repo through this declaration and `handoff --check` resolves manifest rows through it, so the loader
-// must keep every valid entry byte-verbatim in list order, drop every invalid one silently (a bad entry must never
-// break unrelated tools by failing the config), and never hand an absolute or `~` path to its consumers. The key is
-// additive-optional, so the config schema version must not move. Fixtures are temp workspaces under os.tmpdir();
-// nothing reads this repo's own .current/.config.json.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,7 +10,6 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "e292-cfg-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 let n = 0;
-/** A fresh workspace (fresh path => no mtime-cache reuse) whose config holds `body`. */
 function ws(body) {
   const dir = path.join(TMP, `w${n++}`);
   fs.mkdirSync(path.join(dir, ".current"), { recursive: true });
@@ -34,7 +25,6 @@ const load = (sisterRepos) => {
 const good = (over = {}) => ({ name: "receiver", path: "../receiver", owns: "the device protocol", ...over });
 
 test("AC-E292-1 valid entries kept in list order, verbatim, optional fields only when valid", () => {
-  // WHY: order is the declared order the SOP reads; strings go to commands/prompts as typed.
   const r = load([
     good({ backlog: "docs/backlog.md", contracts: ["README.md", "docs/a b/ç 檔.md"] }),
     good({ name: "z.1_-", path: "./x/../y ", owns: " owns ç " }),
@@ -69,7 +59,6 @@ test("AC-E292-1 each invalid shape drops only its entry", () => {
   for (const b of bad) {
     assert.deepEqual(load([b, keep]), [keep], `dropped: ${JSON.stringify(b)}`);
   }
-  // a name such as ..foo / .hidden is valid
   assert.equal(load([good({ name: "..foo" }), good({ name: ".x" })]).length, 2);
 });
 
@@ -93,7 +82,6 @@ test("AC-E292-1 parseSisterRepos is pure and never throws on junk", () => {
 });
 
 test("AC-E292-2 a v2 config with the key is not rewritten", () => {
-  // WHY: human ruling 2026-10-19 — additive-optional, no bump, no migration heal-write.
   const dir = ws({ schema_version: 2, sisterRepos: [good()] });
   const file = path.join(dir, ".current", ".config.json");
   const before = fs.readFileSync(file, "utf8");

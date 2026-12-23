@@ -1,22 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E491-03) for docs/tickets/E491.md S1..S6 (specs/e486-e491-target-branch.md, Copy / Strings
-// sop.target-line, sop.target-rule and const.pull). S7 is the full suite (command npm test), with the re-pinned
-// literals in eleven test files, the regenerated compose goldens and the four re-baselined budget caps.
-// WHY: a manifest can name the branch its wave merges into (a `target:` line), but nothing wrote that line and
-// the integrator SOP merged every wave into `main`: Stage 5b pulled `main` and cut the integration branch from it,
-// Stage 6 opened the pull request against `main` and waited for `origin/main`, the lane checks compared lanes
-// with `main`, and the constitution's base list allowed `pull --ff-only` only on `main`. An integrator whose
-// fan-out targets another branch (say `release/2.3`) had to stop at Stage 6 step 5. Now Stage 1 writes the
-// `target:` line, every step that names the branch the wave merges into (or the branch a lane is compared
-// against) says `<target>`, and the base list may pull the fan-out's target branch. The section names that other
-// tests find sections by keep `main`.
-// Each SOP line is found by its own text or its section heading, never by a line index or a frozen copy of the
-// line, so an unrelated edit to the SOP does not turn these tests red; they fail when a rule they check is removed.
-// Positive checks read the COMPOSED integrator prompt (what an adopter's integrator receives). No-`main` checks
-// read the content files: the composed prompt expands `<agc install>` to this checkout's path, which could itself
-// contain the word `main`. The constitution check (S5) still pins its line against the frozen before-text.
-// Every title starts with its scenario id.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -34,39 +15,26 @@ const MAIN_WORD_RE = /\bmain\b/;
 const { PROMPT_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "registry.js"));
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 
-// FROZEN: Copy / Strings of docs/tickets/E491.md, verbatim.
 const TARGET_LINE =
   "Add a `target: <branch>` line under `base:`, naming the branch the wave merges into (`<target>` below): under a conductor, the `target` in `agc-conductor.json`; otherwise the branch the human names in this session, else the branch `git ls-remote --symref origin HEAD` names, else `main` — never the checked-out branch; show it with the manifest at Stage 2.";
-// The sentence sop.target-line follows, after one space.
 const BRANCH_NAMING = "Branch naming `feat/<ticket-id>-<slug>`; the lane name resolves from the branch.";
-// sop.target-rule, Stage 5b step 1 start.
 const S5B_STEP1_START =
   "1. `git fetch`, then on `<target>` (the manifest's `target:`; `main` when it has none) `git -c pull.rebase=false pull --ff-only`";
-// The only `main` words step 1 may keep.
 const S5B_STEP1_MAIN = "`main` when it has none";
-// sop.target-rule, Stage 5b step 2.
 const S5B_STEP2 = "2. `git switch -c integ/<feature> <target>`.";
-// sop.target-rule, Stage 6 intro sentence.
 const S6_INTRO = "`<target>` moves only by pull request merge, never by a push from this role.";
-// const.pull: the span before and after.
 const CONST_PULL_OLD = "`git -c pull.rebase=false pull --ff-only` on `main` is on the base list";
 const CONST_PULL_NEW = "`git -c pull.rebase=false pull --ff-only` on `main` or the fan-out's target branch is on the base list";
 const PULL_CMD = "git -c pull.rebase=false pull --ff-only";
 
-// Stage 1 step 6's wave and dependency sentences: their lead-in and the rule sop.target-line must sit before.
 const WAVE_ANCHOR = "**Wave and dependency columns**";
 const WAVE_RULE = "a lane never depends on a lane of its own wave";
-// The Work overview row 6 label (other tests find the row by it).
 const OVERVIEW6_LABEL = "| 6. Bookkeeping, main, teardown |";
-// FROZEN: content/const-15-core-tail.md line 14 before this ticket (lane base 0b1e1dcd), byte for byte.
 const BEFORE_CONST_LINE14 =
   "  - `git -c pull.rebase=false pull --ff-only` on `main` is on the base list as read-plus-ff: a `fetch` plus a fast-forward of the tracking branch, never a merge commit. A protected default branch moves only by pull request merge — no role pushes it.";
-// FROZEN: the Stage 6 heading (other tests find the section by it).
 const STAGE6_HEADING = "## Stage 6 — `main` and teardown";
-// Pull commands the SOP runs: Stage 5b step 1, Stage 6 steps 4 and 5, and the Git operations paragraph.
 const PULL_COUNT = 4;
 
-/** The composed integrator prompt text, built the way the registered `integrator` prompt builds it. */
 function composedIntegrator() {
   const entry = PROMPT_REGISTRY.find((p) => p.name === "integrator");
   assert.ok(entry, "the integrator prompt is registered");
@@ -81,8 +49,6 @@ function composedIntegrator() {
 }
 const readSop = () => fs.readFileSync(SOP_FILE, "utf-8");
 
-/** Lines of the section whose heading starts with `heading` (heading included), up to the next heading of the
- * same or a higher level. */
 function section(lines, heading) {
   const level = heading.match(/^#+/)[0].length;
   const at = lines.findIndex((l) => l.startsWith(heading));
@@ -94,7 +60,6 @@ function section(lines, heading) {
   });
   return lines.slice(at, end < 0 ? lines.length : end);
 }
-/** The single line of `lines` starting with `prefix`. */
 function only(lines, prefix, what) {
   const hits = lines.filter((l) => l.startsWith(prefix));
   assert.equal(hits.length, 1, `exactly one ${what}`);
@@ -103,10 +68,8 @@ function only(lines, prefix, what) {
 const step = (lines, n, where) => only(lines, `${n}. `, `${where} step ${n}`);
 
 test("S1: Stage 1 step 6 holds sop.target-line once, right after the branch-naming sentence and before its wave and dependency sentences", () => {
-  // Sanity on the frozen literal: the Copy is adopter-portable (content/** ships to every adopter).
   assert.ok(!BARE_TICKET_RE.test(TARGET_LINE), "sop.target-line carries no bare ticket id");
 
-  // Served text: what an integrator actually reads.
   const served = section(composedIntegrator().split("\n"), "## Stage 1");
   const servedStep6 = step(served, 6, "Stage 1");
   assert.equal(count(servedStep6, TARGET_LINE), 1, "served Stage 1 step 6 holds sop.target-line exactly once");
@@ -114,7 +77,6 @@ test("S1: Stage 1 step 6 holds sop.target-line once, right after the branch-nami
   assert.ok(servedStep6.includes(WAVE_ANCHOR) && servedStep6.includes(WAVE_RULE), "served step 6 still holds the wave and dependency sentences and their own-wave rule");
   assert.ok(servedStep6.indexOf(TARGET_LINE) < servedStep6.indexOf(WAVE_ANCHOR), "sop.target-line sits before the wave and dependency sentences");
 
-  // Content file: the same placement on step 6, found by its section heading and step number.
   const sop = readSop();
   const step6 = step(section(sop.split("\n"), "## Stage 1"), 6, "Stage 1");
   assert.ok(step6.includes(BRANCH_NAMING + " " + TARGET_LINE), "content step 6 holds sop.target-line right after the branch-naming sentence");
@@ -124,17 +86,14 @@ test("S1: Stage 1 step 6 holds sop.target-line once, right after the branch-nami
 });
 
 test("S2: Stage 5b step 1 and Stage 6 steps 3, 4 and 5 merge into the target and name main only as the no-target default", () => {
-  // Served text: the steps an integrator follows to land the wave.
   const lines = composedIntegrator().split("\n");
   const s5b = section(lines, "### 5b. Merge");
   const s6 = section(lines, "## Stage 6");
   assert.ok(step(s5b, 1, "Stage 5b").startsWith(S5B_STEP1_START), "Stage 5b step 1 starts as sop.target-rule says");
-  // Re-pinned by E492 (specs/e486-e492-stage6-any-host.md sop.host-first): sop.host-first sits after "3. "; was "3. `gh pr create` with base …".
   assert.ok(step(s6, 3, "Stage 6").startsWith("3. Run `agc pr-host` first: the commands in steps 3–4 are its `github` ones, and the host list at the end of this step gives the others. `gh pr create` with base `<target>`, head `integ/<feature>`"), "step 3 opens the pull request with base <target>");
   assert.ok(step(s6, 4, "Stage 6").includes("`git fetch` until `origin/<target>` contains the pull request head"), "step 4 waits for origin/<target>");
   assert.ok(step(s6, 5, "Stage 6").startsWith("5. `git switch <target>`, then `" + PULL_CMD + "`."), "step 5 switches to <target>, then pulls");
 
-  // Content file: none of those steps names `main`, except the no-target default in step 1.
   const file = readSop().split("\n");
   const f5b = section(file, "### 5b. Merge");
   const f6 = section(file, "## Stage 6");
@@ -152,10 +111,7 @@ test("S2: Stage 5b step 1 and Stage 6 steps 3, 4 and 5 merge into the target and
 test("S3: Stage 5b step 2, the lane checks, the lane report, the read-only commands and the Stage 6 intro start from the target, and the Stage 6 names are unchanged", () => {
   const lines = composedIntegrator().split("\n");
   const served = lines.join("\n");
-  // Stage 5b step 2 cuts the integration branch from <target>.
   assert.equal(step(section(lines, "### 5b. Merge"), 2, "Stage 5b"), S5B_STEP2, "step 2 cuts integ/<feature> from <target>");
-  // Lane checks (5a table): the comparisons read <target>..<branch>; fanout check carries no --base, so it
-  // checks against the manifest's target line.
   const s5a = section(lines, "### 5a. Lane layer");
   const head = only(s5a, "| HEAD and commits |", "HEAD and commits row");
   assert.ok(head.includes("`git log --oneline <target>..<branch>`"), "HEAD and commits compares with <target>");
@@ -165,13 +121,10 @@ test("S3: Stage 5b step 2, the lane checks, the lane report, the read-only comma
   assert.equal(only(s5a, "- branch sha + ", "lane report commit-list item"), "- branch sha + the `<target>..<branch>` commit list;", "the lane report lists <target>..<branch>");
   assert.ok(only(section(lines, "## Status"), "Read-only:", "read-only commands line").includes("`git log <target>..<branch>`"), "the read-only commands compare with <target>");
   assert.equal(count(served, "main..<branch>"), 0, "no comparison against main is served");
-  // Stage 6 intro names <target>.
   const s6 = section(lines, "## Stage 6");
   const intro = s6.slice(1).find((l) => l.trim() !== "");
   assert.ok(intro.startsWith(S6_INTRO + " Everything below runs on"), "the Stage 6 intro names <target>, then continues unchanged");
 
-  // Work overview and Lifecycle rows for Stage 6 say "the target branch"; the row label and the Stage 6 heading
-  // keep `main` (other tests find sections by them).
   const file = readSop().split("\n");
   const overview6 = only(section(file, "## Work overview"), "| 6. ", "Work overview row 6");
   assert.ok(overview6.startsWith(OVERVIEW6_LABEL), "Work overview row 6 keeps its label");
@@ -186,15 +139,12 @@ test("S3: Stage 5b step 2, the lane checks, the lane report, the read-only comma
 
 test("S4: the launcher re-run waits for local target to be pulled, the git grant pairs switch target with pull --ff-only, and the pull command occurs 4 times", () => {
   const lines = composedIntegrator().split("\n");
-  // Stage 3 launcher paragraph: the re-run after a merged wave waits for local <target>.
   const launcher = only(section(lines, "## Stage 3").filter((l) => l.includes("**Lane launcher**:")), "**Render**:", "Stage 3 launcher line");
   assert.ok(launcher.includes("Re-run it after each `波次`'s pull request has merged and local `<target>` is pulled (Stage 6 step 5), to start the next `波次`."), "the re-run waits for local <target>");
-  // Git operations paragraph: the base-list pull and the granted switch name <target>.
   const git = section(lines, "## Git operations").join("\n");
   assert.ok(git.includes("`" + PULL_CMD + "` on `<target>` (5b-1, 6-5)"), "the base-list pull runs on <target>");
   assert.ok(git.includes("`switch <target>` (never `--force` / `--discard-changes`) followed by `pull --ff-only` (6-5)"), "the grant pairs switch <target> with pull --ff-only (6-5)");
   assert.ok(git.includes("`<target>` itself is never pushed"), "the target branch is never pushed");
-  // Content file: no pull command added or removed.
   assert.equal(count(readSop(), PULL_CMD), PULL_COUNT, `${PULL_CMD} occurs exactly ${PULL_COUNT} times in the SOP`);
 });
 

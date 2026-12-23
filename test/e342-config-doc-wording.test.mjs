@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E342-01) for specs/e292-sister-repos.md AC-E342-1: `render` applies the ADDENDUM_INVALID rule to the
-// FIRST path segment being `..`, so a name such as `..foo` is accepted. WHY: a rule that refused every path starting
-// with `..` would make adopters avoid a valid name. Fixtures: temp primaries / install roots under os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

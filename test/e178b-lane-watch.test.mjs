@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E178B-04) for `lane-status --watch` (tools/lane-status.ts runLaneWatch,
-// scripts/lane-status.mjs routing), specs/e178b-lane-watch-tooling.md decisions (a)-(f), (j),
-// AC1-AC9 and AC15 (AC10-AC14: test/e178b-cut-prereview.test.mjs; AC20 is recorded in
-// qa_reports/archive/release-v4.0.0/review_T-E178B-04.md). Contract: never lose an event,
-// every watched-field transition prints exactly one line. Case names carry the AC.
-// Rationale: specs/e260f-comment-rationale.md (test/e178b-lane-watch.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -38,11 +30,6 @@ const ROOT = path.resolve(path.dirname(__filename), "..");
 const SCRIPT = path.join(ROOT, "scripts", "lane-status.mjs");
 const DIST_LANE_STATUS = path.join(ROOT, "dist", "tools", "lane-status.js");
 
-// ---------------------------------------------------------------------------
-// In-process harness
-// ---------------------------------------------------------------------------
-
-/** A handoff as parseHandoff returns it (only the fields the watch reads + noise). */
 function handoff(feature, over = {}) {
   return {
     active_feature: feature,
@@ -58,8 +45,6 @@ function handoff(feature, over = {}) {
   };
 }
 
-/** The decision (c) state line for a handoff, spelled out independently of the tool.
- *  E435 (ruling (a) drop): schema 17 has no qa_round, so the line ends at review_round. */
 function stateLine(h, prereview) {
   const v = (x) => (x === null || x === undefined || String(x).trim() === "" ? "-" : String(x).trim().replace(/\s+/g, "_"));
   const parts = [
@@ -76,11 +61,6 @@ function stateLine(h, prereview) {
 
 const fp = (line) => createHash("sha256").update(line, "utf8").digest("hex").slice(0, 12);
 
-/**
- * World model: `lanes` maps a lane key (worktree basename) to
- * { ws, handoff | Error | null, info?: partial LaneInfo override }.
- * `present` is the ordered list of keys the provider returns this tick.
- */
 function mkWorld(entries, base = "/fake/agm-lanes") {
   const lanes = new Map();
   for (const [key, h] of entries) lanes.set(key, { ws: path.join(base, key), handoff: h });
@@ -124,11 +104,6 @@ function readerFor(world) {
   };
 }
 
-/**
- * Run the watch to completion on a fake clock. `onSleep(n, world, nowMs)`
- * runs after the n-th sleep (1-based), BEFORE the watch decides expiry or
- * reads the next tick — i.e. it is "what changed on disk meanwhile".
- */
 async function runWatch(argv, world, { onSleep } = {}) {
   const out = [];
   const err = [];
@@ -151,10 +126,6 @@ async function runWatch(argv, world, { onSleep } = {}) {
   return { code, out, err, sleeps };
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — a baseline is printed when the watch starts
-// ---------------------------------------------------------------------------
-
 test("AC1 baseline on start (E435: no qa_round key)", async () => {
   const a = handoff("e901-alpha");
   const b = handoff("e902-beta", { next_role: undefined, status: "Blocked", hop_count: 4, review_round: 2 });
@@ -162,8 +133,6 @@ test("AC1 baseline on start (E435: no qa_round key)", async () => {
   const r = await runWatch(["--watch", "--deadline", "1"], world);
 
   assert.equal(r.out[0], "armed: watching 2 lane(s) — interval 30s, deadline 1 min");
-  // Exactly one baseline line per lane, in lane-list order, state in the
-  // decision (c) key order; an absent value is `-`.
   assert.equal(r.out[1], `[alpha] baseline: ${stateLine(a)}`);
   assert.equal(r.out[2], `[beta] baseline: ${stateLine(b)}`);
   assert.match(r.out[2], /next_role=- /);
@@ -176,26 +145,18 @@ test("AC1 baseline on start (E435: no qa_round key)", async () => {
   assert.deepEqual([...WATCH_STATE_KEYS], ["feature", "status", "last_agent", "next_role", "hop", "review_round"], "E435: qa_round is no watch key");
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
 
-  // Defaults: interval 30 s, deadline 29 min (decision (f)).
   const d = await runWatch(["--watch"], mkWorld([["alpha", a]]));
   assert.equal(d.out[0], "armed: watching 1 lane(s) — interval 30s, deadline 29 min");
   assert.equal(d.sleeps, 29 * 2, "29 min / 30 s ticks, then expiry");
 });
-
-// ---------------------------------------------------------------------------
-// AC2 — one line per watched-field transition; changes to other fields stay silent
-// ---------------------------------------------------------------------------
 
 test("AC2 transition line", async () => {
   const world = mkWorld([["alpha", handoff("e901-alpha")], ["beta", handoff("e902-beta")]]);
   const r = await runWatch(["--watch", "--deadline", "2"], world, {
     onSleep(n, w) {
       const alpha = w.lanes.get("alpha");
-      // Tick 1: two keys move (written in reverse key order on purpose).
       if (n === 1) alpha.handoff = { ...alpha.handoff, last_agent: "qa-engineer", status: "PASS" };
-      // Tick 2: feature + hop move — Δ must list them in KEY order.
       if (n === 2) alpha.handoff = { ...alpha.handoff, hop_count: 2, active_feature: "e903-gamma" };
-      // Tick 3: nothing moves.
     },
   });
   const changed = r.out.filter((l) => l.includes(" changed: "));
@@ -232,10 +193,6 @@ test("AC2 non-watched field silent (E435: a stale qa_round is not watched)", asy
   assert.ok(r.sleeps >= 3, "several ticks actually ran");
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — a lane that breaks or leaves is reported, not silently dropped
-// ---------------------------------------------------------------------------
-
 test("AC3 degrade honestly", async () => {
   const world = mkWorld([
     ["alpha", handoff("e901-alpha")],
@@ -247,13 +204,13 @@ test("AC3 degrade honestly", async () => {
     onSleep(n, w) {
       if (n === 1) w.lanes.get("alpha").handoff = new Error("bad yaml at line 3\n  context line");
       if (n === 2) {
-        w.present = ["alpha", "gamma", "delta"]; // beta gone, delta appears
-        w.lanes.get("gamma").handoff = null; // handoff file vanished
+        w.present = ["alpha", "gamma", "delta"];
+        w.lanes.get("gamma").handoff = null;
       }
-      if (n === 3) w.providerThrows = true; // whole list unavailable one tick
+      if (n === 3) w.providerThrows = true;
       if (n === 4) {
         w.providerThrows = false;
-        w.lanes.get("alpha").handoff = handoff("e901-alpha", { status: "PASS" }); // recovers
+        w.lanes.get("alpha").handoff = handoff("e901-alpha", { status: "PASS" });
         w.lanes.get("delta").info = { readable: false, error: "frontmatter unparseable\nmore" };
       }
       if (n === 5) w.lanes.get("gamma").handoff = handoff("e903-gamma", { active_feature: "" });
@@ -266,7 +223,6 @@ test("AC3 degrade honestly", async () => {
     "[beta] gone",
     "[gamma] changed: unreadable (handoff not found)",
     "[delta] appeared: " + stateLine(handoff("e904-delta")),
-    // tick 3: provider threw -> no line on stdout, nothing reported gone.
     `[alpha] changed: ${stateLine(handoff("e901-alpha", { status: "PASS" }))}`,
     "[delta] changed: unreadable (frontmatter unparseable)",
     "[gamma] changed: unreadable (handoff has no active_feature (missing or unparseable frontmatter))",
@@ -278,7 +234,6 @@ test("AC3 degrade honestly", async () => {
   assert.equal(events.at(-2), "expiring — re-arm");
   assert.equal(r.code, WATCH_EXIT_EXPIRED, "kept running to the deadline, never threw");
 
-  // A list that is unavailable from the very first read is a runtime error (exit 1).
   const dead = mkWorld([["alpha", handoff("e901-alpha")]]);
   dead.providerThrows = true;
   const d = await runWatch(["--watch"], dead);
@@ -288,8 +243,6 @@ test("AC3 degrade honestly", async () => {
 });
 
 test("AC3 degrade honestly: degraded-empty list and duplicate basenames", async () => {
-  // A degraded provider result with zero lanes (git failed) is "list
-  // unavailable", never "every lane gone".
   const world = mkWorld([["alpha", handoff("e901-alpha")]]);
   let degradedNow = false;
   const base = providerFor(world);
@@ -307,8 +260,6 @@ test("AC3 degrade honestly: degraded-empty list and duplicate basenames", async 
   assert.equal(out.filter((l) => l.endsWith(" gone")).length, 0, out.join("\n"));
   assert.deepEqual(err, ["lane-status: lane list unavailable this tick: git worktree list failed (keeping last states)"]);
 
-  // Two worktrees with the same basename: reported once on stderr, the first
-  // is watched, never merged or overwritten.
   const dup = mkWorld([["alpha", handoff("e901-alpha")]]);
   dup.lanes.set("alpha-2", { ws: "/other/root/alpha", handoff: handoff("e999-other") });
   dup.present.push("alpha-2");
@@ -317,10 +268,6 @@ test("AC3 degrade honestly: degraded-empty list and duplicate basenames", async 
   assert.equal(r.out[1], `[alpha] baseline: ${stateLine(handoff("e901-alpha"))}`);
   assert.equal(r.err.filter((l) => l.startsWith('lane-status: duplicate lane key "alpha"')).length, 1, r.err.join("\n"));
 });
-
-// ---------------------------------------------------------------------------
-// AC4 — deadline expiry (exit 3) prints the re-arm command
-// ---------------------------------------------------------------------------
 
 test("AC4 expiry and re-arm command", async (t) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e178b-ac4-")));
@@ -339,11 +286,8 @@ test("AC4 expiry and re-arm command", async (t) => {
     world,
     {
       onSleep(n, w, now) {
-        if (n === 1) w.lanes.get("alpha").handoff = a1; // read at tick 1 (45 s)
+        if (n === 1) w.lanes.get("alpha").handoff = a1;
         if (n === 3) {
-          // The sleep that reaches the deadline (120 s). A change landing now
-          // must NOT be read: the re-arm carries what this watch last READ,
-          // so the next watch reports it as `changed since last watch`.
           readsAtLastTick = w.readerCalls;
           w.lanes.get("alpha").handoff = { ...a1, status: "Blocked" };
         }
@@ -354,7 +298,6 @@ test("AC4 expiry and re-arm command", async (t) => {
   assert.equal(r.sleeps, 3, "45 s, 90 s, then the 30 s remainder to the deadline");
   assert.equal(world.readerCalls, readsAtLastTick, "no fresh read at expiry");
   assert.equal(r.out.at(-2), "expiring — re-arm");
-  // No spec in the fake worktrees -> cut_prereview=n/a (mailbox root given).
   const alphaLine = stateLine(a1, "n/a");
   const betaLine = stateLine(handoff("e902-beta"), "n/a");
   assert.equal(
@@ -362,18 +305,12 @@ test("AC4 expiry and re-arm command", async (t) => {
     `node scripts/lane-status.mjs --watch --lanes alpha,beta --interval 45 --deadline 2 --mailbox-root ${mbox} --repo ${repo} --baseline alpha=${fp(alphaLine)},beta=${fp(betaLine)}`,
   );
 
-  // Default interval/deadline are not carried; nor are absent optional flags.
   const d = await runWatch(["--watch", "--interval", "30", "--deadline", "29"], mkWorld([["alpha", a0]]));
   assert.equal(d.out.at(-1), `node scripts/lane-status.mjs --watch --baseline alpha=${fp(stateLine(a0))}`);
 
-  // A path needing shell quoting is quoted, so the printed command is runnable.
   const q = await runWatch(["--watch", "--deadline", "1", "--repo", "/tmp/with space"], mkWorld([["alpha", a0]]));
   assert.match(q.out.at(-1), / --repo '\/tmp\/with space' --baseline /);
 });
-
-// ---------------------------------------------------------------------------
-// AC5 — the re-arm command round-trips the last-read fingerprints
-// ---------------------------------------------------------------------------
 
 test("AC5 re-arm round trip", async () => {
   const world = mkWorld([["alpha", handoff("e901-alpha")], ["beta", handoff("e902-beta")]]);
@@ -381,15 +318,12 @@ test("AC5 re-arm round trip", async () => {
   const cmd = first.out.at(-1);
   const baseline = / --baseline (\S+)$/.exec(cmd)[1];
 
-  // Fed back with nothing changed: zero `changed since last watch` lines.
   const again = await runWatch(["--watch", "--deadline", "1", "--baseline", baseline], world);
   assert.equal(again.code, WATCH_EXIT_EXPIRED);
   assert.equal(again.out.filter((l) => l.includes("changed since last watch")).length, 0, again.out.join("\n"));
   assert.equal(again.out.filter((l) => l.includes(" baseline: ")).length, 2);
   assert.equal(again.out.at(-1), cmd, "an unchanged world re-arms with the same command");
 
-  // A transition landing BETWEEN the two watches fires on start; a lane not
-  // named in --baseline (a new worktree) just prints baseline:.
   const moved = handoff("e901-alpha", { status: "PASS", last_agent: "qa-engineer" });
   world.lanes.get("alpha").handoff = moved;
   world.lanes.set("gamma", { ws: "/fake/agm-lanes/gamma", handoff: handoff("e903-gamma") });
@@ -401,25 +335,20 @@ test("AC5 re-arm round trip", async () => {
     `[gamma] baseline: ${stateLine(handoff("e903-gamma"))}`,
   ]);
 
-  // An unknown key in the default set is a lane that closed since the last
-  // watch (e223 decision (a), superseding this spec's AC5 sentence for the
-  // default set): reported `gone` once, never a usage error, so a re-arm
-  // command printed before a worktree was removed keeps working.
   const good = fp(stateLine(handoff("e902-beta")));
   const zeta = await runWatch(["--watch", "--deadline", "1", "--baseline", `zeta=${good}`], world);
   assert.equal(zeta.code, WATCH_EXIT_EXPIRED, zeta.err.join("\n"));
   assert.equal(zeta.out.filter((l) => l === "[zeta] gone").length, 1, zeta.out.join("\n"));
 
-  // Usage errors (exit 64): malformed entries, repeated key (known or gone), empty.
   for (const bad of [
-    "alpha", // no =
-    `=${good}`, // empty key
-    "alpha=xyz", // not a fingerprint
-    `alpha=${good.toUpperCase()}`, // uppercase hex
-    `alpha=${good}0`, // 13 chars
-    `alpha=${good},alpha=${good}`, // repeated
-    `zeta=${good},zeta=${good}`, // repeated gone key (e223 decision (b))
-    ",", // empty
+    "alpha",
+    `=${good}`,
+    "alpha=xyz",
+    `alpha=${good.toUpperCase()}`,
+    `alpha=${good}0`,
+    `alpha=${good},alpha=${good}`,
+    `zeta=${good},zeta=${good}`,
+    ",",
   ]) {
     const r = await runWatch(["--watch", "--deadline", "1", "--baseline", bad], world);
     assert.equal(r.code, WATCH_EXIT_USAGE, `--baseline ${bad}`);
@@ -427,10 +356,6 @@ test("AC5 re-arm round trip", async () => {
     assert.deepEqual(r.out, [], `--baseline ${bad}: nothing armed`);
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC6 — argument validation rules for the watch flags
-// ---------------------------------------------------------------------------
 
 test("AC6 argument rules", async () => {
   const world = mkWorld([["alpha", handoff("e901-alpha")], ["beta", handoff("e902-beta")], ["gamma", handoff("e903-gamma")]]);
@@ -453,26 +378,21 @@ test("AC6 argument rules", async () => {
     assert.ok(r.err[0].includes(LANE_STATUS_USAGE), `${argv.join(" ")}: usage text follows`);
     assert.deepEqual(r.out, []);
   }
-  // runLaneWatch without --watch, and the sync CLI handed --watch, both refuse (64).
   const noWatch = await runWatch([], world);
   assert.equal(noWatch.code, WATCH_EXIT_USAGE);
   assert.match(noWatch.err[0], /^lane-status: runLaneWatch requires --watch/);
   const syncWatch = runLaneStatusCli(["--watch"], { laneListProvider: providerFor(world), handoffReader: readerFor(world) });
   assert.equal(syncWatch.exitCode, 64);
   assert.match(syncWatch.output, /^lane-status: --watch is served by runLaneWatch/);
-  // Watch-only flags without --watch are a usage error on the one-shot path.
   for (const argv of [["--interval", "5"], ["--deadline", "5"], ["--baseline", "a=0123456789ab"]]) {
     const r = runLaneStatusCli(argv, { laneListProvider: providerFor(world), handoffReader: readerFor(world) });
     assert.equal(r.exitCode, 64, argv.join(" "));
     assert.match(r.output, /^lane-status: /);
   }
 
-  // --lanes restricts the watched set (basename, case-insensitive); a name
-  // that matches nothing is reported gone ONCE and the watch keeps running;
-  // if it later shows up it `appeared:`.
   const r = await runWatch(["--watch", "--deadline", "2", "--lanes", "alpha,GAMMA,nope"], world, {
     onSleep(n, w) {
-      w.lanes.get("beta").handoff = handoff("e902-beta", { hop_count: 10 + n }); // unwatched: silent
+      w.lanes.get("beta").handoff = handoff("e902-beta", { hop_count: 10 + n });
       if (n === 3) {
         w.lanes.set("nope", { ws: "/fake/agm-lanes/nope", handoff: handoff("e909-nope") });
         w.present.push("nope");
@@ -491,22 +411,13 @@ test("AC6 argument rules", async () => {
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — each tick reads only the lane list and handoffs (no git)
-// ---------------------------------------------------------------------------
-
 test("AC7 tick reads only list + handoff", { timeout: 60000 }, async (t) => {
-  // (1) Call accounting: every read is the provider once + the reader once
-  // per lane, nothing more.
   const world = mkWorld([["alpha", handoff("e901-alpha")], ["beta", handoff("e902-beta")]]);
   const r = await runWatch(["--watch", "--deadline", "2"], world);
-  const reads = 1 + (r.sleeps - 1); // start read + one per non-expiry sleep
+  const reads = 1 + (r.sleeps - 1);
   assert.equal(world.providerCalls, reads);
   assert.equal(world.readerCalls, reads * 2);
 
-  // (2) No git subprocess: run a watch in a child whose PATH holds ONLY a
-  // fake `git` that logs its argv. A positive control (computeLaneStatus,
-  // which DOES run git log/status) proves the trap catches real calls.
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e178b-ac7-")));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const bin = path.join(tmp, "bin");
@@ -538,28 +449,17 @@ test("AC7 tick reads only list + handoff", { timeout: 60000 }, async (t) => {
   assert.match(fs.readFileSync(log, "utf8"), /^log /m, "positive control: the one-shot path's git log is caught");
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — constants shared with the mailbox watch stay identical
-// ---------------------------------------------------------------------------
-
 test("AC8 constants parity", () => {
-  // tools/ cannot import scripts/*.mjs (tsconfig), so the values are copies —
-  // pinned here so the two watches cannot drift apart under the Monitor tool.
   assert.equal(WATCH_DEFAULT_DEADLINE_MINUTES, mailboxWatch.DEFAULT_DEADLINE_MINUTES);
   assert.equal(WATCH_EXIT_EXPIRED, mailboxWatch.EXIT_EXPIRED);
   assert.equal(WATCH_EXIT_ERROR, mailboxWatch.EXIT_ERROR);
   assert.equal(WATCH_EXIT_USAGE, mailboxWatch.EXIT_USAGE);
   assert.equal(WATCH_DEFAULT_INTERVAL_SECONDS, 30, "the prototype's 30 s, deliberately not mailbox-watch's 15 s");
   assert.equal(WATCH_FINGERPRINT_LENGTH, 12);
-  // Fingerprint = first 12 hex chars of sha256(state line) (decision (d)).
   const line = formatWatchState({ lane: "x", workspacePath: "/x", readable: true, fields: [["feature", "f"]] });
   assert.equal(line, "feature=f");
   assert.equal(watchFingerprint(line), fp(line));
 });
-
-// ---------------------------------------------------------------------------
-// AC9 — the real script run end to end with a short deadline
-// ---------------------------------------------------------------------------
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000 });
@@ -610,7 +510,6 @@ test("AC9 script end to end", { timeout: 60000 }, async (t) => {
   assert.ok(lines.some((l) => l.startsWith(`[${path.basename(wt)}] baseline: feature=e905-ac9 status=In_Progress last_agent=pm `)), stdout);
   assert.ok(lines.some((l) => l.startsWith(`[${path.basename(primary)}] baseline: `)), "primary checkout is watched too (Open Question 4 default)");
 
-  // Stays alive across ticks and streams a real transition written to disk.
   resetSession();
   await writeHandoffState({ workspacePath: wt, activeFeature: "e905-ac9", status: "Blocked", blockingReason: "ac9 probe", completedTasks: [], pendingNotes: [], lastAgent: "pm" });
   await waitFor(() => stdout.includes(`[${path.basename(wt)}] changed: `), "a changed: line for the worktree");
@@ -619,15 +518,10 @@ test("AC9 script end to end", { timeout: 60000 }, async (t) => {
   proc.kill("SIGTERM");
   await new Promise((res) => proc.once("exit", res));
 
-  // Usage errors exit 64 through the real script.
   const bad = spawnSync(process.execPath, [SCRIPT, "--watch", "--json"], { cwd: ROOT, encoding: "utf8", timeout: 20000 });
   assert.equal(bad.status, 64);
   assert.match(bad.stderr, /^lane-status: --watch cannot be combined with --rollup, --all or --json/);
 });
-
-// ---------------------------------------------------------------------------
-// AC15 — the cut pre-review transition is announced by the watch
-// ---------------------------------------------------------------------------
 
 test("AC15 prereview transition", async (t) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e178b-ac15-")));
@@ -668,12 +562,10 @@ test("AC15 prereview transition", async (t) => {
   assert.deepEqual(changed, [
     `[cutlane] changed: ${stateLine(handoff("e906-cut"), "sent_(to-integrator#2)")} — Δ cut_prereview`,
   ]);
-  // The review-round-1 fix: the state line stays single key=value tokens.
   const state = changed[0].split(" changed: ")[1].split(" — Δ")[0];
   for (const tok of state.split(" ")) assert.match(tok, /^[a-z_]+=\S+$/, `token ${tok}`);
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
 
-  // Without --mailbox-root the key is absent (decision (c)/(j)).
   const plain = await runWatch(["--watch", "--deadline", "1"], world);
   assert.doesNotMatch(plain.out.join("\n"), /cut_prereview/);
 });

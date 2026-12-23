@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E412: the visual subagent template must say whose visual sub-dispatch it is and that it is the judge
-// context, and coord-05 must say when to pick it over the judge's plain template. Pins the frontmatter shape
-// and the delegation so a wording edit cannot break dispatch.
-// E434 re-pin: the template is now templates/claude-code-agents/reviewer-visual.md,
-// code-reviewer's visual sub-dispatch pinned to opus, delegating to tw_switch_role("code-reviewer"); coord-05
-// picks it over `code-reviewer` for the judge hop (Copy tpl.rv_* and coord05.dispatch in specs/e434-reviewer-visual.md).
-// Resident-hygiene: lines are located by content, never by a fixed base sha.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -14,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf-8");
-// Read lazily so a missing template fails each named test, not the module load.
 const TPL = path.join(ROOT, "templates", "claude-code-agents", "reviewer-visual.md");
 const tplLines = () => fs.readFileSync(TPL, "utf-8").split("\n");
 const coord = read("content", "coord-05-core-visual-drift.md").split("\n");

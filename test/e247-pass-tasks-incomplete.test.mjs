@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e247-qa-pass-unticked-gate.md AC1-AC4 and AC7 (PASS_TASKS_INCOMPLETE).
-// Why: a PASS is terminal, so an open row of the feature's own lane ledger that is neither in
-// completed_tasks, ticked nor voided must stop the PASS while the judge can still fix it. Since
-// E435 the PASS writer is code-reviewer, the chain's only judge (tests seed code-reviewer:In_Progress). The gate must stay
-// dormant everywhere a lane ledger cannot be named (shared, legacy, SQLite, non-PASS writes).
-// AC5/AC6 live in test/error-code-contract.test.mjs and test/e35-pipeline-order.test.mjs.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -58,8 +50,6 @@ async function seed(ws, feature = FEATURE, completedTasks = []) {
 }
 
 async function pass(ws, completed, { feature = FEATURE, review = "ok" } = {}) {
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id; these
-  // scenarios test the open-task rule, so each PASS'd id has its code-review report.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   for (const id of completed) fs.writeFileSync(path.join(ws, "review_reports", `review_${id}.md`), "# Code review\n\nVerdict: APPROVED\n");
   resetSession(ws);
@@ -92,30 +82,24 @@ test("AC1 (E435): a code-reviewer PASS with open non-post-PASS rows outside the 
 });
 
 test("AC2 (E435): a code-reviewer PASS lands when every open id is in this write, in the on-disk set, ticked, or voided", async () => {
-  // (a) all ids in this write
   let ws = mkWs({ ledger: OPEN3 });
   await seed(ws);
   let r = await pass(ws, ["T-1", "T-2", "T-3"]);
   assert.ok(!r.isError, `(a) ${r.text}`);
-  // (b) two ids already on disk for the same feature
   ws = mkWs({ ledger: OPEN3 });
   await seed(ws, FEATURE, ["T-2", "T-3"]);
   r = await pass(ws, ["T-1"]);
   assert.ok(!r.isError, `(b) ${r.text}`);
-  // (c) ticked rows
   ws = mkWs({ ledger: ["- [x] T-1 [P0] qa (first)", "- [x] T-2 [P1] sr (second)", "- [ ] T-3 [P1] qa (third)"] });
   await seed(ws);
   r = await pass(ws, ["T-3"]);
   assert.ok(!r.isError, `(c) ${r.text}`);
-  // (d) voided row
   ws = mkWs({ ledger: ["- [ ] T-1 [P0] qa (first)", "- [-] T-2 [P1] sr (second) (voided: dropped)", "- [ ] T-3 [P1] qa (third)"] });
   await seed(ws);
   r = await pass(ws, ["T-1", "T-3"]);
   assert.ok(!r.isError, `(d) ${r.text}`);
 });
 
-// E615 re-pin (docs/tickets/E615.md change 4, R13): a release-engineer row is an ordinary open task and blocks the PASS.
-// E616 re-pin (docs/tickets/E616.md change 3, R3): no row is exempt; a doc-writer row blocks the PASS too.
 test("AC3 (E435, E615, E616): code-reviewer PASS — doc-writer rows, release-engineer rows, mentions later in the text and near-miss prefixes block", async () => {
   let ws = mkWs({
     ledger: [
@@ -160,14 +144,12 @@ test("AC3 (E435, E615, E616): code-reviewer PASS — doc-writer rows, release-en
 });
 
 test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, token mismatch, non-PASS writes and non-file storage", async () => {
-  // _primary ledger on a main checkout
   let ws = mkWs({ branch: "main", ledgerAt: path.join(".current", "_primary", "tasks.md"), ledger: OPEN3 });
   assert.equal(featureLaneLedger(ws, FEATURE).armed, false, "_primary");
   await seed(ws);
   let r = await pass(ws, ["T-1"]);
   assert.ok(!r.isError, `_primary: ${r.text}`);
 
-  // ledger .current/e900/ with a feature token that only shares a prefix
   for (const feature of ["e9001-x", "e901-x"]) {
     ws = mkWs({ ledger: OPEN3 });
     assert.equal(featureLaneLedger(ws, feature).armed, false, feature);
@@ -176,18 +158,15 @@ test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, t
     assert.ok(!r.isError, `${feature}: ${r.text}`);
   }
 
-  // legacy root ledger on a feat branch with no lane ledger
   ws = mkWs({ ledgerAt: "tasks.md", ledger: OPEN3 });
   assert.equal(featureLaneLedger(ws, FEATURE).armed, false, "legacy ledger");
   await seed(ws);
   r = await pass(ws, ["T-1"]);
   assert.ok(!r.isError, `legacy: ${r.text}`);
 
-  // no ledger at all
   ws = mkWs({});
   assert.equal(featureLaneLedger(ws, FEATURE).armed, false, "no ledger");
 
-  // armed lane ledger, non-PASS write
   ws = mkWs({ ledger: OPEN3 });
   assert.equal(featureLaneLedger(ws, FEATURE).armed, true, "control: lane ledger arms");
   await seed(ws);
@@ -202,7 +181,6 @@ test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, t
   });
   assert.ok(!w.isError, `non-PASS: ${w.content[0].text}`);
 
-  // SQLite/non-file storage: the call site is guarded by FileHandoffStorage
   const src = fs.readFileSync(new URL("../tools/handoff-orchestrator.ts", import.meta.url), "utf-8");
   assert.match(src, /storage instanceof FileHandoffStorage && parsed\.status === "PASS"/, "call site is file-mode and PASS only");
 });
@@ -210,7 +188,6 @@ test("AC4 (E435): code-reviewer PASS — gate is dormant for non-lane ledgers, t
 test("AC7 (E435): code-reviewer PASS — QA_COMPLETION_EVIDENCE_MISSING wins over the new gate; a new-gate rejection writes one telemetry line", async () => {
   let ws = mkWs({ ledger: OPEN3 });
   await seed(ws);
-  // no qa_review: the newly added id has no evidence, and T-2/T-3 are also open
   let r = await pass(ws, ["T-1"], { review: null });
   assert.ok(r.isError && r.text.includes("QA_COMPLETION_EVIDENCE_MISSING"), r.text);
   assert.ok(!r.text.includes("PASS_TASKS_INCOMPLETE"), "earlier step must win");

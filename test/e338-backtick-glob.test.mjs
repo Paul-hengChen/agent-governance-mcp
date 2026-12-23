@@ -1,18 +1,9 @@
-// Coded by @qa-engineer
-// Tests (T-E338-01) for specs/e289-render-addendum.md AC-E338-1..2: a backtick before `**` never opens bold in the
-// handoff absolute-path check. Inside a code span `**` is literal, so a glob such as `**/node_modules/x` is not a
-// bold-wrapped absolute path and rejecting it would block closing a wave with a correct manifest. The other half
-// matters as much: whitespace, line start and every other boundary before `**/…` still open bold, so a real
-// bold-wrapped local path (e332's pinned hit) keeps being caught. AC-E338-3 (e332 / e283 green and unmodified)
-// is proven by commands recorded in the QA report.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateManifest } from "../dist/tools/fanout-manifest.js";
 
 const CODE = "HANDOFF_ABSOLUTE_PATH";
 
-/** A closed, otherwise valid manifest whose `核對 primary` body is `body` (one probe per line). */
 function closedManifest(body) {
   return [
     "# Fan-out: fixture",

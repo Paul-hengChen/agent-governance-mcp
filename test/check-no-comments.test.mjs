@@ -410,10 +410,13 @@ test("E646 S11: with no target every file of the scope and nothing outside it is
     "bin/a.mjs",
     "scripts/a.mjs",
     ".claude/skills/agc-release-engineer/scripts/a.mjs",
+    "test/a.test.mjs",
+    "test/deep/a.mjs",
+    "test/a.ts",
+    "test/fixtures/deep/a.mjs",
   ];
   const outside = [
     "dist/a.ts",
-    "test/a.ts",
     ".current/a.ts",
     "node_modules/p/a.ts",
     "tools/node_modules/p/a.ts",

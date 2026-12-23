@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// E558 T-E558-02: checker scenarios S4–S7 (docs/tickets/E558.md). The checker keeps the map from going stale:
-// a drifted block (S4), a dead citation (S5, R4), a bad rulings index line (S6, R6), an oversized file (S7, R8).
-// Each case starts from a generated stand-in the checker passes, so each red comes from the one added defect.
-// Stand-ins live in a temp --root; records are copied from test/fixtures/e558/discussions/.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,11 +14,8 @@ import {
   tempRoot,
 } from "./fixtures/e558/stand-in.mjs";
 
-// E561 T-E561-01: the cap is 102,400 bytes (100 KB) per R1 of docs/discussions/2026-12-11-agent-map-release-and-reading.md,
-// replacing R8 of the 2026-12-10 record (40,960).
 const CAP = 102400;
 
-/** Writes the stand-in map, fills it with the generator, and confirms the checker passes it before any defect. */
 function validMap(prefix, opts, setupRoot = () => {}) {
   const { root, map } = tempRoot(prefix);
   setupRoot(root);
@@ -42,8 +33,6 @@ function validMap(prefix, opts, setupRoot = () => {}) {
 const stderrLines = (res) => res.stderr.split("\n").filter((l) => l.trim() !== "");
 
 test("S4 — a stale generated block fails the check: a `gates` block lacking one registry entry exits 1 naming the gates block and npm run agent-map", async () => {
-  // WHY: R11/R12 — the generated blocks are only trustworthy if a registry change that was not regenerated
-  // turns the check red and tells the reader the one command that fixes it.
   const expected = await expectedBlocks();
   const { root, map, text } = validMap("e558-s4-");
   try {
@@ -65,8 +54,6 @@ test("S4 — a stale generated block fails the check: a `gates` block lacking on
 });
 
 test("S5 — a broken citation fails the check: a missing file and a line past an existing file's end are both named; a citation inside a generated block is not checked", () => {
-  // WHY: R4 — a hand-written `path:N` that names nothing sends the reader to a premise that no longer exists.
-  // Valid N, N-M and N,M citations (line 5 of a 5-line file is the boundary) must not be reported.
   const notes = [
     "Broken: `missing/nope.ts:3` names a file that does not exist.",
     "Broken: `src/sample.txt:99` is past the end of a 5-line file.",
@@ -78,7 +65,6 @@ test("S5 — a broken citation fails the check: a missing file and a line past a
     fs.writeFileSync(path.join(root, "src", "sample.txt"), "one\ntwo\nthree\nfour\nfive\n");
   };
 
-  // The stand-in is generated and checked without the broken lines first, so its baseline is clean.
   const { root, map, text } = validMap("e558-s5-", {}, sample);
   try {
     const anchor = "Hand-written notes.\n";
@@ -93,13 +79,10 @@ test("S5 — a broken citation fails the check: a missing file and a line past a
       assert.ok(!stderrLines(res).some((l) => l.includes(ok)), `valid citation ${ok} not reported:\n${res.stderr}`);
     }
 
-    // A broken citation inside a generated block: the block is stale (and reported as such), but the citation
-    // itself is not checked — the generator owns that text, not the citation rule.
     const toolsOpen = text.indexOf(open("tools")) + open("tools").length;
     fs.writeFileSync(map, text.slice(0, toolsOpen) + "\n- `ghost/inside.ts:7`" + text.slice(toolsOpen));
     const inside = runChecker(map, root);
     assert.equal(inside.status, 1, `a hand-edited generated block is stale, exit 1:\n${inside.stderr}`);
-    // Exactly one problem, the stale tools block: no second line reports the citation.
     assert.equal(stderrLines(inside).length, 1, `only the stale block is reported, not the in-block citation:\n${inside.stderr}`);
     assert.ok(stderrLines(inside)[0].includes("tools"), `the one problem is the tools block:\n${inside.stderr}`);
   } finally {
@@ -108,9 +91,6 @@ test("S5 — a broken citation fails the check: a missing file and a line past a
 });
 
 test("S6 — a bad rulings index line fails the check: an id the record lacks, a record that does not exist and the id — are named; the well-formed line is not", () => {
-  // WHY: R6 — the rulings index points agents at the ruling behind each architecture fact; a line whose record or
-  // row is gone, or whose id is the ambiguous `—` (several records carry more than one `—` row), points at nothing.
-  // The alpha record has escaped `\|` inside cells, the beta record has two `—` rows.
   const lines = {
     lacksId: "- Alpha has no such ruling — docs/discussions/2026-01-01-alpha.md R9",
     noRecord: "- Gamma was never recorded — docs/discussions/2026-01-03-gamma.md R1",
@@ -119,7 +99,6 @@ test("S6 — a bad rulings index line fails the check: an id the record lacks, a
   };
   const { root, map, text } = validMap("e558-s6-", {}, installRecords);
   try {
-    // The baseline index was empty; the four lines go in under the `## Rulings index` heading, which is last.
     fs.writeFileSync(map, text + Object.values(lines).map((l) => `${l}\n`).join(""));
     const res = runChecker(map, root);
     assert.equal(res.status, 1, `expected exit 1, got ${res.status}:\n${res.stderr}`);
@@ -134,9 +113,6 @@ test("S6 — a bad rulings index line fails the check: an id the record lacks, a
 });
 
 test("S7 — an oversized map fails the check: 102,401 bytes exits 1 naming the size and the 102,400-byte cap; 102,400 bytes exits 0", () => {
-  // WHY: R1 of docs/discussions/2026-12-11-agent-map-release-and-reading.md — the map is read whole by agents before
-  // they discuss a change; 100 KB lets it carry the release and lane processes with their sources while staying
-  // cheap to load. 100 KB is a ceiling, not a target. The cap is inclusive: exactly 102,400 bytes passes.
   const { root, map, text } = validMap("e558-s7-");
   try {
     const over = padToBytes(text, CAP + 1);

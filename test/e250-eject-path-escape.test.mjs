@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests that `agc eject` shows paths containing control characters (LF, CR, ESC) in escaped
-// form, so a directory name cannot split its output, and prints a manual-removal note, not a
-// shell command with the raw byte (specs/e250-eject-path-escape.md AC1-AC11, AC13, AC14;
-// T-E250-06). AC12 is checked by search, AC13 by the full suite. Fixtures: real git repos
-// under os.tmpdir() with HOME at a fresh temp dir; skipped on win32 (NTFS forbids 0x00-0x1F).
-// Rationale: specs/e260f-comment-rationale.md (test/e250-eject-path-escape.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,9 +14,6 @@ const LF = "\n";
 const CR = "\r";
 const ESC = "\x1b";
 
-// ---------------------------------------------------------------------------
-// Cleanup registry — mirrors test/e108-eject.test.mjs / test/e239-init-subdir-exclude.test.mjs.
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -36,7 +25,6 @@ test.after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -45,9 +33,6 @@ function mkTmpHome() {
   return mkTmp("e250-eject-home-");
 }
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -69,10 +54,6 @@ function mkGitRepoWithCommit(prefix) {
   return repo;
 }
 
-// Same as mkGitRepo, but rooted at an already-created directory whose own
-// name may carry a control character (AC1/AC2) — mkdtempSync's prefix
-// becomes part of the final directory name verbatim, so embedding the byte
-// in `prefix` lands it in the repo's own path.
 function mkGitRepoAt(dir) {
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "user.email", "qa@example.com"]);
@@ -115,9 +96,6 @@ function addDomainKnowledge(ws) {
   fs.writeFileSync(path.join(ws, "docs", "backlog.md"), "# Backlog\n- E1 something\n");
 }
 
-// A byte-for-byte mirror of bin/agc-init.mjs's escapeSegmentForDisplay(),
-// re-derived independently (black-box, CLI-level) rather than imported —
-// same discipline as test/e239-init-subdir-exclude.test.mjs's prefixedRules().
 function escapeForDisplay(segment) {
   return segment.replace(/[\x00-\x1f\x7f]/g, (ch) => {
     if (ch === "\n") return "\\n";
@@ -140,15 +118,12 @@ function skipOnWin32(t) {
   return false;
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — workspace path containing LF: dry-run plan header, single line
-// ---------------------------------------------------------------------------
 test("AC1: workspace path containing LF — dry-run plan header is escaped and stays one line", (t) => {
   if (skipOnWin32(t)) return;
 
   const repo = mkGitRepoAt(mkTmp(`e250-ac1-ws-x${LF}y-`));
   initWorkspace(repo, "local");
-  const cwdReal = fs.realpathSync(repo); // process.cwd() inside the child resolves symlinks (macOS: /var -> /private/var)
+  const cwdReal = fs.realpathSync(repo);
 
   const rDry = runAgc(repo, ["eject"]);
   assert.equal(rDry.status, 0, `stderr=${rDry.stderr}`);
@@ -156,9 +131,6 @@ test("AC1: workspace path containing LF — dry-run plan header is escaped and s
   const firstLine = rDry.stdout.split("\n")[0];
   assert.equal(firstLine, expectedHeader, `stdout=${JSON.stringify(rDry.stdout)}`);
 
-  // AC14: --yes on the same workspace produces the same disposition an
-  // ordinary-path local-mode workspace would (fresh init: .current/, tasks.md,
-  // and the three host-trace files all present and block-only/template-identical).
   const rYes = runAgc(repo, ["eject", "--yes"]);
   assert.equal(rYes.status, 0, `stderr=${rYes.stderr}`);
   assert.equal(fs.existsSync(path.join(repo, ".current")), false, ".current/ must be gone");
@@ -168,9 +140,6 @@ test("AC1: workspace path containing LF — dry-run plan header is escaped and s
   assert.equal(fs.existsSync(path.join(repo, ".antigravityrules")), false, ".antigravityrules must be deleted");
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — workspace path containing LF: --yes plan header, same escaping
-// ---------------------------------------------------------------------------
 test("AC2: workspace path containing LF — --yes plan header is escaped the same way", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -185,9 +154,6 @@ test("AC2: workspace path containing LF — --yes plan header is escaped the sam
   assert.equal(firstLine, expectedHeader, `stdout=${JSON.stringify(r.stdout)}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — subdirectory prefix containing CR: host-trace and class-line labels
-// ---------------------------------------------------------------------------
 test("AC3: subdirectory prefix containing CR — host-trace and class-line labels show the escaped prefix", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -195,9 +161,6 @@ test("AC3: subdirectory prefix containing CR — host-trace and class-line label
   const repo = mkGitRepoWithCommit("e250-ac3-");
   const sub = path.join(repo, name);
   fs.mkdirSync(sub, { recursive: true });
-  // Explicit repo mode: a CR-bearing prefix is unsafe for a gitignore rule
-  // (see E243), so local mode would refuse here — repo mode sidesteps that
-  // refusal, same as test/e239-init-subdir-exclude.test.mjs's AC18.
   initWorkspace(sub, "repo");
   addProcessEvidence(sub);
   addDomainKnowledge(sub);
@@ -231,9 +194,6 @@ test("AC3: subdirectory prefix containing CR — host-trace and class-line label
   assert.ok(!rDry.stdout.includes(CR), "no raw CR byte reaches stdout");
   assert.ok(!rDry.stderr.includes(CR), "no raw CR byte reaches stderr");
 
-  // AC14: --yes on this same workspace deletes/edits exactly what the
-  // equivalent ordinary-path local/repo-mode workspace would (dry-run above
-  // made zero changes, so this is safe to run next).
   const rYes = runAgc(sub, ["eject", "--yes"]);
   assert.equal(rYes.status, 0, `stderr=${rYes.stderr}`);
   assert.equal(fs.existsSync(path.join(sub, ".current")), false);
@@ -243,15 +203,11 @@ test("AC3: subdirectory prefix containing CR — host-trace and class-line label
   assert.equal(fs.existsSync(path.join(sub, "CLAUDE.md")), false);
   assert.equal(fs.existsSync(path.join(sub, "AGENTS.md")), false);
   assert.equal(fs.existsSync(path.join(sub, ".antigravityrules")), false);
-  // Domain knowledge kept by default (no --purge-knowledge) — same as ordinary path.
   assert.ok(fs.existsSync(path.join(sub, "design", "feature.md")));
   assert.ok(fs.existsSync(path.join(sub, "specs", "feature.md")));
   assert.ok(fs.existsSync(path.join(sub, "docs", "backlog.md")));
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — subdirectory prefix containing CR: tracked host-trace changed-file list
-// ---------------------------------------------------------------------------
 test("AC4: subdirectory prefix containing CR — tracked host-trace changed-file list shows escaped path", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -290,10 +246,6 @@ test("AC4: subdirectory prefix containing CR — tracked host-trace changed-file
   assert.ok(!r.stdout.includes(CR), "no raw CR byte reaches stdout");
   assert.ok(!r.stderr.includes(CR), "no raw CR byte reaches stderr");
 
-  // AC14: the actual filesystem effect is identical to the ordinary-path
-  // "CLAUDE.md with prose" case (test/e108-eject.test.mjs AC8 / "tracked
-  // host-trace" Case B) — prose preserved, block removed, AGENTS.md and
-  // .antigravityrules deleted.
   assert.ok(fs.existsSync(path.join(sub, "CLAUDE.md")), "CLAUDE.md must be kept, not deleted");
   const after = fs.readFileSync(path.join(sub, "CLAUDE.md"), "utf-8");
   assert.match(after, /^# My own notes\nsome prose before\n/);
@@ -304,9 +256,6 @@ test("AC4: subdirectory prefix containing CR — tracked host-trace changed-file
   assert.equal(fs.existsSync(path.join(sub, ".antigravityrules")), false);
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — tracked artifact path under a CR-bearing prefix: stderr tracked list
-// ---------------------------------------------------------------------------
 test("AC5: tracked artifact path under a CR-bearing prefix — stderr tracked list shows escaped display", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -331,15 +280,10 @@ test("AC5: tracked artifact path under a CR-bearing prefix — stderr tracked li
   assert.ok(!r.stderr.includes(CR), "no raw CR byte reaches stderr");
   assert.ok(!r.stdout.includes(CR), "no raw CR byte reaches stdout");
 
-  // AC14: the tracked artifact itself is left byte-for-byte untouched, same
-  // as the ordinary-path case (test/e108-eject.test.mjs AC6).
   assert.ok(fs.existsSync(path.join(sub, "tasks.md")), "tracked tasks.md must survive");
   assert.equal(fs.readFileSync(path.join(sub, "tasks.md"), "utf-8"), tasksBefore);
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — control-char-bearing tracked path: git rm -r line replaced by the note
-// ---------------------------------------------------------------------------
 test("AC6: control-char-bearing tracked path — git rm -r line replaced by the manual-removal note", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -355,18 +299,11 @@ test("AC6: control-char-bearing tracked path — git rm -r line replaced by the 
   const r = runAgc(sub, ["eject", "--yes"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.doesNotMatch(r.stderr, /git rm -r/, `stderr=${r.stderr}`);
-  // Trimmed-line equality, not whole-line/indentation-sensitive equality —
-  // the note keeps its slot's own indentation (code-reviewer's note, this
-  // lane's dispatch brief, and this file's own "Copy Audit Gate" pass all
-  // agree on this reading of AC6's "a single line reading exactly").
   const trimmedLines = r.stderr.split("\n").map((l) => l.trim());
   assert.ok(trimmedLines.includes(CONTROL_CHAR_MANUAL_REMOVAL_NOTE), `stderr=${r.stderr}`);
   assert.match(r.stderr, /Note: history still contains these files after that command\./);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — ordinary path (no control character): stderr block byte-for-byte unchanged
-// ---------------------------------------------------------------------------
 test("AC7: ordinary path (no control character) — tracked-path stderr block is byte-for-byte unchanged", () => {
   const repo = mkGitRepoWithCommit("e250-ac7-");
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
@@ -386,9 +323,6 @@ test("AC7: ordinary path (no control character) — tracked-path stderr block is
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — linked worktree directory name containing ESC: dry-run warning
-// ---------------------------------------------------------------------------
 test("AC8: linked worktree directory name containing ESC — dry-run warning shows escaped path", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -397,7 +331,6 @@ test("AC8: linked worktree directory name containing ESC — dry-run warning sho
   const laneParent = mkTmp("e250-ac8-lane-parent-");
   const lane = path.join(laneParent, `wt_x${ESC}y`);
   git(repo, ["worktree", "add", lane, "-b", "feat/e250-ac8"]);
-  // git worktree list prints realpath'd paths (macOS: /var -> /private/var).
   const canonicalLane = fs.realpathSync(lane);
   const expectedDisplay = escapeForDisplay(canonicalLane);
 
@@ -410,9 +343,6 @@ test("AC8: linked worktree directory name containing ESC — dry-run warning sho
   assert.match(r.stdout, /agc eject — plan for/, "dry-run still prints the plan after the warning");
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — linked worktree directory name containing ESC: --yes refusal
-// ---------------------------------------------------------------------------
 test("AC9: linked worktree directory name containing ESC — --yes refusal shows escaped path, before any plan", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -433,9 +363,6 @@ test("AC9: linked worktree directory name containing ESC — --yes refusal shows
   assert.ok(!rYes.stderr.includes(ESC), "no raw ESC byte reaches stderr");
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — $HOME path containing LF: cannot-do item 4 listing
-// ---------------------------------------------------------------------------
 test("AC10: $HOME path containing LF — cannot-do item 4 listing shows the escaped path", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -454,7 +381,6 @@ test("AC10: $HOME path containing LF — cannot-do item 4 listing shows the esca
   const r = runAgc(repo, ["eject"], { home });
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
 
-  // os.homedir() reads $HOME literally (no realpath), unlike process.cwd().
   const expectedPath = path.join(agentsDir, first);
   const expectedDisplay = escapeForDisplay(expectedPath);
 
@@ -466,9 +392,6 @@ test("AC10: $HOME path containing LF — cannot-do item 4 listing shows the esca
   assert.doesNotMatch(r.stdout, /my-own-agent\.md/);
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — $HOME path containing LF: cannot-do rm line replaced by the note
-// ---------------------------------------------------------------------------
 test("AC11: $HOME path containing LF — cannot-do rm line is replaced by the manual-removal note", (t) => {
   if (skipOnWin32(t)) return;
 
@@ -495,9 +418,6 @@ test("AC11: $HOME path containing LF — cannot-do rm line is replaced by the ma
   assert.doesNotMatch(r.stdout, new RegExp(`rm .*${first}`));
 });
 
-// ---------------------------------------------------------------------------
-// boundary — LF, CR and ESC combined in one path segment (SOP Phase 3d)
-// ---------------------------------------------------------------------------
 test("boundary: a path segment carrying LF, CR and ESC together escapes each byte independently", (t) => {
   if (skipOnWin32(t)) return;
 

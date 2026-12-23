@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E292-03) for specs/e292-sister-repos.md AC-E292-7..8: `handoff --check` compares each sha recorded in the
-// manifest's `## 外部依賴` table with that branch in the sister repo now. A take-over acts on the other repo's
-// contract, so a moved or vanished branch must stop it (DIFF, exit 1, also when the branch only moved forward) while
-// an unmoved branch is silent; a row that cannot be resolved (undeclared name, unusable config, not a git repo,
-// malformed section) is a setup error (exit 2) reported together with every other one of the run, never an echo of
-// a local path; and `handoff` (generate) ignores the section entirely. Fixtures: each case builds temp git repos
-// under os.tmpdir() (a primary with a bare origin and a committed v2 config declaring the sister repo, a sister
-// repo with branch feat/x). Primary's committed config carries schema_version 2 so loadConfig never heal-writes
-// into the temp primary (a dirty `git status` fact would add a stray DIFF). Nothing reads this repo's own config.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -60,11 +49,6 @@ function manifestText() {
 }
 
 let n = 0;
-/**
- * root/primary (main = origin/main, clean, committed v2 config) holds the manifest at specs/fanout-fx.md with the
- * generated `## 接手步驟` section already pasted (uncommitted, as an integrator would); root/sister is a git repo
- * with main and feat/x. `sisterRepos` is the config key's value (default: one entry `s` at ../sister).
- */
 function makeWave({ sisterRepos = [{ name: "s", path: "../sister", owns: "the protocol" }], config } = {}) {
   const root = path.join(TMP, `w${n++}`);
   const primary = path.join(root, "primary");
@@ -110,8 +94,6 @@ const commitOnX = (w) => {
   git(w.sister, "checkout", "-q", "main");
 };
 
-// --- AC-E292-7 ------------------------------------------------------------------------------------------------
-
 test("AC-E292-7 unchanged branch: silent, checked count +1, exit 0 (7- and 40-char shas alike)", () => {
   const w = makeWave();
   const base = run(["--check", w.M]);
@@ -131,7 +113,6 @@ test("AC-E292-7 unchanged branch: silent, checked count +1, exit 0 (7- and 40-ch
 
 test("AC-E292-7 the section-free run is unchanged from before (no config read, no extra count)", () => {
   const w = makeWave({ config: "{ not json" });
-  // WHY: the sister path runs only when the section exists; a broken config must not matter otherwise.
   const r = run(["--check", w.M]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(!r.stderr.includes("SISTER_REPO"));
@@ -153,7 +134,6 @@ test("AC-E292-7 a new commit on feat/x -> DIFF line, counted under differ, exit 
   assert.ok(l.includes(diffLine("s", "feat/x", rec, now.slice(0, 7))), r.stdout);
   assert.deepEqual(summary(r), [baseChecked, 1, 0]);
   assert.ok(!r.stdout.includes("MOVED  外部依賴"), "never MOVED");
-  // a 40-char record shows the full current sha
   const full = makeWave();
   const rec40 = xSha(full);
   addSection(full, row("s", "feat/x", rec40));
@@ -187,7 +167,6 @@ test("AC-E292-7 comparison lines follow every fact line, precede the summary, in
   const rec = xSha(w).slice(0, 7);
   addSection(w, row("s", "feat/y-missing", rec, "E2"), row("s", "feat/x", rec, "E1"));
   commitOnX(w);
-  // a primary fact change too (an untracked file shows in the `git status` fact)
   fs.writeFileSync(path.join(w.primary, "stray.txt"), "x\n");
   const r = run(["--check", w.M]);
   assert.equal(r.status, 1);
@@ -205,8 +184,6 @@ test("AC-E292-7 a branch name with a slash and a backticked row resolve", () => 
   addSection(w, row("`s`", "`feat/x`", "`" + xSha(w).slice(0, 7) + "`"));
   assert.equal(run(["--check", w.M]).status, 0);
 });
-
-// --- AC-E292-8 ------------------------------------------------------------------------------------------------
 
 const errCodes = (r) => [...r.stderr.matchAll(/fanout: error: ([A-Z_]+):/g)].map((m) => m[1]);
 
@@ -293,7 +270,6 @@ test("AC-E292-8 handoff (generate) output is identical with and without the sect
     assert.equal(r.stderr, without.stderr);
     fs.writeFileSync(w.M, text);
   }
-  // and no mention of the sister repo or its sha leaks into the generated facts
   assert.ok(!without.stdout.includes("sister"));
 });
 

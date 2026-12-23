@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests that the information-hygiene and generic-citation rule bullets are present in the
-// constitution and survive composition in every dispatch mode (specs/e231-info-hygiene-rule.md,
-// E231). AC1 checks key phrases verbatim in content/const-15-core-tail.md §6; AC2 checks all
-// four dispatch arms; AC3-AC6 live elsewhere. Phrases are matched against a
-// WHITESPACE-NORMALIZED copy because the fragment wraps prose and a phrase may straddle it.
-// Rationale: specs/e260f-comment-rationale.md (test/e231-info-hygiene-rule.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,9 +13,6 @@ const NORM_CONST15 = norm(CONST15);
 
 const { composeConstitution } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 
-// Both bullets' key phrases, verbatim (whitespace-normalized). Grouped so a
-// failure names exactly which clause went missing rather than one opaque
-// giant-string mismatch.
 const INFO_HYGIENE_PHRASES = [
   "**Information hygiene**: No durable output — code comments, specs, qa/review reports, `pending_notes`, handoff, commit messages, PR bodies, CHANGELOG — may contain security-sensitive detail:",
   "an employer-internal URL or work-item link",
@@ -50,10 +39,6 @@ test("AC1: content/const-15-core-tail.md §6 carries the Information hygiene bul
   for (const phrase of INFO_HYGIENE_PHRASES) {
     assert.ok(NORM_CONST15.includes(phrase), `const-15 §6 Information hygiene bullet missing phrase: ${JSON.stringify(phrase)}`);
   }
-  // The full durable-output list, checked item by item (a future rewording
-  // that dropped just one of these — e.g. pending_notes or handoff, the two
-  // artifact classes the spec calls out by name as commonly-assumed-exempt —
-  // would still pass a looser "the bullet exists" check but must fail here.
   for (const artifact of [
     "code comments",
     "specs",
@@ -97,10 +82,6 @@ test("AC2: both new bullets ship on all four dispatch arms (lite/chain x design/
     const label = `chain=${arm.chain}, design=${arm.design}`;
     assert.ok(composed.includes("**Information hygiene**:"), `Information hygiene bullet missing on arm ${label}`);
     assert.ok(composed.includes("**Generic citation**:"), `Generic citation bullet missing on arm ${label}`);
-    // one class-level phrase per bullet, so a future accidental design/chain
-    // fence placed around the bullets (moving them out of the always-on
-    // core segment) is caught on every arm, not only by presence of the bold
-    // heading text.
     assert.ok(composed.includes("No artifact type is exempt."), `Information hygiene "no exemption" clause missing on arm ${label}`);
     assert.ok(
       composed.includes("governance-internal artifacts (qa/review reports, `pending_notes`, handoff) are exempt from this bullet."),

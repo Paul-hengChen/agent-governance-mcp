@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Test (T-E488-04) for docs/tickets/E488.md S9 (specs/e487-conductor-target.md; Copy / Strings sop.where-it-reads).
-// WHY: the conductor session acts on what its SOP tells it. Once reads follow the run's target branch and files git
-// does not track come from the primary checkout, an SOP still saying "origin/main" would send the conductor (and a
-// human reading it) to the wrong branch. The check finds the line by its `**Where it reads**:` mark, wherever it
-// sits in the SOP, and checks the rule text that follows the mark.
-// The SOP ships to every adopting repository, so the new text names no ticket id.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -16,7 +8,6 @@ const SOP = path.join(ROOT, "content", "skill-conductor.md");
 const MARK = "**Where it reads**:";
 const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
-// Copy / Strings sop.where-it-reads (docs/tickets/E488.md, verbatim).
 const SOP_WHERE_IT_READS =
   "**Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`. A file git does not track in this workspace — the manifest under `\"knowledge\": \"local\"`, `.current/.config.json` under `\"artifacts\": \"local\"` — is read from the primary checkout; any other is read from `origin/<target>` after a fetch, never from the working tree, since the integrator switches this checkout between branches. `<target>` is the run's target branch: `open --record <record> --target <branch>` when the human names one, else the origin's default branch, else `main`; `open` prints it and refuses when the fetch fails or the manifest is not there.";
 
