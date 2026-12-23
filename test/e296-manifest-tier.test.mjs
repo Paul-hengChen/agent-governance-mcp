@@ -157,7 +157,7 @@ test("AC5: skill-integrator Stage 2 names the approval column", () => {
   assert.ok(stage2.includes("human"));
 });
 
-test("AC6: Stage 6-4 BEHIND remedy is CI-first; the e295-pinned sentence and the old wording behave as specified", () => {
+test("AC6: Stage 6-4 BEHIND remedy is CI-first; the integrator still cannot reach the target branch itself, and the old full-suite-and-push wording is gone", () => {
   // WHY: E298's CI-first rule must hold for every layer; test/e295-hop-cap-and-sop-halves.test.mjs (run in the
   // full suite, untouched) pins the 5a / 5c strings that this one-sentence edit must not move.
   const t = read("content/skill-integrator.md");
@@ -165,7 +165,7 @@ test("AC6: Stage 6-4 BEHIND remedy is CI-first; the e295-pinned sentence and the
   const step4 = awkRange(t, /^4\. Wait for the merge/, /^5\. `git switch <target>`/);
   assert.equal(grepC(step4, "the repo's CI check on `<HEAD>`"), 1);
   assert.equal(grepC(step4, "the full suite, and a push"), 0);
-  assert.equal(grepC(t, "cannot reach `<target>`"), 1);
+  assert.equal(grepC(step4, "cannot reach `<target>`"), 1);
   const i = (s) => step4.indexOf(s);
   assert.ok(i("merge-invariants.mjs") >= 0 && i("merge-invariants.mjs") < i("the repo's CI check"), "invariants run before the CI check");
   assert.ok(step4.includes("CI fallback"), "the local full suite is only under the CI fallback");

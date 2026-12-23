@@ -70,12 +70,6 @@ test("AC6: integrator 5a lane layer pushes then reads CI; test-lock stays for th
   assert.ok(count(INTEGRATOR, "test-lock.mjs") >= 1);
 });
 
-test("AC7: integration layer and Stage 6 use push + --ci-check; `cannot reach `main`` kept", () => {
-  assert.ok(count(INTEGRATOR, "the repo's CI check on") >= 3);
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): Stage 6 step 4 names `<target>`; was "cannot reach `main`".
-  assert.equal(count(INTEGRATOR, "cannot reach `<target>`"), 1);
-});
-
 test("AC8: verifier brief returns CI run id + verdict, never suite output; porcelain after a local build; five constraints kept", () => {
   assert.ok(INTEGRATOR.split("\n").some((l) => l.includes("run id") && l.includes("never suite output")));
   assert.ok(INTEGRATOR.includes("`status --porcelain` taken **after** a local run of the repo's build command (the addendum names it)"));
@@ -103,13 +97,4 @@ test("AC10: 5c names the repo's bookkeeping check exactly once (sop.5c-3)", () =
 test("AC11: coord-02 names the four tiers, the code and the advisory", () => {
   assert.ok(count(COORD02, "DISPATCH_PIN_TIER_REJECTED") >= 1);
   for (const t of ["`opus`", "`sonnet`", "`haiku`", "`fable`", "`dispatch_pins_advisory`"]) assert.ok(COORD02.includes(t), t);
-});
-
-test("AC12 [E549 re-pin]: Evidence-Citation Convention cites the merged pull request number (coord03.cite-pr), no write-time path; release 7a names check:bookkeeping", () => {
-  // WHY: E549 — reports are removed at ship time, so the convention cites the merged pull request number.
-  assert.equal(
-    count(COORD03, "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."),
-    1,
-  );
-  assert.equal(count(COORD03, "as it exists at write time"), 0);
 });

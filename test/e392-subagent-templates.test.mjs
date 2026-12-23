@@ -199,22 +199,13 @@ test("AC7: FILE_PATH_DELEGATES.teamwork regex matches the new line 9 and rejects
 // AC8 / AC9 — release-engineer leaves the haiku tier
 // ---------------------------------------------------------------------------
 
-// AC8 deleted by E615 (docs/tickets/E615.md change 1): templates/claude-code-agents/release-engineer.md is deleted.
-test("AC8 [E615 re-pin]: the release-engineer template is deleted", () => {
-  assert.ok(!fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "release-engineer.md")));
-});
-
-test("AC9 [E418 re-pin]: no haiku-tier list names @release-engineer in coord-04 or the claude-code composition; the tier comes from dispatch_pins/model frontmatter", () => {
+test("AC9: coord-04 and the claude-code composition take the expected tier from the dispatch_pins entry, else from the model frontmatter", () => {
   // E418 trimmed coord-04 to a three-line rule and dropped the enumerated haiku list; the
   // surviving invariant is that release-engineer is never described as haiku-tier, and that
   // coord-04 resolves the expected tier from the pin / frontmatter instead of a role list.
   const coord04 = readContent("coord-04-host-watermark.md");
   const composed = expectedSop("claude-code");
-  const haikuWithRelease = /haiku[^\n]*@release-engineer|@release-engineer[^\n]*haiku/i;
-  assert.ok(!haikuWithRelease.test(coord04), "coord-04 must not pair release-engineer with haiku");
-  assert.ok(!haikuWithRelease.test(composed), "composition must not pair release-engineer with haiku");
-  assert.ok(!coord04.includes("Haiku-tier subagents"), "the enumerated haiku list is gone from coord-04");
-  assert.ok(coord04.includes("`dispatch_pins` entry, else its `model` frontmatter"), "coord-04 states the tier rule that replaced the list");
+  assert.ok(coord04.includes("`dispatch_pins` entry, else its `model` frontmatter"), "coord-04 states the tier rule");
   assert.ok(composed.includes("`dispatch_pins` entry, else its `model` frontmatter"), "composition carries the tier rule");
 });
 

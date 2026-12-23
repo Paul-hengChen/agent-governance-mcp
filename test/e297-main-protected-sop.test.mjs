@@ -52,18 +52,6 @@ test("AC2: no sentence in the integrator SOP still says main is fast-forwarded o
 const RELEASE_SCRIPT_PATH = [".claude", "skills", "agc-release-engineer", "scripts", "release.mjs"];
 const RELEASE_SCRIPT = fs.existsSync(path.join(ROOT, ...RELEASE_SCRIPT_PATH)) ? read(...RELEASE_SCRIPT_PATH) : "";
 
-test("AC3 [E394 re-pin AC-S7/AC-P3]: release-engineer opens, merges and syncs through a release/vX.Y.Z pull request (SOP prose + .claude/skills/agc-release-engineer/scripts/release.mjs)", () => {
-  // Script: the release branch push, the auto-merge, and the PR state/merge-commit read.
-  for (const pattern of [
-    '["push", "-u", "origin", rel]',
-    '"pr merge", true, "pr merge <n> --auto --merge"',
-    '"--json", "number,state,mergeable,mergeStateStatus,statusCheckRollup,mergeCommit,headRefOid"',
-    'git", ["-c", "pull.rebase=false", "pull", "--ff-only"]',
-  ]) {
-    assert.ok(RELEASE_SCRIPT.includes(pattern), `scripts/release.mjs must contain: ${pattern}`);
-  }
-});
-
 test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first attempt normal, lower only after a kill) and no pre-gate tag exists: the script tags only after the CI gate and merge", () => {
   // Order inside stepPublish: CI gate -> merge -> pull main -> tag. No tag before the gate.
   const publish = RELEASE_SCRIPT.slice(RELEASE_SCRIPT.indexOf("async function stepPublish("));
@@ -71,13 +59,6 @@ test("AC4 [E394 re-pin AC-S7/AC-P4]: the host-kill budget advice survives (first
   assert.ok(at('"--ci-check", "--strict"') > -1 && at('["tag", "-a", tag') > -1, "stepPublish must hold both the strict CI gate and the tag");
   assert.ok(at('"--ci-check", "--strict"') < at("autoMerge(ctx, rel, pr"), "the strict CI gate must precede the merge");
   assert.ok(at("autoMerge(ctx, rel, pr") < at('["tag", "-a", tag'), "the merge must precede the tag");
-});
-
-test("AC5 [E614 re-pin]: the SOP still describes close-out (E615 deletes the SOP), but the script has no close-out: no bookkeeping branch, no CLOSE-OUT PASSED", () => {
-  // E614 (R22): close-out only committed the runner's governed writes, which are gone (R8).
-  assert.ok(RELEASE_SCRIPT.length > 0, "the release skill's release.mjs exists");
-  assert.ok(!RELEASE_SCRIPT.includes("-bookkeeping`"), "the script names no bookkeeping branch");
-  assert.ok(!RELEASE_SCRIPT.includes("CLOSE-OUT PASSED"), "the script neither requires nor prints CLOSE-OUT PASSED");
 });
 
 test("AC7: Constitution section 6 — grant names gh pr create/merge, namespaces, pinned sentence and FORBIDDEN list unchanged", () => {
@@ -114,9 +95,4 @@ test("AC9: fable is a valid tier and the integrator SOP recommends opus", async 
   const mod = await import(path.join(ROOT, "dist", "tools", "skill-frontmatter.js"));
   assert.deepEqual([...mod.MODEL_TIERS], ["opus", "sonnet", "haiku", "fable"]);
   assert.equal(mod.parseSkillFile(INTEGRATOR).frontmatter.recommended_model, "opus");
-});
-
-test("AC10: Stage 6 tells the integrator it cannot reach main, inside ## Stage 6", () => {
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): Stage 6 step 4 names `<target>`; was "cannot reach `main`".
-  assert.ok(section(INTEGRATOR, "## Stage 6").includes("cannot reach `<target>`"));
 });

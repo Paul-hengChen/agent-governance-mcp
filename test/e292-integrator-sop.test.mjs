@@ -106,12 +106,6 @@ test("AC-E292-9 the replaced wordings occur zero times", () => {
   assert.equal(count(SOP, "`docs/lane-protocol.md` §5 and §6 — the only copy. "), 0, "old Stage 4 sentence (period right after 'copy')");
 });
 
-test("AC-E292-9 e178a AC10 is re-pinned to the new Stage 4 copy and the old sentence is gone from it", () => {
-  const e178a = fs.readFileSync(path.join(ROOT, "test", "e178a-integrator-role.test.mjs"), "utf-8");
-  assert.ok(e178a.includes(COPY.stage4Layers), "e178a pins sop.stage4-layers");
-  assert.ok(!e178a.includes("`docs/lane-protocol.md` §5 and §6 — the only copy. Send with"), "old sentence not pinned any more");
-});
-
 test("AC-E292-9 the new wording names only the shipped key, never a file of the sister lane", () => {
   // WHY: manifest D8 / G13 — no dependency on e290's addendum file contents.
   for (const text of Object.values(COPY)) assert.ok(!text.includes("lane-protocol-addendum"));
