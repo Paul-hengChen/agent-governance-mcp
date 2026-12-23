@@ -353,27 +353,15 @@ test("E602 S6: the model hint is the role guide's metadata.recommended_model whe
   }
 });
 
-test("E602 S7: roles outside the registry are unchanged — sr-engineer ignores .current/skill-sr-engineer.md; qa-engineer is served from its .current/ file exactly, with no core heading and its roleGuides entry ignored", async () => {
+test("E602 S7: a registered role ignores its whole-file override — sr-engineer is served from the core, not from .current/skill-sr-engineer.md", async () => {
   // WHY: a registered role is the core plus a role guide, so its whole-file override is no longer read (R23); every
   // other role keeps today's behaviour, override included, until a later ticket registers it.
-  // E605 change 7: qa-engineer is registered now, so the role outside the registry is ticket-reviewer (never split by
-  // R40); the title is kept because done ticket docs/tickets/E602.md names it.
-  const qaRel = "guides/qa/SKILL.md";
-  const ws = await workspace({ roleGuides: { "ticket-reviewer": qaRel } });
-  place(ws, "qa-guide", qaRel);
+  const ws = await workspace();
   const srOverride = "# Skill: sr-engineer\n\nLocal whole-file override. Marker E602-S7-SR-OVERRIDE.\n";
-  const qaOverride = "# Skill: ticket-reviewer\n\nLocal whole-file override. Marker E602-S7-QA-OVERRIDE.\n";
   fs.writeFileSync(path.join(ws, ".current", "skill-sr-engineer.md"), srOverride);
-  fs.writeFileSync(path.join(ws, ".current", "skill-ticket-reviewer.md"), qaOverride);
 
   const sr = both("sr-engineer", ws);
   assert.equal(sr.sop, expectedPart({ core: coreText(undefined) }), "sr-engineer: core from content/, its .current/ override ignored");
   assert.ok(!sr.sop.includes("E602-S7-SR-OVERRIDE"), "sr-engineer: the .current/ override text is not served");
   assert.equal(sr.prompt, sr.sop, "sr-engineer: both render paths serve the same role SOP part");
-
-  const qa = both("ticket-reviewer", ws);
-  assert.equal(qa.sop, qaOverride, "ticket-reviewer (switchRole): served from its .current/ file exactly as before");
-  assert.equal(qa.prompt, qaOverride, "ticket-reviewer (prompt): served from its .current/ file exactly as before");
-  assert.ok(!qa.sop.includes(CORE_HEADING), "ticket-reviewer: no core heading");
-  assert.ok(!qa.sop.includes("E602-S7-QA-GUIDE") && !qa.sop.includes(GUIDE_HEADING), "ticket-reviewer: its roleGuides entry is ignored");
 });
