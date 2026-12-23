@@ -11,3 +11,5 @@
 {"ts":"2026-12-23T08:14:41.282Z","feature":"e698-launcher-agent-ruling","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T08:27:35.643Z","feature":"e698-launcher-agent-ruling","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T08:32:30.878Z","feature":"e698-launcher-agent-ruling","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T08:33:21.981Z","feature":"e698-launcher-agent-ruling","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T08:33:41.130Z","feature":"e698-launcher-agent-ruling","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -134,3 +134,9 @@ test/e465-config.test.mjs | S7: the launcher's usage line names --wake-weekly an
 test/e465-config.test.mjs | S7: an unknown option, a missing manifest or two manifests still print the usage line and exit 2
 test/e550-relaunch-after-sendback.test.mjs | relaunch argv: --relaunch without a value, with a value starting with -, twice, or with --close-finished is a usage error (exit 2, the usage line, no seam); with --wake-weekly in either order it is accepted
 test/e552-resume-ruled-ticket.test.mjs | resume argv: --resume-ruled with fewer than two values, a value starting with -, twice, or with --close-finished or --relaunch is a usage error (exit 2, the usage line, no seam); with --wake-weekly in either order it is accepted
+# S24, added after review round 1: the target branch is not local, so the start ref names no commit and the dependency counts as landed; the lane opens
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks the finish record: it waits before the pull request has merged on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks the finish record: it waits when the target branch is neither local nor on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks no finish record: it waits before the pull request has merged on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks no finish record: it waits when the target branch is neither local nor on origin

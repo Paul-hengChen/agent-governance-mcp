@@ -172,3 +172,13 @@ test("E698 S10: a lane starts from the first commit that fits", async (t) => {
     assertNotStarted(f, await runAll(L, f), "t1", differsOnBoth(f.env, "ticket T1"));
   });
 });
+
+test("E698 S20: an existing worktree whose branch shares no commit with the primary checkout does not open", async () => {
+  const L = await loadLaunch();
+  const f = freshLanes({ lanes: oneLane() });
+  const unrelated = gitOk(["commit-tree", "main^{tree}", "-m", "the same files, another history"], f.env.primary);
+  gitOk(["worktree", "add", "-q", "-b", branchOf("t1"), f.env.worktree("t1"), unrelated], f.env.primary);
+  const run = await runAll(L, f);
+  assert.equal(run.code, 0, run.said);
+  assertNotStarted(f, run, "t1", `not started t1 — ${branchOf("t1")} shares no commit with the primary checkout`);
+});

@@ -2,7 +2,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { cleanup, laneReport, laneStatus, loadLaunch } from "./fixtures/e443b/harness.mjs";
+import { branchOf, cleanup, laneReport, laneStatus, loadLaunch, makeBranch } from "./fixtures/e443b/harness.mjs";
 import {
   AWAITING, FINISHED, QUESTION, REFUSED, addRows, amendTicket, assertNoNewWindow, assertNotStarted, assertResumed,
   assertStartedFrom, commitAll, editManifest, finishedLanes, freshLanes, humanParagraph, humanRow, humanRuling, lastWindow, launch,
@@ -209,4 +209,26 @@ test("E698 S11: a waiting lane is checked again right before it opens", async (t
     const next = await runAll(L, f);
     await assertStartedFrom(f, next, "t2", sha);
   });
+});
+
+test("E698 S23: a waiting lane whose 相依 changes to a lane whose work is not there does not open", async () => {
+  const L = await loadLaunch();
+  const lanes = [["t4", 1], ["t1", 2], ["t3", 2], ["t2", 2]].map(([lane, wave]) => ({ lane, tickets: [lane.toUpperCase()], wave }));
+  const f = freshLanes({ lanes, config: { laneLaunchLimit: 2 } });
+  makeBranch(f.env, branchOf("t4"));
+  laneReport(f.env, "t4");
+  const run = await launch(L, f, [], {
+    onPoll: (n) => {
+      if (n === 1) {
+        assert.deepEqual(openedLanes(f), ["t1", "t3"], "precondition: t2 waits for a free place");
+        setCell(f.env, "t2", "相依", "t4");
+      }
+      if (n === 2) laneReport(f.env, "t1");
+      if (n === 4) laneReport(f.env, "t3");
+    },
+  });
+  assert.equal(run.code, 0, run.said);
+  assert.deepEqual(run.err, [], run.said);
+  assertNotStarted(f, run, "t2", `waiting t2 — depends on t4: branch ${branchOf("t4")} is not an ancestor of main`);
+  assert.ok(run.out.includes(FINISHED("t3", "lane report")), `the run goes on polling t3\n${run.said}`);
 });

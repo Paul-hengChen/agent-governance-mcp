@@ -73,3 +73,38 @@ Usage line: `test/e465-config.test.mjs`, `test/e550-relaunch-after-sendback.test
 Run on commit `9338c705` with a clean tree, `npm run pretest` exit 0: 5166 passed, 104 failed. 103 of the failures are the entries of the red-test manifest.
 The other one is `test/verify-release.test.mjs` — `E326 AC-E326-7: Check 6 with [] and a non-zero budget polls (>= 2 gh calls), then the unchanged WARN, exit 0`. It needs two polls inside a 2-second budget, passed three times out of three when run alone, and no file it reads was changed here; the likely cause is load, which was not proven. It is not on the integrator's list of load-sensitive tests.
 Until the usage line is built, `check-scenario-tests` reports E550 S5 and E552 S6, which name the usage line test of `test/e465-config.test.mjs`.
+
+## Review round 1 — S20 to S24 and one S14 subtest
+
+Written against the build of `a22329d5`. The tables above show the state before the build; the 103 entries they count are green now.
+
+| scenario | test file | test name | now |
+|---|---|---|---|
+| S14 | `test/e698-landed-dependency.test.mjs` | E698 S14 … > git tracks no finish record: it waits before the pull request merges and starts after a squash onto a target that had moved | green from the start |
+| S20 | `test/e698-start-commit.test.mjs` | E698 S20: an existing worktree whose branch shares no commit with the primary checkout does not open | green from the start |
+| S21 | `test/e698-landed-dependency.test.mjs` | E698 S21: an older finish record of the same lane name on the target branch does not make a dependency landed | green from the start |
+| S22 | `test/e698-landed-dependency.test.mjs` | E698 S22: a target branch merged back into the integration branch after a squash does not hold the dependent lane | green from the start |
+| S23 | `test/e698-reread-manifest.test.mjs` | E698 S23: a waiting lane whose 相依 changes to a lane whose work is not there does not open | green from the start |
+| S24 | `test/e698-landed-dependency.test.mjs` | E698 S24: a target branch that is not local does not make a dependency landed | red (4 of 8 subtests) |
+
+New lines in the expected-red file: five, the last group — the S24 parent and its four red subtests (before the merge on origin, and neither ref present, each with tracked and with untracked finish records). The older 103 lines were kept as they are and are green.
+The other four S24 subtests (origin has the merge commit or the squash, tracked and untracked) pass already and guard the build against a dependency that never lands.
+
+S24 is red because a start ref that names no commit counts as landed, so the lane opens from the integration branch.
+
+### Each new green test can fail
+
+Every row is one change to `dist/tools/lane-launch.js` in its own `agc trial` copy, with the three test files run on it. "Turned red" leaves out the five S24 entries, which are red without any change. An unchanged copy showed those five only.
+
+| breakage | turned red |
+|---|---|
+| a worktree without a shared commit counts as fitting (`sharedCommitProblem`) | S20 |
+| `every` → `some` for the tracked finish records (`workLanded`) | S21, both subtests |
+| the squash range starts at the integration branch's merge base (`squashedInto`) | S22 |
+| no `git cherry` comparison (`squashedInto`) | the new S14 subtest |
+| no dependency check in `startWaiting` | S23 |
+
+S24 in the same way:
+
+- With the spec's rule (own name first, then `refs/remotes/origin/<start ref>`, neither is unmet) all 8 subtests pass, and so does every other test of the three files.
+- With a rule that never looks at origin (no local ref is unmet), the four subtests after the merge turn red.
