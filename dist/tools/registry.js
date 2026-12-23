@@ -358,7 +358,7 @@ const AddTaskArgs = z
 });
 const SwitchRoleArgs = z.object({
     workspace_path: absoluteWorkspacePath,
-    role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer"]),
+    role: z.enum(["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer", "spec-workshop"]),
 });
 const EMBEDDING_MODEL_RE = /^[A-Za-z0-9._\-]+\/[A-Za-z0-9._\-]+$/;
 const ALLOWED_EMBEDDING_MODELS = new Set([
@@ -809,7 +809,7 @@ export const TOOL_REGISTRY = [
                 },
                 role: {
                     type: "string",
-                    enum: ["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer"],
+                    enum: ["pm", "sr-engineer", "code-reviewer", "qa-engineer", "architect", "coordinator", "ticket-reviewer", "spec-workshop"],
                     description: "Target role to switch into",
                 },
             },
