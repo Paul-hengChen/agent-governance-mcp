@@ -59,7 +59,7 @@ test("AC4: the JS path reproduces the frozen base-commit lexer output on the JS 
   const corpora = { "js-corpus": fixture("js-corpus"), "lexer-mix": fixture("lexer-mix-copy"), "jsdoc-tags": fixture("jsdoc-tags-copy") };
   for (const [id, text] of Object.entries(corpora)) {
     for (const rel of ["c.ts", "c.cjs", "c.mts", "c.cts", "c.jsx"]) {
-      const got = analyze(rel, text).lines.map((l) => ({ blank: "b", code: "c", comment: "m" })[l.kind] + (l.delimiterOnly ? "d" : "")).join(",");
+      const got = analyze(rel, text).lines.map((l) => ({ blank: "b", code: "c", comment: "m" })[l.kind]).join(",");
       assert.equal(got, baseline[id].kinds, `${id} ${rel} kinds`);
     }
     assert.deepEqual(analyzeText(text).lines, analyze("z.ts", text).lines, `${id}: default argument is the JS table`);

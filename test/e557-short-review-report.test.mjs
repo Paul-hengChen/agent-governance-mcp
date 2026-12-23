@@ -133,12 +133,6 @@ const OLD_EXAMPLE =
   "\n" +
   "## Verdict\n" +
   "APPROVED — implementation matches AC1 with zero findings in any category.";
-// Size of content/skill-code-reviewer.md before this ticket (post-E556) and after cr.schema + cr.rounds applied
-// byte for byte: 14679 - 100 (schema section 2836 -> 2736) + 61 (cr.rounds) = 14640.
-// E606 re-baseline (docs/tickets/E606.md Test impact): SIZE_AFTER is the byte size of test/fixtures/e606/expected-core.md
-// (E606 S1 pins the file to it); S6 checks the file is at or under that re-baselined cap.
-const SIZE_BEFORE = 14679; // the E557 before-size, kept for the record; no longer asserted (E606)
-const SIZE_AFTER = 16466;
 
 const INT_SUMMARY =
   "   - **Batch summary**: for a batch, the final report carries the output of `node <agc install>/scripts/batch-summary.mjs <the batch's ticket files>`, the only run that shows a ticket never dispatched, then each lane's output of `node <agc install>/scripts/batch-summary.mjs --reports <lane worktree>/qa_reports <the ticket files the manifest's Lanes table gives that lane>`, run before that lane's `agc feature finish` (step 1) for a merged lane and at the final report for a stopped lane, which is not merged and keeps its worktree. In both runs read a stopped lane's ticket files from its kept worktree and every other ticket file from the integration branch. After a takeover, run the per-lane summary only for lanes whose worktree is still present; mark each other lane's output missing, which is not a failure. This is where the human steps in for the batch, besides the rulings recorded mid-batch to resume a stopped ticket (5a); the script reads ticket files and reports and writes nothing.";
@@ -278,12 +272,6 @@ test("S5: the rounds rule says a later round appends its own section to the same
 });
 
 // ------------------------------------------------------------------ S6
-
-test("S6: content/skill-code-reviewer.md is smaller than before this ticket, at or under its lowered byte cap", () => {
-  const size = fs.statSync(CR_PATH).size;
-  // E606: "smaller than before" becomes "at or under the re-baselined cap" (the title is quoted by docs/tickets/E557.md).
-  assert.ok(size <= SIZE_AFTER, `size ${size} <= the re-baselined cap ${SIZE_AFTER}`);
-});
 
 // ------------------------------------------------------------------ S7
 

@@ -12,3 +12,6 @@ test/e90-golden-capture-completeness.test.mjs | E90 class guard: every fixture t
 
 # T-E691-01: a capture on a scratch copy writes constitution-monolith.txt back, so the copy no longer equals the committed goldens
 test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# T-E691-09: scripts/check-no-comments.mjs still leaves test/ out of its scope, so it does not list the four files under test/
+test/check-no-comments.test.mjs | E646 S11: with no target every file of the scope and nothing outside it is checked, also in a directory without .git
