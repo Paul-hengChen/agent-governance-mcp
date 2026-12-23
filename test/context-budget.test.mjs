@@ -386,18 +386,18 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9589 ~tok)", () => {
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9624 ~tok)", () => {
   const raw = approxTokens(CONSTITUTION);
   const stripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
 
-  assert.ok(stripped <= 9589, `stripped constitution (${stripped} ~tok) must be ≤ 9589 (AC8 design-arm floor, E643 re-baseline: the const-15 section 6 Comment discipline bullet, -35 ~tok, measured 9589; was 9624, zero headroom)`);
+  assert.ok(stripped <= 9624, `stripped constitution (${stripped} ~tok) must be ≤ 9624 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 9624 on a scratch copy with the ticket's constitution text applied; was 9589, zero headroom)`);
   assert.ok(
     raw - stripped >= 240,
     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20047 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20082 ~tok)", () => {
   const skillCoord = readSkillFile("skill-coordinator.md");
   const body = skillCoord.startsWith("---")
     ? skillCoord.slice(skillCoord.indexOf("---", 3) + 3).trimStart()
@@ -405,7 +405,7 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
   const SEP = "\n\n---\n\n";
   const bundle = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)) + SEP + stripRationale(stripOriginTags(body)));
 
-  assert.ok(bundle <= 20047, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20047 (AC8 design-arm floor, E631 re-baseline: the coord-06 token reads, no constitution change, +30 ~tok, measured 20047; was 20017, zero headroom)`);
+  assert.ok(bundle <= 20082, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20082 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 20082 on a scratch copy with the ticket's constitution text applied; was 20047, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -582,11 +582,11 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
   assert.ok(!liteNonDesign.includes("3.2 Visual Verdict Authority"), "lite already strips §3.2 (inside chain-only)");
 });
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7899 ~tok)", () => {
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7935 ~tok)", () => {
   const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
   const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))));
 
-  assert.ok(nonDesign <= 7899, `non-design constitution (${nonDesign} ~tok) must be ≤ 7899 (AC8 non-design floor, E643 re-baseline: the const-15 section 6 Comment discipline bullet lands on both arms, saving unchanged, -36 ~tok, measured 7899; was 7935, zero headroom)`);
+  assert.ok(nonDesign <= 7935, `non-design constitution (${nonDesign} ~tok) must be ≤ 7935 (AC8 non-design floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +36 ~tok, measured 7935 on a scratch copy with the ticket's constitution text applied; was 7899, zero headroom)`);
   assert.ok(
     ratStripped - nonDesign >= 1657,
     `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,

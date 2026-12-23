@@ -13,7 +13,7 @@ const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 
 const C_C08K =
-  "  - **Local knowledge files**: in a workspace whose `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), the lane branch carries no manifest, so the lane's seeded copy of `specs/fanout-<id>.md` — the copy `agc feature start` made — meets condition (2) in place of the branch copy, provided the `check --cut` of condition (3) also found it byte-identical to the primary checkout's current copy. In that mode the fresh `人類` row a mid-wave manifest change needs reaches the lane by `agc feature reseed`, not by a merge.";
+  "  - **Local knowledge files**: in a workspace whose `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), the lane branch carries no manifest, so the lane's seeded copy of `specs/fanout-<id>.md` — the copy `agc feature start` made — meets condition (2) in place of the branch copy, provided the `check --cut` of condition (3) also found it byte-identical to the primary checkout's current copy. In that mode the fresh row a mid-wave manifest change needs reaches the lane by `agc feature reseed`, not by a merge.";
 const C_CO3K =
   " When `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), the backlog, ticket files and fan-out manifests are git-ignored: edit them in the primary checkout with no commit, branch or pull request, and a running lane sees a manifest edit only after `agc feature reseed`.";
 const C_IN_R4 =
