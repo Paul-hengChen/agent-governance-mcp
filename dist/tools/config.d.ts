@@ -22,6 +22,7 @@ export interface WorkspaceConfig {
     sisterRepos?: SisterRepo[];
     ticketDir?: string;
     laneLaunchLimit?: number;
+    unattendedAfterMinutes?: number;
     waveDoneAt?: WaveDoneAt;
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;

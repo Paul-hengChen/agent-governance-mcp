@@ -27,7 +27,16 @@ export const CUT_TOUCHES_NONE = "—";
 
 export const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"] as const;
 
-export const DECIDERS = ["人類", "整合者"] as const;
+export const AGENT_DECIDER = "代理";
+
+export const DECIDERS = ["人類", AGENT_DECIDER, "整合者"] as const;
+
+const AGENT_ROW_KIND_RE = /^(裁決|模擬驗收)(?=[\s：]|$)/;
+const AGENT_ROW_PARTS = {
+  裁決: { required: ["依據", "改回", "起因", "檢查"], paired: ["改前", "改後"] },
+  模擬驗收: { required: ["依據", "輸出"], paired: [] },
+} as const;
+const QUOTED_TEXT_RE = /「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|`[^`]*`/g;
 
 export const PIN_ROLES = [
   "pm",
@@ -811,6 +820,50 @@ function parsePins(sections: Section[], m: Manifest, known: Set<string>): void {
   }
 }
 
+function agentRowProblems(content: string): string[] {
+  const kind = AGENT_ROW_KIND_RE.exec(content)?.[1] as keyof typeof AGENT_ROW_PARTS | undefined;
+  if (kind === undefined) return [`a ${AGENT_DECIDER} row must begin with "裁決 " or "模擬驗收 "`];
+  const problems: string[] = [];
+  const isBlank = (text: string): boolean => /^[\s；]*$/.test(text);
+  const { required, paired } = AGENT_ROW_PARTS[kind];
+  const order: string[] = [...required, ...paired];
+
+  const unquoted = content.replace(QUOTED_TEXT_RE, (quoted) => " ".repeat(quoted.length));
+  const labels = [...unquoted.matchAll(new RegExp(`[；;]\\s*(${order.join("|")})\\s*[：:]`, "g"))];
+  const found = labels.map((l) => l[1]);
+
+  const head = content.slice(kind.length, labels[0]?.index);
+  const colon = head.indexOf("：");
+  const subject = (colon === -1 ? head : head.slice(0, colon)).trim();
+  const outcome = colon === -1 ? "" : head.slice(colon + 1);
+  if (kind === "裁決") {
+    if (isBlank(subject)) problems.push("裁決 names no ticket id or topic");
+    if (isBlank(outcome)) problems.push('the decision after "：" is missing or empty');
+  } else {
+    if (isBlank(subject)) problems.push("模擬驗收 names no ticket id");
+    if (!/\s/.test(subject)) problems.push("模擬驗收 names no scenario ids");
+    if (isBlank(outcome)) problems.push('the result after "：" is missing or empty');
+  }
+
+  labels.forEach((label, i) => {
+    const part = label[1];
+    if (label[0] !== `；${part}：`) problems.push(`"${label[0]}" must be written "；${part}："`);
+    if (found.indexOf(part) !== i) problems.push(`"${part}：" appears more than once`);
+    else if (isBlank(content.slice(label.index + label[0].length, labels[i + 1]?.index))) problems.push(`"${part}：" is empty`);
+  });
+
+  const hasPaired = paired.some((part) => found.includes(part));
+  for (const part of hasPaired ? order : required) {
+    if (!found.includes(part)) problems.push(`"${part}：" is missing`);
+  }
+
+  const seen = [...new Set(found)];
+  const expected = order.filter((part) => found.includes(part));
+  const misplaced = seen.findIndex((part, i) => part !== expected[i]);
+  if (misplaced !== -1) problems.push(`"${seen[misplaced]}：" is out of order: "${expected[misplaced]}：" must come before it`);
+  return problems;
+}
+
 function parseDecisions(sections: Section[], m: Manifest): void {
   const errors = m.errors;
   const decSections = sections.filter((s) => s.name.startsWith("Decisions"));
@@ -873,6 +926,11 @@ function parseDecisions(sections: Section[], m: Manifest): void {
     if (content === "") {
       errors.push({ code: "DECISION_FIELD_EMPTY", scope: "decisions", message: `${where}: 內容 is empty` });
       ok = false;
+    } else if (decider === AGENT_DECIDER) {
+      for (const problem of agentRowProblems(content)) {
+        errors.push({ code: "DECISION_AGENT_ROW_SHAPE", scope: "decisions", message: `${where}: ${problem}` });
+        ok = false;
+      }
     }
     if (source === "") {
       errors.push({ code: "DECISION_FIELD_EMPTY", scope: "decisions", message: `${where}: 出處 is empty` });

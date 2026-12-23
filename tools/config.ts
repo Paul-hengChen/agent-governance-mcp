@@ -35,6 +35,7 @@ export interface WorkspaceConfig {
   sisterRepos?: SisterRepo[];
   ticketDir?: string;
   laneLaunchLimit?: number;
+  unattendedAfterMinutes?: number;
   waveDoneAt?: WaveDoneAt;
   prHost?: PrHostSetting;
   prAutoMerge?: boolean;
@@ -314,6 +315,10 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   const laneLaunchLimit = migration.payload.laneLaunchLimit;
   if (typeof laneLaunchLimit === "number" && Number.isInteger(laneLaunchLimit) && laneLaunchLimit > 0) {
     result.laneLaunchLimit = laneLaunchLimit;
+  }
+  const unattendedAfterMinutes = migration.payload.unattendedAfterMinutes;
+  if (typeof unattendedAfterMinutes === "number" && Number.isInteger(unattendedAfterMinutes) && unattendedAfterMinutes > 0) {
+    result.unattendedAfterMinutes = unattendedAfterMinutes;
   }
   const prHost = migration.payload.prHost;
   if (isPrHostSetting(prHost)) {
