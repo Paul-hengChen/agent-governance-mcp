@@ -29,3 +29,10 @@ For S3, S4, S5 and S7 the commands look for phrases only: code-reviewer reads `d
 ## Deleted
 
 - `test/e559-premise-check.test.mjs` S4 with its frozen copy of the SOP. S4 of E559 is now verified by a command on E559's own commit (exit 0 when run).
+
+## Run
+
+- `npm run pretest`: exit 0. Full suite on the committed, clean tree: 5140 tests, 5120 pass, 20 fail; the 20 are the entries of `expected-red_e697-spec-workshop-one-ruling.txt`, no other red.
+- `check-scenario-tests.mjs --results`: 3 problems, E481 S2, E481 S4 and E516 S5, all three on the red list.
+- Trial in a scratch clone with the spec's role entry, template and SOP strings applied: every changed or new test file passes, together with `e562` and `e622` (139 tests, 0 fail).
+- `npm test` runs headlessly.
