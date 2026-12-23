@@ -66,7 +66,7 @@ Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engine
 | exit 13 UNRELATED_CHANGES | Blocked | `<stop>` (path verbatim) | — |
 | exit 14 GH_UNAVAILABLE — authenticate, never work around | Blocked | `<stop>` | — |
 | exit 21 DRIFT_BASELINE | Blocked | `<stop>` | — |
-| exit 22 DONE_MARK — fix the row edit (step 10) | fix, re-run | `<stop>` | — |
+| exit 22 DONE_MARK — fix the row edit (step 10); when the detail names a ticket at `stopped — awaiting manual verification`, a person's check of that ticket comes first: write Blocked, never edit the status | fix, re-run (unchecked ticket: Blocked) | `<stop>` | — |
 | exit 23 BOOKKEEPING_CHECK | Blocked | `<stop>` + check output | pm |
 | exit 24 ADAPTER_STAMP | Blocked | `<stop>` | — |
 | exit 30 STAGING_INCOMPLETE | Blocked | `<stop>` (paths) | — |

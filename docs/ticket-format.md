@@ -224,9 +224,9 @@ write-back: off
 ## Named tests checked in CI
 
 A project may check, on every push and pull request, that the tests its finished tickets name exist and
-passed, using the test runner's own result file rather than anyone's report. The check reads every ticket
-whose status is `done`; `not started` and `stopped — <reason>` tickets are not checked, since their tests may
-not exist yet. Within a `done` ticket it checks only scenarios verified by
+passed, using the test runner's own result file rather than anyone's report. The check reads every ticket whose status
+is `done` or `stopped — awaiting manual verification`; `not started` and other `stopped — <reason>` tickets are not checked,
+since their tests may not exist yet. Within a checked ticket it checks only scenarios verified by
 `Verification: test <test file path> — <test title>`. An unnamed `automated test`, a `command` and a
 `device-or-person` verification are out of scope: they name no test to look up.
 
@@ -240,7 +240,7 @@ A named test is found when both halves match one test in the result file:
   nested title. Case and spaces count. A name that resolves to a group matches the group as a whole.
 
 The check fails for a named test that is not found, was skipped (a todo test counts as skipped) or failed,
-and for a `done` ticket whose own format has problems. When no `done` ticket names a test, it passes without
+and for a checked ticket whose own format has problems. When no checked ticket names a test, it passes without
 reading the result file.
 
 Another project that uses a different test runner supplies one function, `readResults(resultsPath)`. It reads
@@ -249,7 +249,7 @@ object `{ file, title, status }`: `file` is the test file path as described abov
 title, and `status` one of `passed`, `failed` or `skipped`. When the same test appears more than once, the
 worst status counts: failed, then skipped, then passed.
 
-Renaming a test that a `done` ticket names makes the check report it as not found. A change that renames such
+Renaming a test that a checked ticket names makes the check report it as not found. A change that renames such
 a test therefore updates the ticket's verification line in the same change.
 
 ## Batch summary
@@ -367,7 +367,7 @@ In `.github/workflows/ci.yml` the `Test` step runs the suite with that reporter 
 `$RUNNER_TEMP/test-results.xml`, and the next step, `Check ticket scenario tests`, runs the checker on it even
 when `Test` failed. It prints one line per problem
 naming the ticket id, scenario id and test, then a summary line. Exit status: 0 when every named test of every
-`done` ticket passed or there is none, 1 when any problem is found, 2 when it cannot run (usage error,
+`done` or `stopped — awaiting manual verification` ticket passed or there is none, 1 when any problem is found, 2 when it cannot run (usage error,
 unreadable ticket directory, unreadable or unparseable results, adapter without `readResults`).
 
 The rule that tests never read documents is checked by `node scripts/check-doc-reads.mjs <test file>...`.

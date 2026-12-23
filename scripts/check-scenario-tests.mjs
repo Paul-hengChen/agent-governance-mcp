@@ -136,12 +136,12 @@ function statusOf(entries, file, title) {
 
 async function main(argv, cwd) {
   const opts = parseArgs(argv);
-  const done = readTickets(cwd, opts.tickets).filter((t) => t.parsed.fields.status === "done");
+  const checked = readTickets(cwd, opts.tickets).filter((t) => ["done", "stopped — awaiting manual verification"].includes(t.parsed.fields.status));
   const problems = [];
   const named = [];
-  for (const { shown, parsed } of done) {
+  for (const { shown, parsed } of checked) {
     if (parsed.problems.length > 0) {
-      problems.push(`${P} ${shown}: done ticket has format problems; run check-tickets on it`);
+      problems.push(`${P} ${shown}: ${parsed.fields.status} ticket has format problems; run check-tickets on it`);
       continue;
     }
     const ticket = typeof parsed.fields.id === "string" ? parsed.fields.id : shown;
@@ -170,9 +170,9 @@ async function main(argv, cwd) {
   }
   const counts = `${named.length} named test(s)`;
   if (problems.length === 0) {
-    return { out: [`${P} ok — ${counts} in ${done.length} done ticket(s) passed`], code: 0 };
+    return { out: [`${P} ok — ${counts} in ${checked.length} done ticket(s) passed`], code: 0 };
   }
-  problems.push(`${P} ${problems.length} problem(s) in ${counts} from ${done.length} done ticket(s)`);
+  problems.push(`${P} ${problems.length} problem(s) in ${counts} from ${checked.length} done ticket(s)`);
   return { out: problems, code: 1 };
 }
 
