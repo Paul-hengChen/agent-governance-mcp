@@ -36,7 +36,7 @@ export const OUT = {
     `conductor: manifest ${manifest} record ${record} wave ${wave} window ${window} step ${step} mailbox ${mailbox}`,
   replyUnmet: (n, facts) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
 };
-export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
+export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 
 export const loadConductor = () => import(path.join(ROOT, "dist", "tools", "conductor.js"));
 export const loadLaunch = () => import(path.join(ROOT, "dist", "tools", "lane-launch.js"));
@@ -370,3 +370,120 @@ export function pushFinishRecords(env, lanes) {
   gitOk(["commit", "-q", "-m", `finish records: ${lanes.join(", ")}`], env.primary);
   gitOk(["push", "-q", "origin", "main"], env.primary);
 }
+
+export const HUMAN = "人類";
+export const AGENT = "代理";
+export const INTEGRATOR = "整合者";
+
+export async function conduct(C, env, argv, { driver, now, cwd = env.primary } = {}) {
+  const h = makeDeps({ driver });
+  if (now !== undefined) h.deps.now = () => new Date(now);
+  const code = await C.runConductorCli(argv, h.deps, cwd);
+  return { ...h, code, lines: h.out.flatMap((l) => l.split("\n")), errLines: h.err.flatMap((l) => l.split("\n")) };
+}
+
+export const readManifest = (env) => fs.readFileSync(env.manifest, "utf8");
+
+export const decisionRow = ([date, decider, content, source = "fixture"]) => `| ${date} | ${decider} | ${content} | ${source} |`;
+
+export function insertRows(text, rows, eol = "\n") {
+  const lines = text.split(eol);
+  const heading = lines.indexOf("## Decisions");
+  if (heading === -1) throw new Error("fixture manifest: no ## Decisions section");
+  let last = lines.findIndex((l, i) => i > heading && l.startsWith("|"));
+  while (lines[last + 1]?.startsWith("|")) last++;
+  lines.splice(last + 1, 0, ...rows.map(decisionRow));
+  return lines.join(eol);
+}
+
+export function addDecisions(env, ...rows) {
+  fs.writeFileSync(env.manifest, insertRows(readManifest(env), rows));
+}
+
+export function writeHandoffSection(env, pending) {
+  const section = [
+    "## 接手步驟",
+    "### 核對 primary",
+    "- git status：乾淨",
+    "### 已結案",
+    "- 第 1 波",
+    "### 待人類決定",
+    ...pending,
+    "### 進行中的背景工作",
+    "無",
+    "",
+    "",
+  ].join("\n");
+  fs.writeFileSync(env.manifest, readManifest(env).replace("## Decisions\n", `${section}## Decisions\n`));
+}
+
+export function writeTicketFile(checkout, { id, status, question, scenarios = [["S1", "It works", "automated test"]] }) {
+  const file = path.join(checkout, "docs", "tickets", `${id}-fixture.md`);
+  const byPerson = scenarios.some(([, , verification]) => verification.startsWith("device-or-person"));
+  const text = [
+    "---",
+    `id: ${id}`,
+    `title: Conductor fixture ticket ${id}`,
+    "priority: P2",
+    "depends on: []",
+    "allowed paths: [src/keep.ts]",
+    `needs device or person: ${byPerson ? "yes" : "no"}`,
+    `status: ${status}`,
+    "---",
+    "",
+    "## Context",
+    "",
+    "A fixture ticket.",
+    "",
+    ...(question === undefined ? [] : ["## Open question", "", question, ""]),
+    "## Scenarios",
+    "",
+    ...scenarios.flatMap(([sid, title, verification]) => [
+      `### ${sid} — ${title}`,
+      "",
+      "- Given a start",
+      "- When it runs",
+      "- Then it works",
+      `- Verification: ${verification}`,
+      "",
+    ]),
+  ].join("\n");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+const SECTION_HEADINGS = {
+  rulings: "一、代理的決定，還沒追認",
+  waiting: "二、停著等你",
+  pending: "三、不擋流程的待決事項",
+  stored: "已記下、等整合者搬進清單",
+};
+const isSectionHeading = (line) => Object.values(SECTION_HEADINGS).some((h) => line.startsWith(`${h}（`));
+
+export function listSection(lines, name) {
+  const heading = SECTION_HEADINGS[name];
+  const at = lines.findIndex((l) => l.startsWith(`${heading}（`));
+  if (at === -1) return undefined;
+  const after = lines.slice(at + 1);
+  const end = after.findIndex(isSectionHeading);
+  return { count: Number(/（(\d+)）$/.exec(lines[at])?.[1]), lines: end === -1 ? after : after.slice(0, end) };
+}
+
+export const LIST = {
+  title: (m) => `無人值守清單 — ${m}`,
+  empty: (m) => `無人值守清單 — ${m}：沒有等你的事`,
+  warning: (k) => `⚠ 已連續代理 ${k} 次，到上限了：新的問題會停下來等你。切票或波次安排可能有問題。`,
+  heading: (name, count) => `${SECTION_HEADINGS[name]}（${count}）`,
+  cap: (k) => `agent rulings since the last human answer: ${k} of 10`,
+  stored: (row) => `stored reply: ${row}`,
+  recorded: (n, row) => `recorded as reply #${n}: ${row}`,
+  appended: (row) => `appended: ${row}`,
+  nothing: "nothing to ratify — every ruling the last list printed has an answer",
+  openCommand: (m, wave) => `no integrator is open — open one with: conductor.mjs open --manifest ${m} --wave ${wave}`,
+  waveClosed: (wave) => `wave ${wave} is closed — conductor.mjs wave-done opens the next integrator, which takes the replies`,
+  noManifest: "no manifest is recorded yet; name it with --manifest <manifest>",
+  unreadable: (m) => `cannot read ${m} in the primary checkout`,
+  noTable: (m) => `${m} has no readable ## Decisions table`,
+  noTicket: (m, id) => `no lane and no ruling row of ${m} names ${id}`,
+};
