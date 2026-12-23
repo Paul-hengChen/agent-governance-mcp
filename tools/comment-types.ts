@@ -7,8 +7,6 @@ export interface LexedLine {
   docstring?: true;
 }
 
-export type TagRule = (line: LexedLine) => boolean | null;
-
 export type LangId =
   | "js" | "c" | "java" | "csharp" | "go" | "kotlin" | "swift" | "rust"
   | "python" | "shell" | "ruby";
@@ -17,5 +15,4 @@ export interface LangSpec {
   readonly id: LangId;
   readonly exts: readonly string[];
   readonly lex: (text: string) => LexedLine[];
-  readonly tags: TagRule;
 }

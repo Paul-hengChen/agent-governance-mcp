@@ -1,4 +1,4 @@
-import type { LexedLine, LineKind, TagRule } from "./comment-types.js";
+import type { LexedLine, LineKind } from "./comment-types.js";
 
 type LexState = "code" | "line" | "block" | "sq" | "dq" | "tpl" | "regex" | "regexClass";
 
@@ -116,10 +116,3 @@ export function lexJs(text: string): LexedLine[] {
     };
   });
 }
-
-const jsExcluded = new Set(["param", "returns", "return", "throws", "example"]);
-
-export const jsTags: TagRule = (l) => {
-  const m = /^@([A-Za-z]+)/.exec(l.body);
-  return m ? jsExcluded.has(m[1]) : null;
-};

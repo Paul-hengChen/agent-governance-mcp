@@ -129,9 +129,4 @@ export function lexJs(text) {
         };
     });
 }
-const jsExcluded = new Set(["param", "returns", "return", "throws", "example"]);
-export const jsTags = (l) => {
-    const m = /^@([A-Za-z]+)/.exec(l.body);
-    return m ? jsExcluded.has(m[1]) : null;
-};
 //# sourceMappingURL=comment-lang-js.js.map
