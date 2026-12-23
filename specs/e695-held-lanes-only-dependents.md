@@ -14,7 +14,7 @@ The lane launcher runs the lowest `波次` that has an unfinished lane, and a la
 
 Ticket: docs/tickets/E695.md
 
-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13
+S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14
 
 ## The rule and the fact each part reads
 
@@ -59,7 +59,7 @@ The ticket directory in the conductor comes from the run's config (`withRunConfi
 | conductor.why.dependency | `depends on <lane>` (each dependency that holds it) | authored-here — the launcher's words for the same case |
 | conductor.why.separator | `; ` between several reasons of one lane, in the order stopped, human, dependency | authored-here — `, ` already separates lanes |
 | sop.last-wave | `` 5. **Last wave**: when `wave-done` prints `all waves done`, notify the human that every wave of the manifest is done, and stop. When it prints `no wave can open — <manifest>; waiting: <lane> (<why>)…` instead, the manifest is not done: tell the human which lanes wait and why, as that line names them, do not report the manifest as done, and stop. Never start another manifest: a new manifest always needs the human. `` | authored-here — S10 |
-| sop.hand-over-when | in *Loop* step 3, `When a later wave follows, it then hands over:` becomes `When another wave can open — a later one, or an earlier one with a lane released since — it then hands over:` | authored-here — S7 makes the old words wrong |
+| sop.hand-over-when | in *Loop* step 3, `When a later wave follows, it then hands over:` becomes `When another wave can open — a later one, or an earlier one whose held lane can start now — it then hands over:` | authored-here — S7 makes the old words wrong; `test/e615-remove-releases.test.mjs` keeps the word "release" out of the role SOPs |
 | sop.no-hand-over | `` - No hand-over follows when no other wave opens: the conductor that prints `all waves done` or `no wave can open` keeps its window open with that notice. `` | authored-here — replaces the last *Hand-over* bullet, S8 |
 | map.invariant | `` - A later wave starts only when every lane of the current wave is finished or held; a held lane (never started, and its `approval` cell is `human` or it depends on an unmerged lane that is stopped or held) keeps no later wave waiting, and once released it runs before the next later wave: `` followed by the citations | authored-here — S11 |
 
