@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveTicketDir, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceConfig } from "./config.js";
 import {
-  AGENT_DECIDER, FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree,
-  ticketIds, validateManifest, type DispatchableLane, type Manifest,
+  AGENT_DECIDER, APPROVAL_COLUMN, FANOUT_CODES, WAVE_COLUMN, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt,
+  resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, type DispatchableLane, type Manifest,
 } from "./fanout-manifest.js";
 import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry, type LaneAncestryResult } from "./join-precondition.js";
@@ -74,6 +74,11 @@ export const OUT = {
   queued: (lane: string, limit: number) => `queued ${lane} — parallel limit ${limit}`,
   waiting: (lane: string, dep: string, why: string) => `waiting ${lane} — depends on ${dep}: ${why}`,
   notStarted: (lane: string, why: string) => `not started ${lane} — ${why}`,
+  whyApprovalHuman: "approval is human",
+  whyNoTicketFile: (id: string) => `no ticket file for ${id}`,
+  whyNotInWave: (wave: number) => `its row is no longer in wave ${wave}`,
+  whyNoSharedCommit: (branch: string) => `${branch} shares no commit with the primary checkout`,
+  sharedCommit: (branch: string, commit: string) => `the commit ${branch} shares with the primary checkout (${commit.slice(0, 7)})`,
   finished: (lane: string, how: FinishedHow) => `finished ${lane} — ${how}`,
   laterWave: (n: number, m: number) => `wave ${n} waits until every lane of wave ${m} that can start is finished`,
   exit: (n: number) => `lane-launch: no lane of wave ${n} is running — exiting`,
@@ -461,11 +466,7 @@ export function refTicketStatuses(
 }
 
 export function integrationRef(primary: string, branch: string, git: GitRunner): string | undefined {
-  const local = branchTip(primary, branch, git);
-  if (local !== undefined) return local;
-  const r = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`], primary);
-  const sha = r.stdout.trim();
-  return r.status === 0 && sha !== "" ? sha : undefined;
+  return branchTip(primary, branch, git) ?? commitOf(primary, `refs/remotes/origin/${branch}`, git);
 }
 
 export function anyTicketStopped(statuses: Map<string, string | undefined>): boolean {
@@ -543,10 +544,44 @@ export function latestAnswer(toLane: string, report: number): { type: "reply" | 
 
 export type DepCheck = { met: true } | { met: false; why: string };
 
-export function branchTip(primary: string, branch: string, git: GitRunner): string | undefined {
-  const r = git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], primary);
+function commitOf(cwd: string, ref: string, git: GitRunner): string | undefined {
+  const r = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
   const sha = r.stdout.trim();
   return r.status === 0 && sha !== "" ? sha : undefined;
+}
+
+export function branchTip(primary: string, branch: string, git: GitRunner): string | undefined {
+  return commitOf(primary, `refs/heads/${branch}`, git);
+}
+
+function mergeBase(primary: string, a: string, b: string, git: GitRunner): string | undefined {
+  const r = git(["merge-base", a, b], primary);
+  return r.status === 0 ? firstLine(r.stdout) : undefined;
+}
+
+const LANE_CELLS: Record<string, (lane: DispatchableLane) => string> = {
+  票: (l) => l.ticket, branch: (l) => l.branch, worktree: (l) => l.worktree, 擁有: (l) => l.owned, 禁止: (l) => l.forbidden,
+  範圍切線: (l) => l.scopeCut, 相依: (l) => l.deps, [WAVE_COLUMN]: (l) => String(l.wave), [APPROVAL_COLUMN]: (l) => l.approval ?? "",
+};
+const START_CELLS = ["票", "擁有", WAVE_COLUMN, APPROVAL_COLUMN];
+
+const differingCells = (a: DispatchableLane, b: DispatchableLane, columns: string[]): string[] =>
+  columns.filter((c) => LANE_CELLS[c](a) !== LANE_CELLS[c](b));
+const rowName = (lane: string, cells: string[]): string =>
+  `the manifest row of ${lane}${cells.length > 0 ? ` (${cells.join(", ")})` : ""}`;
+
+function fileAtCommit(primary: string, commit: string, file: string, git: GitRunner): "same" | "missing" | "differs" {
+  const blob = git(["rev-parse", "--verify", "--quiet", `${commit}:${file}`], primary);
+  if (blob.status !== 0) return "missing";
+  const checkedOut = git(["cat-file", "--filters", `${commit}:${file}`], primary);
+  if (checkedOut.status === 0 && checkedOut.stdout === readText(path.join(primary, file))) return "same";
+  const hashed = git(["hash-object", "--", file], primary);
+  return hashed.status === 0 && hashed.stdout.trim() === blob.stdout.trim() ? "same" : "differs";
+}
+
+function rowAtCommit(primary: string, commit: string, manifestKey: string, lane: string, git: GitRunner): DispatchableLane | undefined {
+  const blob = git(["cat-file", "blob", `${commit}:${manifestKey}`], primary);
+  return blob.status === 0 ? parseManifest(blob.stdout).dispatchable.find((l) => l.lane === lane) : undefined;
 }
 
 export function dependencyMet(input: {
@@ -610,6 +645,8 @@ export function sessionOpenCommand(command: string): string {
 }
 const zeroSignals = (): SignalCounts => ({ weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 });
 
+interface TicketRef { id: string; file: string }
+type StartPoint = { base: string; sha: string } | { why: string };
 interface RulingRow { row: number; text: string; source: string; byAgent: boolean }
 type SessionPurpose = Pick<LaneLaunchRecord, "sessionTickets" | "relaunch" | "ruling" | "accepted" | "usedRulings">;
 
@@ -789,7 +826,7 @@ class LaunchRun {
 
   private heldLine(lane: DispatchableLane, heldBy: string[]): string {
     const [first] = this.unmetDependencies(lane, heldBy.length > 0 ? heldBy : lane.depLanes ?? []);
-    return first ?? OUT.notStarted(lane.lane, "approval is human");
+    return first ?? OUT.notStarted(lane.lane, OUT.whyApprovalHuman);
   }
 
   private plan(wave: number, held: Map<string, string[]>): DispatchableLane[] {
@@ -801,14 +838,78 @@ class LaunchRun {
       const unmet = [...this.unmetDependencies(lane, lane.depLanes ?? [])];
       for (const line of unmet) this.deps.out(line);
       if (unmet.length > 0) continue;
-      const absent = ticketIds(lane.ticket).find((id) => {
-        const r = lookupTicketFiles(this.ctx.primary, [id]);
-        return !r.ok && r.errors.some((e) => e.code === FANOUT_CODES.ticketFileAbsent);
-      });
-      if (absent !== undefined) { this.deps.out(OUT.notStarted(lane.lane, `no ticket file for ${absent}`)); continue; }
+      const absent = this.absentTicket(lane);
+      if (absent !== undefined) { this.deps.out(OUT.notStarted(lane.lane, OUT.whyNoTicketFile(absent))); continue; }
       queue.push(lane);
     }
     return queue;
+  }
+
+  private absentTicket(lane: DispatchableLane): string | undefined {
+    return ticketIds(lane.ticket).find((id) => {
+      const r = lookupTicketFiles(this.ctx.primary, [id]);
+      return !r.ok && r.errors.some((e) => e.code === FANOUT_CODES.ticketFileAbsent);
+    });
+  }
+
+  private ticketFiles(lane: DispatchableLane): TicketRef[] {
+    return ticketIds(lane.ticket).flatMap((id) => {
+      const r = lookupTicketFiles(this.ctx.primary, [id]);
+      return r.ok ? r.tickets.map((t) => ({ id, file: t.file })) : [];
+    });
+  }
+
+  private misfit(lane: DispatchableLane, files: TicketRef[], commit: string): string | undefined {
+    const { primary, manifestKey } = this.ctx;
+    for (const { id, file } of files) {
+      const found = fileAtCommit(primary, commit, file, this.deps.git);
+      if (found !== "same") return `ticket ${id} ${found === "missing" ? "is missing" : "differs"}`;
+    }
+    const row = rowAtCommit(primary, commit, manifestKey, lane.lane, this.deps.git);
+    const cells = row === undefined ? [] : differingCells(lane, row, START_CELLS);
+    return cells.length > 0 ? `${rowName(lane.lane, cells)} differs` : undefined;
+  }
+
+  private sharedCommitProblem(lane: DispatchableLane, files: TicketRef[], worktree: string): string | undefined {
+    const { primary } = this.ctx;
+    const tip = branchTip(primary, lane.branch, this.deps.git) ?? commitOf(worktree, "HEAD", this.deps.git);
+    const shared = tip === undefined ? undefined : mergeBase(primary, tip, "HEAD", this.deps.git);
+    if (shared === undefined) return OUT.whyNoSharedCommit(lane.branch);
+    const misfit = this.misfit(lane, files, shared);
+    return misfit === undefined ? undefined : `${misfit} on ${OUT.sharedCommit(lane.branch, shared)}`;
+  }
+
+  private startCandidates(usual: string): { ref: string; base: string; sha: string }[] {
+    const { primary } = this.ctx;
+    const { m, integrationBranch } = this.copy;
+    const named = [usual, m.target ?? "main"].flatMap((ref) => {
+      const sha = commitOf(primary, ref, this.deps.git);
+      return sha === undefined ? [] : [{ ref, base: ref, sha }];
+    });
+    if (this.waveDoneAt === "merged" && integrationBranch !== undefined) {
+      const sha = integrationRef(primary, integrationBranch, this.deps.git);
+      const local = branchTip(primary, integrationBranch, this.deps.git) !== undefined;
+      if (sha !== undefined) named.push({ ref: integrationBranch, base: local ? integrationBranch : sha, sha });
+    }
+    return named.filter((c, i) => named.findIndex((o) => o.sha === c.sha) === i);
+  }
+
+  private startPoint(lane: DispatchableLane, wave: number, existing: string | undefined): StartPoint {
+    const usual = startRefFor(this.copy.m, wave);
+    const today: StartPoint = { base: usual, sha: commitOf(this.ctx.primary, usual, this.deps.git) ?? usual };
+    if (this.config.knowledge === "local") return today;
+    const files = this.ticketFiles(lane);
+    if (existing !== undefined) {
+      const why = this.sharedCommitProblem(lane, files, existing);
+      return why === undefined ? today : { why };
+    }
+    const misfits: string[] = [];
+    for (const { ref, base, sha } of this.startCandidates(usual)) {
+      const misfit = this.misfit(lane, files, sha);
+      if (misfit === undefined) return { base, sha };
+      misfits.push(`${misfit} on ${ref}`);
+    }
+    return misfits.length === 0 ? today : { why: misfits.join("; ") };
   }
 
   private worktreeListed(worktree: string): boolean {
@@ -819,17 +920,31 @@ class LaunchRun {
 
   private async start(lane: DispatchableLane, wave: number): Promise<void> {
     const { primary } = this.ctx;
-    const startRef = startRefFor(this.copy.m, wave);
-    const sha = this.deps.git(["rev-parse", "--verify", "--quiet", `${startRef}^{commit}`], primary);
-    const baseSha = sha.status === 0 && sha.stdout.trim() !== "" ? sha.stdout.trim() : startRef;
-    const r = renderPrompt(this.copy.m, lane.lane, { batch: true, base: baseSha, primary });
     const wt = resolveWorktree(lane.worktree, primary);
+    const existing = wt.ok && this.worktreeListed(wt.path);
+    const from = this.startPoint(lane, wave, existing ? wt.path : undefined);
+    if ("why" in from) return this.deps.out(OUT.notStarted(lane.lane, from.why));
+    const r = renderPrompt(this.copy.m, lane.lane, { batch: true, base: from.sha, primary });
     if (!r.ok || !wt.ok) return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-    if (!this.worktreeListed(wt.path)) {
-      const fsr = this.deps.featureStart({ primary, slug: lane.branch.replace(/^feat\//, ""), base: startRef, worktree: wt.path });
+    if (!existing) {
+      const fsr = this.deps.featureStart({ primary, slug: lane.branch.replace(/^feat\//, ""), base: from.base, worktree: wt.path });
       if (!fsr.ok) return this.deps.out(OUT.notStarted(lane.lane, `agc feature start failed: ${fsr.firstLine}`));
     }
-    await this.session(lane, wave, baseSha, wt.path, r.prompt, OUT.started);
+    await this.session(lane, wave, from.sha, wt.path, r.prompt, OUT.started);
+  }
+
+  private async startWaiting(laneId: string, wave: number): Promise<void> {
+    const notStarted = (why: string): void => this.deps.out(OUT.notStarted(laneId, why));
+    const [refusal] = this.readAgain();
+    if (refusal !== undefined) return notStarted(refusal);
+    const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
+    if (lane?.wave !== wave) return notStarted(OUT.whyNotInWave(wave));
+    if (lane.approval === "human") return notStarted(OUT.whyApprovalHuman);
+    const [unmet] = this.unmetDependencies(lane, lane.depLanes ?? []);
+    if (unmet !== undefined) return this.deps.out(unmet);
+    const absent = this.absentTicket(lane);
+    if (absent !== undefined) return notStarted(OUT.whyNoTicketFile(absent));
+    await this.start(lane, wave);
   }
 
   private async resume(lane: DispatchableLane, rec: LaneLaunchRecord): Promise<void> {
@@ -1025,10 +1140,10 @@ class LaunchRun {
 
   private async fill(queue: DispatchableLane[], wave: number): Promise<void> {
     while (queue.length > 0 && this.slotsOpen() > 0) {
-      const lane = queue.shift() as DispatchableLane;
-      const rec = this.records[lane.lane];
-      if (rec === undefined) await this.start(lane, wave);
-      else if (RESUME_STATUSES.has(rec.status)) await this.resume(lane, rec);
+      const queued = queue.shift() as DispatchableLane;
+      const rec = this.records[queued.lane];
+      if (rec === undefined) await this.startWaiting(queued.lane, wave);
+      else if (RESUME_STATUSES.has(rec.status)) await this.resume(this.lastRead.get(queued.lane)?.lane ?? queued, rec);
     }
   }
 

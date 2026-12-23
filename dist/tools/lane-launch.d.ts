@@ -58,6 +58,11 @@ export declare const OUT: {
     queued: (lane: string, limit: number) => string;
     waiting: (lane: string, dep: string, why: string) => string;
     notStarted: (lane: string, why: string) => string;
+    whyApprovalHuman: string;
+    whyNoTicketFile: (id: string) => string;
+    whyNotInWave: (wave: number) => string;
+    whyNoSharedCommit: (branch: string) => string;
+    sharedCommit: (branch: string, commit: string) => string;
     finished: (lane: string, how: FinishedHow) => string;
     laterWave: (n: number, m: number) => string;
     exit: (n: number) => string;
