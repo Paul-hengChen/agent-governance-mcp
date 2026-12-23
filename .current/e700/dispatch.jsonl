@@ -7,3 +7,5 @@
 {"ts":"2026-12-23T09:49:50.725Z","feature":"e700-unattended-mode-rules","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T09:55:50.339Z","feature":"e700-unattended-mode-rules","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T09:59:56.189Z","feature":"e700-unattended-mode-rules","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T10:00:43.039Z","feature":"e700-unattended-mode-rules","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T10:03:05.859Z","feature":"e700-unattended-mode-rules","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
