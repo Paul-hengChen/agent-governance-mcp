@@ -612,8 +612,8 @@ function workLanded(input: {
   primary: string; dep: DispatchableLane; startRef: string; integrationBranch?: string; recordedTip?: string; git: GitRunner;
 }): boolean {
   const { primary, git, recordedTip: tip } = input;
-  const start = commitOf(primary, input.startRef, git);
-  if (start === undefined) return true;
+  const start = commitOf(primary, input.startRef, git) ?? commitOf(primary, `refs/remotes/origin/${input.startRef}`, git);
+  if (start === undefined) return false;
   const integration = input.integrationBranch === undefined ? undefined : integrationRef(primary, input.integrationBranch, git);
   const onCommit = (commit: string, dir: string): boolean => outputLines(git(["ls-tree", commit, "--", dir], primary)).length > 0;
   const tracked = finishRecordDirs(primary, recordNames(input.dep)).filter((dir) =>

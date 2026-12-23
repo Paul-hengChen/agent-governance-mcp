@@ -583,9 +583,9 @@ function squashedInto(primary, tip, integration, start, git) {
 }
 function workLanded(input) {
     const { primary, git, recordedTip: tip } = input;
-    const start = commitOf(primary, input.startRef, git);
+    const start = commitOf(primary, input.startRef, git) ?? commitOf(primary, `refs/remotes/origin/${input.startRef}`, git);
     if (start === undefined)
-        return true;
+        return false;
     const integration = input.integrationBranch === undefined ? undefined : integrationRef(primary, input.integrationBranch, git);
     const onCommit = (commit, dir) => outputLines(git(["ls-tree", commit, "--", dir], primary)).length > 0;
     const tracked = finishRecordDirs(primary, recordNames(input.dep)).filter((dir) => outputLines(git(["ls-files", "--", dir], primary)).length > 0 || (integration !== undefined && onCommit(integration, dir)));
