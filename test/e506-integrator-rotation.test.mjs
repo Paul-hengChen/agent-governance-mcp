@@ -34,7 +34,7 @@ const S = {
 };
 
 const LAST_WAVE_TAIL =
-  " **Last wave**: when `wave-done` prints `all waves done`, notify the human that every wave of the manifest is done, and stop. Never start another manifest: a new manifest always needs the human.";
+  " **Last wave**: when `wave-done` prints `all waves done`, notify the human that every wave of the manifest is done, and stop. When it prints `no wave can open — <manifest>; waiting: <lane> (<why>)…` instead, the manifest is not done: tell the human which lanes wait and why, as that line names them, do not report the manifest as done, and stop. Never start another manifest: a new manifest always needs the human.";
 
 const served = new Map();
 async function servedText(file) {
@@ -99,7 +99,7 @@ test("S1: the served conductor SOP's Loop has a Rotation step for a rotate repor
   assert.ok(loop[r - 1].startsWith("   - Under `pr-open`,"), "Rotation follows step 3's last sub-bullet (Under `pr-open`, …)");
   const lw = loop.findIndex((l) => l.startsWith("5. **Last wave**"));
   assert.ok(lw > r, "Last wave, renumbered 5, comes after Rotation");
-  assert.equal(loop[lw], "5" + "." + LAST_WAVE_TAIL, "Last wave's text after its number is unchanged");
+  assert.equal(loop[lw], "5" + "." + LAST_WAVE_TAIL, "Last wave's text after its number is E695's sop.last-wave");
   assert.ok(!loop.some((l) => l.startsWith("4. **Last wave**")), "no Last wave step is still numbered 4");
 
   assert.ok(line.includes("(a `type: report` whose `re:` starts `rotate`)"), "triggered by a type: report whose re: starts rotate");

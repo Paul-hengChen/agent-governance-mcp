@@ -319,3 +319,54 @@ export function makeThreeWaveEnv(opts = {}) {
   gitOk(["push", "-q", "origin", "main"], env.primary);
   return env;
 }
+
+export const LAUNCH_STATE_FILE = "agc-lane-launch.json";
+export const launchStatePath = (env) => path.join(env.gitCommonDir, LAUNCH_STATE_FILE);
+export const laneWorktree = (env, lane) => path.join(env.dir, "wt", lane);
+
+export function makeLanesEnv(lanes, { approval = false, ...opts } = {}) {
+  const env = makeEnv(opts);
+  const base = gitOk(["rev-parse", "HEAD~1"], env.primary);
+  fs.writeFileSync(env.manifest, manifestText({ base, lanes, approval }));
+  gitOk(["add", "-A"], env.primary);
+  gitOk(["commit", "-q", "--allow-empty", "-m", "lanes manifest"], env.primary);
+  gitOk(["push", "-q", "origin", "main"], env.primary);
+  return env;
+}
+
+export function writeLaunchRecords(env, waves, { manifestKey = env.manifestKey, status = "finished" } = {}) {
+  const file = launchStatePath(env);
+  const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { version: 1, manifests: {} };
+  const { lanes } = (state.manifests[manifestKey] ??= { lanes: {} });
+  for (const [lane, wave] of Object.entries(waves)) {
+    lanes[lane] = {
+      status,
+      wave,
+      windowId: `lane-${lane}`,
+      baseSha: "0".repeat(40),
+      signals: { weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 },
+      reportFloor: 0,
+      updatedAt: "2026-11-28T09:00:00.000Z",
+    };
+  }
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+}
+
+export function writeWorktreeTicket(env, lane, id, status, { ticketDir = "docs/tickets" } = {}) {
+  const file = path.join(laneWorktree(env, lane), ticketDir, `${id}.md`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `---\nid: ${id}\ntitle: Conductor fixture ticket ${id}\nstatus: ${status}\n---\n`);
+}
+
+export function writeFinishRecord(checkout, lane) {
+  const file = path.join(checkout, ".current", "history", "2026-11", lane, "handoff.md");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `# ${lane} finished\n`);
+}
+
+export function pushFinishRecords(env, lanes) {
+  for (const lane of lanes) writeFinishRecord(env.primary, lane);
+  gitOk(["add", "-A"], env.primary);
+  gitOk(["commit", "-q", "-m", `finish records: ${lanes.join(", ")}`], env.primary);
+  gitOk(["push", "-q", "origin", "main"], env.primary);
+}
