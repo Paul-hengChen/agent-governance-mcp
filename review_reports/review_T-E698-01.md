@@ -51,3 +51,57 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — all 19 scenarios hold and the suite is green, but one user-facing line has no source in the spec and five behaviours can be broken without a test turning red.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E698-01, T-E698-02, T-E698-03, T-E698-04, T-E698-05, T-E698-06, T-E698-07, T-E698-08, T-E698-09, T-E698-10, T-E698-11, T-E698-12, T-E698-13, T-E698-14, T-E698-15
+
+### Summary
+Answers round 1: the spec sources the line for a worktree without a shared commit, S20 to S24 and one S14 subtest are added, and a start ref that is only on origin, or nowhere, no longer makes a dependency landed (`tools/lane-launch.ts:615-616`). The whole lane diff `92278e3d...87b0df43` was judged again.
+
+### AC Completeness
+AC S1 — implemented — tools/lane-launch.ts:1041, :144
+AC S2 — implemented — tools/lane-launch.ts:1041, :1062
+AC S3 — implemented — tools/lane-launch.ts:1062
+AC S4 — implemented — tools/lane-launch.ts:1220
+AC S5 — implemented — tools/lane-launch.ts:1220
+AC S6 — implemented — tools/lane-launch.ts:1073, :1128
+AC S7 — implemented — tools/lane-launch.ts:742, :1247
+AC S8 — implemented — tools/ticket-file.ts:220
+AC S9 — implemented — tools/lane-launch.ts:904, :941, :965
+AC S10 — implemented — tools/lane-launch.ts:950
+AC S11 — implemented — tools/lane-launch.ts:1006
+AC S12 — implemented — tools/lane-launch.ts:915
+AC S13 — implemented — tools/lane-launch.ts:1050, :1057, :1062
+AC S14 — implemented — tools/lane-launch.ts:599, :611
+AC S15 — implemented — tools/lane-launch.ts:1062
+AC S16 — implemented — tools/lane-launch.ts:1128
+AC S17 — implemented — tools/lane-launch.ts:509
+AC S18 — implemented — tools/lane-launch.ts:1050
+AC S19 — implemented — tools/lane-launch.ts:915
+AC S20 — implemented — tools/lane-launch.ts:945
+AC S21 — implemented — tools/lane-launch.ts:621
+AC S22 — implemented — tools/lane-launch.ts:601
+AC S23 — implemented — tools/lane-launch.ts:1006
+AC S24 — implemented — tools/lane-launch.ts:615
+
+### Correctness
+The six required findings of round 1 are closed. The copy row `not-started.no-shared` equals the printed line. Each of the five breakages of round 1, repeated in a scratch copy, now turns one test red: no shared commit S20, several finish records S21, target merged back S22, squash onto a moved target S14, changed dependencies S23. For S24, counting a missing ref as landed and not reading origin each turn it red.
+recommended — test/e698-reread-manifest.test.mjs — a running lane keeps its mailbox when `mailbox:` changes, and S7 and S11 test this for a lane that this run started. For a lane that an earlier run started, tools/lane-launch.ts:742 has a branch of its own that no test reaches: without it every E698 test stays green. The code is right there (tried: such a lane finishes on its report in the old mailbox, and without the branch it never does). Round 1 did not see this, because its breakage of that line only broke the file.
+recommended — tools/lane-launch.ts:599 — the squash case with a later commit on the integration branch still waits; the spec now lists it under Out of Scope with the way out. Accepted as in round 1.
+optional — tools/lane-launch.ts:965 — with `"knowledge": "local"` and the target branch on origin only, a landed dependency no longer holds the lane, but the start then ends with `render failed: BASE_INVALID`, as before this change: nothing is compared there, so no other commit is tried.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — S1 to S24 are implemented and tested, the required findings of round 1 are closed, and no finding blocks.
