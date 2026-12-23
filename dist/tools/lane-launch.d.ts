@@ -247,6 +247,10 @@ export declare function ticketsSettled(statuses: Map<string, string | undefined>
 export declare function refTicketStatuses(primary: string, ref: string, ticketDirRel: string, ids: string[], git: GitRunner): Map<string, string | undefined>;
 export declare function integrationRef(primary: string, branch: string, git: GitRunner): string | undefined;
 export declare function anyTicketStopped(statuses: Map<string, string | undefined>): boolean;
+export declare function laneStoppedTickets(primary: string, lane: DispatchableLane, ticketDirRel: string): {
+    id: string;
+    status: string;
+}[];
 export declare function hasFinishRecord(primary: string, names: string[]): boolean;
 export interface FinishedProbe {
     finished: FinishedHow | undefined;
@@ -286,6 +290,14 @@ export declare function dependencyMet(input: {
     waveDoneAt?: WaveDoneAt;
     recordedTip?: string;
 }): DepCheck;
+export interface HeldLaneFacts {
+    lanes: DispatchableLane[];
+    launched: (lane: DispatchableLane) => boolean;
+    finished: (lane: DispatchableLane) => boolean;
+    stopped: (lane: DispatchableLane) => boolean;
+    merged: (dep: DispatchableLane, dependent: DispatchableLane) => boolean;
+}
+export declare function heldLanes(facts: HeldLaneFacts): Map<string, string[]>;
 export declare function startRefFor(m: Manifest, wave: number): string;
 export declare function shellQuote(s: string): string;
 export declare function launchCommand(worktree: string, lane: string): string;

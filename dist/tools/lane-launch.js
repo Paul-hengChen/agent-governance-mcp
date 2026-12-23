@@ -65,7 +65,7 @@ export const OUT = {
     waiting: (lane, dep, why) => `waiting ${lane} — depends on ${dep}: ${why}`,
     notStarted: (lane, why) => `not started ${lane} — ${why}`,
     finished: (lane, how) => `finished ${lane} — ${how}`,
-    laterWave: (n, m) => `wave ${n} waits until every lane of wave ${m} is finished`,
+    laterWave: (n, m) => `wave ${n} waits until every lane of wave ${m} that can start is finished`,
     exit: (n) => `lane-launch: no lane of wave ${n} is running — exiting`,
     startFailed: (lane, why) => `start failed ${lane} — ${why}`,
     resumed: (lane, id) => `resumed ${lane} — window ${id} (its window was gone)`,
@@ -430,6 +430,13 @@ export function integrationRef(primary, branch, git) {
 export function anyTicketStopped(statuses) {
     return [...statuses.values()].some(isStopped);
 }
+export function laneStoppedTickets(primary, lane, ticketDirRel) {
+    const wt = resolveWorktree(lane.worktree, primary);
+    if (!wt.ok)
+        return [];
+    return [...laneTicketStatuses(wt.path, ticketDirRel, ticketIds(lane.ticket))]
+        .flatMap(([id, status]) => (status !== undefined && isStopped(status) ? [{ id, status }] : []));
+}
 export function hasFinishRecord(primary, names) {
     const root = path.join(primary, ".current", "history");
     let buckets = [];
@@ -523,6 +530,24 @@ export function dependencyMet(input) {
     if (r?.error !== undefined)
         return { met: false, why: `git: ${firstLine(r.error)}` };
     return { met: false, why: prOpen ? OUT.depNotMerged(dep.lane, startRef) : `branch ${dep.branch} is not an ancestor of ${startRef}` };
+}
+export function heldLanes(facts) {
+    const unstarted = facts.lanes.filter((l) => !facts.launched(l) && !facts.finished(l));
+    const held = new Map(unstarted.filter((l) => l.approval === "human").map((l) => [l.lane, []]));
+    const holding = facts.lanes.filter((l) => held.has(l.lane) || facts.stopped(l));
+    for (const dep of holding) {
+        for (const lane of unstarted) {
+            if (!(lane.depLanes ?? []).includes(dep.lane) || facts.merged(dep, lane))
+                continue;
+            if (!held.has(lane.lane))
+                holding.push(lane);
+            held.set(lane.lane, [...(held.get(lane.lane) ?? []), dep.lane]);
+        }
+    }
+    return new Map(unstarted.flatMap((l) => {
+        const by = held.get(l.lane);
+        return by === undefined ? [] : [[l.lane, (l.depLanes ?? []).filter((d) => by.includes(d))]];
+    }));
 }
 export function startRefFor(m, wave) {
     const lowest = Math.min(...m.dispatchable.map((l) => l.wave ?? Infinity));
@@ -659,33 +684,51 @@ class LaunchRun {
     slotsOpen(wave) {
         return this.limit - this.m.dispatchable.filter((l) => l.wave === wave && SLOT_STATUSES.has(this.records[l.lane]?.status ?? "finished")).length;
     }
-    plan(wave) {
-        const startRef = startRefFor(this.m, wave);
+    checkDependency(lane, dep) {
+        this.recordTip(dep);
+        return dependencyMet({
+            primary: this.ctx.primary, dep, startRef: startRefFor(this.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
+            git: this.deps.git, ancestry: this.deps.ancestry, waveDoneAt: this.waveDoneAt, recordedTip: this.records[dep.lane]?.tip,
+        });
+    }
+    *unmetDependencies(lane, ids) {
+        for (const id of ids) {
+            const dep = this.m.dispatchable.find((d) => d.lane === id);
+            if (dep === undefined)
+                continue;
+            const c = this.checkDependency(lane, dep);
+            if (!c.met)
+                yield OUT.waiting(lane.lane, id, c.why);
+        }
+    }
+    held() {
+        return heldLanes({
+            lanes: this.m.dispatchable,
+            launched: (l) => this.records[l.lane] !== undefined,
+            finished: (l) => this.isFinished(l),
+            stopped: (l) => this.isFinished(l) && laneStoppedTickets(this.ctx.primary, l, this.ticketDirRel).length > 0,
+            merged: (dep, dependent) => this.checkDependency(dependent, dep).met,
+        });
+    }
+    heldLine(lane, heldBy) {
+        const [first] = this.unmetDependencies(lane, heldBy.length > 0 ? heldBy : lane.depLanes ?? []);
+        return first ?? OUT.notStarted(lane.lane, "approval is human");
+    }
+    plan(wave, held) {
         const queue = [];
         for (const lane of this.m.dispatchable.filter((l) => l.wave === wave)) {
+            const heldBy = held.get(lane.lane);
+            if (heldBy !== undefined) {
+                this.deps.out(this.heldLine(lane, heldBy));
+                continue;
+            }
             if (this.records[lane.lane] !== undefined || this.isFinished(lane))
                 continue;
-            let met = true;
-            for (const id of lane.depLanes ?? []) {
-                const dep = this.m.dispatchable.find((d) => d.lane === id);
-                if (dep === undefined)
-                    continue;
-                this.recordTip(dep);
-                const c = dependencyMet({
-                    primary: this.ctx.primary, dep, startRef, knowledgeLocal: this.config.knowledge === "local", git: this.deps.git,
-                    ancestry: this.deps.ancestry, waveDoneAt: this.waveDoneAt, recordedTip: this.records[dep.lane]?.tip,
-                });
-                if (!c.met) {
-                    this.deps.out(OUT.waiting(lane.lane, id, c.why));
-                    met = false;
-                }
-            }
-            if (!met)
+            const unmet = [...this.unmetDependencies(lane, lane.depLanes ?? [])];
+            for (const line of unmet)
+                this.deps.out(line);
+            if (unmet.length > 0)
                 continue;
-            if (lane.approval === "human") {
-                this.deps.out(OUT.notStarted(lane.lane, "approval is human"));
-                continue;
-            }
             const absent = ticketIds(lane.ticket).find((id) => {
                 const r = lookupTicketFiles(this.ctx.primary, [id]);
                 return !r.ok && r.errors.some((e) => e.code === FANOUT_CODES.ticketFileAbsent);
@@ -910,9 +953,8 @@ class LaunchRun {
         const rec = this.records[lane.lane];
         if (rec?.status !== "finished" || rec.windowClosed === true)
             return;
-        const wt = resolveWorktree(lane.worktree, this.ctx.primary);
         const ids = ticketIds(lane.ticket);
-        const stopped = wt.ok && isDir(wt.path) && anyTicketStopped(laneTicketStatuses(wt.path, this.ticketDirRel, ids));
+        const stopped = laneStoppedTickets(this.ctx.primary, lane, this.ticketDirRel).length > 0;
         if (stopped && !this.doneElsewhere(ids))
             return this.deps.out(OUT.kept(lane.lane));
         if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") {
@@ -987,16 +1029,21 @@ class LaunchRun {
         for (const lane of lanes)
             await this.wake(lane);
         const waves = [...new Set(lanes.map((l) => l.wave ?? 0))].sort((a, b) => a - b);
-        const wave = waves.find((w) => lanes.some((l) => l.wave === w && !this.isFinished(l)));
+        const held = this.held();
+        const wave = waves.find((w) => lanes.some((l) => l.wave === w && !held.has(l.lane) && !this.isFinished(l)));
+        if (wave !== undefined)
+            for (const w of waves)
+                if (w > wave)
+                    this.deps.out(OUT.laterWave(w, wave));
+        for (const w of waves)
+            if (w < (wave ?? Infinity))
+                this.plan(w, held);
         if (wave === undefined) {
             this.deps.out(OUT.exit(waves.at(-1) ?? 0));
             return 0;
         }
-        for (const w of waves)
-            if (w > wave)
-                this.deps.out(OUT.laterWave(w, wave));
         const resumable = lanes.filter((l) => l.wave === wave && RESUME_STATUSES.has(this.records[l.lane]?.status ?? "finished"));
-        const queue = [...resumable, ...this.plan(wave)];
+        const queue = [...resumable, ...this.plan(wave, held)];
         await this.fill(queue, wave);
         for (const l of queue)
             this.deps.out(OUT.queued(l.lane, this.limit));
