@@ -1,13 +1,14 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
-  loadLaunch, makeEnv, cleanup, laneRecord, laneStatus, setTicketStatus, postMessage, gitOk, branchOf,
+  loadLaunch, makeEnv, cleanup, laneRecord, laneStatus, setTicketStatus, postMessage, gitOk, branchOf, historyRecord,
 } from "./fixtures/e443b/harness.mjs";
-import { lane, commitInWorktree, mergeIntoMain, makeDeps, runCore, laneReport } from "./fixtures/e465/flow.mjs";
+import { lane, commitInWorktree, mergeIntoMain, finishShipped, makeDeps, runCore, laneReport } from "./fixtures/e465/flow.mjs";
 
 after(cleanup);
 
 const QUESTION = "stopped — which port should the server use?";
+const AWAITING_VERIFICATION = "stopped — awaiting manual verification";
 const T1_STOPS = { t1: { T1: QUESTION } };
 const human = (l) => ({ ...l, approval: "human" });
 const waitingNotAncestor = (l, dep) => `waiting ${l} — depends on ${dep}: branch feat/${dep}-fx is not an ancestor of main`;
@@ -36,12 +37,15 @@ function openByHand(env, laneId) {
   gitOk(["worktree", "add", "-q", "-b", branchOf(laneId), env.worktree(laneId), "main"], env.primary);
 }
 
-async function run(L, env, statuses = {}) {
+async function run(L, env, statuses = {}, { windowGone = [] } = {}) {
   const tips = {};
   let h;
   h = makeDeps(env, {
     onPoll: () => {
-      for (const { lane: l } of h.driver.opens) tips[l] ??= finishLane(env, l, statuses[l] ?? {});
+      for (const { lane: l, id } of h.driver.opens) {
+        if (windowGone.includes(l)) h.driver.windows.get(id).exists = false;
+        else tips[l] ??= finishLane(env, l, statuses[l] ?? {});
+      }
     },
   });
   const r = await runCore(L, env, h.deps);
@@ -161,4 +165,93 @@ test("S16: a lane of wave 1 that a person opened by hand, with its lane report s
   assert.equal(laneRecord(env, "t1"), undefined, "the launcher does not open t1 a second time");
   assert.deepEqual(started(h), ["t5"], `the unrelated later lane starts\n${text(h)}`);
   assert.deepEqual(linesAbout(h, "t3"), [waitingNotAncestor("t3", "t1")], text(h));
+});
+
+test("S18: with t1 of wave 1 merged while its ticket still reads stopped — awaiting manual verification, the launcher starts its wave-2 dependent t3 and not t5 of wave 3", async () => {
+  const L = await loadLaunch();
+  const lanes = [lane("t1", "T1", 1), lane("t3", "T3", 2, ["t1"]), lane("t5", "T5", 3)];
+  const { env, tips } = await firstWave(L, { lanes }, { t1: { T1: AWAITING_VERIFICATION } }, ["t1"]);
+  mergeIntoMain(env, tips.t1, "t1");
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), ["t3"], `a merged lane holds nothing, stopped or not\n${text(h)}`);
+  assert.deepEqual(linesAbout(h, "t3"), [], text(h));
+  assert.deepEqual(laterWaveLines(h), [laterWave(3, 2)], text(h));
+});
+
+test("S19: a wave-2 lane that the launcher opened and whose window is gone is resumed though its dependency has stopped again and is not merged, and t5 of wave 3 does not start", async () => {
+  const L = await loadLaunch();
+  const lanes = [lane("t1", "T1", 1), lane("t3", "T3", 2, ["t1"]), lane("t5", "T5", 3)];
+  const { env, tips } = await firstWave(L, { lanes }, {}, ["t1"]);
+  mergeIntoMain(env, tips.t1, "t1");
+  const second = await run(L, env, {}, { windowGone: ["t3"] });
+  assert.deepEqual(started(second.h), ["t3"], `precondition: t3 was opened\n${text(second.h)}`);
+  assert.equal(laneStatus(env, "t3"), "window-gone", `precondition: t3's window is gone\n${text(second.h)}`);
+  setTicketStatus(env, "t1", "T1", QUESTION);
+  commitInWorktree(env, "t1");
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), ["t3"], `the opened lane goes on, the later wave waits\n${text(h)}`);
+  assert.ok(h.out.includes(`resumed t3 — window ${h.driver.opens[0].id} (its window was gone)`), text(h));
+  assert.deepEqual(linesAbout(h, "t3"), [], text(h));
+  assert.deepEqual(laterWaveLines(h), [laterWave(3, 2)], text(h));
+});
+
+test("S23: with one ticket of t1 done and the other at stopped — awaiting manual verification, t1 not merged, the launcher runs wave 3 and prints the line of wave 4, then the line of the held wave-2 lane t3, and nothing yet for t7 of wave 4, which t3 holds", async () => {
+  const L = await loadLaunch();
+  const lanes = [
+    { ...lane("t1", "T1", 1), tickets: ["T1", "T1B"] }, lane("t3", "T3", 2, ["t1"]), lane("t5", "T5", 3), lane("t7", "T4", 4, ["t3"]),
+  ];
+  const { env } = await firstWave(L, { lanes }, { t1: { T1: "done", T1B: AWAITING_VERIFICATION } }, ["t1"]);
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), ["t5"], text(h));
+  assert.deepEqual(h.out.slice(0, 2), [laterWave(4, 3), waitingNotAncestor("t3", "t1")], text(h));
+  assert.deepEqual(linesAbout(h, "t7"), [], `a held lane above the wave that runs has no line of its own\n${text(h)}`);
+});
+
+test("S24: of two wave-1 lanes that a person opened by hand and that sent no lane report, the human-approval one with a finish record and the one with a batch stop both count as finished: neither is opened, the dependent of the first keeps wave 3 waiting", async () => {
+  const L = await loadLaunch();
+  const env = makeEnv({
+    approval: true,
+    lanes: [human(lane("t1", "T1", 1)), lane("t2", "T2", 1), lane("t3", "T3", 2, ["t1"]), lane("t4", "T4", 2, ["t2"]), lane("t5", "T5", 3)],
+  });
+  openByHand(env, "t1");
+  commitInWorktree(env, "t1");
+  historyRecord(env, "t1");
+  openByHand(env, "t2");
+  finishLane(env, "t2", { T2: QUESTION });
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), [], text(h));
+  assert.deepEqual([...linesAbout(h, "t1"), ...linesAbout(h, "t2")], [], text(h));
+  assert.deepEqual(linesAbout(h, "t3"), [waitingNotAncestor("t3", "t1")], text(h));
+  assert.deepEqual(linesAbout(h, "t4"), [waitingNotAncestor("t4", "t2")], text(h));
+  assert.deepEqual(laterWaveLines(h), [laterWave(3, 2)], text(h));
+});
+
+test("S35: a wave-2 lane whose two dependencies are done and only wait for their merge is not held and keeps one waiting line for each of them", async () => {
+  const L = await loadLaunch();
+  const lanes = [lane("t1", "T1", 1), lane("t2", "T2", 1), lane("t3", "T3", 2, ["t1", "t2"]), lane("t5", "T5", 3)];
+  const { env } = await firstWave(L, { lanes }, {}, ["t1", "t2"]);
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), [], text(h));
+  assert.deepEqual(linesAbout(h, "t3"), [waitingNotAncestor("t3", "t1"), waitingNotAncestor("t3", "t2")], text(h));
+});
+
+test("S36: under pr-open, when t1 got another commit after it finished, only the first one merged and its branch is gone, t1 is not merged: its dependent t3 does not start and waits on it", async () => {
+  const L = await loadLaunch();
+  const lanes = [lane("t1", "T1", 1), lane("t3", "T3", 2, ["t1"])];
+  const { env, tips } = await firstWave(L, { lanes, config: { waveDoneAt: "pr-open" } }, {}, ["t1"]);
+  setTicketStatus(env, "t1", "T1", "done");
+  commitInWorktree(env, "t1");
+  const second = await run(L, env);
+  assert.deepEqual(started(second.h), [], `precondition: a run while t1's branch still exists\n${text(second.h)}`);
+  mergeIntoMain(env, tips.t1, "t1");
+  finishShipped(env, "t1");
+
+  const { h } = await run(L, env);
+  assert.deepEqual(started(h), [], text(h));
+  assert.deepEqual(linesAbout(h, "t3"), ["waiting t3 — depends on t1: t1's work has not merged into main"], text(h));
 });

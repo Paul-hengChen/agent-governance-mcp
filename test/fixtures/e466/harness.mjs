@@ -352,8 +352,8 @@ export function writeLaunchRecords(env, waves, { manifestKey = env.manifestKey, 
   fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
 }
 
-export function writeWorktreeTicket(env, lane, id, status) {
-  const file = path.join(laneWorktree(env, lane), "docs", "tickets", `${id}.md`);
+export function writeWorktreeTicket(env, lane, id, status, { ticketDir = "docs/tickets" } = {}) {
+  const file = path.join(laneWorktree(env, lane), ticketDir, `${id}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `---\nid: ${id}\ntitle: Conductor fixture ticket ${id}\nstatus: ${status}\n---\n`);
 }
