@@ -67,3 +67,9 @@ Usage line: `test/e465-config.test.mjs`, `test/e550-relaunch-after-sendback.test
 - Every red test fails on an assertion about the launcher's or the parser's behaviour, none on a fixture.
 - The tests were run in a throwaway copy with a rough sketch of the design, which was then dropped: all of them passed, and so did the launcher tests e443b, e465, e487, e518, e550, e552, e575, e577, e583 and e695. Each of twelve deliberate mistakes in that sketch turned at least one test red.
 - Real scratch repositories are used throughout, under the system's temporary directory, removed with `fs.rmSync`. The tests run headless with `npm test`.
+
+## Full suite before the build
+
+Run on commit `9338c705` with a clean tree, `npm run pretest` exit 0: 5166 passed, 104 failed. 103 of the failures are the entries of the red-test manifest.
+The other one is `test/verify-release.test.mjs` — `E326 AC-E326-7: Check 6 with [] and a non-zero budget polls (>= 2 gh calls), then the unchanged WARN, exit 0`. It needs two polls inside a 2-second budget, passed three times out of three when run alone, and no file it reads was changed here; the likely cause is load, which was not proven. It is not on the integrator's list of load-sensitive tests.
+Until the usage line is built, `check-scenario-tests` reports E550 S5 and E552 S6, which name the usage line test of `test/e465-config.test.mjs`.
