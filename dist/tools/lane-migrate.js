@@ -37,7 +37,7 @@ function removeDirIfEmpty(dir) {
     }
 }
 const isAppendLog = (e) => e.filename.endsWith(".jsonl");
-function planMoves(srcDir, destDir, direction, mergeSidecars, requiredMayBeAbsent = false) {
+function planMoves(srcDir, destDir, requiredMayBeAbsent = false) {
     const plan = [];
     const skipped = [];
     const sidecarsFirst = [
@@ -51,7 +51,7 @@ function planMoves(srcDir, destDir, direction, mergeSidecars, requiredMayBeAbsen
             if (entry.required && requiredMayBeAbsent)
                 continue;
             if (entry.required) {
-                throw new Error(`lane-migrate (${direction}): required lane file ${entry.filename} not found at ${src} — nothing moved`);
+                throw new Error(`lane-migrate (flat->lane): required lane file ${entry.filename} not found at ${src} — nothing moved`);
             }
             skipped.push(entry.filename);
             continue;
@@ -61,7 +61,7 @@ function planMoves(srcDir, destDir, direction, mergeSidecars, requiredMayBeAbsen
             const destIsFile = isFile(dest);
             const srcBytes = fs.readFileSync(src);
             const destBytes = destIsFile ? fs.readFileSync(dest) : null;
-            const sidecarMerge = mergeSidecars && !entry.required && isAppendLog(entry) && destIsFile;
+            const sidecarMerge = !entry.required && isAppendLog(entry) && destIsFile;
             if (destBytes !== null && destBytes.equals(srcBytes)) {
                 action = "drop";
             }
@@ -72,7 +72,7 @@ function planMoves(srcDir, destDir, direction, mergeSidecars, requiredMayBeAbsen
                 action = "merge";
             }
             else {
-                throw new Error(`lane-migrate (${direction}): destination ${dest} already exists with different ` +
+                throw new Error(`lane-migrate (flat->lane): destination ${dest} already exists with different ` +
                     `content than ${src} — refusing to clobber; nothing moved`);
             }
         }
@@ -141,7 +141,7 @@ export function migrateFlatToLaneLocked(workspacePath, opts = {}) {
     if (fs.existsSync(laneDir) && !isDirectory(laneDir)) {
         throw new Error(`lane-migrate (flat->lane): ${laneDir} exists and is not a directory — nothing moved`);
     }
-    const { plan, skipped } = planMoves(flatDir, laneDir, "flat->lane", true, missingRequired.length > 0);
+    const { plan, skipped } = planMoves(flatDir, laneDir, missingRequired.length > 0);
     if (alreadyInLane && plan.length === 0) {
         return { lane, moved: [], skipped: [], merged: [], alreadyMigrated: true };
     }

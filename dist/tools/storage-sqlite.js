@@ -67,16 +67,6 @@ CREATE TABLE IF NOT EXISTS code_review_reports (
 CREATE INDEX IF NOT EXISTS idx_code_review_reports_ws_task
   ON code_review_reports (workspace_path, task_id, verdict);
 
--- E120 SQLite parity: voidTask below DELETEs the tasks row (see the comment
--- on voidTaskStmt for why that's still the right semantics for
--- listTasks/getNextTask/tw_detect_drift/tw_sync visibility), which means no
--- tombstone survives the DELETE for addTask's duplicate-id check to refuse
--- against — unlike file mode, where the voided "- [-] <id>" marker line
--- stays on disk. This table is that tombstone: purely additive (no
--- historical rows to migrate, same posture as reports/code_review_reports
--- above), row per (workspace_path, task_id) that outlives the tasks-table
--- DELETE and lets addTask refuse a re-cut of a voided id, closing the same
--- defect file mode closes via voidedPattern in addTaskInFile.
 CREATE TABLE IF NOT EXISTS voided_tasks (
   workspace_path TEXT NOT NULL,
   task_id        TEXT NOT NULL,
