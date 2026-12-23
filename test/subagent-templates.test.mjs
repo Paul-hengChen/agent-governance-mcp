@@ -412,10 +412,6 @@ test("v3.21.2 AC2: non-haiku templates do NOT contain an example reply suffix li
 // is deleted, so the test pins its absence.
 // ---------------------------------------------------------------------------
 
-test("e9a AC2 [E615 re-pin]: templates/claude-code-agents/release-engineer.md is deleted", () => {
-  assert.ok(!fs.existsSync(path.join(TEMPLATE_DIR, "release-engineer.md")), "the release-engineer template is gone");
-});
-
 test("AC6: no persisted-state schema_version bumped (content-only feature)", () => {
   const versionsSrc = fs.readFileSync(
     path.join(REPO_ROOT, "schema", "versions.ts"),

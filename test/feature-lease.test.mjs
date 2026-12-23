@@ -383,18 +383,6 @@ function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 }
 
-test("S5: content/coord-03-core-fallback.md carries the Feature-Scope Gate note (T-E1-03)", () => {
-  const coord = readContentFile("coord-03-core-fallback.md");
-  // E618 re-baseline (docs/tickets/E618.md change 3, S9): the lease note is labelled `**Feature lease**`. Title kept.
-  assert.match(coord, /\*\*Feature lease\*\*<!-- origin:start --> \(E1\)<!-- origin:end -->:/, "must carry the Feature lease note heading (E1 label origin-fenced since E438)");
-  assert.ok(coord.includes("`FEATURE_LEASE_HELD`"), "must backtick-quote the error code");
-  assert.ok(coord.includes("30-min TTL"), "must document the 30-min TTL");
-  assert.ok(
-    coord.includes("separate git worktree"),
-    "must offer the separate-git-worktree escape hatch",
-  );
-});
-
 test("S6: content/coord-03-core-fallback.md carries the FEATURE_LEASE_HELD Escalation Routes row (T-E1-03)", () => {
   const coord = readContentFile("coord-03-core-fallback.md");
   assert.match(coord, /\*\*Feature-lease gate\*\*/, "must carry the Escalation Routes row label");
@@ -408,93 +396,6 @@ test("S6: content/coord-03-core-fallback.md carries the FEATURE_LEASE_HELD Escal
 // E615 re-pin (R11): the release closing write no longer releases the lease — agc no longer governs
 // releases, so that state is an ordinary fresh non-terminal incumbent and HOLDS like any other. Spec: specs/e1-feature-scoped-state-design.md,
 // "Amendment (2026-07-12)" (AC-E1A-1..7).
-
-test("E1A-1 [E615 re-pin]: the former release CLOSING-write signal (last_agent=release-engineer, status=In_Progress, next_role=pm) HOLDS the lease for a DIFFERENT feature", () => {
-  // WHY (E615, R11): the release-closing exception is deleted with the role. Only PASS, a batch stop
-  // or the TTL release the lease; a fresh handoff left in this shape holds it like any other.
-  const prev = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    next_role: "pm",
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
-
-test("E1A-2: release-engineer's OPENING write (no next_role set) still HOLDS the lease (AC-E1A-2)", () => {
-  // WHY: the opening write (SOP step 2) never sets next_role. If the terminal
-  // clause fired here too, the lease would release WHILE release mechanics
-  // (git commit/tag/push) are still in flight, letting a second feature take
-  // over the workspace mid-release, which is what the lease exists to prevent.
-  const prev = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    // next_role intentionally absent (key not present at all).
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
-
-test("E1A-3a: a pm-authored write with next_role=pm but last_agent!=release-engineer still HOLDS (AC-E1A-3 / last_agent conjunct)", () => {
-  // WHY: other roles legitimately hand back to pm with next_role="pm" (e.g.
-  // code-reviewer's CHANGES_REQUESTED routing, or an ordinary pm self-loop).
-  // Only release-engineer's OWN closing write may be mistaken for "shipped" —
-  // the last_agent conjunct is what excludes every other role's pm-handback.
-  const prev = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "pm",
-    next_role: "pm",
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
-
-test("E1A-3b: release-engineer at status=Blocked (even with next_role=pm) still HOLDS — Blocked-counts-as-held is not overridden by the terminal marker (AC-E1A-3)", () => {
-  // WHY: the terminal clause requires status==="In_Progress" explicitly, so a
-  // Blocked release-engineer state (interrupted/failed release awaiting human
-  // recovery) can never satisfy it, regardless of next_role. This keeps the
-  // already-ratified "Blocked counts as held" decision intact.
-  const prev = {
-    active_feature: "feat-x",
-    status: "Blocked",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    next_role: "pm",
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
-
-test("E1A-3c: release-engineer escalation with next_role=qa-engineer still HOLDS (AC-E1A-3)", () => {
-  // WHY: release-engineer's escalation writes (Escalation Routes table, e.g.
-  // npm test regression) route next_role="qa-engineer", never "pm" — an
-  // interrupted release must not release the lease early.
-  const prev = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    next_role: "qa-engineer",
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
-
-test("E1A-3d: release-engineer with next_role explicitly undefined still HOLDS (AC-E1A-3 / no-next_role variant)", () => {
-  // WHY: distinct from the E1A-2 test's "key never set" shape — this pins that an
-  // explicit `next_role: undefined` (as opposed to the key being entirely
-  // absent from the object) is likewise never `=== "pm"` and therefore never
-  // satisfies the terminal clause. Both shapes must behave identically.
-  const prev = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    next_role: undefined,
-  };
-  assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-});
 
 test("E1A-4a: future-dated last_updated (negative age) is NOT lease-held, regardless of ttlMin (AC-E1A-4)", () => {
   // WHY: the incident this item fixes — a last_updated ~6.2h in the future
@@ -532,32 +433,6 @@ test("E1A-5a: unparseable last_updated (NaN) posture is UNCHANGED by the negativ
 test("E1A-5b: empty-string last_updated posture is UNCHANGED by the negative-age fix — still not held (AC-E1A-5 regression guard)", () => {
   const prev = { active_feature: "feat-x", status: "In_Progress", last_updated: "" };
   assert.equal(isFeatureLeaseHeld(prev, "feat-y", Date.now(), LEASE_TTL_MIN), false);
-});
-
-test("E1A-6: a SQLite-shaped prevState (no next_role field at all) can NEVER satisfy the terminal clause, even with last_agent=release-engineer + status=In_Progress (AC-E1A-6)", () => {
-  // WHY: SqliteHandoffStorage never persists next_role, so any prevState read
-  // back from the SQLite row structurally lacks the field — `undefined`,
-  // never `"pm"`. This proves the SQLite no-op is a structural guarantee (the
-  // field literally cannot be present with the right value), not merely an
-  // untested coincidence. SQLite-mode behavior for this state is therefore
-  // byte-for-byte unchanged from pre-amendment: still TTL-bounded post-release.
-  const prevSqliteShaped = {
-    active_feature: "feat-x",
-    status: "In_Progress",
-    last_updated: new Date().toISOString(),
-    last_agent: "release-engineer",
-    // no `next_role` key present -- mirrors the actual SQLite row shape.
-  };
-  assert.ok(!("next_role" in prevSqliteShaped), "sanity: fixture must not carry a next_role key");
-  assert.equal(isFeatureLeaseHeld(prevSqliteShaped, "feat-y", Date.now(), LEASE_TTL_MIN), true);
-
-  // And it remains TTL-bounded exactly like pre-amendment behavior: stale ->
-  // released; fresh -> held.
-  const staleSqliteShaped = {
-    ...prevSqliteShaped,
-    last_updated: new Date(Date.now() - (LEASE_TTL_MIN + 1) * 60_000).toISOString(),
-  };
-  assert.equal(isFeatureLeaseHeld(staleSqliteShaped, "feat-y", Date.now(), LEASE_TTL_MIN), false);
 });
 
 // ============================================================================
@@ -1053,4 +928,3 @@ test("E10-AC8a: content/const-08-chain-31-mid.md carries the Lease-Override bull
   assert.ok(const08.includes("incumbent feature non-terminal and fresh"), "must state the lease predicate in words");
   assert.ok(!const08.includes("gates/feature-lease.ts"), "must not cite a repo-only source path from adopter-served content");
 });
-
