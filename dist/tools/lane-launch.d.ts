@@ -87,6 +87,7 @@ export declare const OUT: {
     refRelaunchClosed: (lane: string, n: number) => string;
     refRelaunchNotClosed: (lane: string, id: string) => string;
     ruled: (lane: string, id: string, ticket: string, row: number) => string;
+    refManifestUnreadable: (file: string, why: string) => string;
     refRulingUnknown: (lane: string) => string;
     refRulingNotTicket: (ticket: string, lane: string) => string;
     refRulingNotStopped: (ticket: string, lane: string, status: string) => string;

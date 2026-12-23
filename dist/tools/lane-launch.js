@@ -93,6 +93,7 @@ export const OUT = {
     refRelaunchClosed: (lane, n) => `the integrator closed ${lane}'s last report (to-integrator#${n}); a close does not restart the lane`,
     refRelaunchNotClosed: (lane, id) => `${lane}'s old window ${id} did not close; close it and re-run`,
     ruled: (lane, id, ticket, row) => `ruled ${lane} — window ${id} (resumed ${ticket}, Decisions row ${row})`,
+    refManifestUnreadable: (file, why) => `cannot read ${file}: ${why}`,
     refRulingUnknown: (lane) => `--resume-ruled names ${lane}, which is not a lane of the manifest`,
     refRulingNotTicket: (ticket, lane) => `--resume-ruled names ${ticket}, which is not a ticket of ${lane}`,
     refRulingNotStopped: (ticket, lane, status) => `${ticket} is not stopped on a question in ${lane}'s worktree (status: ${status}); --resume-ruled resumes only a ticket at stopped — <reason>`,
@@ -584,42 +585,81 @@ export function sessionOpenCommand(command) {
     return `${command}; exit`;
 }
 const zeroSignals = () => ({ weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 });
+function manifestCopy(text, primary) {
+    const m = parseManifest(text);
+    const mailbox = m.mailbox !== undefined ? resolveMailboxHeader(m.mailbox, primary) : undefined;
+    return { m, text, integrationBranch: integrationBranchOf(text), mailboxRoot: mailbox?.ok ? mailbox.path : undefined };
+}
 class LaunchRun {
     ctx;
     deps;
     config;
-    m;
     state;
     stateFile;
     waveDoneAt;
     opts;
-    integrationBranch;
-    manifestText;
     onClaim;
     records;
     limit;
     ticketDirRel;
-    mailboxRoot;
     unattended;
     watched = new Set();
-    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch, manifestText, onClaim = () => { }) {
+    inWave = new Set();
+    lastRead = new Map();
+    mailboxOf = new Map();
+    copy;
+    wave;
+    constructor(ctx, deps, config, manifestText, state, stateFile, waveDoneAt, opts, onClaim = () => { }) {
         this.ctx = ctx;
         this.deps = deps;
         this.config = config;
-        this.m = m;
         this.state = state;
         this.stateFile = stateFile;
         this.waveDoneAt = waveDoneAt;
         this.opts = opts;
-        this.integrationBranch = integrationBranch;
-        this.manifestText = manifestText;
         this.onClaim = onClaim;
         this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
         this.limit = launchLimit(config);
         this.unattended = config.unattendedAfterMinutes !== undefined;
         this.ticketDirRel = path.relative(ctx.primary, resolveTicketDir(ctx.primary));
-        const mb = m.mailbox !== undefined ? resolveMailboxHeader(m.mailbox, ctx.primary) : undefined;
-        this.mailboxRoot = mb?.ok ? mb.path : undefined;
+        this.copy = manifestCopy(manifestText, ctx.primary);
+        this.noteRows();
+    }
+    noteRows() {
+        for (const lane of this.copy.m.dispatchable) {
+            this.lastRead.set(lane.lane, { lane, copy: this.copy });
+            if (this.wave !== undefined && lane.wave === this.wave)
+                this.inWave.add(lane.lane);
+        }
+    }
+    knownLanes() {
+        return [...this.lastRead.values()].map((r) => r.lane);
+    }
+    copyFor(lane) {
+        return this.lastRead.get(lane.lane)?.copy ?? this.copy;
+    }
+    readAgain() {
+        const { manifestPath, primary } = this.ctx;
+        let text;
+        try {
+            text = fs.readFileSync(manifestPath, "utf8");
+        }
+        catch (e) {
+            return [OUT.refManifestUnreadable(manifestPath, firstLine(e.message))];
+        }
+        if (text === this.copy.text)
+            return [];
+        const refusals = manifestRefusals(text, this.config);
+        if (refusals.length > 0)
+            return refusals;
+        for (const { lane } of this.lastRead.values()) {
+            const status = this.records[lane.lane]?.status ?? "finished";
+            if (status !== "finished" && !this.mailboxOf.has(lane.lane))
+                this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
+        }
+        this.copy = manifestCopy(text, primary);
+        this.noteRows();
+        return [];
     }
     update(lane, patch) {
         Object.assign(this.records[lane], patch, { updatedAt: new Date(this.deps.clock.now()).toISOString() });
@@ -635,9 +675,10 @@ class LaunchRun {
     }
     probe(lane) {
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
+        const mailboxRoot = this.mailboxOf.has(lane.lane) ? this.mailboxOf.get(lane.lane) : this.copyFor(lane).mailboxRoot;
         return probeFinished({
             primary: this.ctx.primary, lane, worktree: wt.ok ? wt.path : "", ticketDirRel: this.ticketDirRel,
-            mailboxFile: this.mailboxRoot && path.join(this.mailboxRoot, lane.lane, "to-integrator.md"),
+            mailboxFile: mailboxRoot && path.join(mailboxRoot, lane.lane, "to-integrator.md"),
             reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
             relaunched: this.records[lane.lane]?.relaunch !== undefined || this.records[lane.lane]?.ruling !== undefined ||
                 this.records[lane.lane]?.accepted !== undefined,
@@ -705,19 +746,19 @@ class LaunchRun {
         this.update(lane.lane, { status: "running", signals, reportFloor: this.probe(lane).reportCount });
         this.deps.out(OUT.woken(lane.lane, rec.windowId));
     }
-    slotsOpen(wave) {
-        return this.limit - this.m.dispatchable.filter((l) => l.wave === wave && SLOT_STATUSES.has(this.records[l.lane]?.status ?? "finished")).length;
+    slotsOpen() {
+        return this.limit - [...this.inWave].filter((id) => SLOT_STATUSES.has(this.records[id]?.status ?? "finished")).length;
     }
     checkDependency(lane, dep) {
         this.recordTip(dep);
         return dependencyMet({
-            primary: this.ctx.primary, dep, startRef: startRefFor(this.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
+            primary: this.ctx.primary, dep, startRef: startRefFor(this.copy.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
             git: this.deps.git, ancestry: this.deps.ancestry, waveDoneAt: this.waveDoneAt, recordedTip: this.records[dep.lane]?.tip,
         });
     }
     *unmetDependencies(lane, ids) {
         for (const id of ids) {
-            const dep = this.m.dispatchable.find((d) => d.lane === id);
+            const dep = this.copy.m.dispatchable.find((d) => d.lane === id);
             if (dep === undefined)
                 continue;
             const c = this.checkDependency(lane, dep);
@@ -727,7 +768,7 @@ class LaunchRun {
     }
     held() {
         return heldLanes({
-            lanes: this.m.dispatchable,
+            lanes: this.copy.m.dispatchable,
             launched: (l) => this.records[l.lane] !== undefined,
             finished: (l) => this.isFinished(l),
             stopped: (l) => this.isFinished(l) && laneStoppedTickets(this.ctx.primary, l, this.ticketDirRel).length > 0,
@@ -740,7 +781,7 @@ class LaunchRun {
     }
     plan(wave, held) {
         const queue = [];
-        for (const lane of this.m.dispatchable.filter((l) => l.wave === wave)) {
+        for (const lane of this.copy.m.dispatchable.filter((l) => l.wave === wave)) {
             const heldBy = held.get(lane.lane);
             if (heldBy !== undefined) {
                 this.deps.out(this.heldLine(lane, heldBy));
@@ -772,10 +813,10 @@ class LaunchRun {
     }
     async start(lane, wave) {
         const { primary } = this.ctx;
-        const startRef = startRefFor(this.m, wave);
+        const startRef = startRefFor(this.copy.m, wave);
         const sha = this.deps.git(["rev-parse", "--verify", "--quiet", `${startRef}^{commit}`], primary);
         const baseSha = sha.status === 0 && sha.stdout.trim() !== "" ? sha.stdout.trim() : startRef;
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: baseSha, primary });
+        const r = renderPrompt(this.copy.m, lane.lane, { batch: true, base: baseSha, primary });
         const wt = resolveWorktree(lane.worktree, primary);
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
@@ -793,14 +834,14 @@ class LaunchRun {
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const filtered = remaining.length > 0 && remaining.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copyFor(lane).m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
         const ruled = rec.ruling !== undefined ? this.resumedRow(rec, rec.ruling.ticket) : undefined;
         const ruling = rec.ruling !== undefined && ruled !== undefined ? { ticket: rec.ruling.ticket, row: ruled.row } : rec.ruling;
         const accepted = rec.accepted !== undefined ? this.acceptanceRows(rec.accepted) : undefined;
-        const prompt = rec.relaunch !== undefined && this.mailboxRoot !== undefined
-            ? this.withSendBack(r.prompt, lane.lane, rec.relaunch)
+        const prompt = rec.relaunch !== undefined && this.copyFor(lane).mailboxRoot !== undefined
+            ? this.withSendBack(r.prompt, lane, rec.relaunch)
             : ruled !== undefined ? this.withRuling(r.prompt, rec.ruling.ticket, ruled)
                 : accepted !== undefined ? this.withAcceptance(r.prompt, rec.accepted, accepted) : r.prompt;
         await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, {
@@ -808,8 +849,8 @@ class LaunchRun {
         });
     }
     rulingRows(ticket, agentToo = this.unattended) {
-        const lines = this.manifestText.split("\n");
-        return this.m.decisions.rows
+        const lines = this.copy.text.split("\n");
+        return this.copy.m.decisions.rows
             .filter((d) => (d.decider === "人類" || (agentToo && d.decider === AGENT_DECIDER)) && d.content.startsWith(`裁決 ${ticket}：`))
             .map((d) => ({
             row: d.row, text: (lines[d.line - 1] ?? "").replace(/\r$/, ""), source: d.source.trim(), byAgent: d.decider === AGENT_DECIDER,
@@ -839,11 +880,11 @@ class LaunchRun {
         return uses >= rows.filter((r) => r.text === picked.text).length ? { refused: OUT.refRulingUsed(picked.row, ticket) } : picked;
     }
     acceptanceRows(tickets) {
-        const lines = this.manifestText.split("\n");
+        const lines = this.copy.text.split("\n");
         const found = [];
         for (const ticket of tickets) {
             const prefix = `驗收 ${ticket}`;
-            const d = this.m.decisions.rows.filter((r) => r.decider === "人類" && r.content.startsWith(prefix) && ["：", " "].includes(r.content.charAt(prefix.length))).at(-1);
+            const d = this.copy.m.decisions.rows.filter((r) => r.decider === "人類" && r.content.startsWith(prefix) && ["：", " "].includes(r.content.charAt(prefix.length))).at(-1);
             if (d === undefined)
                 return undefined;
             found.push((lines[d.line - 1] ?? "").replace(/\r$/, ""));
@@ -858,7 +899,7 @@ class LaunchRun {
         return `${prompt}\n\n${paragraph(ticket, this.ctx.manifestPath, ruled.row, ruled.text)}`;
     }
     async resumeRuled({ lane: laneId, ticket, source }) {
-        const lane = this.m.dispatchable.find((l) => l.lane === laneId);
+        const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
         if (lane === undefined)
             return OUT.refRulingUnknown(laneId);
         const ids = ticketIds(lane.ticket);
@@ -883,7 +924,7 @@ class LaunchRun {
         const listed = ids.filter((id) => id === ticket || statuses.get(id) === waiting || !isSettled(statuses.get(id)));
         const filtered = listed.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !listed.includes(id)) : undefined;
-        const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok)
             return `render failed: ${r.errors[0]?.code}`;
         const ref = { ticket, row: ruled.row };
@@ -893,16 +934,17 @@ class LaunchRun {
         return undefined;
     }
     withSendBack(prompt, lane, ref) {
-        return `${prompt}\n\n${sendBackParagraph(path.join(this.mailboxRoot, lane, "to-lane.md"), ref.toLane, ref.report)}`;
+        return `${prompt}\n\n${sendBackParagraph(path.join(this.copyFor(lane).mailboxRoot, lane.lane, "to-lane.md"), ref.toLane, ref.report)}`;
     }
     async relaunch(laneId) {
-        const lane = this.m.dispatchable.find((l) => l.lane === laneId);
+        const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
         if (lane === undefined)
             return OUT.refRelaunchUnknown(laneId);
         const rec = this.records[laneId];
         if (rec?.status !== "finished")
             return OUT.refRelaunchNotFinished(laneId, rec?.status ?? "none");
-        if (this.mailboxRoot === undefined)
+        const { mailboxRoot } = this.copy;
+        if (mailboxRoot === undefined)
             return OUT.refRelaunchNoMailbox(laneId);
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
         if (!wt.ok || !isDir(wt.path))
@@ -910,15 +952,15 @@ class LaunchRun {
         const ids = ticketIds(lane.ticket);
         const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
         const stopped = ids.filter((id) => isStopped(statuses.get(id)));
-        const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
-        const answer = report === undefined ? undefined : latestAnswer(readText(path.join(this.mailboxRoot, laneId, "to-lane.md")), report);
+        const report = lastReportNumber(readText(path.join(mailboxRoot, laneId, "to-integrator.md")));
+        const answer = report === undefined ? undefined : latestAnswer(readText(path.join(mailboxRoot, laneId, "to-lane.md")), report);
         const awaitsPerson = stoppedForPersonOnly(statuses);
         const sendBackFirst = this.unattended && answer?.type === "reply";
         const acceptedRows = awaitsPerson && !sendBackFirst ? this.acceptanceRows(stopped) : undefined;
         if (acceptedRows !== undefined) {
             if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed")
                 return OUT.refRelaunchNotClosed(laneId, rec.windowId);
-            const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
+            const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
             if (!r.ok)
                 return `render failed: ${r.errors[0]?.code}`;
             await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withAcceptance(r.prompt, stopped, acceptedRows), (l, id) => OUT.accepted(l, id, stopped.join(", ")), { accepted: stopped });
@@ -937,11 +979,11 @@ class LaunchRun {
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const filtered = remaining.length > 0 && remaining.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
-        const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok)
             return `render failed: ${r.errors[0]?.code}`;
         const ref = { toLane: answer.seq, report };
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, laneId, ref), (l, id) => OUT.relaunched(l, id, ref.toLane), { sessionTickets: filtered ? remaining : undefined, relaunch: ref });
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, lane, ref), (l, id) => OUT.relaunched(l, id, ref.toLane), { sessionTickets: filtered ? remaining : undefined, relaunch: ref });
         return undefined;
     }
     async nextTicket(lane, rec, statuses, line) {
@@ -951,7 +993,7 @@ class LaunchRun {
         const ids = [...statuses.keys()];
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const skipTickets = ids.filter((id) => isSettled(statuses.get(id)));
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copyFor(lane).m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
         if (!r.ok || !wt.ok) {
             const why = `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`;
@@ -963,6 +1005,7 @@ class LaunchRun {
     async session(lane, wave, baseSha, worktree, prompt, line, purpose = {}) {
         const { sessionTickets, relaunch, ruling, accepted, usedRulings = this.usedRulings(this.records[lane.lane]) } = purpose;
         const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
+        this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
         this.records[lane.lane] = {
             status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
             ...(sessionTickets !== undefined ? { sessionTickets } : {}), ...(relaunch !== undefined ? { relaunch } : {}),
@@ -979,7 +1022,7 @@ class LaunchRun {
         this.deps.out(line(lane.lane, windowId));
     }
     async fill(queue, wave) {
-        while (queue.length > 0 && this.slotsOpen(wave) > 0) {
+        while (queue.length > 0 && this.slotsOpen() > 0) {
             const lane = queue.shift();
             const rec = this.records[lane.lane];
             if (rec === undefined)
@@ -994,9 +1037,9 @@ class LaunchRun {
             statuses = laneTicketStatuses(this.ctx.primary, this.ticketDirRel, ids);
         }
         else {
-            if (this.integrationBranch === undefined)
+            if (this.copy.integrationBranch === undefined)
                 return false;
-            const ref = integrationRef(this.ctx.primary, this.integrationBranch, this.deps.git);
+            const ref = integrationRef(this.ctx.primary, this.copy.integrationBranch, this.deps.git);
             if (ref === undefined)
                 return false;
             statuses = refTicketStatuses(this.ctx.primary, ref, this.ticketDirRel, ids, this.deps.git);
@@ -1022,6 +1065,11 @@ class LaunchRun {
         const dir = launchRequestDir(this.ctx.gitCommonDir);
         const next = () => nextLaunchRequest(dir, this.ctx.manifestPath, this.onClaim);
         for (let req = next(); req !== undefined; req = next()) {
+            const unread = this.readAgain();
+            for (const reason of unread)
+                this.deps.err(OUT.refused(reason));
+            if (unread.length > 0)
+                continue;
             const lane = req.relaunch ?? req.resumeRuled?.lane;
             const refused = req.relaunch !== undefined ? await this.relaunch(req.relaunch)
                 : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled) : undefined;
@@ -1031,17 +1079,15 @@ class LaunchRun {
                 this.watched.add(lane);
         }
     }
-    async poll(polled, fill) {
-        const lanes = this.m.dispatchable;
-        const looked = (l) => polled(l) || this.watched.has(l.lane);
-        const running = () => lanes.some((l) => looked(l) && this.records[l.lane]?.status === "running");
+    async poll(fill) {
+        const looked = () => this.knownLanes().filter((l) => this.inWave.has(l.lane) || this.watched.has(l.lane));
+        const running = () => looked().some((l) => this.records[l.lane]?.status === "running");
         for (;;) {
             while (running()) {
                 await this.deps.clock.sleep(POLL_INTERVAL_MS);
                 await this.drain();
-                for (const lane of lanes)
-                    if (looked(lane))
-                        await this.observe(lane);
+                for (const lane of looked())
+                    await this.observe(lane);
                 if (fill !== undefined)
                     await fill();
             }
@@ -1051,7 +1097,9 @@ class LaunchRun {
         }
     }
     async serve() {
-        await this.poll(() => false);
+        this.wave = undefined;
+        this.inWave.clear();
+        await this.poll();
     }
     async run() {
         const code = await this.main();
@@ -1059,7 +1107,7 @@ class LaunchRun {
         return code;
     }
     async main() {
-        const lanes = this.m.dispatchable;
+        const lanes = this.copy.m.dispatchable;
         for (const lane of lanes)
             await this.observe(lane);
         if (this.opts.closeFinished === true) {
@@ -1097,12 +1145,14 @@ class LaunchRun {
             this.deps.out(OUT.exit(waves.at(-1) ?? 0));
             return 0;
         }
+        this.wave = wave;
+        this.noteRows();
         const resumable = lanes.filter((l) => l.wave === wave && RESUME_STATUSES.has(this.records[l.lane]?.status ?? "finished"));
         const queue = [...resumable, ...this.plan(wave, held)];
         await this.fill(queue, wave);
         for (const l of queue)
             this.deps.out(OUT.queued(l.lane, this.limit));
-        await this.poll((l) => l.wave === wave, () => this.fill(queue, wave));
+        await this.poll(() => this.fill(queue, wave));
         this.deps.out(OUT.exit(wave));
         return 0;
     }
@@ -1194,7 +1244,7 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
                 }
             }
             else {
-                const run = new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text, onClaim);
+                const run = new LaunchRun(ctx, deps, config, text, read.state, files.state, waveDone.waveDoneAt, opts, onClaim);
                 if (first)
                     code = await run.run();
                 else
