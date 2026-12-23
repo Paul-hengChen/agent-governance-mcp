@@ -2,12 +2,13 @@ import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMo
 import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 import { type PrHostResolution } from "./pr-host.js";
+import { type UnattendedCommand } from "./unattended.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
@@ -55,6 +56,8 @@ export declare const CONDUCTOR_OUT: {
     factReport: (n: number | string, manifest: string, pr: number | string) => string;
     replyUnmet: (n: number, facts: string[]) => string;
     stateLine: typeof stateLine;
+    unattendedMinutes: (minutes: number) => string;
+    mergesWaitForAPerson: (reasons: string[]) => string;
     refused: (reason: string) => string;
     refusedOpen: (id: string) => string;
     refusedNoWindow: string;
@@ -219,6 +222,10 @@ export type ConductorCommand = {
 } | {
     cmd: "open";
     target: OpenTarget;
+} | {
+    cmd: "unattended";
+    command: UnattendedCommand;
+    manifest?: string;
 };
 export declare function parseConductorArgv(argv: string[]): ConductorCommand | undefined;
 export declare function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number>;
