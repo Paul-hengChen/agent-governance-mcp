@@ -93,7 +93,7 @@ function lineStarting(text, prefix, label) {
 // S1 — spec-workshop step 2
 // ---------------------------------------------------------------------------
 
-test("S1 — spec-workshop step 2 holds sop.sw once, right before the survey sentence, and still ends with its three prior sentences", () => {
+test("S1 — spec-workshop step 2 holds sop.sw once, right before the survey sentence", () => {
   // WHY: the workshop is where allowed paths are first written; a raw-text reader it misses stops the lane later.
   const text = served("spec-workshop", "skill-spec-workshop.md");
   const step2 = lineStarting(text, "2. **Check what exists first**", "spec-workshop step 2");

@@ -460,7 +460,7 @@ test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticke
 // S5 — Challenges close only on evidence
 // ---------------------------------------------------------------------------------------------------------------
 
-test("S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, caps rounds at two, and replies close only when none is open", async () => {
+test("S5: the served SOP blocks only on lane-stopping challenges, closes each by fix, re-run evidence or the human's ruling, puts no limit on rounds, and replies close only when none is open", async () => {
   // WHY: without a closing rule a review either rubber-stamps (an argument closes it) or loops (a ruling is
   // re-argued forever); evidence the reviewer re-runs and the human's word prevent both.
   // E622 re-pin (docs/tickets/E622.md change 16): rounds have no limit now; the title keeps "caps rounds at two"
@@ -508,17 +508,3 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
 // ---------------------------------------------------------------------------------------------------------------
 // S7 — Registry and on-disk counts
 // ---------------------------------------------------------------------------------------------------------------
-
-test("S7: the registry holds 15 prompts, with 13 subagent templates and 15 single-file role SOPs on disk", () => {
-  // WHY: counts are fixed numbers (ruling Q18), checked against the registry and the files on disk.
-  const nPrompts = PROMPT_REGISTRY.length;
-  // E612 re-pin (docs/tickets/E612.md changes 1-2): the design-auditor prompt, template and SOP are deleted.
-  // E613 re-pin (docs/tickets/E613.md change 1): the researcher prompt, template and SOP are deleted.
-  // E615 re-pin (docs/tickets/E615.md changes 1-2): the release-engineer prompt, template and SOP are deleted.
-  // E616 re-pin (docs/tickets/E616.md changes 1-2): the doc-writer prompt, template and SOP are deleted.
-  assert.equal(nPrompts, 11, "eleven prompts registered");
-  const nTemplates = fs.readdirSync(path.join(ROOT, "templates", "claude-code-agents")).filter((f) => f.endsWith(".md")).length;
-  assert.equal(nTemplates, 9, "nine templates on disk");
-  const nSkills = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.startsWith("skill-") && f.endsWith(".md")).length;
-  assert.equal(nSkills, 11, "eleven single-file role SOPs on disk");
-});

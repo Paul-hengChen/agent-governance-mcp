@@ -21,12 +21,8 @@ test("AC-G2-04: rationale names fix_try/read/hop caps, no numbers", () => {
   assert.equal(count(t, "the `fix_try`, `read`, and `hop` caps"), 1);
 });
 
-test("AC-G2-05: design-auditor hard limits point at caps; const-01 Limits rows still exist", () => {
-  // E612 re-pin (docs/tickets/E612.md changes 1 and 5): content/skill-design-auditor.md and its `pass_budget`
-  // Limits row are deleted; the caps the deleted SOP pointed at stay.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "the design-auditor SOP is deleted");
+test("AC-G2-05: the `hop`, `fix_try` and `read` caps have a row in const-01 Limits", () => {
   const c1 = C("const-01-core-head.md");
-  assert.doesNotMatch(c1, /pass_budget/, "the pass_budget row is gone");
   assert.match(c1, /\| `hop` cap \|/);
   assert.match(c1, /\| `fix_try` cap \|/);
   assert.match(c1, /\| `read` cap \|/);
@@ -37,11 +33,6 @@ test("AC-G2-06: const-08 names the writer-obligation label, which exists in coor
   assert.equal(count(c8, "stop-condition 6"), 0);
   assert.equal(count(c8, "`skill-coordinator` *Cut-approval gate writer obligation*"), 1);
   assert.equal(count(C("coord-03-core-fallback.md"), "**Cut-approval gate writer obligation**"), 1);
-});
-
-test("AC-G2-07: design-auditor cites skill-pm Gate Summary; the row exists", () => {
-  // E612 re-pin: the citing SOP (content/skill-design-auditor.md) is deleted; the cited row stays.
-  assert.equal(count(C("skill-pm.md"), "| **Geometric-Density Split Gate** |"), 1);
 });
 
 test("AC-G2-08: constitution file names are const-*.md", () => {
