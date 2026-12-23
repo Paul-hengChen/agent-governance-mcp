@@ -512,11 +512,3 @@ test("AC9: a Split Table whose ONLY rows are decoration-only cells degrades hone
 // A thin marker test keeps the AC->test map complete without duplicating the
 // SOP's inspection work as fake assertions.
 // ============================================================================
-
-test("AC7/AC8: inspection-only ACs are recorded in qa_reports/review_T-E115-03.md, not asserted here", () => {
-  // Intentionally a no-op assertion of record — AC7 (CLI shape vs
-  // scripts/feature-rollup.mjs) and AC8 (forbidden-path git diff --stat) are
-  // inspection-based per the spec's own proof: line, executed and confirmed
-  // in this round's review doc rather than encoded as a runtime assertion.
-  assert.ok(true);
-});

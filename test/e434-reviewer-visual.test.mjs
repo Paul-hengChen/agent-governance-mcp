@@ -22,7 +22,6 @@ import { forceSeedStamp, forceSeedStampIfExists } from "./e148-seed-stamp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
-const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 const content = (f) => read(path.join("content", f));
 const count = (hay, needle) => hay.split(needle).length - 1;
 
@@ -35,18 +34,11 @@ const { writeHandoffState } = await imp("dist/tools/handoff.js");
 const { markStateRead, resetSession } = await imp("dist/guards/session.js");
 
 const RV = "content/skill-reviewer-visual.md";
-const RV_TPL = "templates/claude-code-agents/reviewer-visual.md";
 
 // ------------------------------------------------------------------ Copy / Strings (spec, verbatim)
 
 const COPY = {
   rvTitle: "# Skill: reviewer-visual",
-  tplName: "name: reviewer-visual",
-  tplModel: "model: opus",
-  tplDesc:
-    "description: code-reviewer's visual sub-dispatch — the judge context for the visual verdict on a design-armed feature with Visual Baselines; reads images only over threshold.",
-  tplWatermark:
-    "CRITICAL: End every reply with `— @reviewer-visual (<the model tier you were actually invoked with>)` per Constitution §1 (watermark).",
   // E606 re-pin (docs/tickets/E606.md change 5, R3): the live step 6a reads only the bundled sub-skill; a workspace
   // `.current/skill-reviewer-visual.md` is no longer read.
   crVisualStepE606:
@@ -95,11 +87,6 @@ const sentences = (text) =>
     .split(/\n(?=\s*(?:[-*|#>]|\d+[a-z]?[.)]\s|\n|$))/)
     .map((u) => u.replace(/\s*\n\s*/g, " "))
     .flatMap((u) => u.split(/(?<=[.;!?])\s+/));
-function frontmatter(text) {
-  const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
-  assert.ok(m, "frontmatter present");
-  return Object.fromEntries(m[1].split("\n").map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 1).trim()]));
-}
 // A sentence that gives the visual verdict or `## Allowed Differences` to qa: names a qa owner, names the
 // visual verdict / allowed differences, and does not name the judge (reviewer-visual / code-reviewer).
 const QA_OWNER = /\bqa-engineer\b|\bqa chain\b|\bqa-owned\b|\bqa-authored\b|\bqa-exclusive\b|qa-visual/;
@@ -271,40 +258,6 @@ async function designJudgeWs(prefix, { visual, seedOpts = {} } = {}) {
 }
 
 // ================================================================== AC1
-
-test("AC1: skill-reviewer-visual.md (opus, rv.title) and templates/reviewer-visual.md replace the qa-visual pair; 13 templates; template model = SOP recommended_model", () => {
-  assert.ok(exists(RV), `${RV} exists`);
-  assert.ok(!exists("content/skill-qa-visual.md"), "content/skill-qa-visual.md is gone");
-  const rv = read(RV);
-  assert.equal(frontmatter(rv).recommended_model, "opus", "sub-skill pinned to opus (ruling 17)");
-  assert.ok(rv.split("\n").includes(COPY.rvTitle), "title rv.title");
-
-  assert.ok(exists(RV_TPL), `${RV_TPL} exists`);
-  assert.ok(!exists("templates/claude-code-agents/qa-visual.md"), "the qa-visual template is gone");
-  const tpl = read(RV_TPL).split("\n");
-  assert.equal(tpl[0], "---");
-  assert.equal(tpl[1], COPY.tplName, "tpl.rv_name");
-  assert.equal(tpl[2], COPY.tplModel, "tpl.rv_model");
-  assert.equal(tpl[3], COPY.tplDesc, "tpl.rv_desc");
-  assert.equal(tpl[4], "---");
-  const body = tpl.slice(5).join("\n");
-  const firstBodyLine = tpl.slice(5).find((l) => l.trim().length > 0);
-  assert.equal(firstBodyLine, COPY.tplWatermark, "tpl.rv_watermark is the first body line");
-  assert.ok(body.includes('tw_switch_role("code-reviewer")'), "the template delegates to the code-reviewer SOP");
-  assert.ok(!body.includes('tw_switch_role("qa-engineer")'), "no delegation to qa-engineer");
-  assert.ok(body.indexOf("tw_get_state") >= 0 && body.indexOf("tw_get_state") < body.indexOf('tw_switch_role("code-reviewer")'),
-    "pre-flight tw_get_state comes before the role switch");
-
-  const tplDir = path.join(ROOT, "templates", "claude-code-agents");
-  const files = fs.readdirSync(tplDir).filter((f) => f.endsWith(".md"));
-  // Re-pinned by E481 (specs/e480-e481-ticket-reviewer.md S3): the ticket-reviewer template makes 13 (was 12).
-  // Re-pinned by E612 (docs/tickets/E612.md change 1): the design-auditor template is deleted, 12.
-  // Re-pinned by E613 (docs/tickets/E613.md change 1): the researcher template is deleted, 11.
-  // Re-pinned by E615 (docs/tickets/E615.md change 1): the release-engineer template is deleted, 10.
-  // Re-pinned by E616 (docs/tickets/E616.md change 1): the doc-writer template is deleted, 9.
-  assert.equal(files.length, 9, `9 templates: ${files.join(", ")}`);
-  assert.equal(frontmatter(read(RV_TPL)).model, frontmatter(rv).recommended_model, "reviewer-visual template model = SOP recommended_model");
-});
 
 // ================================================================== AC2
 

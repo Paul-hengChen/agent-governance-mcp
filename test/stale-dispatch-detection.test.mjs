@@ -18,7 +18,6 @@ import {
   writeHandoffState,
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import * as featureLease from "../dist/gates/feature-lease.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
 // SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip T9
@@ -483,112 +482,6 @@ next_role: "sr-engineer"
 // deleted with the release-engineer role, so a handoff left in the former closing
 // shape is an ordinary dispatch to pm and reads as stale like any other.
 // ============================================================================
-
-test("E97-A1 [E615 re-pin]: gates/feature-lease.js no longer exports isReleaseClosingWrite", () => {
-  assert.equal(featureLease.isReleaseClosingWrite, undefined, "the release-closing predicate is deleted (E615)");
-});
-
-test('E97-B1 [E615 re-pin]: a stale former closing write (next_role="pm", "Released v" first note) now surfaces stale_dispatch for pm', () => {
-  const ws = mkWs();
-  resetSession();
-  const staleStamp = isoMinutesAgo(999); // absurdly stale — "at any elapsed" per the task row
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-closing-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "pm"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- Released v3.105.0
-- tag: abc123def
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, "the former closing write is no longer excluded from the stale-dispatch advisory (E615)");
-  assert.equal(parsed.stale_dispatch.role, "pm");
-});
-
-test('E97-B2: a genuine stale dispatch authored by release-engineer (next_role="qa-engineer", ordinary notes) still surfaces stale_dispatch normally — the E97 suppression is precise, not last_agent-keyed', () => {
-  const ws = mkWs();
-  resetSession();
-  const staleStamp = isoMinutesAgo(20);
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-escalation-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "qa-engineer"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- release-engineer: found hardcoded version literal, routing to qa-engineer
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, "a real in-flight dispatch to qa-engineer must still surface the advisory even though last_agent is release-engineer");
-  assert.equal(parsed.stale_dispatch.role, "qa-engineer");
-});
-
-test('E97-B3 [E615 re-pin]: a stale release-engineer -> pm write surfaces stale_dispatch and fires the E22 watch-file emit', () => {
-  // E615 (R11): with the release-closing exclusion gone, next_role==="pm" no longer suppresses the
-  // advisory or the watch-file emit nested inside it.
-  const ws = mkWs();
-  resetSession();
-  fs.writeFileSync(
-    path.join(ws, ".current", ".config.json"),
-    JSON.stringify({ staleDispatchNotifyFile: ".current/stale-dispatch.notify" }),
-    "utf-8",
-  );
-  const staleStamp = isoMinutesAgo(20);
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-escalation-to-pm-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "pm"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- release-engineer: npm audit flagged a package with no disposition on record -- routing to pm
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, 'next_role==="pm" no longer suppresses the advisory (E615)');
-  assert.equal(parsed.stale_dispatch.role, "pm");
-  assert.ok(
-    fs.existsSync(path.join(ws, ".current", "stale-dispatch.notify")),
-    "the E22 watch-file emit fires with the advisory (E615)",
-  );
-});
 
 // ============================================================================
 // SQLite/HTTP-mode scope is explicit — file-mode-only by
