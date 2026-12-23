@@ -50,7 +50,6 @@ const CONSTITUTION_GOLDENS = [
   "build-full-design-fd.txt",
   "hook-lite.txt",
   "hook-full.txt",
-  "constitution-monolith.txt",
 ];
 const DESIGN_GOLDENS = new Set([
   "build-lite-design.txt",
@@ -59,7 +58,6 @@ const DESIGN_GOLDENS = new Set([
   "build-full-design-fd.txt",
   "hook-lite.txt",
   "hook-full.txt",
-  "constitution-monolith.txt",
 ]);
 
 const made = [];

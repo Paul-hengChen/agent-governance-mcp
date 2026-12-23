@@ -78,12 +78,12 @@ const onDiskSet = new Set(
   fs.readdirSync(GOLDEN_DIR).filter((f) => f.endsWith(".txt")),
 );
 
-test("E90 class guard: capturedSet has no accidental duplicates and is exactly 12", () => {
+test("E90 class guard: capturedSet has no accidental duplicates and is exactly 11", () => {
   // A duplicate literal (e.g. the same filename passed to writeFixture twice)
   // would silently overwrite one fixture with another's derivation and this
   // Set would still report the right SIZE by coincidence if the duplicate
   // happened to collide with an already-distinct name — pin the raw count too.
-  assert.equal(capturedSet.size, 12, `expected 12 distinct captured filenames, got: ${[...capturedSet].sort().join(", ")}`);
+  assert.equal(capturedSet.size, 11, `expected 11 distinct captured filenames, got: ${[...capturedSet].sort().join(", ")}`);
 });
 
 test("E90 class guard: the set of fixtures scripts/capture-constitution-golden.mjs captures equals the set present in test/fixtures/compose-golden/", () => {

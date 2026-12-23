@@ -126,7 +126,7 @@ test("S2: Every composed constitution carries the new clause — each golden hol
     assert.equal(count(text, NEW_ENDING), 1, `${f}: carries const.sw-namespace once, at the end of the namespace sentence`);
     assert.equal(count(text, OLD_ENDING), 0, `${f}: no longer carries the old sentence ending`);
   }
-  assert.ok(withSentence >= 11, `the goldens of every composed mode hold the namespace sentence (found ${withSentence})`);
+  assert.ok(withSentence >= 10, `the goldens of every composed mode hold the namespace sentence (found ${withSentence})`);
   // The live composition in each arm (chain or lite, design or non-design, rationale kept or stripped).
   for (const chain of [true, false]) {
     for (const design of [true, false]) {

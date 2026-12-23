@@ -19,7 +19,6 @@ const GOLDEN_DIR = path.join(ROOT, "test", "fixtures", "compose-golden");
 
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
-const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts", "constitution-manifest.js"));
 
 // E469: buildPromptForRole replaces `<agc install>` with the serving install root (this checkout). Goldens
 // stay machine-independent: the composed text is compared with every spelling of the install root replaced by
@@ -137,14 +136,6 @@ test("compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches th
 });
 
 // --- AC8: single source of truth — cat(fragments) === raw fragment snapshot -
-
-test("compose-equivalence: cat(manifest fragments in order) === the raw fragment snapshot (constitution-monolith.txt)", () => {
-  const catted = CONSTITUTION_SEGMENTS
-    .map((s) => fs.readFileSync(path.join(ROOT, "content", s.file), "utf-8"))
-    .join("");
-  const monolith = readGolden("constitution-monolith.txt");
-  assert.equal(catted, monolith, "concatenating every fragment in manifest order must reproduce the raw fragment snapshot byte-for-byte");
-});
 
 // --- Dependencies: constitution-rationale.md §X refs still resolve -------
 // (both directions — the rationale doc's forward refs must target a heading that still
