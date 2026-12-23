@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { loadConfig } from "../dist/tools/config.js";
+import * as fanoutManifest from "../dist/tools/fanout-manifest.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FANOUT = path.join(ROOT, "scripts", "fanout.mjs");
@@ -230,4 +231,126 @@ test("E694-S8: a 代理 row whose parts are out of order or whose head lacks a t
     ["依據"],
     "a simulated acceptance with no 依據",
   );
+});
+
+const QUOTATIONS = [["「", "」"], ["『", "』"], ["“", "”"], ['"', '"'], ["`", "`"]];
+const withCause = (cause) => edit(RULING, "起因：票沒寫上限", `起因：${cause}`);
+
+function readRow(content) {
+  assert.equal(typeof fanoutManifest.readAgentDecision, "function", "tools/fanout-manifest exports readAgentDecision");
+  return fanoutManifest.readAgentDecision(content);
+}
+
+test("E694-S9: a part label inside a closed quotation is plain text: it never stands in for a missing part, and a quotation beside a label word does not make a label", () => {
+  for (const [open, close] of QUOTATIONS) {
+    const quoted = (text) => `${open}${text}${close}`;
+    const marks = quoted("…");
+    assertReported(
+      edit(RULING, "；檢查：無", `，票寫${quoted("視情況；檢查：無")}`),
+      ["檢查"],
+      `檢查 only inside ${marks}`,
+    );
+    assertReported(
+      `${RULING}；改前：上限 5 次，舊句${quoted("重試；改後：上限 3 次")}`,
+      ["改後"],
+      `改後 only inside ${marks}`,
+    );
+    assertReported(
+      edit(SIMULATED, "；輸出：s3.log、s4.png", `，步驟${quoted("啟動；輸出：s3.log")}`),
+      ["輸出"],
+      `輸出 only inside ${marks}`,
+    );
+    const accepted = {
+      "a quoted label beside the real part": withCause(`票寫${quoted("視情況；檢查：無")}`),
+      "a quoted half-width label": withCause(`票寫${quoted("；改前:上限")}`),
+      "a quotation between ； and a label word": withCause(`票沒寫上限；${quoted("git revert")}檢查：沒有說明`),
+      "a quotation between ； and the label word of an earlier part": withCause(`票沒寫上限；${quoted("重試")}依據：沒有說明`),
+      "a quotation between a label word and ：": withCause(`票沒寫上限；檢查${quoted("S1")}：沒有說明`),
+    };
+    for (const [why, content] of Object.entries(accepted)) {
+      assertAccepted([HUMAN, ["代理", content]], `${why}, ${marks}`);
+    }
+  }
+  assertAccepted([HUMAN, ["代理", withCause("票寫「視情況")]], "a quotation that is never closed hides no label");
+
+  const rulingParts = {
+    "依據": "src/a.ts:10",
+    "改回": "用新的 commit 改成 5 次",
+    "起因": "票沒寫上限",
+    "檢查": "無",
+  };
+  const ruling = { kind: "裁決", subject: "E1", outcome: "重試上限維持 3 次", parts: rulingParts, problems: [] };
+  assert.deepEqual(readRow(RULING), ruling, "the parts of a ruling");
+  assert.deepEqual(
+    readRow(RULING + CHANGE),
+    { ...ruling, parts: { ...rulingParts, "改前": "上限 5 次", "改後": "上限 3 次" } },
+    "the parts of a ruling that changes the ticket",
+  );
+  assert.deepEqual(
+    readRow(SIMULATED),
+    {
+      kind: "模擬驗收",
+      subject: "E1",
+      scenarioIds: "S3、S4",
+      outcome: "通過",
+      parts: { "依據": "在模擬環境裡跑真的程式", "輸出": "s3.log、s4.png" },
+      problems: [],
+    },
+    "the parts of a simulated acceptance",
+  );
+  for (const [open, close] of QUOTATIONS) {
+    for (const cause of [
+      `票寫${open}視情況；檢查：無${close}`,
+      `票沒寫上限；${open}重試${close}依據：沒有說明`,
+      `票沒寫上限；檢查${open}S1${close}：沒有說明`,
+    ]) {
+      assert.deepEqual(
+        readRow(withCause(cause)),
+        { ...ruling, parts: { ...rulingParts, "起因": cause } },
+        "the text of a part that holds a quotation comes back whole",
+      );
+    }
+  }
+  const missing = edit(RULING, "；檢查：無", "，票寫「視情況；檢查：無」");
+  const { problems } = readRow(missing);
+  const { stderr } = agentRow(missing);
+  assert.ok(problems.length > 0, "a row with a missing part has a problem");
+  for (const problem of problems) assert.ok(stderr.includes(problem), `validate prints the problem "${problem}"`);
+});
+
+test("E694-S10: a 代理 row that gives a part label twice is reported naming the row and that part", () => {
+  const repeats = [
+    [RULING, "依據", "src/a.ts:10"],
+    [RULING, "改回", "用新的 commit 改成 5 次"],
+    [RULING, "起因", "票沒寫上限"],
+    [RULING, "檢查", "無"],
+    [RULING + CHANGE, "改前", "上限 5 次"],
+    [RULING + CHANGE, "改後", "上限 3 次"],
+    [SIMULATED, "依據", "在模擬環境裡跑真的程式"],
+    [SIMULATED, "輸出", "s3.log、s4.png"],
+  ];
+  for (const [row, part, value] of repeats) {
+    const once = `；${part}：${value}`;
+    assertReported(edit(row, once, `${once}；${part}：另一段`), [part], `${part} twice in a row`);
+    assertReported(`${row}；${part}：另一段`, [part], `${part} again at the end`);
+  }
+});
+
+test("E694-S11: a part label with a half-width : or ;, or with a space beside it, is reported naming the row and that part", () => {
+  const spellings = {
+    "half-width :": (part) => `；${part}:`,
+    "half-width ;": (part) => `;${part}：`,
+    "half-width ; and :": (part) => `;${part}:`,
+    "a space before the label": (part) => `； ${part}：`,
+    "a space after the label": (part) => `；${part} ：`,
+  };
+  for (const [why, spell] of Object.entries(spellings)) {
+    assertReported(`${RULING}${spell("改前")}上限 5 次`, ["改前"], `改前 alone, ${why}`);
+    assertReported(`${RULING}${spell("改後")}上限 3 次`, ["改後"], `改後 alone, ${why}`);
+    assertReported(`${RULING}${spell("改前")}上限 5 次${spell("改後")}上限 3 次`, ["改前"], `改前 and 改後, ${why}`);
+    for (const part of ["依據", "改回", "起因", "檢查"]) {
+      assertReported(edit(RULING, `；${part}：`, spell(part)), [part], `${part}, ${why}`);
+    }
+    assertReported(edit(SIMULATED, "；輸出：", spell("輸出")), ["輸出"], `輸出, ${why}`);
+  }
 });
