@@ -1,0 +1,142 @@
+# Red tests of e698-launcher-agent-ruling (E698), written by qa-engineer before the build. A parent test and each of its red subtests are one line each.
+
+# S1: a 代理 ruling row is not accepted: the launcher refuses, or takes the earlier 人類 row; the refusal names only 人類
+test/e698-agent-ruling.test.mjs | E698 S1: with unattendedAfterMinutes set, --resume-ruled resumes a stopped ticket on a 代理 ruling row and the prompt says that an agent ruled
+test/e698-agent-ruling.test.mjs | E698 S1: with unattendedAfterMinutes set, --resume-ruled resumes a stopped ticket on a 代理 ruling row and the prompt says that an agent ruled > the 代理 row is the only ruling row
+test/e698-agent-ruling.test.mjs | E698 S1: with unattendedAfterMinutes set, --resume-ruled resumes a stopped ticket on a 代理 ruling row and the prompt says that an agent ruled > the 代理 row is the last one, after a 人類 ruling row
+test/e698-agent-ruling.test.mjs | E698 S1: with unattendedAfterMinutes set, --resume-ruled resumes a stopped ticket on a 代理 ruling row and the prompt says that an agent ruled > no row that rules on the ticket: a row of the integrator, a simulated acceptance and a ruling on another ticket resume nothing
+
+# S4: the window stays: only `done` counts on the integration branch (or in the primary copy)
+test/e698-awaiting-person.test.mjs | E698 S4: --close-finished closes the window of a merged lane that awaits a person when unattendedAfterMinutes is set, and keeps it without the setting
+test/e698-awaiting-person.test.mjs | E698 S4: --close-finished closes the window of a merged lane that awaits a person when unattendedAfterMinutes is set, and keeps it without the setting > the ticket awaits a person on the integration branch: the window closes
+test/e698-awaiting-person.test.mjs | E698 S4: --close-finished closes the window of a merged lane that awaits a person when unattendedAfterMinutes is set, and keeps it without the setting > one ticket awaits a person there and the other is done: the window closes
+test/e698-awaiting-person.test.mjs | E698 S4: --close-finished closes the window of a merged lane that awaits a person when unattendedAfterMinutes is set, and keeps it without the setting > with knowledge local the primary checkout's copy awaits a person: the window closes
+
+# S6: --relaunch gives the stopped-ticket refusal instead of the refusals for no reply, close or no report, and does not start the send-back
+test/e698-awaiting-person.test.mjs | E698 S6: a simulated or a partial acceptance starts no session that sets the ticket to done
+test/e698-awaiting-person.test.mjs | E698 S6: a simulated or a partial acceptance starts no session that sets the ticket to done > a 代理 row 模擬驗收: refused as a lane that nobody sent back
+test/e698-awaiting-person.test.mjs | E698 S6: a simulated or a partial acceptance starts no session that sets the ticket to done > a 代理 row 模擬驗收: a reply starts the send-back, not the acceptance
+test/e698-awaiting-person.test.mjs | E698 S6: a simulated or a partial acceptance starts no session that sets the ticket to done > a 人類 row 部分驗收: refused as a lane that nobody sent back
+test/e698-awaiting-person.test.mjs | E698 S6: a simulated or a partial acceptance starts no session that sets the ticket to done > a 人類 row 部分驗收: a reply starts the send-back, not the acceptance
+
+# S7: the queued request is served from the manifest copy read at the start, so the new row, the failed check, the missing file or the new mailbox is not seen
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a 人類 ruling row written while it runs starts the session with the row's full text
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a 驗收 row written while it runs is found by a queued --relaunch
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a manifest that stops passing the checks of a start refuses the request with that reason
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a manifest that is gone refuses the request and names the file
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a running lane keeps the mailbox it started with, a session started after the change gets the new one
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a running lane whose row moved to another wave is polled until it reports
+test/e698-reread-manifest.test.mjs | E698 S7: a run reads the manifest again before each queued request > a running lane whose row left the manifest is polled until it reports
+
+# S8: an unquoted stop reason with a colon is invalid YAML (status none) and ` #` cuts the reason
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands > --resume-ruled starts the session, and the lane counts as finished when it stops again with such a reason
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands > check-tickets accepts the file and the whole status is read: a colon
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands > check-tickets accepts the file and the whole status is read: a colon, # and an apostrophe
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands > check-tickets accepts the file and the whole status is read: a # only
+test/e698-stop-reason.test.mjs | E698 S8: an unquoted stop reason with a colon is read as it stands > check-tickets accepts the file and the whole status is read: extra blanks, brackets and a colon
+
+# S9: the lane opens although no commit has its ticket file or manifest row
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a ticket file that differs on every commit
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a ticket file that is missing on every commit, beside one that matches
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a manifest row with another approval on every commit
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a manifest row with another 擁有 on every commit
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a manifest row with another 波次 on every commit
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > a manifest row with another 票 on every commit
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > the same check when the run resumes another lane
+test/e698-start-commit.test.mjs | E698 S9: a lane opens only from a commit that has the primary checkout's ticket files and manifest row > an existing worktree whose shared commit has another ticket file does not open
+
+# S10: the lane always starts from the base (first wave) or the target branch
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits > a lane of the first wave starts from the target branch
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits > the manifest row decides too: the target branch has it, the base has an older one
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits > the integration branch when only it matches, in the first and in a later wave
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits > the integration branch that exists on origin only
+test/e698-start-commit.test.mjs | E698 S10: a lane starts from the first commit that fits > under waveDoneAt pr-open the integration branch is not tried
+
+# S11: the waiting lane opens from the manifest copy and the commit of the start of the run
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it opens with its row as the manifest reads by then
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it opens from the target branch when its ticket changed there
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it opens from the base the manifest names by then
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > a mailbox that changed meanwhile is the new lane's, and the running lanes keep theirs
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when its row moved to another wave
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when its row is gone
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when its approval became human
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when its ticket file is gone
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when no commit has its ticket file as the primary checkout has it
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > it does not open when the manifest does not pass the checks of a start
+test/e698-reread-manifest.test.mjs | E698 S11: a waiting lane is checked again right before it opens > the next run tries a lane again that did not open
+
+# S12: the lane opens although the target branch has a change that the primary checkout lacks
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > one of its ticket files changed on the local target branch; merged, it starts with the change
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > a cell of its row that decides what it may change changed on the local target branch; merged, it starts with the change
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > a cell of its row that only the prompt carries changed on the local target branch; merged, it starts with the change
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > its row was removed on the target branch
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > a worktree that exists already does not open either
+test/e698-target-change.test.mjs | E698 S12: a change on the target branch that the primary checkout lacks stops the start until it is brought in > origin's target branch counts when it exists, and the local one does not
+
+# S13: the used row resumes the ticket again; `usedRulings` is neither recorded nor checked; a moved row is lost after a window was gone
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > the used row is refused by its number, and a newer row resumes the ticket
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > an unused earlier row is not taken instead of the used last one
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > the row stays used after the lane was relaunched in between, and a newer row resumes
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > the row stays used after the session of the lane's next ticket
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > a newer row with the same text as the used one resumes once
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > the used row is still refused after a merge moved it in the table
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > a lane whose window was gone gets the moved row's text again, and the row stays used
+test/e698-used-ruling.test.mjs | E698 S13: a ruling row resumes its ticket once > a malformed usedRulings makes the launch state refused
+
+# S14: a finish record alone meets the dependency, so the dependent lane opens before the work is on main
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > git tracks the finish record: it waits before the pull request merges and starts after a merge commit
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > git tracks the finish record: it waits before the pull request merges and starts after a squash that main has built on since
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > git tracks no finish record: it waits before the pull request merges and starts after a merge commit
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > git tracks no finish record: it waits before the pull request merges and starts after a squash that main has built on since
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > with knowledge local: it waits before the pull request merges and starts after a merge commit
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > with knowledge local: it waits before the pull request merges and starts after a squash that main has built on since
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > a person opened the dependency by hand and git tracks its finish record: it waits before the pull request merges and starts after a merge commit
+test/e698-landed-dependency.test.mjs | E698 S14: a dependency that has not landed on the target branch does not start a dependent lane > a person opened the dependency by hand and git tracks its finish record: it waits before the pull request merges and starts after a squash that main has built on since
+
+# S15: --source is an unknown option (usage error); the usage line does not name it
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > the 代理 row by its 出處 first, then the 人類 row when the ticket is at stopped — a third question
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > the 代理 row by its 出處 first, then the 人類 row when the ticket is at stopped — awaiting manual verification
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > --source may stand before --resume-ruled, and the last of several rows with the same 出處 counts
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > a source that no ruling row of the ticket has is refused with the source
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > a source whose row has already resumed the ticket is refused with the row
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > a request queued for a running launcher keeps the source
+test/e698-used-ruling.test.mjs | E698 S15: --source names the ruling row a resume uses > --source without a value, twice, or without --resume-ruled is a usage error
+
+# S16: --relaunch refuses the lane, or starts the acceptance session when a 驗收 row exists
+test/e698-awaiting-person.test.mjs | E698 S16: --relaunch sends back a lane that awaits a person when unattendedAfterMinutes is set
+test/e698-awaiting-person.test.mjs | E698 S16: --relaunch sends back a lane that awaits a person when unattendedAfterMinutes is set > beside a done ticket, with no 驗收 row: a send-back that ends with the lane report
+test/e698-awaiting-person.test.mjs | E698 S16: --relaunch sends back a lane that awaits a person when unattendedAfterMinutes is set > beside a ticket that is not started, with no 驗收 row: the prompt lists only that one
+test/e698-awaiting-person.test.mjs | E698 S16: --relaunch sends back a lane that awaits a person when unattendedAfterMinutes is set > beside a done ticket, with a 人類 row that accepts the awaiting ticket: a send-back that ends with the lane report
+test/e698-awaiting-person.test.mjs | E698 S16: --relaunch sends back a lane that awaits a person when unattendedAfterMinutes is set > beside a ticket that is not started, with a 人類 row that accepts the awaiting ticket: the prompt lists only that one
+
+# S17: --relaunch refuses the lane, so no send-back runs
+test/e698-awaiting-person.test.mjs | E698 S17: a progress report does not end a send-back, the lane report does
+test/e698-awaiting-person.test.mjs | E698 S17: a progress report does not end a send-back, the lane report does > one ticket awaits a person: running after the progress reports, finished after the lane report
+test/e698-awaiting-person.test.mjs | E698 S17: a progress report does not end a send-back, the lane report does > one ticket awaits a person: a ticket that stops on a question ends it with the report of the stop
+test/e698-awaiting-person.test.mjs | E698 S17: a progress report does not end a send-back, the lane report does > one awaits a person and one is done: running after the progress reports, finished after the lane report
+test/e698-awaiting-person.test.mjs | E698 S17: a progress report does not end a send-back, the lane report does > one awaits a person and one is done: a ticket that stops on a question ends it with the report of the stop
+
+# S18: the row that the record names by number resumes the ticket again
+test/e698-used-ruling.test.mjs | E698 S18: a ruling row that a record from before this change names by number only counts as used
+test/e698-used-ruling.test.mjs | E698 S18: a ruling row that a record from before this change names by number only counts as used > it is refused as an already used row
+
+# The usage line does not name --source yet; only the usage constant of these tests changed
+test/e465-config.test.mjs | S7: the launcher's usage line names --wake-weekly and --close-finished
+test/e465-config.test.mjs | S7: an unknown option, a missing manifest or two manifests still print the usage line and exit 2
+test/e550-relaunch-after-sendback.test.mjs | relaunch argv: --relaunch without a value, with a value starting with -, twice, or with --close-finished is a usage error (exit 2, the usage line, no seam); with --wake-weekly in either order it is accepted
+test/e552-resume-ruled-ticket.test.mjs | resume argv: --resume-ruled with fewer than two values, a value starting with -, twice, or with --close-finished or --relaunch is a usage error (exit 2, the usage line, no seam); with --wake-weekly in either order it is accepted
+# S24, added after review round 1: the target branch is not local, so the start ref names no commit and the dependency counts as landed; the lane opens
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks the finish record: it waits before the pull request has merged on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks the finish record: it waits when the target branch is neither local nor on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks no finish record: it waits before the pull request has merged on origin
+test/e698-landed-dependency.test.mjs | E698 S24: a target branch that is not local does not make a dependency landed > git tracks no finish record: it waits when the target branch is neither local nor on origin

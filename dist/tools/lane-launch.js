@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveTicketDir, resolveWaveDoneAt } from "./config.js";
-import { FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, } from "./fanout-manifest.js";
+import { AGENT_DECIDER, APPROVAL_COLUMN, FANOUT_CODES, WAVE_COLUMN, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, } from "./fanout-manifest.js";
 import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry } from "./join-precondition.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
@@ -64,6 +64,12 @@ export const OUT = {
     queued: (lane, limit) => `queued ${lane} — parallel limit ${limit}`,
     waiting: (lane, dep, why) => `waiting ${lane} — depends on ${dep}: ${why}`,
     notStarted: (lane, why) => `not started ${lane} — ${why}`,
+    whyApprovalHuman: "approval is human",
+    whyNoTicketFile: (id) => `no ticket file for ${id}`,
+    whyNotInWave: (wave) => `its row is no longer in wave ${wave}`,
+    whyNoSharedCommit: (branch) => `${branch} shares no commit with the primary checkout`,
+    sharedCommit: (branch, commit) => `the commit ${branch} shares with the primary checkout (${commit.slice(0, 7)})`,
+    whyBehind: (what, ref) => `${what} changed on ${ref} and the primary checkout does not have the change; bring ${ref} into its branch first`,
     finished: (lane, how) => `finished ${lane} — ${how}`,
     laterWave: (n, m) => `wave ${n} waits until every lane of wave ${m} that can start is finished`,
     exit: (n) => `lane-launch: no lane of wave ${n} is running — exiting`,
@@ -93,20 +99,32 @@ export const OUT = {
     refRelaunchClosed: (lane, n) => `the integrator closed ${lane}'s last report (to-integrator#${n}); a close does not restart the lane`,
     refRelaunchNotClosed: (lane, id) => `${lane}'s old window ${id} did not close; close it and re-run`,
     ruled: (lane, id, ticket, row) => `ruled ${lane} — window ${id} (resumed ${ticket}, Decisions row ${row})`,
+    refManifestUnreadable: (file, why) => `cannot read ${file}: ${why}`,
     refRulingUnknown: (lane) => `--resume-ruled names ${lane}, which is not a lane of the manifest`,
     refRulingNotTicket: (ticket, lane) => `--resume-ruled names ${ticket}, which is not a ticket of ${lane}`,
     refRulingNotStopped: (ticket, lane, status) => `${ticket} is not stopped on a question in ${lane}'s worktree (status: ${status}); --resume-ruled resumes only a ticket at stopped — <reason>`,
     refRulingNone: (ticket) => `the manifest has no 人類 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
+    refRulingNoneUnattended: (ticket) => `the manifest has no 人類 or 代理 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
+    refRulingUsed: (row, ticket) => `Decisions row ${row} has already resumed ${ticket}; record a new ruling row or name another one with --source`,
+    refRulingNoSource: (ticket, source) => `no ruling row of ${ticket} has the 出處 ${source}; --source takes the cell as it stands`,
 };
 export function sendBackParagraph(toLaneFile, seq, report) {
     return `退回：整合者在 ${toLaneFile} 第 ${seq} 則（type: reply，re: to-integrator#${report}）退回了這條 lane 的收工回報。` +
         "這個 session 只處理這則退回：先 tw_get_state，讀那則訊息，照它修正並 commit，再照 lane protocol §6 送一份收工回報，然後結束 session，不等 close。";
 }
+const rulingFirstStep = (ticket) => `這個 session 第一步：先 tw_get_state，把 ${ticket} 的票檔 status 改回 \`not started\`，這條 lane 裡 status 是 \`stopped — waiting on ${ticket}\` 的票也改回 \`not started\`，commit；然後照那一列的裁決做 ${ticket}。`;
 export function rulingParagraph(ticket, manifestAbs, row, rowLine) {
     return [
         `裁決：人類已裁決停下的票 ${ticket}，記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
         rowLine,
-        `這個 session 第一步：先 tw_get_state，把 ${ticket} 的票檔 status 改回 \`not started\`，這條 lane 裡 status 是 \`stopped — waiting on ${ticket}\` 的票也改回 \`not started\`，commit；然後照那一列的裁決做 ${ticket}。`,
+        rulingFirstStep(ticket),
+    ].join("\n");
+}
+export function agentRulingParagraph(ticket, manifestAbs, row, rowLine) {
+    return [
+        `裁決：人類沒有及時回答停下的票 ${ticket} 的問題，由代理裁決，人類之後可能推翻；裁決記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
+        rowLine,
+        rulingFirstStep(ticket),
     ].join("\n");
 }
 export function acceptParagraph(tickets, manifestAbs, rowLines) {
@@ -162,6 +180,8 @@ function isRecord(v) {
         (v.relaunch === undefined || (isObj(v.relaunch) && Number.isInteger(v.relaunch.toLane) && Number.isInteger(v.relaunch.report))) &&
         (v.ruling === undefined || (isObj(v.ruling) && typeof v.ruling.ticket === "string" && Number.isInteger(v.ruling.row))) &&
         (v.accepted === undefined || (Array.isArray(v.accepted) && v.accepted.every((t) => typeof t === "string"))) &&
+        (v.usedRulings === undefined || (Array.isArray(v.usedRulings) &&
+            v.usedRulings.every((u) => isObj(u) && typeof u.ticket === "string" && typeof u.text === "string"))) &&
         Object.keys(HOST_SIGNALS).every((k) => typeof signals[k] === "number");
 }
 export function readLaunchState(file) {
@@ -252,8 +272,8 @@ function parseRequest(text) {
     if (typeof v.relaunch === "string")
         return { manifest: v.manifest, relaunch: v.relaunch };
     const r = v.resumeRuled;
-    if (isObj(r) && typeof r.lane === "string" && typeof r.ticket === "string") {
-        return { manifest: v.manifest, resumeRuled: { lane: r.lane, ticket: r.ticket } };
+    if (isObj(r) && typeof r.lane === "string" && typeof r.ticket === "string" && (r.source === undefined || typeof r.source === "string")) {
+        return { manifest: v.manifest, resumeRuled: { lane: r.lane, ticket: r.ticket, ...(r.source !== undefined ? { source: r.source } : {}) } };
     }
     return undefined;
 }
@@ -391,6 +411,10 @@ const isStopped = (s) => s !== undefined && /^stopped\s+—\s+\S/.test(s);
 const AWAITING_VERIFICATION = "stopped — awaiting manual verification";
 const isQuestionStop = (s) => isStopped(s) && !/^stopped\s+—\s+waiting on /.test(s);
 const isSettled = (s) => s === "done" || isStopped(s);
+const stoppedForPersonOnly = (statuses) => {
+    const stopped = [...statuses.values()].filter(isStopped);
+    return stopped.length > 0 && stopped.every((s) => s === AWAITING_VERIFICATION);
+};
 export function ticketsSettled(statuses) {
     const all = [...statuses.values()];
     return all.length > 0 && all.every((s) => s === "done" || isStopped(s)) && all.some(isStopped);
@@ -420,12 +444,7 @@ export function refTicketStatuses(primary, ref, ticketDirRel, ids, git) {
     return new Map(ids.map((id) => [id, found.get(id)]));
 }
 export function integrationRef(primary, branch, git) {
-    const local = branchTip(primary, branch, git);
-    if (local !== undefined)
-        return local;
-    const r = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`], primary);
-    const sha = r.stdout.trim();
-    return r.status === 0 && sha !== "" ? sha : undefined;
+    return branchTip(primary, branch, git) ?? commitOf(primary, `refs/remotes/origin/${branch}`, git);
 }
 export function anyTicketStopped(statuses) {
     return [...statuses.values()].some(isStopped);
@@ -437,16 +456,18 @@ export function laneStoppedTickets(primary, lane, ticketDirRel) {
     return [...laneTicketStatuses(wt.path, ticketDirRel, ticketIds(lane.ticket))]
         .flatMap(([id, status]) => (status !== undefined && isStopped(status) ? [{ id, status }] : []));
 }
-export function hasFinishRecord(primary, names) {
-    const root = path.join(primary, ".current", "history");
+function finishRecordDirs(primary, names) {
     let buckets = [];
     try {
-        buckets = fs.readdirSync(root).filter((b) => HISTORY_BUCKET_RE.test(b));
+        buckets = fs.readdirSync(path.join(primary, ".current", "history")).filter((b) => HISTORY_BUCKET_RE.test(b));
     }
     catch {
-        return false;
+        return [];
     }
-    return buckets.some((b) => names.some((n) => isDir(path.join(root, b, n))));
+    return buckets.flatMap((b) => [...new Set(names)].map((n) => `.current/history/${b}/${n}`)).filter((d) => isDir(path.join(primary, d)));
+}
+export function hasFinishRecord(primary, names) {
+    return finishRecordDirs(primary, names).length > 0;
 }
 const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 export function probeFinished(input) {
@@ -459,20 +480,24 @@ export function probeFinished(input) {
     const reports = parseMailboxMessages(text).filter(isReport);
     const ids = ticketIds(input.lane.ticket);
     const above = reports.length > input.reportFloor;
+    const reportEnds = (statuses) => above && !(input.sentBack === true && input.sessionTickets === undefined && stoppedForPersonOnly(statuses));
     let finished;
     if (ids.length > 1 && input.worktree !== "" && isDir(input.worktree)) {
         const statuses = laneTicketStatuses(input.worktree, input.ticketDirRel, ids);
         const settled = (id) => isSettled(statuses.get(id));
-        if (ids.every(settled) && above)
-            finished = reports.slice(input.reportFloor).some(isLaneReport) ? "lane report" : "batch stop";
+        if (ids.every(settled) && reports.slice(input.reportFloor).some(isLaneReport))
+            finished = "lane report";
+        else if (ids.every(settled) && reportEnds(statuses))
+            finished = "batch stop";
         else if (hasFinishRecord(input.primary, recordNames(input.lane)))
             finished = "finish record";
         return { finished, reportCount: reports.length, raiseFloor: !(input.sessionTickets ?? ids).some(settled), statuses };
     }
-    const settled = input.worktree !== "" && ticketsSettled(laneTicketStatuses(input.worktree, input.ticketDirRel, ids));
+    const statuses = input.worktree !== "" ? laneTicketStatuses(input.worktree, input.ticketDirRel, ids) : new Map();
+    const settled = ticketsSettled(statuses);
     if ((input.relaunched === true ? reports.slice(input.reportFloor) : reports).some(isLaneReport))
         finished = "lane report";
-    else if (settled && above)
+    else if (settled && reportEnds(statuses))
         finished = "batch stop";
     else if (hasFinishRecord(input.primary, recordNames(input.lane)))
         finished = "finish record";
@@ -505,10 +530,71 @@ export function latestAnswer(toLane, report) {
     }
     return undefined;
 }
-export function branchTip(primary, branch, git) {
-    const r = git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], primary);
+function commitOf(cwd, ref, git) {
+    const r = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd);
     const sha = r.stdout.trim();
     return r.status === 0 && sha !== "" ? sha : undefined;
+}
+export function branchTip(primary, branch, git) {
+    return commitOf(primary, `refs/heads/${branch}`, git);
+}
+function mergeBase(primary, a, b, git) {
+    const r = git(["merge-base", a, b], primary);
+    return r.status === 0 ? firstLine(r.stdout) : undefined;
+}
+const LANE_CELLS = {
+    票: (l) => l.ticket, branch: (l) => l.branch, worktree: (l) => l.worktree, 擁有: (l) => l.owned, 禁止: (l) => l.forbidden,
+    範圍切線: (l) => l.scopeCut, 相依: (l) => l.deps, [WAVE_COLUMN]: (l) => String(l.wave), [APPROVAL_COLUMN]: (l) => l.approval ?? "",
+};
+const START_CELLS = ["票", "擁有", WAVE_COLUMN, APPROVAL_COLUMN];
+const differingCells = (a, b, columns) => columns.filter((c) => LANE_CELLS[c](a) !== LANE_CELLS[c](b));
+const rowName = (lane, cells) => `the manifest row of ${lane}${cells.length > 0 ? ` (${cells.join(", ")})` : ""}`;
+function fileAtCommit(primary, commit, file, git) {
+    const blob = blobAt(primary, commit, file, git);
+    if (blob === undefined)
+        return "missing";
+    const checkedOut = git(["cat-file", "--filters", `${commit}:${file}`], primary);
+    if (checkedOut.status === 0 && checkedOut.stdout === readText(path.join(primary, file)))
+        return "same";
+    const hashed = git(["hash-object", "--", file], primary);
+    return hashed.status === 0 && hashed.stdout.trim() === blob ? "same" : "differs";
+}
+const blobAt = (primary, commit, file, git) => {
+    const r = git(["rev-parse", "--verify", "--quiet", `${commit}:${file}`], primary);
+    return r.status === 0 ? r.stdout.trim() : undefined;
+};
+const outputLines = (r) => (r.status === 0 ? r.stdout.split("\n").filter((l) => l !== "") : []);
+function rowAtCommit(primary, commit, manifestKey, lane, git) {
+    const blob = git(["cat-file", "blob", `${commit}:${manifestKey}`], primary);
+    return blob.status === 0 ? parseManifest(blob.stdout).dispatchable.find((l) => l.lane === lane) : undefined;
+}
+function squashedInto(primary, tip, integration, start, git) {
+    const treesOf = (...range) => outputLines(git(["log", "--no-show-signature", "--format=%T", ...range], primary));
+    const forked = mergeBase(primary, tip, start, git);
+    const landed = new Set(forked === undefined ? [] : treesOf(`${forked}..${start}`));
+    if ([...treesOf("-1", tip), ...treesOf("--ancestry-path", `${tip}..${integration}`)].some((t) => landed.has(t)))
+        return true;
+    const shared = mergeBase(primary, integration, start, git);
+    if (shared === undefined)
+        return false;
+    const identity = ["-c", "user.name=agc", "-c", "user.email=agc@localhost"];
+    const squash = git([...identity, "commit-tree", `${integration}^{tree}`, "-p", shared, "-m", "squash"], primary);
+    return squash.status === 0 && git(["cherry", start, squash.stdout.trim()], primary).stdout.startsWith("- ");
+}
+function workLanded(input) {
+    const { primary, git, recordedTip: tip } = input;
+    const start = commitOf(primary, input.startRef, git) ?? commitOf(primary, `refs/remotes/origin/${input.startRef}`, git);
+    if (start === undefined)
+        return false;
+    const integration = input.integrationBranch === undefined ? undefined : integrationRef(primary, input.integrationBranch, git);
+    const onCommit = (commit, dir) => outputLines(git(["ls-tree", commit, "--", dir], primary)).length > 0;
+    const tracked = finishRecordDirs(primary, recordNames(input.dep)).filter((dir) => outputLines(git(["ls-files", "--", dir], primary)).length > 0 || (integration !== undefined && onCommit(integration, dir)));
+    if (tracked.length > 0)
+        return tracked.every((dir) => onCommit(start, dir));
+    if (tip === undefined || integration === undefined)
+        return true;
+    const contains = (commit) => git(["merge-base", "--is-ancestor", tip, commit], primary).status === 0;
+    return !contains(integration) || contains(start) || squashedInto(primary, tip, integration, start, git);
 }
 export function dependencyMet(input) {
     const { primary, dep, startRef } = input;
@@ -516,11 +602,12 @@ export function dependencyMet(input) {
     const recorded = hasFinishRecord(primary, recordNames(dep));
     if (input.knowledgeLocal && !recorded)
         return { met: false, why: `agc feature finish --shipped has not run for ${dep.lane}` };
+    const landed = () => (workLanded(input) ? { met: true } : { met: false, why: OUT.depNotMerged(dep.lane, startRef) });
     if (input.knowledgeLocal && !prOpen)
-        return { met: true };
+        return landed();
     const exists = input.git(["show-ref", "--verify", "--quiet", `refs/heads/${dep.branch}`], primary).status === 0;
     if (!exists && !prOpen) {
-        return recorded ? { met: true } : { met: false, why: `branch ${dep.branch} is gone and ${dep.lane} has no finish record` };
+        return recorded ? landed() : { met: false, why: `branch ${dep.branch} is gone and ${dep.lane} has no finish record` };
     }
     if (!exists && input.recordedTip === undefined)
         return { met: false, why: OUT.depNoTip(dep.lane, dep.branch, startRef) };
@@ -563,40 +650,81 @@ export function sessionOpenCommand(command) {
     return `${command}; exit`;
 }
 const zeroSignals = () => ({ weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 });
+function manifestCopy(text, primary) {
+    const m = parseManifest(text);
+    const mailbox = m.mailbox !== undefined ? resolveMailboxHeader(m.mailbox, primary) : undefined;
+    return { m, text, integrationBranch: integrationBranchOf(text), mailboxRoot: mailbox?.ok ? mailbox.path : undefined };
+}
 class LaunchRun {
     ctx;
     deps;
     config;
-    m;
     state;
     stateFile;
     waveDoneAt;
     opts;
-    integrationBranch;
-    manifestText;
     onClaim;
     records;
     limit;
     ticketDirRel;
-    mailboxRoot;
+    unattended;
     watched = new Set();
-    constructor(ctx, deps, config, m, state, stateFile, waveDoneAt, opts, integrationBranch, manifestText, onClaim = () => { }) {
+    inWave = new Set();
+    lastRead = new Map();
+    mailboxOf = new Map();
+    copy;
+    wave;
+    constructor(ctx, deps, config, manifestText, state, stateFile, waveDoneAt, opts, onClaim = () => { }) {
         this.ctx = ctx;
         this.deps = deps;
         this.config = config;
-        this.m = m;
         this.state = state;
         this.stateFile = stateFile;
         this.waveDoneAt = waveDoneAt;
         this.opts = opts;
-        this.integrationBranch = integrationBranch;
-        this.manifestText = manifestText;
         this.onClaim = onClaim;
         this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
         this.limit = launchLimit(config);
+        this.unattended = config.unattendedAfterMinutes !== undefined;
         this.ticketDirRel = path.relative(ctx.primary, resolveTicketDir(ctx.primary));
-        const mb = m.mailbox !== undefined ? resolveMailboxHeader(m.mailbox, ctx.primary) : undefined;
-        this.mailboxRoot = mb?.ok ? mb.path : undefined;
+        this.copy = manifestCopy(manifestText, ctx.primary);
+        this.noteRows();
+    }
+    noteRows() {
+        for (const lane of this.copy.m.dispatchable) {
+            this.lastRead.set(lane.lane, { lane, copy: this.copy });
+            if (this.wave !== undefined && lane.wave === this.wave)
+                this.inWave.add(lane.lane);
+        }
+    }
+    knownLanes() {
+        return [...this.lastRead.values()].map((r) => r.lane);
+    }
+    copyFor(lane) {
+        return this.lastRead.get(lane.lane)?.copy ?? this.copy;
+    }
+    readAgain() {
+        const { manifestPath, primary } = this.ctx;
+        let text;
+        try {
+            text = fs.readFileSync(manifestPath, "utf8");
+        }
+        catch (e) {
+            return [OUT.refManifestUnreadable(manifestPath, firstLine(e.message))];
+        }
+        if (text === this.copy.text)
+            return [];
+        const refusals = manifestRefusals(text, this.config);
+        if (refusals.length > 0)
+            return refusals;
+        for (const { lane } of this.lastRead.values()) {
+            const status = this.records[lane.lane]?.status ?? "finished";
+            if (status !== "finished" && !this.mailboxOf.has(lane.lane))
+                this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
+        }
+        this.copy = manifestCopy(text, primary);
+        this.noteRows();
+        return [];
     }
     update(lane, patch) {
         Object.assign(this.records[lane], patch, { updatedAt: new Date(this.deps.clock.now()).toISOString() });
@@ -612,12 +740,14 @@ class LaunchRun {
     }
     probe(lane) {
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
+        const mailboxRoot = this.mailboxOf.has(lane.lane) ? this.mailboxOf.get(lane.lane) : this.copyFor(lane).mailboxRoot;
         return probeFinished({
             primary: this.ctx.primary, lane, worktree: wt.ok ? wt.path : "", ticketDirRel: this.ticketDirRel,
-            mailboxFile: this.mailboxRoot && path.join(this.mailboxRoot, lane.lane, "to-integrator.md"),
+            mailboxFile: mailboxRoot && path.join(mailboxRoot, lane.lane, "to-integrator.md"),
             reportFloor: this.records[lane.lane]?.reportFloor ?? 0, sessionTickets: this.records[lane.lane]?.sessionTickets,
             relaunched: this.records[lane.lane]?.relaunch !== undefined || this.records[lane.lane]?.ruling !== undefined ||
                 this.records[lane.lane]?.accepted !== undefined,
+            sentBack: this.records[lane.lane]?.relaunch !== undefined,
         });
     }
     isFinished(lane) {
@@ -681,19 +811,20 @@ class LaunchRun {
         this.update(lane.lane, { status: "running", signals, reportFloor: this.probe(lane).reportCount });
         this.deps.out(OUT.woken(lane.lane, rec.windowId));
     }
-    slotsOpen(wave) {
-        return this.limit - this.m.dispatchable.filter((l) => l.wave === wave && SLOT_STATUSES.has(this.records[l.lane]?.status ?? "finished")).length;
+    slotsOpen() {
+        return this.limit - [...this.inWave].filter((id) => SLOT_STATUSES.has(this.records[id]?.status ?? "finished")).length;
     }
     checkDependency(lane, dep) {
         this.recordTip(dep);
         return dependencyMet({
-            primary: this.ctx.primary, dep, startRef: startRefFor(this.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
+            primary: this.ctx.primary, dep, startRef: startRefFor(this.copy.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
             git: this.deps.git, ancestry: this.deps.ancestry, waveDoneAt: this.waveDoneAt, recordedTip: this.records[dep.lane]?.tip,
+            integrationBranch: this.copy.integrationBranch,
         });
     }
     *unmetDependencies(lane, ids) {
         for (const id of ids) {
-            const dep = this.m.dispatchable.find((d) => d.lane === id);
+            const dep = this.copy.m.dispatchable.find((d) => d.lane === id);
             if (dep === undefined)
                 continue;
             const c = this.checkDependency(lane, dep);
@@ -703,7 +834,7 @@ class LaunchRun {
     }
     held() {
         return heldLanes({
-            lanes: this.m.dispatchable,
+            lanes: this.copy.m.dispatchable,
             launched: (l) => this.records[l.lane] !== undefined,
             finished: (l) => this.isFinished(l),
             stopped: (l) => this.isFinished(l) && laneStoppedTickets(this.ctx.primary, l, this.ticketDirRel).length > 0,
@@ -712,11 +843,11 @@ class LaunchRun {
     }
     heldLine(lane, heldBy) {
         const [first] = this.unmetDependencies(lane, heldBy.length > 0 ? heldBy : lane.depLanes ?? []);
-        return first ?? OUT.notStarted(lane.lane, "approval is human");
+        return first ?? OUT.notStarted(lane.lane, OUT.whyApprovalHuman);
     }
     plan(wave, held) {
         const queue = [];
-        for (const lane of this.m.dispatchable.filter((l) => l.wave === wave)) {
+        for (const lane of this.copy.m.dispatchable.filter((l) => l.wave === wave)) {
             const heldBy = held.get(lane.lane);
             if (heldBy !== undefined) {
                 this.deps.out(this.heldLine(lane, heldBy));
@@ -729,17 +860,110 @@ class LaunchRun {
                 this.deps.out(line);
             if (unmet.length > 0)
                 continue;
-            const absent = ticketIds(lane.ticket).find((id) => {
-                const r = lookupTicketFiles(this.ctx.primary, [id]);
-                return !r.ok && r.errors.some((e) => e.code === FANOUT_CODES.ticketFileAbsent);
-            });
+            const absent = this.absentTicket(lane);
             if (absent !== undefined) {
-                this.deps.out(OUT.notStarted(lane.lane, `no ticket file for ${absent}`));
+                this.deps.out(OUT.notStarted(lane.lane, OUT.whyNoTicketFile(absent)));
                 continue;
             }
             queue.push(lane);
         }
         return queue;
+    }
+    absentTicket(lane) {
+        return ticketIds(lane.ticket).find((id) => {
+            const r = lookupTicketFiles(this.ctx.primary, [id]);
+            return !r.ok && r.errors.some((e) => e.code === FANOUT_CODES.ticketFileAbsent);
+        });
+    }
+    ticketFiles(lane) {
+        return ticketIds(lane.ticket).flatMap((id) => {
+            const r = lookupTicketFiles(this.ctx.primary, [id]);
+            return r.ok ? r.tickets.map((t) => ({ id, file: t.file })) : [];
+        });
+    }
+    misfit(lane, files, commit) {
+        const { primary, manifestKey } = this.ctx;
+        for (const { id, file } of files) {
+            const found = fileAtCommit(primary, commit, file, this.deps.git);
+            if (found !== "same")
+                return `ticket ${id} ${found === "missing" ? "is missing" : "differs"}`;
+        }
+        const row = rowAtCommit(primary, commit, manifestKey, lane.lane, this.deps.git);
+        const cells = row === undefined ? [] : differingCells(lane, row, START_CELLS);
+        return cells.length > 0 ? `${rowName(lane.lane, cells)} differs` : undefined;
+    }
+    behindTarget(lane, files) {
+        const { primary, manifestKey } = this.ctx;
+        const { git } = this.deps;
+        const target = this.copy.m.target ?? "main";
+        const origin = commitOf(primary, `refs/remotes/origin/${target}`, git);
+        const there = origin ?? branchTip(primary, target, git);
+        const shared = there === undefined ? undefined : mergeBase(primary, there, "HEAD", git);
+        if (there === undefined || shared === undefined || shared === there)
+            return undefined;
+        const ref = origin !== undefined ? `origin/${target}` : target;
+        const heldSince = (file, isTargets) => outputLines(git(["rev-list", "--full-history", `${shared}..HEAD`, "--", file], primary)).some(isTargets);
+        for (const { id, file } of files) {
+            const blob = blobAt(primary, there, file, git);
+            if (blob === blobAt(primary, shared, file, git) || fileAtCommit(primary, there, file, git) === "same")
+                continue;
+            if (!heldSince(file, (commit) => blobAt(primary, commit, file, git) === blob))
+                return OUT.whyBehind(`ticket ${id}`, ref);
+        }
+        const rowAt = (commit) => rowAtCommit(primary, commit, manifestKey, lane.lane, git);
+        const sameRow = (a, b) => a === undefined || b === undefined ? a === b : differingCells(a, b, Object.keys(LANE_CELLS)).length === 0;
+        const row = rowAt(there);
+        const before = rowAt(shared);
+        if (sameRow(row, before) || sameRow(row, lane) || heldSince(manifestKey, (commit) => sameRow(rowAt(commit), row)))
+            return undefined;
+        const cells = row === undefined ? [] : differingCells(row, before ?? lane, Object.keys(LANE_CELLS));
+        return OUT.whyBehind(rowName(lane.lane, cells), ref);
+    }
+    sharedCommitProblem(lane, files, worktree) {
+        const { primary } = this.ctx;
+        const tip = branchTip(primary, lane.branch, this.deps.git) ?? commitOf(worktree, "HEAD", this.deps.git);
+        const shared = tip === undefined ? undefined : mergeBase(primary, tip, "HEAD", this.deps.git);
+        if (shared === undefined)
+            return OUT.whyNoSharedCommit(lane.branch);
+        const misfit = this.misfit(lane, files, shared);
+        return misfit === undefined ? undefined : `${misfit} on ${OUT.sharedCommit(lane.branch, shared)}`;
+    }
+    startCandidates(usual) {
+        const { primary } = this.ctx;
+        const { m, integrationBranch } = this.copy;
+        const named = [usual, m.target ?? "main"].flatMap((ref) => {
+            const sha = commitOf(primary, ref, this.deps.git);
+            return sha === undefined ? [] : [{ ref, base: ref, sha }];
+        });
+        if (this.waveDoneAt === "merged" && integrationBranch !== undefined) {
+            const sha = integrationRef(primary, integrationBranch, this.deps.git);
+            const local = branchTip(primary, integrationBranch, this.deps.git) !== undefined;
+            if (sha !== undefined)
+                named.push({ ref: integrationBranch, base: local ? integrationBranch : sha, sha });
+        }
+        return named.filter((c, i) => named.findIndex((o) => o.sha === c.sha) === i);
+    }
+    startPoint(lane, wave, existing) {
+        const usual = startRefFor(this.copy.m, wave);
+        const today = { base: usual, sha: commitOf(this.ctx.primary, usual, this.deps.git) ?? usual };
+        if (this.config.knowledge === "local")
+            return today;
+        const files = this.ticketFiles(lane);
+        const behind = this.behindTarget(lane, files);
+        if (behind !== undefined)
+            return { why: behind };
+        if (existing !== undefined) {
+            const why = this.sharedCommitProblem(lane, files, existing);
+            return why === undefined ? today : { why };
+        }
+        const misfits = [];
+        for (const { ref, base, sha } of this.startCandidates(usual)) {
+            const misfit = this.misfit(lane, files, sha);
+            if (misfit === undefined)
+                return { base, sha };
+            misfits.push(`${misfit} on ${ref}`);
+        }
+        return misfits.length === 0 ? today : { why: misfits.join("; ") };
     }
     worktreeListed(worktree) {
         const r = this.deps.git(["worktree", "list", "--porcelain"], this.ctx.primary);
@@ -748,19 +972,38 @@ class LaunchRun {
     }
     async start(lane, wave) {
         const { primary } = this.ctx;
-        const startRef = startRefFor(this.m, wave);
-        const sha = this.deps.git(["rev-parse", "--verify", "--quiet", `${startRef}^{commit}`], primary);
-        const baseSha = sha.status === 0 && sha.stdout.trim() !== "" ? sha.stdout.trim() : startRef;
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: baseSha, primary });
         const wt = resolveWorktree(lane.worktree, primary);
+        const existing = wt.ok && this.worktreeListed(wt.path);
+        const from = this.startPoint(lane, wave, existing ? wt.path : undefined);
+        if ("why" in from)
+            return this.deps.out(OUT.notStarted(lane.lane, from.why));
+        const r = renderPrompt(this.copy.m, lane.lane, { batch: true, base: from.sha, primary });
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-        if (!this.worktreeListed(wt.path)) {
-            const fsr = this.deps.featureStart({ primary, slug: lane.branch.replace(/^feat\//, ""), base: startRef, worktree: wt.path });
+        if (!existing) {
+            const fsr = this.deps.featureStart({ primary, slug: lane.branch.replace(/^feat\//, ""), base: from.base, worktree: wt.path });
             if (!fsr.ok)
                 return this.deps.out(OUT.notStarted(lane.lane, `agc feature start failed: ${fsr.firstLine}`));
         }
-        await this.session(lane, wave, baseSha, wt.path, r.prompt, OUT.started);
+        await this.session(lane, wave, from.sha, wt.path, r.prompt, OUT.started);
+    }
+    async startWaiting(laneId, wave) {
+        const notStarted = (why) => this.deps.out(OUT.notStarted(laneId, why));
+        const [refusal] = this.readAgain();
+        if (refusal !== undefined)
+            return notStarted(refusal);
+        const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
+        if (lane?.wave !== wave)
+            return notStarted(OUT.whyNotInWave(wave));
+        if (lane.approval === "human")
+            return notStarted(OUT.whyApprovalHuman);
+        const [unmet] = this.unmetDependencies(lane, lane.depLanes ?? []);
+        if (unmet !== undefined)
+            return this.deps.out(unmet);
+        const absent = this.absentTicket(lane);
+        if (absent !== undefined)
+            return notStarted(OUT.whyNoTicketFile(absent));
+        await this.start(lane, wave);
     }
     async resume(lane, rec) {
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
@@ -769,32 +1012,57 @@ class LaunchRun {
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const filtered = remaining.length > 0 && remaining.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copyFor(lane).m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok || !wt.ok)
             return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-        const ruled = rec.ruling !== undefined ? this.rulingRow(rec.ruling.ticket, rec.ruling.row) : undefined;
+        const ruled = rec.ruling !== undefined ? this.resumedRow(rec, rec.ruling.ticket) : undefined;
+        const ruling = rec.ruling !== undefined && ruled !== undefined ? { ticket: rec.ruling.ticket, row: ruled.row } : rec.ruling;
         const accepted = rec.accepted !== undefined ? this.acceptanceRows(rec.accepted) : undefined;
-        const prompt = rec.relaunch !== undefined && this.mailboxRoot !== undefined
-            ? this.withSendBack(r.prompt, lane.lane, rec.relaunch)
+        const prompt = rec.relaunch !== undefined && this.copyFor(lane).mailboxRoot !== undefined
+            ? this.withSendBack(r.prompt, lane, rec.relaunch)
             : ruled !== undefined ? this.withRuling(r.prompt, rec.ruling.ticket, ruled)
                 : accepted !== undefined ? this.withAcceptance(r.prompt, rec.accepted, accepted) : r.prompt;
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, filtered ? remaining : undefined, rec.relaunch, rec.ruling, rec.accepted);
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, {
+            sessionTickets: filtered ? remaining : undefined, relaunch: rec.relaunch, ruling, accepted: rec.accepted,
+        });
     }
-    rulingRow(ticket, row) {
-        const rules = (d) => d.decider === "人類" && d.content.startsWith(`裁決 ${ticket}：`);
-        const rows = this.m.decisions.rows.filter((d) => rules(d) && (row === undefined || d.row === row));
-        const d = rows.at(-1);
-        if (d === undefined)
-            return undefined;
-        const line = (this.manifestText.split("\n")[d.line - 1] ?? "").replace(/\r$/, "");
-        return { row: d.row, line };
+    rulingRows(ticket, agentToo = this.unattended) {
+        const lines = this.copy.text.split("\n");
+        return this.copy.m.decisions.rows
+            .filter((d) => (d.decider === "人類" || (agentToo && d.decider === AGENT_DECIDER)) && d.content.startsWith(`裁決 ${ticket}：`))
+            .map((d) => ({
+            row: d.row, text: (lines[d.line - 1] ?? "").replace(/\r$/, ""), source: d.source.trim(), byAgent: d.decider === AGENT_DECIDER,
+        }));
+    }
+    usedRulings(rec) {
+        if (rec?.usedRulings !== undefined)
+            return rec.usedRulings;
+        if (rec?.ruling === undefined)
+            return [];
+        const { ticket, row } = rec.ruling;
+        return this.rulingRows(ticket, true).filter((r) => r.row === row).map((r) => ({ ticket, text: r.text }));
+    }
+    resumedRow(rec, ticket) {
+        const text = this.usedRulings(rec).filter((u) => u.ticket === ticket).at(-1)?.text;
+        return this.rulingRows(ticket, true).filter((r) => r.text === text).at(-1);
+    }
+    pickRuling(rec, ticket, source) {
+        const rows = this.rulingRows(ticket);
+        const picked = (source === undefined ? rows : rows.filter((r) => r.source === source.trim())).at(-1);
+        if (picked === undefined) {
+            if (source !== undefined)
+                return { refused: OUT.refRulingNoSource(ticket, source) };
+            return { refused: this.unattended ? OUT.refRulingNoneUnattended(ticket) : OUT.refRulingNone(ticket) };
+        }
+        const uses = this.usedRulings(rec).filter((u) => u.ticket === ticket && u.text === picked.text).length;
+        return uses >= rows.filter((r) => r.text === picked.text).length ? { refused: OUT.refRulingUsed(picked.row, ticket) } : picked;
     }
     acceptanceRows(tickets) {
-        const lines = this.manifestText.split("\n");
+        const lines = this.copy.text.split("\n");
         const found = [];
         for (const ticket of tickets) {
             const prefix = `驗收 ${ticket}`;
-            const d = this.m.decisions.rows.filter((r) => r.decider === "人類" && r.content.startsWith(prefix) && ["：", " "].includes(r.content.charAt(prefix.length))).at(-1);
+            const d = this.copy.m.decisions.rows.filter((r) => r.decider === "人類" && r.content.startsWith(prefix) && ["：", " "].includes(r.content.charAt(prefix.length))).at(-1);
             if (d === undefined)
                 return undefined;
             found.push((lines[d.line - 1] ?? "").replace(/\r$/, ""));
@@ -805,10 +1073,11 @@ class LaunchRun {
         return `${prompt}\n\n${acceptParagraph(tickets.join(", "), this.ctx.manifestPath, rowLines)}`;
     }
     withRuling(prompt, ticket, ruled) {
-        return `${prompt}\n\n${rulingParagraph(ticket, this.ctx.manifestPath, ruled.row, ruled.line)}`;
+        const paragraph = ruled.byAgent ? agentRulingParagraph : rulingParagraph;
+        return `${prompt}\n\n${paragraph(ticket, this.ctx.manifestPath, ruled.row, ruled.text)}`;
     }
-    async resumeRuled(laneId, ticket) {
-        const lane = this.m.dispatchable.find((l) => l.lane === laneId);
+    async resumeRuled({ lane: laneId, ticket, source }) {
+        const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
         if (lane === undefined)
             return OUT.refRulingUnknown(laneId);
         const ids = ticketIds(lane.ticket);
@@ -824,33 +1093,36 @@ class LaunchRun {
         const status = statuses.get(ticket);
         if (!isQuestionStop(status))
             return OUT.refRulingNotStopped(ticket, laneId, status ?? "none");
-        const ruled = this.rulingRow(ticket);
-        if (ruled === undefined)
-            return OUT.refRulingNone(ticket);
+        const ruled = this.pickRuling(rec, ticket, source);
+        if ("refused" in ruled)
+            return ruled.refused;
         if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed")
             return OUT.refRelaunchNotClosed(laneId, rec.windowId);
         const waiting = `stopped — waiting on ${ticket}`;
         const listed = ids.filter((id) => id === ticket || statuses.get(id) === waiting || !isSettled(statuses.get(id)));
         const filtered = listed.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !listed.includes(id)) : undefined;
-        const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok)
             return `render failed: ${r.errors[0]?.code}`;
         const ref = { ticket, row: ruled.row };
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withRuling(r.prompt, ticket, ruled), (l, id) => OUT.ruled(l, id, ticket, ref.row), filtered ? listed : undefined, undefined, ref);
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withRuling(r.prompt, ticket, ruled), (l, id) => OUT.ruled(l, id, ticket, ref.row), {
+            sessionTickets: filtered ? listed : undefined, ruling: ref, usedRulings: [...this.usedRulings(rec), { ticket, text: ruled.text }],
+        });
         return undefined;
     }
     withSendBack(prompt, lane, ref) {
-        return `${prompt}\n\n${sendBackParagraph(path.join(this.mailboxRoot, lane, "to-lane.md"), ref.toLane, ref.report)}`;
+        return `${prompt}\n\n${sendBackParagraph(path.join(this.copyFor(lane).mailboxRoot, lane.lane, "to-lane.md"), ref.toLane, ref.report)}`;
     }
     async relaunch(laneId) {
-        const lane = this.m.dispatchable.find((l) => l.lane === laneId);
+        const lane = this.copy.m.dispatchable.find((l) => l.lane === laneId);
         if (lane === undefined)
             return OUT.refRelaunchUnknown(laneId);
         const rec = this.records[laneId];
         if (rec?.status !== "finished")
             return OUT.refRelaunchNotFinished(laneId, rec?.status ?? "none");
-        if (this.mailboxRoot === undefined)
+        const { mailboxRoot } = this.copy;
+        if (mailboxRoot === undefined)
             return OUT.refRelaunchNoMailbox(laneId);
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
         if (!wt.ok || !isDir(wt.path))
@@ -858,23 +1130,24 @@ class LaunchRun {
         const ids = ticketIds(lane.ticket);
         const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
         const stopped = ids.filter((id) => isStopped(statuses.get(id)));
-        const acceptedRows = stopped.length > 0 && stopped.every((id) => statuses.get(id) === AWAITING_VERIFICATION)
-            ? this.acceptanceRows(stopped) : undefined;
+        const report = lastReportNumber(readText(path.join(mailboxRoot, laneId, "to-integrator.md")));
+        const answer = report === undefined ? undefined : latestAnswer(readText(path.join(mailboxRoot, laneId, "to-lane.md")), report);
+        const awaitsPerson = stoppedForPersonOnly(statuses);
+        const sendBackFirst = this.unattended && answer?.type === "reply";
+        const acceptedRows = awaitsPerson && !sendBackFirst ? this.acceptanceRows(stopped) : undefined;
         if (acceptedRows !== undefined) {
             if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed")
                 return OUT.refRelaunchNotClosed(laneId, rec.windowId);
-            const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
+            const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
             if (!r.ok)
                 return `render failed: ${r.errors[0]?.code}`;
-            await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withAcceptance(r.prompt, stopped, acceptedRows), (l, id) => OUT.accepted(l, id, stopped.join(", ")), undefined, undefined, undefined, stopped);
+            await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withAcceptance(r.prompt, stopped, acceptedRows), (l, id) => OUT.accepted(l, id, stopped.join(", ")), { accepted: stopped });
             return undefined;
         }
-        if (anyTicketStopped(statuses))
+        if (anyTicketStopped(statuses) && !(this.unattended && awaitsPerson))
             return OUT.refRelaunchStopped(laneId);
-        const report = lastReportNumber(readText(path.join(this.mailboxRoot, laneId, "to-integrator.md")));
         if (report === undefined)
             return OUT.refRelaunchNoReport(laneId);
-        const answer = latestAnswer(readText(path.join(this.mailboxRoot, laneId, "to-lane.md")), report);
         if (answer === undefined)
             return OUT.refRelaunchNoReply(laneId, report);
         if (answer.type === "close")
@@ -884,11 +1157,11 @@ class LaunchRun {
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const filtered = remaining.length > 0 && remaining.length < ids.length;
         const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
-        const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copy.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         if (!r.ok)
             return `render failed: ${r.errors[0]?.code}`;
         const ref = { toLane: answer.seq, report };
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, laneId, ref), (l, id) => OUT.relaunched(l, id, ref.toLane), filtered ? remaining : undefined, ref);
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, lane, ref), (l, id) => OUT.relaunched(l, id, ref.toLane), { sessionTickets: filtered ? remaining : undefined, relaunch: ref });
         return undefined;
     }
     async nextTicket(lane, rec, statuses, line) {
@@ -898,21 +1171,24 @@ class LaunchRun {
         const ids = [...statuses.keys()];
         const remaining = ids.filter((id) => !isSettled(statuses.get(id)));
         const skipTickets = ids.filter((id) => isSettled(statuses.get(id)));
-        const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
+        const r = renderPrompt(this.copyFor(lane).m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
         const wt = resolveWorktree(lane.worktree, this.ctx.primary);
         if (!r.ok || !wt.ok) {
             const why = `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`;
             this.update(lane.lane, { status: "start-failed", reason: why });
             return this.deps.out(OUT.startFailed(lane.lane, why));
         }
-        await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
+        await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, { sessionTickets: remaining });
     }
-    async session(lane, wave, baseSha, worktree, prompt, line, sessionTickets, relaunch, ruling, accepted) {
+    async session(lane, wave, baseSha, worktree, prompt, line, purpose = {}) {
+        const { sessionTickets, relaunch, ruling, accepted, usedRulings = this.usedRulings(this.records[lane.lane]) } = purpose;
         const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
+        this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
         this.records[lane.lane] = {
             status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
             ...(sessionTickets !== undefined ? { sessionTickets } : {}), ...(relaunch !== undefined ? { relaunch } : {}),
-            ...(ruling !== undefined ? { ruling } : {}), ...(accepted !== undefined ? { accepted } : {}), updatedAt: "",
+            ...(ruling !== undefined ? { ruling } : {}), ...(accepted !== undefined ? { accepted } : {}),
+            ...(usedRulings.length > 0 ? { usedRulings } : {}), updatedAt: "",
         };
         this.update(lane.lane, {});
         const s = await startSession(this.deps.driver, this.deps.clock, windowId, prompt);
@@ -924,13 +1200,13 @@ class LaunchRun {
         this.deps.out(line(lane.lane, windowId));
     }
     async fill(queue, wave) {
-        while (queue.length > 0 && this.slotsOpen(wave) > 0) {
-            const lane = queue.shift();
-            const rec = this.records[lane.lane];
+        while (queue.length > 0 && this.slotsOpen() > 0) {
+            const queued = queue.shift();
+            const rec = this.records[queued.lane];
             if (rec === undefined)
-                await this.start(lane, wave);
+                await this.startWaiting(queued.lane, wave);
             else if (RESUME_STATUSES.has(rec.status))
-                await this.resume(lane, rec);
+                await this.resume(this.lastRead.get(queued.lane)?.lane ?? queued, rec);
         }
     }
     doneElsewhere(ids) {
@@ -939,15 +1215,15 @@ class LaunchRun {
             statuses = laneTicketStatuses(this.ctx.primary, this.ticketDirRel, ids);
         }
         else {
-            if (this.integrationBranch === undefined)
+            if (this.copy.integrationBranch === undefined)
                 return false;
-            const ref = integrationRef(this.ctx.primary, this.integrationBranch, this.deps.git);
+            const ref = integrationRef(this.ctx.primary, this.copy.integrationBranch, this.deps.git);
             if (ref === undefined)
                 return false;
             statuses = refTicketStatuses(this.ctx.primary, ref, this.ticketDirRel, ids, this.deps.git);
         }
         const all = [...statuses.values()];
-        return all.length > 0 && all.every((s) => s === "done");
+        return all.length > 0 && all.every((s) => s === "done" || (this.unattended && s === AWAITING_VERIFICATION));
     }
     async close(lane) {
         const rec = this.records[lane.lane];
@@ -967,26 +1243,29 @@ class LaunchRun {
         const dir = launchRequestDir(this.ctx.gitCommonDir);
         const next = () => nextLaunchRequest(dir, this.ctx.manifestPath, this.onClaim);
         for (let req = next(); req !== undefined; req = next()) {
+            const unread = this.readAgain();
+            for (const reason of unread)
+                this.deps.err(OUT.refused(reason));
+            if (unread.length > 0)
+                continue;
             const lane = req.relaunch ?? req.resumeRuled?.lane;
             const refused = req.relaunch !== undefined ? await this.relaunch(req.relaunch)
-                : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled.lane, req.resumeRuled.ticket) : undefined;
+                : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled) : undefined;
             if (refused !== undefined)
                 this.deps.err(OUT.refused(refused));
             else if (lane !== undefined)
                 this.watched.add(lane);
         }
     }
-    async poll(polled, fill) {
-        const lanes = this.m.dispatchable;
-        const looked = (l) => polled(l) || this.watched.has(l.lane);
-        const running = () => lanes.some((l) => looked(l) && this.records[l.lane]?.status === "running");
+    async poll(fill) {
+        const looked = () => this.knownLanes().filter((l) => this.inWave.has(l.lane) || this.watched.has(l.lane));
+        const running = () => looked().some((l) => this.records[l.lane]?.status === "running");
         for (;;) {
             while (running()) {
                 await this.deps.clock.sleep(POLL_INTERVAL_MS);
                 await this.drain();
-                for (const lane of lanes)
-                    if (looked(lane))
-                        await this.observe(lane);
+                for (const lane of looked())
+                    await this.observe(lane);
                 if (fill !== undefined)
                     await fill();
             }
@@ -996,7 +1275,9 @@ class LaunchRun {
         }
     }
     async serve() {
-        await this.poll(() => false);
+        this.wave = undefined;
+        this.inWave.clear();
+        await this.poll();
     }
     async run() {
         const code = await this.main();
@@ -1004,7 +1285,7 @@ class LaunchRun {
         return code;
     }
     async main() {
-        const lanes = this.m.dispatchable;
+        const lanes = this.copy.m.dispatchable;
         for (const lane of lanes)
             await this.observe(lane);
         if (this.opts.closeFinished === true) {
@@ -1020,7 +1301,7 @@ class LaunchRun {
             }
         }
         if (this.opts.resumeRuled !== undefined) {
-            const refused = await this.resumeRuled(this.opts.resumeRuled.lane, this.opts.resumeRuled.ticket);
+            const refused = await this.resumeRuled(this.opts.resumeRuled);
             if (refused !== undefined) {
                 this.deps.err(OUT.refused(refused));
                 return 1;
@@ -1042,20 +1323,23 @@ class LaunchRun {
             this.deps.out(OUT.exit(waves.at(-1) ?? 0));
             return 0;
         }
+        this.wave = wave;
+        this.noteRows();
         const resumable = lanes.filter((l) => l.wave === wave && RESUME_STATUSES.has(this.records[l.lane]?.status ?? "finished"));
         const queue = [...resumable, ...this.plan(wave, held)];
         await this.fill(queue, wave);
         for (const l of queue)
             this.deps.out(OUT.queued(l.lane, this.limit));
-        await this.poll((l) => l.wave === wave, () => this.fill(queue, wave));
+        await this.poll(() => this.fill(queue, wave));
         this.deps.out(OUT.exit(wave));
         return 0;
     }
 }
+const resumeRuledFlag = ({ lane, ticket, source }) => `${RESUME_RULED_FLAG} ${lane} ${ticket}${source !== undefined ? ` ${SOURCE_FLAG} ${shellQuote(source)}` : ""}`;
 function enqueueOrRefuse(ctx, deps, opts, lockFile, busy) {
     const refuseBusy = () => { deps.err(OUT.refused(OUT.refusedBusy(busy.pid))); return 1; };
     const flag = opts.relaunch !== undefined ? `${RELAUNCH_FLAG} ${opts.relaunch}`
-        : opts.resumeRuled !== undefined ? `${RESUME_RULED_FLAG} ${opts.resumeRuled.lane} ${opts.resumeRuled.ticket}` : undefined;
+        : opts.resumeRuled !== undefined ? resumeRuledFlag(opts.resumeRuled) : undefined;
     if (flag === undefined || opts.closeFinished === true || busy.manifest !== ctx.manifestPath)
         return refuseBusy();
     const req = {
@@ -1138,7 +1422,7 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
                 }
             }
             else {
-                const run = new LaunchRun(ctx, deps, config, m, read.state, files.state, waveDone.waveDoneAt, opts, integrationBranchOf(text), text, onClaim);
+                const run = new LaunchRun(ctx, deps, config, text, read.state, files.state, waveDone.waveDoneAt, opts, onClaim);
                 if (first)
                     code = await run.run();
                 else
@@ -1348,11 +1632,12 @@ export function itermInstalled(home = os.homedir()) {
     return process.platform === "darwin" &&
         [path.join("/Applications", "iTerm.app"), path.join(home, "Applications", "iTerm.app")].some(isDir);
 }
-export const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
+export const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <出處>]]";
 export const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export const CLOSE_FINISHED_FLAG = "--close-finished";
 export const RELAUNCH_FLAG = "--relaunch";
 export const RESUME_RULED_FLAG = "--resume-ruled";
+export const SOURCE_FLAG = "--source";
 export function parseLaneLaunchArgv(argv) {
     const [manifest, ...rest] = argv;
     if (manifest === undefined || manifest.startsWith("-"))
@@ -1360,6 +1645,7 @@ export function parseLaneLaunchArgv(argv) {
     const flags = [];
     let relaunch;
     let resumeRuled;
+    let source;
     const bad = (v) => v === undefined || v.startsWith("-");
     for (let i = 0; i < rest.length; i++) {
         if (rest[i] === RELAUNCH_FLAG) {
@@ -1375,6 +1661,12 @@ export function parseLaneLaunchArgv(argv) {
                 return undefined;
             resumeRuled = { lane, ticket };
         }
+        else if (rest[i] === SOURCE_FLAG) {
+            const value = rest[++i];
+            if (source !== undefined || bad(value) || value.trim() === "")
+                return undefined;
+            source = value;
+        }
         else
             flags.push(rest[i]);
     }
@@ -1383,6 +1675,11 @@ export function parseLaneLaunchArgv(argv) {
     const closeFinished = flags.includes(CLOSE_FINISHED_FLAG);
     if ([closeFinished, relaunch !== undefined, resumeRuled !== undefined].filter(Boolean).length > 1)
         return undefined;
+    if (source !== undefined) {
+        if (resumeRuled === undefined)
+            return undefined;
+        resumeRuled = { ...resumeRuled, source };
+    }
     return {
         manifest,
         opts: {

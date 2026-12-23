@@ -29,7 +29,7 @@ after(cleanup);
 const LANE = "t1";
 
 const USAGE =
-  "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
+  "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <出處>]]";
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 const RULED = (lane, id, ticket, row) => `ruled ${lane} — window ${id} (resumed ${ticket}, Decisions row ${row})`;
 const REF = {

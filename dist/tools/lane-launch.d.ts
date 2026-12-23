@@ -58,6 +58,12 @@ export declare const OUT: {
     queued: (lane: string, limit: number) => string;
     waiting: (lane: string, dep: string, why: string) => string;
     notStarted: (lane: string, why: string) => string;
+    whyApprovalHuman: string;
+    whyNoTicketFile: (id: string) => string;
+    whyNotInWave: (wave: number) => string;
+    whyNoSharedCommit: (branch: string) => string;
+    sharedCommit: (branch: string, commit: string) => string;
+    whyBehind: (what: string, ref: string) => string;
     finished: (lane: string, how: FinishedHow) => string;
     laterWave: (n: number, m: number) => string;
     exit: (n: number) => string;
@@ -87,13 +93,18 @@ export declare const OUT: {
     refRelaunchClosed: (lane: string, n: number) => string;
     refRelaunchNotClosed: (lane: string, id: string) => string;
     ruled: (lane: string, id: string, ticket: string, row: number) => string;
+    refManifestUnreadable: (file: string, why: string) => string;
     refRulingUnknown: (lane: string) => string;
     refRulingNotTicket: (ticket: string, lane: string) => string;
     refRulingNotStopped: (ticket: string, lane: string, status: string) => string;
     refRulingNone: (ticket: string) => string;
+    refRulingNoneUnattended: (ticket: string) => string;
+    refRulingUsed: (row: number, ticket: string) => string;
+    refRulingNoSource: (ticket: string, source: string) => string;
 };
 export declare function sendBackParagraph(toLaneFile: string, seq: number, report: number): string;
 export declare function rulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string;
+export declare function agentRulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string;
 export declare function acceptParagraph(tickets: string, manifestAbs: string, rowLines: string[]): string;
 export interface LaneLaunchRecord {
     status: LaunchStatus;
@@ -109,6 +120,7 @@ export interface LaneLaunchRecord {
     relaunch?: RelaunchRef;
     ruling?: RulingRef;
     accepted?: string[];
+    usedRulings?: UsedRuling[];
     updatedAt: string;
 }
 export interface RelaunchRef {
@@ -118,6 +130,10 @@ export interface RelaunchRef {
 export interface RulingRef {
     ticket: string;
     row: number;
+}
+export interface UsedRuling {
+    ticket: string;
+    text: string;
 }
 export interface ManifestLaunchState {
     lanes: Record<string, LaneLaunchRecord>;
@@ -181,14 +197,16 @@ export interface LaunchContext {
     primary: string;
     gitCommonDir: string;
 }
+export interface ResumeRuledRequest {
+    lane: string;
+    ticket: string;
+    source?: string;
+}
 export interface LaunchOptions {
     wakeWeekly?: boolean;
     closeFinished?: boolean;
     relaunch?: string;
-    resumeRuled?: {
-        lane: string;
-        ticket: string;
-    };
+    resumeRuled?: ResumeRuledRequest;
 }
 export declare function launchLimit(config: WorkspaceConfig): number;
 export declare function resolveLaunchContext(manifestPath: string, git: GitRunner): LaunchContext | {
@@ -219,10 +237,7 @@ export declare const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
 export interface LaunchRequest {
     manifest: string;
     relaunch?: string;
-    resumeRuled?: {
-        lane: string;
-        ticket: string;
-    };
+    resumeRuled?: ResumeRuledRequest;
 }
 export declare function launchRequestDir(gitCommonDir: string): string;
 export declare function writeLaunchRequest(dir: string, req: LaunchRequest, now: number, pid: number): string;
@@ -267,6 +282,7 @@ export declare function probeFinished(input: {
     reportFloor: number;
     sessionTickets?: string[];
     relaunched?: boolean;
+    sentBack?: boolean;
 }): FinishedProbe;
 export declare function lastReportNumber(toIntegrator: string): number | undefined;
 export declare function latestAnswer(toLane: string, report: number): {
@@ -289,6 +305,7 @@ export declare function dependencyMet(input: {
     ancestry: AncestryFn;
     waveDoneAt?: WaveDoneAt;
     recordedTip?: string;
+    integrationBranch?: string;
 }): DepCheck;
 export interface HeldLaneFacts {
     lanes: DispatchableLane[];
@@ -333,11 +350,12 @@ export declare const OSASCRIPT_TIMEOUT_MS = 30000;
 export declare const runOsascript: OsascriptRunner;
 export declare function createItermDriver(run?: OsascriptRunner): WindowDriver;
 export declare function itermInstalled(home?: string): boolean;
-export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
+export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <\u51FA\u8655>]]";
 export declare const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export declare const CLOSE_FINISHED_FLAG = "--close-finished";
 export declare const RELAUNCH_FLAG = "--relaunch";
 export declare const RESUME_RULED_FLAG = "--resume-ruled";
+export declare const SOURCE_FLAG = "--source";
 export declare function parseLaneLaunchArgv(argv: string[]): {
     manifest: string;
     opts: LaunchOptions;

@@ -193,6 +193,16 @@ function checkScenario(raw, problems) {
     }
     return { id, title, verification, addedDuringBuild: raw.added };
 }
+const UNQUOTED_STOP_RE = /^(status:[ \t]+)(stopped(?:[ \t].*)?)$/;
+function quoteStopReasons(block) {
+    return block.map((line, i) => {
+        const m = UNQUOTED_STOP_RE.exec(line);
+        const next = block.slice(i + 1).find((l) => l.trim() !== "");
+        if (m === null || (next !== undefined && /^[ \t]/.test(next)))
+            return line;
+        return `${m[1]}'${m[2].trimEnd().replace(/'/g, "''")}'`;
+    });
+}
 export function parseTicketFile(text) {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const problems = [];
@@ -202,7 +212,7 @@ export function parseTicketFile(text) {
     }
     let block;
     try {
-        block = yaml.load(lines.slice(1, close).join("\n"), { schema: yaml.FAILSAFE_SCHEMA }) ?? {};
+        block = yaml.load(quoteStopReasons(lines.slice(1, close)).join("\n"), { schema: yaml.FAILSAFE_SCHEMA }) ?? {};
     }
     catch (err) {
         problems.push(`field block is not valid YAML: ${err.message.split("\n")[0]}`);
