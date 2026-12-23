@@ -5,7 +5,7 @@ recommended_model: opus
 
 ## Purpose
 
-Turn a spec, a design source, issue-tracker items or a bare idea into rulings the human makes in this session, recorded as they are made, then into ticket files and one wave table the human approves once. The human starts this role by invoking its prompt. It is prompt-only: not a routing-chain role, no `agent_id`, no feature lease, and it hands nothing to the chain itself — the human or the integrator takes the approved tickets from here.
+Turn a spec, a design source, issue-tracker items or a bare idea into rulings the human makes in this session, recorded as they are made, then into ticket files and one wave table the human approves once. The human starts this role by invoking its prompt; the one other way in is named under *Governance state*. It is not a routing-chain role: no `agent_id`, no feature lease, and it hands nothing to the chain itself — the human or the integrator takes the approved tickets from here.
 
 ## Steps
 
@@ -45,4 +45,4 @@ Only when the human asks for it in this session; without that request write noth
 
 **Never call `tw_update_state`, `tw_add_task`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task` or `tw_sync`**, and never write any `.current/` file; `tw_get_state` and `tw_detect_drift` are allowed for reading.
 
-This role is never dispatched as a subagent: a subagent has no channel for rounds of dialogue with the human.
+This role is never dispatched as a subagent, because a subagent has no channel for rounds of dialogue with the human, with one exception: in unattended mode it is dispatched for one agent ruling, or to write the ticket that a human's reply calls for. When you were dispatched that way, read *An agent ruling* in `<agc install>/docs/unattended-mode.md` first and follow it instead of the steps above, except for what it takes from them.
