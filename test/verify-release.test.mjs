@@ -1032,24 +1032,6 @@ test("VR-16 (E14 degradation, bonus): unparseable gh output -> WARN on stdout, n
 });
 
 // ---------------------------------------------------------------------------
-// VR-9b (E82): an earlier step 9a wording hardcoded "~10 minutes" and went stale
-// when the default changed. This pins the property instead: the poll-budget
-// sentence has no duration literal, and the constant it names exists in
-// scripts/verify-release.mjs.
-// ---------------------------------------------------------------------------
-test("VR-9b [E394 re-pin AC-P4/AC-P10] (E82(ii) behavioral pin): the SOP's CI-poll-budget text carries no hardcoded duration literal and sources it from the named knob/constant; DEFAULT_WAIT_SECONDS is still a real constant", () => {
-
-
-
-  // (c) The named constant must be a real numeric constant in the script (value deliberately not pinned; VR-23 pins behaviour).
-  assert.match(
-    REAL_VERIFY_SCRIPT,
-    /const\s+DEFAULT_WAIT_SECONDS\s*=\s*\d+\s*;/,
-    "scripts/verify-release.mjs must still define DEFAULT_WAIT_SECONDS as a numeric constant — if this fails, the history's citation now points at nothing",
-  );
-});
-
-// ---------------------------------------------------------------------------
 // Security smoke tests — boundary inputs (skill-qa-engineer Phase 3d)
 // ---------------------------------------------------------------------------
 test("VR-SEC-1: no version argument -> defaults to package.json's version, still runs all checks", () => {

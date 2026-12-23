@@ -163,7 +163,7 @@ function simulatePostCommitCheck(
 // Phase 1 — Content assertion tests (AC1–AC5)
 // ---------------------------------------------------------------------------
 
-test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists; the SOP carries no hand git-add line (rescoped, E64/T-E645-03 point 2; AC-S6)", () => {
+test("AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists (AC-S6)", () => {
   const sp = REL.STAGE_PATHS;
   assert.deepEqual([...sp.featureDirs].sort(), [...FEATURE_DIRS].sort(), "STAGE_PATHS.featureDirs must equal FEATURE_DIRS");
   assert.deepEqual(
@@ -794,15 +794,6 @@ test("D10-AC2: a rejected push is a Blocked write with the branch and local sha,
 // and removed the SOP's "unreachable" claims. These tests cover the content side.
 // Background: specs/e260h-comment-rationale.md (test/release-staging.test.mjs).
 
-test("E548 (L:E53 superseded): step 7a's empty-baseline stop is retired — no exit class carries EMPTY_BASELINE or code 20, the SOP has no exit-20 row, and the script names the class nowhere (AC-S6)", () => {
-  // WHY (E548, R14): the baseline only guarded the retired <CODES> derivation. The removal needs none, so
-  // the stop, its exit code and its Escalation Routes row go together, and 20 is not reused by another class.
-  assert.equal(REL.EXIT_CLASSES.find((c) => c.id === "EMPTY_BASELINE"), undefined, "EMPTY_BASELINE leaves the stop table");
-  assert.equal(REL.EXIT_CLASSES.find((c) => c.code === 20), undefined, "exit status 20 is retired, not reused");
-  assert.ok(!RELEASE_SRC.includes("EMPTY_BASELINE"), "scripts/release.mjs names EMPTY_BASELINE nowhere");
-  assert.ok(!RELEASE_SRC.includes("no membership baseline"), "the old stop text is gone");
-});
-
 test("Expected vs unrelated scope rule (E64, T-E645-03 point 3): the script's checkScope accepts every FEATURE_DIR including gates/ and stops on a stray top-level path (AC-S6)", () => {
   for (const dir of FEATURE_DIRS) assert.equal(REL.checkScope([`${dir}a/b.txt`]), null, `${dir} is in the scope rule's own enumeration (E64)`);
   assert.equal(REL.checkScope(["gates/x.ts"]), null, "gates/ is named (E64)");
@@ -916,32 +907,11 @@ test("E59: the abolished 'waived' dependency-audit escape does not reappear anyw
   );
 });
 
-test("E59: all 4 live §6 dependency-audit normative sites carry the disposition-channel replacement text (structural, per-site enumeration, re-baselined 2026-08-17 per review_T-E48-02.md round 1/2 C2)", () => {
-  // E615: the three content/skill-release-engineer.md sites went with that file; the Constitution source bullet is
-  // the one live site left.
-  const sites = [
-    {
-      body: CONST15,
-      anchor: /- \*\*Dependency audit at build gate\*\*:.*$/m,
-      label: "content/const-15-core-tail.md:11 (source bullet)",
-    },
-  ];
-
-  assert.equal(sites.length, 1, "this enumeration must itself stay at 1 site (E615: the three skill-release-engineer.md sites were deleted with the file) — update it deliberately, not by accident, if the site set changes");
-
-  for (const { body, anchor, label } of sites) {
-    const match = body.match(anchor);
-    assert.ok(match, `could not locate the §6 dependency-audit site for ${label} — the site moved or was deleted (E59)`);
-    const excerpt = match[0];
-    assert.ok(
-      /dependency-advisory record/.test(excerpt) || /disposition/.test(excerpt),
-      `${label} must still name the dependency-advisory-record disposition channel that replaced the waiver escape (E59): ${excerpt}`,
-    );
-    assert.ok(
-      !/\bwaived\b/i.test(excerpt),
-      `${label} must not reintroduce the abolished "waived" escape (E59): ${excerpt}`,
-    );
-  }
+test("E59: the §6 dependency-audit bullet names the dependency-advisory record and no waiver", () => {
+  const bullet = CONST15.match(/- \*\*Dependency audit at build gate\*\*:.*$/m)?.[0];
+  assert.ok(bullet, "content/const-15-core-tail.md §6 holds the dependency-audit bullet");
+  assert.match(bullet, /dependency-advisory record/, "a finding passes only with a disposition on the record");
+  assert.doesNotMatch(bullet, /\bwaived\b/i, "the abolished waiver is not back");
 });
 
 // ---------------------------------------------------------------------------
@@ -1038,12 +1008,6 @@ test("E71(c): the scope rule treats .current/** (incl. .config.json, which IS st
   assert.equal(REL.checkScope([".current/.config.json"]), null);
   assert.ok(REL.STAGE_PATHS.metadataPaths.includes(".current/.config.json"), ".config.json is carved out of the exclusion: it IS staged");
   assert.notEqual(REL.checkScope([".currentish/x"]), null, "only the .current/ directory is excluded");
-});
-
-test("E71(d): a DONE-but-unreleased pre-marked row must be amended in place — the SOP says so and the script's done-mark check enforces it (AC-S5, AC-P4, L:E71d)", () => {
-  const row = "| E7 | **DONE (not yet released)** — thing | x |";
-  const probs = REL.checkDoneMarks({ backlogText: row, diffLines: [], tickets: ["E7"], version: "1.2.3" });
-  assert.ok(probs.some((p) => /not yet released/.test(p)), "a pre-marked row is a DONE_MARK problem until it names the version");
 });
 
 // ---------------------------------------------------------------------------

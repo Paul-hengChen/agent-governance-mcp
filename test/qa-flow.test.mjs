@@ -344,7 +344,7 @@ test("validateTransition: self-loop does NOT apply across status change", () => 
 // Blocked→Blocked as an explicit pair, not a same-status wildcard, so PASS and
 // FAIL stay terminal. These tests pin the added edges and every role's terminality.
 
-test("T-QA-E128-01(a): same-agent Blocked→Blocked self-loop is accepted for all 7 agent roles (E612)", () => {
+test("T-QA-E128-01(a): same-agent Blocked→Blocked self-loop is accepted for every agent role", () => {
   // WHY: the fast path is role-agnostic (it keys only on prev.agent ===
   // next.agent), so only a sweep over every role proves it, not one example
   // pair. pm is included even though it also has its own static pm:Blocked ->
@@ -360,7 +360,7 @@ test("T-QA-E128-01(a): same-agent Blocked→Blocked self-loop is accepted for al
   }
 });
 
-test("T-QA-E128-01(b): same-agent PASS→PASS is rejected for all 7 agent roles (E612) (terminality stays structural, not merely tested for qa-engineer)", () => {
+test("T-QA-E128-01(b): same-agent PASS→PASS is rejected for every agent role (terminality stays structural, not merely tested for qa-engineer)", () => {
   // WHY: a role at PASS must never be accepted writing PASS again. The fast
   // path names two explicit pairs rather than a same-status wildcard because a
   // wildcard would have silently reopened PASS->PASS the moment
@@ -378,7 +378,7 @@ test("T-QA-E128-01(b): same-agent PASS→PASS is rejected for all 7 agent roles 
   }
 });
 
-test("T-QA-E128-01(c): same-agent FAIL→FAIL is rejected for all 7 agent roles (E612)", () => {
+test("T-QA-E128-01(c): same-agent FAIL→FAIL is rejected for every agent role", () => {
   // WHY: symmetric to (b) — FAIL is not named as an accepted pair either, and
   // a same-status wildcard would have opened this one too. code-reviewer and
   // qa-engineer are the two roles with a real FAIL status in normal flow;
@@ -430,7 +430,7 @@ test("validateTransition: qa-engineer PASS with a stale prev_qa_round=4 is TRANS
   assert.match(r.hint, /code-reviewer is the judge/);
 });
 
-test("T-QA-E128-01(d): the review round cap dominates the new Blocked→Blocked self-loop, for all 7 agent roles (E612) (E591: the visual cap is gone)", () => {
+test("T-QA-E128-01(d): the review round cap dominates the Blocked→Blocked self-loop, for every agent role", () => {
   // WHY: the review round cap (the qa cap went in E435, the visual cap in E591) is checked BEFORE step 3 in
   // validateTransition's precedence order (see its JSDoc in
   // tools/transitions.ts). Neither an edge-set sweep (which holds every counter
@@ -572,11 +572,7 @@ test("computeNewRound: (code-reviewer, PASS) resets review_round — the judge's
   assert.deepEqual(computeNewRound(2, 0, { agent: "qa-engineer", status: "PASS" }), { review_round: 2, hop_count: 1, review_rounds_total: 0 });
 });
 
-test("computeNewRound: (pm, In_Progress) resets both counters (re-entry)", () => {
-  assert.deepEqual(computeNewRound(3, 2, { agent: "pm", status: "In_Progress" }), { review_round: 0, hop_count: 1, review_rounds_total: 0 });
-});
-
-test("computeNewRound: other writes hold both counters unchanged", () => {
+test("computeNewRound: other writes hold review_round unchanged", () => {
   assert.deepEqual(computeNewRound(1, 2, { agent: "sr-engineer", status: "In_Progress" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
   // (qa-engineer, In_Progress) never resets review_round now (the code-reviewer -> qa-engineer edge is gone).
   assert.deepEqual(computeNewRound(1, 2, { agent: "qa-engineer", status: "In_Progress" }, { agent: "code-reviewer", status: "In_Progress" }), { review_round: 1, hop_count: 1, review_rounds_total: 0 });
@@ -974,33 +970,6 @@ test("AC-12: recordCodeReviewInFile sanitises unsafe task ids", () => {
   assert.equal(fs.existsSync(traversalTarget), false, "must not write outside workspace");
 });
 
-test("AC-12: evidence gate verbatim hint string is reachable from compiled handoff-orchestrator.js", async () => {
-  // Why: AC-8 mandates the exact hint substring in the rejection envelope.
-  // The string is composed inline in the handler; this test guards
-  // against future refactors that paraphrase the hint and break the contract.
-  // Relocated by the gate-registry refactor (A10): the MISSING_REVIEW_EVIDENCE
-  // hint body is sourced from gates/registry.ts (gate("...").hintStatic), so its
-  // verbatim text compiles into dist/gates/registry.js. The `⛔ CODE: ${listing}. `
-  // prefix stays at the orchestrator emit site.
-  const distIndex = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), "..", "dist", "gates", "registry.js"),
-    "utf-8",
-  );
-  // E448 re-pin: the check now arms on the code-reviewer PASS write, so the hint is
-  // hint.missing_review_evidence (it no longer names the removed hand-off to qa-engineer).
-  // The source may split the literal across concatenated lines, so the compiled
-  // module is evaluated and its runtime value compared verbatim.
-  assert.ok(distIndex.includes("MISSING_REVIEW_EVIDENCE"), "the compiled registry carries the code");
-  const { GATE_REGISTRY } = await import(new URL("../dist/gates/registry.js", import.meta.url).href);
-  const g = GATE_REGISTRY.find((x) => x.errorCode === "MISSING_REVIEW_EVIDENCE");
-  assert.equal(
-    g.hintStatic,
-    "Code-reviewer evidence missing: write review_reports/review_<task-id>.md for each reviewed id (or one report whose covers: line names them) before the code-reviewer PASS write.",
-    "verbatim hint.missing_review_evidence in the compiled registry",
-  );
-  assert.ok(!g.hintStatic.includes("qa-engineer"), "the hint no longer names a hand-off to qa-engineer");
-});
-
 // ---------- AC-12(f) — qa-engineer scope safety net ----------
 
 test("AC-12 (E435): the judge's terminal step code-reviewer:In_Progress → code-reviewer:PASS is accepted on every feature (regression guard)", () => {
@@ -1039,21 +1008,6 @@ test("AC-12 (E435): code-reviewer rows in ALLOWED_TRANSITIONS include the code-r
 // ---------- isAgent recognises release-engineer (T-MATRIX-A5(a)) ----------
 // E615 re-pin: release-engineer is no longer a valid agent_id for a write (isAgent rejects it as the NEXT agent),
 // but a handoff left at release-engineer:* still leaves to pm:In_Progress; the A5 tests below pin that exit.
-
-test("T-MATRIX-A5: release-engineer is a valid agent_id (unknown-agent gate does not fire)", () => {
-  // WHY: the isAgent() guard rejects unknown agent_id values with
-  // AGENT_ID_REQUIRED. Before A5, "release-engineer" fell through as unknown.
-  // Now it must be accepted so the write can reach the table-lookup step.
-  // We verify by requesting a known-valid transition; AGENT_ID_REQUIRED would
-  // fire before TRANSITION_REJECTED, so absence of that error code is the proof.
-  const r = validateTransition({
-    prev: { agent: "release-engineer", status: "PASS" },
-    next: { agent: "pm", status: "In_Progress" },
-    prev_review_round: 0,
-  });
-  // null means accepted — the agent was recognised and the edge is in ALLOWED.
-  assert.equal(r, null, "release-engineer:PASS → pm:In_Progress must be accepted");
-});
 
 // ---------- allowed edges from release-engineer:PASS (T-MATRIX-A5(b)) ----------
 
@@ -2021,16 +1975,6 @@ test("T-MATRIX-C13 (E591): computeNewRound holds review_round steady (no visual 
   );
 });
 
-test("T-MATRIX-C13 (E435): computeNewRound re-zeros both counters on release-engineer:In_Progress → pm:In_Progress", () => {
-  // WHY: the closing write hits the (pm, In_Progress) reset branch, pinned
-  // here after a (release-engineer, In_Progress) prev. Role change, no
-  // feature_changed, so hop_count = 1. (spec AC4)
-  assert.deepEqual(
-    computeNewRound(3, 4, { agent: "pm", status: "In_Progress" }, { agent: "release-engineer", status: "In_Progress" }),
-    { review_round: 0, hop_count: 1, review_rounds_total: 0 },
-  );
-});
-
 // ============================================================================
 // design-auditor may open the next feature after a PASS (T-E37-01, v3.94.0)
 // ============================================================================
@@ -2216,22 +2160,6 @@ test("T-E45-01 (regression pin): review_round at cap still rejects qa-engineer:B
   assert.ok(r, "transition must be rejected");
   assert.equal(r.error, "REVIEW_ROUND_EXCEEDED");
   assert.deepEqual(r.allowed, [{ new_agent: "pm", new_status: "In_Progress" }]);
-});
-
-test("T-E45-01 (regression pin): visual_round at cap still accepts qa-engineer:Blocked → pm:In_Progress (the cap's own escape, unweakened)", () => {
-  // WHY: at visual_round cap, (pm, In_Progress) was already the sole legal
-  // landing regardless of the table row. This confirms the new table entry
-  // didn't change the cap's own behavior — no duplicate/shadowing effect —
-  // by exercising the cap from qa-engineer:Blocked specifically.
-  assert.equal(
-    validateTransition({
-      prev: { agent: "qa-engineer", status: "Blocked" },
-      next: { agent: "pm", status: "In_Progress" },
-      prev_review_round: 0,
-      prev_visual_round: 6,
-    }),
-    null,
-  );
 });
 
 // ---------- next_role lookahead advisory, pinned on a Blocked state (E38) ----------

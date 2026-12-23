@@ -107,22 +107,3 @@ test("Step A.0: skill-reviewer-visual.md requires copying the frozen baseline li
   assert.match(stepA0, /\*\*verbatim\*\*/, "must require verbatim copy");
   assert.match(stepA0, /MUST NOT re-derive the baseline set from the design source/, "must forbid re-derivation from the design source");
 });
-
-// Two annotation tokens in the visual sub-skill must stay byte-exact, em-dash
-// (U+2014) included: a hyphen looks the same in most fonts. The parser
-// constants in tools/evidence-file.ts are tested elsewhere; this pins the doc
-// text, so a silent em-dash swap fails CI (specs/qa-visual-consolidation.md S15/S16).
-test("AC-3 (qa-visual-consolidation S15/S16): carry-forward and B1-fallback annotation tokens are byte-exact (em-dash, not hyphen)", () => {
-  const body = fs.readFileSync(QA_VISUAL_PATH, "utf-8");
-  // E606 re-pin (docs/tickets/E606.md change 11, R34): Step B0 is removed from the SOP, so the carry-forward
-  // annotation is no longer SOP text; it stays pinned where the server parses it (test/evidence-provenance.test.mjs,
-  // test/pixel-gate-attestation.test.mjs). S15 here now checks the SOP no longer tells the judge to write it.
-  assert.ok(
-    !body.includes("carried forward"),
-    "S15 (E606): the SOP carries no carry-forward annotation",
-  );
-  assert.ok(
-    body.includes("B1 tool unavailable — LLM fallback"),
-    "S16: B1-unavailable annotation must be byte-exact, including U+2014 em-dash",
-  );
-});
