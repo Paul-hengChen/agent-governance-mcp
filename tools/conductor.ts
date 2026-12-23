@@ -14,8 +14,11 @@ import {
   resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner, type LaunchDeps,
   type LaunchState, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
-import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
+import { HISTORY_BUCKET_RE } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
+import {
+  UNATTENDED_OUT, recordNames, runUnattended, splitScenarioIds, type ReplyRequest, type UnattendedCommand,
+} from "./unattended.js";
 
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
@@ -23,7 +26,7 @@ export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
 export const CONDUCTOR_USAGE =
-  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check";
+  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record: string): string => `fan-out ${record}`;
 export const takeoverLine = (manifest: string, n: number): string => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest: string, n: number): string => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
@@ -87,6 +90,9 @@ export const CONDUCTOR_OUT = {
     `the wave-done report does not read "wave ${n} of ${manifest}, pull request #${pr}"`,
   replyUnmet: (n: number, facts: string[]) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
   stateLine,
+  unattendedMinutes: (minutes: number) => `unattendedAfterMinutes: ${minutes}`,
+  mergesWaitForAPerson: (reasons: string[]) =>
+    `unattendedAfterMinutes is set but ${reasons.join(" and ")}: every pull request waits for a person to merge it`,
   refused: (reason: string) => `conductor: refused — ${reason}`,
   refusedOpen: (id: string) => `an integrator is already open — window ${id}; close it first`,
   refusedNoWindow: "no integrator window is recorded",
@@ -365,8 +371,6 @@ export function laterWaves(manifestText: string, wave: number): { wave: number; 
   return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
 }
 
-const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
-
 export function finishRecordNames(primary: string, git: GitRunner, run: ConductorRun): Set<string> {
   const names = new Set<string>();
   for (const bucket of listConductorDir(primary, ".current/history", git, run).filter((b) => HISTORY_BUCKET_RE.test(b))) {
@@ -448,7 +452,19 @@ function openTargetBranch(ctx: ConductorContext, deps: ConductorDeps, target: Op
 }
 
 export async function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget): Promise<number> {
-  return openWith(ctx, deps, target, hostLookup(ctx, deps));
+  const code = await openWith(ctx, deps, target, hostLookup(ctx, deps));
+  const reasons = code === 0 ? mergesWaitForAPerson(ctx.primary) : [];
+  if (reasons.length > 0) deps.err(CONDUCTOR_OUT.mergesWaitForAPerson(reasons));
+  return code;
+}
+
+function mergesWaitForAPerson(primary: string): string[] {
+  const config = loadConfig(primary);
+  if (config.unattendedAfterMinutes === undefined) return [];
+  return [
+    ...(config.prAutoMerge === true ? [] : ["prAutoMerge is not true"]),
+    ...(resolveWaveDoneAt(primary).waveDoneAt === "pr-open" ? ["waveDoneAt is pr-open"] : []),
+  ];
 }
 
 async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, lookup: HostLookup): Promise<number> {
@@ -544,6 +560,8 @@ export function conductorState(ctx: ConductorContext, deps: ConductorDeps): numb
   const l = load(ctx, deps);
   if (!l.ok) return 1;
   deps.out(stateLine(l.state, l.paths));
+  const minutes = loadConfig(ctx.primary).unattendedAfterMinutes;
+  if (minutes !== undefined) deps.out(CONDUCTOR_OUT.unattendedMinutes(minutes));
   return 0;
 }
 
@@ -800,20 +818,102 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
   return 1;
 }
 
+async function integratorOpen(deps: ConductorDeps, state: ConductorState | undefined, manifestKey: string): Promise<boolean> {
+  if (state === undefined || !isOpenStep(state.step) || state.windowId === null) return false;
+  if (state.manifest !== null && state.manifest !== manifestKey) return false;
+  try { return await deps.driver.exists(state.windowId); } catch { return true; }
+}
+
+async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, command: UnattendedCommand, manifest: string | undefined): Promise<number> {
+  const refuse = (reason: string): void => deps.err(CONDUCTOR_OUT.refused(reason));
+  const l = load(ctx, deps);
+  if (!l.ok) return command.cmd === "cap" ? 2 : 1;
+  const { paths, state } = l;
+  const named = manifest ?? state?.manifest ?? undefined;
+  if (named === undefined) {
+    refuse(UNATTENDED_OUT.refusedNoManifest);
+    return 2;
+  }
+  const manifestKey = insideKey(toPrimaryKey(ctx.primary, path.resolve(ctx.primary, named)));
+  if (manifestKey === undefined) {
+    refuse(UNATTENDED_OUT.refusedUnreadable(named));
+    return 2;
+  }
+  return runUnattended({
+    ...ctx,
+    mailboxDir: paths.mailboxDir,
+    manifestKey,
+    run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
+    integratorOpen: () => integratorOpen(deps, state, manifestKey),
+    mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
+    out: deps.out,
+    refuse,
+    now: deps.now,
+  }, command);
+}
+
 export type ConductorCommand =
   | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done"; prConfirmed?: true } | { cmd: "check" }
-  | { cmd: "open"; target: OpenTarget };
+  | { cmd: "open"; target: OpenTarget } | { cmd: "unattended"; command: UnattendedCommand; manifest?: string };
 
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
 
 const OPEN_FLAGS = new Set(["--record", "--target", "--manifest", "--wave"]);
 
+const REPLY_FLAGS = ["--ratify", "--overturn", "--ticket", "--accept", "--topic"] as const;
+const UNATTENDED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["list", ["--ticket"]], ["cap", []], ["answer", [...REPLY_FLAGS, "--scenarios", "--text"]], ["take-answers", []],
+]);
+
+function parseReply(flags: Map<string, string>): ReplyRequest | undefined {
+  const kinds = REPLY_FLAGS.filter((f) => flags.has(f));
+  const [kind] = kinds;
+  const text = flags.get("--text");
+  const ids = flags.get("--scenarios");
+  if (kinds.length !== 1 || (ids !== undefined && kind !== "--accept")) return undefined;
+  if (kind === "--ratify") return text === undefined ? { kind: "ratify" } : undefined;
+  if (text === undefined) return undefined;
+  const value = flags.get(kind) ?? "";
+  switch (kind) {
+    case "--overturn": {
+      const ruling = Number(value);
+      return WAVE_RE.test(value) && Number.isSafeInteger(ruling) ? { kind: "overturn", ruling, text } : undefined;
+    }
+    case "--ticket": return { kind: "ticket", id: value, text };
+    case "--topic": return { kind: "topic", topic: value, text };
+    case "--accept": {
+      if (ids === undefined) return { kind: "accept", id: value, text };
+      const scenarios = [...new Set(splitScenarioIds(ids))];
+      return scenarios.length === 0 ? undefined : { kind: "accept", id: value, scenarios, text };
+    }
+  }
+}
+
+function parseUnattendedArgv(cmd: string, rest: string[], allowed: readonly string[]): ConductorCommand | undefined {
+  const flags = new Map<string, string>();
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    if ((flag !== "--manifest" && !allowed.includes(flag)) || flags.has(flag)) return undefined;
+    if (flag !== "--ratify" && ++i === rest.length) return undefined;
+    flags.set(flag, flag === "--ratify" ? "" : rest[i]);
+  }
+  const manifest = flags.get("--manifest");
+  if (manifest === "") return undefined;
+  const wrap = (command: UnattendedCommand): ConductorCommand => ({ cmd: "unattended", command, manifest });
+  if (cmd === "list") return wrap({ cmd, ticket: flags.get("--ticket") });
+  if (cmd === "cap" || cmd === "take-answers") return wrap({ cmd });
+  const reply = parseReply(flags);
+  return reply === undefined ? undefined : wrap({ cmd: "answer", reply });
+}
+
 export function parseConductorArgv(argv: string[]): ConductorCommand | undefined {
   const [cmd, ...rest] = argv;
   if (cmd === undefined) return undefined;
   if (cmd === "wave-done" && rest.length === 1 && rest[0] === "--pr-confirmed") return { cmd, prConfirmed: true };
   if (BARE.has(cmd)) return rest.length === 0 ? ({ cmd } as ConductorCommand) : undefined;
+  const allowed = UNATTENDED_FLAGS.get(cmd);
+  if (allowed !== undefined) return parseUnattendedArgv(cmd, rest, allowed);
   if (cmd !== "open" || rest.length === 0 || rest.length % 2 !== 0) return undefined;
   const flags = new Map<string, string>();
   for (let i = 0; i < rest.length; i += 2) {
@@ -859,7 +959,7 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
   const ctx = resolveConductorContext(cwd, deps.git);
   if ("error" in ctx) {
     deps.err(CONDUCTOR_OUT.refused(ctx.error));
-    return 1;
+    return command.cmd === "unattended" && command.command.cmd === "cap" ? 2 : 1;
   }
   switch (command.cmd) {
     case "state": return conductorState(ctx, deps);
@@ -868,6 +968,7 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
     case "wake": return conductorWake(ctx, deps);
     case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
     case "check": return conductorCheck(ctx, deps);
+    case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
   }
 }
 
