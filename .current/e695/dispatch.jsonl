@@ -9,3 +9,5 @@
 {"ts":"2026-12-23T06:10:51.055Z","feature":"e695-held-lanes-only-dependents","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T06:11:27.421Z","feature":"e695-held-lanes-only-dependents","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T06:13:55.334Z","feature":"e695-held-lanes-only-dependents","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T06:14:39.623Z","feature":"e695-held-lanes-only-dependents","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T06:14:54.127Z","feature":"e695-held-lanes-only-dependents","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
