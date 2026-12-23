@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E422-03) for specs/e422-ticket-file-format.md AC8: templates/ticket.md is the starting point for a
-// new ticket, so it must itself pass the checker and carry every required field, or it teaches an invalid ticket.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,7 +21,6 @@ function runChecker(text, name) {
 
 test("AC8 templates/ticket.md, written to a temp file, passes the checker with exit 0", () => {
   const tpl = fs.readFileSync(path.join(ROOT, "templates", "ticket.md"), "utf8");
-  // E611 change 2: the template carries an empty `design:` line after `source:` and its comment entry.
   assert.ok(tpl.includes("\nsource:\ndesign:\n"), "an empty design: line follows source:");
   assert.ok(tpl.includes("\n- design: leave empty unless the work has a design source; then design/<name>.md, or ignored when the human ruled the source ignorable.\n"), "the comment's design entry");
   const r = runChecker(tpl, "template.md");

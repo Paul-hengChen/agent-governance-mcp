@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the `agc eject` command (specs/e108-agc-eject.md). Test names carry the AC
-// number. The usage-text case lives in test/agc-adapters.test.mjs. Scratch repos are real
-// git repos under os.tmpdir(); every run of bin/agc-init.mjs gets a fresh empty HOME so
-// cannot-do item 4 (~/.claude/agents) never reads the operator's machine.
-// Rationale: specs/e260f-comment-rationale.md (test/e108-eject.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,10 +13,6 @@ const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 const ARTIFACT_EXCLUDE_RULES = ["/.current/", "/tasks.md", "/qa_reports/", "/review_reports/"];
 const LANE_EXCLUDE_RULES = [".env", "/node_modules", "/.current/**/base-sha"];
 
-// ---------------------------------------------------------------------------
-// Cleanup registry — mirrors test/e106-init-artifacts-flag.test.mjs /
-// test/e239-init-subdir-exclude.test.mjs.
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -35,21 +24,14 @@ test.after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// A fresh, empty per-call HOME — never the ambient $HOME. Every runAgc()
-// call below is given one explicitly (or defaults to a fresh one) so
-// cannot-do item 4 (~/.claude/agents/*.md) is deterministic.
 function mkTmpHome() {
   return mkTmp("agc-eject-home-");
 }
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -63,8 +45,6 @@ function mkGitRepo(prefix) {
   return repo;
 }
 
-// Same as mkGitRepo, plus one commit — required wherever `git worktree add`
-// or a tracked-file fixture needs a resolvable HEAD.
 function mkGitRepoWithCommit(prefix) {
   const repo = mkGitRepo(prefix);
   fs.writeFileSync(path.join(repo, "README.md"), "seed\n");
@@ -73,8 +53,6 @@ function mkGitRepoWithCommit(prefix) {
   return repo;
 }
 
-// Runs the real CLI with HOME pinned to a fresh temp dir (never the ambient
-// $HOME) and stdin explicitly closed (eject must never read stdin, AC20).
 function runAgc(cwd, args, { home } = {}) {
   const HOME = home ?? mkTmpHome();
   return spawnSync(process.execPath, [AGC_INIT, ...args], {
@@ -98,19 +76,12 @@ function readConfig(ws) {
   return JSON.parse(fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8"));
 }
 
-// `git status --short` lines, WITHOUT a whole-string .trim() first: status
-// codes are column-position-significant (" D file" vs "D  file" mean
-// different things), and a blanket .trim() on the multi-line string strips
-// only the very first line's leading column, corrupting exactly that line.
 function gitStatusShort(repo) {
   return git(repo, ["status", "--short"])
     .split("\n")
     .filter((l) => l.length > 0);
 }
 
-// Byte snapshot of every regular file under `root`, excluding .git — used to
-// assert a dry-run (or a rejected/errored invocation) makes zero filesystem
-// changes.
 function snapshotTree(root) {
   const out = {};
   function walk(dir, rel) {
@@ -162,16 +133,11 @@ function ejectCannotDoRe() {
   return /agc eject cannot do the following — review and act on these yourself:/;
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — dry-run prints the full four-class plan, touches nothing
-// ---------------------------------------------------------------------------
 test("AC1: dry-run prints the full four-class plan, touches nothing", () => {
   const repo = mkGitRepo("e108-ac1-");
   initWorkspace(repo, "local");
   addProcessEvidence(repo);
   addDomainKnowledge(repo);
-  // design/specs are tracked; docs/backlog.md, the runtime artifacts, and
-  // the host-trace files are left untracked (the setup this dry-run case needs, AC1).
   git(repo, ["add", "design", "specs"]);
   git(repo, ["commit", "-q", "-m", "tracked design/specs"]);
 
@@ -204,14 +170,10 @@ test("AC1: dry-run prints the full four-class plan, touches nothing", () => {
   assert.match(r.stdout, /\(iii\) host traces — \.git\/info\/exclude: REMOVE 4 artifact exclude line\(s\)/);
   assert.match(r.stdout, ejectCannotDoRe());
 
-  // Zero filesystem changes.
   assert.deepEqual(snapshotTree(repo), before, "dry-run must not touch any file");
   assert.equal(readExclude(repo), excludeBefore, "dry-run must not touch .git/info/exclude");
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — --yes executes exactly the AC1 plan
-// ---------------------------------------------------------------------------
 test("AC2: --yes executes exactly the AC1 plan", () => {
   const repo = mkGitRepo("e108-ac2-");
   initWorkspace(repo, "local");
@@ -249,9 +211,6 @@ test("AC2: --yes executes exactly the AC1 plan", () => {
   assert.match(r.stdout, ejectCannotDoRe());
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — --purge-knowledge alone is still a dry-run and reports design/specs as tracked
-// ---------------------------------------------------------------------------
 test("AC3: --purge-knowledge alone is still a dry-run and reports design/specs as tracked", () => {
   const repo = mkGitRepo("e108-ac3-");
   initWorkspace(repo, "local");
@@ -274,9 +233,6 @@ test("AC3: --purge-knowledge alone is still a dry-run and reports design/specs a
   assert.deepEqual(snapshotTree(repo), before, "--purge-knowledge without --yes must not touch any file");
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — --yes --purge-knowledge prints git rm for tracked design/specs, does not delete them
-// ---------------------------------------------------------------------------
 test("AC4: --yes --purge-knowledge prints git rm for tracked design/specs, does not delete them", () => {
   const repo = mkGitRepo("e108-ac4-");
   initWorkspace(repo, "local");
@@ -293,7 +249,6 @@ test("AC4: --yes --purge-knowledge prints git rm for tracked design/specs, does 
   assert.ok(fs.existsSync(path.join(repo, "design", "feature.md")), "design/ must NOT be deleted (tracked)");
   assert.ok(fs.existsSync(path.join(repo, "specs", "feature.md")), "specs/ must NOT be deleted (tracked)");
 
-  // Every other disposition from the plain --yes run (AC2) still applies.
   assert.equal(fs.existsSync(path.join(repo, ".current")), false);
   assert.equal(fs.existsSync(path.join(repo, "tasks.md")), false);
   assert.equal(fs.existsSync(path.join(repo, "qa_reports")), false);
@@ -303,9 +258,6 @@ test("AC4: --yes --purge-knowledge prints git rm for tracked design/specs, does 
   assert.equal(fs.existsSync(path.join(repo, ".antigravityrules")), false);
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — repo-mode tracked artifacts get a git rm command, never a delete
-// ---------------------------------------------------------------------------
 test("AC5: repo-mode tracked artifacts get a git rm command, never a delete", () => {
   const repo = mkGitRepo("e108-ac5-");
   initWorkspace(repo, "repo");
@@ -316,7 +268,6 @@ test("AC5: repo-mode tracked artifacts get a git rm command, never a delete", ()
   const r = runAgc(repo, ["eject", "--yes"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // None of the four are deleted from the working tree or the index.
   for (const rel of [".current", "tasks.md", "qa_reports", "review_reports"]) {
     assert.ok(fs.existsSync(path.join(repo, rel)), `${rel} must still be on disk`);
   }
@@ -329,35 +280,26 @@ test("AC5: repo-mode tracked artifacts get a git rm command, never a delete", ()
   assert.ok(tracked.some((f) => f.startsWith("qa_reports/")));
   assert.ok(tracked.some((f) => f.startsWith("review_reports/")));
 
-  // ONE consolidated command covering all four, root form (no qualifier).
   assert.match(r.stderr, /git rm -r \.current tasks\.md qa_reports review_reports\b/);
   assert.doesNotMatch(r.stderr, /run from the repository root/, "root workspace must not print the subdir qualifier");
   assert.match(r.stderr, /Note: history still contains these files after that command\./);
-  // Exactly one such block (one "git rm -r" line naming the four paths together).
   const gitRmMatches = r.stderr.match(/git rm -r /g) ?? [];
   assert.equal(gitRmMatches.length, 1, `expected exactly one git rm -r line, stderr=${r.stderr}`);
 
-  // Host traces still run exactly as in a plain --yes run (AC2) — deleted/edited even though tracked.
   assert.equal(fs.existsSync(path.join(repo, "CLAUDE.md")), false, "tracked CLAUDE.md (block-only) still deleted");
   assert.equal(fs.existsSync(path.join(repo, "AGENTS.md")), false, "tracked AGENTS.md still deleted");
   assert.equal(fs.existsSync(path.join(repo, ".antigravityrules")), false, "tracked .antigravityrules still deleted");
 
-  // Exclude cleanup is a no-op: repo mode never wrote exclude rules.
   assert.match(r.stdout, /\(iii\) host traces — \.git\/info\/exclude: nothing to remove/);
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — disposition is per-path on actual tracked state, independent of the declared artifacts value
-// ---------------------------------------------------------------------------
 test("AC6: disposition is per-path on actual tracked state, independent of the declared artifacts value", () => {
   const repo = mkGitRepoWithCommit("e108-ac6-");
-  // No "artifacts" key at all (undeclared).
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
   fs.writeFileSync(path.join(repo, ".current", ".config.json"), JSON.stringify({ schema_version: 2, host: "claude-code" }, null, 2) + "\n");
   fs.writeFileSync(path.join(repo, ".current", "seed.txt"), "untracked machine state\n");
   fs.mkdirSync(path.join(repo, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(repo, "qa_reports", "review_T-1.md"), "untracked evidence\n");
-  // tasks.md IS tracked (mixed/legacy state).
   fs.writeFileSync(path.join(repo, "tasks.md"), "# Tasks\n");
   git(repo, ["add", "tasks.md"]);
   git(repo, ["commit", "-q", "-m", "tracked tasks.md, legacy state"]);
@@ -374,11 +316,7 @@ test("AC6: disposition is per-path on actual tracked state, independent of the d
   assert.match(r.stdout, /declared artifacts mode: undeclared/);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — docs/backlog.md is kept by default and handled as domain knowledge under --purge-knowledge
-// ---------------------------------------------------------------------------
 test("AC7: docs/backlog.md is kept by default and handled as domain knowledge under --purge-knowledge", () => {
-  // (a) default: kept, with or without --yes.
   {
     const repo = mkGitRepo("e108-ac7a-");
     initWorkspace(repo, "local");
@@ -395,7 +333,6 @@ test("AC7: docs/backlog.md is kept by default and handled as domain knowledge un
     assert.ok(fs.existsSync(path.join(repo, "docs", "backlog.md")), "backlog.md must survive plain --yes");
     assert.equal(fs.readFileSync(path.join(repo, "docs", "backlog.md"), "utf-8"), before);
   }
-  // (b) --purge-knowledge --yes, untracked backlog -> deleted.
   {
     const repo = mkGitRepo("e108-ac7b-");
     initWorkspace(repo, "local");
@@ -405,7 +342,6 @@ test("AC7: docs/backlog.md is kept by default and handled as domain knowledge un
     assert.equal(r.status, 0, `stderr=${r.stderr}`);
     assert.equal(fs.existsSync(path.join(repo, "docs", "backlog.md")), false, "untracked backlog.md must be deleted");
   }
-  // (c) --purge-knowledge --yes, tracked backlog -> named in the git rm -r line, never deleted.
   {
     const repo = mkGitRepo("e108-ac7c-");
     initWorkspace(repo, "local");
@@ -420,9 +356,6 @@ test("AC7: docs/backlog.md is kept by default and handled as domain knowledge un
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — CLAUDE.md with user prose keeps the prose, loses only the marked block
-// ---------------------------------------------------------------------------
 test("AC8: CLAUDE.md with user prose keeps the prose, loses only the marked block", () => {
   const repo = mkGitRepo("e108-ac8-");
   initWorkspace(repo, "local");
@@ -441,12 +374,9 @@ test("AC8: CLAUDE.md with user prose keeps the prose, loses only the marked bloc
   assert.match(r.stdout, /\(iii\) host traces — CLAUDE\.md: adapter block removed \(file kept, other content preserved\)/);
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — CLAUDE.md holding only the block is deleted entirely
-// ---------------------------------------------------------------------------
 test("AC9: CLAUDE.md holding only the block is deleted entirely", () => {
   const repo = mkGitRepo("e108-ac9-");
-  initWorkspace(repo, "local"); // fresh init: CLAUDE.md holds only the block
+  initWorkspace(repo, "local");
 
   const r = runAgc(repo, ["eject", "--yes"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
@@ -457,11 +387,7 @@ test("AC9: CLAUDE.md holding only the block is deleted entirely", () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — CLAUDE.md absent or unmarked is silently skipped
-// ---------------------------------------------------------------------------
 test("AC10: CLAUDE.md absent or unmarked is silently skipped", () => {
-  // (a) absent entirely.
   {
     const repo = mkGitRepo("e108-ac10a-");
     initWorkspace(repo, "local");
@@ -470,7 +396,6 @@ test("AC10: CLAUDE.md absent or unmarked is silently skipped", () => {
     assert.equal(r.status, 0);
     assert.doesNotMatch(r.stdout, /CLAUDE\.md/);
   }
-  // (b) present with no markers at all.
   {
     const repo = mkGitRepo("e108-ac10b-");
     initWorkspace(repo, "local");
@@ -484,12 +409,9 @@ test("AC10: CLAUDE.md absent or unmarked is silently skipped", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — template-identical AGENTS.md/.antigravityrules are deleted
-// ---------------------------------------------------------------------------
 test("AC11: template-identical AGENTS.md/.antigravityrules are deleted", () => {
   const repo = mkGitRepo("e108-ac11-");
-  initWorkspace(repo, "local"); // both written byte-identical to the installed template
+  initWorkspace(repo, "local");
   const r = runAgc(repo, ["eject", "--yes"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
   assert.equal(fs.existsSync(path.join(repo, "AGENTS.md")), false);
@@ -498,9 +420,6 @@ test("AC11: template-identical AGENTS.md/.antigravityrules are deleted", () => {
   assert.match(r.stdout, /\(iii\) host traces — \.antigravityrules: deleted \(matched the installed template\)/);
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — a non-template-matching AGENTS.md/.antigravityrules is flagged, never deleted
-// ---------------------------------------------------------------------------
 test("AC12: a non-template-matching AGENTS.md/.antigravityrules is flagged, never deleted", () => {
   const repo = mkGitRepo("e108-ac12-");
   initWorkspace(repo, "local");
@@ -517,14 +436,9 @@ test("AC12: a non-template-matching AGENTS.md/.antigravityrules is flagged, neve
       /\(iii\) host traces — AGENTS\.md: KEPT — may hold content beyond agc's own template; review and remove by hand/,
     );
   }
-  // .antigravityrules (untouched, still template-identical) IS deleted alongside — the
-  // AGENTS.md advisory does not block the sibling file.
   assert.equal(fs.existsSync(path.join(repo, ".antigravityrules")), false);
 });
 
-// ---------------------------------------------------------------------------
-// AC13 — absent adapter files are silently skipped
-// ---------------------------------------------------------------------------
 test("AC13: absent adapter files are silently skipped", () => {
   const repo = mkGitRepo("e108-ac13-");
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
@@ -532,7 +446,6 @@ test("AC13: absent adapter files are silently skipped", () => {
     path.join(repo, ".current", ".config.json"),
     JSON.stringify({ schema_version: 2, host: "claude-code", artifacts: "repo" }, null, 2) + "\n",
   );
-  // No CLAUDE.md, no AGENTS.md, no .antigravityrules at all.
   const r = runAgc(repo, ["eject"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.doesNotMatch(r.stdout, /AGENTS\.md/);
@@ -540,9 +453,6 @@ test("AC13: absent adapter files are silently skipped", () => {
   assert.doesNotMatch(r.stdout, /CLAUDE\.md/);
 });
 
-// ---------------------------------------------------------------------------
-// AC14 — exclude-line removal never touches LANE_EXCLUDE_RULES or unrelated lines
-// ---------------------------------------------------------------------------
 test("AC14: exclude-line removal never touches LANE_EXCLUDE_RULES or unrelated lines", () => {
   const repo = mkGitRepo("e108-ac14-");
   initWorkspace(repo, "local");
@@ -562,9 +472,6 @@ test("AC14: exclude-line removal never touches LANE_EXCLUDE_RULES or unrelated l
   }
 });
 
-// Unsafe-segment workspaces (wildcard, backslash): `agc init` refuses --artifacts=local
-// there, so eject has nothing to remove and the plan must carry no ".git/info/exclude" line
-// at all (specs/e243-init-path-escape-refusal.md).
 test("AC7 (E243): eject skips the exclude-line plan entry cleanly on a wildcard or backslash workspace, same shape for both", (t) => {
   if (process.platform === "win32") {
     t.skip(
@@ -579,10 +486,6 @@ test("AC7 (E243): eject skips the exclude-line plan entry cleanly on a wildcard 
     const repo = mkGitRepoWithCommit(`e108-e243-ac7-${label}-`);
     const sub = path.join(repo, name);
     fs.mkdirSync(sub, { recursive: true });
-    // `agc init --artifacts=local` itself would have refused here (the wildcard
-    // refusal, later widened to also cover backslash/control characters, E239/E243)
-    // — hand-author the config the same way
-    // test/e239-init-subdir-exclude.test.mjs's AC13/AC19 cases do.
     fs.mkdirSync(path.join(sub, ".current"), { recursive: true });
     fs.writeFileSync(
       path.join(sub, ".current", ".config.json"),
@@ -601,16 +504,11 @@ test("AC7 (E243): eject skips the exclude-line plan entry cleanly on a wildcard 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC15 — subdirectory eject never touches a sibling root workspace's artifacts
-// ---------------------------------------------------------------------------
 test("AC15: subdirectory eject never touches a sibling root workspace's artifacts", () => {
   const repo = mkGitRepo("e108-ac15-");
-  // Root workspace: its own agc init + full removable content.
   initWorkspace(repo, "local");
   addProcessEvidence(repo);
 
-  // Subdir workspace.
   const sub = path.join(repo, "sub");
   fs.mkdirSync(sub, { recursive: true });
   initWorkspace(sub, "local");
@@ -631,14 +529,12 @@ test("AC15: subdirectory eject never touches a sibling root workspace's artifact
   const r = runAgc(sub, ["eject", "--yes"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // Subdir's own artifacts are gone.
   assert.equal(fs.existsSync(path.join(sub, ".current")), false);
   assert.equal(fs.existsSync(path.join(sub, "tasks.md")), false);
   assert.equal(fs.existsSync(path.join(sub, "qa_reports")), false);
   assert.equal(fs.existsSync(path.join(sub, "review_reports")), false);
   assert.equal(fs.existsSync(path.join(sub, "CLAUDE.md")), false);
 
-  // Root workspace's own artifacts are completely untouched.
   assert.equal(fs.readFileSync(path.join(repo, ".current", ".config.json"), "utf-8"), rootSnapshotBefore.config);
   assert.equal(fs.readFileSync(path.join(repo, "tasks.md"), "utf-8"), rootSnapshotBefore.tasks);
   assert.equal(fs.readFileSync(path.join(repo, "CLAUDE.md"), "utf-8"), rootSnapshotBefore.claude);
@@ -647,8 +543,6 @@ test("AC15: subdirectory eject never touches a sibling root workspace's artifact
   assert.ok(fs.existsSync(path.join(repo, "qa_reports")), "root qa_reports/ must survive");
   assert.ok(fs.existsSync(path.join(repo, "review_reports")), "root review_reports/ must survive");
 
-  // The root's own root-anchored exclude lines are byte-identical afterward;
-  // only sub/'s prefixed lines are gone.
   const excludeAfter = readExclude(repo);
   for (const rule of ARTIFACT_EXCLUDE_RULES) {
     assert.match(excludeAfter, new RegExp(`^${rule.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m"), `root rule ${rule} must survive`);
@@ -659,9 +553,6 @@ test("AC15: subdirectory eject never touches a sibling root workspace's artifact
   assert.notEqual(excludeAfter, excludeBefore, "sub/'s own lines must actually have been removed");
 });
 
-// ---------------------------------------------------------------------------
-// AC16 — eject refuses inside a linked worktree, same as feature start/finish
-// ---------------------------------------------------------------------------
 test("AC16: eject refuses inside a linked worktree, same as feature start/finish", () => {
   const repo = mkGitRepoWithCommit("e108-ac16-");
   const lane = mkTmp("e108-ac16-lane-");
@@ -671,19 +562,14 @@ test("AC16: eject refuses inside a linked worktree, same as feature start/finish
   const r = runAgc(lane, ["eject", "--yes"]);
   assert.equal(r.status, 1, `expected exit 1 (stdout=${r.stdout} stderr=${r.stderr})`);
   assert.match(r.stderr, /refusing to run from inside a linked git worktree/);
-  // git reports worktree paths realpath'd (macOS: /var -> /private/var), so
-  // the message is compared against the canonical form, not the raw mkTmp() path.
   const canonicalRepo = fs.realpathSync(repo);
   assert.match(r.stderr, new RegExp(`run it from the primary checkout \\(${canonicalRepo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`));
   assert.doesNotMatch(r.stdout, /agc eject — (plan|applying)/, "no plan may be printed before the refusal");
   assert.deepEqual(snapshotTree(lane), before, "zero filesystem changes on refusal");
 });
 
-// ---------------------------------------------------------------------------
-// AC17 — outside a git repo, plain deletion still runs and exclude cleanup is skipped with a note
-// ---------------------------------------------------------------------------
 test("AC17: outside a git repo, plain deletion still runs and exclude cleanup is skipped with a note", () => {
-  const ws = mkTmp("e108-ac17-"); // deliberately NOT a git repo
+  const ws = mkTmp("e108-ac17-");
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   fs.writeFileSync(path.join(ws, ".current", "seed.txt"), "x\n");
   fs.writeFileSync(path.join(ws, "tasks.md"), "# Tasks\n");
@@ -703,9 +589,6 @@ test("AC17: outside a git repo, plain deletion still runs and exclude cleanup is
   assert.match(r.stdout, /\(iii\) host traces — \.git\/info\/exclude: skipped \(not inside a git repository\)/);
 });
 
-// ---------------------------------------------------------------------------
-// AC18 — idempotent second run reports nothing to eject
-// ---------------------------------------------------------------------------
 test("AC18: idempotent second run reports nothing to eject", () => {
   const repo = mkGitRepo("e108-ac18-");
   initWorkspace(repo, "local");
@@ -721,21 +604,17 @@ test("AC18: idempotent second run reports nothing to eject", () => {
   assert.deepEqual(snapshotTree(repo), before, "second run must make no changes");
   assert.equal(readExclude(repo), excludeBefore);
 
-  // Dry-run (no --yes) form too.
   const r3 = runAgc(repo, ["eject"]);
   assert.equal(r3.status, 0);
   assert.match(r3.stdout, /^agc eject — nothing to eject\.$/m);
 });
 
-// ---------------------------------------------------------------------------
-// AC19 — the cannot-do block is always present, in both dry-run and --yes output
-// ---------------------------------------------------------------------------
 test("AC19: the cannot-do block is always present, in both dry-run and --yes output", () => {
   const cases = [[], ["--yes"], ["--purge-knowledge"], ["--yes", "--purge-knowledge"]];
   for (const flags of cases) {
     const repo = mkGitRepo(`e108-ac19-${flags.join("").replace(/-/g, "")}-`);
     initWorkspace(repo, "local");
-    const home = mkTmpHome(); // empty — no ~/.claude/agents/*.md
+    const home = mkTmpHome();
     const r = runAgc(repo, ["eject", ...flags], { home });
     assert.equal(r.status, 0, `flags=${flags.join(" ")} stderr=${r.stderr}`);
     assert.match(r.stdout, /agc eject cannot do the following — review and act on these yourself:/);
@@ -744,14 +623,10 @@ test("AC19: the cannot-do block is always present, in both dry-run and --yes out
     assert.match(r.stdout, /3\. Edit your host's MCP\/settings registration:/);
     assert.match(r.stdout, /claude mcp remove -s user agent-governance-mcp/);
     assert.match(r.stdout, /4\. Remove the machine-wide subagent templates in ~\/\.claude\/agents\/:/);
-    // Empty HOME/.claude/agents -> the "(none)" filler, per this file's dispatch brief.
     assert.match(r.stdout, /Present:\n\s+\(none\)\n/);
   }
 });
 
-// ---------------------------------------------------------------------------
-// cannot-do item 4 — populated ~/.claude/agents/*.md listing (contrast to "(none)")
-// ---------------------------------------------------------------------------
 test("cannot-do item 4: installed machine-wide subagent templates are listed with the rm command", () => {
   const repo = mkGitRepo("e108-cannotdo4-");
   initWorkspace(repo, "local");
@@ -763,7 +638,6 @@ test("cannot-do item 4: installed machine-wide subagent templates are listed wit
   assert.ok(templateNames.length > 0, "fixture precondition: shipped templates must exist");
   const first = templateNames[0];
   fs.writeFileSync(path.join(agentsDir, first), "# a real installed subagent template\n");
-  // A file that does NOT match any shipped template name must never appear.
   fs.writeFileSync(path.join(agentsDir, "my-own-agent.md"), "# not agc's\n");
 
   const r = runAgc(repo, ["eject"], { home });
@@ -774,9 +648,6 @@ test("cannot-do item 4: installed machine-wide subagent templates are listed wit
   assert.match(r.stdout, new RegExp(`rm ${expectedPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 });
 
-// ---------------------------------------------------------------------------
-// AC20 — eject never prompts, runs to completion with stdin closed
-// ---------------------------------------------------------------------------
 test("AC20: eject never prompts, runs to completion with stdin closed", () => {
   const repo = mkGitRepo("e108-ac20-");
   initWorkspace(repo, "local");
@@ -784,7 +655,7 @@ test("AC20: eject never prompts, runs to completion with stdin closed", () => {
     const r = spawnSync(process.execPath, [AGC_INIT, ...args], {
       cwd: repo,
       encoding: "utf-8",
-      stdio: ["ignore", "pipe", "pipe"], // stdin explicitly closed
+      stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, HOME: mkTmpHome() },
       timeout: 10000,
     });
@@ -793,9 +664,6 @@ test("AC20: eject never prompts, runs to completion with stdin closed", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC21 — an unknown flag is a usage error, exit 2, no changes
-// ---------------------------------------------------------------------------
 test("AC21: an unknown flag is a usage error, exit 2, no changes", () => {
   const repo = mkGitRepo("e108-ac21-");
   initWorkspace(repo, "local");
@@ -809,15 +677,9 @@ test("AC21: an unknown flag is a usage error, exit 2, no changes", () => {
   assert.deepEqual(snapshotTree(repo), before, "an unknown flag must make zero filesystem changes");
 });
 
-// ---------------------------------------------------------------------------
-// AC24 — plan header reports the declared artifacts mode and the no-recovery note
-// ---------------------------------------------------------------------------
 test("AC24: plan header reports the declared artifacts mode and the no-recovery note", () => {
   const repo = mkGitRepo("e108-ac24-");
   initWorkspace(repo, "local");
-  // .current/ stays untracked (-> DELETE, no-recovery note); tasks.md becomes
-  // tracked despite the declared "local" mode (-> local-not-honoured note).
-  // -f: local mode just excluded it via .git/info/exclude.
   git(repo, ["add", "-f", "tasks.md"]);
   git(repo, ["commit", "-q", "-m", "tasks.md tracked despite local mode"]);
 
@@ -827,7 +689,6 @@ test("AC24: plan header reports the declared artifacts mode and the no-recovery 
   assert.match(r.stdout, /note: local mode was not in effect for the tracked path\(s\) listed below/);
   assert.match(r.stdout, /untracked paths marked DELETE have no git recovery — once deleted they are gone/);
 
-  // repo mode: no local-not-honoured note (nothing to honour); still names the mode.
   const repo2 = mkGitRepo("e108-ac24b-");
   initWorkspace(repo2, "repo");
   const r2 = runAgc(repo2, ["eject"]);
@@ -836,15 +697,11 @@ test("AC24: plan header reports the declared artifacts mode and the no-recovery 
   assert.doesNotMatch(r2.stdout, /local mode was not in effect/);
 });
 
-// ---------------------------------------------------------------------------
-// AC25 — --yes refuses while linked worktrees exist; dry-run warns
-// ---------------------------------------------------------------------------
 test("AC25: --yes refuses while linked worktrees exist; dry-run warns", () => {
   const repo = mkGitRepoWithCommit("e108-ac25-");
   initWorkspace(repo, "local");
   const lane = mkTmp("e108-ac25-lane-");
   git(repo, ["worktree", "add", lane, "-b", "feat/e108-ac25"]);
-  // git worktree list prints realpath'd paths (macOS: /var -> /private/var).
   const canonicalLane = fs.realpathSync(lane);
 
   const before = snapshotTree(repo);
@@ -862,14 +719,6 @@ test("AC25: --yes refuses while linked worktrees exist; dry-run warns", () => {
   assert.match(rDry.stdout, /agc eject — plan for/, "dry-run still prints the plan after the warning");
 });
 
-// ---------------------------------------------------------------------------
-// Tracked host-trace files (host config that git tracks) are still deleted or
-// edited by eject, not just reported — cases A-D and G from the code review's
-// round-2 table (review_reports/review_T-E108-01.md, "Round 2").
-// ---------------------------------------------------------------------------
-
-// Case A: all three host-trace files tracked, CLAUDE.md block-only (whole
-// file deleted).
 test("tracked host-trace: all three tracked, CLAUDE.md block-only — listed as deleted", () => {
   const repo = mkGitRepo("e108-htA-");
   initWorkspace(repo, "local");
@@ -897,7 +746,6 @@ test("tracked host-trace: all three tracked, CLAUDE.md block-only — listed as 
   assert.deepEqual(status, [" D .antigravityrules", " D AGENTS.md", " D CLAUDE.md"]);
 });
 
-// Case B: tracked CLAUDE.md with adopter prose (edit-in-place branch).
 test("tracked host-trace: tracked CLAUDE.md with prose — listed as edited", () => {
   const repo = mkGitRepo("e108-htB-");
   initWorkspace(repo, "local");
@@ -917,10 +765,9 @@ test("tracked host-trace: tracked CLAUDE.md with prose — listed as edited", ()
   assert.match(fs.readFileSync(path.join(repo, "CLAUDE.md"), "utf-8"), /^# prose\n/);
 });
 
-// Case C: everything untracked — no uncommitted-change list at all.
 test("tracked host-trace: untracked host-trace files — no uncommitted-change list printed", () => {
   const repo = mkGitRepo("e108-htC-");
-  initWorkspace(repo, "local"); // never git add'd
+  initWorkspace(repo, "local");
   for (const args of [["eject"], ["eject", "--yes"]]) {
     const r = runAgc(repo, args);
     assert.equal(r.status, 0, `args=${args.join(" ")} stderr=${r.stderr}`);
@@ -929,7 +776,6 @@ test("tracked host-trace: untracked host-trace files — no uncommitted-change l
   }
 });
 
-// Case D: subdirectory workspace, tracked — subdir-prefixed display paths.
 test("tracked host-trace: subdirectory workspace — uncommitted list uses subdir-prefixed paths", () => {
   const repo = mkGitRepo("e108-htD-");
   const sub = path.join(repo, "sub");
@@ -946,17 +792,11 @@ test("tracked host-trace: subdirectory workspace — uncommitted list uses subdi
   assert.doesNotMatch(r.stdout, /^  CLAUDE\.md \(deleted\)$/m, "must never print the un-prefixed display form");
 });
 
-// Case G: no-op branches (no block found; a non-matching adapter file KEPT)
-// never leak into the tracked-change list — only the one file that actually
-// changed appears.
 test("tracked host-trace: no-op branches (no block, KEPT-advisory) never appear in the change list", () => {
   const repo = mkGitRepo("e108-htG-");
   initWorkspace(repo, "local");
-  // CLAUDE.md tracked but with the marker block stripped out (no-op branch).
   fs.writeFileSync(path.join(repo, "CLAUDE.md"), "# plain notes, no agc block\n");
-  // AGENTS.md tracked but edited beyond the template (KEPT-advisory branch).
   fs.appendFileSync(path.join(repo, "AGENTS.md"), "\n# adopter addition\n");
-  // .antigravityrules tracked and still template-identical (the one real change).
   git(repo, ["add", "CLAUDE.md", "AGENTS.md", ".antigravityrules"]);
   git(repo, ["commit", "-q", "-m", "mixed host-trace states"]);
 
@@ -970,13 +810,7 @@ test("tracked host-trace: no-op branches (no block, KEPT-advisory) never appear 
   assert.deepEqual(status, [" D .antigravityrules"]);
 });
 
-// ---------------------------------------------------------------------------
-// git rm -r line forms: root (no qualifier) vs subdirectory (qualifier)
-// ---------------------------------------------------------------------------
 test("git rm -r line: root workspace never prints the subdirectory qualifier (see AC5/AC6)", () => {
-  // Covered directly by the tracked-artifact cases above (AC5, AC6); this test
-  // only pins the negative assertion as its own named case per this file's
-  // dispatch brief.
   const repo = mkGitRepoWithCommit("e108-gitrmroot-");
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
   fs.writeFileSync(
@@ -1011,9 +845,6 @@ test("git rm -r line: subdirectory workspace includes the repository-root qualif
   assert.match(r.stderr, /git rm -r sub\/tasks\.md\b/);
 });
 
-// ---------------------------------------------------------------------------
-// Boundary / security smoke (SOP Phase 3d — always included)
-// ---------------------------------------------------------------------------
 test("boundary: an empty-string argument is an unknown-option usage error", () => {
   const repo = mkGitRepo("e108-boundary-empty-");
   initWorkspace(repo, "local");
@@ -1042,7 +873,3 @@ test("boundary: a flag-shaped argument carrying embedded whitespace/newlines is 
   assert.match(r.stderr, /agc eject: unknown option/);
   assert.deepEqual(snapshotTree(repo), before, "a malformed combined flag must never be silently accepted");
 });
-
-// N/A: auth/permission boundary tests — agc eject has no access-control
-// surface (a local CLI acting on the invoking user's own working tree; see
-// this file's header comment).

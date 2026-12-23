@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E290-02) for specs/e290-lane-protocol-generic.md AC-E290-5, 7, 8, 9.
-// WHY: docs/lane-protocol.md is read by every adopter's lanes (E289 points render at the agc install), so it must
-// hold only rules true in any repo; this repo's own facts live in docs/lane-protocol-addendum.md, selected by the
-// `laneProtocolAddendum` config key. These tests pin that this repo's config names the addendum, this repo's render
-// uses the two-layer pointer, and neither file's prose leaks into the dispatch prompt (the prompt points at the
-// files, never copies). E526 (R11): the leak tests write their own generic file (temporary install root) and
-// addendum (temporary primary) instead of reading the real documents.
-// Resident-test hygiene: no fixed sha, no real specs/fanout-*.md; the render uses the frozen e177a fixture.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -33,9 +23,6 @@ const TWO_LAYER =
   "先完整讀 docs/lane-protocol.md（agc 通用規則，包括信箱與回報格式）和 docs/lane-protocol-addendum.md（本 repo 的補充規則），再讀 R1 + R2。";
 const UNSET_POINTER = "先完整讀 docs/lane-protocol.md（共同規則，包括信箱與回報格式），";
 
-// E526: the render's primary is a temporary copy of this repo's .current/.config.json and the addendum file the
-// config names (render only checks that the addendum exists), so the scan in scripts/check-doc-reads.mjs never
-// sees a render rooted at the checkout; install root is still this checkout.
 function renderHere() {
   const primary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e290-here-")));
   try {
@@ -57,8 +44,6 @@ function renderHereAt(primary) {
   return r.prompt;
 }
 
-// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S4); the prompt is
-// compared with the install root (this checkout, either spelling) replaced by one fixed stand-in.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
@@ -73,8 +58,6 @@ test("AC-E290-7: this repo's render carries the two-layer pointer, not the key-u
 
 const longLines = (text) => text.split("\n").map((l) => l.trim()).filter((l) => l.length > 20);
 
-// E526: the two lane-protocol files the leak tests write themselves. Short lines (20 chars or fewer) are included
-// on purpose, for AC-E290-9's whole-line check.
 const FAKE_GENERIC = [
   "# Fake generic rules",
   "",
@@ -104,10 +87,6 @@ const freshDir = (label) => {
   return d;
 };
 
-/**
- * Render the frozen e177a fixture against a temporary install root holding FAKE_GENERIC, with a temporary primary
- * whose config sets laneProtocolAddendum to FAKE_ADDENDUM (keySet) or that has no config (key unset).
- */
 function renderFake(keySet) {
   const install = freshDir("install");
   fs.mkdirSync(path.join(install, "docs"));
@@ -128,7 +107,6 @@ function renderFake(keySet) {
   if (keySet) assert.ok(r.prompt.includes(ADDENDUM_REL), "the key-set prompt names the addendum by path");
   return r.prompt;
 }
-/** The lane-protocol files each render points at: key unset → the generic file only; key set → both. */
 const CASES = [
   ["key unset", false, [["generic", FAKE_GENERIC]]],
   ["key set", true, [["generic", FAKE_GENERIC], ["addendum", FAKE_ADDENDUM]]],

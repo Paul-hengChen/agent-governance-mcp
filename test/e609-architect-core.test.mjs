@@ -1,19 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E609-01) for docs/tickets/E609.md S1-S3 (specs/e609-architect-core.md): architect's bundled SOP is cut to
-// agc's process and registered for role guides (load step 2, beside sr-engineer, qa-engineer, code-reviewer and pm),
-// its craft moves to this repository's role guides, its visual-harness duty is dropped, it reads external refs from
-// the handoff ledger and scenarios from the ticket, and it designs baseline reach mechanisms itself.
-// WHY: agc ships every adopter the same architect core; one maintainer's craft (persona, Sequence Diagram / Decision
-// Records sections, an example artifact, the harness details) belongs in a role guide the adopter owns (E602), and a
-// harness-task check architect only runs when pm routes to it was never a reliable guard (R6).
-// S4 (full suite) and S5 (role guide bodies vs test/fixtures/e609/architect-body.txt and qa-guide-tail.txt) are
-// command-verified; no test here. The role guide files are tracked documents, which tests may not read
-// (test/e538-no-doc-reads.test.mjs): S3 checks only what the composition serves. Tests may not read git history, so
-// the expected core is the frozen fixture test/fixtures/e609/expected-core.md (the core before this ticket with only
-// ticket changes 2-5, 10 and 11 applied), the moved text is test/fixtures/e609/architect-body.txt and
-// qa-guide-tail.txt, and the old text that is deleted or replaced is test/fixtures/e609/deleted-text.txt. No absolute
-// local path or sha is pinned.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,15 +29,10 @@ const lineStarting = (text, prefix) => {
 };
 const trimEnd = (s) => s.replace(/\s+$/, "");
 
-// The four blocks moved to the architect role guide (change 7), split from the S5 fixture: one blank line apart. The
-// example artifact holds blank lines of its own between its H2 sections, so it is rejoined from the fourth block on.
 const BODY_PARTS = fixture("architect-body.txt").replace(/\n$/, "").split("\n\n");
 const MOVED_BLOCKS = [...BODY_PARTS.slice(0, 3), BODY_PARTS.slice(3).join("\n\n")];
-// The six Visual Harness sub-bullets as they stood (change 2), the Task ordering rule, step 4a and the harness row
-// (change 3): one line each.
 const DELETED_LINES = linesOf(fixture("deleted-text.txt"));
 
-// Ticket strings, verbatim (docs/tickets/E609.md changes 4, 5, 10, 11).
 const SCHEMA_HEAD =
   "Every architecture artifact MUST contain these H2 sections; sections your role guide adds may go before, between or after them:";
 const MATRIX =
@@ -79,12 +58,11 @@ const CALL_SHAPE =
 const UNREACHABLE_ROW =
   "| baseline unreachable | Blocked | `Architect blocked: baseline '<id>' — the product cannot be driven into its capture state` | human |";
 
-// E602 render strings, verbatim (docs/tickets/E602.md strings table).
 const CORE_HEADING = "## Core SOP (agc)";
 const CORE_BLOCK =
   "## Core SOP (agc)\nThis section is agc's process. Where the role guide below disagrees with it, this section wins. If your subagent definition carries a role guide of its own, that guide takes precedence over the role guide below.\n\n";
 const GUIDE_HEADING = "## Role guide";
-const ARCH_STEP = 2; // ticket change 1: architect's role guide is loaded before core step 2
+const ARCH_STEP = 2;
 const GUIDE_DIR = ".claude/skills/agc-architect";
 const GUIDE_BLOCK =
   "## Role guide\n" +
@@ -98,7 +76,6 @@ const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e609-architec
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let seq = 0;
 
-/** A temp managed workspace with a handoff (no design arm) and a .current/.config.json with no roleGuides key. */
 async function workspace() {
   const ws = path.join(TMP, `ws-${seq++}`);
   fs.mkdirSync(ws, { recursive: true });
@@ -108,7 +85,6 @@ async function workspace() {
   return ws;
 }
 
-/** architect's core text as served: shipped content/, partial expansion, transforms, install-root fill (as e602). */
 function coreText(host) {
   const load = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
   const raw = composeSkill(ARCH_FILE, hostCapabilitiesFor(host), load, () => false);
@@ -116,7 +92,6 @@ function coreText(host) {
   return fillInstallRoot(applyTextTransforms(body, { fullDetail: false }));
 }
 
-/** The role SOP part of a role prompt: after the constitution's separator, before the model hint / state. */
 function promptPart(text) {
   const start = text.indexOf(SEP);
   assert.notEqual(start, -1, "the prompt has a constitution / skill separator");
@@ -127,11 +102,7 @@ function promptPart(text) {
   return rest.slice(0, end);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("E609 S1: content/skill-architect.md keeps only process — 46 lines, the kept parts with unchanged text, the change 4, 5, 10 and 11 text, steps 1 to 7 with no 4a, the baseline unreachable row, none of the text of changes 2 and 3", () => {
-  // WHY: the core is what agc serves every adopter (R1); nothing but the ticket's edits may change the kept text, and
-  // steps 1 to 7 keep their numbers so "(see SOP step 6)" and the role guide load step 2 still point at the right step.
   const arch = readArch();
   assert.equal(linesOf(arch).length, 46, "the file has 46 lines (the 45 of the first cut plus the Without architect sub-bullet)");
   assert.ok(arch.startsWith("---\nrecommended_model: opus\n---\n# Skill: architect\n"), "front matter and title kept");
@@ -183,8 +154,6 @@ test("E609 S1: content/skill-architect.md keeps only process — 46 lines, the k
 });
 
 test("E609 S2: with no roleGuides key, the architect prompt and tw_switch_role(\"architect\") each serve the core heading, the core sentence and the architect core text, with no role guide heading and no warning, identical on both paths", async () => {
-  // WHY: registering architect (R2) makes agc's core always served under the fixed heading block that tells the agent
-  // the core wins over any role guide; a workspace that names no guide gets the core alone, without noise.
   const ws = await workspace();
   const res = JSON.parse(switchRole("architect", ws));
   assert.equal(res.error, undefined, `switchRole(architect) served without error: ${res.error}`);
@@ -199,9 +168,6 @@ test("E609 S2: with no roleGuides key, the architect prompt and tw_switch_role(\
 });
 
 test("E609 S3: composing tw_switch_role(\"architect\") in this repository serves the core, then a role guide block with the host-load line naming step 2 and agc-architect", () => {
-  // WHY: the removed craft is not dropped, it is this repository's own role guide (R7); with `host: "claude-code"`
-  // and a `.claude/skills/` path E602 hands it to the host to load, so the composed SOP names the skill and pastes
-  // none of its body. Both render paths must serve the same role SOP part.
   setActiveStorage(new FileHandoffStorage());
   assert.ok(fs.existsSync(path.join(ROOT, GUIDE_DIR, "SKILL.md")), "the architect role guide file exists");
   const res = JSON.parse(switchRole("architect", ROOT));

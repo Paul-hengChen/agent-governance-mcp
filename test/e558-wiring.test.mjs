@@ -1,5 +1,3 @@
-// Coded by @qa-engineer
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -19,7 +17,6 @@ test("S8 — the check runs before tests and in CI, not at build: pretest builds
   assert.equal(s["check:agent-map"], "node scripts/check-agent-map.mjs", "npm run check:agent-map runs the checker");
   const pretest = norm(s.pretest).split(" && ");
   assert.deepEqual(pretest.slice(0, 2), ["npm run build", "npm run check:agent-map"], "pretest: the build first, then the check");
-  // Frozen pre-E558 value: the check must not move to build time.
   assert.equal(s.postbuild, "npm run check:transitions-sync", "postbuild unchanged");
 
   const steps = CI?.jobs?.test?.steps;

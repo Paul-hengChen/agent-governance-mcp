@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the role-boundary spec (specs/c16-c10-role-boundary.md, AC-3/AC-4).
-// Bogus ids once reached completed_tasks from a role that never judged the
-// work. Since E435 code-reviewer is the chain's only judge and only ledger
-// writer: NON_JUDGE_COMPLETED_TASKS_REJECTED (pipeline step 9) rejects a
-// non-empty completed_tasks from every other agent_id, qa-engineer included.
-// It keys only on parsed args, so the tests pin file mode and SQLite mode alike.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/reviewer-completed-tasks-gate.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,21 +11,13 @@ import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip the
-// SQLite-mode block gracefully if it's not installed locally — same guard as
-// test/visual-round-sqlite.test.mjs and test/dispatch-pins.test.mjs S1.
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode reviewer-completed-tasks-gate tests skipped");
 }
-
-// ---------------------------------------------------------------------------
-// File-mode helpers
-// ---------------------------------------------------------------------------
 
 function mkWorkspace(prefix = "rctg-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -53,18 +36,9 @@ async function seedFileState(ws, feature, agent, status) {
     pendingNotes: ["seed"],
     lastAgent: agent,
   });
-  // Force the seed's last_updated off the wall clock, so the freshness
-  // stamp cannot look suspicious (E148) — see test/e148-seed-stamp.mjs.
   forceSeedStamp(ws);
 }
 
-// ---------------------------------------------------------------------------
-// FM1 (E435): code-reviewer is the judge, so its ledger write never hits the
-// step-9 gate; an unevidenced id is caught by the evidence gate instead, and
-// with its report on disk the id lands (file mode).
-// ---------------------------------------------------------------------------
-
-// E448 re-pin (E458 item 8): hint.non_judge_completed_tasks_rejected, the repo-only backlog reference dropped.
 const NON_JUDGE_HINT =
   "completed_tasks on a write not stamped agent_id=code-reviewer is ledger pollution: only code-reviewer, the chain's judge, may grow completed_tasks (or complete tasks through tw_complete_task), backed by the QA_COMPLETION_EVIDENCE_MISSING evidence gate. Omit completed_tasks (or pass []) on this write.";
 
@@ -97,11 +71,6 @@ test("FM1 (E435): a code-reviewer write carrying completed_tasks is never NON_JU
   assert.deepEqual(parseHandoff(ws).completed_tasks, ["T-RCTG-01"]);
 });
 
-// ---------------------------------------------------------------------------
-// The Phase-2 claim write (agent_id=code-reviewer,
-// completed_tasks=[]) is unaffected, file mode (FM2, AC-3 bullet 2).
-// ---------------------------------------------------------------------------
-
 test("FM2: code-reviewer claim write (completed_tasks=[]) is ACCEPTED — unaffected (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("rctg-fm2-");
@@ -119,13 +88,6 @@ test("FM2: code-reviewer claim write (completed_tasks=[]) is ACCEPTED — unaffe
   assert.ok(!result.isError, `an empty completed_tasks claim write must never be rejected; got: ${result.content?.[0]?.text}`);
 });
 
-// ---------------------------------------------------------------------------
-// Crash-safety: completed_tasks OMITTED entirely at the
-// real tw_update_state boundary (zod default []) does not throw and is
-// ACCEPTED, exercising the full TOOL_REGISTRY dispatch (zod parse -> handler
-// -> orchestrator), not a hand-built parsed object (FM3, AC-3 bullet 2).
-// ---------------------------------------------------------------------------
-
 const UPDATE_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 
 test("FM3: tw_update_state with completed_tasks omitted defaults to [] (zod) and is not rejected — full dispatch path", async () => {
@@ -141,18 +103,9 @@ test("FM3: tw_update_state with completed_tasks omitted defaults to [] (zod) and
     status: "In_Progress",
     agent_id: "code-reviewer",
     pending_notes: ["code-reviewer: claiming review"],
-    // completed_tasks intentionally omitted — zod .default([]) must kick in
-    // before the orchestrator's `parsed.completed_tasks.length` dereference.
   });
   assert.ok(!result.isError, `omitted completed_tasks must default to [] without crashing; got: ${result.content?.[0]?.text}`);
 });
-
-// ---------------------------------------------------------------------------
-// FM4 / FM5 (E435): the APPROVED row moved. code-reviewer -> qa-engineer is no
-// longer an edge (code-reviewer closes the feature), and the judge's own
-// APPROVED write carries the review scope in review_task_ids, never into
-// completed_tasks.
-// ---------------------------------------------------------------------------
 
 test("FM4 (E435): a qa-engineer write after code-reviewer:In_Progress is TRANSITION_REJECTED with the judge hint, never a ledger code (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -172,7 +125,6 @@ test("FM4 (E435): a qa-engineer write after code-reviewer:In_Progress is TRANSIT
   assert.ok(result.isError, "code-reviewer -> qa-engineer is not an edge");
   assert.match(result.content[0].text, /TRANSITION_REJECTED/);
   assert.ok(
-    // "⛔ <CODE>\n<JSON envelope>": read the envelope's top-level `hint` (architecture), not escaped text.
     JSON.parse(result.content[0].text.slice(result.content[0].text.indexOf("\n") + 1)).hint.includes('code-reviewer is the judge and closes the feature: approve with code-reviewer:PASS (review_verdict: "APPROVED"), or reject with code-reviewer:FAIL; qa-engineer does not follow code-reviewer.'),
     `hint names code-reviewer as the closing judge; got: ${result.content[0].text}`,
   );
@@ -202,24 +154,10 @@ test("FM5 (E435): the judge's APPROVED write with review_task_ids and its report
   assert.deepEqual(parseHandoff(ws).completed_tasks, [], "review scope must NOT persist into completed_tasks");
 });
 
-// ---------------------------------------------------------------------------
-// The gate covers every non-judge identity (E40, E435): FM6-FM12 expect
-// NON_JUDGE_COMPLETED_TASKS_REJECTED per role, qa-engineer included, and
-// BYPASS-FM / BYPASS-SQL pin the bypass. The gate sits after AGENT_ID_REQUIRED, TRANSITION_REJECTED and
-// CUT_APPROVAL_REQUIRED, so each case seeds a legal same-agent self-loop and
-// asserts the specific code; an illegal prev-tuple would fail on an earlier gate.
-// ---------------------------------------------------------------------------
-
 const NON_QA_SELF_LOOP_IDENTITIES = [
   ["sr-engineer", "FM6"],
   ["pm", "FM7"],
   ["architect", "FM8"],
-  // ["researcher", "FM9"] — removed by E613 (docs/tickets/E613.md change 4): isAgent rejects researcher
-  // as an agent_id (AGENT_ID_REQUIRED, an earlier gate), so it can no longer reach this gate.
-  // ["design-auditor", "FM10"] — removed by E612 (docs/tickets/E612.md change 3): isAgent rejects design-auditor
-  // as an agent_id (AGENT_ID_REQUIRED, an earlier gate), so it can no longer reach this gate.
-  // ["release-engineer", "FM11"] — removed by E615 (docs/tickets/E615.md change 3): isAgent rejects
-  // release-engineer as an agent_id (AGENT_ID_REQUIRED, an earlier gate), so it can no longer reach this gate.
   ["qa-engineer", "FM12"],
 ];
 
@@ -228,13 +166,6 @@ for (const [role, label] of NON_QA_SELF_LOOP_IDENTITIES) {
     setActiveStorage(new FileHandoffStorage());
     const ws = mkWorkspace(`rctg-${label.toLowerCase()}-`);
     const feature = `rctg-${label.toLowerCase()}`;
-    // Seed prev = (role, In_Progress) directly on disk (bypassing the gate
-    // pipeline, same helper every FM test above uses) so the REAL write below
-    // is a same-agent self-loop — legal per validateTransition step 3
-    // regardless of the static table, and critically NOT the
-    // pm->{architect,sr-engineer}:In_Progress edge the cut-approval /
-    // scope-decision / external-refs / source-credibility gates are pinned
-    // to (prevTuple.agent here is the role itself, never "pm").
     await seedFileState(ws, feature, role, "In_Progress");
     resetSession(ws);
     markStateRead(ws);
@@ -243,11 +174,10 @@ for (const [role, label] of NON_QA_SELF_LOOP_IDENTITIES) {
       active_feature: feature,
       status: "In_Progress",
       agent_id: role,
-      completed_tasks: ["T-BOGUS-01"], // the bogus-id shape a template prefill once produced (E40)
+      completed_tasks: ["T-BOGUS-01"],
       pending_notes: [`${role}: self-loop`],
     });
     assert.ok(result.isError, `agent_id="${role}" carrying non-empty completed_tasks must be rejected`);
-    // Exact emit (architecture step 9 + Copy hintStatic): names the ids, the writer, and the sole permitted writer.
     assert.ok(
       result.content[0].text.includes(`⛔ NON_JUDGE_COMPLETED_TASKS_REJECTED: completed_tasks=[T-BOGUS-01] on an agent_id=${role} write. ${NON_JUDGE_HINT}`),
       `expected the exact NON_JUDGE_COMPLETED_TASKS_REJECTED emit; got: ${result.content[0].text}`,
@@ -260,14 +190,6 @@ for (const [role, label] of NON_QA_SELF_LOOP_IDENTITIES) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// BYPASS-FM (file mode): a non-judge write prefilled an id, then the judge's
-// write carried the same id with no evidence and was accepted, because the
-// set-difference gate compared against the already-poisoned ledger. Now the
-// first write fails with NON_JUDGE_COMPLETED_TASKS_REJECTED, the ledger stays
-// clean, and the code-reviewer write is still caught by QA_COMPLETION_EVIDENCE_MISSING.
-// ---------------------------------------------------------------------------
-
 test("BYPASS-FM (E435): a non-judge prefill write is rejected AT THE FIRST WRITE; the downstream code-reviewer write carrying the same id is still caught by QA_COMPLETION_EVIDENCE_MISSING (file mode)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("rctg-bypass-fm-");
@@ -276,7 +198,6 @@ test("BYPASS-FM (E435): a non-judge prefill write is rejected AT THE FIRST WRITE
   resetSession(ws);
   markStateRead(ws);
 
-  // WRITE1 — the bypass attempt: sr-engineer self-loop prefilling a bogus id.
   const write1 = await handleUpdateState({
     workspace_path: ws,
     active_feature: feature,
@@ -292,10 +213,6 @@ test("BYPASS-FM (E435): a non-judge prefill write is rejected AT THE FIRST WRITE
   );
   assert.deepEqual(parseHandoff(ws).completed_tasks, [], "the on-disk ledger must NOT be poisoned after the rejected WRITE1");
 
-  // Legitimate advance to code-reviewer (empty completed_tasks — the claim
-  // shape), so the sequence reaches a real (code-reviewer, In_Progress)
-  // prev-tuple honestly. WRITE1 never landed; forcing the stamp is a no-op
-  // belt-and-braces (E148).
   forceSeedStamp(ws);
   resetSession(ws);
   markStateRead(ws);
@@ -309,10 +226,6 @@ test("BYPASS-FM (E435): a non-judge prefill write is rejected AT THE FIRST WRITE
   });
   assert.ok(!advance1.isError, `legitimate sr-engineer->code-reviewer advance must not be rejected; got: ${advance1.content?.[0]?.text}`);
 
-  // WRITE2: the judge's write with the same id, no evidence and no qa_review
-  // (a qa_review write records its own evidence first and would pass for the
-  // wrong reason). The id was never persisted, so the evidence gate must catch
-  // it. advance1 stamped a wall-clock last_updated; force it safe (E148).
   forceSeedStamp(ws);
   resetSession(ws);
   markStateRead(ws);
@@ -331,12 +244,6 @@ test("BYPASS-FM (E435): a non-judge prefill write is rejected AT THE FIRST WRITE
   );
   assert.deepEqual(parseHandoff(ws).completed_tasks, [], "the ledger must still be [] after both rejected writes — never poisoned at any point");
 });
-
-// ---------------------------------------------------------------------------
-// SQLite mode — mirrors FM1/FM2/FM4 above against SqliteHandoffStorage,
-// proving the gate's "no FileHandoffStorage guard" design actually holds at
-// runtime, not just by code inspection.
-// ---------------------------------------------------------------------------
 
 const sqliteDescribe = (name, fn) =>
   SqliteHandoffStorage ? fn() : test(name + " (skipped — no better-sqlite3)", () => {});
@@ -361,10 +268,6 @@ sqliteDescribe("SQLite mode: NON_JUDGE_COMPLETED_TASKS_REJECTED gate matrix", ()
         pendingNotes: ["seed"],
         lastAgent: "code-reviewer",
       });
-      // Mirrors the production tw_get_state flow: readState() both marks the
-      // session as having read state (enforcePreFlight) and snapshots the
-      // SQLite freshness token (verifyExtra) so the subsequent write doesn't
-      // trip a spurious STATE DRIFT.
       resetSession(dir);
       storage.readState(dir);
       const result = await handleUpdateState({
@@ -375,7 +278,6 @@ sqliteDescribe("SQLite mode: NON_JUDGE_COMPLETED_TASKS_REJECTED gate matrix", ()
         completed_tasks: ["T-RCTG-SQL"],
         pending_notes: ["code-reviewer: completing T-RCTG-SQL"],
       });
-      // The evidence gate is file-mode only, so the judge's ledger write lands as given.
       assert.ok(!result.isError, `SQLite-mode judge ledger write must be accepted; got: ${result.content?.[0]?.text}`);
       assert.deepEqual(storage.parse(dir).completed_tasks, ["T-RCTG-SQL"]);
     } finally {
@@ -449,14 +351,6 @@ sqliteDescribe("SQLite mode: NON_JUDGE_COMPLETED_TASKS_REJECTED gate matrix", ()
     }
   });
 
-  // -------------------------------------------------------------------------
-  // SQLite-mode coverage of the widened gate (SQ4 / BYPASS-SQL, E40). The widened gate keys
-  // only on parsed.agent_id/parsed.completed_tasks (no FileHandoffStorage
-  // guard — see gates/registry.ts's NON_JUDGE_COMPLETED_TASKS_REJECTED entry's
-  // "Applies in file and SQLite/HTTP mode alike" clause), so it must behave
-  // identically under SqliteHandoffStorage.
-  // -------------------------------------------------------------------------
-
   test("SQ4 (E435): agent_id=\"sr-engineer\" self-loop carrying non-empty completed_tasks is REJECTED with NON_JUDGE_COMPLETED_TASKS_REJECTED (SQLite mode)", async () => {
     const { dir, dbPath } = mkSqliteWorkspace("rctg-sq4-");
     try {
@@ -493,9 +387,6 @@ sqliteDescribe("SQLite mode: NON_JUDGE_COMPLETED_TASKS_REJECTED gate matrix", ()
     }
   });
 
-  // BYPASS-SQL replays only BYPASS-FM's first write: QA_COMPLETION_EVIDENCE_MISSING
-  // is file-mode only, so asserting the second half here would test behaviour
-  // the codebase documents as out of scope.
   test("BYPASS-SQL (E435): a non-judge prefill write is rejected AT THE FIRST WRITE, ledger stays unpoisoned (SQLite mode)", async () => {
     const { dir, dbPath } = mkSqliteWorkspace("rctg-bypass-sql-");
     try {

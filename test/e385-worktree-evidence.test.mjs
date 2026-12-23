@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e385 slice of specs/e383-lane-ledger-and-worktree-evidence.md
-// (AC-E385-1..6). E385: evidence dirs stay real directories in a lane
-// worktree (never symlinked back to primary; since E547 finish no longer harvests the reports);
-// `agc check` flips to match: real dir / inside link silent, outside link or dangling
-// link warn, exit code never affected. Linked-worktree fixtures are real `git init` +
-// `git worktree add` repos in os.tmpdir(). Wording tests read shipped prose and assert
-// load-bearing tokens only, never the growing real specs/fanout-*.md.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -54,10 +45,6 @@ const DIRS = ["qa_reports", "review_reports", "specs"];
 const OUTSIDE = (rel) => `agc check — warning: ${rel}/ is a symlink that resolves outside this linked git worktree`;
 const DANGLING = (rel) => `agc check — warning: ${rel}/ is a symlink that does not resolve to anything (dangling) in a linked git worktree`;
 
-// ---------------------------------------------------------------------------
-// AC-E385-1: coord.bootstrap-obligation
-// ---------------------------------------------------------------------------
-
 test("AC-E385-1: coord-03 carries the new bootstrap obligation between Lane-start default and Escalation Routes; old wording gone from content/; composed prompt carries it tag-stripped", () => {
   const coord03 = fs.readFileSync(path.join(ROOT, "content", "coord-03-core-fallback.md"), "utf-8");
   const iLane = coord03.indexOf("**Lane-start default**");
@@ -71,13 +58,11 @@ test("AC-E385-1: coord-03 carries the new bootstrap obligation between Lane-star
   assert.ok(para.startsWith("**Worktree bootstrap obligation**<!-- origin:start --> (E111, E385)<!-- origin:end -->: when the separate-worktree route is taken, do NOT symlink `qa_reports/`, `review_reports/` or `specs/` back to primary"));
   assert.ok(para.includes("cannot write through such a link, so code-review and QA evidence could not land"));
   assert.ok(para.includes("(`mkdir -p` it there when absent)"));
-  // E547 (e547.coord03-17): finish no longer harvests the reports, so the paragraph no longer says it does.
   assert.ok(para.includes("(`mkdir -p` it there when absent); a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`."));
   assert.ok(!para.includes("harvests git-ignored evidence"), "the finish-harvests clause is gone (E547)");
   assert.ok(para.includes("A tracked-evidence repo carries evidence to the lane via the lane branch's own commits instead, no symlink needed."));
   assert.ok(para.endsWith("`agc check` warns (advisory only) when an evidence dir in a linked worktree is a symlink that resolves outside the worktree or does not resolve."));
 
-  // Old wording must appear nowhere under content/.
   for (const f of fs.readdirSync(path.join(ROOT, "content"))) {
     const txt = fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
     assert.ok(!txt.includes("symlink back to primary each of"), `${f}: old symlink-step wording`);
@@ -92,14 +77,9 @@ test("AC-E385-1: coord-03 carries the new bootstrap obligation between Lane-star
   assert.ok(!stripped.includes("origin:start"), "origin tags stripped");
 });
 
-// ---------------------------------------------------------------------------
-// AC-E385-2: real evidence dirs are silent
-// ---------------------------------------------------------------------------
-
 test("AC-E385-2: empty real dir, ignored untracked content and the W3 shape are silent for each evidence dir; exit code equals the dir-absent baseline", () => {
   const baseline = runAgc(mkWorktreeFixture("e385-ac2-base-").worktree, ["check"]);
   for (const rel of DIRS) {
-    // shape A: empty real dir
     {
       const { worktree } = mkWorktreeFixture("e385-ac2a-");
       fs.mkdirSync(path.join(worktree, rel));
@@ -107,7 +87,6 @@ test("AC-E385-2: empty real dir, ignored untracked content and the W3 shape are 
       assert.doesNotMatch(r.stderr, new RegExp(`${rel}\\/`), `${rel}: empty real dir silent`);
       assert.equal(r.status, baseline.status, `${rel}: empty dir exit code == absent baseline`);
     }
-    // shape B: real dir of ignored untracked files
     {
       const { worktree } = mkWorktreeFixture("e385-ac2b-");
       fs.writeFileSync(path.join(worktree, ".gitignore"), `${rel}/\n`);
@@ -118,7 +97,6 @@ test("AC-E385-2: empty real dir, ignored untracked content and the W3 shape are 
       assert.doesNotMatch(r.stderr, new RegExp(`${rel}\\/`), `${rel}: ignored untracked content silent`);
       assert.equal(r.status, baseline.status);
     }
-    // shape C (W3): force-added tracked .gitkeep beside ignored untracked evidence
     {
       const { worktree } = mkWorktreeFixture("e385-ac2c-");
       fs.writeFileSync(path.join(worktree, ".gitignore"), `${rel}/\n`);
@@ -133,10 +111,6 @@ test("AC-E385-2: empty real dir, ignored untracked content and the W3 shape are 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC-E385-3 / 4 / 5: link shapes
-// ---------------------------------------------------------------------------
-
 test("AC-E385-3: a symlink resolving into the primary checkout warns worktree-evidence.outside-link exactly once, exit 0", () => {
   const { primary, worktree } = mkWorktreeFixture("e385-ac3-");
   const target = path.join(primary, "qa_reports");
@@ -145,7 +119,6 @@ test("AC-E385-3: a symlink resolving into the primary checkout warns worktree-ev
   const r = runAgc(worktree, ["check"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(count(r.stderr, OUTSIDE("qa_reports")), 1, r.stderr);
-  // E547 (e547.check-warning-tail): the tail no longer says finish harvests the evidence.
   assert.ok(r.stderr.includes("replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n"));
   assert.ok(!r.stderr.includes("harvests git-ignored evidence"));
   assert.equal(count(r.stderr, "agc check — warning: review_reports/"), 0, "no line for untouched dirs");
@@ -157,7 +130,6 @@ test("AC-E385-4: a dangling review_reports symlink warns worktree-evidence.dangl
   const r = runAgc(worktree, ["check"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(count(r.stderr, DANGLING("review_reports")), 1, r.stderr);
-  // E547 (e547.check-warning-tail)
   assert.ok(r.stderr.includes("evidence writes into it fail; replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\n"));
   assert.ok(!r.stderr.includes("harvests git-ignored evidence"));
   assert.equal(count(r.stderr, OUTSIDE("review_reports")), 0, "dangling is not also reported as outside");
@@ -171,10 +143,6 @@ test("AC-E385-5: qa_reports -> ./local-evidence (resolves inside the worktree) i
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stderr, /qa_reports\//);
 });
-
-// ---------------------------------------------------------------------------
-// AC-E385-6: unchanged shapes
-// ---------------------------------------------------------------------------
 
 test("AC-E385-6: tracked W5/W6/W7 silent, primary checkout produces zero worktree-evidence lines, removed warning strings gone from bin/agc-init.mjs", () => {
   const { worktree } = mkWorktreeFixture("e385-ac6-");

@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for docs/tickets/E610.md S1–S7 (specs/e610-post-split-wording.md, T-E610-01).
-// WHY: after the role splits the served Constitution, its rationale, the coordinator SOP and
-// coordinator-lite must name code-reviewer as the judge, name agc's own files as agc's, treat the
-// design file (not "Figma") as the scope baseline and as a fetched reference, put the spec-workshop
-// stop before the Feature-Scope Gate, and the stack-pack fan-out manifest must read closed. These
-// texts reach every adopter, so the tests read what each dispatch mode actually serves.
-// No fixed sha: every assertion reads the current content/ through the real composers.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,7 +15,6 @@ const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist
 const readContent = (f) => fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 const count = (hay, needle) => hay.split(needle).length - 1;
 
-// ---- Expected texts: the ticket's replacement texts, verbatim (docs/tickets/E610.md changes 1–12).
 const TERSE_EXAMPLE = "(e.g. `Done. Spec in specs/<feature>.md, tasks in the lane ledger.`)";
 const PREFLIGHT_LIST = "(`tw_update_state`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task`, `tw_add_task`, `tw_sync`)";
 const TEST_STRATEGY = "- **Test strategy**: unit for pure logic, integration for I/O boundaries. Mock only external dependencies.";
@@ -48,7 +38,6 @@ const RAT_JUDGE = "the judge (code-reviewer, through reviewer-visual) still inde
 const RAT_BASELINE = "design file and its exported baseline images";
 const RAT_DESIGN_FETCHED = "The one reference PM does not fetch is a design file named by a ticket's `design` field: spec-workshop fetched its source, exported the baselines and wrote the file with the human ruling each value when the ticket was cut, so fetching the source again would let values nobody ruled on back into scope; a source described only by class names nothing to fetch, and `design: ignored` records the human's ruling that the source is ignorable.";
 
-// ---- Composition: workspace shape mirrors test/compose-equivalence.test.mjs.
 const FEATURE = "e610-compose-feat";
 async function makeWorkspace({ design }) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e610-compose-"));
@@ -83,8 +72,6 @@ async function hookText(env) {
 
 const LITE = "skill-coordinator-lite.md";
 const CHAIN = "skill-sr-engineer.md";
-// [label, producer, chain?, design?] — four modes × (both strips | origin strip only), both hook
-// outputs, and the raw fragment concatenation (no strip).
 const MODES = [
   ["build lite non-design", () => buildText(LITE, false, false), false, false],
   ["build lite design", () => buildText(LITE, true, false), false, true],
@@ -215,6 +202,3 @@ test("S7 — The rationale matches the rules", () => {
     assert.ok(!flat.includes(gone), `rationale no longer holds ${JSON.stringify(gone)}`);
   }
 });
-
-// S8 (the stack-pack manifest is closed) is a `command` scenario: its Verification line is the judge's
-// command. No test here, because a test may not read a repository document (scripts/check-doc-reads.mjs, E522/E538).

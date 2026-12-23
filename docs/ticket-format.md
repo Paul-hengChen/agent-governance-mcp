@@ -138,7 +138,7 @@ A scenario states what the change does. It never requires text outside the chang
 count, no byte-for-byte comparison with an earlier version, no hash of a file or of a section. Such a check
 outlives the ticket: it stays in the suite and fails on the next change to the same file, while protecting no
 rule. Whether the work stayed inside its allowed paths is checked on the diff instead, by the code reviewer and,
-when the work runs as lanes, by the fan-out check of the cut.
+when the work runs as lanes, by the fan-out check of the lane's diff.
 
 ### Filling in the test name later
 

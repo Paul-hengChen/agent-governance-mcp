@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// E419: the Bookkeeping-Write and Stamp-Provenance mechanisms are retired. These tests pin the
-// retirement contract: the tool boundary drops a stale `bookkeeping_write` key without rejecting
-// the write, and a hand-written-shaped `last_updated` no longer blocks a write.
-// Spec: specs/e419-retire-bookkeeping-stamp.md (AC3, AC7).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,7 +19,6 @@ function mkWs(prefix) {
   return ws;
 }
 
-// Seed a file-mode handoff for `feature`, then pin its last_updated to `stamp`.
 async function seed(ws, feature, stamp) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -43,7 +36,6 @@ async function seed(ws, feature, stamp) {
   markStateRead(ws);
 }
 
-// Drives the tool entry (zod parse included), so a dropped key is observed as a client would see it.
 const write = (ws, extra) =>
   updateState.run({
     workspace_path: ws,
@@ -93,8 +85,6 @@ test("AC7: a stamp-remediation: note gets no special treatment and is kept as an
 test("boundary: an empty active_feature on a stale bookkeeping_write is still validated normally (no silent acceptance)", async () => {
   const ws = mkWs("e419-bound-");
   await seed(ws, "e419-feat", SAFE_SEED_STAMP);
-  // Only the tool-boundary schema rejection of active_feature counts: any other throw or error result
-  // (e.g. a retired bookkeeping code coming back) means the empty feature was handled by something else.
   let caught = null;
   let result = null;
   try {

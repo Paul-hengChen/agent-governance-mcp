@@ -1,25 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E468-01) for docs/tickets/E468.md S1–S5 (specs/e468-close-window.md; ruling Q2 of
-// docs/discussions/2026-11-30-conductor-s9-findings.md). S6 is device-or-person (a real iTerm2 window) and has
-// no automated test here.
-// WHY: `--close-finished` used to send `/exit` and record the window closed without looking. In the real run one
-// window sat on Claude Code's *Background work is running* prompt and the other dropped to a shell, so both
-// windows stayed open while the launch record said closed. The contract pinned here: one exported close routine
-// (also called by the conductor, E466) answers the background prompt with `1` in that window only, waits with a
-// bound for the window to stop existing, then forces a close through the driver and checks again, and reports
-// "closed" only once the driver says the window is gone; the command the iTerm2 driver writes into a new session
-// ends the shell when Claude Code exits; and `--close-finished` records/prints closed only on a "closed" outcome.
-// Over the E443b stand-ins (test/fixtures/e443b/harness.mjs: scripted window driver, fake clock, temp git
-// primary). No iTerm2. Every title starts with its scenario id.
-//
-// Interface decided by the test author (qa_reports/tests_e468-close-window.md, ## Open Interface Details):
-//   closeWindow(driver: WindowDriver, clock: Clock, windowId: string): Promise<"closed" | "not closed">
-//   CLOSE_WAIT_MS (the bound before the forced close), CLOSE_POLL_MS (sleep between exists checks; never
-//     POLL_INTERVAL_MS — the stand-in clock fires the launcher's poll hook on that interval)
-//   WindowDriver.close(windowId: string): Promise<void>  (createItermDriver: fixed program, id through argv)
-//   sessionOpenCommand(command: string): string  (what createItermDriver().open writes into the new session)
-//   not-closed line: `not closed <lane> — window <id>`
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -47,14 +25,10 @@ import {
 after(cleanup);
 
 const lane = (id, ticket, wave = 1) => ({ lane: id, tickets: [ticket], wave, deps: [] });
-const CLOSED = (l, id) => `closed ${l} — window ${id}`; // Copy close.done (unchanged)
-const NOT_CLOSED = (l, id) => `not closed ${l} — window ${id}`; // Copy close.notClosed
+const CLOSED = (l, id) => `closed ${l} — window ${id}`;
+const NOT_CLOSED = (l, id) => `not closed ${l} — window ${id}`;
 const cmdFor = (l) => `cd '/tmp/e468 wt/${l}' && claude --permission-mode bypassPermissions -n ${l}`;
 
-/**
- * Lines a window received as submitted input: text written with newline NO is joined with the next write that
- * carries newline YES (the launcher's send method), or a single write with newline YES. Either form counts.
- */
 function submitted(writes) {
   const lines = [];
   let pending = "";
@@ -69,7 +43,6 @@ function submitted(writes) {
   return lines;
 }
 
-/** A routine-level stand-in pair sharing one timeline; `exists` calls are recorded with their answer. */
 function standIns() {
   const timeline = [];
   const driver = new FakeDriver(timeline);
@@ -83,7 +56,6 @@ function standIns() {
   return { driver, clock, timeline };
 }
 
-/** Run 1 over `ids`: each lane's ticket is done and its lane report posted on the first poll, so all finish. */
 async function runToFinished(L, env, ids) {
   let h;
   h = makeDeps(env, {
@@ -101,7 +73,6 @@ async function runToFinished(L, env, ids) {
   return h;
 }
 
-/** Stand-in deps for a later run over the same driver; `out` and `exists` also land on the timeline. */
 function laterRun(env, driver) {
   const h = makeDeps(env, { driver });
   h.deps.out = (line) => {
@@ -117,13 +88,7 @@ function laterRun(env, driver) {
   return h;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — the background-work prompt is answered
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: the close routine answers the background-work prompt with 1 in that window only", async () => {
-  // WHY: a lane whose mailbox watch still runs answers `/exit` with a three-option prompt; option 1 (Exit and
-  // stop tasks) is the only answer that ends the session. Sending `1` anywhere else types into a live session.
   const L = await loadLaunch();
   assert.equal(typeof L.closeWindow, "function", "closeWindow is exported from tools/lane-launch.ts");
   const { driver, clock } = standIns();
@@ -143,21 +108,13 @@ test("S1: the close routine answers the background-work prompt with 1 in that wi
   assert.ok(!clock.sleeps.includes(POLL_MS), `no ${POLL_MS} ms sleep in the close routine: ${clock.sleeps.join(",")}`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2 — a session's window ends with the session
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: the command the iTerm2 driver writes into a new session leaves no shell after Claude Code exits", async (t) => {
-  // WHY: iTerm2 closes a window when its session's process ends; `cd … && claude …` left the shell alive, so the
-  // window outlived Claude Code. launchCommand (and the string the run passes to driver.open) stays as it is —
-  // the shell-ending form is what the iTerm2 driver writes.
   if (process.platform === "win32") return t.skip("POSIX shell behaviour");
   const L = await loadLaunch();
   assert.equal(typeof L.sessionOpenCommand, "function", "sessionOpenCommand is exported from tools/lane-launch.ts");
 
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e468-s2-")));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  // A worktree path with a space, a quote and a command substitution: quoting must hold in the new form too.
   const wt = path.join(tmp, "wt dir $(touch PWNED) 'q'");
   fs.mkdirSync(wt);
   const bin = path.join(tmp, "bin");
@@ -168,7 +125,6 @@ test("S2: the command the iTerm2 driver writes into a new session leaves no shel
   const launch = L.launchCommand(wt, "lane-a");
   assert.equal(launch, `cd ${L.shellQuote(wt)} && claude --permission-mode bypassPermissions -n lane-a`, "launchCommand unchanged");
 
-  /** Feed `line` to a shell as typed input, followed by a probe line; the probe runs only if the shell survived. */
   const typeInto = (line) => {
     fs.rmSync(mark, { force: true });
     const r = spawnSync("/bin/sh", [], {
@@ -190,7 +146,6 @@ test("S2: the command the iTerm2 driver writes into a new session leaves no shel
   assert.deepEqual(args, ["--permission-mode", "bypassPermissions", "-n", "lane-a"]);
   assert.ok(!fs.existsSync(path.join(tmp, "PWNED")) && !fs.existsSync(path.join(wt, "PWNED")), "no command substitution ran");
 
-  // The iTerm2 driver writes exactly that form, through argv only.
   const calls = [];
   const driver = L.createItermDriver((lines, argv) => {
     calls.push({ lines, argv });
@@ -202,13 +157,7 @@ test("S2: the command the iTerm2 driver writes into a new session leaves no shel
   assert.ok(!calls[0].lines.join("\n").includes(wt), "the command reaches osascript through argv, never a script line");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S3 — closed is reported only once the window is gone
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S3: a window still there after the bounded wait is force-closed through the driver, re-checked, then reported closed", async () => {
-  // WHY: a window that dropped to a shell (or ignores /exit) must not be recorded closed on faith; the routine
-  // waits a bounded time, closes it through iTerm2, and believes only the driver's own exists answer.
   const L = await loadLaunch();
   assert.equal(typeof L.closeWindow, "function", "closeWindow is exported");
   assert.ok(Number.isFinite(L.CLOSE_WAIT_MS) && L.CLOSE_WAIT_MS > 0, "CLOSE_WAIT_MS is a finite bound");
@@ -232,7 +181,6 @@ test("S3: a window still there after the bounded wait is force-closed through th
   assert.equal(result, "closed", "closed only after the driver said the window no longer exists");
   assert.ok(!clock.sleeps.includes(POLL_MS), `no ${POLL_MS} ms sleep: ${clock.sleeps.join(",")}`);
 
-  // The iTerm2 driver's close action: a fixed program, the window id only through argv, non-integer ids refused.
   const calls = [];
   const iterm = L.createItermDriver((lines, argv) => {
     calls.push({ lines, argv });
@@ -248,17 +196,10 @@ test("S3: a window still there after the bounded wait is force-closed through th
   assert.equal(calls.length, 1);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S4 — a window that will not close is reported, not recorded closed
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S4: a window still there after the forced close is reported not closed, left unrecorded, and retried on the next run", async () => {
-  // WHY: recording a live window as closed hides it from every later run; leaving windowClosed unset makes the
-  // next --close-finished try again, and the printed line tells the integrator which window to look at.
   const L = await loadLaunch();
   assert.equal(typeof L.closeWindow, "function", "closeWindow is exported");
 
-  // Routine level: the outcome is "not closed".
   {
     const { driver, clock } = standIns();
     driver.stayAfterExit.add("a");
@@ -268,7 +209,6 @@ test("S4: a window still there after the forced close is reported not closed, le
     assert.deepEqual(driver.closes, [a]);
   }
 
-  // --close-finished level.
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h1 = await runToFinished(L, env, ["t1"]);
   const drv = h1.driver;
@@ -286,7 +226,6 @@ test("S4: a window still there after the forced close is reported not closed, le
   assert.equal(laneStatus(env, "t1"), "finished");
   assert.ok(!h2.clock.sleeps.includes(POLL_MS), "a close-only run does not poll");
 
-  // Next run: the window now closes when forced; the routine runs again (a second /exit) and records it.
   drv.stayAfterClose.delete("t1");
   const h3 = laterRun(env, drv);
   const r3 = await runCli(L, [env.manifest, "--close-finished"], h3.deps);
@@ -296,13 +235,7 @@ test("S4: a window still there after the forced close is reported not closed, le
   assert.equal(laneRecord(env, "t1").windowClosed, true);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — --close-finished uses the shared routine
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5: --close-finished records and prints closed only after the driver reports the window gone; closeWindow is exported", async () => {
-  // WHY: the launcher and the conductor (E466) must close windows by exactly the same rules, so the routine is
-  // exported and --close-finished goes through it: the closed line follows a definite "window gone" answer.
   const L = await loadLaunch();
   assert.equal(typeof L.closeWindow, "function", "closeWindow is exported from tools/lane-launch.ts for the conductor");
 

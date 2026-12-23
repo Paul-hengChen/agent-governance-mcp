@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E465-01) for docs/tickets/E465.md S1 and S7 (specs/e465-launcher-wave-done.md, Build contract and
-// Copy / Strings).
-// WHY (S1): `waveDoneAt` decides whether the next wave may start before the previous pull request merges. The
-// safe value is `merged` (today's rule), so an absent or unusable value must behave as `merged` — and an unusable
-// value must be named, never silently swallowed and never a config error. `loadConfig` itself fills no default
-// (a separate resolver does), like `laneLaunchLimit`.
-// WHY (S7): the two new launcher options are only usable if a reader can find them in the launcher's usage line.
-// Malformed argv still exits 2.
-// Through the built dist/ modules and the launcher's public entry points; every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,7 +17,6 @@ let seq = 0;
 
 const loadConfigMod = () => import(path.join(ROOT, "dist", "tools", "config.js"));
 
-/** A workspace whose .current/.config.json is { schema_version: 2 } plus `waveDoneAt` when `value` is given. */
 function ws(value, { omit = false } = {}) {
   const dir = path.join(TMP, `ws-${seq++}`);
   fs.mkdirSync(path.join(dir, ".current"), { recursive: true });
@@ -38,17 +26,10 @@ function ws(value, { omit = false } = {}) {
   return dir;
 }
 
-// Copy / Strings (verbatim).
 const INVALID = (v) => `lane-launch: waveDoneAt ${JSON.stringify(v)} is neither "merged" nor "pr-open"; using "merged"`;
 const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 — wave-done setting defaults to merged
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: loadConfig surfaces waveDoneAt only as merged or pr-open and fills no default; the resolver defaults to merged", async () => {
-  // WHY: the default lives in one resolver, not in loadConfig (config-cache pins `{}` for a missing file), so
-  // every reader that wants the effective value gets `merged` for an absent key.
   const { loadConfig, getConfigError, resolveWaveDoneAt } = await loadConfigMod();
   assert.equal(typeof resolveWaveDoneAt, "function", "tools/config.ts exports resolveWaveDoneAt");
 
@@ -71,8 +52,6 @@ test("S1: loadConfig surfaces waveDoneAt only as merged or pr-open and fills no 
 });
 
 test("S1: any other waveDoneAt value is reported by name and resolves to merged, never a config error", async () => {
-  // WHY: a typo such as "PR-OPEN" must not silently pick a mode; the resolver hands the rejected value back so
-  // the launcher can name it. Boundary inputs (empty, null, non-string, oversized, special characters) included.
   const { loadConfig, getConfigError, resolveWaveDoneAt } = await loadConfigMod();
   const bad = ["PR-OPEN", "pr_open", "", " merged", null, 0, true, ["pr-open"], { mode: "pr-open" }, "x".repeat(10_000), "pr-open\n\"; rm -rf /"];
   for (const v of bad) {
@@ -88,11 +67,10 @@ test("S1: any other waveDoneAt value is reported by name and resolves to merged,
 });
 
 test("S1: the launcher names an unusable waveDoneAt once on standard error and runs on with merged, exit code unaffected", async () => {
-  // WHY: the run must continue (it is never a refusal) and the human must see which value was ignored.
   const L = await loadLaunch();
   for (const v of ["PR-OPEN", 7, null]) {
     const env = makeEnv({ lanes: [lane("t1", "T1")], config: { waveDoneAt: v } });
-    laneReport(env, "t1"); // nothing left to start: the run is the observe pass and the exit line
+    laneReport(env, "t1");
     const h = makeDeps(env);
     const r = await runCore(L, env, h.deps);
     assert.equal(r.code, 0, `${JSON.stringify(v)}: exit 0`);
@@ -109,18 +87,12 @@ test("S1: the launcher names an unusable waveDoneAt once on standard error and r
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S7 — the options are documented
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S7: the launcher's usage line names --wake-weekly and --close-finished", async () => {
-  // WHY: the usage line is what a mistyped run prints.
   const L = await loadLaunch();
   assert.equal(L.LANE_LAUNCH_USAGE, USAGE);
 });
 
 test("S7: an unknown option, a missing manifest or two manifests still print the usage line and exit 2", async () => {
-  // WHY: the new options must not loosen argv parsing — anything else is still a usage error, before any seam.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const cases = [

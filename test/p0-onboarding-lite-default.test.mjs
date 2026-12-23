@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests the onboarding path that defaults new workspaces to lite mode:
-// bin/agc-init.mjs scaffolding, package.json bin wiring and the lite-default
-// variant in bin/agent-governance-context.mjs. AC1-AC3 pin that `agc init`
-// writes no `.current/handoff.md`: a seeded `pm:Not_Started` has no outgoing
-// edge, and only `null:null` (file absent) lets the first `pm:In_Progress`
-// write create it (E34).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -53,11 +45,6 @@ test("AC1: agc init creates .config.json + tasks.md with expected templates, no 
     "agc init must NOT create .current/handoff.md (E34 — a seeded prev tuple dead-ends ALLOWED_TRANSITIONS)",
   );
 
-  // configTemplate carries a "host": "claude-code" key so a brand-new
-  // workspace's coordinator prompt includes the host-tagged fragments
-  // (prompts/skill-manifest.ts) from its very first `agc init`. (E100,
-  // T-E100-02) schema_version is 2, and because this fixture is outside git
-  // it defaults to "artifacts": "local". (e106-init-artifacts-flag AC1/AC14)
   const cfg = JSON.parse(fs.readFileSync(path.join(ws, ".current", ".config.json"), "utf-8"));
   assert.deepEqual(cfg, { schema_version: 2, host: "claude-code", artifacts: "local" });
 
@@ -67,10 +54,6 @@ test("AC1: agc init creates .config.json + tasks.md with expected templates, no 
 });
 
 test("AC2: agc init leaves .config.json and tasks.md byte-for-byte unchanged on re-run of a FRESH init (re-pinned E34; scope narrowed by E100 — see companion below)", () => {
-  // "Byte-for-byte unchanged" holds only for this fresh-init rerun: run 1
-  // already writes "host", so run 2 skips. An older host-less config is
-  // deliberately changed on rerun (the upsert, E100); the companion test below
-  // covers that case.
   const ws = mkTmp("agc-init-ac2-");
   assert.equal(runInit(ws).status, 0);
 
@@ -79,7 +62,6 @@ test("AC2: agc init leaves .config.json and tasks.md byte-for-byte unchanged on 
   const cfgBefore = fs.readFileSync(cfgPath);
   const tasksBefore = fs.readFileSync(tasksPath);
 
-  // Second run.
   const r = runInit(ws);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /Skipped \(already exists\): \.current\/\.config\.json, tasks\.md/);
@@ -95,11 +77,6 @@ test("AC2: agc init leaves .config.json and tasks.md byte-for-byte unchanged on 
 });
 
 test("AC2-companion (E100): a pre-existing host-less .config.json (pre-E100 shape) is CHANGED on re-run — host added, schema_version + every other key preserved", () => {
-  // Complements AC2 above: proves the byte-identical claim is limited to a
-  // fresh init. A workspace initialised by an older `agc init` has a
-  // .config.json with no "host" key. Re-running `agc init` (the documented
-  // migration step) MUST add it, not leave the file alone, or existing
-  // workspaces would stay host-less forever. (E100)
   const ws = mkTmp("agc-init-ac2-companion-hostless-");
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   const preE100Config = '{\n  "schema_version": 1,\n  "cutApprovalAutoTier": {}\n}\n';
@@ -119,8 +96,6 @@ test("AC2-companion (E100): a pre-existing host-less .config.json (pre-E100 shap
     preE100Config,
     "content MUST change on re-run — this is the E100 self-heal, deliberately the opposite of AC2's byte-identical claim for a fresh config",
   );
-  // This fixture is outside git and has no "artifacts" key, so the same
-  // re-run also adds "artifacts": "local". (e106-init-artifacts-flag)
   assert.deepEqual(
     JSON.parse(after),
     { schema_version: 1, cutApprovalAutoTier: {}, host: "claude-code", artifacts: "local" },
@@ -132,9 +107,6 @@ test("AC3: agc init leaves handoff.md absent — parseHandoff returns null post-
   const ws = mkTmp("agc-init-ac3-");
   assert.equal(runInit(ws).status, 0);
 
-  // The sanctioned fresh-workspace tuple is null:null — i.e. handoff.md being
-  // ABSENT, not a seeded Not_Started/pm template. parseHandoff must reflect
-  // that: no file to parse, no state.
   const state = parseHandoff(ws);
   assert.equal(state, null, "parseHandoff must return null — no handoff.md is the sanctioned fresh-workspace tuple (E34)");
 });
@@ -144,7 +116,6 @@ test("AC4: package.json bin.agc maps to bin/agc-init.mjs and the file is executa
   assert.equal(pkg.bin.agc, "./bin/agc-init.mjs", "bin.agc points at agc-init.mjs");
   assert.ok(fs.existsSync(AGC_INIT), "agc-init.mjs exists");
   const mode = fs.statSync(AGC_INIT).mode;
-  // owner execute bit must be set so `npx agc` works after install
   assert.ok((mode & 0o100) !== 0, "agc-init.mjs has owner execute bit");
 });
 
@@ -184,14 +155,12 @@ test("security smoke: agc with no subcommand exits non-zero and prints usage to 
   assert.match(r.stderr, /Usage: agc <command>/);
   assert.match(r.stderr, /\binit\b/);
   assert.match(r.stderr, /\bcheck\b/);
-  // Idempotency invariant: nothing should be written when usage is shown.
   assert.equal(fs.existsSync(path.join(ws, ".current")), false);
   assert.equal(fs.existsSync(path.join(ws, "tasks.md")), false);
 });
 
 test("security smoke: hook in a non-managed workspace exits 0 silently", () => {
   const ws = mkTmp("agc-hook-silent-");
-  // No .current/, no tasks.md, no TODO.md → hook should no-op.
   const r = runHook(ws);
   assert.equal(r.status, 0);
   assert.equal(r.stdout, "", "no stdout emitted");

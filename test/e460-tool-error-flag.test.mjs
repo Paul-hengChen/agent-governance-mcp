@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Scenario test for specs/e448-judge-evidence-checks.md AC18 (E460).
-// Invariant: an MCP client decides success vs failure from the result's `isError` flag. Every tw_rollback_task
-// refusal therefore carries `isError: true` — in file mode and in SQLite mode alike — while its text stays
-// byte-for-byte what it was (the JSON `error` envelope); a successful rollback carries no `isError` at all.
-// (AC17, the tw_complete_task judge refusal, is asserted in test/e431-test-first-server-path.test.mjs AC14.)
-// Tests call the real tool entries (TOOL_REGISTRY.run -> zod -> handler) against temp workspaces.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -33,7 +25,6 @@ const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
 
 const text = (r) => r?.content?.[0]?.text ?? "";
-// The existing refusal text (tools/tasks-file.ts and tools/storage-sqlite.ts), unchanged by E460.
 const NOT_COMPLETED = (id) => `Task ${id} is not completed, cannot rollback.`;
 
 test("AC18: tw_rollback_task on a not-completed task returns its existing JSON error text with isError: true (file mode); a successful rollback carries no isError", async () => {
@@ -85,6 +76,6 @@ test("AC18: tw_rollback_task on a not-completed task returns its existing JSON e
     assert.equal(ok.isError, undefined, "a successful rollback carries no isError");
   } finally {
     setActiveStorage(new FileHandoffStorage());
-    try { storage.close(); } catch { /* best effort */ }
+    try { storage.close(); } catch {}
   }
 });

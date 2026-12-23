@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E287 (T-E287-02): `agc feature finish` never drops a lane's findings silently (O6) and never
-// numbers a finding that names another repo (D4). Spec: specs/e287-finish-findings-and-small-fixes.md
-// (AC-E287-1..10); mechanism: its -architecture.md. Every fixture is built in-test (os.tmpdir), no
-// real repo content is asserted. The three regression pins from code-review round 2 are named R1-*:
-// a committed (or target_repo-only) pending file must not warn on a re-run, a never-committed one
-// must warn on both runs and converge.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -69,7 +61,6 @@ const block = (id, title, extra = "", deps = "[]") =>
   extra +
   "body: |\n  b\n```\n";
 
-// Lane ticket id is "e9" (branch feat/e9-x); its findings file is .current/e9/pending-tickets.md.
 const PEND_REL = ".current/e9/pending-tickets.md";
 function startLane(repo) {
   const lane = path.join(mkTmp("e287-lane-"), "lane");
@@ -96,10 +87,6 @@ const backlogRows = (repo) => fs.readFileSync(path.join(repo, "docs", "backlog.m
 
 const MIXED = block("L1", "local finding") + block("X1", "other repo finding", "target_repo: sister-repo\n");
 
-// ============================================================================
-// O6: file only in the worktree (never at the revision)
-// ============================================================================
-
 test("AC-E287-1/3/9: --shipped, .current excluded: warns on stderr naming lane/path/rev/count/ids, exit 0, nothing allocated, history copy byte-identical", () => {
   const repo = makeRepo({ exclude: "/.current/\n" });
   const lane = startLane(repo);
@@ -120,7 +107,7 @@ test("AC-E287-1/3/9: --shipped, .current excluded: warns on stderr naming lane/p
   assert.match(res.stderr, /not committed on main/);
   assert.match(res.stderr, /2 unapplied finding\(s\) were not allocated/);
   assert.match(res.stderr, /L1 — local finding/);
-  assert.match(res.stderr, /X1 — other repo finding \[target_repo: sister-repo/); // AC-E287-9
+  assert.match(res.stderr, /X1 — other repo finding \[target_repo: sister-repo/);
   assert.ok(res.stderr.includes(`.current/history/${bucket()}/e9/pending-tickets.md`), "names the history copy");
 
   const dst = histCopy(repo);
@@ -220,14 +207,12 @@ test("AC-E287: an all-malformed worktree-only file still warns (counted), never 
   assert.deepEqual(allocateCommits(repo), []);
 });
 
-// ---- Review round-2 regression pins (R1): re-run behaviour ----
-
 test("R1-s8: committed local pending file, forced late failure, re-run -> exit 0 and NO O6 warning on either run", () => {
   const repo = makeRepo();
   const lane = startLane(repo);
   commitPending(lane, block("L1", "loc"));
   merge(repo);
-  writeFile(path.join(lane, "blocker.txt"), "x\n"); // untracked, not ignored: worktree remove refuses
+  writeFile(path.join(lane, "blocker.txt"), "x\n");
 
   const first = feature(repo, ["finish", "e9", "--shipped"]);
   assert.notEqual(first.status, 0, "forced late failure");
@@ -281,10 +266,6 @@ test("R1-s11: never-committed counterpart warns on both runs, re-run exits 0, hi
   assert.equal(fs.readFileSync(histCopy(repo), "utf-8"), text);
   assert.ok(!fs.existsSync(lane));
 });
-
-// ============================================================================
-// D4: target_repo findings on the revision path
-// ============================================================================
 
 test("AC-E287-6: --shipped, committed file with one local + one target_repo entry -> exactly one new backlog row, external listed, archived", () => {
   const repo = makeRepo();
@@ -397,10 +378,6 @@ test("AC-E287-10: usage text states unnumbered-warning and target_repo behaviour
   assert.match(out, /target_repo: <repo> belongs to another repo/);
   assert.match(out, /human\s+ruling/);
 });
-
-// ============================================================================
-// tools/lane-ticket-allocation.ts units (AC-E287-5, Q4, Q5)
-// ============================================================================
 
 test("AC-E287-5: parsePendingTickets accepts a non-empty target_repo (trimmed) and leaves local entries without the property", () => {
   const { entries, errors } = parsePendingTickets(block("A", "a", "target_repo: '  sister  '\n") + block("B", "b"), "e9");

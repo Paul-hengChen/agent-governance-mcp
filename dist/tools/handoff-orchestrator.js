@@ -190,9 +190,7 @@ export const UPDATE_STATE_GATE_PIPELINE = [
             if (leaseFields && isFeatureLeaseHeld(leaseFields, parsed.active_feature, Date.now(), LEASE_TTL_MIN)) {
                 const leaseFileMode = storage instanceof FileHandoffStorage;
                 const overrideClass = classifyLeaseOverride(parsed);
-                if (leaseFileMode && overrideClass === "audited") {
-                }
-                else {
+                if (!leaseFileMode || overrideClass !== "audited") {
                     const hint = `Feature lease held by "${leaseFields.active_feature}" ` +
                         `(status=${leaseFields.status}, last_updated=${leaseFields.last_updated}, ` +
                         `TTL=${LEASE_TTL_MIN}min). ` +

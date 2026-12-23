@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// E417 AC13: condition (c) history check of the merge-invariants tool (specs/e126-merge-invariants.md, steps 1-9).
-// WHY: the E203-file repro tests prove the lost-row false negative is closed. This file proves the other half:
-// legitimate merges keep their verdict (G), the one stricter family is pinned on purpose (S1, N02, N03), base-row
-// deletion behaves (K), and every unreadable-history case keeps the old verdict with one WARN line (F).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,7 +12,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const git = (args, cwd, env) =>
   execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], env: env ? { ...process.env, ...env } : process.env }).trim();
 
-// Every temp repo lives under the OS temp dir and is removed when the test process exits.
 const tempDirs = [];
 process.on("exit", () => {
   for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });
@@ -32,7 +25,6 @@ function mkRepo() {
   return root;
 }
 
-// Commit object built with commit-tree so no branch checkout is involved (same convention as the E203 fixtures).
 function commitTree(root, files, parents, message) {
   if (parents.length > 0) git(["rm", "-rq", "--ignore-unmatch", "-f", "."], root);
   for (const [p, content] of Object.entries(files)) {
@@ -57,11 +49,6 @@ const ids = (list) => list.map((x) => x.taskId).sort();
 const hasCReason = (m) => m.reasons.some((r) => /\(c\) manifest under-reconciles/.test(r));
 const warnLines = (report) => report.split("\n").filter((l) => /^WARN \(c\)/.test(l));
 
-// ---------------------------------------------------------------------------------------------------------------
-// Fixture builders (shapes exactly as the step-7 rows). merge* arguments are the merge's tasks.md content.
-// ---------------------------------------------------------------------------------------------------------------
-
-// R1 shape: parent2 adds T-A-04 then compacts M(4); parent1 adds T-D-01. Returns the commit ids too.
 function r1(mergeTasks) {
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
@@ -122,10 +109,6 @@ function assertPassNoWarn(result, expectedCompacted) {
   assert.deepEqual(warnLines(result.report), [], "no history was needed, so no WARN (c) line");
   assert.deepEqual(result.findings.historyFallbacks, []);
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// G1-G8: the same shapes as the repro rows, but the merge keeps (or counts) what it must: verdict stays PASS.
-// ---------------------------------------------------------------------------------------------------------------
 
 test("E417 G1: R1 with the merge keeping T-D-01 passes; COMPACTED is T-A-01..03", () => {
   const { root, merge } = r1(`${MANIFEST(4)}## Wave\n${D01}`);
@@ -190,10 +173,6 @@ test("E417 G8: R7 (completion folded into a voided count) with the merge countin
   assert.deepEqual(ids(result.findings.missing), []);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1 family: intended strictness (spec step 7, "Intended strictness" paragraph).
-// ---------------------------------------------------------------------------------------------------------------
-
 function assertStrict(result, expectedMissing) {
   assert.equal(result.code, "FAIL", `report:\n${result.report}`);
   assert.equal(result.exitCode, 1);
@@ -209,8 +188,6 @@ function assertStrict(result, expectedMissing) {
 }
 
 test("E417 S1: a kept row the compacting side summarized does not free a slot for its post-base summarized row (intended strictness)", () => {
-  // Spec step 7, S1 paragraph: the snapshots equal a merge that kept T-A-03 AND its count and erased T-A-04, so
-  // FAIL is chosen, for the reason AC-E203-6 already FAILs its twin: a kept summarized row never frees a slot.
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
   const c1 = commitTree(root, { "tasks.md": ROWS3 + A04 }, [base], "parent2: add T-A-04");
@@ -221,8 +198,6 @@ test("E417 S1: a kept row the compacting side summarized does not free a slot fo
 });
 
 test("E417 N03: S1 family, a modify/delete conflict resolved by keeping the edited row and lowering the count, FAILs", () => {
-  // Review round 2: parent1 edits T-A-03's text and adds T-D-01; the merge keeps both and writes the lower count M(3) (P2's M(4) minus the kept row).
-  // The edited row is still the same task_id, so it holds its slot; T-A-04 (post-base, summarized) then has none.
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
   const c1 = commitTree(root, { "tasks.md": ROWS3 + A04 }, [base], "parent2: add T-A-04");
@@ -233,7 +208,6 @@ test("E417 N03: S1 family, a modify/delete conflict resolved by keeping the edit
 });
 
 test("E417 N02: N03 without the post-base row FAILs (the pre-E417 rule already rejects it)", () => {
-  // N03 minus T-A-04: no history is involved, so this verdict is the snapshot check alone and is identical before E417.
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
   const p2 = commitTree(root, { "tasks.md": MANIFEST(3) }, [base], "parent2: compact");
@@ -249,10 +223,6 @@ test("E417 N02: N03 without the post-base row FAILs (the pre-E417 rule already r
   );
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// K1 / K2: the compacting side deleted a base row outright (spec step 4, K_out).
-// ---------------------------------------------------------------------------------------------------------------
-
 function compactorDeleted(mergeTasks) {
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
@@ -263,7 +233,6 @@ function compactorDeleted(mergeTasks) {
 }
 
 test("E417 K1: a kept base row the compacting side deleted holds no slot in the history check", () => {
-  // WHY: the compacting side's manifest never counted T-A-03 (it deleted it), so keeping it must not double-book with T-A-04.
   const { root, merge } = compactorDeleted(`${MANIFEST(3)}## Wave\n- [x] T-A-03 c\n`);
   const result = runMergeInvariants(merge, root);
   assert.equal(result.code, "PASS", `report:\n${result.report}`);
@@ -278,11 +247,6 @@ test("E417 K2: a base row the compacting side deleted and the merge dropped is M
   for (const m of result.findings.missing) assert.ok(hasCReason(m), `${m.taskId} carries the (c) reason`);
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// F1-F7: fallbacks. Whatever cannot be read yields the OLD verdict, the same exit code and one WARN line per section.
-// ---------------------------------------------------------------------------------------------------------------
-
-// Recursive (path -> size) listing of .git, to prove the tool wrote nothing.
 function gitDirDigest(root) {
   const out = [];
   const walk = (dir) => {
@@ -342,12 +306,10 @@ test("E417 F3: history over the commit cap falls back with a WARN line", () => {
   assert.equal(warns.length, 1, `exactly one WARN line:\n${result.report}`);
   assert.match(warns[0], /history over cap: more than 1 commits touch tasks\.md between the merge-base and parent2; snapshot-only/);
   assert.equal(result.findings.historyFallbacks[0].reason, "cap");
-  // Control: with cap 2 the walk completes and the loss is reported.
   assert.equal(runMergeInvariants(merge, root, { historyCommitCap: 2 }).code, "FAIL");
 });
 
 test("E417 F4: an unreconciled compaction keeps today's verdict and adds a WARN line", () => {
-  // AC-E203-4 fixture: parent2 compacts M(3) in one step but the merge writes M(2) and keeps T-D-01 (an under-count).
   const root = mkRepo();
   const base = commitTree(root, { "tasks.md": ROWS3 }, [], "base");
   const p1 = commitTree(root, { "tasks.md": ROWS3 + D01 }, [base], "parent1");
@@ -367,10 +329,8 @@ test("E417 F4: an unreconciled compaction keeps today's verdict and adds a WARN 
 });
 
 test("E417 F5: no history is read when no verdict depends on it", () => {
-  // With .git/shallow written, any walk would produce a WARN; none appears, so no walk was requested.
   const shallow = (root, base) => fs.writeFileSync(path.join(root, ".git", "shallow"), `${base}\n`);
 
-  // AC11 clean-compaction fixture: the merge compacts S itself (neither parent names it).
   let root = mkRepo();
   let base = commitTree(root, { "tasks.md": "## Active\n- [x] T-OK-01 a\n- [x] T-OK-02 b\n" }, [], "base");
   let p1 = commitTree(root, { "tasks.md": "## Active\n- [x] T-OK-01 a\n- [x] T-OK-02 b\n" }, [base], "parent1");
@@ -386,7 +346,6 @@ test("E417 F5: no history is read when no verdict depends on it", () => {
   assert.equal(result.code, "PASS", `report:\n${result.report}`);
   assert.deepEqual(warnLines(result.report), []);
 
-  // AC11 (iii) recycled section name: parent1 already names "Active" (condition (d) decides), so (c) needs no history.
   root = mkRepo();
   base = commitTree(root, { "tasks.md": "## Active\n" }, [], "base");
   p1 = commitTree(
@@ -467,10 +426,6 @@ test("E417 F7: the git-version gate and the WARN detail are never empty", () => 
   assert.ok(historyErrorDetail({ stderr: "x".repeat(500) }, "log").length <= 200, "detail is trimmed to 200 chars");
   assert.ok(historyErrorDetail(new Error(""), "log").length > 0);
 });
-
-// ---------------------------------------------------------------------------------------------------------------
-// N1: no regression in the pre-existing merge-invariants suites.
-// ---------------------------------------------------------------------------------------------------------------
 
 test("E417 N1: every existing case in the e126 and E203 merge-invariants suites passes unmodified", () => {
   const env = { ...process.env };

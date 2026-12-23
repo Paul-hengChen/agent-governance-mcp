@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e161-qa-claim-and-state-reads.md E366 (AC-E366-1..4; AC-E366-5 is the unmodified
-// test/e236-rejected-write-evidence.test.mjs, qa-flow, sqlite-versioning and qa-review-scoped-append tests).
-// Invariant: in SQLite mode the reports table is a record of what the server accepted. QA_REVIEW_RECORD stays
-// before the later PASS gates (same-write evidence must still count), but a write that does not land -- a later
-// gate rejects it, or writeState throws -- has its inserted rows undone, mirroring E236 for file mode.
-// E435 (AC9): SQLite runs the same one chain, so the judge is code-reviewer here too (no marker exists);
-// T-OLD and the AC-E366-4 undo rows are plain data whose signer the server never checks.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -62,7 +53,6 @@ test("AC-E366-1 (E435): on a code-reviewer PASS, MISSING_EVIDENCE rejection leav
   const feature = "e366-1";
   const { dir, storage } = await mkSqlite(feature);
   try {
-    // Pre-existing evidence for an unrelated task must survive untouched.
     await storage.recordReview(dir, ["T-OLD"], "PASS", "qa-engineer", "earlier round");
     const before = rows(storage, dir);
     assert.equal(before.length, 1);
@@ -125,9 +115,8 @@ test("AC-E366-4: the undo deletes only its own rows, deletes nothing once the da
   if (!SqliteHandoffStorage) return t.skip("no better-sqlite3");
   const { dir, storage } = await mkSqlite("e366-4");
   try {
-    // (a) another row for the same (workspace, task) with a different created_at is never touched
     await storage.recordReview(dir, ["T-U"], "PASS", "qa-engineer", "someone else's");
-    await new Promise((r) => setTimeout(r, 5)); // distinct created_at (the primary key includes it)
+    await new Promise((r) => setTimeout(r, 5));
     const undo = await storage.recordReviewUndoable(dir, ["T-U", "T-V"], "FAIL", "qa-engineer", "mine");
     assert.equal(rows(storage, dir).length, 3);
     assert.doesNotThrow(() => undo());
@@ -136,14 +125,12 @@ test("AC-E366-4: the undo deletes only its own rows, deletes nothing once the da
     assert.doesNotThrow(() => undo(), "idempotent");
     assert.equal(rows(storage, dir).length, 1);
 
-    // (b) a row changed by someone else after the record (same key, different notes) is left alone
     await new Promise((r) => setTimeout(r, 5));
     const undo2 = await storage.recordReviewUndoable(dir, ["T-W"], "PASS", "qa-engineer", "mine2");
     storage.db.prepare("UPDATE reports SET notes = 'edited' WHERE workspace_path = ? AND task_id = 'T-W'").run(dir);
     assert.doesNotThrow(() => undo2());
     assert.equal(rows(storage, dir).filter((x) => x.task_id === "T-W").length, 1, "a modified row is not deleted");
 
-    // (c) closed database: the undo deletes nothing and does not throw
     await new Promise((r) => setTimeout(r, 5));
     const undo3 = await storage.recordReviewUndoable(dir, ["T-X"], "PASS", "qa-engineer", "mine3");
     storage.close();

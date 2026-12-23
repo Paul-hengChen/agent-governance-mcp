@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E177B-05) for tools/lane-status.ts (specs/e177b-lane-status-tooling.md, AC1-AC6,
-// AC5a-AC5d). Case names carry the AC; AC5/AC5a/AC5b/AC5d share one worktree fixture
-// layering the four evidence filters. Real git repos and `git worktree add` are used because
-// AC1-AC3 exercise computeLaneStatus's own `git log` / `git status --porcelain` calls;
-// AC4-AC6 run the pure roll-up and render functions over a report that fixture produced.
-// Rationale: specs/e260f-comment-rationale.md (test/e177b-lane-status.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -38,22 +30,10 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const LANE_STATUS_SOURCE = fs.readFileSync(path.join(ROOT, "tools", "lane-status.ts"), "utf-8");
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
 function git(args, cwd) {
-  // A bounded timeout: a hung git subprocess (e.g. an unexpected interactive
-  // prompt) must fail this one call loudly rather than stall the whole
-  // suite (same hang class fixed in the test-lock and mailbox-watch tests, E182).
   return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000 });
 }
 
-/** A real, throwaway git repo on branch "main" with one commit.
- *  realpathSync'd immediately: on macOS, os.tmpdir() resolves under a
- *  symlinked /var, but `git worktree list --porcelain` always reports the
- *  fully-resolved path — comparing an un-resolved mkdtempSync path against a
- *  report row's workspacePath would spuriously never match. */
 function mkPrimary(t, prefix) {
   const primary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   t.after(() => fs.rmSync(primary, { recursive: true, force: true }));
@@ -67,10 +47,6 @@ function mkPrimary(t, prefix) {
   return primary;
 }
 
-/** A real linked worktree of `primary`, checked out on a fresh branch.
- *  Same realpathSync note as mkPrimary above — resolved BEFORE `worktree add`
- *  recreates the directory, so the returned path is byte-identical to what
- *  `git worktree list --porcelain` (and hence every report row) will report. */
 function addWorktree(t, primary, branch, prefix) {
   const wt = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   fs.rmSync(wt, { recursive: true, force: true });
@@ -96,7 +72,6 @@ function isoNow(offsetMs = 0) {
   return new Date(Date.now() + offsetMs).toISOString();
 }
 
-/** Write (or append a round to) a `review_<id>.md` evidence file. */
 function writeReview(dir, id, { status = "PASS", covers, append = false, by = "qa-engineer" } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const header = append ? "" : `# QA review — ${id}\n\n${covers ? `covers: ${covers.join(", ")}\n\n` : ""}`;
@@ -112,10 +87,6 @@ function writeVoidedRow(ws, lane, id) {
   const line = `- [-] ${id} [P1] sr-engineer: superseded (voided: replaced by a later cut)\n`;
   fs.appendFileSync(p, line);
 }
-
-// ---------------------------------------------------------------------------
-// AC1 — lane list via tools/lane-registry.ts, never a fan-out manifest
-// ---------------------------------------------------------------------------
 
 test("AC1: lane-status lists every sibling lane derived from git worktree list, with no specs/fanout-*.md fixture present anywhere", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac1-primary-");
@@ -136,10 +107,6 @@ test("AC1 (structural): no non-comment line in tools/lane-status.ts mentions a f
     assert.doesNotMatch(line, /fanout/i, `unexpected fan-out reference in executable code: ${line}`);
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC2 — per-lane handoff fields + git log <base>..<branch> + git status
-// ---------------------------------------------------------------------------
 
 test("AC2: a lane row reports active_feature/status/last_agent from the handoff, the commit list+count vs base, and git status clean/dirty+count", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac2-primary-");
@@ -168,14 +135,9 @@ test("AC2: a lane row reports active_feature/status/last_agent from the handoff,
   assert.equal(dirtyRow.gitStatus.changedFiles, 1);
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — degrade-honestly: a lane is CARRIED, never dropped, never zero-filled
-// ---------------------------------------------------------------------------
-
 test("AC3: a lane with no handoff.md at all is carried, readable:false, with a stated reason, and the report is degraded", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac3a-primary-");
   const wt = addWorktree(t, primary, "feat/e903-nohand", "e177b-ac3a-wt-");
-  // Deliberately never write a handoff for this lane.
 
   const report = computeLaneStatus({ repoRoot: primary });
   const row = report.lanes.find((l) => l.workspacePath === wt);
@@ -192,7 +154,6 @@ test("AC3: a lane with an unparseable handoff.md (corrupt YAML frontmatter) is c
   const wt = addWorktree(t, primary, "feat/e904-corrupt", "e177b-ac3b-wt-");
   const laneDir = path.join(wt, ".current", "e904");
   fs.mkdirSync(laneDir, { recursive: true });
-  // Unterminated flow sequence -> js-yaml throws a YAMLException.
   fs.writeFileSync(path.join(laneDir, "handoff.md"), "---\nactive_feature: [unterminated\nstatus: In_Progress\n---\n");
 
   const report = computeLaneStatus({ repoRoot: primary });
@@ -218,17 +179,8 @@ test("AC3: a handoff that parses but carries no active_feature at all is still c
   assert.deepEqual(row.completedTasks, []);
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — same-feature roll-up vs the REAL exported cap constants
-// ---------------------------------------------------------------------------
-
-// E435 (ruling (a) drop): schema 17 has no qa_round, so the roll-up has no qa_round total, cap
-// check or column; hop and review_round keep their caps.
 test("AC4 (E435): --rollup sums hop/review_round across matching lanes, names the REAL exported cap constant's value when over cap, and carries no qa_round total, cap check or column", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac4-primary-");
-  // A third, non-matching lane keeps computeFeatureRollup's own degrade posture
-  // clean (readable, real active_feature) so the OVER CAP assertions below
-  // aren't drowned out by an unrelated "one or more lane handoffs..." reason.
   await writeLane(primary, { activeFeature: "e177b-unrelated-primary-lane", hopCount: 0 });
   const wtA = addWorktree(t, primary, "feat/e906a-capcheck", "e177b-ac4-a-");
   const wtB = addWorktree(t, primary, "feat/e906b-capcheck", "e177b-ac4-b-");
@@ -264,38 +216,21 @@ test("AC4 (E435): --rollup sums hop/review_round across matching lanes, names th
   assert.doesNotMatch(rendered, /qa_round|\bROUND_CAP_EXPORTED/, "no qa_round column, total or cap in the rendered roll-up");
 });
 
-// ---------------------------------------------------------------------------
-// AC5 / AC5a / AC5b / AC5d — one worktree fixture layering every filter the
-// evidence cross-check applies IDENTICALLY to qa_reports/ and its archive.
-// ---------------------------------------------------------------------------
-
 test("AC5/AC5a/AC5b/AC5d: evidence cross-check independently counts PASS-only, in-scope, non-voided ids across BOTH qa_reports/ and a release-style archive holding unrelated features' evidence — never trusts the handoff's own count", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac5-primary-");
   const wt = addWorktree(t, primary, "feat/e908-archivetest", "e177b-ac5-wt-");
-  // The handoff under-claims on purpose: only T-E908-01 is in completed_tasks,
-  // even though several more ids will turn out to be evidence-backed below —
-  // the shape where a lane's handoff under-reports finished work (E175(d), AC5).
   await writeLane(wt, { activeFeature: "e908-archivetest", completedTasks: ["T-E908-01"], hopCount: 1 });
 
   const qaDir = path.join(wt, "qa_reports");
-  // Flat dir: the claimed id has real PASS evidence (no mismatch contribution
-  // from this one).
   writeReview(qaDir, "T-E908-01");
-  // A FAIL-only file must never count as evidence (AC5b).
   writeReview(qaDir, "T-E908-03-failonly", { status: "FAIL" });
-  // A FAIL round followed by a later PASS round DOES count (AC5b).
   writeReview(qaDir, "T-E908-04-failthenpass", { status: "FAIL" });
   writeReview(qaDir, "T-E908-04-failthenpass", { status: "PASS", append: true });
-  // A PASS file exists on disk, but the id is voided in the lane's own
-  // ledger: it must be EXCLUDED from evidenceIds, and surfaced in excludedVoided (AC5d).
   writeReview(qaDir, "T-E908-05-voided");
   writeVoidedRow(wt, "e908", "T-E908-05-voided");
 
-  // A release-style archive holding a whole wave's evidence: several
-  // OUT-OF-SCOPE ids (no "e908" token) plus ONE in-scope id. None of the
-  // out-of-scope ids may be counted or flagged (AC5a).
   const archiveDir = path.join(qaDir, "archive", "e908-archivetest");
-  writeReview(archiveDir, "T-E908-02-archived"); // in scope (carries "e908")
+  writeReview(archiveDir, "T-E908-02-archived");
   writeReview(archiveDir, "T-E125A-01");
   writeReview(archiveDir, "T-E125B-03");
   writeReview(archiveDir, "T-E145-07");
@@ -329,8 +264,7 @@ test("AC5a: a wave-level release archive holding MANY unrelated features' eviden
   await writeLane(wt, { activeFeature: "e909-releasewave", completedTasks: ["T-E909-01"] });
 
   const archiveDir = path.join(wt, "qa_reports", "archive", "e909-releasewave");
-  writeReview(archiveDir, "T-E909-01"); // in scope, already claimed
-  // 5 unrelated ids from other features sharing the same wave-level archive.
+  writeReview(archiveDir, "T-E909-01");
   for (const id of ["T-E125A-01", "T-E125B-02", "T-E125C-03", "T-E126-04", "T-E145-05"]) {
     writeReview(archiveDir, id);
   }
@@ -342,17 +276,11 @@ test("AC5a: a wave-level release archive holding MANY unrelated features' eviden
   assert.equal(row.evidence.mismatch, false);
 });
 
-// ---------------------------------------------------------------------------
-// AC5c — ticket token not derivable -> completed_tasks-only fallback, printed
-// ---------------------------------------------------------------------------
-
 test("AC5c: a feature id with no derivable ticket token prints the exact fallback line and scopes by completed_tasks alone (flat AND archive)", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac5c-primary-");
   const wt = addWorktree(t, primary, "integ/release-v4-wave9", "e177b-ac5c-wt-");
   await writeLane(wt, { activeFeature: "release-v4-wave9", completedTasks: [] });
 
-  // Real evidence sits on disk (flat + archive), but with no completed_tasks
-  // entry and no derivable token, none of it may be counted (AC5c trade-off).
   writeReview(path.join(wt, "qa_reports"), "T-RELV4W9-01");
   writeReview(path.join(wt, "qa_reports", "archive", "release-v4-wave9"), "T-RELV4W9-02");
 
@@ -365,17 +293,10 @@ test("AC5c: a feature id with no derivable ticket token prints the exact fallbac
   assert.equal(row.evidence.mismatch, false);
 
   const rendered = renderLaneStatus(report);
-  // The lane's own section header and the fallback note are separate lines
-  // (workspace path sits between them) — assert each independently rather
-  // than pinning their exact adjacency.
   assert.ok(rendered.includes(`[${row.lane}]`), "the lane's own section header must be present");
   assert.equal(TOKEN_NOT_DERIVABLE_NOTE, "ticket token not derivable — comparing completed_tasks only");
   assert.ok(rendered.includes(`  ${TOKEN_NOT_DERIVABLE_NOTE}`), "the exact AC5c fallback line must be printed for this lane");
 });
-
-// ---------------------------------------------------------------------------
-// AC6 — cross-feature (wave-level) roll-up: per-lane caps, informational sum
-// ---------------------------------------------------------------------------
 
 test("AC6 (E435): --lanes/--all sums across DIFFERING active_feature values, evaluates caps PER LANE only, marks the combined total informational, and has no qa_round column or total", { timeout: 30000 }, async (t) => {
   const primary = mkPrimary(t, "e177b-ac6-primary-");
@@ -385,7 +306,6 @@ test("AC6 (E435): --lanes/--all sums across DIFFERING active_feature values, eva
   const wtC = addWorktree(t, primary, "feat/e912-three", "e177b-ac6-c-");
   await writeLane(wtA, { activeFeature: "e910-one", hopCount: 2 });
   await writeLane(wtB, { activeFeature: "e911-two", hopCount: 3 });
-  // wtC's OWN hop total exceeds the cap all by itself.
   await writeLane(wtC, { activeFeature: "e912-three", hopCount: HOP_CAP_EXPORTED + 1 });
 
   const report = computeLaneStatus({ repoRoot: primary });
@@ -397,8 +317,6 @@ test("AC6 (E435): --lanes/--all sums across DIFFERING active_feature values, eva
   assert.equal(subset.combined.hop, 2 + 3 + (HOP_CAP_EXPORTED + 1));
   assert.equal(subset.degraded, false);
 
-  // Caps are PER LANE: only wtC's own check is over; wtA/wtB are not, even
-  // though the (informational) combined total would be well over the cap too.
   const overLines = subset.perLaneCaps.flatMap((p) => p.checks.filter((c) => c.over).map((c) => p.lane));
   assert.deepEqual(overLines, [path.basename(wtC)]);
 
@@ -411,23 +329,15 @@ test("AC6 (E435): --lanes/--all sums across DIFFERING active_feature values, eva
   assert.ok(subset.perLaneCaps.every((p) => p.checks.every((c) => c.metric !== "qa_round")), "no per-lane qa_round cap check");
   assert.doesNotMatch(rendered, /qa_round/, "no qa_round column or total in the rendered cross-lane roll-up");
 
-  // --all must include the noisy primary lane too, and every named lane is
-  // listed under its OWN active_feature (never a shared/blended one).
   const all = rollupAcrossLanes(report, { all: true });
   assert.equal(all.lanes.length, 4);
   assert.ok(all.distinctFeatures.includes("e177b-ac6-primary-noise"));
 
-  // A named lane that matches nothing degrades the roll-up with a stated
-  // reason, never a silent drop.
   const withMissing = rollupAcrossLanes(report, { lanes: ["e910", "no-such-lane"] });
   assert.deepEqual(withMissing.missing, ["no-such-lane"]);
   assert.equal(withMissing.degraded, true);
   assert.match(withMissing.degradedReason, /no-such-lane/);
 });
-
-// ---------------------------------------------------------------------------
-// Pure-function unit coverage (fast, no git fixture needed) + security smoke
-// ---------------------------------------------------------------------------
 
 test("idCarriesTicketToken: matches only a delimited segment, never a substring collision (e177 must not match e177b's own rows)", { timeout: 30000 }, () => {
   assert.equal(idCarriesTicketToken("T-E177B-04", "e177b"), true);
@@ -451,8 +361,6 @@ test("laneMatchesName: matches by worktree basename, branch-derived laneId, or t
   assert.equal(laneMatchesName(row, "nope"), false);
 });
 
-// E435 REPORT_SIGNERS: a read-only report counts the judge's (code-reviewer's) PASS sections and
-// pre-v5 qa-engineer ones; any other signer is not evidence.
 test("AC5b (E435): checkLaneEvidence counts PASS sections signed by code-reviewer or qa-engineer (pre-v5), never by another role", { timeout: 30000 }, () => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e177b-signers-"));
   const qaDir = path.join(ws, "qa_reports");
@@ -481,10 +389,6 @@ test("Security/boundary: checkLaneEvidence on a workspace with no qa_reports/ di
   assert.equal(result.claimedCount, 500);
 });
 
-// ---------------------------------------------------------------------------
-// CLI: parseLaneStatusArgs / runLaneStatusCli — boundary + security smoke
-// ---------------------------------------------------------------------------
-
 test("CLI: --rollup, --lanes and --all are mutually exclusive", { timeout: 30000 }, () => {
   assert.throws(() => parseLaneStatusArgs(["--rollup", "e1", "--all"]), /mutually exclusive/);
   assert.throws(() => parseLaneStatusArgs(["--lanes", "a,b", "--all"]), /mutually exclusive/);
@@ -502,8 +406,6 @@ test("CLI: --lanes with an empty value after trimming is refused, never silently
 });
 
 test("CLI: an unknown flag exits with the reserved usage exit code (64), never crashing the process", { timeout: 30000 }, () => {
-  // Argument parsing fails before computeLaneStatus is ever reached, so no
-  // repo fixture is needed here.
   const result = runLaneStatusCli(["--bogus"]);
   assert.equal(result.exitCode, 64);
   assert.equal(result.stream, "stderr");
@@ -515,10 +417,6 @@ test("CLI: no-mode / --json round-trips computeLaneStatus's own shape end to end
   const wt = addWorktree(t, primary, "feat/e914-clijson", "e177b-cli-json-wt-");
   await writeLane(wt, { activeFeature: "e914-clijson", hopCount: 1 });
 
-  // The repo root is a CLI argument (--repo), not an opts-object override:
-  // runLaneStatusCli's own opts param is typed to OMIT repoRoot/baseRef
-  // (they always come from parsed argv) — see runLaneStatusCli's call to
-  // computeLaneStatus({ ...opts, repoRoot: args.repoRoot, baseRef: args.baseRef }).
   const result = runLaneStatusCli(["--repo", primary, "--json"]);
   assert.equal(result.exitCode, 0);
   const parsed = JSON.parse(result.output);

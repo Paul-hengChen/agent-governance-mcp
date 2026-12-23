@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the shrink warning on tw_update_state's dispatch_pins and external_refs fields.
-// Both REPLACE (never merge) on write, so a writer that forgets to read first silently
-// drops entries; a same-feature write that drops entries gains a `warnings` array naming
-// them (tools/handoff-orchestrator.ts; E28, T-E28-01; backlog row is the spec). Warn-only:
-// never rejects, no schema bump. Ids: W warns, S/F silent, J envelope, P1a/P1b swap (E33).
-// Rationale: specs/e260f-comment-rationale.md (test/e28-shrink-warning.test.mjs).
-// E615 re-pin (docs/tickets/E615.md change 2): release-engineer is no longer a dispatch_pins key, so the probe pin
-// that gets dropped is architect.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -59,16 +49,12 @@ async function runUpdate(ws, args) {
   return result;
 }
 
-// ============================================================================
-// W1/W2: shrink write warns, naming the dropped entries
-// ============================================================================
-
 test("W1: a dispatch_pins write that drops entries vs on-disk prior state warns, naming the dropped role(s)", async () => {
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {
-    dispatch_pins: { "sr-engineer": "fable" }, // dropped architect
+    dispatch_pins: { "sr-engineer": "fable" },
   });
   assert.ok(!result.isError, `write must still succeed (warn-only); got: ${result.content?.[0]?.text}`);
   const envelope = JSON.parse(result.content[0].text);
@@ -90,7 +76,7 @@ test("W2: an external_refs write that drops entries vs on-disk prior state warns
     },
   });
   const result = await runUpdate(ws, {
-    external_refs: [{ ref: "JIRA-1", state: "indexed" }], // dropped JIRA-2
+    external_refs: [{ ref: "JIRA-1", state: "indexed" }],
   });
   assert.ok(!result.isError, `write must still succeed (warn-only); got: ${result.content?.[0]?.text}`);
   const envelope = JSON.parse(result.content[0].text);
@@ -119,16 +105,11 @@ test("W1b: a single write that shrinks BOTH fields at once produces two warnings
   assert.equal(envelope.warnings.length, 2, "both shrinking fields must each contribute one warning");
 });
 
-// ============================================================================
-// S1/S2: omitting the field on write is silent (server carry-forward, not a
-// shrink — the field simply isn't part of THIS write)
-// ============================================================================
-
 test("S1: omitting dispatch_pins entirely on a same-feature write is silent (carry-forward, not a shrink)", async () => {
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
-  const result = await runUpdate(ws, {}); // dispatch_pins omitted
+  const result = await runUpdate(ws, {});
   assert.ok(!result.isError);
   const envelope = JSON.parse(result.content[0].text);
   assert.equal(envelope.warnings, undefined, "omitting the field must never synthesize a warning");
@@ -138,17 +119,11 @@ test("S2: omitting external_refs entirely on a same-feature write is silent (car
   const ws = await seedAndRead({
     seed: { externalRefs: [{ ref: "JIRA-1", state: "indexed" }, { ref: "JIRA-2", state: "unresolved" }] },
   });
-  const result = await runUpdate(ws, {}); // external_refs omitted
+  const result = await runUpdate(ws, {});
   assert.ok(!result.isError);
   const envelope = JSON.parse(result.content[0].text);
   assert.equal(envelope.warnings, undefined, "omitting the field must never synthesize a warning");
 });
-
-// ============================================================================
-// F1/F2: a feature-change write is silent even though the set shrinks — a
-// feature change legitimately drops both feature-scoped fields, so the
-// shrink warning must not fire here. (c14-dispatch-pins AC-3/AC-4)
-// ============================================================================
 
 test("F1: switching active_feature while supplying a SMALLER dispatch_pins map is silent (feature-scoped drop is legitimate)", async () => {
   const ws = await seedAndRead({
@@ -157,18 +132,13 @@ test("F1: switching active_feature while supplying a SMALLER dispatch_pins map i
   });
   const result = await UPDATE_STATE_ENTRY.run({
     workspace_path: ws,
-    active_feature: "e28-feat-b", // different feature
+    active_feature: "e28-feat-b",
     status: "In_Progress",
     agent_id: "pm",
     completed_tasks: [],
-    // FEATURE_LEASE_HELD guards the per-workspace mutual-exclusion slot — a
-    // second feature can't take the slot while e28-feat-a's lease is live.
-    // This test is about the shrink warning's behaviour on a feature change,
-    // not the lease gate itself, so bypass it via the documented human
-    // lease-override attestation (pending_notes[0] must match /^lease-override:/).
     lease_override: true,
     pending_notes: ["lease-override: e28 F1 probe — feature change to exercise the shrink-warning feature-scoped bypass"],
-    dispatch_pins: { pm: "opus" }, // 1 entry, fewer than the prior feature's 2
+    dispatch_pins: { pm: "opus" },
   });
   assert.ok(!result.isError, `feature-change write must still succeed; got: ${result.content?.[0]?.text}`);
   const envelope = JSON.parse(result.content[0].text);
@@ -195,12 +165,6 @@ test("F2: switching active_feature while supplying a SMALLER external_refs ledge
   assert.equal(envelope.warnings, undefined, "a feature change must never trigger the shrink warning, regardless of cardinality");
 });
 
-// J1/J2: the envelope stays valid, additive JSON: every original success-envelope key
-// (success/path/updated_at) survives and `warnings` is absent on non-shrink writes. No test
-// in test/*.mjs asserts an exact key set on the tw_update_state envelope (the "no stale
-// warnings" check in test/agc-adapters.test.mjs is about adapter staleness); these tests
-// keep that true.
-
 test("J1: a shrink-write envelope keeps success/path/updated_at intact AND additively gains warnings", async () => {
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
@@ -222,7 +186,7 @@ test("J2: a non-shrink write's envelope carries NO warnings key at all (byte-ide
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable" } },
   });
-  const result = await runUpdate(ws, { dispatch_pins: { "sr-engineer": "fable", "architect": "opus" } }); // grows, not shrinks
+  const result = await runUpdate(ws, { dispatch_pins: { "sr-engineer": "fable", "architect": "opus" } });
   const envelope = JSON.parse(result.content[0].text);
   assert.deepEqual(
     Object.keys(envelope).sort(),
@@ -231,18 +195,12 @@ test("J2: a non-shrink write's envelope carries NO warnings key at all (byte-ide
   );
 });
 
-// P1a/P1b: a same-size SWAP. Shrink detection compares entries, not counts (dispatch_pins
-// by key set, external_refs by ref string), so a swap that drops a prior entry WARNS and
-// names it. A value-only pin change or an external_refs state advance (the key or ref
-// survives) is not a drop and stays silent (W1/W2/S1/S2/F1/F2 above). (E33,
-// test/e32-e33-gate-hardening.test.mjs, T-E33-01)
-
 test("P1a (probe 1, post-E33): a same-count dispatch_pins SWAP drops an entry and WARNS, naming it", async () => {
   const ws = await seedAndRead({
     seed: { dispatchPins: { "sr-engineer": "fable", "architect": "opus" } },
   });
   const result = await runUpdate(ws, {
-    dispatch_pins: { "sr-engineer": "fable", "qa-engineer": "sonnet" }, // architect swapped for qa-engineer, same count (2)
+    dispatch_pins: { "sr-engineer": "fable", "qa-engineer": "sonnet" },
   });
   assert.ok(!result.isError);
   const envelope = JSON.parse(result.content[0].text);
@@ -257,7 +215,7 @@ test("P1b (probe 1, post-E33): a same-count external_refs SWAP drops an entry an
     seed: { externalRefs: [{ ref: "JIRA-1", state: "indexed" }, { ref: "JIRA-2", state: "unresolved" }] },
   });
   const result = await runUpdate(ws, {
-    external_refs: [{ ref: "JIRA-1", state: "indexed" }, { ref: "JIRA-3", state: "fetched" }], // JIRA-2 swapped for JIRA-3, same count (2)
+    external_refs: [{ ref: "JIRA-1", state: "indexed" }, { ref: "JIRA-3", state: "fetched" }],
   });
   assert.ok(!result.isError);
   const envelope = JSON.parse(result.content[0].text);

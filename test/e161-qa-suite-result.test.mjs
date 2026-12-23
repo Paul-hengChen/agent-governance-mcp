@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e161-qa-claim-and-state-reads.md E161 (AC-E161-2..9; AC-E161-1 is the architecture-doc proof run at lane close).
-// Invariant: a qa PASS's suite figures live in a structured field the server shape-checks at the zod boundary and
-// records itself in one fixed line at the head of the evidence (file: new section of qa_reports/review_<id>.md;
-// SQLite: reports.notes). The field is recording-only: it gates nothing, adds no error code, never reaches the
-// handoff, and is ignored on any write that does not record qa_review evidence. Without it, evidence bytes are
-// exactly what they were before E161.
-// Malformed command values are written as \u escapes on purpose: a raw U+2028/U+2029/U+0085 in this source would
-// be an invisible character that editors silently rewrite. The last test greps this file for raw ones.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -52,8 +42,6 @@ async function seedFile(ws, feature, agent = "code-reviewer") {
   forceSeedStamp(ws);
   resetSession(ws);
   markStateRead(ws);
-  // E448 re-pin: a file-mode judge PASS needs a code-review report for every reviewed id; one covers: report
-  // names every id these scenarios PASS (the suite-result line, not that rule, is under test here).
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(
     path.join(ws, "review_reports", "review_e161-scope.md"),
@@ -128,15 +116,12 @@ test("AC-E161-2 (E435): code-reviewer PASS/FAIL, file mode records the suite lin
   assert.ok(got.includes(`\n${line}\n\nAll ACs verified.\n\n## AC execution log\n`), "line, blank line, trimmed text, in that order");
   assert.ok(got.indexOf(line) < got.indexOf("## AC execution log"), "the server line never lands inside a qa-authored subsection");
 
-  // The heading and file header are today's format: compare with recordReviewInFile's own output for the same notes.
   const ref = mkWorkspace("e161-2ref-");
   await recordReviewInFile(ref, ["T-E161-X"], "PASS", "code-reviewer", `${line}\n\n${review.trim()}`);
   const want = fs.readFileSync(evidenceFile(ref, "T-E161-X"), "utf-8");
   assert.equal(got.replace(ISO, "<ISO>"), want.replace(ISO, "<ISO>"));
-  // E462 re-pin: a newly created judge report is titled `# Review — <id>` (e462.report-heading).
   assert.match(got, /^# Review — T-E161-X\n\n<!-- Auto-appended by tw_update_state\(qa_review=\.\.\.\)\. -->\n\n## \d{4}-\d\d-\d\dT[\d:.]+Z — PASS — by code-reviewer\n\nsuite-result: /);
 
-  // FAIL records it too (the record step fires on PASS and FAIL alike).
   const ws2 = mkWorkspace("e161-2f-");
   await seedFile(ws2, "e161-2f");
   const rf = await handleUpdateState({
@@ -199,7 +184,6 @@ test("AC-E161-4 (E435): a code-reviewer PASS without qa_suite_result the evidenc
   }
 });
 
-// Malformed values. Control and separator characters are \u escapes (see the header note).
 const BAD = [
   ["passed > total", { passed: 3, total: 2 }],
   ["negative passed", { passed: -1, total: 2 }],
@@ -246,7 +230,6 @@ test("AC-E161-5 (E435): on a code-reviewer PASS every malformed qa_suite_result 
     assert.ok(handoffBefore.equals(handoffBytes(ws)), `${label}: handoff unchanged`);
     assert.deepEqual(snapshot(path.join(ws, "qa_reports")), qaBefore, `${label}: evidence unchanged`);
   }
-  // Boundary positives next to the negatives: the limits themselves are accepted.
   for (const suite of [{ passed: 0, total: 1 }, { passed: 1, total: 1, command: "x".repeat(200) }]) {
     const w = mkWorkspace("e161-5ok-");
     await seedFile(w, "e161-5ok");
@@ -259,11 +242,8 @@ test("AC-E161-6 (E435): where QA_REVIEW_RECORD does not record, the field change
   const suite = { passed: 9, total: 9, command: "npm test" };
   const norm = (s, ws) => s.split(ws).join("<WS>").replace(ISO, "<ISO>");
   const cases = [
-    // non-qa agent_id carrying qa_review
     { name: "non-qa agent", seedAgent: "sr-engineer", args: { active_feature: "e161-6a", status: "In_Progress", agent_id: "sr-engineer", completed_tasks: [], pending_notes: ["sr"], qa_review: "prose" } },
-    // qa In_Progress (not PASS/FAIL) carrying qa_review
     { name: "judge In_Progress", seedAgent: "code-reviewer", args: { active_feature: "e161-6b", status: "In_Progress", agent_id: "code-reviewer", completed_tasks: [], pending_notes: ["QA: wip"], qa_review: "wip" } },
-    // qa PASS without qa_review
     { name: "no qa_review", seedAgent: "code-reviewer", args: { active_feature: "e161-6c", status: "PASS", agent_id: "code-reviewer", completed_tasks: [], pending_notes: ["QA: PASS"] } },
   ];
   for (const c of cases) {
@@ -279,7 +259,6 @@ test("AC-E161-6 (E435): where QA_REVIEW_RECORD does not record, the field change
     assert.equal(fs.existsSync(path.join(out[1].ws, "qa_reports")), false, `${c.name}: nothing recorded`);
     assert.doesNotMatch(handoffBytes(out[1].ws).toString("utf-8"), /qa_suite_result|suite-result/, `${c.name}: not in the handoff`);
   }
-  // Rejected (not just ignored) write: the same rejection code with and without the field.
   const rej = [];
   for (const withField of [false, true]) {
     const ws = mkWorkspace("e161-6r-");
@@ -294,7 +273,6 @@ test("AC-E161-6 (E435): where QA_REVIEW_RECORD does not record, the field change
   assert.ok(rej[0].isError);
   assert.deepEqual(rej[1], rej[0], "a write rejected for other reasons is rejected identically with the field");
 
-  // An accepted qa write that records: the field still never reaches the handoff file.
   const ws = mkWorkspace("e161-6ok-");
   await seedFile(ws, "e161-6e");
   const r = await handleUpdateState({ workspace_path: ws, ...PASS_ARGS("e161-6e", ["T-E161-H"], { qa_suite_result: suite }) });
@@ -303,7 +281,6 @@ test("AC-E161-6 (E435): where QA_REVIEW_RECORD does not record, the field change
 });
 
 test("AC-E161-7 (E435): a code-reviewer PASS carrying the field that a later step rejects leaves the suite line undone with the rest of the record", async (t) => {
-  // File mode: EXPECTED_RED_DIFF_MISSING rejects after QA_REVIEW_RECORD.
   const ws = mkWorkspace();
   const feature = "e161-7";
   fs.mkdirSync(path.join(ws, "qa_reports"), { recursive: true });
@@ -368,8 +345,6 @@ test("AC-E161-9 (E556 re-pin): tools/list tw_update_state inputSchema declares q
   assert.equal(prop.type, "object");
   assert.deepEqual([...prop.required].sort(), ["passed", "total"]);
   assert.equal(prop.additionalProperties, false);
-  // E556 re-pin: the field gains exit_code and failed and now gates a pin-4 code-reviewer PASS (file mode), so
-  // the description names both keys and no longer says it gates nothing.
   assert.deepEqual(Object.keys(prop.properties).sort(), ["command", "exit_code", "failed", "passed", "total"]);
   assert.match(prop.description, /recorded/i, "states it is recorded into the evidence record");
   assert.match(prop.description, /Not persisted to the handoff/i, "states it is not persisted to the handoff");
@@ -380,8 +355,6 @@ test("AC-E161-9 (E556 re-pin): tools/list tw_update_state inputSchema declares q
 });
 
 test("AC-E161-5 (source hygiene): this test file carries no raw U+0085, U+2028 or U+2029 character", () => {
-  // The malformed-command cases above must stay \u escapes; an editor that rewrites one into the raw character
-  // makes the case invisible and unreviewable.
   const src = fs.readFileSync(new URL(import.meta.url), "utf-8");
   assert.doesNotMatch(src, /[\u0085\u2028\u2029]/);
 });

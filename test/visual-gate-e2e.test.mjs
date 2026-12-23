@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/bug-fixes-v3.14.1.md — evidence gate and no-design pass-through (AC-5, AC-10).
-// They drive the primitives the tw_update_state handler calls, in its order
-// (validateTransition, visual evidence gate), so a reorder of the gates fails here.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -40,17 +35,9 @@ function seedVisualEvidence(ws, taskId) {
   );
 }
 
-// ---------- VISUAL_EVIDENCE_MISSING composition: declared baselines need evidence (AC-5) ----------
-
 test("AC-5: handler composition — PASS rejected when baselines declared but visual evidence missing", () => {
-  // Why: unit tests verify hasVisualBaselinesInDesign + hasVisualEvidenceInFile
-  // separately. This test verifies the conjunction the handler runs:
-  // (1) baselines present? (2) every completed_task has visual evidence?
-  // A refactor that reorders the two checks should still produce a missing
-  // list for at least one task id if baselines exist + evidence absent.
   const ws = mkWorkspace();
   seedDesignWithBaselines(ws, "feat-x");
-  // NO visual evidence written.
 
   const gate = hasVisualBaselinesInDesign(ws, "feat-x");
   assert.equal(gate.present, true, "baselines must trigger gate");
@@ -58,21 +45,14 @@ test("AC-5: handler composition — PASS rejected when baselines declared but vi
   assert.deepEqual(ev.missing, ["T01", "T02"], "both task ids must be missing");
   assert.deepEqual(ev.present, []);
 
-  // The handler would now return isError: true with VISUAL_EVIDENCE_MISSING.
-  // Mirror that decision logic here so we catch a regression where someone
-  // splits the gate into "warn but allow" — that would make this assertion fail.
   const shouldReject = gate.present && ev.missing.length > 0;
   assert.equal(shouldReject, true, "handler MUST reject PASS in this state");
 });
 
 test("AC-5: handler composition — partial evidence still triggers VISUAL_EVIDENCE_MISSING", () => {
-  // Edge case: half the tasks have visual reports, half don't. The gate
-  // must reject because the missing-set is non-empty — NOT pass because
-  // some-evidence-exists.
   const ws = mkWorkspace();
   seedDesignWithBaselines(ws, "partial");
   seedVisualEvidence(ws, "T01");
-  // T02 has no visual_T02.md
 
   const gate = hasVisualBaselinesInDesign(ws, "partial");
   const ev = hasVisualEvidenceInFile(ws, ["T01", "T02"]);
@@ -83,22 +63,13 @@ test("AC-5: handler composition — partial evidence still triggers VISUAL_EVIDE
 });
 
 test("AC-5: handler composition — no baselines → gate dormant even with no evidence (backwards-compat)", () => {
-  // The non-UI workspace contract. Even with NO visual_<id>.md, PASS must
-  // be allowed when no baselines are declared.
   const ws = mkWorkspace();
-  // No design file at all.
 
   const gate = hasVisualBaselinesInDesign(ws, "any-feature");
   assert.equal(gate.present, false, "absent design file → gate dormant");
-  // The handler skips hasVisualEvidenceInFile entirely in this branch.
 });
 
-// ---------- the visual round cap is retired (AC-10, E591) ----------
-
 test("AC-10 (E591): handler composition — no visual round cap: an old caller passing prev_visual_round 6 is not rejected", () => {
-  // Why: E591 removes VISUAL_ROUND_EXCEEDED and its cap (unreachable since
-  // E435). prev (qa-engineer, FAIL) is the kept legacy exit key; an old caller
-  // that still passes prev_visual_round must not be capped by it.
   const rejection = validateTransition({
     prev: { agent: "qa-engineer", status: "FAIL" },
     next: { agent: "sr-engineer", status: "In_Progress" },
@@ -120,16 +91,7 @@ test("AC-10: handler composition — PM reset transitions through cleanly at cap
   assert.equal(rejection, null, "pm reset MUST be accepted");
 });
 
-// ============================================================================
-// v3.16.0 — PASS-gate ordering & mutual exclusion (visual-fidelity-gate-hardening, AC-1, AC-10)
-// Step 1: when the design mode requires visuals and baselines are absent,
-// VISUAL_BASELINES_REQUIRED fires first. Step 2: the existing visual evidence
-// and widget-row checks. These drive the handler's helper calls in that order.
-// ============================================================================
-
 function seedDesignWithModeOnly(ws, feature, mode) {
-  // Writes a design file with the given mode but NO ## Visual Baselines section.
-  // This is the "armed but baseline-less" state that should trigger VISUAL_BASELINES_REQUIRED.
   fs.mkdirSync(path.join(ws, "design"), { recursive: true });
   fs.writeFileSync(
     path.join(ws, "design", `${feature}.md`),
@@ -138,8 +100,6 @@ function seedDesignWithModeOnly(ws, feature, mode) {
 }
 
 function seedDesignWithModeAndBaselines(ws, feature, mode) {
-  // Writes a design file with a real mode AND a ## Visual Baselines section.
-  // This is the "armed + baseline-present" state — STEP 1 falls through to STEP 2.
   fs.mkdirSync(path.join(ws, "design"), { recursive: true });
   fs.writeFileSync(
     path.join(ws, "design", `${feature}.md`),
@@ -147,14 +107,7 @@ function seedDesignWithModeAndBaselines(ws, feature, mode) {
   );
 }
 
-// ---------- STEP 1: real mode + NO baselines → VISUAL_BASELINES_REQUIRED, short-circuits ----------
-
 test("v3.16.0 AC-1 STEP1: armed (real mode) + no baselines → gate would emit VISUAL_BASELINES_REQUIRED", () => {
-  // Why: STEP 1 of the new gate. When the design file declares a real mode
-  // (mode != no-design) but lacks ## Visual Baselines, the server MUST reject
-  // PASS with VISUAL_BASELINES_REQUIRED BEFORE checking for visual evidence
-  // files. This test encodes the mutual-exclusion invariant (D2): if STEP 1
-  // fires, STEP 2 (VISUAL_EVIDENCE_MISSING) must NOT also fire.
   const ws = mkWorkspace();
   seedDesignWithModeOnly(ws, "feat-armed", "figma");
 
@@ -164,25 +117,14 @@ test("v3.16.0 AC-1 STEP1: armed (real mode) + no baselines → gate would emit V
   assert.equal(armCheck.required, true, "real mode must arm the gate");
   assert.equal(visualGate.present, false, "no ## Visual Baselines declared");
 
-  // STEP 1 condition — this is exactly the `if` branch in index.ts that
-  // emits VISUAL_BASELINES_REQUIRED.
   const step1Fires = armCheck.required && !visualGate.present;
   assert.equal(step1Fires, true, "STEP 1 MUST fire: armed + no baselines");
 
-  // Mutual exclusion: STEP 2 (evidence check) is only reached when
-  // visualGate.present === true — which it is NOT here. This ensures
-  // VISUAL_EVIDENCE_MISSING is never emitted for a section that doesn't exist.
   const step2Reached = visualGate.present;
   assert.equal(step2Reached, false, "STEP 2 must NOT be reached when STEP 1 fires (D2 mutual exclusion)");
 });
 
 test("v3.16.0 AC-1 STEP1: error message substring — VISUAL_BASELINES_REQUIRED + ## Visual Baselines is absent", () => {
-  // Why: T-QA must assert on the stable substrings (D7) rather than the full
-  // interpolated string (which includes mode and designPath). These two
-  // substrings are the operator-facing identifiers that runbooks reference.
-  // Relocated by the registry-pattern refactor: the tw_update_state gate-orchestration
-  // body (including this gate) compiles into dist/tools/handoff-orchestrator.js,
-  // not dist/index.js.
   const distIndex = fs.readFileSync(
     path.join(path.dirname(new URL(import.meta.url).pathname), "..", "dist", "tools", "handoff-orchestrator.js"),
     "utf-8",
@@ -191,13 +133,7 @@ test("v3.16.0 AC-1 STEP1: error message substring — VISUAL_BASELINES_REQUIRED 
   assert.match(distIndex, /## Visual Baselines is absent/, "stable substring '## Visual Baselines is absent' must be in compiled handler");
 });
 
-// ---------- STEP 2: baselines present + missing evidence → VISUAL_EVIDENCE_MISSING (unchanged) ----------
-
 test("v3.16.0 AC-1 STEP2: baselines present + missing visual_<task>.md → VISUAL_EVIDENCE_MISSING path", () => {
-  // Why: STEP 2 is the existing v3.14.0 gate (unchanged). When ## Visual
-  // Baselines IS present, the server checks for qa_reports/visual_<id>.md.
-  // STEP 1 falls through (armCheck.required=true AND visualGate.present=true
-  // → the `if (armCheck.required && !visualGate.present)` condition is false).
   const ws = mkWorkspace();
   seedDesignWithModeAndBaselines(ws, "feat-bl", "sketch");
 
@@ -207,24 +143,17 @@ test("v3.16.0 AC-1 STEP2: baselines present + missing visual_<task>.md → VISUA
   assert.equal(armCheck.required, true, "real mode arms gate");
   assert.equal(visualGate.present, true, "## Visual Baselines present");
 
-  // STEP 1 does NOT fire (baselines present → condition false)
   const step1Fires = armCheck.required && !visualGate.present;
   assert.equal(step1Fires, false, "STEP 1 must NOT fire when baselines are present");
 
-  // STEP 2 IS reached (baselines present → existing gate logic applies)
   const step2Reached = visualGate.present;
   assert.equal(step2Reached, true, "STEP 2 is reached when baselines present");
 
-  // Evidence is absent → STEP 2 would emit VISUAL_EVIDENCE_MISSING
   const visEv = hasVisualEvidenceInFile(ws, ["T01"]);
   assert.deepEqual(visEv.missing, ["T01"], "missing visual evidence → server emits VISUAL_EVIDENCE_MISSING");
 });
 
-// ---------- no-design mode or no design file: gate stays silent and PASS proceeds (AC-10) ----------
-
 test("v3.16.0 AC-10: no-design mode → gate silent (both STEP 1 and STEP 2 skipped)", () => {
-  // Why: regression guard so non-UI work passes through untouched (AC-10). mode=no-design must
-  // leave both gates dormant so infra/server features are not affected.
   const ws = mkWorkspace();
   seedDesignWithModeOnly(ws, "feat-nod", "no-design");
 
@@ -238,10 +167,7 @@ test("v3.16.0 AC-10: no-design mode → gate silent (both STEP 1 and STEP 2 skip
 });
 
 test("v3.16.0 AC-10: no design file at all → gate silent, PASS proceeds", () => {
-  // Why: non-UI workspaces with no design/<feature>.md must remain completely
-  // unaffected by the new gate.
   const ws = mkWorkspace();
-  // No design directory or file created.
 
   const armCheck = hasDesignModeRequiringVisual(ws, "infra-feature");
   const visualGate = hasVisualBaselinesInDesign(ws, "infra-feature");
@@ -252,16 +178,9 @@ test("v3.16.0 AC-10: no design file at all → gate silent, PASS proceeds", () =
   assert.equal(step1Fires, false, "neither step fires when no design file exists");
 });
 
-// ---------- Baselines present + evidence present → PASS (full happy path) ----------
-
 test("v3.16.0 AC-1: baselines present + evidence present → PASS (all gates satisfied)", () => {
-  // Why: the complete PASS scenario. Armed mode, baselines declared, visual
-  // evidence written. Both STEP 1 falls through and STEP 2 finds all evidence
-  // present. This mirrors the backwards-compatibility row in the architecture (AC-1):
-  // "Design file, mode != no-design, ## Visual Baselines PRESENT — Unaffected".
   const ws = mkWorkspace();
   seedDesignWithModeAndBaselines(ws, "feat-happy", "figma");
-  // Write visual evidence for the task
   fs.mkdirSync(path.join(ws, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "qa_reports", "visual_T01.md"), "# Visual report T01\n\n## Verdict — PASS\n");
 
@@ -271,30 +190,18 @@ test("v3.16.0 AC-1: baselines present + evidence present → PASS (all gates sat
   assert.equal(armCheck.required, true);
   assert.equal(visualGate.present, true);
 
-  // STEP 1: fires only when required=true AND present=false — NOT this case.
   const step1Fires = armCheck.required && !visualGate.present;
   assert.equal(step1Fires, false, "STEP 1 must not fire when baselines present");
 
-  // STEP 2: baselines present + evidence present → no rejection.
   const visEv = hasVisualEvidenceInFile(ws, ["T01"]);
   assert.deepEqual(visEv.missing, [], "all visual evidence present → PASS proceeds");
 });
 
-// ---------- VISUAL_BASELINES_REQUIRED in TransitionRejection.error union ----------
-
 test("v3.16.0 AC-9: VISUAL_BASELINES_REQUIRED is in TransitionRejection.error union (compiled transitions.js)", () => {
-  // Why: the error code must be registered in the TransitionRejection.error
-  // union in tools/transitions.ts so handler-side narrowing + envelope
-  // consistency work correctly (mirrors VISUAL_WIDGETS_UNVERIFIED precedent).
-  // This test pins the union member's presence so a future refactor cannot
-  // accidentally drop it from the type definition.
   const distTransitions = fs.readFileSync(
     path.join(path.dirname(new URL(import.meta.url).pathname), "..", "dist", "tools", "transitions.js"),
     "utf-8",
   );
-  // The union is a TypeScript string literal union; after compilation it appears
-  // as a JSDoc type comment or is elided. We verify it appears in the source TS
-  // (which is the authoritative type contract) rather than the compiled output.
   const srcTransitions = fs.readFileSync(
     path.join(path.dirname(new URL(import.meta.url).pathname), "..", "tools", "transitions.ts"),
     "utf-8",

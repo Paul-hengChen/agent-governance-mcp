@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests the write-boundary check that rejects a state-write text field ending in leftover
-// tool-call markup, and the marker written when whole pending notes are dropped for size.
-// Spec: specs/e92-e86-handoff-write-boundary.md, AC1-AC5 (the separate repro file covers
-// only the reproduction). The corpus sweep near the bottom is the main method here.
-// Rationale: specs/e260g-comment-rationale.md (test/e92-e86-handoff-write-boundary.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,28 +19,18 @@ assert.ok(addTaskTool, "tw_add_task must be registered");
 
 const FEATURE = "e92-e86-handoff-write-boundary";
 
-// No fs touch — see the file-header workspace note above.
 const PROBE_WORKSPACE = "/nonexistent/e92-e86-qa-probe-workspace";
 
-// ==========================================================================
-// Copy/Strings oracle (specs/e92-e86-handoff-write-boundary.md) — hardcoded
-// verbatim (transcribed by hand from the spec's Copy/Strings table).
-// ==========================================================================
 const E86_REJECTION_TEMPLATE =
   'Field "<field>" appears to end with leftover tool-call markup (a trailing tag fragment) — this usually means a malformed multi-argument call bled into this field. Re-issue the call with each argument in its own tag.';
 
 function e86Message(field) {
   return E86_REJECTION_TEMPLATE.replace("<field>", field);
 }
-// E135/E138 (T-E138-04): the E92 trailing "…[n further note(s) omitted …]" marker is retired; the
-// read view now emits one marker at the elision point (spec Copy/Strings marker.elided).
 function elidedMarker(n) {
   return `⟦agc read-view⟧ ${n} note(s) omitted here — full text is on disk; see pending_notes_truncated. Do not write this line back.`;
 }
 
-// ==========================================================================
-// Field/tool wiring for the 5 guarded free-text fields
-// ==========================================================================
 function baseUpdateStateArgs() {
   return { workspace_path: PROBE_WORKSPACE, active_feature: FEATURE, status: "In_Progress" };
 }
@@ -84,11 +67,6 @@ const GUARDED_FIELDS = [
   },
 ];
 
-// Synchronous zod validation only. If `.run()` throws, the ZodError's issues
-// are handed to `matcher`. If it does NOT throw, the async handler still
-// runs in the background (e.g. PREFLIGHT_REQUIRED against a workspace that
-// never called tw_get_state) — that rejection is deliberately swallowed
-// because it is orthogonal to schema-level acceptance/rejection.
 function runTool(tool, rawArgs) {
   const result = tool.run(rawArgs);
   if (result && typeof result.catch === "function") {
@@ -124,11 +102,6 @@ function assertAccepted(tool, rawArgs) {
   assert.doesNotThrow(() => runTool(tool, rawArgs));
 }
 
-// ==========================================================================
-// AC1 — true-positive direction: reject, with the verbatim spec message,
-// not a length-cap message. The shapes are the real leftover-markup tails
-// the code review confirmed.
-// ==========================================================================
 const TRUE_POSITIVE_TAILS = [
   ["complete open tag with an attribute", '<parameter name="pending_notes">'],
   ["close tag", "</invoke>"],
@@ -147,12 +120,6 @@ for (const field of GUARDED_FIELDS) {
   }
 }
 
-// ===========================================================================
-// AC2: valid text that must be accepted; both defects in drafts of the check were here:
-// (a) bare agc placeholders and TS generics at the tail, e.g. the content/coord-01-core-head.md
-// "verdict" line (F1); (b) a tag fragment with an UNTERMINATED quote followed by prose (F4),
-// asserted across ALL FIVE guarded fields.
-// ===========================================================================
 const ROUND1_FALSE_POSITIVES = [
   ["bare <role> placeholder", "next hop is <role>"],
   ["bare specs/<feature> placeholder", "the spec is specs/<feature>"],
@@ -196,9 +163,6 @@ for (const field of GUARDED_FIELDS) {
 }
 
 test("AC2: a fragment quoted mid-string then closed, with prose both before and after, is accepted (this spec's own worked example)", () => {
-  // The spec's own paragraph about this check quotes such fragments as prose
-  // followed by more sentences; AC2 names it as the worked example the check
-  // must not flag. (specs/e92-e86-handoff-write-boundary.md AC2)
   const value =
     'E86 targets tails like <parameter name="pending_notes"> or </invoke>-style fragments bleeding in, but this sentence just quotes them as prose and keeps going.';
   for (const field of GUARDED_FIELDS) {
@@ -206,11 +170,6 @@ test("AC2: a fragment quoted mid-string then closed, with prose both before and 
   }
 });
 
-// ===========================================================================
-// Deliberately accepted misses, pinned as ACCEPTED: a design with no tag-name list cannot
-// tell a bare <parameter>/<invoke> from <role>/<div>. Tightening must update this test
-// consciously (NEW-3, NEW-4, F3).
-// ===========================================================================
 const ACCEPTED_BY_DESIGN_SHAPES = [
   ["NEW-3: bare open tag <parameter> (no attribute, no slash)", "the bleed tail was <parameter>"],
   ["NEW-3: bare open tag <invoke>", "the bleed tail was <invoke>"],
@@ -228,10 +187,6 @@ const ACCEPTED_BY_DESIGN_SHAPES = [
   ],
 ];
 
-// Re-pinned by T-E181-04 (e135 lane): the tool boundary now rejects a pending_notes entry that
-// contains a line break (note.multiline — a multi-line note cannot round-trip through handoff.md),
-// so the NEW-4 "unterminated attribute value containing a newline" shape is no longer an accepted
-// miss for pending_notes[0]. It stays accepted in the other four fields (they store free text).
 const E181_REJECTED_FOR_PENDING_NOTES = new Set([
   "NEW-4: unterminated attribute value containing a newline",
 ]);
@@ -256,19 +211,12 @@ test("AC2 (re-pinned by E181): pending_notes[0] REJECTS NEW-4: unterminated attr
         messages.some((m) => m.startsWith("pending_notes[0] contains a line break.")),
         `expected note.multiline, got ${JSON.stringify(messages)}`,
       );
-      // The newline shape never matched E86 (the tail has no tag fragment after the break), so
-      // the E86 message is absent: the rejection is E181's alone, not a change to E86.
       assert.ok(!messages.includes(e86Message("pending_notes[0]")));
       return true;
     },
   );
 });
 
-// ===========================================================================
-// Whitespace / Unicode boundary (NEW-2): a trailing space, tab, newline, CRLF, NBSP, U+2028,
-// U+2029 or U+200B after a true-positive tail must NOT defeat the check. U+200B is fragile:
-// it rests on one escape in one character class in tools/registry.ts that an autofix could delete.
-// ===========================================================================
 const TRAILING_WHITESPACE_VARIANTS = [
   ["trailing space", " "],
   ["trailing tab", "\t"],
@@ -295,9 +243,6 @@ for (const field of ["qa_review", "pending_notes[0]"]) {
 }
 
 test("Whitespace boundary (static): tools/registry.ts and its dist mirror contain the U+200B escape, not a raw invisible byte", () => {
-  // Static check: the source holds the six ASCII characters of the escape, not a raw
-  // invisible U+200B byte (which a lint autofix or copy-paste could delete unnoticed).
-  // Guards the failure mode the behavioral test above cannot see.
   for (const rel of ["tools/registry.ts", "dist/tools/registry.js"]) {
     const text = fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf-8");
     const rawZwsCount = (text.match(/​/gu) || []).length;
@@ -305,9 +250,6 @@ test("Whitespace boundary (static): tools/registry.ts and its dist mirror contai
   }
 });
 
-// ==========================================================================
-// AC5 — boundary tests just under each affected cap, no markup, accepted.
-// ==========================================================================
 function safeFiller(len) {
   return "safe prose with no markup at all ".repeat(Math.ceil(len / 34)).slice(0, len);
 }
@@ -327,12 +269,6 @@ for (const { field, cap } of CAP_BOUNDARIES) {
   });
 }
 
-// ===========================================================================
-// Corpus sweep (AC2/AC5), the method that caught both blockers: every non-blank line of
-// content/*.md (lines over the qa_review 10000-char cap are skipped) goes
-// through the shipped tw_update_state schema as a qa_review value; zero should reject.
-// content/ is read-only input here.
-// ===========================================================================
 test("Corpus sweep: every non-blank line of content/*.md is accepted as a qa_review value", () => {
   const files = [
     ...fs
@@ -351,8 +287,6 @@ test("Corpus sweep: every non-blank line of content/*.md is accepted as a qa_rev
     });
   }
 
-  // Sanity floor: fail loudly if the corpus collapsed to near-nothing (e.g.
-  // a bad path), rather than silently passing a vacuous sweep.
   assert.ok(
     lines.length > 1000,
     `expected a substantial corpus (>1000 non-blank lines), got ${lines.length} — check the file list`,
@@ -374,10 +308,6 @@ test("Corpus sweep: every non-blank line of content/*.md is accepted as a qa_rev
   );
 });
 
-// ==========================================================================
-// AC3: when whole pending notes are dropped for size, a marker line says how many were
-// omitted. Re-runs the five fixtures the code reviewer ran, against the compiled dist.
-// ==========================================================================
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e92e86-qa-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -395,11 +325,6 @@ async function writeNotesAndRead(ws, notes) {
   return JSON.parse(readHandoffState(ws));
 }
 
-// Re-pinned by T-E138-04 (e135 lane, spec AC7-AC9): the read view keeps note[0], then whole notes
-// from the END backwards while they fit, and states the elided count in ONE marker at the elision
-// point. No note is sliced and the E92 trailing marker / "…[truncated]" suffix are retired. The
-// five fixtures below are the original E92 AC3 shapes; only the expected view changed. The fuller
-// matrix lives in test/e138-read-view-keeps-tail.test.mjs.
 test("AC3: 4x1000-char notes (budget 3000) -> note[0] kept, newest two kept, one note elided at index 1 -> omitted=1", async () => {
   const notes = [0, 1, 2, 3].map((i) => mkNote(1000, `n${i}`));
   const state = await writeNotesAndRead(mkWorkspace(), notes);
@@ -442,16 +367,9 @@ test("AC3: 3000 + 50x10-char notes -> note[0] fills the budget exactly, omitted=
   assert.equal(state.pending_notes[1], elidedMarker(50));
 });
 
-// ==========================================================================
-// AC4 (negative requirement, E92) — reading a pre-existing over-cap
-// scope_decision_why (simulating data written before the write-time zod
-// ceiling existed) must not throw. This cut introduces NO read-path length
-// re-validation (spec Out of Scope) — asserting "does not throw" is the
-// correct shape of test for a negative requirement.
-// ==========================================================================
 test("AC4: reading a crafted over-cap scope_decision_why from a handoff fixture does not throw", () => {
   const ws = mkWorkspace();
-  const overCapWhy = "w".repeat(2500); // write-time zod ceiling is 2000
+  const overCapWhy = "w".repeat(2500);
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     `---

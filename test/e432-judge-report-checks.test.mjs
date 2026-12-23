@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for specs/e432-judge-report-checks.md (AC1-AC13; AC15 is the suite + hygiene proof).
-// Invariant (E435: one chain, no marker): the PASS-time evidence checks read the JUDGE's report (code-reviewer,
-// unconditionally) through ONE resolver (resolveJudgeReport), and the qa-engineer -> sr-engineer hand-off
-// needs the red-test manifest or the no-new-test record. Tests drive the real tool entries (TOOL_REGISTRY.run ->
-// zod + orchestrator) against temp workspaces under os.tmpdir(), so each outcome is the one a client sees.
-// The base-commit build (git archive of BASE_SHA's dist/, a closed historical SHA guarded by
-// `git rev-parse --verify`, skipped loudly when unreachable) is kept only for checks that still hold across E435.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,8 +13,6 @@ const BASE_SHA = "5f50af1";
 
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
-
-// ---------------------------------------------------------------- module sets (this branch, base commit)
 
 async function loadMods(distRoot) {
   const imp = (p) => import(pathToFileURL(path.join(distRoot, p)).href);
@@ -42,7 +31,6 @@ async function loadMods(distRoot) {
 
 const CUR = await loadMods(path.join(ROOT, "dist"));
 
-// A base-commit build: dist/ is committed, so `git archive` of BASE_SHA yields a runnable tree once node_modules is linked.
 let BASE = null;
 let baseSkipReason = null;
 {
@@ -72,8 +60,6 @@ let baseSkipReason = null;
   }
   if (baseSkipReason) console.warn(`[WARN] e432: base-commit replays skipped loudly: ${baseSkipReason}`);
 }
-
-// ---------------------------------------------------------------- harness (parameterised by module set)
 
 function harness(m) {
   const { FileHandoffStorage, setActiveStorage } = m.storage;
@@ -140,12 +126,9 @@ const w = W(F);
 const SECTION_ER = "## Expected-Red Diff\n\nPhase 0.5: clean (1/1 manifest entries confirmed red, 0 unexplained reds)\n";
 const SECTION_AC = "## AC Execution Log\n\nAC1: `node --test` exit 0 pass\n";
 const SPEC_WITH_PROOF = "# spec\n\n## Acceptance Criteria\n\n- **AC1** thing\n  proof: `node --test x`\n";
-// E448 re-pin (E459): the judge's PASS evidence is a report whose LAST server-recorded verdict section is PASS,
-// so the fixture report ends with one, in the exact shape the qa_review auto-record writes.
 const SERVER_PASS_SECTION = "\n## 2026-11-20T00:00:00.000Z — PASS — by code-reviewer\n\njudged\n";
 const judgeReport = (id, ...sections) => `# QA review — ${id}\n\n${sections.join("\n")}${SERVER_PASS_SECTION}`;
 
-// A feature (no marker, E435) at code-reviewer:In_Progress with a ledger, manifest, a spec with a proof: line and optional judge report.
 async function markedJudgeWs(prefix, { tasks = ["T-1"], completed = [], report, manifest = true, spec = true, feature = F } = {}) {
   const ws = mkWs(prefix);
   await H.seed(ws, feature, "code-reviewer", "In_Progress", { completedTasks: completed });
@@ -153,12 +136,9 @@ async function markedJudgeWs(prefix, { tasks = ["T-1"], completed = [], report, 
   if (manifest) put(ws, `qa_reports/expected-red_${feature}.txt`, "test/x.test.mjs | AC1: red\n");
   if (spec) put(ws, `specs/${feature}.md`, SPEC_WITH_PROOF);
   if (report !== undefined) put(ws, "qa_reports/review_T-1.md", report);
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   for (const t of tasks) put(ws, `review_reports/review_${t}.md`, "# Code review\n\nVerdict: APPROVED\n");
   return ws;
 }
-
-// ---------------------------------------------------------------- AC1
 
 test("AC1 (E435): code-reviewer PASS with no marker accepted when the judge report carries both required sections", async () => {
   const ws = await markedJudgeWs("e432-ac1-", { report: judgeReport("T-1", SECTION_ER, SECTION_AC) });
@@ -168,8 +148,6 @@ test("AC1 (E435): code-reviewer PASS with no marker accepted when the judge repo
   assert.equal(s.status, "PASS");
   assert.equal(s.last_agent, "code-reviewer");
 });
-
-// ---------------------------------------------------------------- AC2
 
 test("AC2 (E435): code-reviewer PASS (no marker) with no judge report -> QA_COMPLETION_EVIDENCE_MISSING (names the path) or MISSING_EVIDENCE", async () => {
   const ws = await markedJudgeWs("e432-ac2a-");
@@ -188,8 +166,6 @@ test("AC2 (E435): code-reviewer PASS (no marker) with no judge report -> QA_COMP
   assert.doesNotMatch(text(r2), /QA_COMPLETION_EVIDENCE_MISSING/);
   assert.equal(handoffBytes(ws2), before2, "no state written");
 });
-
-// ---------------------------------------------------------------- AC3
 
 test("AC3: expected-red and AC execution sections are read from the judge report", async () => {
   const noEr = await markedJudgeWs("e432-ac3a-", { report: judgeReport("T-1", SECTION_AC) });
@@ -217,10 +193,6 @@ test("AC3 (E435): the resolver takes the workspace only and always names code-re
   assert.match(text(r), /QA_COMPLETION_EVIDENCE_MISSING/);
 });
 
-// ---------------------------------------------------------------- AC4
-
-// E435 Copy: QA_COMPLETION_EVIDENCE_MISSING hintStatic, verbatim.
-// E448 re-pin (E458 item 8): hint.qa_completion_evidence_missing, the repo-only backlog reference dropped.
 const QA_COMPLETION_HINT =
   "code-reviewer is the judge: write its report for each newly added id first (qa_review with review_task_ids on a PASS/FAIL write, or qa_reports/review_<id>.md or a covers: file), or drop the unevidenced ids from completed_tasks. No exemption for any edge, status, or review_verdict.";
 
@@ -254,8 +226,6 @@ test("AC4 (E435): a judge write that adds completed ids needs the judge report (
   assert.doesNotMatch(text(u), /REVIEWER_COMPLETED_TASKS_REJECTED|NON_QA_COMPLETED_TASKS_REJECTED/, "the removed ledger codes are never emitted");
   assert.equal(handoffBytes(qa), before, "no state written");
 });
-
-// ---------------------------------------------------------------- AC5 / AC6 / AC7
 
 test("AC5 (E435): qa -> sr (no marker) without manifest or no-new-test record -> REPRO_MANIFEST_MISSING naming both paths", async () => {
   for (const status of ["In_Progress", "Blocked"]) {
@@ -305,8 +275,6 @@ test("AC7 (E435): a bug ticket (no marker) shares the manifest: qa-written manif
   assert.ok(!rejected(b3), `after sr wrote the manifest: ${text(b3)}`);
 });
 
-// ---------------------------------------------------------------- AC8 (drift and archive-aware lookup)
-
 const PASS_HDR = (by, verdict = "PASS") => `## 2026-11-20T00:00:00.000Z — ${verdict} — by ${by}\n\nnotes\n\n`;
 
 async function driftWs(h, { reportPath, report }) {
@@ -342,8 +310,6 @@ test("AC8 (E435): a workspace with only APPROVED / CHANGES_REQUESTED code-review
   }
 });
 
-// ---------------------------------------------------------------- AC9 (lane-status)
-
 test("AC9: lane-status counts a server-recorded code-reviewer PASS as evidence; FAIL and APPROVED notes do not", () => {
   const ws = mkWs("e432-ac9-");
   put(ws, "qa_reports/review_T-1.md", `# QA review — T-1\n\n${PASS_HDR("code-reviewer")}`);
@@ -372,10 +338,6 @@ test("AC9: lanes with pre-v5 qa-engineer PASS reports (with or without review_re
   }
 });
 
-// ---------------------------------------------------------------- AC10 (release script)
-
-// E614: the release runner moved into this repository's release skill. A missing module fails each test that reads
-// it with the load error instead of failing the whole file at module scope.
 const REL = await import(pathToFileURL(path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs")).href)
   .catch((e) => new Proxy({}, { get: (_, k) => { if (k === "then") return undefined; throw e; } }));
 const parseMod = await import(pathToFileURL(path.join(ROOT, "dist", "tools", "handoff-parse.js")).href);
@@ -386,7 +348,6 @@ const GIT_ENV = {
 const handoffText = (agent, status, marked) =>
   `---\nschema_version: 16\nactive_feature: "feat"\nstatus: "${status}"\nlast_updated: "2026-11-04T00:00:07.123Z"\nlast_agent: "${agent}"\n${marked ? 'chain_path: "test-first"\n' : ""}---\n# Handoff State\n\n## Pending & Handoff Notes\n- x\n`;
 
-// A throwaway git repo on main tracking a local bare origin, holding .current/_primary/handoff.md.
 function releaseFixture(handoff) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e432-rel-")));
   cleanup.push(base);
@@ -456,15 +417,11 @@ test("AC10 (E435): the release-gate line names code-reviewer by default", () => 
   assert.equal(REL.commitMessage({ ...args, judge: "code-reviewer" }), msg);
 });
 
-// ---------------------------------------------------------------- AC11 (old path byte-identical vs base)
-
-// Replace the workspace path and every ISO timestamp so two runs in different temp dirs compare equal.
 function norm(s, ws) {
   let out = String(s);
   for (const p of new Set([ws, fs.realpathSync(ws)])) out = out.split(p).join("<WS>");
   return out.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, "<TS>");
 }
-// E435: one chain, code-reviewer the judge. Each scenario drives writes through harness h and returns one outcome per write.
 const SCENARIOS = {
   async chain(h, ws) {
     const t = [];
@@ -472,7 +429,7 @@ const SCENARIOS = {
     await h.seed(ws, F, "pm", "In_Progress", { scopeDecision: "single-feature" });
     put(ws, `qa_reports/no-new-test_${F}.txt`, "routing scenario\n");
     for (const a of ["qa-engineer", "sr-engineer", "code-reviewer"]) await rec(w(a, "In_Progress"));
-    put(ws, "review_reports/review_T-1.md", "# Code review\n\nVerdict: APPROVED\n"); // E448 re-pin
+    put(ws, "review_reports/review_T-1.md", "# Code review\n\nVerdict: APPROVED\n");
     await rec(w("code-reviewer", "PASS", { review_verdict: "APPROVED", completed_tasks: ["T-1"], review_task_ids: ["T-1"], qa_review: "ok" }));
     return t;
   },
@@ -515,7 +472,7 @@ const SCENARIOS = {
   async expectedRedMissing(h, ws) {
     await h.seed(ws, F, "code-reviewer", "In_Progress");
     put(ws, `qa_reports/expected-red_${F}.txt`, "test/x.test.mjs | red\n");
-    put(ws, "qa_reports/review_T-1.md", `# QA review - T-1\n\nno sections\n${SERVER_PASS_SECTION}`); // E448 re-pin (E459)
+    put(ws, "qa_reports/review_T-1.md", `# QA review - T-1\n\nno sections\n${SERVER_PASS_SECTION}`);
     const r = await h.upd(ws, w("code-reviewer", "PASS", { completed_tasks: ["T-1"] }));
     return [{ rejected: rejected(r), text: text(r) }];
   },
@@ -543,8 +500,6 @@ const SCENARIOS = {
   },
 };
 
-// One entry per write: null = accepted, a RegExp = rejected with matching text.
-// E537 S1: the S3 hint stays; the text names neither the deleted docs/migration-v5.md nor the pre-v5 chain.
 const S3 = /^(?![\s\S]*(?:docs\/migration-v5\.md|pre-v5 chain))[\s\S]*TRANSITION_REJECTED[\s\S]*code-reviewer is the judge and closes the feature/;
 const EXPECT = {
   chain: [null, null, null, null],
@@ -572,8 +527,6 @@ for (const [name, fn] of Object.entries(SCENARIOS)) {
     assert.doesNotMatch(handoffBytes(ws), /^(chain_path|qa_round|qa_rounds_total):/m, `${name}: no dropped field stored`);
   });
 }
-
-// ---------------------------------------------------------------- AC12 (SQLite)
 
 async function sqliteRun(m, label) {
   const { FileHandoffStorage, setActiveStorage } = m.storage;
@@ -605,7 +558,6 @@ async function sqliteRun(m, label) {
     await go(w("qa-engineer", "PASS", { completed_tasks: ["T-2"], review_task_ids: ["T-2"], qa_review: "qa" }));
     await reseed("code-reviewer");
     await go(w("code-reviewer", "PASS", { review_verdict: "APPROVED", completed_tasks: ["T-2"], review_task_ids: ["T-2"], qa_review: "all good" }));
-    // HandoffStorage.readState() returns the rendered JSON text (interface: string); parse() is the object read.
     const final = storage.parse(dir);
     out.push({ status: final?.status, last_agent: final?.last_agent, chain_path: final?.chain_path ?? null });
   } finally {
@@ -629,8 +581,6 @@ test("AC12 (E435): SQLite runs the evidence gates with code-reviewer the judge; 
   assert.deepEqual(cur.out[4], { status: "PASS", last_agent: "code-reviewer", chain_path: null });
   assert.deepEqual(cur.rows.map((r) => [r.task_id, r.status, r.reviewer]), [["T-2", "PASS", "code-reviewer"]]);
 });
-
-// ---------------------------------------------------------------- AC13 (one shared resolver)
 
 test("AC13: the resolver is exported from exactly one module and every consumer imports it", () => {
   const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");

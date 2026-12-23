@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e8-success-telemetry.md: the v11 to v12 cumulative
-// round-counter schema bump, the metrics emit (at the judge's PASS since E615)
-// and the summarizer CLI. Sections: migration, counter semantics, handoff
-// plumbing, emit hook, one_pass, deriveTicketCode, summarizer.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -34,7 +28,6 @@ try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite e8 tests skipped");
 }
 
@@ -47,19 +40,10 @@ function mkWs(prefix = "e8-") {
   return ws;
 }
 
-// metrics.jsonl is a per-lane sidecar file, so resolve its path
-// through the lane-aware resolver (these fixture workspaces carry no `.git`,
-// so this resolves to `.current/_primary/`), matching tools/metrics.ts; ticket e123b9 J2, spec AC1/AC9.
 function metricsPath(ws) {
   return resolveCurrentLanePaths(ws).metricsPath;
 }
 
-// The current (post-migration, if any) lane-scoped handoff.md path — used
-// wherever a test reads the file back AFTER a call that could have migrated
-// it (readHandoffState/writeHandoffState). A RAW pre-migration fixture seed
-// still writes literally to the flat `.current/handoff.md` path (that's the
-// legacy shape being simulated) — only the post-write/post-migration
-// read-back needs to follow the resolver.
 function currentHandoffPath(ws) {
   return resolveCurrentLanePaths(ws).handoffPath;
 }
@@ -81,11 +65,6 @@ async function dispatch(ws, args) {
   markStateRead(ws);
   return UPDATE_STATE_ENTRY.run({ workspace_path: ws, completed_tasks: [], pending_notes: [], ...args });
 }
-
-// ============================================================================
-// Migration on the real chain: a v0 legacy handoff lands at CURRENT; totals
-// preserved on same-feature heal (AC8).
-// ============================================================================
 
 test("E8-M2 (E591): a v0 legacy handoff migrates all the way to CURRENT (v18) via readHandoffState/parseHandoff", async () => {
   const ws = mkWs("e8-legacy-");
@@ -109,19 +88,12 @@ test("E8-M2 (E591): a v0 legacy handoff migrates all the way to CURRENT (v18) vi
   assert.equal(state.qa_rounds_total, undefined, "E435 — v0 legacy chain lands with no qa_rounds_total");
   assert.equal(state.review_rounds_total, 0, "v0 legacy chain lands with review_rounds_total seeded 0");
   assert.equal(state.evidence_schema, undefined, "v0 legacy chain lands with evidence_schema NOT seeded (e23-evidence-schema-versioning D1 — absence-is-signal)");
-  // readHandoffState above is what triggers the own-workspace migration (AC3) — the
-  // flat fixture seeded above has already moved to the lane-scoped path.
   const raw = fs.readFileSync(currentHandoffPath(ws), "utf-8");
   assert.match(raw, /schema_version:\s*18/, "on-disk heal lands at v18");
   assert.doesNotMatch(raw, /^qa_round(s_total)?:/m, "E435 — healed file carries no qa_round / qa_rounds_total line");
 });
 
 test("E8-M4 (E591): the review total is preserved across a same-feature migration-heal write; qa_round / qa_rounds_total are dropped", async () => {
-  // WHY: mirrors the architecture's DR on migration-heal write-back threading
-  // (handoff.ts:511-542) — a hand-migrated v11 file that already carries
-  // nonzero totals (e.g. hand-edited during a version skip) must not have
-  // them clobbered back to 0 by the heal write; the heal write threads
-  // state.qa_rounds_total/etc through verbatim.
   const ws = mkWs("e8-heal-");
   resetSession(ws);
   fs.writeFileSync(
@@ -146,35 +118,16 @@ hop_count: 4
   );
   readHandoffState(ws);
   await new Promise((resolve) => setTimeout(resolve, 30));
-  // readHandoffState above is what triggers the own-workspace migration (AC3).
   const healed = fs.readFileSync(currentHandoffPath(ws), "utf-8");
   assert.match(healed, /schema_version:\s*18/, "heal lands at CURRENT (v18)");
-  // v11 file had no totals at all (pre-e8 shape) -> migration seeds 0, and the
-  // heal write must persist that seeded 0 (not silently drop the fields).
   assert.doesNotMatch(healed, /^qa_round(s_total)?:/m, "E435 — heal write persists no qa_round / qa_rounds_total");
   assert.match(healed, /review_rounds_total:\s*0/, "heal write persists the seeded review_rounds_total");
   assert.match(healed, /hop_count:\s*4/, "sibling hop_count survives the heal write untouched");
-  // Re-baselined for the lane-layout migration bump: the v11->v12->v13->v14->v15
-  // heal also climbs the new v14->v15 step, which seeds NO
-  // dispatch_mechanism/dispatch_mechanism_tier default (absence-is-signal,
-  // migration invents no attestation) (e123a-lane-layout-migration).
   assert.doesNotMatch(healed, /evidence_schema:/, "heal write does NOT materialize an evidence_schema pin (e23-evidence-schema-versioning D1)");
   assert.doesNotMatch(healed, /cut_approved_source:/, "heal write does NOT materialize a cut_approved_source claim (e114-cut-approval-inheritance)");
   assert.doesNotMatch(healed, /dispatch_mechanism:/, "heal write does NOT materialize a dispatch_mechanism claim (e123a-lane-layout-migration)");
 });
 
-// ============================================================================
-// Counter semantics: each *_total ticks on its FAIL predicate, survives
-// the judge's PASS and pm re-entry, resets on
-// active_feature change; legacy positional computeNewRound callers get
-// 0-defaults.
-// ============================================================================
-
-// E435: computeNewRound(review, visual, next, prev, notes, hop, featureChanged,
-// reviewTot, visualTot) — the qa slots and qa_rounds_total are gone (one judge,
-// qa-engineer never writes FAIL). E591: the visual slot stays positional but is
-// ignored, the trailing visualTot parameter is deleted (an old caller's ninth
-// argument is ignored by JavaScript), and the result carries no visual key.
 test("E8-C1 (E435): a stale (qa-engineer, FAIL) ticks no review total and returns no qa_rounds_total", () => {
   const r = computeNewRound(
     1, 0,
@@ -182,7 +135,7 @@ test("E8-C1 (E435): a stale (qa-engineer, FAIL) ticks no review total and return
     { agent: "sr-engineer", status: "In_Progress" },
     [],
     5, false,
-    1, 0, // prev totals
+    1, 0,
   );
   assert.equal("qa_rounds_total" in r, false, "no qa_rounds_total in the result");
   assert.equal("qa_round" in r, false, "no qa_round in the result");
@@ -208,23 +161,20 @@ test("E8-C4 (E435): totals SURVIVE the judge's (code-reviewer) PASS — unlike r
     { agent: "code-reviewer", status: "In_Progress" },
     [],
     6, false,
-    1, 0, // prior accumulated totals
+    1, 0,
   );
   assert.equal(r.review_round, 0, "cycle review_round resets on the judge's PASS");
   assert.equal(r.review_rounds_total, 1, "review_rounds_total does NOT reset on PASS — it's a feature-lifetime total");
 });
 
 test("E8-C5 (E591): the review total SURVIVES (pm, In_Progress) re-entry — unlike review_round, which resets", () => {
-  // WHY: this is the load-bearing asymmetry the architecture calls out
-  // explicitly (AC3/AC8) — the whole point of the new counters is to survive
-  // exactly the event that already zeros the pre-existing cycle counters.
   const r = computeNewRound(
     3, 2,
     { agent: "pm", status: "In_Progress" },
     { agent: "code-reviewer", status: "FAIL" },
     [],
     10, false,
-    4, 3, // prior accumulated totals
+    4, 3,
   );
   assert.equal(r.review_round, 0, "cycle review_round resets on pm re-entry");
   assert.equal(r.review_rounds_total, 4, "review_rounds_total does NOT reset on pm re-entry");
@@ -236,8 +186,8 @@ test("E8-C6 (E591): feature_changed=true resets the review total to 0 before app
     { agent: "code-reviewer", status: "FAIL" },
     { agent: "pm", status: "In_Progress" },
     [],
-    0, true, // feature_changed
-    8, 7, // stale totals from the OLD feature — must not survive
+    0, true,
+    8, 7,
   );
   assert.equal(r.review_rounds_total, 1, "base resets to 0 on feature change, then this write's own FAIL ticks it to 1");
 });
@@ -255,16 +205,9 @@ test("E8-C7 (E591): other writes (non-FAIL, non-feature-change) hold the review 
 });
 
 test("E8-C8 (E435): legacy computeNewRound callers omitting the prev-total args (and feature_changed/prev_hop_count) default totals to 0", () => {
-  // Mirrors the earlier pre-v3.14/pre-v9 backwards-compat pins for
-  // visual_round/hop_count (AC-10/AC-11) — the same widen-additively-defaulted contract.
   const r = computeNewRound(0, 0, { agent: "code-reviewer", status: "FAIL" });
   assert.equal(r.review_rounds_total, 1, "with prev-totals defaulted to 0, a code-reviewer FAIL ticks 0 -> 1");
 });
-
-// ============================================================================
-// Handoff plumbing: parse defaults 0 / round-trip / always-serialized
-// (mirror the hop_count test patterns in test/hop-count-transitions.test.mjs)
-// ============================================================================
 
 test("E8-H1 (E591): writeHandoffState(reviewRoundsTotal=N) round-trips", async () => {
   const ws = mkWs("e8-rt-");
@@ -348,12 +291,6 @@ test("E8-H4 (E591): writeHandoffState ALWAYS serializes the review total into YA
   assert.match(raw, /review_rounds_total:\s*0/, "review_rounds_total: 0 is emitted, not omitted");
 });
 
-// ============================================================================
-// Emit hook: fires exactly once on the judge's PASS (E615; was the
-// release-engineer closing write) (FileHandoffStorage), record shape correctness, no-emit negative space,
-// best-effort/never-throw emit (AC2), one_pass truth table, deriveTicketCode.
-// ============================================================================
-
 function seedTasksAndPackage(ws, { code, checked = 2, unchecked = 1, version = "1.2.3" } = {}) {
   const lines = [];
   for (let i = 1; i <= checked; i++) lines.push(`- [x] T-${code}-0${i} some ticket`);
@@ -362,12 +299,6 @@ function seedTasksAndPackage(ws, { code, checked = 2, unchecked = 1, version = "
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version }));
 }
 
-// E615 re-pin (R9): the emit moved from the release-engineer closing write to the judge's PASS
-// (agent_id code-reviewer, status PASS, file mode only); the record field released_version is now
-// `version` (same value) and the idempotency key is (feature, version), an older line's
-// released_version read as its version. Totals still come from the prior state.
-
-// Seed the judge's claim — (code-reviewer, In_Progress) — with the totals the emit reads from prevState.
 async function seedJudge(storage, ws, feature, { hopCount = 1, reviewRoundsTotal = 0 } = {}) {
   await storage.writeState({
     workspacePath: ws, activeFeature: feature, status: "In_Progress",
@@ -375,7 +306,6 @@ async function seedJudge(storage, ws, feature, { hopCount = 1, reviewRoundsTotal
     hopCount, reviewRoundsTotal,
   });
 }
-// The judge's PASS write (no task ids: these fixtures carry no lane ledger, so the open-task check is dormant).
 function judgePass(ws, feature) {
   return dispatch(ws, { active_feature: feature, status: "PASS", agent_id: "code-reviewer", pending_notes: ["code-reviewer: PASS"] });
 }
@@ -386,9 +316,6 @@ test("E8-E1 (E591, E615): full realistic chain — the judge's PASS emits exactl
   const feature = "e8metrics-full-feat";
   seedTasksAndPackage(ws, { code: "E8METRICS", checked: 2, unchecked: 1, version: "9.9.1" });
 
-  // Seed prevState directly with realistic accumulated totals/hop_count — the
-  // PASS emit reads exactly this snapshot (DR: emit source is prevState, not
-  // the just-computed return).
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
   await seedJudge(storage, ws, feature, { hopCount: 9, reviewRoundsTotal: 1 });
@@ -404,7 +331,6 @@ test("E8-E1 (E591, E615): full realistic chain — the judge's PASS emits exactl
   assert.equal(record.tickets, 2, "tickets counts only the 2 checked T-E8METRICS-* lines");
   assert.equal("qa_rounds" in record, false, "E435 — new records carry no qa_rounds");
   assert.equal(record.review_rounds, 1, "review_rounds read from prevState.review_rounds_total");
-  // The judge's In_Progress -> PASS is a same-agent write (no hop bump), so prevState carries hop_count=9.
   assert.equal(record.hops, 9, "hops read from prevState.hop_count (AC5 — no new field)");
   assert.equal(record.one_pass, false, "one_pass is false — review_rounds was nonzero at some point");
   assert.equal(record.version, "9.9.1", "version read from package.json at emit time (E615)");
@@ -502,7 +428,6 @@ test("E8-E6 (AC2): a missing tasks.md degrades the WHOLE emit to a no-op (outer 
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e8-notasks-");
   const feature = "e8-notasks-feat";
-  // Deliberately do NOT write tasks.md.
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "1.0.0" }));
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
@@ -517,7 +442,6 @@ test("E8-E7 (AC7/AC2, E615): a missing package.json degrades ONLY version to nul
   const ws = mkWs("e8-nopkg-");
   const feature = "e8nopkg-feat";
   fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E8NOPKG-01 done\n");
-  // Deliberately do NOT write package.json.
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
   await seedJudge(storage, ws, feature, { hopCount: 0 });
@@ -535,7 +459,6 @@ test("E8-E8 (AC2): an unwritable metrics.jsonl (path occupied by a directory) ne
   const ws = mkWs("e8-unwritable-");
   const feature = "e8-unwritable-feat";
   seedTasksAndPackage(ws, { code: "E8UNWRITABLE" });
-  // Occupy the target path with a directory so fs.appendFileSync throws EISDIR.
   fs.mkdirSync(metricsPath(ws), { recursive: true });
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
@@ -553,15 +476,6 @@ test("E8-E9: emitFeatureMetrics never throws directly, regardless of inputs (def
   }));
 });
 
-// ============================================================================
-// Dedupe guard for the metrics emit (specs/e11-e12-release-integrity-batch.md
-// AC6-AC12; E615: key (feature, version), emitted at the judge's PASS). D1-D3
-// drive it through the real judge PASS; U1-U4 call emitFeatureMetrics directly
-// for null keys, cross-feature independence, fail-open on an unreadable file
-// and an older line's released_version.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/success-metrics.test.mjs).
-// ============================================================================
-
 test("E12-D1 (AC7, E615): two judge PASS writes for the same feature+package.json version append exactly ONE metrics line", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e12-dedupe-samever-");
@@ -570,13 +484,11 @@ test("E12-D1 (AC7, E615): two judge PASS writes for the same feature+package.jso
   const storage = new FileHandoffStorage();
   setActiveStorage(storage);
 
-  // First claim + PASS — record #1.
   await seedJudge(storage, ws, feature);
   let res = await judgePass(ws, feature);
   assert.ok(!res.isError, `first PASS must be accepted: ${res.content?.[0]?.text}`);
   assert.equal(readMetricsLines(ws).length, 1, "first PASS appends exactly one record");
 
-  // A second claim + PASS for the SAME feature, package.json unchanged (still 5.0.0).
   await seedJudge(storage, ws, feature);
   res = await judgePass(ws, feature);
   assert.ok(!res.isError, `repeat PASS must still be ACCEPTED as a state write: ${res.content?.[0]?.text}`);
@@ -597,7 +509,6 @@ test("E12-D2 (AC8, E615): changing package.json's version between two judge PASS
   await judgePass(ws, feature);
   assert.equal(readMetricsLines(ws).length, 1, "first PASS recorded");
 
-  // Bump package.json's version, then PASS the same feature again.
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version: "1.0.1" }));
   await seedJudge(storage, ws, feature);
   const res = await judgePass(ws, feature);
@@ -612,7 +523,6 @@ test("E12-D3 (AC10, E615): a pre-existing malformed line in .current/metrics.jso
   const ws = mkWs("e12-malformed-");
   const feature = "e12-malformed-feat";
   seedTasksAndPackage(ws, { code: "E12MALFORMED", checked: 1, version: "2.0.0" });
-  // Pre-seed a malformed (non-JSON) line ahead of any real record.
   fs.mkdirSync(path.dirname(metricsPath(ws)), { recursive: true });
   fs.writeFileSync(metricsPath(ws), "{not valid json at all\n");
   const storage = new FileHandoffStorage();
@@ -633,7 +543,6 @@ test("E12-U1 (AC9, E615): version resolving to null is a REAL dedupe key, not a 
   const ws = mkWs("e12-nullkey-");
   const feature = "e12-nullkey-feat";
   fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E12NULLKEY-01 done\n");
-  // Deliberately no package.json -> version resolves to null both times.
   emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   let lines = readMetricsLines(ws);
   assert.equal(lines.length, 1, "first null-version emit appends");
@@ -665,12 +574,6 @@ test("E12-U3 (AC10/AC11): metrics.jsonl unreadable mid-read (permissions error) 
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ version: "1.0.0" }));
   fs.writeFileSync(path.join(ws, "tasks.md"), "- [x] T-E12FAILOPEN-01 done\n");
   fs.mkdirSync(path.dirname(metricsPath(ws)), { recursive: true });
-  // Seed one existing (different) record, then drop read permission while
-  // KEEPING write permission (0o200 — write-only) so readFileSync fails
-  // EACCES (exercising the fail-open catch) while appendFileSync (opened
-  // O_APPEND, needs only write) still succeeds — isolating "read fails" from
-  // "file is entirely unwritable" (the latter is the already-covered,
-  // record-dropped environment-failure path noted in review_T-E11E12-02.md).
   fs.writeFileSync(
     metricsPath(ws),
     JSON.stringify({ feature: "some-other-feature", released_version: "1.0.0" }) + "\n",
@@ -679,13 +582,9 @@ test("E12-U3 (AC10/AC11): metrics.jsonl unreadable mid-read (permissions error) 
   try {
     emitFeatureMetrics({ workspacePath: ws, feature, reviewRoundsTotal: 0, visualRoundsTotal: 0, hops: 0 });
   } finally {
-    fs.chmodSync(metricsPath(ws), 0o644); // restore so readMetricsLines below can read it back
+    fs.chmodSync(metricsPath(ws), 0o644);
   }
   const lines = readMetricsLines(ws);
-  // Whether or not this sandbox actually enforces 0o000 for the current user
-  // (e.g. root bypasses permission bits), the guard must never throw AND the
-  // legitimate new record for `feature` must end up present exactly once —
-  // that's the AC11 contract, independent of which code path was exercised.
   const own = lines.filter((l) => l.feature === feature);
   assert.equal(own.length, 1, "AC11 — the new record for this feature is appended, never silently dropped, whether the read failed open or succeeded normally");
 });
@@ -706,8 +605,6 @@ test("E12-U4 (E615): an older line's released_version counts as its version for 
   assert.equal(lines[1].version, "4.0.1", "the new line carries version (E615)");
 });
 
-// ---------- deriveTicketCode: ticket code taken from the feature slug (AC4) ----------
-
 test("E8-D1: deriveTicketCode derives the leading alnum token before the first hyphen, uppercased", () => {
   assert.equal(deriveTicketCode("e8-success-telemetry"), "E8");
   assert.equal(deriveTicketCode("d10-release-engineer-git-stop-rule"), "D10");
@@ -715,11 +612,6 @@ test("E8-D1: deriveTicketCode derives the leading alnum token before the first h
   assert.equal(deriveTicketCode(""), "", "empty string never throws, degrades to empty code");
   assert.equal(deriveTicketCode("A1-b-c"), "A1", "mixed-case token is uppercased");
 });
-
-// ============================================================================
-// Summarizer CLI (AC9): happy path / malformed-line skip+count / empty +
-// missing file exit 0.
-// ============================================================================
 
 function runSummarizer(metricsFile) {
   return spawnSync(
@@ -756,8 +648,8 @@ test("E8-S2: summarizer skips malformed lines, counts them, and still summarizes
       JSON.stringify(good),
       "{not valid json",
       "",
-      "[1,2,3]", // valid JSON but an array, not a record — must count as malformed
-      "42",       // valid JSON but not an object
+      "[1,2,3]",
+      "42",
     ].join("\n") + "\n",
   );
   const result = runSummarizer(file);

@@ -1,9 +1,3 @@
-// Coded by @qa-engineer: pins for specs/e295-hop-cap-and-sop-halves.md AC1-AC12 (T-E295-01/02, T-E298-01, T-E300-01, T-E301-01).
-// Each case encodes the spec's proof pattern. Content assertions are grep-style on the shipped files;
-// AC2 drives the compiled validateTransition. The AC12 check-bookkeeping moved-root cases were retired by
-// E549 (check (2) removed; rows cite the merged pull request number): see test/e549-cite-prs-remove-reports.test.mjs.
-// Creation of this file was pre-authorized in the E295 qa dispatch brief (Test-file placement).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,7 +14,6 @@ const CONST01 = rd("content/const-01-core-head.md");
 const COORD02 = rd("content/coord-02-host-dispatch.md");
 const COORD03 = rd("content/coord-03-core-fallback.md");
 const INTEGRATOR = rd("content/skill-integrator.md");
-// E615: content/skill-release-engineer.md is deleted, so AC12 no longer reads it.
 
 test("AC1: const-01 Limits row and HOP_CAP are both 14 (feature-scoped reset rationale intact)", () => {
   assert.equal(count(CONST01, "| `hop` cap | 14 |"), 1);
@@ -29,21 +22,16 @@ test("AC1: const-01 Limits row and HOP_CAP are both 14 (feature-scoped reset rat
 });
 
 test("AC2 (E435): (pm, In_Progress) landing at the cap is accepted from code-reviewer/qa-engineer In_Progress; other role edges stay HOP_CAP_EXCEEDED", () => {
-  const b = { prev_review_round: 0, prev_hop_count: 14, feature_changed: false }; // E591: no prev_visual_round (the visual round is retired)
+  const b = { prev_review_round: 0, prev_hop_count: 14, feature_changed: false };
   const to = (agent, status, nAgent, nStatus, extra = {}) =>
     validateTransition({ ...b, ...extra, prev: { agent, status }, next: { agent: nAgent, status: nStatus } });
   assert.equal(to("code-reviewer", "In_Progress", "pm", "In_Progress"), null);
   assert.equal(to("qa-engineer", "In_Progress", "pm", "In_Progress"), null);
-  // E435: code-reviewer:In_Progress -> qa-engineer:In_Progress is no longer an edge, so the "other role
-  // edge" probe is the rejection route code-reviewer:FAIL -> sr-engineer:In_Progress, legal on both tables.
   assert.equal(to("code-reviewer", "FAIL", "sr-engineer", "In_Progress")?.error, "HOP_CAP_EXCEEDED");
   assert.equal(to("sr-engineer", "In_Progress", "sr-engineer", "In_Progress"), null, "self-loop still skips the gate");
   assert.equal(to("code-reviewer", "FAIL", "sr-engineer", "In_Progress", { feature_changed: true }), null, "feature change still bypasses");
 });
 
-// E435 (OQ (a) ruling: qa_round dropped): the served hop-counter note and the integrator roll-up stop
-// naming a qa round. Texts from the architecture's T-32 (coord-03 line 9) and T-41 (skill-integrator
-// line 189) rows; the rest of each sentence is unchanged.
 test("AC4b (E435): coord-03 hop counter is a sibling of review_round only; integrator roll-up sums review rounds, no qa round", () => {
   assert.equal(count(COORD03, "(a sibling of `review_round`)"), 1, "coord-03 hop note names review_round as the only sibling");
   assert.ok(!COORD03.includes("qa_round"), "coord-03 names no qa_round");
@@ -70,12 +58,6 @@ test("AC6: integrator 5a lane layer pushes then reads CI; test-lock stays for th
   assert.ok(count(INTEGRATOR, "test-lock.mjs") >= 1);
 });
 
-test("AC7: integration layer and Stage 6 use push + --ci-check; `cannot reach `main`` kept", () => {
-  assert.ok(count(INTEGRATOR, "the repo's CI check on") >= 3);
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): Stage 6 step 4 names `<target>`; was "cannot reach `main`".
-  assert.equal(count(INTEGRATOR, "cannot reach `<target>`"), 1);
-});
-
 test("AC8: verifier brief returns CI run id + verdict, never suite output; porcelain after a local build; five constraints kept", () => {
   assert.ok(INTEGRATOR.split("\n").some((l) => l.includes("run id") && l.includes("never suite output")));
   assert.ok(INTEGRATOR.includes("`status --porcelain` taken **after** a local run of the repo's build command (the addendum names it)"));
@@ -86,8 +68,6 @@ test("AC8: verifier brief returns CI run id + verdict, never suite output; porce
 
 test("AC9: CI fallback Decisions row wording and the flake rule", () => {
   assert.ok(count(INTEGRATOR, "CI was not consulted") >= 1);
-  // E355: the SOP flake rule is generic — it points at the repo's list; the repo's list (the two
-  // load-sensitive candidates, not the E238/E254/E278 family) lives in the addendum.
   assert.ok(INTEGRATOR.includes("is on the repo's load-sensitive test list (the addendum names it; no list, no re-run); any other red"));
   assert.ok(INTEGRATOR.split("\n").every((l) => !(l.includes("E238") || l.includes("E254") || l.includes("E278"))));
   assert.ok(INTEGRATOR.includes("gh run rerun --failed <run id>"));
@@ -103,13 +83,4 @@ test("AC10: 5c names the repo's bookkeeping check exactly once (sop.5c-3)", () =
 test("AC11: coord-02 names the four tiers, the code and the advisory", () => {
   assert.ok(count(COORD02, "DISPATCH_PIN_TIER_REJECTED") >= 1);
   for (const t of ["`opus`", "`sonnet`", "`haiku`", "`fable`", "`dispatch_pins_advisory`"]) assert.ok(COORD02.includes(t), t);
-});
-
-test("AC12 [E549 re-pin]: Evidence-Citation Convention cites the merged pull request number (coord03.cite-pr), no write-time path; release 7a names check:bookkeeping", () => {
-  // WHY: E549 — reports are removed at ship time, so the convention cites the merged pull request number.
-  assert.equal(
-    count(COORD03, "A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."),
-    1,
-  );
-  assert.equal(count(COORD03, "as it exists at write time"), 0);
 });

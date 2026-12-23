@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e125b-lane-close-writeback.md (AC1-AC3, AC9-AC12): the `agc feature finish
-// --shipped` lane-close writeback in bin/agc-init.mjs, and the base-sha write at `agc feature start`.
-// Every scratch repo is a real git repository under os.tmpdir(); fixture helpers are duplicated
-// from test/agc-feature-lifecycle.test.mjs because each test file owns its helpers.
-// Each AC maps to the test whose name starts with that AC id (AC9 splits into HARVEST, R1, R2, ZEROWRITE).
-// More: specs/e260e-comment-rationale.md (agc-feature-finish-history.test.mjs).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,9 +10,6 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 
-// ---------------------------------------------------------------------------
-// Cleanup registry (test/agc-feature-lifecycle.test.mjs precedent).
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -32,14 +21,10 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// ---------------------------------------------------------------------------
-// git / agc helpers (test/agc-feature-lifecycle.test.mjs precedent).
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -84,9 +69,6 @@ function mergeLane(repo, branch) {
 function readTasksMd(repo) {
   return fs.readFileSync(path.join(repo, "tasks.md"), "utf-8");
 }
-// Tolerant read for a point in a fixture where tasks.md may not exist yet
-// (before any finish has run) or may have been rolled back to absent (a
-// failed-and-rolled-back close on a repo that never had one to begin with).
 function readTasksMdSafe(repo) {
   try {
     return readTasksMd(repo);
@@ -96,8 +78,6 @@ function readTasksMdSafe(repo) {
   }
 }
 
-// Extracts one lane's `lane_closed:` pointer line's fields (Copy / Strings
-// e125b.closed-lane-pointer-line). Returns null if no such line exists.
 function extractPointer(tasksText, ticketId) {
   const re = new RegExp(
     `<!-- lane_closed: ticket=${ticketId} branch=(\\S+) base_sha=(\\S+) pr=(\\S+) history=(\\S+) closed_at=(\\S+) \\(.*?\\) -->`,
@@ -107,8 +87,6 @@ function extractPointer(tasksText, ticketId) {
   return { branch: m[1], baseSha: m[2], pr: m[3], history: m[4], closedAt: m[5] };
 }
 
-// Writes and commits a real file under a live lane's .current/<lane>/ dir
-// directly in the LANE worktree (tracked-shape fixture builder).
 function writeAndCommitLaneFile(lanePath, lane, filename, content, message = "add lane state") {
   const dir = path.join(lanePath, ".current", lane);
   fs.mkdirSync(dir, { recursive: true });
@@ -116,12 +94,6 @@ function writeAndCommitLaneFile(lanePath, lane, filename, content, message = "ad
   git(lanePath, ["add", `.current/${lane}/${filename}`]);
   git(lanePath, ["commit", "-m", message]);
 }
-
-// ============================================================================
-// AC1 — tracked-shape close: .current/<ticket>/ git-mv'd into
-// .current/history/<YYYY-MM>/<ticket>/, committed on --base (adjacent to
-// finish's other commits).
-// ============================================================================
 
 test("AC1: finish --shipped moves a TRACKED .current/<ticket>/ into .current/history/<YYYY-MM>/<ticket>/, holding the same files, committed on --base", () => {
   const repo = makePrimaryRepo();
@@ -144,15 +116,9 @@ test("AC1: finish --shipped moves a TRACKED .current/<ticket>/ into .current/his
     "the moved file's content must be byte-identical",
   );
 
-  // Tracked by git (not merely present on disk) — a real `git mv`, not a copy.
   assert.equal(gitTry(repo, ["ls-files", "--error-unmatch", "--", `.current/history/${bucket}/e125b1/handoff.md`]).status, 0);
   assert.equal(gitTry(repo, ["ls-files", "--error-unmatch", "--", ".current/e125b1/handoff.md"]).status, 1, "the old path must no longer be tracked either");
 });
-
-// ============================================================================
-// AC2 — exactly one Closed Lanes pointer line, an HTML comment, never a
-// markdown checkbox row.
-// ============================================================================
 
 test("AC2: root tasks.md gains exactly one lane_closed pointer line under a new ## Closed Lanes section, and it is never a checkbox row", () => {
   const repo = makePrimaryRepo();
@@ -180,9 +146,6 @@ test("AC2: root tasks.md gains exactly one lane_closed pointer line under a new 
 });
 
 test("AC2: a re-run of finish --shipped after the lane already closed never appends a second pointer line (idempotent)", () => {
-  // Exercises planLaneClose's alreadyClosed branch on a tracked-only lane. The first run removed
-  // the worktree, so a second `finish` finds no linked worktree and refuses with that error,
-  // never a duplicate pointer.
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e125b-ac2-idem-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b2b-idempotent", "--path", lane]).status, 0);
@@ -198,19 +161,11 @@ test("AC2: a re-run of finish --shipped after the lane already closed never appe
   assert.equal(matches.length, 1, "still exactly one pointer line after the refused second run");
 });
 
-// ============================================================================
-// AC3 — a pre-existing "tasks moved" marker (left by the earlier lane-local-ledger
-// step, e125a) for the lane is removed;
-// the Closed Lanes pointer is the ONE authoritative row left.
-// ============================================================================
-
 test("AC3: a pre-existing e125a tasks_moved feat marker for the closing lane is replaced by the new Closed Lanes pointer — no dangling marker left", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e125b-ac3-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b3-feat-marker", "--path", lane]).status, 0);
 
-  // Simulate a feat marker from the earlier lane-ledger forward migration (e125a) already sitting in root
-  // tasks.md for this lane (tools/tasks-lane-migrate.ts's featMarker shape).
   const markerLine = "<!-- tasks_moved: lane=e125b3 run=1 of=1 sections=1 -> .current/e125b3/tasks.md (E125a) -->";
   fs.writeFileSync(path.join(repo, "tasks.md"), `# Tasks\n\n${markerLine}\n`);
   git(repo, ["add", "tasks.md"]);
@@ -244,18 +199,11 @@ test("AC3: a feat marker belonging to a DIFFERENT lane is left untouched when th
   assert.ok(text.includes(otherMarkerLine), "a different lane's feat marker must never be touched by this lane's close");
 });
 
-// ============================================================================
-// AC9 — gitignored .current/: fs-copy harvest before worktree removal, never
-// committed; the re-harvest note (R1) and the partial-failure rollback note (R2)
-// are part of the contract (dispatch brief).
-// ============================================================================
-
 test("AC9-HARVEST: an UNTRACKED (gitignored) .current/<ticket>/ is fs-copy harvested into .current/history/<bucket>/<ticket>/ before the worktree is removed, and the copy is never committed", () => {
   const repo = makePrimaryRepo({ gitignore: ".current/\n" });
   const lane = path.join(mkTmp("e125b-ac9-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b9-harvest", "--path", lane]).status, 0);
 
-  // Real, untracked (ignored) lane state — never committed anywhere.
   fs.mkdirSync(path.join(lane, ".current", "e125b9"), { recursive: true });
   fs.writeFileSync(path.join(lane, ".current", "e125b9", "handoff.md"), "untracked handoff content\n");
 
@@ -276,8 +224,6 @@ test("AC9-HARVEST: an UNTRACKED (gitignored) .current/<ticket>/ is fs-copy harve
     1,
     "the harvested copy must NOT be committed — .current/ is gitignored in this workspace",
   );
-  // The Closed Lanes pointer line, by contrast, IS committed (it lives in
-  // tasks.md, independent of whether the evidence itself is tracked).
   assert.equal(gitTry(repo, ["ls-files", "--error-unmatch", "--", "tasks.md"]).status, 0);
   const pointer = extractPointer(readTasksMd(repo), "e125b9");
   assert.ok(pointer, "the Closed Lanes pointer must still be committed even though the harvest itself is untracked");
@@ -287,10 +233,6 @@ test("AC9-ZEROWRITE: a lane whose .current/<ticket>/ directory does not exist at
   const repo = makePrimaryRepo({ gitignore: ".current/\n" });
   const lane = path.join(mkTmp("e125b-ac9-zw-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b9z-zero-write", "--path", lane]).status, 0);
-  // `agc feature start` itself already wrote .current/e125b9z/base-sha (AC11,
-  // T-E125B-07) — remove the WHOLE directory so this fixture hits the genuine
-  // "does not exist either" branch described at the end of AC9, not the
-  // "only base-sha" harvest-of-one-file branch.
   fs.rmSync(path.join(lane, ".current", "e125b9z"), { recursive: true, force: true });
 
   const r = runAgc(repo, ["finish", "e125b9z", "--shipped"]);
@@ -324,9 +266,6 @@ test("AC9-R1 (re-run note): a re-run after a refused worktree removal re-harvest
   assert.equal(runAgc(repo, ["start", "e125b9r1-rerun", "--path", lane]).status, 0);
   fs.mkdirSync(path.join(lane, ".current", "e125b9r1"), { recursive: true });
   fs.writeFileSync(path.join(lane, ".current", "e125b9r1", "handoff.md"), "v1\n");
-  // A stray, NON-ignored untracked file at the lane root forces `git worktree
-  // remove` (never --force) to refuse — the exact shape the review's R1 repro
-  // uses.
   fs.writeFileSync(path.join(lane, "stray.txt"), "uncommitted stray file\n");
 
   const first = runAgc(repo, ["finish", "e125b9r1", "--shipped"]);
@@ -336,7 +275,6 @@ test("AC9-R1 (re-run note): a re-run after a refused worktree removal re-harvest
   const pointerAfterFirst = extractPointer(readTasksMd(repo), "e125b9r1");
   assert.ok(pointerAfterFirst, "the close writeback (harvest + pointer) must already have happened on the first run, before the refused removal");
 
-  // Operator resolves the blocker and makes further governance writes.
   fs.rmSync(path.join(lane, "stray.txt"));
   fs.writeFileSync(path.join(lane, ".current", "e125b9r1", "handoff.md"), "v2-later-write\n");
   fs.writeFileSync(path.join(lane, ".current", "e125b9r1", "dispatch.jsonl"), '{"ts":"t1"}\n');
@@ -353,7 +291,6 @@ test("AC9-R1 (re-run note): a re-run after a refused worktree removal re-harvest
   assert.equal(handoff, "v2-later-write\n", "the history copy must hold the NEWER content, not the first run's v1 snapshot — no silent loss");
   assert.ok(fs.existsSync(path.join(repo, histRel, "dispatch.jsonl")), "a file that didn't exist at the first harvest must also be re-harvested");
 
-  // Still exactly one pointer line — the re-run never re-applies the close.
   const matches = readTasksMd(repo).match(/^<!-- lane_closed: ticket=e125b9r1 /gm) ?? [];
   assert.equal(matches.length, 1);
 });
@@ -382,31 +319,20 @@ test("AC9-R2 (partial-failure rollback): a harvest that fails part-way leaves NO
     assert.ok(fs.existsSync(lane), "the worktree must be left in place after a rolled-back close");
     assert.ok(!extractPointer(readTasksMdSafe(repo), "e125b9r2"), "no pointer line may be committed when the harvest itself was rolled back");
   } finally {
-    // Restore permissions unconditionally so mkTmp's cleanup can remove the tree.
     try {
       fs.chmodSync(unreadable, 0o644);
     } catch {
-      /* best effort */
     }
   }
 
-  // After the fix, re-running finish is genuinely safe (the message's claim).
   const second = runAgc(repo, ["finish", "e125b9r2", "--shipped"]);
   assert.equal(second.status, 0, `stderr=${second.stderr}`);
   assert.ok(fs.existsSync(path.join(histDir, "handoff.md")), "the retried run must harvest successfully once the blocker is fixed");
   assert.ok(!fs.existsSync(lane), "the worktree must be removed on the successful retry");
 });
 
-// ============================================================================
-// AC10 — root tasks.md as the LIVE ledger (the shape where the repo-root task
-// file is itself the ledger; .gitignore covers .current/): the Closed Lanes pointer contributes exactly zero tasks to
-// every tw_* reader.
-// ============================================================================
-
 test("AC10: in a workspace whose .gitignore covers .current/ (root tasks.md is the live ledger), the Closed Lanes pointer line parses as zero tasks", async () => {
   const repo = makePrimaryRepo({ gitignore: ".current/\n" });
-  // A real task row already on root tasks.md — the shape where root IS
-  // the ledger tw_* itself reads/writes, never an index.
   fs.writeFileSync(path.join(repo, "tasks.md"), "<!-- schema_version: 1 -->\n# Tasks\n\n## Active\n- [ ] T01 an ordinary live task\n");
   git(repo, ["add", "tasks.md"]);
   git(repo, ["commit", "-m", "seed a live root ledger (AC4b shape)"]);
@@ -429,11 +355,6 @@ test("AC10: in a workspace whose .gitignore covers .current/ (root tasks.md is t
   );
 });
 
-// ============================================================================
-// AC11 — base_sha: the fork point `agc feature start` resolved, not the
-// branch tip nor a later merge-base; "unknown" when no base-sha file exists.
-// ============================================================================
-
 test("AC11-FORKPOINT: base_sha in the pointer line is the fork point agc feature start resolved, NOT the branch tip, when --base advanced with new commits after start", () => {
   const repo = makePrimaryRepo();
   const forkPoint = git(repo, ["rev-parse", "main"]).trim();
@@ -441,8 +362,6 @@ test("AC11-FORKPOINT: base_sha in the pointer line is the fork point agc feature
   const lane = path.join(mkTmp("e125b-ac11-fp-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b11a-fork-point", "--path", lane]).status, 0);
 
-  // Advance main with a new commit AFTER the lane forked — merge-base(branch,
-  // main) at finish time will differ from the fork point once merged.
   fs.writeFileSync(path.join(repo, "ADVANCE.md"), "base moved on\n");
   git(repo, ["add", "ADVANCE.md"]);
   git(repo, ["commit", "-m", "advance main after the lane forked"]);
@@ -462,8 +381,6 @@ test("AC11-UNKNOWN: a lane with no base-sha file (simulating a lane started befo
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e125b-ac11-unk-lane-"), "lane");
   assert.equal(runAgc(repo, ["start", "e125b11b-no-base-sha", "--path", lane]).status, 0);
-  // Simulate a lane created before base-sha was recorded (E125b): delete the
-  // base-sha file this start just wrote.
   fs.rmSync(path.join(lane, ".current", "e125b11b", "base-sha"), { force: true });
 
   mergeLane(repo, "feat/e125b11b-no-base-sha");
@@ -487,11 +404,6 @@ test("AC11-UNKNOWN: a MALFORMED base-sha file (not a bare 40/64-hex object id) a
   assert.ok(pointer);
   assert.equal(pointer.baseSha, "unknown");
 });
-
-// ============================================================================
-// AC12 — --pr <n>: the pointer line's pr= field; default "none" when
-// omitted; the server never queries a PR host.
-// ============================================================================
 
 test("AC12: --pr 42 records pr=42 in the pointer line", () => {
   const repo = makePrimaryRepo();
@@ -541,18 +453,9 @@ test("AC12: --pr with --abandoned is rejected (the flag applies only to --shippe
   assert.match(r.stderr, /--pr applies only to --shipped/);
 });
 
-// ============================================================================
-// Security smoke — a branch name that would break the single-line HTML
-// comment shape is refused outright, nothing applied, nothing removed (AC2's
-// injection guard, from a code-review finding on pointer-line injection).
-// ============================================================================
-
 test("boundary: a branch name containing \"-->\" is refused before any mutation (would otherwise break the tasks.md comment line)", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("e125b-boundary-lane-"), "lane");
-  // git branch names cannot contain spaces or most shell metacharacters, but
-  // CAN contain "-->" verbatim (no '..', no control chars, no leading '-' —
-  // all satisfied here).
   assert.equal(runAgc(repo, ["start", "e125b13a-->-injection", "--path", lane]).status, 0);
   mergeLane(repo, "feat/e125b13a-->-injection");
 

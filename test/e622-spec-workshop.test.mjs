@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E622-01) for docs/tickets/E622.md S1 and S2 (specs/e622-spec-workshop-design-export.md); S10, which
-// reads this SOP too, is one test in test/e622-ticket-reviewer-docs.test.mjs (one test per scenario): spec-workshop fetches and exports the design source at ticket cut,
-// hands ticket-reviewer the design file, reads prAutoMerge and "knowledge": "local" at its own commit, and runs the
-// reviewer with no round limit.
-// WHY: downstream roles take design values only from the ticket and the design file; if spec-workshop never fetches,
-// exports or hands the design file to its reviewer, a lane builds from a design nobody checked. The SOP text is what
-// the agent receives, so every assertion reads the composed prompt (buildPromptForRole), the text an MCP client gets.
-// The sentences below are the ticket's quoted text (changes 1, 2, 4-10, 16), verbatim. Every title starts with its
-// scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -37,18 +26,14 @@ function mkWs() {
 const SW_DESCRIPTION =
   "Spec workshop — turn specs, design sources, issue-tracker items or an idea into dated rulings, ticket files and a wave table, in rounds with the human. Human-started; writes no handoff state.";
 
-// Served text names the real install root where the source says `<agc install>`; put the placeholder back (the
-// E469 stand-in convention) so the repo-only scan's `<agc install>/` look-behinds apply to served text too.
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standIn = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join("<agc install>"), text);
 
-/** The spec-workshop prompt as an MCP client receives it, install root stood in. */
 function served() {
   setActiveStorage(new FileHandoffStorage());
   return standIn(buildPromptForRole("skill-spec-workshop.md", SW_DESCRIPTION, mkWs()).messages[0].content.text);
 }
 
-// Text from `start` up to (not including) `end`; asserts both anchors exist so a drift fails loudly.
 function between(text, start, end, label) {
   const i = text.indexOf(start);
   assert.ok(i !== -1, `${label}: start anchor missing: ${start.slice(0, 80)}`);
@@ -56,10 +41,6 @@ function between(text, start, end, label) {
   assert.ok(j !== -1, `${label}: end anchor missing: ${end.slice(0, 80)}`);
   return text.slice(i, j);
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// The ticket's quoted text
-// ---------------------------------------------------------------------------------------------------------------
 
 const C1 = {
   third: "   - an issue-tracker item that has no ticket file, whatever its size;",
@@ -83,7 +64,6 @@ const C4 = {
 };
 const C5 = {
   conflict: "Each divergence between a design-tool file and a prototype is a conflict.",
-  // Its position: after the review record line, before the checker sentence (as before the change).
   record: "Before the approval row, write one record line with the review's date, mode, number of challenges and how each was closed.",
   checkers: "Before asking for approval, run every checker the next reader of your outputs runs",
 };
@@ -98,16 +78,12 @@ const C10 = {
   commit:
     "After the approval row is written, commit together, per the repository's commit rules, the record, the ticket files, the design file with everything exported under `design/<name>/`, and the backlog lines, so the commit can be cited; the commit holds no product code. With `\"knowledge\": \"local\"` in `.current/.config.json`, commit only the record, with one line in it saying that the ticket files, the design file, the exported files and the backlog stay in the primary checkout.",
   pr: "run `gh pr create` and, unless `prAutoMerge` in `.current/.config.json` is `false`, `gh pr merge --auto --merge`; when it is `false`, ask the human to merge the pull request. On any other host, or when auto-merge is unavailable, ask the human to open or merge the pull request.",
-  // The rest of the bullet is unchanged.
   rest: "Then `git switch main`. At the start of a later run, after pulling `main` with the same command, delete with `git branch -d` each local `docs/*` branch named after a discussion record that is on `main`.",
 };
-// Change 16, the spec-workshop sentence.
 const C16 = "Ask for approval only after it replies `close`; there is no round limit.";
 
-// The E611 design-file bullet, the anchor of changes 8 and 9 (its start; the bullet is one line).
 const DESIGN_FILE_BULLET = "- **Design file** — when the work has a design source, write `design/<name>.md` in the design format ";
 
-// Same patterns as test/e423-spec-workshop.test.mjs AC11 (repo-only paths and ticket ids).
 const REPO_ONLY = [
   /(?<![\w<>/-])specs\/(?!<)/,
   /(?<![\w<>/-])research\//,
@@ -119,31 +95,20 @@ const REPO_ONLY = [
   /(?<!<agc install>\/)templates\/ticket\.md/,
   /\bE\d{3}\b/,
 ];
-// A design tool named by product: the SOP names a source by its class (ruling R57).
 const DESIGN_TOOL_NAMES = /\b(?:Figma|Sketch|Penpot|Adobe XD|Framer|Zeplin|InVision|Balsamiq|Axure)\b/;
-// A backtick-quoted gate code, as test/e481-ticket-reviewer.test.mjs scans for.
 const GATE_CODE = /`[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+`/;
 
-// ---------------------------------------------------------------------------------------------------------------
-// S1
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S1: the composed spec-workshop prompt holds the hand-off bullet, the stale-documents sentence, the design done condition, fallback, conflict and dispatch sentences, the short form, the two Outputs bullets after the design-file bullet and both commit-bullet replacements", () => {
-  // WHY: each sentence is a step a run must take with a design source (fetch, export, hand the reviewer the design
-  // file, commit it, respect prAutoMerge and local knowledge); an agent only does what its served prompt says.
   const text = served();
 
-  // Change 1: the entry check's third bullet ends with ";" and the hand-off bullet follows it directly.
   const step1 = between(text, "1. **Entry check**", "2. **Check what exists first**", "step 1");
   assert.ok(step1.includes(`${C1.third}\n${C1.fourth}\n`), "step 1: the third bullet ends with ';' and the hand-off bullet follows it");
   assert.equal(count(step1, "\n   - "), 4, "step 1: four entry-check bullets");
 
-  // Change 2 (K10): the stale-documents sentence between the callers sentence and the ready-diff sentence.
   const step2 = between(text, "2. **Check what exists first**", "3. **Delegate bulk reading**", "step 2");
   assert.ok(step2.includes(`${C2.before} ${C2.stale} ${C2.after}`), "step 2: the stale-documents sentence sits before the ready-diff sentence");
   assert.ok(step2.trimEnd().endsWith(C2.mapEnd), "step 2 still ends with the architecture-map sentence");
 
-  // Changes 4, 5, 6, 16: step 5.
   const step5 = between(text, "5. **Done condition**", "6. **End without filing**", "step 5");
   assert.ok(step5.startsWith(`5. **Done condition** — ${C4.done} ${C4.fallback} ${C4.verification}`), "step 5: the done condition, then the fetch fallback, then the verification sentence");
   assert.ok(step5.includes(C6), "step 5: the dispatch sentence names the reviewer's read list");
@@ -151,11 +116,9 @@ test("S1: the composed spec-workshop prompt holds the hand-off bullet, the stale
   assert.ok(step5.includes(C16), "step 5: approval only after close, no round limit");
   assert.ok(step5.indexOf(C6) < step5.indexOf(C16), "dispatch before the close rule");
 
-  // Change 7: the short form.
   const shortForm = between(text, "## Short form", "## Outputs", "short form");
   assert.ok(shortForm.includes(C7), "short form: an item with any design source goes back to the full steps");
 
-  // Changes 8 and 9: two bullets directly after the design-file bullet.
   const outputs = between(text, "## Outputs", "## Tracker mirror", "outputs");
   const lines = outputs.split("\n");
   const iDesign = lines.findIndex((l) => l.startsWith(DESIGN_FILE_BULLET));
@@ -163,7 +126,6 @@ test("S1: the composed spec-workshop prompt holds the hand-off bullet, the stale
   assert.equal(lines[iDesign + 1], C8, "Outputs: the exported-design-files bullet directly after the design-file bullet");
   assert.equal(lines[iDesign + 2], C9, "Outputs: the running-lane bullet directly after it");
 
-  // Change 10: the last bullet, both replacements, the rest unchanged.
   const last = lines.find((l) => l.startsWith("- After the approval row is written"));
   assert.ok(last, "Outputs: the last bullet exists");
   assert.ok(last.startsWith(`- ${C10.commit} `), "last bullet: the commit sentence of change 10");
@@ -172,13 +134,7 @@ test("S1: the composed spec-workshop prompt holds the hand-off bullet, the stale
   assert.ok(last.indexOf(C10.pr) < last.indexOf(C10.rest), "the pull-request sentence before the switch back to main");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S2
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S2: the spec-workshop SOP cites no repository-only path, names no design tool by product name, and quotes no gate code", () => {
-  // WHY: content/** ships to every adopter; a repository-only path is a dead lead there, a product name ties the
-  // SOP to one tool (the workspace owns its fetch method), and a gate code is server internals, not process.
   const sop = fs.readFileSync(path.join(ROOT, "content", "skill-spec-workshop.md"), "utf-8");
   for (const [where, text] of [["content/skill-spec-workshop.md", sop], ["composed prompt SOP", between(served(), "# Skill: spec-workshop", "## Governance state", "served SOP")]]) {
     text.split("\n").forEach((l, n) => {
@@ -187,6 +143,5 @@ test("S2: the spec-workshop SOP cites no repository-only path, names no design t
       assert.ok(!GATE_CODE.test(l), `${where}:${n + 1}: gate code ${l.match(GATE_CODE)?.[0]}`);
     });
   }
-  // Sanity: the scan sees the new text (a missing change would make S2 vacuously green on that text).
   assert.ok(sop.includes(C8) && sop.includes(C9), "the scanned SOP holds the Outputs bullets of changes 8 and 9");
 });

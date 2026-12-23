@@ -8,8 +8,8 @@ const USAGE = `usage: check-no-comments.mjs [<path>|<path>#<from>..<to> ...]
        check-no-comments.mjs --cites <base> <doc>...`;
 
 const CITATION = /`([A-Za-z0-9_./-]+):(\d+(?:-\d+|(?:,\d+)+)?)`/g;
-const SCOPED_SCRIPT = /^(?:bin|scripts|\.claude\/skills\/agc-release-engineer\/scripts)\/[^/]+\.mjs$/;
-const OUT_OF_SCOPE = /^(?:dist|test|\.current)\/|(?:^|\/)(?:node_modules|\.git)\//;
+const SCOPED_SCRIPT = /^(?:(?:bin|scripts|\.claude\/skills\/agc-release-engineer\/scripts)\/[^/]+|test\/.+)\.mjs$/;
+const OUT_OF_SCOPE = /^(?:dist|\.current)\/|(?:^|\/)(?:node_modules|\.git)\//;
 
 let ts;
 let exitCode = 0;

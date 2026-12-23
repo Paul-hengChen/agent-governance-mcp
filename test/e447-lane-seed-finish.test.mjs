@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// E447 (T-E447-01): with "knowledge": "local", `agc feature start` seeds a lane with a snapshot of the
-// primary checkout's untracked knowledge files (hashes recorded in .current/<lane>/knowledge-seed.json),
-// and `agc feature finish` brings back only what the lane created or changed, to the same path
-// (--shipped) or under <dir>/abandoned/<lane>/ (--abandoned), and numbers worktree-only findings into
-// the primary checkout's untracked docs/backlog.md. Spec: specs/e447-local-knowledge-files.md AC3-AC8
-// (Fix 2-4, D5, D6, O3 (a)). Fixtures are scratch git repos under os.tmpdir(); "mode on" is built by
-// hand (config keys + the exclude rules init would write) so these tests do not depend on agc init.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -45,7 +36,6 @@ const bucket = () => {
 };
 const outLines = (s) => s.split("\n");
 
-// The rules `agc init --artifacts=local --knowledge=local` writes for a root workspace.
 const MODE_ON_EXCLUDE = [
   "/.current/", "/tasks.md", "/qa_reports/", "/review_reports/",
   "/specs/", "/design/", "/research/", "/docs/tickets/", "/docs/backlog.md",
@@ -53,7 +43,6 @@ const MODE_ON_EXCLUDE = [
 const MODE_ON_CONFIG = JSON.stringify({ schema_version: 2, artifacts: "local", knowledge: "local" }, null, 2) + "\n";
 
 const BACKLOG = "# B\n\n| id | desc | priority | status |\n|---|---|---|---|\n| E10 | x | P2 | open |\n";
-// The five untracked knowledge files of AC3, one per knowledge path.
 const FIVE = {
   "docs/tickets/t1.md": "# t1\n\nscenario one\n",
   "docs/backlog.md": BACKLOG,
@@ -64,8 +53,6 @@ const FIVE = {
 const PENDING =
   "```pending-ticket\nlane_local_id: L1\ntitle: found in lane\npriority: P3\ndepends_on: []\nbody: |\n  b\n```\n";
 
-// Mode-on primary checkout on main. `tracked`: committed files (force-added past the rules);
-// `knowledge`: untracked files written after the commit.
 function makeModeOnRepo({ tracked = {}, knowledge = FIVE } = {}) {
   const r = mkTmp("e447-lane-primary-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -83,7 +70,6 @@ function makeModeOnRepo({ tracked = {}, knowledge = FIVE } = {}) {
   return r;
 }
 
-// Lane "e9" on branch feat/e9-x.
 function startLane(repo) {
   const lane = path.join(mkTmp("e447-lane-"), "lane");
   const res = feature(repo, ["start", "e9-x", "--path", lane]);
@@ -96,7 +82,6 @@ function startOk(repo) {
 }
 const readSeed = (seedPath) => JSON.parse(fs.readFileSync(seedPath, "utf-8"));
 
-// Every file under `root` except .git/, as rel -> bytes (symlinks as "-> target").
 function snapshotTree(root) {
   const out = {};
   const walk = (dir, rel) => {
@@ -125,11 +110,6 @@ const numberedLine = (ids) =>
 const backlogRows = (repo) =>
   fs.readFileSync(path.join(repo, "docs", "backlog.md"), "utf-8").split("\n").filter((l) => /^\| E\d+[A-Za-z]* /.test(l));
 
-// ============================================================================
-// AC3 (acceptance b, Fix 2): the lane sees the primary checkout's knowledge, byte-identical, with a
-// hash record of exactly what was seeded, and the lane stays clean (finish refuses a dirty lane).
-// ============================================================================
-
 test("AC3: start seeds all five knowledge files byte-identical, records exactly their hashes, lane clean, e447.start-seeded with 5", () => {
   const repo = makeModeOnRepo();
   const { res, lane, seedPath } = startOk(repo);
@@ -154,11 +134,6 @@ test("AC3: start seeds all five knowledge files byte-identical, records exactly 
   );
 });
 
-// ============================================================================
-// AC4 (Fix 2, D5): tracked paths come from the checkout, never from the primary working copy; a
-// dangling symlink is skipped with a warning; a resolving one is copied as its target's bytes.
-// ============================================================================
-
 test("AC4: a tracked knowledge path is neither overwritten nor recorded; a dangling design/ symlink is skipped with e447.start-dangling", () => {
   const COMMITTED = "# tracked spec (committed)\n";
   const repo = makeModeOnRepo({
@@ -182,7 +157,6 @@ test("AC4: a tracked knowledge path is neither overwritten nor recorded; a dangl
     res.stderr
   );
   assert.equal(fs.existsSync(path.join(lane, "design", "dangle.md")), false);
-  // D5: a resolving symlink is copied as its target's bytes (a regular file in the lane).
   const linkSt = fs.lstatSync(path.join(lane, "design", "link.md"));
   assert.ok(linkSt.isFile() && !linkSt.isSymbolicLink(), "copied as a regular file");
   assert.equal(fs.readFileSync(path.join(lane, "design", "link.md"), "utf-8"), "# d1\n");
@@ -190,12 +164,6 @@ test("AC4: a tracked knowledge path is neither overwritten nor recorded; a dangl
   assert.equal(seed.files["design/d1.md"], sha(Buffer.from("# d1\n")));
   assert.equal(porcelain(lane), "");
 });
-
-// ============================================================================
-// AC5 (acceptance c, Fix 3, O3 (a)): only created/changed files come back, to the same path; unchanged
-// seeded copies are discarded so a primary edit made meanwhile survives; no archive/<lane>/ for
-// knowledge dirs.
-// ============================================================================
 
 test("AC5: finish --shipped copies the lane's new design/x.md and research/y.md to the same paths, keeps the primary's newer backlog, copies no unchanged seed", () => {
   const repo = makeModeOnRepo();
@@ -227,11 +195,6 @@ test("AC5: finish --shipped copies the lane's new design/x.md and research/y.md 
   assert.equal(porcelain(repo), "");
   assert.equal(fs.existsSync(lane), false, "worktree removed");
 });
-
-// ============================================================================
-// AC6 (Fix 3, O3 (a)): a lane-changed seeded file overwrites the primary copy only when the primary
-// copy still has the seeded bytes; when both sides changed, finish refuses before any mutation.
-// ============================================================================
 
 test("AC6 overwrite: a lane-appended docs/tickets/t1.md replaces the primary copy that still has the seeded bytes", () => {
   const repo = makeModeOnRepo();
@@ -279,13 +242,7 @@ test("AC6 both changed: the primary copy was edited too -> non-zero exit, e180 r
   assert.equal(git(repo, ["rev-parse", "HEAD"]), headBefore, "no commit");
 });
 
-// ============================================================================
-// AC7 (acceptance d, Fix 4): a worktree-only pending-tickets.md is numbered into the primary
-// checkout's untracked backlog, with no commit, and a re-run allocates nothing new.
-// ============================================================================
-
 test("AC7: finish --shipped numbers the worktree pending block into the untracked backlog (no commit, history under ## Applied, no E287 warning); a re-run allocates nothing new", () => {
-  // Plain run.
   {
     const repo = makeModeOnRepo();
     const { lane } = startOk(repo);
@@ -314,7 +271,6 @@ test("AC7: finish --shipped numbers the worktree pending block into the untracke
     assert.equal(out[i + 1], "agc feature finish — applied 1 pending ticket(s): E11", "followed by the existing applied line");
     assert.doesNotMatch(res.stderr, /were not allocated/, "the E287 warning is not printed");
   }
-  // Forced late failure (an untracked, non-ignored file blocks `git worktree remove`), then re-run.
   {
     const repo = makeModeOnRepo();
     const { lane } = startOk(repo);
@@ -335,19 +291,12 @@ test("AC7: finish --shipped numbers the worktree pending block into the untracke
   }
 });
 
-// ============================================================================
-// AC8 (D6, re-pinned by E565 / R17): --abandoned uses the same seed-record filter; created/changed
-// files outside specs/ go to <dir>/abandoned/<lane>/<path>; no spec goes to specs/abandoned/<lane>/
-// (neither a changed seeded spec nor one the lane created); findings are numbered.
-// ============================================================================
-
 test("AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, copies no spec (changed or created) to specs/abandoned/e9/, and numbers the pending finding", () => {
   const repo = makeModeOnRepo();
   const { lane } = startOk(repo);
   writeFile(path.join(lane, "design", "z.md"), "# z from the abandoned lane\n");
   const zBytes = read(path.join(lane, "design", "z.md"));
   writeFile(path.join(lane, ".current", "e9", "pending-tickets.md"), PENDING);
-  // E565: a seeded spec the lane changed and a spec it created are both left with the worktree.
   const seededSpec = read(path.join(repo, "specs", "s1.md"));
   fs.appendFileSync(path.join(lane, "specs", "s1.md"), "\nchanged by the abandoned lane\n");
   writeFile(path.join(lane, "specs", "e9-new.md"), "# created by the abandoned lane\n");
@@ -366,7 +315,6 @@ test("AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, 
     [],
     `no knowledge harvest line names specs/: ${res.stdout}`,
   );
-  // The four other seeded files are unchanged; the changed spec is skipped, not counted as unchanged.
   assert.ok(out.includes(unchangedLine(4)), res.stdout);
 
   const rows = backlogRows(repo);
@@ -378,12 +326,6 @@ test("AC8: finish --abandoned harvests design/z.md to design/abandoned/e9/z.md, 
   assert.equal(gitCode(repo, ["show-ref", "--verify", "--quiet", "refs/heads/feat/e9-x"]), 0, "--abandoned keeps the branch");
   assert.equal(porcelain(repo), "");
 });
-
-// ============================================================================
-// [A1] T-E447-08: AC13-AC16 (spec amendment A1, review round 1 R2 / R4). Same fixtures as above.
-// "Nothing removed" = worktree and branch kept, every primary file outside .git/ (knowledge files,
-// backlog, tasks.md, .current/) and every lane file unchanged, and no commit added.
-// ============================================================================
 
 const harvestLinesOf = (stdout) =>
   outLines(stdout).filter((l) => l.startsWith("agc feature finish — harvested knowledge file "));
@@ -409,12 +351,7 @@ function assertNothingRemoved(repo, lane, before, why) {
   assert.equal(git(repo, ["log", "--all", "--format=%H"]), before.log, `${why}: no commit added`);
 }
 
-// AC13 [A1] (R2 a): without a seed record finish cannot tell seeded from created, so every untracked,
-// git-ignored lane knowledge file counts as created. WHY: a lane started before the mode was on (or
-// whose seeding warned) must neither lose its new files nor silently overwrite a primary copy it
-// never saw: with no seeded bytes there is no safe overwrite, so a differing file is refused.
 test("AC13: no seed record -> lane knowledge files count as created: absent copied, identical skipped and uncounted, differing refused with nothing removed; no unchanged line", () => {
-  // Copy / skip half.
   {
     const repo = makeModeOnRepo();
     const { lane, seedPath } = startOk(repo);
@@ -436,9 +373,6 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
     }
     assert.equal(fs.existsSync(lane), false, "worktree removed");
   }
-  // Refusal half: a lane file that differs from its primary copy has no seeded bytes to overwrite.
-  // E564 S6 (R17): a first-level spec with no seed record entry counts as added by the lane and is
-  // not copied back on --shipped, so it is never a conflict; the refusal is shown on design/d1.md.
   {
     const repo = makeModeOnRepo();
     const { lane, seedPath } = startOk(repo);
@@ -458,10 +392,6 @@ test("AC13: no seed record -> lane knowledge files count as created: absent copi
   }
 });
 
-// AC14 [A1] (R2 b): a lane that changed its seeded backlog AND has findings to number. WHY: the lane's
-// backlog edit and its numbered findings must both reach the primary checkout, numbered above the
-// lane backlog's own max (else ids collide with the lane's rows); when the primary backlog moved too,
-// the both-sides refusal must win before any id is allocated.
 const LANE_ROW = "| E15 | row the lane added to its seeded backlog | P2 | open |\n";
 
 test("AC14 numbered: lane-changed backlog + one pending block, primary backlog still seeded -> primary = lane backlog + one numbered row (E16), uncommitted, harvest + numbered lines", () => {
@@ -506,10 +436,6 @@ test("AC14 both changed: the primary backlog also changed after start -> e180 re
   assertNothingRemoved(repo, lane, before, "AC14 both changed");
 });
 
-// AC15 [A1] (R4, D11): "re-running finish is safe" must hold for the AC14 lane too. WHY: after a late
-// failure (here `git worktree remove` refused by an untracked, non-ignored file) the operator's only
-// expected action is to clear the cause and re-run; the re-run must finish without a hand edit and
-// without numbering the finding a second time, leaving the backlog exactly as the first run left it.
 test("AC15: AC14 lane + forced late failure, blocker removed, re-run -> exit 0, no numbered line, primary backlog byte-identical to after the first run, worktree removed", () => {
   const repo = makeModeOnRepo();
   const { lane } = startOk(repo);
@@ -538,8 +464,6 @@ test("AC15: AC14 lane + forced late failure, blocker removed, re-run -> exit 0, 
   assert.equal(fs.existsSync(lane), false, "worktree removed");
 });
 
-// AC16 [A1] (R2 c): mode-on finish refusals. WHY: each is detected before any mutation, so the
-// operator can fix the cause and re-run; a half-done finish would strand files or lose findings.
 test("AC16 (i): a malformed knowledge-seed.json (not JSON, or no files object) -> exit 1, e447.finish-seed-unreadable, nothing removed (--shipped and --abandoned)", () => {
   for (const verb of ["--shipped", "--abandoned"]) {
     for (const [label, bytes] of [["not JSON", "{ not json"], ["no files object", '{"version":1}\n']]) {

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/handoff-write-arg-guard.md (AC-1 to AC-4): tw_update_state rejects a workspace_path
-// ending in .current and the "[object Object]" feature sentinel, and the older PASS and prd_path
-// refines still fire. Runs through the real stdio server (dist/index.js), the only public way to
-// reach the unexported UpdateStateArgs schema.
-// Rationale: specs/e260g-comment-rationale.md (test/handoff-write-arg-guard.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,18 +10,6 @@ const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 const DIST_INDEX = path.join(PROJECT_ROOT, "dist", "index.js");
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Spawn a fresh MCP stdio server, send `messages`, and resolve once every id-bearing message has a response.
- * `waitMs` is only a failure backstop: a fixed sleep flaked when suite concurrency slowed the server's cold start.
- *
- * @param {object[]} messages - JSON-RPC message objects to send in order.
- * @param {number}   [waitMs=20000] - ceiling ms before giving up and killing.
- * @returns {Promise<object[]>} The parsed id-bearing JSON-RPC responses received on stdout.
- */
 function callServer(messages, waitMs = 20000) {
   return new Promise((resolve) => {
     const p = spawn(process.execPath, [DIST_INDEX], { stdio: ["pipe", "pipe", "pipe"] });
@@ -53,13 +34,11 @@ function callServer(messages, waitMs = 20000) {
           const parsed = JSON.parse(line);
           if (parsed && parsed.id != null) byId.set(parsed.id, parsed);
         } catch {
-          // Partial line mid-chunk — full stdout is reprocessed on the next
-          // data event, so this line will parse successfully once complete.
         }
       }
       if (expectedIds.size > 0 && [...expectedIds].every((id) => byId.has(id))) finish();
     });
-    p.stderr.on("data", () => {}); // suppress server noise
+    p.stderr.on("data", () => {});
     p.on("close", finish);
 
     for (const msg of messages) {
@@ -70,7 +49,6 @@ function callServer(messages, waitMs = 20000) {
   });
 }
 
-/** Standard MCP initialise handshake messages. */
 const INIT_MSGS = [
   {
     jsonrpc: "2.0",
@@ -85,9 +63,6 @@ const INIT_MSGS = [
   { jsonrpc: "2.0", method: "notifications/initialized" },
 ];
 
-/**
- * Build a tools/call message for tw_update_state with the supplied arguments.
- */
 function updateStateMsg(id, args) {
   return {
     jsonrpc: "2.0",
@@ -97,14 +72,9 @@ function updateStateMsg(id, args) {
   };
 }
 
-/**
- * Create a temporary workspace directory with a .current/ subdirectory and a
- * minimal handoff.md so the server can parse pre-flight state.
- */
 function mkWorkspace() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "hwag-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
-  // Minimal valid handoff so the pre-flight guard can parse it
   fs.writeFileSync(
     path.join(ws, ".current", "handoff.md"),
     [
@@ -131,28 +101,13 @@ function mkWorkspace() {
   return ws;
 }
 
-/**
- * Extract the response with the given id from an array of JSON-RPC messages.
- */
 function findById(responses, id) {
   return responses.find((r) => r && r.id === id) ?? null;
 }
 
-// ---------------------------------------------------------------------------
-// String-level smoke tests (fast, no spawn needed)
-// These pin that the exact error messages from Copy/Strings are compiled into
-// dist/index.js. They catch the case where the source was patched but the
-// dist was not rebuilt.
-// ---------------------------------------------------------------------------
-
-// Relocated by the registry-pattern refactor: these zod .refine() messages on
-// UpdateStateArgs moved from index.ts into tools/registry.ts, so the compiled
-// text now lives in dist/tools/registry.js, not dist/index.js.
 const DIST_REGISTRY = path.join(PROJECT_ROOT, "dist", "tools", "registry.js");
 
 test("dist/tools/registry.js contains verbatim ERR_WORKSPACE_CURRENT string", () => {
-  // Why: the Copy/Strings table in the spec mandates this exact text. A typo
-  // or rephrasing would break AC-2 callers who match on the message.
   const compiled = fs.readFileSync(DIST_REGISTRY, "utf-8");
   assert.ok(
     compiled.includes("workspace_path must be the workspace root, not the .current state directory"),
@@ -161,7 +116,6 @@ test("dist/tools/registry.js contains verbatim ERR_WORKSPACE_CURRENT string", ()
 });
 
 test("dist/tools/registry.js contains verbatim ERR_ACTIVE_FEATURE_OBJECT string", () => {
-  // Why: same contract — exact text from Copy/Strings table.
   const compiled = fs.readFileSync(DIST_REGISTRY, "utf-8");
   assert.ok(
     compiled.includes("active_feature must be a plain string id, not a serialised object"),
@@ -169,17 +123,7 @@ test("dist/tools/registry.js contains verbatim ERR_ACTIVE_FEATURE_OBJECT string"
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-1 — valid args still accepted (positive baseline)
-// ---------------------------------------------------------------------------
-
 test("AC-1 (t-ac1-valid-root-path-accepted): valid absolute workspace root + plain feature id is not rejected by Zod", async () => {
-  // Why: the new refines must not widen rejection to well-formed inputs. A
-  // valid call must still reach the handler and not be rejected by Zod.
-  // Strategy: send without prior getState — Zod fires before the pre-flight guard.
-  // If Zod rejected, the response starts with "❌ Invalid arguments for tw_update_state".
-  // If Zod accepted, the pre-flight guard fires instead (different message). We
-  // assert only that Zod did NOT reject — the pre-flight firing is acceptable.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -194,7 +138,6 @@ test("AC-1 (t-ac1-valid-root-path-accepted): valid absolute workspace root + pla
 
   const res = findById(responses, 11);
   assert.ok(res, "must receive a response for id=11");
-  // A Zod rejection produces isError:true with "❌ Invalid arguments" prefix.
   const text = res?.result?.content?.[0]?.text ?? "";
   assert.ok(
     !text.startsWith("❌ Invalid arguments"),
@@ -203,12 +146,6 @@ test("AC-1 (t-ac1-valid-root-path-accepted): valid absolute workspace root + pla
 });
 
 test("AC-1 (t-ac1-valid-feature-string-accepted): feature id containing dots/dashes is not rejected by Zod", async () => {
-  // Why: real feature ids use hyphens and dots (e.g. "handoff-write-arg-guard",
-  // "v3.40.1-fix"). Confirm the active_feature refine does not reject these.
-  // Strategy: send the call WITHOUT a prior tw_get_state — if Zod rejected the args,
-  // we'd get "❌ Invalid arguments for tw_update_state: ...". If Zod accepts, the
-  // pre-flight guard fires instead with a different message. Either way we check only
-  // that the Zod invalid-arguments path was NOT taken.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -230,20 +167,12 @@ test("AC-1 (t-ac1-valid-feature-string-accepted): feature id containing dots/das
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-2 — workspace_path with basename `.current` is rejected
-// ---------------------------------------------------------------------------
-
 test("AC-2 (t-ac2-current-basename-rejected): workspace_path ending in .current is rejected", async () => {
-  // Why: passing /workspace/my-repo/.current instead of /workspace/my-repo
-  // would cause the handler to write .current/.current/handoff.md — silent
-  // corruption. The refine must reject this before any write occurs.
   const ws = mkWorkspace();
   const currentPath = path.join(ws, ".current");
 
   const responses = await callServer([
     ...INIT_MSGS,
-    // No tw_get_state first — Zod fires BEFORE the pre-flight guard.
     updateStateMsg(30, {
       workspace_path: currentPath,
       active_feature: "some-feature",
@@ -259,8 +188,6 @@ test("AC-2 (t-ac2-current-basename-rejected): workspace_path ending in .current 
 });
 
 test("AC-2 (t-ac2-exact-error-message): rejected .current path carries verbatim ERR_WORKSPACE_CURRENT message", async () => {
-  // Why: callers must be able to pattern-match on the exact message text to
-  // give a useful diagnostic. The spec's Copy/Strings table is the contract.
   const ws = mkWorkspace();
   const currentPath = path.join(ws, ".current");
 
@@ -284,11 +211,6 @@ test("AC-2 (t-ac2-exact-error-message): rejected .current path carries verbatim 
 });
 
 test("AC-2 (t-ac2-non-current-basename-accepted): path whose basename is NOT .current is not rejected by the .current guard", async () => {
-  // Why: spec Out-of-Scope says the guard only fires when basename === '.current'.
-  // A workspace root at any other path must NOT trigger the guard.
-  // Strategy: send without prior getState — if Zod accepted the path, the
-  // pre-flight error fires (different message); if Zod rejected, we'd see the
-  // ERR_WORKSPACE_CURRENT message. We assert the guard message is absent.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -310,14 +232,7 @@ test("AC-2 (t-ac2-non-current-basename-accepted): path whose basename is NOT .cu
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-3 — active_feature "[object Object]" is rejected
-// ---------------------------------------------------------------------------
-
 test("AC-3 (t-ac3-object-sentinel-rejected): active_feature=[object Object] is rejected", async () => {
-  // Why: when a JS caller passes an object as active_feature, the MCP transport
-  // stringifies it to the literal "[object Object]". The refine must catch this
-  // exact sentinel before the handler persists it verbatim to handoff.md.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -337,7 +252,6 @@ test("AC-3 (t-ac3-object-sentinel-rejected): active_feature=[object Object] is r
 });
 
 test("AC-3 (t-ac3-exact-error-message): rejected sentinel carries verbatim ERR_ACTIVE_FEATURE_OBJECT message", async () => {
-  // Why: callers need the precise message text to understand the rejection.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -360,18 +274,13 @@ test("AC-3 (t-ac3-exact-error-message): rejected sentinel carries verbatim ERR_A
 });
 
 test("AC-3 (t-ac3-valid-feature-id-not-rejected): plain-string feature id is not rejected by the object-sentinel guard", async () => {
-  // Why: the refine is an exact-string equality check. Legitimate feature ids
-  // that happen to be unusual (e.g. bracketed strings) must not be caught.
-  // "[object Object]" is the ONLY rejected value.
-  // Strategy: send without prior getState — if Zod accepted, pre-flight fires
-  // (different message); if Zod rejected, we'd see ERR_ACTIVE_FEATURE_OBJECT.
   const ws = mkWorkspace();
 
   const responses = await callServer([
     ...INIT_MSGS,
     updateStateMsg(81, {
       workspace_path: ws,
-      active_feature: "[object-id]", // similar bracket syntax but NOT the sentinel
+      active_feature: "[object-id]",
       status: "In_Progress",
       agent_id: "sr-engineer",
     }),
@@ -386,19 +295,11 @@ test("AC-3 (t-ac3-valid-feature-id-not-rejected): plain-string feature id is not
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC-4 — no corrupt write produced
-// ---------------------------------------------------------------------------
-
 test("AC-4 (t-ac4-no-nested-current-dir): .current/.current/ nested directory is never created", async () => {
-  // Why: the whole point of the workspace_path guard is to prevent writing
-  // .current/.current/handoff.md. After a rejected call, verify the directory
-  // was NOT created under the intended workspace root.
   const ws = mkWorkspace();
   const currentPath = path.join(ws, ".current");
   const nestedCurrentDir = path.join(ws, ".current", ".current");
 
-  // Confirm it does not exist before the test.
   assert.ok(!fs.existsSync(nestedCurrentDir), "precondition: .current/.current/ must not exist");
 
   await callServer([
@@ -411,7 +312,6 @@ test("AC-4 (t-ac4-no-nested-current-dir): .current/.current/ nested directory is
     }),
   ]);
 
-  // After the rejected call, the nested directory must still not exist.
   assert.ok(
     !fs.existsSync(nestedCurrentDir),
     "rejected .current workspace_path must NOT create .current/.current/ on disk",
@@ -419,13 +319,9 @@ test("AC-4 (t-ac4-no-nested-current-dir): .current/.current/ nested directory is
 });
 
 test("AC-4 (t-ac4-sentinel-not-persisted): [object Object] is never written to handoff.md", async () => {
-  // Why: the active_feature guard must stop the write before the handler
-  // reaches storage. After the rejected call, verify handoff.md does not
-  // contain the sentinel string.
   const ws = mkWorkspace();
   const handoffPath = path.join(ws, ".current", "handoff.md");
 
-  // Record the handoff content BEFORE the attempted call.
   const before = fs.readFileSync(handoffPath, "utf-8");
   assert.ok(!before.includes("[object Object]"), "precondition: sentinel must not be in handoff before the test");
 
@@ -439,7 +335,6 @@ test("AC-4 (t-ac4-sentinel-not-persisted): [object Object] is never written to h
     }),
   ]);
 
-  // handoff.md must not contain the sentinel after the rejected call.
   const after = fs.existsSync(handoffPath) ? fs.readFileSync(handoffPath, "utf-8") : "";
   assert.ok(
     !after.includes("[object Object]"),
@@ -447,14 +342,7 @@ test("AC-4 (t-ac4-sentinel-not-persisted): [object Object] is never written to h
   );
 });
 
-// ---------------------------------------------------------------------------
-// Regression guards — pre-existing refines must still fire
-// ---------------------------------------------------------------------------
-
 test("regression (t-reg-pass-requires-code-reviewer, E435): status=PASS without agent_id=code-reviewer is rejected at the zod boundary naming code-reviewer", async () => {
-  // Why: the original PASS/agent_id refine (added before this feature) must
-  // not have been disturbed by the two new .refine() additions. Since E435
-  // code-reviewer is the only judge, so the refine names it.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -463,14 +351,13 @@ test("regression (t-reg-pass-requires-code-reviewer, E435): status=PASS without 
       workspace_path: ws,
       active_feature: "some-feature",
       status: "PASS",
-      agent_id: "sr-engineer", // wrong agent for PASS
+      agent_id: "sr-engineer",
     }),
   ]);
 
   const res = findById(responses, 110);
   assert.ok(res, "must receive a response for id=110");
   const text = res?.result?.content?.[0]?.text ?? "";
-  // The zod refine fires first, before pre-flight: PASS_IDENTITY_REFINE_MESSAGE.
   assert.ok(
     text.includes('agent_id: status="PASS" requires agent_id="code-reviewer"'),
     `PASS by sr-engineer must be rejected naming code-reviewer — got: ${text.slice(0, 300)}`,
@@ -479,8 +366,6 @@ test("regression (t-reg-pass-requires-code-reviewer, E435): status=PASS without 
 });
 
 test("regression (t-reg-prd-path-traversal): prd_path outside workspace_path is rejected", async () => {
-  // Why: the prd_path traversal refine must not have been broken by adding
-  // the two new .refine() calls after it.
   const ws = mkWorkspace();
 
   const responses = await callServer([
@@ -490,7 +375,7 @@ test("regression (t-reg-prd-path-traversal): prd_path outside workspace_path is 
       active_feature: "some-feature",
       status: "In_Progress",
       agent_id: "sr-engineer",
-      prd_path: "/etc/passwd", // absolute path outside workspace
+      prd_path: "/etc/passwd",
     }),
   ]);
 

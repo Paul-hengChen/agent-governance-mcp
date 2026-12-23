@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E177A-06) for the parse/validate/render side of tools/fanout-manifest.ts
-// (specs/e177a-fanout-manifest.md, AC1-AC8, AC13, AC14); test/e177a-check-cli.test.mjs
-// covers checkLane, the CLI exit contract and the full-suite run (AC16). Fixtures under
-// test/fixtures/e177a/ are byte copies of the tracked fanout specs at base 98052c6 plus an
-// exact-string render golden for AC6; every other manifest is synthetic and inline.
-// Rationale: specs/e260f-comment-rationale.md (test/e177a-manifest.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,8 +19,6 @@ const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 const F = path.join(ROOT, "test", "fixtures", "e177a");
 
-// E469 stand-in convention: render names <agc install>/docs/lane-protocol.md by absolute path (S3). The frozen
-// golden keeps its relative pointer line; both sides are compared with the install path as one fixed stand-in.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
@@ -42,12 +32,6 @@ function fixture(name) {
   return fs.readFileSync(path.join(F, name), "utf8");
 }
 
-// ---------------------------------------------------------------------------
-// Synthetic manifest builders — a minimal, always-valid Lanes/pins/Decisions
-// skeleton, overridable field by field so each test isolates one violation.
-// ---------------------------------------------------------------------------
-
-/** One valid dispatchable row (lane e1) unless overridden. */
 const VALID_ROW =
   "| e1 | T1 | feat/e1-x | /tmp/e1 | `src/a.ts` | `other/**` | 做：a　不做：b | 無 |";
 
@@ -78,10 +62,6 @@ function codesOf(text) {
   return validateManifest(text).errors.map((e) => e.code);
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — a real wave manifest parses into its title, base and lane fields
-// ---------------------------------------------------------------------------
-
 test("AC1 wave7 parses", () => {
   const m = parseManifest(fixture("fanout-wave7.md"));
   assert.deepEqual(m.errors, []);
@@ -105,17 +85,11 @@ test("AC1 wave7 parses", () => {
   ]) {
     assert.ok(e177a.ownedTokens.includes(tok), `owned tokens missing ${tok}`);
   }
-  // E381: "自己的 spec／證據／`.current/e177a/`" is a prose-led glob item, so it is no longer an owned token;
-  // the implicit lane-bookkeeping set already covers `.current/e177a/**` (asserted in test/e177a-check-cli.test.mjs AC9).
   assert.ok(!e177a.ownedTokens.includes(".current/e177a/"), "prose-led .current/e177a/ must not be owned (E381)");
   const e180 = m.dispatchable.find((d) => d.lane === "e180");
   assert.ok(!e180.ownedTokens.includes("closedLanePointerLine"), "closedLanePointerLine must be excluded as prose");
   assert.ok(!e180.ownedTokens.includes(":1727"), ":1727 must be excluded as prose");
 });
-
-// ---------------------------------------------------------------------------
-// AC2 — validating a real wave manifest reports no errors
-// ---------------------------------------------------------------------------
 
 test("AC2 validate wave7 exit 0", () => {
   const r = runValidate([path.join(F, "fanout-wave7.md")]);
@@ -123,10 +97,6 @@ test("AC2 validate wave7 exit 0", () => {
   assert.equal(r.stdout, "fanout: ok — 4 dispatchable lane(s), 2 provisional, 5 decision(s)\n");
   assert.equal(r.stderr, "");
 });
-
-// ---------------------------------------------------------------------------
-// AC3 — rendering a provisional (not yet dispatchable) lane is refused
-// ---------------------------------------------------------------------------
 
 test("AC3 provisional lane refused", () => {
   const file = path.join(F, "fanout-wave7.md");
@@ -140,10 +110,6 @@ test("AC3 provisional lane refused", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — older manifests lacking the decisions/pins sections fail loudly
-// ---------------------------------------------------------------------------
-
 test("AC4 legacy manifests fail loudly", () => {
   const wave6 = validateManifest(fixture("fanout-wave6.md"));
   const wave51 = validateManifest(fixture("fanout-wave5.1.md"));
@@ -155,8 +121,6 @@ test("AC4 legacy manifests fail loudly", () => {
   const w51err = wave51.errors.find((e) => e.code === "DECISIONS_SECTION_ABSENT");
   assert.ok(w51err, "wave5.1 must report DECISIONS_SECTION_ABSENT");
 
-  // render on e125a (wave6) / e179 (wave5.1) with every CLI flag supplied
-  // exits 2 with PINS_SECTION_ABSENT and prints no prompt.
   const flags = ["--summary", "S", "--reading", "R", "--mailbox-root", "/m", "--primary", "/p", "--base", "98052c6"];
   const r6 = runRender([path.join(F, "fanout-wave6.md"), "e125a", ...flags]);
   assert.equal(r6.exitCode, 2);
@@ -169,19 +133,13 @@ test("AC4 legacy manifests fail loudly", () => {
   assert.match(r51.stderr, /PINS_SECTION_ABSENT/);
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — malformed manifests report specific error codes
-// ---------------------------------------------------------------------------
-
 test("AC5 malformed manifests", () => {
-  // LANES_HEADER_UNKNOWN — first header cell is not "lane"
   assert.ok(
     codesOf(manifestText({ lanesHeader: "| 區 | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 |" })).includes(
       "LANES_HEADER_UNKNOWN",
     ),
   );
 
-  // LANE_DUPLICATE — same lane id twice
   assert.ok(
     codesOf(
       manifestText({
@@ -193,14 +151,12 @@ test("AC5 malformed manifests", () => {
     ).includes("LANE_DUPLICATE"),
   );
 
-  // ROW_CELL_COUNT — 7 cells instead of 8
   assert.ok(
     codesOf(manifestText({ lanesRows: ["| e1 | T1 | feat/e1-x | /tmp/e1 | `src/a.ts` | `other/**` | 做：a　不做：b |"] })).includes(
       "ROW_CELL_COUNT",
     ),
   );
 
-  // OWNED_UNQUOTED_PATH — bare "templates/**", not backtick-quoted
   {
     const errs = validateManifest(
       manifestText({
@@ -213,15 +169,12 @@ test("AC5 malformed manifests", () => {
     assert.ok(!errs.some((x) => x.code === "OWNED_EMPTY"), "must not also fire OWNED_EMPTY (one quoted token exists)");
   }
 
-  // OWNED_EMPTY — no backtick-quoted path token at all
   assert.ok(
     codesOf(manifestText({ lanesRows: ["| e1 | T1 | feat/e1-x | /tmp/e1 | 沒有路徑 | `other/**` | 做：a　不做：b | 無 |"] })).includes(
       "OWNED_EMPTY",
     ),
   );
 
-  // LANE_NOT_FOUND — render/check against an unknown lane on an otherwise
-  // clean manifest (validateManifest alone never calls lookupLane).
   {
     const clean = manifestText();
     const m = parseManifest(clean);
@@ -231,10 +184,8 @@ test("AC5 malformed manifests", () => {
     assert.ok(r.errors.some((e) => e.code === "LANE_NOT_FOUND"));
   }
 
-  // LANES_SECTION_ABSENT — no "## Lanes" section at all
   assert.ok(codesOf(manifestText({ noLanesSection: true })).includes("LANES_SECTION_ABSENT"));
 
-  // validate reports ALL errors in one run, one line each.
   {
     const bad = manifestText({
       lanesHeader: "| 區 | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 |",
@@ -256,10 +207,6 @@ function writeTmp(text) {
   return file;
 }
 
-// ---------------------------------------------------------------------------
-// AC6 — rendered prompt matches the frozen exact-string golden
-// ---------------------------------------------------------------------------
-
 test("AC6 render e177a", () => {
   const m = parseManifest(fixture("fanout-wave7.md"));
   const r = renderPrompt(m, "e177a", { summary: "S", reading: ["R1", "R2"], mailboxRoot: "/m", primary: "/p" });
@@ -267,9 +214,6 @@ test("AC6 render e177a", () => {
   const golden = goldenWithStandIn(fixture("render-e177a.golden.txt"));
   assert.equal(standInInstall(r.prompt), golden);
 
-  // The AC's own field-by-field spot checks, redundant with the golden but
-  // pinned individually so a future golden edit that silently drops a field
-  // still fails loudly at the line that matters.
   assert.match(r.prompt, /primary: \/p {4}base: 3f648bd {4}ticket-slug: e177a-fanout-manifest/);
   assert.match(r.prompt, /branch: feat\/e177a-fanout-manifest {4}worktree: \/agm-lanes\/e177a {4}lane: e177a/);
   assert.match(r.prompt, /信箱: \/m\/e177a\//);
@@ -281,14 +225,7 @@ test("AC6 render e177a", () => {
   assert.match(e204.prompt, /dispatch pins: 無/);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — the prompt points at the lane protocol instead of copying its text
-// ---------------------------------------------------------------------------
-
 test("AC7 no lane-protocol text in prompt", () => {
-  // WHY (E526, R11): the test writes its own docs/lane-protocol.md under a temporary install root (the
-  // RenderOptions.installRoot seam) instead of reading the real document; the prompt must point at that file by
-  // path and copy none of its lines. Key unset: primary /p has no config.
   const install = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e177a-ac7-")));
   try {
     const protocol = [
@@ -316,10 +253,6 @@ test("AC7 no lane-protocol text in prompt", () => {
     fs.rmSync(install, { recursive: true, force: true });
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC8 — each rendered field comes from its documented source
-// ---------------------------------------------------------------------------
 
 test("AC8 render field sources", () => {
   const wave7 = fixture("fanout-wave7.md");
@@ -349,7 +282,6 @@ test("AC8 render field sources", () => {
   assert.equal(notFeat.ok, false);
   assert.ok(notFeat.errors.some((e) => e.code === "BRANCH_NOT_FEAT"));
 
-  // mailbox: header line with no flag; --mailbox-root wins over the header.
   const withHeader = parseManifest(wave7.replace(/^(base:.*)$/m, "$1\nmailbox: /hdr"));
   const hdrOnly = renderPrompt(withHeader, "e177a", { ...full, mailboxRoot: undefined });
   assert.equal(hdrOnly.ok, true);
@@ -358,9 +290,6 @@ test("AC8 render field sources", () => {
   assert.equal(hdrPlusFlag.ok, true);
   assert.match(hdrPlusFlag.prompt, /信箱: \/m\/e177a\//);
 
-  // --primary omitted inside a git repo: first `git worktree list --porcelain`
-  // entry. Built as an isolated single-worktree repo so the result is
-  // deterministic (not dependent on this dev environment's linked worktrees).
   {
     const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e177a-primary-")));
     execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q"], { cwd: repo });
@@ -375,8 +304,6 @@ test("AC8 render field sources", () => {
     assert.match(r.prompt, new RegExp(`primary: ${repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `));
   }
 
-  // --base wins over the manifest's own base: line; without it the manifest
-  // value (3f648bd) is rendered.
   const withBaseFlag = renderPrompt(m, "e177a", full);
   assert.equal(withBaseFlag.ok, true);
   assert.match(withBaseFlag.prompt, /base: 98052c6/);
@@ -384,16 +311,10 @@ test("AC8 render field sources", () => {
   assert.equal(withoutBaseFlag.ok, true);
   assert.match(withoutBaseFlag.prompt, /base: 3f648bd/);
 
-  // The rendered 擁有 cell for e180 contains the prose parenthetical
-  // byte-for-byte (verbatim cell, not the parsed token set).
   const e180 = renderPrompt(m, "e180", full);
   assert.equal(e180.ok, true);
   assert.ok(e180.prompt.includes("（只限 `finish --abandoned` 路徑"));
 });
-
-// ---------------------------------------------------------------------------
-// AC13 — decisions-table rows are validated
-// ---------------------------------------------------------------------------
 
 test("AC13 decisions validation", () => {
   const rows = validateManifest(
@@ -426,15 +347,10 @@ test("AC13 decisions validation", () => {
   assert.ok(codesOf(manifestText({ decisionsHeader: "| 日期 | 誰 | 內容 | 出處 |" })).includes("DECISIONS_HEADER_DIFFERS"));
   assert.ok(codesOf(manifestText({ extraDecisionsSection: true })).includes("DECISIONS_SECTION_DUPLICATE"));
 
-  // Header-only table (0 data rows) is valid.
   const clean = validateManifest(manifestText({ decisionsRows: [] }));
   assert.deepEqual(clean.errors, []);
   assert.equal(clean.manifest.decisions.rows.length, 0);
 });
-
-// ---------------------------------------------------------------------------
-// AC14 — dispatch-pin bullets are validated (absent, duplicate, unknown, empty)
-// ---------------------------------------------------------------------------
 
 test("AC14 pins validation", () => {
   const rows2 = [

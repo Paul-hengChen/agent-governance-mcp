@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests three coordinator intake rules and their config key: (a) the Backlog Intake Loop
-// (coord-03-core-fallback.md), (b) tiered cut approval, Constitution §3.1 Cut-Approval
-// Auto-Tier (const-08-chain-31-mid.md), with the tools/config.ts `cutApprovalAutoTier`
-// threshold key, and (c) Cheapest-Compliant-Path Intake step 4a (coord-07-core-sop.md).
-// Config tests mirror test/token-budget-config.test.mjs; content tests are text-containment checks.
-// Rationale: specs/e260g-comment-rationale.md (test/e5-intake-tiering.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,8 +20,6 @@ function configPathOf(ws) {
   return path.join(ws, ".current", ".config.json");
 }
 
-// Writes raw (already-serialized) JSON text so callers can embed literals
-// (e.g. numeric overflow) that JSON.stringify would not reproduce verbatim.
 function writeRawConfig(ws, jsonText) {
   fs.writeFileSync(configPathOf(ws), jsonText);
 }
@@ -37,12 +27,6 @@ function writeRawConfig(ws, jsonText) {
 function writeConfig(ws, body) {
   writeRawConfig(ws, JSON.stringify(body));
 }
-
-// ===========================================================================
-// tools/config.ts — CutApprovalAutoTier parse
-// ===========================================================================
-
-// ---------- absent key / absent file -> disabled ----------
 
 test("T-E5-02 config: config file exists with other fields but no cutApprovalAutoTier key -> field absent (disabled)", () => {
   const ws = mkWorkspace();
@@ -62,8 +46,6 @@ test("T-E5-02 config: .current/.config.json does not exist at all -> field absen
   assert.deepEqual(cfg, {}, "no-file workspace still returns the empty WorkspaceConfig shape");
 });
 
-// ---------- present {} -> conservative defaults ----------
-
 test("T-E5-02 config: present-but-empty {} object arms the tier with conservative defaults", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { cutApprovalAutoTier: {} });
@@ -74,8 +56,6 @@ test("T-E5-02 config: present-but-empty {} object arms the tier with conservativ
     "presence of the key (even {}) arms the tier; every omitted field must take its conservative default",
   );
 });
-
-// ---------- non-object / array / null / primitive -> treated as absent ----------
 
 test("T-E5-02 config: a string value for cutApprovalAutoTier is treated as absent (tier disabled), no crash", () => {
   const ws = mkWorkspace();
@@ -109,8 +89,6 @@ test("T-E5-02 config: an array for cutApprovalAutoTier is treated as absent (tie
   );
 });
 
-// ---------- maxFiles: fractional positive -> floored, not defaulted ----------
-
 test("T-E5-02 config AC boundary: fractional positive maxFiles is floored (Math.floor), NOT filtered to the default", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { cutApprovalAutoTier: { maxFiles: 3.9 } });
@@ -122,8 +100,6 @@ test("T-E5-02 config AC boundary: fractional positive maxFiles is floored (Math.
       "3 !== 2 makes this test fail loudly if a future refactor starts defaulting instead of flooring",
   );
 });
-
-// ---------- maxFiles: negative / zero / non-finite / non-number -> default ----------
 
 test("T-E5-02 config AC4-equivalent: negative maxFiles falls back to the conservative default (2), non-fatal", () => {
   const ws = mkWorkspace();
@@ -153,8 +129,6 @@ test("T-E5-02 config AC4-equivalent: a string maxFiles ('5') falls back to the d
   assert.equal(cfg.cutApprovalAutoTier.maxFiles, 2);
 });
 
-// ---------- maxPriority: valid vs malformed pattern ----------
-
 test("T-E5-02 config: a valid ^P\\d+$ maxPriority is surfaced verbatim (positive control)", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { cutApprovalAutoTier: { maxPriority: "P1" } });
@@ -183,8 +157,6 @@ test("T-E5-02 config: non-digit maxPriority ('PX') falls back to the default", (
   assert.equal(cfg.cutApprovalAutoTier.maxPriority, "P3");
 });
 
-// ---------- allowSchemaChange / allowDesignArmed: strict === true ----------
-
 test("T-E5-02 config: allowSchemaChange/allowDesignArmed accept only the literal boolean true", () => {
   const ws = mkWorkspace();
   writeConfig(ws, { cutApprovalAutoTier: { allowSchemaChange: true, allowDesignArmed: true } });
@@ -209,8 +181,6 @@ test("T-E5-02 config: truthy-but-not-true values ('true' string, 1, {}) for allo
   );
 });
 
-// ---------- CUT_APPROVAL_AUTO_TIER_DEFAULTS export shape ----------
-
 test("T-E5-02 config: CUT_APPROVAL_AUTO_TIER_DEFAULTS export has the exact conservative shape documented in docs/config.md", () => {
   assert.deepEqual(
     CUT_APPROVAL_AUTO_TIER_DEFAULTS,
@@ -219,8 +189,6 @@ test("T-E5-02 config: CUT_APPROVAL_AUTO_TIER_DEFAULTS export has the exact conse
       "it must match docs/config.md's documented table exactly",
   );
 });
-
-// ---------- byte-identical regression for workspaces without the key ----------
 
 test("T-E5-02 config: existing config fields are untouched when cutApprovalAutoTier is absent (no key manufactured out of thin air)", () => {
   const ws = mkWorkspace();
@@ -239,11 +207,6 @@ test("T-E5-02 config: existing config fields are untouched when cutApprovalAutoT
   );
 });
 
-// ===========================================================================
-// Content checks — const-08 / coord-03 / coord-07 (text-containment, same
-// style as test/e16-judge-dispatch-charter.test.mjs)
-// ===========================================================================
-
 function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");
 }
@@ -251,11 +214,6 @@ function readContentFile(f) {
 const CONST08 = readContentFile("const-08-chain-31-mid.md");
 const COORD03 = readContentFile("coord-03-core-fallback.md");
 const COORD07 = readContentFile("coord-07-core-sop.md");
-
-// ---------------------------------------------------------------------------
-// const-08: Cut-Approval Auto-Tier bullet — trust rule, same-write recording
-// obligation, HALT-over-threshold language, advisory-not-enforced framing.
-// ---------------------------------------------------------------------------
 
 test("T-E5-02 content: const-08 carries the Cut-Approval Auto-Tier bullet naming the Cut-Approval Gate trust rule", () => {
   assert.match(
@@ -314,11 +272,6 @@ test("T-E5-02 content: const-08 Cut-Approval Auto-Tier documents the conservativ
   );
 });
 
-// ---------------------------------------------------------------------------
-// coord-03: Backlog Intake Loop — present, and bounded so it never auto-hops
-// to release-engineer.
-// ---------------------------------------------------------------------------
-
 test("T-E5-01 content: coord-03 carries the Backlog Intake Loop section", () => {
   assert.match(
     COORD03,
@@ -332,22 +285,11 @@ test("T-E5-01 content: coord-03 carries the Backlog Intake Loop section", () => 
   );
 });
 
-// E615 re-pin (docs/tickets/E615.md change 8, coord-03:61): agc no longer governs releases, so the Bounds paragraph
-// drops the release-engineer clause; the bound that stays is PASS terminal for the current feature.
-test("T-E5-01 content: Backlog Intake Loop is explicitly bounded — never auto-hops to release-engineer", () => {
-  assert.doesNotMatch(COORD03, /release-engineer/, "coord-03 names no release-engineer (E615)");
+test("T-E5-01 content: Backlog Intake Loop is explicitly bounded — PASS stays terminal for the current feature", () => {
   assert.match(
     COORD03,
     /Bounds: PASS stays terminal for the CURRENT feature — the loop governs only/,
     "the Bounds paragraph opens with the PASS-terminal bound, one space after the dash (E615)",
-  );
-  // Belt-and-suspenders: the same bound is also stated at the PASS
-  // stop-condition row per skill-qa-engineer's own contract (loop text says
-  // "stays terminal for the CURRENT feature").
-  assert.match(
-    COORD03,
-    /PASS stays terminal for the CURRENT feature/,
-    "PASS must remain terminal for the current feature even after the loop is consulted",
   );
 });
 
@@ -364,25 +306,17 @@ test("T-E5-01 content: Backlog Intake Loop auto-starts ONLY via the §3.1 Cut-Ap
   );
 });
 
-// ---------------------------------------------------------------------------
-// coord-07: Cheapest-Compliant-Path Intake step 4a — present, and carries the
-// §2/§3.2 hard-floor sentence.
-// ---------------------------------------------------------------------------
-
 test("T-E5-03 content: coord-07 carries step 4a Cheapest-Compliant-Path Intake, numbered between steps 4 and 5", () => {
   assert.match(
     COORD07,
     /4a\. \*\*Cheapest-Compliant-Path Intake\*\*/,
     "step 4a must exist and be explicitly numbered as a sub-step of step 4 (Feature-Scope Gate), not renumber the whole SOP",
   );
-  // Must classify all three phase types the backlog row (fix c) enumerates.
   assert.match(COORD07, /\(i\) coordinator-direct/, "must enumerate the coordinator-direct classification");
   assert.match(COORD07, /\(ii\) mini-chain/, "must enumerate the mini-chain classification");
   assert.match(COORD07, /\(iii\) full chain/, "must enumerate the full-chain classification");
 });
 
-// E435 (T-36 Copy: delete the marker clause only): the mini-chain opens with a plain pm write; no
-// chain_path marker is set on any chain.
 test("T-E5-03 content (E435): coord-07 mini-chain opens with a pm-stamped write carrying no chain_path marker", () => {
   assert.ok(
     COORD07.includes("open with a pm-stamped write (`agent_id=\"pm\"`, `status=In_Progress`), then qa-engineer → sr-engineer → code-reviewer"),

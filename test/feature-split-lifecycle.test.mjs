@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: specs/feature-split-lifecycle.md (AC1-AC7; test names carry the labels).
-// The Feature-Scope Gate writes a persistent .current/feature-split.md; without lifecycle tracking
-// a finished unit looks like a pending one and the coordinator may redo work. Pins the status
-// column, the PASS-to-done reconcile, the resume-skip-done rule and by-id hydration, all prompt-layer
-// contract in the coordinator SOP text.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -12,11 +5,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// content/skill-coordinator.md no longer exists: all 3 render paths compose
-// the coordinator SOP through composeSkill/SKILL_SEGMENTS. Rebuild the full
-// text through the real composer (taskTool:true reproduces the old file
-// byte-for-byte) instead of reading a file that no longer exists.
-// (d6-host-capability-compose-axis, T-D6-04)
 const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist", "prompts", "skill-manifest.js"));
 const COORD = composeSkill(
   "skill-coordinator.md",
@@ -40,7 +28,6 @@ test("AC1: Split Table has a status column, pre-filled pending", () => {
 
 test("AC2: done-marking reconciles split.md against handoff PASS", () => {
   const sec = gateSection();
-  // a row flips to done when its feature id matches the handoff active_feature at PASS
   assert.match(sec, /reconcile/i, "resume must reconcile the plan");
   assert.match(sec, /active_feature[\s\S]*PASS[\s\S]*done|PASS[\s\S]*flip[\s\S]*done/i, "PASS feature must flip its row to done");
 });
@@ -64,7 +51,6 @@ test("AC5: by-id resume hydrates the named row", () => {
 
 test("AC7: single-feature / no-plan path is preserved (no lifecycle overhead)", () => {
   const sec = gateSection();
-  // the no-plan branch still does the text-only single/multi judgement
   assert.match(sec, /No existing `\.current\/feature-split\.md`/, "no-plan branch must exist");
   assert.match(sec, /single-feature.*continue/i, "single-feature still continues with no interruption");
 });

@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the check-version.mjs dist/index.js parity check (specs/e11-e12-release-integrity-batch.md
-// AC1-AC4, E11), authored under T-E11E12-03, plus package-lock parity CV-5..CV-10 (E60). Each test copies
-// the real script into a temp fixture root and spawns it, since it resolves its root from import.meta.url.
-// Spec-to-Test map: specs/e260e-comment-rationale.md (check-version.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -19,8 +13,6 @@ const REAL_SCRIPT = fs.readFileSync(
   "utf-8",
 );
 
-// Sanity: fail loudly (not silently skip) if the real script's shape drifts
-// out from under this fixture builder (e.g. the Server() regex changes).
 const EXPECTED_REGEX_SOURCE = 'name:\\s*"agent-governance-mcp",\\s*version:\\s*"([^"]+)"';
 assert.ok(
   REAL_SCRIPT.includes(EXPECTED_REGEX_SOURCE),
@@ -30,15 +22,8 @@ assert.ok(
 function mkFixtureRoot({
   pkgVersion = "1.0.0",
   indexVersion = pkgVersion,
-  dist = "match", // "match" | "mismatch" | "parse-fail" | "absent"
+  dist = "match",
   distVersion,
-  // Lockfile parity (E60). Omitted entirely (the CV-1..CV-4 default) means no
-  // package-lock.json is written at all — those tests exercise the tolerant
-  // "lockfile absent" skip branch incidentally, same as they always have.
-  // Pass either a raw string (to drive the parse-fail / shape branches with
-  // exact byte content) or an object { rootVersion, packagesVersion } (each
-  // defaulting to pkgVersion when omitted) to drive the parity/mismatch
-  // branches without hand-writing JSON in every test.
   lockfile,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-version-"));
@@ -60,7 +45,6 @@ function mkFixtureRoot({
     } else if (dist === "mismatch") {
       distContent = `new Server({ name: "agent-governance-mcp", version: "${distVersion}" });\n`;
     } else {
-      // "match" — same version as package.json/index.ts unless overridden
       distContent = `new Server({ name: "agent-governance-mcp", version: "${distVersion ?? pkgVersion}" });\n`;
     }
     fs.writeFileSync(path.join(root, "dist", "index.js"), distContent);
@@ -132,10 +116,6 @@ test("CV-4 (AC3, absent branch): dist/index.js does not exist at all (fresh unbu
   assert.match(result.stdout, /check:version — OK \(1\.2\.3\)/, "AC4 — downstream checks still complete and the final success line still prints");
 });
 
-// ============================================================================
-// Lockfile version parity (E60) — CV-5..CV-10
-// ============================================================================
-
 test("CV-5: package-lock.json root version AND packages[\"\"].version both match pkg.version -> exit 0, parity line prints", () => {
   const root = mkFixtureRoot({ pkgVersion: "4.0.0", lockfile: {} });
   const result = run(root);
@@ -163,7 +143,7 @@ test("CV-7: package-lock.json packages[\"\"].version is stale, root version matc
 });
 
 test("CV-8: package-lock.json absent -> does not crash, skips with an informational note, exits 0", () => {
-  const root = mkFixtureRoot({ pkgVersion: "5.0.0" }); // lockfile omitted entirely
+  const root = mkFixtureRoot({ pkgVersion: "5.0.0" });
   assert.ok(!fs.existsSync(path.join(root, "package-lock.json")), "sanity: fixture really has no package-lock.json");
   const result = run(root);
   assert.equal(result.status, 0, `a checkout with no lockfile must not fail the check; stderr: ${result.stderr}`);
@@ -199,28 +179,20 @@ test("CV-10: package-lock.json content is a JSON array -> does NOT enter the nul
   assert.doesNotMatch(result.stderr, /TypeError/, "must not crash either — arrays are objects per typeof, so the early guard's own condition doesn't apply, but nothing downstream throws");
 });
 
-// ============================================================================
-// check-transitions-sync.mjs — coverage for the transitions-doc sync checker (T-E39-03, E39/E58).
-// Same copy-the-real-script fixture pattern as CV-1..CV-4, plus a "type": "module" package.json.
-// Coverage map CTS-1..CTS-10 and rationale: specs/e260e-comment-rationale.md (check-version.test.mjs).
-// ============================================================================
-
 const REAL_SYNC_SCRIPT = fs.readFileSync(
   path.join(PROJECT_ROOT, "scripts", "check-transitions-sync.mjs"),
   "utf-8",
 );
 
-// Sanity: fail loudly if the real script's anchor/marker text drifts out from
-// under this fixture builder's assumptions.
 assert.ok(
   REAL_SYNC_SCRIPT.includes("## ALLOWED_TRANSITIONS Matrix"),
   "fixture assumes the real script's section-heading text; update fixtures if this changes",
 );
 
 const ROW_PM = "pm | In_Progress | (pm, In_Progress), (researcher, In_Progress)";
-const ROW_PM_INCOMPLETE = "pm | In_Progress | (pm, In_Progress)"; // missing the researcher entry
+const ROW_PM_INCOMPLETE = "pm | In_Progress | (pm, In_Progress)";
 const ROW_RESEARCHER = "researcher | In_Progress | (pm, In_Progress)";
-const ROW_EXTRA = "architect | In_Progress | (pm, In_Progress)"; // key not in CORRECT_DIST
+const ROW_EXTRA = "architect | In_Progress | (pm, In_Progress)";
 
 const CORRECT_DIST = `export const ALLOWED_TRANSITIONS = new Map([
   ["pm:In_Progress", [
@@ -263,18 +235,11 @@ function mkSyncFixtureRoot({
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-transitions-sync-"));
   fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "check-transitions-sync.mjs"), REAL_SYNC_SCRIPT);
-  // "type": "module" so Node's ESM loader treats the fixture's bare
-  // dist/tools/transitions.js as ESM (the real repo gets this from its own
-  // root package.json — see package.json:5).
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module" }));
   if (!omitDist) {
     fs.mkdirSync(path.join(root, "dist", "tools"), { recursive: true });
     fs.writeFileSync(path.join(root, "dist", "tools", "transitions.js"), distContent);
   }
-  // E563: the mirror lives under docs/, not specs/, so deleting finished
-  // specs never removes a build input. E625 S4: the matrix moved into the
-  // architecture guide, docs/architecture.md. The fixture writes it where the
-  // real script reads it; omitSpec leaves it out (CTS-11).
   if (!omitSpec) {
     fs.mkdirSync(path.join(root, "docs"), { recursive: true });
     fs.writeFileSync(path.join(root, "docs", "architecture.md"), specContent);
@@ -296,7 +261,7 @@ test("CTS-1: corrected tree — dist and mirror agree -> exit 0, OK line names t
 });
 
 test("CTS-2: seeded doc-side omission — a row missing from the mirror -> RED, names the missing key", () => {
-  const root = mkSyncFixtureRoot({ specContent: buildSpec({ rows: [ROW_PM] }) }); // researcher row dropped
+  const root = mkSyncFixtureRoot({ specContent: buildSpec({ rows: [ROW_PM] }) });
   const result = runSync(root);
   assert.notEqual(result.status, 0, "a key present in source but absent from the mirror must fail");
   assert.match(result.stderr, /key\(s\) in ALLOWED_TRANSITIONS have NO row in the mirror table/);
@@ -338,11 +303,6 @@ test("CTS-6: line-exact anchor — an inline prose mention of the heading text e
 });
 
 test("CTS-7: duplicate-row guard — wrong row first, correct row second -> RED (pins the round-1 false-green shape)", () => {
-  // Round 1 found this exact shape printed "OK (21 keys, exact match)" while
-  // the doc visibly contained a wrong row, because Map.set is last-write-wins
-  // and nothing reconciled the row count against the key count. This test
-  // pins that it can never regress: the corrected script must FAIL here,
-  // never print the success line, regardless of which occurrence "wins".
   const root = mkSyncFixtureRoot({
     specContent: buildSpec({ rows: [ROW_PM_INCOMPLETE, ROW_PM, ROW_RESEARCHER] }),
   });
@@ -382,10 +342,6 @@ test("CTS-10: heading found but zero data rows — a `## ` heading interposed be
 });
 
 test("CTS-11: E625 S4 — docs/architecture.md absent -> fails loud and names the docs/architecture.md path", () => {
-  // The matrix is a build input (postbuild), so a missing mirror must fail the
-  // build rather than pass vacuously, and the message must point at the place
-  // the matrix now lives (the architecture guide), never the retired blueprint
-  // (E625) or its older specs/ location (E563).
   const root = mkSyncFixtureRoot({ omitSpec: true });
   assert.ok(
     !fs.existsSync(path.join(root, "docs", "architecture.md")),

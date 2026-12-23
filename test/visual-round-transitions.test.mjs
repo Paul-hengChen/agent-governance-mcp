@@ -1,12 +1,6 @@
-// Coded by @qa-engineer
-// A handoff written before the visual round cap was retired (E591) still moves:
-// its prev_visual_round blocks no transition.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateTransition } from "../dist/tools/transitions.js";
-
-// ---------- the visual round cap is gone (AC-8, E591) ----------
 
 test("AC-8 (E591): a prev_visual_round at the old cap no longer rejects an sr-engineer transition", () => {
   const rejection = validateTransition({

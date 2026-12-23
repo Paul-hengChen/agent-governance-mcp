@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Shared stand-ins for test/e443b-*.test.mjs (specs/e443b-lane-launcher.md, T-E443B-01).
-// WHY: the lane launcher drives real terminal windows, real sessions and `agc feature start`; every automated
-// scenario must run hermetically, so each seam of the architecture's `LaunchDeps` gets a stand-in here: a scripted
-// window driver (no iTerm2), a fake clock whose 15 s poll sleeps fire test hooks (mailbox reports, ticket status
-// edits, window signals), a feature-start runner that only runs `git worktree add` inside a temp repo, host
-// settings paths under the temp dir (never the real home directory), and recording out/err sinks. Git state is
-// real: every case builds its own primary checkout under os.tmpdir() with `main`, ticket files and a manifest.
-
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -19,11 +10,9 @@ export const FIX = path.join(ROOT, "test", "fixtures", "e443b");
 export const SCRIPT = path.join(ROOT, "scripts", "lane-launch.mjs");
 export const MANIFEST_REL = "specs/fanout-e443b-fixture.md";
 
-// Copy / Strings of the cut (verbatim).
 export const STATE_FILE = "agc-lane-launch.json";
 export const LOCK_FILE = "agc-lane-launch.lock";
 export const SLASH = "/mcp__agent-governance-mcp__teamwork";
-// E477: Claude Code's newer slash-command form (ruling Q8, docs/discussions/2026-11-30-conductor-s9-findings.md).
 export const OLD_SLASH_PREFIX = "/mcp__agent-governance-mcp__";
 export const NEW_SLASH_PREFIX = "/agent-governance-mcp:";
 export const oldSlash = (prompt) => `${OLD_SLASH_PREFIX}${prompt}`;
@@ -32,7 +21,6 @@ export const SLASH_NEW = newSlash("teamwork");
 export const WAKE = "額度已恢復：先 tw_get_state，照 Crash-Resume 流程核對後從中斷處接續。";
 export const POLL_MS = 15_000;
 export const READY_LINE = "  ⏵⏵ bypass permissions on (shift+tab to cycle)";
-// Host lines as a window shows them (UI glyphs in front, details after the matched prefix).
 export const SIG = {
   weekly: "  ⎿ You've hit your weekly limit · resets Dec 1, 9am",
   continuing: "  ⎿ Continuing automatically at Dec 1, 9am",
@@ -40,8 +28,6 @@ export const SIG = {
   enter: "  Press enter to continue",
   unknown: "  ⎿ Unknown command: /mcp__agent-governance-mcp__teamwork",
 };
-// E468: Claude Code's answer to `/exit` while background work runs (docs/discussions/2026-11-30-conductor-s9-findings.md,
-// recordings b_00210, b_00930): a three-option prompt; option 1 is "Exit and stop tasks".
 export const EXIT_LINE = "/exit";
 export const BACKGROUND_MARKER = "Background work is running";
 export const BACKGROUND_ANSWER = "1";
@@ -52,19 +38,15 @@ export const BACKGROUND_PROMPT = [
   "│   3. Cancel",
 ].join("\n");
 
-/** The module under test, imported lazily so a missing build fails each test on its own. */
 export const loadLaunch = () => import(path.join(ROOT, "dist", "tools", "lane-launch.js"));
 export const loadManifestTools = () => import(path.join(ROOT, "dist", "tools", "fanout-manifest.js"));
 
-/** Thrown by the fake clock to stop a run whose lanes never end (the launcher must not swallow it). */
 export class StopRun extends Error {
   constructor(why = "fake clock: poll budget spent") {
     super(why);
     this.name = "StopRun";
   }
 }
-
-// --- git ----------------------------------------------------------------------------------------------------
 
 export function git(args, cwd) {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -75,8 +57,6 @@ export function gitOk(args, cwd) {
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
   return r.stdout.trim();
 }
-
-// --- temp workspace -----------------------------------------------------------------------------------------
 
 const TMP = fs.realpathSync(os.tmpdir());
 const made = [];
@@ -94,11 +74,6 @@ function copyDir(from, to) {
 
 export const branchOf = (lane) => `feat/${lane}-fx`;
 
-/**
- * Manifest text. `lanes`: [{ lane, tickets: ["T1"], wave: 1, deps: ["t1"], approval: "human" }].
- * `wave: false` writes the 8-column table (no 波次); `approval: true` adds the approval column;
- * `human: false` leaves only an 整合者 Decisions row.
- */
 export function manifestText({ base, lanes, wave = true, approval = false, human = true }) {
   const head = ["lane", "票", "branch", "worktree", "擁有", "禁止", "範圍切線", "相依"];
   if (wave) head.push("波次");
@@ -141,14 +116,6 @@ export function manifestText({ base, lanes, wave = true, approval = false, human
   ].join("\n");
 }
 
-/**
- * A temp primary checkout on `main`: docs/tickets/ from the fixtures, `.current/.config.json`
- * (`cutApprovalAutoTier.manifest` true unless `tier: false`, plus `config`), committed (= the manifest's
- * `base:`), then the manifest committed on top. Host paths are temp files; the trust entry is written for the
- * primary unless `trust: false`.
- * E508: `tickets` (optional) names another fixture ticket directory to copy instead of this harness's own
- * `tickets/`; absent, behaviour is unchanged.
- */
 export function makeEnv({ lanes, config = {}, tier = true, trust = true, tickets, ...manifestOpts }) {
   const dir = fs.mkdtempSync(path.join(TMP, "e443b-"));
   made.push(dir);
@@ -207,21 +174,6 @@ export function writeJson(file, value) {
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 }
 
-// --- stand-ins ----------------------------------------------------------------------------------------------
-
-/**
- * Scripted session opener: each window starts showing the ready marker; tests edit `text` / `exists`.
- * E468: a submitted line (text written with newline NO, then a write with newline YES) of `/exit` ends the
- * session, so the window stops existing — what a real lane window does once its shell ends with Claude Code.
- * Per-lane switches (Sets of lane names): `backgroundOnExit` — `/exit` shows the background-work prompt
- * instead, and a submitted `1` then ends it; `stayAfterExit` — the window still exists after `/exit` (and after
- * `1`); `stayAfterClose` — the window still exists after the forced `close(id)`. `close(id)` is recorded in
- * `closes` and the timeline.
- * E477: `unknownOnSlash` budgets the old form `/mcp__agent-governance-mcp__<prompt>` (any prompt name; for
- * `teamwork` the answer line is exactly `SIG.unknown`); `unknownOnNewSlash` (lane -> budget, default 0 = always
- * accepted) budgets the new form `/agent-governance-mcp:<prompt>` with its own count. A budgeted send shows
- * `  ⎿ Unknown command: <slash line>`.
- */
 export class FakeDriver {
   constructor(timeline = []) {
     this.timeline = timeline;
@@ -230,8 +182,8 @@ export class FakeDriver {
     this.writes = [];
     this.closes = [];
     this.nextId = 100;
-    this.unknownOnSlash = new Map(); // lane -> how many slash sends get "Unknown command" (Infinity = all)
-    this.unknownOnNewSlash = new Map(); // E477: lane -> how many new-form slash sends get "Unknown command"
+    this.unknownOnSlash = new Map();
+    this.unknownOnNewSlash = new Map();
     this.ready = true;
     this.backgroundOnExit = new Set();
     this.stayAfterExit = new Set();
@@ -267,7 +219,6 @@ export class FakeDriver {
       const budget = this.unknownOnNewSlash.get(w.lane) ?? 0;
       if (w.newSlashes <= budget) w.text += `  ⎿ Unknown command: ${text}\n`;
     }
-    // E468: track the submitted line; only `/exit` (and `1` on the background prompt) change the window.
     if (!newline) {
       w.pending = (w.pending ?? "") + text;
       return;
@@ -287,14 +238,12 @@ export class FakeDriver {
   async exists(id) {
     return this.windows.get(id)?.exists === true;
   }
-  /** The forced close (iTerm2 `close`): recorded; the window is gone unless its lane is in `stayAfterClose`. */
   async close(id) {
     this.closes.push(id);
     this.timeline.push({ kind: "close", id });
     const w = this.windows.get(id);
     if (w && !this.stayAfterClose.has(w.lane)) w.exists = false;
   }
-  /** Windows opened for `lane`, in open order. */
   of(lane) {
     return [...this.windows.values()].filter((w) => w.lane === lane);
   }
@@ -304,7 +253,6 @@ export class FakeDriver {
   }
 }
 
-/** Fake time: every 15 s sleep is one poll; `onPoll(n)` runs inside it, before the launcher looks again. */
 export class FakeClock {
   constructor({ onPoll = () => {}, maxPolls = 25, timeline = [] } = {}) {
     this.t = Date.parse("2026-11-27T09:00:00.000Z");
@@ -333,7 +281,6 @@ export class FakeClock {
 export const alivePids = new Set();
 let nextPid = 700001;
 
-/** A full stand-in LaunchDeps for `env`; `calls` records every seam use. */
 export function makeDeps(env, { onPoll, maxPolls, iterm = true, driver, featureStartFails } = {}) {
   const timeline = [];
   const drv = driver ?? new FakeDriver(timeline);
@@ -374,7 +321,6 @@ export function makeDeps(env, { onPoll, maxPolls, iterm = true, driver, featureS
   return { deps, driver: drv, clock, out, err, calls, timeline };
 }
 
-/** runLaneLaunch over resolveLaunchContext; a StopRun from the fake clock is reported, never swallowed. */
 export async function runCore(L, env, deps) {
   const ctx = L.resolveLaunchContext(env.manifest, deps.git);
   if ("error" in ctx) throw new Error(`resolveLaunchContext: ${ctx.error}`);
@@ -386,7 +332,6 @@ export async function runCore(L, env, deps) {
   }
 }
 
-/** runLaneLaunchCli in-process with stand-in deps (CLI level), same StopRun handling. */
 export async function runCli(L, argv, deps) {
   try {
     return { code: await L.runLaneLaunchCli(argv, deps), stopped: false };
@@ -396,7 +341,6 @@ export async function runCli(L, argv, deps) {
   }
 }
 
-/** The real `node scripts/lane-launch.mjs`, with HOME pointed at an empty temp dir (never the real host). */
 export function spawnCli(env, args) {
   fs.mkdirSync(env.home, { recursive: true });
   const r = spawnSync(process.execPath, [SCRIPT, ...args], {
@@ -407,8 +351,6 @@ export function spawnCli(env, args) {
   });
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
-
-// --- reading what the launcher left ------------------------------------------------------------------------
 
 export function readState(env) {
   if (!fs.existsSync(env.statePath)) return undefined;
@@ -423,7 +365,6 @@ export function sha256(file) {
   return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
-/** rel path -> sha256 of every file under `dir` (recursive); {} when absent. */
 export function treeSnapshot(dir) {
   const out = {};
   const walk = (d) => {
@@ -438,10 +379,7 @@ export function treeSnapshot(dir) {
   return out;
 }
 
-// --- what lanes do between polls ----------------------------------------------------------------------------
-
 const seqs = new Map();
-/** Append one `--- msg` block to `<mailbox>/<lane>/to-integrator.md` (lane-protocol §5 format). */
 export function postMessage(env, lane, { type = "report", re = "progress", body }) {
   const file = path.join(env.mailbox, lane, "to-integrator.md");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -462,21 +400,17 @@ export function postMessage(env, lane, { type = "report", re = "progress", body 
   ].join("\n");
   fs.appendFileSync(file, block);
 }
-/** The lane-protocol §6 final report. */
 export const laneReport = (env, lane) =>
   postMessage(env, lane, { re: "lane report", body: `## Lane report: ${lane} / T\n\n- outcome: code-reviewer PASS\n` });
-/** A per-hop progress report (type: report, body not a lane report). */
 export const progressReport = (env, lane, hop = 3) =>
   postMessage(env, lane, { body: `progress: hop ${hop}/14 — sr-engineer handed to code-reviewer` });
 
-/** Rewrite one ticket's `status:` line in the lane worktree's copy of docs/tickets/. */
 export function setTicketStatus(env, lane, id, status) {
   const file = path.join(env.worktree(lane), "docs", "tickets", `${id.toLowerCase()}.md`);
   const text = fs.readFileSync(file, "utf8");
   fs.writeFileSync(file, text.replace(/^status: .*$/m, `status: ${status}`));
 }
 
-/** A branch with one commit on top of `main`; merged into `main` (no-ff) when `merge` is true. */
 export function makeBranch(env, branch, { merge = false } = {}) {
   gitOk(["checkout", "-q", "-b", branch], env.primary);
   fs.writeFileSync(path.join(env.primary, "src", `${branch.replace(/\W+/g, "-")}.ts`), "export const x = 1;\n");
@@ -486,14 +420,12 @@ export function makeBranch(env, branch, { merge = false } = {}) {
   if (merge) gitOk(["merge", "-q", "--no-ff", "-m", `merge ${branch}`, branch], env.primary);
 }
 
-/** `agc feature finish` evidence: `<primary>/.current/history/<YYYY-MM>/<lane>/`. */
 export function historyRecord(env, lane) {
   const d = path.join(env.primary, ".current", "history", "2026-11", lane);
   fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, "tasks.md"), "<!-- schema_version: 2 -->\n# Tasks\n");
 }
 
-/** Lanes the driver opened, minus those whose final report the test has posted, at each open. */
 export function concurrencyTracker(driver) {
   const reported = new Set();
   const atOpen = [];

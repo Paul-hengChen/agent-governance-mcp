@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for docs/tickets/E556.md S1, S4, S17, S18 (spec specs/e556-judge-report-fields.md).
-// Invariant: code-reviewer passes the judge-report facts as tw_update_state fields
-// (qa_suite_result.exit_code / .failed, expected_red_diff, ac_execution_log). The zod boundary and the
-// hand-written JSON copy agree on the keys and refuse malformed values before any gate runs, so no value can add
-// lines to a report section; a new feature is stamped evidence schema 4; SQLite mode records exactly what it
-// recorded before; and the served code-reviewer SOP tells the judge to pass the fields instead of hand-writing
-// the two report sections. Writes go through the real tool entry (TOOL_REGISTRY.run -> zod -> orchestrator)
-// against temp workspaces under os.tmpdir(). Control and separator characters are \u escapes on purpose.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -56,7 +46,6 @@ async function seed(ws, feature, opts = {}) {
   markStateRead(ws);
 }
 
-// Run the tool entry; a zod failure throws synchronously from run(), so fold it into one result shape.
 async function run(ws, args) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -71,8 +60,6 @@ async function run(ws, args) {
 
 const handoffBytes = (ws) => fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath);
 
-// A FAIL write carries the fields with no rule attached (ticket: "A FAIL write needs none of the fields; the
-// ones it carries are written"), so a well-formed value is accepted end to end on a no-pin feature.
 const FAIL_ARGS = (feature, extra) => ({
   active_feature: feature, status: "FAIL", agent_id: "code-reviewer", review_verdict: "CHANGES_REQUESTED",
   review_task_ids: ["T-1"], completed_tasks: [], blocking_reason: "e556 schema probe", qa_review: "findings", ...extra,
@@ -90,11 +77,7 @@ const GOOD_ACL = [
   { scenario_id: "S3", ran: "open the file", outcome: "not run here", result: "manual" },
 ];
 
-// ---------------------------------------------------------------- S1
-
 test("S1: the new fields are accepted and shape-checked — well-formed writes pass zod, malformed ones are refused by the schema", async () => {
-  // Why: the server writes these values into report sections line by line; the schema is the only thing that
-  // keeps a value from adding lines or rows, so every malformed shape must stop at the boundary.
   for (const erd of [GOOD_ERD_OBJECT, "skipped-no-manifest"]) {
     const ws = mkWs("e556-s1ok-");
     await seed(ws, "e556-s1");
@@ -104,7 +87,6 @@ test("S1: the new fields are accepted and shape-checked — well-formed writes p
     assert.equal(r.threw, false, `well-formed fields must pass the schema (expected_red_diff ${typeof erd}): ${r.text}`);
     assert.equal(r.isError, false, `a FAIL carrying well-formed fields is accepted: ${r.text}`);
   }
-  // Boundary positives: the limits themselves are accepted.
   {
     const ws = mkWs("e556-s1edge-");
     await seed(ws, "e556-s1e");
@@ -160,7 +142,6 @@ test("S1: the new fields are accepted and shape-checked — well-formed writes p
 });
 
 test("S1: the hand-written JSON copy lists the same keys the zod schema accepts", () => {
-  // Why: tools/list serves the JSON copy; a client that only sees it must be able to send every accepted key.
   const props = UPDATE.inputSchema.properties;
   assert.ok(props.expected_red_diff, "expected_red_diff is in the JSON inputSchema");
   assert.ok(props.ac_execution_log, "ac_execution_log is in the JSON inputSchema");
@@ -173,7 +154,6 @@ test("S1: the hand-written JSON copy lists the same keys the zod schema accepts"
   assert.equal(qsr.properties.exit_code.maximum, 255);
   assert.equal(qsr.properties.failed.type, "integer");
   assert.equal(qsr.properties.failed.minimum, 0);
-  // Spec D9: description substrings only (the prose is sr-engineer's).
   assert.match(qsr.description, /exit_code/);
   assert.match(qsr.description, /failed/);
   assert.doesNotMatch(qsr.description, /gates nothing/i, "the field now gates a pin-4 PASS");
@@ -183,10 +163,7 @@ test("S1: the hand-written JSON copy lists the same keys the zod schema accepts"
   assert.ok(!(UPDATE.inputSchema.required ?? []).includes("ac_execution_log"), "optional in the schema");
 });
 
-// ---------------------------------------------------------------- S4
-
 test("S4: a write that changes active_feature stamps evidence_schema 4", async () => {
-  // Why: the new rules apply only to features started under pin 4, so the stamp is what arms them.
   assert.equal(EVIDENCE_SCHEMA_CURRENT, 4);
   const ws = mkWs("e556-s4-");
   await seed(ws, "e556-old", { lastAgent: "pm", evidenceSchema: 3 });
@@ -195,8 +172,6 @@ test("S4: a write that changes active_feature stamps evidence_schema 4", async (
   assert.equal(parseHandoff(ws).evidence_schema, 4, "the new feature carries pin 4, not the old feature's 3");
   assert.match(handoffBytes(ws).toString("utf-8"), /evidence_schema:\s*4/);
 });
-
-// ---------------------------------------------------------------- S17
 
 async function mkSqlite(feature) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e556-sq-"));
@@ -214,7 +189,6 @@ async function mkSqlite(feature) {
 
 test("S17: in SQLite mode the stored review notes are byte-identical with and without the new fields, and no new refusal fires", async (t) => {
   if (!SqliteHandoffStorage) return t.skip("no better-sqlite3");
-  // Why: the new rules and sections are file-mode only (ticket); SQLite adopters see today's rows exactly.
   const cases = [
     {
       name: "clean run",
@@ -258,14 +232,9 @@ test("S17: in SQLite mode the stored review notes are byte-identical with and wi
   }
 });
 
-// ---------------------------------------------------------------- S18
-
 const SKILL = fs.readFileSync(new URL("../content/skill-code-reviewer.md", import.meta.url), "utf-8");
 
-// Spec Copy / Strings e556.sop.*, verbatim.
 const SOP = {
-  // E606 re-pin (docs/tickets/E606.md change 9, finding R3): the Judge report line says the server appends a section
-  // for each PASS / FAIL write.
   artifact: "- Judge report `qa_reports/review_<task-id>.md` — the server appends a section to it for each PASS / FAIL write, from the fields of that write (steps 7, 8); never by hand.",
   step7: "7. **Expected-Red Diff**<!-- origin:start --> (v3.57.0, C15)<!-- origin:end -->: diff the suite's actual reds against `qa_reports/expected-red_<feature>.txt` (`<test file> | <test name>`; blank and `#` lines ignored) and pass `expected_red_diff`: `\"skipped-no-manifest\"` with no manifest, else `{ manifest_entries, still_red: [{ test, disposition }], red_off_manifest: [...] }`, exceptions only (a manifest test now green is not listed). A scenario test still red is an unmet scenario; an actual red not on the manifest with no innocent disposition is a regression — both are rejections, never dispositioned away.",
   step7server: "   - The server writes the `## Expected-Red Diff` section. PASS is rejected `EXPECTED_RED_DIFF_MISSING` while the manifest exists and the field is missing or its `manifest_entries` is not the manifest's entry count, and `REVIEW_VERDICT_STATUS_MISMATCH` unless `still_red` is empty and the run is clean (`exit_code` 0, `failed` 0) or `failed` equals the `red_off_manifest` rows (bugfix: no rows).",
@@ -274,7 +243,6 @@ const SOP = {
   rejectHead: "- **Rejection rows**: `tw_update_state(status=FAIL, agent_id=\"code-reviewer\", review_verdict=\"CHANGES_REQUESTED\", review_task_ids=[<ids>], qa_review=\"<findings>\", qa_suite_result, expected_red_diff, ac_execution_log, blocking_reason=\"<one line>\")` with `next_role` by cause and no `completed_tasks`;",
 };
 
-// Today's hand-write instructions, which must be gone.
 const HAND_WRITE = [
   "your PASS / FAIL `qa_review` is appended to it by the server",
   "log `Expected-Red Diff: skipped (no manifest)` under `## Expected-Red Diff` in the judge report",
@@ -285,8 +253,6 @@ const HAND_WRITE = [
 ];
 
 test("S18: the served code-reviewer text tells the judge to pass the fields, not to hand-write the report sections; the byte cap holds", async () => {
-  // Why: the SOP is the only place the judge learns the write shape; a stale hand-write instruction would make
-  // a pin-4 PASS fail with no field to fix.
   const lines = SKILL.split("\n");
   for (const [id, want] of Object.entries(SOP)) {
     if (id === "rejectHead") assert.ok(lines.some((l) => l.startsWith(want)), `skill file carries e556.sop.reject-row`);
@@ -307,7 +273,6 @@ test("S18: the served code-reviewer text tells the judge to pass the fields, not
     assert.ok(!SKILL.includes(old), `the skill file no longer says: ${old}`);
   }
   const size = Buffer.byteLength(SKILL, "utf-8");
-  // E606 re-baseline: the cap is the byte size of test/fixtures/e606/expected-core.md (E606 S1 pins the file to it).
   assert.ok(size <= 16466, `content/skill-code-reviewer.md is ${size} bytes, over the 16466 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
 });
 

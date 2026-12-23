@@ -38,7 +38,6 @@ export interface LexTable {
 }
 
 type Mode = "code" | "block" | "str" | "beginEnd";
-type Origin = "slash" | "hash" | "beginEnd" | "doc";
 
 interface Frame {
   closer: Closer;
@@ -52,26 +51,6 @@ export function dq(multiline: boolean, interp?: Interp): StringForm {
 
 export const charLit: StringForm = Object.freeze({ first: "'", re: /'(?:\\.|[^\\'\n])*'/y });
 
-export function slashBody(raw: string): string {
-  return raw.trim().replace(/^(?:\/\/+|\/\*+|\*+(?!\/))/, "").trimStart();
-}
-
-export function hashBody(raw: string): string {
-  return raw.trim().replace(/^#+/, "").trimStart();
-}
-
-export function docBody(raw: string): string {
-  return raw.trim().replace(/^[rRuU]?(?:"""|''')/, "").trimStart();
-}
-
-const bodies: Record<Origin, (raw: string) => string> = {
-  slash: slashBody,
-  hash: hashBody,
-  beginEnd: (raw) => raw.trim(),
-  doc: docBody,
-};
-const slashDelims = new Set(["/*", "/**", "*/"]);
-const docDelim = /^[rRuU]?(?:"""|''')$/;
 const shellBreaks = new Set([" ", "\t", ";", "&", "|", "(", ")", "<", ">"]);
 
 function isWordChar(c: string | undefined): boolean {
@@ -97,29 +76,26 @@ function leavesHole(top: Frame | undefined, c: string): boolean {
 export function lexTable(text: string, t: LexTable): LexedLine[] {
   const raw = text.split(/\r?\n/);
   const hasCode = raw.map(() => false);
-  const origin: (Origin | null)[] = raw.map(() => null);
-  const delim = raw.map(() => false);
+  const hasComment = raw.map(() => false);
   const tracker = t.docstrings?.();
   let mode: Mode = "code";
   let closer: Closer | null = null;
   let asComment = false;
-  let carried: Origin = "slash";
   let depth = 0;
   const frames: Frame[] = [];
   for (let ln = 0; ln < raw.length; ln++) {
     const s = raw[ln];
-    const mark = (o: Origin) => (origin[ln] ??= o);
     if (ln === 0 && t.shebang && s.startsWith("#!")) {
       hasCode[0] = true;
       continue;
     }
     if (mode === "beginEnd" || (mode === "code" && t.beginEnd && /^=begin(?:\s|$)/.test(s))) {
-      mark("beginEnd");
-      if (mode === "code") [mode, delim[ln]] = ["beginEnd", true];
-      else if (/^=end(?:\s|$)/.test(s)) [mode, delim[ln]] = ["code", true];
+      hasComment[ln] = true;
+      if (mode === "code") mode = "beginEnd";
+      else if (/^=end(?:\s|$)/.test(s)) mode = "code";
       continue;
     }
-    if (mode === "block" || (mode === "str" && asComment)) mark(carried);
+    if (mode === "block" || (mode === "str" && asComment)) hasComment[ln] = true;
     else if (mode === "str") hasCode[ln] = true;
     let escapedNewline = false;
     let i = 0;
@@ -157,12 +133,12 @@ export function lexTable(text: string, t: LexTable): LexedLine[] {
         continue;
       }
       if (opensLineComment(t, s, i)) {
-        mark(t.line === "//" ? "slash" : "hash");
+        hasComment[ln] = true;
         break;
       }
       if (t.block && s.startsWith("/*", i)) {
-        mark("slash");
-        [mode, depth, carried] = ["block", 1, "slash"];
+        hasComment[ln] = true;
+        [mode, depth] = ["block", 1];
         i += 2;
         continue;
       }
@@ -186,23 +162,16 @@ export function lexTable(text: string, t: LexTable): LexedLine[] {
       }
       [mode, closer] = ["str", hit.closer];
       asComment = tracker !== undefined && tracker.string(hit.closer.docCandidate === true);
-      if (asComment) [carried, origin[ln]] = ["doc", origin[ln] ?? "doc"];
+      if (asComment) hasComment[ln] = true;
       else hasCode[ln] = true;
     }
     if (mode === "str" && closer !== null && !closer.multiline && !escapedNewline) mode = "code";
     if (mode === "code") tracker?.lineEnd(s.endsWith("\\"));
   }
-  return raw.map((s, i) => lexedLine(t, s, hasCode[i], origin[i], delim[i]));
-}
-
-function lexedLine(t: LexTable, s: string, code: boolean, o: Origin | null, d: boolean): LexedLine {
-  const kind: LineKind = code ? "code" : o !== null ? "comment" : "blank";
-  const trimmed = s.trim();
-  const delimiterOnly =
-    d || (t.block !== undefined && slashDelims.has(trimmed)) || (t.docstrings !== undefined && docDelim.test(trimmed));
-  const line: LexedLine = { kind, body: kind === "comment" && o !== null ? bodies[o](s) : "", delimiterOnly };
-  if (kind === "comment" && o === "doc") line.docstring = true;
-  return line;
+  return raw.map((_, i) => {
+    const kind: LineKind = hasCode[i] ? "code" : hasComment[i] ? "comment" : "blank";
+    return { kind };
+  });
 }
 
 function matchString(t: LexTable, s: string, i: number): { len: number; closer: Closer | null } | null {

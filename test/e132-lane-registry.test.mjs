@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for tools/lane-registry.ts (specs/e132-lane-registry.md AC1-AC4, AC7-AC9) plus the
-// tw_get_state wiring in tools/handoff-parse.ts. AC5/AC6 and the localFallbackLaneList /
-// computeFeatureRollup cases live in test/feature-rollup.test.mjs. Case names carry the
-// spec AC or the code-reviewer gap number (gap-4, gap-6, gap-7;
-// review_reports/archive/e115-join-precondition-check/review_T-E132-04.md).
-// Rationale: specs/e260f-comment-rationale.md (test/e132-lane-registry.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,8 +16,6 @@ import { resetSession, markStateRead } from "../dist/guards/session.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
-
-// ---------- fixture helpers -------------------------------------------------
 
 function mkWs(prefix = "e132-lr-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -46,10 +36,6 @@ async function write(ws, opts) {
   });
 }
 
-/** A real, executable `git` that `cat`s a fixed JS-controlled byte sequence, so a test
- *  dictates the exact porcelain bytes (including CRLF) with no shell-escaping hazard. Warms
- *  the shim up with one throwaway call before returning: the first exec of a new script path
- *  costs 200ms+ in this sandbox and would flake the 200ms-ceiling tests. */
 function fakeGitCat(content) {
   const binDir = fs.mkdtempSync(path.join(os.tmpdir(), "e132-fakegit-"));
   const dataPath = path.join(binDir, "porcelain.txt");
@@ -63,15 +49,11 @@ function fakeGitCat(content) {
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch {
-      // Warm-up only — content/exit-code irrelevant, this call exists solely
-      // to pay the first-exec cost before any test's own timing assertion.
     }
   });
   return binDir;
 }
 
-/** A real, executable `git` with arbitrary shell behavior (hang, error exit,
- *  etc.) — for scenarios `fakeGitCat` can't express. */
 function makeFakeGitBin(scriptBody) {
   const binDir = fs.mkdtempSync(path.join(os.tmpdir(), "e132-fakegit-"));
   fs.writeFileSync(path.join(binDir, "git"), scriptBody, { mode: 0o755 });
@@ -90,9 +72,6 @@ function buildPorcelain(blocks, trailingNewline = true) {
   return trailingNewline ? text + "\n" : text;
 }
 
-/** Prepends binDir onto PATH for the duration of `fn` (in-process calls that
- *  shell out via child_process internally always resolve `git` against
- *  `process.env.PATH` when no explicit `env` override is passed). */
 function withPath(binDir, fn) {
   const orig = process.env.PATH;
   process.env.PATH = `${binDir}${path.delimiter}${orig}`;
@@ -103,10 +82,6 @@ function withPath(binDir, fn) {
   }
 }
 
-// getLaneFeatureHistory scans live .current/<lane>/handoff.md plus closed
-// .current/history/<YYYY-MM>/<lane>/handoff.md (e123b9 J2, spec AC7); it no longer reads
-// .current/archive/. Closed-lane fixtures are built directly, as the spec's proof text
-// prescribes (one live lane + two closed lanes across two history buckets).
 function writeHistoryLaneFixture(ws, yyyymm, lane, activeFeature, lastUpdated = "2026-01-01T00:00:00.000Z") {
   const dir = path.join(ws, ".current", "history", yyyymm, lane);
   fs.mkdirSync(dir, { recursive: true });
@@ -128,10 +103,6 @@ function snapshotMtimesRecursive(root) {
   walk(root);
   return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
-
-// ============================================================================
-// AC1 — laneRegistryList is read-only
-// ============================================================================
 
 test("AC1: laneRegistryList performs zero filesystem writes anywhere under any worktree (mtime-snapshot proof, verified by execution)", async () => {
   const wsA = mkWs();
@@ -163,22 +134,10 @@ test("AC1: laneRegistryList performs zero filesystem writes anywhere under any w
   assert.equal(result.lanes.length, 2, "one lane entry per worktree found by git worktree list --porcelain");
 });
 
-// ============================================================================
-// AC2 — LaneListProvider conformance + scripts/feature-rollup.mjs actually
-// consumes it (not just imports it)
-// ============================================================================
-
 test("AC2: laneRegistryList returns source:\"lane-registry\", AND scripts/feature-rollup.mjs's output proves IT (not localFallbackLaneList) supplied the provider", async () => {
   const wsMatch = mkWs();
   await write(wsMatch, { activeFeature: "e132-ac2-feature", hopCount: 1, completedTasks: ["T-1"] });
 
-  // A lane that PREVIOUSLY worked e132-ac2-feature but has since moved on.
-  // featureHistory no longer comes from the old flat-era .current/archive/
-  // directory (that signal is gone by design and is no longer read at all); it
-  // comes from .current/history/<YYYY-MM>/<lane>/handoff.md, whose population
-  // (the lane-close move) is a later ticket's job — so the fixture constructs
-  // that closed-lane snapshot directly, as the spec's proof text prescribes
-  // (e123b9 J2, AC7).
   const wsMovedOn = mkWs();
   writeHistoryLaneFixture(wsMovedOn, "2026-01", "_primary", "e132-ac2-feature", "2026-01-01T00:00:00.000Z");
   await write(wsMovedOn, { activeFeature: "some-other-feature", hopCount: 1 });
@@ -190,8 +149,6 @@ test("AC2: laneRegistryList returns source:\"lane-registry\", AND scripts/featur
     ]),
   );
 
-  // Direct proof point (per the dispatch brief's own steer): source on the
-  // LaneListResult from laneRegistryList itself.
   const direct = withPath(binDir, () => laneRegistryList(process.cwd()));
   assert.equal(direct.source, "lane-registry");
   const movedOnLane = direct.lanes.find((l) => l.workspacePath === wsMovedOn);
@@ -201,13 +158,6 @@ test("AC2: laneRegistryList returns source:\"lane-registry\", AND scripts/featur
     "laneRegistryList must attach featureHistory recovered from the real archive",
   );
 
-  // Behavioral "actually consuming it" proof: run the REAL script as a child
-  // process. localFallbackLaneList (the OTHER provider) NEVER populates
-  // featureHistory (tools/feature-rollup.ts's own design comment) — so the
-  // historical-only-match note line can only appear in this script's output
-  // if it truly wired laneRegistryList as its provider, not merely imported
-  // it unused. renderRollupReport never prints `source` directly, so this is
-  // the correct proof point (per the dispatch brief's own note).
   const scriptPath = path.join(PROJECT_ROOT, "scripts", "feature-rollup.mjs");
   const stdout = execFileSync(process.execPath, [scriptPath, "e132-ac2-feature", process.cwd()], {
     encoding: "utf-8",
@@ -221,23 +171,14 @@ test("AC2: laneRegistryList returns source:\"lane-registry\", AND scripts/featur
   );
 });
 
-// ============================================================================
-// AC3 — wired into tw_get_state, non-blocking, byte-identical when absent
-// ============================================================================
-
 test("AC3: lane_registry is ABSENT and the payload is byte-identical whether git is truly absent or explicitly unavailable (verified via readHandoffState() executed directly, per the crash-resume brief)", async () => {
   const ws = mkWs();
   await write(ws, { activeFeature: "solo-feature", hopCount: 0 });
 
-  // Case 1: the natural, unmodified "nothing to report" case — ws is a
-  // plain temp dir with no git ancestry at all.
   const naturalJson = readHandoffState(ws);
   const natural = JSON.parse(naturalJson);
   assert.equal("lane_registry" in natural, false);
 
-  // Case 2: "git is unavailable" — the spec's own wording — simulated via a fake
-  // git that always errors loudly. Byte-identical output to Case 1 is the
-  // spec's literal proof: both routes converge on "nothing to report." (AC3)
   const binDir = makeFakeGitBin("#!/bin/sh\necho 'fatal: not a git repository' 1>&2\nexit 128\n");
   const unavailableJson = withPath(binDir, () => readHandoffState(ws));
 
@@ -278,11 +219,8 @@ test("AC3: lane_registry key is PRESENT and shaped per LaneRegistryAdvisory when
   assert.equal(laneA.last_agent, "pm");
 });
 
-// gap-7: both readHandoffState() returns (exists:false early return AND the
-// exists:true final return) must spread lane_registry the same way — the
-// early-return spread is the easy one to regress per code-reviewer round 2.
 test("gap-7: both readHandoffState() returns spread lane_registry — the exists:false early return AND the exists:true final return", async () => {
-  const freshWs = mkWs(); // .current/ exists, but no handoff.md ever written
+  const freshWs = mkWs();
   const existingWs = mkWs();
   await write(existingWs, { activeFeature: "existing-feature" });
 
@@ -293,9 +231,6 @@ test("gap-7: both readHandoffState() returns spread lane_registry — the exists
     ]),
   );
 
-  // readHandoffState uses the product's fixed subprocess ceiling, which a loaded machine can
-  // trip; retry only a key-less result that took long enough for the ceiling to have fired,
-  // so a genuinely dropped spread (returned fast) still fails at once.
   const readWithLoadTolerance = (ws) => {
     let parsed;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -317,10 +252,6 @@ test("gap-7: both readHandoffState() returns spread lane_registry — the exists
   assert.equal(existingParsed.lane_registry.lanes.length, 2);
 });
 
-// ============================================================================
-// AC4 — cost ceiling honored: never blocks, never throws
-// ============================================================================
-
 test("AC4: getLaneRegistrySummary never blocks or throws — returns null within the stated ceiling when git hangs (real subprocess, stubs nothing)", () => {
   const binDir = makeFakeGitBin("#!/bin/sh\nsleep 5\n");
 
@@ -339,10 +270,6 @@ test("AC4: getLaneRegistrySummary never blocks or throws — returns null within
   assert.ok(elapsed < 2000, `expected to return well within the ceiling (git sleeps 5s), took ${elapsed}ms`);
 });
 
-// gap-6: the ceiling bounds only the per-call subprocess; the per-lane parseHandoff reads on
-// top are additive. Asserted by count of work done (one read per sibling lane, identified by
-// its active_feature), not by elapsed time, so machine load cannot flip the result. The
-// generous timeoutMs keeps the subprocess ceiling from nulling the summary under load.
 test("gap-6: the ceiling bounds only the git subprocess — per-lane parseHandoff reads are additive on top of it (elapsed time scales with sibling-lane count, not flat)", async () => {
   async function buildLaneBlocks(n, tag) {
     const blocks = [];
@@ -377,11 +304,6 @@ test("gap-6: the ceiling bounds only the git subprocess — per-lane parseHandof
   assert.equal(resultSmall.lanes.length, 2);
 });
 
-// gap-4 (sharpest): getLaneRegistrySummary must SKIP the lane-history scan entirely; that
-// is the whole reason for a second entry point beside laneRegistryList. Proven
-// behaviourally (real sentinel + timing contrast), never by source-text inspection. The
-// sentinel is a large .current/history/<YYYY-MM>/ bucket of closed-lane subdirectories
-// (e123b9 J2, spec AC7), the new expensive-to-scan target.
 test("gap-4 (sharpest): getLaneRegistrySummary skips the lane-history scan entirely — laneRegistryList (the OTHER entry point) does not", async () => {
   const wsPlain = mkWs();
   await write(wsPlain, { activeFeature: "gap4-plain", hopCount: 1 });
@@ -389,11 +311,6 @@ test("gap-4 (sharpest): getLaneRegistrySummary skips the lane-history scan entir
   const wsSentinel = mkWs();
   await write(wsSentinel, { activeFeature: "gap4-sentinel", hopCount: 1 });
 
-  // Plant a LARGE, real, parseable history bucket as the sentinel (a real fixture;
-  // mock.method cannot intercept fs from compiled ESM). A history scan would grow
-  // wall-clock with subdir count, as laneRegistryList's does below; getLaneRegistrySummary
-  // must not. 3000 subdirs, not 1500: 1500 gave margins as tight as ~2.5x (page cache makes
-  // fresh buckets fast to scan) and flaked; 3000 gave 9-14x.
   const SENTINEL_FILE_COUNT = 3000;
   for (let i = 0; i < SENTINEL_FILE_COUNT; i++) {
     writeHistoryLaneFixture(wsSentinel, "2026-01", `lane-${i}`, `gap4-sentinel-history-${i}`);
@@ -406,23 +323,16 @@ test("gap-4 (sharpest): getLaneRegistrySummary skips the lane-history scan entir
     ]),
   );
 
-  // Control: laneRegistryList DOES scan lane-history buckets — confirm the
-  // sentinel is "live" (would be observed if scanned) and costs real,
-  // measurable time.
   const laneRegistryStarted = Date.now();
   const laneRegistryResult = withPath(binDir, () => laneRegistryList(process.cwd()));
   const laneRegistryElapsed = Date.now() - laneRegistryStarted;
   const sentinelLane = laneRegistryResult.lanes.find((l) => l.workspacePath === wsSentinel);
   assert.equal(
     sentinelLane.featureHistory.length,
-    // +1: the sentinel's own LIVE lane ("gap4-sentinel") is now also part of
-    // the combined featureHistory list (live and closed lanes merge into one, AC7).
     SENTINEL_FILE_COUNT + 1,
     "sanity: the sentinel history bucket is real and IS observed by laneRegistryList",
   );
 
-  // Subject: getLaneRegistrySummary must return near-instantly regardless of
-  // the sentinel's size — it must never even open that directory.
   const summaryStarted = Date.now();
   const summaryResult = withPath(binDir, () => getLaneRegistrySummary(process.cwd(), { timeoutMs: 200 }));
   const summaryElapsed = Date.now() - summaryStarted;
@@ -432,33 +342,19 @@ test("gap-4 (sharpest): getLaneRegistrySummary skips the lane-history scan entir
     summaryElapsed < laneRegistryElapsed / 3,
     `getLaneRegistrySummary (${summaryElapsed}ms) should be dramatically faster than laneRegistryList (${laneRegistryElapsed}ms) scanning the same ${SENTINEL_FILE_COUNT}-file sentinel archive — comparable timing would mean the archive was scanned`,
   );
-  // Belt-and-braces absolute bound: even accounting for CI slowness, a
-  // 1500-file readdirSync+statSync+readFileSync+yaml.load pass cannot
-  // plausibly complete this fast if actually performed.
   assert.ok(summaryElapsed < 250, `expected near-instant return, took ${summaryElapsed}ms`);
 });
 
-// ============================================================================
-// AC7 — degrade-honestly for getLaneFeatureHistory
-// ============================================================================
-
 test("AC7: getLaneFeatureHistory returns featureHistory:null (NOT []) when .current/archive/ does not exist, and never throws", () => {
-  const ws = mkWs(); // .current/ exists (mkWs creates it); no archive/ subdir
+  const ws = mkWs();
   const result = getLaneFeatureHistory(ws);
   assert.deepEqual(result, { featureHistory: null });
 });
 
 test("AC7: getLaneFeatureHistory skips a malformed closed-lane file and returns the valid file's active_feature — never crashes, never falsely collapses to []", () => {
-  // The malformed-sibling source is now a closed-lane history bucket entry, not
-  // a .current/archive/ file (that flat-era signal is gone by design and is no
-  // longer read at all; e123b9 J2, AC7). No live lane is seeded here, so the
-  // result set is exactly the two history entries constructed below —
-  // isolating the skip-malformed behavior cleanly.
   const ws = mkWs();
   writeHistoryLaneFixture(ws, "2026-01", "gap7-valid-lane", "gap7-old", "2026-01-01T00:00:00.000Z");
 
-  // Plant a malformed sibling (different lane, same bucket) with NO
-  // frontmatter at all.
   const malformedDir = path.join(ws, ".current", "history", "2026-01", "gap7-malformed-lane");
   fs.mkdirSync(malformedDir, { recursive: true });
   fs.writeFileSync(path.join(malformedDir, "handoff.md"), "not a valid handoff file, no frontmatter here\n");
@@ -470,12 +366,6 @@ test("AC7: getLaneFeatureHistory skips a malformed closed-lane file and returns 
     "malformed file skipped silently; the one valid file's active_feature is recovered — never a crash, never a silent false-empty result",
   );
 });
-
-// ============================================================================
-// Feature-history ordering: by last_updated (never filesystem mtime),
-// including the missing/unparseable-last-sorts-last and lane-name-tiebreak
-// rules, and the null / [] contract's own cases (T-E123B9-05 (i), AC7).
-// ============================================================================
 
 function writeLiveLaneFixture(ws, lane, activeFeature, frontmatterExtra = "") {
   const dir = path.join(ws, ".current", lane);
@@ -489,24 +379,13 @@ function writeLiveLaneFixture(ws, lane, activeFeature, frontmatterExtra = "") {
 test("AC7-ORDER: one live lane + two closed lanes across two YYYY-MM history buckets order by each entry's OWN last_updated, oldest first — NOT filesystem mtime (every fixture file is forced to the SAME mtime), a missing-last_updated entry sorts last, and two entries tied on last_updated break by lane name ascending", () => {
   const ws = mkWs();
 
-  // Oldest: a closed lane in bucket 2026-01.
   writeHistoryLaneFixture(ws, "2026-01", "hc-old", "order-hc-old", "2026-01-01T00:00:00.000Z");
-  // Second: a LIVE lane.
   writeLiveLaneFixture(ws, "lv", "order-lv", 'last_updated: "2026-01-15T00:00:00.000Z"\n');
-  // Third: a closed lane in a DIFFERENT bucket, 2026-03.
   writeHistoryLaneFixture(ws, "2026-03", "hc-new", "order-hc-new", "2026-03-01T00:00:00.000Z");
-  // Fourth+fifth: tied on last_updated — lane name breaks the tie ascending.
   writeHistoryLaneFixture(ws, "2026-04", "zz-tie", "order-zz-tie", "2026-04-01T00:00:00.000Z");
   writeHistoryLaneFixture(ws, "2026-04", "aa-tie", "order-aa-tie", "2026-04-01T00:00:00.000Z");
-  // Sixth: missing last_updated entirely — must sort LAST regardless of
-  // every other entry's timestamp.
-  writeLiveLaneFixture(ws, "no-ts", "order-no-ts"); // no last_updated line at all
+  writeLiveLaneFixture(ws, "no-ts", "order-no-ts");
 
-  // Force every fixture file's mtime IDENTICAL (a fixed instant, deliberately
-  // far from any last_updated value above) — a checkout gives every file the
-  // same mtime, and this proves mtime is genuinely not consulted: if it
-  // were, this fixture would produce an arbitrary/unstable order instead of
-  // the deterministic last_updated-derived one asserted below.
   const fixedMtime = new Date("2020-06-15T00:00:00.000Z");
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -526,13 +405,13 @@ test("AC7-ORDER: one live lane + two closed lanes across two YYYY-MM history buc
 });
 
 test("AC7-NULL1: zero lane dirs AND no .current/history/ directory at all -> null", () => {
-  const ws = mkWs(); // .current/ exists (mkWs creates it), nothing else
+  const ws = mkWs();
   assert.deepEqual(getLaneFeatureHistory(ws), { featureHistory: null });
 });
 
 test("AC7-EMPTY1: a .current/history/ directory that EXISTS but contains no parseable entry -> [] (a place for history exists, nothing readable came out of it)", () => {
   const ws = mkWs();
-  fs.mkdirSync(path.join(ws, ".current", "history"), { recursive: true }); // present, empty
+  fs.mkdirSync(path.join(ws, ".current", "history"), { recursive: true });
   assert.deepEqual(getLaneFeatureHistory(ws), { featureHistory: [] });
 });
 
@@ -551,13 +430,6 @@ test("AC7-FLATARCHIVE1 (e123b9 J2 — REDEFINED): a flat .current/archive/*.md-o
   );
 });
 
-// =============================================================================
-// getLaneFeatureHistory also merges each lane dir's metrics.jsonl {feature, ts} rows
-// (readMetricsEntries), recovering a long-lived lane's (e.g. _primary) shipped predecessors
-// that active_feature overwrote in place (e125b spec AC5, J2-NEW-4). Placed in this file
-// because the extension file the ticket named does not exist and the existing coverage
-// lives here. =============================================================================
-
 function writeMetricsFixture(ws, lane, rows) {
   const dir = path.join(ws, ".current", lane);
   fs.mkdirSync(dir, { recursive: true });
@@ -566,12 +438,7 @@ function writeMetricsFixture(ws, lane, rows) {
 
 test('AC5 (e125b): in-place active_feature change preserves a shipped predecessor via metrics.jsonl — _primary\'s handoff.md names the CURRENT feature only, but the judge\'s PASS left one metrics.jsonl row for the predecessor, and getLaneFeatureHistory recovers both, oldest first', () => {
   const ws = mkWs();
-  // _primary changed active_feature IN PLACE — handoff.md only ever names the
-  // current feature ("feat-b"); the earlier "feat-a" left no trace in
-  // handoff.md at all (J2-NEW-4's exact gap).
   writeLiveLaneFixture(ws, "_primary", "feat-b", 'last_updated: "2026-03-01T00:00:00.000Z"\n');
-  // The judge's PASS for feat-a (emitFeatureMetrics's call site since E615)
-  // left this durable row BEFORE feat-b started.
   writeMetricsFixture(ws, "_primary", [{ feature: "feat-a", ts: "2026-01-01T00:00:00.000Z" }]);
 
   const result = getLaneFeatureHistory(ws);
@@ -585,9 +452,6 @@ test('AC5 (e125b): in-place active_feature change preserves a shipped predecesso
 test("AC5 (e125b): within ONE lane dir, the handoff entry wins over a metrics.jsonl row for the SAME feature — no duplicate entry", () => {
   const ws = mkWs();
   writeLiveLaneFixture(ws, "_primary", "feat-current", 'last_updated: "2026-03-01T00:00:00.000Z"\n');
-  // A metrics row for the SAME feature the handoff already names (e.g. the
-  // shipped-close metrics write for the feature that is still active) must
-  // not produce a second, duplicate entry.
   writeMetricsFixture(ws, "_primary", [{ feature: "feat-current", ts: "2026-01-01T00:00:00.000Z" }]);
 
   const result = getLaneFeatureHistory(ws);
@@ -599,7 +463,7 @@ test("AC5 (e125b): repeated metrics.jsonl rows for the SAME feature (e.g. two ve
   writeLiveLaneFixture(ws, "_primary", "feat-current", 'last_updated: "2026-05-01T00:00:00.000Z"\n');
   writeMetricsFixture(ws, "_primary", [
     { feature: "feat-a", ts: "2026-02-01T00:00:00.000Z" },
-    { feature: "feat-a", ts: "2026-01-01T00:00:00.000Z" }, // earlier — must win
+    { feature: "feat-a", ts: "2026-01-01T00:00:00.000Z" },
   ]);
 
   const result = getLaneFeatureHistory(ws);
@@ -642,10 +506,6 @@ test("AC5 (e125b): a CLOSED lane's history-bucket metrics.jsonl is merged the sa
   assert.deepEqual(result.featureHistory, ["closed-feature-a", "closed-feature-b"]);
 });
 
-// ============================================================================
-// AC8 — no writable state introduced
-// ============================================================================
-
 test("AC8: tools/lane-registry.ts performs no fs writes — no call to fs.write*/append*/mkdir*", () => {
   const source = fs.readFileSync(path.join(PROJECT_ROOT, "tools", "lane-registry.ts"), "utf-8");
   assert.doesNotMatch(
@@ -654,13 +514,6 @@ test("AC8: tools/lane-registry.ts performs no fs writes — no call to fs.write*
     "tools/lane-registry.ts must contain zero write/append/mkdir calls — no registry file, no lockfile, no heartbeat (AC8)",
   );
 });
-
-// ============================================================================
-// AC9 — build + boot safety for the new three-module import cycle
-// ============================================================================
-// `npm run build` exit 0 is verified in QA's Phase 4 gate, not re-run here; this covers the
-// boot-smoke half of AC9 (a TDZ/circular-import failure surfaces at boot, not in unit
-// tests).
 
 test("AC9: dist/index.js boots cleanly with the new lane-registry import cycle — \"online\" appears on stderr, no thrown error", async () => {
   await new Promise((resolve, reject) => {
@@ -702,8 +555,6 @@ test("AC9: dist/index.js boots cleanly with the new lane-registry import cycle �
       reject(new Error(`dist/index.js exited (code ${code}) before printing "online"; stderr: ${stderrBuf}`));
     });
 
-    // Mirrors CLAUDE.md's documented boot smoke test: spawn, send initialize,
-    // expect "online" on stderr.
     child.stdin.write(
       JSON.stringify({
         jsonrpc: "2.0",

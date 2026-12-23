@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for /teamwork-lite prompt entry point (spec: lite-mode-coordinator).
-// Spec-to-Test map: skill file sections (AC1)→t1, entry point (AC2)→t2, routing rules (AC3)→t3+t5,
-// registration (AC4)→t4, load/build health (AC5)→entire suite.
-// The README requirement (AC6) is checked by hand during release review, not by this file (T42).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,15 +9,6 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
-/**
- * Spawn the compiled MCP server, send `messages` (raw JSON-RPC objects), and
- * resolve with the response matching `targetId` as soon as it appears on
- * stdout (parsed incrementally as data arrives). `waitMs` is a generous
- * failure-backstop ceiling, not the expected runtime — response-driven
- * replacement for the old fixed-sleep-then-kill pattern, which flaked under
- * full-suite concurrency when the server's cold start + reply exceeded the
- * fixed wait (docs/backlog.md E15).
- */
 function spawnAndAwait(messages, targetId, waitMs = 20000) {
   return new Promise((resolve) => {
     const dist = path.join(PROJECT_ROOT, "dist", "index.js");
@@ -47,12 +32,10 @@ function spawnAndAwait(messages, targetId, waitMs = 20000) {
           const msg = JSON.parse(line);
           if (msg && msg.id === targetId) { finish(msg); return; }
         } catch {
-          // Partial line mid-chunk — full stdout is reprocessed on the next
-          // data event, so this line parses successfully once complete.
         }
       }
     });
-    p.stderr.on("data", () => {}); // suppress server startup banner noise
+    p.stderr.on("data", () => {});
     p.on("close", () => finish(null));
 
     for (const msg of messages) p.stdin.write(JSON.stringify(msg) + "\n");
@@ -66,13 +49,11 @@ test("AC1: content/skill-coordinator-lite.md exists with required sections + har
   assert.ok(fs.existsSync(skillPath), "skill file must exist");
   const body = fs.readFileSync(skillPath, "utf-8");
 
-  // The skill file must carry every required section (AC1)
   assert.match(body, /^#\s+Skill:\s+coordinator-lite/m, "title section");
   assert.match(body, /##\s+Persona/, "Persona section");
 
   assert.match(body, /##\s+SOP/, "SOP section");
 
-  // The hard rules the skill must state (AC1)
   assert.match(body, /tw_detect_drift/, "must mention drift check policy");
   assert.match(body, /tw_switch_role/, "must mention no role switching");
   assert.ok(
@@ -91,7 +72,6 @@ test("AC2: prompts/coordinator-lite.ts exports buildCoordinatorLitePrompt", asyn
   const mod = await import(distPath);
   assert.equal(typeof mod.buildCoordinatorLitePrompt, "function", "named export must be a function");
 
-  // Call it and verify shape
   const result = mod.buildCoordinatorLitePrompt(PROJECT_ROOT);
   assert.ok(result && typeof result === "object", "returns PromptResult");
   assert.equal(typeof result.description, "string", "description is string");
@@ -118,7 +98,6 @@ test("AC3: ListPromptsRequestSchema response includes 'teamwork-lite'", async ()
 });
 
 test("AC4: 'teamwork-lite' is in RAG_SKIP_ROLES (no PRD chunk injection)", async () => {
-  // RAG_SKIP_ROLES is module-private; verify via grep on the built source.
   const built = fs.readFileSync(path.join(PROJECT_ROOT, "dist", "prompts", "build.js"), "utf-8");
   assert.match(
     built,
@@ -128,8 +107,6 @@ test("AC4: 'teamwork-lite' is in RAG_SKIP_ROLES (no PRD chunk injection)", async
 });
 
 test("AC3b: GetPromptRequestSchema dispatches 'teamwork-lite' correctly", async (t) => {
-  // Isolated workspace: the handler reads a hook marker under the workspace's .current/, so
-  // pointing it at the repo root would let a live session there change this test's outcome.
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "teamwork-lite-ac3b-"));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
@@ -151,10 +128,8 @@ test("AC3b: GetPromptRequestSchema dispatches 'teamwork-lite' correctly", async 
 
 test("Boundary: unknown workspace_path still returns prompt (graceful, no crash)", async () => {
   const mod = await import(path.join(PROJECT_ROOT, "dist", "prompts", "coordinator-lite.js"));
-  // Empty string path — buildPromptForRole resolves content via PROJECT_ROOT fallback
   const result = mod.buildCoordinatorLitePrompt("/nonexistent/path/xyzzy");
   assert.ok(result && result.messages && result.messages.length === 1, "still returns a result");
-  // Constitution / skill loaded from content/ fallback; state block should say "No handoff state"
   const text = result.messages[0].content.text;
   assert.match(text, /Skill:\s+coordinator-lite/, "skill still loaded");
 });

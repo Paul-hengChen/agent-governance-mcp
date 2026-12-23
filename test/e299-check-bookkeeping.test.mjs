@@ -1,10 +1,3 @@
-// Coded by @qa-engineer: tests for the bookkeeping checker scripts/check-bookkeeping.mjs (T-E299-05).
-// Spec of record: specs/e299-check-bookkeeping.md — every case below carries the AC it proves in its name.
-// Pattern follows test/check-md-tables.test.mjs: each fixture is a real throwaway git repo with the real
-// script copied into `<fixture>/scripts/`, spawned for real; assertions are on exit code and message
-// CLASS (stable text fragments), never on docs/backlog.md line numbers of this repository.
-// Creation of this file was pre-authorized in the T-E299-05 dispatch brief (Test-file placement).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,10 +18,6 @@ const GIT_ENV = {
 };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
 
-// ---------------------------------------------------------------------------
-// Fixture builders.
-// ---------------------------------------------------------------------------
-
 const TICKET_HEAD =
   "| id | desc | priority | depends_on | est. files | design-link |\n|---|---|---|---|---|---|\n";
 const ORDER_HEAD = "| order | ticket | intake | why here |\n|---|---|---|---|\n";
@@ -37,7 +26,6 @@ const trow = (id, desc) => `| ${id} | ${desc} | P3 | none | 1 | N/A |\n`;
 const backlog = (...rows) => TICKET_HEAD + rows.join("");
 const manifest = (decisionsBody) => `# wave\n\n## Decisions\n\n${decisionsBody}\n## Next\n\ntext\n`;
 
-// opts.commit: commit the initial files on branch `main` (default true); opts.branch: initial branch name.
 function mkFixture(files, opts = {}) {
   const { commit = true, branch = "main" } = opts;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-bookkeeping-"));
@@ -69,10 +57,6 @@ const assertViolation = (r, pattern, why = "") => {
   assert.equal(r.status, 1, `expected exit 1 ${why}; stdout: ${r.stdout} stderr: ${r.stderr}`);
   assert.match(r.stderr, pattern);
 };
-
-// ============================================================================
-// Check (1) — ticket ids unique and monotone (AC1–AC4).
-// ============================================================================
 
 test("ID-DUP (AC1): the same id in two ticket-table rows is a violation naming both lines", () => {
   const root = mkFixture({ "docs/backlog.md": backlog(trow("E1", "a"), trow("E2", "b"), trow("E1", "c")) });
@@ -106,7 +90,6 @@ test("ID-MONO-SPLIT (AC3): a suffixed id whose parent is in the base (E10a besid
 });
 
 test("ID-MONO-NO-BASE-NOTE (AC4, re-pinned by E158 AC-E158-4b): when no base ref resolves the check exits 2 with one stderr line instead of silently skipping the id-ordering half", () => {
-  // WHY: a skipped monotone check reads as "no violation" while inspecting nothing. Branch `trunk` + one commit: neither origin/main nor main resolves.
   const root = mkFixture({ "docs/backlog.md": backlog(trow("E10", "a")) }, { branch: "trunk" });
   write(root, "docs/backlog.md", backlog(trow("E10", "a"), trow("E9", "would be late")));
   const r = run(root);
@@ -126,16 +109,10 @@ test("ID-MONO-BASE-FLAG (AC4): `--base <ref>` supplies the base that the default
   assert.doesNotMatch(r.stdout, /id ordering not checked/);
 });
 
-// E551: the base copy of docs/backlog.md is read whole however large it is. This repository's backlog passed
-// 1 MiB (about 1.4 MB on 2026-12-08); a base read capped at 1 MiB failed and the id-ordering half of check (1)
-// was skipped with a "no base commit found" note even though the base resolved. The padding below is prose
-// after the ticket table (no ticket rows), so it changes the file size and nothing else the check reads.
 const E551_PAD = "\n" + "Filler prose after the ticket table; it holds no ticket row and no id.\n".repeat(24000);
 const largeBacklog = (...rows) => backlog(...rows) + E551_PAD;
 
 test("E551-S1: with a base docs/backlog.md over 1 MiB, a row added below the base's maximum id is still a violation naming the id, the maximum and the base sha", () => {
-  // WHY: a base read that fails on size must not turn the id-order check into a silent skip; the ordering
-  // contract holds at any backlog size, with the base found by --base or by the default lookup alike.
   const root = mkFixture({ "docs/backlog.md": largeBacklog(trow("E10", "a")) });
   assert.ok(fs.statSync(path.join(root, "docs", "backlog.md")).size > 1024 * 1024, "fixture base must exceed 1 MiB");
   write(root, "docs/backlog.md", largeBacklog(trow("E10", "a"), trow("E9", "late")));
@@ -145,7 +122,6 @@ test("E551-S1: with a base docs/backlog.md over 1 MiB, a row added below the bas
 });
 
 test("E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the base's maximum id is accepted and the id order is checked, not skipped", () => {
-  // WHY: exit 0 alone would also be reached by the skip path; the absent note proves the base copy was read.
   const root = mkFixture({ "docs/backlog.md": largeBacklog(trow("E10", "a")) });
   assert.ok(fs.statSync(path.join(root, "docs", "backlog.md")).size > 1024 * 1024, "fixture base must exceed 1 MiB");
   write(root, "docs/backlog.md", largeBacklog(trow("E10", "a"), trow("E11", "new")));
@@ -154,31 +130,13 @@ test("E551-S2: with a base docs/backlog.md over 1 MiB, a row added above the bas
   assert.doesNotMatch(r.stdout + r.stderr, /id ordering not checked/);
 });
 
-// ============================================================================
-// Check (2) — evidence citations on closed rows (AC5–AC7): RETIRED by E549.
-// Reports are removed when work ships (E547, E548), so backlog rows cite the merged pull request number
-// and the script no longer resolves qa_reports/ or review_reports/ paths. The eleven CITE-* tests that
-// pinned the resolver are retired; the replacement contract (a dead report citation yields neither a
-// violation nor a note) is test/e549-cite-prs-remove-reports.test.mjs S1.
-// ============================================================================
-
 const closed = (cite) => `**DONE** (shipped v1.0.0) — evidence \`${cite}\``;
 
-// ============================================================================
-// Check (3) — queue <-> backlog (AC8, AC9): RETIRED by E586 (R12).
-// The queue file docs/v4.0.0-new-tickets.md is deleted, so check (3) is removed and its six QUEUE-* tests
-// with it. The replacement contract: with no queue file the script still runs checks (1) and (4) (E586-S3).
-// ============================================================================
-
 test("E586-S3: in a repository with docs/backlog.md and no docs/v4.0.0-new-tickets.md, the check runs checks (1) and (4) and never stops with `cannot run` for the queue file", () => {
-  // WHY: release step 7c runs this script; a missing retired queue file must not turn into exit 2 and stop
-  // the release. Both halves prove both checks still read their files: the clean run counts ticket and
-  // decision rows, and the violation run reports a check (1) and a check (4) finding together.
   const clean = mkFixture({
     "docs/backlog.md": backlog(trow("E1", "a"), trow("E2", "b")),
     "specs/fanout-w.md": manifest(DEC_HEAD + "| 2026-10-14 | 人類 | x | y |\n"),
   });
-  // mkFixture writes no queue file since E586, so the fixture holds docs/backlog.md and no queue file.
   let r = run(clean);
   assert.equal(r.status, 0, `expected exit 0; stdout: ${r.stdout} stderr: ${r.stderr}`);
   assert.doesNotMatch(r.stdout + r.stderr, /cannot run/);
@@ -195,10 +153,6 @@ test("E586-S3: in a repository with docs/backlog.md and no docs/v4.0.0-new-ticke
   assert.match(r.stderr, /docs\/backlog\.md:4 — ticket id E1 appears twice/, "check (1) ran");
   assert.match(r.stderr, /specs\/fanout-w\.md:\d+ — decision row: date cell "10\/14" is not YYYY-MM-DD/, "check (4) ran");
 });
-
-// ============================================================================
-// Check (4) — fan-out Decisions rows (AC10).
-// ============================================================================
 
 const decision = (date, decider, content, source) => `| ${date} | ${decider} | ${content} | ${source} |\n`;
 const runDec = (body) => run(mkFixture({ "specs/fanout-w.md": manifest(body) }));
@@ -235,7 +189,6 @@ test("DEC-NO-SECTION-OK (AC10): a manifest without a `## Decisions` heading is s
   const r = run(root);
   assertClean(r);
   assert.doesNotMatch(r.stderr + r.stdout, /fanout-old/);
-  // untracked manifest with a defective Decisions table: not listed by `git ls-files`, so not checked
   write(root, "specs/fanout-untracked.md", manifest(DEC_HEAD + decision("bad", "x", "", "")));
   assertClean(run(root), "(untracked manifests are silently not checked)");
 });
@@ -243,10 +196,6 @@ test("DEC-NO-SECTION-OK (AC10): a manifest without a `## Decisions` heading is s
 test("DEC-NO-TABLE (AC10): a `## Decisions` heading with no table beneath it is a violation", () => {
   assertViolation(runDec("just prose, no table\n"), /specs\/fanout-w\.md:3 — Decisions section has no table/);
 });
-
-// ============================================================================
-// Root resolution, exit codes, output (AC13–AC15).
-// ============================================================================
 
 test("ROOT-FROM-SCRIPT-LOCATION (AC14): the root is the script's own checkout, not cwd — a `.current/<lane>/` dir present and a foreign cwd change nothing", () => {
   const root = mkFixture({
@@ -260,9 +209,6 @@ test("ROOT-FROM-SCRIPT-LOCATION (AC14): the root is the script's own checkout, n
 });
 
 test("EXIT-0-CLEAN (AC15, E549 re-pin of EXIT-0-WITH-NOTES, E586 re-pin): a clean run exits 0 with no notes block — the OK line with the two counts of checks (1) and (4), empty stderr, and a predicted-archive citation no longer yields a note", () => {
-  // WHY: the only note source was check (2)'s predicted-archive citation; E549 removed check (2), so a
-  // closed row citing an archive path the file never reached is now silent, and exit 0 carries just OK.
-  // E586 removed check (3), so the OK line counts only ticket rows and decision rows.
   const root = mkFixture({
     "docs/backlog.md": backlog(trow("E5", closed("qa_reports/archive/predicted/review_T-E5-01.md"))),
     "specs/fanout-w.md": manifest(DEC_HEAD + decision("2026-10-14", "人類", "x", "y")),
@@ -287,8 +233,6 @@ test("EXIT-1 (AC15): violations exit 1 — stderr carries the counted header, tw
 });
 
 test("EXIT-2 (AC15, E586 re-pin): an unreadable docs/backlog.md, or no git, exits 2 with one `cannot run` stderr line", () => {
-  // WHY: docs/backlog.md (check (1)) is the only required file since E586 removed check (3) and its queue
-  // file; git is what check (4) lists the fan-out manifests with.
   const noBacklog = mkFixture({});
   fs.rmSync(path.join(noBacklog, "docs", "backlog.md"));
   let r = run(noBacklog);
@@ -296,7 +240,6 @@ test("EXIT-2 (AC15, E586 re-pin): an unreadable docs/backlog.md, or no git, exit
   assert.match(r.stderr, /^check:bookkeeping — cannot run: docs\/backlog\.md is unreadable/m);
   assert.equal(r.stderr.trim().split("\n").length, 1, "exactly one stderr line");
 
-  // git unavailable for the manifest listing: run with an empty PATH (node is invoked by absolute path)
   const noGit = mkFixture({});
   r = spawnSync(process.execPath, [path.join(noGit, "scripts", "check-bookkeeping.mjs")], {
     cwd: noGit,
@@ -311,12 +254,6 @@ test("WIRING (AC13): package.json's check:bookkeeping script invokes scripts/che
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf-8"));
   assert.equal(pkg.scripts["check:bookkeeping"], "node scripts/check-bookkeeping.mjs");
 });
-
-// ============================================================================
-// F4 (optional, reviewer option): predicate parity. check-bookkeeping.mjs reproduces four helpers from
-// check-md-tables.mjs so it can be copied into fixture repos; this fails if the copies drift apart.
-// Comments and blank lines are stripped before comparing, so only executable text must match.
-// ============================================================================
 
 test("PREDICATE-PARITY (F4): splitRow / findCodeSpanRanges / findCitationQuoteRanges / findGenuineDoneMark and their two regex constants are identical in both scripts", () => {
   const other = fs.readFileSync(path.join(PROJECT_ROOT, "scripts", "check-md-tables.mjs"), "utf-8");

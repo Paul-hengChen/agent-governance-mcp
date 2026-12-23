@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E292-02) for specs/e292-sister-repos.md AC-E292-4..6: the optional `## 外部依賴` manifest section is
-// checked by `validate` only. A well-formed section must not move one byte of validate's output (a manifest that
-// records a dependency is still a valid manifest); each defect must surface as exactly its own code (an integrator
-// fixes what the code names); and a malformed section must be invisible to render, check, check --cut, owners and
-// handoff generate, because the section is read by `validate` and `handoff --check` only. Fixtures are in-test
-// manifests under os.tmpdir(); nothing reads the committed specs/fanout-*.md.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,7 +20,6 @@ const SEP = "|---|---|---|---|---|";
 const ROW = "| receiver | E1 | feat/x | abc1234 | README.md §3 |";
 const SECTION = ["## 外部依賴", HEADER, SEP, ROW, ""].join("\n");
 
-/** An in-test manifest (lanes a, b). Closed ones carry a valid, filled `## 接手步驟`. */
 function manifest({ closed = false, tail = "" } = {}) {
   const lines = [
     "# Fan-out: fixture",
@@ -88,17 +79,13 @@ function cli(args, cwd = ROOT) {
 const validate = (text) => cli(["validate", write(text)]);
 const errCodes = (r) => [...r.stderr.matchAll(/fanout: error: ([A-Z_]+):/g)].map((m) => m[1]);
 
-// --- AC-E292-4 ------------------------------------------------------------------------------------------------
-
 for (const closed of [false, true]) {
   test(`AC-E292-4 a well-formed section leaves validate output byte-identical (${closed ? "closed" : "open"} manifest)`, () => {
-    // WHY: recording a dependency must not change how a valid manifest validates.
     const without = validate(manifest({ closed }));
     assert.equal(without.status, 0, without.stderr);
     for (const section of [
       SECTION,
       ["## 外部依賴（本波）", HEADER, SEP, ROW, "| `receiver` | E2 | `feat/y` | `" + "a".repeat(40) + "` | docs |", ""].join("\n"),
-      // prose before the table and after it
       ["## 外部依賴", "對方的契約：", "", HEADER, SEP, ROW, "", "備註。", ""].join("\n"),
     ]) {
       const withSection = validate(manifest({ closed, tail: "\n" + section }));
@@ -114,8 +101,6 @@ test("AC-E292-4 the section may precede other sections", () => {
   const r = validate(text);
   assert.equal(r.status, 0, r.stderr);
 });
-
-// --- AC-E292-5 ------------------------------------------------------------------------------------------------
 
 const withSection = (section, opts) => manifest({ ...opts, tail: "\n" + section });
 const row = (...cells) => `| ${cells.join(" | ")} |`;
@@ -202,12 +187,9 @@ test("AC-E292-5 reader contract: no section => no rows, no errors; rows strip on
     r.rows.map(({ repo, ticket, branch, sha, source, row: i }) => ({ repo, ticket, branch, sha, source, i })),
     [{ repo: "receiver", ticket: "E1", branch: "feat/x", sha: "abc1234", source: "README.md §3", i: 1 }],
   );
-  // validateManifest appends the section errors after the base ones
   const bad = validateManifest(manifest({ tail: "\n" + table(row("a/b", "E", "f", "abc1234", "R")) }));
   assert.deepEqual(bad.errors.map((e) => e.code), ["EXTERNAL_DEPS_ROW_INVALID"]);
 });
-
-// --- AC-E292-6 ------------------------------------------------------------------------------------------------
 
 function git(cwd, ...args) {
   return execFileSync("git", ["-c", "user.name=qa", "-c", "user.email=qa@example.invalid", "-c", "commit.gpgsign=false", ...args], {
@@ -217,7 +199,6 @@ function git(cwd, ...args) {
   }).trim();
 }
 
-/** A primary repo with lane `a` worktree so render / check / owners / handoff have real input. */
 function wave(name) {
   const root = path.join(TMP, name);
   const primary = path.join(root, "primary");
@@ -249,7 +230,6 @@ const CUT_SPEC = [
 ].join("\n");
 
 test("AC-E292-6 a malformed section is invisible to render, check, check --cut, owners and handoff generate", () => {
-  // WHY: parseManifest / Manifest.errors are unchanged by the section; only validate and handoff --check read it.
   const w = wave("inv");
   const mkManifest = (extra) => manifest({ tail: extra }).replace("base: abc1234", `base: ${w.base}`);
   const clean = mkManifest("");
@@ -270,7 +250,6 @@ test("AC-E292-6 a malformed section is invisible to render, check, check --cut, 
   ];
   const cleanFile = write(clean, "clean");
   const expected = commands(cleanFile).map((a) => cli(a, w.primary));
-  // the baseline must exercise real behaviour: a hard failure everywhere would make equality vacuous
   assert.equal(expected[2].status, 0, `check --cut baseline: ${expected[2].stderr}`);
   assert.ok(expected[3].status === 1 && expected[3].stdout.includes("HIT  tools/a.ts"), "owners baseline: hits exit 1, by design");
   assert.equal(expected[4].status, 0, `handoff baseline: ${expected[4].stderr}`);
@@ -280,7 +259,6 @@ test("AC-E292-6 a malformed section is invisible to render, check, check --cut, 
     const got = commands(f).map((a) => cli(a, w.primary));
     got.forEach((g, i) => {
       assert.equal(g.status, expected[i].status, `exit of ${commands(f)[i][0]}`);
-      // handoff / render output names no manifest path, so stdout/stderr compare directly
       assert.equal(g.stdout, expected[i].stdout, `stdout of ${commands(f)[i].slice(0, 2).join(" ")}`);
       assert.equal(g.stderr, expected[i].stderr, `stderr of ${commands(f)[i].slice(0, 2).join(" ")}`);
     });
@@ -288,7 +266,6 @@ test("AC-E292-6 a malformed section is invisible to render, check, check --cut, 
 });
 
 test("AC-E292-6 check --cut with a malformed section names no EXTERNAL_DEPS code", () => {
-  // WHY: reviewer asked for explicit coverage — the cut-check input is the manifest's lane row, not this section.
   const w = wave("cut");
   const bad = manifest({ tail: "\n## 外部依賴\n沒有表。\n" }).replace("base: abc1234", `base: ${w.base}`);
   const r = cli(["check", "--cut", write(bad), "a", write(CUT_SPEC, "spec")], w.primary);

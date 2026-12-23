@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for backlog E298 items (1) and (5): .github/workflows/ci.yml push triggers (T-E298-01) and
-// `agc feature finish --shipped` deleting the pushed lane branch on origin (T-E298-02, bin/agc-init.mjs
-// deleteRemoteLaneBranch). Every scratch repo (primary, bare origin, lane) lives under os.tmpdir() and
-// is torn down in the `after` hook, never inside this checkout. Network is never touched: "origin" is
-// always a local bare repo or a nonexistent local path.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,7 +19,7 @@ function mkTmp(prefix) {
 }
 after(() => {
   for (const d of TMP_DIRS) {
-    try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ }
+    try { fs.rmSync(d, { recursive: true, force: true }); } catch {}
   }
 });
 
@@ -46,7 +39,6 @@ function runAgc(cwd, args) {
   return spawnSync(process.execPath, [AGC_INIT, "feature", ...args], { cwd, encoding: "utf-8" });
 }
 
-// Primary repo on main with a bare `origin` (unless withOrigin=false).
 function makeFixture({ withOrigin = true } = {}) {
   const repo = mkTmp("e298-primary-");
   git(repo, ["init", "-b", "main"]);
@@ -66,7 +58,6 @@ function makeFixture({ withOrigin = true } = {}) {
   return { repo, bare };
 }
 
-// Start a lane, give it one commit, optionally push it to origin, merge it --no-ff into `base`.
 function startAndMerge(repo, slug, { push, base = "main" }) {
   const lane = path.join(mkTmp("e298-lane-"), "lane");
   const branch = `feat/${slug}`;
@@ -82,9 +73,6 @@ function startAndMerge(repo, slug, { push, base = "main" }) {
 
 const OUT = (b) => `agc feature finish — deleted remote branch origin/${b}`;
 
-// ---------------------------------------------------------------------------
-// T-E298-01: ci.yml triggers
-// ---------------------------------------------------------------------------
 test("AC1: ci.yml on.push.branches is [main, feat/**, integ/**, release/**]", () => {
   const doc = yaml.load(fs.readFileSync(CI_YML, "utf-8"));
   assert.deepEqual(doc.on.push.branches, ["main", "feat/**", "integ/**", "release/**"]);
@@ -96,9 +84,6 @@ test("AC2: ci.yml on.pull_request.branches stays [main]; jobs untouched in shape
   assert.ok(doc.jobs && Object.keys(doc.jobs).length >= 1, "jobs block must still exist");
 });
 
-// ---------------------------------------------------------------------------
-// T-E298-02: finish --shipped remote delete
-// ---------------------------------------------------------------------------
 test("AC3: finish --shipped with origin + tracking ref deletes the branch on origin (stdout line, after existing lines)", () => {
   const { repo, bare } = makeFixture();
   const { lane, branch } = startAndMerge(repo, "e298a-pushed", { push: true });
@@ -126,7 +111,6 @@ test("AC4: no origin remote -> stderr hint, exit 0", () => {
 test("AC5: never pushed (no tracking ref) -> stderr hint, exit 0, no network call even with unreachable origin", () => {
   const { repo, bare } = makeFixture();
   const { branch } = startAndMerge(repo, "e298c-neverpushed", { push: false });
-  // Any attempted push/ls-remote would now fail loudly; the pre-check must be purely local.
   git(repo, ["remote", "set-url", "origin", path.join(os.tmpdir(), "e298-does-not-exist-xyz")]);
   const r = runAgc(repo, ["finish", "e298c", "--shipped"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
@@ -156,7 +140,7 @@ test("AC6a: push fails (origin unreachable after push) -> could-not-delete hint,
 test("AC6b: remote branch already deleted but tracking ref remains -> could-not-delete hint, exit 0", () => {
   const { repo, bare } = makeFixture();
   const { lane, branch } = startAndMerge(repo, "e298e-stale", { push: true });
-  git(bare, ["update-ref", "-d", `refs/heads/${branch}`]); // deleted behind the lane's back; tracking ref stays
+  git(bare, ["update-ref", "-d", `refs/heads/${branch}`]);
   assert.equal(gitTry(repo, ["show-ref", "--verify", "--quiet", `refs/remotes/origin/${branch}`]).status, 0);
   const r = runAgc(repo, ["finish", "e298e", "--shipped"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);

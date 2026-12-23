@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for specs/e430-mailbox-and-verify-rule.md AC1–AC4 (T-E430-01) and AC8 (T-E430-04).
-// WHY: a session outside a lane that reports to the integrator must get a mailbox in the watch,
-// and a take-over must check the watch as an item.
-// C_* strings are the spec's Copy / Strings table verbatim. Lines the ACs did not change are found by their own
-// text prefix or section heading and must still hold their rule sentences (E511d: no frozen pre-edit copies, no
-// line count, no exact heading list). Reads content files only; no fixed sha.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,7 +21,6 @@ const SOP = read("content/skill-integrator.md");
 const linesOf = (t) => t.split("\n");
 const count = (hay, needle) => hay.split(needle).length - 1;
 
-// Index of the single line matching pred; fails with the hit count when it is not exactly one.
 function onlyLine(ls, pred, what) {
   const hits = ls.flatMap((l, i) => (pred(l) ? [i] : []));
   assert.equal(hits.length, 1, `${what}: expected exactly one line, found ${hits.length}`);
@@ -76,7 +67,6 @@ test("AC2: the C-LP1 Copy holds the block lead and the four rule sentences", () 
     ["**收工回報**", "`type: report`"],
     ["**信箱由誰刪除**：整合者", "手動刪除整個資料夾"],
   ];
-  // Every fragment checked below is quoted from the C-LP1 Copy, not invented by the test.
   for (const f of [LEAD, ...RULES.flat()]) assert.ok(C_LP1.includes(f), `fragment is quoted from C-LP1: ${f}`);
 });
 
@@ -92,8 +82,6 @@ test("AC3: Take-over step 4 re-arms the watch from the handoff's watch baseline 
   assert.equal(ls[i4 + 1], C_IN3, "step 4 is directly followed by step 5 reading C-IN3");
 });
 
-// e453's served-text REPO_ONLY pattern; the spec lets `docs/lane-protocol.md` (shipped by agc) through,
-// and `<agc install>/…` already passes the lookbehind. Lines are scanned as served (origin/rationale stripped).
 const REPO_ONLY = /(?<![\w/.<>-])(?:specs|research|tools|gates|test|docs|scripts|prompts|schema|bin|dist|templates|lib)\/[\w.<>*-]*/;
 const TICKET = /\bE\d{2,}[a-z]?\b/;
 
@@ -116,9 +104,6 @@ test("AC4: every line the lane adds or changes in the integrator SOP cites no re
   assert.equal(count(SOP, "node scripts/"), 0, "no `node scripts/`");
 });
 
-// AC8: a same-session resume after the idle stop must also re-arm sessions outside a lane, which the
-// handoff's `watch baseline` line never names. C-IN5 is its own sentence before `Resuming — …` because
-// another suite pins that sentence and its place as the sub-bullet's ending.
 const RESUME = "Resuming — the human says so in this session";
 const AFTER = "Then tell the human the watch stopped and why. ";
 
@@ -129,8 +114,6 @@ test("AC8: Two-hour idle stop sub-bullet holds C-IN5 once, directly before the R
   assert.equal(count(SOP, C_IN5), 1, "C-IN5 occurs exactly once in the file");
   assert.equal(count(idle, AFTER + C_IN5 + " " + RESUME), 1, "C-IN5 sits directly after the tell-the-human sentence and directly before Resuming, one space each side");
   assert.equal(count(idle, RESUME), 1, "the Resuming sentence occurs once in the sub-bullet");
-  // The Resuming sentence is still the sub-bullet's last: from its start to the end of the line, no period is
-  // followed by more text (so no sentence starts after it), and the line ends with a period.
   const tail = idle.slice(idle.indexOf(RESUME));
   assert.doesNotMatch(tail, /\.\s+\S/, "no sentence starts after the Resuming sentence");
   assert.ok(tail.endsWith("."), "the Resuming sentence ends the sub-bullet");

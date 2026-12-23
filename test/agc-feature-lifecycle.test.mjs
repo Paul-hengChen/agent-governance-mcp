@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e73-agc-feature-lifecycle.md (AC1-AC29, AC-QA-1, secrets): `agc feature start` and
-// `agc feature finish` in bin/agc-init.mjs. Every scratch repo is a real git repository under
-// os.tmpdir(), torn down in the top-level `after` hook, never inside this checkout.
-// Each AC maps to the test whose name starts with that AC id (AC22-AC24 share one combined test;
-// the secrets check is folded into the AC10 test); "boundary:" tests at the end are the security smoke.
-// More: specs/e260e-comment-rationale.md (agc-feature-lifecycle.test.mjs).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -19,14 +11,9 @@ const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 const LANE_PATHS_DIST_URL = pathToFileURL(path.join(PROJECT_ROOT, "dist", "tools", "lane-paths.js")).href;
 
-// Dummy secret for the .env-copy test (AC10, AC-QA-1) — a QA-authored sentinel, never a real secret.
 const DUMMY_ENV_CONTENT = "DUMMY_KEY=placeholder-value-e73-qa-sentinel\n";
 const DUMMY_SENTINEL = "placeholder-value-e73-qa-sentinel";
 
-// ---------------------------------------------------------------------------
-// Cleanup registry — every mkTmp() call registers its dir here; the single
-// `after` hook removes them all, even if an individual test fails midway.
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -38,15 +25,10 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// ---------------------------------------------------------------------------
-// git helpers (test-side only — the CLI under test is exercised as a black
-// box via runAgc; these are for scratch-repo setup/assertion).
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
@@ -72,8 +54,6 @@ function worktreePaths(repoRoot) {
     .map((l) => l.slice("worktree ".length));
 }
 
-// Build a scratch primary repo: `git init -b main`, local identity (never
-// relies on ambient global git config), one commit on main.
 function makePrimaryRepo(opts = {}) {
   const repo = mkTmp("agc-feature-primary-");
   git(repo, ["init", "-b", "main"]);
@@ -109,13 +89,6 @@ function runAgcCheck(cwd) {
   return spawnSync(process.execPath, [AGC_INIT, "check"], { cwd, encoding: "utf-8" });
 }
 
-// ---------------------------------------------------------------------------
-// Helpers for finish-time pending-ticket allocation (E179, specs/e179-*.md).
-// ---------------------------------------------------------------------------
-
-// Seeds docs/backlog.md with a real ticket-table header + the given rows
-// (default: a single `E1` seed row) and commits it, so extractMaxBacklogId
-// has a known, non-zero starting point in every allocation fixture below.
 function seedBacklog(repo, rows = ["| E1 | seed ticket | P2 | none | — | — |"]) {
   fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
   const body =
@@ -129,7 +102,6 @@ function seedBacklog(repo, rows = ["| E1 | seed ticket | P2 | none | — | — |
   git(repo, ["commit", "-m", "seed backlog"]);
 }
 
-// One well-formed `pending-ticket` fenced block (the pending-ticket block format, E124).
 function pendingBlock(laneLocalId, title, priority = "P2", extra = "") {
   return `\`\`\`pending-ticket\nlane_local_id: ${laneLocalId}\ntitle: ${title}\npriority: ${priority}\n${extra}\`\`\`\n`;
 }
@@ -145,9 +117,6 @@ function commitPendingTickets(lanePath, lane, message = "file a finding") {
   git(lanePath, ["commit", "-m", message]);
 }
 
-// A real (non-fast-forward) merge commit — works whether or not a
-// fast-forward is possible, so it is safe to reuse across a sequence of
-// lanes (AC4) as well as a single one.
 function mergeLane(repo, branch) {
   git(repo, ["merge", "--no-ff", "-m", `merge ${branch}`, branch]);
 }
@@ -163,10 +132,6 @@ function readInfoExclude(repoRoot) {
 function excludeLineCount(content, line) {
   return content.split(/\r?\n/).filter((l) => l.trim() === line).length;
 }
-
-// ===========================================================================
-// agc feature start
-// ===========================================================================
 
 test("AC1: agc feature start creates branch + worktree, exit 0", () => {
   const repo = makePrimaryRepo();
@@ -204,9 +169,6 @@ test("AC3: printed lane id equals an independently-derived resolveCurrentLane", 
   assert.match(printed, /^lane: /);
   const printedLane = printed.slice("lane: ".length);
 
-  // Independent derivation, fresh process/import, no reuse of anything the
-  // CLI computed — proves there is no second, possibly-diverging naming
-  // scheme (spec's own AC3 wording).
   const mod = await import(LANE_PATHS_DIST_URL);
   const derived = mod.resolveCurrentLane(lane);
   assert.equal(printedLane, derived);
@@ -233,8 +195,6 @@ test("AC5: default --path is <dirname(repoRoot)>/<basename(repoRoot)>-lanes/<tic
       worktreePaths(repo).some((p) => fs.realpathSync(p) === fs.realpathSync(expected)),
     );
   } finally {
-    // Test hygiene only — --force here is cleanup, not an assertion on the
-    // tool's own (never-force) removal behavior.
     gitTry(repo, ["worktree", "remove", "--force", expected]);
     fs.rmSync(path.dirname(expected), { recursive: true, force: true });
   }
@@ -267,10 +227,8 @@ test("AC6: a registered-but-missing worktree path refuses (git worktree prune ca
   const repo = makePrimaryRepo();
   const laneParent = mkTmp("agc-feature-lane6c-");
   const lane = path.join(laneParent, "ghost");
-  // Register a worktree under a DIFFERENT branch name so it never collides
-  // with the branch-exists check below, isolating the third refusal clause (AC6).
   git(repo, ["worktree", "add", "-b", "other-branch-6c", lane]);
-  fs.rmSync(lane, { recursive: true, force: true }); // dir gone, still registered
+  fs.rmSync(lane, { recursive: true, force: true });
   const r = runAgc(repo, ["start", "e6c-ghost", "--path", lane]);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /registered as a git worktree/i);
@@ -294,10 +252,6 @@ test("AC8: git status --porcelain is empty immediately after start", () => {
   assert.equal(git(lane, ["status", "--porcelain"]).trim(), "");
 });
 
-// ---------------------------------------------------------------------------
-// Env bootstrap (AC9-AC15)
-// ---------------------------------------------------------------------------
-
 test("AC9: node_modules is a symlink, resolves a primary-only dep, zero npm install run", () => {
   const repo = makePrimaryRepo({ nodeModules: true });
   const lane = path.join(mkTmp("agc-feature-lane9-"), "lane");
@@ -317,7 +271,7 @@ test("AC9: node_modules is a symlink, resolves a primary-only dep, zero npm inst
 });
 
 test("AC9: missing primary node_modules still succeeds, with a warning, lane still created", () => {
-  const repo = makePrimaryRepo(); // no nodeModules
+  const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane9b-"), "lane");
   const r = runAgc(repo, ["start", "e9y-no-nm", "--path", lane]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
@@ -339,7 +293,7 @@ test("AC10: .env is byte-copied and its secret never reaches stdout/stderr", () 
 });
 
 test("AC10: no primary .env means no lane .env and no error", () => {
-  const repo = makePrimaryRepo(); // no env
+  const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane10b-"), "lane");
   const r = runAgc(repo, ["start", "e10y-no-env", "--path", lane]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
@@ -407,10 +361,6 @@ test("AC15: finish never deletes primary's real node_modules through the lane's 
   }
 });
 
-// ===========================================================================
-// agc feature finish
-// ===========================================================================
-
 test("AC16: finish --shipped on an unmerged branch fails and touches nothing", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane16-"), "lane");
@@ -430,7 +380,6 @@ test("AC17: finish --shipped on a merged branch removes the worktree and deletes
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-feature-lane17-"), "lane");
   assert.equal(runAgc(repo, ["start", "e17x-merged", "--path", lane]).status, 0);
-  // No divergent commits: the branch is trivially an ancestor of main.
   const r = runAgc(repo, ["finish", "e17x", "--shipped"]);
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.ok(
@@ -484,9 +433,6 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
   assert.equal(runAgc(repo, ["start", "e21x-precondition", "--path", lane]).status, 0);
   fs.mkdirSync(path.join(lane, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(lane, "qa_reports", "review_T-E21X-01.md"), "evidence\n");
-  // Evidence is TRACKED so the second run (after the unrelated change is
-  // discarded) can cleanly succeed via git rm + commit (E565) — isolating the
-  // precondition itself from the separate untracked-leftover rough edge (AC24).
   git(lane, ["add", "qa_reports/review_T-E21X-01.md"]);
   git(lane, ["commit", "-m", "add evidence"]);
   fs.writeFileSync(path.join(lane, "README.md"), "unrelated uncommitted change\n");
@@ -497,7 +443,7 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
   assert.ok(fs.existsSync(path.join(lane, "qa_reports", "review_T-E21X-01.md")), "nothing must be moved");
   assert.ok(fs.existsSync(lane), "worktree must remain");
 
-  git(lane, ["checkout", "--", "README.md"]); // discard the unrelated change
+  git(lane, ["checkout", "--", "README.md"]);
   const second = runAgc(repo, ["finish", "e21x", "--abandoned"]);
   assert.equal(second.status, 0, `stderr=${second.stderr}`);
   assert.ok(!fs.existsSync(lane), "all-tracked evidence means the worktree remove must succeed");
@@ -505,10 +451,6 @@ test("AC21: --abandoned precondition refuses on an unrelated dirty file, then su
 
 test("AC22/AC23/AC24: bounded-token report deletion on the kept branch, no move, and the untracked worktree-remove rough edge (E565)", () => {
   const repo = makePrimaryRepo();
-  // Similarly-named DIFFERENT ticket (e22x0) — bounded-token match must
-  // leave this alone (mirrors the spec's e73 vs e730 example). E585: it is
-  // committed on main BEFORE the lane's fork point, so it is not a report the
-  // lane added either; only the bounded token can decide it.
   fs.mkdirSync(path.join(repo, "qa_reports"), { recursive: true });
   fs.writeFileSync(path.join(repo, "qa_reports", "review_T-E22X0-01.md"), "different ticket\n");
   git(repo, ["add", "qa_reports/review_T-E22X0-01.md"]);
@@ -518,39 +460,30 @@ test("AC22/AC23/AC24: bounded-token report deletion on the kept branch, no move,
 
   fs.mkdirSync(path.join(lane, "qa_reports"), { recursive: true });
   fs.mkdirSync(path.join(lane, "review_reports"), { recursive: true });
-  // Tracked match — committed before finish runs.
   fs.writeFileSync(path.join(lane, "qa_reports", "review_T-E22X-01.md"), "tracked evidence\n");
   git(lane, ["add", "-A"]);
   git(lane, ["commit", "-m", "add tracked evidence"]);
-  // Untracked match.
   fs.writeFileSync(path.join(lane, "review_reports", "review_T-E22X-02.md"), "untracked evidence\n");
   assert.equal(git(lane, ["ls-files", "--", "qa_reports/review_T-E22X0-01.md"]).trim(), "qa_reports/review_T-E22X0-01.md", "fixture: the decoy is tracked in the lane, inherited from main");
 
   const r = runAgc(repo, ["finish", "e22x", "--abandoned"]);
-  // The untracked report stays where it is (E565: neither moved nor copied), so the same run's
-  // `git worktree remove` refuses — surfaced verbatim, never --forced (AC24, E565 S7).
   assert.notEqual(r.status, 0, "worktree remove must refuse because of the untracked report");
   assert.match(r.stderr, /modified or untracked/i);
   assert.doesNotMatch(r.stdout, /moved [^\n]* -> [^\n]*abandoned\//, "nothing is moved into abandoned/");
 
-  // Decoy untouched, on disk and on the branch.
   assert.ok(fs.existsSync(path.join(lane, "qa_reports", "review_T-E22X0-01.md")));
   assert.equal(git(repo, ["show", "refs/heads/feat/e22x-evidence:qa_reports/review_T-E22X0-01.md"]), "different ticket\n");
-  // The untracked report stays at its own path, still untracked.
   assert.equal(fs.readFileSync(path.join(lane, "review_reports", "review_T-E22X-02.md"), "utf-8"), "untracked evidence\n");
   assert.ok(!fs.existsSync(path.join(lane, "review_reports", "abandoned")));
   assert.ok(!fs.existsSync(path.join(lane, "qa_reports", "abandoned")));
   const status = git(lane, ["status", "--porcelain", "--untracked-files=all"]);
   assert.match(status, /\?\? review_reports\/review_T-E22X-02\.md/);
 
-  // The tracked report was deleted in a commit on the kept branch (AC23, E565).
   const tip = git(repo, ["show", "--name-status", "--no-renames", "--format=%s", "refs/heads/feat/e22x-evidence"]);
   assert.match(tip, /^chore\(lane\): abandon e22x — reports and specs removed$/m);
   assert.match(tip, /^D\tqa_reports\/review_T-E22X-01\.md$/m);
   assert.doesNotMatch(tip, /abandoned\//, "the commit adds no abandoned/ path");
 
-  // Worktree still registered (remove refused) — clean up manually so later
-  // tests never depend on this repo's residual state.
   gitTry(repo, ["worktree", "remove", "--force", lane]);
 });
 
@@ -561,7 +494,6 @@ test("AC23: zero tracked evidence matched means no new commit (no-op case)", () 
   const before = git(repo, ["log", "-1", "--format=%H", "refs/heads/feat/e23x-noop"]);
 
   const r = runAgc(repo, ["finish", "e23x", "--abandoned"]);
-  // No evidence at all -> nothing to move, worktree remove succeeds cleanly.
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.ok(!fs.existsSync(lane));
   const after = git(repo, ["log", "-1", "--format=%H", "refs/heads/feat/e23x-noop"]);
@@ -581,8 +513,6 @@ test("AC25: --abandoned deletes the spec the lane added on the kept branch (E565
   assert.equal(r.status, 0, `stderr=${r.stderr}`);
   assert.ok(!fs.existsSync(lane), "the worktree is removed");
   assert.ok(branchExists(repo, "feat/e25x-specs"), "the branch is kept");
-  // git cat-file -e exits 128 with "path ... does not exist in ..." for a path absent from an
-  // existing ref; the message tells a deleted file apart from an unresolvable ref.
   const specProbe = gitTry(repo, ["cat-file", "-e", "refs/heads/feat/e25x-specs:specs/e25x-specs.md"]);
   assert.equal(specProbe.status, 128, "the spec the lane added is no longer on the branch tip");
   assert.match(specProbe.stderr, /does not exist in/, `the path is absent, not the ref: ${specProbe.stderr}`);
@@ -610,14 +540,6 @@ test("AC26: an all-tracked-evidence --abandoned run keeps the branch and drops t
   assert.ok(branchExists(repo, "feat/e26x-clean-abandon"), "branch must be kept");
 });
 
-// ===========================================================================
-// Finish-time pending-ticket allocation wiring (E179; specs/e179-ticket-allocation-
-// wiring.md AC2-AC5, the G1-G4 preconditions, and the error-refusal gate).
-// The remaining ACs (AC1/AC6/AC7/AC9/AC10) are covered elsewhere (test/lane-paths.test.mjs,
-// test/lane-ticket-allocation.test.mjs, test/lane-migrate.test.mjs) — this
-// section is exclusively the `agc feature finish`/`agc check` WIRING.
-// ===========================================================================
-
 test("AC2 proof (1): finish --shipped applies a lane's 2-entry pending-tickets.md, commits on --base, and archives it", () => {
   const repo = makePrimaryRepo();
   seedBacklog(repo);
@@ -630,8 +552,6 @@ test("AC2 proof (1): finish --shipped applies a lane's 2-entry pending-tickets.m
     pendingBlock("L-E179A-NEW-1", "First finding") + "\n" + pendingBlock("L-E179A-NEW-2", "Second finding", "P3"),
   );
   commitPendingTickets(lane, "e179a", "file two findings");
-  // A real workflow merges the branch via a PR before --shipped's merge guard
-  // can pass; simulate that merge directly here.
   mergeLane(repo, "feat/e179a-two-entries");
 
   const r = runAgc(repo, ["finish", "e179a", "--shipped"]);
@@ -643,15 +563,7 @@ test("AC2 proof (1): finish --shipped applies a lane's 2-entry pending-tickets.m
   assert.match(afterBacklog, /L-E179A-NEW-1/);
   assert.match(afterBacklog, /L-E179A-NEW-2/);
 
-  // The commit landed on --base (main) — the lane branch no longer exists
-  // after finish --shipped removes it.
   assert.ok(!branchExists(repo, "feat/e179a-two-entries"), "branch must be deleted after a shipped finish");
-  // --shipped now lands a SECOND, adjacent commit after the pending-apply
-  // commit — the lane-close writeback (a git mv of the lane dir plus a Closed
-  // Lanes pointer) — so the newest commit is that close commit, not the
-  // pending-apply one any more. The pending-apply commit is still there, one
-  // hop back (spec-mandated re-baseline, e125b AC1/AC2,
-  // qa_reports/expected-red_e125b-lane-close-writeback.txt).
   const log = git(repo, ["log", "-1", "--format=%s"]).trim();
   assert.match(
     log,
@@ -660,10 +572,6 @@ test("AC2 proof (1): finish --shipped applies a lane's 2-entry pending-tickets.m
   const priorLog = git(repo, ["log", "-1", "--skip=1", "--format=%s"]);
   assert.match(priorLog, /allocate E2, E3 from lane e179a \(shipped\)/, "the pending-apply commit must still exist, one hop before the close commit");
 
-  // The old flat .current/e179a/ path is gone — the lane's
-  // pending-tickets.md (archived under "## Applied" by the SAME pending-apply
-  // commit, before the close moved it) now lives under
-  // .current/history/<YYYY-MM>/e179a/ instead (e125b AC1).
   assert.ok(!fs.existsSync(path.join(repo, ".current", "e179a")), "the old flat .current/e179a/ path must no longer exist after the close writeback");
   const historyRoot = path.join(repo, ".current", "history");
   const buckets = fs.readdirSync(historyRoot);
@@ -737,11 +645,10 @@ test("Error-refusal (1): a malformed pending-ticket block refuses BEFORE the AC2
   seedBacklog(repo);
   const lane = path.join(mkTmp("agc-e179-err-1-"), "lane");
   assert.equal(runAgc(repo, ["start", "e179e-malformed", "--path", lane]).status, 0);
-  // Malformed: missing the required `priority` field.
   writePendingTickets(lane, "e179e", "```pending-ticket\nlane_local_id: L-E179E-NEW-1\ntitle: Missing priority\n```\n");
   commitPendingTickets(lane, "e179e");
   mergeLane(repo, "feat/e179e-malformed");
-  git(repo, ["checkout", "-b", "also-wrong"]); // a SECOND, independent fault (AC2(a))
+  git(repo, ["checkout", "-b", "also-wrong"]);
 
   const before = fs.readFileSync(path.join(repo, "docs", "backlog.md"), "utf-8");
   const r = runAgc(repo, ["finish", "e179e", "--shipped"]);
@@ -764,7 +671,7 @@ test("Error-refusal (2): an unresolvable depends_on refuses BEFORE the AC2 prima
   );
   commitPendingTickets(lane, "e179f");
   mergeLane(repo, "feat/e179f-ghost-dep");
-  fs.appendFileSync(path.join(repo, "docs", "backlog.md"), "\n<!-- dirty -->\n"); // a SECOND, independent fault (AC2(b))
+  fs.appendFileSync(path.join(repo, "docs", "backlog.md"), "\n<!-- dirty -->\n");
 
   const r = runAgc(repo, ["finish", "e179f", "--shipped"]);
   assert.notEqual(r.status, 0);
@@ -794,7 +701,6 @@ test("Error-refusal (3): both content-error classes refuse identically under --a
     assert.equal(runAgc(repo, ["start", slug, "--path", lane]).status, 0);
     writePendingTickets(lane, ticketId, block);
     commitPendingTickets(lane, ticketId);
-    // Deliberately NOT merged: --abandoned reads the branch, never --base.
     fs.writeFileSync(path.join(lane, "extra.txt"), "diverge\n");
     git(lane, ["add", "-A"]);
     git(lane, ["commit", "-m", "diverge from main"]);
@@ -820,7 +726,6 @@ test("AC3: finish --abandoned applies pending tickets identically, reading the f
     pendingBlock("L-E179I-NEW-1", "First finding") + "\n" + pendingBlock("L-E179I-NEW-2", "Second finding", "P3"),
   );
   commitPendingTickets(lane, "e179i", "file two findings");
-  // Never merged — abandoned lanes diverge from main by construction (AC20).
   fs.writeFileSync(path.join(lane, "extra.txt"), "diverge\n");
   git(lane, ["add", "-A"]);
   git(lane, ["commit", "-m", "diverge from main"]);
@@ -872,9 +777,6 @@ test("AC3(b) G4 idempotency: a re-run after a simulated partial failure allocate
   writePendingTickets(lane, "e179k", pendingBlock("L-E179K-NEW-1", "Already-allocated finding"));
   commitPendingTickets(lane, "e179k");
 
-  // Simulate a partial failure: the backlog row for this finding already
-  // landed on --base (as a real prior run's M1 would have committed it), but
-  // the branch's pending-tickets.md was never archived (M2 never ran).
   fs.appendFileSync(
     path.join(repo, "docs", "backlog.md"),
     "| E2 | **Already-allocated finding** (filed by lane `e179k` as `L-E179K-NEW-1`) | P2 | none | — | — |\n",
@@ -915,9 +817,6 @@ test("AC4: sequential finishes for two lanes allocate disjoint id ranges, both r
   assert.match(afterA, /\| E2 \|/);
   assert.doesNotMatch(afterA, /\| E3 \|/, "lane B has not been applied yet");
 
-  // The second run's currentMaxId is re-derived by freshly re-reading
-  // docs/backlog.md AFTER the first run's commit landed — never reused from
-  // an earlier read (AC4) — even though this is a fresh process invocation.
   mergeLane(repo, "feat/e179m-lane-b");
   const r2 = runAgc(repo, ["finish", "e179m", "--shipped"]);
   assert.equal(r2.status, 0, `stderr=${r2.stderr}`);
@@ -926,18 +825,12 @@ test("AC4: sequential finishes for two lanes allocate disjoint id ranges, both r
   assert.equal((afterB.match(/\| E2 \|/g) ?? []).length, 1, "E2 must appear exactly once — never re-minted");
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — agc check surfaces orphaned lanes, advisory only, from ANY checkout.
-// ---------------------------------------------------------------------------
-
 test("AC5 proof (1): agc check surfaces a branch with an unapplied pending-tickets.md and no live worktree, exit 0", () => {
   const repo = makePrimaryRepo();
   const lane = path.join(mkTmp("agc-e179-ac5-1-"), "lane");
   assert.equal(runAgc(repo, ["start", "e179n-orphan", "--path", lane]).status, 0);
   writePendingTickets(lane, "e179n", pendingBlock("L-E179N-NEW-1", "Orphaned finding"));
   commitPendingTickets(lane, "e179n");
-  // Worktree gone WITHOUT finish — the "abandoned and forgotten" case the
-  // orphan-lane advisory exists to surface (AC5).
   git(repo, ["worktree", "remove", "--force", lane]);
 
   const r = runAgcCheck(repo);
@@ -980,8 +873,6 @@ test("AC5 proof (3): a branch WITH a live worktree and still-unapplied pending e
   assert.equal(runAgc(repo, ["start", "e179q-live-pending", "--path", lane]).status, 0);
   writePendingTickets(lane, "e179q", pendingBlock("L-E179Q-NEW-1", "Still-live finding"));
   commitPendingTickets(lane, "e179q");
-  // Worktree intentionally kept live — no finish, no removal: orphan-ness is
-  // "no live worktree", never "has unapplied entries" alone.
 
   const r = runAgcCheck(repo);
   assert.equal(r.status, 0);
@@ -990,9 +881,6 @@ test("AC5 proof (3): a branch WITH a live worktree and still-unapplied pending e
 
 test("AC5 proof (4) (E179-NEW-2, human ruling 2026-09-25, option (a) — own-lane-only scanning): a branch with no worktree, forked while ANOTHER lane's unapplied pending-tickets.md sits on base, must NOT be flagged, and no warning may name that other lane", () => {
   const repo = makePrimaryRepo();
-  // Simulate another lane's pending-tickets.md already sitting on base,
-  // unapplied — e.g. a merged lane whose own apply step has not yet run, or
-  // any other lane's file the base commit happens to carry.
   fs.mkdirSync(path.join(repo, ".current", "e999"), { recursive: true });
   fs.writeFileSync(
     path.join(repo, ".current", "e999", "pending-tickets.md"),
@@ -1001,9 +889,6 @@ test("AC5 proof (4) (E179-NEW-2, human ruling 2026-09-25, option (a) — own-lan
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "seed another lane's unapplied pending file on base"]);
 
-  // A NEW branch forked from this base commit — it carries e999's pending
-  // file only because it INHERITED it from base, not because it is e999's
-  // own lane. No live worktree is ever created for it.
   git(repo, ["branch", "feat/e179r-forked-no-worktree"]);
 
   const r = runAgcCheck(repo);
@@ -1019,18 +904,10 @@ test("AC5 proof (4) (E179-NEW-2, human ruling 2026-09-25, option (a) — own-lan
   assert.doesNotMatch(r.stderr, /lane e999|as `e999`|finish --abandoned e999/, "no warning may name another lane's id");
 });
 
-// ---------------------------------------------------------------------------
-// The orphan scan never reads .current/history/: --shipped deletes the branch, so a closed lane
-// is never a candidate (candidates come from refs/heads/ only; e125b spec AC4).
-// Placed in this file beside the existing orphan-lane (AC5) coverage; no agc-orphan-lanes test file exists.
-// ---------------------------------------------------------------------------
-
 test("AC4 (e125b, S1 — grep proof): checkOrphanLanes's own source in bin/agc-init.mjs never reads .current/history/ — no readdir/statSync/fs call anywhere in the function names \"history\"", () => {
   const src = fs.readFileSync(AGC_INIT, "utf-8");
   const start = src.indexOf("async function checkOrphanLanes(cwd) {");
   assert.ok(start >= 0, "checkOrphanLanes must exist in bin/agc-init.mjs");
-  // The next top-level `async function ` after checkOrphanLanes's own
-  // declaration marks the end of its body (runCheck, per the file's layout).
   const end = src.indexOf("\nasync function ", start + 1);
   assert.ok(end > start, "could not locate the end of checkOrphanLanes's body");
   const body = src.slice(start, end);
@@ -1059,21 +936,12 @@ test("AC4 proof (e125b): a lane closed via finish --shipped (branch deleted, .cu
   const histLaneDir = path.join(historyRoot, buckets[0], "e125bac4");
   assert.ok(fs.existsSync(path.join(histLaneDir, "pending-tickets.md")), "the closed lane's pending-tickets.md must have moved into the history bucket");
 
-  // Overwrite the history copy with UNAPPLIED-shaped content — if
-  // checkOrphanLanes ever read .current/history/, this would look exactly
-  // like an orphan. It must still produce zero warning, because this lane's
-  // branch does not exist any more (structural non-applicability, not a
-  // content check).
   fs.writeFileSync(path.join(histLaneDir, "pending-tickets.md"), pendingBlock("L-E125BAC4-NEW-2", "Still looks unapplied"));
 
   const check = runAgcCheck(repo);
   assert.equal(check.status, 0);
   assert.doesNotMatch(check.stderr, /e125bac4/, "a closed lane must never be flagged as an orphan, regardless of what its history copy contains");
 });
-
-// ===========================================================================
-// Boundary / security smoke (SOP Phase 3d — always included)
-// ===========================================================================
 
 test("boundary: empty ticket-slug is rejected, not treated as a valid (empty) lane name", () => {
   const repo = makePrimaryRepo();
@@ -1099,9 +967,6 @@ test("boundary: a shell-metacharacter-laden slug is handled as inert argv data, 
   const lane = path.join(mkTmp("agc-feature-boundary3-"), "lane");
   const slug = `e31x-safe;touch ${marker};\`touch ${marker}\`-suffix`;
   const r = runAgc(repo, ["start", slug, "--path", lane]);
-  // Whatever the CLI decides about validity, argv is never shell-interpreted
-  // (execFileSync/spawnSync with an argv array) — the marker file must never
-  // be created.
   assert.ok(!fs.existsSync(marker), "shell metacharacters in argv must never be interpreted");
   assert.equal(typeof r.status, "number");
 });

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e139-evidence-verdict-integrity.md E139 (AC-E139-1..6, AC-E139-8).
-// Invariant: review_verdict is the code-reviewer's field. Only an agent_id=code-reviewer write may carry
-// it (file mode). Since E435 code-reviewer is the chain's judge and closes the feature itself (APPROVED
-// with PASS), so the old APPROVED hand-off to qa-engineer is no longer an edge. A forged verdict is rejected before QA_REVIEW_RECORD, so it cannot even leave
-// evidence behind. Drives the real orchestrator, as test/reviewer-completed-tasks-gate.test.mjs does.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -54,10 +47,7 @@ async function seed(ws, feature, agent, status) {
 
 const handoffBytes = (ws) => fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath);
 const text = (r) => r.content?.[0]?.text ?? "";
-// A TRANSITION_REJECTED reply is "⛔ <CODE>\n<JSON envelope>"; the hint lives in the envelope's top-level `hint`
-// field (architecture: "the in-flight hint lives in `hint`"), so parse it rather than text-search escaped JSON.
 const envelope = (r) => JSON.parse(text(r).slice(text(r).indexOf("\n") + 1));
-// A rejection may be thrown (tool-boundary / judge guard) rather than returned; fold both into one shape.
 async function upd(args) {
   try {
     return await handleUpdateState(args);
@@ -72,15 +62,11 @@ const QA_JUDGE_HINT =
   "qa-engineer writes tests and never writes PASS or FAIL: code-reviewer is the judge and writes them from code-reviewer:In_Progress.";
 
 test("AC-E139-1: every non-reviewer role's write carrying review_verdict is rejected, envelope exact, handoff byte-unchanged", async () => {
-  // E612 re-pin (docs/tickets/E612.md change 3): isAgent no longer accepts design-auditor, so it can write nothing.
-  // E613 re-pin (docs/tickets/E613.md change 4): nor researcher.
-  // E615 re-pin (docs/tickets/E615.md change 3): nor release-engineer.
   const roles = ["pm", "architect", "sr-engineer", "qa-engineer"];
   for (const role of roles) {
     for (const verdict of ["APPROVED", "CHANGES_REQUESTED"]) {
       const feature = `e139-1-${role}`;
       const ws = mkWorkspace("e139-1-");
-      // Blocked -> In_Progress self-resume: a legal edge for every role that no build-entry gate touches.
       await seed(ws, feature, role, "Blocked");
       const before = handoffBytes(ws);
       const r = await handleUpdateState({
@@ -123,10 +109,8 @@ test("AC-E139-2 (E435): code-reviewer -> qa-engineer is no longer an edge, even 
   assert.equal(envelope(r).error, "TRANSITION_REJECTED");
   assert.ok(envelope(r).hint.includes(REVIEWER_TO_QA_HINT), `hint names code-reviewer as the closing judge; got: ${text(r)}`);
   assert.doesNotMatch(text(r), new RegExp(CODE), "step 1 rejects before the verdict gate");
-  // The judge closes instead: APPROVED with PASS is consistent and lands.
   const ws2 = mkWorkspace("e139-2b-");
   await seed(ws2, "e139-2b", "code-reviewer", "In_Progress");
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws2, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws2, "review_reports", "review_T-E139-Y.md"), "# Code review\n\nVerdict: APPROVED\n");
   const r2 = await upd({
@@ -145,7 +129,6 @@ test("AC-E139-2 (E435): code-reviewer -> qa-engineer is no longer an edge, even 
 });
 
 test("AC-E139-3 (E435): no qa-engineer write can carry a verdict — self-loop, the removed edge, PASS and FAIL are all rejected", async () => {
-  // (a) qa-engineer APPROVED from qa-engineer:In_Progress (self-loop)
   const a = mkWorkspace("e139-3a-");
   await seed(a, "e139-3a", "qa-engineer", "In_Progress");
   const ra = await handleUpdateState({
@@ -155,7 +138,6 @@ test("AC-E139-3 (E435): no qa-engineer write can carry a verdict — self-loop, 
   assert.ok(ra.isError, `self-loop APPROVED must be rejected; got: ${text(ra)}`);
   assert.match(text(ra), new RegExp(CODE));
 
-  // (b) qa-engineer CHANGES_REQUESTED after code-reviewer:In_Progress: the edge itself is gone
   const b = mkWorkspace("e139-3b-");
   await seed(b, "e139-3b", "code-reviewer", "In_Progress");
   const rb = await upd({
@@ -167,7 +149,6 @@ test("AC-E139-3 (E435): no qa-engineer write can carry a verdict — self-loop, 
   assert.equal(envelope(rb).error, "TRANSITION_REJECTED");
   assert.ok(envelope(rb).hint.includes(REVIEWER_TO_QA_HINT), text(rb));
 
-  // (c) qa-engineer PASS and FAIL writes carrying any verdict: qa never judges
   for (const [status, verdict] of [["PASS", "APPROVED"], ["PASS", "CHANGES_REQUESTED"], ["FAIL", "APPROVED"], ["FAIL", "CHANGES_REQUESTED"]]) {
     const ws = mkWorkspace("e139-3c-");
     await seed(ws, "e139-3c", "qa-engineer", "In_Progress");
@@ -187,7 +168,6 @@ test("AC-E139-3 (E435): no qa-engineer write can carry a verdict — self-loop, 
 
 test("AC-E139-4 (E435): code-reviewer writes never trip the new code; APPROVED is consistent with PASS or In_Progress", async () => {
   const cases = [
-    // [status, verdict, expectedReject]
     ["FAIL", "APPROVED", "REVIEW_VERDICT_STATUS_MISMATCH"],
     ["In_Progress", "CHANGES_REQUESTED", "REVIEW_VERDICT_STATUS_MISMATCH"],
     ["In_Progress", "APPROVED", null],
@@ -198,7 +178,6 @@ test("AC-E139-4 (E435): code-reviewer writes never trip the new code; APPROVED i
   for (const [status, verdict, expected] of cases) {
     const ws = mkWorkspace("e139-4-");
     await seed(ws, "e139-4", "code-reviewer", "In_Progress");
-    // E448 re-pin: the PASS case needs the code-review report for its reviewed id.
     fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
     fs.writeFileSync(path.join(ws, "review_reports", "review_T-E139-4.md"), "# Code review\n\nVerdict: APPROVED\n");
     const pass = status === "PASS" ? { completed_tasks: ["T-E139-4"], review_task_ids: ["T-E139-4"], qa_review: "judged" } : {};
@@ -293,7 +272,6 @@ test("AC-E139-8 (E435): a qa PASS with a forged verdict, and a judge PASS with a
   assert.match(text(r), JUDGE_ONLY, "qa-engineer never writes PASS");
   assert.equal(fs.existsSync(path.join(ws, "qa_reports")), false, "rejected before QA_REVIEW_RECORD: qa_reports/ never created");
 
-  // The judge's PASS carrying CHANGES_REQUESTED: step 8 rejects before step 10; a pre-existing file keeps its bytes.
   const ws2 = mkWorkspace("e139-8b-");
   await seed(ws2, "e139-8b", "code-reviewer", "In_Progress");
   fs.mkdirSync(path.join(ws2, "qa_reports"), { recursive: true });

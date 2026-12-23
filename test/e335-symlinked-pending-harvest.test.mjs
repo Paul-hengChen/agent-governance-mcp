@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E335 (T-E335-02): `agc feature finish` converges on a lane whose .current/<lane>/pending-tickets.md
-// is a symlink. The history copy must end as a regular file holding the bytes the O6 detector read
-// (a link would dangle once the worktree is gone), only a link this run's harvest placed is replaced,
-// and every other symlinked lane file keeps the link-copy semantics.
-// Spec: specs/e291-start-link-locations.md (D7 + amendment, AC-E335-1..6). Fixtures are built in
-// os.tmpdir() at runtime; the pre-fix residue a failed earlier run left is recreated by hand.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -28,7 +20,6 @@ after(() => {
     try {
       fs.chmodSync(d, 0o700);
     } catch {
-      // best effort
     }
     fs.rmSync(d, { recursive: true, force: true });
   }
@@ -75,7 +66,6 @@ function makeRepo({ exclude = "/.current/\n" } = {}) {
   return r;
 }
 
-// Lane "e9" (branch feat/e9-x); its findings file is .current/e9/pending-tickets.md.
 const PEND_REL = ".current/e9/pending-tickets.md";
 function startLane(repo) {
   const lane = path.join(mkTmp("e335-lane-"), "lane");
@@ -97,8 +87,6 @@ function commitAndMerge(repo, lane) {
   git(repo, ["merge", "-q", "--no-ff", "-m", "merge lane", "feat/e9-x"]);
 }
 
-// The three link shapes the spec names: target inside the worktree (relative link into the lane dir,
-// or one reaching outside .current/<lane>/, which dangles after a link-copy) and outside it.
 const LINK_SHAPES = [
   {
     label: "target inside the lane dir (relative link)",
@@ -129,7 +117,6 @@ const LINK_SHAPES = [
   },
 ];
 
-// Another symlinked lane file: out of scope for D7, so it must still be harvested as a link.
 function addOtherLink(lane) {
   const other = path.join(mkTmp("e335-other-"), "other-target.md");
   writeFile(other, "other\n");
@@ -145,10 +132,6 @@ function assertConverged(repo, res, outsideTarget) {
   if (outsideTarget) assert.equal(fs.readFileSync(outsideTarget, "utf-8"), PEND, "link target unchanged");
   assert.ok(res.stderr.includes(`kept at ${HIST_REL()} in the primary checkout`), res.stderr);
 }
-
-// ============================================================================
-// AC-E335-1 — --shipped, single run
-// ============================================================================
 
 for (const shape of LINK_SHAPES) {
   test(`AC-E335-1: --shipped, ${shape.label}: one run exits 0, history copy is a regular file with the target's bytes`, () => {
@@ -169,10 +152,6 @@ for (const shape of LINK_SHAPES) {
   });
 }
 
-// ============================================================================
-// AC-E335-2 — --abandoned, single run
-// ============================================================================
-
 for (const shape of LINK_SHAPES) {
   test(`AC-E335-2: --abandoned, ${shape.label}: one run exits 0, branch kept, history copy is a regular file`, () => {
     const repo = makeRepo();
@@ -190,23 +169,18 @@ for (const shape of LINK_SHAPES) {
   });
 }
 
-// ============================================================================
-// AC-E335-3 — --shipped re-run from the state a pre-fix failing run leaves
-// ============================================================================
-
 for (const shape of [LINK_SHAPES[1], LINK_SHAPES[2]]) {
   test(`AC-E335-3: --shipped re-run over a history symlink left by a failed run (${shape.label}) converges`, () => {
     const repo = makeRepo();
     const lane = startLane(repo);
     const outside = shape.make(lane);
     commitAndMerge(repo, lane);
-    writeFile(path.join(lane, "blocker.txt"), "x\n"); // untracked, not ignored: worktree remove refuses
+    writeFile(path.join(lane, "blocker.txt"), "x\n");
 
     const first = feature(repo, ["finish", "e9", "--shipped"]);
     assert.notEqual(first.status, 0, "forced late failure");
     assert.ok(fs.existsSync(lane), "worktree still present");
     assert.match(fs.readFileSync(path.join(repo, "tasks.md"), "utf-8"), /## Closed Lanes[\s\S]*e9/, "lane recorded as closed");
-    // Recreate the pre-fix residue: the history copy is the lane's link, copied as a link.
     fs.rmSync(histPend(repo), { force: true });
     fs.symlinkSync(fs.readlinkSync(path.join(laneDir(lane), "pending-tickets.md")), histPend(repo));
     fs.rmSync(path.join(lane, "blocker.txt"));
@@ -236,14 +210,6 @@ test("AC-E335-3: --shipped re-run when the failed run already left a regular his
   assertConverged(repo, rerun, outside);
 });
 
-// ============================================================================
-// AC-E335-4 — an uncovered destination holding a symlink is still refused
-// ============================================================================
-
-// A tracked .current/e9/ with an ignored pending file and --abandoned: no harvest covers the
-// destination, so a link already there (even one whose target holds identical bytes) is refused at
-// plan time, unchanged. --shipped has no reachable uncovered-link state: its first run refuses an
-// existing history dir, and its re-run lists a linked history copy as changed (covered).
 function uncoveredFixture(laneLink) {
   const repo = makeRepo({ exclude: "pending-tickets.md\n" });
   const lane = startLane(repo);
@@ -286,10 +252,6 @@ for (const laneLink of [true, false]) {
   });
 }
 
-// ============================================================================
-// AC-E335-5 — a regular pending-tickets.md keeps the old behavior (abandoned re-run path)
-// ============================================================================
-
 test("AC-E335-5: regular-file pending-tickets.md, --abandoned refused then re-run -> regular copy, same bytes", () => {
   const repo = makeRepo();
   const lane = startLane(repo);
@@ -307,10 +269,6 @@ test("AC-E335-5: regular-file pending-tickets.md, --abandoned refused then re-ru
   assertConverged(repo, rerun, null);
 });
 
-// ============================================================================
-// AC-E335-6 — --abandoned re-run convergence, residue (a) regular file and (b) symlink
-// ============================================================================
-
 for (const residue of ["a", "b"]) {
   test(`AC-E335-6 (${residue}): --abandoned re-run over a ${residue === "a" ? "regular-file" : "symlink"} history copy converges; other lane files harvested as before`, () => {
     const repo = makeRepo();
@@ -319,7 +277,6 @@ for (const residue of ["a", "b"]) {
     const other = addOtherLink(lane);
     writeFile(path.join(laneDir(lane), "notes.md"), "notes v1\n");
     writeFile(path.join(histDir(repo), "history-only.md"), "kept\n");
-    // An untracked, not git-ignored report (left in place, E565): the harvest runs, then `git worktree remove` refuses.
     writeFile(path.join(lane, "qa_reports", "review_T-E9-01.md"), "untracked evidence\n");
 
     const first = feature(repo, ["finish", "e9", "--abandoned"]);
@@ -327,7 +284,6 @@ for (const residue of ["a", "b"]) {
     assert.ok(fs.existsSync(lane), "worktree kept by the refused run");
     assert.ok(isRegular(histPend(repo)), "(a) is exactly what the fixed first run leaves");
     if (residue === "b") {
-      // The pre-fix first run left the lane's link, copied as a link.
       fs.rmSync(histPend(repo));
       fs.symlinkSync(target, histPend(repo));
     }
@@ -347,8 +303,6 @@ for (const residue of ["a", "b"]) {
   });
 }
 
-// Failure injection on the T-E335-03 set-aside: when the whole-dir copy fails, the earlier history
-// copy is put back (lossless), the worktree stays, and the next run converges.
 test("AC-E335-6 (failure path): a failed --abandoned harvest restores the earlier history copy and a later run converges", (t) => {
   if (typeof process.getuid === "function" && process.getuid() === 0) {
     t.skip("root ignores file permissions, so the copy failure cannot be injected");
@@ -380,17 +334,6 @@ test("AC-E335-6 (failure path): a failed --abandoned harvest restores the earlie
   assertConverged(repo, rerun, target);
 });
 
-// ============================================================================
-// AC-E335-7 — failure clause of the D8 set-aside (T-E335-05, review recommendation R1)
-// ============================================================================
-
-// D8 sets aside every history link a same-named lane link would be copied over, sharing one aside
-// list with the T-E335-03 pending-tickets.md set-aside. The failure test above holds only that first
-// entry, so a restore loop that put back only the first aside would stay green there. Here the
-// history dir holds TWO set-aside entries — the earlier pending-tickets.md copy (set aside first) and
-// an other-link.md link pointing at a DIFFERENT target than the lane's link — so every aside must be
-// restored for the history link to come back at its old target. "Nothing written through it" is
-// checked on the old target's bytes: only rename may touch a history link.
 test("AC-E335-7 (failure path): a failed --abandoned harvest restores every set-aside history link (old target, nothing written through it, no aside left) and a later run converges", (t) => {
   if (typeof process.getuid === "function" && process.getuid() === 0) {
     t.skip("root ignores file permissions, so the copy failure cannot be injected");

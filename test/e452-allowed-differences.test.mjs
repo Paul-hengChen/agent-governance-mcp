@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for specs/e448-judge-evidence-checks.md AC7-AC10 (E452, human ruling: option (a),
-// server-enforced under a new evidence_schema value).
-// Invariant: from evidence schema v3 an `accepted` Region Diff surface is a recorded, reasoned exception —
-// its id must appear in the report's `## Allowed Differences` section (anywhere in the text: list item,
-// table cell or prose), or the judge PASS is refused VISUAL_REPORT_INCOMPLETE. A feature's evidence_schema
-// pin is stamped on its first accepted write and kept for the feature's life, so a feature or report judged
-// under pin 1 / 2 (or no pin) is never re-judged by the v3 rule.
-// Tests drive the real tw_update_state tool entry against temp workspaces; the pin is seeded through the
-// real handoff writer.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,10 +15,8 @@ const UPD = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
 
-// hint.visual_report_incomplete (Copy / Strings, verbatim).
 const HINT_VISUAL_REPORT_INCOMPLETE =
   "qa_reports/visual_<id>.md must contain Canonical State Verification, Structural Assertions, Region Diff (per-surface pass/accepted), Allowed Differences, and a Verdict that normalizes to exactly PASS — every row cleared (skill-reviewer-visual §Report schema; headings may carry prefixes/suffixes but must contain the canonical names, evidence schema v2). From evidence schema v3, every surface whose Region Diff result is accepted must also be named in the Allowed Differences section. Resolve the failed/unverified rows — do NOT pre-accept them (visual verdict is reviewer-visual-owned, Constitution §3.2).";
-// msg.allowed_differences_unlisted: one reasons entry inside the per-task {…} listing.
 const UNLISTED = (ids) => `accepted but not in ## Allowed Differences: ${ids.join("/")}`;
 
 const text = (r) => r?.content?.[0]?.text ?? "";
@@ -104,7 +91,6 @@ figma
 const surfaceBlock = (id, metric) => `### ${id}\n- baseline: sha256:4be91c02a7d3\n- diff-metric: ${metric}\n- pixel_gate_complete: true\n`;
 const OVER = "odiff: 0.9% (threshold 0.5%, over; judged by image read)";
 
-// rows: [[surface id, result]]; allowed: the ## Allowed Differences body (may be "").
 function visualReport({ rows = [["settings.language", "accepted"]], allowed }) {
   return `# Visual report — T-1
 
@@ -132,7 +118,6 @@ ${allowed}
 `;
 }
 
-// A design-armed feature at code-reviewer:In_Progress; pin === undefined seeds no evidence_schema at all.
 async function visualWs(prefix, { pin, visual }) {
   const ws = mkWs(prefix);
   await seed(ws, F, "code-reviewer", "In_Progress", pin === undefined ? {} : { evidenceSchema: pin });
@@ -145,10 +130,7 @@ async function visualWs(prefix, { pin, visual }) {
 
 const SPEC_WITH_PROOF = (f) => `# ${f}\n\n## Acceptance Criteria\n\n- **AC1** thing\n  proof: \`node --test x\`\n`;
 
-// ---------------------------------------------------------------- AC7
-
 test("AC7 (E556 re-pin): EVIDENCE_SCHEMA_CURRENT is 4; a new feature's first accepted write stamps evidence_schema: 4; a pin-3 envelope cites Evidence schema: v3", async () => {
-  // E556 re-pin: v4 = v3 plus the judge-report field rules; v3 keeps the accepted-surface listing rule.
   assert.equal(EVIDENCE_SCHEMA_CURRENT, 4, "v4 = v3 plus the E556 judge-report field rules");
   const ws = mkWs("e452-ac7a-");
   setActiveStorage(new FileHandoffStorage());
@@ -158,7 +140,6 @@ test("AC7 (E556 re-pin): EVIDENCE_SCHEMA_CURRENT is 4; a new feature's first acc
   assert.ok(!rejected(first), `first write accepted: ${text(first)}`);
   assert.equal(parseHandoff(ws).evidence_schema, 4, "first accepted write stamps the current schema");
 
-  // An envelope on a pin-3 feature names the version it ran under.
   const ws2 = mkWs("e452-ac7b-");
   await seed(ws2, F, "code-reviewer", "In_Progress", { evidenceSchema: 3 });
   put(ws2, `specs/${F}.md`, SPEC_WITH_PROOF(F));
@@ -171,7 +152,6 @@ test("AC7 (E556 re-pin): EVIDENCE_SCHEMA_CURRENT is 4; a new feature's first acc
 });
 
 test("AC7: pin 2 and an absent pin keep the v2 normalized-contains heading rule; pin 1 keeps the exact anchor", async () => {
-  // Why: a pin records the rules a feature's evidence was written under; v3 adds a rule, it moves none.
   const run = async (pin) => {
     const ws = mkWs("e452-ac7c-");
     await seed(ws, F, "code-reviewer", "In_Progress", pin === undefined ? {} : { evidenceSchema: pin });
@@ -190,8 +170,6 @@ test("AC7: pin 2 and an absent pin keep the v2 normalized-contains heading rule;
   assert.ok(text(r1).includes("Evidence schema: v1"), text(r1));
 });
 
-// ---------------------------------------------------------------- AC8
-
 test("AC8: pin 3, an accepted surface with ## Allowed Differences reading None. (or empty) -> VISUAL_REPORT_INCOMPLETE naming settings.language with msg.allowed_differences_unlisted and hint.visual_report_incomplete", async () => {
   for (const allowed of ["None.", ""]) {
     const ws = await visualWs("e452-ac8-", { pin: 3, visual: visualReport({ allowed }) });
@@ -204,8 +182,6 @@ test("AC8: pin 3, an accepted surface with ## Allowed Differences reading None. 
     assert.equal(state(ws).status, "In_Progress", "no state written");
   }
 });
-
-// ---------------------------------------------------------------- AC9
 
 test("AC9: pin 3, the accepted surface id anywhere in ## Allowed Differences (list item, table cell, prose) -> PASS accepted; two accepted surfaces, one listed -> rejected naming only the unlisted one", async () => {
   const listings = {
@@ -233,8 +209,6 @@ test("AC9: pin 3, the accepted surface id anywhere in ## Allowed Differences (li
   assert.ok(text(r).includes(`{${UNLISTED(["settings.region"])}}`), `names only settings.region: ${text(r)}`);
   assert.ok(!text(r).includes(UNLISTED(["settings.language"])), "the listed surface is not named");
 });
-
-// ---------------------------------------------------------------- AC10
 
 test("AC10: the AC8 report on a feature pinned 2, or with no pin, is accepted (older pins are not re-judged)", async () => {
   for (const pin of [2, undefined]) {

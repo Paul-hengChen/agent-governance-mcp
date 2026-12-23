@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Test (T-E550-02) for docs/tickets/E550.md S3 (specs/e550-relaunch-after-sendback.md, Copy / Strings e550.sop and
-// e550.lp): the rules say what the lane and the integrator do after a send-back to a batch lane's final report.
-// WHY: the launcher can only give the lane a new session if the integrator knows to run it; the integrator acts on
-// its SOP (content/skill-integrator.md, served text), and the lane on the lane protocol. Both must say that a
-// send-back after a batch lane's final report restarts the lane's session through `--relaunch <lane>`, and that
-// the integrator need not ask a human to wake the lane; a `close` restarts nothing.
-// Tests never read documents (ticket format): `docs/lane-protocol.md`'s bullet is held here as a frozen literal
-// (the e443b `lpS3` / e425 `C-LP2` pattern) and only its statements are checked; S4's command (code-reviewer) checks
-// the document itself. The SOP is a `content/` file and is read.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,9 +6,6 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Copy / Strings (spec, verbatim).
-// E577 re-pin (docs/tickets/E577.md S6, specs/e574-e577-queue.md Copy / Strings e577.sop-relaunch): the paragraph's
-// last sentence no longer says to run --relaunch again once another launcher run exits; it is queued for that run.
 const SOP =
   "**Send-back after a batch lane's final report**: the lane's session has ended and the launcher records the lane `finished`, so nothing reads that send-back until the lane gets a new session — you give it one, and need not ask the human to wake the lane. Send the send-back as `type: reply` with `re:` naming that report (`to-integrator#<n>`), then run `node <agc install>/scripts/lane-launch.mjs <manifest> --relaunch <lane>` as a background process: it closes the lane's old window, starts a new session in the same worktree with the base it recorded for the lane, the prompt pointing at your reply, and polls the lane until it reports again. A `type: close` on that report restarts nothing. While another launcher run for the same manifest is active, `--relaunch` is queued for that run, which handles it on its next poll with the same checks and prints any refusal in its own output; a run for another manifest refuses it as busy.";
 const LP =
@@ -29,7 +15,6 @@ const PASS_LINE = "Pass → `type: close` on the report; otherwise `type: reply`
 const count = (hay, needle) => hay.split(needle).length - 1;
 
 test("S3: the rules say a send-back after a batch lane's final report restarts its session and no human wakes it — the integrator SOP 5a paragraph and the lane-protocol bullet", async () => {
-  // --- the integrator SOP (served text) ---
   const raw = fs.readFileSync(path.join(ROOT, "content", "skill-integrator.md"), "utf8");
   assert.equal(count(raw, SOP), 1, "the 5a send-back paragraph occurs exactly once in content/skill-integrator.md");
   const lines = raw.split("\n");
@@ -50,13 +35,12 @@ test("S3: the rules say a send-back after a batch lane's final report restarts i
     "`type: reply`",
     "A `type: close` on that report restarts nothing",
     "same worktree",
-    "While another launcher run for the same manifest is active, `--relaunch` is queued for that run", // E577 S6
+    "While another launcher run for the same manifest is active, `--relaunch` is queued for that run",
   ]) {
     assert.ok(SOP.includes(w), `the SOP paragraph states: ${w}`);
   }
   assert.ok(!SOP.includes("run it again once that run exits"), "E577 S6: the paragraph no longer says to wait for the other run");
 
-  // --- the lane-protocol bullet (frozen literal; S4's command checks the document) ---
   assert.ok(LP.startsWith("- **收工後的退回**"), "a bullet of its own");
   for (const w of ["`type: reply`", "重新拿到 session", "--relaunch <lane>", "同一個 worktree、用記錄的 base", "prompt 指向那則 reply", "整合者不必請人類叫醒 lane", "不會重開 lane"]) {
     assert.ok(LP.includes(w), `the lane-protocol bullet states: ${w}`);

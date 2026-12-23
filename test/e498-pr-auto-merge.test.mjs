@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// E498 (docs/tickets/E498.md, specs/e489-pr-auto-merge.md): whether a pull request may merge without
-// a person is a property of the repository, not of its host. A repository records it once in the
-// `prAutoMerge` config key (a JSON boolean), written only by `agc init --pr-auto-merge=<true|false>`;
-// agc never writes the key on its own. What the integrator does with the key is E492 and is not
-// tested here. Test titles start with the ticket scenario id (S1..S4) or name the Copy / Strings
-// row or the interface detail they pin. S6 is the `npm test` command and has no test.
-//
-// Fixture repos are scratch git repos under os.tmpdir(); agc runs as the CLI.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,7 +20,6 @@ after(() => {
   for (const d of TMP_DIRS) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------- CLI helpers
 const GH_HTTPS = "https" + ":" + "//" + "github.com/o/r.git";
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
 const agc = (cwd, args) => spawnSync(process.execPath, [AGC_INIT, ...args], { cwd, encoding: "utf-8" });
@@ -43,7 +32,6 @@ const writeConfig = (ws, obj) => {
 };
 const stdoutLines = (r) => r.stdout.split("\n");
 
-// Scratch repo with one commit on main, a GitHub origin and no agc files.
 function makeRepo() {
   const r = mkTmp("e498-");
   git(r, ["init", "-q", "-b", "main"]);
@@ -57,8 +45,6 @@ function makeRepo() {
   return r;
 }
 
-// Every file under the repo except .git/ internals, plus the two .git files agc may touch
-// (info/exclude, config), as rel -> base64 bytes: "nothing written" means this map is unchanged.
 function snapshot(root) {
   const out = {};
   const walk = (dir, rel) => {
@@ -80,7 +66,6 @@ function snapshot(root) {
   return out;
 }
 
-// A workspace that ran plain `agc init` once: an existing config with no prAutoMerge key.
 function initialisedRepo() {
   const ws = makeRepo();
   const r = agc(ws, ["init"]);
@@ -89,7 +74,6 @@ function initialisedRepo() {
   return ws;
 }
 
-// ---------------------------------------------------------------- Copy / Strings
 const COPY = {
   recorded: (value) => `agc init — prAutoMerge ${value} recorded`,
   badValue: (value) => `agc init: --pr-auto-merge must be "true" or "false" (got "${value}")`,
@@ -101,12 +85,6 @@ async function loadConfigFor(extra) {
   writeConfig(ws, { schema_version: 2, ...extra });
   return loadConfig(ws);
 }
-
-// ============================================================================
-// loadConfig: S1 + the Copy filter row.
-// WHY: the integrator (E492) branches on this key; only a real boolean is a recorded answer —
-// any other value reads as "not recorded" (ask the human), never as a guess and never an error.
-// ============================================================================
 
 test("S1: loadConfig surfaces prAutoMerge false and true, drops the string false and adds no key when absent", async () => {
   const no = await loadConfigFor({ prAutoMerge: false });
@@ -126,12 +104,6 @@ test("Copy loadConfig filter: null, 0, 1, \"true\", [] and {} are dropped — on
     assert.ok(!Object.hasOwn(cfg, "prAutoMerge"), `prAutoMerge ${JSON.stringify(value)} is not surfaced`);
   }
 });
-
-// ============================================================================
-// agc init: S2, S3, S4 + interface details.
-// WHY: the human records the answer once with the flag; without the flag agc never decides it,
-// and a typo never leaves a partial write behind.
-// ============================================================================
 
 test("S2: agc init --pr-auto-merge=false then --pr-auto-merge=true records false then true and prints init.auto-merge-recorded each time", () => {
   const ws = initialisedRepo();
@@ -171,7 +143,6 @@ test("S4: agc init without --pr-auto-merge keeps prAutoMerge false and prints no
 });
 
 test("Interface: agc init --pr-auto-merge=false on a fresh repo creates a config holding the JSON boolean false", () => {
-  // The new-config template path: false is a value to write, not an absence.
   const ws = makeRepo();
   assert.ok(!fs.existsSync(configAbs(ws)));
   const r = agc(ws, ["init", "--pr-auto-merge=false"]);
@@ -197,8 +168,6 @@ test("Interface: --pr-auto-merge true (space form) records true; a re-run with t
 });
 
 test("Interface: an empty value, TRUE, 1 and a bare trailing --pr-auto-merge exit 2 with init.auto-merge-bad-value and write nothing", () => {
-  // Boundary inputs: the two values are case-sensitive words; the bare flag with nothing after it
-  // reads as the empty value (as --pr-host does).
   const cases = [
     [["--pr-auto-merge="], ""],
     [["--pr-auto-merge=TRUE"], "TRUE"],

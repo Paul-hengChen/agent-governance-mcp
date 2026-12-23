@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Content-assertion tests that the shipped wording makes the per-feature worktree lane the
-// default working path (specs/e130-lane-default.md; E130, E199, E198(b)). They read the
-// shipped prose (and, for AC1, the real composer's output) directly, pinning the load-bearing
-// phrases and their order so a paraphrase that drops one fails CI. Case names are prefixed
-// AC<N>; AC2, AC12 and AC13 are pinned by pre-existing suites.
-// Rationale: specs/e260f-comment-rationale.md (test/e130-lane-default.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,7 +16,6 @@ const COORD_03 = fs.readFileSync(path.join(ROOT, "content", "coord-03-core-fallb
 const COORD_01 = fs.readFileSync(path.join(ROOT, "content", "coord-01-core-head.md"), "utf-8");
 const CONST_05 = fs.readFileSync(path.join(ROOT, "content", "const-05-core-standards.md"), "utf-8");
 const CONST_15 = fs.readFileSync(path.join(ROOT, "content", "const-15-core-tail.md"), "utf-8");
-// E615: content/skill-release-engineer.md is deleted; its SOP-text assertions are gone (R12).
 
 function extractBetween(content, startMarker, endMarker, label) {
   const startIdx = content.indexOf(startMarker);
@@ -33,14 +24,6 @@ function extractBetween(content, startMarker, endMarker, label) {
   assert.ok(endIdx > startIdx, `expected to find marker ${JSON.stringify(endMarker)} after ${JSON.stringify(startMarker)} (${label})`);
   return content.slice(startIdx, endIdx);
 }
-
-// ---------------------------------------------------------------------------
-// AC1: coord-03's Feature-Scope Gate paragraph, read via the REAL composer
-// (composeSkill over skill-coordinator.md — coord-03 is core-tagged, so it
-// ships on every dispatch mode) — exactly 3 trigger lines, (a) checked
-// before (b), (b) names "Complexity Scope Gate" by heading, no file:line
-// pointer anywhere in the composed paragraph.
-// ---------------------------------------------------------------------------
 
 test("AC1: composed skill-coordinator.md's Lane-start default paragraph carries the (a)-before-(b) precedence header verbatim (integrator ruling 2026-09-27, to-lane#3)", () => {
   const composed = readSkillFile("skill-coordinator.md");
@@ -71,13 +54,6 @@ test("AC1: trigger (b) names the Complexity Scope Gate by heading only — no co
   assert.doesNotMatch(laneStart, /\.md:\d+/, "the composed Lane-start default paragraph must not contain a file:line pointer — adopter bundles never see this repo's paths");
 });
 
-// ---------------------------------------------------------------------------
-// AC3: the cwd-reset rule must stand on its own (no docs/-rooted citation) —
-// this is the documented half of the decision on the cwd-reset problem (E127)
-// and must be portable to
-// adopter bundles that never receive docs/lane-protocol.md.
-// ---------------------------------------------------------------------------
-
 test("AC3: the Lane-start default paragraph states the cwd-reset rule self-contained, with no docs/-rooted path citation", () => {
   const laneStart = extractBetween(COORD_03, "**Lane-start default**", "**Worktree bootstrap obligation**", "AC3");
   assert.doesNotMatch(laneStart, /docs\//, "the shipped paragraph must not cite any docs/-rooted path (adopter bundles never receive docs/lane-protocol.md)");
@@ -91,11 +67,6 @@ test("AC3: the Lane-start default paragraph states every subsequent tw_* call's 
   assert.match(laneStart, /`tw_\*` call's `workspace_path` is the worktree path \(never primary\)/, "must state the chain-runs-in-lane invariant for every tw_* call");
 });
 
-// ---------------------------------------------------------------------------
-// AC4: default path invokes `agc feature start`; disclaims a hand-rolled bootstrap;
-// one-sentence refusal path.
-// ---------------------------------------------------------------------------
-
 test("AC4: trigger (b) invokes agc feature start, disclaims a new/hand-rolled bootstrap, and states the one-sentence refusal path", () => {
   const laneStart = extractBetween(COORD_03, "**Lane-start default**", "**Worktree bootstrap obligation**", "AC4");
   const triggerB = laneStart.split("\n").find((l) => /^- \(b\)/.test(l.trim()));
@@ -107,43 +78,21 @@ test("AC4: trigger (b) invokes agc feature start, disclaims a new/hand-rolled bo
   assert.match(triggerB, /never hand-run `git worktree add` as a substitute/, "refusal path must forbid a hand-run git worktree add substitute");
 });
 
-// ---------------------------------------------------------------------------
-// AC5: the rule applies universally (every ticket, every session) but
-// triggers conditionally, because the Complexity Scope Gate itself is
-// self-limiting (the settled answer to open question B).
-// ---------------------------------------------------------------------------
-
 test("AC5: the Lane-start default paragraph declares universal applicability with conditional, self-limiting triggering", () => {
   const laneStart = extractBetween(COORD_03, "**Lane-start default**", "**Worktree bootstrap obligation**", "AC5");
   assert.match(laneStart, /applies to every ticket in every session but triggers conditionally/, "must state universal applicability + conditional triggering verbatim");
   assert.match(laneStart, /self-limiting, because the Complexity Scope Gate is/, "must attribute the self-limiting property to the Complexity Scope Gate");
 });
 
-// ---------------------------------------------------------------------------
-// AC6 (re-pinned by E385): the Worktree bootstrap obligation paragraph forbids
-// symlinking the evidence dirs back to primary (an EnterWorktree-isolated
-// session cannot write through such a link), keeps untracked evidence a real
-// directory (E547: finish no longer harvests it; it is torn down only by
-// agc feature finish), and keeps the tracked-evidence alternative.
-// ---------------------------------------------------------------------------
-
 test("AC6: the Worktree bootstrap obligation paragraph forbids the symlink, keeps untracked evidence a real dir, keeps finish as the only teardown, and keeps the tracked-evidence alternative", () => {
   const worktreeObligation = extractBetween(COORD_03, "**Worktree bootstrap obligation**", "\n\n## Escalation Routes", "AC6");
   assert.match(worktreeObligation, /do NOT symlink `qa_reports\/`, `review_reports\/` or `specs\/` back to primary/, "must forbid the symlink");
   assert.match(worktreeObligation, /An untracked \(gitignored\) one stays a real directory in the worktree/, "must keep untracked evidence a real directory");
-  // E547 S4: finish no longer harvests the reports; the keep-assertions below replace the harvester one.
   assert.match(worktreeObligation, /a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`/, "a lane worktree is removed only by agc feature finish");
   assert.doesNotMatch(worktreeObligation, /`agc feature finish` harvests git-ignored evidence/, "must not say finish harvests the evidence (E547)");
   assert.match(worktreeObligation, /A tracked-evidence repo carries evidence to the lane via the lane branch's own commits instead, no symlink needed/, "must keep the tracked-evidence alternative");
   assert.doesNotMatch(worktreeObligation, /needed ONLY when untracked|symlink back to primary each of/, "the old symlink-step wording must not reappear");
 });
-
-// ---------------------------------------------------------------------------
-// AC7: the pre-v3.20.0 degradation sentence describes tw_switch_role
-// fallback and must sit in the Fallback paragraph (top of file), not
-// immediately after the Dispatch-attestation paragraphs where it currently
-// misleadingly reads as describing them.
-// ---------------------------------------------------------------------------
 
 test("AC7: the tw_switch_role fallback rule sits inside the Fallback paragraph (version-relative sentence removed by E440), not after Dispatch-attestation", () => {
   const fallbackParagraph = extractBetween(COORD_03, "**Fallback (`tw_switch_role`)**", "**Dispatch attestation (`switch_role`)**", "AC7");
@@ -152,12 +101,6 @@ test("AC7: the tw_switch_role fallback rule sits inside the Fallback paragraph (
   const inlineAttestationParagraph = extractBetween(COORD_03, "**Dispatch attestation (`inline`)**", "**Stop conditions**", "AC7 (negative)");
   assert.doesNotMatch(inlineAttestationParagraph, /pre-v3\.20\.0|Call `tw_switch_role\(<next_role>\)`/, "the degradation sentence / fallback rule must NOT sit after the Dispatch-attestation paragraphs");
 });
-
-// ---------------------------------------------------------------------------
-// AC8: const-15's Document Priority section carries the reported-data
-// paragraph verbatim, immediately after "Higher-priority document wins on
-// conflict."
-// ---------------------------------------------------------------------------
 
 test("AC8: const-15's Document Priority section carries the reported-data paragraph verbatim, immediately after the priority-wins sentence", () => {
   const docPriority = extractBetween(CONST_15, "## Document Priority", "\n\nOn any intra-constitution conflict", "AC8");
@@ -168,39 +111,20 @@ test("AC8: const-15's Document Priority section carries the reported-data paragr
   assert.ok(after.startsWith(expected), `expected the reported-data paragraph verbatim immediately after the priority-wins sentence, got:\n${after.slice(0, expected.length + 20)}`);
 });
 
-// ---------------------------------------------------------------------------
-// AC9: const-05's task-list hand-edit rule drops the stale "only PM's
-// initial bootstrapping write is exempt" clause — now that ledgers are lane-local
-// (E125a), the first tw_add_task call creates the ledger through the tool,
-// never by hand.
-// ---------------------------------------------------------------------------
-
 test("AC9: const-05's task-list hand-edit rule no longer carries the stale PM-bootstrapping exemption clause", () => {
   const bulletMatch = CONST_05.match(/- \*\*Task list edits go through tools\*\*:.*$/m);
   assert.ok(bulletMatch, "must find the task-list-edits-go-through-tools bullet");
   const bullet = bulletMatch[0];
-  // E340: the rule now carries one narrow exception (pm / the coordinator amending the cut, description and depends_on only).
   assert.match(bullet, /Do NOT hand-edit the task-list file from a role, except: the role amending the cut \(pm, or the coordinator for it\) may edit an unchecked, non-voided task's description and `depends_on` in place, disclosed in `pending_notes`/, "the rule must state the hand-edit ban with its one narrow exception");
   assert.match(bullet, /never ids, checkboxes or voided rows; anything else is `tw_void_task` \+ `tw_add_task`\./, "the exception must not widen past description and depends_on");
   assert.doesNotMatch(bullet, /only PM's initial bootstrapping write is exempt/, "the stale bootstrapping-exemption clause must be gone");
   assert.doesNotMatch(bullet, /when no list exists yet/, "the stale exemption's parenthetical must be gone");
 });
 
-// ---------------------------------------------------------------------------
-// AC10: coord-01's Split Table legend/"How to proceed" prose states that
-// rows sharing the same `order` integer run in the same parallel stage.
-// ---------------------------------------------------------------------------
-
 test("AC10: coord-01's Split Table \"How to proceed\" prose states equal `order` = parallel", () => {
   const howToProceed = extractBetween(COORD_01, "## How to proceed", "````", "AC10");
   assert.match(howToProceed, /rows sharing an `order` integer are one parallel stage \(equal `order` = parallel\)/, "must state the equal-order-is-parallel rule verbatim");
 });
-
-// ---------------------------------------------------------------------------
-// AC11: the release staging list stages .current/_primary/tasks.md both in the
-// plan and through the existence pre-filter (now the release skill's release.mjs STAGE_PATHS /
-// planStage, E394; moved to .claude/skills/agc-release-engineer/scripts/ by E614), and the SOP Artifact bullet names it.
-// ---------------------------------------------------------------------------
 
 test("AC11 [E394 re-pin AC-S6]: the release script's staging list (STAGE_PATHS) includes .current/_primary/tasks.md and the plan stages it when changed", async () => {
   const { STAGE_PATHS, planStage } = await import("../.claude/skills/agc-release-engineer/scripts/release.mjs");

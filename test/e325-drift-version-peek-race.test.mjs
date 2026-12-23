@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// E325 (T-E325-02): tw_detect_drift's schema-skew peek (readArtifactVersion) picks the lane or flat
-// handoff path and then reads it. A concurrent flat<->lane migration rename between the pick and the
-// read used to drop that call's skew advisory. WHY: a future-schema handoff must never go silently
-// unreported; the fix re-reads the OTHER layout once (mirroring E312's readAndMigrate). Each case
-// injects the rename deterministically via the node:fs CJS export (e312-read-path-race precedent).
-// Spec: specs/e287-finish-findings-and-small-fixes.md (AC-E325-1, AC-E325-2).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -37,8 +29,6 @@ function mkFixture(layout, text = body(999)) {
   return { ws, flat, lane };
 }
 
-// Wraps existsSync; after the Nth call on a handoff path returns its (already computed) answer,
-// renames src -> dst once. Returns whether the rename fired.
 function withRename({ flat, lane }, from, at, fn) {
   const real = cjsFs.existsSync;
   const src = from === "flat" ? flat : lane;
@@ -82,7 +72,6 @@ for (const [from, layout] of [["flat", "flat"], ["lane", "lane"]]) {
   });
 }
 
-// E435: schema 17 is the server's own version, so a race on a v17 file must never fabricate skew.
 test("AC-E325-1 (E435): a schema 17 handoff renamed between pick and read (either direction) -> no skew advisory", () => {
   let firedAny = false;
   for (const from of ["flat", "lane"]) {
@@ -144,8 +133,6 @@ test("AC-E325-2: a vanishing file with no counterpart (renamed away to elsewhere
 test("AC-E325-2: present-but-unparseable frontmatter -> no skew advisory (null), unchanged", () => {
   const fx = mkFixture("lane", "---\n: : [unclosed\n---\nbody\n");
   resetSession();
-  // The peek's catch yields null (no skew line); the later primary parser then refuses loudly, exactly
-  // as at base, so the whole call throws the parser's error and never a fabricated skew reason.
   assert.throws(() => detectDrift(fx.ws), (err) => /Failed to parse handoff\.md frontmatter/.test(String(err?.message)) && !SKEW.test(String(err?.message)));
 });
 

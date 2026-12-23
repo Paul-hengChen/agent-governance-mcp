@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for `tw_void_task` (voidTaskInFile in tools/tasks-file.ts,
-// SqliteHandoffStorage.voidTask, the tools/tasks.ts handler, the registry entry); the
-// backlog row is the contract. Core point: tw_get_next_task never offers a voided row, in
-// both storage modes. A voided id cannot be re-cut (matrix:
-// test/e120-void-recut-refusal.test.mjs).
-// Rationale: specs/e260f-comment-rationale.md (test/e117-void-task.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,29 +13,14 @@ import { setActiveStorage, FileHandoffStorage } from "../dist/tools/storage.js";
 import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { CURRENT_VERSIONS } from "../dist/schema/versions.js";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency — skip the
-// SQLite-mode blocks gracefully if it isn't installed locally (same guard as
-// test/reviewer-completed-tasks-gate.test.mjs / test/dispatch-pins.test.mjs).
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode e117-void-task tests skipped");
 }
 
-// ---------------------------------------------------------------------------
-// File-mode helpers (mirrors test/tasks.test.mjs)
-// ---------------------------------------------------------------------------
-
-// The tasks.md sentinel must be present and current, or getNextTaskFromFile's heal-on-read
-// migration rewrites tasks.md on the first read, bumps its mtime past the markStateRead()
-// snapshot, and trips the freshness guard on a file nothing changed. Fixtures seed the
-// lane-local ledger directly at `.current/_primary/tasks.md` (no .git, so the lane is the
-// primary lane): a root-level v2 file is the index shape and tw_* would throw
-// TASKS_LEDGER_ABSENT. Migration has its own tests in
-// test/e125a-lane-local-ledgers.test.mjs.
 function laneTasksPath(ws) {
   return path.join(ws, ".current", "_primary", "tasks.md");
 }
@@ -65,20 +42,9 @@ function writeConfig(ws, config) {
   fs.writeFileSync(path.join(ws, ".current", ".config.json"), JSON.stringify(config), "utf-8");
 }
 
-/**
- * Seed a divergent ledger AFTER markStateRead has already snapshotted
- * tasks.md — this is the exact divergence shape C1 targets: handoff says a
- * task is done while the tasks.md checkbox still reads `[ ]`. Only touches
- * handoff.md; the tasks-freshness snapshot taken by mkWorkspaceWithTasks is
- * untouched.
- */
 async function seedLedgerCompleted(ws, completedTasks) {
   await writeHandoffState(ws, "e117-void-task-test", "In_Progress", completedTasks, [], undefined, "pm", 0);
 }
-
-// ---------------------------------------------------------------------------
-// SQLite-mode helpers (mirrors test/reviewer-completed-tasks-gate.test.mjs)
-// ---------------------------------------------------------------------------
 
 const sqliteTest = (name, fn) =>
   SqliteHandoffStorage ? test(name, fn) : test(name + " (skipped — no better-sqlite3)", () => {});
@@ -88,10 +54,6 @@ function mkSqliteWorkspace(prefix = "twvoid-sql-") {
   const dbPath = path.join(dir, "agc.db");
   return { dir, dbPath };
 }
-
-// ===========================================================================
-// Section 0 — basic contract (file mode)
-// ===========================================================================
 
 test("void marks an incomplete row as voided and returns success", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first task\n`);
@@ -139,16 +101,10 @@ test("E120: a re-cut of a voided id is REFUSED via addTask — reverses the old 
   assert.equal(voided.success, true);
 
   const readded = JSON.parse(await addTask(ws, "T-A", "entirely different work", "P"));
-  // THE TRAP this test used to fall into (before re-cuts were refused, E120): `success: true` here
-  // was the recorded defect, not a passing contract — a re-cut silently
-  // inherited the voided incarnation's review/QA evidence. Assert the
-  // refusal positively, not just "not success".
   assert.equal(readded.success, undefined, "a re-cut of a voided id must not succeed");
   assert.equal(readded.voided, true, "the refusal must carry voided:true");
   assert.match(readded.error, /previously voided/);
 
-  // The void marker must be the only trace of T-A on disk — no live re-cut
-  // row was planted alongside it.
   assert.match(readTasks(ws), /- \[-\] T-A first task \(voided: mis-cut\)/);
   assert.equal(
     (readTasks(ws).match(/^- \[ \] T-A\b/m) || null),
@@ -156,15 +112,10 @@ test("E120: a re-cut of a voided id is REFUSED via addTask — reverses the old 
     "no live re-cut row for T-A may coexist with the void marker",
   );
 
-  // With no other task, nothing is left to offer.
   const next = JSON.parse(getNextTask(ws));
   assert.equal(next.allComplete, true);
   assert.equal(next.totalTasks, 0, "the voided-only row must not be counted as a task at all");
 });
-
-// ===========================================================================
-// Section 1 — a voided row is never offered again (E112 acceptance point)
-// ===========================================================================
 
 test("E112 (file mode): getNextTask skips a voided row and progress.total drops", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first\n- [ ] T-B second\n- [ ] T-C third\n`);
@@ -204,16 +155,8 @@ sqliteTest("E112 (SQLite mode): getNextTask skips a voided row and progress.tota
   }
 });
 
-// ===========================================================================
-// Section 2 — C1: the completion guard reads the AUTHORITATIVE ledger
-// (handoff.completed_tasks), not just the tasks.md mirror checkbox.
-// ===========================================================================
-
 test("C1 (file mode): a task the ledger considers complete cannot be voided, even while its tasks.md checkbox still reads [ ]", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first\n- [ ] T-B second\n`);
-  // The divergence tw_sync exists to repair: ledger ahead of the
-  // tasks.md mirror. Written AFTER markStateRead so the tasks-freshness
-  // snapshot (unrelated file) is untouched.
   await seedLedgerCompleted(ws, ["T-B"]);
 
   const result = JSON.parse(await voidTask(ws, "T-B", "PM decided this row was a mis-cut"));
@@ -238,8 +181,6 @@ sqliteTest("C1 (SQLite mode): a task the ledger considers complete cannot be voi
   try {
     const storage = new SqliteHandoffStorage(dbPath);
     await storage.addTask(dir, "T-B", "second task", "P");
-    // Ledger says done; the tasks TABLE's own completed flag is still 0 —
-    // the same divergence as the file-mode C1 repro, expressed in SQLite.
     await storage.writeState({
       workspacePath: dir,
       activeFeature: "e117-void-task-sql",
@@ -257,13 +198,8 @@ sqliteTest("C1 (SQLite mode): a task the ledger considers complete cannot be voi
   }
 });
 
-// Section 3, post-write invariant: a void must never report success while leaving the row
-// live, checked against the real written content. Both vectors must refuse loudly and leave
-// tasks.md byte-for-byte untouched (a refused write leaves no sentinel behind).
-
 test("C2: a custom taskPattern under which the voided marker still parses as a task is refused, file untouched", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first\n- [ ] T-B second\n`);
-  // A permissive checkmark class that also matches the void marker char "-".
   writeConfig(ws, { schema_version: 1, taskPattern: "^- \\[(.)\\] (\\S+)\\s+(.+)$" });
   const before = readTasks(ws);
 
@@ -303,12 +239,6 @@ test("void with a benign reason (no newline, no $-expansion) succeeds normally u
   assert.equal(result.success, true, "the post-write guard must not over-refuse ordinary reasons");
 });
 
-// ===========================================================================
-// Section 4 — Q1: file mode distinguishes already-voided from never-existed;
-// SQLite mode reports both cases as a uniform not-found. Pinned so the
-// asymmetry can't drift silently in either direction.
-// ===========================================================================
-
 test("Q1 (file mode): re-voiding an already-voided id is refused with alreadyVoided:true", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first\n`);
   const first = JSON.parse(await voidTask(ws, "T-A", "mis-cut"));
@@ -334,9 +264,6 @@ sqliteTest("E120/Q1 (SQLite mode): re-void now reports alreadyVoided:true; never
     const first = JSON.parse(await storage.voidTask(dir, "T-A", "mis-cut"));
     assert.equal(first.success, true);
 
-// After the re-cut refusal, SQLite keeps a voided_tasks tombstone (tools/storage-sqlite.ts)
-// that survives the DELETE, so a second void reports alreadyVoided, matching file mode's
-// already-voided vs never-existed distinction.
     const reVoid = JSON.parse(await storage.voidTask(dir, "T-A", "again"));
     assert.match(reVoid.error, /already voided/);
     assert.equal(
@@ -357,13 +284,6 @@ sqliteTest("E120/Q1 (SQLite mode): re-void now reports alreadyVoided:true; never
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
-// ===========================================================================
-// Section 5 — invisibility to parseTasksFromFile / tw_detect_drift / tw_sync.
-// No vibe drift, no sync promotion, and — the exact regression the C1 fix
-// exists to prevent — a REFUSED void of a ledger-complete task must not
-// erase a pre-existing, legitimate drift signal.
-// ===========================================================================
 
 test("a voided row (not in the ledger) never surfaces as drift and is excluded from tasksIncomplete", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -448,10 +368,6 @@ sqliteTest("SQLite: a voided row never surfaces as drift and is never a tw_sync 
   }
 });
 
-// ===========================================================================
-// Section 6 — registry / dispatch wiring
-// ===========================================================================
-
 test("tw_void_task is registered with the expected required inputs", () => {
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_void_task");
   assert.ok(entry, "tw_void_task must be registered in TOOL_REGISTRY");
@@ -460,7 +376,7 @@ test("tw_void_task is registered with the expected required inputs", () => {
 
 test("handleVoidTask enforces the pre-flight tw_get_state gate before voiding", async () => {
   const ws = mkWorkspaceWithTasks(`## P\n- [ ] T-A first\n`);
-  resetSession(ws); // undo the markStateRead the helper just did
+  resetSession(ws);
   await assert.rejects(
     () => handleVoidTask({ workspace_path: ws, task_id: "T-A", reason: "mis-cut" }),
     /BLOCKED.*tw_void_task/s,

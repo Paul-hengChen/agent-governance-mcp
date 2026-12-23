@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the AC-execution gate (gates/ac-execution.ts): proof-annotated acceptance criteria
-// need a `## AC Execution Log` section in qa_reports/review_<id>.md before PASS is accepted.
-// Specs: specs/e3-outcome-shaped-acceptance.md (AC1-AC8) and its architecture doc.
-// Placement: this file is flat under test/ because `npm test` globs test/*.test.mjs non-recursively.
-// U1-U14 are unit tests, I1-I5 integration; the server only checks the section exists.
-// More: specs/e260e-comment-rationale.md (ac-execution.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -49,10 +41,6 @@ const ARMED_SPEC = [
   "  proof: `mycli --version` prints the package.json version.",
   "",
 ].join("\n");
-
-// ============================================================================
-// U1-U6 — hasProofAnnotatedAC (arm check)
-// ============================================================================
 
 test("U1: no spec file -> armed:false (gate dormant, zero-cost)", () => {
   const ws = mkWorkspace();
@@ -99,12 +87,6 @@ test("U6: `..` runs in active_feature collapse to `_` (v3.14.1-style hardening, 
   assert.ok(r.specPath.endsWith("_feat.md"));
 });
 
-// ---------------------------------------------------------------------------
-// Arm-regex precision (architecture Test Specification §1, explicit case):
-// mid-line / backtick "proof:" prose must NEVER false-arm; only a line whose
-// FIRST non-whitespace token is `proof:` may arm.
-// ---------------------------------------------------------------------------
-
 test("arm-regex precision: mid-line prose mentioning 'proof:' does NOT arm", () => {
   const ws = mkWorkspace();
   writeSpec(
@@ -133,11 +115,6 @@ test("arm-regex precision: line-leading `  proof:` (indented under an AC bullet)
   const r = hasProofAnnotatedAC(ws, "feat-indented");
   assert.equal(r.armed, true, "an indented line whose first non-whitespace token is 'proof:' must arm");
 });
-
-// ============================================================================
-// U7-U14 — hasAcExecutionLogDisposition (disposition check: direct file,
-// covers: fallback, never-throws) — mirrors gates/expected-red.ts U6-U13.
-// ============================================================================
 
 test("U7: no review files at all -> present:false", () => {
   const ws = mkWorkspace();
@@ -211,14 +188,6 @@ test("U14: empty task id list -> present:false (no ids to satisfy the gate)", ()
   assert.equal(r.present, false);
 });
 
-// ============================================================================
-// I1-I4 — Integration: handleUpdateState composition (AC_EXECUTION_LOG_MISSING)
-// Drives the real tw_update_state orchestrator; the qa_review text on the judge's PASS write is
-// recorded verbatim into qa_reports/review_<id>.md, so it can carry the AC Execution Log H2.
-// E435: the judge is code-reviewer on every feature (no marker); each PASS is a
-// code-reviewer:In_Progress -> code-reviewer:PASS write.
-// ============================================================================
-
 async function seedJudgeInProgress(ws, feature) {
   resetSession(ws);
   markStateRead(ws);
@@ -231,7 +200,6 @@ async function seedJudgeInProgress(ws, feature) {
     lastAgent: "code-reviewer",
   });
   forceSeedStamp(ws);
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_T01.md"), "# Code review\n\nVerdict: APPROVED\n");
 }
@@ -314,7 +282,6 @@ test("I3b (E435): code-reviewer PASS succeeds with zero overhead when no spec fi
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
   const feature = "e3-int-no-spec";
-  // Intentionally NO specs/<feature>.md written.
   await seedJudgeInProgress(ws, feature);
 
   resetSession(ws);
@@ -332,18 +299,6 @@ test("I3b (E435): code-reviewer PASS succeeds with zero overhead when no spec fi
   assert.ok(!result.isError, `PASS must succeed when no spec file exists; got: ${text}`);
   assert.ok(!text.includes("AC_EXECUTION_LOG_MISSING"), "gate must never fire when the spec is absent");
 });
-
-// NOTE: no integration-level covers: test exists. The auto-record step always creates a direct
-// review_<id>.md for every PASS'd id, and a direct hit takes precedence (U12), so the covers:
-// fallback is unreachable here; U10 and U11 exercise it at unit level.
-
-// ============================================================================
-// I5 — AC5: file-mode-only guard (SQLite-mode skip)
-//
-// Mirrors the established convention (test/gates-expected-red.test.mjs I5/I5b):
-// the gate is wrapped in `storage instanceof FileHandoffStorage` at the
-// orchestrator call site.
-// ============================================================================
 
 test("I5: gate is wrapped in instanceof FileHandoffStorage — a non-file storage fails the check (SQLite-mode skip, AC5)", () => {
   const fakeNonFileStorage = { parse() { return null; }, writeState() {} };
@@ -372,12 +327,6 @@ test("I5b: source pins the guard — the hasProofAnnotatedAC call site is FileHa
   assert.ok(!between.includes("\n        }\n"), "guard must directly wrap the AC-execution gate call (no intervening block close)");
 });
 
-// ============================================================================
-// Skill-content assertions (architecture Test Specification §2, spec AC2/AC3/AC6)
-// ============================================================================
-
-// E433 re-pin: the AC Execution step moved from the qa SOP (Phase 3.5) to the
-// code-reviewer SOP (the chain's judge, step 8); the same three contracts hold there.
 test("AC3: skill-code-reviewer.md contains the exact AC Execution step heading verbatim", () => {
   const root = path.resolve(import.meta.dirname, "..");
   const body = fs.readFileSync(path.join(root, "content", "skill-code-reviewer.md"), "utf-8");
@@ -404,11 +353,6 @@ test("AC6: AC Execution step routes a failed proof into the rejection rows and i
     /\*\*AC Execution\*\*[^\n]*Any fail is a rejection/,
     "the AC Execution step must say a failed scenario/proof is a rejection (the existing rejection route, no new outcome type)",
   );
-  // The Escalation Routes table is pinned at its current row count (6: PASS, test defect,
-  // implementation only, scenario defect, contract defect, design defect) so an accidental add or removal
-  // fails this test; AC execution failures add no row of their own.
-  // E606 re-baseline (docs/tickets/E606.md change 9, R80): the design defect row is added after the contract defect
-  // row; the ## Integrator dispatch table sits before the ## Escalation Routes heading and is not counted.
   const tableStart = body.indexOf("## Escalation Routes");
   assert.ok(tableStart > 0, "## Escalation Routes section must exist");
   const tableBody = body.slice(tableStart);
@@ -433,8 +377,6 @@ test("AC2: skill-pm.md's proof: annotation guidance states the convention is con
   );
 });
 
-// E396 / e247 AC16 reproduction: same shape as the expected-red covers: defect. The covering file holds the
-// H2, but a direct review_<id>.md without it exists for every covered id, so the covers: fallback never runs.
 test("AC-X: direct per-id files lack the H2 but a covers: file holds it -> present:true", () => {
   const ws = mkWorkspace();
   const ids = ["T-E391-01", "T-E391-02", "T-E391-04"];

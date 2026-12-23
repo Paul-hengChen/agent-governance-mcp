@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E337-01) for specs/e289-render-addendum.md AC-E337-1: `validate` does not check the order of the
-// handoff sub-items; a reversed-order closed manifest is the executable proof (and that no new HANDOFF_* order
-// code crept in).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateManifest } from "../dist/tools/fanout-manifest.js";
@@ -38,7 +33,6 @@ const SUB = {
 const manifestWith = (order) => [...HEAD, ...order.flatMap((k) => SUB[k]), ""].join("\n");
 
 test("AC-E337-1 fixture sanity: the canonical order validates clean", () => {
-  // WHY: the reversed case below is only meaningful against a green baseline.
   assert.deepEqual(validateManifest(manifestWith(["核對 primary", "已結案", "待人類決定", "進行中的背景工作"])).errors, []);
 });
 

@@ -1,6 +1,3 @@
-// Tests for guards/file-lock.ts (cross-process O_EXCL lock with stale-PID reap).
-// Run via `node --test`. Imports the compiled output in dist/.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -63,7 +60,6 @@ test("serialises concurrent in-process callers", async () => {
     await new Promise((r) => setTimeout(r, 80));
     events.push("A-end");
   });
-  // Schedule B after A has already grabbed the lock.
   await new Promise((r) => setTimeout(r, 10));
   const fast = withFileLock(lockPath, () => {
     events.push("B-start");
@@ -78,7 +74,6 @@ test("reaps a lockfile whose acquiredAt is older than the stale threshold", asyn
   const dir = mkTmp();
   const lockPath = path.join(dir, ".handoff.lock");
 
-  // Plant a "stale" lockfile from a live PID but old acquiredAt (>30s ago).
   fs.writeFileSync(
     lockPath,
     JSON.stringify({ pid: process.pid, acquiredAt: Date.now() - 60_000 }),
@@ -94,7 +89,6 @@ test("reaps a lockfile owned by a non-existent PID", async () => {
   const dir = mkTmp();
   const lockPath = path.join(dir, ".handoff.lock");
 
-  // PID 0x7fffffff is essentially guaranteed not to exist.
   fs.writeFileSync(
     lockPath,
     JSON.stringify({ pid: 0x7fffffff, acquiredAt: Date.now() }),
@@ -110,7 +104,6 @@ test("reaps a corrupted lockfile whose mtime is older than the stale threshold",
   const lockPath = path.join(dir, ".handoff.lock");
 
   fs.writeFileSync(lockPath, "not-json-at-all");
-  // Back-date mtime past the 30s threshold.
   const old = (Date.now() - 60_000) / 1000;
   fs.utimesSync(lockPath, old, old);
 
@@ -137,8 +130,6 @@ test("serialises concurrent CROSS-PROCESS callers without torn writes", async ()
   const lines = fs.readFileSync(outputPath, "utf-8").trim().split("\n");
   assert.equal(lines.length, 6, "each worker must contribute start+end");
 
-  // Each worker's start must be immediately followed by its own end. If any
-  // other tag appears between them, the lock failed to serialise.
   for (let i = 0; i < lines.length; i += 2) {
     const [startTag, startMarker] = lines[i].split(":");
     const [endTag, endMarker] = lines[i + 1].split(":");

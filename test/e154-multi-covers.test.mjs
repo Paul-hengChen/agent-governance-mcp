@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Pins for specs/e139-evidence-verdict-integrity.md E154 (AC-E154-1..5): parseCoversIds reads
-// EVERY `covers:` line, so a review round that widens scope by appending a second line counts.
-// Invariant: a later `covers:` line only ever adds ids; with one line the output is what it
-// always was (within-line duplicates included), and the exported regex is untouched.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -54,13 +48,10 @@ test("AC-E154-3: exactly one covers: line keeps today's output, within-line dupl
   assert.deepEqual(parseCoversIds("# t\n\n- **covers:** T-01, T-02\n"), ["T-01", "T-02"]);
   assert.deepEqual(parseCoversIds("no label here\n"), []);
   assert.deepEqual(parseCoversIds(""), []);
-  // a first line's own duplicates survive even when a later line follows
   assert.deepEqual(parseCoversIds("covers: A, A\ncovers: B\n"), ["A", "A", "B"]);
 });
 
 test("AC-E154-4 (E435): a second covers: line satisfies the code-review evidence lookup and the judge's (code-reviewer's) completion-evidence gate", async () => {
-  // Review side: the review_reports/ lookup reads line 2 (library level; the MISSING_REVIEW_EVIDENCE gate
-  // itself arms on the judge's PASS write and is exercised by test/e448-judge-evidence-checks.test.mjs).
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("e154-rev-");
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
@@ -68,12 +59,9 @@ test("AC-E154-4 (E435): a second covers: line satisfies the code-review evidence
   assert.deepEqual(hasCodeReviewEvidenceInFile(ws, ["T-E154-Y"]).present, ["T-E154-Y"]);
   assert.deepEqual(hasCodeReviewEvidenceInFile(ws, ["T-E154-Z"]).missing, ["T-E154-Z"]);
 
-  // Judge side: code-reviewer PASS completing Y, covered only by line 2 of a qa_reports file.
   const ws2 = mkWorkspace("e154-qa-");
   await seedState(ws2, "e154-qa", "code-reviewer", "In_Progress");
   fs.mkdirSync(path.join(ws2, "qa_reports"), { recursive: true });
-  // E448 re-pin (E459): the covering report's last server-recorded verdict section is PASS, which is what makes
-  // it PASS evidence; and the judge PASS needs a code-review report for Y (E448).
   fs.writeFileSync(
     path.join(ws2, "qa_reports", "review_T-E154-A.md"),
     "covers: T-E154-A\n\ncovers: T-E154-Y\n\n## 2026-11-20T00:00:00.000Z — PASS — by code-reviewer\n\njudged\n",
@@ -93,7 +81,6 @@ test("AC-E154-4 (E435): a second covers: line satisfies the code-review evidence
   assert.ok(!r2.isError, `second-line coverage must clear QA_COMPLETION_EVIDENCE_MISSING; got: ${r2.content?.[0]?.text}`);
   assert.deepEqual(hasEvidenceInFile(ws2, ["T-E154-Y"]).present, ["T-E154-Y"]);
 
-  // Negative control: an id on no line is still missing.
   assert.deepEqual(hasEvidenceInFile(ws2, ["T-E154-Z"]).missing, ["T-E154-Z"]);
 });
 
@@ -106,7 +93,6 @@ test("AC-E154-5: COVERS_LINE_RE keeps its source and im flags; prose guards hold
   assert.equal(COVERS_LINE_RE.global, false);
   const content = "covers: A\nThe harness discovers: X, Y\ncovers: B\nthis note covers: P, Q mid-sentence\ncovers: C\n";
   assert.deepEqual(parseCoversIds(content), ["A", "B", "C"]);
-  // prose guards on a later line, not only the first
   assert.deepEqual(parseCoversIds("covers: A\ndiscovers: D\n"), ["A"]);
   assert.deepEqual(parseCoversIds("prefix covers: A\n"), []);
 });

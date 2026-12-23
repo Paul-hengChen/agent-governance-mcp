@@ -15,9 +15,6 @@ const { buildPromptForRole } = await import(
 const { setActiveStorage, FileHandoffStorage } = await import(
   path.join(ROOT, "dist", "tools", "storage.js")
 );
-const { CONSTITUTION_SEGMENTS } = await import(
-  path.join(ROOT, "dist", "prompts", "constitution-manifest.js")
-);
 const { composeSkill, hostCapabilitiesFor } = await import(
   path.join(ROOT, "dist", "prompts", "skill-manifest.js")
 );
@@ -123,12 +120,6 @@ async function captureHook(file, env) {
 
 await captureHook("hook-lite.txt", {});
 await captureHook("hook-full.txt", { AGC_DEFAULT_SKILL: "full" });
-
-writeFixture(
-  "constitution-monolith.txt",
-  CONSTITUTION_SEGMENTS.map((s) => readContent(s.file)).join(""),
-  `cat(${CONSTITUTION_SEGMENTS.length} constitution fragments in manifest order)`,
-);
 
 writeFixture(
   "skill-coordinator-monolith.txt",

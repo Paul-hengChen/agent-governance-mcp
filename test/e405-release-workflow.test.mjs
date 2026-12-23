@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// T-E405-08: structure tests for .github/workflows/release.yml (specs/e405-release-cd.md AC-W1..W10;
-// specs/e405-release-cd-architecture.md *Workflow* and *Test seams*).
-//
-// WHY: the workflow is the only piece of the release that runs without an agent watching it, and it is
-// never run for real in this lane. Its safety properties (dispatch-only, main-only, one token for every
-// push, the job token only for the issue, no input interpolated into a shell, dry run mutates nothing,
-// waits inside the job timeout) are structural, so a YAML parse is the proof. No test here calls GitHub.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,7 +11,6 @@ const RAW = fs.readFileSync(path.join(REPO, ".github", "workflows", "release.yml
 const WF = yaml.load(RAW);
 const JOB = WF.jobs.release;
 const STEPS = JOB.steps;
-// E614: the runner moved into this repository's release skill.
 const SCRIPT_RE = /node \.claude\/skills\/agc-release-engineer\/scripts\/release\.mjs /;
 const scriptSteps = () => STEPS.filter((s) => SCRIPT_RE.test(s.run ?? ""));
 const byId = (id) => STEPS.find((s) => s.id === id);
@@ -29,8 +19,6 @@ const TOKEN = "${{ secrets.RELEASE_TOKEN }}";
 const idx = (s) => STEPS.indexOf(s);
 
 test("AC-W1 dispatch-only trigger with exactly bump, tickets, dry_run", () => {
-  // WHY: ruling 4 fixes the inputs; no schedule / push / pull_request trigger may start a release. The name must
-  // differ from `CI`, the workflow name verify-release.mjs --ci-check queries (AC-W10).
   assert.equal(WF.name, "Release");
   assert.notEqual(WF.name, "CI");
   assert.deepEqual(Object.keys(WF.on), ["workflow_dispatch"], "workflow_dispatch is the only trigger");
@@ -77,7 +65,6 @@ test("AC-W3 checkout with full history and the release token, Node 22, npm ci th
 });
 
 test("AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue", () => {
-  // WHY (F4): pushes and PRs made with the job token start no workflow, so the required checks never run.
   assert.deepEqual(WF.permissions, { contents: "read", issues: "write" });
   const scripts = scriptSteps();
   assert.equal(scripts.length, 4, "start-dry-run, start, prepare, publish (E614: record and close-out are gone)");
@@ -94,12 +81,10 @@ test("AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOK
 });
 
 test("AC-W5 [E614 re-pin] phase order and state continuity across the run", () => {
-  // E614 (R8, R22): the runner makes no governed state write, so the Record and Close out steps are gone.
   assert.deepEqual(scriptSteps().map((s) => s.id), ["start-dry-run", "start", "prepare", "publish"]);
   assert.deepEqual(scriptSteps().map(phaseOf), ["start", "start", "prepare", "publish"]);
   assert.equal(byId("record"), undefined, "no Record step");
   assert.equal(byId("close-out"), undefined, "no Close out step");
-  // One job, one checkout: start's state.md copy reaches prepare in the same work directory.
   assert.equal(Object.keys(WF.jobs).length, 1);
   assert.equal(STEPS.filter((s) => /^actions\/checkout@/.test(s.uses ?? "")).length, 1, "a single checkout");
   assert.match(byId("prepare").run, /--state "\$RELEASE_DIR\/state\.md"/);
@@ -116,7 +101,6 @@ test("AC-W6 dry_run puts --dry-run on every script call and nothing else mutates
     assert.equal(s.if, "${{ !inputs.dry_run }}", `${s.id} is skipped on a dry run`);
     assert.ok(!/--dry-run/.test(s.run), `${s.id}: no --dry-run on a real-run step`);
   }
-  // What runs when dry_run is true: every step without an `if`, plus the dry-run step; none mutates.
   const runsOnDry = STEPS.filter((s) => s.if === undefined || s === dry);
   for (const s of runsOnDry) {
     assert.ok(!/git (push|tag|commit)|gh (pr|release|issue)|tw_/.test(s.run ?? ""), `${s.name ?? s.uses}: no push, tag, PR, release, issue or state write outside the script`);
@@ -151,20 +135,17 @@ test("AC-W8 [E614 re-pin] one failure-only issue step with the stop line, run li
   assert.equal(s.env.RUN_URL, "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}", "the link is built from context, no literal URL");
   assert.match(s.run, /class=NO_STOP_LINE/);
   assert.match(s.run, /No RELEASE_STOP line was printed; read the run log\./);
-  // The body's first three lines, in order, as printf format + args.
   assert.match(s.run, /printf '%s\\nRun: %s\\nInputs: bump=%s tickets=%s dry_run=%s\\nPhase: %s\\n' "\$stop" "\$RUN_URL" "\$BUMP" "\$TICKETS" "\$DRY_RUN" "\$PHASE"/);
   assert.match(s.run, /tail -n 1 "\$AGC_RELEASE_STOP_FILE"/, "the stop line is read from the stop-line file");
   assert.equal(s.env.BUMP, "${{ inputs.bump }}");
   assert.equal(s.env.TICKETS, "${{ inputs.tickets }}");
   assert.equal(s.env.DRY_RUN, "${{ inputs.dry_run }}");
-  // E614: the failure issue's Phase names only the phases the workflow still runs, then setup.
   assert.equal(s.env.PHASE, "${{ steps.start.outcome == 'failure' && 'start' || steps.prepare.outcome == 'failure' && 'prepare' || steps.publish.outcome == 'failure' && 'publish' || 'setup' }}");
   assert.ok(idx(s) === STEPS.length - 1, "the issue step runs last");
   assert.ok(!STEPS.some((x) => x !== s && /gh issue/.test(x.run ?? "")), "no step files an issue on success");
 });
 
 test("AC-W8 the issue step's shell yields the byte-for-byte stop line, its class, or the no-stop-line text", () => {
-  // Executes the step's own run block with a fake `gh` that records its argv and body file (no network).
   const issue = STEPS.find((s) => s.name === "File failure issue");
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? "/tmp"), "e405-wf-"));
   try {
@@ -207,15 +188,12 @@ test("AC-W9 explicit wait budgets inside the job timeout", () => {
   assert.equal(env.AGC_VERIFY_CI_WAIT_SECONDS, "900");
   assert.equal(env.AGC_RELEASE_MERGE_WAIT_SECONDS, "900");
   assert.ok(Number(env.AGC_RELEASE_POLL_SECONDS) > 0);
-  // Worst case: pre-flight, strict gate, self-check CI waits (3 x CI) plus two merge waits.
   assert.ok(JOB["timeout-minutes"] * 60 > 3 * ci + 2 * merge, "the job timeout exceeds the waits the job can incur");
   for (const k of ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]) assert.ok(env[k], `${k} is set for git commit / tag`);
   assert.ok(!scriptSteps().some((s) => s.env && ("AGC_VERIFY_CI_WAIT_SECONDS" in s.env)), "the budgets live in the job env, once");
 });
 
 test("AC-W10 the CI workflow is not this workflow and is untouched by name", () => {
-  // The diff check (git diff --stat <merge-base> -- .github/workflows/ci.yml prints nothing) is a QA proof run, not a unit test:
-  // a unit test must not depend on a base sha. Here: ci.yml still parses, is named CI, and release.yml is a different file.
   const ci = yaml.load(fs.readFileSync(path.join(REPO, ".github", "workflows", "ci.yml"), "utf-8"));
   assert.equal(ci.name, "CI");
   assert.notEqual(ci.name, WF.name);
@@ -229,7 +207,6 @@ test("AC-W3 [E614 re-pin] step names and order are the architecture's", () => {
 });
 
 test("AC-R12 [E614 re-pin] every flag the workflow passes exists in release.mjs --help", () => {
-  // WHY: a workflow that passes a flag the script does not know fails only on the first real run.
   const help = spawnSync(process.execPath, [path.join(REPO, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs"), "--help"], { encoding: "utf-8" });
   assert.equal(help.status, 0);
   for (const s of scriptSteps()) {

@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for E591 (docs/tickets/E591.md, S2-S7; S8 is the `npm run check:agent-map` command scenario).
-// Contract: since E435 nothing can tick the visual round, so the dead counter goes everywhere a client can see it:
-// the VISUAL_ROUND_EXCEEDED gate and VISUAL_ROUND_CAP(_EXPORTED) leave the registry and the build (33 -> 32 gates);
-// the handoff loses visual_round / visual_rounds_total (schema 17 -> 18, a drop-only migration); computeNewRound keeps
-// the positional prev_visual_round slot but ignores it and returns no visual key; metrics and the summarizer drop the
-// visual term; SQLite keeps its column unread at schema 2. Separately, tw_gate_stats counts fires recorded under the
-// pre-E435 name NON_QA_COMPLETED_TASKS_REJECTED under its successor instead of as `unregistered`.
-// Tests drive public surfaces only: dist exports, the TOOL_REGISTRY tools a client calls, on-disk files and the
-// scripts/summarize-metrics.mjs command.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -51,9 +40,6 @@ function fresh(ws) {
   markStateRead(ws);
 }
 
-// ---------------------------------------------------------------- S2
-
-// A schema 17 handoff as the pre-E591 writer emits it, both visual counters non-zero.
 function v17Handoff() {
   return [
     "---", "schema_version: 17", 'active_feature: "e591-feat"', 'status: "In_Progress"',
@@ -66,8 +52,6 @@ function v17Handoff() {
 }
 
 test("S2 — A version-17 handoff migrates to 18 without the visual fields", async (t) => {
-  // Why: a feature in flight when the server upgrades must keep every live counter; only the dead ones go.
-  // The v17 -> v18 step through the public runner: both keys dropped, nothing seeded, every other field kept.
   const v17 = {
     schema_version: 17, active_feature: "e591-feat", status: "In_Progress", last_updated: "2026-01-01T00:00:00.123Z",
     last_agent: "sr-engineer", cut_approved: true, scope_decision: "single-feature", sr_return_count: 1,
@@ -78,7 +62,6 @@ test("S2 — A version-17 handoff migrates to 18 without the visual fields", asy
   const { visual_round: _v, visual_rounds_total: _vt, ...kept } = v17;
   assert.deepEqual(m.payload, { ...kept, schema_version: 18 }, "only the two visual keys go; nothing is seeded");
 
-  // The file read path: parsed state without the visual keys, other fields unchanged, the heal lands at 18.
   const ws = scratch(t, "e591-s2-");
   fs.mkdirSync(path.dirname(hpath(ws)), { recursive: true });
   fs.writeFileSync(hpath(ws), v17Handoff());
@@ -109,10 +92,7 @@ test("S2 — A version-17 handoff migrates to 18 without the visual fields", asy
   assert.match(disk, /^review_rounds_total: 2$/m, "kept counters survive the heal");
 });
 
-// ---------------------------------------------------------------- S3
-
 test("S3 — New writes and reads carry no visual fields", async (t) => {
-  // Why: a new write must not reintroduce the dead fields, or the schema bump means nothing.
   const ws = scratch(t, "e591-s3-");
   fresh(ws);
   const w = await UPD.run({
@@ -131,24 +111,14 @@ test("S3 — New writes and reads carry no visual fields", async (t) => {
   for (const k of VISUAL_KEYS) assert.ok(!(k in state), `tw_get_state returns no ${k}`);
 });
 
-// ---------------------------------------------------------------- S4
-
 test("S4 — The ignored positional slot keeps the other counters right", () => {
-  // Why: R16 keeps the prev_visual_round slot so no positional caller shifts; it must be ignored, and the counters
-  // after it must come out exactly as before. The trailing ninth argument (the deleted prev_visual_rounds_total) is
-  // still passed, as an old caller would; JavaScript ignores it.
   const cases = [
-    // code-reviewer FAIL after sr-engineer: review ticks, hop ticks, total ticks.
     [[1, 5, { agent: "code-reviewer", status: "FAIL" }, { agent: "sr-engineer", status: "In_Progress" }, [], 3, false, 2, 7],
       { review_round: 2, hop_count: 4, review_rounds_total: 3 }],
-    // pm re-entry resets review_round; totals carry.
     [[3, 6, { agent: "pm", status: "In_Progress" }, { agent: "code-reviewer", status: "FAIL" }, [], 9, false, 3, 2],
       { review_round: 0, hop_count: 10, review_rounds_total: 3 }],
-    // a note that once ticked the visual round changes nothing now; same agent, no hop.
     [[2, 4, { agent: "sr-engineer", status: "In_Progress" }, { agent: "sr-engineer", status: "In_Progress" }, ["visual_fail: pixel"], 5, false, 1, 4],
       { review_round: 2, hop_count: 5, review_rounds_total: 1 }],
-    // feature change resets hop and total bases.
-    // E615: the prior writer is the judge's PASS (release-engineer is no longer a writer).
     [[0, 2, { agent: "pm", status: "In_Progress" }, { agent: "code-reviewer", status: "PASS" }, [], 12, true, 4, 1],
       { review_round: 0, hop_count: 1, review_rounds_total: 0 }],
   ];
@@ -159,11 +129,7 @@ test("S4 — The ignored positional slot keeps the other counters right", () => 
   }
 });
 
-// ---------------------------------------------------------------- S5
-
 test("S5 — Metrics drop the visual term", (t) => {
-  // Why: one_pass must mean "no rework" from the counters that can still move; an old record's visual_rounds is
-  // history, read without error and without a visual mean.
   const ws = scratch(t, "e591-s5-");
   fs.writeFileSync(path.join(ws, "tasks.md"), "# Tasks\n\n- [x] T-E591X-01 done\n");
   fs.writeFileSync(path.join(ws, "package.json"), JSON.stringify({ name: "x", version: "9.9.9" }));
@@ -190,10 +156,7 @@ test("S5 — Metrics drop the visual term", (t) => {
   assert.doesNotMatch(r.stdout, /visual/i, "no visual column, legend term or mean is printed");
 });
 
-// ---------------------------------------------------------------- S6
-
 test("S6 — The old name counts under the new name", async (t) => {
-  // Why: a renamed live gate must not look dead (or unknown) to the gate retro; a retired code still is unknown.
   const ws = scratch(t, "e591-s6-");
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
   const ev = (ts, error_code) => JSON.stringify({ ts, gate: "orchestrator", error_code, agent_id: "qa-engineer", feature: "f1" });
@@ -216,16 +179,12 @@ test("S6 — The old name counts under the new name", async (t) => {
   }
 });
 
-// ---------------------------------------------------------------- S7
-
 test("S7 — SQLite mode is unaffected", async (t) => {
-  // Why: R17 keeps the SQLite column (dropping it would need a SQLite schema bump); it is simply never read.
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");
   const dir = scratch(t, "e591-s7-");
   const dbPath = path.join(dir, "agc.db");
   const storage = new SqliteHandoffStorage(dbPath);
   try {
-    // The positional form with a non-zero value in the visualRound slot (kept, ignored).
     await storage.writeState(dir, "e591-sql", "In_Progress", [], ["seed"], undefined, "pm", 0, undefined, 1, 4);
     const s = storage.parse(dir);
     assert.ok(s, "the round trip returns a state");

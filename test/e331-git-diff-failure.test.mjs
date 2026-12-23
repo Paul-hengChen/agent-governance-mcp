@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E331-01) for specs/e284-fanout-handoff-command.md AC-E331-1..3: when the `git diff <a>...<b>` behind
-// `fanout.mjs owners --range` or `fanout.mjs check` fails (here: the two sides share no merge base), the CLI exits 2
-// with the named input error GIT_DIFF_FAILED instead of a stack trace and exit 1. Exit 1 means "an owned path" for
-// owners and "out of bounds" for check, so a failed diff read as exit 1 would be a false result.
-// Fixtures are an in-test manifest and a temp git repo under os.tmpdir(); nothing reads the committed manifests.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -56,7 +49,6 @@ fs.writeFileSync(
   ].join("\n"),
 );
 
-/** main + feat/a (shares main's history, touches tools/a.ts and docs/x.md) + orphan/o (no common history). */
 function makeRepo() {
   const repo = fs.mkdtempSync(path.join(TMP, "repo-"));
   git(repo, "init", "-q", "-b", "main");
@@ -86,7 +78,6 @@ function assertGitDiffFailed(r, range) {
   const lines = r.stderr.split("\n").filter((l) => l.startsWith("fanout: error: GIT_DIFF_FAILED:"));
   assert.equal(lines.length, 1, r.stderr);
   assert.ok(lines[0].includes(`git diff ${range} failed in `), `names the range: ${lines[0]}`);
-  // git's own first stderr line is carried after the repo, so the reason is visible without a trace
   assert.match(lines[0], /failed in .+: \S/, lines[0]);
   assert.ok(!STACK_LINE.test(r.stderr), `no stack trace: ${r.stderr}`);
   assert.ok(!/^HIT  |^OUT  /m.test(r.stdout), `no result lines on a failed diff: ${r.stdout}`);
@@ -101,11 +92,9 @@ test("check without merge base", () => {
 });
 
 test("other owners / check exit codes are unchanged on the same repo", () => {
-  // WHY: the wrapper must change only the failed-diff path (AC-E331-3); a shared-history range still gives a result.
   const hit = cli(["owners", MANIFEST, "--range", "main...feat/a", "--repo", REPO]);
   assert.equal(hit.status, 1, hit.stderr);
   assert.match(hit.stdout, /^HIT  tools\/a\.ts  \(a: tools\/a\.ts\)$/m);
-  // E158: an empty range proves nothing about ownership, so it is the RANGE_EMPTY input error (was status 0).
   const none = cli(["owners", MANIFEST, "--range", "main...main", "--repo", REPO]);
   assert.equal(none.status, 2, none.stderr);
   assert.match(none.stderr, /fanout: error: RANGE_EMPTY:/);

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the v3.26.0 visual-report schema validator (Constitution §3.2):
-// validateVisualReport, validateVisualReports and the opt-in signal
-// designDeclaresStructuralAssertions. A report that merely exists is not enough:
-// PASS is rejected on a missing section, a failed or unverified canonical-state
-// or structural row, or a non-PASS verdict.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,7 +10,6 @@ import {
   designDeclaresStructuralAssertions,
 } from "../dist/gates/visual.js";
 
-// A fully-clearing v3.26 report.
 const GOOD = `# Visual — T01
 ## Widget Shape Verification
 - [x] widget.stepper — rendered
@@ -95,7 +87,6 @@ test("AC-4b: a blank/unverified structural result is also a failure", () => {
 });
 
 test("AC-5: header + separator rows are not counted as assertion failures", () => {
-  // GOOD has a header row + separator + 2 pass rows → zero failures.
   const v = validateVisualReport(GOOD);
   assert.deepEqual(v.failedStructuralAssertions, []);
 });
@@ -161,7 +152,7 @@ test("AC-7: validateVisualReports aggregates only failing task ids", () => {
 test("AC-8: missing visual file is skipped here (existence enforced upstream)", () => {
   const ws = tmpWs();
   const r = validateVisualReports(ws, ["T99"]);
-  assert.equal(r.ok, true); // no file → not validated here
+  assert.equal(r.ok, true);
 });
 
 test("AC-9: designDeclaresStructuralAssertions true only when section present", () => {
@@ -173,6 +164,5 @@ test("AC-9: designDeclaresStructuralAssertions true only when section present", 
   writeDesign(ws2, "feat", "## Mode\nfigma\n## Visual Baselines\n| a | b | c | d |\n");
   assert.equal(designDeclaresStructuralAssertions(ws2, "feat"), false);
 
-  // no design file
   assert.equal(designDeclaresStructuralAssertions(tmpWs(), "feat"), false);
 });

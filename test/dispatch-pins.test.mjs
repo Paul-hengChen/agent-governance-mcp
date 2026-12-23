@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for spec: specs/c14-dispatch-pins.md (T-C14-09, T-C14-10). dispatch_pins is a durable,
-// feature-scoped directive using the external_refs REPLACE + preserve algorithm; both polarities are
-// pinned so it cannot collapse onto the cut_approved or next_role patterns.
-// Spec-to-Test map and WHY: specs/e260e-comment-rationale.md (dispatch-pins.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,18 +14,13 @@ import { TOOL_REGISTRY } from "../dist/tools/registry.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip S1
-// gracefully (same guard as test/visual-round-sqlite.test.mjs) if absent.
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — S1 SQLite-ignore test skipped");
 }
-
-// ---- helpers ---------------------------------------------------------------
 
 function mkWs() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "agc-dpin-"));
@@ -39,27 +28,15 @@ function mkWs() {
   return ws;
 }
 
-// writeRaw always seeds a RAW pre-migration fixture (flat, deliberately).
 function writeRaw(ws, body) {
   fs.writeFileSync(path.join(ws, ".current", "handoff.md"), body, "utf-8");
 }
 
-// readRaw is always called AFTER a real writer call (writeHandoffState/
-// readHandoffState), which now writes to the lane-scoped path (e123b9 J2,
-// spec AC1) — these fixture workspaces carry no `.git`, so that's `_primary`.
 function readRaw(ws) {
   return fs.readFileSync(resolveCurrentLanePaths(ws).handoffPath, "utf-8");
 }
 
-// ============================================================================
-// AC-1: schema bump v7→v8, stamp-only migration
-// ============================================================================
-
 test("M1 (E435): v7 handoff (no dispatch_pins) migrates to v8 on read — field stays undefined, other fields preserved, qa_round dropped at 17", () => {
-  // WHY: the no-seed contract. A legacy v7 file (pre-dates the field) must
-  // climb to v8 WITHOUT gaining a synthetic dispatch_pins value — absence
-  // stays absence ("no pins recorded"). Sibling v7 fields and round counters
-  // must survive untouched (lossless, mirrors the v5→v6/v6→v7 precedent).
   const ws = mkWs();
   resetSession();
   writeRaw(
@@ -82,12 +59,8 @@ next_role: "sr-engineer"
 - next_role: sr-engineer
 `,
   );
-  // parseHandoff is intentionally read-only on disk (avoids recursion with
-  // writeHandoffState's own preserve-read) — the in-memory migrated shape is
-  // what we assert on-disk healing separately via readHandoffState below.
   const state = parseHandoff(ws);
   assert.equal(state.dispatch_pins, undefined, "v7→v8 must NOT seed dispatch_pins (absence is meaningful, AC-1)");
-  // Pre-existing fields preserved.
   assert.equal(state.active_feature, "legacy-v7-feat");
   assert.equal(state.last_agent, "pm");
   assert.equal(state.qa_round, undefined, "qa_round survives v7→v8 but v16→v17 drops it (E435 ruling (a))");
@@ -96,12 +69,6 @@ next_role: "sr-engineer"
 });
 
 test("M1b (E591): readHandoffState's fire-and-forget write-back heals the v7 file to CURRENT (18) on disk", async () => {
-  // Re-baselined for the lane-layout migration (e123a, qa-owned): CURRENT_VERSIONS.handoff
-  // is now 15 (v14→v15 added dispatch_mechanism/dispatch_mechanism_tier,
-  // stamp-only, seeds nothing). A v7 file heals all the way to v16 in one
-  // fire-and-forget write-back, seeding hop_count: 0 (DR-3, from the earlier
-  // v8→v9 step) AND the three v12 totals: 0 along the way; v9→v10, v10→v11,
-  // v12→v13, v13→v14, and v14→v15 add no field default of their own.
   const ws = mkWs();
   resetSession();
   writeRaw(
@@ -130,15 +97,7 @@ qa_round: 0
   assert.doesNotMatch(healed, /^visual_round(s_total)?:/m, "v17→v18 drops the v11→v12-seeded visual_rounds_total (E591)");
 });
 
-// ============================================================================
-// AC-8: legacy pending_notes `dispatch_pins: <role>=<model>` line stays inert
-// ============================================================================
-
 test("M4/AC-8: v7 handoff with a legacy 'dispatch_pins: sr-engineer=fable' pending_notes line migrates to v8 with the line byte-verbatim and the new field absent", () => {
-  // WHY: DR on AC-8 — the pre-c14 C8-era convention wrote the pin as a plain
-  // pending_notes string. The v7→v8 migration must NOT parse/extract that
-  // line into the new structured field (no semantic promotion on migrate);
-  // it becomes inert prose until a writer explicitly sets the field.
   const ws = mkWs();
   resetSession();
   writeRaw(
@@ -161,8 +120,6 @@ visual_round: 0
 - coordinator: dispatching sr-engineer now
 `,
   );
-  // parseHandoff is read-only on disk (see M1b for the on-disk heal check);
-  // assert on the in-memory migrated shape here.
   const state = parseHandoff(ws);
   assert.equal(state.dispatch_pins, undefined, "legacy pending_notes line must NOT be extracted into the new field (AC-8)");
   assert.deepEqual(
@@ -171,10 +128,6 @@ visual_round: 0
     "legacy pending_notes lines survive byte-verbatim, inert prose",
   );
 });
-
-// ============================================================================
-// AC-2: defensive read-time parser — unknown keys / malformed values dropped
-// ============================================================================
 
 test("P1: parseHandoff drops an unknown dispatch_pins role key from hand-edited YAML, keeps well-formed siblings", () => {
   const ws = mkWs();
@@ -349,10 +302,6 @@ dispatch_pins:
     "when every entry is malformed the result must collapse to undefined (single 'no pins' sentinel), never {}");
 });
 
-// ============================================================================
-// AC-3: REPLACE wholesale (not merged), including {} clears
-// ============================================================================
-
 test("W1: writeHandoffState emits dispatch_pins as a YAML map and parses it back verbatim", async () => {
   const ws = mkWs();
   resetSession();
@@ -390,7 +339,6 @@ test("W2: passing dispatch_pins REPLACES the map wholesale, including clearing a
     lastAgent: "coordinator",
     dispatchPins: { "sr-engineer": "fable", architect: "opus" },
   });
-  // A write dropping architect and adding a new role entirely — REPLACE, not merge.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -407,7 +355,6 @@ test("W2: passing dispatch_pins REPLACES the map wholesale, including clearing a
   assert.deepEqual(state.dispatch_pins, { "qa-engineer": "sonnet" },
     "write must REPLACE the whole map, not merge — sr-engineer/architect pins must be gone");
 
-  // Clearing with {} must also work (REPLACE semantics apply to the empty case too).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -426,10 +373,6 @@ test("W2: passing dispatch_pins REPLACES the map wholesale, including clearing a
   assert.equal(state.dispatch_pins, undefined, "REPLACE with {} must clear the map entirely");
 });
 
-// ============================================================================
-// AC-4: feature-scoped carry-forward when omitted; NO PM-re-entry re-arm
-// ============================================================================
-
 test("W3: a write omitting dispatch_pins on the SAME active_feature carries the map forward unchanged", async () => {
   const ws = mkWs();
   resetSession();
@@ -443,7 +386,6 @@ test("W3: a write omitting dispatch_pins on the SAME active_feature carries the 
     lastAgent: "coordinator",
     dispatchPins: { "sr-engineer": "fable" },
   });
-  // Downstream role write omits dispatchPins entirely.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -453,7 +395,6 @@ test("W3: a write omitting dispatch_pins on the SAME active_feature carries the 
     completedTasks: [],
     pendingNotes: ["sr-engineer: implementing"],
     lastAgent: "sr-engineer",
-    // dispatchPins intentionally omitted.
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -490,11 +431,6 @@ test("W4: active_feature change drops dispatch_pins (feature-scoped reset)", asy
 });
 
 test("W5: PM re-entry WITHOUT dispatch_pins preserves the map — NO re-arm (contrast with cut_approved)", async () => {
-  // WHY (the load-bearing contrast, AC-4 Decision Record): cut_approved RE-ARMS
-  // to undefined on every PM In_Progress re-entry that omits it. dispatch_pins
-  // must NOT follow that pattern — a PM bouncing a QA FAIL back to In_Progress
-  // must not silently un-pin a role mid-feature. It follows external_refs'
-  // polarity instead (feature-scoped preserve, no PM-re-entry re-arm).
   const ws = mkWs();
   resetSession();
   markStateRead(ws);
@@ -507,7 +443,6 @@ test("W5: PM re-entry WITHOUT dispatch_pins preserves the map — NO re-arm (con
     lastAgent: "coordinator",
     dispatchPins: { "sr-engineer": "fable" },
   });
-  // PM re-enters (e.g. after a QA-FAIL bounce) WITHOUT passing dispatchPins.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -517,17 +452,12 @@ test("W5: PM re-entry WITHOUT dispatch_pins preserves the map — NO re-arm (con
     lastAgent: "pm",
     completedTasks: [],
     pendingNotes: ["pm: re-evaluating after QA FAIL"],
-    // dispatchPins intentionally omitted — must NOT re-arm/drop.
   });
   resetSession();
   const state = parseHandoff(ws);
   assert.deepEqual(state.dispatch_pins, { "sr-engineer": "fable" },
     "PM re-entry omitting dispatch_pins must PRESERVE the existing map (no re-arm, unlike cut_approved)");
 });
-
-// ============================================================================
-// AC-5: file-mode only — SqliteHandoffStorage.writeState ignores the field
-// ============================================================================
 
 function mkSqliteWs() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dpin-sql-"));
@@ -561,17 +491,9 @@ sqliteDescribe("S1: SQLite storage ignores dispatch_pins", () => {
   });
 });
 
-// ============================================================================
-// T-C14-10: zod boundary rejection (tools/registry.ts UpdateStateArgs)
-// ============================================================================
-
 const UPDATE_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
 const GET_STATE_ENTRY = TOOL_REGISTRY.find((e) => e.name === "tw_get_state");
 
-// Drives the registry entry's zod parse. run() throws SYNCHRONOUSLY on a zod
-// failure, before any handler/gate/IO, so the issues are returned; on accept
-// the handler starts against an un-read workspace (pre-flight guard blocks the
-// write) and its eventual rejection is swallowed — we only assert the parse.
 function zodIssuesFor(dispatch_pins) {
   try {
     const pending = UPDATE_STATE_ENTRY.run({
@@ -590,10 +512,6 @@ function zodIssuesFor(dispatch_pins) {
 
 test("Z1: tw_update_state rejects an unknown dispatch_pins role key at the zod boundary", async () => {
   assert.ok(UPDATE_STATE_ENTRY, "tw_update_state must be registered in TOOL_REGISTRY");
-  // NOTE: ToolRegistryEntry.run throws SYNCHRONOUSLY on a zod parse failure
-  // (spec.zodSchema.parse(rawArgs) runs before spec.handler). Wrap in an
-  // async arrow so assert.rejects can convert the throw into an awaitable
-  // rejection (same idiom as the T-C9-10 next_role/resume_of tests).
   await assert.rejects(
     async () => {
       UPDATE_STATE_ENTRY.run({
@@ -601,7 +519,7 @@ test("Z1: tw_update_state rejects an unknown dispatch_pins role key at the zod b
         active_feature: "x",
         status: "In_Progress",
         agent_id: "pm",
-        dispatch_pins: { reviewer: "fable" }, // not one of the 8 AgentName keys
+        dispatch_pins: { reviewer: "fable" },
       });
     },
     /ZodError|unrecognized_keys|Unrecognized key/i,
@@ -617,7 +535,7 @@ test("Z2: tw_update_state rejects an empty-string dispatch_pins value at the zod
         active_feature: "x",
         status: "In_Progress",
         agent_id: "pm",
-        dispatch_pins: { "sr-engineer": "" }, // min(1) violated
+        dispatch_pins: { "sr-engineer": "" },
       });
     },
     /DISPATCH_PIN_TIER_REJECTED/,
@@ -634,7 +552,7 @@ test("Z3: tw_update_state rejects a >100-char dispatch_pins value at the zod bou
         active_feature: "x",
         status: "In_Progress",
         agent_id: "pm",
-        dispatch_pins: { pm: oversized }, // max(100) violated
+        dispatch_pins: { pm: oversized },
       });
     },
     /DISPATCH_PIN_TIER_REJECTED/,
@@ -650,7 +568,7 @@ test("Z4: tw_update_state rejects a non-object (array) dispatch_pins shape at th
         active_feature: "x",
         status: "In_Progress",
         agent_id: "pm",
-        dispatch_pins: ["sr-engineer", "fable"], // array, not object
+        dispatch_pins: ["sr-engineer", "fable"],
       });
     },
     /ZodError|invalid_type/i,
@@ -666,7 +584,7 @@ test("Z5: tw_update_state rejects a non-object (string) dispatch_pins shape — 
         active_feature: "x",
         status: "In_Progress",
         agent_id: "pm",
-        dispatch_pins: "sr-engineer=fable", // scalar string, the legacy C8-era shape
+        dispatch_pins: "sr-engineer=fable",
       });
     },
     /ZodError|invalid_type/i,
@@ -674,13 +592,7 @@ test("Z5: tw_update_state rejects a non-object (string) dispatch_pins shape — 
   );
 });
 
-// E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the dispatch_pins enum, so 7 keys.
-// E613 re-pin (docs/tickets/E613.md change 3): researcher leaves it too, so 6 keys.
-// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves it too, so 5 keys.
 test("Z6: tw_update_state ACCEPTS a valid dispatch_pins map for all 5 pinnable role keys (positive control)", async () => {
-  // Positive control for Z1-Z5 above — proves the schema isn't accidentally
-  // rejecting everything. Exercises a real self-loop write
-  // (pm:In_Progress -> pm:In_Progress) so no build-entry gate interferes.
   const { setActiveStorage, FileHandoffStorage } = await import("../dist/tools/storage.js");
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs();
@@ -692,8 +604,6 @@ test("Z6: tw_update_state ACCEPTS a valid dispatch_pins map for all 5 pinnable r
     pendingNotes: ["seed"],
     lastAgent: "pm",
   });
-  // Force the seed's last_updated off the wall clock so it cannot trip the
-  // stamp-provenance check (E148, docs/backlog.md) — see test/e148-seed-stamp.mjs.
   forceSeedStamp(ws);
   resetSession();
   markStateRead(ws);
@@ -728,8 +638,6 @@ test("Z7: tw_update_state ACCEPTS an empty dispatch_pins object ({} clears, per 
     lastAgent: "pm",
     dispatchPins: { pm: "opus" },
   });
-  // Force the seed's last_updated off the wall clock so it cannot trip the
-  // stamp-provenance check (E148, docs/backlog.md) — see test/e148-seed-stamp.mjs.
   forceSeedStamp(ws);
   resetSession();
   markStateRead(ws);
@@ -745,14 +653,9 @@ test("Z7: tw_update_state ACCEPTS an empty dispatch_pins object ({} clears, per 
   assert.ok(!result.isError, `an empty {} dispatch_pins must not be rejected by zod; got: ${result.content?.[0]?.text}`);
 });
 
-// ============================================================================
-// E300: dispatch_pins value enum (opus | sonnet | haiku | fable) at the boundary
-// ============================================================================
-
 test("E300-Z8: every one of the four tiers is accepted at the zod boundary, for every role key (positive control)", () => {
   for (const tier of ["opus", "sonnet", "haiku", "fable"]) {
     const pins = Object.fromEntries(
-      // E612 re-pin: design-auditor is no longer a dispatch_pins key. E613 re-pin: nor is researcher. E615: nor release-engineer.
       ["pm", "architect", "sr-engineer", "qa-engineer", "code-reviewer"]
         .map((r) => [r, tier]),
     );
@@ -869,17 +772,7 @@ test("E300-R3: tw_get_state with no pins emits NO advisory and text identical to
   assert.ok(out.content[0].text === expected, "no pins: byte-identical to storage text");
 });
 
-// ============================================================================
-// E308: single-source tier enum — the eight inputSchema enums are generated
-// ============================================================================
-
-// E612 re-pin (docs/tickets/E612.md change 2): design-auditor leaves the dispatch_pins properties, eight -> seven.
-// E613 re-pin (docs/tickets/E613.md change 3): researcher leaves them, seven -> six.
-// E615 re-pin (docs/tickets/E615.md change 2): release-engineer leaves them, six -> five.
 test("E308-S1: the five dispatch_pins inputSchema enums deep-equal MODEL_TIERS and are five distinct array objects (no shared mutable reference)", async () => {
-  // WHY: the tier list is one constant; a hand-copied literal in one role entry
-  // would let the tool description drift from the zod enum. Distinct arrays
-  // stop a client mutation of one role's enum from leaking into the others.
   const { MODEL_TIERS } = await import("../dist/tools/skill-frontmatter.js");
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_update_state");
   const props = entry.inputSchema.properties.dispatch_pins.properties;

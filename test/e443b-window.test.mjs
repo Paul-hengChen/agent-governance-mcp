@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-7..A2-10, A2-15..A2-18: how the lane launcher drives a
-// lane's window (tools/lane-launch.ts) — starting a session, the two sends, usage-limit pauses, the wake line,
-// Enter, window-gone resume, the Unknown command retry and the host pre-checks.
-// WHY: a lane cut off by a usage limit or a closed window must not be lost and must not be restarted from
-// scratch (no second `agc feature start`, nothing written under its .current/, its dispatch_pins untouched);
-// a weekly limit must never be woken automatically; the prompt a lane receives must be exactly
-// `fanout.mjs render --batch`'s output; and a host that would switch a lane's model or turn automatic continue
-// off is refused before anything starts.
-// Seams: test/fixtures/e443b/harness.mjs — a scripted window driver (its windows show the ready marker; tests
-// append host lines between polls), a fake clock, temp host settings paths, a feature-start runner that only
-// runs `git worktree add` in a temp primary. No real iTerm2, session or `agc feature start`. Each title starts
-// with its AC id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -43,7 +29,6 @@ const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
 const launchCmd = (wt, id) => `cd ${quote(wt)} && claude --permission-mode bypassPermissions -n ${id}`;
 
-/** The lane's `render --batch` prompt for base `base`, as the launcher must send it. */
 async function batchPrompt(env, id, base) {
   const { parseManifest, renderPrompt } = await loadManifestTools();
   const r = renderPrompt(parseManifest(fs.readFileSync(env.manifest, "utf8")), id, { batch: true, base, primary: env.primary });
@@ -51,7 +36,6 @@ async function batchPrompt(env, id, base) {
   return r.prompt;
 }
 
-/** A lane-local handoff with dispatch_pins under the worktree's .current/, to prove nothing there is written. */
 function seedLaneCurrent(env, id) {
   const file = path.join(env.worktree(id), ".current", id, "handoff.md");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -65,13 +49,7 @@ const START_SENDS = (prompt) => [
   ["", true],
 ];
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-7 — weekly limit
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-7: a weekly-limit line with no Continuing automatically at after it pauses the lane as paused-weekly, never woken; others continue", async () => {
-  // WHY: a weekly limit lasts days; waking it would only hit the limit again. Automatic continue (a
-  // `Continuing automatically at` line after it) means the host itself resumes, so that lane keeps running.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1"), lane("t2", "T2")] });
   const h1 = makeDeps(env, {
@@ -102,13 +80,7 @@ test("A2-7: a weekly-limit line with no Continuing automatically at after it pau
   assert.equal(laneStatus(env, "t1"), "paused-weekly");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-8 — automatic continue stopped, then the wake line
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-8: Automatic continue stopped marks paused-stopped; the next run sends the wake line into the same window only", async () => {
-  // WHY: after the limit resets the lane resumes in its own session (Crash-Resume), with its pins and state
-  // untouched: no new window, no agc feature start, no write under its .current/.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h1 = makeDeps(env, { onPoll: (n) => n === 1 && h1.driver.show("t1", SIG.stopped) });
@@ -133,12 +105,7 @@ test("A2-8: Automatic continue stopped marks paused-stopped; the next run sends 
   assert.deepEqual(treeSnapshot(path.join(env.worktree("t1"), ".current")), snap, "nothing under the worktree's .current/ changed");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-9 — Press enter to continue
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-9: Press enter to continue gets one empty write text from the launcher and the lane stays running", async () => {
-  // WHY: the host waits for a key after some limit notices; nobody is at the keyboard of a batch lane.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h = makeDeps(env, {
@@ -156,12 +123,7 @@ test("A2-9: Press enter to continue gets one empty write text from the launcher 
   assert.ok(h.out.includes("finished t1 — lane report"), "it stayed running until its report");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-10 — window gone, then resume
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-10: a lane whose window closed is not finished and is resumed in a new window in the same worktree", async () => {
-  // WHY: a stray click must not lose a lane, and must not count as its final report.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h1 = makeDeps(env, {
@@ -191,12 +153,7 @@ test("A2-10: a lane whose window closed is not finished and is resumed in a new 
   assert.deepEqual(treeSnapshot(path.join(env.worktree("t1"), ".current")), snap, "nothing under the worktree's .current/ changed");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-15 / A2-16 — starting a lane
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-15: a new lane gets one agc feature start and its session opens in the new worktree; an existing worktree is reused", async (t) => {
-  // WHY: the launcher replaces the human's lane-protocol §1 step 1; it must never create a worktree twice.
   const L = await loadLaunch();
 
   await t.test("new lane", async () => {
@@ -241,7 +198,6 @@ test("A2-15: a new lane gets one agc feature start and its session opens in the 
       "--path",
       "/w/t1",
     ]);
-    // A worktree path with a quote, a space and shell metacharacters stays one literal word.
     const odd = "/tmp/it's a $(lane) `x` dir";
     assert.equal(L.launchCommand(odd, "t1"), launchCmd(odd, "t1"));
     assert.equal(L.shellQuote(""), "''");
@@ -249,8 +205,6 @@ test("A2-15: a new lane gets one agc feature start and its session opens in the 
 });
 
 test("A2-16: the CLI starts with no prompt; the slash line, then the render --batch output in one write text, each followed by an empty write text", async () => {
-  // WHY: Phase 0 verified this exact send method; the prompt must equal the integrator's own render output so
-  // a launcher-started lane gets the same instructions as a hand-started one.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h = makeDeps(env, { onPoll: () => laneReport(env, "t1") });
@@ -268,7 +222,6 @@ test("A2-16: the CLI starts with no prompt; the slash line, then the render --ba
   assert.equal(prompt, cli.stdout, "renderPrompt batch output == fanout.mjs render --batch --base <sha> stdout");
   assert.deepEqual(win.writes, START_SENDS(cli.stdout), "slash line first, then the whole prompt in one write text");
 
-  // Timing (Decision 9): a 6 s settle after the ready marker, 0.5 s between the text and the empty write text.
   const ev = h.timeline;
   const at = (pred, from = 0) => ev.findIndex((e, i) => i >= from && pred(e));
   const open = at((e) => e.kind === "open");
@@ -283,13 +236,7 @@ test("A2-16: the CLI starts with no prompt; the slash line, then the render --ba
   }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-17 — Unknown command
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-17: Unknown command after the slash line is resent at most 3 times, then the lane is start-failed and frees its slot", async (t) => {
-  // WHY: right after start the MCP server may not be connected yet; a bounded retry covers that without
-  // holding a slot forever.
   const L = await loadLaunch();
   const lanes = [lane("t1", "T1"), lane("t2", "T2")];
   const SLASH_NEW = "/agent-governance-mcp:teamwork";
@@ -307,7 +254,6 @@ test("A2-17: Unknown command after the slash line is resent at most 3 times, the
     assert.equal(laneRecord(env, "t1").reason, "Unknown command after 3 resends");
     assert.ok(h.out.includes("start failed t1 — Unknown command after 3 resends"), h.out.join("\n"));
     assert.equal(h.driver.of("t2").length, 1, "the freed slot starts the queued lane");
-    // resends 10 s apart
     const idx = h.timeline.map((e, i) => (e.kind === "write" && (e.text === SLASH || e.text === SLASH_NEW) && e.id === win.id ? i : -1)).filter((i) => i >= 0);
     for (let k = 1; k < idx.length; k++) {
       const gap = h.timeline.slice(idx[k - 1], idx[k]).filter((e) => e.kind === "sleep").reduce((s, e) => s + e.ms, 0);
@@ -327,13 +273,7 @@ test("A2-17: Unknown command after the slash line is resent at most 3 times, the
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A2-18 — host pre-checks
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A2-18: no trust entry, no iTerm2, autoContinueAtUsageLimit in project/local settings, or fallbackModel anywhere refuses, naming the cause", async (t) => {
-  // WHY: an untrusted folder stalls the session on a dialog nobody answers; autoContinueAtUsageLimit in a
-  // project or local file turns automatic continue off; fallbackModel would switch a lane's model.
   const L = await loadLaunch();
   const AUTO = (f) => REFUSED(`${f} sets autoContinueAtUsageLimit; remove it (a project or local settings file that sets it turns automatic continue off)`);
   const FALLBACK = (f) => REFUSED(`${f} sets fallbackModel; remove it (a lane never switches its role's model)`);

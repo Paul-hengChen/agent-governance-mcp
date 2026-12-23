@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Tests for tools/lane-migrate.ts, which moves a workspace's per-lane files from the flat `.current/` layout into
-// the per-lane `.current/<lane>/` layout (specs/e123a-lane-layout-migration.md AC6, AC7, AC10, AC15).
-// Labels: FL (flat to lane), CONFLICT, CALLERS1, COUNT (moved + skipped count).
-// Rationale: specs/e260g-comment-rationale.md (test/lane-migrate.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,8 +12,6 @@ import { LANE_FILES } from "../dist/tools/lane-paths.js";
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_ROOT = path.resolve(path.dirname(__filename), "..");
 
-// A minimal, real-shaped handoff.md whose active_feature resolves (via
-// resolveLaneName) to lane "e163" — the spec's own AC4 worked example.
 function handoffBody(activeFeature) {
   return `---
 schema_version: 15
@@ -57,10 +49,6 @@ function laneDir(ws, lane) {
   return path.join(currentDir(ws), lane);
 }
 
-// LANE_FILES also carries "tasks" (tasks.md), marked `noFlatCounterpart`: its older location is not flat
-// `.current/tasks.md`, so the runner never moves it. OPTIONAL_FILENAMES and ALL_FILENAMES stay derived from the
-// full registry; assertions about what the runner MOVES use MOVABLE_FILENAMES, the same filter lane-migrate.ts
-// applies.
 const OPTIONAL_FILENAMES = LANE_FILES.filter((f) => !f.required).map((f) => f.filename);
 const ALL_FILENAMES = LANE_FILES.map((f) => f.filename);
 const MOVABLE_FILENAMES = LANE_FILES.filter((f) => !f.noFlatCounterpart).map((f) => f.filename);
@@ -68,9 +56,6 @@ const MOVABLE_OPTIONAL_FILENAMES = LANE_FILES.filter((f) => !f.required && !f.no
   (f) => f.filename,
 );
 
-// Seeds every LANE_FILES entry the runner moves, including pendingTickets and baseSha, but not tasks
-// (noFlatCounterpart). The name "Five" is kept so call sites stay unchanged; callers compare against
-// MOVABLE_FILENAMES / MOVABLE_OPTIONAL_FILENAMES, both derived from LANE_FILES, so the helper tracks the registry.
 function seedAllFiveFiles(ws, activeFeature) {
   writeFlatFile(ws, "handoff.md", handoffBody(activeFeature));
   writeFlatFile(ws, "telemetry.jsonl", '{"ts":"t1","gate":"g","error_code":"e","agent_id":"a","feature":"f"}\n');
@@ -81,14 +66,9 @@ function seedAllFiveFiles(ws, activeFeature) {
   writeFlatFile(ws, "base-sha", "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2");
 }
 
-// ============================================================================
-// AC6 — flat -> lane
-// ============================================================================
-
 test("FL1: full-fixture move — all 5 present files move from flat .current/ into .current/<lane>/, none touched by non-LANE_FILES paths", async () => {
   const ws = mkFlatWorkspace();
   seedAllFiveFiles(ws, "e163-ci-gate-ordering");
-  // Non-lane files that must NEVER be touched.
   fs.writeFileSync(path.join(currentDir(ws), ".config.json"), '{"taskPattern":"x"}');
   fs.writeFileSync(path.join(currentDir(ws), "exemptions.json"), "{}");
   fs.writeFileSync(path.join(ws, "tasks.md"), "# tasks\n");
@@ -104,7 +84,6 @@ test("FL1: full-fixture move — all 5 present files move from flat .current/ in
     assert.ok(!fs.existsSync(path.join(currentDir(ws), filename)), `${filename} must no longer exist at the flat path`);
   }
 
-  // Never-touched files verification.
   assert.equal(fs.readFileSync(path.join(currentDir(ws), ".config.json"), "utf-8"), '{"taskPattern":"x"}', ".config.json must be untouched");
   assert.equal(fs.readFileSync(path.join(currentDir(ws), "exemptions.json"), "utf-8"), "{}", "exemptions.json must be untouched");
   assert.equal(fs.readFileSync(path.join(ws, "tasks.md"), "utf-8"), "# tasks\n", "tasks.md must be untouched");
@@ -126,21 +105,15 @@ test("FL2: handoff-only fixture — the 4 optional sidecars are skipped silently
 
 test("FL3: a missing required entry (handoff.md absent) throws and moves nothing", async () => {
   const ws = mkFlatWorkspace();
-  writeFlatFile(ws, "telemetry.jsonl", "{}\n"); // optional file present, but handoff.md missing
+  writeFlatFile(ws, "telemetry.jsonl", "{}\n");
   await assert.rejects(() => migrateFlatToLane(ws, { lane: "e163" }), /required lane file handoff\.md not found/);
-  // Nothing moved: the optional file must still be at its flat path.
   assert.ok(fs.existsSync(path.join(currentDir(ws), "telemetry.jsonl")), "no move may have occurred when the required entry is absent");
 });
 
 test("FL4 (e123b9 J2, spec AC2, Decision 1 — FLIPPED): with no opts.lane, migrateFlatToLane derives the destination from resolveCurrentLane(ws) (PRIMARY_LANE for a workspace with no .git), NOT from the flat handoff's active_feature (the retired D1 fallback)", async () => {
   const ws = mkFlatWorkspace();
-  // active_feature names a real ticket-id-shaped token ("e163..."), but the
-  // lane must NOT be derived from it: this workspace has no .git, so
-  // resolveCurrentLane falls back to PRIMARY_LANE regardless of
-  // active_feature's content. (AC2; the old D1 fallback that read the lane
-  // from active_feature is retired)
   writeFlatFile(ws, "handoff.md", handoffBody("e163-ci-gate-ordering"));
-  const result = await migrateFlatToLane(ws); // no opts.lane — exercise the real default
+  const result = await migrateFlatToLane(ws);
   assert.equal(result.lane, "_primary", "AC2: default lane is resolveCurrentLane(ws), not resolveLaneName(active_feature)");
   assert.ok(fs.existsSync(path.join(laneDir(ws, "_primary"), "handoff.md")));
   assert.ok(!fs.existsSync(laneDir(ws, "e163")), "the retired active_feature-derived lane must NOT be used");
@@ -148,19 +121,14 @@ test("FL4 (e123b9 J2, spec AC2, Decision 1 — FLIPPED): with no opts.lane, migr
 
 test("FL5 (e123b9 J2, spec AC2 proof — Decision 1): a checked-out feat/<id>-* branch wins over a flat handoff's active_feature naming a DIFFERENT ticket", async () => {
   const ws = mkFlatWorkspace();
-  // active_feature names a DIFFERENT ticket than the checked-out branch.
   writeFlatFile(ws, "handoff.md", handoffBody("e999-some-other-stale-ticket"));
   fs.mkdirSync(path.join(ws, ".git"));
   fs.writeFileSync(path.join(ws, ".git", "HEAD"), "ref: refs/heads/feat/e163-ci-gate-ordering\n");
-  const result = await migrateFlatToLane(ws); // no opts.lane
+  const result = await migrateFlatToLane(ws);
   assert.equal(result.lane, "e163", "the migrated lane must match the checked-out branch, not the stale active_feature");
   assert.ok(fs.existsSync(path.join(laneDir(ws, "e163"), "handoff.md")));
   assert.ok(!fs.existsSync(laneDir(ws, "e999")), "the stale active_feature-derived lane must never be created");
 });
-
-// ============================================================================
-// AC7 — conflict: refuse, never clobber.
-// ============================================================================
 
 test("CONFLICT1: a pre-existing DIFFERING .current/<lane>/handoff.md throws, and BOTH the source and destination stay byte-unchanged", async () => {
   const ws = mkFlatWorkspace();
@@ -181,7 +149,7 @@ test("CONFLICT2 (documented safety posture, not itself an AC): an IDENTICAL-cont
   const body = handoffBody("e163-ci-gate-ordering");
   writeFlatFile(ws, "handoff.md", body);
   fs.mkdirSync(laneDir(ws, "e163"), { recursive: true });
-  fs.writeFileSync(path.join(laneDir(ws, "e163"), "handoff.md"), body); // byte-identical to the source
+  fs.writeFileSync(path.join(laneDir(ws, "e163"), "handoff.md"), body);
 
   const result = await migrateFlatToLane(ws, { lane: "e163" });
   assert.deepEqual(result.moved, ["handoff.md"], "an identical-content destination still counts as moved (idempotent resume)");
@@ -189,16 +157,7 @@ test("CONFLICT2 (documented safety posture, not itself an AC): an IDENTICAL-cont
   assert.ok(!fs.existsSync(path.join(currentDir(ws), "handoff.md")), "the redundant flat source must be removed, not left behind");
 });
 
-// ============================================================================
-// The migration is wired into the server only through the lock-free core migrateFlatToLaneLocked. The public
-// lock-acquiring wrapper stays referenced only inside tools/lane-migrate.ts: a
-// caller already holding the per-lane lock must call the core, or it would self-deadlock re-acquiring the lock (AC12).
-// ============================================================================
-
 test("CALLERS1 (e123b9 J2, spec AC12): the PUBLIC migrateFlatToLane( wrapper is CALLED ONLY in tools/lane-migrate.ts's own SOURCE — never by readHandoffState/writeHandoffStateCore/tw_get_state/tw_update_state/any gates/ predicate/index.ts/TOOL_REGISTRY", () => {
-  // Scoped to the TypeScript source tree (not dist/, which also names the symbols, nor test/). Matches an actual
-  // CALL, the name directly followed by "(", so "migrateFlatToLaneLocked(" never counts and neither do comments in
-  // tools/handoff-parse.ts and tools/handoff-write.ts that merely name the wrapper in prose.
   const dirs = ["tools", "gates", "guards", "prompts", "bin", "index.ts"];
   let output;
   try {
@@ -245,24 +204,12 @@ test("CALLERS-LOCKED (e123b9 J2, spec AC12/AC13 — allow-list): migrateFlatToLa
   );
 });
 
-// ============================================================================
-// AC15 — the runner's moved-or-skipped key count equals the MOVABLE subset of LANE_FILES.length on the full
-// fixture, derived from the registry. "tasks" is registered but noFlatCounterpart, so the runner neither moves nor
-// skips it and it must be excluded from the count.
-// ============================================================================
-
 test("COUNT1: migrateFlatToLane's moved+skipped count equals MOVABLE_FILENAMES.length (LANE_FILES minus the noFlatCounterpart tasks entry) on the full 5-file fixture", async () => {
   const ws = mkFlatWorkspace();
   seedAllFiveFiles(ws, "e163-ci-gate-ordering");
   const result = await migrateFlatToLane(ws, { lane: "e163" });
   assert.equal(result.moved.length + result.skipped.length, MOVABLE_FILENAMES.length);
 });
-
-// ============================================================================
-// AC15 — sidecar merge at migration: a pre-existing lane sidecar merges with the flat source's lines first (flat =
-// oldest), never refuses, and is atomic. handoff.md is unchanged by this AC (CONFLICT1 covers its
-// refuse-on-differing-content posture); this block covers the 4 optional LANE_FILES entries.
-// ============================================================================
 
 const MERGE_CASES = [
   ["telemetry.jsonl", '{"ts":"t1","gate":"g1"}\n', '{"ts":"t2","gate":"g2"}\n', '{"ts":"c1","gate":"gc1"}\n', '{"ts":"c2","gate":"gc2"}\n'],
@@ -304,7 +251,7 @@ test("MERGE2 (AC15): a fixture with ONLY a flat sidecar (no pre-existing lane fi
 test("MERGE3 (AC15): a flat sidecar with no trailing newline gets a separator inserted so the two JSONL streams never fuse into one malformed line", async () => {
   const ws = mkFlatWorkspace();
   writeFlatFile(ws, "handoff.md", handoffBody("e163-ci-gate-ordering"));
-  writeFlatFile(ws, "usage.jsonl", '{"ts":"no-trailing-newline"}'); // deliberately no \n
+  writeFlatFile(ws, "usage.jsonl", '{"ts":"no-trailing-newline"}');
   fs.mkdirSync(laneDir(ws, "e163"), { recursive: true });
   fs.writeFileSync(path.join(laneDir(ws, "e163"), "usage.jsonl"), '{"ts":"lane-line"}\n');
 
@@ -327,7 +274,7 @@ test("MERGE4 (AC15): handoff.md (the required entry) is UNCHANGED by AC15 — a 
 
 test("MERGE5 (AC15): a flat AND lane usage.jsonl present together with NO handoff.md conflict does NOT throw", async () => {
   const ws = mkFlatWorkspace();
-  writeFlatFile(ws, "handoff.md", handoffBody("e163-ci-gate-ordering")); // no lane handoff.md yet — no conflict
+  writeFlatFile(ws, "handoff.md", handoffBody("e163-ci-gate-ordering"));
   writeFlatFile(ws, "usage.jsonl", '{"ts":"flat"}\n');
   fs.mkdirSync(laneDir(ws, "e163"), { recursive: true });
   fs.writeFileSync(path.join(laneDir(ws, "e163"), "usage.jsonl"), '{"ts":"lane"}\n');
@@ -335,13 +282,6 @@ test("MERGE5 (AC15): a flat AND lane usage.jsonl present together with NO handof
   await assert.doesNotReject(() => migrateFlatToLane(ws, { lane: "e163" }));
   assert.equal(fs.readFileSync(path.join(laneDir(ws, "e163"), "usage.jsonl"), "utf-8"), '{"ts":"flat"}\n{"ts":"lane"}\n');
 });
-
-// ============================================================================
-// pendingTickets moves flat->lane and is never merged. Unlike the four JSONL sidecars (MERGE1-5) it is
-// committed markdown, so `isAppendLog` excludes it from the merge branch: identical bytes drop, conflicting bytes
-// refuse, as with handoff.md (CONFLICT1/MERGE4). Concatenating would yield duplicate "## Applied" sections and
-// duplicate lane_local_ids.
-// ============================================================================
 
 test("AC10 (e179): a pendingTickets file present ONLY at the flat source moves in flat->lane like any other optional sidecar", async () => {
   const ws = mkFlatWorkspace();
@@ -387,11 +327,6 @@ test("AC10 (e179): conflicting-content pendingTickets at both flat and lane ends
   assert.equal(fs.readFileSync(path.join(laneDir(ws, "e163"), "pending-tickets.md"), "utf-8"), laneBody, "the conflicting DESTINATION must be byte-unchanged after a refused move — no silent clobber, no data loss");
 });
 
-// ============================================================================
-// The "tasks" entry is noFlatCounterpart: its older location is the taskPaths-resolved root file, not flat
-// `.current/tasks.md`, so the runner and hasFlatLaneFiles ignore it.
-// ============================================================================
-
 test("AC2 (e125a): a flat .current/tasks.md is neither moved nor read by migrateFlatToLane — it is untouched and absent from moved/skipped", async () => {
   const ws = mkFlatWorkspace();
   writeFlatFile(ws, "handoff.md", handoffBody("e163-ci-gate-ordering"));
@@ -417,9 +352,6 @@ test("AC2 (e125a): hasFlatLaneFiles ignores a flat .current/tasks.md on its own 
     false,
     "a flat tasks.md alone must not trip hasFlatLaneFiles — its flat<->lane transition belongs to the tasks lane migration, not the E123 own-workspace trigger",
   );
-  // Sanity: an ordinary LANE_FILES entry (e.g. telemetry.jsonl) DOES trip it —
-  // proves the false result above is about tasks.md specifically, not a
-  // broken predicate.
   writeFlatFile(ws, "telemetry.jsonl", "{}\n");
   assert.equal(hasFlatLaneFiles(ws), true, "an ordinary flat sidecar must still trip hasFlatLaneFiles");
 });

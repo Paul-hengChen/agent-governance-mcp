@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E343-01) for specs/e292-sister-repos.md AC-E343-1..3: `render` swaps the template's lane-rules pointer
-// only through `replaceLanePointer`, which refuses (undefined) unless the pointer occurs exactly once. WHY: with a
-// plain string replace, a template whose wording drifted silently dropped the addendum from the prompt and sent a
-// lane to work without the repo's rules; the guard makes that a loud, collected render error. The guard applies only
-// while a replacement is made (key set); with the key unset nothing is replaced, so nothing is guarded. Fixtures:
-// the frozen wave7 manifest copy, temp primaries and temp install roots under os.tmpdir() (the `template` and
-// `installRoot` seams); nothing reads this repo's own config.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -42,16 +33,11 @@ test("AC-E343-2 replaceLanePointer replaces the one occurrence, else returns und
   assert.equal(replaceLanePointer(`${LANE_PROTOCOL_POINTER}x${LANE_PROTOCOL_POINTER}`, R), undefined, "two occurrences");
   assert.equal(replaceLanePointer(LANE_PROTOCOL_POINTER.repeat(3), R), undefined, "three occurrences");
   assert.equal(replaceLanePointer("", R), undefined);
-  // adjacent / overlapping-prefix: the second search must start inside the first match's span
   assert.equal(replaceLanePointer(LANE_PROTOCOL_POINTER + LANE_PROTOCOL_POINTER, R), undefined);
-  // the replacement is inserted literally ($ patterns are not interpreted)
   assert.equal(replaceLanePointer(`x${LANE_PROTOCOL_POINTER}y`, "$&$1"), "x$&$1y");
-  // the real template: the result differs from it only by that one span
   const real = replaceLanePointer(PROMPT_TEMPLATE_3B, R);
   assert.equal(real, PROMPT_TEMPLATE_3B.replace(LANE_PROTOCOL_POINTER, () => R));
 });
-
-// --- AC-E343-3 ------------------------------------------------------------------------------------------------
 
 let n = 0;
 const fresh = (label) => {
@@ -103,14 +89,12 @@ test("AC-E343-3 key set + template with the pointer twice -> TEMPLATE_POINTER_AB
 });
 
 test("AC-E343-3 collected together with another missing-source error", () => {
-  // WHY: the report must be complete — fixing the mailbox root must not reveal a second, template error.
   const r = renderPrompt(manifest(), "e177a", { summary: "S", reading: ["R1"], primary: setPrimary(), installRoot: installRoot(), template: TEMPLATE_NO_POINTER });
   assert.equal(r.ok, false);
   assert.deepEqual(r.errors.map((e) => e.code).sort(), ["MAILBOX_ROOT_ABSENT", "TEMPLATE_POINTER_ABSENT"]);
 });
 
 test("AC-E343-3 key unset + the same seam: render succeeds, template filled, no guard", () => {
-  // WHY: nothing is replaced while the key is unset, so a pointer-less template is not an error there.
   for (const template of [TEMPLATE_NO_POINTER, TEMPLATE_TWO_POINTERS]) {
     const r = render(primaryWith(undefined), { template });
     assert.equal(r.ok, true, JSON.stringify(r.errors));
@@ -120,7 +104,6 @@ test("AC-E343-3 key unset + the same seam: render succeeds, template filled, no 
   const ticket = manifest().dispatchable.find((l) => l.lane === "e177a")?.ticket;
   assert.ok(ticket, "fixture lane has a ticket");
   assert.equal(render(primaryWith(undefined), { template: "T <票> end\n" }).prompt, `T ${ticket} end\n`);
-  // key present but unusable config: still the unset path, still no guard
   const broken = primaryWith(undefined);
   fs.mkdirSync(path.join(broken, ".current"));
   fs.writeFileSync(path.join(broken, ".current", ".config.json"), "{ nope");
@@ -136,7 +119,6 @@ test("AC-E343-3 key set + default template (no seam) still renders the two-layer
 });
 
 test("AC-E343-3 the CLI never offers the template seam", () => {
-  // WHY: the seam is test-only; the CLI flag surface must not grow a way to swap the template.
   const src = fs.readFileSync(path.join(ROOT, "tools", "fanout-manifest.ts"), "utf8");
   assert.ok(!/["']--template["']/.test(src));
 });

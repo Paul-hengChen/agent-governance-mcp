@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// E441 (specs/e436-stale-paths-tool-contracts): six tool descriptions are contracts with exact text;
-// tw_get_state's blocked list equals the set of tools whose handlers call enforcePreFlight.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -68,7 +64,6 @@ function walk(dir, out = []) {
 }
 
 test("AC5: tw_get_state's blocked list equals the tools whose handlers call enforcePreFlight", () => {
-  // Call sites are `enforcePreFlight(<workspace>, "<tool>")`; the definition has a typed parameter list.
   const guarded = new Set();
   const re = /enforcePreFlight\(([^)]*)\)/g;
   for (const f of walk(path.join(ROOT, "tools"))) {

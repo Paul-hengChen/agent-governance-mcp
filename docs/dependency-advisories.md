@@ -64,7 +64,7 @@ and `types.js` (`tools/registry.ts`). It imports no `client/*` module and no
 The RAG path (`tools/rag.ts`) loads `@xenova/transformers` with a dynamic
 `import()` (`tools/rag.ts:113`) only in SQLite mode: `tw_index_prd`
 (`tools/rag.ts:168`) and `tw_clear_prd_chunks` (`tools/rag.ts:228`) refuse
-outside it, and the only other `embedText` caller is `tools/storage-sqlite.ts:856`.
+outside it, and the only other `embedText` caller is `tools/storage-sqlite.ts:834`.
 Stdio mode, the default, never loads it. The pipeline embeds text only; it
 never decodes an image.
 

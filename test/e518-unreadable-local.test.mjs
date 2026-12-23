@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E518-02) for docs/tickets/E518.md S5 (three cases) and S6 (specs/e518-close-stopped-lane.md, design
-// decisions 3, 4 and 6). S1–S4 and S8 live in test/e518-branch-read.test.mjs.
-// WHY (S5): the close pass may only close a stopped lane's window on positive evidence that every ticket was
-// verified (R9). A branch that cannot be read, a branch without the ticket's id, or a manifest that names no
-// integration branch is no evidence, so the window is kept, the kept line explains it, and the run still exits 0.
-// A local branch that exists but lacks the id does not fall through to `origin/<name>` (decision 4), and the
-// ticket is matched by its `id` field, never by file name (decision 5).
-// WHY (S6): under `"knowledge": "local"` the tickets live in the primary checkout, not on any branch, so the second
-// read is the primary's ticket directory and the integration branch is not consulted (decision 6); the same
-// `done`-only condition applies.
-// Over the E443b stand-ins with a real temp git primary; see test/fixtures/e518/flow.mjs. Each scenario is one
-// test; its cases are subtests titled with the case.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -66,8 +52,6 @@ async function stoppedLane(L, env, laneId, ids) {
   return { driver: h1.driver, win, before: win.writes.length, recBefore: structuredClone(laneRecord(env, laneId)) };
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5: an unreadable integration branch keeps the window, prints the kept line, exits 0", async (t) => {
   const L = await loadLaunch();
 
@@ -81,7 +65,6 @@ test("S5: an unreadable integration branch keeps the window, prints the kept lin
   });
 
   await t.test("case 2: the local branch exists but no ticket file on it carries the id (origin reads done: no fall-through)", async () => {
-    // The branch's t1.md reads `done` but under another id: the file name is not the match key.
     const env = makeEnv({ lanes: [laneOf("t1", ["T1"])] });
     const s = await stoppedLane(L, env, "t1", ["T1"]);
     makeIntegBranch(env, {

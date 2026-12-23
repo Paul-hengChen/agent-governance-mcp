@@ -1,20 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E209-02) for the E209 fix in scripts/test-lock.mjs (specs/e209-test-infra-fixes.md,
-// AC-E209-1, -2, -4): a freshly acquired lock must never be observable empty, so a late
-// reclaimer holding the STALE observation "" (from an earlier crashed, zero-byte lock)
-// cannot unlink a live lock.
-//
-// AC-E209-1 reading (agreed by integrator + code-reviewer, spec text unchanged): the
-// interposer hands reclaimStale the stale observation "" at the moment the new lock first
-// appears. It does NOT hand it the content read after the publish: reclaimStale unlinks
-// whatever matches the caller's observation by contract, so the literal post-publish content
-// would be red on the fixed script too.
-// Interposition: patch the CommonJS node:fs object, then syncBuiltinESMExports() so the
-// script's `import * as fs` namespace sees it. No sleeps, no races: deterministic.
-// The script under test is the working tree. E209_SCRIPT_UNDER_TEST (a file path) lets qa
-// point the same cases at a temp copy of an older script to record the red run; it is not
-// used by the suite.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -34,7 +17,6 @@ function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "e209-lock-"));
 }
 
-/** Patch cjsFs[name] for the duration of fn; always restored. */
 async function withPatched(name, wrapperFactory, fn) {
   const original = cjsFs[name];
   cjsFs[name] = wrapperFactory(original);
@@ -48,20 +30,15 @@ async function withPatched(name, wrapperFactory, fn) {
 }
 
 test("AC-E209-1: a late reclaimer holding the stale empty observation cannot delete a freshly acquired lock", async () => {
-  // WHY: the lock must never be observable empty. Base created it with openSync("wx") then wrote
-  // later; a reclaimer that had seen an older zero-byte lock saw the new empty one as 'the same
-  // stale file' and unlinked it, so two suites ran at once.
   const dir = tmpDir();
   const lockPath = path.join(dir, "test.lock");
   let fired = 0;
   const interpose = (orig) =>
     function (...args) {
       const r = orig.apply(this, args);
-      // First time the lock path comes into existence: base = the openSync that creates it,
-      // fix = the linkSync that publishes it.
       if (fired === 0 && args.some((a) => a === lockPath) && fs.existsSync(lockPath)) {
         fired++;
-        reclaimStale(lockPath, ""); // the reclaimer's STALE observation
+        reclaimStale(lockPath, "");
       }
       return r;
     };
@@ -93,7 +70,6 @@ test("AC-E209-2: after a successful acquire the directory holds only the lock (n
 });
 
 test("AC-E209-2: contention with a live holder times out leaving only the holder's lock", async () => {
-  // WHY: the EEXIST path must unlink the temp every attempt, or each poll leaks a file.
   const dir = tmpDir();
   const lockPath = path.join(dir, "test.lock");
   const holder = { pid: process.pid, acquiredAt: Date.now(), worktreePath: "w", startedAt: new Date().toISOString() };
@@ -117,7 +93,6 @@ test("AC-E209-2: a non-EEXIST publish error propagates and leaves no temp file",
       }
       return orig.apply(this, args);
     };
-  // Whichever call publishes the lock (linkSync on the fix) fails with EPERM.
   await withPatched("linkSync", boom, async () => {
     await assert.rejects(() => acquireLock({ lockPath, log: () => {} }), (e) => e.code === "EPERM");
   });

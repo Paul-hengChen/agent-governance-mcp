@@ -1,7 +1,3 @@
-// Coded by @sr-engineer
-// Tests for tools/handoff.ts — locale-agnostic section parsing and write/read
-// round-trip. Run via `node --test`. Imports the compiled output in dist/.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -99,8 +95,6 @@ last_updated: "t"
 });
 
 test("parseHandoff does not bleed completed checkboxes into pending", () => {
-  // Regression: an earlier non-section-scoped parser matched "- [x]" globally,
-  // causing completed items to also show up under pending.
   const ws = mkWorkspace();
   writeRaw(
     ws,

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the optional tokenBudgetPerFeature field in tools/config.ts
-// (specs/b9-token-budget-brake.md AC1, AC4, AC6). The brake is advisory, with no
-// server gate, so the contract is loadConfig's filter: an invalid or absent
-// budget must look exactly like a workspace that never heard of the feature.
-// Each test uses a fresh tmp workspace so the config cache keys do not collide.
-// Spec-to-test map and why NaN is not tested: specs/e260h-comment-rationale.md (test/token-budget-config.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,8 +16,6 @@ function configPathOf(ws) {
   return path.join(ws, ".current", ".config.json");
 }
 
-// Writes raw (already-serialized) JSON text, so callers can embed numeric
-// literals (like `1e400`) that JSON.stringify would not reproduce verbatim.
 function writeRawConfig(ws, jsonText) {
   fs.writeFileSync(configPathOf(ws), jsonText);
 }
@@ -33,8 +23,6 @@ function writeRawConfig(ws, jsonText) {
 function writeConfig(ws, body) {
   writeRawConfig(ws, JSON.stringify(body));
 }
-
-// ---------- an absent key or file leaves the brake disabled (AC1) ----------
 
 test("T-B9-03 AC1: config file exists with other fields but no tokenBudgetPerFeature key -> field absent", () => {
   const ws = mkWorkspace();
@@ -49,7 +37,6 @@ test("T-B9-03 AC1: config file exists with other fields but no tokenBudgetPerFea
 
 test("T-B9-03 AC1: .current/.config.json does not exist at all -> field absent", () => {
   const ws = mkWorkspace();
-  // No writeConfig call — file was never created.
   const cfg = loadConfig(ws);
   assert.equal(
     cfg.tokenBudgetPerFeature,
@@ -58,8 +45,6 @@ test("T-B9-03 AC1: .current/.config.json does not exist at all -> field absent",
   );
   assert.deepEqual(cfg, {}, "no-file workspace still returns the empty WorkspaceConfig shape");
 });
-
-// ---------- invalid values are filtered to absent, without failing (AC4) ----------
 
 test("T-B9-03 AC4: string value is filtered to absent", () => {
   const ws = mkWorkspace();
@@ -84,9 +69,6 @@ test("T-B9-03 AC4: zero is filtered to absent (must be a positive number, not ju
 
 test("T-B9-03 AC4: numeric-literal overflow (Infinity via valid JSON) is filtered to absent", () => {
   const ws = mkWorkspace();
-  // `1e400` is valid JSON number syntax; JS numeric overflow parses it to
-  // Infinity. This is the one way Infinity can reach loadConfig through an
-  // otherwise-valid JSON document (see file-level WHY comment above).
   writeRawConfig(ws, '{"tokenBudgetPerFeature": 1e400}');
   const cfg = loadConfig(ws);
   assert.equal(cfg.tokenBudgetPerFeature, undefined);
@@ -130,8 +112,6 @@ test("T-B9-03 AC4 boundary: large-but-finite value is accepted, not mistaken for
   const cfg = loadConfig(ws);
   assert.equal(cfg.tokenBudgetPerFeature, Number.MAX_SAFE_INTEGER);
 });
-
-// ---------- workspaces without the key behave byte-identically to before (AC6) ----------
 
 test("T-B9-03 AC6: existing config fields are untouched when tokenBudgetPerFeature is absent", () => {
   const ws = mkWorkspace();

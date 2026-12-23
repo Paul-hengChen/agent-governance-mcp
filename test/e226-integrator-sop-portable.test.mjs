@@ -1,10 +1,3 @@
-// Coded by @qa-engineer: pins for specs/e226-integrator-sop-portable.md AC-E226-1..5 (T-E226-04).
-// WHY: the integrator SOP is called in any workspace, so every agc tool call must be written against the
-// agc install (`node <agc install>/scripts/<tool>.mjs`), never a repo-relative path, and every CI verdict
-// must read "the repo's CI check" (verify-release.mjs finds its root from its own location and would check
-// agc's own repo in an adopter). Content assertions only; no real specs/fanout-*.md and no fixed base sha.
-// Creation of this file was pre-authorized in the E226 qa dispatch brief (Test-file placement).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -51,7 +44,6 @@ test("AC-E226-2: exactly one Tool calls paragraph, verbatim, between the Invocat
   assert.ok(inv >= 0, "Invocation paragraph present");
   assert.equal(paras[inv + 1], TOOL_CALLS, "Tool calls paragraph directly after Invocation, verbatim (sop.tool-calls)");
   assert.ok(paras[inv + 2].startsWith("## Governance state<!-- origin:start --> (D11)<!-- origin:end -->"), "Governance state heading directly after");
-  // the facts the paragraph must carry, named so a future edit that drops one fails with a reason
   for (const f of ["node <agc install>/bin/agc-init.mjs", "laneProtocolAddendum", "use the generic forms", "gh run list --commit <sha>", "gh run view <run id>", "record its run id"]) {
     assert.ok(paras[inv + 1].includes(f), f);
   }
@@ -77,7 +69,6 @@ test("AC-E226-4: 5a evidence and new-findings rows carry the artifacts-local rea
   assert.equal(nf[0], "| new findings");
   assert.equal(nf[1], FINDINGS_CMD, "sop.5a-findings");
   assert.equal(nf[2], "send back");
-  // The Stage 6 bullet is pinned in full by test/e329 (STAGE6_FINDINGS); here: present once and untouched by the call-form change.
   const bullets = lines.filter((l) => l.includes("**Findings finish did not number**"));
   assert.equal(bullets.length, 1);
   assert.ok(bullets[0].startsWith("   - **Findings finish did not number**: finish lists on stderr each `target_repo` finding"));
@@ -93,7 +84,6 @@ test("AC-E226-5: no verify-release; six CI-verdict sites say the repo's CI check
   const step6 = line("6. All merged:");
   const stage6 = SOP.slice(SOP.indexOf("## Stage 6"));
   const s6step2 = stage6.split("\n").find((l) => l.startsWith("2. `git push -u origin integ/<feature>`"));
-  // Re-pinned by E491 (specs/e486-e491-target-branch.md sop.target-rule): step 5 reads `git switch <target>`; was `git switch main`.
   const step4 = between("\n4. Wait for the merge", "\n5. `git switch <target>`");
   const own = line("**Your own commits**");
   for (const [name, text] of [["test claim row", testClaim], ["verifier CI-verdict bullet", verifier], ["5b step 6", step6], ["Stage 6 step 2", s6step2], ["Stage 6 step 4", step4], ["Your own commits", own]]) {

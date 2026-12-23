@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests for E564 (docs/tickets/E564.md S1, S2, S3, S3a, S4; specs/e564-finish-deletes-specs.md):
-// `agc feature finish <ticket> --shipped` deletes, on the base branch, the specs the lane itself
-// added — files directly under specs/ that a non-merge commit on the lane branch's first-parent
-// chain added after the recorded fork point (.current/<lane>/base-sha), never specs/fanout-*.md.
-// Why: nothing reads a feature spec once its lane is merged, so keeping it only piles up files on
-// main; but finish must never delete a document the lane did not write (a changed spec, a fan-out
-// manifest, a spec merged in from the target branch, a spec whose name merely contains the ticket
-// id), and with no fork point it cannot tell, so it deletes nothing. Each test builds a scratch git
-// repo in os.tmpdir() and drives the real CLI (public interface only).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,7 +20,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -63,7 +51,6 @@ function head(repo) {
   return git(repo, ["rev-parse", "refs/heads/main"]).trim();
 }
 
-// A primary repo on `main` whose specs/ is tracked. `files` go into the first commit.
 function makePrimaryRepo(files = {}) {
   const repo = mkTmp("e564-primary-");
   git(repo, ["init", "-b", "main"]);
@@ -77,7 +64,6 @@ function makePrimaryRepo(files = {}) {
   return repo;
 }
 
-// `agc feature start <slug>`: branch feat/<slug>, worktree in a scratch dir, fork point recorded.
 function startLane(repo, slug) {
   const lane = path.join(mkTmp("e564-lane-"), "lane");
   const r = runAgc(repo, ["start", slug, "--path", lane]);
@@ -93,7 +79,6 @@ function mergeLane(repo, branch) {
   git(repo, ["merge", "--no-ff", "-m", `merge ${branch}`, branch]);
 }
 
-// Commits in (from, main], newest first: { sha, subject, changes: [[status, path], ...] }.
 function commitsSince(repo, from) {
   const out = git(repo, ["log", "--format=@@%H%x09%s", "--name-status", "--no-renames", `${from}..refs/heads/main`]);
   const commits = [];
@@ -112,21 +97,14 @@ function deletes(commit, rel) {
   return commit.changes.some(([s, p]) => s === "D" && p === rel);
 }
 
-// Copy / Strings e564.removed-specs-line: one stdout line, paths in any order.
 function removedSpecsLine(stdout, n, ticket, base) {
   const prefix = `agc feature finish — removed ${n} spec(s) lane ${ticket} added on ${base}: `;
   const line = stdout.split("\n").find((l) => l.startsWith(prefix));
   return line === undefined ? null : line.slice(prefix.length).split(", ").sort();
 }
-// Any e564 spec line at all (removed or fork-point-unknown), on either stream.
 const ANY_SPEC_LINE = /^agc feature finish — (removed \d+ spec\(s\) lane |no spec removed)/m;
-// Copy / Strings e564.fork-point-unknown-line.
 const unknownLine = (ticket) =>
   `agc feature finish — no spec removed: the fork point of lane ${ticket} is unknown (no .current/${ticket}/base-sha record)`;
-
-// ---------------------------------------------------------------------------
-// S1 — a tracked spec the lane added is removed on the base branch.
-// ---------------------------------------------------------------------------
 
 test("S1: a tracked spec the lane added after its fork point is removed on main, in finish's lane-close commit, and listed", () => {
   const repo = makePrimaryRepo({ "specs/keep-me.md": "a spec no lane added\n" });
@@ -158,10 +136,6 @@ test("S1: a tracked spec the lane added after its fork point is removed on main,
   assert.equal(git(repo, ["status", "--porcelain"]).trim(), "", "the primary checkout is left clean");
 });
 
-// ---------------------------------------------------------------------------
-// S2 — specs the lane did not add are kept.
-// ---------------------------------------------------------------------------
-
 test("S2: a spec the lane only changed and a specs/fanout-*.md it added both stay on main", () => {
   const repo = makePrimaryRepo({ "specs/e421-e108-notes.md": "# shared notes\n" });
   const lane = startLane(repo, "e108-notes");
@@ -189,10 +163,6 @@ test("S2: a spec the lane only changed and a specs/fanout-*.md it added both sta
   assert.ok(!branchExists(repo, "feat/e108-notes"));
 });
 
-// ---------------------------------------------------------------------------
-// S3 — no file-name match.
-// ---------------------------------------------------------------------------
-
 test("S3: a spec whose name merely contains the ticket id stays on main and no spec line is printed", () => {
   const repo = makePrimaryRepo({ "specs/e260g-test-e3-l-comment-trim.md": "# someone else's spec\n" });
   const lane = startLane(repo, "e3-tidy");
@@ -208,16 +178,11 @@ test("S3: a spec whose name merely contains the ticket id stays on main and no s
   assert.ok(!branchExists(repo, "feat/e3-tidy"));
 });
 
-// ---------------------------------------------------------------------------
-// S3a — a spec merged in from the target branch is kept.
-// ---------------------------------------------------------------------------
-
 test("S3a: the lane's own spec is removed; a spec brought in by a merge --no-ff of main into the lane stays", () => {
   const repo = makePrimaryRepo();
   const lane = startLane(repo, "e12-login");
   commitInLane(lane, { "specs/e12-login.md": "# e12 login spec\n" }, "E12 spec");
 
-  // main moves on with a spec of its own; the lane takes it by a mid-wave base fix merge.
   writeFile(path.join(repo, "specs", "release-cd-v9.9.9.md"), "# release spec on main\n");
   git(repo, ["add", "--", "specs/release-cd-v9.9.9.md"]);
   git(repo, ["commit", "-m", "release spec on main"]);
@@ -243,10 +208,6 @@ test("S3a: the lane's own spec is removed; a spec brought in by a merge --no-ff 
   assert.ok(!fs.existsSync(lane));
   assert.ok(!branchExists(repo, "feat/e12-login"));
 });
-
-// ---------------------------------------------------------------------------
-// S4 — unknown fork point deletes no spec.
-// ---------------------------------------------------------------------------
 
 test("S4: with the base-sha record missing, no spec is removed, finish completes and one line says the fork point is unknown", () => {
   const repo = makePrimaryRepo();

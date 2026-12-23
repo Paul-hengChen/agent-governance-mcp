@@ -1,9 +1,3 @@
-// Coded by @qa-engineer: pins for specs/e262-sop-text-fixes.md AC-E262-1..3 (T-E262-02).
-// WHY: the pm -> architect hop is refused (CUT_APPROVAL_REQUIRED) until the human approves the cut,
-// so an SOP that says "hold the cut until the architect's Open Questions are pre-reviewed too"
-// deadlocks. Both sites must state the runnable order: cut approval, architect, second pre-review.
-// Reads only content/skill-integrator.md; no fanout manifest, no fixed base sha.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -15,10 +9,6 @@ const rd = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
 const count = (text, needle) => text.split(needle).length - 1;
 const SOP = rd("content/skill-integrator.md");
 
-// E625 S7 re-pin: architect hands off to qa-engineer (tools/transitions.ts architect row,
-// content/skill-architect.md), so the line names qa-engineer, never sr-engineer, as the role
-// that starts after the second pre-review. The unchanged clauses are pinned verbatim; the
-// exact qa-engineer phrasing is left to the builder.
 const W1_PREFIX = "  - **Architect-hop tickets pre-review twice**";
 const W1_ORDER =
   "in this order: (1) the PM cut converges here, then the lane presents it and the human approves it — the pm → architect hop is refused until that approval is recorded; (2) the architect runs; (3) its Open Questions (`specs/<feature>-architecture.md`) come back for a second pre-review and converge before the lane presents them for the human's ruling";

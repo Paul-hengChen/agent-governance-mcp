@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E425-01, T-E425-07) for specs/e425-stop-ticket-batch.md AC1-AC16 (E425 stop-ticket batch).
-// WHY: a batch ticket that needs a ruling stops only itself and its dependents, and the human gets one summary
-// instead of being asked mid-run.
-// Copy / Strings are pinned verbatim; scripts/batch-summary.mjs is driven as a black box over temp dirs.
-// Each title starts with its AC id. FROZEN literals come from the spec and the served text at base 3de5b143,
-// never read through git or from the growable spec.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,23 +21,6 @@ const { parseTicketFile } = await import(path.join(ROOT, "dist", "tools", "ticke
 const SCRIPT = path.join(ROOT, "scripts", "batch-summary.mjs");
 const CHECK_TICKETS = path.join(ROOT, "scripts", "check-tickets.mjs");
 
-// ------------------------------------------------------------------ frozen literals
-// COPY: the spec's Copy / Strings blocks, verbatim (leading spaces are part of the appended suffixes and the
-// sub-bullet indents). CUT_LINE / MANIFEST_LINE: the served Cut-Approval Gate and Manifest-tier lines before
-// this lane (AC2: byte-unchanged). ESC_ROWS: the served coordinator Escalation Routes rows before this lane
-// (AC3: byte-unchanged, header and separator included).
-// E443b re-pin: C-LP2's first bullet ends with the cut's Copy lp.s3-launcher (appended, no space).
-// E499 re-pin (docs/tickets/E499.md, a re-baseline: same assertions, new expected text): C-LP2's opening paragraph
-// carries lp.override (覆寫五處 + the §2 file-boundary clause) and its stop bullet ends with lp.rebaseline; MANIFEST_LINE
-// condition (3) reads const.cut.
-// E508 re-pin (docs/tickets/E508.md S12, a re-baseline: same assertions, new expected text): C-LP2 carries the
-// lp.s3-session-per-ticket bullet directly before 怎麼停, and 怎麼停's tail reads lp.s3-stop-tail.
-// E557 re-pin (docs/tickets/E557.md, a re-baseline: same assertions, new expected text): C-IN3 is the cut's Copy
-// int.summary (the whole-batch run, then each lane's --reports run).
-// E592 re-pin (docs/tickets/E592.md S10, a re-baseline: same assertions, new expected text): CUT_LINE is the
-// Cut-Approval Gate bullet with the scope decision folded in (const08.cut-bullet).
-// E610 re-pin (docs/tickets/E610.md changes 3, 5 and 8b): CUT_LINE names agc's rationale file and no lite writer;
-// the External-refs gate row says a ticket's design file counts as fetched.
 const FROZEN = {
   "COPY": {
     "C-LP2": "### 批次 lane\n\n本小節是批次 lane 的唯一規則來源。它指名覆寫五處，只對批次 lane 生效，其餘 lane 照舊：§2 第一條的「只改派工 prompt『你擁有的檔案』」（只對本節停票規則的更新比對基準例外）、本節第一條的「一律等人類在你這個 session 親手打字」、§5 規則 2 *cut 預審* 的「只有條件不成立……才把 cut 呈給人類」、憲法 §3.1 Cut-Approval Gate 的「人類在對話中核准 cut 之後」，以及 §3.1 Manifest tier 的「HALT exactly as today」。\n\n- **什麼是批次 lane**：三項都成立——(a) lane 從已核准的波次表（fan-out 清單）啟動：清單的 Decisions 表有 `人類` 列、Lanes 表有這條 lane；(b) 這條 lane 的每張票都是票檔（格式見 agc 的 `docs/ticket-format.md`）；(c) 這條 lane 在 Lanes 表的 `approval` 欄不是 `human`。批次 lane 由整合者跑 agc 的啟動器（`node <agc 安裝位置>/scripts/lane-launch.mjs <清單>`）開出 session，不由人類貼派工 prompt；啟動器拒絕的波次照舊由人類開。\n- **不等打字核准**：批次 lane 從不等人類打字。cut 只能由憲法 §3.1 manifest tier 自動核准；manifest tier 的條件不成立，就停票（見下），不呈給人類、不等，也不寫 `cut_approved`。政策裁決、lease override、hop 或輪數上限用完也一樣：凡是要人類決定的事，一律停票。\n- **只在兩種情況停票**：(1) 情境本身有問題：互相矛盾、漏了會改變行為的情況、做不出來，或需要修改、刪除一條既有情境；(2) 工作需要票沒授權的東西：允許路徑以外的檔案、schema 變更、對外合約，或上一條任何要人類決定的事。其餘都由做事的角色自己決定並記錄（記在哪裡見票檔格式的 *Batch summary*），不停。例外：只因本票改動而紅、修正只是更新比對基準的測試或它比對的 fixture／golden 檔（三個條件見票檔格式的 *Batch summary*），不算 (2)，不停票：誰先發現，誰就在票檔 `## Added during build` 加一條情境，用反引號裡的完整路徑指名該檔（cut 階段發現的由 PM 在跑 `check --cut` 之前加），測試由 qa-engineer 更新。同一波別條 lane 擁有該檔（清單沒有 `波次` 欄時是任何別條 lane）、本 lane 禁止欄有一個 token 正好是它，或它是共享生成物（§2 共享生成物那條照舊）時，仍停。fan-out 清單工具的 `check` 與 `check --cut` 把這類檔另列為基準更新，不算越界。\n- **情境只能追加**：開工後情境只能照票檔格式追加在 `## Added during build`，不能修改或刪除。\n- **一張票一個 session**：多張票的批次 lane，一張票開一個 session。session 只做 prompt 列出的第一張票；那張票 `done` 或停下之後，送出只點名這張票的回報（§6 的 `## Lane report: <lane> / <票>`，或下一條的停票回報）就結束 session，不等 `close`。啟動器看到回報數增加、且有票變成 `done` 或 `stopped — …`，就關掉這個視窗，在同一個 worktree 用記錄的 base 開下一個 session，prompt 只列還不是 `done` 也不是 `stopped — …` 的票；每張票都是 `done` 或 `stopped — …`、且最後一張之後有回報送到，lane 才算結束。只有一張票的 lane 照舊。\n- **怎麼停**：遇到停票情況的角色 (a) 把票檔的 `status` 改成 `stopped — <理由>`，理由點名卡住的東西，例如允許路徑以外的那個路徑；(b) 在票檔的 `## Open question` 寫下要人類裁定的問題；(c) 同一條 lane 裡直接或間接相依這張票的票，`status` 改成 `stopped — waiting on <id>`，`<id>` 是這張停下的票；(d) commit，server 接受時寫 `tw_update_state(status=Blocked)`，`blocking_reason` 就是那行 status（hop 或輪數上限用完時 server 只接受 `pm:In_Progress`，那就不寫，票檔就是紀錄）；(e) 寫信箱 `type: report` 告訴整合者哪張票停了、問題是什麼，然後結束 session，不等；與這張票無關的票，由啟動器開下一個 session 接著跑（見 *一張票一個 session*）。cut 未通過 manifest tier 時，由 coordinator 以當下 handoff 的 `agent_id` 做 (a)–(e)。\n- **待人工驗收**：票上有任何 `device-or-person` 情境時，照常跑到 code-reviewer PASS，然後把 `status` 改成 `stopped — awaiting manual verification`、commit，在收工回報寫明；整合者不 merge 這條 lane，等人驗收。\n- **整合者那一側**：停下的 lane（任何 `stopped — …`，含待人工驗收）不 merge，worktree 保留；別條 lane 裡直接或間接相依它的票，由整合者在整合 branch 的票檔寫 `stopped — waiting on <id>`，不派工；無關的 lane 照常 merge。批次結束時，整合者跑 agc 的批次摘要（`node <agc 安裝位置>/scripts/batch-summary.mjs <這個批次的票檔>`）印出一頁摘要，這是人類對這個批次唯一的介入點。",
@@ -64,7 +39,6 @@ const FROZEN = {
     "| situation | status | pending note | next_role |",
     "|---|---|---|---|",
     "| last `tw_update_state` wrote `status: Blocked` | Blocked (observed) | surface the blocking reason in one sentence | human |",
-    // E615 re-pin (docs/tickets/E615.md change 8, coord-03:26): the PASS row names no release decision.
     "| last write is `status: PASS` | PASS (terminal) | terminal success — after surfacing, run the *Backlog Intake Loop* below for the NEXT ticket | human |",
     "| the `next_role` field is absent but `pending_notes` prose asks for a human decision (the enum has no `human` value — omitting the field IS the escalate-to-human signal) | — | relay the prior role's note | human |",
     "| the `next_role` field is absent with no escalation prose | — | surface as ambiguous — the prior role forgot or finished without nominating a successor | human |",
@@ -75,16 +49,12 @@ const FROZEN = {
     "| **Claim-vs-state mismatch** — after EVERY handoff, `tw_get_state` and diff the finished role's claims (`completed_tasks`, `pending_notes`, the evidence file it names) against what landed; no gate catches this class | — | do not route on the reply — ground-truth first (Crash-Resume class), then re-dispatch with the mismatch stated in the brief | (role being re-dispatched) |",
     "| **Cut-approval gate** — `next_role` is `architect` or `qa-engineer` but `cut_approved` is unset (`CUT_APPROVAL_REQUIRED`) | — | surface the cut draft and wait — no auto-hop to build; writer obligation below (sole exception: a cut qualifying for the Constitution §3.1 Cut-Approval Auto-Tier — writer actions below, no halt) | human |",
     "| **External-refs gate** — `next_role` is `architect` or `qa-engineer` but the `external_refs` ledger has a `state: \"unresolved\"` entry (`EXTERNAL_REFS_UNRESOLVED`) | — | surface the unresolved refs and wait — no auto-hop to build; PM resolves each ref (fetch / index / user-confirm-ignorable; a design file named by the ticket's `design` field counts as fetched, Constitution §7) and re-writes the ledger | human |",
-    // E612 re-pin (docs/tickets/E612.md change 6): the Source-credibility gate row is deleted with its gate.
-    // E618 re-pin (docs/tickets/E618.md change 3): the row points at the coord-03 lease paragraph, now labelled *Feature lease*.
     "| **Feature-lease gate** — a write for a NEW `active_feature` was rejected `FEATURE_LEASE_HELD` (see *Feature lease* above) | — | surface the held lease (incumbent feature + status) and wait for PASS or lease expiry — never clobber; offer the separate-git-worktree route, with the Worktree bootstrap obligation above | human |",
     "| **Amend-Resume relay** — the PM amendment set the `resume_of` field to `code-reviewer`, with `next_role` naming that same role (routing, not a halt); a PM amendment that hands back to qa-engineer is the normal gated build entry, not this row. The same edge also carries a PM-sanctioned fresh dispatch of the judge alone (`code-reviewer`) on an evidence-only ticket — charter: Constitution §3.1 | In_Progress (routing write, `agent_id=\"code-reviewer\"`) | set the identical `resume_of` field (`code-reviewer`) on the routing write — the server rejects the resume edge without it (legacy `resume_of:` pending_notes lines are inert) | code-reviewer |",
     "| visual work complete but no independent judge context (`reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) and the coordinator has been building inline | Blocked | \"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3) | human |"
   ]
 };
 const C = FROZEN.COPY;
-
-// ------------------------------------------------------------------ helpers
 
 const BUILD_SEP = "\n\n---\n\n";
 const FEATURE = "e425-probe-feat";
@@ -98,7 +68,6 @@ async function makeWorkspace({ design }) {
   }
   return ws;
 }
-// E469 stand-in convention: the install root (either spelling) and the literal placeholder both map to one token.
 const AGC_INSTALL_STAND_IN = "<AGC_INSTALL_ROOT>";
 const INSTALL_ROOTS = [...new Set([ROOT, fs.realpathSync(ROOT)])].sort((a, b) => b.length - a.length);
 const standInInstall = (text) => INSTALL_ROOTS.reduce((t, r) => t.split(r).join(AGC_INSTALL_STAND_IN), text);
@@ -111,7 +80,6 @@ const constitutionOf = (t) => {
 };
 const skillOf = (t) => t.slice(t.indexOf(BUILD_SEP) + BUILD_SEP.length);
 
-// Lines of `ls` from the first line matching `start` up to (excluding) the first later line matching `end`.
 function block(ls, start, end) {
   const at = ls.findIndex(start);
   assert.ok(at >= 0, `start line present: ${start}`);
@@ -142,8 +110,6 @@ const DEVICE_SCENARIO = [
   "- Then the columns line up",
   "- Verification: device-or-person: open the file in a spreadsheet",
 ].join("\n");
-// A ticket file in the documented format. `status` is written as given (raw YAML, quote it yourself);
-// `prose` goes between the field block and `## Scenarios`; `tail` after the scenarios.
 function ticket({ id, title = `Ticket ${id}`, depends = "[]", status, needs = "no", prose = "", scenarios = DEFAULT_SCENARIO, tail = "" }) {
   return [
     "---",
@@ -171,7 +137,6 @@ const outOf = (r) => {
 };
 const scriptReason = (r) => `batch-summary exit ${r.status}; stderr: ${String(r.stderr).slice(0, 300)}`;
 
-// Every file under `dir` (recursive) -> sha256 of its bytes.
 function hashTree(dir) {
   const out = {};
   const walk = (d) => {
@@ -185,13 +150,9 @@ function hashTree(dir) {
   return out;
 }
 
-// ------------------------------------------------------------------ AC2
-
 test("AC2: C-C08 is served once, directly after the Manifest-tier line, on both arms; lite does not carry it", async () => {
   for (const design of [true, false]) {
     const ws = await makeWorkspace({ design });
-    // E469: the served constitution names the serving install root where the source says `<agc install>`;
-    // served text and frozen literals are compared through the one fixed stand-in.
     const cons = standInInstall(constitutionOf(built("skill-sr-engineer.md", ws)));
     const ls = cons.split("\n");
     assert.equal(count(cons, standInPlaceholder(C["C-C08"])), 1, `C-C08 appears exactly once (design=${design})`);
@@ -204,8 +165,6 @@ test("AC2: C-C08 is served once, directly after the Manifest-tier line, on both 
   const lite = built("skill-coordinator-lite.md", ws);
   assert.ok(!lite.includes("**Batch lane**: in a batch lane"), "lite composition does not carry C-C08");
 });
-
-// ------------------------------------------------------------------ AC3
 
 test("AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unchanged; step 6 ends with C-CO7", async () => {
   const ws = await makeWorkspace({ design: false });
@@ -220,8 +179,6 @@ test("AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unc
   assert.equal(step6.length, 1, "one step 6");
   assert.ok(step6[0].endsWith("surface the recommendation and wait." + C["C-CO7"]), "step 6 ends with C-CO7");
 });
-
-// ------------------------------------------------------------------ AC4
 
 test("AC4: integrator stage text carries C-IN1, C-IN2, C-IN3 as sub-bullets; once-approval sentence kept; no Escalation Routes", () => {
   const text = read("content/skill-integrator.md");
@@ -240,10 +197,7 @@ test("AC4: integrator stage text carries C-IN1, C-IN2, C-IN3 as sub-bullets; onc
   assert.ok(!/^#+ .*Escalation Routes/m.test(text), "the integrator SOP has no Escalation Routes heading");
 });
 
-// ------------------------------------------------------------------ AC5
-
 test("AC5: the fixed stop wordings pass check-tickets", () => {
-  // Checker half: the three fixed wordings, with the two new prose sections, are valid ticket files.
   const dir = tmp("ac5");
   const prose = [
     "## Open question",
@@ -263,8 +217,6 @@ test("AC5: the fixed stop wordings pass check-tickets", () => {
   assert.equal(r.status, 0, `check-tickets exits 0; stdout: ${r.stdout} stderr: ${r.stderr}`);
   assert.match(r.stdout, /check-tickets: 3 file\(s\), 4 scenario\(s\), 0 problem\(s\)/);
 });
-
-// ------------------------------------------------------------------ AC7
 
 test("AC7: a stop spreads to dependents only — A stopped, B and D waiting on A, C done", () => {
   const dir = tmp("ac7");
@@ -295,8 +247,6 @@ test("AC7: a stop spreads to dependents only — A stopped, B and D waiting on A
   ].join("\n"));
 });
 
-// ------------------------------------------------------------------ AC8
-
 test("AC8: a stop outside the allowed paths shows its reason with the path; C-LP2 requires naming it", () => {
   const dir = tmp("ac8");
   write(dir, "tickets/X1.md", ticket({ id: "X1", status: "'stopped — needs src/billing/tax.ts, outside allowed paths'" }));
@@ -310,8 +260,6 @@ test("AC8: a stop outside the allowed paths shows its reason with the path; C-LP
   ].join("\n")), `stopped group names the path; got:\n${r.stdout}`);
   assert.ok(C["C-LP2"].includes("理由點名卡住的東西，例如允許路徑以外的那個路徑"), "spec literal sanity");
 });
-
-// ------------------------------------------------------------------ AC9
 
 test("AC9: added scenarios, agent decisions, qa interface decisions and allowed visual differences reach the summary", () => {
   const dir = tmp("ac9");
@@ -373,8 +321,6 @@ test("AC9: added scenarios, agent decisions, qa interface decisions and allowed 
   assert.ok(!out.includes("not part of the summary"), "a report section stops at the next ## heading");
 });
 
-// ------------------------------------------------------------------ AC10
-
 test("AC10: a device-or-person ticket is listed under awaiting manual verification with its check", () => {
   const dir = tmp("ac10");
   write(dir, "tickets/M1.md", ticket({ id: "M1", needs: "yes", status: "stopped — awaiting manual verification",
@@ -387,10 +333,7 @@ test("AC10: a device-or-person ticket is listed under awaiting manual verificati
   assert.ok(out.includes("stopped (0):\nwaiting (0):"), "not listed as a plain stop or a wait");
 });
 
-// ------------------------------------------------------------------ AC11
-
 test("AC11: the summary only reads — no file changes; no ticket directory and unknown option messages", () => {
-  // Defaults: no positional argument reads the ticket directory (default docs/tickets), --reports defaults to qa_reports.
   const dir = tmp("ac11");
   write(dir, "docs/tickets/A.md", ticket({ id: "A", status: "stopped — S2 contradicts S1", prose: "## Open question\n\nWhich?\n\n" }));
   write(dir, "docs/tickets/B.md", ticket({ id: "B", depends: "[A]", status: "stopped — waiting on A" }));
@@ -414,7 +357,6 @@ test("AC11: the summary only reads — no file changes; no ticket directory and 
   assert.equal(String(bad.stderr).trim(), "batch-summary: unknown option --bogus");
   assert.equal(String(bad.stdout).trim(), "", "no summary on a usage error");
 
-  // Boundary inputs: --reports without a value, an unreadable ticket path.
   const noDir = run(dir, ["--reports"]);
   assert.equal(noDir.status, 2, scriptReason(noDir));
   assert.equal(String(noDir.stderr).trim(), "batch-summary: --reports needs a directory");
@@ -424,15 +366,12 @@ test("AC11: the summary only reads — no file changes; no ticket directory and 
   assert.deepEqual(hashTree(dir), before, "error paths write nothing either");
 });
 
-// ------------------------------------------------------------------ AC12
-
 test("AC12: a malformed ticket is listed under unreadable tickets with its problem count; the valid ones are summarised", () => {
   const dir = tmp("ac12");
   const badText = "---\nid: BAD\ntitle: broken\n---\n\nno scenarios here\n";
   const problems = parseTicketFile(badText).problems.length;
   assert.ok(problems > 0, "fixture sanity: the bad ticket has format problems");
   write(dir, "tickets/bad.md", badText);
-  // Boundary input: a title with YAML-special characters, quoted per the format, prints as its value.
   write(dir, "tickets/OK1.md", ticket({ id: "OK1", title: "'Retry 3 times #flaky on C:\\temp\\new'", status: "done" }));
   write(dir, "tickets/OK2.md", ticket({ id: "OK2", status: "not started" }));
   const r = run(dir, ["tickets"]);
@@ -444,8 +383,6 @@ test("AC12: a malformed ticket is listed under unreadable tickets with its probl
   assert.ok(out.endsWith(`unreadable tickets (1):\n  tickets/bad.md: ${problems} problem(s)`), `bad ticket listed with its problem count; got:\n${out}`);
   assert.ok(!out.includes("BAD —"), "the malformed ticket is not summarised");
 });
-
-// ------------------------------------------------------------------ AC13
 
 test("AC13: qa-engineer step 6 ends with C-QA; code-reviewer carries step C-CR directly after step 4", async () => {
   const ws = await makeWorkspace({ design: false });
@@ -462,8 +399,6 @@ test("AC13: qa-engineer step 6 ends with C-QA; code-reviewer carries step C-CR d
   assert.ok(after[1].startsWith("5. **Review the implementation**"), "step 5 follows step 4a");
 });
 
-// ------------------------------------------------------------------ AC14
-
 test("AC14: every string this lane adds under content/** names no repo-only path and no bare ticket id", () => {
   const ADDED = {
     "const-08-chain-31-mid.md": ["C-C08"],
@@ -479,8 +414,6 @@ test("AC14: every string this lane adds under content/** names no repo-only path
     assert.doesNotMatch(s, /\bE\d{2,}[a-z]?\b/, `${where}: no bare ticket id`);
     for (const m of s.matchAll(PATH_RE)) {
       const rel = m[0].replace(/^<agc install>\//, "").replace(/[.]+$/, "");
-      // A path is repo-only when it exists in this checkout and is neither reached through the agc install nor
-      // one of the agc-shipped adopter docs; a pattern such as `specs/<feature>.md` names no file here.
       const repoOnly = m[1] === undefined && !SHIPPED_DOCS.has(rel) && fs.existsSync(path.join(ROOT, rel));
       assert.ok(!repoOnly, `${where}: repo-only path ${m[0]} (only <agc install>/… or agc-shipped docs)`);
     }
@@ -491,10 +424,8 @@ test("AC14: every string this lane adds under content/** names no repo-only path
       assert.ok(served.includes(C[id]), `${id} is added to content/${file}`);
       check(id, C[id]);
     }
-    // Any other line on the same subject the build adds is held to the same rule.
     for (const line of served.split("\n").filter((l) => /batch[ -]lane|batch summary|batch-summary|named tests|ticket verification field/i.test(l))) {
       check(`content/${file}`, line);
     }
   }
 });
-

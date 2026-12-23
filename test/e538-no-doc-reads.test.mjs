@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// E538 (specs/e538-no-doc-reads-guard.md): no test file may read a repository document.
-// Runs scripts/check-doc-reads.mjs on test/ (S1) and on a temp dir with one offending file (S2).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -12,7 +8,6 @@ import { spawnSync } from "node:child_process";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Runs the doc-read check on every *.test.mjs in dir, with the repository root as cwd. */
 function checkDir(dir) {
   const files = fs
     .readdirSync(dir)
@@ -34,7 +29,6 @@ test("S1 — no test file reads a document", () => {
 test("S2 — a test file that reads a document fails the check and is named", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e538-doc-reads-"));
   try {
-    // Joined pieces keep a literal document path out of this file, so S1 stays green.
     const target = ["\"do" + "cs\"", "\"ins" + "tall." + "md\""].join(", ");
     const source = [
       'import { readFileSync } from "node:fs";',

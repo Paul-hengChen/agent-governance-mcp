@@ -1,1 +1,1 @@
-{"version":3,"file":"comment-lang-js.d.ts","sourceRoot":"","sources":["../../tools/comment-lang-js.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,SAAS,EAAY,OAAO,EAAE,MAAM,oBAAoB,CAAC;AAmBvE,wBAAgB,KAAK,CAAC,IAAI,EAAE,MAAM,GAAG,SAAS,EAAE,CAkG/C;AAID,eAAO,MAAM,MAAM,EAAE,OAGpB,CAAC"}
+{"version":3,"file":"comment-lang-js.d.ts","sourceRoot":"","sources":["../../tools/comment-lang-js.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,SAAS,EAAY,MAAM,oBAAoB,CAAC;AAc9D,wBAAgB,KAAK,CAAC,IAAI,EAAE,MAAM,GAAG,SAAS,EAAE,CA8F/C"}

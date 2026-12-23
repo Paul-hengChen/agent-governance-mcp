@@ -1,18 +1,9 @@
-// Coded by @qa-engineer
-// Tests (T-E332-01) for specs/e284-fanout-handoff-command.md AC-E332-1..2: the closed-manifest handoff check
-// reports a machine-local absolute path in more positions (after `**`, an ASCII colon or comma, inside `|…|`) and
-// forms (`file:///`, `$HOME/`, `${HOME}/`, UNC), while a `~10/17`-style date, a glob, a URL and relative paths stay
-// clean. A handoff is read by a later session on possibly another machine, so a local path in it is a defect, and a
-// false hit would block closing a wave. The check runs in-process through validateManifest on in-test manifests;
-// nothing reads the committed manifests (AC-E332-3's sweep over them is recorded in the QA report, not here).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateManifest } from "../dist/tools/fanout-manifest.js";
 
 const CODE = "HANDOFF_ABSOLUTE_PATH";
 
-/** A closed, otherwise valid manifest whose `核對 primary` body is `body` (one probe per line). */
 function closedManifest(body) {
   return [
     "# Fan-out: fixture",
@@ -47,12 +38,10 @@ function closedManifest(body) {
   ].join("\n");
 }
 
-/** 1-based line number of the first line of `text` that equals `line`. */
 const lineOf = (text, line) => text.split("\n").indexOf(line) + 1;
 const pathErrors = (text) => validateManifest(text).errors.filter((e) => e.code === CODE);
 
 test("fixture sanity: the closed manifest with a plain body validates clean", () => {
-  // WHY: every non-hit below is judged against this; a red baseline would fake passes.
   assert.deepEqual(validateManifest(closedManifest("- git status 乾淨")).errors, []);
 });
 
@@ -76,11 +65,9 @@ test("new boundaries and forms", () => {
     assert.ok(n > 0);
     assert.equal(errs.filter((e) => e.message.includes(`line ${n} `)).length, 1, `${p} is reported on line ${n}`);
   }
-  // the message never echoes the path
   for (const needle of ["/Users/x/y", "/home/user/r", "/srv/a/b", "/opt/a/b", "file:///", "$HOME", "${HOME}", "\\\\server", "server\\share"]) {
     assert.ok(!errs.some((e) => e.message.includes(needle)), `message must not contain ${needle}`);
   }
-  // each probe alone is a hit (no probe relies on a neighbour line)
   for (const p of probes) assert.equal(pathErrors(closedManifest(p)).length, 1, p);
 });
 
@@ -102,12 +89,10 @@ test("non-hits", () => {
   for (const c of clean) {
     assert.deepEqual(pathErrors(closedManifest(c)), [], c);
   }
-  // all together: still no error, so line-local context does not create a hit either
   assert.deepEqual(validateManifest(closedManifest(clean.join("\n"))).errors, []);
 });
 
 test("the earlier hit and non-hit sets are unchanged", () => {
-  // WHY: widening the detector must not drop any form it already caught or start flagging a form it already passed.
   for (const h of ["/Users/x/repo", "/home/user/b", "`/tmp/x/y`", "（/private/var/z）", "C:\\work\\x", "~/lanes/e283", "~user/x"]) {
     assert.equal(pathErrors(closedManifest(`- 在 ${h} 底下`)).length, 1, h);
   }

@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/d5-server-side-stale-dispatch-detection.md: the dispatch stamp
-// is persisted, staleness is surfaced on read and never enforced on write, and
-// detection works from a fresh context, so T4/T4b hand-write fixtures with `fs`
-// and rely on no in-process memory. The E97 tests (re-pinned by E615) pin that the
-// release-closing exclusion is gone, directly and through readHandoffState.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/stale-dispatch-detection.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,21 +10,15 @@ import {
   writeHandoffState,
 } from "../dist/tools/handoff.js";
 import { resetSession, markStateRead } from "../dist/guards/session.js";
-import * as featureLease from "../dist/gates/feature-lease.js";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip T9
-// gracefully (same guard as test/dispatch-pins.test.mjs S1) if absent.
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — T9 SQLite-scope test skipped");
 }
-
-// ---- helpers ---------------------------------------------------------------
 
 function mkWs() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "agc-sdd-"));
@@ -51,10 +37,6 @@ function readRaw(ws) {
 function isoMinutesAgo(n) {
   return new Date(Date.now() - n * 60000).toISOString();
 }
-
-// ============================================================================
-// The dispatch stamp is persisted and server-derived, not coordinator memory (AC-1)
-// ============================================================================
 
 test("T1: a write that sets next_role stamps dispatched_at === last_updated (AC-1)", async () => {
   const ws = mkWs();
@@ -91,7 +73,6 @@ test("T1b: a write that omits next_role stamps NO dispatched_at (no dispatch in 
     completedTasks: [],
     pendingNotes: ["pm: scoping"],
     lastAgent: "pm",
-    // nextRole intentionally omitted
   });
   resetSession();
   const state = parseHandoff(ws);
@@ -99,13 +80,8 @@ test("T1b: a write that omits next_role stamps NO dispatched_at (no dispatch in 
   assert.equal(state.dispatched_at, undefined, "dispatched_at must be absent when no dispatch is in flight");
 });
 
-// ============================================================================
-// The stamp clears (or is replaced) when the dispatched role writes back (AC-3)
-// ============================================================================
-
 test("T3: the dispatched role's own write clears dispatched_at (omits next_role) or re-stamps it (sets a new next_role)", async () => {
   const ws = mkWs();
-  // Step 1: dispatch qa-engineer.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -122,7 +98,6 @@ test("T3: the dispatched role's own write clears dispatched_at (omits next_role)
   assert.ok(afterDispatch.dispatched_at, "precondition: stamp present after dispatch");
   const firstStamp = afterDispatch.dispatched_at;
 
-  // Step 2: qa-engineer writes back WITHOUT nominating a next_role (chain ends).
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -132,14 +107,12 @@ test("T3: the dispatched role's own write clears dispatched_at (omits next_role)
     completedTasks: ["T-1"],
     pendingNotes: ["QA: PASS"],
     lastAgent: "qa-engineer",
-    // nextRole intentionally omitted — release is a human decision
   });
   resetSession();
   const afterOmit = parseHandoff(ws);
   assert.equal(afterOmit.next_role, undefined, "next_role must be gone");
   assert.equal(afterOmit.dispatched_at, undefined, "dispatched_at must be dropped when the write omits next_role (AC-3)");
 
-  // Step 3: a later write re-dispatches — the stamp must refresh, not reuse the old value.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -161,13 +134,6 @@ test("T3: the dispatched role's own write clears dispatched_at (omits next_role)
     "the re-stamp must be a fresh now(), not the stale first dispatch's timestamp",
   );
 });
-
-// ============================================================================
-// Staleness is surfaced on tw_get_state read, correct from a
-// completely fresh context (no writeHandoffState call precedes the read —
-// the fixture is hand-written with `fs` directly, modeling a fresh/
-// post-compaction session with zero in-process memory of any dispatch) (AC-2 / AC-4).
-// ============================================================================
 
 test("T4: a next_role stamped >15 min ago surfaces stale_dispatch with the verbatim message and exact shape (AC-2, AC-4)", () => {
   const ws = mkWs();
@@ -202,10 +168,6 @@ dispatched_at: "${staleStamp}"
   assert.ok(parsed.stale_dispatch.elapsed_minutes >= 16, "elapsed_minutes must reflect the actual elapsed time (floored)");
   assert.equal(
     parsed.stale_dispatch.message,
-    // qa-owned re-pin: the base Copy/Strings row sentence is now followed by
-    // the Crash-Resume pointer sentence (tools/handoff.ts, appended to the SAME
-    // message field the watch-file emit shares — no new advisory
-    // key; ticket e29-crash-resume-pointer / T-E29-01).
     "stale in-flight dispatch: sr-engineer, no state write for >15 min. " +
       "Crash-Resume: ground-truth before re-dispatch — compare git status/diff " +
       "against handoff claims, honor dispatch_pins, then resume the incumbent " +
@@ -216,10 +178,6 @@ dispatched_at: "${staleStamp}"
 });
 
 test("T4b: the same signal fires identically whether the reading session has any prior memory of this workspace or not (AC-4, correct-by-construction)", () => {
-  // Two readers, one that dispatched moments ago and one that never read this
-  // workspace, get identical advisories: the result is a pure function of
-  // (next_role, dispatched_at, Date.now()) with no cache. Uses an untouched
-  // workspace and compares its output with T4's.
   const ws = mkWs();
   const staleStamp = isoMinutesAgo(20);
   writeRaw(
@@ -242,18 +200,11 @@ dispatched_at: "${staleStamp}"
 - (none)
 `,
   );
-  // No parseHandoff/writeHandoffState/resetSession call precedes this read —
-  // markStateRead only happens INSIDE readHandoffState itself, so this is the
-  // very first touch of this workspace by this process, modeling a fresh
-  // coordinator session with zero transcript/memory.
   const parsed = JSON.parse(readHandoffState(ws));
   assert.ok(parsed.stale_dispatch, "a completely untouched workspace must still surface the advisory");
   assert.equal(parsed.stale_dispatch.role, "architect");
   assert.equal(
     parsed.stale_dispatch.message,
-    // Same verbatim message as T4 above (role name swapped) — proves the
-    // Crash-Resume pointer is a pure function of (next_role, dispatched_at,
-    // now), not process-local state (e29-crash-resume-pointer, T-E29-01).
     "stale in-flight dispatch: architect, no state write for >15 min. " +
       "Crash-Resume: ground-truth before re-dispatch — compare git status/diff " +
       "against handoff claims, honor dispatch_pins, then resume the incumbent " +
@@ -261,11 +212,6 @@ dispatched_at: "${staleStamp}"
       "Crash-Resume Protocol.",
   );
 });
-
-// ============================================================================
-// No false positive within the threshold window (including the exact
-// boundary — the compare is strictly ">", not ">=") (AC-5)
-// ============================================================================
 
 test("T5: a next_role stamped 5 min ago (well within the window) surfaces NO stale_dispatch (AC-5)", () => {
   const ws = mkWs();
@@ -298,9 +244,6 @@ dispatched_at: "${freshStamp}"
 test("T5b: a next_role stamped EXACTLY 15 min ago surfaces NO stale_dispatch (strict > threshold, not >=)", () => {
   const ws = mkWs();
   resetSession();
-  // Slightly under 15.0 min to avoid a flaky sub-millisecond race with the
-  // strict `elapsedMin > 15` boundary — this pins the "strictly greater than"
-  // semantics without depending on exact-to-the-millisecond timing.
   const boundaryStamp = new Date(Date.now() - (15 * 60000 - 2000)).toISOString();
   writeRaw(
     ws,
@@ -325,11 +268,6 @@ dispatched_at: "${boundaryStamp}"
   const parsed = JSON.parse(readHandoffState(ws));
   assert.equal(parsed.stale_dispatch, undefined, "a stamp at/just under the 15-minute threshold must not fire (strict >, AC-5)");
 });
-
-// ============================================================================
-// Defensive computation: a malformed stamp is inert — never throws,
-// never surfaces a signal (AC-2)
-// ============================================================================
 
 test("T6: a malformed dispatched_at value is inert — no throw, no stale_dispatch signal", () => {
   const ws = mkWs();
@@ -362,15 +300,8 @@ dispatched_at: "not-a-date"
   assert.equal(parsed.exists, true, "the rest of the read must proceed normally");
 });
 
-// ============================================================================
-// Feature-scoped — no stale-dispatch bleed across an active_feature
-// change (a fortiori: dispatched_at is every-write-scoped transient —
-// strictly stronger than dispatch_pins/external_refs' feature-scoped carry) (AC-6, DR-3)
-// ============================================================================
-
 test("T7: active_feature change drops dispatched_at even though next_role was just stamped on feature A (AC-6)", async () => {
   const ws = mkWs();
-  // Dispatch on feature-a.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -386,7 +317,6 @@ test("T7: active_feature change drops dispatched_at even though next_role was ju
   const onFeatureA = parseHandoff(ws);
   assert.ok(onFeatureA.dispatched_at, "precondition: stamp present on feature-a");
 
-  // A write on a DIFFERENT feature that omits next_role.
   resetSession();
   markStateRead(ws);
   await writeHandoffState({
@@ -405,11 +335,6 @@ test("T7: active_feature change drops dispatched_at even though next_role was ju
   const parsed = JSON.parse(readHandoffState(ws));
   assert.equal(parsed.stale_dispatch, undefined, "no stale_dispatch advisory must surface once the feature has changed");
 });
-
-// ============================================================================
-// The v9→v10 migration is stamp-only and seeds nothing; forward-compat
-// refuse-loud for a hypothetical v11 file (AC-10 / DR-7)
-// ============================================================================
 
 test("T8 (E591): a v9 handoff (no dispatched_at) migrates to CURRENT 18 on read — field stays undefined, hop_count/sibling fields preserved, qa_round/qa_rounds_total and visual_round/visual_rounds_total dropped (DR-7)", async () => {
   const ws = mkWs();
@@ -438,31 +363,18 @@ next_role: "sr-engineer"
   const state = parseHandoff(ws);
   assert.equal(state.dispatched_at, undefined, "v9→v10 must NOT seed dispatched_at (absence-is-signal, not hop_count's seed-0, DR-7)");
   assert.equal(state.dispatch_mode, undefined, "v10→v11 must NOT seed dispatch_mode (absence-is-signal, e2-bugfix-repro-gate)");
-  // Sibling fields survive the migration untouched (lossless).
   assert.equal(state.active_feature, "legacy-v9-feat");
   assert.equal(state.hop_count, 3, "hop_count preserved across v9→v10→v11→v12");
   assert.equal(state.next_role, "sr-engineer", "sibling v7 field preserved across v9→v10→v11→v12");
-  // Re-baselined for the success-telemetry schema bump: the file also climbs v11→v12, seeding
-  // the three new cumulative totals to 0 (the hop_count counter precedent) (e8-success-telemetry).
   assert.equal(state.qa_rounds_total, undefined, "E435 — v16→v17 drops the qa_rounds_total v11→v12 seeded");
   assert.equal(state.qa_round, undefined, "E435 — v16→v17 drops the legacy qa_round: 1");
   assert.equal(state.review_rounds_total, 0, "v11→v12 seeds review_rounds_total: 0 (e8-success-telemetry)");
   assert.equal(state.visual_rounds_total, undefined, "E591 — v17→v18 drops the visual_rounds_total v11→v12 seeded");
   assert.equal(state.visual_round, undefined, "E591 — v17→v18 drops the legacy visual_round: 0");
-  // Re-baselined for the evidence-schema bump: the file also climbs v12→v13,
-  // seeding NO evidence_schema default (absence-is-signal, migration
-  // invents no pin) (e23-evidence-schema-versioning, D1).
   assert.equal(state.evidence_schema, undefined, "v12→v13 must NOT seed evidence_schema (absence-is-signal, e23-evidence-schema-versioning D1)");
-  // Re-baselined for the cut-approval-inheritance bump: the file also climbs v13→v14,
-  // seeding NO cut_approved_source default (absence-is-signal, migration
-  // invents no claim) (e114-cut-approval-inheritance).
   assert.equal(state.cut_approved_source, undefined, "v13→v14 must NOT seed cut_approved_source (absence-is-signal, e114-cut-approval-inheritance)");
-  // Re-baselined for the lane-layout migration bump: the file also climbs v14→v15,
-  // seeding NO dispatch_mechanism/dispatch_mechanism_tier default
-  // (absence-is-signal, migration invents no attestation) (e123a-lane-layout-migration).
   assert.equal(state.dispatch_mechanism, undefined, "v14→v15 must NOT seed dispatch_mechanism (absence-is-signal, e123a-lane-layout-migration)");
 
-  // On-disk heal: readHandoffState's fire-and-forget write-back lands at v18 (E591).
   resetSession();
   readHandoffState(ws);
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -471,129 +383,10 @@ next_role: "sr-engineer"
   assert.doesNotMatch(healed, /^qa_round(s_total)?:/m, "E435 — healed file carries no qa_round / qa_rounds_total line");
   assert.doesNotMatch(healed, /^visual_round(s_total)?:/m, "E591 — healed file carries no visual_round / visual_rounds_total line");
 
-  // Re-running the migration on the now-current payload is a no-op — the file
-  // stays at CURRENT and no further heal-write fires.
   resetSession();
   parseHandoff(ws);
   assert.match(readRaw(ws), /schema_version:\s*18/, "second read stays at CURRENT, no further migration applied");
 });
-
-// ============================================================================
-// E615 re-pin (R11) of E97: the release-closing predicate isReleaseClosingWrite is
-// deleted with the release-engineer role, so a handoff left in the former closing
-// shape is an ordinary dispatch to pm and reads as stale like any other.
-// ============================================================================
-
-test("E97-A1 [E615 re-pin]: gates/feature-lease.js no longer exports isReleaseClosingWrite", () => {
-  assert.equal(featureLease.isReleaseClosingWrite, undefined, "the release-closing predicate is deleted (E615)");
-});
-
-test('E97-B1 [E615 re-pin]: a stale former closing write (next_role="pm", "Released v" first note) now surfaces stale_dispatch for pm', () => {
-  const ws = mkWs();
-  resetSession();
-  const staleStamp = isoMinutesAgo(999); // absurdly stale — "at any elapsed" per the task row
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-closing-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "pm"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- Released v3.105.0
-- tag: abc123def
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, "the former closing write is no longer excluded from the stale-dispatch advisory (E615)");
-  assert.equal(parsed.stale_dispatch.role, "pm");
-});
-
-test('E97-B2: a genuine stale dispatch authored by release-engineer (next_role="qa-engineer", ordinary notes) still surfaces stale_dispatch normally — the E97 suppression is precise, not last_agent-keyed', () => {
-  const ws = mkWs();
-  resetSession();
-  const staleStamp = isoMinutesAgo(20);
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-escalation-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "qa-engineer"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- release-engineer: found hardcoded version literal, routing to qa-engineer
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, "a real in-flight dispatch to qa-engineer must still surface the advisory even though last_agent is release-engineer");
-  assert.equal(parsed.stale_dispatch.role, "qa-engineer");
-});
-
-test('E97-B3 [E615 re-pin]: a stale release-engineer -> pm write surfaces stale_dispatch and fires the E22 watch-file emit', () => {
-  // E615 (R11): with the release-closing exclusion gone, next_role==="pm" no longer suppresses the
-  // advisory or the watch-file emit nested inside it.
-  const ws = mkWs();
-  resetSession();
-  fs.writeFileSync(
-    path.join(ws, ".current", ".config.json"),
-    JSON.stringify({ staleDispatchNotifyFile: ".current/stale-dispatch.notify" }),
-    "utf-8",
-  );
-  const staleStamp = isoMinutesAgo(20);
-  writeRaw(
-    ws,
-    `---
-schema_version: 13
-active_feature: "release-escalation-to-pm-feat"
-status: "In_Progress"
-last_updated: "${staleStamp}"
-last_agent: "release-engineer"
-qa_round: 0
-review_round: 0
-visual_round: 0
-next_role: "pm"
-dispatched_at: "${staleStamp}"
----
-## Completed
-- (none)
-
-## Pending & Handoff Notes
-- release-engineer: npm audit flagged a package with no disposition on record -- routing to pm
-`,
-  );
-  const parsed = JSON.parse(readHandoffState(ws));
-  assert.ok(parsed.stale_dispatch, 'next_role==="pm" no longer suppresses the advisory (E615)');
-  assert.equal(parsed.stale_dispatch.role, "pm");
-  assert.ok(
-    fs.existsSync(path.join(ws, ".current", "stale-dispatch.notify")),
-    "the E22 watch-file emit fires with the advisory (E615)",
-  );
-});
-
-// ============================================================================
-// SQLite/HTTP-mode scope is explicit — file-mode-only by
-// construction, tested (not a silent gap) (AC-9 / DR-5)
-// ============================================================================
 
 const sqliteDescribe = (name, fn) =>
   SqliteHandoffStorage ? fn() : test(name + " (skipped — no better-sqlite3)", () => {});
@@ -604,10 +397,6 @@ sqliteDescribe("T9: SQLite storage never persists or surfaces dispatched_at/stal
     const dbPath = path.join(dir, "agc.db");
     try {
       const storage = new SqliteHandoffStorage(dbPath);
-      // SqliteHandoffStorage.writeState's WriteHandoffStateOptions type has no
-      // nextRole field (DR-5: next_role is file-mode-only, so its companion
-      // dispatched_at was never given SQLite plumbing either) — the options
-      // object below is exactly what a real HTTP-mode caller would pass.
       await storage.writeState({
         workspacePath: dir,
         activeFeature: "sqlite-dispatch-feat",

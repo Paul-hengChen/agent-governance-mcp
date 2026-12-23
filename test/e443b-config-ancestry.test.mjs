@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443B-01) for specs/e443b-lane-launcher.md A2-23 (checkLaneAncestry's required ref parameter) and
-// A2-24 (the laneLaunchLimit config key).
-// WHY (A2-23): the launcher checks a dependency against the wave's start ref (`base:` or `main`), not HEAD of
-// the primary checkout, so the ancestry check takes the ref; a JavaScript caller written before the parameter
-// (scripts/join-precondition.mjs, outside this lane) passes two arguments and must keep comparing with HEAD.
-// WHY (A2-24): the key is optional and surfaced verbatim only when usable — the launcher applies its own
-// default — and adding it is not a config schema change.
-// Exercised through the built dist/ modules over temp git repos / temp workspaces. Each title starts with its
-// AC id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,7 +15,6 @@ function sh(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-/** main + branch `side` merged into `integ` only + branch `onmain` merged into main. HEAD = main. */
 function ancestryRepo() {
   const root = path.join(TMP, `repo-${seq++}`);
   fs.mkdirSync(root);

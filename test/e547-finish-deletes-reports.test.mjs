@@ -1,13 +1,3 @@
-// Coded by @qa-engineer
-// Tests for E547 (docs/tickets/E547.md S1-S4; specs/e547-finish-deletes-reports.md):
-// `agc feature finish <ticket> --shipped` stops keeping a merged lane's QA and review
-// reports. Git-ignored reports go with the worktree (since E564 specs/ is not copied
-// either); tracked reports whose name holds the ticket id as a token are `git rm`-ed on
-// --base, in the lane-close commit or in a commit of their own. Why: once a lane is merged
-// nothing reads its reports, so keeping them only piles up files on main and in the
-// primary checkout. Each test builds a scratch git repo in os.tmpdir() and drives the
-// real CLI (public interface only).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -30,7 +20,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -62,7 +51,6 @@ function head(repo) {
   return git(repo, ["rev-parse", "refs/heads/main"]).trim();
 }
 
-// A primary repo on `main`. `files` are committed in the first commit.
 function makePrimaryRepo({ gitignore, files = {} } = {}) {
   const repo = mkTmp("e547-primary-");
   git(repo, ["init", "-b", "main"]);
@@ -77,8 +65,6 @@ function makePrimaryRepo({ gitignore, files = {} } = {}) {
   return repo;
 }
 
-// Opens lane e12 (branch feat/e12-login), commits `laneFiles` on the lane branch and
-// merges it into main with --no-ff.
 function openAndMergeLane(repo, laneFiles = {}) {
   const lane = path.join(mkTmp("e547-lane-"), "lane");
   const start = runAgc(repo, ["start", "e12-login", "--path", lane]);
@@ -92,7 +78,6 @@ function openAndMergeLane(repo, laneFiles = {}) {
   return lane;
 }
 
-// Commits in (from, main], newest first: { sha, subject, changes: [[status, path], ...] }.
 function commitsSince(repo, from) {
   const out = git(repo, ["log", "--format=@@%H%x09%s", "--name-status", "--no-renames", `${from}..refs/heads/main`]);
   const commits = [];
@@ -111,32 +96,24 @@ function deletes(commit, rel) {
   return commit.changes.some(([s, p]) => s === "D" && p === rel);
 }
 
-// Copy / Strings e547.removed-line: one stdout line, paths in any order.
 function removedLine(stdout, n, ticket, base) {
   const prefix = `agc feature finish — removed ${n} tracked report(s) of ${ticket} on ${base}: `;
   const line = stdout.split("\n").find((l) => l.startsWith(prefix));
   return line === undefined ? null : line.slice(prefix.length).split(", ").sort();
 }
 
-const OWN_COMMIT_MSG = "chore(lanes): remove reports of lane e12 (shipped)"; // e547.own-commit-msg
+const OWN_COMMIT_MSG = "chore(lanes): remove reports of lane e12 (shipped)";
 
 const E12_REPORTS = [
   "qa_reports/review_T-E12-01.md",
   "qa_reports/expected-red_e12-login.txt",
   "review_reports/review_T-E12-01.md",
 ];
-// Tracked on main, never removed: E120 is a different ticket id (no token match) and the
-// integrator's merge review holds no ticket id at all (R11).
 const SURVIVORS = {
   "qa_reports/review_T-E120-01.md": "e120 review\n",
   "review_reports/review_merge-abc1234.md": "merge review\n",
 };
 
-// ---------------------------------------------------------------------------
-// S1 — git-ignored reports are not copied to the primary checkout.
-// ---------------------------------------------------------------------------
-
-// E564 S5: specs/ is no longer copied either (re-pinned from "specs/ still is").
 test("S1: git-ignored reports are not copied to the primary checkout; since E564 neither is specs/", () => {
   const repo = makePrimaryRepo({ gitignore: "/qa_reports/\n/review_reports/\n/specs/\n" });
   const lane = openAndMergeLane(repo);
@@ -155,10 +132,6 @@ test("S1: git-ignored reports are not copied to the primary checkout; since E564
   assert.ok(!fs.existsSync(lane), "the worktree is removed");
   assert.ok(!branchExists(repo, "feat/e12-login"));
 });
-
-// ---------------------------------------------------------------------------
-// S2 — tracked reports of the lane are removed on the base branch.
-// ---------------------------------------------------------------------------
 
 test("S2: tracked reports named with the ticket id are removed in the lane-close commit on main; E120 and review_merge reports stay", () => {
   const repo = makePrimaryRepo({ files: SURVIVORS });
@@ -179,7 +152,6 @@ test("S2: tracked reports named with the ticket id are removed in the lane-close
   const removing = commits.filter((c) => E12_REPORTS.some((p) => deletes(c, p)));
   assert.equal(removing.length, 1, `one commit of this run removes the reports: ${JSON.stringify(commits)}`);
   for (const p of E12_REPORTS) assert.ok(deletes(removing[0], p), `the removing commit deletes ${p}`);
-  // The lane close already commits tasks.md here, so the removal joins that commit.
   assert.ok(
     removing[0].changes.some(([, p]) => p === "tasks.md"),
     `the removal goes into the lane-close commit (which records tasks.md): ${JSON.stringify(removing[0])}`,
@@ -216,10 +188,6 @@ test("S2 (untracked ledger): with tasks.md and .current/ git-ignored, the remova
   assert.ok(!branchExists(repo, "feat/e12-login"));
 });
 
-// ---------------------------------------------------------------------------
-// S3 — nothing to remove is not a failure.
-// ---------------------------------------------------------------------------
-
 test("S3: no report named with the ticket id — exit 0, worktree removed, nothing removed", () => {
   const repo = makePrimaryRepo({ files: SURVIVORS });
   const lane = openAndMergeLane(repo);
@@ -237,16 +205,10 @@ test("S3: no report named with the ticket id — exit 0, worktree removed, nothi
   );
 });
 
-// ---------------------------------------------------------------------------
-// S3a — a re-run of an already closed lane still removes the reports.
-// ---------------------------------------------------------------------------
-
 test("S3a: a re-run after an earlier run committed the lane close removes a still-tracked report in a commit of its own", () => {
   const repo = makePrimaryRepo({ files: SURVIVORS });
   const lane = openAndMergeLane(repo, { "qa_reports/review_T-E12-01.md": "first\n" });
 
-  // First run: the lane close is committed, then `git worktree remove` (never --force)
-  // refuses over an untracked, not-ignored leftover, so the lane stays open.
   const stray = path.join(lane, "stray-untracked.txt");
   writeFile(stray, "leftover\n");
   const first = runAgc(repo, ["finish", "e12", "--shipped"]);
@@ -255,7 +217,6 @@ test("S3a: a re-run after an earlier run committed the lane close removes a stil
   assert.match(fs.readFileSync(path.join(repo, "tasks.md"), "utf-8"), /lane_closed: ticket=e12/, "fixture: the lane close was committed");
   fs.rmSync(stray);
 
-  // The report is (again) tracked on main when the re-run starts.
   writeFile(path.join(repo, "qa_reports", "review_T-E12-01.md"), "edited on main after the close\n");
   git(repo, ["add", "--", "qa_reports/review_T-E12-01.md"]);
   git(repo, ["commit", "-m", "main still carries the report"]);
@@ -277,17 +238,12 @@ test("S3a: a re-run after an earlier run committed the lane close removes a stil
   assert.ok(!branchExists(repo, "feat/e12-login"));
 });
 
-// ---------------------------------------------------------------------------
-// S4 — the instructions no longer say finish keeps the reports.
-// ---------------------------------------------------------------------------
-
 test("S4: coord-03 and both agc check symlink warnings no longer say finish copies the reports; the no-symlink rule stays", () => {
   const coord03 = fs.readFileSync(path.join(ROOT, "content", "coord-03-core-fallback.md"), "utf-8");
   const iOb = coord03.indexOf("**Worktree bootstrap obligation**");
   assert.ok(iOb >= 0, "the Worktree bootstrap obligation paragraph exists");
   const para = coord03.slice(iOb, coord03.indexOf("\n\n", iOb));
 
-  // e547.coord03-17, byte for byte.
   assert.ok(
     para.includes(
       "An untracked (gitignored) one stays a real directory in the worktree (`mkdir -p` it there when absent); a lane worktree is torn down only by `agc feature finish`, never by a hand-run `git worktree remove`.",
@@ -298,7 +254,6 @@ test("S4: coord-03 and both agc check symlink warnings no longer say finish copi
   assert.ok(!/harvest/i.test(para), "coord-03 must not say finish harvests or copies the evidence");
   assert.ok(!coord03.includes("harvests git-ignored evidence into primary"), "the old clause is gone from the whole file");
 
-  // Both `agc check` warnings end with e547.check-warning-tail.
   const src = fs.readFileSync(AGC_INIT, "utf-8");
   const tail = "replace it with a real directory in the worktree: evidence must be written inside the worktree itself while the lane runs\\n`";
   const dangling = src.indexOf("is a symlink that does not resolve to anything (dangling) in a linked git worktree");

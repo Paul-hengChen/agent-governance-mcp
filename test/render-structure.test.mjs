@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Render-structure check for backlog row E69: after the strip pass (applyTextTransforms with
-// fullDetail:false) every numbered step header and top-level bullet must still begin its own line.
-// An asymmetric rationale fence (start inline after prose, end followed by a newline) makes the
-// strip fuse two lines; two detectors, one source-level and one render-level, catch it.
-// Rationale: specs/e260i-comment-rationale.md (test/render-structure.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -19,17 +12,11 @@ const { buildPromptForRole, composeConstitution } = await import(path.join(ROOT,
 const { applyTextTransforms, stripOriginTags, stripRationale } = await import(path.join(ROOT, "dist", "prompts", "text-transforms.js"));
 const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist", "prompts", "skill-manifest.js"));
 
-// Composed skill body (frontmatter stripped), before the render pass: the shape build.ts hands to
-// applyTextTransforms. Not buildPromptForRole output, which appends the live handoff state; that
-// prose can mention the rationale and origin markers and defeat a raw marker count.
 function composedSkillBody(f) {
   const composed = composeSkill(f, hostCapabilitiesFor("claude-code"), (g) => fs.readFileSync(path.join(ROOT, "content", g), "utf-8"));
   return composed.startsWith("---") ? composed.slice(composed.indexOf("---", 3) + 3).trimStart() : composed;
 }
 
-// ---------------------------------------------------------------------------
-// Detector 1 (source-level, structural — see WHY above).
-// ---------------------------------------------------------------------------
 const RATIONALE_SPAN_RE = /<!-- rationale:start -->[\s\S]*?<!-- rationale:end -->/g;
 
 function findAsymmetricRationaleSpans(text) {
@@ -37,7 +24,7 @@ function findAsymmetricRationaleSpans(text) {
   for (const m of text.matchAll(RATIONALE_SPAN_RE)) {
     const startIdx = m.index;
     const endIdx = m.index + m[0].length;
-    if (text[endIdx] !== "\n") continue; // end not block-triggering -> no fusion risk
+    if (text[endIdx] !== "\n") continue;
     let p = startIdx - 1;
     while (p >= 0 && text[p] !== "\n") p--;
     const before = text.slice(p + 1, startIdx);
@@ -51,9 +38,6 @@ function findAsymmetricRationaleSpans(text) {
   return findings;
 }
 
-// ---------------------------------------------------------------------------
-// Detector 2 (render-level, symptom — the literal AC wording).
-// ---------------------------------------------------------------------------
 const NUMHEADER_RE = /\d+[a-z]?\.\s\*\*/g;
 const BULLET_RE = /-\s(?:\*\*|`|\[[ xX]\])/g;
 
@@ -67,8 +51,6 @@ function findLineGlueFindings(text) {
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(line))) {
-        // Skip an inline code-span example of bullet syntax (a backtick right before the marker):
-        // it is a quoted illustration and legitimately mid-line, not a rendered list item.
         const precedingChar = m.index > 0 ? line[m.index - 1] : "";
         if (m.index > leadWS && precedingChar !== "`") {
           findings.push({ lineNo: i, marker: m[0], line });
@@ -79,37 +61,20 @@ function findLineGlueFindings(text) {
   return findings;
 }
 
-// ---------------------------------------------------------------------------
-// Soundness: both detectors must reproduce exactly the two known historical glue sites.
-// HERMETIC FIXTURE: the baseline is embedded as two literals, not read from git history, so the
-// test does not depend on clone depth. The excerpts are frozen renderer input and still say
-// "step 8" from before the SOP split it; do not edit them to match the live SOP.
-// Rationale: specs/e260i-comment-rationale.md (test/render-structure.test.mjs).
-// ---------------------------------------------------------------------------
-
-// content/skill-release-engineer.md @ ffa4082, lines 119-120 verbatim — the
-// "already makes" / `mkdir -p` asymmetric rationale span (fence end followed
-// by `\n`, fence start not alone on its own line).
 const BASELINE_EXCERPT_MKDIR_P =
   "   - **Log `<CODES>` even when empty (E50)**: print the derived set to the release transcript before acting on it — `echo \"step 7a: <CODES> = {${CODES:-∅}}\"`, expanding the `CODES` variable bound by the derivation above (never a fresh, uncaptured pipeline) — the same self-documenting move step 8's AC4 SKIP branch already makes. <!-- rationale:start -->`<CODES> = ∅` is a legitimate, non-fatal outcome (e.g. a purely docs-only release) and MUST stay non-fatal — but with nothing logged, a correct empty-by-design no-op and a broken empty-by-breakage run are indistinguishable in the transcript. That exact ambiguity is what let a prior derivation's empty-set defect survive two full code-review rounds before a reviewer caught it by hand-backtesting six releases in detached worktrees — the step ran, swept nothing, and told nobody.<!-- rationale:end -->\n   - `mkdir -p` the archive dir for each tree that is NOT `EXCLUDE_*` above: `[ -z \"$EXCLUDE_QA\" ] && mkdir -p qa_reports/archive/<active_feature>/` ; `[ -z \"$EXCLUDE_RR\" ] && mkdir -p review_reports/archive/<active_feature>/` (idempotent). Two PARALLEL per-release directories, one per PARTICIPATING source tree, both named after `active_feature` — regardless of how many codes are in `<CODES>` — one release, one archive dir per participating tree (a participating tree that happens to match zero codes this release can still leave an empty dir behind; harmless and git-invisible, same residual as before — N11). NEVER fold `review_reports/` evidence into `qa_reports/archive/<active_feature>/` (E50, pinned at cut time): the two streams can share basenames (e.g. `review_T-E4X-03.md` existed simultaneously at `qa_reports/archive/e44-e49-.../` and at `review_reports/` root within the same v3.96.0 commit `27f59e2`), so a single shared destination would make `mv -n` silently skip whichever of the two arrives second — exactly the silent-orphan class this step exists to kill.\n";
 
-// content/skill-release-engineer.md @ ffa4082, lines 126-129 verbatim — the
-// "MUST NOT be touched." / "7b. **Drift-baseline" asymmetric rationale span
-// (an origin:end/rationale:start pair glued inline, fence end followed by
-// `\n` directly into the next numbered step header).
 const BASELINE_EXCERPT_DRIFT_BASELINE =
   "   - **Zero matches = silent no-op**: if nothing matches any code in `<CODES>`/the `covers:` rules, do nothing — never guess-move unrelated files, never fail the release over it (now visible in the transcript via the logging bullet above, rather than genuinely silent). **MUST NOT**: files whose ids do NOT match `^T-<CODE>-` for any `<CODE>` in `<CODES>` — i.e. not new since `$PREV_TAG` — MUST NOT be touched.<!-- origin:start --> (rescoped across three revisions: originally \"outside the single `active_feature` prefix\"; E49 rescoped to \"outside the commit range\"; E49 round 3 rescoped again to \"not new since `$PREV_TAG`\"; E50 extends scope from `qa_reports/` alone to both `qa_reports/` and `review_reports/`, each confined to its own parallel archive dir)<!-- origin:end --><!-- rationale:start -->\n   - **On the premise this replaces**: the pre-E49 wording justified that MUST NOT as protecting \"concurrent in-flight features\". That premise is false by construction for same-release tickets — the E1 feature lease permits only one non-terminal feature per workspace at a time, so every ticket that ships in the same release closed sequentially, one before the next opened; there is no concurrency to protect against within a single release's commit range. The MUST NOT still has a real job (a different, not-yet-released feature's evidence sitting at the root must not be swept in), it was just mis-labeled as guarding against concurrency instead of scope.\n<!-- rationale:end -->\n7b. **Drift-baseline acknowledgment** (moved ahead of the release commit — E65; was step 10 through v3.100.0. Both `11cc082` (v3.99.0) and `3c4b39e` (v3.100.0) made this write before tagging, landing it inside the release commit rather than after it — this step now describes what those two releases actually did, not a new invention): append this release's newly-completed task IDs (from `tw_get_state`'s `completed_tasks` or `tw_detect_drift`'s `tasksCompleted`) into the `driftBaselineIds` array in `.current/.config.json` — deduplicated, creating the array if absent. This is the sanctioned baseline write (release-engineer only, post-PASS); mechanism and rationale live in `specs/drift-baseline-exemption.md`. This step is part of release bookkeeping — do NOT skip it: without the append, every shipped task ID resurfaces as drift noise in the next session's `tw_detect_drift`. The append takes effect immediately — `loadConfig` re-stats `.config.json`'s mtime on every call (v3.58.0, C18), so any `tw_detect_drift` in the same server process sees the new baseline with no restart needed. `.current/.config.json` is one of the paths step 8's `git add` now stages explicitly.\n";
 
 test("detector soundness: both detectors reproduce exactly the 2 known ffa4082 glue sites, byte-identical", () => {
   const body = BASELINE_EXCERPT_MKDIR_P + BASELINE_EXCERPT_DRIFT_BASELINE;
 
-  // Detector 1, source-level (pre-strip).
   const structural = findAsymmetricRationaleSpans(body);
   assert.equal(structural.length, 2, "structural detector must find exactly 2 asymmetric spans in the ffa4082 baseline");
   assert.ok(structural.some((f) => f.before.includes("already makes")), "must find the mkdir-p bullet's asymmetric span");
   assert.ok(structural.some((f) => f.after.includes("7b. **Drift-baseline")), "must find the 7b header's asymmetric span");
 
-  // Detector 2, render-level (post-strip, the real dispatch text).
   const rendered = applyTextTransforms(body, { fullDetail: false });
   const glued = findLineGlueFindings(rendered);
   assert.equal(glued.length, 2, "render detector must find exactly 2 glue findings in the ffa4082 baseline");
@@ -117,20 +82,7 @@ test("detector soundness: both detectors reproduce exactly the 2 known ffa4082 g
   assert.ok(glued.some((f) => f.line.includes("MUST NOT be touched.7b.")), "must find the exact glued string the round-1 review grepped for");
 });
 
-// The release-engineer render checks (T-E69-02, E394 re-pin AC-P9) are deleted by E615
-// (docs/tickets/E615.md change 1): content/skill-release-engineer.md is deleted.
-
-// ---------------------------------------------------------------------------
-// Behavioural pin for the Evidence-Citation Convention and the CHANGELOG citation check (E87, E95).
-// A golden refresh plus a cap bump would not catch a silently dropped convention: the golden just
-// recaptures whatever the composer emits. This block asserts the text renders in both bundles at
-// both fullDetail settings, rationale is stripped and no raw rationale or origin marker survives
-// at fullDetail=false, and no fence glues a heading or bullet onto its neighbour.
-// ---------------------------------------------------------------------------
-
 test("T-E8795-02 AC [E549 re-pin]: coord-03 Evidence-Citation Convention (E87) renders the cite-pr rule at fullDetail=false, zero raw markers", () => {
-  // E549: the convention is one sentence citing the merged pull request number; the write-time path rule,
-  // the archived-path template and the :66 rationale are gone at every fullDetail setting.
   const text = applyTextTransforms(composedSkillBody("skill-coordinator.md"), { fullDetail: false });
   assert.ok(text.includes("## Evidence-Citation Convention"), "coordinator bundle must carry the E87 heading");
   assert.ok(text.includes("A `docs/backlog.md` row that records review or QA evidence cites the merged pull request number, not a `qa_reports/` or `review_reports/` path."), "coordinator bundle must carry coord03.cite-pr");
@@ -149,31 +101,13 @@ test("T-E8795-02 AC [E549 re-pin]: coord-03 Evidence-Citation Convention (E87) r
     !text.includes("no role is authorized to repair a stale citation afterward"),
     "E549 deletes the :66 rationale outright, so even fullDetail=true must not carry it",
   );
-  // stripOriginTags runs unconditionally regardless of fullDetail (text-transforms.ts
-  // applyTextTransforms) — origin markers are gone on EITHER setting, unlike rationale.
   assert.equal((text.match(/origin:start|origin:end/g) || []).length, 0, "origin markers strip unconditionally, even at fullDetail=true");
 });
 
-// The two skill-release-engineer.md record-integrity (E95) render tests are deleted by E615 (docs/tickets/E615.md
-// change 1): the SOP is deleted.
-
 test("T-E8795-02 AC: the E87 fence is block-style, not asymmetric — no glue findings in either dispatch path (regression guard)", () => {
-  // E615: the release-engineer half of this guard is deleted with its SOP (docs/tickets/E615.md change 1).
-  // The coordinator has no switchRole entry (teamwork is a buildPromptForRole-only
-  // prompt id — ALL_SWITCHROLE_ROLES above deliberately excludes it), so the
-  // coordinator side is exercised via composedSkillBody + applyTextTransforms,
-  // exactly mirroring what buildPromptForRole does internally, minus the live
-  // state-block concatenation this file's other tests already avoid depending on.
   const coordText = applyTextTransforms(composedSkillBody("skill-coordinator.md"), { fullDetail: false });
   assert.deepEqual(findLineGlueFindings(coordText), [], "coord-03's E87 fence must not glue any line in the coordinator bundle");
 });
-
-// ---------------------------------------------------------------------------
-// Class-wide structural sweep over every skill, const and coord fragment in content/, at source
-// level and independent of render-path wiring. The allowlist below is empty on purpose: the
-// earlier debt (four asymmetric spans in the PM, QA and architect SOPs) was paid by relocating
-// the fences, and the empty map stays as a zero-tolerance guard for any asymmetric span.
-// ---------------------------------------------------------------------------
 
 const KNOWN_ASYMMETRIC_SPAN_COUNTS = {};
 
@@ -198,17 +132,6 @@ test("structural sweep: every content/{skill-,const-,coord-}*.md fragment has ze
   );
 });
 
-// ---------------------------------------------------------------------------
-// Cross-SOP render sweep — both real render paths, for every tw_switch_role
-// role plus teamwork/teamwork-lite. Render-level cross-check of the structural
-// sweep above: confirms the source-level findings actually do (or don't)
-// produce a symptom in the real dispatch text, through both paths the shared-render-path work (E51) unified.
-// ---------------------------------------------------------------------------
-
-// E612 re-pin (docs/tickets/E612.md changes 1-2): design-auditor and its SOP are deleted.
-// E613 re-pin (docs/tickets/E613.md changes 1, 3): researcher and its SOP are deleted.
-// E615 re-pin (docs/tickets/E615.md changes 1-2): release-engineer and its SOP are deleted.
-// E616 re-pin (docs/tickets/E616.md changes 1-2): doc-writer and its SOP are deleted.
 const ROLE_TO_SKILLFILE = {
   "pm": "skill-pm.md",
   "sr-engineer": "skill-sr-engineer.md",
@@ -217,9 +140,6 @@ const ROLE_TO_SKILLFILE = {
   "architect": "skill-architect.md",
 };
 
-// Expected glue-finding counts through the RENDERED (post-strip) dispatch
-// text, keyed by role name — must track KNOWN_ASYMMETRIC_SPAN_COUNTS above
-// 1:1 (same root cause, same files), plus 0 for every clean role.
 const EXPECTED_RENDER_GLUE_COUNTS = {
   "pm": 0,
   "sr-engineer": 0,
@@ -229,9 +149,6 @@ const EXPECTED_RENDER_GLUE_COUNTS = {
 };
 
 test("cross-SOP render sweep (tw_switch_role): glue-finding counts match the tracked debt list exactly, for every role", () => {
-  // Collect-then-assert: iterate every role before any assertion and compare the whole map once.
-  // A per-iteration assert would fail fast on the first mismatching role and never run the rest,
-  // so a single run reports every role's actual count.
   const actual = {};
   for (const role of Object.keys(ROLE_TO_SKILLFILE)) {
     const resp = JSON.parse(switchRole(role, ROOT));
@@ -245,7 +162,6 @@ test("cross-SOP render sweep (tw_switch_role): glue-finding counts match the tra
 });
 
 test("cross-SOP render sweep (buildPromptForRole): glue-finding counts match the tracked debt list exactly, for every role", () => {
-  // Collect-then-assert — see the tw_switch_role sweep above for why.
   const actual = {};
   for (const [role, skillFile] of Object.entries(ROLE_TO_SKILLFILE)) {
     const text = buildPromptForRole(skillFile, "probe", ROOT, false).messages[0].content.text;
@@ -266,11 +182,6 @@ test("cross-SOP render sweep: teamwork (skill-coordinator.md, coord-*.md fragmen
   }
 });
 
-// ---------------------------------------------------------------------------
-// Constitution fragments — all 4 chain x design compose combinations, both
-// strip passes applied exactly as buildPromptForRole applies them.
-// ---------------------------------------------------------------------------
-
 test("constitution fragments: all 4 chain x design compose combinations are glue-free", () => {
   for (const chain of [true, false]) {
     for (const design of [true, false]) {
@@ -282,23 +193,11 @@ test("constitution fragments: all 4 chain x design compose combinations are glue
   }
 });
 
-// ---------------------------------------------------------------------------
-// History-fixture meta-test: no file under test/ may read repository history as a fixture (a
-// pinned sha, or a history lookup used to source expected data). The predicate is that, not
-// "calls git": other tests use git on working-tree or throwaway-repo state, and a coarser guard
-// would false-positive on them. The scan strips comments and treats literal contents as opaque.
-// Rationale: specs/e260i-comment-rationale.md (test/render-structure.test.mjs).
-// ---------------------------------------------------------------------------
-
 function isRegexLiteralContext(lastSignificant) {
   if (lastSignificant === "") return true;
   return "([{,;:=!&|?+-*%^~<>".includes(lastSignificant);
 }
 
-// Strip //, /* */ comments and treat string/template/regex literal contents
-// as opaque (their bytes are preserved verbatim in the output, just never
-// re-interpreted as comment/regex syntax) -- see the block comment above for
-// why a plain quote-tracking pass is not sufficient on this codebase.
 function stripJsCommentsForHistoryScan(source) {
   let out = "";
   let i = 0;
@@ -368,18 +267,17 @@ function stripJsCommentsForHistoryScan(source) {
           sawClose = true;
           break;
         }
-        if (source[j] === "\n") break; // a JS regex literal never spans a line
+        if (source[j] === "\n") break;
         j++;
       }
       if (sawClose) {
         let k = j + 1;
-        while (k < n && /[a-z]/i.test(source[k])) k++; // flags
+        while (k < n && /[a-z]/i.test(source[k])) k++;
         out += source.slice(i, k);
         i = k;
         lastSignificant = "/";
         continue;
       }
-      // no closing "/" on this line -> this was division, not a regex.
     }
     if (!/\s/.test(c)) lastSignificant = c;
     out += c;
@@ -411,13 +309,6 @@ function findUnescapedQuote(text, fromIdx, quote) {
   return -1;
 }
 
-// Locate exec-family calls whose command is the literal "git": array form
-// (execFileSync/spawnSync/spawn/execFile) or shell-string form (execSync/
-// exec), plus calls to a local `git(args, cwd)` wrapper (the
-// test/verify-release.test.mjs convention: `function git(args, cwd) { return
-// execFileSync("git", args, ...); }`, called elsewhere as `git([...], root)`)
-// -- only activated when the file actually defines such a wrapper, so an
-// unrelated `git(...)` identifier is never matched.
 function findGitInvocations(source) {
   const invocations = [];
 
@@ -448,9 +339,6 @@ function findGitInvocations(source) {
   return invocations;
 }
 
-// Extract quoted string-literal tokens (the git argv) from an argsText blob,
-// whether a JS array literal (`["show", "sha:path"]`) or a raw shell-command
-// tail (`show sha:path`).
 function extractGitArgTokens(argsText) {
   const tokens = [];
   const quotedRe = /["'`]((?:[^"'`\\]|\\.)*)["'`]/g;
@@ -465,9 +353,6 @@ function extractGitArgTokens(argsText) {
 
 const PINNED_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
-// The history-fixture predicate (T-E77-02): a git invocation reads HISTORY as a fixture when
-// its subcommand is `show` or `log`, or when any of its arguments is a bare
-// pinned commit sha used as a ref.
 function findHistoryFixtureReads(rawSource) {
   const source = stripJsCommentsForHistoryScan(rawSource);
   const findings = [];
@@ -526,20 +411,11 @@ test("T-E77-02 meta-test: no file under test/ reads repository history as a fixt
   );
 });
 
-// Builds the pre-fix invocation text from parts at runtime, never as one contiguous literal in this
-// file's source, so the history-fixture sweep above (which scans this file too) does not mistake
-// this demo data for a live call site. The assembled string value is byte-identical either way.
 function assembleReconstructedCall(execFn, bin, subArgs, opts) {
   return `const baselineRaw = ${execFn}(\n  ${JSON.stringify(bin)},\n  ${JSON.stringify(subArgs)},\n  ${JSON.stringify(opts)},\n);\n`;
 }
 
 test("T-E77-02 guard-the-guard: the history-fixture detector reds against the pre-fix `git show ffa4082:...` line", () => {
-  // Reconstructed verbatim from the pre-fix (T-E77-01) render-structure.test.mjs
-  // (see git blame / the no-history-fixture backlog row (E77) for the original commit) -- NOT
-  // read via `git show` here, since this guard-the-guard check must itself
-  // never read repository history. Demonstrates the detector would have
-  // caught the actual historical defect, per the row's instruction to
-  // demonstrate rather than merely assert this.
   const preFixSnippet = assembleReconstructedCall(
     "execFileSync",
     "git",
@@ -553,12 +429,6 @@ test("T-E77-02 guard-the-guard: the history-fixture detector reds against the pr
     "the finding must specifically identify the git-show-history call, not an unrelated one",
   );
 
-  // Negative control in the same test: a legitimate working-tree git call
-  // (verify-release.test.mjs's own `rev-parse HEAD` via its `git(...)`
-  // wrapper) and a SOP-prose string assertion (release-staging.test.mjs's
-  // `.includes("git describe --tags ...")` style check) must NOT be flagged
-  // -- guards against solving the false-negative at the cost of a new
-  // false-positive on the very shapes the scope trap of the history-fixture test (T-E77-02) calls out.
   const legitimateSnippet = `
     function git(args, cwd) { return execFileSync("git", args, { cwd, encoding: "utf-8" }).trim(); }
     const headSha = git(["rev-parse", "HEAD"], root);

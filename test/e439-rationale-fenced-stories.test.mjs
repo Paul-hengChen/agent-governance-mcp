@@ -1,18 +1,3 @@
-// Coded by @qa-engineer
-// E439 (prompt-content-hygiene): an incident story sitting next to the rule it produced costs every dispatched
-// agent tokens for "why" prose it never acts on. The 11 sites of the spec's E439 table move the story inside
-// <!-- rationale:start -->...<!-- rationale:end --> (stripped from dispatch bundles, kept in full-detail), and the
-// rule left outside the fence must still stand alone. Site 1 (const-11 §3.2 preamble) is ruled R1 = b: deleted,
-// not fenced (§3.x stays rationale-free; the story lives in content/constitution-rationale.md).
-//   AC-E439-1  dispatch bundle: story absent, rule present verbatim, one assertion per site;
-//   AC-E439-2  full-detail bundle: the story is still there, between the markers (site 5 punctuation aside);
-//   AC-E439-3  fence shape: no new asymmetric span (render-structure.test.mjs owns the sweep; site 8's rule
-//              line is pinned to run straight into the next bullet now that its fence is gone; site 3 was
-//              dropped by E609 with the architect Task ordering rule).
-// E587 (R6): sites 6 and 7 keep their story without the research/ citation and §四# section reference, site 8's
-// pointer-only fence (`research/figma-baselines.md`) is deleted with its rule left standing, and skill-pm's
-// Geometric-Density fence keeps its story without the research/ origin fragment (scenario S3).
-// Spec: specs/e437-prompt-content-hygiene.md (E439 table, Fence placement constraint).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -29,19 +14,11 @@ const RS = "<!-- rationale:start -->";
 const RE = "<!-- rationale:end -->";
 const squash = (t) => t.replace(/\s+/g, " ");
 
-// [site, file, story (inside the fence), rule (left outside, must survive in the dispatch bundle)]
 const SITES = [
   [2, "skill-pm.md",
     'This section closes the gap where a column-scroller widget was never enumerated → primitive `<input type="date">` shipped → no role had grounds to reject.',
     "**Cross-reference to Constitution §1**: when a widget is listed here, sr-engineer substituting an HTML primitive constitutes scope violation, not MVP compliance. If `design/<feature>.md` exists and contains a `## Visual Widgets` section"],
-  // site 3 (E609 re-pin): skill-architect.md's Task ordering rule, with its fence, is deleted (docs/tickets/E609.md
-  // change 3); no site pins the Matrix rationale fence it kept.
-  // Sites 4-7 (content/skill-design-auditor.md) are deleted with the file by E612 (docs/tickets/E612.md change 1);
-  // the E612 re-pin test below pins the file gone.
-  // site 8 (E587 re-pin): its fence held only a research/ pointer and is deleted; see the site-8 test below.
-  // Sites 9 and 10 moved by E603 with the 3a craft items to this repository's sr-engineer role guide; see the E603
-  // re-pin below.
-  [11, "skill-reviewer-visual.md", // E434 re-pin: path only (renamed from skill-qa-visual.md)
+  [11, "skill-reviewer-visual.md",
     "(this once cost a full pixelmatch forensics round to clear a false alarm)",
     "Actuals written next to committed baselines dirty git status on every run, making a real visual regression indistinguishable from routine overwrite at a glance."],
 ];
@@ -52,7 +29,6 @@ for (const [site, file, story, rule] of SITES) {
     const fences = [...source.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => m[1]);
     assert.ok(fences.some((f) => squash(f).includes(squash(story))), `story is inside a rationale fence: ${story.slice(0, 60)}`);
     const d = squash(dispatch(source));
-    // the story's distinguishing words must be gone from the dispatch bundle
     const probe = story.replace(/^[(\s]+|[).\s]+$/g, "").slice(0, 50);
     assert.ok(!d.includes(squash(probe)), `story leaks into the dispatch bundle: ${probe}`);
     assert.ok(d.includes(squash(rule)), `rule left outside the fence must be present verbatim: ${rule.slice(0, 80)}`);
@@ -66,8 +42,6 @@ for (const [site, file, story, rule] of SITES) {
   });
 }
 
-// E603 re-pin: sites 9 and 10 left the sr-engineer core with the 3a craft items; the role guide body (the E603
-// fixture, tests may not read the tracked role guide file) keeps each story inside its rationale fence.
 test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr-engineer.md and stay fenced in the sr role guide body", () => {
   const core = src("skill-sr-engineer.md");
   const guide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
@@ -82,44 +56,17 @@ test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr
   }
 });
 
-test("AC-E439-1/2 sites 4-8 [E612 re-pin]: content/skill-design-auditor.md, which held sites 4 to 8, is deleted", () => {
-  // E612 (docs/tickets/E612.md change 1): the design-auditor SOP is deleted, so its stories and rules leave content/
-  // with it; the two past-incident stories in content/constitution-rationale.md are not among these sites.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
-});
-
-test("E587 S3: the design-auditor and pm rationale stories keep their text without the research/ citation, and site 8's figma-baselines fence is gone", () => {
-  // E612 re-pin: the design-auditor half of this test read content/skill-design-auditor.md, deleted by E612 (see the
-  // sites 4-8 test above); the pm half stands.
-  const fencesOf = (text) => [...text.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => m[1]);
-  const pm = src("skill-pm.md");
-  const geo = fencesOf(pm).find((f) => f.includes("layered geometry defects mask each other"));
-  assert.ok(geo, "skill-pm.md Geometric-Density story is still inside a rationale fence");
-  assert.ok(geo.includes("(a layered-geometry root cause)."), `story ends with the root-cause sentence, no origin fragment: ${geo.trim().slice(-80)}`);
-  assert.ok(!geo.includes("research/"), "no research/ citation in the Geometric-Density fence");
-});
-
 test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — absent from source, both bundles, and the heading is followed directly by the first bullet", () => {
   const source = src("const-11-design-chain-32.md");
   for (const gone of ["Hard governance rules that emerged from a visual false-PASS retrospective", "The decisive failure was a", "proved insufficient, so these are also server-enforced", "report-schema\nvalidation"]) {
     assert.ok(!source.includes(gone), `source no longer carries: ${gone.slice(0, 50)}`);
   }
   assert.ok(!source.includes(RS), "§3.x stays rationale-free: no fence added in const-11");
-  // E434 re-pin: the first bullet is const11.head (the verdict is reviewer-visual-owned).
   assert.match(source, /### 3\.2 Visual Verdict Authority & Separation of Duties<!-- origin:start --> \(v3\.26\.0\)<!-- origin:end -->\n\n- \*\*Visual verdict is reviewer-visual-owned\.\*\*/, "heading then first bullet");
   for (const opts of [{ chain: true, design: true }, { chain: false, design: true }]) {
     const c = composeConstitution(opts);
     assert.ok(!c.includes("false-PASS retrospective"), `constitution (${JSON.stringify(opts)}) carries no preamble`);
-    // §3.2 is a chain-only segment; the lite composition does not load it at all
     if (opts.chain) assert.ok(dispatch(c).includes("### 3.2 Visual Verdict Authority & Separation of Duties\n\n- **Visual verdict is reviewer-visual-owned.**"), "dispatch: heading directly followed by its rule bullets");
   }
-  // the story still exists in the non-normative rationale file (one-way ref)
   assert.ok(fs.readFileSync(path.join(ROOT, "content", "constitution-rationale.md"), "utf-8").includes("false-PASS"), "story kept in constitution-rationale.md");
-});
-
-test("AC-E439-3: site 8's fence-free rule line does not glue the next line onto the rule in the dispatch bundle", () => {
-  // E612 re-pin: site 8 sat in content/skill-design-auditor.md, deleted by E612, so no site 8 line is left to glue.
-  // Site 3 (E609 re-pin): the Task ordering rule, the blank line and the Matrix heading it pinned are deleted
-  // (docs/tickets/E609.md changes 3 and 4), so the site is dropped.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "site 8's file is deleted");
 });

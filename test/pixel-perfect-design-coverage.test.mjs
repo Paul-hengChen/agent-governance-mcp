@@ -1,8 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/pixel-perfect-design-coverage.md: the constitution's §5 anti-loop Limits table keeps its
-// `fix_try` cap row. prompts/build.ts loads content/*.md verbatim, so the markdown contract is the runtime
-// behaviour; there is no pure logic to unit-test.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

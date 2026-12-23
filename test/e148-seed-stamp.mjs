@@ -1,40 +1,15 @@
-// Coded by @qa-engineer
-// Shared deterministic-stamp helpers for seed-then-write tests (docs/backlog.md row E148).
-// A wall-clock seed gives each fixture a different `last_updated`; these helpers pin it at the
-// test layer so seed-then-write fixtures are reproducible. Callers MUST markStateRead AFTER
-// forceSeedStamp, or verifyFreshness rejects the write as stale.
-// Rationale: specs/e260f-comment-rationale.md (test/e148-seed-stamp.mjs).
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
 const LAST_UPDATED_LINE_RE = /^last_updated:\s*"[^"]*"$/m;
 
-/**
- * A fixed ISO-8601 stamp with a non-zero millisecond part (".123"), the shape the server
- * writes. Use for seeds whose absolute time doesn't matter to the test (the overwhelming
- * majority of seed-then-write fixtures: they only need SOME valid stamp on disk before the
- * write under test runs).
- */
 export const SAFE_SEED_STAMP = "2026-01-01T00:00:00.123Z";
 
-// Route through the lane-aware resolver instead of
-// restating the flat `.current/handoff.md` path — these fixture workspaces
-// carry no `.git`, so resolveCurrentLane resolves them to PRIMARY_LANE
-// (`_primary`), matching exactly what the production write path under test
-// now resolves to (e123b9 J2, spec AC1/AC9).
 function handoffPath(workspacePath) {
   return resolveCurrentLanePaths(workspacePath).handoffPath;
 }
 
-/**
- * Rewrite the on-disk handoff.md `last_updated` frontmatter field in place to `stamp`
- * (default SAFE_SEED_STAMP). Call AFTER the seed write and BEFORE the next
- * markStateRead(ws) that re-snapshots freshness (the hop-count-transitions
- * backdateLastUpdated() convention). Throws if no `last_updated` line is found: a workspace
- * with no seeded handoff.md is a test-author mistake, not a case to no-op through.
- */
 export function forceSeedStamp(workspacePath, stamp = SAFE_SEED_STAMP) {
   const p = handoffPath(workspacePath);
   const raw = fs.readFileSync(p, "utf8");
@@ -45,32 +20,15 @@ export function forceSeedStamp(workspacePath, stamp = SAFE_SEED_STAMP) {
   fs.writeFileSync(p, next, "utf8");
 }
 
-/**
- * Same as forceSeedStamp, but a silent no-op when handoff.md does not exist yet (a
- * first-ever write has no prevState and is never gated). For use inside a shared
- * dispatch()-style wrapper that re-snapshots freshness (resetSession + markStateRead) on
- * every call and both seeds and drives the write(s) under test, so the hazard is closed at
- * every step of a multi-call chain.
- */
 export function forceSeedStampIfExists(workspacePath, stamp = SAFE_SEED_STAMP) {
   if (!fs.existsSync(handoffPath(workspacePath))) return;
   forceSeedStamp(workspacePath, stamp);
 }
 
-/**
- * A "now" stamp with milliseconds forced away from 0, so it has the shape the server writes.
- * Use where the seed must be fresh relative to Date.now() (feature-lease TTL math,
- * staleness checks) so a fixed stamp like SAFE_SEED_STAMP would break the test.
- */
 export function freshNonSuspectStamp() {
   return nonSuspectStampAt(0);
 }
 
-/**
- * freshNonSuspectStamp at an arbitrary offset from now (milliseconds; negative = past).
- * Replaces a hand-rolled `new Date(Date.now() - minutesAgo * 60_000).toISOString()`
- * backdate. The ms part is forced !== 0 and the requested age is kept intact to the second.
- */
 export function nonSuspectStampAt(offsetMs) {
   const d = new Date(Date.now() + offsetMs);
   if (d.getUTCMilliseconds() === 0) {

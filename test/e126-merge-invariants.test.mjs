@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for tools/merge-invariants.ts, the post-merge check that no ledger row, done-mark
-// or sidecar record was lost (specs/e126-merge-invariants.md, as amended at e405de8).
-// Fixtures are real throwaway git repos; the tool reads committed objects only (never the
-// working directory), via git ls-tree / cat-file / merge-base / rev-parse. Cases are named
-// by spec AC (AC1-AC9, AC11) plus the amendment findings R-1, R-2 and Q-1.
-// Rationale: specs/e260f-comment-rationale.md (test/e126-merge-invariants.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,10 +10,6 @@ import {
   runMergeInvariantsCli,
 } from "../dist/tools/merge-invariants.js";
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
 function git(args, cwd) {
   return execFileSync("git", args, {
     cwd,
@@ -30,7 +18,6 @@ function git(args, cwd) {
   }).trim();
 }
 
-/** A fresh, throwaway repo under os.tmpdir() — never inside this repo. */
 function mkRepo() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "e126-merge-invariants-"));
   execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q"], { cwd: root });
@@ -40,13 +27,6 @@ function mkRepo() {
   return root;
 }
 
-/**
- * Wipe the index+working tree of `root` (if anything is tracked) then write
- * exactly `files` (a { path: content } map), and produce a commit object
- * with the given `parents` (a list of full/short shas) via `commit-tree` —
- * never `git checkout`/`git commit`, so this never depends on which branch
- * (if any) is checked out. Returns the new commit's full sha.
- */
 function commitTree(root, files, parents, message) {
   if (parents.length > 0) {
     git(["rm", "-rq", "--ignore-unmatch", "-f", "."], root);
@@ -62,11 +42,6 @@ function commitTree(root, files, parents, message) {
   return git(["commit-tree", treeSha, ...parentArgs, "-m", message], root);
 }
 
-/**
- * Standard base -> {parent1, parent2} -> merge shape: parent1 and parent2
- * both descend directly from `base`, so `git merge-base` resolves to `base`
- * itself. Returns { root, base, p1, p2, merge }.
- */
 function mkMergeFixture({ baseFiles = {}, p1Files, p2Files, mergeFiles }) {
   const root = mkRepo();
   const base = commitTree(root, baseFiles, [], "base");
@@ -80,10 +55,6 @@ function jsonlLines(n) {
   return "{}\n".repeat(n);
 }
 
-// =============================================================================
-// AC1 — row presence: dropped by a bad merge -> MISSING
-// =============================================================================
-
 test("AC1: row dropped by a bad merge is reported MISSING", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: { "README.md": "base\n" },
@@ -92,7 +63,7 @@ test("AC1: row dropped by a bad merge is reported MISSING", () => {
       "tasks.md": "## Active\n- [ ] T-BAD-01 a row that a bad merge will drop\n",
     },
     p2Files: { "README.md": "base\n", "unrelated.txt": "p2 side change\n" },
-    mergeFiles: { "README.md": "base\n", "unrelated.txt": "p2 side change\n" }, // T-BAD-01 dropped, no manifest at all
+    mergeFiles: { "README.md": "base\n", "unrelated.txt": "p2 side change\n" },
   });
 
   const result = runMergeInvariants(merge, root);
@@ -103,16 +74,12 @@ test("AC1: row dropped by a bad merge is reported MISSING", () => {
   assert.match(result.report, /RESULT: FAIL — 1 offending item\(s\): 1 MISSING, 0 LOST_DONE, 0 SIDECAR_SHORTFALL/);
 });
 
-// =============================================================================
-// AC2 — [x] preservation: regressed to [ ] across a merge -> LOST_DONE
-// =============================================================================
-
 test("AC2: [x] regressed to [ ] across a merge is reported", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: { "tasks.md": "## Active\n- [ ] T-Y-01 will be completed then regressed\n" },
     p1Files: { "tasks.md": "## Active\n- [x] T-Y-01 will be completed then regressed\n" },
     p2Files: { "tasks.md": "## Active\n- [ ] T-Y-01 will be completed then regressed\n" },
-    mergeFiles: { "tasks.md": "## Active\n- [ ] T-Y-01 will be completed then regressed\n" }, // regressed back to [ ]
+    mergeFiles: { "tasks.md": "## Active\n- [ ] T-Y-01 will be completed then regressed\n" },
   });
 
   const result = runMergeInvariants(merge, root);
@@ -123,16 +90,11 @@ test("AC2: [x] regressed to [ ] across a merge is reported", () => {
   assert.match(result.report, /LOST_DONE T-Y-01 — \[x\] at:.*parent1/);
 });
 
-// =============================================================================
-// AC3 — sidecar record count: shortfall reported with all three counts
-// =============================================================================
-
 test("AC3: sidecar record shortfall is reported with counts", () => {
   const root = mkRepo();
   const base = commitTree(root, { ".current/e999/telemetry.jsonl": jsonlLines(2) }, [], "base");
   const p1 = commitTree(root, { ".current/e999/telemetry.jsonl": jsonlLines(5) }, [base], "parent1");
   const p2 = commitTree(root, { ".current/e999/telemetry.jsonl": jsonlLines(2) }, [base], "parent2");
-  // expectedMin = p1(5) + p2(2) - base(2) = 5; merge only has 3 -> shortfall.
   const merge = commitTree(root, { ".current/e999/telemetry.jsonl": jsonlLines(3) }, [p1, p2], "merge");
 
   const result = runMergeInvariants(merge, root);
@@ -152,10 +114,6 @@ test("AC3: sidecar record shortfall is reported with counts", () => {
   );
 });
 
-// =============================================================================
-// AC4 — relocation (migration / finish --shipped) is never a false MISSING
-// =============================================================================
-
 test("AC4: a row relocated by migration/finish --shipped is not a false MISSING", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: {
@@ -168,9 +126,7 @@ test("AC4: a row relocated by migration/finish --shipped is not a false MISSING"
     },
     p2Files: { "unrelated.txt": "p2 side change\n" },
     mergeFiles: {
-      // root -> _primary migration (tools/tasks-lane-migrate.ts shape)
       ".current/_primary/tasks.md": "## Active\n- [x] T-Z-01 root ledger row, later migrated to _primary\n",
-      // lane -> history bucket (agc feature finish --shipped shape)
       ".current/history/2026-09/e999x/tasks.md": "## Active\n- [x] T-H-01 lane row, later shipped to history\n",
     },
   });
@@ -184,10 +140,6 @@ test("AC4: a row relocated by migration/finish --shipped is not a false MISSING"
   assert.doesNotMatch(result.report, /LOST_DONE T-Z-01/);
   assert.doesNotMatch(result.report, /LOST_DONE T-H-01/);
 });
-
-// =============================================================================
-// AC5 — every offending item is printed (never a single FAIL line)
-// =============================================================================
 
 test("AC5: every offending MISSING/LOST_DONE/SIDECAR_SHORTFALL item is printed, exit 1", () => {
   const root = mkRepo();
@@ -221,9 +173,8 @@ test("AC5: every offending MISSING/LOST_DONE/SIDECAR_SHORTFALL item is printed, 
   const merge = commitTree(
     root,
     {
-      // T-M-01 dropped entirely; T-L-01 present but regressed to [ ]; sidecar short.
       "tasks.md": "## Active\n- [ ] T-L-01 will be completed then regressed\n",
-      ".current/e888/telemetry.jsonl": jsonlLines(2), // expectedMin = 4+1-1 = 4, merge has 2
+      ".current/e888/telemetry.jsonl": jsonlLines(2),
     },
     [p1, p2],
     "merge",
@@ -240,10 +191,6 @@ test("AC5: every offending MISSING/LOST_DONE/SIDECAR_SHORTFALL item is printed, 
   assert.match(result.report, /RESULT: FAIL — 3 offending item\(s\): 1 MISSING, 1 LOST_DONE, 1 SIDECAR_SHORTFALL/);
   assert.doesNotMatch(result.report, /^RESULT: FAIL\s*$/m, "must never collapse to a single bare FAIL line");
 });
-
-// =============================================================================
-// AC6 — non-merge commit (0, 1, or >=3 parents) -> NOT_A_MERGE_COMMIT
-// =============================================================================
 
 test("AC6: non-merge commit exits NOT_A_MERGE_COMMIT", () => {
   const root = mkRepo();
@@ -267,10 +214,6 @@ test("AC6: non-merge commit exits NOT_A_MERGE_COMMIT", () => {
   assert.match(r3.report, /NOT_A_MERGE_COMMIT.*has 3 parent\(s\)/);
 });
 
-// =============================================================================
-// AC7 — unrelated histories (no merge-base) -> NO_MERGE_BASE
-// =============================================================================
-
 test("AC7: unrelated histories exit NO_MERGE_BASE", () => {
   const root = mkRepo();
   const historyA = commitTree(root, { "a.txt": "history A\n" }, [], "disconnected history A (root)");
@@ -281,10 +224,6 @@ test("AC7: unrelated histories exit NO_MERGE_BASE", () => {
   assert.equal(result.code, "NO_MERGE_BASE");
   assert.match(result.report, /NO_MERGE_BASE — parents .* share no common ancestor/);
 });
-
-// =============================================================================
-// AC8 — clean merge -> exit 0, summary confirming all three invariants held
-// =============================================================================
 
 test("AC8: clean merge exits 0", () => {
   const { root, merge } = mkMergeFixture({
@@ -305,10 +244,6 @@ test("AC8: clean merge exits 0", () => {
   assert.match(result.report, /RESULT: PASS — all three invariants held/);
 });
 
-// =============================================================================
-// AC9 — bad ref / non-repo / usage errors -> USAGE_ERROR
-// =============================================================================
-
 test("AC9: bad ref / non-repo / usage errors exit USAGE_ERROR", () => {
   const root = mkRepo();
   commitTree(root, { "README.md": "x\n" }, [], "init");
@@ -325,7 +260,6 @@ test("AC9: bad ref / non-repo / usage errors exit USAGE_ERROR", () => {
   const emptyRef = runMergeInvariants("", root);
   assert.equal(emptyRef.code, "USAGE_ERROR");
 
-  // CLI argv edge cases (runMergeInvariantsCli).
   const missingRefValue = runMergeInvariantsCli(["--ref"], root);
   assert.equal(missingRefValue.code, "USAGE_ERROR");
 
@@ -335,12 +269,6 @@ test("AC9: bad ref / non-repo / usage errors exit USAGE_ERROR", () => {
   const refLooksLikeOption = runMergeInvariantsCli(["--ref", "-x"], root);
   assert.equal(refLooksLikeOption.code, "USAGE_ERROR", "a --ref value that itself looks like an option must be rejected, not passed to git");
 });
-
-// =============================================================================
-// AC11 — Compaction exemption + four counter-examples
-// =============================================================================
-
-// --- clean compaction sanity (the exemption applying correctly) ------------
 
 test("AC11: a real compaction merge exits 0 with an informational COMPACTED count", () => {
   const { root, merge } = mkMergeFixture({
@@ -358,8 +286,6 @@ test("AC11: a real compaction merge exits 0 with an informational COMPACTED coun
   assert.equal(result.findings.missing.length, 0);
   assert.match(result.report, /COMPACTED \(informational\): 2 row\(s\) summarized/);
 });
-
-// --- counter-example (i): open row under a compaction marker -> MISSING (a) ---
 
 test("AC11: an open row dropped under a compaction marker is MISSING, exit 1", () => {
   const { root, merge } = mkMergeFixture({
@@ -380,8 +306,6 @@ test("AC11: an open row dropped under a compaction marker is MISSING, exit 1", (
   assert.match(result.report, /not compacted: \(a\) open \[ \] row/);
 });
 
-// --- counter-example (ii): count reconciliation fails -> every un-found row listed individually ---
-
 test("AC11: a failed count reconciliation lists every un-found row of that section by task_id, exit 1", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: { "tasks.md": "## Active\n" },
@@ -390,7 +314,6 @@ test("AC11: a failed count reconciliation lists every un-found row of that secti
     },
     p2Files: { "tasks.md": "## Active\n" },
     mergeFiles: {
-      // manifest under-counts: 2 done, but parent1's Active section actually has 3.
       "tasks.md":
         "## Compacted History\n<!-- compacted: ii-fixture 2026-09-27 — 1 sections, 2 [x] rows, 0 [-] rows summarized below; ... -->\n- Active: 2 done, 0 voided\n",
     },
@@ -405,23 +328,16 @@ test("AC11: a failed count reconciliation lists every un-found row of that secti
   }
 });
 
-// --- counter-example (iii): recycled section name (R1) -> MISSING (d) -----
-
 test("AC11: a row added under an already-compacted section name is MISSING when dropped, exit 1 (R1 counter-example)", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: { "tasks.md": "## Active\n" },
     p1Files: {
-      // parent1's OWN ledger already carries a historical compaction of
-      // "Active" (400 rows) — the recycled-label trap — and a brand-new [x]
-      // row was added under the still-live "## Active" heading afterward.
       "tasks.md":
         "## Active\n- [x] T-RECYCLE-01 new row added after historical compaction\n\n" +
         "## Compacted History\n<!-- compacted: iii-fixture 2026-09-27 — 1 sections, 400 [x] rows, 0 [-] rows summarized below; ... -->\n- Active: 400 done, 0 voided\n",
     },
     p2Files: { "tasks.md": "## Active\n" },
     mergeFiles: {
-      // The merge further compacts, and the count reconciles fine numerically
-      // (401 = 400 + 1) — but (d) must still bar the exemption.
       "tasks.md":
         "## Compacted History\n<!-- compacted: iii-fixture-merge 2026-09-27 — 1 sections, 401 [x] rows, 0 [-] rows summarized below; ... -->\n- Active: 401 done, 0 voided\n",
     },
@@ -434,27 +350,18 @@ test("AC11: a row added under an already-compacted section name is MISSING when 
   assert.match(result.report, /not compacted: \(d\) "Active" was already compacted in tasks\.md at parent1/);
 });
 
-// --- counter-example (iv): R-1 cross-parent UNION ---
-// Check (c) must reconcile over the union of distinct closed ids across both parents (here
-// 5), not per parent (each side has 4), so a manifest of "4 done" is a MISSING x5 / exit 1,
-// not a silent COMPACTED x5 / exit 0.
-
 test("AC11: a merge that compacts S while both parents added different closed rows exceeding the manifest count reports every row MISSING, exit 1 (R-1 5-vs-4 fixture)", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: {
       "tasks.md": "## Active\n- [x] T-U-01 a\n- [x] T-U-02 b\n- [x] T-U-03 c\n",
     },
     p1Files: {
-      // main: keeps the 3 base rows, adds its own new closed row.
       "tasks.md": "## Active\n- [x] T-U-01 a\n- [x] T-U-02 b\n- [x] T-U-03 c\n- [x] T-U-04 added by parent1\n",
     },
     p2Files: {
-      // side lane: keeps the 3 base rows, adds a DIFFERENT new closed row.
       "tasks.md": "## Active\n- [x] T-U-01 a\n- [x] T-U-02 b\n- [x] T-U-03 c\n- [x] T-U-05 added by parent2\n",
     },
     mergeFiles: {
-      // The merge itself compacts "Active" — but the manifest says 4 done,
-      // when the true distinct union (01,02,03,04,05) is 5.
       "tasks.md":
         "## Compacted History\n<!-- compacted: iv-fixture 2026-09-27 — 1 sections, 4 [x] rows, 0 [-] rows summarized below; ... -->\n- Active: 4 done, 0 voided\n",
     },
@@ -481,13 +388,6 @@ test("AC11: a merge that compacts S while both parents added different closed ro
   );
 });
 
-// =============================================================================
-// R-2 — ledger-line trimming must match tools/tasks-file.ts
-// =============================================================================
-// An indented checkbox row is a counted row for tasks-file.ts (it trims each line), so
-// merge-invariants must see it too; otherwise dropping it in a merge yields zero findings
-// instead of MISSING (a silent loss).
-
 test("R-2: an indented checkbox row that is tasks-file.ts-visible must not be silently invisible to merge-invariants when dropped by a merge", () => {
   const { root, merge } = mkMergeFixture({
     baseFiles: { "tasks.md": "## Active\n" },
@@ -499,9 +399,6 @@ test("R-2: an indented checkbox row that is tasks-file.ts-visible must not be si
     },
     p2Files: { "tasks.md": "## Active\n" },
     mergeFiles: {
-      // Both rows dropped from the merge; T-CTRL-01 is an ordinary dropped row
-      // (must be reported), T-IND-01 is an indented checkbox row that must also be
-      // seen (R-2).
       "tasks.md": "## Active\n",
     },
   });
@@ -520,12 +417,6 @@ test("R-2: an indented checkbox row that is tasks-file.ts-visible must not be si
       `produces no finding at all. Actual missing ids: ${missingIds.join(",") || "(none)"}`,
   );
 });
-
-// =============================================================================
-// Q-1 — COMPACTED breakdown must dedup by task_id
-// =============================================================================
-// A task_id held identically in both parents must count once in the file/section breakdown,
-// so the breakdown sums to the header count.
 
 test("Q-1: the informational COMPACTED breakdown dedups by task_id, matching the header count", () => {
   const { root, merge } = mkMergeFixture({

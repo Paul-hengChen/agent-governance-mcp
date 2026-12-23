@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests `agc feature finish` mailbox teardown: removes the lane's default-location
-// mailbox (bin/agc-init.mjs removeLaneMailbox) and refuses to delete anything
-// unrecognised or held by a live watch. Uses temp dirs, never the real mailbox.
-// WHY: a stale mailbox leaks old messages to a same-named lane; a wrong delete loses work.
-// Spec: specs/e246-mailbox-teardown.md (AC ids are in the test names).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -27,7 +20,6 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -54,13 +46,10 @@ function runAgc(cwd, args) {
 }
 
 let seq = 0;
-// Starts a lane; returns { repo, ticket, branch, lanePath, mailboxRoot, mailbox }.
-// The worktree sits in a fresh temp parent so `<parent>/_mailbox/<lane>` is private to the test.
 function setupLane(slug) {
   seq += 1;
   const ticket = `e246${String.fromCharCode(96 + seq)}`;
   const repo = makePrimaryRepo();
-  // Canonical path: finish prints git's realpath (macOS /var -> /private/var).
   const parent = fs.realpathSync(mkTmp("e246-lanes-"));
   const lanePath = path.join(parent, "lane");
   const branch = `feat/${ticket}-${slug}`;
@@ -81,7 +70,6 @@ function mkMailbox(ctx, extra = {}) {
 function lock(pid, file) {
   return JSON.stringify({ pid, startedAt: "2026-09-30T00:00:00.000Z", file });
 }
-// A pid that is certainly not alive: spawn a child and reap it.
 function deadPid() {
   const c = spawnSync(process.execPath, ["-e", "0"]);
   return c.pid;
@@ -104,7 +92,6 @@ test("shipped removes clean mailbox", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!fs.existsSync(ctx.mailbox), "mailbox folder must be gone");
   assert.ok(!fs.existsSync(ctx.lanePath), "worktree must be removed");
-  // AC8: success line, printed like the worktree line (absolute path).
   assert.ok(r.stdout.includes(`agc feature finish — removed mailbox ${ctx.mailbox}\n`), r.stdout);
   assert.ok(fs.existsSync(ctx.mailboxRoot), "the _mailbox root itself is never removed");
 });
@@ -216,7 +203,6 @@ test("shipped mailbox removed even when branch -d refuses", () => {
   const ctx = setupLane("branchd");
   mkMailbox(ctx);
   git(ctx.repo, ["merge", "--no-ff", "-m", `merge ${ctx.branch}`, ctx.branch]);
-  // A stale ref lock makes the real `git branch -d` fail after the merge guard passed.
   const commonDir = path.resolve(ctx.repo, git(ctx.repo, ["rev-parse", "--git-common-dir"]).trim());
   fs.writeFileSync(path.join(commonDir, "refs", "heads", `${ctx.branch}.lock`), "");
   const r = runAgc(ctx.repo, ["finish", ctx.ticket, "--shipped"]);
@@ -231,7 +217,6 @@ test("refused worktree removal leaves mailbox", () => {
   const ctx = setupLane("refused");
   mkMailbox(ctx);
   git(ctx.repo, ["merge", "--no-ff", "-m", `merge ${ctx.branch}`, ctx.branch]);
-  // Untracked junk in the lane: `git worktree remove` (no --force) refuses.
   fs.writeFileSync(path.join(ctx.lanePath, "dirty.txt"), "uncommitted\n");
   const r = runAgc(ctx.repo, ["finish", ctx.ticket, "--shipped"]);
   assert.notEqual(r.status, 0, "removal refusal must fail finish");

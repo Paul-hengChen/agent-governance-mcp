@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Proofs for specs/e444-claude-local-adapter.md: `agc init --adapter=shared|local`, the
-// matching `agc check` / `agc eject` / `agc feature start` behaviour.
-// One test per AC id (AC1..AC14, AC2b). Every fixture is a real scratch git repo under
-// os.tmpdir() with a local identity (pattern: test/e106-init-artifacts-flag.test.mjs); the
-// CLI always runs as a child process. Contract: a team's tracked CLAUDE.md must stay
-// untouched while the agc block lands in an excluded CLAUDE.local.md.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -38,7 +30,6 @@ after(() => {
     try {
       fs.rmSync(d, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
@@ -78,8 +69,6 @@ const tplFor = (name) =>
     .readFileSync(path.join(PROJECT_ROOT, "templates", "agent-adapters", name), "utf-8")
     .replace("{{AGC_VERSION}}", VERSION);
 const TEAM_CLAUDE = "# Team rules\n\nBe kind.\n";
-// Item 1/2 fixture of decision (h): everything but CLAUDE.md-related is tracked up front so
-// `git status --porcelain` can be empty after init.
 const teamRepo = (extra = {}) =>
   mkRepo("e444-team-", {
     "CLAUDE.md": TEAM_CLAUDE,
@@ -88,7 +77,6 @@ const teamRepo = (extra = {}) =>
     ...extra,
   });
 
-// Strings quoted verbatim from the spec's Copy / Strings table.
 const S_ADDED = "agc init — added /CLAUDE.local.md to the shared info/exclude";
 const S_REMOVAL_NOTICE =
   'agc init — note: CLAUDE.md still holds an agc adapter block; the block was also written to CLAUDE.local.md. agc init does not edit CLAUDE.md: delete the lines from "<!-- BEGIN agc-adapter -->" to "<!-- END agc-adapter -->" there by hand and commit that change.';
@@ -111,7 +99,6 @@ const holdsBlockAt = (abs, ver) => {
   return t.includes(BEGIN) && t.includes(END) && t.includes(`agc-version: ${ver}`);
 };
 
-// AC1 — a team file stays untouched by default: the whole point is that teammates never see agc.
 test("AC1: tracked block-less CLAUDE.md, default -> block in CLAUDE.local.md, CLAUDE.md untouched, porcelain empty", () => {
   const repo = teamRepo();
   const res = runAgc(repo, ["init"]);
@@ -123,7 +110,6 @@ test("AC1: tracked block-less CLAUDE.md, default -> block in CLAUDE.local.md, CL
   assert.equal(git(repo, ["status", "--porcelain"]), "");
 });
 
-// AC2 — existing adopters must not be moved by an upgrade re-run (ruling 1).
 test("AC2: tracked CLAUDE.md already holding an older block -> updated in place, nothing local", () => {
   const repo = teamRepo({ "CLAUDE.md": `${TEAM_CLAUDE}\n${blockFor(OLD_VERSION)}` });
   const res = runAgc(repo, ["init"]);
@@ -135,7 +121,6 @@ test("AC2: tracked CLAUDE.md already holding an older block -> updated in place,
   assert.ok(!res.stderr.includes("agc init — note: CLAUDE.md"), res.stderr);
 });
 
-// AC2b — decision (j): a re-run keeps the block where it already lives.
 test("AC2b: only CLAUDE.local.md holds the block (artifacts repo) -> updated there, CLAUDE.md untouched; both -> shared", () => {
   const repo = teamRepo({ ".current/.config.json": '{"schema_version":2,"artifacts":"repo"}\n' });
   write(path.join(repo, "CLAUDE.local.md"), blockFor(OLD_VERSION));
@@ -147,7 +132,6 @@ test("AC2b: only CLAUDE.local.md holds the block (artifacts repo) -> updated the
   assert.ok(excludeLines(repo).includes("/CLAUDE.local.md"));
   assert.ok(!res.stderr.includes("agc init — note: CLAUDE.md"), res.stderr);
 
-  // Both files holding a block: the existing rule applies, CLAUDE.md holds a block -> shared.
   const both = teamRepo({ "CLAUDE.md": `${TEAM_CLAUDE}\n${blockFor(OLD_VERSION)}` });
   write(path.join(both, "CLAUDE.local.md"), blockFor(OLD_VERSION));
   const r2 = runAgc(both, ["init"]);
@@ -156,14 +140,12 @@ test("AC2b: only CLAUDE.local.md holds the block (artifacts repo) -> updated the
   assert.ok(read(path.join(both, "CLAUDE.local.md")).includes(OLD_VERSION), "local copy not touched under shared");
 });
 
-// AC3 — every case outside the narrow first-install condition behaves exactly as before.
 test("AC3: repo-mode / untracked / absent / non-git / ask -> block in CLAUDE.md as before, no local file or rule", () => {
   const noLocal = (dir, repo = dir) => {
     assert.ok(!exists(path.join(dir, "CLAUDE.local.md")), `${dir} must not get CLAUDE.local.md`);
     if (exists(path.join(repo, ".git"))) assert.ok(!excludeLines(repo).includes("/CLAUDE.local.md"));
   };
 
-  // (i) artifacts repo, tracked block-less CLAUDE.md; item-4 suggestion on stderr (decision (e)).
   const i = teamRepo({ ".current/.config.json": '{"schema_version":2,"artifacts":"repo"}\n' });
   const ri = runAgc(i, ["init"]);
   assert.equal(ri.status, 0, ri.stderr);
@@ -171,7 +153,6 @@ test("AC3: repo-mode / untracked / absent / non-git / ask -> block in CLAUDE.md 
   assert.ok(lines(ri.stderr).includes(S_SUGGESTION), ri.stderr);
   noLocal(i);
 
-  // (ii) untracked CLAUDE.md
   const ii = mkRepo("e444-untracked-");
   write(path.join(ii, "CLAUDE.md"), TEAM_CLAUDE);
   const rii = runAgc(ii, ["init"]);
@@ -179,14 +160,12 @@ test("AC3: repo-mode / untracked / absent / non-git / ask -> block in CLAUDE.md 
   assert.ok(holdsBlockAt(path.join(ii, "CLAUDE.md"), VERSION));
   noLocal(ii);
 
-  // (iii) no CLAUDE.md
   const iii = mkRepo("e444-absent-");
   const riii = runAgc(iii, ["init"]);
   assert.equal(riii.status, 0, riii.stderr);
   assert.ok(holdsBlockAt(path.join(iii, "CLAUDE.md"), VERSION));
   noLocal(iii);
 
-  // (iv) not a git repo
   const iv = mkTmp("e444-nogit-");
   write(path.join(iv, "CLAUDE.md"), TEAM_CLAUDE);
   const riv = runAgc(iv, ["init"]);
@@ -194,14 +173,12 @@ test("AC3: repo-mode / untracked / absent / non-git / ask -> block in CLAUDE.md 
   assert.ok(holdsBlockAt(path.join(iv, "CLAUDE.md"), VERSION));
   noLocal(iv);
 
-  // (v) tracked CLAUDE.md, an artifact path already tracked, nothing declared -> mode "ask"
   const v = teamRepo({ "tasks.md": "- [ ] x\n" });
   const rv = runAgc(v, ["init"]);
   assert.ok(holdsBlockAt(path.join(v, "CLAUDE.md"), VERSION), `${rv.status} ${rv.stderr}`);
   noLocal(v);
 });
 
-// AC4 — moving to local never edits the shared file; the user is told to remove the old block.
 test("AC4: --adapter=local over a CLAUDE.md that holds the block -> local block, CLAUDE.md byte-identical, notice", () => {
   const original = `${TEAM_CLAUDE}\n${blockFor(OLD_VERSION)}`;
   const repo = teamRepo({ "CLAUDE.md": original });
@@ -213,7 +190,6 @@ test("AC4: --adapter=local over a CLAUDE.md that holds the block -> local block,
   assert.ok(lines(res.stderr).includes(S_REMOVAL_NOTICE), res.stderr);
 });
 
-// AC5 — the suggestion is one line, on a fresh append only, and runs no index-changing git command.
 test("AC5: --adapter=shared appends + suggests once; a re-run updates in place without the suggestion", () => {
   const repo = teamRepo();
   const res = runAgc(repo, ["init", "--adapter=shared"]);
@@ -229,7 +205,6 @@ test("AC5: --adapter=shared appends + suggests once; a re-run updates in place w
   assert.equal(read(path.join(repo, "CLAUDE.md")).split(BEGIN).length - 1, 1, "block updated in place, not duplicated");
 });
 
-// AC6 — a bad flag value fails before any write.
 test("AC6: --adapter=foo / bare --adapter exit 2 with the usage error and write nothing; space form works", () => {
   for (const args of [["init", "--adapter=foo"], ["init", "--adapter"]]) {
     const dir = mkTmp("e444-bad-");
@@ -248,7 +223,6 @@ test("AC6: --adapter=foo / bare --adapter exit 2 with the usage error and write 
   assert.ok(holdsBlockAt(path.join(repo, "CLAUDE.local.md"), VERSION));
 });
 
-// AC7 — rule anchoring in a subdirectory, the outside-git note, and the unsafe-segment refusal.
 test("AC7: subdir prefixed rule; outside git note; unsafe segment refused", () => {
   const repo = mkRepo("e444-sub-");
   const sub = path.join(repo, "sub");
@@ -275,7 +249,6 @@ test("AC7: subdir prefixed rule; outside git note; unsafe segment refused", () =
   assert.equal(excludeOf(repo3), before);
 });
 
-// AC7b — decision (l): the implicit-local refusal must not blame a flag the user never passed.
 test("AC7b: implicit local (block only in CLAUDE.local.md), unsafe-segment dir -> exit 2, nothing written, no flag-blaming text", () => {
   const repo = mkRepo("e444-implicit-");
   const bad = path.join(repo, "a*b");
@@ -299,7 +272,6 @@ test("AC7b: implicit local (block only in CLAUDE.local.md), unsafe-segment dir -
   assert.equal(excludeOf(repo), excl);
 });
 
-// AC8 — check reads whichever file holds the block.
 test("AC8: block in CLAUDE.local.md -> check OK when current, exit 1 naming it when stale", () => {
   const repo = teamRepo();
   write(path.join(repo, "CLAUDE.local.md"), blockFor(VERSION));
@@ -313,7 +285,6 @@ test("AC8: block in CLAUDE.local.md -> check OK when current, exit 1 naming it w
   assert.ok(stale.stderr.includes("stale adapter: CLAUDE.local.md"), stale.stderr);
 });
 
-// AC9 — duplicate is advisory (Claude Code would read the block twice).
 test("AC9: block in both files -> duplicate advisory, exit 0", () => {
   const repo = teamRepo({ "CLAUDE.md": `${TEAM_CLAUDE}\n${blockFor(VERSION)}` });
   write(path.join(repo, "CLAUDE.local.md"), blockFor(VERSION));
@@ -322,7 +293,6 @@ test("AC9: block in both files -> duplicate advisory, exit 0", () => {
   assert.ok(lines(res.stderr).includes(S_DUP), res.stderr);
 });
 
-// AC10 — index flags hide edits from git and later break `git pull`; advisory, never the exit code.
 test("AC10: skip-worktree / assume-unchanged advisories exit 0; stale + flag still exit 1", () => {
   const repo = teamRepo({ "CLAUDE.md": `${TEAM_CLAUDE}\n${blockFor(VERSION)}` });
   git(repo, ["update-index", "--skip-worktree", "CLAUDE.md"]);
@@ -342,7 +312,6 @@ test("AC10: skip-worktree / assume-unchanged advisories exit 0; stale + flag sti
   assert.equal(c.status, 1, "stale result is unchanged by the advisory");
   assert.ok(lines(c.stderr).includes(flagMsg("assume-unchanged", "CLAUDE.md")), c.stderr);
 
-  // Outside git the advisory prints nothing.
   const nogit = mkTmp("e444-flag-nogit-");
   write(path.join(nogit, "CLAUDE.md"), blockFor(VERSION));
   const d = runAgc(nogit, ["check"]);
@@ -350,7 +319,6 @@ test("AC10: skip-worktree / assume-unchanged advisories exit 0; stale + flag sti
   assert.ok(!d.stderr.includes("flagged"), d.stderr);
 });
 
-// AC11 — no CLAUDE.local.md and no flag: check output is what it was before this ticket.
 test("AC11: workspace without CLAUDE.local.md or flags -> bare-stamp check output unchanged", () => {
   const repo = teamRepo({ "CLAUDE.md": `<!-- agc-version: ${VERSION} -->\n${TEAM_CLAUDE}` });
   const res = runAgc(repo, ["check"]);
@@ -360,7 +328,6 @@ test("AC11: workspace without CLAUDE.local.md or flags -> bare-stamp check outpu
   assert.ok(!res.stderr.includes("flagged"), res.stderr);
 });
 
-// AC12 — eject takes the local block and its own exclude line, nothing else of the user's.
 test("AC12: eject removes the local block + exclude line; keeps notes; no-block file left untouched", () => {
   const repo = teamRepo();
   assert.equal(runAgc(repo, ["init", "--adapter=local"]).status, 0);
@@ -388,8 +355,6 @@ test("AC12: eject removes the local block + exclude line; keeps notes; no-block 
   assert.ok(!excludeLines(repo).includes("/CLAUDE.local.md"));
   assert.ok(excludeLines(repo).includes("my-own-rule"), "other lines keep their bytes");
 
-  // User notes + block (decision (k)): block removed, notes AND the exclude line kept, so the
-  // private notes never become an untracked file the next `git add -A` would commit.
   const notes = teamRepo();
   assert.equal(runAgc(notes, ["init", "--adapter=local"]).status, 0);
   fs.appendFileSync(path.join(notes, "CLAUDE.local.md"), "\nmy notes\n");
@@ -406,11 +371,8 @@ test("AC12: eject removes the local block + exclude line; keeps notes; no-block 
   assert.ok(lines(r2.stdout).some((l) => keptLine.test(l)), r2.stdout);
   assert.ok(!git(notes, ["status", "--porcelain"]).includes("CLAUDE.local.md"), "notes stay out of git status");
 
-  // Integrator-accepted extra: a CLAUDE.local.md without an agc block is reported and untouched.
   const nb = teamRepo();
   write(path.join(nb, "CLAUDE.local.md"), "only my notes\n");
-  // Decision (k), last sentence: the user's own /CLAUDE.local.md rule survives a block-less
-  // eject, so the private file never turns into an untracked, committable file.
   fs.appendFileSync(path.join(nb, ".git", "info", "exclude"), "/CLAUDE.local.md\n");
   const nbDry = runAgc(nb, ["eject"]);
   assert.equal(nbDry.status, 0, nbDry.stderr);
@@ -427,7 +389,6 @@ test("AC12: eject removes the local block + exclude line; keeps notes; no-block 
   assert.equal(read(path.join(nb, "CLAUDE.local.md")), "only my notes\n");
 });
 
-// AC13 — eject cannot clear index flags (agc never runs update-index) but must say so.
 test("AC13: flagged CLAUDE.md -> eject cannot-do item 5 with the matching command; unflagged -> four items", () => {
   const item5 =
     "  5. Clear git index flags: the adapter file(s) below are flagged in the git index, and git pull can fail on them until the flag is cleared. agc never runs git update-index:";
@@ -450,7 +411,6 @@ test("AC13: flagged CLAUDE.md -> eject cannot-do item 5 with the matching comman
   assert.ok(!res.stdout.includes("5. Clear git index flags"), res.stdout);
 });
 
-// AC14 — a lane must load the governance block, yet stay clean so `finish` can remove it.
 test("AC14: feature start copies an ignored CLAUDE.local.md; absent -> none; unignored -> warning", () => {
   const start = (repo) => {
     const lane = path.join(mkTmp("e444-lane-"), "lane");
@@ -459,7 +419,7 @@ test("AC14: feature start copies an ignored CLAUDE.local.md; absent -> none; uni
   };
 
   const repo = teamRepo();
-  assert.equal(runAgc(repo, ["init"]).status, 0); // default -> local, exclude rule written
+  assert.equal(runAgc(repo, ["init"]).status, 0);
   assert.ok(exists(path.join(repo, "CLAUDE.local.md")));
   const { res, lane } = start(repo);
   assert.equal(res.status, 0, res.stderr);
@@ -474,7 +434,7 @@ test("AC14: feature start copies an ignored CLAUDE.local.md; absent -> none; uni
   assert.ok(!n.res.stdout.includes("copied CLAUDE.local.md"), n.res.stdout);
 
   const open = teamRepo();
-  write(path.join(open, "CLAUDE.local.md"), "private\n"); // untracked, no exclude rule
+  write(path.join(open, "CLAUDE.local.md"), "private\n");
   const o = start(open);
   assert.equal(o.res.status, 0, o.res.stderr);
   assert.ok(!exists(path.join(o.lane, "CLAUDE.local.md")));

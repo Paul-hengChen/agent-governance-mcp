@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E443A-01) for specs/e443a-manifest-waves.md A1-4..A1-7: `node scripts/fanout.mjs waves <manifest>
-// <wave-table> [--primary <path>]` compares a wave manifest with the approved spec-workshop wave table and the
-// tickets' files. WHY: the integrator may skip the Stage 2 human stop only when the manifest provably changes
-// nothing the human approved — same tickets, every approved dependency kept, every owned path inside the tickets'
-// allowed paths. A false pass dispatches unapproved work without a human; a false fail only costs a stop. So each
-// broken condition must name itself, and a pass must print the exact reason line the Decisions row records.
-// Exit codes: 0 = all three conditions hold, 1 = a broken condition, 2 = usage / parse / input error.
-// Fixtures: test/fixtures/e443a/manifest-compare.md, wave-table.md and tickets-waves/*.md, copied into a temporary
-// primary (docs/tickets/) under os.tmpdir() and passed with --primary; no tracked fixture is rewritten.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -32,7 +21,6 @@ const tmpFile = (name, text) => {
   return p;
 };
 
-/** A temporary primary whose ticket directory holds the wave fixtures' ticket files, minus `omit` (file names). */
 function primary({ omit = [], ticketDir = "docs/tickets", config } = {}) {
   const dir = path.join(TMP, `primary-${seq++}`);
   const tickets = path.join(dir, ticketDir);
@@ -58,13 +46,11 @@ const outLines = (r) => r.stdout.split("\n").filter((l) => l !== "");
 const failLines = (r) => outLines(r).filter((l) => l.startsWith("FAIL  "));
 const errLines = (r) => r.stderr.split("\n").filter((l) => l.startsWith("fanout: error:"));
 
-// Copy / Strings: WAVES_REASON_LINE, WAVES_OK_LINE, WAVES_FAIL_SUMMARY.
 const REASON = (n, d) =>
   `自動：只改順序或分組 — 票組與核准的波次表相同（${n} 張票），核准的 ${d} 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內`;
 const OK = (n, m, d) => `fanout waves: ok — ${n} ticket(s) in ${m} lane(s), ${d} approved dependency(ies) kept`;
 const SUMMARY = (k) => `fanout waves: ${k} broken condition(s) — halt for human approval`;
 
-/** Exit 0, the ok line, and the reason line as the very last stdout line. */
 function assertPass(r, n, m, d, label) {
   assert.equal(r.status, 0, `${label}: ${r.stdout}${r.stderr}`);
   assert.ok(r.stdout.endsWith("\n"), `${label}: stdout ends with a newline`);
@@ -74,7 +60,6 @@ function assertPass(r, n, m, d, label) {
   assert.deepEqual(failLines(r), [], `${label}: no FAIL line`);
 }
 
-/** Exit 1, exactly the given FAIL lines, and the halt summary as the last stdout line. */
 function assertFail(r, fails, label) {
   assert.equal(r.status, 1, `${label}: ${r.stdout}${r.stderr}`);
   assert.deepEqual(failLines(r), fails.map((f) => `FAIL  ${f}`), label);
@@ -82,13 +67,10 @@ function assertFail(r, fails, label) {
   assert.ok(!r.stdout.includes("自動：只改順序或分組"), `${label}: no reason line on a failure`);
 }
 
-// --- manifest text helpers -------------------------------------------------------------------------------------
-
 const cellsOf = (row) => row.split("|").slice(1, -1).map((c) => c.trim());
 const rowOf = (cells) => `| ${cells.join(" | ")} |`;
 const HEADER = ["lane", "票", "branch", "worktree", "擁有", "禁止", "範圍切線", "相依", "波次"];
 
-/** manifest-compare.md with lane `lane`'s `column` cell replaced. */
 function setCell(text, lane, column, value) {
   const lines = text.split("\n");
   const i = lines.findIndex((l) => l.startsWith(`| ${lane} |`));
@@ -99,7 +81,6 @@ function setCell(text, lane, column, value) {
   return lines.join("\n");
 }
 
-/** A shape-3 wave manifest with exactly these lanes (`{ lane, tickets, owned, deps, wave }`). */
 function manifestWith(lanes) {
   const rows = lanes.map((l) =>
     rowOf([l.lane, l.tickets, `feat/${l.lane}-fixture`, `../lanes/${l.lane}`, l.owned, "`src/zz-forbidden.ts`", "做：x　不做：y", l.deps, String(l.wave)]),
@@ -131,13 +112,7 @@ const sameLane = (tickets, extraOwned = "") =>
     LANE_B,
   ]);
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-4 — a manifest that only reorders or groups approved work passes
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-4: a manifest that serialises or groups the approved tickets passes with the reason line last", async (t) => {
-  // WHY: serialising parallel tickets or grouping dependent ones in one lane only adds order; it never drops an
-  // approved dependency, so it must not stop the human — and the reason line is what the Decisions row records.
   await t.test("B serialised after A through 相依 (lb 相依 = la)", () => {
     assertPass(waves(COMPARE), 3, 3, 1, "相依 serialisation");
   });
@@ -153,12 +128,7 @@ test("A1-4: a manifest that serialises or groups the approved tickets passes wit
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-5 — a dropped approved dependency fails
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-5: a manifest that drops the approved dependency C→A exits 1 with DEPENDENCY_DROPPED", async (t) => {
-  // WHY: dropping an approved dependency lets C start before A is merged — exactly what the human approved against.
   await t.test("C's lane does not reach A's lane through 相依", () => {
     assertFail(
       waves(setCell(COMPARE, "lc", "相依", "無")),
@@ -179,13 +149,7 @@ test("A1-5: a manifest that drops the approved dependency C→A exits 1 with DEP
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-6 — a changed ticket set fails
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-6: a manifest that adds, removes or double-lists a ticket exits 1 naming it", async (t) => {
-  // WHY: the human approved a ticket set; work outside it, approved work left out, or one ticket in two lanes
-  // (two sessions building the same thing) are not reordering and must halt.
   await t.test("ticket TD added", () => {
     assertFail(waves(setCell(COMPARE, "lb", "票", "TB、TD")), ["TICKET_ADDED: ticket TD is in lane lb's 票 cell but not in the wave table"], "added");
   });
@@ -205,13 +169,7 @@ test("A1-6: a manifest that adds, removes or double-lists a ticket exits 1 namin
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// A1-7 — owned paths outside the tickets' allowed paths fail; a missing ticket file is an input error
-// ---------------------------------------------------------------------------------------------------------------
-
 test("A1-7: an owned path outside the lane's allowed paths exits 1; bookkeeping never fails; a missing ticket file exits 2", async (t) => {
-  // WHY: the allowed paths are the file boundary the human approved per ticket; a lane that owns more could write
-  // outside it unreviewed. Glob-in-glob containment is never inferred, so a different glob is outside by rule.
   await t.test("a literal path outside the allowed paths", () => {
     const text = setCell(COMPARE, "lb", "擁有", "`src/b.ts`、`src/other.ts`");
     assertFail(waves(text), ["OWNED_OUTSIDE_ALLOWED: lane lb: 擁有 token src/other.ts is not inside the allowed paths of TB"], "literal");
@@ -228,8 +186,6 @@ test("A1-7: an owned path outside the lane's allowed paths exits 1; bookkeeping 
     );
   });
   await t.test("bookkeeping tokens, a literal inside an allowed glob and a byte-identical glob never fail", () => {
-    // manifest-compare.md's 擁有 cells hold `.current/la/**`, `qa_reports/`, `tasks.md`, `review_reports/`,
-    // `specs/lc-*.md`, `src/a/x.ts` (inside `src/a/**`) and `src/a/**` / `test/c-*.test.mjs` (byte-identical).
     for (const token of [".current/la/**", "qa_reports/", "tasks.md", "review_reports/", "specs/lc-*.md", "src/a/x.ts", "src/a/**", "test/c-*.test.mjs"]) {
       assert.ok(COMPARE.includes("`" + token + "`"), `fixture owns ${token}`);
     }
@@ -242,10 +198,6 @@ test("A1-7: an owned path outside the lane's allowed paths exits 1; bookkeeping 
     assert.ok(!r.stderr.includes(TMP), "the ticket directory is shown relative to primary, never absolute");
   });
 });
-
-// ---------------------------------------------------------------------------------------------------------------
-// Smoke (I2 / I4 input boundaries) — not a scenario of their own; each pins an interface the spec fixes
-// ---------------------------------------------------------------------------------------------------------------
 
 test("smoke: waves input errors exit 2 with their codes; ticketDir from primary's config is honoured", async (t) => {
   await t.test("a manifest without the 波次 column is WAVES_COLUMN_ABSENT", () => {

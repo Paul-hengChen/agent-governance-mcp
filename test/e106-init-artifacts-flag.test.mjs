@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for `agc init --artifacts` and the matching `agc check` drift reports
-// (specs/e106-init-artifacts-flag.md). Test names carry the AC number. Scratch repos are
-// real git repos under os.tmpdir() with a local identity, never this checkout or the global
-// git config. The invalid-value, undeclared-advisory and outside-git cases run with no
-// prior commit or outside git entirely.
-// Rationale: specs/e260f-comment-rationale.md (test/e106-init-artifacts-flag.test.mjs).
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,10 +14,6 @@ const AGC_INIT = path.join(PROJECT_ROOT, "bin", "agc-init.mjs");
 
 const ARTIFACT_EXCLUDE_RULES = ["/.current/", "/tasks.md", "/qa_reports/", "/review_reports/"];
 
-// ---------------------------------------------------------------------------
-// Cleanup registry — every mkTmp() call registers its dir here; the single
-// `after` hook removes them all, even if an individual test fails midway.
-// ---------------------------------------------------------------------------
 const TMP_DIRS = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -37,20 +25,14 @@ after(() => {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch {
-      // best effort
     }
   }
 });
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf-8" });
 }
 
-// A real scratch git repo: `git init -b main`, local identity — never relies
-// on ambient global git config, and never touches this checkout.
 function mkGitRepo(prefix) {
   const repo = mkTmp(prefix);
   git(repo, ["init", "-q", "-b", "main"]);
@@ -81,9 +63,6 @@ function seedConfig(ws, obj) {
   fs.writeFileSync(path.join(ws, ".current", ".config.json"), JSON.stringify(obj, null, 2) + "\n");
 }
 
-// ---------------------------------------------------------------------------
-// AC1 — no flag defaults to local when nothing is tracked
-// ---------------------------------------------------------------------------
 test("AC1: no flag defaults to local when nothing is tracked", () => {
   const repo = mkGitRepo("e106-ac1-");
   const r = runAgc(repo, ["init"]);
@@ -95,11 +74,8 @@ test("AC1: no flag defaults to local when nothing is tracked", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — invalid --artifacts value: exit 2, usage error, no partial write
-// ---------------------------------------------------------------------------
 test("AC2: --artifacts=bogus exits 2, usage error, no partial write", () => {
-  const repo = mkGitRepo("e106-ac2-"); // empty temp git repo, per the spec's own proof
+  const repo = mkGitRepo("e106-ac2-");
   const r = runAgc(repo, ["init", "--artifacts=bogus"]);
   assert.equal(r.status, 2, `expected exit 2 (stderr=${r.stderr})`);
   assert.match(r.stderr, /agc init: --artifacts must be "local" or "repo" \(got "bogus"\)/);
@@ -107,9 +83,6 @@ test("AC2: --artifacts=bogus exits 2, usage error, no partial write", () => {
   assert.ok(!fs.existsSync(path.join(repo, ".current")), "no partial scaffold — not even .current/ — on a rejected flag");
 });
 
-// ---------------------------------------------------------------------------
-// AC3 — fresh local writes exclude rules + config key
-// ---------------------------------------------------------------------------
 test("AC3: fresh local writes exclude rules + config key", () => {
   const repo = mkGitRepo("e106-ac3-");
   const r = runAgc(repo, ["init", "--artifacts=local"]);
@@ -121,14 +94,8 @@ test("AC3: fresh local writes exclude rules + config key", () => {
   assert.deepEqual(readConfig(repo), { schema_version: 2, host: "claude-code", artifacts: "local" });
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — fresh repo writes config key only, no exclude write
-// ---------------------------------------------------------------------------
 test("AC4: fresh repo writes config key only, no exclude write", () => {
   const repo = mkGitRepo("e106-ac4-");
-  // `git init` always creates .git/info/exclude with its own commented
-  // default template — the claim under test (AC4) is that --artifacts=repo leaves that
-  // file untouched, not that it never exists.
   const before = readExclude(repo);
   const r = runAgc(repo, ["init", "--artifacts=repo"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
@@ -136,9 +103,6 @@ test("AC4: fresh repo writes config key only, no exclude write", () => {
   assert.deepEqual(readConfig(repo), { schema_version: 2, host: "claude-code", artifacts: "repo" });
 });
 
-// ---------------------------------------------------------------------------
-// AC5 — existing config upserts artifacts key, preserves other keys (untracked case)
-// ---------------------------------------------------------------------------
 test("AC5: existing config upserts artifacts key, preserves other keys (untracked case)", () => {
   const repo = mkGitRepo("e106-ac5-");
   seedConfig(repo, { schema_version: 2, host: "claude-code", driftBaselineIds: ["T1", "T2"] });
@@ -156,15 +120,10 @@ test("AC5: existing config upserts artifacts key, preserves other keys (untracke
     },
     "every pre-existing key must be preserved; artifacts defaults to local when the flag is omitted and nothing is tracked",
   );
-  // Byte-preservation outside the spliced region (mirrors upsertHostKey's own
-  // formatting-preservation precedent, test/agc-adapters.test.mjs).
   const raw = readConfigRaw(repo);
   assert.ok(raw.includes('"T1"') && raw.includes('"T2"'), "array entries must survive verbatim");
 });
 
-// ---------------------------------------------------------------------------
-// AC6 — re-run without flag is a no-op when already declared
-// ---------------------------------------------------------------------------
 test("AC6: re-run without flag is a no-op when already declared", () => {
   const repo = mkGitRepo("e106-ac6-");
   seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "repo" });
@@ -180,9 +139,6 @@ test("AC6: re-run without flag is a no-op when already declared", () => {
   assert.doesNotMatch(r.stdout, /Updated:.*\.current\/\.config\.json/);
 });
 
-// ---------------------------------------------------------------------------
-// AC7 — already-tracked paths are detected and printed, never executed
-// ---------------------------------------------------------------------------
 test("AC7: already-tracked paths are detected and printed, never executed", () => {
   const repo = mkGitRepo("e106-ac7-");
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
@@ -194,38 +150,30 @@ test("AC7: already-tracked paths are detected and printed, never executed", () =
   const r = runAgc(repo, ["init", "--artifacts=local"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // Exclude rules and the config key ARE written despite the tracked paths —
-  // an explicit --artifacts=local always behaves this way.
   const exclude = readExclude(repo);
   for (const rule of ARTIFACT_EXCLUDE_RULES) {
     assert.ok(exclude.includes(rule), `expected ${rule} in .git/info/exclude`);
   }
   assert.equal(readConfig(repo).artifacts, "local");
 
-  // The warning names the tracked paths, the exact untrack command, and the
-  // history note.
   assert.match(r.stderr, /already tracked in this repo/);
   assert.match(r.stderr, /\.current\//);
   assert.match(r.stderr, /tasks\.md/);
   assert.match(r.stderr, /git rm -r --cached/);
   assert.match(r.stderr, /history still contains these files/);
 
-  // The tracked files must STILL be tracked — agc never runs git rm.
   const tracked = git(repo, ["ls-files", "--", ".current", "tasks.md"]).trim().split("\n").filter(Boolean);
   assert.ok(tracked.includes(".current/handoff.md"), ".current/handoff.md must still be tracked after the run");
   assert.ok(tracked.includes("tasks.md"), "tasks.md must still be tracked after the run");
 });
 
-// ---------------------------------------------------------------------------
-// AC8 — omitted flag on an already-tracked tree leaves the key undeclared
-// ---------------------------------------------------------------------------
 test("AC8: omitted flag on an already-tracked tree leaves the key undeclared and tells the user to choose", () => {
   const repo = mkGitRepo("e106-ac8-");
   fs.writeFileSync(path.join(repo, "tasks.md"), "# Tasks\n");
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-q", "-m", "pre-existing tracked tasks.md"]);
 
-  const before = readExclude(repo); // git init's default template
+  const before = readExclude(repo);
   const r = runAgc(repo, ["init"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
@@ -242,11 +190,7 @@ test("AC8: omitted flag on an already-tracked tree leaves the key undeclared and
   assert.equal(tracked, "tasks.md", "tasks.md must still be tracked");
 });
 
-// ---------------------------------------------------------------------------
-// AC9 — agc check reports local-mode drift, exit 0
-// ---------------------------------------------------------------------------
 test("AC9: agc check reports local-mode drift, exit 0", () => {
-  // Sub-case (a): declared local, but the exclude rules were never written.
   {
     const repo = mkGitRepo("e106-ac9a-");
     seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "local" });
@@ -257,7 +201,6 @@ test("AC9: agc check reports local-mode drift, exit 0", () => {
       /artifacts drift: config declares "local" but exclude rules are missing from \.git\/info\/exclude/,
     );
   }
-  // Sub-case (b): declared local, exclude rules present, but a path is tracked.
   {
     const repo = mkGitRepo("e106-ac9b-");
     seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "local" });
@@ -274,9 +217,6 @@ test("AC9: agc check reports local-mode drift, exit 0", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC10 — agc check reports repo-mode drift when an artifact exclude rule is present
-// ---------------------------------------------------------------------------
 test("AC10: agc check reports repo-mode drift when an artifact exclude rule is present, exit 0", () => {
   const repo = mkGitRepo("e106-ac10-");
   seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "repo" });
@@ -290,9 +230,6 @@ test("AC10: agc check reports repo-mode drift when an artifact exclude rule is p
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC11 — agc check does not confuse LANE_EXCLUDE_RULES entries for artifact drift
-// ---------------------------------------------------------------------------
 test("AC11: agc check does not confuse LANE_EXCLUDE_RULES entries for artifact drift", () => {
   const repo = mkGitRepo("e106-ac11-");
   seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "repo" });
@@ -307,12 +244,6 @@ test("AC11: agc check does not confuse LANE_EXCLUDE_RULES entries for artifact d
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC12 — agc check prints the undeclared-artifacts advisory, exit 0
-// ---------------------------------------------------------------------------
-// agc check now always runs the advisory hygiene scan (E234), which may add
-// its own `agc check — hygiene` lines (e.g. hyg.kw.none). This case is about the
-// artifacts advisory (AC12), so it drops those lines first.
 function withoutHygieneLines(stderr) {
   return stderr
     .split("\n")
@@ -321,7 +252,7 @@ function withoutHygieneLines(stderr) {
 }
 
 test("AC12: agc check prints the undeclared-artifacts advisory, exit 0", () => {
-  const ws = mkTmp("e106-ac12-"); // deliberately NOT a git repo — AC12 needs no git state at all
+  const ws = mkTmp("e106-ac12-");
   seedConfig(ws, { schema_version: 2, host: "claude-code" });
   const r = runAgc(ws, ["check"]);
   assert.equal(r.status, 0);
@@ -329,11 +260,7 @@ test("AC12: agc check prints the undeclared-artifacts advisory, exit 0", () => {
   assert.equal(r.stderr, "agc check — artifacts undeclared — run agc init --artifacts=local|repo\n");
 });
 
-// ---------------------------------------------------------------------------
-// AC13 — no drift line when declared+actual truly agree (local or repo)
-// ---------------------------------------------------------------------------
 test("AC13: no drift line when declared+actual truly agree (local or repo)", () => {
-  // local: rules present, nothing tracked.
   {
     const repo = mkGitRepo("e106-ac13-local-");
     seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "local" });
@@ -343,7 +270,6 @@ test("AC13: no drift line when declared+actual truly agree (local or repo)", () 
     assert.equal(r.status, 0);
     assert.doesNotMatch(r.stderr, /artifacts (drift|undeclared)/);
   }
-  // repo: no ARTIFACT_EXCLUDE_RULES entry present in the exclude file.
   {
     const repo = mkGitRepo("e106-ac13-repo-");
     seedConfig(repo, { schema_version: 2, host: "claude-code", artifacts: "repo" });
@@ -353,9 +279,6 @@ test("AC13: no drift line when declared+actual truly agree (local or repo)", () 
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC14 — local outside a git repo skips the exclude write and notes it
-// ---------------------------------------------------------------------------
 test("AC14: local outside a git repo skips the exclude write and notes it, no error", () => {
   const ws = mkTmp("e106-ac14-");
   assert.ok(!fs.existsSync(path.join(ws, ".git")), "sanity: fixture really is outside git");
@@ -368,11 +291,6 @@ test("AC14: local outside a git repo skips the exclude write and notes it, no er
   );
 });
 
-// ---------------------------------------------------------------------------
-// AC16 (CLI end-to-end; unit-level narrow-typing coverage lives in
-// test/config-versioning.test.mjs) — loadConfig() surfaces exactly what a
-// real `agc init` run just wrote, for both valid values.
-// ---------------------------------------------------------------------------
 test("AC16 (CLI end-to-end): loadConfig() surfaces the artifacts value agc init just wrote", () => {
   const repoLocal = mkGitRepo("e106-ac16-local-");
   assert.equal(runAgc(repoLocal, ["init", "--artifacts=local"]).status, 0);
@@ -383,9 +301,6 @@ test("AC16 (CLI end-to-end): loadConfig() surfaces the artifacts value agc init 
   assert.equal(loadConfig(repoRepo).artifacts, "repo");
 });
 
-// ---------------------------------------------------------------------------
-// Boundary / security smoke (SOP Phase 3d — always included)
-// ---------------------------------------------------------------------------
 test("boundary: --artifacts with an empty value is rejected like any other invalid value", () => {
   const repo = mkGitRepo("e106-boundary-empty-");
   const r = runAgc(repo, ["init", "--artifacts="]);
@@ -400,9 +315,6 @@ test("boundary: --artifacts as the last argv token with no value attached is rej
   assert.match(r.stderr, /agc init: --artifacts must be "local" or "repo" \(got ""\)/);
 });
 
-// Root-cwd regression: the subdirectory exclude fix (specs/e239-init-subdir-exclude.md)
-// must leave root-cwd output unchanged, with no workspace qualifier, no prefixed rule
-// strings, and no "(run from the repository root)" text on the already-tracked warning.
 test("AC3 regression (E239): root cwd emits no subdir-qualifier text and no prefixed rule strings", () => {
   const repo = mkGitRepo("e106-e239-ac3-");
   fs.mkdirSync(path.join(repo, ".current"), { recursive: true });
@@ -414,13 +326,9 @@ test("AC3 regression (E239): root cwd emits no subdir-qualifier text and no pref
   const r = runAgc(repo, ["init", "--artifacts=local"]);
   assert.equal(r.status, 0, `exit code (stderr=${r.stderr})`);
 
-  // The already-tracked warning at root carries NO subdir qualifier — that
-  // clause only fires when repoRelativeWorkspacePrefix(...).prefix !== "".
   assert.doesNotMatch(r.stderr, /run from the repository root/);
   assert.match(r.stderr, /Untrack them with:\n  git rm -r --cached \.current tasks\.md\n/);
 
-  // Exclude file carries exactly the four original, un-prefixed strings —
-  // never a "/<prefix>/..." variant (e.g. "/sub/.current/").
   const exclude = readExclude(repo);
   const nonCommentLines = new Set(
     exclude

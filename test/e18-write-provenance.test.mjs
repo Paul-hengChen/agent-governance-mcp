@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the QA-evidence write gate, QA_COMPLETION_EVIDENCE_MISSING (backlog E18;
-// T-E18-02; spec = the E18 section of docs/backlog.md). It closed an identity-swap hole: a
-// code-reviewer's write stamped qa-engineer pre-filled completed_tasks (E435: code-reviewer is the judge). Cases QAEV-*, CONTENT-*;
-// E32 regression pins live in test/e32-e33-gate-hardening.test.mjs.
-// Rationale: specs/e260f-comment-rationale.md (test/e18-write-provenance.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -22,21 +15,13 @@ import { handleUpdateState } from "../dist/tools/handoff-orchestrator.js";
 import { forceSeedStamp } from "./e148-seed-stamp.mjs";
 import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 
-// SQLite storage relies on `better-sqlite3`, an optionalDependency. Skip the
-// SQLite-mode block gracefully if it's not installed locally — same guard as
-// test/feature-lease.test.mjs / test/reviewer-completed-tasks-gate.test.mjs.
 let SqliteHandoffStorage;
 try {
   const mod = await import("../dist/tools/storage-sqlite.js");
   SqliteHandoffStorage = mod.SqliteHandoffStorage;
 } catch {
-  // eslint-disable-next-line no-console
   console.log("[skip] better-sqlite3 not installed — SQLite-mode e18-write-provenance tests skipped");
 }
-
-// ---------------------------------------------------------------------------
-// File-mode helpers (mirrors feature-lease.test.mjs / reviewer-completed-tasks-gate.test.mjs)
-// ---------------------------------------------------------------------------
 
 function mkWs(prefix = "e18-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -55,8 +40,6 @@ async function seedFileState(ws, feature, agent, status) {
     pendingNotes: ["seed"],
     lastAgent: agent,
   });
-  // Pin the seed's last_updated to a fixed stamp so seed-then-write fixtures are deterministic
-  // (see test/e148-seed-stamp.mjs).
   forceSeedStamp(ws);
 }
 
@@ -80,12 +63,6 @@ function mkSqliteWorkspace(prefix = "e18-sql-") {
   const dbPath = path.join(dir, "agc.db");
   return { dir, dbPath };
 }
-
-// ===========================================================================
-// QA-evidence gate (fix b) — QA_COMPLETION_EVIDENCE_MISSING. E435: code-reviewer is the only
-// ledger writer (a qa-engineer ledger write is NON_JUDGE_COMPLETED_TASKS_REJECTED, pinned in
-// test/reviewer-completed-tasks-gate.test.mjs FM12), so the evidence gate diffs the judge's list.
-// ===========================================================================
 
 test("QAEV-1 (E435): a code-reviewer self-loop write adding a NEW completed_tasks id with NO evidence on disk is rejected, naming the missing id", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -133,9 +110,6 @@ test("QAEV-3 (E435): a code-reviewer cumulative list-back (only ids ALREADY on d
   const ws = mkWs("e18-qaev3-");
   resetSession(ws);
   markStateRead(ws);
-  // Seed a judge state that ALREADY carries T-QAEV3-01 as completed —
-  // no evidence file written for it (the write that first completed it is
-  // out of scope for this test; only the "no NEW ids" set-difference matters).
   await writeHandoffState({
     workspacePath: ws,
     activeFeature: "e18-qaev3-feat",
@@ -153,7 +127,7 @@ test("QAEV-3 (E435): a code-reviewer cumulative list-back (only ids ALREADY on d
     active_feature: "e18-qaev3-feat",
     status: "In_Progress",
     agent_id: "code-reviewer",
-    completed_tasks: ["T-QAEV3-01"], // passed back verbatim, no new id added
+    completed_tasks: ["T-QAEV3-01"],
     pending_notes: ["code-reviewer: cumulative list-back, nothing new"],
   });
   assert.ok(!result.isError, `passing back the same (already-on-disk) id list must never gate: ${result.content?.[0]?.text}`);
@@ -163,8 +137,6 @@ test("QAEV-4a (E32 amendment, E435): a code-reviewer APPROVED write with a compl
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e18-qaev4a-");
   await seedFileState(ws, "e18-qaev4a-feat", "code-reviewer", "In_Progress");
-  // review_reports/ evidence backs nothing for the ledger; deliberately NO qa_reports/
-  // evidence. The gate has no edge/status/verdict exemption, so APPROVED does not clear it.
   writeCodeReviewEvidence(ws, "T-QAEV4-01");
   resetSession(ws);
   markStateRead(ws);
@@ -190,8 +162,6 @@ test("QAEV-4b (E32 amendment, E435): the judge's APPROVED self-loop — review_t
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e18-qaev4b-");
   await seedFileState(ws, "e18-qaev4b-feat", "code-reviewer", "In_Progress");
-  // Review scope travels ONLY in the transient review_task_ids field; completed_tasks
-  // stays empty, so QA_COMPLETION_EVIDENCE_MISSING never arms (nothing grows).
   resetSession(ws);
   markStateRead(ws);
 
@@ -212,13 +182,6 @@ test("QAEV-4b (E32 amendment, E435): the judge's APPROVED self-loop — review_t
   assert.deepEqual(parseHandoff(ws).completed_tasks, [], "review scope must NOT persist into completed_tasks");
 });
 
-// ---------------------------------------------------------------------------
-// Incident replay (E5 identity swap), E435 shape: after the judge's legitimate APPROVED
-// self-loop, the old swap (a write stamped qa-engineer) is no longer an edge, and a
-// same-session judge write pre-filling completed_tasks with zero qa_reports evidence is still
-// refused by the evidence gate (docs/backlog.md incident (b)).
-// ---------------------------------------------------------------------------
-
 test("QAEV-INCIDENT (E435): after the judge's APPROVED write, the qa-engineer-stamped swap is TRANSITION_REJECTED and the judge's zero-evidence pre-fill is QA_COMPLETION_EVIDENCE_MISSING", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWs("e18-qaev-incident-");
@@ -227,7 +190,6 @@ test("QAEV-INCIDENT (E435): after the judge's APPROVED write, the qa-engineer-st
   markStateRead(ws);
   const ids = ["T-E5-01", "T-E5-02", "T-E5-03"];
 
-  // Write 1 — the LEGITIMATE APPROVED self-loop, empty completed_tasks.
   const approved = await handleUpdateState({
     workspace_path: ws,
     active_feature: "e5-replay-feat",
@@ -240,7 +202,6 @@ test("QAEV-INCIDENT (E435): after the judge's APPROVED write, the qa-engineer-st
   });
   assert.ok(!approved.isError, `sanity: the legitimate APPROVED write must succeed: ${approved.content?.[0]?.text}`);
 
-  // Write 2a — the original swap: stamped qa-engineer; code-reviewer:In_Progress -> qa-engineer is gone.
   const swap = await handleUpdateState({
     workspace_path: ws,
     active_feature: "e5-replay-feat",
@@ -252,7 +213,6 @@ test("QAEV-INCIDENT (E435): after the judge's APPROVED write, the qa-engineer-st
   assert.ok(swap.isError, `the qa-engineer-stamped swap must be rejected: ${swap.content?.[0]?.text}`);
   assert.match(swap.content[0].text, /TRANSITION_REJECTED/);
 
-  // Write 2b — the same pre-fill stamped by the judge, zero qa_reports evidence anywhere.
   const prefill = await handleUpdateState({
     workspace_path: ws,
     active_feature: "e5-replay-feat",
@@ -302,11 +262,6 @@ sqliteDescribe("QAEV-SQL (E435): SQLite mode — an unevidenced judge self-loop 
     }
   });
 });
-
-// ===========================================================================
-// Content pins — const-08 origin tags (E615: the skill-release-engineer.md
-// COORDINATOR-RELAYED pin went with that file).
-// ===========================================================================
 
 function readContentFile(f) {
   return fs.readFileSync(path.join(ROOT, "content", f), "utf-8");

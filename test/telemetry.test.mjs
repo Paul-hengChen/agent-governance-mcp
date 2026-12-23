@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the gate-fire telemetry sidecar (specs/d3-gate-fire-telemetry.md):
-// tools/telemetry.ts, wired into the handleUpdateState wrapper. Each test pins
-// an AC invariant, so a refactor that adds a throw path or drops a null field
-// fails loudly.
-// Spec-to-test map: specs/e260h-comment-rationale.md (test/telemetry.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -24,10 +17,6 @@ function mkWorkspace(prefix = "telemetry-") {
   return ws;
 }
 
-// telemetry.jsonl is a per-lane sidecar file — resolve
-// it through the lane-aware resolver, not the retired flat path. These
-// fixture workspaces carry no `.git`, so this resolves to `.current/_primary/`,
-// matching what tools/telemetry.ts itself now resolves to (e123b9, spec AC1/AC9).
 function telemetryPath(ws) {
   return resolveCurrentLanePaths(ws).telemetryPath;
 }
@@ -38,10 +27,6 @@ function readLines(ws) {
 }
 
 const FIVE_KEYS = ["ts", "gate", "error_code", "agent_id", "feature"].sort();
-
-// ---------------------------------------------------------------------------
-// extractGateCodeFromText — the `⛔ <CODE>` parser
-// ---------------------------------------------------------------------------
 
 test("EXTRACT1: extracts the code from a well-formed '⛔ CODE\\n...' rejection text", () => {
   assert.equal(
@@ -68,11 +53,6 @@ test("EXTRACT4: every real GATE_REGISTRY code round-trips through the exact '⛔
     );
   }
 });
-
-// ---------------------------------------------------------------------------
-// Exactly 5 keys, `gate` sourced from the registry's producer field (not
-// re-derived / hardcoded) (SHAPE1 / PRODUCER, AC-5/AC-6).
-// ---------------------------------------------------------------------------
 
 test("SHAPE1: emitGateTelemetry appends exactly one line with exactly the 5 keys {ts, gate, error_code, agent_id, feature}", () => {
   const ws = mkWorkspace("telemetry-shape1-");
@@ -122,11 +102,6 @@ test("UNKNOWN1: an error_code absent from GATE_REGISTRY yields gate:'unknown' an
   assert.equal(obj.error_code, "NOT_A_REAL_GATE_CODE");
 });
 
-// ---------------------------------------------------------------------------
-// Missing agent_id/active_feature are JSON null, never omitted, never the
-// literal string "undefined" (NULL, AC-6).
-// ---------------------------------------------------------------------------
-
 test("NULL1: agent_id=null, feature=undefined both serialize as JSON null (present, not omitted)", () => {
   const ws = mkWorkspace("telemetry-null1-");
   emitGateTelemetry(ws, "AGENT_ID_REQUIRED", null, undefined);
@@ -145,10 +120,6 @@ test("NULL2: agent_id=undefined, feature=null both serialize as JSON null (prese
   assert.strictEqual(obj.agent_id, null);
   assert.strictEqual(obj.feature, null);
 });
-
-// ---------------------------------------------------------------------------
-// BOUNDARY — Phase 3d security smoke: special characters / oversized payload.
-// ---------------------------------------------------------------------------
 
 test("BOUNDARY1: unicode + special characters in agent_id/feature round-trip byte-exact through JSON", () => {
   const ws = mkWorkspace("telemetry-boundary1-");
@@ -171,23 +142,12 @@ test("BOUNDARY2: oversized feature string (10k chars) does not truncate or corru
 });
 
 test("BOUNDARY3 (documents current behavior, not a spec violation): empty-string inputs are NOT nullified — only null/undefined are (?? operator semantics)", () => {
-  // Note for the record (not a FAIL — QA scope is coverage/tests, not
-  // correctness/architecture per skill-qa-engineer Hard Rules): AC-6's prose
-  // says "absent/empty" collapses to null, but `agentId ?? null` only
-  // nullifies null/undefined, so an explicit "" survives as "". This is a
-  // real code path only for hand-built handleUpdateState calls (like these
-  // tests) — the production zod schema enforces active_feature.min(1), so ""
-  // can never reach this function via the real tw_update_state dispatch.
   const ws = mkWorkspace("telemetry-boundary3-");
   emitGateTelemetry(ws, "TRANSITION_REJECTED", "", "");
   const obj = JSON.parse(readLines(ws)[0]);
   assert.strictEqual(obj.agent_id, "");
   assert.strictEqual(obj.feature, "");
 });
-
-// ---------------------------------------------------------------------------
-// Pass-through (non-error) handleUpdateState calls emit nothing (NE1, AC-2).
-// ---------------------------------------------------------------------------
 
 test("NE1: a successful (non-rejected) handleUpdateState call appends no telemetry line", async () => {
   setActiveStorage(new FileHandoffStorage());
@@ -206,20 +166,11 @@ test("NE1: a successful (non-rejected) handleUpdateState call appends no telemet
   assert.equal(fs.existsSync(telemetryPath(ws)), false, "no telemetry.jsonl should exist after a pass-through write");
 });
 
-// ---------------------------------------------------------------------------
-// A real rejection fired through the full handleUpdateState wrapper lands
-// the exact expected line in .current/telemetry.jsonl (INT1, AC-1).
-// ---------------------------------------------------------------------------
-
 test("INT1: a real TRANSITION_REJECTED fired via handleUpdateState lands exactly one matching line in .current/telemetry.jsonl", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace("telemetry-int1-");
   resetSession(ws);
   markStateRead(ws);
-  // Fresh workspace: prev = (null, null). null -> (sr-engineer, In_Progress)
-  // is an illegal edge (must start at pm) — see
-  // test/qa-flow.test.mjs's identical scenario for the underlying
-  // validateTransition contract this reuses.
   const result = await handleUpdateState({
     workspace_path: ws,
     active_feature: "int1-feature",
@@ -242,14 +193,6 @@ test("INT1: a real TRANSITION_REJECTED fired via handleUpdateState lands exactly
   assert.ok(!Number.isNaN(Date.parse(obj.ts)));
 });
 
-// ---------------------------------------------------------------------------
-// A telemetry failure (mkdir/append throws) never masks or alters the real
-// gate ToolResult (THROW, AC-4). Reproduced with a REAL filesystem throw
-// (no fs mocking): workspace_path points at a plain file, so
-// fs.mkdirSync(path.join(workspacePath, ".current"), {recursive:true}) inside
-// emitGateTelemetry hits ENOTDIR.
-// ---------------------------------------------------------------------------
-
 test("THROW1: emitGateTelemetry itself never throws even when mkdirSync fails (ENOTDIR)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "telemetry-throw1-"));
   const notADir = path.join(dir, "im-a-file.txt");
@@ -260,7 +203,6 @@ test("THROW1: emitGateTelemetry itself never throws even when mkdirSync fails (E
 test("THROW2: when emitGateTelemetry's internal append fails, handleUpdateState's returned ToolResult is byte-identical to the same rejection on a healthy workspace", async () => {
   setActiveStorage(new FileHandoffStorage());
 
-  // Control: real workspace, real telemetry append succeeds.
   const goodWs = mkWorkspace("telemetry-throw2-good-");
   resetSession(goodWs);
   markStateRead(goodWs);
@@ -274,10 +216,6 @@ test("THROW2: when emitGateTelemetry's internal append fails, handleUpdateState'
   });
   assert.ok(fs.existsSync(telemetryPath(goodWs)), "control run must have actually appended telemetry");
 
-  // Making the whole workspace_path a plain file now throws ENOTDIR in the
-  // handoff read, before the code under test. So `.current/` is a real dir
-  // (the read degrades as before) and only the lane dir `.current/_primary` is
-  // a file: just telemetry's own mkdirSync hits ENOTDIR and must swallow it.
   const badWs = fs.mkdtempSync(path.join(os.tmpdir(), "telemetry-throw2-bad-"));
   fs.mkdirSync(path.join(badWs, ".current"), { recursive: true });
   fs.writeFileSync(path.join(badWs, ".current", "_primary"), "not a directory");
@@ -299,12 +237,6 @@ test("THROW2: when emitGateTelemetry's internal append fails, handleUpdateState'
     "the returned ToolResult content must be byte-identical whether or not telemetry succeeded — a telemetry throw must never mask or alter the real gate response",
   );
 });
-
-// ---------------------------------------------------------------------------
-// E303: zod-boundary rejections reach the telemetry sidecar
-// (defineTool.run emits for zod issues whose message starts with a registered
-// gate code, then rethrows the SAME ZodError).
-// ---------------------------------------------------------------------------
 
 const { TOOL_REGISTRY } = await import("../dist/tools/registry.js");
 const { ZodError } = await import("zod");
@@ -389,7 +321,6 @@ test("E303-T5: a ZodError with no gate-coded issue (missing active_feature) emit
 test("E303-T6: the rethrown error is a ZodError with issues/message identical to a no-emit run", async () => {
   const wsGood = mkWorkspace("e303-t6-good-");
   const errEmit = await catchRun(badTierArgs(wsGood));
-  // Non-existent absolute path => emit skipped; same raw args otherwise.
   const ghost = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "e303-t6-")), "ghost");
   const errSkip = await catchRun(badTierArgs(ghost));
   assert.ok(errEmit instanceof ZodError && errSkip instanceof ZodError);

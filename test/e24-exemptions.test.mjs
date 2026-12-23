@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests the declared build-error exemption file `.current/exemptions.json`, the ONLY
-// allowed way to exempt a known error from the Constitution §2 "zero build errors" rule:
-// the never-throwing loader (tools/exemptions.ts), the state-read envelope (tools/handoff.ts)
-// and the const-05 §2 bullet (E24; backlog row is the spec). Fail direction: toward "not
-// exempted", never an unvalidated exemption. Test ids: loader L1-L9, envelope G1-G3, prose P1-P5.
-// Rationale: specs/e260f-comment-rationale.md (test/e24-exemptions.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -34,11 +26,6 @@ function manifestPath(ws) {
 function writeManifest(ws, body) {
   fs.writeFileSync(manifestPath(ws), body, "utf-8");
 }
-
-// ============================================================================
-// Loader cases: absent, valid, mixed, malformed and unreadable manifests
-// (tools/exemptions.ts; L1-L9, T-E24-01)
-// ============================================================================
 
 test("L1: absent .current/exemptions.json -> null (zero exemptions, no signal — the normal case)", () => {
   const ws = mkWorkspace();
@@ -84,11 +71,11 @@ test("L3: mixed-validity manifest — valid entries survive, invalid entries are
     JSON.stringify({
       schema_version: 1,
       exemptions: [
-        { path: "good/one.ts", reason: "ok", expires_when: "never" }, // valid
-        { path: "missing-reason.ts", expires_when: "soon" }, // missing `reason`
-        { path: "", reason: "empty path", expires_when: "soon" }, // empty-string path (fails trim().length>0)
-        "not-an-object", // non-object candidate
-        { path: "good/two.ts", reason: "ok too", expires_when: "later" }, // valid
+        { path: "good/one.ts", reason: "ok", expires_when: "never" },
+        { path: "missing-reason.ts", expires_when: "soon" },
+        { path: "", reason: "empty path", expires_when: "soon" },
+        "not-an-object",
+        { path: "good/two.ts", reason: "ok too", expires_when: "later" },
       ],
     }),
   );
@@ -152,20 +139,15 @@ test("L7: `exemptions` field present but not an array -> zero exemptions + loud 
 test("L8: unreadable file (permissions error, not ENOENT) -> zero exemptions + loud error, never throws", () => {
   const ws = mkWorkspace();
   writeManifest(ws, JSON.stringify({ exemptions: [{ path: "a", reason: "b", expires_when: "c" }] }));
-  fs.chmodSync(manifestPath(ws), 0o200); // write-only: readFileSync should fail EACCES (may be bypassed by root)
+  fs.chmodSync(manifestPath(ws), 0o200);
   let view;
   try {
     assert.doesNotThrow(() => {
       view = loadExemptions(ws);
     }, "loadExemptions must never throw, even on an unreadable manifest");
   } finally {
-    fs.chmodSync(manifestPath(ws), 0o644); // restore for cleanup
+    fs.chmodSync(manifestPath(ws), 0o644);
   }
-  // Sandbox-agnostic (root may bypass 0o200): whichever branch actually ran,
-  // the result must be internally consistent — either the permission error
-  // fired (0 exemptions, loud read-failure error) or root bypassed it and the
-  // valid manifest read through cleanly (1 exemption, no errors). Never a
-  // throw, never a silently-wrong count.
   assert.ok(view, "loadExemptions must always return a value, never undefined");
   if (view.count === 0) {
     assert.ok(view.errors.some((e) => e.includes("Failed to read")), `expected a read-failure error when count is 0; got ${JSON.stringify(view.errors)}`);
@@ -182,8 +164,8 @@ test("L9: count is exactly the number of VALID entries, not raw JSON array lengt
     JSON.stringify({
       exemptions: [
         { path: "ok", reason: "ok", expires_when: "ok" },
-        { path: "ok2" }, // invalid: missing reason/expires_when
-        null, // invalid: not an object
+        { path: "ok2" },
+        null,
       ],
     }),
   );
@@ -192,15 +174,9 @@ test("L9: count is exactly the number of VALID entries, not raw JSON array lengt
   assert.equal(view.count, view.entries.length, "count must always equal entries.length (valid-only), never list.length");
 });
 
-// ============================================================================
-// Exemptions shown in the state-read envelope, or absent when there is no
-// manifest (tools/handoff.ts; G1-G3, T-E24-02)
-// ============================================================================
-
 test("G1: exists:false envelope branch (no handoff.md yet) STILL surfaces exemptions when a manifest is present", () => {
   const ws = mkWorkspace();
   writeManifest(ws, JSON.stringify({ exemptions: [{ path: "a", reason: "b", expires_when: "c" }] }));
-  // No handoff.md written — readHandoffState must take the exists:false branch.
   const raw = readHandoffState(ws);
   const json = JSON.parse(raw);
   assert.equal(json.exists, false, "sanity: this must be the fresh-project branch");
@@ -233,7 +209,6 @@ test("G2: exists:true envelope branch surfaces exemptions alongside normal hando
 test("G3: the `exemptions` key is entirely ABSENT from the envelope when no manifest exists (never present-but-empty)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkWorkspace();
-  // Exercise both envelope branches with no manifest file at all.
   const freshRaw = readHandoffState(ws);
   const freshJson = JSON.parse(freshRaw);
   assert.equal(freshJson.exists, false);
@@ -254,12 +229,6 @@ test("G3: the `exemptions` key is entirely ABSENT from the envelope when no mani
   assert.equal(establishedJson.exists, true);
   assert.ok(!("exemptions" in establishedJson), "exists:true branch must ALSO omit the key entirely when no manifest exists");
 });
-
-// ============================================================================
-// Text checks on the const-05-core-standards.md §2 "Build-gate exemptions"
-// bullet, in the same text-search style as the other content checks;
-// token-budget effects live in test/context-budget.test.mjs. (P1-P5, T-E24-03, T-E16)
-// ============================================================================
 
 const CONST_05 = fs.readFileSync(path.join(ROOT, "content", "const-05-core-standards.md"), "utf-8");
 

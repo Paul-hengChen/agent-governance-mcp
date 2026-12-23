@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/e118-reviewer-ac-completeness.md: code-reviewer gains a per-AC
-// completeness report section and codified finding tiers. Each test pins a contract, not
-// today's shape: the eight-name order, the tier line surviving dispatch stripping, the
-// byte-exact SKIP em-dash.
-// Rationale: specs/e260f-comment-rationale.md
-// (test/e118-reviewer-ac-completeness.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -25,9 +17,6 @@ function readSkillFile() {
   return fs.readFileSync(SKILL_PATH, "utf8");
 }
 
-// The schema section: from the "## Review Report Schema" heading (inclusive)
-// up to the "### Example" heading (exclusive). This is where the eight
-// bullets and the tier line live.
 function getSchemaSection(text) {
   const start = text.indexOf("## Review Report Schema");
   assert.ok(start !== -1, "## Review Report Schema heading not found");
@@ -36,7 +25,6 @@ function getSchemaSection(text) {
   return text.slice(start, end);
 }
 
-// Ordered list of top-level `- **Name** — ...` bullets within a section.
 function getBulletNames(section) {
   const names = [];
   const re = /^- \*\*(.+?)\*\* — /gm;
@@ -53,7 +41,6 @@ function getBulletLine(section, name) {
   return m ? m[0] : null;
 }
 
-// The first ```markdown fenced block in the file (the example report).
 function getExampleBlock(text) {
   const m = text.match(/```markdown\n([\s\S]*?)\n```/);
   assert.ok(m, "no ```markdown fenced example block found");
@@ -105,8 +92,6 @@ test("AC3 - finding tiers (required/recommended/optional) are codified in the sc
   assert.match(tierLine, /required.*blocks.*APPROVED/, "tier line must state required blocks APPROVED");
   assert.match(tierLine, /recommended.*optional.*(?:do not|neither)/, "tier line must state recommended/optional do not block");
 
-  // Must survive the canonical dispatch-text pipeline: stripOriginTags always,
-  // then stripRationale for non-fullDetail contexts (prompts/build.ts order).
   const rendered = stripRationale(stripOriginTags(text));
   assert.ok(rendered.includes(tierLine), "tier line did not survive stripRationale(stripOriginTags(...))");
 });
@@ -133,7 +118,6 @@ test("AC6 - example report carries the eight H2 sections in schema order, AC Com
     "example must carry exactly eight H2 headings in schema order, AC Completeness second"
   );
 
-  // The AC Completeness section body: one AC1 entry with a file:line citation.
   const acStart = example.indexOf("## AC Completeness");
   const acBodyEnd = example.indexOf("\n## ", acStart + 1);
   const acSection = example.slice(acStart, acBodyEnd === -1 ? undefined : acBodyEnd);

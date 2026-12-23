@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the lane-layout flip (specs/e123b9-lane-flip.md) against real fixtures and
-// child processes: wired migration (AC8), non-reentrant lock (AC12), cross-process
-// concurrency (AC-MIG-3), own-workspace-only migration (AC13), dual-presence conflict
-// (AC14). AC21 adds interrupted migration: after a real child-process death a stale lock
-// makes the next read skip the partial migration, and only the next write finishes it.
-// Rationale: specs/e260f-comment-rationale.md (test/e123b9-lane-flip.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,12 +28,6 @@ const ROUND2_SCRIPT = path.join(TEST_DIR, "_e123b9-round2-migrate.mjs");
 const CRASH_LOADER = path.join(TEST_DIR, "_e123b9-fault-fs-loader.mjs");
 const CRASH_WORKER = path.join(TEST_DIR, "_e123b9-crash-worker.mjs");
 
-// ---------------------------------------------------------------------------
-// Shared fixture / verification helpers
-// ---------------------------------------------------------------------------
-
-// E435: the fixture sits at CURRENT (17 after the bump) and carries no qa_round line (schema 17
-// drops it), so no schema heal rewrites it mid-test.
 function mkFlatFixture(prefix = "e123b9-flip-") {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   fs.mkdirSync(path.join(ws, ".current"), { recursive: true });
@@ -58,10 +44,6 @@ function mkFlatFixtureWithSidecars(prefix = "e123b9-flip-sc-") {
   return ws;
 }
 
-// A test-built flat fixture, never the primary checkout's live .current/ (which has no flat
-// handoff.md since it migrated itself): already at the current schema and carrying every
-// LANE_FILES entry, so both AC8 rounds exercise a real multi-sidecar flat->lane->flat round
-// trip on any machine.
 function mkFullFlatFixture(prefix = "e123b9-ac8-full-") {
   const ws = mkFlatFixture(prefix);
   fs.writeFileSync(path.join(ws, ".current", "telemetry.jsonl"), '{"ts":"2026-01-01T00:00:00.000Z","gate":"orchestrator","error_code":"TRANSITION_REJECTED","agent_id":"sr-engineer","feature":"e123b9-flip-fixture"}\n');
@@ -77,7 +59,6 @@ function mkFullFlatFixture(prefix = "e123b9-ac8-full-") {
   return ws;
 }
 
-/** Per-file SHA-256, keyed by path relative to `root`. */
 function hashTree(root) {
   const out = new Map();
   const walk = (dir) => {
@@ -92,17 +73,10 @@ function hashTree(root) {
   return out;
 }
 
-/** True iff `name` is a lock file or the atomic-tmp-write shape the
- *  reversibility tolerance clause allows (AC8) — ONLY when absent from `before`. */
 function isTolerableDebrisName(name) {
   return name === ".handoff.lock" || /\.\d+\.\d+\.tmp$/.test(name);
 }
 
-/** Compares two hashTree() Maps under the exact reversibility tolerance rule (AC8): every file
- *  present in `before` must be present, byte-identical, in `after`; any
- *  EXTRA file in `after` is tolerated ONLY if it's lock/tmp-shaped AND was
- *  absent from `before`. Returns a list of human-readable diff lines (empty
- *  = clean). */
 function diffTrees(before, after) {
   const diffs = [];
   for (const [relPath, hash] of before) {
@@ -132,15 +106,10 @@ function spawnWorker(ws, mode, startAt) {
   });
 }
 
-// ============================================================================
-// AC12 — non-reentrant lock: a write against an unmigrated flat fixture
-// completes within a bounded timeout, not a silent hang/timeout.
-// ============================================================================
-
 test("AC12: writeHandoffState against an unmigrated flat fixture completes well within LOCK_MAX_WAIT_MS and ends up migrated (regression test for the self-deadlock this AC prevents)", async () => {
   setActiveStorage(new FileHandoffStorage());
   const ws = mkFlatFixture("e123b9-ac12-");
-  resetSession(ws); // no markStateRead — mirrors a first-ever touch; verifyFreshness no-ops with no session
+  resetSession(ws);
 
   const started = Date.now();
   await writeHandoffState({
@@ -153,8 +122,6 @@ test("AC12: writeHandoffState against an unmigrated flat fixture completes well 
   });
   const elapsed = Date.now() - started;
 
-  // LOCK_MAX_WAIT_MS is 10_000ms (guards/file-lock.ts); a silent hang/timeout
-  // on this path is exactly the regression this test guards against (AC12).
   assert.ok(elapsed < 3000, `expected well under LOCK_MAX_WAIT_MS (10000ms), took ${elapsed}ms`);
 
   const lanePaths = resolveCurrentLanePaths(ws);
@@ -164,26 +131,13 @@ test("AC12: writeHandoffState against an unmigrated flat fixture completes well 
   assert.equal(state.active_feature, "ac12-feat", "the write's own content must have landed, not just the migration");
 });
 
-// ============================================================================
-// AC-MIG-3 — concurrency-safety: real cross-process concurrency (separate
-// Node processes, each with its own in-memory guards/session.ts state — a
-// true test of the FILE lock, not just in-process ordering).
-// ============================================================================
-
 test("AC-MIG-3: several concurrent processes (mixed reads/writes) hitting the same unmigrated flat workspace migrate exactly once, never observe half-moved state, and never leak a lock", { timeout: 20_000 }, async () => {
   const ws = mkFlatFixtureWithSidecars("e123b9-mig3-");
   const modes = ["r", "w", "r", "w", "r"];
-  const startAt = Date.now() + 400; // give every spawn() enough head start to be ready before the shared instant
+  const startAt = Date.now() + 400;
 
   const outputs = await Promise.all(modes.map((m) => spawnWorker(ws, m, startAt)));
 
-  // Every worker's OWN process has independent guards/session.ts state (a
-  // fresh readHandoffState-then-writeHandoffState per worker), so a writer
-  // that lost the race to a sibling's write legitimately sees its own
-  // snapshot go stale and is REJECTED with STATE DRIFT — that is correct,
-  // fail-safe behavior (the implementer's own cross-process stress test found the same
-  // shape: review_reports/review_T-E123B9-01.md Summary). Anything else is
-  // an unexpected failure mode.
   for (const out of outputs) {
     assert.ok(
       out === "R-ok" || out === "W-ok" || /^ERR w ⛔ STATE DRIFT/.test(out),
@@ -192,9 +146,6 @@ test("AC-MIG-3: several concurrent processes (mixed reads/writes) hitting the sa
   }
   assert.ok(!outputs.some((o) => o === "R-missing"), "every read must see SOME state — the fixture handoff.md existed from the start");
 
-  // Exactly one migration occurred: the lane now holds every LANE_FILES
-  // entry that started flat, and NOTHING remains at the flat path — never a
-  // split where e.g. handoff.md moved but telemetry.jsonl didn't.
   const lane = resolveCurrentLane(ws);
   const lanePaths = resolveCurrentLanePaths(ws);
   assert.ok(fs.existsSync(lanePaths.handoffPath), "lane handoff.md must exist");
@@ -202,26 +153,17 @@ test("AC-MIG-3: several concurrent processes (mixed reads/writes) hitting the sa
   assert.ok(!fs.existsSync(path.join(ws, ".current", "handoff.md")), "flat handoff.md must be gone — no split layout");
   assert.ok(!fs.existsSync(path.join(ws, ".current", "telemetry.jsonl")), "flat telemetry.jsonl must be gone — no split layout");
 
-  // No leftover lock (every acquirer releases in a finally block).
   assert.ok(!fs.existsSync(resolveLaneLockPath(ws, lane)), "no lock file may survive the whole run");
 
-  // The resulting handoff.md parses as well-formed YAML/state.
   const state = parseHandoff(ws);
   assert.ok(state && typeof state.active_feature === "string" && state.active_feature.length > 0, "post-concurrency handoff.md must parse as well-formed state");
 });
-
-// ============================================================================
-// AC13 — own-workspace-only migration: a cross-workspace-style read
-// (parseHandoff, the shared primitive tools/feature-rollup.ts /
-// tools/join-precondition.ts actually call) never migrates, locks, or
-// creates anything against a flat-only fixture.
-// ============================================================================
 
 test("AC13: a cross-workspace-pattern parseHandoff read of a flat-only fixture returns correct state and leaves the .current/ tree byte-identical — no lane dir, no lock, nothing created", () => {
   const ws = mkFlatFixtureWithSidecars("e123b9-ac13-");
   const before = hashTree(path.join(ws, ".current"));
 
-  const state = parseHandoff(ws); // read-only shared primitive — never readHandoffState
+  const state = parseHandoff(ws);
   assert.ok(state, "parseHandoff must return the flat state");
   assert.equal(state.active_feature, "e123b9-flip-fixture");
 
@@ -234,23 +176,12 @@ test("AC13: a cross-workspace-pattern parseHandoff read of a flat-only fixture r
   assert.ok(!fs.existsSync(resolveLaneLockPath(ws, lane)), "no lock file may be created");
 });
 
-// ============================================================================
-// AC14 — dual-presence conflict, scoped to handoff.md ONLY: both the flat
-// and lane handoff.md existing at once (the exact state a pre-flip server
-// produces post-migration) must fail loud with a specific, actionable
-// message on both the own-workspace read and write paths, and must not
-// crash a cross-workspace-pattern caller past its own try/catch.
-// ============================================================================
-
 test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_updated) throws HANDOFF_LAYOUT_CONFLICT on own-workspace read AND write, with both absolute paths, both last_updated values (or 'unparseable/missing'), and the repair steps — neither file is modified", async () => {
   setActiveStorage(new FileHandoffStorage());
-  const ws = mkFlatFixture("e123b9-ac14-"); // flat handoff.md, last_updated: 2026-01-01T00:00:00.000Z
+  const ws = mkFlatFixture("e123b9-ac14-");
   const flatPath = path.join(ws, ".current", "handoff.md");
   const lanePath = resolveCurrentLanePaths(ws).handoffPath;
   fs.mkdirSync(path.dirname(lanePath), { recursive: true });
-  // The lane side deliberately has NO last_updated key at all — exercises
-  // the "unparseable/missing" literal, per the spec's own worked example for
-  // the dual-presence conflict (AC14).
   fs.writeFileSync(
     lanePath,
     `---\nschema_version: 16\nactive_feature: "e123b9-lane-side"\nstatus: "In_Progress"\n---\n## Completed\n- (none)\n\n## Pending & Handoff Notes\n- (none)\n`,
@@ -272,7 +203,6 @@ test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_u
     assert.match(message, /retry/i, `${why}: must include the retry repair step`);
   }
 
-  // (a) own-workspace READ.
   resetSession(ws);
   assert.throws(
     () => readHandoffState(ws),
@@ -283,7 +213,6 @@ test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_u
     "readHandoffState must throw HANDOFF_LAYOUT_CONFLICT before any move",
   );
 
-  // (b) own-workspace WRITE — must reject with the same conflict, before any move.
   resetSession(ws);
   await assert.rejects(
     () =>
@@ -302,14 +231,9 @@ test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_u
     "writeHandoffState must reject with HANDOFF_LAYOUT_CONFLICT before any move",
   );
 
-  // Neither file may have been touched by either attempt.
   assert.deepEqual(fs.readFileSync(flatPath), flatBefore, "flat handoff.md must be byte-unchanged after both refused attempts");
   assert.deepEqual(fs.readFileSync(lanePath), laneBefore, "lane handoff.md must be byte-unchanged after both refused attempts");
 
-  // (c) cross-workspace-pattern read (parseHandoff, wrapped in try/catch —
-  // the exact posture tools/feature-rollup.ts already has): must not
-  // silently degrade to one side's content, and the caught message must
-  // still name the conflict, not read as a generic parse failure.
   let caught = null;
   try {
     parseHandoff(ws);
@@ -320,38 +244,19 @@ test("AC14: dual-presence (flat + lane handoff.md, distinct + one missing last_u
   assertConflictMessage(caught.message, "cross-workspace-pattern parseHandoff (caught)");
 });
 
-// ============================================================================
-// AC8 — the wired migration on a test-BUILT flat layout (F2-NEW-1, human
-// decision A, 2026-09-24: never the primary checkout's live .current/ — see
-// mkFullFlatFixture's own comment), entirely inside os.tmpdir() scratch
-// (never the repo root, never primary itself).
-// ============================================================================
-
 test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node process against the built dist/) migrates a test-built flat fixture, lands every LANE_FILES entry under .current/_primary/, and deep-equals the pre-migration flat parse", async () => {
   assert.ok(fs.existsSync(ROUND2_SCRIPT), `sanity: the standalone round-2 script must exist at ${ROUND2_SCRIPT}`);
 
   const scratchRoot = mkFullFlatFixture("e123b9-ac8-r2-");
   const scratchCurrent = path.join(scratchRoot, ".current");
 
-  // Parse the PRE-MIGRATION flat handoff.md with the SAME parser
-  // (parseHandoff), in THIS process, against the fixture's own
-  // .current/handoff.md, BEFORE the standalone script ever touches it —
-  // this is the "content survived the move" baseline the spec calls for
-  // (module load order doesn't matter for a deep-equal comparison).
   const preCopyState = parseHandoff(scratchRoot);
   assert.ok(preCopyState && preCopyState.active_feature, "sanity: the fixture's flat handoff.md must parse");
 
-  // The standalone node process: imports the BUILT dist/tools/handoff-parse.js
-  // and calls readHandoffState(scratchRoot) — the actual own-workspace entry
-  // point the migration is wired into (AC3).
   const child = spawnSync(process.execPath, [ROUND2_SCRIPT, scratchRoot], { encoding: "utf-8" });
   assert.equal(child.status, 0, `round-2 standalone script must exit 0; stderr: ${child.stderr}`);
   const wiredState = JSON.parse(child.stdout);
 
-  // `exists` is a readHandoffState()-only envelope field (parseHandoff
-  // returns the bare HandoffState) and `schema_version` may independently
-  // climb via readHandoffState's own fire-and-forget heal write — neither
-  // is part of what this comparison means by "content survived the move".
   const { exists: _wiredExists, schema_version: _wiredSv, ...wiredComparable } = wiredState;
   const { schema_version: _preSv, ...preCopyComparable } = preCopyState;
   assert.deepEqual(
@@ -360,9 +265,6 @@ test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node pr
     "the wired-trigger read's returned state must deep-equal the pre-copy flat parse (content survived the move)",
   );
 
-  // Every LANE_FILES entry now lives under .current/_primary/ (the scratch
-  // fixture carries no .git of its own, so resolveCurrentLane falls back to
-  // PRIMARY_LANE).
   for (const entry of LANE_FILES) {
     const flatSpot = path.join(scratchCurrent, entry.filename);
     const laneSpot = path.join(scratchCurrent, "_primary", entry.filename);
@@ -372,13 +274,6 @@ test("AC8 Round 2: the WIRED trigger (readHandoffState, via a standalone node pr
   }
   assert.ok(fs.existsSync(path.join(scratchCurrent, "_primary", "handoff.md")), "handoff.md must exist under .current/_primary/");
 });
-
-// ============================================================================
-// Interrupted-migration-then-read/write durability (T-E123B9-08, AC21).
-// specs/e123b9-lane-flip.md "## Amendment 2026-09-24", AC21 (covers AC16-20).
-// ============================================================================
-
-// --- shared fixture / verification helpers (AC21(a)) -----------------------
 
 const AC21_ACTIVE_FEATURE = "e123b9-ac21-fixture";
 const AC21_LAST_UPDATED = "2026-01-01T00:00:00.000Z";
@@ -397,10 +292,6 @@ function ac21BufToLines(buf) {
   return s.length === 0 ? [] : s.split("\n").filter((l) => l.length > 0);
 }
 
-// placement: "absent" | {at:"flat", lines} | {at:"lane", lines} |
-//   {at:"both", flatLines, laneLines}   (independent both-present -> real merge)
-//   {at:"prefix", flatLines, extraLaneLines}  (lane == flat ++ extra: mid-merge,
-//                                               flat not yet unlinked -> "drop")
 function ac21PlaceFile(flatDir, laneDir, filename, placement) {
   if (placement === "absent" || placement == null) return;
   if (placement.at === "flat") {
@@ -424,12 +315,8 @@ function ac21PlaceFile(flatDir, laneDir, filename, placement) {
   }
 }
 
-// The correct FINAL line set for a sidecar given its starting placement,
-// per the migration's resume rule (spec AC15/AC18): flat lines first, then the lane's own
-// PRE-EXISTING lines; a lane file that already starts with the flat bytes
-// (the "prefix"/mid-merge case) is left untouched (drop), never re-merged.
 function ac21ExpectedFinalLines(placement) {
-  if (placement === "absent" || placement == null) return null; // never existed anywhere
+  if (placement === "absent" || placement == null) return null;
   if (placement.at === "flat") return placement.lines;
   if (placement.at === "lane") return placement.lines;
   if (placement.at === "both") return [...placement.flatLines, ...placement.laneLines];
@@ -437,14 +324,11 @@ function ac21ExpectedFinalLines(placement) {
   throw new Error(`ac21ExpectedFinalLines: unknown placement.at ${JSON.stringify(placement)}`);
 }
 
-// Builds a fresh fixture workspace. `handoff` is "flat" | "lane" | "absent".
-// `sidecars` maps filename -> placement (AC21_SIDECAR_FILES keys omitted
-// default to "absent"). Returns {ws, lane, laneDir, flatDir}.
 function ac21BuildFixture(prefix, { handoff, sidecars = {} }) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const flatDir = path.join(ws, ".current");
   fs.mkdirSync(flatDir, { recursive: true });
-  const lane = resolveCurrentLane(ws); // no .git in a fresh tmpdir -> PRIMARY_LANE ("_primary")
+  const lane = resolveCurrentLane(ws);
   const laneDir = resolveLaneDir(ws, lane);
   if (handoff === "flat") {
     fs.writeFileSync(path.join(flatDir, "handoff.md"), ac21HandoffContent());
@@ -460,10 +344,6 @@ function ac21BuildFixture(prefix, { handoff, sidecars = {} }) {
   return { ws, lane, laneDir, flatDir };
 }
 
-// One canonical parsed reference state (fields only — not JSON-view shaped)
-// to deep-equal the settled fixtures against. schema_version is CURRENT (E435: 17, no qa_round)
-// (matching every other fixture in this file), so no schema-migration heal
-// write ever fires here and last_updated after a plain READ is untouched.
 let _ac21Gold;
 function ac21Gold() {
   if (_ac21Gold) return _ac21Gold;
@@ -480,12 +360,6 @@ function ac21WithoutTimestamp(state) {
   return rest;
 }
 
-// Asserts the fully-settled end state after a migration-completing call:
-// handoff.md at its lane path only, every sidecar's placement resolved per
-// ac21ExpectedFinalLines with no flat leftover, no duplicate/lost lines, and
-// (aside from a real write's own new last_updated stamp) state deep-equal to
-// gold. `expectWriteStamp: true` excludes last_updated from the deep-equal
-// and instead asserts it advanced past AC21_LAST_UPDATED.
 function ac21AssertSettled({ ws, lane, laneDir, flatDir, sidecars, label, expectWriteStamp = false }) {
   assert.ok(fs.existsSync(path.join(laneDir, "handoff.md")), `${label}: handoff.md must sit at its lane path`);
   assert.ok(
@@ -533,25 +407,19 @@ function ac21AssertSettled({ ws, lane, laneDir, flatDir, sidecars, label, expect
   }
 }
 
-// Runs one interrupted-layout scenario against TWO fresh, independent
-// fixture copies: one settled via a single readHandoffState, the other via a
-// single writeHandoffState. Neither call may throw, and neither may surface
-// HANDOFF_LAYOUT_CONFLICT (verified via a generic try/catch around each —
-// any throw at all fails these tests, so a HANDOFF_LAYOUT_CONFLICT would be
-// caught same as any other unexpected error).
 function ac21RunInterruptedCase(name, spec) {
   test(`AC21(a) ${name}: readHandoffState settles the interrupted layout`, () => {
     const fx = ac21BuildFixture(`e123b9-ac21-r-${name}-`, spec);
     setActiveStorage(new FileHandoffStorage());
     resetSession(fx.ws);
-    readHandoffState(fx.ws); // no markStateRead — first-ever touch of this fixture
+    readHandoffState(fx.ws);
     ac21AssertSettled({ ...fx, sidecars: spec.sidecars ?? {}, label: `read/${name}` });
   });
 
   test(`AC21(a) ${name}: writeHandoffState (fresh copy) settles the interrupted layout`, async () => {
     const fx = ac21BuildFixture(`e123b9-ac21-w-${name}-`, spec);
     setActiveStorage(new FileHandoffStorage());
-    resetSession(fx.ws); // mirrors AC12's own convention: no prior read, verifyFreshness no-ops
+    resetSession(fx.ws);
     await writeHandoffState({
       workspacePath: fx.ws,
       activeFeature: AC21_ACTIVE_FEATURE,
@@ -569,10 +437,6 @@ function ac21RunInterruptedCase(name, spec) {
   });
 }
 
-// --- AC21(a) i: new ordering — k sidecars already in the lane dir, the rest
-//     plus handoff.md still flat (the migration's write order: sidecars first,
-//     required entry last, so a crash always leaves handoff.md at the flat
-//     side; AC17). ----
 for (const k of [0, 1, 2, 4]) {
   const sidecars = {};
   AC21_SIDECAR_FILES.forEach((filename, i) => {
@@ -584,8 +448,6 @@ for (const k of [0, 1, 2, 4]) {
   ac21RunInterruptedCase(`new-ordering k=${k}`, { handoff: "flat", sidecars });
 }
 
-// --- AC21(a) ii: legacy ordering — handoff.md already in the lane dir,
-//     sidecars still flat, WITHOUT a lane copy of the same sidecar. --------
 ac21RunInterruptedCase("legacy-ordering, no lane sidecar copy", {
   handoff: "lane",
   sidecars: {
@@ -594,11 +456,6 @@ ac21RunInterruptedCase("legacy-ordering, no lane sidecar copy", {
   },
 });
 
-// --- AC21(a) ii: legacy ordering — WITH a lane copy of the same sidecar to
-//     merge into (e.g. the usage hook appended to the lane path after an
-//     interrupted prior migration left handoff.md there but usage.jsonl
-//     flat) — must go through a REAL merge (flat lines first), not a refusal
-//     and not a silent pick-one-side. ---------------------------------------
 ac21RunInterruptedCase("legacy-ordering, WITH lane sidecar to merge", {
   handoff: "lane",
   sidecars: {
@@ -611,11 +468,6 @@ ac21RunInterruptedCase("legacy-ordering, WITH lane sidecar to merge", {
   },
 });
 
-// --- AC21(a) iii: mid-merge — the lane sidecar already STARTS WITH the flat
-//     bytes (a merge already published, tmp renamed into place) but the
-//     flat source has not been unlinked yet. Resume must "drop" (remove the
-//     leftover flat file, leave the lane file's bytes untouched) — NOT
-//     re-merge and duplicate the flat lines a second time. ------------------
 ac21RunInterruptedCase("mid-merge: lane sidecar already starts with flat bytes", {
   handoff: "flat",
   sidecars: {
@@ -627,18 +479,10 @@ ac21RunInterruptedCase("mid-merge: lane sidecar already starts with flat bytes",
   },
 });
 
-// AC21(b): a real process death mid-migration leaves the per-lane lock stale. The next read
-// skips it (a single non-blocking lock attempt) and returns correct state without throwing
-// but leaves the layout split; only the next write, whose withFileLock checks staleness,
-// clears it and finishes.
-
 test(
   "AC21(b) [J2-NEW-12]: a real crashed child process leaves a stale per-lane lock — the next read returns correct state but does not complete the migration; the next write clears the stale lock and completes it",
   { timeout: 20_000 },
   async () => {
-    // handoff.md flat, one sidecar flat (migration order, AC17: telemetry renames FIRST,
-    // handoff.md LAST) — CRASH_AFTER_RENAME=1 kills the child right after the
-    // sidecar's rename completes, before handoff.md's rename ever runs.
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), "e123b9-ac21-crash-"));
     const flatDir = path.join(ws, ".current");
     fs.mkdirSync(flatDir, { recursive: true });
@@ -649,7 +493,6 @@ test(
     const laneDir = resolveLaneDir(ws, lane);
     const lockPath = resolveLaneLockPath(ws, lane);
 
-    // --- crash the child process ------------------------------------------
     const registerImport =
       "data:text/javascript," +
       encodeURIComponent(
@@ -668,7 +511,6 @@ test(
       "the worker must not have reached its own end-of-script marker — the injected crash must have fired",
     );
 
-    // --- post-crash disk state: a genuinely split, mid-migration layout ---
     assert.ok(fs.existsSync(lockPath), "the crashed process must have left its lock file behind, stale");
     const staleLock = JSON.parse(fs.readFileSync(lockPath, "utf-8"));
     assert.equal(typeof staleLock.pid, "number", "the stale lock must carry the dead child's PID");
@@ -688,7 +530,6 @@ test(
     );
     assert.ok(!fs.existsSync(path.join(laneDir, "handoff.md")), "handoff.md must not yet exist at the lane path");
 
-    // --- next READ: correct state, no throw, migration NOT completed ------
     setActiveStorage(new FileHandoffStorage());
     resetSession(ws);
     let readJson;
@@ -697,16 +538,12 @@ test(
     }, "the next read must not throw, despite the stale lock");
     assert.equal(readJson.exists, true, "the next read must still see the (still-flat) handoff.md");
     assert.equal(readJson.active_feature, AC21_ACTIVE_FEATURE, "the next read must return the correct state");
-    // The read's own single non-blocking lock attempt gets EEXIST
-    // on the still-stale lock and does NOT check staleness — so it skips the
-    // migration outright (J2-NEW-12). Assert the documented (not fixed) limitation:
     assert.ok(
       fs.existsSync(path.join(flatDir, "handoff.md")),
       "J2-NEW-12: the read must NOT complete the migration — handoff.md stays flat",
     );
     assert.ok(fs.existsSync(lockPath), "J2-NEW-12: the read must not have touched (let alone cleared) the stale lock");
 
-    // --- next WRITE: clears the stale lock AND completes the migration ----
     resetSession(ws);
     await writeHandoffState({
       workspacePath: ws,
@@ -728,14 +565,6 @@ test(
     });
   },
 );
-
-// ============================================================================
-// AC21(c) — flat sidecars exist, handoff.md exists at NEITHER path. The
-// own-workspace read/write must move the sidecars and NOT throw; the read
-// returns the normal "no state" result. A direct migrateFlatToLane call
-// WITHOUT allowMissingRequired must still refuse (strict mode is unaffected by
-// the own-workspace-only tolerance; e123a FL3, AC19).
-// ============================================================================
 
 test('AC21(c): flat sidecars with no handoff.md anywhere — readHandoffState moves them without throwing and returns "no state"', () => {
   const fx = ac21BuildFixture("e123b9-ac21-ac19-r-", {
@@ -793,9 +622,6 @@ test("AC21(c): flat sidecars with no handoff.md anywhere — writeHandoffState (
     ["ac19-dispatch-1"],
     "AC19: dispatch.jsonl content must survive the move exactly",
   );
-  // The write itself creates handoff.md (that is what a write does) — this
-  // is expected and is NOT part of the "no state" claim (AC19), which is a
-  // read-only-result assertion.
   assert.ok(fs.existsSync(path.join(fx.laneDir, "handoff.md")), "the write's own handoff.md must land at the lane path");
 });
 
@@ -813,20 +639,10 @@ test("AC21(c) [e123a FL3]: a DIRECT migrateFlatToLane call (no allowMissingRequi
   assert.ok(!fs.existsSync(fx.laneDir), "a refused direct call must not create the lane directory (or must remove it if created only to host the lock)");
 });
 
-// ============================================================================
-// AC21(d) — AC20 (J2-NEW-7): readHandoffState / parseHandoff on a
-// workspace_path with a FILE as a path component degrades to the pre-ticket
-// "no prior state" result (ENOTDIR treated exactly like ENOENT) instead of
-// rethrowing.
-// ============================================================================
-
 test("AC21(d) [AC20]: a workspace_path with a file as a path component returns the no-state/null result, not a throw", () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "e123b9-ac20-"));
   const fileNotDir = path.join(parent, "not-a-directory");
   fs.writeFileSync(fileNotDir, "this is a file, not a directory\n");
-  // A "workspace" whose root itself is a file, plus one nested one level
-  // deeper — both put a FILE where a directory component is expected while
-  // resolving `<workspacePath>/.current/<lane>/handoff.md`.
   const bogusWorkspaces = [fileNotDir, path.join(fileNotDir, "nested-workspace")];
 
   for (const ws of bogusWorkspaces) {
@@ -845,11 +661,5 @@ test("AC21(d) [AC20]: a workspace_path with a file as a path component returns t
     assert.equal(parsed, null, `AC20: parseHandoff(${ws}) must return null`);
   }
 
-  // Sanity: the file itself must be untouched by either call (ENOTDIR is
-  // read-only degrade, never a repair attempt).
   assert.equal(fs.readFileSync(fileNotDir, "utf-8"), "this is a file, not a directory\n");
 });
-
-// AC21(e): the existing AC8 Round 1 / AC8 Round 2 tests above are unchanged
-// by this addendum and are asserted green by the same `npm test` run this
-// file's own new tests are (the full-suite gate, AC11, with no expected-red).

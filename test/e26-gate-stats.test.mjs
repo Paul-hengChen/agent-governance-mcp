@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for the per-gate fire-count report: computeGateStats() (tools/gate-stats.ts) reads
-// `.current/telemetry.jsonl` and `.current/metrics.jsonl`; tools/registry.ts exposes it as
-// `tw_gate_stats` (E26, T-E26-01..03). Invariants: every GATE_REGISTRY code lands in exactly
-// one of `fired` / `zero_fire`; prose-only rules carry `fires: null`, never `0`; malformed
-// input and missing sidecars never throw. Test ids: R registry, F bucketing, U/P/M/D/DE/T.
-// Rationale: specs/e260f-comment-rationale.md (test/e26-gate-stats.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -38,8 +30,6 @@ function metricsPath(ws) {
   return path.join(ws, ".current", "metrics.jsonl");
 }
 
-// Each entry may be a plain object (JSON.stringify'd) or a raw string (for
-// injecting malformed lines verbatim).
 function writeLines(filePath, entries) {
   const lines = entries.map((e) => (typeof e === "string" ? e : JSON.stringify(e)));
   fs.writeFileSync(filePath, lines.join("\n") + "\n", "utf-8");
@@ -53,23 +43,19 @@ function metricRecord({
   ts = "2026-07-16T00:00:00.000Z",
   feature,
   tickets = 3,
-  qa_rounds, // E435: new records carry no qa_rounds; pass it only to model a historical record
+  qa_rounds,
   review_rounds = 0,
   visual_rounds = 0,
   hops = 4,
   one_pass = true,
   version = "3.88.0",
-  released_version, // E615: new records carry `version`; pass this only to model a pre-E615 record
+  released_version,
 }) {
   const rec = { ts, feature, tickets, review_rounds, visual_rounds, hops, one_pass };
   if (released_version !== undefined) rec.released_version = released_version;
   else rec.version = version;
   return qa_rounds === undefined ? rec : { ...rec, qa_rounds };
 }
-
-// ============================================================================
-// R1-R3 — every GATE_REGISTRY code is covered by the report (T-E26-01)
-// ============================================================================
 
 test("R1: with zero telemetry, EVERY GATE_REGISTRY code lands in zero_fire, fired is empty", () => {
   const ws = mkWorkspace();
@@ -101,17 +87,12 @@ test("R2: fired.length + zero_fire.length === GATE_REGISTRY.length always, and t
 
 test("R3: zero_fire enumerates codes in GATE_REGISTRY catalog order (not sorted alphabetically or by any other key)", () => {
   const ws = mkWorkspace();
-  // Fire only the LAST catalog code so every other code stays zero-fire in order.
   const lastCode = GATE_REGISTRY[GATE_REGISTRY.length - 1].errorCode;
   writeLines(telemetryPath(ws), [telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: lastCode })]);
   const report = computeGateStats(ws);
   const expectedZeroOrder = GATE_REGISTRY.map((g) => g.errorCode).filter((c) => c !== lastCode);
   assert.deepEqual(report.zero_fire, expectedZeroOrder, "zero_fire order must mirror GATE_REGISTRY's array order with the fired code removed");
 });
-
-// ============================================================================
-// F1-F5 — fired bucketing, sort order, and per-fire accumulation
-// ============================================================================
 
 test("F1: fired/zero_fire bucketing is exact — fired codes have real counts, zero_fire codes are absent from fired entirely", () => {
   const ws = mkWorkspace();
@@ -148,10 +129,6 @@ test("F2: fired is sorted by fires descending (retro step 3 'rank by fire count'
 
 test("F3: ties in fire count preserve GATE_REGISTRY catalog order (stable sort, not insertion/alphabetical order)", () => {
   const ws = mkWorkspace();
-  // AGENT_ID_REQUIRED (index 0) and TRANSITION_REJECTED (index 1) both get
-  // exactly 1 fire; TRANSITION_REJECTED's event is written FIRST so an
-  // unstable or insertion-order sort would misplace it ahead of
-  // AGENT_ID_REQUIRED. Catalog order must win regardless of write order.
   writeLines(telemetryPath(ws), [
     telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "TRANSITION_REJECTED" }),
     telemetryEvent({ ts: "2026-07-16T01:00:01.000Z", error_code: "AGENT_ID_REQUIRED" }),
@@ -192,10 +169,6 @@ test("F5: by_feature / by_agent / first_ts / last_ts accumulate correctly across
   assert.equal(report.telemetry.last_ts, "2026-07-16T03:00:00.000Z");
 });
 
-// ============================================================================
-// U1 — unregistered-code bucket
-// ============================================================================
-
 test("U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered`, never in fired/zero_fire, and never breaks full-registry coverage", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [
@@ -214,8 +187,6 @@ test("U1: an error_code absent from today's GATE_REGISTRY lands in `unregistered
 
 test("U2 (E591): historical telemetry naming the three retired codes lands in `unregistered`; the pre-E435 name NON_QA_COMPLETED_TASKS_REJECTED counts under NON_JUDGE_COMPLETED_TASKS_REJECTED", () => {
   const ws = mkWorkspace();
-  // E591: VISUAL_ROUND_EXCEEDED joins the retired codes; NON_QA_COMPLETED_TASKS_REJECTED was renamed (E435),
-  // not retired, so the rename table in tools/gate-stats.ts counts it under its successor.
   const removed = ["QA_ROUND_EXCEEDED", "REVIEWER_COMPLETED_TASKS_REJECTED", "VISUAL_ROUND_EXCEEDED"];
   writeLines(telemetryPath(ws), [
     ...removed.map((c, i) => telemetryEvent({ ts: `2026-07-16T01:00:0${i}.000Z`, error_code: c })),
@@ -228,10 +199,6 @@ test("U2 (E591): historical telemetry naming the three retired codes lands in `u
   assert.equal(report.fired[0].fires, 2, "the old-name fire counts under the new name");
   assert.equal(report.fired.length + report.zero_fire.length, GATE_REGISTRY.length);
 });
-
-// ============================================================================
-// P1-P2 — prose_behavioral structural fires:null invariant
-// ============================================================================
 
 test("P1: every prose_behavioral rule has fires strictly null (never 0, never a number) — the structural category boundary", () => {
   const ws = mkWorkspace();
@@ -259,10 +226,6 @@ test("P2: prose_behavioral output is identical regardless of telemetry content �
   assert.deepEqual(emptyReport.prose_behavioral, PROSE_BEHAVIORAL_RULES);
 });
 
-// ============================================================================
-// M1-M4 — malformed-line handling (never throws, loud counting)
-// ============================================================================
-
 test("M1: bad JSON, non-object roots (array/string/number/null), and blank lines are handled without throwing; malformed count is exact", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [
@@ -271,7 +234,7 @@ test("M1: bad JSON, non-object roots (array/string/number/null), and blank lines
     '"just a string"',
     "42",
     "null",
-    "", // blank line — NOT malformed, simply skipped
+    "",
     telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "TRANSITION_REJECTED" }),
   ]);
   let report;
@@ -286,7 +249,7 @@ test("M1: bad JSON, non-object roots (array/string/number/null), and blank lines
 test("M2: a well-formed JSON object lacking error_code is NOT counted as malformed and NOT counted as a fire (silently skipped as a non-fire event)", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [
-    { ts: "2026-07-16T01:00:00.000Z", gate: "orchestrator", agent_id: "sr-engineer", feature: "f1" }, // no error_code
+    { ts: "2026-07-16T01:00:00.000Z", gate: "orchestrator", agent_id: "sr-engineer", feature: "f1" },
   ]);
   const report = computeGateStats(ws);
   assert.equal(report.telemetry.lines_malformed, 0, "a well-formed object without error_code is not malformed JSON");
@@ -309,28 +272,22 @@ test("M3: malformed metrics.jsonl lines are handled without throwing and counted
 test("M4: an unreadable (permission-denied) sidecar never throws — degrades to the same posture as a malformed/missing file", () => {
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "TRANSITION_REJECTED" })]);
-  fs.chmodSync(telemetryPath(ws), 0o200); // write-only: readFileSync should fail EACCES (root may bypass)
+  fs.chmodSync(telemetryPath(ws), 0o200);
   let report;
   try {
     assert.doesNotThrow(() => {
       report = computeGateStats(ws);
     }, "computeGateStats must never throw, even on an unreadable sidecar");
   } finally {
-    fs.chmodSync(telemetryPath(ws), 0o644); // restore for cleanup
+    fs.chmodSync(telemetryPath(ws), 0o644);
   }
   assert.ok(report, "computeGateStats must always return a value");
-  // Sandbox-agnostic: whichever branch actually ran must be internally
-  // consistent (root may bypass the permission bit and read through cleanly).
   if (!report.telemetry.exists) {
     assert.equal(report.telemetry.total_fires, 0);
   } else {
     assert.equal(report.telemetry.total_fires, 1, "if permission enforcement was bypassed, the underlying valid line must still parse");
   }
 });
-
-// ============================================================================
-// D1-D2 — missing-sidecar degradation
-// ============================================================================
 
 test("D1: both sidecars absent -> never throws, full-registry zero_fire coverage, zero counts, honest exists:false + caveats naming both paths", () => {
   const ws = mkWorkspace();
@@ -360,15 +317,11 @@ test("D2: only metrics.jsonl present (telemetry absent) -> telemetry side degrad
   assert.ok(!report.caveats.some((c) => c.includes("No metrics yet")), "metrics caveat must not fire when the sidecar is present");
 });
 
-// ============================================================================
-// DE1-DE5 — metrics dedupe + coercion + null-safe aggregates
-// ============================================================================
-
 test("DE1 (E615): an exact duplicate (feature, version) pair is deduped at read time; duplicates_skipped counts it", () => {
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
     metricRecord({ feature: "e8-dup", version: "3.50.0" }),
-    metricRecord({ feature: "e8-dup", version: "3.50.0" }), // exact duplicate key
+    metricRecord({ feature: "e8-dup", version: "3.50.0" }),
   ]);
   const report = computeGateStats(ws);
   assert.equal(report.metrics.features, 1, "the duplicate pair must collapse to one feature outcome");
@@ -435,7 +388,6 @@ test("DE5 (E591): mean_* and one_pass_rate are null (not 0 or NaN) when zero fea
   const ws = mkWorkspace();
   writeLines(metricsPath(ws), [
     metricRecord({ feature: "f1", review_rounds: 0, visual_rounds: 0, hops: 4, one_pass: true, version: "1.0.0" }),
-    // a pre-E435 record still carrying qa_rounds: read, but the field is ignored
     metricRecord({ feature: "f2", qa_rounds: 2, review_rounds: 1, visual_rounds: 0, hops: 8, one_pass: false, released_version: "1.0.1" }),
   ]);
   const report = computeGateStats(ws);
@@ -449,14 +401,6 @@ test("DE5 (E591): mean_* and one_pass_rate are null (not 0 or NaN) when zero fea
   assert.ok(!JSON.stringify(report.metrics).includes("visual_rounds"), "no visual_rounds key anywhere in the metrics output; a historical record's visual_rounds is ignored (E591)");
   assert.equal(report.metrics.mean_hops, 6);
 });
-
-// AC1-AC5b: the report aggregates sidecars across lanes. tools/gate-stats.ts reads EVERY
-// copy of telemetry.jsonl/metrics.jsonl under this workspace's .current/ tree (live lanes,
-// closed history lanes, a flat file) via tools/lane-paths.ts's enumerateLaneSidecarSources
-// and deduplicates by CONTENT, never file name, so a copy mid-move is not counted twice.
-// Fixtures build the raw `.current/` tree directly; AC1 adds one explicit assertion that a
-// flat-only workspace's `sources` names only the flat file. (E123 F2,
-// specs/e123c-cross-lane-aggregation.md)
 
 function liveTelemetryPath(ws, lane) {
   return path.join(ws, ".current", lane, "telemetry.jsonl");
@@ -535,9 +479,6 @@ test("AC4(a): same lane name live AND history, history bytes a PREFIX of live: h
   fs.mkdirSync(path.join(ws, ".current", "lane-x"), { recursive: true });
   fs.mkdirSync(path.join(ws, ".current", "history", "2026-09", "lane-x"), { recursive: true });
   const historyEntries = [telemetryEvent({ ts: "2026-08-01T00:00:00.000Z", error_code: "HOP_CAP_EXCEEDED" })];
-  // liveEntries STARTS WITH historyEntries verbatim — writeLines(a) then
-  // writeLines(a-then-more) makes the history text a literal byte-prefix of
-  // the live text, exactly the mid-move shape AC4 describes.
   const liveEntries = [...historyEntries, telemetryEvent({ ts: "2026-09-01T00:00:00.000Z", error_code: "HOP_CAP_EXCEEDED" })];
   writeLines(historyTelemetryPath(ws, "2026-09", "lane-x"), historyEntries);
   writeLines(liveTelemetryPath(ws, "lane-x"), liveEntries);
@@ -594,9 +535,6 @@ test("AC5b: flat bytes are a PREFIX of the lane file (interrupted flat->lane mer
     telemetryEvent({ ts: "2026-07-01T00:00:00.000Z", error_code: "AGENT_ID_REQUIRED" }),
     telemetryEvent({ ts: "2026-07-01T00:00:01.000Z", error_code: "AGENT_ID_REQUIRED" }),
   ];
-  // laneEntries STARTS WITH flatEntries verbatim — mergeSidecar publishes
-  // flat++lane at the lane path and only THEN unlinks the flat file; an
-  // interruption between the two leaves exactly this shape.
   const laneEntries = [
     ...flatEntries,
     telemetryEvent({ ts: "2026-09-01T00:00:00.000Z", error_code: "AGENT_ID_REQUIRED" }),
@@ -624,20 +562,11 @@ test('AC10: tw_gate_stats\'s tool description no longer states or implies a sing
   assert.match(src, /lane-aware|lane|caveats/i, "the replacement description must describe lane-aware, aggregated-across-sources behavior");
 });
 
-// ============================================================================
-// T1-T3 — tw_gate_stats is registered as a single TOOL_REGISTRY entry (T-E26-02)
-// ============================================================================
-
 test("T1: TOOL_REGISTRY contains tw_gate_stats, wired to run the same aggregation as handleGateStats, with a WorkspaceOnly-shaped input schema", async () => {
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_gate_stats");
   assert.ok(entry, "tw_gate_stats must be registered in TOOL_REGISTRY");
   assert.deepEqual(entry.inputSchema.required, ["workspace_path"]);
   assert.ok("workspace_path" in entry.inputSchema.properties);
-  // defineTool() erases the concrete handler reference behind a `run`
-  // closure (spec.handler is not re-exposed on the entry) — so identity
-  // can't be asserted directly. Behavioral equivalence is the honest check:
-  // entry.run() must dispatch to the exact same computeGateStats() report
-  // handleGateStats() itself would produce for the same workspace.
   const ws = mkWorkspace();
   writeLines(telemetryPath(ws), [telemetryEvent({ ts: "2026-07-16T01:00:00.000Z", error_code: "MISSING_EVIDENCE" })]);
   const viaRegistry = await entry.run({ workspace_path: ws });
@@ -651,7 +580,6 @@ test("T2: TOOL_REGISTRY has exactly 13 entries (11 pre-E26 + tw_gate_stats + tw_
   assert.equal(new Set(names).size, 13, "no duplicate tool names");
   assert.ok(names.includes("tw_gate_stats"));
   assert.ok(names.includes("tw_void_task"));
-  // The 11 pre-existing tools must all still be present (no accidental drop).
   for (const priorName of [
     "tw_get_state",
     "tw_update_state",

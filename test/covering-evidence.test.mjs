@@ -1,11 +1,3 @@
-// Coded by @qa-engineer
-// Tests for specs/c3-covering-evidence.md (AC-1..AC-6): parseCoversIds, buildCoverageIndex,
-// hasEvidenceInFile (qa_reports/) and hasCodeReviewEvidenceInFile (review_reports/), each with a
-// covers: fallback. AC-1/AC-2 one report satisfies N ids; AC-3 partial coverage names the missing subset;
-// AC-4 per-id files unaffected; AC-5 malformed covers: lines never satisfy; AC-6 lazy evaluation.
-// AC-7/AC-8 (SQLite unchanged, no schema bump) are scope-only.
-// More: specs/e260e-comment-rationale.md (covering-evidence.test.mjs).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -18,8 +10,6 @@ import {
 } from "../dist/tools/evidence-file.js";
 import { hasEvidenceInFile } from "../dist/gates/qa-review.js";
 import { hasCodeReviewEvidenceInFile } from "../dist/gates/code-review.js";
-
-// ---- helpers ----------------------------------------------------------------
 
 function tmpWs() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "agc-covers-"));
@@ -37,12 +27,6 @@ function writeReviewReport(ws, filename, body) {
   fs.writeFileSync(path.join(dir, filename), body, "utf-8");
 }
 
-// AC-6 (lazy evaluation) is verified by a source-order code-path assertion, not a runtime spy:
-// ESM fs bindings are fixed before any test body runs, so a spy cannot see the module's readdirSync.
-// The assertion reads gates/qa-review.ts and gates/code-review.ts and checks the direct-file branch
-// continues before buildCoverageIndex, which is guarded by `coverage === null`.
-// sliceFrom slices from a start marker to end of file (each predicate is the last export in its module).
-// More: specs/e260e-comment-rationale.md (covering-evidence.test.mjs).
 function sliceFrom(source, startMarker) {
   const startIdx = source.indexOf(startMarker);
   assert.ok(startIdx !== -1, `marker not found: ${JSON.stringify(startMarker)}`);
@@ -53,10 +37,6 @@ function readSourceFile(relPath) {
   const root = path.resolve(import.meta.dirname, "..");
   return fs.readFileSync(path.join(root, relPath), "utf-8");
 }
-
-// ===========================================================================
-// parseCoversIds — pure parser (C3-01)
-// ===========================================================================
 
 test("parseCoversIds: happy path — comma-separated list", () => {
   assert.deepEqual(parseCoversIds("covers: T-REG-01, T-REG-02, T-REG-03"), [
@@ -116,8 +96,6 @@ test("parseCoversIds: commas-only value → []", () => {
 });
 
 test("parseCoversIds: prose false-positive guard — 'discovers:' does not match", () => {
-  // 'discovers' contains 'covers' as a substring, but the line-start anchor
-  // (optional whitespace/bullet/bold only) must reject a 'dis' prefix.
   assert.deepEqual(parseCoversIds("discovers: A, B"), []);
 });
 
@@ -128,10 +106,6 @@ test("parseCoversIds: prose false-positive guard — mid-sentence 'covers:' does
 test("parseCoversIds: prose false-positive guard — mid-sentence 'discovers:' does not match", () => {
   assert.deepEqual(parseCoversIds("id discovers: A"), []);
 });
-
-// ===========================================================================
-// buildCoverageIndex — fs composition helper (C3-02)
-// ===========================================================================
 
 test("buildCoverageIndex: multi-file — merges covers: ids across files", () => {
   const ws = tmpWs();
@@ -145,8 +119,6 @@ test("buildCoverageIndex: multi-file — merges covers: ids across files", () =>
 
 test("buildCoverageIndex: first-seen-wins determinism (sorted filename order)", () => {
   const ws = tmpWs();
-  // Both files claim "T-DUP"; alphabetically "review_a.md" sorts before
-  // "review_b.md", so "T-DUP" must resolve to the first file in sort order.
   writeQaReport(ws, "review_b.md", "covers: T-DUP\n");
   writeQaReport(ws, "review_a.md", "covers: T-DUP\n");
   const index = buildCoverageIndex(path.join(ws, "qa_reports"));
@@ -182,14 +154,10 @@ test("buildCoverageIndex: files with no covers: line contribute nothing", () => 
   assert.equal(index.size, 0);
 });
 
-// Regression guard: a released feature's evidence moves under qa_reports/archive/<feature>/, and
-// buildCoverageIndex must tolerate that subdirectory next to real .md files (specs/d7-qa-reports-archive.md AC8-b).
 test("buildCoverageIndex: tolerates an archive/ subdirectory alongside real .md files (AC8-b)", () => {
   const ws = tmpWs();
   const dir = path.join(ws, "qa_reports");
   writeQaReport(ws, "review_T-LIVE.md", "covers: T-LIVE\n");
-  // A past feature's archived evidence, moved under archive/<feature>/ by the
-  // release-engineer SOP step — same shape a real release produces.
   const archiveDir = path.join(dir, "archive", "d3-gate-fire-telemetry");
   fs.mkdirSync(archiveDir, { recursive: true });
   fs.writeFileSync(
@@ -205,16 +173,10 @@ test("buildCoverageIndex: tolerates an archive/ subdirectory alongside real .md 
     threw = true;
   }
   assert.equal(threw, false, "must never throw when an archive/ subdirectory is present");
-  // Only the root-level file's id is indexed; the archived id is invisible —
-  // proves the subdirectory is filtered, never descended into.
   assert.equal(index.get("T-LIVE"), "review_T-LIVE.md");
   assert.equal(index.has("T-D3-01"), false);
   assert.equal(index.size, 1);
 });
-
-// ===========================================================================
-// hasEvidenceInFile — QA PASS gate (qa_reports/), C3-03
-// ===========================================================================
 
 test("AC-2: covering report satisfies N ids (QA path)", () => {
   const ws = tmpWs();
@@ -256,7 +218,6 @@ test("AC-4: backward compatible (QA path) — classic per-id files, no covers: l
 
 test("AC-5: non-matching covers: line does not falsely satisfy (QA path)", () => {
   const ws = tmpWs();
-  // covers: line exists but does not name the requested id.
   writeQaReport(ws, "review_T-01.md", "covers: T-01, T-02\n");
   const result = hasEvidenceInFile(ws, ["T-99"]);
   assert.deepEqual(result.present, []);
@@ -267,19 +228,11 @@ test("AC-5: empty covers: label does not falsely satisfy (QA path)", () => {
   const ws = tmpWs();
   writeQaReport(ws, "review_T-01.md", "covers:\n");
   const result = hasEvidenceInFile(ws, ["T-01", "T-02"]);
-  // T-01's own per-id file exists so it's present via direct check; T-02 has
-  // no direct file and the empty covers: line must not satisfy it.
   assert.deepEqual(result.present, ["T-01"]);
   assert.deepEqual(result.missing, ["T-02"]);
 });
 
 test("AC-6: functional — every id resolves via direct file (no covering file needed, none present)", () => {
-  // Complements the code-path assertion below: no covers: file exists at all
-  // in this workspace, yet every id is found. If the implementation ever
-  // scanned unconditionally, this would still pass (buildCoverageIndex would
-  // just return an empty map) — so this alone doesn't PROVE laziness, only
-  // that laziness doesn't break the common case. The source-order assertion
-  // below is what pins the actual AC-6 invariant.
   const ws = tmpWs();
   writeQaReport(ws, "review_T-01.md", "# per-id\n");
   writeQaReport(ws, "review_T-02.md", "# per-id\n");
@@ -289,9 +242,6 @@ test("AC-6: functional — every id resolves via direct file (no covering file n
 });
 
 test("AC-6 code-path (QA path): direct-file hit `continue`s before the coverage-index build line", () => {
-  // Post-A10 gate-registry split: hasEvidenceInFile lives in gates/qa-review.ts
-  // (relocated verbatim from tools/evidence-file.ts), and is the last export
-  // in that file — slice to EOF rather than to a "next function" marker.
   const src = readSourceFile("gates/qa-review.ts");
   const body = sliceFrom(src, "export function hasEvidenceInFile");
   const existsIdx = body.indexOf("fs.existsSync(evidencePath(workspacePath, id))");
@@ -310,11 +260,6 @@ test("AC-6 code-path (QA path): direct-file hit `continue`s before the coverage-
   );
   assert.ok(guardIdx < buildIdx, "the buildCoverageIndex call must sit inside the `coverage === null` guard (build at most once per call)");
 });
-
-// ===========================================================================
-// hasCodeReviewEvidenceInFile — code-reviewer handoff gate (review_reports/), C3-04
-// Mirrors the hasEvidenceInFile suite above exactly, over review_reports/.
-// ===========================================================================
 
 test("AC-1: covering report satisfies N ids (code-reviewer path)", () => {
   const ws = tmpWs();
@@ -370,9 +315,6 @@ test("AC-6: functional (code-reviewer path) — every id resolves via direct fil
 });
 
 test("AC-6 code-path (code-reviewer path): direct-file hit `continue`s before the coverage-index build line", () => {
-  // Post-A10 gate-registry split: hasCodeReviewEvidenceInFile lives in
-  // gates/code-review.ts (relocated verbatim from tools/evidence-file.ts),
-  // and is the last export in that file — slice to EOF.
   const src = readSourceFile("gates/code-review.ts");
   const body = sliceFrom(src, "export function hasCodeReviewEvidenceInFile");
   const existsIdx = body.indexOf("fs.existsSync(codeReviewPath(workspacePath, id))");
@@ -390,12 +332,6 @@ test("AC-6 code-path (code-reviewer path): direct-file hit `continue`s before th
   );
   assert.ok(guardIdx < buildIdx, "the buildCoverageIndex call must sit inside the `coverage === null` guard (build at most once per call)");
 });
-
-// ===========================================================================
-// Cross-cutting: covers: line in qa_reports/ does not leak into review_reports/
-// (the two gates scan independent directories) — regression guard for a
-// plausible implementation slip (sharing one coverage index across both dirs).
-// ===========================================================================
 
 test("qa_reports/ covers: line does not satisfy review_reports/ gate (independent directories)", () => {
   const ws = tmpWs();

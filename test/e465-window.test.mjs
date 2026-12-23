@@ -1,17 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E465-03) for docs/tickets/E465.md S5 and S6 (specs/e465-launcher-wave-done.md, Build contract and
-// Copy / Strings close.done), including the two S6 cases of the cut amendment (worktree gone; close-only run).
-// WHY (S5): a weekly limit lasts days, so the launcher never wakes a `paused-weekly` lane on its own (E443b A2-7);
-// once a human knows the limit has reset, `--wake-weekly` wakes it in its own window, exactly like a woken
-// `paused-stopped` lane — no new window, no `agc feature start`, nothing under the lane's .current/.
-// WHY (S6): when a wave is done its finished lanes' windows are clutter, but a lane stopped for a human
-// (`stopped — …` ticket) must keep its window. `--close-finished` sends `/exit` only to finished lanes without a
-// stopped ticket (a finished lane whose worktree the finish removed has no ticket left, so it counts as not
-// stopped), records the window closed so it is never sent `/exit` twice, and does nothing else: no start, no
-// wake, no window, no poll — even when the next wave has a startable lane.
-// Through runLaneLaunchCli (the argv the real script passes) over the E443b stand-ins: scripted window driver,
-// fake clock, temp git primary. No iTerm2. Every title starts with its scenario id.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -21,14 +7,12 @@ import { lane, makeDeps, runCore, runCli, laneReport, batchStop, pollSleeps, git
 after(cleanup);
 
 const EXIT_LINE = "/exit";
-const CLOSED = (l, id) => `closed ${l} — window ${id}`; // Copy close.done
+const CLOSED = (l, id) => `closed ${l} — window ${id}`;
 const WAITING_MANUAL = "stopped — awaiting manual verification";
 const STOPPED_OTHER = "stopped — blocked on a missing credential";
 
-/** Writes a window got after index `from`. */
 const writesSince = (win, from) => win.writes.slice(from);
 
-/** Run 1: `pausedLane` hits the weekly limit on the first poll; every other lane posts its lane report. */
 async function runToWeeklyPause(L, env, pausedLane) {
   let h;
   h = makeDeps(env, {
@@ -46,17 +30,12 @@ async function runToWeeklyPause(L, env, pausedLane) {
   return h;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// S5 — a weekly-paused lane is woken only when asked
-// ---------------------------------------------------------------------------------------------------------------
-
 test("S5: without --wake-weekly a paused-weekly lane is not woken; with it the wake line goes into the same window and the lane is running", async () => {
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1")] });
   const h1 = await runToWeeklyPause(L, env, "t1");
   const win = h1.driver.of("t1")[0];
 
-  // Without the option: nothing sent, still paused-weekly (the E443b rule).
   const before = win.writes.length;
   const h2 = makeDeps(env, { driver: h1.driver, maxPolls: 3 });
   const r2 = await runCli(L, [env.manifest], h2.deps);
@@ -65,7 +44,6 @@ test("S5: without --wake-weekly a paused-weekly lane is not woken; with it the w
   assert.ok(!h2.out.some((l) => l.startsWith("woken t1")), h2.out.join("\n"));
   assert.equal(laneStatus(env, "t1"), "paused-weekly");
 
-  // With the option: one wake send into the same window, recorded running, then the run goes on as usual.
   let statusAtFirstPoll;
   const h3 = makeDeps(env, {
     driver: h1.driver,
@@ -86,11 +64,6 @@ test("S5: without --wake-weekly a paused-weekly lane is not woken; with it the w
   assert.equal(laneStatus(env, "t1"), "finished", "the normal run then sees its lane report");
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// S6 — finished lane windows are closed, stopped ones are kept
-// ---------------------------------------------------------------------------------------------------------------
-
-/** Run 1 over t1 (finished: tickets done + lane report), t2 (batch stop, awaiting manual verification), t3 (another stopped). */
 async function runToFinishedWave(L, env) {
   let h;
   h = makeDeps(env, {
@@ -131,7 +104,6 @@ test("S6: --close-finished sends /exit to the finished lane's window only, keeps
   assert.equal(h2.driver.opens.length, 3, "no window opened");
   assert.equal(h2.calls.featureStart.length, 0);
 
-  // A window recorded closed is never sent /exit again.
   const h3 = makeDeps(env, { driver: h1.driver });
   const r3 = await runCli(L, [env.manifest, "--close-finished"], h3.deps);
   assert.equal(r3.code, 0);
@@ -140,8 +112,6 @@ test("S6: --close-finished sends /exit to the finished lane's window only, keeps
 });
 
 test("S6: a finished lane whose worktree is gone (agc feature finish --shipped ran) gets /exit; a stopped lane keeps its window", async () => {
-  // WHY: the finish removes the worktree, so there is no ticket left to read; a batch-stopped lane is never
-  // finished-and-shipped and keeps its worktree, so a missing worktree means nothing is stopped there.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1"), lane("t2", "T2")] });
   let h1;
@@ -171,7 +141,6 @@ test("S6: a finished lane whose worktree is gone (agc feature finish --shipped r
 });
 
 test("S6: a --close-finished run starts nothing even when a lane of the next wave is startable, and exits 0", async () => {
-  // WHY: the close run belongs to the end of a wave; starting the next wave is a separate, deliberate run.
   const L = await loadLaunch();
   const env = makeEnv({ lanes: [lane("t1", "T1", 1), lane("t2", "T2", 2)] });
   let h1;

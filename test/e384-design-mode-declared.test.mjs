@@ -1,12 +1,3 @@
-// Coded by @qa-engineer
-// Tests (T-E384-02) for specs/e384-design-mode-and-handoff-target.md AC-E384-1..3, 5, 6: the Mode a design file
-// DECLARES decides the mode; explanatory prose on the same line (`code (not from Figma)`) must not be read as a
-// Figma mode. Every case asserts through the exported entry point over the unexported parseDesignMode:
-// hasDesignModeRequiringVisual (mode + required). E612 deleted the Figma-only source-credibility check
-// (checkSourceCredibility), the second entry point these cases also asserted through; the design file still
-// carries an audited `figma` Source row so a Source table never changes the mode. Fixtures: temp workspaces under
-// os.tmpdir().
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -26,7 +17,6 @@ const BAD_ROW = [
   "| figma | 12:345 | yes | audited | component-variant | — |",
 ].join("\n");
 
-/** Design file = `modeBlock` + a Source table whose audited figma row is NOT full-page-composite. */
 function ws(modeBlock) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e384-mode-"));
   made.push(dir);
@@ -35,7 +25,6 @@ function ws(modeBlock) {
   return dir;
 }
 
-/** The mode the entry point reads, plus whether the visual checks arm (E612: the credibility entry point is gone). */
 function both(modeBlock) {
   const dir = ws(modeBlock);
   const a = hasDesignModeRequiringVisual(dir, "feat");
@@ -43,13 +32,11 @@ function both(modeBlock) {
 }
 
 const expectNull = (block) => {
-  // WHY: an undeclared mode leaves the visual gates dormant (the fail-closed misfire is gone).
   const r = both(block);
   assert.equal(r.mode, null, block);
   assert.equal(r.required, false, `${block}: visual gates must not arm`);
 };
 const expectUnknown = (block, token) => {
-  // WHY (E423 D3): a declared-but-unrecognised mode arms the visual checks and names the value as written.
   const r = both(block);
   assert.equal(r.mode, token, block);
   assert.equal(r.required, true, `${block}: visual gates must arm`);

@@ -1,10 +1,3 @@
-// Coded by @qa-engineer
-// Scenario tests for specs/e435-remove-old-path.md (AC1-AC4, AC6-AC9; AC5/AC10/AC11 have their own proofs).
-// Invariant: one chain; code-reviewer is the only judge (PASS, completed_tasks, tw_complete_task), no marker; removed
-// old-path steps reject with a step hint keyed on the step; since E537 (docs/tickets/E537.md S1) no rejection text names
-// the deleted docs/migration-v5.md or the pre-v5 chain, and the guide file is gone. Contract: the architecture's Interface
-// Contracts + Copy. Tests drive TOOL_REGISTRY.run (zod + orchestrator) against temp workspaces, as a client sees them.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,7 +13,6 @@ import { resolveCurrentLanePaths } from "../dist/tools/lane-paths.js";
 import { readHandoffState } from "../dist/tools/handoff-parse.js";
 import { runMigrations } from "../dist/schema/versions.js";
 import { buildPromptForRole } from "../dist/prompts/build.js";
-// Namespace import: the new exports do not exist before the build, and a named import would fail the whole file.
 import * as T from "../dist/tools/transitions.js";
 import { forceSeedStampIfExists } from "./e148-seed-stamp.mjs";
 
@@ -32,9 +24,6 @@ const ADD = TOOL_REGISTRY.find((e) => e.name === "tw_add_task");
 const COMPLETE = TOOL_REGISTRY.find((e) => e.name === "tw_complete_task");
 const F = "e435-feat";
 
-// ---------------------------------------------------------------- frozen texts (architecture Copy / Strings)
-
-// E537 S1: the migration-guide sentence is removed from every rejection text; everything before it stays.
 const OLD_CHAIN_POINTERS = ["docs/migration-v5.md", "pre-v5 chain"];
 function assertNoOldChainPointer(t, label) {
   for (const p of OLD_CHAIN_POINTERS) assert.ok(!t.includes(p), `${label}: rejection text does not name ${p}: ${t}`);
@@ -50,7 +39,6 @@ const DESC = {
   tw_complete_task: 'Mark task completed [x]. Reserved for code-reviewer, the chain\'s judge — pass agent_id="code-reviewer".',
 };
 
-// A schema 16 handoff as the pre-E435 writer emitted it (captured from dist/ at base a1a36b2, frozen here).
 function v16Handoff({ agent, status, marker = false, extra = "" }) {
   return [
     "---", "schema_version: 16", `active_feature: "${F}"`, `status: "${status}"`,
@@ -63,17 +51,13 @@ function v16Handoff({ agent, status, marker = false, extra = "" }) {
   ].join("\n");
 }
 
-
 const text = (r) => r?.content?.[0]?.text ?? "";
 const rejected = (r) => Boolean(r?.isError) || text(r).startsWith("⛔") || text(r).startsWith("❌");
-// A zod failure throws; surface it as the rejection a client sees. Under zod 4 `err.message` is the JSON-encoded
-// issue array (quotes escaped), so keep `issues` and render the first issue's message the way a client reads it.
 const asRejection = (err) => ({
   isError: true,
   issues: err.issues,
   content: [{ type: "text", text: `⛔ ${err.issues?.[0]?.message ?? err.message}` }],
 });
-// The tool-boundary refine message, exact: the first zod issue (architecture Copy constants).
 const issueMsg = (r) => r?.issues?.[0]?.message;
 const hpath = (ws) => resolveCurrentLanePaths(ws).handoffPath;
 const state = (ws) => new FileHandoffStorage().parse(ws);
@@ -101,8 +85,6 @@ async function call(entry, ws, args) {
 const upd = (ws, agent, status, extra = {}) =>
   call(UPD, ws, { active_feature: F, status, agent_id: agent, completed_tasks: [], pending_notes: [], ...extra });
 
-// ---------------------------------------------------------------- AC1
-
 test("AC1: pm:In_Progress -> sr-engineer:In_Progress is rejected on every dispatch_mode, even with a no-new-test record; the hint names qa-engineer", async () => {
   for (const extra of ["", 'dispatch_mode: "feature"', 'dispatch_mode: "bugfix"']) {
     const ws = mkWs({ agent: "pm", status: "In_Progress", extra }, { noNewTest: true });
@@ -113,8 +95,6 @@ test("AC1: pm:In_Progress -> sr-engineer:In_Progress is rejected on every dispat
     assertNoOldChainPointer(text(r), `pm -> sr (${extra || "no dispatch_mode"})`);
   }
 });
-
-// ---------------------------------------------------------------- AC2
 
 test("AC2: qa-engineer status=PASS is rejected and the message names code-reviewer as the judge", async () => {
   assert.equal(T.QA_PASS_REFINE_MESSAGE, QA_PASS_MSG);
@@ -144,7 +124,6 @@ test("AC2: code-reviewer completes tasks, grows completed_tasks and writes PASS 
   await call(ADD, ws, { task_id: "T-1", description: "one" });
   const c = await call(COMPLETE, ws, { task_id: "T-1", agent_id: "code-reviewer" });
   assert.match(text(c), /"success":true/, `code-reviewer tw_complete_task accepted: ${text(c)}`);
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_T-1.md"), "# Code review\n\nVerdict: APPROVED\n");
   const r = await upd(ws, "code-reviewer", "PASS", {
@@ -154,8 +133,6 @@ test("AC2: code-reviewer completes tasks, grows completed_tasks and writes PASS 
   const s = state(ws);
   assert.deepEqual([s.status, s.last_agent, s.completed_tasks], ["PASS", "code-reviewer", ["T-1"]]);
 });
-
-// ---------------------------------------------------------------- AC3
 
 test("AC3 (E537 S1): on a schema 16 handoff (marker absent or present) the removed old-path steps are rejected with no pointer at docs/migration-v5.md or the pre-v5 chain", async () => {
   assert.equal(T.MIGRATION_HINT, undefined, "the MIGRATION_HINT export is gone");
@@ -189,16 +166,12 @@ test("AC3: a legal new-chain step is accepted and gets no step hint; the hint ke
   assert.equal(T.oldPathStepHint(t("sr-engineer", "In_Progress"), t("qa-engineer", "FAIL")), QA_JUDGE);
 });
 
-// ---------------------------------------------------------------- AC4
-
 test("AC4 (E591): a schema 16 handoff carrying chain_path lazily migrates to CURRENT (18) with chain_path, qa_round, qa_rounds_total dropped", async () => {
   const ws = mkWs({ agent: "pm", status: "In_Progress", marker: true });
   fresh(ws);
   const s = state(ws);
   for (const k of ["chain_path", "qa_round", "qa_rounds_total"]) assert.ok(!(k in s), `${k} dropped on read`);
   assert.equal(s.review_rounds_total, 0, "kept counters survive");
-  // Lazy-migration contract (docs/schema-versions.md, pre-E435): parse() is a pure read; the disk heal is
-  // readHandoffState's (the tw_get_state read path) fire-and-forget write-back, so drive that and wait for it.
   const read = JSON.parse(readHandoffState(ws));
   assert.ok(!("chain_path" in read), "tw_get_state's read drops chain_path");
   let disk = "";
@@ -209,8 +182,6 @@ test("AC4 (E591): a schema 16 handoff carrying chain_path lazily migrates to CUR
   }
   assert.match(disk, /^schema_version: 18$/m, "heal write persisted v18");
   assert.doesNotMatch(disk, /chain_path|qa_round/);
-  // The v16 -> v17 step itself, through the public runner: the parser drops unknown keys on its own, so only
-  // this check fails when the step stops dropping the three fields. Every other field passes through unchanged.
   const v16 = {
     schema_version: 16, active_feature: F, status: "In_Progress", last_updated: "2026-01-01T00:00:00.123Z",
     last_agent: "pm", cut_approved: true, chain_path: "test-first", qa_round: 2, qa_rounds_total: 3,
@@ -236,7 +207,6 @@ test("AC4: tw_update_state has no chain_path property, resume_of accepts only co
 });
 
 test("AC4 [E614 re-pin]: no source under tools/, gates/, schema/ (outside the migration step), the release skill's release.mjs or content/ names chain_path", () => {
-  // E614: the runner moved to .claude/skills/agc-release-engineer/scripts/release.mjs; a missing file is a failure, not a pass.
   const runner = path.join(ROOT, ".claude", "skills", "agc-release-engineer", "scripts", "release.mjs");
   assert.ok(fs.existsSync(runner), `${path.relative(ROOT, runner)} exists`);
   const files = [runner];
@@ -252,8 +222,6 @@ test("AC4 [E614 re-pin]: no source under tools/, gates/, schema/ (outside the mi
   assert.deepEqual(offenders, []);
 });
 
-// ---------------------------------------------------------------- AC6
-
 test("AC6: status, completed_tasks and tw_complete_task descriptions name code-reviewer as the only judge, no marker conditional", () => {
   const props = UPD.inputSchema.properties;
   assert.equal(props.status.description, DESC.status);
@@ -262,9 +230,6 @@ test("AC6: status, completed_tasks and tw_complete_task descriptions name code-r
   for (const d of [props.status.description, props.completed_tasks.description, COMPLETE.description]) assert.doesNotMatch(d, /chain_path|test-first/);
 });
 
-// ---------------------------------------------------------------- AC7
-
-// Phrases that describe qa-engineer as the closing role (PASS writer, ledger owner, qa round cap) or name the marker.
 const OLD_PATH = [
   /chain_path/,
   /resume_of:\s*"?qa-engineer/,
@@ -294,17 +259,12 @@ test("AC7: no composed prompt, hook output or shipped template describes qa-engi
   assert.deepEqual(hits, []);
 });
 
-// ---------------------------------------------------------------- AC8
-
 test("AC8 (E537 S1): the v5 migration guide file does not exist", () => {
-  // WHY: there are no users of a pre-v5 version (ruling R16), so the guide is deleted and no rejection text points at it.
   const p = path.join(ROOT, "docs", "migration-v5.md");
   assert.ok(!fs.existsSync(p), "docs/migration-v5.md is deleted");
 });
 
 test("E537 S1: a qa-engineer PASS and a pre-v5-only step (pm -> sr-engineer) are rejected with their current hints and no text names docs/migration-v5.md or the pre-v5 chain; the guide does not exist", async () => {
-  // WHY: the guide is deleted (ruling R16), so a rejection that still pointed at it would send the writer to
-  // nothing. The current hint (judge text, build-entry step hint) stays byte-identical up to its end.
   const qa = await upd(mkWs({ agent: "qa-engineer", status: "In_Progress" }), "qa-engineer", "PASS", { qa_review: "x", review_task_ids: ["T-1"] });
   assert.ok(rejected(qa), `qa-engineer PASS rejected: ${text(qa)}`);
   assert.equal(issueMsg(qa), QA_PASS_MSG, `qa PASS message is the judge text, nothing after it: ${text(qa)}`);
@@ -317,8 +277,6 @@ test("E537 S1: a qa-engineer PASS and a pre-v5-only step (pm -> sr-engineer) are
   assertNoOldChainPointer(text(sr), "S1 pm -> sr-engineer");
   assert.ok(!fs.existsSync(path.join(ROOT, "docs", "migration-v5.md")), "docs/migration-v5.md does not exist");
 });
-
-// ---------------------------------------------------------------- AC9
 
 test("AC9: SQLite mode rejects pm -> sr, qa PASS, qa completed_tasks and qa tw_complete_task; code-reviewer PASS accepted", async (t) => {
   if (!SqliteHandoffStorage) return t.skip("better-sqlite3 not installed");

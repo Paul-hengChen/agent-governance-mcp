@@ -1,14 +1,3 @@
-// Coded by @qa-engineer
-// E513 (docs/tickets/E513.md, specs/e513-trial-scratch-copy.md) S1-S8: `agc trial` copies a commit into a scratch
-// directory, edits the named files there, runs a command in it without a shell and removes the copy in Node, so a
-// lane never needs a shell `rm` on a computed path (the host stops and asks before one, and nobody answers in a
-// batch lane). One test per scenario S1-S8.
-//
-// Fixture repositories are scratch git repos under os.tmpdir(); agc runs as the CLI (bin/agc-init.mjs trial). Each
-// run gets its own empty TMPDIR, so "the scratch copy is gone" is checked as "that TMPDIR is empty again" — the copy
-// is made by fs.mkdtempSync(os.tmpdir()), which honours TMPDIR. Content checks copy the edited file to an absolute
-// path outside the copy, so nothing here depends on what agc trial itself prints on stdout.
-
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -20,7 +9,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AGC = path.join(ROOT, "bin", "agc-init.mjs");
 
-// Copy / Strings (specs/e513-trial-scratch-copy.md).
 const TRIAL_USAGE =
   "agc trial: usage: agc trial --file <path> [--file <path>]... [--delete-line <text>] [--insert-after-h1 <text>] [--append <text>] [--ref <ref>] -- <command> [<arg>...]";
 const STR_USAGE_LINE = "  trial            run a command in an edited scratch copy of a commit, then remove the copy";
@@ -37,7 +25,6 @@ after(() => {
 
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
 
-/** A scratch git repository with `files` ({ rel: text }) committed as one commit; returns its path. */
 function repo(files, prefix = "e513-repo-") {
   const dir = mkTmp(prefix);
   git(dir, ["init", "-q"]);
@@ -57,10 +44,6 @@ function commit(dir, files, message) {
   return git(dir, ["rev-parse", "HEAD"]).trim();
 }
 
-/**
- * Runs `agc trial <args>` in `cwd` with a fresh empty TMPDIR. NODE_TEST_CONTEXT is dropped so a `node --test` the
- * trial runs is a top-level run, not a child of this one. `node` is first on PATH so the command `node` resolves.
- */
 function trial(cwd, args) {
   const tmp = mkTmp("e513-tmpdir-");
   const env = { ...process.env, TMPDIR: tmp, PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ""}` };
@@ -70,17 +53,12 @@ function trial(cwd, args) {
   return { code: r.status, out: r.stdout ?? "", err: r.stderr ?? "", tmp, leftover, raw: `exit ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}` };
 }
 
-/** A command (argv after `--`) that copies `rel` from the copy to the absolute path `dest`. */
 const copyOut = (rel, dest) => ["node", "-e", "require('fs').copyFileSync(process.argv[1], process.argv[2])", rel, dest];
-/** A command that writes a marker file at the absolute path `marker`: if it exists afterwards, the command ran. */
 const touch = (marker) => ["node", "-e", "require('fs').writeFileSync(process.argv[1], 'ran')", marker];
 
 const DOC = "intro line\n## Not the title\n# Title\nbody\n# Second heading\nend\n";
 
 test("S1: trial runs the command on an edited copy of the committed tree — doc.md in the copy is the committed bytes plus the inserted line after the first heading line and the appended section; the working tree is unchanged; the exit status is the command's", () => {
-  // WHY: this is the one-command replacement for the E511 scratch-copy shell line; it must produce the same bytes
-  // that line produced (insert right after the first line starting with `# `, then "\n## Trial section\n\ntrial text\n"
-  // after the current content), never touch the working tree, and hand back the command's own exit status.
   const checkTest = [
     'import test from "node:test";',
     'import assert from "node:assert/strict";',
@@ -110,9 +88,6 @@ test("S1: trial runs the command on an edited copy of the committed tree — doc
 });
 
 test("S2: delete-line removes every line holding the substring — in each named file both RULE-X lines are gone and every other line is unchanged, in order", () => {
-  // WHY: --delete-line is how a reverse check removes a rule sentence from a scratch copy; it must remove every
-  // matching line (not just the first) and leave the rest of the file byte-for-byte in order. Edits apply to every
-  // named file, and --delete-line runs before --append, so appended text holding the substring survives.
   const a = "# A\nkeep one\nthe RULE-X first\nkeep two\nalso RULE-X here\nkeep three\n";
   const b = "RULE-X at the top\n# B\nb keep\n";
   const dir = repo({ "a.md": a, "sub/b.md": b });
@@ -131,8 +106,6 @@ test("S2: delete-line removes every line holding the substring — in each named
 });
 
 test("S3: the copy is removed whatever the outcome — after a command exiting 0, one exiting 1 and a command name that does not exist, no scratch directory is left and agc trial exits 0, 1 and non-zero", () => {
-  // WHY: the whole point of agc trial is that the removal happens in Node, in a finally, so no shell rm is ever
-  // needed — a failing or unstartable command must not leak the copy.
   const dir = repo({ "doc.md": DOC });
   const printCwd = (code) => ["node", "-e", `console.log(process.cwd()); process.exit(${code})`];
   for (const code of [0, 1]) {
@@ -150,9 +123,6 @@ test("S3: the copy is removed whatever the outcome — after a command exiting 0
 });
 
 test("S4: an edit that matches nothing stops before the command runs — each case exits 2 naming the file and the edit (or printing the usage line), never runs the command and leaves no scratch directory", () => {
-  // WHY: a trial whose edit silently did nothing would run the tests on an unedited copy and pass for the wrong
-  // reason; it must stop with exit 2 before running anything. A path outside the committed tree (including one that
-  // climbs out with ..) is never copied or edited.
   const dir = repo({ "doc.md": DOC, "plain.md": "no heading here\n## only level two\n" });
   fs.writeFileSync(path.join(dir, "untracked.md"), "# Untracked\n");
   const markerDir = mkTmp("e513-marker-");
@@ -187,8 +157,6 @@ test("S4: an edit that matches nothing stops before the command runs — each ca
 });
 
 test("S5: only the committed tree is copied — the copy starts from the committed doc.md without the uncommitted change, and with --ref from that older commit's doc.md", () => {
-  // WHY: the copy is `git archive <ref>`, so a trial checks what is committed (what a reviewer and CI see), never
-  // a half-edited working tree; --ref lets the same check run against an older commit.
   const older = "# Old\nold body\n";
   const dir = repo({ "doc.md": older });
   const oldSha = git(dir, ["rev-parse", "HEAD"]).trim();
@@ -207,8 +175,6 @@ test("S5: only the committed tree is copied — the copy starts from the committ
 });
 
 test("S6: the command runs without a shell — `$(echo hi)` after -- is printed literally", () => {
-  // WHY: the arguments after -- are an argv, not a shell string; a shell would expand $(…) (and with it any
-  // injected command), so the literal text proves no shell sits between agc trial and the command.
   const dir = repo({ "doc.md": DOC });
   const r = trial(dir, ["--file", "doc.md", "--append", "x", "--", "node", "-e", "console.log(process.argv[1])", "$(echo hi)"]);
   assert.equal(r.code, 0, r.raw);
@@ -217,8 +183,6 @@ test("S6: the command runs without a shell — `$(echo hi)` after -- is printed 
 });
 
 test("S7: node_modules is reachable in the copy — the copy's node_modules is a symbolic link to the root's node_modules, and no link is made when the root has none", () => {
-  // WHY: test commands in the copy need the repository's installed packages; git archive never carries
-  // node_modules, so agc trial links it (and makes nothing up when there is none to link).
   const report = ["node", "-e", "const fs=require('fs');let s;try{s=fs.lstatSync('node_modules')}catch{s=null}console.log(JSON.stringify(s?{link:s.isSymbolicLink(),real:fs.realpathSync('node_modules')}:null))"];
   const parse = (r) => JSON.parse(r.out.trim().split("\n").filter((l) => l.startsWith("{") || l === "null").pop());
 

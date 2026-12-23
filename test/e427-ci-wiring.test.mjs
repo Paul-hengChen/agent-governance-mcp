@@ -1,9 +1,3 @@
-// Coded by @qa-engineer
-// Test (T-E427-01) for specs/e427-ci-scenario-tests.md AC14: the CI wiring. The check is only independent of the
-// agents if CI itself produces the result file and runs the checker on it. Node reads --test-reporter options only
-// when they come before the file arguments (D1), so the Test step's run line is pinned token by token; the job name
-// and matrix are pinned because the required checks `test (20)` / `test (22)` are named from them (D2).
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -17,7 +11,6 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 
 const norm = (s) => String(s ?? "").trim().split(/\s+/).join(" ");
 
-/** The steps that existed before E427, frozen here: E427 must leave each of them as it was. */
 const UNCHANGED_BEFORE_TEST = [
   { uses: "actions/checkout@v4", with: { "fetch-depth": 0 } },
   {
@@ -30,8 +23,6 @@ const UNCHANGED_BEFORE_TEST = [
 ];
 
 test("AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step", () => {
-  // WHY: job key and matrix name the required checks; the reporter order pairs tap with stdout and the adapter with
-  // the results file; the glob must stay the one `npm test` runs, or CI would check a different suite than local.
   const job = CI?.jobs?.test;
   assert.ok(job, "job key `test` is present");
   assert.deepEqual(job.strategy?.matrix?.["node-version"], [20, 22]);

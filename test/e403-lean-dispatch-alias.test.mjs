@@ -1,7 +1,3 @@
-// Coded by @qa-engineer
-// E403: the coord-03 Fallback sentence is composed on every host, so on a host without Claude Code's
-// subagent tool it must not name a `Task` tool that nothing defines. The alias lives only in
-// coord-02 (host:claude-code), so the claude-code reading must stay unchanged.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";

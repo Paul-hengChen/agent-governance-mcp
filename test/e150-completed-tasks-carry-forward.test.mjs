@@ -1,16 +1,3 @@
-// Coded by @qa-engineer
-// E150 (lane e135, feature e135-handoff-notes-ledger): in file mode the completion ledger
-// (handoff completed_tasks) is feature-scoped and CARRIES FORWARD across same-feature writes.
-// Before: any write that omitted completed_tasks (every coordinator amendment, every non-qa
-// write) emptied the ledger, so tw_detect_drift reported evidence-backed PASSes as drift.
-// Carry-forward has a cost the fix pays: the judge's FAIL write removes its review_task_ids from
-// the ledger, otherwise a rolled-back id would stay in it and tw_sync would re-mark it [x].
-// Since E435 the judge (ledger writer, FAIL shrinker, PASS writer) is code-reviewer, never qa-engineer.
-// Spec: specs/e135-handoff-notes-ledger.md AC13-AC20; architecture DR-1..DR-5
-// (specs/e135-handoff-notes-ledger-architecture.md): `[]` == omission, the judge's non-empty list
-// MERGES, only code-reviewer + FAIL + non-empty review_task_ids shrinks, SQLite is unchanged.
-// Repro discipline: red against a copy of base 2ad039d, green at HEAD.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -36,8 +23,6 @@ function mkWs(prefix = "e150-") {
   return ws;
 }
 
-// Seed an on-disk handoff with a given ledger through the plain writer (no carry directive, so
-// it replaces the ledger exactly as before), then arm the pre-flight snapshot.
 async function seed(ws, { feature = F, agent, status = "In_Progress", ledger }) {
   setActiveStorage(new FileHandoffStorage());
   resetSession(ws);
@@ -72,9 +57,6 @@ function writeTasks(ws, rows) {
 const ledgerOf = (ws) => parseHandoff(ws).completed_tasks;
 const text = (r) => r.content?.[0]?.text ?? "";
 
-// ---------------------------------------------------------------------------
-// AC13 — omission never empties the ledger (any agent, same feature).
-// ---------------------------------------------------------------------------
 const HOPS = [
   ["sr-engineer -> code-reviewer (review hand-off)", { agent: "sr-engineer" }, { agent_id: "code-reviewer", status: "In_Progress" }],
   ["pm amendment (pm -> pm)", { agent: "pm" }, { agent_id: "pm", status: "In_Progress" }],
@@ -126,9 +108,6 @@ test("AC13: successive same-feature writes keep carrying the ledger (no erosion 
   assert.deepEqual(ledgerOf(ws), ["T-A"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC15 (DR-1) — [] means exactly what omission means, for every agent.
-// ---------------------------------------------------------------------------
 for (const agent of ["pm", "sr-engineer", "code-reviewer", "qa-engineer"]) {
   test(`AC15: completed_tasks: [] never shrinks the ledger — ${agent}`, async () => {
     const ws = mkWs();
@@ -161,9 +140,6 @@ test("AC15: a direct caller that bypasses zod with completed_tasks undefined is 
   assert.deepEqual(ledgerOf(ws), ["T-A"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC15 (DR-2, E435) — the judge's (code-reviewer) non-empty list MERGES (union, on-disk order first, deduped).
-// ---------------------------------------------------------------------------
 test("AC15 (E435): code-reviewer writing [B] with ledger [A] yields [A, B], not [B]", async () => {
   const ws = mkWs();
   await seed(ws, { agent: "code-reviewer", ledger: ["T-A"] });
@@ -215,7 +191,6 @@ test("AC15 (E435): a code-reviewer PASS carrying only the current ids keeps earl
   const ws = mkWs();
   await seed(ws, { agent: "code-reviewer", ledger: ["T-A", "T-B"] });
   qaEvidence(ws, "T-C");
-  // E448 re-pin: a file-mode judge PASS needs review_reports/review_<id>.md for every reviewed id.
   fs.mkdirSync(path.join(ws, "review_reports"), { recursive: true });
   fs.writeFileSync(path.join(ws, "review_reports", "review_T-C.md"), "# Code review\n\nVerdict: APPROVED\n");
   const r = await handleUpdateState({
@@ -231,9 +206,6 @@ test("AC15 (E435): a code-reviewer PASS carrying only the current ids keeps earl
   assert.deepEqual(ledgerOf(ws), ["T-A", "T-B", "T-C"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC14 — feature change: new handoff ledger is empty unless the write grows it; archive keeps the old one.
-// ---------------------------------------------------------------------------
 test("AC14 (E435): after the judge's code-reviewer:PASS, a write naming a different active_feature starts with an empty ledger and archives the old file", async () => {
   const ws = mkWs();
   await seed(ws, { agent: "code-reviewer", status: "PASS", ledger: ["T-A"] });
@@ -265,9 +237,6 @@ test("AC14 (E435): after the judge's code-reviewer:PASS, the new feature starts 
   assert.deepEqual(ledgerOf(ws), []);
 });
 
-// ---------------------------------------------------------------------------
-// AC16 (E435) — the judge's (code-reviewer) FAIL shrinks by review_task_ids; nothing else does.
-// ---------------------------------------------------------------------------
 async function qaFail(ws, extra = {}) {
   return handleUpdateState({
     workspace_path: ws,
@@ -312,7 +281,6 @@ test("AC16 (E435): a ledger entry that wraps the id in prose is matched on a wor
   await seed(ws, { agent: "code-reviewer", ledger: ["T-A", "T-B (PASS, round 2)", "T-B2 unrelated"] });
   const r = await qaFail(ws);
   assert.ok(!r.isError, text(r));
-  // "T-B2" has no word boundary after "T-B" ("2" is a word char), so it must survive.
   assert.deepEqual(ledgerOf(ws), ["T-A", "T-B2 unrelated"]);
 });
 
@@ -388,9 +356,6 @@ for (const order of ["FAIL write first", "rollback first"]) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// AC17 (E435) — the Non-Judge Completed-Tasks Gate: strict on the incoming list.
-// ---------------------------------------------------------------------------
 test("AC17 (E435): a non-judge write (qa-engineer included) carrying a non-empty completed_tasks is rejected with NON_JUDGE_COMPLETED_TASKS_REJECTED and the ledger is untouched", async () => {
   const ws = mkWs();
   await seed(ws, { agent: "qa-engineer", ledger: ["T-A"] });
@@ -438,9 +403,6 @@ test("AC17 (E435): ids already on disk need no fresh evidence from the judge eve
   assert.deepEqual(ledgerOf(ws), ["T-A"]);
 });
 
-// ---------------------------------------------------------------------------
-// AC18 — SQLite/HTTP mode unchanged: omitted completed_tasks is stored as [].
-// ---------------------------------------------------------------------------
 let SqliteHandoffStorage;
 try {
   SqliteHandoffStorage = (await import("../dist/tools/storage-sqlite.js")).SqliteHandoffStorage;
@@ -475,9 +437,6 @@ test("AC18: SQLite storage stores an omitted completed_tasks as [] exactly as be
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC19 / AC20 — strings.
-// ---------------------------------------------------------------------------
 test("AC19: tools/drift.ts and its dist no longer claim a merged lane's ledger 'can be discarded on conflict'", () => {
   for (const f of ["tools/drift.ts", "dist/tools/drift.js"]) {
     const src = fs.readFileSync(path.join(PROJECT_ROOT, f), "utf8").replace(/`\s*\+\s*`/g, "");
