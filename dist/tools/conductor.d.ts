@@ -35,6 +35,10 @@ export declare const CONDUCTOR_OUT: {
     woken: (id: string) => string;
     unmet: (n: number, fact: string) => string;
     allDone: (manifest: string) => string;
+    noWaveOpen: (manifest: string, waiting: WaitingLane[]) => string;
+    whyStopped: (ticket: string, status: string) => string;
+    whyHuman: string;
+    whyDependency: (lane: string) => string;
     conductorOpened: (id: string) => string;
     conductorClosed: (id: string) => string;
     conductorNotClosed: (id: string) => string;
@@ -196,6 +200,10 @@ export interface WaveDoneOptions {
     prConfirmed?: boolean;
 }
 export declare function conductorWaveDone(ctx: ConductorContext, deps: ConductorDeps, options?: WaveDoneOptions): Promise<number>;
+interface WaitingLane {
+    lane: string;
+    why: string[];
+}
 export declare function conductorCheck(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export type ConductorCommand = {
     cmd: "state";
@@ -215,4 +223,5 @@ export type ConductorCommand = {
 export declare function parseConductorArgv(argv: string[]): ConductorCommand | undefined;
 export declare function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number>;
 export declare function createConductorHostDeps(): ConductorDeps;
+export {};
 //# sourceMappingURL=conductor.d.ts.map

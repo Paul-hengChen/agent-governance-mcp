@@ -4,14 +4,15 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  loadConfig, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceConfig,
+  loadConfig, resolveTicketDir, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceConfig,
   type WorkspaceKnowledgeMode,
 } from "./config.js";
-import { isManifestClosed, parseManifest, type DispatchableLane } from "./fanout-manifest.js";
+import { isManifestClosed, parseManifest, resolveWorktree, type DispatchableLane } from "./fanout-manifest.js";
 import {
-  OUT as LAUNCH_OUT, WAKE_LINE, closeWindow, createHostDeps, createItermDriver, hostRefusals, launchCommand,
-  oldSlashLine, parseMailboxMessages, resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock,
-  type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver,
+  OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes,
+  hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState,
+  resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner, type LaunchDeps,
+  type LaunchState, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
@@ -62,6 +63,11 @@ export const CONDUCTOR_OUT = {
   woken: (id: string) => `woken integrator — window ${id}`,
   unmet: (n: number, fact: string) => `wave ${n} not done — ${fact}; integrator kept open`,
   allDone: (manifest: string) => `all waves done — ${manifest}`,
+  noWaveOpen: (manifest: string, waiting: WaitingLane[]) =>
+    `no wave can open — ${manifest}; waiting: ${waiting.map((w) => `${w.lane} (${w.why.join("; ")})`).join(", ")}`,
+  whyStopped: (ticket: string, status: string) => `${ticket} ${status}`,
+  whyHuman: "approval is human",
+  whyDependency: (lane: string) => `depends on ${lane}`,
   conductorOpened: (id: string) => `opened conductor — window ${id}; this conductor stops now`,
   conductorClosed: (id: string) => `closed conductor — window ${id}`,
   conductorNotClosed: (id: string) => `not closed conductor — window ${id}; close it by hand`,
@@ -541,6 +547,13 @@ export function conductorState(ctx: ConductorContext, deps: ConductorDeps): numb
   return 0;
 }
 
+function loadLaunchState(ctx: ConductorContext, deps: ConductorDeps): LaunchState | undefined {
+  const r = readLaunchState(launchStatePaths(ctx.gitCommonDir).state);
+  if (r.ok) return r.state;
+  deps.err(CONDUCTOR_OUT.refused(r.error));
+  return undefined;
+}
+
 function manifestIn(primary: string, git: GitRunner, run: ConductorRun, named: string): { key: string; text: string } | undefined {
   if (path.isAbsolute(named)) return undefined;
   const key = toPrimaryKey(primary, path.resolve(primary, named));
@@ -576,6 +589,8 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedFetch(state.target, fetched.why)));
     return 1;
   }
+  let launch = loadLaunchState(ctx, deps);
+  if (launch === undefined) return 1;
   const run = conductorRun(ctx.primary, state.target);
   const n = state.wave;
   let manifest = state.manifest;
@@ -628,7 +643,7 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     }
     const { version: _v, updatedAt: _u, ...rest } = state;
     const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
-    firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n);
+    firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n, launch);
     if (firstPlan.open !== undefined) return handOver(ctx, deps, paths, closed, manifest, n);
   } else {
     await settlePreviousConductor(deps, paths);
@@ -639,7 +654,9 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   }
   const manifestAbs = path.join(ctx.primary, manifest);
   await deps.closeFinished(manifestAbs);
-  const plan = firstPlan ?? planAfterWave(ctx.primary, deps.git, run, manifest, n);
+  if (firstPlan === undefined) launch = loadLaunchState(ctx, deps);
+  if (launch === undefined) return 1;
+  const plan = firstPlan ?? planAfterWave(ctx.primary, deps.git, run, manifest, n, launch);
   if (plan.closedManifest) deps.out(CONDUCTOR_OUT.closedManifest(manifest));
   for (const w of plan.skipped) deps.out(CONDUCTOR_OUT.skipped(w));
   if (plan.open !== undefined) return openWith(ctx, deps, { manifest: manifestAbs, wave: plan.open }, lookup);
@@ -647,24 +664,52 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   const cur = after.ok && after.state ? after.state : state;
   const { version: _v, updatedAt: _u, ...rest } = cur;
   save(paths, deps, { ...rest, manifest, step: "done" });
-  deps.out(CONDUCTOR_OUT.allDone(manifest));
+  deps.out(plan.waiting.length > 0 ? CONDUCTOR_OUT.noWaveOpen(manifest, plan.waiting) : CONDUCTOR_OUT.allDone(manifest));
   return 0;
 }
 
-interface WavePlan { closedManifest: boolean; skipped: number[]; open: number | undefined }
+interface WaitingLane { lane: string; why: string[] }
+interface WavePlan { closedManifest: boolean; skipped: number[]; open: number | undefined; waiting: WaitingLane[] }
 
-function planAfterWave(primary: string, git: GitRunner, run: ConductorRun, manifest: string, n: number): WavePlan {
+function planAfterWave(primary: string, git: GitRunner, run: ConductorRun, manifest: string, n: number, launch: LaunchState): WavePlan {
   const text = readConductorFile(primary, manifest, git, run) ?? "";
   const later = laterWaves(text, n);
-  const plan: WavePlan = { closedManifest: false, skipped: [], open: undefined };
-  if (later.length === 0) return plan;
-  if (isManifestClosed(text)) return { ...plan, closedManifest: true };
+  if (isManifestClosed(text)) return { closedManifest: later.length > 0, skipped: [], open: undefined, waiting: [] };
+
+  const lanes = parseManifest(text).dispatchable.filter((l) => l.wave !== undefined);
+  const records = launch.manifests[manifest]?.lanes ?? {};
+  const { ticketDirRel, prOpen } = withRunConfig(primary, git, run, (ws) => ({
+    ticketDirRel: path.relative(ws, resolveTicketDir(ws)), prOpen: resolveWaveDoneAt(ws).waveDoneAt === "pr-open",
+  }));
   const recorded = finishRecordNames(primary, git, run);
-  for (const w of later) {
-    if (!w.lanes.every((l) => recordNames(l).some((r) => recorded.has(r)))) return { ...plan, open: w.wave };
-    plan.skipped.push(w.wave);
-  }
-  return plan;
+  const onTarget = (l: DispatchableLane): boolean => recordNames(l).some((r) => recorded.has(r));
+  const worktreeGone = (l: DispatchableLane): boolean => {
+    const wt = resolveWorktree(l.worktree, primary);
+    return wt.ok && !fs.existsSync(wt.path);
+  };
+  const finished = (l: DispatchableLane): boolean => onTarget(l) ||
+    (prOpen && (hasFinishRecord(primary, recordNames(l)) || (records[l.lane]?.status === "finished" && worktreeGone(l))));
+  const stopped = new Map(lanes.filter((l) => records[l.lane]?.status === "finished")
+    .map((l) => [l.lane, laneStoppedTickets(primary, l, ticketDirRel)] as const).filter(([, tickets]) => tickets.length > 0));
+  const held = heldLanes({
+    lanes, launched: (l) => records[l.lane] !== undefined, finished, stopped: (l) => stopped.has(l.lane), merged: finished,
+  });
+
+  const neverStarted = (l: DispatchableLane): boolean =>
+    (l.depLanes ?? []).length > 0 && records[l.lane] === undefined && branchTip(primary, l.branch, git) === undefined;
+  const openable = lanes.filter((l) =>
+    !stopped.has(l.lane) && !held.has(l.lane) && !finished(l) && ((l.wave as number) > n || neverStarted(l)));
+  const open = openable.length === 0 ? undefined : Math.min(...openable.map((l) => l.wave as number));
+  const waiting = lanes.filter((l) => held.has(l.lane) || (stopped.has(l.lane) && !finished(l))).map((l) => ({
+    lane: l.lane,
+    why: [
+      ...(stopped.get(l.lane) ?? []).map((t) => CONDUCTOR_OUT.whyStopped(t.id, t.status)),
+      ...(held.has(l.lane) && l.approval === "human" ? [CONDUCTOR_OUT.whyHuman] : []),
+      ...(held.get(l.lane) ?? []).map(CONDUCTOR_OUT.whyDependency),
+    ],
+  }));
+  const skipped = later.filter((w) => w.wave < (open ?? Infinity) && w.lanes.every(onTarget)).map((w) => w.wave);
+  return { closedManifest: false, skipped, open, waiting };
 }
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e)) || "the window call failed";
