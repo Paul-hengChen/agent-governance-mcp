@@ -1,2 +1,4 @@
 {"ts":"2026-12-23T05:42:32.125Z","feature":"e696-release-stops-unchecked","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T05:50:48.134Z","feature":"e696-release-stops-unchecked","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T05:51:52.712Z","feature":"e696-release-stops-unchecked","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T05:52:17.257Z","feature":"e696-release-stops-unchecked","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

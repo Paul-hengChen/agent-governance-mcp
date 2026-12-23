@@ -1,0 +1,20 @@
+# expected-red manifest for e696-release-stops-unchecked (qa-engineer, 2026-12-23). Format: <test file> | <exact test name>.
+# S3 and S5 are green before the build and are not listed: they guard against a stop that is too wide.
+
+# S1: start reads no ticket status, so it runs to the end and exits 0 (T-E696-03)
+test/e696-release-unchecked.test.mjs | E696 S1: release start stops with DONE_MARK on an unchecked ticket before it changes anything
+
+# S2: prepare reads no ticket status, so it makes the release commit and exits 0 (T-E696-03)
+test/e696-release-unchecked.test.mjs | E696 S2: release prepare stops with DONE_MARK on an unchecked ticket and makes no commit
+
+# S8: start does not look at the tickets after the pull, so it creates the release branch and exits 0 (T-E696-03)
+test/e696-release-unchecked.test.mjs | E696 S8: release start stops with DONE_MARK on an unchecked ticket that only the pulled commits hold
+
+# S10: start loads no ticket parser, so a missing one does not stop it (T-E696-03)
+test/e696-release-unchecked.test.mjs | E696 S10: release start stops when the ticket reader cannot be loaded, and needs no reader without a ticket directory
+
+# S4: the check reads only done tickets, so the missing test is not reported and it exits 0 (T-E696-04)
+test/e696-check-unchecked.test.mjs | E696 S4: a named test of an unchecked ticket that is not in the results is reported as not found
+
+# S9: the check reads only done tickets, so the format problem is not reported and it exits 0 (T-E696-04)
+test/e696-check-unchecked.test.mjs | E696 S9: an unchecked ticket with format problems is reported and fails the check
