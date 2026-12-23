@@ -4,7 +4,6 @@ import { withFileLock } from "../guards/file-lock.js";
 import { resolveTicketDir } from "./config.js";
 import { AGENT_DECIDER, DECIDERS, DECISIONS_HEADER, findHandoffSections, isNamedHeading, parseManifest, readAgentDecision, readsNone, resolveWorktree, splitRow, ticketIds, } from "./fanout-manifest.js";
 import { hasFinishRecord, launchStatePaths, readLaunchState } from "./lane-launch.js";
-import { resolveLaneName } from "./lane-paths.js";
 import { parseTicketFile } from "./ticket-file.js";
 const [HUMAN, , INTEGRATOR] = DECIDERS;
 const RULING_CAP = 10;
@@ -251,7 +250,6 @@ function requireNamed(ctx, ledger, lanes, id) {
     if (!named)
         throw new Refusal(UNATTENDED_OUT.refusedTicket(ctx.manifestKey, id));
 }
-export const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 function launchRecords(ctx) {
     const r = readLaunchState(launchStatePaths(ctx.gitCommonDir).state);
     if (!r.ok)
@@ -346,7 +344,7 @@ function waitingLines(ctx, ledger) {
             const reasons = left.flatMap((q) => (q.subject === id && q.why !== undefined ? [q.why] : []));
             return ticketLine(id, lane, ticket) + (reasons.length > 0 ? UNATTENDED_OUT.reason(reasons.join("；")) : "");
         }),
-        ...lanes.filter((l) => l.approval === "human" && !Object.hasOwn(launched, l.lane) && !hasFinishRecord(ctx.primary, recordNames(l)))
+        ...lanes.filter((l) => l.approval === "human" && !Object.hasOwn(launched, l.lane) && !hasFinishRecord(ctx.primary, ctx.recordNames(l)))
             .map((l) => UNATTENDED_OUT.waitsForCut(l.lane)),
         ...left.filter((q) => !questions.some((s) => s.id === q.subject))
             .map((q) => `${q.subject}：${q.question}${q.why === undefined ? "" : UNATTENDED_OUT.reason(q.why)}`),

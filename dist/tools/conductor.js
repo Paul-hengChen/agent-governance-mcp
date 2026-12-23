@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
 import { isManifestClosed, parseManifest, resolveWorktree } from "./fanout-manifest.js";
 import { OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes, hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
-import { HISTORY_BUCKET_RE } from "./lane-paths.js";
+import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost } from "./pr-host.js";
-import { UNATTENDED_OUT, recordNames, runUnattended, splitScenarioIds, } from "./unattended.js";
+import { UNATTENDED_OUT, runUnattended, splitScenarioIds } from "./unattended.js";
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
@@ -303,6 +303,7 @@ export function laterWaves(manifestText, wave) {
     }
     return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
 }
+const recordNames = (lane) => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 export function finishRecordNames(primary, git, run) {
     const names = new Set();
     for (const bucket of listConductorDir(primary, ".current/history", git, run).filter((b) => HISTORY_BUCKET_RE.test(b))) {
@@ -792,6 +793,7 @@ async function conductorUnattended(ctx, deps, command, manifest) {
         mailboxDir: paths.mailboxDir,
         manifestKey,
         run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
+        recordNames,
         integratorOpen: () => integratorOpen(deps, state, manifestKey),
         mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
         out: deps.out,

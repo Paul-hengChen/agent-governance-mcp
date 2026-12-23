@@ -40,6 +40,7 @@ export interface UnattendedContext {
         step: ConductorStep;
         wave: number;
     };
+    recordNames: (lane: DispatchableLane) => string[];
     integratorOpen: () => Promise<boolean>;
     mailIntegrator: (message: {
         re: string;
@@ -80,6 +81,5 @@ export declare const UNATTENDED_OUT: {
     refusedTopic: string;
 };
 export declare const splitScenarioIds: (ids: string) => string[];
-export declare const recordNames: (lane: DispatchableLane) => string[];
 export declare function runUnattended(ctx: UnattendedContext, command: UnattendedCommand): Promise<number>;
 //# sourceMappingURL=unattended.d.ts.map

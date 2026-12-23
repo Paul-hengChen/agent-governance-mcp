@@ -14,11 +14,9 @@ import {
   resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner, type LaunchDeps,
   type LaunchState, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
-import { HISTORY_BUCKET_RE } from "./lane-paths.js";
+import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
-import {
-  UNATTENDED_OUT, recordNames, runUnattended, splitScenarioIds, type ReplyRequest, type UnattendedCommand,
-} from "./unattended.js";
+import { UNATTENDED_OUT, runUnattended, splitScenarioIds, type ReplyRequest, type UnattendedCommand } from "./unattended.js";
 
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
@@ -370,6 +368,8 @@ export function laterWaves(manifestText: string, wave: number): { wave: number; 
   }
   return [...byWave.entries()].sort(([a], [b]) => a - b).map(([w, lanes]) => ({ wave: w, lanes }));
 }
+
+const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
 
 export function finishRecordNames(primary: string, git: GitRunner, run: ConductorRun): Set<string> {
   const names = new Set<string>();
@@ -844,6 +844,7 @@ async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, c
     mailboxDir: paths.mailboxDir,
     manifestKey,
     run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
+    recordNames,
     integratorOpen: () => integratorOpen(deps, state, manifestKey),
     mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
     out: deps.out,
