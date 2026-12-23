@@ -253,6 +253,10 @@ function loadConfigEntry(workspacePath) {
     if (typeof laneLaunchLimit === "number" && Number.isInteger(laneLaunchLimit) && laneLaunchLimit > 0) {
         result.laneLaunchLimit = laneLaunchLimit;
     }
+    const unattendedAfterMinutes = migration.payload.unattendedAfterMinutes;
+    if (typeof unattendedAfterMinutes === "number" && Number.isInteger(unattendedAfterMinutes) && unattendedAfterMinutes > 0) {
+        result.unattendedAfterMinutes = unattendedAfterMinutes;
+    }
     const prHost = migration.payload.prHost;
     if (isPrHostSetting(prHost)) {
         result.prHost = prHost;

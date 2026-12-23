@@ -1048,10 +1048,31 @@ function stepAudit(ctx, step) {
   if (undisposed.length > 0) throw new ReleaseStop("ADVISORY_UNDISPOSED", undisposed.map((f) => `npm audit flagged ${f.pkg} (${f.id}) with no disposition in ${ADVISORIES_REL}`).join("; "));
 }
 
-function stepHumanArtifacts(ctx) {
+const UNCHECKED_STATUS = "stopped — awaiting manual verification";
+function ticketDirOf(ctx) {
+  const given = jsonObject(readRepo(ctx, CONFIG_REL))?.ticketDir;
+  if (typeof given !== "string" || given.trim() === "" || path.isAbsolute(given)) return "docs/tickets";
+  const rel = path.relative(ctx.root, path.resolve(ctx.root, given));
+  return rel === "" || rel.split(path.sep)[0] === ".." ? "docs/tickets" : rel;
+}
+async function stopOnUncheckedTickets(ctx) {
+  const rel = ticketDirOf(ctx), dir = path.join(ctx.root, rel);
+  if (!existsSync(dir)) return;
+  let parseTicketFile;
+  try { ({ parseTicketFile } = await import(pathToFileURL(path.join(ROOT, "dist/tools/ticket-file.js")).href)); } catch (e) {
+    throw new ReleaseStop("INTERNAL", `the tickets in ${rel} cannot be read: dist/tools/ticket-file.js cannot be loaded (run npm run build) — ${e?.message ?? e}`);
+  }
+  const unchecked = readdirSync(dir).sort().filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md" && statSync(path.join(dir, name)).isFile()).flatMap((name) => {
+    const { fields } = parseTicketFile(readFileSync(path.join(dir, name), "utf-8"));
+    return fields.status === UNCHECKED_STATUS ? [fields.id ?? name] : [];
+  });
+  if (unchecked.length > 0) throw new ReleaseStop("DONE_MARK", `${unchecked.join(", ")}: status is "${UNCHECKED_STATUS}" — a person has not checked it yet; that check comes before the release`);
+}
+async function stepHumanArtifacts(ctx) {
   if (unreleasedEntry(readRepo(ctx, "CHANGELOG.md")) === null) throw entryMissing();
   const problems = checkPreMarks({ backlogText: readRepo(ctx, BACKLOG_REL), tickets: ctx.opts.tickets });
   if (problems.length > 0) throw new ReleaseStop("DONE_MARK", `${problems.join("; ")} — pre-mark each named row "**DONE … ${PRE_MARK}" on main first`);
+  await stopOnUncheckedTickets(ctx);
   stepAudit(ctx, "s3");
 }
 function stepPreflightCi(ctx) {
@@ -1059,11 +1080,12 @@ function stepPreflightCi(ctx) {
   const ci = ctx.runner.read("node", [VERIFY_RELEASE, "--ci-check"], { step: "s4", env });
   if (ci.status !== 0) throw new ReleaseStop("PREFLIGHT_CI_RED", `verify-release.mjs --ci-check exited ${ci.status} — ${failLines(ci)}`);
 }
-function stepVersion(ctx) {
+async function stepVersion(ctx) {
   const { runner: r, opts } = ctx;
   const fetched = r.mutate("git", ["fetch", "origin"], { step: "s5" });
   if (fetched.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "git fetch origin", fetched, "s5"));
   pullMain(ctx, "s5");
+  await stopOnUncheckedTickets(ctx);
   const pkg = jsonObject(readRepo(ctx, "package.json"));
   if (!pkg) throw incoherent("package.json is not a JSON object");
   opts.version = deriveVersion(pkg.version, opts.bump);
@@ -1130,7 +1152,7 @@ function stepMessage(ctx) {
 }
 
 const PHASES = {
-  prepare: [preInputs, preGh, prePrepare, step7a, step7b, step7c, step7d, step8aStage, step8aCitations, step8aSpecs, step8aCommitPushPr],
+  prepare: [preInputs, preGh, prePrepare, stopOnUncheckedTickets, step7a, step7b, step7c, step7d, step8aStage, step8aCitations, step8aSpecs, step8aCommitPushPr],
   publish: [preGh, prePublish, stepPublish],
   start: [preWorkDir, preGh, preStart, stepPrecondition, stepHumanArtifacts, stepPreflightCi, stepVersion, stepReleaseBranch,
     stepBumps, stepBuild, stepTest, stepDoneMark, stepMessage],

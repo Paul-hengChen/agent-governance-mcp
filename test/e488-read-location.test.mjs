@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, gitOk, git,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL, handOver,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, MANIFEST_REL, handOver, writeLaunchRecords,
 } from "./fixtures/e466/harness.mjs";
 import { manifestText } from "./fixtures/e443b/harness.mjs";
 
@@ -79,6 +79,7 @@ test("E488 S5: with artifacts and knowledge local, a manifest present only (untr
 
   const win2 = driver.win(id2);
   const openWrites = win2.writes.length;
+  writeLaunchRecords(env, { t1: 1, t2: 2 }, { manifestKey: key });
   sendWaveDone(env, { wave: 2, manifest: key, pr: 42 });
   const h2 = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
   const { conductorId } = await handOver(C, { ...env, manifestKey: key }, h2, { wave: 2 });
