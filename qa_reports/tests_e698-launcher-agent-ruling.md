@@ -108,3 +108,7 @@ S24 in the same way:
 
 - With the spec's rule (own name first, then `refs/remotes/origin/<start ref>`, neither is unmet) all 8 subtests pass, and so does every other test of the three files.
 - With a rule that never looks at origin (no local ref is unmet), the four subtests after the merge turn red.
+
+### Suite after these tests
+
+Run with a clean tree on the commit after `9297f7e7` (state files only), `npm run pretest` exit 0: 5281 passed, 5 failed. The five failures are the S24 entries of the expected-red file.
