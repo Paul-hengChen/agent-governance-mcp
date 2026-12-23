@@ -34,3 +34,47 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — three behaviours of the row check have no scenario or test, and the handling of quotations refuses valid rows.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E694-01, T-E694-02, T-E694-03, T-E694-04
+
+### Summary
+Adds scenarios S9–S11 with their tests, replaces a quotation by a filler that cannot touch a label, and exports the row reader as `readAgentDecision`, which `parseDecisions` now uses. Both required findings of round 1 are closed.
+
+### AC Completeness
+S1 — implemented — tools/fanout-manifest.ts:32, tools/fanout-manifest.ts:838
+S2 — implemented — tools/fanout-manifest.ts:882, tools/fanout-manifest.ts:888
+S3 — implemented — tools/fanout-manifest.ts:51, tools/fanout-manifest.ts:888
+S4 — implemented — tools/fanout-manifest.ts:841
+S5 — implemented — scripts/check-bookkeeping.mjs:13, scripts/check-bookkeeping.mjs:319
+S6 — implemented — tools/fanout-manifest.ts:2452 (unchanged code)
+S7 — implemented — tools/config.ts:319-322
+S8 — implemented — tools/fanout-manifest.ts:859-870, tools/fanout-manifest.ts:894
+S9 — implemented — tools/fanout-manifest.ts:849
+S10 — implemented — tools/fanout-manifest.ts:878
+S11 — implemented — tools/fanout-manifest.ts:850, tools/fanout-manifest.ts:876
+
+### Correctness
+recommended — tools/fanout-manifest.ts:53 — still open from round 1: `"` and a backtick open and close with the same mark, so two unrelated ones in different parts hide the label between them, and the row is refused with `"改回：" is missing` although it is there. It fails safe and follows the recorded decision; the message could mention the quotation marks.
+optional — tools/fanout-manifest.ts:845 — a `；` at the end of the row stays in the last part: `檢查：無；` is valid and reads as `無；`. The contract excludes only a separating `；`, so this is no violation, but a caller that compares `檢查` with `無` must allow for it.
+optional — tools/fanout-manifest.ts:854 — a topic that holds a quoted `：` is split inside the quotation (`裁決 「a：b」：…` gives the subject `「a`). The spec says that a topic runs to the first `：`, so the code is right and no scenario is needed.
+
+Scenario ids made only of `；` are now reported. The recorded decision that such a part counts as empty and S8 (no scenario id) already decide this case, so no scenario is needed.
+
+### Quality
+optional — specs/e694-agent-decider-rows.md:13 — the Acceptance Criteria line lists S1–S8 and not S9–S11; the ticket file holds all eleven.
+
+### Architecture
+ok
+
+The export stays inside the ticket's allowed paths, adds no behaviour to `validate`, and gives E699 one reading of the labels, as the ticket's recorded decision says. It meets the contract in `qa_reports/tests_e694-agent-decider-rows.md`: keys absent rather than empty, texts whole with their quotation marks, `problems` equal to what `validate` prints.
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — S1–S11 are implemented and tested, both required findings of round 1 are closed, and no finding blocks.
