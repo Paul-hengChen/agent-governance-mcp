@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages, ROOT,
-  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, handOver,
+  INTEGRATOR_SLASH, EXIT, OUT, takeoverLine, handOver, writeLaunchRecords,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -27,6 +27,7 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   const driver = h0.driver;
   const win1 = driver.win(id1);
   const openWrites = win1.writes.length;
+  writeLaunchRecords(env, { t1: 1 });
   sendWaveDone(env, { wave: 1, pr: 42 });
 
   const ha = makeDeps({ driver, answers: { pr: "OPEN", handoff: 0 } });
@@ -78,6 +79,7 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   assert.deepEqual([st.wave, st.windowId, st.step, st.manifest], [2, id2, "integrator-open", env.manifestKey]);
   assert.equal(messages(env.toIntegrator).length, 2, "no reply when every fact holds");
 
+  writeLaunchRecords(env, { t2: 2 });
   sendWaveDone(env, { wave: 2, pr: 43 });
   const win2 = driver.win(id2);
   const at2 = win2.writes.length;
@@ -95,6 +97,7 @@ test("S5: a wave-done report with an unmet fact keeps the integrator and replies
   const { h: p0, id: p1 } = await openWave(C, envP, undefined, 1);
   const pwin = p0.driver.win(p1);
   const pAt = pwin.writes.length;
+  writeLaunchRecords(envP, { t1: 1 });
   sendWaveDone(envP, { wave: 1, pr: 7 });
 
   const pe = makeDeps({ driver: p0.driver, answers: { pr: "CLOSED", handoff: 0 } });

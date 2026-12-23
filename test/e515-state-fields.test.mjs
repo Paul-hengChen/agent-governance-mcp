@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import {
   loadConductor, makeEnv, makeDeps, cleanup, cli, dump, readState, sendWaveDone,
-  OUT, makeThreeWaveEnv, HANDOVER, conductorFields,
+  OUT, makeThreeWaveEnv, HANDOVER, conductorFields, writeLaunchRecords,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -21,6 +21,7 @@ test("S6: over a three-wave run started by a human-opened conductor, with the wa
   const driver = h0.driver;
   assert.deepEqual(fields(env), { conductorWindowId: null, previousConductorWindowId: null, conductorReminderDue: false }, "open: no field set on a fresh run");
 
+  writeLaunchRecords(env, { t1: 1 });
   sendWaveDone(env, { wave: 1, pr: 11 });
   const w1 = makeDeps({ driver, answers });
   assert.equal(await cli(C, env, ["wave-done"], w1), 0, dump(w1));
@@ -54,6 +55,7 @@ test("S6: over a three-wave run started by a human-opened conductor, with the wa
   assert.equal(await cli(C, env, ["state"], hs), 0, dump(hs));
   assert.deepEqual(fields(env), afterS3, "state keeps the fields");
 
+  writeLaunchRecords(env, { t2: 2 });
   sendWaveDone(env, { wave: 2, pr: 12 });
   const w2 = makeDeps({ driver, answers });
   assert.equal(await cli(C, env, ["wave-done"], w2), 0, dump(w2));
@@ -71,6 +73,7 @@ test("S6: over a three-wave run started by a human-opened conductor, with the wa
   const afterS2 = { conductorWindowId: c3, previousConductorWindowId: null, conductorReminderDue: false };
   assert.deepEqual(fields(env), afterS2, "the integrator opened inside wave-done keeps the fields as S2 left them");
 
+  writeLaunchRecords(env, { t3: 3 });
   sendWaveDone(env, { wave: 3, pr: 13 });
   const w3 = makeDeps({ driver, answers });
   const opensBefore = driver.opens.length;
@@ -113,6 +116,7 @@ test("S7: a state file with none of the three fields loads for every command as 
   assert.deepEqual(hw.out, [OUT.woken(id1)]);
 
   asOldFile(env);
+  writeLaunchRecords(env, { t1: 1 });
   sendWaveDone(env, { wave: 1, pr: 42 });
   const hd = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
   assert.equal(await cli(C, env, ["wave-done"], hd), 0, dump(hd));
@@ -138,6 +142,7 @@ test("S7: a state file with none of the three fields loads for every command as 
   const ho = makeDeps({ driver });
   assert.equal(await cli(C, env, ["open", "--manifest", env.manifest, "--wave", "2"], ho), 0, dump(ho));
   asOldFile(env);
+  writeLaunchRecords(env, { t2: 2 });
   sendWaveDone(env, { wave: 2, pr: 43 });
   const hl = makeDeps({ driver, answers: { pr: "MERGED", handoff: 0 } });
   const opensBefore = driver.opens.length;
