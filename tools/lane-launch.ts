@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveTicketDir, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceConfig } from "./config.js";
 import {
-  FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree,
+  AGENT_DECIDER, FANOUT_CODES, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree,
   ticketIds, validateManifest, type DispatchableLane, type Manifest,
 } from "./fanout-manifest.js";
 import { integrationBranchOf } from "./fanout-handoff.js";
@@ -110,6 +110,11 @@ export const OUT = {
   refRulingNotStopped: (ticket: string, lane: string, status: string) =>
     `${ticket} is not stopped on a question in ${lane}'s worktree (status: ${status}); --resume-ruled resumes only a ticket at stopped — <reason>`,
   refRulingNone: (ticket: string) => `the manifest has no 人類 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
+  refRulingNoneUnattended: (ticket: string) =>
+    `the manifest has no 人類 or 代理 Decisions row whose 內容 begins 裁決 ${ticket}：; record the ruling there, then re-run`,
+  refRulingUsed: (row: number, ticket: string) =>
+    `Decisions row ${row} has already resumed ${ticket}; record a new ruling row or name another one with --source`,
+  refRulingNoSource: (ticket: string, source: string) => `no ruling row of ${ticket} has the 出處 ${source}; --source takes the cell as it stands`,
 };
 
 export function sendBackParagraph(toLaneFile: string, seq: number, report: number): string {
@@ -117,11 +122,22 @@ export function sendBackParagraph(toLaneFile: string, seq: number, report: numbe
     "這個 session 只處理這則退回：先 tw_get_state，讀那則訊息，照它修正並 commit，再照 lane protocol §6 送一份收工回報，然後結束 session，不等 close。";
 }
 
+const rulingFirstStep = (ticket: string): string =>
+  `這個 session 第一步：先 tw_get_state，把 ${ticket} 的票檔 status 改回 \`not started\`，這條 lane 裡 status 是 \`stopped — waiting on ${ticket}\` 的票也改回 \`not started\`，commit；然後照那一列的裁決做 ${ticket}。`;
+
 export function rulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string {
   return [
     `裁決：人類已裁決停下的票 ${ticket}，記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
     rowLine,
-    `這個 session 第一步：先 tw_get_state，把 ${ticket} 的票檔 status 改回 \`not started\`，這條 lane 裡 status 是 \`stopped — waiting on ${ticket}\` 的票也改回 \`not started\`，commit；然後照那一列的裁決做 ${ticket}。`,
+    rulingFirstStep(ticket),
+  ].join("\n");
+}
+
+export function agentRulingParagraph(ticket: string, manifestAbs: string, row: number, rowLine: string): string {
+  return [
+    `裁決：人類沒有及時回答停下的票 ${ticket} 的問題，由代理裁決，人類之後可能推翻；裁決記在 ${manifestAbs} 的 Decisions 表第 ${row} 列；這個 session 以下面這一列的全文為準，不以 worktree 裡的清單副本或信箱的信為準：`,
+    rowLine,
+    rulingFirstStep(ticket),
   ].join("\n");
 }
 
@@ -147,10 +163,12 @@ export interface LaneLaunchRecord {
   relaunch?: RelaunchRef;
   ruling?: RulingRef;
   accepted?: string[];
+  usedRulings?: UsedRuling[];
   updatedAt: string;
 }
 export interface RelaunchRef { toLane: number; report: number }
 export interface RulingRef { ticket: string; row: number }
+export interface UsedRuling { ticket: string; text: string }
 export interface ManifestLaunchState { lanes: Record<string, LaneLaunchRecord> }
 export interface LaunchState {
   version: 1;
@@ -185,7 +203,8 @@ export interface LaunchDeps {
   err: (line: string) => void;
 }
 export interface LaunchContext { manifestPath: string; manifestKey: string; primary: string; gitCommonDir: string }
-export interface LaunchOptions { wakeWeekly?: boolean; closeFinished?: boolean; relaunch?: string; resumeRuled?: { lane: string; ticket: string } }
+export interface ResumeRuledRequest { lane: string; ticket: string; source?: string }
+export interface LaunchOptions { wakeWeekly?: boolean; closeFinished?: boolean; relaunch?: string; resumeRuled?: ResumeRuledRequest }
 
 export function launchLimit(config: WorkspaceConfig): number {
   return config.laneLaunchLimit ?? DEFAULT_LANE_LAUNCH_LIMIT;
@@ -224,6 +243,8 @@ function isRecord(v: unknown): v is LaneLaunchRecord {
     (v.relaunch === undefined || (isObj(v.relaunch) && Number.isInteger(v.relaunch.toLane) && Number.isInteger(v.relaunch.report))) &&
     (v.ruling === undefined || (isObj(v.ruling) && typeof v.ruling.ticket === "string" && Number.isInteger(v.ruling.row))) &&
     (v.accepted === undefined || (Array.isArray(v.accepted) && v.accepted.every((t) => typeof t === "string"))) &&
+    (v.usedRulings === undefined || (Array.isArray(v.usedRulings) &&
+      v.usedRulings.every((u) => isObj(u) && typeof u.ticket === "string" && typeof u.text === "string"))) &&
     (Object.keys(HOST_SIGNALS) as HostSignal[]).every((k) => typeof signals[k] === "number");
 }
 
@@ -286,7 +307,7 @@ export function acquireLaunchLock(
 }
 
 export const LAUNCH_REQUEST_DIR = "agc-lane-launch.requests";
-export interface LaunchRequest { manifest: string; relaunch?: string; resumeRuled?: { lane: string; ticket: string } }
+export interface LaunchRequest { manifest: string; relaunch?: string; resumeRuled?: ResumeRuledRequest }
 
 export function launchRequestDir(gitCommonDir: string): string {
   return path.join(gitCommonDir, LAUNCH_REQUEST_DIR);
@@ -298,8 +319,8 @@ function parseRequest(text: string): LaunchRequest | undefined {
   if (!isObj(v) || typeof v.manifest !== "string") return undefined;
   if (typeof v.relaunch === "string") return { manifest: v.manifest, relaunch: v.relaunch };
   const r = v.resumeRuled;
-  if (isObj(r) && typeof r.lane === "string" && typeof r.ticket === "string") {
-    return { manifest: v.manifest, resumeRuled: { lane: r.lane, ticket: r.ticket } };
+  if (isObj(r) && typeof r.lane === "string" && typeof r.ticket === "string" && (r.source === undefined || typeof r.source === "string")) {
+    return { manifest: v.manifest, resumeRuled: { lane: r.lane, ticket: r.ticket, ...(r.source !== undefined ? { source: r.source } : {}) } };
   }
   return undefined;
 }
@@ -579,11 +600,15 @@ export function sessionOpenCommand(command: string): string {
 }
 const zeroSignals = (): SignalCounts => ({ weekly: 0, continuing: 0, stopped: 0, enter: 0, unknown: 0 });
 
+interface RulingRow { row: number; text: string; source: string; byAgent: boolean }
+type SessionPurpose = Pick<LaneLaunchRecord, "sessionTickets" | "relaunch" | "ruling" | "accepted" | "usedRulings">;
+
 class LaunchRun {
   private readonly records: Record<string, LaneLaunchRecord>;
   private readonly limit: number;
   private readonly ticketDirRel: string;
   private readonly mailboxRoot: string | undefined;
+  private readonly unattended: boolean;
   private readonly watched = new Set<string>();
 
   constructor(
@@ -595,6 +620,7 @@ class LaunchRun {
   ) {
     this.records = (state.manifests[ctx.manifestKey] ??= { lanes: {} }).lanes;
     this.limit = launchLimit(config);
+    this.unattended = config.unattendedAfterMinutes !== undefined;
     this.ticketDirRel = path.relative(ctx.primary, resolveTicketDir(ctx.primary));
     const mb = m.mailbox !== undefined ? resolveMailboxHeader(m.mailbox, ctx.primary) : undefined;
     this.mailboxRoot = mb?.ok ? mb.path : undefined;
@@ -760,23 +786,48 @@ class LaunchRun {
     const skipTickets = filtered ? ids.filter((id) => !remaining.includes(id)) : undefined;
     const r = renderPrompt(this.m, lane.lane, { batch: true, base: rec.baseSha, primary: this.ctx.primary, skipTickets });
     if (!r.ok || !wt.ok) return this.deps.out(OUT.notStarted(lane.lane, `render failed: ${!r.ok ? r.errors[0]?.code : wt.ok ? "" : wt.code}`));
-    const ruled = rec.ruling !== undefined ? this.rulingRow(rec.ruling.ticket, rec.ruling.row) : undefined;
+    const ruled = rec.ruling !== undefined ? this.resumedRow(rec, rec.ruling.ticket) : undefined;
+    const ruling = rec.ruling !== undefined && ruled !== undefined ? { ticket: rec.ruling.ticket, row: ruled.row } : rec.ruling;
     const accepted = rec.accepted !== undefined ? this.acceptanceRows(rec.accepted) : undefined;
     const prompt = rec.relaunch !== undefined && this.mailboxRoot !== undefined
       ? this.withSendBack(r.prompt, lane.lane, rec.relaunch)
       : ruled !== undefined ? this.withRuling(r.prompt, (rec.ruling as RulingRef).ticket, ruled)
       : accepted !== undefined ? this.withAcceptance(r.prompt, rec.accepted as string[], accepted) : r.prompt;
-    await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, filtered ? remaining : undefined, rec.relaunch, rec.ruling,
-      rec.accepted);
+    await this.session(lane, rec.wave, rec.baseSha, wt.path, prompt, OUT.resumed, {
+      sessionTickets: filtered ? remaining : undefined, relaunch: rec.relaunch, ruling, accepted: rec.accepted,
+    });
   }
 
-  private rulingRow(ticket: string, row?: number): { row: number; line: string } | undefined {
-    const rules = (d: Manifest["decisions"]["rows"][number]): boolean => d.decider === "人類" && d.content.startsWith(`裁決 ${ticket}：`);
-    const rows = this.m.decisions.rows.filter((d) => rules(d) && (row === undefined || d.row === row));
-    const d = rows.at(-1);
-    if (d === undefined) return undefined;
-    const line = (this.manifestText.split("\n")[d.line - 1] ?? "").replace(/\r$/, "");
-    return { row: d.row, line };
+  private rulingRows(ticket: string, agentToo = this.unattended): RulingRow[] {
+    const lines = this.manifestText.split("\n");
+    return this.m.decisions.rows
+      .filter((d) => (d.decider === "人類" || (agentToo && d.decider === AGENT_DECIDER)) && d.content.startsWith(`裁決 ${ticket}：`))
+      .map((d) => ({
+        row: d.row, text: (lines[d.line - 1] ?? "").replace(/\r$/, ""), source: d.source.trim(), byAgent: d.decider === AGENT_DECIDER,
+      }));
+  }
+
+  private usedRulings(rec: LaneLaunchRecord | undefined): UsedRuling[] {
+    if (rec?.usedRulings !== undefined) return rec.usedRulings;
+    if (rec?.ruling === undefined) return [];
+    const { ticket, row } = rec.ruling;
+    return this.rulingRows(ticket, true).filter((r) => r.row === row).map((r) => ({ ticket, text: r.text }));
+  }
+
+  private resumedRow(rec: LaneLaunchRecord, ticket: string): RulingRow | undefined {
+    const text = this.usedRulings(rec).filter((u) => u.ticket === ticket).at(-1)?.text;
+    return this.rulingRows(ticket, true).filter((r) => r.text === text).at(-1);
+  }
+
+  private pickRuling(rec: LaneLaunchRecord, ticket: string, source: string | undefined): RulingRow | { refused: string } {
+    const rows = this.rulingRows(ticket);
+    const picked = (source === undefined ? rows : rows.filter((r) => r.source === source.trim())).at(-1);
+    if (picked === undefined) {
+      if (source !== undefined) return { refused: OUT.refRulingNoSource(ticket, source) };
+      return { refused: this.unattended ? OUT.refRulingNoneUnattended(ticket) : OUT.refRulingNone(ticket) };
+    }
+    const uses = this.usedRulings(rec).filter((u) => u.ticket === ticket && u.text === picked.text).length;
+    return uses >= rows.filter((r) => r.text === picked.text).length ? { refused: OUT.refRulingUsed(picked.row, ticket) } : picked;
   }
 
   private acceptanceRows(tickets: string[]): string[] | undefined {
@@ -796,11 +847,12 @@ class LaunchRun {
     return `${prompt}\n\n${acceptParagraph(tickets.join(", "), this.ctx.manifestPath, rowLines)}`;
   }
 
-  private withRuling(prompt: string, ticket: string, ruled: { row: number; line: string }): string {
-    return `${prompt}\n\n${rulingParagraph(ticket, this.ctx.manifestPath, ruled.row, ruled.line)}`;
+  private withRuling(prompt: string, ticket: string, ruled: RulingRow): string {
+    const paragraph = ruled.byAgent ? agentRulingParagraph : rulingParagraph;
+    return `${prompt}\n\n${paragraph(ticket, this.ctx.manifestPath, ruled.row, ruled.text)}`;
   }
 
-  private async resumeRuled(laneId: string, ticket: string): Promise<string | undefined> {
+  private async resumeRuled({ lane: laneId, ticket, source }: ResumeRuledRequest): Promise<string | undefined> {
     const lane = this.m.dispatchable.find((l) => l.lane === laneId);
     if (lane === undefined) return OUT.refRulingUnknown(laneId);
     const ids = ticketIds(lane.ticket);
@@ -812,8 +864,8 @@ class LaunchRun {
     const statuses = laneTicketStatuses(wt.path, this.ticketDirRel, ids);
     const status = statuses.get(ticket);
     if (!isQuestionStop(status)) return OUT.refRulingNotStopped(ticket, laneId, status ?? "none");
-    const ruled = this.rulingRow(ticket);
-    if (ruled === undefined) return OUT.refRulingNone(ticket);
+    const ruled = this.pickRuling(rec, ticket, source);
+    if ("refused" in ruled) return ruled.refused;
     if ((await closeWindow(this.deps.driver, this.deps.clock, rec.windowId)) !== "closed") return OUT.refRelaunchNotClosed(laneId, rec.windowId);
     const waiting = `stopped — waiting on ${ticket}`;
     const listed = ids.filter((id) => id === ticket || statuses.get(id) === waiting || !isSettled(statuses.get(id)));
@@ -823,7 +875,9 @@ class LaunchRun {
     if (!r.ok) return `render failed: ${r.errors[0]?.code}`;
     const ref: RulingRef = { ticket, row: ruled.row };
     await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withRuling(r.prompt, ticket, ruled),
-      (l, id) => OUT.ruled(l, id, ticket, ref.row), filtered ? listed : undefined, undefined, ref);
+      (l, id) => OUT.ruled(l, id, ticket, ref.row), {
+        sessionTickets: filtered ? listed : undefined, ruling: ref, usedRulings: [...this.usedRulings(rec), { ticket, text: ruled.text }],
+      });
     return undefined;
   }
 
@@ -849,7 +903,7 @@ class LaunchRun {
       const r = renderPrompt(this.m, laneId, { batch: true, base: rec.baseSha, primary: this.ctx.primary });
       if (!r.ok) return `render failed: ${r.errors[0]?.code}`;
       await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withAcceptance(r.prompt, stopped, acceptedRows),
-        (l, id) => OUT.accepted(l, id, stopped.join(", ")), undefined, undefined, undefined, stopped);
+        (l, id) => OUT.accepted(l, id, stopped.join(", ")), { accepted: stopped });
       return undefined;
     }
     if (anyTicketStopped(statuses)) return OUT.refRelaunchStopped(laneId);
@@ -866,7 +920,7 @@ class LaunchRun {
     if (!r.ok) return `render failed: ${r.errors[0]?.code}`;
     const ref: RelaunchRef = { toLane: answer.seq, report };
     await this.session(lane, rec.wave, rec.baseSha, wt.path, this.withSendBack(r.prompt, laneId, ref),
-      (l, id) => OUT.relaunched(l, id, ref.toLane), filtered ? remaining : undefined, ref);
+      (l, id) => OUT.relaunched(l, id, ref.toLane), { sessionTickets: filtered ? remaining : undefined, relaunch: ref });
     return undefined;
   }
 
@@ -886,18 +940,20 @@ class LaunchRun {
       this.update(lane.lane, { status: "start-failed", reason: why });
       return this.deps.out(OUT.startFailed(lane.lane, why));
     }
-    await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, remaining);
+    await this.session(lane, rec.wave, rec.baseSha, wt.path, r.prompt, line, { sessionTickets: remaining });
   }
 
   private async session(
     lane: DispatchableLane, wave: number, baseSha: string, worktree: string, prompt: string, line: (lane: string, id: string) => string,
-    sessionTickets?: string[], relaunch?: RelaunchRef, ruling?: RulingRef, accepted?: string[],
+    purpose: SessionPurpose = {},
   ): Promise<void> {
+    const { sessionTickets, relaunch, ruling, accepted, usedRulings = this.usedRulings(this.records[lane.lane]) } = purpose;
     const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
     this.records[lane.lane] = {
       status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
       ...(sessionTickets !== undefined ? { sessionTickets } : {}), ...(relaunch !== undefined ? { relaunch } : {}),
-      ...(ruling !== undefined ? { ruling } : {}), ...(accepted !== undefined ? { accepted } : {}), updatedAt: "",
+      ...(ruling !== undefined ? { ruling } : {}), ...(accepted !== undefined ? { accepted } : {}),
+      ...(usedRulings.length > 0 ? { usedRulings } : {}), updatedAt: "",
     };
     this.update(lane.lane, {});
     const s = await startSession(this.deps.driver, this.deps.clock, windowId, prompt);
@@ -951,7 +1007,7 @@ class LaunchRun {
     for (let req = next(); req !== undefined; req = next()) {
       const lane = req.relaunch ?? req.resumeRuled?.lane;
       const refused = req.relaunch !== undefined ? await this.relaunch(req.relaunch)
-        : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled.lane, req.resumeRuled.ticket) : undefined;
+        : req.resumeRuled !== undefined ? await this.resumeRuled(req.resumeRuled) : undefined;
       if (refused !== undefined) this.deps.err(OUT.refused(refused));
       else if (lane !== undefined) this.watched.add(lane);
     }
@@ -998,7 +1054,7 @@ class LaunchRun {
       }
     }
     if (this.opts.resumeRuled !== undefined) {
-      const refused = await this.resumeRuled(this.opts.resumeRuled.lane, this.opts.resumeRuled.ticket);
+      const refused = await this.resumeRuled(this.opts.resumeRuled);
       if (refused !== undefined) {
         this.deps.err(OUT.refused(refused));
         return 1;
@@ -1024,12 +1080,15 @@ class LaunchRun {
   }
 }
 
+const resumeRuledFlag = ({ lane, ticket, source }: ResumeRuledRequest): string =>
+  `${RESUME_RULED_FLAG} ${lane} ${ticket}${source !== undefined ? ` ${SOURCE_FLAG} ${shellQuote(source)}` : ""}`;
+
 function enqueueOrRefuse(
   ctx: LaunchContext, deps: LaunchDeps, opts: LaunchOptions, lockFile: string, busy: { pid: number; manifest?: string },
 ): number | undefined {
   const refuseBusy = (): number => { deps.err(OUT.refused(OUT.refusedBusy(busy.pid))); return 1; };
   const flag = opts.relaunch !== undefined ? `${RELAUNCH_FLAG} ${opts.relaunch}`
-    : opts.resumeRuled !== undefined ? `${RESUME_RULED_FLAG} ${opts.resumeRuled.lane} ${opts.resumeRuled.ticket}` : undefined;
+    : opts.resumeRuled !== undefined ? resumeRuledFlag(opts.resumeRuled) : undefined;
   if (flag === undefined || opts.closeFinished === true || busy.manifest !== ctx.manifestPath) return refuseBusy();
   const req: LaunchRequest = {
     manifest: ctx.manifestPath, ...(opts.relaunch !== undefined ? { relaunch: opts.relaunch } : {}),
@@ -1304,18 +1363,20 @@ export function itermInstalled(home: string = os.homedir()): boolean {
 }
 
 export const LANE_LAUNCH_USAGE =
-  "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
+  "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <出處>]]";
 export const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export const CLOSE_FINISHED_FLAG = "--close-finished";
 export const RELAUNCH_FLAG = "--relaunch";
 export const RESUME_RULED_FLAG = "--resume-ruled";
+export const SOURCE_FLAG = "--source";
 
 export function parseLaneLaunchArgv(argv: string[]): { manifest: string; opts: LaunchOptions } | undefined {
   const [manifest, ...rest] = argv;
   if (manifest === undefined || manifest.startsWith("-")) return undefined;
   const flags: string[] = [];
   let relaunch: string | undefined;
-  let resumeRuled: { lane: string; ticket: string } | undefined;
+  let resumeRuled: ResumeRuledRequest | undefined;
+  let source: string | undefined;
   const bad = (v: string | undefined): boolean => v === undefined || v.startsWith("-");
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === RELAUNCH_FLAG) {
@@ -1327,11 +1388,19 @@ export function parseLaneLaunchArgv(argv: string[]): { manifest: string; opts: L
       const ticket = rest[++i];
       if (resumeRuled !== undefined || bad(lane) || bad(ticket)) return undefined;
       resumeRuled = { lane, ticket };
+    } else if (rest[i] === SOURCE_FLAG) {
+      const value = rest[++i];
+      if (source !== undefined || bad(value) || value.trim() === "") return undefined;
+      source = value;
     } else flags.push(rest[i]);
   }
   if (new Set(flags).size !== flags.length || !flags.every((a) => a === WAKE_WEEKLY_FLAG || a === CLOSE_FINISHED_FLAG)) return undefined;
   const closeFinished = flags.includes(CLOSE_FINISHED_FLAG);
   if ([closeFinished, relaunch !== undefined, resumeRuled !== undefined].filter(Boolean).length > 1) return undefined;
+  if (source !== undefined) {
+    if (resumeRuled === undefined) return undefined;
+    resumeRuled = { ...resumeRuled, source };
+  }
   return {
     manifest,
     opts: {
