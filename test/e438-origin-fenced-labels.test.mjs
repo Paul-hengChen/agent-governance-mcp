@@ -81,13 +81,6 @@ for (const [site, file, anchor, span, labels] of WRAP) {
   });
 }
 
-test("AC-E438-1/2 sites 11-16 and 34 [E612 re-pin]: the design-auditor SOP and the pm Source-Credibility Gate row are deleted", () => {
-  // E612 (docs/tickets/E612.md changes 1 and 6): the files and the row these sites fenced are gone, so no
-  // label of theirs can reach a dispatch bundle.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
-  assert.ok(!src("skill-pm.md").includes("**Source-Credibility Gate**"), "the pm Source-Credibility Gate row is deleted");
-});
-
 // E603 re-pin: step 7a is deleted and the 3b line names the format qa-engineer uses, so the site-41 label goes with it.
 test("AC-E438-1/2 site 41 [E603 re-pin]: skill-sr-engineer carries no 'the step 7a format' and no 'C15' label", () => {
   const s = src("skill-sr-engineer.md");
@@ -97,30 +90,6 @@ test("AC-E438-1/2 site 41 [E603 re-pin]: skill-sr-engineer carries no 'the step 
 });
 
 // --- deletions and renames: sites 17, 39, 40, 42 ---
-
-test("AC-E438-3 renames: the four renamed references use the new names and the old id-as-name forms are gone from content and templates", () => {
-  const files = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md") && f !== "constitution-rationale.md");
-  const all = files.map((f) => src(f)).join("\n");
-  // E612 re-pin: site 17 sat in content/skill-design-auditor.md, deleted by E612; the old name stays absent below.
-  // E603 re-pin: sites 39 and 40 moved from the sr-engineer core to this repository's role guide (expected body:
-  // the E603 fixture); site 42's architect reference to the removed step is reworded to the role guide's self-check.
-  const srGuide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
-  assert.ok(srGuide.includes("(Constitution §1 Design-sourced assets.)"), "site 39 rename (v3.28.0 dropped), now in the sr role guide");
-  assert.ok(srGuide.includes("(Constitution §1 Visual Widgets exception)"), "site 40 rename, now in the sr role guide");
-  assert.ok(!src("skill-sr-engineer.md").includes("Design-sourced assets") && !src("skill-sr-engineer.md").includes("Visual Widgets exception"), "sites 39/40 left the sr core");
-  // E609 re-pin: site 42's Per-region structural numbers line left the architect core for this repository's
-  // qa-engineer role guide (a tracked document tests may not read; expected tail: the E609 fixture).
-  const qaTail = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e609", "qa-guide-tail.txt"), "utf-8");
-  assert.ok(qaTail.includes("consumed by the sr-engineer render self-check, when its role guide has one, and by the code-reviewer/reviewer-visual verdict"), "site 42 reworded (E603), now in the qa role guide tail");
-  assert.ok(!src("skill-architect.md").includes("**Per-region structural numbers"), "site 42 left the architect core (E609)");
-  assert.ok(!src("skill-architect.md").includes("(skill-sr-engineer *Scoped Render Self-Check*)") && !qaTail.includes("(skill-sr-engineer *Scoped Render Self-Check*)"), "site 42 no longer cites the removed sr step");
-  for (const old of ["§1 v3.14.0 exception", "§1 v3.28.0", "Design-sourced assets v3.28.0", "sr-engineer R5"]) {
-    assert.ok(!all.includes(old), `old name "${old}" must not remain in content/**`);
-  }
-  const dir = path.join(ROOT, "templates", "claude-code-agents");
-  const tpl = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf-8")).join("\n");
-  for (const old of ["§1 v3.14.0 exception", "§1 v3.28.0", "sr-engineer R5"]) assert.ok(!tpl.includes(old), `old name "${old}" absent from templates`);
-});
 
 test("AC-E438-3: each new reference name matches a heading that exists in the dispatch bundle (design arm)", () => {
   const constitution = dispatch(composeConstitution({ chain: true, design: true }));

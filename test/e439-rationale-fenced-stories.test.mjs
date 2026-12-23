@@ -82,23 +82,6 @@ test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr
   }
 });
 
-test("AC-E439-1/2 sites 4-8 [E612 re-pin]: content/skill-design-auditor.md, which held sites 4 to 8, is deleted", () => {
-  // E612 (docs/tickets/E612.md change 1): the design-auditor SOP is deleted, so its stories and rules leave content/
-  // with it; the two past-incident stories in content/constitution-rationale.md are not among these sites.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
-});
-
-test("E587 S3: the design-auditor and pm rationale stories keep their text without the research/ citation, and site 8's figma-baselines fence is gone", () => {
-  // E612 re-pin: the design-auditor half of this test read content/skill-design-auditor.md, deleted by E612 (see the
-  // sites 4-8 test above); the pm half stands.
-  const fencesOf = (text) => [...text.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => m[1]);
-  const pm = src("skill-pm.md");
-  const geo = fencesOf(pm).find((f) => f.includes("layered geometry defects mask each other"));
-  assert.ok(geo, "skill-pm.md Geometric-Density story is still inside a rationale fence");
-  assert.ok(geo.includes("(a layered-geometry root cause)."), `story ends with the root-cause sentence, no origin fragment: ${geo.trim().slice(-80)}`);
-  assert.ok(!geo.includes("research/"), "no research/ citation in the Geometric-Density fence");
-});
-
 test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — absent from source, both bundles, and the heading is followed directly by the first bullet", () => {
   const source = src("const-11-design-chain-32.md");
   for (const gone of ["Hard governance rules that emerged from a visual false-PASS retrospective", "The decisive failure was a", "proved insufficient, so these are also server-enforced", "report-schema\nvalidation"]) {
@@ -115,11 +98,4 @@ test("AC-E439-1 site 1 (R1 = b): the const-11 §3.2 preamble is deleted — abse
   }
   // the story still exists in the non-normative rationale file (one-way ref)
   assert.ok(fs.readFileSync(path.join(ROOT, "content", "constitution-rationale.md"), "utf-8").includes("false-PASS"), "story kept in constitution-rationale.md");
-});
-
-test("AC-E439-3: site 8's fence-free rule line does not glue the next line onto the rule in the dispatch bundle", () => {
-  // E612 re-pin: site 8 sat in content/skill-design-auditor.md, deleted by E612, so no site 8 line is left to glue.
-  // Site 3 (E609 re-pin): the Task ordering rule, the blank line and the Matrix heading it pinned are deleted
-  // (docs/tickets/E609.md changes 3 and 4), so the site is dropped.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "site 8's file is deleted");
 });

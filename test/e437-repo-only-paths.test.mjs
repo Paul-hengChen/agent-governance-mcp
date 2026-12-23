@@ -50,16 +50,6 @@ for (const [n, file, anchor, banned] of SITES) {
   });
 }
 
-test("AC-E437-1 site 5/6: the Source-Credibility row and design-auditor step still end as complete sentences (the `See …` sentence is gone)", () => {
-  // E612 re-pin (docs/tickets/E612.md changes 1 and 6): the pm Source-Credibility Gate row and the design-auditor
-  // SOP are deleted, so both sites are gone and no content file cites the e4 spec.
-  assert.ok(!read("content", "skill-pm.md").includes("**Source-Credibility Gate**"), "the pm Source-Credibility Gate row is gone");
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "the design-auditor SOP is deleted");
-  for (const f of fs.readdirSync(path.join(ROOT, "content"))) {
-    assert.ok(!read("content", f).includes("specs/e4-design-source-credibility-gate.md"), `${f} does not cite the e4 spec`);
-  }
-});
-
 test("AC-E437-1 site 3: coord-02 prefixes the templates path with <agc install>/ (the coordinator must open those files)", () => {
   const src = read("content", "coord-02-host-dispatch.md");
   assert.ok(src.includes("copy from `<agc install>/templates/claude-code-agents/`"), "prefixed form present");

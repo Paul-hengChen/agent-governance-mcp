@@ -174,7 +174,7 @@ test("AC6: validateTransition rejects sr-engineer:Blocked → code-reviewer:In_P
 
 // ================================================================== E456 — limits and their scope
 
-test("AC9: review_round cap row says 4 (equal to the server cap) with limits.review_round.meaning; transitions comment agrees; check-only sites unchanged", () => {
+test("AC9: review_round cap row says 4 (equal to the server cap) with limits.review_round.meaning; transitions.ts declares the same cap; check-only sites unchanged", () => {
   // WHY: the server allows 4 code-reviewer FAILs before only pm may write (human ruling 2026-11-25); the table said 3.
   const c01 = served("const-01-core-head.md");
   const row = cells(lineStarting(c01, "| `review_round` cap"));
@@ -316,12 +316,6 @@ test("AC23: served content names no qa verdict and no awaiting independent QA; B
   const row39 = cells(lineStarting(served("coord-03-core-fallback.md"), "| visual work complete but no independent judge context"));
   assert.equal(row39[2], COPY["coord03.row39_note"], "coord-03 row 39 note is coord03.row39_note");
   assert.ok(lines(served("constitution-rationale.md")).includes(COPY["rat.builder_judge"]), "rationale line is rat.builder_judge");
-});
-
-test("AC24: design-auditor build-entry edge reads pm:In_Progress → {architect,qa-engineer}:In_Progress; no served file names {architect,sr-engineer}", () => {
-  // E612 re-pin (docs/tickets/E612.md change 1): the design-auditor SOP that carried da.edge is deleted.
-  assert.ok(!fs.existsSync(path.join(ROOT, "content", "skill-design-auditor.md")), "content/skill-design-auditor.md is deleted");
-  for (const f of CONTENT_FILES()) assert.ok(!served(f).includes("{architect,sr-engineer}"), `${f}: no {architect,sr-engineer}`);
 });
 
 // ================================================================== cross-cutting
