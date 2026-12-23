@@ -1,0 +1,30 @@
+# T-E697-01
+# tw_switch_role refuses the role spec-workshop
+test/e697-spec-workshop-subagent.test.mjs | S1: tw_switch_role(spec-workshop) returns the spec-workshop SOP with recommended model opus and the architecture map index when the workspace names a map, and spec-workshop is still not an agent_id role
+test/e423-spec-workshop.test.mjs | AC3: tw_switch_role accepts role spec-workshop, still rejects an unknown role, and transitions.ts never mentions spec-workshop
+# templates/claude-code-agents/spec-workshop.md does not exist
+test/e697-spec-workshop-subagent.test.mjs | S2: templates/claude-code-agents/spec-workshop.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(spec-workshop)
+test/e423-spec-workshop.test.mjs | AC4: prompts/spec-workshop.ts is a thin buildPromptForRole wrapper; its subagent template exists
+# the spec-workshop SOP has neither the new Purpose sentences nor the exception
+test/e697-spec-workshop-subagent.test.mjs | S3 (SOP half): the composed spec-workshop SOP names docs/unattended-mode.md and when to read it, and its never-a-subagent line names the one exception
+test/e423-spec-workshop.test.mjs | AC7: SOP carries the no-handoff prohibition verbatim, no call instruction, and the not-subagent line with its one exception
+# the ticket-reviewer SOP has no section An agent ruling
+test/e697-spec-workshop-subagent.test.mjs | S4 (SOP half): the served and composed ticket-reviewer SOP names docs/unattended-mode.md and when to read it, and its review of a ticket cut keeps no round limit
+# the spec-workshop cap is 3432, the SOP still measures 3339
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+# T-E697-02
+# tw_switch_role does not list spec-workshop
+test/e392-subagent-templates.test.mjs | AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 8-value set
+test/e481-ticket-reviewer.test.mjs | S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with recommended model opus, every earlier role is still accepted, and the role stays outside the routing chain
+# the ticket-reviewer SOP has no section An agent ruling
+test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks seven things, writes nothing, never approves, and asks for a fresh session
+# templates/claude-code-agents/spec-workshop.md does not exist
+test/subagent-templates.test.mjs | AC1: templates/claude-code-agents/ contains the expected 10 subagent files
+test/subagent-templates.test.mjs | AC1: every template carries name / model / description frontmatter (S01-S03)
+test/subagent-templates.test.mjs | AC1: every template body delegates to tw_get_state + tw_switch_role (S04 contract)
+test/subagent-templates.test.mjs | AC1 contract: each template tier mirrors content/skill-*.md recommended_model
+test/subagent-templates.test.mjs | v3.21.1 AC1: every template body contains the watermark reminder, tier-agnostic (v3.58.0, C5a)
+test/subagent-templates.test.mjs | v3.21.1 AC3: adding watermark line did not mutate any template frontmatter
+test/subagent-templates.test.mjs | v3.21.2 AC1: every template body's FIRST non-blank line is the CRITICAL: watermark reminder, tier-agnostic (v3.58.0, C5a)
+test/subagent-templates.test.mjs | v3.21.2 AC2: non-haiku templates do NOT contain an example reply suffix line
+test/subagent-templates.test.mjs | E435: no subagent template makes qa-engineer the closing role; code-reviewer's template writes PASS

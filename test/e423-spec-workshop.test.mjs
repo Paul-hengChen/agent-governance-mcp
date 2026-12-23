@@ -106,11 +106,11 @@ test("AC2: stdio prompts/list names spec-workshop with its description; prompts/
   assert.ok(text.includes("# Skill: spec-workshop"), "SOP body loaded");
 });
 
-test("AC3: tw_switch_role rejects role spec-workshop; role.ts and transitions.ts never mention it", async () => {
+test("AC3: tw_switch_role accepts role spec-workshop, still rejects an unknown role, and transitions.ts never mentions spec-workshop", async () => {
   const entry = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role registered");
   const ws = mkWs("e423-ac3-");
-  assert.ok(!entry.inputSchema.properties.role.enum.includes("spec-workshop"), "advertised JSON Schema enum excludes it");
+  assert.ok(entry.inputSchema.properties.role.enum.includes("spec-workshop"), "advertised JSON Schema enum includes it");
   const rejects = async (role) => {
     try {
       const r = await entry.run({ workspace_path: ws, role });
@@ -119,17 +119,16 @@ test("AC3: tw_switch_role rejects role spec-workshop; role.ts and transitions.ts
       return true;
     }
   };
-  assert.equal(await rejects("spec-workshop"), true, "the zod boundary rejects role spec-workshop");
-  assert.equal(await rejects("pm"), false, "control: a real role is accepted");
-  assert.ok(!/spec-workshop/.test(read("tools", "role.ts")), "tools/role.ts must not mention spec-workshop");
+  assert.equal(await rejects("spec-workshop"), false, "the zod boundary accepts role spec-workshop");
+  assert.equal(await rejects("not-a-role"), true, "control: an unknown role is still rejected");
   assert.ok(!/spec-workshop/.test(read("tools", "transitions.ts")), "tools/transitions.ts must not mention spec-workshop");
 });
 
-test("AC4: prompts/spec-workshop.ts is a thin buildPromptForRole wrapper; no subagent template exists", () => {
+test("AC4: prompts/spec-workshop.ts is a thin buildPromptForRole wrapper; its subagent template exists", () => {
   const ts = read("prompts", "spec-workshop.ts");
   assert.match(ts, /export function buildSpecWorkshopPrompt/);
   assert.match(ts, /buildPromptForRole\(\s*\n?\s*"skill-spec-workshop\.md"/);
-  assert.equal(fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "spec-workshop.md")), false);
+  assert.equal(fs.existsSync(path.join(ROOT, "templates", "claude-code-agents", "spec-workshop.md")), true);
 });
 
 const SW_BUNDLE = (() => {
@@ -156,12 +155,12 @@ test("AC6: composed prompt carries all seven SOP step units (six steps + the sho
   assert.ok(SW_BUNDLE.includes("The short form writes no wave table."));
 });
 
-test("AC7: SOP carries the no-handoff prohibition verbatim, no call instruction, and the not-subagent line", () => {
+test("AC7: SOP carries the no-handoff prohibition verbatim, no call instruction, and the not-subagent line with its one exception", () => {
   assert.ok(SOP.includes(NO_HANDOFF), "sop.no-handoff verbatim");
   const names = ["tw_update_state", "tw_add_task", "tw_complete_task", "tw_rollback_task", "tw_void_task", "tw_sync"];
   const mentioning = SOP.split("\n").filter((l) => names.some((n) => l.includes(n)));
   assert.deepEqual(mentioning, [NO_HANDOFF], "every mention of a write tool is inside the prohibition line");
-  assert.ok(SOP.includes("This role is never dispatched as a subagent: a subagent has no channel for rounds of dialogue with the human."));
+  assert.ok(SOP.includes("This role is never dispatched as a subagent, because a subagent has no channel for rounds of dialogue with the human, with one exception: in unattended mode it is dispatched for one agent ruling, or to write the ticket that a human's reply calls for."));
 });
 
 test("AC8: entry condition — three entry kinds, several items, named items only, split/merge, small work to coordinator", () => {

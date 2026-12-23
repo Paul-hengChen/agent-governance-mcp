@@ -18,6 +18,7 @@ export const ROLE_SKILL_MAP = {
     "architect": "skill-architect.md",
     "coordinator": "skill-coordinator.md",
     "ticket-reviewer": "skill-ticket-reviewer.md",
+    "spec-workshop": "skill-spec-workshop.md",
 };
 export function switchRole(role, workspacePath) {
     const skillFile = ROLE_SKILL_MAP[role];

@@ -57,7 +57,7 @@ How the file is read:
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
 | `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator |
-| `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm` and `ticket-reviewer` |
+| `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm`, `spec-workshop` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
 ### `taskPattern` — task-line pattern (optional)
@@ -469,7 +469,7 @@ Semantics:
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
-Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm` and `ticket-reviewer` in the field `architecture_map_index`. Those role SOPs tell the role to read the section that matches the question before it states how the project works.
+Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm`, `spec-workshop` and `ticket-reviewer` in the field `architecture_map_index`. Those role SOPs tell the role to read the section that matches the question before it states how the project works.
 
 ```json
 {
@@ -489,7 +489,7 @@ The index is a fenced data block headed `## Architecture Map Index`, placed afte
 Semantics:
 
 - **Optional.** A path relative to the repository root and inside it. A value that is not a string, is empty, is absolute (POSIX or Windows form, or starts with a drive letter), starts with `~`, or normalizes to `.` or to a path starting with `..` is refused: the key reads as absent, every other key still loads, and the config is not reported as broken (no `config_error`).
-- **Read on every prompt.** The map file is read when the prompt is built (and on each `tw_switch_role` call for `pm` and `ticket-reviewer`), so an edit to the map shows up on the next call.
+- **Read on every prompt.** The map file is read when the prompt is built (and on each `tw_switch_role` call for `pm`, `spec-workshop` and `ticket-reviewer`), so an edit to the map shows up on the next call.
 - **No other role.** No other prompt and no other `tw_switch_role` role carries the index.
 
 ### `roleGuides` — your own role guide on top of agc's core SOP (optional)
@@ -577,7 +577,7 @@ Each of these role SOPs is one file. Drop any of these in `.current/` to replace
 .current/skill-ticket-reviewer.md
 ```
 
-- **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and the `conductor`, `integrator`, `spec-workshop` and `ticket-reviewer` prompts each read the file of their own name) and `tw_switch_role` for `coordinator` and `ticket-reviewer`. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
+- **Who reads them.** The role prompts (`/teamwork` reads `skill-coordinator.md`, `teamwork-lite` reads `skill-coordinator-lite.md`, and the `conductor`, `integrator`, `spec-workshop` and `ticket-reviewer` prompts each read the file of their own name) and `tw_switch_role` for `coordinator`, `spec-workshop` and `ticket-reviewer`. The optional SessionStart hook reads `skill-coordinator-lite.md`, or `skill-coordinator.md` with `AGC_DEFAULT_SKILL=full`.
 - **`skill-reviewer-visual.md`** has no prompt of its own and no whole-file override: the code-reviewer's SOP tells the agent to read the bundled file for a feature with visual baselines; a workspace `.current/skill-reviewer-visual.md` is not read.
 - **`skill-coordinator.md`** is not a bundled file: the coordinator's SOP is put together from the `coord-*.md` parts below. A whole-file `.current/skill-coordinator.md` replaces all of them and is served exactly as written.
 - **Not for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` or `architect`.** Each is served as agc's core SOP plus the role guide named in [`roleGuides`](#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional); `.current/skill-sr-engineer.md`, `.current/skill-qa-engineer.md`, `.current/skill-code-reviewer.md`, `.current/skill-pm.md` and `.current/skill-architect.md` are not read.
