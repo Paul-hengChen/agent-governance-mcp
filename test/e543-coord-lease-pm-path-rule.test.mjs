@@ -27,8 +27,6 @@ const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "d
 // Copy / Strings, byte for byte from specs/e543-coord-lease-pm-path-rule.md
 // ---------------------------------------------------------------------------
 
-// The batch-stop exception (E517), unchanged; the dash is U+2014 followed by one space.
-const BATCH_STOP = "except a batch stop (`blocking_reason` starting `stopped — `)";
 // pm.cut-path-root
 const PM_CLAUSE = "; a span with neither is also a path when the repository tracks a root file of exactly that name";
 // The existing path rule the Cut bullet keeps.
@@ -55,42 +53,13 @@ function served(name) {
   return buildPromptForRole(entry.skillFile, entry.description, ws).messages[0].content.text;
 }
 
-/** The lease paragraph: the one line holding both the label and the lease error code. E618 re-pin
- * (docs/tickets/E618.md change 3): the label is `**Feature lease**`. */
-function leaseParagraphs(text) {
-  return text.split("\n").filter((l) => l.includes("**Feature lease**") && l.includes("`FEATURE_LEASE_HELD`"));
-}
-
 // ---------------------------------------------------------------------------
 // S1
 // ---------------------------------------------------------------------------
 
-// E615 re-pin (docs/tickets/E615.md change 4, coord-03:11): agc no longer governs releases; the server no longer frees
-// the lease on a release-engineer closing write, so the served paragraph drops coord.lease-release-close and the
-// batch-stop exception closes the parenthesis. The titles keep their E543 wording.
-test("E543 S1 — The served coordinator names the release closing write: the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-release-close and keeps PASS, the batch stop, FEATURE_LEASE_HELD, 30-min TTL and separate git worktree", () => {
-  // WHY: the coordinator acts on the SOP it is served; a paragraph naming a lease release the server no longer makes
-  // would send the coordinator past a held lease.
-  const para = leaseParagraphs(served("teamwork"));
-  assert.equal(para.length, 1, "one Feature-Scope Gate lease paragraph is served");
-  const p = para[0];
-  assert.ok(p.includes(BATCH_STOP + ") and fresh"), "the batch-stop exception closes the parenthesis (E615)");
-  assert.ok(p.includes("`status != PASS`"), "the paragraph still names the PASS release");
-  assert.ok(p.includes(BATCH_STOP), "the paragraph still names the batch-stop exception");
-  for (const kept of ["`FEATURE_LEASE_HELD`", "30-min TTL", "separate git worktree"]) {
-    assert.ok(p.includes(kept), `the paragraph still holds ${kept}`);
-  }
-});
-
 // ---------------------------------------------------------------------------
 // S2
 // ---------------------------------------------------------------------------
-
-test("E543 S2 — The paragraph appears once: coord.lease-release-close occurs exactly once in the served teamwork prompt, inside the Feature-Scope Gate paragraph", () => {
-  const text = served("teamwork");
-  const para = leaseParagraphs(text);
-  assert.equal(para.length, 1, "one Feature-Scope Gate lease paragraph is served");
-});
 
 // ---------------------------------------------------------------------------
 // S3

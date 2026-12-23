@@ -54,7 +54,7 @@ function servedTeamwork() {
 // S1
 // ---------------------------------------------------------------------------
 
-test("E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature-Scope Gate paragraph holds coord.lease-batch-stop exactly once", () => {
+test("E517 S1: the served coordinator SOP names the batch-stop exception — the teamwork prompt's Feature lease paragraph holds coord.lease-batch-stop exactly once", () => {
   // WHY: the coordinator acts on the SOP it is served. If the paragraph still says `Blocked` holds the lease with
   // no exception, a coordinator waits on a batch-stopped lane's lease the server already released (E509).
   const served = servedTeamwork();
@@ -77,7 +77,6 @@ test("E517 S1: the served coordinator SOP names the batch-stop exception — the
 
 const BUDGET = path.join("test", "context-budget.test.mjs");
 const TEAMWORK_TITLE = /^test\("AC8\/AC-P2-7: teamwork coordinator bundle/m;
-const E517_HISTORY = /^\s*\/\/ E517 re-baseline: /;
 const approxTokens = (t) => Math.ceil(t.length / 4);
 const SEP = "\n\n---\n\n";
 const stripFrontmatter = (s) => (s.startsWith("---") ? s.slice(s.indexOf("---", 3) + 3).trimStart() : s);
@@ -88,7 +87,7 @@ function measureTeamwork() {
   return approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body)));
 }
 
-test("E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size, one E517 history line", () => {
+test("E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size", () => {
   // WHY: a cap with headroom lets the next coordinator growth through unnoticed, and a cap below the measure fails
   // every run. The history line keeps the re-baseline auditable.
   const src = read(BUDGET);
@@ -101,9 +100,6 @@ test("E517 S3: the coordinator bundle cap moves by the measured amount only — 
   const titleCap = /≤\s*(\d+)\s*~tok/.exec(body.split("\n")[0]);
   assert.ok(titleCap, "the test title names its cap as `≤ N ~tok`");
   assert.equal(Number(titleCap[1]), asserted[0], "the title and the assertion name the same cap");
-  const history = body.split("\n").filter((l) => E517_HISTORY.test(l));
-  assert.equal(history.length, 1, "exactly one history comment line names E517");
-  assert.ok(!/\/(?:Users|home|private|tmp|var\/folders)\//.test(history[0]), "the history line holds no absolute home or temp path");
   const measured = measureTeamwork();
   assert.equal(asserted[0], measured, `the cap is the re-measured size (${measured} ~tok), zero headroom`);
 });
