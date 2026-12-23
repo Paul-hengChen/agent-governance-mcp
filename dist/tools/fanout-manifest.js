@@ -23,6 +23,7 @@ const AGENT_ROW_PARTS = {
     模擬驗收: { required: ["依據", "輸出"], paired: [] },
 };
 const QUOTED_TEXT_RE = /「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|`[^`]*`/g;
+const QUOTED_FILLER = "x";
 export const PIN_ROLES = [
     "pm",
     "architect",
@@ -705,43 +706,62 @@ function parsePins(sections, m, known) {
         }
     }
 }
-function agentRowProblems(content) {
+export function readAgentDecision(content) {
     const kind = AGENT_ROW_KIND_RE.exec(content)?.[1];
-    if (kind === undefined)
-        return [`a ${AGENT_DECIDER} row must begin with "裁決 " or "模擬驗收 "`];
+    if (kind === undefined) {
+        return { parts: {}, problems: [`a ${AGENT_DECIDER} row must begin with "裁決 " or "模擬驗收 "`] };
+    }
     const problems = [];
-    const isBlank = (text) => /^[\s；]*$/.test(text);
+    const decision = { kind, parts: {}, problems };
+    const textOf = (raw) => (/^[\s；]*$/.test(raw) ? undefined : raw.trim());
     const { required, paired } = AGENT_ROW_PARTS[kind];
     const order = [...required, ...paired];
-    const unquoted = content.replace(QUOTED_TEXT_RE, (quoted) => " ".repeat(quoted.length));
+    const unquoted = content.replace(QUOTED_TEXT_RE, (quoted) => QUOTED_FILLER.repeat(quoted.length));
     const labels = [...unquoted.matchAll(new RegExp(`[；;]\\s*(${order.join("|")})\\s*[：:]`, "g"))];
     const found = labels.map((l) => l[1]);
     const head = content.slice(kind.length, labels[0]?.index);
     const colon = head.indexOf("：");
-    const subject = (colon === -1 ? head : head.slice(0, colon)).trim();
-    const outcome = colon === -1 ? "" : head.slice(colon + 1);
+    const target = (colon === -1 ? head : head.slice(0, colon)).trim();
+    const outcome = colon === -1 ? undefined : textOf(head.slice(colon + 1));
     if (kind === "裁決") {
-        if (isBlank(subject))
+        const subject = textOf(target);
+        if (subject === undefined)
             problems.push("裁決 names no ticket id or topic");
-        if (isBlank(outcome))
+        else
+            decision.subject = subject;
+        if (outcome === undefined)
             problems.push('the decision after "：" is missing or empty');
     }
     else {
-        if (isBlank(subject))
+        const ticketId = target.split(/\s/, 1)[0];
+        const subject = textOf(ticketId);
+        const scenarioIds = textOf(target.slice(ticketId.length));
+        if (subject === undefined)
             problems.push("模擬驗收 names no ticket id");
-        if (!/\s/.test(subject))
+        else
+            decision.subject = subject;
+        if (scenarioIds === undefined)
             problems.push("模擬驗收 names no scenario ids");
-        if (isBlank(outcome))
+        else
+            decision.scenarioIds = scenarioIds;
+        if (outcome === undefined)
             problems.push('the result after "：" is missing or empty');
     }
+    if (outcome !== undefined)
+        decision.outcome = outcome;
     labels.forEach((label, i) => {
-        const part = label[1];
+        const part = found[i];
         if (label[0] !== `；${part}：`)
             problems.push(`"${label[0]}" must be written "；${part}："`);
-        if (found.indexOf(part) !== i)
+        if (found.indexOf(part) !== i) {
             problems.push(`"${part}：" appears more than once`);
-        else if (isBlank(content.slice(label.index + label[0].length, labels[i + 1]?.index)))
+            return;
+        }
+        const text = textOf(content.slice(label.index + label[0].length, labels[i + 1]?.index));
+        if (text === undefined)
             problems.push(`"${part}：" is empty`);
+        else
+            decision.parts[part] = text;
     });
     const hasPaired = paired.some((part) => found.includes(part));
     for (const part of hasPaired ? order : required) {
@@ -753,7 +773,7 @@ function agentRowProblems(content) {
     const misplaced = seen.findIndex((part, i) => part !== expected[i]);
     if (misplaced !== -1)
         problems.push(`"${seen[misplaced]}：" is out of order: "${expected[misplaced]}：" must come before it`);
-    return problems;
+    return decision;
 }
 function parseDecisions(sections, m) {
     const errors = m.errors;
@@ -819,7 +839,7 @@ function parseDecisions(sections, m) {
             ok = false;
         }
         else if (decider === AGENT_DECIDER) {
-            for (const problem of agentRowProblems(content)) {
+            for (const problem of readAgentDecision(content).problems) {
                 errors.push({ code: "DECISION_AGENT_ROW_SHAPE", scope: "decisions", message: `${where}: ${problem}` });
                 ok = false;
             }
