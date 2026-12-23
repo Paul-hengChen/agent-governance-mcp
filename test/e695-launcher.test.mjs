@@ -1,7 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import {
-  loadLaunch, makeEnv, cleanup, laneRecord, laneStatus, setTicketStatus, postMessage,
+  loadLaunch, makeEnv, cleanup, laneRecord, laneStatus, setTicketStatus, postMessage, gitOk, branchOf,
 } from "./fixtures/e443b/harness.mjs";
 import { lane, commitInWorktree, mergeIntoMain, makeDeps, runCore, laneReport } from "./fixtures/e465/flow.mjs";
 
@@ -30,6 +30,10 @@ function finishLane(env, laneId, statuses) {
     laneReport(env, laneId);
   }
   return tip;
+}
+
+function openByHand(env, laneId) {
+  gitOk(["worktree", "add", "-q", "-b", branchOf(laneId), env.worktree(laneId), "main"], env.primary);
 }
 
 async function run(L, env, statuses = {}) {
@@ -129,4 +133,32 @@ test("S5: with every lane finished except held ones, the launcher prints exactly
     notStartedHuman("t6"),
     exitLine(4),
   ], "one line for each held lane, wave by wave, then the exit line");
+});
+
+test("S15: a human-approval lane of wave 1 that a person opened by hand, with every ticket done, its lane report sent, no launch record and not merged, counts as finished: it does not hold its wave-2 dependent t3, so the launcher keeps t5 of wave 3 waiting for wave 2", async () => {
+  const L = await loadLaunch();
+  const env = makeEnv({ approval: true, lanes: [human(lane("t1", "T1", 1)), lane("t3", "T3", 2, ["t1"]), lane("t5", "T5", 3)] });
+  openByHand(env, "t1");
+  finishLane(env, "t1", { T1: "done" });
+
+  const { h } = await run(L, env);
+  assert.equal(laneRecord(env, "t1"), undefined, "precondition: the launcher has no record of t1");
+  assert.deepEqual(started(h), [], `t3 only waits for t1's merge, so wave 3 does not pass it\n${text(h)}`);
+  assert.deepEqual(linesAbout(h, "t1"), [], `a finished lane is not listed as waiting for the human\n${text(h)}`);
+  assert.deepEqual(linesAbout(h, "t3"), [waitingNotAncestor("t3", "t1")], text(h));
+  assert.deepEqual(laterWaveLines(h), [laterWave(3, 2)], text(h));
+});
+
+test("S16: a lane of wave 1 that a person opened by hand, with its lane report sent, its ticket stopped on a question and no launch record, counts as stopped: it holds its wave-2 dependent t3, and the launcher starts t5 of wave 3", async () => {
+  const L = await loadLaunch();
+  const env = makeEnv({ lanes: [lane("t1", "T1", 1), lane("t3", "T3", 2, ["t1"]), lane("t5", "T5", 3)] });
+  openByHand(env, "t1");
+  setTicketStatus(env, "t1", "T1", QUESTION);
+  commitInWorktree(env, "t1");
+  laneReport(env, "t1");
+
+  const { h } = await run(L, env);
+  assert.equal(laneRecord(env, "t1"), undefined, "the launcher does not open t1 a second time");
+  assert.deepEqual(started(h), ["t5"], `the unrelated later lane starts\n${text(h)}`);
+  assert.deepEqual(linesAbout(h, "t3"), [waitingNotAncestor("t3", "t1")], text(h));
 });

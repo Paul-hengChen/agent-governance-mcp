@@ -30,7 +30,7 @@ test/e695-conductor.test.mjs | S12: under pr-open after going back to wave 2, wa
 # S14: wave-done does not read the launch record file: it closes the integrator and exits 0 (T-E695-05)
 test/e695-conductor.test.mjs | S14: when the launch record file does not parse, wave-done refuses with the reader's error, exits 1, and leaves the integrator open and the run's state file as it is
 
-# S10: the last-wave step has no `no wave can open` case (T-E695-06)
+# S10: the last-wave step is built; step 3 still has the hand-over wording "with a lane released since", which the spec replaced (T-E695-06, after the sr-engineer return)
 test/e695-sop.test.mjs | S10: the conductor SOP's last-wave step says that on the no wave can open line the conductor tells the human which lanes wait and why and does not report the manifest as done, and its hand-over texts agree with that
 
 # E506 S1 (existing test, title unchanged): it now pins the new last-wave text, which the SOP does not have yet (T-E695-06)

@@ -157,3 +157,11 @@ test("S14: when the launch record file does not parse, wave-done refuses with th
   assert.equal(h.calls.closeFinished.length, 0, "no close-finished run");
   assert.equal(fs.readFileSync(env.statePath, "utf8"), before, "the state file is untouched");
 });
+
+test("S17: when two wave-2 lanes depend on each other and one of them also on a stopped wave-1 lane, wave-done after wave 1 ends, holds both, and the integrator opened next is wave 3's", async () => {
+  const C = await loadConductor();
+  const env = makeLanesEnv([lane("t1", 1), lane("t2", 2, ["t3", "t1"]), lane("t3", 2, ["t2"]), lane("t4", 3)]);
+  finishedByLauncher(env, "t1", 1, "stopped — which port should the server use?");
+
+  await assertNextIntegrator(C, env, { reported: 1, next: 3 });
+});
