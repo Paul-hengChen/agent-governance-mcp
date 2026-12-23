@@ -1,7 +1,5 @@
 # e697-spec-workshop-one-ruling
 
-**Stopped at the cut, 2026-12-23**: S3, S4, S5 and S7 need a human ruling on how they are verified (`docs/tickets/E697.md`, *Open question*). The cut below assumes option (a). Under (b) it does not hold, because files outside the allowed paths change.
-
 ## Problem Statement
 
 In unattended mode a question the human has not answered goes to a spec-workshop subagent, and its ruling to a ticket-reviewer subagent. Today `tw_switch_role` refuses spec-workshop, it has no subagent template, its SOP forbids the dispatch, and ticket-reviewer has no round limit. This feature adds that second way in, and the one file that holds its rules.
@@ -64,7 +62,7 @@ S1, S2, S3, S4, S5, S6, S7, S8 (S8 added at the cut).
 ## Dependencies / Prerequisites
 
 - E694 and E695 are merged in this lane's base. `readAgentDecision` accepts the three row shapes (checked at the cut with the built code: no problems).
-- **Blocking**: the human's ruling on the *Open question* of `docs/tickets/E697.md`.
+- The human ruled on 2026-12-23 (option (a) of the ticket's question at commit d8abb08f): S3, S4, S5 and S7 keep their Given, When and Then and are verified by the commands on their verification lines. code-reviewer reads `docs/unattended-mode.md` for whatever each Then says and the command does not check. The SOP halves of S3 and S4 are pinned by automated tests as well (T-E697-01, T-E697-02).
 - No external references, no design source.
 
 ## Cut
