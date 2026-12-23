@@ -79,6 +79,8 @@ export const OUT = {
   whyNotInWave: (wave: number) => `its row is no longer in wave ${wave}`,
   whyNoSharedCommit: (branch: string) => `${branch} shares no commit with the primary checkout`,
   sharedCommit: (branch: string, commit: string) => `the commit ${branch} shares with the primary checkout (${commit.slice(0, 7)})`,
+  whyBehind: (what: string, ref: string) =>
+    `${what} changed on ${ref} and the primary checkout does not have the change; bring ${ref} into its branch first`,
   finished: (lane: string, how: FinishedHow) => `finished ${lane} — ${how}`,
   laterWave: (n: number, m: number) => `wave ${n} waits until every lane of wave ${m} that can start is finished`,
   exit: (n: number) => `lane-launch: no lane of wave ${n} is running — exiting`,
@@ -480,11 +482,14 @@ export function laneStoppedTickets(primary: string, lane: DispatchableLane, tick
     .flatMap(([id, status]) => (status !== undefined && isStopped(status) ? [{ id, status }] : []));
 }
 
-export function hasFinishRecord(primary: string, names: string[]): boolean {
-  const root = path.join(primary, ".current", "history");
+function finishRecordDirs(primary: string, names: string[]): string[] {
   let buckets: string[] = [];
-  try { buckets = fs.readdirSync(root).filter((b) => HISTORY_BUCKET_RE.test(b)); } catch { return false; }
-  return buckets.some((b) => names.some((n) => isDir(path.join(root, b, n))));
+  try { buckets = fs.readdirSync(path.join(primary, ".current", "history")).filter((b) => HISTORY_BUCKET_RE.test(b)); } catch { return []; }
+  return buckets.flatMap((b) => [...new Set(names)].map((n) => `.current/history/${b}/${n}`)).filter((d) => isDir(path.join(primary, d)));
+}
+
+export function hasFinishRecord(primary: string, names: string[]): boolean {
+  return finishRecordDirs(primary, names).length > 0;
 }
 
 const recordNames = (lane: DispatchableLane): string[] => [lane.lane, resolveLaneName(lane.branch.replace(/^feat\//, ""))];
@@ -571,31 +576,67 @@ const rowName = (lane: string, cells: string[]): string =>
   `the manifest row of ${lane}${cells.length > 0 ? ` (${cells.join(", ")})` : ""}`;
 
 function fileAtCommit(primary: string, commit: string, file: string, git: GitRunner): "same" | "missing" | "differs" {
-  const blob = git(["rev-parse", "--verify", "--quiet", `${commit}:${file}`], primary);
-  if (blob.status !== 0) return "missing";
+  const blob = blobAt(primary, commit, file, git);
+  if (blob === undefined) return "missing";
   const checkedOut = git(["cat-file", "--filters", `${commit}:${file}`], primary);
   if (checkedOut.status === 0 && checkedOut.stdout === readText(path.join(primary, file))) return "same";
   const hashed = git(["hash-object", "--", file], primary);
-  return hashed.status === 0 && hashed.stdout.trim() === blob.stdout.trim() ? "same" : "differs";
+  return hashed.status === 0 && hashed.stdout.trim() === blob ? "same" : "differs";
 }
+
+const blobAt = (primary: string, commit: string, file: string, git: GitRunner): string | undefined => {
+  const r = git(["rev-parse", "--verify", "--quiet", `${commit}:${file}`], primary);
+  return r.status === 0 ? r.stdout.trim() : undefined;
+};
+
+const outputLines = (r: GitResult): string[] => (r.status === 0 ? r.stdout.split("\n").filter((l) => l !== "") : []);
 
 function rowAtCommit(primary: string, commit: string, manifestKey: string, lane: string, git: GitRunner): DispatchableLane | undefined {
   const blob = git(["cat-file", "blob", `${commit}:${manifestKey}`], primary);
   return blob.status === 0 ? parseManifest(blob.stdout).dispatchable.find((l) => l.lane === lane) : undefined;
 }
 
+function squashedInto(primary: string, tip: string, integration: string, start: string, git: GitRunner): boolean {
+  const treesOf = (...range: string[]): string[] => outputLines(git(["log", "--no-show-signature", "--format=%T", ...range], primary));
+  const forked = mergeBase(primary, tip, start, git);
+  const landed = new Set(forked === undefined ? [] : treesOf(`${forked}..${start}`));
+  if ([...treesOf("-1", tip), ...treesOf("--ancestry-path", `${tip}..${integration}`)].some((t) => landed.has(t))) return true;
+  const shared = mergeBase(primary, integration, start, git);
+  if (shared === undefined) return false;
+  const identity = ["-c", "user.name=agc", "-c", "user.email=agc@localhost"];
+  const squash = git([...identity, "commit-tree", `${integration}^{tree}`, "-p", shared, "-m", "squash"], primary);
+  return squash.status === 0 && git(["cherry", start, squash.stdout.trim()], primary).stdout.startsWith("- ");
+}
+
+function workLanded(input: {
+  primary: string; dep: DispatchableLane; startRef: string; integrationBranch?: string; recordedTip?: string; git: GitRunner;
+}): boolean {
+  const { primary, git, recordedTip: tip } = input;
+  const start = commitOf(primary, input.startRef, git);
+  if (start === undefined) return true;
+  const integration = input.integrationBranch === undefined ? undefined : integrationRef(primary, input.integrationBranch, git);
+  const onCommit = (commit: string, dir: string): boolean => outputLines(git(["ls-tree", commit, "--", dir], primary)).length > 0;
+  const tracked = finishRecordDirs(primary, recordNames(input.dep)).filter((dir) =>
+    outputLines(git(["ls-files", "--", dir], primary)).length > 0 || (integration !== undefined && onCommit(integration, dir)));
+  if (tracked.length > 0) return tracked.every((dir) => onCommit(start, dir));
+  if (tip === undefined || integration === undefined) return true;
+  const contains = (commit: string): boolean => git(["merge-base", "--is-ancestor", tip, commit], primary).status === 0;
+  return !contains(integration) || contains(start) || squashedInto(primary, tip, integration, start, git);
+}
+
 export function dependencyMet(input: {
   primary: string; dep: DispatchableLane; startRef: string; knowledgeLocal: boolean; git: GitRunner; ancestry: AncestryFn;
-  waveDoneAt?: WaveDoneAt; recordedTip?: string;
+  waveDoneAt?: WaveDoneAt; recordedTip?: string; integrationBranch?: string;
 }): DepCheck {
   const { primary, dep, startRef } = input;
   const prOpen = input.waveDoneAt === "pr-open";
   const recorded = hasFinishRecord(primary, recordNames(dep));
   if (input.knowledgeLocal && !recorded) return { met: false, why: `agc feature finish --shipped has not run for ${dep.lane}` };
-  if (input.knowledgeLocal && !prOpen) return { met: true };
+  const landed = (): DepCheck => (workLanded(input) ? { met: true } : { met: false, why: OUT.depNotMerged(dep.lane, startRef) });
+  if (input.knowledgeLocal && !prOpen) return landed();
   const exists = input.git(["show-ref", "--verify", "--quiet", `refs/heads/${dep.branch}`], primary).status === 0;
   if (!exists && !prOpen) {
-    return recorded ? { met: true } : { met: false, why: `branch ${dep.branch} is gone and ${dep.lane} has no finish record` };
+    return recorded ? landed() : { met: false, why: `branch ${dep.branch} is gone and ${dep.lane} has no finish record` };
   }
   if (!exists && input.recordedTip === undefined) return { met: false, why: OUT.depNoTip(dep.lane, dep.branch, startRef) };
   const r = input.ancestry([exists ? dep.branch : input.recordedTip as string], primary, startRef)[0];
@@ -802,6 +843,7 @@ class LaunchRun {
     return dependencyMet({
       primary: this.ctx.primary, dep, startRef: startRefFor(this.copy.m, lane.wave ?? 0), knowledgeLocal: this.config.knowledge === "local",
       git: this.deps.git, ancestry: this.deps.ancestry, waveDoneAt: this.waveDoneAt, recordedTip: this.records[dep.lane]?.tip,
+      integrationBranch: this.copy.integrationBranch,
     });
   }
 
@@ -870,6 +912,32 @@ class LaunchRun {
     return cells.length > 0 ? `${rowName(lane.lane, cells)} differs` : undefined;
   }
 
+  private behindTarget(lane: DispatchableLane, files: TicketRef[]): string | undefined {
+    const { primary, manifestKey } = this.ctx;
+    const { git } = this.deps;
+    const target = this.copy.m.target ?? "main";
+    const origin = commitOf(primary, `refs/remotes/origin/${target}`, git);
+    const there = origin ?? branchTip(primary, target, git);
+    const shared = there === undefined ? undefined : mergeBase(primary, there, "HEAD", git);
+    if (there === undefined || shared === undefined || shared === there) return undefined;
+    const ref = origin !== undefined ? `origin/${target}` : target;
+    const heldSince = (file: string, isTargets: (commit: string) => boolean): boolean =>
+      outputLines(git(["rev-list", "--full-history", `${shared}..HEAD`, "--", file], primary)).some(isTargets);
+    for (const { id, file } of files) {
+      const blob = blobAt(primary, there, file, git);
+      if (blob === blobAt(primary, shared, file, git) || fileAtCommit(primary, there, file, git) === "same") continue;
+      if (!heldSince(file, (commit) => blobAt(primary, commit, file, git) === blob)) return OUT.whyBehind(`ticket ${id}`, ref);
+    }
+    const rowAt = (commit: string): DispatchableLane | undefined => rowAtCommit(primary, commit, manifestKey, lane.lane, git);
+    const sameRow = (a: DispatchableLane | undefined, b: DispatchableLane | undefined): boolean =>
+      a === undefined || b === undefined ? a === b : differingCells(a, b, Object.keys(LANE_CELLS)).length === 0;
+    const row = rowAt(there);
+    const before = rowAt(shared);
+    if (sameRow(row, before) || sameRow(row, lane) || heldSince(manifestKey, (commit) => sameRow(rowAt(commit), row))) return undefined;
+    const cells = row === undefined ? [] : differingCells(row, before ?? lane, Object.keys(LANE_CELLS));
+    return OUT.whyBehind(rowName(lane.lane, cells), ref);
+  }
+
   private sharedCommitProblem(lane: DispatchableLane, files: TicketRef[], worktree: string): string | undefined {
     const { primary } = this.ctx;
     const tip = branchTip(primary, lane.branch, this.deps.git) ?? commitOf(worktree, "HEAD", this.deps.git);
@@ -899,6 +967,8 @@ class LaunchRun {
     const today: StartPoint = { base: usual, sha: commitOf(this.ctx.primary, usual, this.deps.git) ?? usual };
     if (this.config.knowledge === "local") return today;
     const files = this.ticketFiles(lane);
+    const behind = this.behindTarget(lane, files);
+    if (behind !== undefined) return { why: behind };
     if (existing !== undefined) {
       const why = this.sharedCommitProblem(lane, files, existing);
       return why === undefined ? today : { why };

@@ -63,6 +63,7 @@ export declare const OUT: {
     whyNotInWave: (wave: number) => string;
     whyNoSharedCommit: (branch: string) => string;
     sharedCommit: (branch: string, commit: string) => string;
+    whyBehind: (what: string, ref: string) => string;
     finished: (lane: string, how: FinishedHow) => string;
     laterWave: (n: number, m: number) => string;
     exit: (n: number) => string;
@@ -304,6 +305,7 @@ export declare function dependencyMet(input: {
     ancestry: AncestryFn;
     waveDoneAt?: WaveDoneAt;
     recordedTip?: string;
+    integrationBranch?: string;
 }): DepCheck;
 export interface HeldLaneFacts {
     lanes: DispatchableLane[];
