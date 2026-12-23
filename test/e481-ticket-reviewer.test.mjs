@@ -86,6 +86,10 @@ const SOP_COPY = [
   "",
   "Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.",
   "",
+  "## An agent ruling",
+  "",
+  "When the dispatch names one agent ruling in unattended mode, or a ticket written from a human's reply, read *An agent ruling* in `<agc install>/docs/unattended-mode.md` first. Where it differs from this SOP, it wins for that review only, its limit on the number of replies included; the review of a ticket cut before the human approves keeps no round limit.",
+  "",
   "## Governance state",
   "",
   "**Write no file, and never call `tw_update_state`, `tw_add_task`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task` or `tw_sync`**; `tw_get_state` and `tw_detect_drift` are allowed for reading. Never approve: the approval row is written by the workshop only after the human approves.",
@@ -304,7 +308,7 @@ test("S2: tw_switch_role(ticket-reviewer) returns the ticket-reviewer SOP with r
   assert.ok(sop.includes(standInPlaceholder(S4.checks[4])), "check 5 names the checkers by the serving install path");
 
   const sw = TOOL_REGISTRY.find((t) => t.name === "tw_switch_role");
-  assert.deepEqual(sw.inputSchema.properties.role.enum, [...ROLES_BEFORE, "ticket-reviewer"], "JSON Schema enum: earlier roles kept in order, ticket-reviewer last");
+  assert.deepEqual(sw.inputSchema.properties.role.enum, [...ROLES_BEFORE, "ticket-reviewer", "spec-workshop"], "JSON Schema enum: earlier roles kept in order, then ticket-reviewer, spec-workshop last");
   for (const role of ROLES_BEFORE) {
     const r = await switchRoleTool(role);
     assert.equal(r.error, undefined, `earlier role ${role} still accepted: ${r.error}`);
