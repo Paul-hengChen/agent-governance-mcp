@@ -1,0 +1,14 @@
+# T-E697-01
+# tw_switch_role refuses the role spec-workshop
+test/e697-spec-workshop-subagent.test.mjs | S1: tw_switch_role(spec-workshop) returns the spec-workshop SOP with recommended model opus and the architecture map index when the workspace names a map, and spec-workshop is still not an agent_id role
+test/e423-spec-workshop.test.mjs | AC3: tw_switch_role accepts role spec-workshop, still rejects an unknown role, and transitions.ts never mentions spec-workshop
+# templates/claude-code-agents/spec-workshop.md does not exist
+test/e697-spec-workshop-subagent.test.mjs | S2: templates/claude-code-agents/spec-workshop.md pins model opus, carries the watermark line, and loads its SOP with tw_get_state then tw_switch_role(spec-workshop)
+test/e423-spec-workshop.test.mjs | AC4: prompts/spec-workshop.ts is a thin buildPromptForRole wrapper; its subagent template exists
+# the spec-workshop SOP has neither the new Purpose sentences nor the exception
+test/e697-spec-workshop-subagent.test.mjs | S3 (SOP half): the composed spec-workshop SOP names docs/unattended-mode.md and when to read it, and its never-a-subagent line names the one exception
+test/e423-spec-workshop.test.mjs | AC7: SOP carries the no-handoff prohibition verbatim, no call instruction, and the not-subagent line with its one exception
+# the ticket-reviewer SOP has no section An agent ruling
+test/e697-spec-workshop-subagent.test.mjs | S4 (SOP half): the served and composed ticket-reviewer SOP names docs/unattended-mode.md and when to read it, and its review of a ticket cut keeps no round limit
+# the spec-workshop cap is 3432, the SOP still measures 3339
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
