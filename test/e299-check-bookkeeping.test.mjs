@@ -170,12 +170,21 @@ test("DEC-DECIDER-EMPTY (AC10): an empty decider cell is a violation", () => {
   assertViolation(runDec(DEC_HEAD + decision("2026-10-14", "", "x", "y")), /decision row: decider cell is empty/);
 });
 
-test("DEC-DECIDER-EXECUTOR (AC10): a decider other than 人類 / 整合者 (an executor role) is a violation telling the author to name who decided; both legal values pass", () => {
-  assertViolation(
-    runDec(DEC_HEAD + decision("2026-10-14", "sr-engineer", "x", "y")),
-    /decision row: decider cell "sr-engineer" must name who decided \(人類 or 整合者\); who executed belongs in the content cell/,
+test("DEC-DECIDER-EXECUTOR (AC10, E694-S5 re-pin): a decider other than 人類 / 代理 / 整合者 (an executor role) is a violation whose message names the three legal values; each of the three passes", () => {
+  const r = runDec(DEC_HEAD + decision("2026-10-14", "sr-engineer", "x", "y"));
+  assertViolation(r, /decision row: decider cell "sr-engineer" must name who decided/);
+  const line = r.stderr.split("\n").find((l) => l.includes('decider cell "sr-engineer"'));
+  for (const legal of ["人類", "代理", "整合者"]) assert.ok(line.includes(legal), `the message names ${legal}: ${line}`);
+  assert.match(line, /who executed belongs in the content cell/);
+  const ruling = "裁決 E1：重試上限維持 3 次；依據：src/a.ts:10；改回：用新的 commit 改成 5 次；起因：票沒寫上限；檢查：無";
+  assertClean(
+    runDec(
+      DEC_HEAD +
+        decision("2026-10-14", "人類", "x", "y") +
+        decision("2026-10-15", "整合者", "x", "y") +
+        decision("2026-10-16", "代理", ruling, "y"),
+    ),
   );
-  assertClean(runDec(DEC_HEAD + decision("2026-10-14", "人類", "x", "y") + decision("2026-10-15", "整合者", "x", "y")));
 });
 
 test("DEC-SOURCE-EMPTY (AC10): an empty or `—` source cell, and an empty content cell, are violations", () => {

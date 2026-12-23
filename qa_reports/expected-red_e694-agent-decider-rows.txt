@@ -1,0 +1,4 @@
+# expected-red manifest for e694-agent-decider-rows (qa-engineer, 2026-12-23, round 2). Format: <test file> | <exact test name>.
+
+# S9: validate refuses valid rows with a quotation right beside a label word, and readAgentDecision is not exported yet (T-E694-02)
+test/e694-agent-decider-rows.test.mjs | E694-S9: a part label inside a closed quotation is plain text: it never stands in for a missing part, and a quotation beside a label word does not make a label

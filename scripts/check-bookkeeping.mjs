@@ -10,7 +10,7 @@ const root = path.resolve(here, "..");
 const BACKLOG_REL_PATH = "docs/backlog.md";
 const TICKET_TABLE_HEADER = ["id", "desc", "priority", "depends_on", "est. files", "design-link"];
 const DECISIONS_HEADER = ["日期", "裁決者", "內容", "出處"];
-const DECIDERS = new Set(["人類", "整合者"]);
+const DECIDERS = new Set(["人類", "代理", "整合者"]);
 const BASE_REF_FALLBACKS = ["origin/main", "main"];
 
 const DONE_MARK_OPEN_RE = /\*\*(DONE|PARTIAL|VOID)\b/g;
@@ -316,7 +316,7 @@ function checkDecisions(relPath) {
     if (decider === "") {
       violation(relPath, r.lineNo, "decision row: decider cell is empty");
     } else if (!DECIDERS.has(decider)) {
-      violation(relPath, r.lineNo, `decision row: decider cell "${decider}" must name who decided (人類 or 整合者); who executed belongs in the content cell`);
+      violation(relPath, r.lineNo, `decision row: decider cell "${decider}" must name who decided (人類, 代理 or 整合者); who executed belongs in the content cell`);
     }
     if (content === "" || content === "—") violation(relPath, r.lineNo, "decision row: content cell is empty");
     if (source === "" || source === "—") violation(relPath, r.lineNo, "decision row: source cell is empty");

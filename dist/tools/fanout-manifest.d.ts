@@ -5,7 +5,17 @@ export declare const WAVE_COLUMN: "\u6CE2\u6B21";
 export declare const CUT_HEADER: readonly ["id", "desc", "depends_on", "est. files", "touches"];
 export declare const CUT_TOUCHES_NONE = "\u2014";
 export declare const DECISIONS_HEADER: readonly ["日期", "裁決者", "內容", "出處"];
-export declare const DECIDERS: readonly ["人類", "整合者"];
+export declare const AGENT_DECIDER = "\u4EE3\u7406";
+export declare const DECIDERS: readonly ["人類", "代理", "整合者"];
+export type AgentDecisionPart = "依據" | "改回" | "起因" | "檢查" | "改前" | "改後" | "輸出";
+export interface AgentDecision {
+    kind?: "裁決" | "模擬驗收";
+    subject?: string;
+    scenarioIds?: string;
+    outcome?: string;
+    parts: Partial<Record<AgentDecisionPart, string>>;
+    problems: string[];
+}
 export declare const PIN_ROLES: readonly ["pm", "architect", "sr-engineer", "code-reviewer", "qa-engineer"];
 export declare const LANE_ID_RE: RegExp;
 export declare const BASE_RE: RegExp;
@@ -151,6 +161,7 @@ export declare function lanesSectionsWithoutWave(text: string): {
     line: number;
 }[];
 export declare function manifestHasBareCandidate(text: string): boolean;
+export declare function readAgentDecision(content: string): AgentDecision;
 export declare const HANDOFF_SECTION = "\u63A5\u624B\u6B65\u9A5F";
 export declare const HANDOFF_SUBITEMS: readonly ["核對 primary", "已結案", "待人類決定", "進行中的背景工作"];
 export declare const HANDOFF_BACKGROUND = "\u9032\u884C\u4E2D\u7684\u80CC\u666F\u5DE5\u4F5C";
