@@ -16,3 +16,5 @@
 {"ts":"2026-12-23T06:15:46.317Z","feature":"e694-agent-decider-rows","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T06:16:37.209Z","feature":"e694-agent-decider-rows","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-23T06:23:49.822Z","feature":"e694-agent-decider-rows","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T06:24:28.875Z","feature":"e694-agent-decider-rows","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T06:24:47.532Z","feature":"e694-agent-decider-rows","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
