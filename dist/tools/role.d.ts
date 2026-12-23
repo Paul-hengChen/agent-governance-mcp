@@ -7,6 +7,7 @@ export declare const ROLE_SKILL_MAP: {
     readonly architect: "skill-architect.md";
     readonly coordinator: "skill-coordinator.md";
     readonly "ticket-reviewer": "skill-ticket-reviewer.md";
+    readonly "spec-workshop": "skill-spec-workshop.md";
 };
 export type RoleName = keyof typeof ROLE_SKILL_MAP;
 export declare function switchRole(role: RoleName, workspacePath: string): string;

@@ -34,10 +34,10 @@ transport. The three layers of defense live elsewhere:
    `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev lite mode
    (`prompts/coordinator-lite.ts` plus `content/skill-coordinator-lite.md`); it is
    server-read-only by design and has no `agent_id` in the routing chain. The other
-   nine prompts each load the matching `content/skill-<role>.md`. `integrator`,
-   `spec-workshop` and `conductor` are prompt-only (not `tw_switch_role` roles, not
-   `agent_id` roles); `ticket-reviewer` loads through `tw_switch_role` but is not an
-   `agent_id` role.
+   nine prompts each load the matching `content/skill-<role>.md`. `integrator` and
+   `conductor` are prompt-only (not `tw_switch_role` roles, not `agent_id` roles);
+   `spec-workshop` and `ticket-reviewer` also load through `tw_switch_role` but are not
+   `agent_id` roles.
 2. **Tools** — thirteen `tw_*` tools, one entry each in `tools/registry.ts`. They
    read and write `.current/<lane>/handoff.md` and the task list, and in HTTP /
    SQLite mode the PRD-derived RAG chunks. `tw_update_state` and `tw_get_state`

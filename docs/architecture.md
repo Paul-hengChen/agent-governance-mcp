@@ -139,8 +139,9 @@ USER → coordinator
 specialist chain (full mode):
   pm → architect? → qa-engineer → sr-engineer → code-reviewer → PASS
 
-prompt-only roles (registered prompts, not agent_ids in the chain):
-  spec-workshop    — turns an idea into ticket files with the human
+roles outside the chain (registered prompts, not agent_ids):
+  spec-workshop    — turns an idea into ticket files with the human; also
+                     loaded by tw_switch_role as a subagent for an agent ruling
   integrator       — splits approved tickets into lanes, merges them
   conductor        — opens a fresh integrator window per wave
   ticket-reviewer  — challenges spec-workshop's ticket files before the
@@ -292,7 +293,7 @@ mkdir -p ~/.claude/agents
 cp -r path/to/agent-governance-mcp/templates/claude-code-agents/*.md ~/.claude/agents/
 ```
 
-9 templates ship pre-pinned: `pm` and `teamwork` on `sonnet`, `lite` on `haiku`, the rest on `opus`. After install:
+10 templates ship pre-pinned: `pm` and `teamwork` on `sonnet`, `lite` on `haiku`, the rest on `opus`. After install:
 
 - **`@teamwork <task>`** — Sonnet coordinator in a fresh context; dispatches each downstream role at its own tier.
 - **`@lite <task>`** — Haiku solo-doer for single-file / doc / Q&A work.

@@ -26,6 +26,7 @@ const EXPECTED_ROLES = [
   "lite",
   "teamwork",
   "ticket-reviewer",
+  "spec-workshop",
 ];
 
 const ROLE_TO_SKILL = {
@@ -38,6 +39,7 @@ const ROLE_TO_SKILL = {
   "lite": "skill-coordinator-lite.md",
   "teamwork": "skill-coordinator.md",
   "ticket-reviewer": "skill-ticket-reviewer.md",
+  "spec-workshop": "skill-spec-workshop.md",
 };
 
 const FILE_PATH_DELEGATES = {
@@ -49,7 +51,7 @@ function readTemplateRaw(role) {
   return fs.readFileSync(path.join(TEMPLATE_DIR, `${role}.md`), "utf-8");
 }
 
-test("AC1: templates/claude-code-agents/ contains the expected 9 subagent files", () => {
+test("AC1: templates/claude-code-agents/ contains the expected 10 subagent files", () => {
   const files = fs.readdirSync(TEMPLATE_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_ROLES.length, `expected ${EXPECTED_ROLES.length} files, got ${files.length}`);
   for (const role of EXPECTED_ROLES) {

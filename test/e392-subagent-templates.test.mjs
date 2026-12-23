@@ -95,18 +95,19 @@ for (const [label, config, host] of [
   });
 }
 
-test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 7-value set", async () => {
+test("AC4: tw_switch_role inputSchema enum and zod enum both accept coordinator and are the same 8-value set", async () => {
   const entry = TOOL_REGISTRY.find((e) => e.name === "tw_switch_role");
   assert.ok(entry, "tw_switch_role must be registered");
   const enumVals = entry.inputSchema.properties.role.enum;
   assert.ok(enumVals.includes("coordinator"), "inputSchema enum must contain coordinator");
   assert.ok(enumVals.includes("ticket-reviewer"), "inputSchema enum must contain ticket-reviewer");
+  assert.ok(enumVals.includes("spec-workshop"), "inputSchema enum must contain spec-workshop");
   assert.ok(!enumVals.includes("design-auditor"), "inputSchema enum no longer contains design-auditor (E612)");
   assert.ok(!enumVals.includes("researcher"), "inputSchema enum no longer contains researcher (E613)");
   assert.ok(!enumVals.includes("release-engineer"), "inputSchema enum no longer contains release-engineer (E615)");
   assert.ok(!enumVals.includes("doc-writer"), "inputSchema enum no longer contains doc-writer (E616)");
-  assert.equal(enumVals.length, 7, "5 existing roles + coordinator + ticket-reviewer");
-  assert.equal(new Set(enumVals).size, 7, "no duplicates");
+  assert.equal(enumVals.length, 8, "5 existing roles + coordinator + ticket-reviewer + spec-workshop");
+  assert.equal(new Set(enumVals).size, 8, "no duplicates");
 
   const ws = mkWorkspace();
   try {

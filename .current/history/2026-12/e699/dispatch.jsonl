@@ -1,0 +1,11 @@
+{"ts":"2026-12-23T07:21:23.362Z","feature":"e699-conductor-list-answers","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:28:52.090Z","feature":"e699-conductor-list-answers","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:30:05.075Z","feature":"e699-conductor-list-answers","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:30:28.383Z","feature":"e699-conductor-list-answers","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:38:52.912Z","feature":"e699-conductor-list-answers","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:39:35.692Z","feature":"e699-conductor-list-answers","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:45:55.666Z","feature":"e699-conductor-list-answers","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:57:47.755Z","feature":"e699-conductor-list-answers","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:58:34.360Z","feature":"e699-conductor-list-answers","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T07:58:50.426Z","feature":"e699-conductor-list-answers","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-23T08:08:21.476Z","feature":"e699-conductor-list-answers","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

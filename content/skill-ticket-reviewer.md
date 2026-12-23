@@ -37,6 +37,10 @@ A challenge to a human ruling goes to the human, never to a debate with the work
 
 Each reply lists every challenge with its ticket, its evidence, `blocking` or `advice`, and its state (`open`, `fixed`, `refuted` or `ruled by the human`). Reply `close` only when no blocking challenge is open.
 
+## An agent ruling
+
+When the dispatch names one agent ruling in unattended mode, or a ticket written from a human's reply, read *An agent ruling* in `<agc install>/docs/unattended-mode.md` first. Where it differs from this SOP, it wins for that review only, its limit on the number of replies included; the review of a ticket cut before the human approves keeps no round limit.
+
 ## Governance state
 
 **Write no file, and never call `tw_update_state`, `tw_add_task`, `tw_complete_task`, `tw_rollback_task`, `tw_void_task` or `tw_sync`**; `tw_get_state` and `tw_detect_drift` are allowed for reading. Never approve: the approval row is written by the workshop only after the human approves.

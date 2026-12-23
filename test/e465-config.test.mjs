@@ -27,7 +27,7 @@ function ws(value, { omit = false } = {}) {
 }
 
 const INVALID = (v) => `lane-launch: waveDoneAt ${JSON.stringify(v)} is neither "merged" nor "pr-open"; using "merged"`;
-const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket>]";
+const USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <出處>]]";
 
 test("S1: loadConfig surfaces waveDoneAt only as merged or pr-open and fills no default; the resolver defaults to merged", async () => {
   const { loadConfig, getConfigError, resolveWaveDoneAt } = await loadConfigMod();
