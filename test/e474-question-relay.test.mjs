@@ -24,7 +24,7 @@ function mkWs(prefix) {
 
 const OUTPUT_ANCHOR = "- Everything else follows Constitution §1 brevity.";
 const OUTPUT_QUESTION =
-  "**A question for the human under a conductor** (*Under a conductor*, Stage 3): send every question you put to the human in this session to the conductor's mailbox as well, as one `type: question` holding the question text — `node <agc install>/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type question --re \"question\" --body \"<the question>\"` — so the conductor can tell the human that this window is waiting for an answer; when a question gets no answer (its question prompt declined or dismissed), restate it in plain text in this window before you stop.";
+  "**A question for the human under a conductor** (*Under a conductor*, Stage 3): ask it as plain text in this window, never with a menu, because mail and timers only queue behind an open menu; send every question you put to the human in this session to the conductor's mailbox as well, as one `type: question` holding the question text — `node <agc install>/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type question --re \"question\" --body \"<the question>\"` — so the conductor can tell the human that this window is waiting for an answer; when a question gets no answer, restate it in plain text in this window before you stop.";
 const WATCH_ANCHOR = "then re-arm from the printed baseline.";
 const WATCH_QUESTION =
   "A `type: question` message (the integrator asking the human): run `conductor.mjs check`; for each `integrator waiting for an answer — window <id>, to-lane#<n>: <question>` line it prints, notify the human that window `<id>` is waiting for an answer, with the question — once per message, though `check` prints it again while that integrator stays open — and never answer the question yourself: the human answers it in that window.";
@@ -63,7 +63,7 @@ test("S1 — The integrator also sends its question to the conductor: the Output
   assert.ok(line.includes("under a conductor** (*Under a conductor*, Stage 3)"), "applies under a conductor, pointing to the Under a conductor text");
   assert.ok(line.includes("send every question you put to the human in this session to the conductor's mailbox as well, as one `type: question` holding the question text"), "every question also goes to the conductor's mailbox as type: question holding the question text");
   assert.ok(line.includes("`node " + INSTALL_ROOT + "/scripts/mailbox-watch.mjs <mailbox>/to-lane.md --send --from integrator --type question"), "names this install's mailbox-watch send of type question to the conductor's to-lane.md");
-  assert.ok(line.includes("when a question gets no answer (its question prompt declined or dismissed), restate it in plain text in this window before you stop."), "an unanswered question is restated in plain text in the integrator's window before it stops");
+  assert.ok(line.includes("when a question gets no answer, restate it in plain text in this window before you stop."), "an unanswered question is restated in plain text in the integrator's window before it stops");
 
   assert.ok(!BARE_TICKET_RE.test(OUTPUT_QUESTION), "the inserted text carries no bare ticket id");
   assert.ok(!BARE_TICKET_RE.test(stripOrigin(line)), "the served Output bullet carries no bare ticket id");

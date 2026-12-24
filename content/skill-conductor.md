@@ -7,7 +7,7 @@ recommended_model: opus
 
 The conductor runs the waves of one approved fan-out manifest, one conductor session per wave: at each wave boundary it hands over to a fresh conductor session, so every wave starts under the conductor text and server code now on the target branch. For each wave it opens an integrator session, waits for that integrator's wave-done report, checks the facts and closes the session; the fresh conductor opens a fresh integrator for the next wave, so no integrator's context grows across waves. Window actions are done by the conductor script; judgment and notices to the human stay in this session. The human starts it in the primary checkout and gives it the path of an approved discussion record (its wave table approved and committed).
 
-**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in. The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` and `fanout.mjs`. **Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`. A file git does not track in this workspace — the manifest under `"knowledge": "local"`, `.current/.config.json` under `"artifacts": "local"` — is read from the primary checkout; any other is read from `origin/<target>` after a fetch, never from the working tree, since the integrator switches this checkout between branches. `<target>` is the run's target branch: `open --record <record> --target <branch>` when the human names one, else the origin's default branch, else `main`; `open` prints it and refuses when the fetch fails or the manifest is not there.
+**Tool calls**: `node <agc install>/scripts/conductor.mjs <command>`, where `<agc install>` is the directory agc is installed in. The same holds for `mailbox-watch.mjs`, `lane-launch.mjs` and `fanout.mjs`. **Where it reads**: the conductor reads the fan-out manifest and `.current/.config.json` only through `conductor.mjs`. A file git does not track in this workspace — the manifest under `"knowledge": "local"`, `.current/.config.json` under `"artifacts": "local"` — is read from the primary checkout; any other is read from `origin/<target>` after a fetch, never from the working tree, since the integrator switches this checkout between branches. `<target>` is the run's target branch: `open --record <record> --target <branch>` when the human names one, else the origin's default branch, else `main`; `open` prints it and refuses when the fetch fails or the manifest is not there. One exception, in unattended mode: `list`, `cap`, `answer` and `take-answers`, and for the config `state` and `open`, read the primary checkout (*Where the commands read* in `<agc install>/docs/unattended-mode.md`).
 
 ## Loop
 
@@ -38,9 +38,15 @@ The conductor runs the waves of one approved fan-out manifest, one conductor ses
 
 All sessions share one account. After the conductor's own automatic continue following a session-limit reset, wake the paused integrator (`conductor.mjs wake`) and re-run the launcher (`node <agc install>/scripts/lane-launch.mjs <manifest>`) to wake `paused-stopped` lanes. After the human says the weekly limit has reset, also wake `paused-weekly` lanes with the launcher's weekly-wake option (`lane-launch.mjs <manifest> --wake-weekly`). A launcher refused because another run is active is re-run at the next watch expiry.
 
+## Unattended mode
+
+When `conductor.mjs state` prints `unattendedAfterMinutes: <minutes>`, read `<agc install>/docs/unattended-mode.md` before you go on, and follow its part *The conductor*. Where it differs from this SOP, it wins.
+
 ## Resume
 
 The state file, `agc-conductor.json` in the directory `git rev-parse --git-common-dir` prints (never tracked), records the manifest, the current wave, the integrator's window id and the current step, and the conductor-window fields: the conductor window the script opened, the earlier one to close, and whether a reminder to close one is owed. A lost conductor is not restarted automatically: the human opens a new conductor session, which runs `conductor.mjs state` and continues from the recorded step.
+
+A run that ended with `no wave can open` goes on once the human says that what a lane waits for is settled: run `conductor.mjs open --manifest <manifest> --wave <n>`, `<n>` the wave `state` prints, and watch the mailbox again (*Loop* step 2). The integrator it opens carries the freed lanes through and reports wave-done for wave `<n>` again.
 
 ## Limits
 

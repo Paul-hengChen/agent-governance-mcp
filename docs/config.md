@@ -57,6 +57,7 @@ How the file is read:
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
 | `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator |
+| `unattendedAfterMinutes` | positive integer | the lane launcher, the conductor, the integrator |
 | `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm`, `spec-workshop` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
@@ -407,7 +408,7 @@ Semantics:
 - **Optional.** `"merged"` or `"pr-open"`. The lane launcher names any other value in a line on its standard error and uses `"merged"`; it is never an error.
 - **Dependencies under `"pr-open"`.** The next wave can start while the previous wave's pull request is still open, so the lane launcher starts a lane that depends on a lane of an earlier wave only once that lane's work has merged into the ref the dependent lane starts from (the manifest's `base:` for the first wave, the manifest's `target:` for a later one, `main` without it). Until then it lists the lane as waiting and names the work not yet merged; run it again after the merge to start the lane. A lane that depends on nothing starts at once, and a lane already started is never started again.
 - **A deleted branch under `"pr-open"`.** Once `agc feature finish --shipped` has deleted the depended-on lane's branch, the launcher checks the branch tip it recorded while the branch existed; a finish record alone does not count. A lane the launcher never saw (started by hand) has no recorded tip, so its dependents keep waiting: start them by hand once the work has merged.
-- **Dependencies under `"merged"`.** The next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged.
+- **Dependencies under `"merged"`.** The next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged once the depended-on lane's work has also landed in the ref the dependent lane starts from. Work that is still only on the integration branch does not count: the launcher lists the lane as waiting until the wave's pull request has merged.
 - **Who reads it.** The lane launcher and the conductor, from the primary checkout's `.current/.config.json` (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)). The integrator also acts on it: it arms auto-merge only under `"merged"`, and under `"pr-open"` it reports wave-done once the pull request is open.
 
 ### `prHost` — pull-request host (optional)
@@ -467,6 +468,29 @@ Semantics:
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
 - **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`.
 
+### `unattendedAfterMinutes` — how long a question waits for you in a fan-out (optional)
+
+Says how many minutes the integrator waits for your answer to a question before two subagents settle it in your place: one rules, the other reviews the ruling. The fan-out then goes on, and the conductor shows you each such ruling so that you can ratify or overturn it. The rules, and the questions that always stay with you, are in agc's `docs/unattended-mode.md`.
+
+```json
+{
+  "unattendedAfterMinutes": 30,
+  "prAutoMerge": true
+}
+```
+
+| Value | A question to the human |
+|---|---|
+| absent (or not usable) | waits for the human, however long it takes |
+| a positive integer | waits that many minutes, then goes to the subagents, unless it is one that stays with the human |
+
+Semantics:
+
+- **Optional.** A positive whole number. Any other value (`0`, a fraction, the string `"30"`) is dropped silently and reads as no key; it is never an error.
+- **What it needs.** It works only under a conductor, with `prAutoMerge` `true` and `waveDoneAt` `merged` (the default). When one of them is missing, every question waits for the human. `conductor.mjs open` prints a line when the key is set and `prAutoMerge` or `waveDoneAt` does not fit.
+- **The two subagents.** Copy the templates `spec-workshop` and `ticket-reviewer` from agc's `templates/claude-code-agents/` into the directory where Claude Code looks for subagents, for example `~/.claude/agents/`.
+- **Who reads it.** The lane launcher, the conductor and the integrator, from the primary checkout's `.current/.config.json`. With the key set, the launcher also resumes a stopped ticket on an agent ruling, a `代理` row of the manifest's Decisions table, and `conductor.mjs state` prints the value.
+
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
 Names a markdown file that maps the project (its artifacts, roles and processes). When the key is set, the `spec-workshop`, `ticket-reviewer` and `pm` prompts carry the map's section index, and `tw_switch_role` returns the same index for `pm`, `spec-workshop` and `ticket-reviewer` in the field `architecture_map_index`. Those role SOPs tell the role to read the section that matches the question before it states how the project works.
@@ -523,7 +547,7 @@ Semantics:
 
 ### The conductor — what it reads (no key of its own)
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` with the same resolver as the lane launcher, from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise (`<target>` is the run's target branch): before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
 
 ---
 
