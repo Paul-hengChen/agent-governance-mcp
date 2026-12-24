@@ -106,6 +106,9 @@ Nobody ruled on these; the approval covers them.
 - **What the merge rule costs.** Section 6 grows by about 420 tokens, in every prompt and in every result of
   `tw_switch_role`.
 - **Which adapter.** Only the one for Claude Code gets the lines of Q6: the conductor runs there only (`README.md:111`).
+- **What `teamwork-lite` takes.** The line of E707 first offered it for "one or two files". Its role stops at a second
+  source file, a new public API, a needed test or a design decision (`content/skill-coordinator-lite.md:26`), so the line
+  names one source file that needs no new test. Found on 2026-12-24 by the review of E708, after the second approval.
 - **What `precheck` checks beyond `open`.** That the record is on the target branch, in the version that the checkout
   has, or, for a file that git does not track, in the primary checkout. `open --record` does not look.
 - **Unattended mode.** There ticket-reviewer alone makes the check of Q3: a subagent that writes a ticket follows only
@@ -176,3 +179,4 @@ rule, which was put to the human, who asked for no change. Round 4 replied `clos
 |---|---|---|---|
 | 2026-12-24 | human | Rulings Q1–Q7 as the human's own, ticket files E703–E707, the wave table (4 waves, after E702 is merged), and the points under *Settled while cutting*, among them conflicts in test files (sr-engineer resolves them in the merge commit) | this spec-workshop session ("核准") |
 | 2026-12-24 | human | Rulings Q8–Q10 as the human's own, the ticket files E703–E707 as changed by the second review, and the points it added under *Settled while cutting*; the tickets, the waves and the allowed paths stay as they were | this spec-workshop session ("核准") |
+| 2026-12-24 | human | One changed line of E707: `teamwork-lite` is offered for a small edit of one source file that needs no new test, no longer for "one or two files"; nothing else of the run changes | this spec-workshop session ("核准") |
