@@ -1,0 +1,26 @@
+# the done condition of the spec-workshop SOP does not ask yet whether the chain's roles can carry out the ticket
+test/e705-role-check-and-start.test.mjs | S1: spec-workshop asks before approval whether the chain's roles can carry out every ticket: git grants, the Build gate, the task_size budget and who may write each file
+
+# the read list of the ticket-reviewer SOP does not name the constitution yet, and there is no eighth check
+test/e705-role-check-and-start.test.mjs | S2: ticket-reviewer reads the constitution and the SOPs of the chain's roles, and its eighth check blocks a ticket that the chain's roles cannot carry out
+
+# the last section of the spec-workshop SOP is still Governance state, there is no Start of the run
+test/e705-role-check-and-start.test.mjs | S3: the last section of the spec-workshop SOP brings main up to date, runs precheck, and gives the human the window command and two messages for each way to start the run
+
+# the served read list does not name the constitution and the roles' SOPs yet
+test/e481-ticket-reviewer.test.mjs | S1: ticket-reviewer is the last prompt, every earlier prompt keeps its order, and its message holds the constitution and the ticket-reviewer SOP
+
+# the SOP file still has the old read list, says seven and holds seven checks
+test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks eight things, writes nothing, never approves, and asks for a fresh session
+
+# the check of what the roles may do does not stand yet between the verification sentence and the review dispatch
+test/e481-ticket-reviewer.test.mjs | S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line
+
+# the opening still says seven, and there are seven checks
+test/e559-premise-check.test.mjs | S1: the served Checks list has eight items, the opening says eight, and item 7 confirms each claim about an artifact, its readers or a process against a real instance or the enforcing code, not only the cited rule text
+
+# the served read list does not name the constitution yet, and there are seven checks
+test/e622-ticket-reviewer-docs.test.mjs | S3: tw_switch_role and the ticket-reviewer prompt both hold the design read list then the fresh-session sentence, and exactly eight checks with checks 2, 5 and 6 reworded and 1, 3, 4 and 7 unchanged
+
+# the cap in test/context-budget.test.mjs is 3936, the size after the texts are in; the SOP measures 3432 until then (this file is not edited)
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
