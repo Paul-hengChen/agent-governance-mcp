@@ -7,3 +7,5 @@
 {"ts":"2026-12-24T17:53:19.994Z","feature":"e706-named-merge","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-24T17:53:58.094Z","feature":"e706-named-merge","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-24T17:57:23.583Z","feature":"e706-named-merge","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T17:57:55.012Z","feature":"e706-named-merge","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T17:59:10.966Z","feature":"e706-named-merge","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
