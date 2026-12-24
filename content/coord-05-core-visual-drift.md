@@ -8,10 +8,10 @@ Per Constitution §3 builder ≠ judge and, when design-armed, §3.2, the coordi
   divergence class (e.g. "selection-state / scroll-offset differences are acceptable"). Pre-excusing a
   difference is reviewer-visual's call alone, recorded in its own `## Allowed Differences`. A coordinator-
   authored accept-policy is void: the judge ignores it, and no server check detects it (no prose inspection).
-- **Unavailable judge → Blocked, never self-PASS.** WHEN visual work is complete but no independent
-  judge context is available → DO STOP at `status=Blocked` per *Escalation Routes: visual work
-  complete but no independent judge context* (a hand-to-human event, not an auto-hop) → ELSE
-  route to the independent judge as normal.
+- **Unavailable judge → stop, never self-PASS.** WHEN visual work is complete but no independent
+  judge context is available → DO STOP per *Escalation Routes: no independent judge for the
+  review* (a hand-to-human event, not an auto-hop) → ELSE route to the independent judge as
+  normal.
 
 ## Drift Reconcile after out-of-band execution<!-- origin:start --> (v3.26.0, R10)<!-- origin:end -->
 
