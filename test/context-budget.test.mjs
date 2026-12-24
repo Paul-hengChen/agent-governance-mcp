@@ -175,23 +175,6 @@ test("AC3: SessionStart hook FULL output retains chain sections", () => {
   }
 });
 
-test("AC-9: omitConstitution=true bundle is measurably smaller than the full bundle by a concrete floor", async () => {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), "twac9-"));
-  setActiveStorage(new FileHandoffStorage());
-  const s = new FileHandoffStorage();
-  await s.writeState(ws, "ac9-fixture-feat", "In_Progress", [], []);
-  const full = buildPromptForRole("skill-coordinator-lite.md", "ac9", ws, false, "workspace_path arg", false).messages[0].content.text;
-  const omitted = buildPromptForRole("skill-coordinator-lite.md", "ac9", ws, false, "workspace_path arg", true).messages[0].content.text;
-  fs.rmSync(ws, { recursive: true, force: true });
-  const fullTok = approxTokens(full);
-  const omittedTok = approxTokens(omitted);
-  assert.ok(omittedTok < fullTok, `omit=true bundle (${omittedTok} ~tok) must be smaller than omit=false (${fullTok} ~tok)`);
-  assert.ok(
-    fullTok - omittedTok >= 1200,
-    `dual-injection saving (${fullTok - omittedTok} ~tok) must be >= 1200 ~tok (AC-9 concrete measurement)`,
-  );
-});
-
 test("AC1: measure-context-cost script runs headlessly and exits 0", () => {
   const out = execFileSync("node", [path.join(ROOT, "scripts", "measure-context-cost.mjs")], {
     encoding: "utf-8",

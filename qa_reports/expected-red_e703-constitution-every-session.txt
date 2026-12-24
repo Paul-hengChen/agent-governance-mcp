@@ -1,0 +1,20 @@
+# the server remembers the workspace, so the second prompt holds the omission line in place of the constitution
+test/e703-constitution-every-session.test.mjs | S1: a second prompt in the same server process has the whole constitution, because the conversation that asks may be a new one
+
+# the server remembers the workspace after teamwork-lite, so teamwork holds the omission line and no section 3.1
+test/e703-constitution-every-session.test.mjs | S2: the full mode after the lite mode has the chain sections, which the lite mode never sent
+
+# a fresh marker makes the server leave the constitution out of the first prompt; past that, the hook still writes the marker file
+test/e703-constitution-every-session.test.mjs | S3: a fresh hook marker of an earlier version takes nothing out of a prompt, and the SessionStart hook creates no file
+
+# the result of tw_switch_role has no field constitution
+test/e703-constitution-every-session.test.mjs | S4: tw_switch_role returns, for every role, the constitution that the role's prompt carries, beside the SOP
+
+# the entry of tw_switch_role in the list of tools has no _meta
+test/e703-constitution-every-session.test.mjs | S5: the entry of tw_switch_role declares a size that its longest result stays below, so that a client delivers it as text
+
+# turned round: the second fetch in the same process still holds the omission line and no constitution
+test/prompt-state-footer.test.mjs | AC-4/AC-7/AC-8/DR-5/e2e: env threading, arg-priority-over-env, and the constitution in every fetch of one server process
+
+# turned round: the hook still writes .current/.agc-hook-marker.json
+test/e137-render-sanitise.test.mjs | hook: flat-only workspace renders state, .current/ byte-identical
