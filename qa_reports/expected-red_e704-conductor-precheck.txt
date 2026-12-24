@@ -1,0 +1,2 @@
+# precheck judges the place of the record by its path: a copy in a worktree below the primary checkout's folder is reported as not on the target branch, or, with "knowledge": "local", as ready
+test/e704-conductor-precheck.test.mjs | S9: a record in another worktree is reported as outside the primary checkout, because the run would not read that copy
