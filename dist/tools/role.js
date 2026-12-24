@@ -3,7 +3,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { SKILL_SEGMENTS } from "../prompts/skill-manifest.js";
 import { composeRoleSop } from "../prompts/role-guide.js";
-import { ARCHITECTURE_MAP_SKILL_FILES, renderArchitectureMapBlock } from "../prompts/build.js";
+import { ARCHITECTURE_MAP_SKILL_FILES, composeServedConstitution, renderArchitectureMapBlock, } from "../prompts/build.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -39,9 +39,10 @@ export function switchRole(role, workspacePath) {
         loadServed: (f) => fs.readFileSync(path.join(CONTENT_DIR, f), "utf-8"),
         hasOverride,
     });
-    let instruction = `Context-loading only: the server is returning the "${role}" SOP for you to follow. ` +
+    let instruction = `Context-loading only: the server is returning the constitution and the "${role}" SOP for you to follow. ` +
         `No server-side role enforcement exists — other tw_* tools remain callable regardless. ` +
-        `Follow the SOP below exclusively until the task is complete or you switch roles again.`;
+        `The constitution binds in every role. Beside it, follow the SOP below, and no other role's SOP, ` +
+        `until the task is complete or you switch roles again.`;
     if (recommendedModel) {
         instruction +=
             ` Recommended model for this role: ${recommendedModel}. ` +
@@ -50,6 +51,7 @@ export function switchRole(role, workspacePath) {
     const response = {
         role,
         instruction,
+        constitution: composeServedConstitution(skillFile, workspacePath).constitution,
         sop: body,
     };
     if (recommendedModel) {

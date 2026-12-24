@@ -200,12 +200,6 @@ export type WorkspaceSource =
   | "CLAUDE_PROJECT_DIR env"
   | "cwd fallback";
 
-const CONSTITUTION_OMITTED_BLOCK =
-  "constitution already in context via hook — omitted\n" +
-  "(If you do NOT see the governance constitution earlier in this session, " +
-  "it was not actually delivered: call tw_switch_role to load the role SOP " +
-  "and treat the constitution as required — do not proceed ungoverned.)";
-
 export type PromptResult = {
   description: string;
   messages: Array<{ role: "user"; content: { type: "text"; text: string } }>;
@@ -360,17 +354,11 @@ export async function appendSpecContext(
   };
 }
 
-export function buildPromptForRole(
+export function composeServedConstitution(
   skillFile: string,
-  description: string,
   workspacePath: string,
   fullDetail = false,
-  resolutionSource: WorkspaceSource = "workspace_path arg",
-  omitConstitution = false,
-): {
-  description: string;
-  messages: Array<{ role: "user"; content: { type: "text"; text: string } }>;
-} {
+): { constitution: string; state: HandoffState | null; stateError: Error | null } {
   let state: HandoffState | null = null;
   let stateError: Error | null = null;
   try {
@@ -383,17 +371,29 @@ export function buildPromptForRole(
     ? hasDesignModeRequiringVisual(workspacePath, state.active_feature).required
     : false;
 
-  const isLite = skillFile === LITE_SKILL_FILE;
-  let constitution: string;
-  if (omitConstitution) {
-    constitution = CONSTITUTION_OMITTED_BLOCK;
-  } else {
-    const assembled = composeConstitution(
-      { chain: !isLite, design: isDesignFeature },
-      workspacePath,
-    );
-    constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
-  }
+  const assembled = composeConstitution(
+    { chain: skillFile !== LITE_SKILL_FILE, design: isDesignFeature },
+    workspacePath,
+  );
+  const constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
+  return { constitution, state, stateError };
+}
+
+export function buildPromptForRole(
+  skillFile: string,
+  description: string,
+  workspacePath: string,
+  fullDetail = false,
+  resolutionSource: WorkspaceSource = "workspace_path arg",
+): {
+  description: string;
+  messages: Array<{ role: "user"; content: { type: "text"; text: string } }>;
+} {
+  const { constitution, state, stateError } = composeServedConstitution(
+    skillFile,
+    workspacePath,
+    fullDetail,
+  );
   const { sop: skill, recommendedModel } = composeRoleSop({
     skillFile,
     workspacePath,

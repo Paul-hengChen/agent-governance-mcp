@@ -17,9 +17,6 @@ setActiveStorage(new FileHandoffStorage());
 const HANDOFF_REL = path.join(".current", "_primary", "handoff.md");
 const FLAT_HANDOFF_REL = path.join(".current", "handoff.md");
 const S03_HEADLINE = "constitution already in context via hook — omitted";
-const S03_RECOVERY = "(If you do NOT see the governance constitution earlier in this session, " +
-  "it was not actually delivered: call tw_switch_role to load the role SOP " +
-  "and treat the constitution as required — do not proceed ungoverned.)";
 
 function mkTempWorkspace(prefix = "twpsf-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -67,7 +64,7 @@ function rm(ws) {
 test("AC-1/S01b: genuinely fresh managed workspace names the resolved path + source, never bare 'Fresh project'", () => {
   const ws = managedEmptyWorkspace();
   try {
-    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg", false)
+    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg")
       .messages[0].content.text;
     assert.ok(text.includes(path.join(ws, HANDOFF_REL)), "footer must name the exact resolved handoff path");
     assert.ok(
@@ -90,7 +87,7 @@ test("AC-1: S01b threads all three resolution-source values verbatim", () => {
   const ws = managedEmptyWorkspace();
   try {
     for (const source of ["workspace_path arg", "CLAUDE_PROJECT_DIR env", "cwd fallback"]) {
-      const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, source, false)
+      const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, source)
         .messages[0].content.text;
       assert.ok(text.includes(`resolved via ${source}`), `S01b footer must render source verbatim: ${source}`);
     }
@@ -102,7 +99,7 @@ test("AC-1: S01b threads all three resolution-source values verbatim", () => {
 test("AC-2/S01a: unmanaged path renders 'resolution suspect', names path+source, never bare 'Fresh project'", () => {
   const ws = unmanagedWorkspace();
   try {
-    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "CLAUDE_PROJECT_DIR env", false)
+    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "CLAUDE_PROJECT_DIR env")
       .messages[0].content.text;
     assert.ok(text.includes("resolution suspect"), "an unmanaged path must render the S01a stronger lead");
     assert.ok(text.includes(ws), "footer must name the resolved (wrong) path — this is what makes a mismatch diffable (AC-2)");
@@ -125,7 +122,7 @@ test("AC-2/S01a: unmanaged path renders 'resolution suspect', names path+source,
 test("AC-3/S02: malformed YAML frontmatter never renders as fresh; footer names path + error text", () => {
   const ws = corruptYamlWorkspace();
   try {
-    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg", false)
+    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg")
       .messages[0].content.text;
     assert.ok(text.includes("Lookup Failed"), "S02 headline must render");
     assert.ok(text.includes(path.join(ws, HANDOFF_REL)), "S02 must name the resolved handoff path");
@@ -141,7 +138,7 @@ test("AC-3/S02: malformed YAML frontmatter never renders as fresh; footer names 
 test("AC-3/S02: a future schema_version (refuse-loud migration throw) also renders S02, never fresh", () => {
   const ws = futureSchemaVersionWorkspace();
   try {
-    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg", false)
+    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg")
       .messages[0].content.text;
     assert.ok(text.includes("Lookup Failed"), "S02 headline must render for a refuse-loud migration throw too");
     assert.ok(text.includes("newer server"), "S02 must surface the schema-versioning refuse-loud error text");
@@ -154,7 +151,7 @@ test("AC-3/S02: a future schema_version (refuse-loud migration throw) also rende
 test("normal handoff: state parses -> JSON state block renders exactly as before C6 (no S01/S02 text)", async () => {
   const ws = await realHandoffWorkspace("normal-handoff-feat");
   try {
-    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg", false)
+    const text = buildPromptForRole("skill-coordinator-lite.md", "d", ws, false, "workspace_path arg")
       .messages[0].content.text;
     assert.ok(text.includes("## 📍 Current Project State (Auto-injected)"), "happy-path heading unchanged");
     assert.ok(text.includes('"active_feature": "normal-handoff-feat"'), "real state renders in the JSON block");
@@ -166,36 +163,14 @@ test("normal handoff: state parses -> JSON state block renders exactly as before
   }
 });
 
-test("DR-6: buildPromptForRole is pure — repeated omit=false calls on the same workspace are byte-identical", async () => {
+test("DR-6: buildPromptForRole is pure — repeated calls on the same workspace are byte-identical", async () => {
   const ws = await realHandoffWorkspace("purity-feat");
   try {
-    const a = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", false).messages[0].content.text;
-    const b = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", false).messages[0].content.text;
-    const c = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", false).messages[0].content.text;
-    assert.equal(a, b, "1st and 2nd omit=false calls must be byte-identical");
-    assert.equal(b, c, "2nd and 3rd omit=false calls must be byte-identical — protects the golden-fixture/compose-equivalence loops (DR-6), which call buildPromptForRole many times per process and must never see it develop hidden state");
-  } finally {
-    rm(ws);
-  }
-});
-
-test("DR-6: omitConstitution=true changes ONLY the constitution slice — skill body + state footer untouched", async () => {
-  const ws = await realHandoffWorkspace("purity-omit-feat");
-  try {
-    const full = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", false).messages[0].content.text;
-    const omitted = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg", true).messages[0].content.text;
-    const anchor = "# Skill: sr-engineer";
-    const aIdx = full.indexOf(anchor);
-    const bIdx = omitted.indexOf(anchor);
-    assert.ok(aIdx > -1 && bIdx > -1, "skill body anchor must be present in both variants");
-    assert.equal(
-      full.slice(aIdx),
-      omitted.slice(bIdx),
-      "everything from the skill body onward (skill + model hint + state footer) must be byte-identical regardless of omitConstitution",
-    );
-    assert.ok(omitted.includes(S03_HEADLINE), "omitted bundle must carry the S03 headline verbatim");
-    assert.ok(omitted.includes(S03_RECOVERY), "S03 must carry the DR-5 recovery clause verbatim");
-    assert.ok(!full.includes(S03_HEADLINE), "the omit=false bundle must NOT carry the S03 sentinel");
+    const a = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg").messages[0].content.text;
+    const b = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg").messages[0].content.text;
+    const c = buildPromptForRole("skill-sr-engineer.md", "d", ws, false, "workspace_path arg").messages[0].content.text;
+    assert.equal(a, b, "1st and 2nd calls must be byte-identical");
+    assert.equal(b, c, "2nd and 3rd calls must be byte-identical — protects the golden-fixture/compose-equivalence loops (DR-6), which call buildPromptForRole many times per process and must never see it develop hidden state");
   } finally {
     rm(ws);
   }
@@ -321,7 +296,7 @@ function textOf(byId, id) {
   return res.result.messages[0].content.text;
 }
 
-test("AC-4/AC-7/AC-8/DR-5/e2e: env threading, arg-priority-over-env, L1 same-process dedup, and the S03 recovery clause", async () => {
+test("AC-4/AC-7/AC-8/DR-5/e2e: env threading, arg-priority-over-env, and the constitution in every fetch of one server process", async () => {
   const wsEnv = managedEmptyWorkspace();
   const wsArg = managedEmptyWorkspace();
   try {
@@ -338,16 +313,15 @@ test("AC-4/AC-7/AC-8/DR-5/e2e: env threading, arg-priority-over-env, L1 same-pro
     assert.match(first, /^# Constitution$/m, "1st fetch (env-resolved) must carry the full constitution");
     assert.ok(first.includes(wsEnv), "footer must name the env-resolved path (AC-4)");
     assert.ok(first.includes("resolved via CLAUDE_PROJECT_DIR env"), "footer must name the CLAUDE_PROJECT_DIR env source (AC-4)");
-    assert.ok(!first.includes(S03_HEADLINE), "1st fetch must not be omitted — nothing delivered yet for this workspace");
+    assert.ok(!first.includes(S03_HEADLINE), "1st fetch must not carry the omission line");
 
     const second = textOf(byId, 3);
-    assert.ok(second.includes(S03_HEADLINE), "2nd fetch (same workspace, different prompt) must omit via L1 dedup (AC-8)");
-    assert.ok(second.includes(S03_RECOVERY), "S03 must carry the DR-5 recovery clause so a false-omission is self-healable, never silent");
-    assert.ok(!/^# Constitution$/m.test(second), "2nd fetch must NOT re-emit the full constitution text");
-    assert.ok(second.includes(wsEnv), "the footer's resolved-path line is independent of the omit decision — still names the workspace");
+    assert.match(second, /^# Constitution$/m, "2nd fetch (same process and workspace) must carry the constitution: the conversation that asks may be a new one");
+    assert.ok(!second.includes(S03_HEADLINE), "2nd fetch must not carry the omission line");
+    assert.ok(second.includes(wsEnv), "2nd fetch still names the resolved workspace");
 
     const third = textOf(byId, 4);
-    assert.match(third, /^# Constitution$/m, "3rd fetch, a DIFFERENT workspace via explicit arg, must get the FULL constitution (L1 keyed per-workspace, not global)");
+    assert.match(third, /^# Constitution$/m, "3rd fetch, a DIFFERENT workspace via explicit arg, must carry the constitution");
     assert.ok(third.includes(wsArg), "footer must name the arg-resolved path, not the env one (DR-1 arg > env priority)");
     assert.ok(third.includes("resolved via workspace_path arg"), "footer must attribute resolution to the explicit arg, not the env still set on the process");
   } finally {
@@ -367,43 +341,6 @@ test("AC-4/e2e: with no workspace_path arg and no CLAUDE_PROJECT_DIR env, resolu
     assert.ok(text.includes("resolved via cwd fallback"), "footer must name the cwd-fallback resolution source");
   } finally {
     rm(ws);
-  }
-});
-
-test("C11/AC-7 L2: a fresh hook marker (<120s) causes the FIRST fetch in a brand-NEW process to omit the constitution", async () => {
-  const ws = managedEmptyWorkspace();
-  fs.writeFileSync(path.join(ws, ".current", ".agc-hook-marker.json"), JSON.stringify({ ts: Date.now(), pid: 1 }));
-  try {
-    const byId = await sendPromptRequests({ env: { CLAUDE_PROJECT_DIR: ws } }, [{ id: 2, name: "teamwork", arguments: {} }]);
-    const text = textOf(byId, 2);
-    assert.ok(text.includes(S03_HEADLINE), "a fresh L2 marker must omit on the very FIRST fetch in a fresh process — proves L2 independently of L1 (which has nothing recorded yet)");
-    assert.ok(!/^# Constitution$/m.test(text), "full constitution heading must not appear");
-  } finally {
-    rm(ws);
-  }
-});
-
-test("C11/AC-7 L2 fail-safe: stale (>120s), malformed, and absent markers all degrade to a full emit", async () => {
-  const wsStale = managedEmptyWorkspace();
-  fs.writeFileSync(path.join(wsStale, ".current", ".agc-hook-marker.json"), JSON.stringify({ ts: Date.now() - 130_000, pid: 1 }));
-  const wsMalformed = managedEmptyWorkspace();
-  fs.writeFileSync(path.join(wsMalformed, ".current", ".agc-hook-marker.json"), "{not json");
-  const wsAbsent = managedEmptyWorkspace();
-  try {
-    const byId = await sendPromptRequests({}, [
-      { id: 2, name: "teamwork", arguments: { workspace_path: wsStale } },
-      { id: 3, name: "teamwork", arguments: { workspace_path: wsMalformed } },
-      { id: 4, name: "teamwork", arguments: { workspace_path: wsAbsent } },
-    ]);
-    for (const [id, label] of [[2, "stale (>120s)"], [3, "malformed"], [4, "absent"]]) {
-      const text = textOf(byId, id);
-      assert.match(text, /^# Constitution$/m, `${label} marker must fail-safe to a FULL constitution emit`);
-      assert.ok(!text.includes(S03_HEADLINE), `${label} marker must NOT render the S03 sentinel`);
-    }
-  } finally {
-    rm(wsStale);
-    rm(wsMalformed);
-    rm(wsAbsent);
   }
 });
 

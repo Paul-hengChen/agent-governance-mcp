@@ -273,7 +273,7 @@ Both `/teamwork` and `@teamwork` then run the **same** coordinator SOP, the same
 When the coordinator hands off to the next role it picks one of two mechanisms — auto-selected, not configured:
 
 1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). When that subagent is not registered, a new general-purpose subagent runs the role instead: it loads the same role SOP, on the model the shipped template names. This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
-2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the chain up to the review. The conversation that built the change never reviews it: the work stops at sr-engineer's hand-off, and the human opens a new session for `code-reviewer`.
+2. **`tw_switch_role` fallback** — same context, **no model switch**; the tool returns the constitution and the role's SOP, and one model runs the chain up to the review. The conversation that built the change never reviews it: the work stops at sr-engineer's hand-off, and the human opens a new session for `code-reviewer`.
 
 Task dispatch changes which model runs the role, not the routing chain itself.
 

@@ -142,7 +142,7 @@ One entry per artifact: **writer**; **sections → readers**, each reader with i
 
 ## Role responsibilities
 
-Three role maps differ: `PROMPT_REGISTRY` (`tools/registry.ts:991`, the generated Prompts block), `tw_switch_role`'s `ROLE_SKILL_MAP` (`tools/role.ts:18-27`), and the `agent_id` roles of `ALLOWED_TRANSITIONS` (`tools/transitions.ts:84-165`). Prompt-only: teamwork-lite, integrator, conductor. `tw_switch_role` but no `agent_id`: coordinator (prompt id `teamwork`), ticket-reviewer, spec-workshop. Fields: what the role's `tw_update_state` writes. Gates: beyond TRANSITION_VALIDATION and FEATURE_LEASE, which check every write.
+Three role maps differ: `PROMPT_REGISTRY` (`tools/registry.ts:995`, the generated Prompts block), `tw_switch_role`'s `ROLE_SKILL_MAP` (`tools/role.ts:22-31`), and the `agent_id` roles of `ALLOWED_TRANSITIONS` (`tools/transitions.ts:84-165`). Prompt-only: teamwork-lite, integrator, conductor. `tw_switch_role` but no `agent_id`: coordinator (prompt id `teamwork`), ticket-reviewer, spec-workshop. Fields: what the role's `tw_update_state` writes. Gates: beyond TRANSITION_VALIDATION and FEATURE_LEASE, which check every write.
 
 - **pm** — entry: first chain role (`tools/transitions.ts:85-88`) or re-entry after Blocked / FAIL. Reads: ticket, research, design (`content/skill-pm.md:41`). Produces: spec, ledger tasks (`content/skill-pm.md:10-11`). Fields: `active_feature`, `scope_decision`, `cut_approved` (not when Task-dispatched), `external_refs`, `dispatch_mode`, `next_role` (`content/skill-pm.md:47`). Gates on the build-entry edge: CUT_APPROVAL_REQUIRED (file only; also requires the scope decision when design-armed) and EXTERNAL_REFS_UNRESOLVED (file only). SOP: `content/skill-pm.md`.
 - **architect** — entry: after pm, optional (`tools/transitions.ts:95-100`). Reads: spec, ticket scenarios (`content/skill-architect.md:29`), `external_refs` (`content/skill-architect.md:31`). Produces: architecture spec. Fields: `next_role=qa-engineer` (`content/skill-architect.md:34`). Gates: none beyond the two. SOP: `content/skill-architect.md`.
@@ -163,7 +163,7 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 - §3 Pre-flight read: server, ⛔ BLOCKED (`guards/session.ts:81-84`); file and SQLite.
 - §3 freshness: server, ⛔ STATE DRIFT (`guards/session.ts:71,102`, `tools/storage-sqlite.ts:237`).
 - §3 task-list edits through tools: prompt (`content/const-05-core-standards.md:17`); a hand edit is only surfaced later by `tw_detect_drift`.
-- §3 builder ≠ judge: server for identity, PASS only by code-reviewer (`tools/registry.ts:318`), `tw_complete_task` judge only (`tools/tasks.ts:58`), NON_JUDGE_COMPLETED_TASKS_REJECTED, NON_REVIEWER_VERDICT_REJECTED (file only); prompt for the separate context (`content/const-05-core-standards.md:21`): Task dispatch is not verified.
+- §3 builder ≠ judge: server for identity, PASS only by code-reviewer (`tools/registry.ts:321`), `tw_complete_task` judge only (`tools/tasks.ts:58`), NON_JUDGE_COMPLETED_TASKS_REJECTED, NON_REVIEWER_VERDICT_REJECTED (file only); prompt for the separate context (`content/const-05-core-standards.md:21`): Task dispatch is not verified.
 - §3.1 chain routing and caps: server, TRANSITION_REJECTED and the three cap codes (`tools/transitions.ts:84-211`); chain modes, file and SQLite; counters opt-in.
 - §3.1 scope decision, cut approval, external references: server on the build-entry edge (`content/const-08-chain-31-mid.md:1-3`); CUT_APPROVAL_REQUIRED requires the scope decision only when design-armed (`gates/registry.ts:107-108`), so a no-design feature needs no `scope_decision`; CUT_APPROVAL_REQUIRED and EXTERNAL_REFS_UNRESOLVED file only, every feature; that the human really approved is prompt-only (a flag is attested, not witnessed).
 - §3.1 one feature per workspace: server, FEATURE_LEASE_HELD (`gates/feature-lease.ts:10`), 30-minute TTL (`tools/handoff-orchestrator.ts:114`); override audit file only (`content/const-08-chain-31-mid.md:6`). Besides PASS, a batch stop (`blocking_reason` starting `stopped — `) frees the lease (`content/coord-03-core-fallback.md:11`).
@@ -213,11 +213,11 @@ Invariants:
 - A later wave starts only when every lane of the current wave is finished or held; a held lane (never started, and its `approval` cell is `human` or it depends on an unmerged lane that is stopped or held) keeps no later wave waiting, and once released it runs before the next later wave: `tools/lane-launch.ts:85`, `tools/lane-launch.ts:656-671`, `tools/lane-launch.ts:1311-1315`, `tools/conductor.ts:692-731`.
 - A dependency counts as met only once the dependency's work is in the start ref; a finish record alone is not enough, and work that is only on the integration branch does not count: `tools/lane-launch.ts:611-625`, `tools/lane-launch.ts:627-646`.
 - A stopped lane is never merged and keeps its worktree, except, in unattended mode, a lane whose only open scenarios need a person: it is merged and its ticket stays `stopped — awaiting manual verification`: `content/skill-integrator.md:176`.
-- Only code-reviewer writes PASS and completes tasks: `tools/registry.ts:318`, `tools/tasks.ts:58`.
+- Only code-reviewer writes PASS and completes tasks: `tools/registry.ts:321`, `tools/tasks.ts:58`.
 - One active feature per workspace while its lease is held: `gates/feature-lease.ts:10`.
 - `hop_count` resets only on a new `active_feature`: `tools/transitions.ts:381`.
 - No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:214`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:53`, `content/skill-ticket-reviewer.md:46`.
-- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:99-104`, `prompts/build.ts:363`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:221-233`.
+- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:80-85`, `prompts/build.ts:382`) or `tw_switch_role` is called, which returns the constitution with the role's SOP (`tools/role.ts:44`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:221-233`.
 
 ## Rulings index
 

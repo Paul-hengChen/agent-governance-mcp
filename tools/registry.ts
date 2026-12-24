@@ -30,6 +30,7 @@ export interface ToolRegistryEntry {
   name: string;
   description: string;
   inputSchema: Tool["inputSchema"];
+  _meta?: Tool["_meta"];
   run: (rawArgs: unknown) => Promise<ToolResult>;
 }
 
@@ -72,6 +73,7 @@ export function defineTool<TSchema extends z.ZodTypeAny>(spec: {
   name: string;
   description: string;
   inputSchema: Tool["inputSchema"];
+  _meta?: Tool["_meta"];
   zodSchema: TSchema;
   handler: (args: z.infer<TSchema>) => Promise<ToolResult>;
 }): ToolRegistryEntry {
@@ -79,6 +81,7 @@ export function defineTool<TSchema extends z.ZodTypeAny>(spec: {
     name: spec.name,
     description: spec.description,
     inputSchema: spec.inputSchema,
+    ...(spec._meta ? { _meta: spec._meta } : {}),
     run: (rawArgs: unknown) => {
       let args: z.infer<TSchema>;
       try {
@@ -908,9 +911,9 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
   defineTool({
     name: "tw_switch_role",
     description:
-      "Return the named role's SOP text for the agent to read. " +
+      "Return the constitution and the named role's SOP text for the agent to read. " +
       "CONTEXT LOADING ONLY — the server does NOT enforce a role swap or block other tools; " +
-      "the agent must voluntarily follow the returned SOP. Coordinator calls this to route complex tasks.",
+      "the agent must voluntarily follow both. Coordinator calls this to route complex tasks.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -926,6 +929,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
       },
       required: ["workspace_path", "role"],
     },
+    _meta: { "anthropic/maxResultSizeChars": 200000 },
     zodSchema: SwitchRoleArgs,
     handler: handleSwitchRole,
   }),

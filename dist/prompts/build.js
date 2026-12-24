@@ -145,10 +145,6 @@ export function describeMissingHandoff(workspacePath) {
 }
 export { stripRationale, stripOriginTags } from "./text-transforms.js";
 const LITE_SKILL_FILE = "skill-coordinator-lite.md";
-const CONSTITUTION_OMITTED_BLOCK = "constitution already in context via hook — omitted\n" +
-    "(If you do NOT see the governance constitution earlier in this session, " +
-    "it was not actually delivered: call tw_switch_role to load the role SOP " +
-    "and treat the constitution as required — do not proceed ungoverned.)";
 function isRagCapable(s) {
     return (typeof s === "object" && s !== null &&
         "queryPrdSpec" in s && typeof s.queryPrdSpec === "function");
@@ -269,7 +265,7 @@ export async function appendSpecContext(result, workspacePath, role) {
         ],
     };
 }
-export function buildPromptForRole(skillFile, description, workspacePath, fullDetail = false, resolutionSource = "workspace_path arg", omitConstitution = false) {
+export function composeServedConstitution(skillFile, workspacePath, fullDetail = false) {
     let state = null;
     let stateError = null;
     try {
@@ -281,15 +277,12 @@ export function buildPromptForRole(skillFile, description, workspacePath, fullDe
     const isDesignFeature = state?.active_feature
         ? hasDesignModeRequiringVisual(workspacePath, state.active_feature).required
         : false;
-    const isLite = skillFile === LITE_SKILL_FILE;
-    let constitution;
-    if (omitConstitution) {
-        constitution = CONSTITUTION_OMITTED_BLOCK;
-    }
-    else {
-        const assembled = composeConstitution({ chain: !isLite, design: isDesignFeature }, workspacePath);
-        constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
-    }
+    const assembled = composeConstitution({ chain: skillFile !== LITE_SKILL_FILE, design: isDesignFeature }, workspacePath);
+    const constitution = fillInstallRoot(applyTextTransforms(assembled, { fullDetail }));
+    return { constitution, state, stateError };
+}
+export function buildPromptForRole(skillFile, description, workspacePath, fullDetail = false, resolutionSource = "workspace_path arg") {
+    const { constitution, state, stateError } = composeServedConstitution(skillFile, workspacePath, fullDetail);
     const { sop: skill, recommendedModel } = composeRoleSop({
         skillFile,
         workspacePath,

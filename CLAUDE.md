@@ -8,7 +8,7 @@ SOP in `content/coord-*.md`, and the role SOPs in `content/skill-*.md`. An agent
 receives them by invoking one of the 11 registered prompts (`teamwork`,
 `teamwork-lite`, `pm`, `architect`, `sr-engineer`, `code-reviewer`,
 `qa-engineer`, `integrator`, `spec-workshop`, `conductor`, `ticket-reviewer`),
-or through the opt-in SessionStart hook.
+by calling `tw_switch_role`, or through the opt-in SessionStart hook.
 
 This repo is both the server's source **and** a managed workspace: it dogfoods
 itself (`.current/<lane>/handoff.md` and `tasks.md` exist), so the Pre-Flight
@@ -69,7 +69,7 @@ tools/tasks-lane-migrate.ts  root tasks.md -> lane-local .current/<lane>/tasks.m
 tools/sync.ts             tw_sync — ledger -> task list reconcile
 tools/drift.ts            tw_detect_drift: handoff vs tasks comparison + drift compression
 tools/evidence-lookup.ts  archive-aware QA-evidence lookup for drift.ts
-tools/role.ts             tw_switch_role — loads role SOP text
+tools/role.ts             tw_switch_role — returns the constitution and the role's SOP
 tools/skill-frontmatter.ts  parses recommended_model out of role SOP frontmatter
 tools/storage.ts          HandoffStorage interface + getActiveStorage()/setActiveStorage()
 tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)

@@ -49,6 +49,7 @@ export function defineTool(spec) {
         name: spec.name,
         description: spec.description,
         inputSchema: spec.inputSchema,
+        ...(spec._meta ? { _meta: spec._meta } : {}),
         run: (rawArgs) => {
             let args;
             try {
@@ -797,9 +798,9 @@ export const TOOL_REGISTRY = [
     }),
     defineTool({
         name: "tw_switch_role",
-        description: "Return the named role's SOP text for the agent to read. " +
+        description: "Return the constitution and the named role's SOP text for the agent to read. " +
             "CONTEXT LOADING ONLY — the server does NOT enforce a role swap or block other tools; " +
-            "the agent must voluntarily follow the returned SOP. Coordinator calls this to route complex tasks.",
+            "the agent must voluntarily follow both. Coordinator calls this to route complex tasks.",
         inputSchema: {
             type: "object",
             properties: {
@@ -815,6 +816,7 @@ export const TOOL_REGISTRY = [
             },
             required: ["workspace_path", "role"],
         },
+        _meta: { "anthropic/maxResultSizeChars": 200000 },
         zodSchema: SwitchRoleArgs,
         handler: handleSwitchRole,
     }),

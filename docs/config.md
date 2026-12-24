@@ -587,7 +587,7 @@ The constitution is put together from ordered fragments. Which fragments a promp
 ```
 
 - **To replace the whole constitution**, override every fragment the modes you use include. There is no single-file override: a `.current/constitution.md` is read by nothing.
-- **Who reads them.** Every role prompt and the optional SessionStart hook.
+- **Who reads them.** Every role prompt, `tw_switch_role` and the optional SessionStart hook.
 
 Use cases:
 

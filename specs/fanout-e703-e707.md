@@ -1,8 +1,8 @@
 # Fan-out: E703–E707（憲法送到每個 session；核准的票知道怎麼開工）
-base: 0b171033    integration branch: integ/e703-e707
+base: 3c5866bb    integration branch: integ/e703-e707
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中，下一個要開的是第 1 波（E703）。**
+**狀態：進行中。第 1 波（E703）已結束；下一個要開的是第 2 波（E704、E707）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-24-constitution-delivery-and-ticket-start.md」，2026-12-24）。票面以 `docs/tickets/E703.md`–`E707.md` 與該討論紀錄的 Q1–Q11 為準、不重開。每一波一個 PR 合進 `main`。E708 有自己的討論紀錄與 fan-out，在本清單之後做；發版不在本清單。
 
@@ -77,9 +77,35 @@ Q11 是 E708，不屬於本清單。
 
 - e703、e704、e705、e706、e707：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 3c5866b
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e703-e707 @ 143d6ee）
+- lane-status：primary（main ← integ/e703-e707 @ 143d6ee）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波：E703 經 `integ/e703-e707` 合進 `main`（lane merge `03135e8f`），`done`。沒有停票，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/e703/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 給之後的 lane：`index.ts`、`prompts/build.ts`、`tools/registry.ts`、`tools/role.ts` 的行號已移動，票面行號以 `06a878de` 為準，依內容找位置。
+- code-reviewer 的 optional 意見（不開票）：`prompts/build.ts` 的 `composeServedConstitution` 也回傳 state 與讀取錯誤，名稱沒表達出來；`CLAUDE.md` 的 *Governance context loading* 一節沒提 `tw_switch_role`，票沒有要求。
+- 本波次沒有在真的 client 裡實跑 `/clear`；依據是新測試在同一個伺服器行程裡連續要兩次 prompt。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版，含 E703。本清單沒有待人工驗收的票，不會擋發版。
+- 本清單的第 2–4 波已核准，由調節器接著開，不必另外決定。E708 有自己的討論紀錄，已核准，排在本清單之後，還沒有 fan-out 清單。
+- 要不要補短流程的缺口（E701 的清單帶過來）：走短流程的票沒有波次表，所以每次 fan-out 都要人類另外核准清單。要補就另外開票。
+- 重啟還開著的 session 的 MCP server：重啟之後 `/clear` 過的對話才拿得到整份憲法（補充規則 §5）。
+- 這次執行沒有把任何 pull request 當成人類的回答。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-24 | 人類 | 核准票檔 E703–E707、波次表（4 波，在 E702 合併之後）、Q1–Q10 與 *Settled while cutting* 各點，含第二次審查的改動與 E707 改過的一行 | `docs/discussions/2026-12-24-constitution-delivery-and-ticket-start.md`（`## Approval`，spec-workshop 核准），commit `84822254` |
 | 2026-12-24 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（5 張票），核准的 3 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e702.md` | 本整合者 session |
+| 2026-12-24 | 整合者 | 派工：清單經 PR #486 合進 `main`（merge `3c5866bb`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、`docs/lane-protocol.md`、補充規則與派工 prompt 點名的腳本都在；完成定義每列有票；build 無差異；信箱 e703 建好、監看 baseline 0）；`lane-launch.mjs` 啟動第 1 波 | 本檔 |
+| 2026-12-24 | 整合者 | cut 預審：e703（T-E703-01..06，S1–S6，lane commit `df657127`）`close`；`check --cut` 0 out of bounds，沒有追加情境；略過 architect；另外同意移除 `test/prompt-state-footer.test.mjs` 裡檢查 120 秒時間窗的一條測試（時間窗隨 Q1 消失） | e703 to-integrator#2 |
+| 2026-12-24 | 整合者 | lane 驗證：e703 @ `aec33257`，CI run 51607239110 綠，`fanout check` 42 檔 0 out of bounds，T-E703-01..06 的 PASS 證據相符（第 1 輪通過，全套 5326/5326），票檔只動 `status:` 與 `Verification:` 行，S6 的指令、`check:agent-map`、`check:no-comments` exit 0，build 無差異，沒有新發現 | e703 to-integrator#5 |
+| 2026-12-24 | 整合者 | 合併第 1 波：整合 branch 自 `main` @ `3c5866bb` 開，`--no-ff` 合併 e703 `03135e8f`，沒有衝突，merge-invariants PASS；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets`、S6 的指令 exit 0；整合層 CI run 51608244730 綠；`finish --shipped` 沒有配號、沒有新發現 | 本整合者 session |

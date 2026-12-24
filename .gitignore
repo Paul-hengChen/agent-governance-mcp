@@ -5,9 +5,6 @@ node_modules
 # Local backups (Notion exports, etc.)
 .backup/
 
-# Ephemeral SessionStart-hook dedup marker (C11 L2) — never committed
-.current/.agc-hook-marker.json
-
 # Third-party design sources and binary assets (E104) — workspace-local, NEVER
 # committed, whatever the repo's current visibility. See CONTRIBUTING.md
 # "Third-party assets are never committed".

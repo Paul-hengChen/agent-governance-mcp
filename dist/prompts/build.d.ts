@@ -23,7 +23,12 @@ export type PromptResult = {
 };
 export declare function resolvePrdPath(workspacePath: string, state: HandoffState | null): string | null;
 export declare function appendSpecContext(result: PromptResult, workspacePath: string, role?: string): Promise<PromptResult>;
-export declare function buildPromptForRole(skillFile: string, description: string, workspacePath: string, fullDetail?: boolean, resolutionSource?: WorkspaceSource, omitConstitution?: boolean): {
+export declare function composeServedConstitution(skillFile: string, workspacePath: string, fullDetail?: boolean): {
+    constitution: string;
+    state: HandoffState | null;
+    stateError: Error | null;
+};
+export declare function buildPromptForRole(skillFile: string, description: string, workspacePath: string, fullDetail?: boolean, resolutionSource?: WorkspaceSource): {
     description: string;
     messages: Array<{
         role: "user";
