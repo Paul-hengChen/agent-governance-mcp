@@ -39,6 +39,10 @@ Tried in scratch repositories with git 2.54.
 | the abort needs the edits staged | `git merge --abort` exits 128 while a file of the merge has an edit that is not staged, and while a file that the merge deletes was created again; with both staged it exits 0 |
 | the abort keeps an unstaged state file | the change to it was still there after the abort; after `git add -A` it was lost |
 | a merge that git refuses to begin | an untracked file in the way: exit 2, and no merge is open |
+| `git diff --name-only <base>...<commit>` misses renamed files | upstream renamed a file: the old name is missing; the lane's side renamed a file that upstream edited: the new name, which the merge changes, is missing; a directory renamed on either side: the same |
+| the tree of `git merge-tree` holds the new names, but not every conflict | `git diff --no-renames --name-only <base> <tree id>` was complete for every rename without a conflict. It leaves out a conflict in which the tree keeps the lane's version: a file that upstream deleted and the lane's side edited, a binary file, a file that each side renamed differently. A resolution that takes the other side does change these paths |
+| the tree and the paths in conflict together are complete | 14 cases (renames on each side, content, binary, delete against edit both ways, a directory renamed on each side, a file against a directory both ways, two different renames, two added files), each conflict resolved as git left it, to the lane's side and to the other side, and compared with `git diff --no-renames --name-only <base>...HEAD` after the merge. One path was in neither list: the name `x~HEAD`, which git gives the lane's file when a directory of the same name comes in, and which stays only if the resolution keeps it |
+| `git merge-tree --write-tree` | exits 1 with a conflict and still prints the tree id; it changes no branch, no index and no file. It is new in git 2.38 (release notes), with `--name-only` and `--no-messages` in the manual of that version |
 
 A merge without a conflict commits itself, and `git commit --amend` is forbidden, so Text 1 has the ticket id given with `-m` at the merge.
 
@@ -96,15 +100,28 @@ line, so the author sees to five points:
 - One ticket names one commit. A second merge is a second ticket.
 - The ticket runs in a lane, never in the short form (one ticket without a wave table): the permission to merge
   holds only in a lane.
-- `allowed paths` covers every path that the merge changes, as `git diff --name-only <base>...<full commit id>`
-  lists them, and every path that the ticket's other work changes.
+- `allowed paths` covers every path that the merge changes and every path that the ticket's other work changes. For
+  the merge, run `git merge-tree --write-tree --name-only --no-messages <base> <full commit id>` (git 2.38 or later),
+  with the branch that the lane starts from as `<base>`. It prints a tree id and, below it, the paths in conflict, if
+  any; with a conflict it exits 1. Cover these paths and those that
+  `git diff --no-renames --name-only <base> <tree id>` lists. Neither list can hold a path that only the resolution
+  of a conflict brings, such as a new name for a file that collides with a directory.
 - The pull request is merged with a merge commit, never with a squash: a squash drops the merged commit from the
   history, and the next merge from the same source meets the same conflicts again.
 
 The review reads what was resolved by hand with `git show --remerge-diff`, which needs git 2.36 or later.
 ````
 
-It stands after every line that `docs/agent-map.md` cites, so no citation of this file moves.
+It stands after every line that `docs/agent-map.md` cites (8-10, 49 and 276-278), so no citation of this file moves.
+
+**Corrected after the first review.** Only the fourth point, on `allowed paths`, differs from the text that T-E706-05 pasted. T-E706-06 replaces that point in `docs/ticket-format.md`, so that the section equals the block above again. Find:
+
+````
+- `allowed paths` covers every path that the merge changes, as `git diff --name-only <base>...<full commit id>`
+  lists them, and every path that the ticket's other work changes.
+````
+
+and replace it with the fourth point of the block above. The old command can leave out a path when either side renamed a file; see the last rows of the facts table.
 
 ### Text 4: `docs/lane-protocol.md`
 
@@ -195,6 +212,12 @@ Each of the four caps stands in the title, the assertion and its message; the me
 
 With the pins moved and Texts 1 to 5 not yet in the tree, these are red: the new tests of S1, S2 and S4, the ten of `test/compose-equivalence.test.mjs`, and the ones named above in `test/e573-capture-stand-in.test.mjs`, `test/e516-spec-workshop-git-grant.test.mjs`, `test/e517-coord-batch-stop-lease.test.mjs` and `test/e606-code-reviewer-core.test.mjs`. All of them go into `qa_reports/expected-red_e706-named-merge.txt`. The tests of S3 and S6 are green from the start: git and the checker already behave that way, and the texts rely on it. The four caps and the byte limit are green too, since the old texts are below the new limits.
 
+### Second round (after the first review)
+
+- qa-engineer: nothing to write. S5 is a command scenario and no test reads `docs/`; the pins, the golden files and the tests stay as they are. Add to `qa_reports/tests_e706-named-merge.md` that this round records no new test, and why, and hand over to sr-engineer. `qa_reports/expected-red_e706-named-merge.txt` stays unchanged as the record of the first round: all its tests are green now, and the judge compares the suite with it again.
+- sr-engineer: T-E706-06 only.
+- code-reviewer: the command of S5 exits 0 with the old point as well, so it does not show the correction. Compare the section with Text 3, and run its two commands in a scratch repository with a file renamed on each side.
+
 ## Copy / Strings
 
 | string id | exact text (quote verbatim) | source |
@@ -240,3 +263,4 @@ With the pins moved and Texts 1 to 5 not yet in the tree, these are red: the new
 | T-E706-03 | qa: the golden files captured again with Text 1 (S1, S2) | T-E706-02 | 1 generated set (10 files) | `test/fixtures/compose-golden/**` |
 | T-E706-04 | sr: Texts 1 and 2 in the constitution and the code-reviewer SOP (S1, S2, S4, and S3, whose command they name) | T-E706-03 | 2 | `content/const-15-core-tail.md`, `content/skill-code-reviewer.md` |
 | T-E706-05 | sr: Texts 3, 4 and 5 in the three documents (S5, and S6, whose line Text 3 defines) | T-E706-04 | 3 | `docs/ticket-format.md`, `docs/lane-protocol.md`, `docs/agent-map.md` |
+| T-E706-06 | sr: the corrected fourth point of Text 3, how the author finds the paths that the merge changes (S5) | T-E706-05 | 1 | `docs/ticket-format.md` |
