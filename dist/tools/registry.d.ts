@@ -6,6 +6,7 @@ export interface ToolRegistryEntry {
     name: string;
     description: string;
     inputSchema: Tool["inputSchema"];
+    _meta?: Tool["_meta"];
     run: (rawArgs: unknown) => Promise<ToolResult>;
 }
 export interface PromptRegistryEntry {
@@ -22,6 +23,7 @@ export declare function defineTool<TSchema extends z.ZodTypeAny>(spec: {
     name: string;
     description: string;
     inputSchema: Tool["inputSchema"];
+    _meta?: Tool["_meta"];
     zodSchema: TSchema;
     handler: (args: z.infer<TSchema>) => Promise<ToolResult>;
 }): ToolRegistryEntry;

@@ -98,6 +98,7 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOL_REGISTRY.map((e) => ({
     name: e.name, description: e.description, inputSchema: e.inputSchema,
+    ...(e._meta ? { _meta: e._meta } : {}),
   })),
 }));
 
