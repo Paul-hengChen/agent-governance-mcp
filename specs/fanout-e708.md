@@ -72,3 +72,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-24 | 人類 | 核准 Q1、票檔 E708、波次表（1 波，在 E703–E707 合併之後）與 *Settled while cutting* 各點 | `docs/discussions/2026-12-24-agc-introduces-itself.md`（`## Approval`，spec-workshop 核准），commit `84822254` |
 | 2026-12-25 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e703-e707.md` | 本整合者 session |
 | 2026-12-25 | 整合者 | 派工：清單經 PR #491 合進 `main`（merge `c83b6ef4`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、派工 prompt 點名的檔案都在或標明新建；完成定義每列有票；build 無差異；S8 的指令仍是 exit 1；信箱 e708 建好、監看 baseline 0）；`cap` 0／10；`lane-launch.mjs` 啟動 e708 | 本檔 |
+| 2026-12-25 | 整合者 | cut 預審：e708（T-E708-01..03，S1–S10，lane commit `967dbbee`）`close`；`check --cut` 0 out of bounds；追加情境 S9（啟動前工作目錄已被刪除）、S10（安裝目錄缺介紹檔時不送出錯誤文字）；`docs/agent-map.md` 要改正的引用清單與整合者查到的一致；不需要更新基準；略過 architect | e708 to-integrator#1 |
