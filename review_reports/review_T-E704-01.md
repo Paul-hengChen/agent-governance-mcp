@@ -35,3 +35,36 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — S9 is not met for a worktree below the primary checkout's folder, and its test does not see it.
+
+## Round 2 — APPROVED — by code-reviewer
+
+### Summary
+Reviews the correction of S9 since round 1: precheck now asks git which working tree holds the record (one new function in `tools/conductor.ts` and its build output), the S9 test covers a worktree below the primary checkout, and two of the map's citations are re-pointed.
+
+### AC Completeness
+S1 to S5, S7, S8 — implemented — as in round 1; the correction does not change their code
+S6 — implemented — docs/config.md:559; docs/agent-map.md:118, 156 and 213 cite tools/conductor.ts:274, 622-627 and 746-785, which are the declaration of `readConductorFile` and the whole of `loadLaunchState` and `planAfterWave`; the ticket's command exits 0
+S9 — implemented — tools/conductor.ts:540-546, tools/conductor.ts:550
+
+### Correctness
+Both required findings of round 1 are closed.
+- Implementation: run through `scripts/conductor.mjs` in a fixture repository, with and without `"knowledge": "local"`, the copy in a worktree at `.claude/worktrees/second` gives the `recordNotInPrimary` line and no line about the target branch. The same holds when the command starts inside that worktree, when the checkout is reached through a symbolic link, and when the record named is a symbolic link to that copy. The record of the primary checkout gets no line about the record.
+- Test: S9 makes the same exact assertions for a worktree beside the primary checkout and one below it. Negative control in a scratch copy: with the new condition taken out of the built file, the file exits 1, at the case of the worktree below the primary checkout.
+
+optional — tools/conductor.ts:545 — a record inside a separate repository nested in the primary checkout is still judged by its path: without `"knowledge": "local"` it is reported as not on the target branch, with the fix to merge it, which does not say that the file belongs to another repository. S9 speaks of a worktree of the same repository, no scenario covers this, and the verdict without `"knowledge": "local"` is still "not ready".
+optional — tools/conductor.ts:553 — the line-ending finding of round 1 stands as it was.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — S1 to S9 are met and no finding blocks them.
