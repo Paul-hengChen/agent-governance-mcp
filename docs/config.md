@@ -386,6 +386,13 @@ Semantics:
 - **What counts as open.** A lane counts from the moment the launcher starts it until its final report reaches the mailbox (its lane report, or the report it sends after a batch stop; a progress report does not count) or its window is gone; a paused lane still counts.
 - **Who reads it.** Only the lane launcher, from the primary checkout's `.current/.config.json`.
 - **Known limitation: an abandoned lane releases its dependents.** `agc feature finish --abandoned` also leaves a finish record, and with `"knowledge": "local"` (or once the lane's branch is gone) the launcher takes that record as the depended-on lane being finished, although nothing merged. Before you run the launcher again after abandoning a lane, re-plan the lanes that depend on it.
+- **The windows refuse instead of asking.** The launcher opens each window in bypass permission mode with Claude Code's setting `permissions.denyInsteadOfPrompting`, and the conductor opens an integrator or a fresh conductor the same way. A command for which Claude Code would still show a Yes / No box is refused at once, and the agent is told why. The menu question tool is not offered, so a menu question becomes a question in text. The plan-mode tools are not offered either, and a question that an MCP server asks is cancelled. This needs Claude Code 2.1.319 or later. It is always on, with or without `unattendedAfterMinutes`, and no key switches it off.
+- **What can still wait.** Two prompts at the start of a session remain: trust in a new folder, and approval of the project's MCP servers. A window waits there until you answer.
+- **A window that you open yourself**, the first conductor included, does not get the setting. To start it the same way, run this in the primary checkout, then invoke the `conductor` prompt:
+
+  ```bash
+  claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}'
+  ```
 
 ### `waveDoneAt` — when a wave counts as done (optional)
 
