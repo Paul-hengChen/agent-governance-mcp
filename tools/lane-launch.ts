@@ -679,7 +679,7 @@ export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 export function launchCommand(worktree: string, lane: string): string {
-  return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions -n ${lane}`;
+  return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(JSON.stringify({ permissions: { denyInsteadOfPrompting: true } }))} -n ${lane}`;
 }
 export function sessionOpenCommand(command: string): string {
   return `${command}; exit`;

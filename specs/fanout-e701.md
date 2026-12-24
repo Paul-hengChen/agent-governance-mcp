@@ -1,8 +1,8 @@
 # Fan-out: E701（調節器與啟動器開的視窗拒絕要人按 Yes / No 的指令，不再等人）
-base: 118f72ed    integration branch: integ/e701
+base: 1a2aad74    integration branch: integ/e701
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E701）派工中。只有一波、一條 lane。**
+**狀態：已結案 2026-12-24。只有一波：E701 經 `integ/e701` 合進 `main`，票 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-23-deny-permission-prompts.md」，2026-12-24）。票面以 `docs/tickets/E701.md` 與 `docs/discussions/2026-12-23-deny-permission-prompts.md` 的 Q25 為準、不重開。一個 PR 合進 `main`。發版不在本清單。
 
@@ -66,6 +66,27 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e701：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 1a2aad7
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e701 @ 934780f）
+- lane-status：primary（main ← integ/e701 @ 934780f）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波：E701 經 `integ/e701` 合進 `main`（lane merge `4248e50b`），`done`。本清單只有這一張票，沒有停票，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/e701/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 合併後新開的視窗才帶 `permissions.denyInsteadOfPrompting`；本次執行開的視窗，以及開著的調節器，都是用舊指令開的。
+- 沒有用新指令開過真的 Claude Code 視窗：測試用假的視窗 driver 與替身 `claude`，拒絕的行為依據票面記錄的 2.1.357 試驗。下一次由調節器或啟動器開的視窗就是第一次實跑。
+- code-reviewer 的 optional 意見（不開票）：`test/e468-close-window.test.mjs:126` 的斷言訊息仍寫「launchCommand unchanged」。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版。本清單沒有待人工驗收的票，不會擋發版。
+- 要不要開下一波：本清單沒有下一波；E702 已核准、還沒有 fan-out 清單。
+- 要不要補短流程的缺口：走短流程的票沒有波次表，所以每次 fan-out 都要人類另外核准清單。要補就另外開票。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -73,3 +94,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-23 | 人類 | 裁定 Q25 與票檔 E701，在 E694–E700 之後做（沒有波次表；本清單另外核准） | `docs/discussions/2026-12-23-deny-permission-prompts.md`（`## Approval`，spec-workshop 核准），commit `f1d53080` |
 | 2026-12-24 | 人類 | 裁決 清單核准：問題「核准 specs/fanout-e701.md（E701，一條 lane、一波，Dispatch pins 全部 opus，approval 欄留空走 manifest tier）並派工嗎」：核准，派工，不用另看 cut | reply #1 |
 | 2026-12-24 | 整合者 | Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e694-e700.md` | 本整合者 session |
+| 2026-12-24 | 整合者 | 派工：清單經 PR #478 合進 `main`（merge `1a2aad74`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、`docs/lane-protocol.md`、補充規則與派工 prompt 點名的腳本在該 sha 都在；完成定義每列有票；build 無差異；信箱 e701 建好、監看 baseline 0）；`lane-launch.mjs` 啟動第 1 波 | 本檔 |
+| 2026-12-24 | 整合者 | cut 預審：e701（T-E701-01..04，S1–S4，lane commit `e75cf25c`）`close`；`check --cut` 0 out of bounds，追加的 S4 只用指令檢查票面 Context 已寫的三個基準更新檔，S1–S3 沒有改動；略過 architect | e701 to-integrator#1 |
+| 2026-12-24 | 整合者 | lane 驗證：e701 @ `96dc3611`，CI run 51506467558 綠，`fanout check` 22 檔 0 out of bounds，T-E701-01..04 的 PASS 證據相符（第 1 輪通過），build 無差異，S3 的指令與相關的 39 個測試在分支上重跑都通過，沒有新發現；`lane-status` 印的 EVIDENCE MISMATCH 是證據檔 `covers:` 行後面接了說明文字，四個 id 都有證據 | e701 to-integrator#4 |
+| 2026-12-24 | 整合者 | 合併第 1 波：整合 branch 自 `main` @ `1a2aad74` 開，`--no-ff` 合併 e701 `4248e50b`，沒有衝突，merge-invariants PASS；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets` exit 0；整合層 CI run 51507422803 綠；`finish --shipped` 沒有配號、沒有新發現 | 本整合者 session |
