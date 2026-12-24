@@ -8,7 +8,7 @@ export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
@@ -69,6 +69,11 @@ export declare const CONDUCTOR_OUT: {
     refusedNotInPrimary: (key: string) => string;
     refusedFetch: (branch: string, why: string) => string;
     refusedLauncher: (reason: string) => string;
+    notReady: (reason: string) => string;
+    ready: (record: string) => string;
+    recordNotOnTarget: (key: string, branch: string) => string;
+    recordDiffers: (key: string, branch: string) => string;
+    recordNotInPrimary: (key: string) => string;
     targetGiven: (branch: string) => string;
     targetOriginDefault: (branch: string) => string;
     targetFallback: (why: string) => string;
@@ -188,14 +193,16 @@ export declare function appendConductorReply(file: string, input: {
     body: string;
     time: Date;
 }): void;
-export type OpenTarget = {
+export type RecordTarget = {
     record: string;
     branch?: string;
-} | {
+};
+export type OpenTarget = RecordTarget | {
     manifest: string;
     wave: number;
 };
 export declare function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget): Promise<number>;
+export declare function conductorPrecheck(ctx: ConductorContext, deps: ConductorDeps, target: RecordTarget): Promise<number>;
 export declare function conductorClose(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorWake(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorState(ctx: ConductorContext, deps: ConductorDeps): number;
@@ -222,6 +229,9 @@ export type ConductorCommand = {
 } | {
     cmd: "open";
     target: OpenTarget;
+} | {
+    cmd: "precheck";
+    target: RecordTarget;
 } | {
     cmd: "unattended";
     command: UnattendedCommand;
