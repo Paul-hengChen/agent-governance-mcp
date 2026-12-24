@@ -59,8 +59,10 @@ Install is further down: [Install](#install).
                            conductor                      PR merged → wave n+1, or done
 ```
 
-Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
-each role in turn (`architect` joins when a feature needs it).
+Outside a wave, you start the same chain from a single session: the `teamwork` prompt is a coordinator that
+dispatches each role in turn (`architect` joins when a feature needs it). A tool that cannot open subagents stops
+before the review: open a new session in the same directory and start the `code-reviewer` prompt there or, if the
+tool has no MCP prompts, ask it to call `tw_switch_role("code-reviewer")` and follow what it returns.
 
 ## Five things that make it work
 
@@ -152,7 +154,7 @@ prompt, so a session that never does pays nothing for them.
 | `ticket-reviewer` | challenges those tickets before you approve; never approves |
 | `integrator` | plans lanes and waves, answers lanes' questions, verifies and merges their work |
 | `conductor` | runs the waves of an approved manifest, one fresh integrator per wave |
-| `teamwork` | coordinator for a single-session chain |
+| `teamwork` | coordinator for a chain you start from one session |
 | `teamwork-lite` | direct one-file work, no chain |
 | `pm` | writes the spec and cuts a ticket into tasks |
 | `architect` | optional: architecture |

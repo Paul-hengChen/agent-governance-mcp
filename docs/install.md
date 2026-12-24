@@ -469,6 +469,8 @@ rm -rf ~/.npm/_npx
 
 [CHANGELOG.md](../CHANGELOG.md) records breaking changes per version.
 
+`agc init` never rewrites an `AGENTS.md` or `.antigravityrules` that already exists; `agc check` only reports it as stale. If you have not edited the file, delete it and run `agc init` again. Otherwise copy the changed lines from `codex.md` or `antigravity.md` under [templates/agent-adapters](../templates/agent-adapters), and set the version in the first line to the installed one, which `agc check` prints.
+
 ### Upgrading to 6.0.0
 
 From 6.0.0 some roles are served in two parts: agc's core SOP (its process, always served) and your own role guide, a standard Agent Skills `SKILL.md` named by the `roleGuides` key in `.current/.config.json` (see [`roleGuides`](config.md#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional)). Today those are `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect`. For such a role a whole-file `.current/skill-<role>.md` override is no longer read. If you had one:
