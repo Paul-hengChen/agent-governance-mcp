@@ -2,7 +2,7 @@
 base: 3c5866bb    integration branch: integ/e703-e707
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。第 1 波（E703）、第 2 波（E704、E707）、第 3 波（E705）已結束；下一個要開的是第 4 波（E706）。**
+**狀態：已結案 2026-12-25。四波：E703、E704 與 E707、E705、E706 都經 `integ/e703-e707` 合進 `main`，五張票都是 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-24-constitution-delivery-and-ticket-start.md」，2026-12-24）。票面以 `docs/tickets/E703.md`–`E707.md` 與該討論紀錄的 Q1–Q11 為準、不重開。每一波一個 PR 合進 `main`。E708 有自己的討論紀錄與 fan-out，在本清單之後做；發版不在本清單。
 
@@ -80,24 +80,26 @@ Q11 是 E708，不屬於本清單。
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 5b0133e
+- 目標分支：main @ 654562b
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e703-e707 @ e494385）
-- lane-status：primary（main ← integ/e703-e707 @ e494385）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+- worktree：primary（main ← integ/e703-e707 @ d23fa00）
+- lane-status：primary（main ← integ/e703-e707 @ d23fa00）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
 ### 已結案
-- 第 3 波：E705（lane merge `8c8f2286`）經 `integ/e703-e707` 合進 `main`，`done`。第 1 波：E703（`03135e8f`）；第 2 波：E704（`41428b90`）、E707（`956d727e`），都是 `done`。沒有停票，沒有新發現要開票。
-- lane 紀錄在 `.current/history/2026-12/e703/`、`e704/`、`e705/`、`e707/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀各 lane 的 merge。
-- 給 E706：`test/context-budget.test.mjs` 與 `docs/agent-map.md` 在第 3 波改過（spec-workshop 的上限 3432 → 3936，等於實測值、沒有餘裕；`content/skill-ticket-reviewer.md` 自第 25 行起往下移一行，地圖的引用已跟上），依內容找位置，不照票面行號。改憲法或 SOP 時，`test/e516-spec-workshop-git-grant.test.mjs` 會拿上限和實測值比對。
-- ticket-reviewer 現在有八項檢查，第八項問鏈上的角色做不做得了每張票；spec-workshop 的 SOP 最後一節 *Start of the run* 交出開工方式。
-- code-reviewer 對 E705 的 optional 意見（不開票）：*Start of the run* 只寫了 `precheck` 的 exit 0 與 1；record 讀不到時是 exit 2（目標分支不是 `main` 時可能遇到，因為該節只更新 `main`），不在 git repository 裡時是 exit 1 加一行 `conductor: refused`。
+- 第 4 波：E706（lane merge `7d6536af`）經 `integ/e703-e707` 合進 `main`，`done`。第 1 波：E703（`03135e8f`）；第 2 波：E704（`41428b90`）、E707（`956d727e`）；第 3 波：E705（`8c8f2286`），都是 `done`。五張票全部完成，沒有停票，沒有新發現要開票。
+- lane 紀錄在 `.current/history/2026-12/e703/`、`e704/`、`e705/`、`e706/`、`e707/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀各 lane 的 merge。
+- 給 E708：憲法 §6（`content/const-15-core-tail.md`）在第 16、17 行多了兩行，之後的內容往下移兩行；`test/context-budget.test.mjs` 的四個上限（6681、10064、20761、8374）等於實測值、沒有餘裕，改憲法就要跟著移。依內容找位置，不照票面行號。
+- E706 還沒有在真的票上跑過一次 merge；依據是新測試讀送出的憲法與 SOP，以及 scratch repository 的實測。
+- E706 沒有涵蓋的一點（不開票）：沒有文字要 code-reviewer 核對 merge 進來的 commit 就是 `Merge:` 行點名的那個，也沒有要它核對 lane 沒有第二次 merge；票的情境沒有要求。
+- code-reviewer 對 E706 的 optional 意見（不開票）：目錄裡的檔案被改名到好幾個地方時，`git merge-tree` 會 exit 1 但不列出衝突路徑；清單仍完整，`docs/ticket-format.md` 的文字已涵蓋。
+- code-reviewer 對 E705 的 optional 意見（不開票）：spec-workshop 的 *Start of the run* 只寫了 `precheck` 的 exit 0 與 1；record 讀不到時是 exit 2，不在 git repository 裡時是 exit 1 加一行 `conductor: refused`。
 - code-reviewer 對 E704 的 optional 意見（不開票）：record 放在 primary 裡巢狀的另一個 repository 時仍照路徑判斷；版本比對是逐字比對，會轉換換行字元的 checkout 會被報成另一個版本。
-- 整合者的觀察（不開票）：查不到 CI 時，補充規則 §5 的 CI 檢查指令仍印 `CI-CHECK PASSED`、exit 0（放行，不是綠燈）；加 `--strict` 才會失敗。這一波的 CI 結論都以 `gh run list --commit <sha>` 讀到的 run 為準。
+- 整合者的觀察（不開票）：查不到 CI 時，補充規則 §5 的 CI 檢查指令仍印 `CI-CHECK PASSED`、exit 0（放行，不是綠燈）；加 `--strict` 才會失敗。本清單第 2 波起的 CI 結論都以 `gh run list --commit <sha>` 讀到的 run 為準。
 ### 待人類決定
-- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版，含 E703、E704、E705、E707。本清單沒有待人工驗收的票，不會擋發版。
-- 本清單的第 4 波（E706）已核准，由調節器接著開，不必另外決定。E708 有自己的討論紀錄，已核准，排在本清單之後，還沒有 fan-out 清單。
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版，含 E703–E707。本清單沒有待人工驗收的票，不會擋發版。
+- 要不要開下一波：本清單沒有下一波；E708 已核准（`docs/discussions/2026-12-24-agc-introduces-itself.md`），它相依的 E703、E706、E707 都已完成，還沒有 fan-out 清單。
 - 要不要補短流程的缺口（E701 的清單帶過來）：走短流程的票沒有波次表，所以每次 fan-out 都要人類另外核准清單。要補就另外開票。
-- 重啟還開著的 session 的 MCP server：重啟之後 `/clear` 過的對話才拿得到整份憲法（補充規則 §5）。
+- 重啟還開著的 session 的 MCP server：重啟之後 `/clear` 過的對話才拿得到整份憲法與 §6 的新文字（補充規則 §5）。
 - 這次執行沒有把任何 pull request 當成人類的回答。
 ### 進行中的背景工作
 無
@@ -126,3 +128,4 @@ Q11 是 E708，不屬於本清單。
 | 2026-12-25 | 整合者 | cut 預審：e706（T-E706-01..05，S1–S6，lane commit `04d0f586`）`close`；`check --cut` 0 out of bounds，沒有追加情境；spec 的文字套到目前檔案上，定位點各只出現一次，`docs/agent-map.md` 引用四個改動檔的行號都對得上；憲法 §6 多 453 tok（票面估約 420）；略過 architect | e706 to-integrator#1 |
 | 2026-12-25 | 整合者 | cut 第 2 輪預審：e706（T-E706-01..06，lane commit `ce26a49e`）`close`；第 1 輪審查退回的原因是 `docs/ticket-format.md` 給作者的指令在檔案改名時會漏路徑，pm 改正 spec 的文字並加 T-E706-06；`check --cut` 0 out of bounds；整合者在 scratch repository 實測，新指令沒有漏路徑 | e706 to-integrator#6 |
 | 2026-12-25 | 整合者 | lane 驗證：e706 @ `978bff44`，CI run 51643077805 綠，`fanout check` 34 檔 0 out of bounds，T-E706-01..06 的 PASS 證據相符（第 1 輪因文件的列路徑指令漏了改名的檔案退回，第 2 輪通過，全套 5344/5344），憲法、SOP 與文件的文字和預審過的 spec 逐字相同，票檔只動 `status:` 與 `Verification:` 行，S5 的指令、`check:agent-map`、`check:no-comments` exit 0，沒有新發現 | e706 to-integrator#8 |
+| 2026-12-25 | 整合者 | 合併第 4 波並結案：整合 branch 自 `main` @ `654562b3` 開，`--no-ff` 合併 e706 `7d6536af`，沒有衝突，merge-invariants PASS；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets`、`check:bookkeeping`、E706 S5 的指令 exit 0；整合層 CI run 51643828263 綠；`finish --shipped` 沒有配號、沒有新發現；沒有後續波次，清單結案 | 本整合者 session |
