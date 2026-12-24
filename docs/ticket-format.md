@@ -292,6 +292,31 @@ lane's finish, and at the final report for a stopped lane, which keeps its workt
 are read from its worktree, every other one from the integration branch. The final report carries the whole-batch
 output first, then each lane's.
 
+## A ticket that merges
+
+The work of a ticket may be a merge, for example an update from an upstream project. Its `## Context` then holds
+one line of this form:
+
+```
+Merge: <full commit id> — <what it is, by class>
+```
+
+The line lets the role that builds the ticket merge that commit once, in the ticket's lane, and resolve every
+conflict. What the merge brings in unchanged does not count as that role's own change. Which commit is merged is a
+person's decision only: an agent ruling never adds, changes or approves the line. The checker does not read the
+line, so the author sees to five points:
+
+- The commit is in the repository already: `git cat-file -e <full commit id>^{commit}` exits 0.
+- One ticket names one commit. A second merge is a second ticket.
+- The ticket runs in a lane, never in the short form (one ticket without a wave table): the permission to merge
+  holds only in a lane.
+- `allowed paths` covers every path that the merge changes, as `git diff --name-only <base>...<full commit id>`
+  lists them, and every path that the ticket's other work changes.
+- The pull request is merged with a merge commit, never with a squash: a squash drops the merged commit from the
+  history, and the next merge from the same source meets the same conflicts again.
+
+The review reads what was resolved by hand with `git show --remerge-diff`, which needs git 2.36 or later.
+
 ## Example ticket
 
 ```markdown
