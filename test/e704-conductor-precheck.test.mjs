@@ -311,17 +311,33 @@ test("S8: a state file that does not parse, and a window check that fails, are r
 test("S9: a record in another worktree is reported as outside the primary checkout, because the run would not read that copy", async () => {
   const C = await loadConductor();
   for (const config of [TIER_ON, { ...TIER_ON, knowledge: "local" }]) {
-    const env = makeEnv({ config });
-    const second = path.join(env.dir, "second");
-    gitOk(["worktree", "add", "-q", "-b", "other", second], env.primary);
-    const copy = path.join(second, RECORD_REL);
-    for (const cwd of [env.primary, second]) {
-      assertNotReady(
-        await precheck(C, env, { args: ["--record", copy], cwd }),
-        [TEXT.notInPrimary(`../second/${RECORD_REL}`)],
-        `knowledge ${config.knowledge ?? "not set"}, started in ${path.basename(cwd)}`,
-      );
+    for (const place of ["../second", ".claude/worktrees/second"]) {
+      const env = makeEnv({ config });
+      const second = path.join(env.primary, place);
+      gitOk(["worktree", "add", "-q", "-b", "other", second], env.primary);
+      const copy = path.join(second, RECORD_REL);
+      for (const cwd of [env.primary, second]) {
+        assertNotReady(
+          await precheck(C, env, { args: ["--record", copy], cwd }),
+          [TEXT.notInPrimary(`${place}/${RECORD_REL}`)],
+          `knowledge ${config.knowledge ?? "not set"}, worktree at ${place}, started in ${cwd === second ? "it" : "the primary checkout"}`,
+        );
+      }
+      assertReady(await precheck(C, env, { cwd: second }), RECORD_REL, `worktree at ${place}: the copy in the primary checkout`);
     }
-    assertReady(await precheck(C, env, { cwd: second }), RECORD_REL, "the copy in the primary checkout");
+
+    const env = makeEnv({ config });
+    gitOk(["worktree", "add", "-q", "-b", "other", path.join(env.primary, ".claude/worktrees/second")], env.primary);
+    const key = ".claude/worktrees/record.md";
+    const file = path.join(env.primary, key);
+    fs.copyFileSync(env.record, file);
+    gitOk(["add", "--", key], env.primary);
+    gitOk(["commit", "-q", "-m", "a record beside a worktree"], env.primary);
+    gitOk(["push", "-q", "origin", "main"], env.primary);
+    assertReady(
+      await precheck(C, env, { args: ["--record", file] }),
+      key,
+      `knowledge ${config.knowledge ?? "not set"}: a record of the primary checkout in the folder that holds the worktree`,
+    );
   }
 });

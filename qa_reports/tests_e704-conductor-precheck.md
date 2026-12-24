@@ -1,6 +1,6 @@
 # Test report: e704-conductor-precheck
 
-Test-file placement: the dispatch brief names the new test file (creation pre-authorized) and the `USAGE` line of `test/fixtures/e466/harness.mjs`. No other test file is changed.
+Test-file placement: the dispatch brief names the new test file (creation pre-authorized) and the `USAGE` line of `test/fixtures/e466/harness.mjs`. No other test file is changed. After review round 1 only the S9 test of that file is changed.
 
 ## Scenario → Test Map
 
@@ -20,19 +20,26 @@ Test-file placement: the dispatch brief names the new test file (creation pre-au
 - Lines go through the `out` and `err` of the command's dependencies: `not ready — …` to stderr, the ready line to stdout after the target line.
 - A repeated `--record`, an empty value, a branch that starts with `-`, and `--wave` or `--manifest` beside `--record` print the usage only, as for `open`.
 - S2 also covers `--target`, S3 a recorded run whose window is gone, S4 `prHost: "none"` with a remote, S7 a checkout that is behind the target branch: each is in the spec's *Design*.
+- S9 names the copy by its path from the root of the primary checkout, in both places: `../second/…` beside it and `.claude/worktrees/second/…` below it.
+
+## After review round 1
+
+The S9 test covered only a worktree beside the primary checkout. It now makes the same assertions for a worktree beside it and one below its folder (`.claude/worktrees/second`), each with and without `"knowledge": "local"` and each started in the primary checkout and in the worktree. The record is unchanged and already on the target branch. Expected every time: exactly one `not ready — ` line, the `recordNotInPrimary` text with the record's key, so no report about the target branch, nothing that says ready, and exit 1.
+
+It also guards the other side: with such a worktree present, the record in the primary checkout is ready when the command starts in the worktree, and a record of the primary checkout in `.claude/worktrees/`, the folder that holds the worktree, is ready too.
+
+The title is unchanged, so the ticket's `Verification:` line stays.
 
 ## Red Reasons
 
-- S1: precheck is not a command yet: the usage is printed and the exit code is 2, not 1.
-- S2: precheck is not a command yet: exit 2 with the usage, not 0 with the ready line.
-- S3: precheck is not a command yet: exit 2 with the usage, so the open window is not reported either.
-- S4: precheck is not a command yet: exit 2 with the usage, no reason is printed.
-- S5: precheck is not a command yet: the record in the primary checkout gets the usage, and the usage printed does not name precheck.
-- S7: precheck is not a command yet: exit 2 with the usage, the versions are not compared.
-- S8: precheck is not a command yet: exit 2 with the usage, neither failed check is reported.
-- S9: precheck is not a command yet: exit 2 with the usage, the place of the record is not judged.
-- Four existing tests (one each in `test/e466-window-state.test.mjs`, `test/e488-conductor-target.test.mjs`, `test/e490-wave-done-host.test.mjs`, `test/e699-answer.test.mjs`): they compare the printed usage with the harness, which already names `precheck`.
+- S9: a record in a worktree below the primary checkout's folder is judged by its path. Without `"knowledge": "local"` it is reported as not on the target branch; with it, precheck says ready and exits 0.
+- The twelve tests that were red before the build are green, except S9 with its new cases, and are off the list.
 
-## Check that the tests can go green
+## Check that the test is red for the defect only
 
-With a throwaway implementation in an `agc trial` scratch copy, all eight new tests and every test in the files that match e466, e488, e490, e493, e695 and e699 passed (95 of 95). The copy is removed.
+Tried in `agc trial` scratch copies, which are removed:
+
+- no fix: S9 fails at the worktree below the primary checkout, without `"knowledge": "local"`; the cases beside it pass first.
+- no fix, only the `"knowledge": "local"` half: S9 fails at the same place, with the ready line.
+- a throwaway fix that asks which working tree holds the file: all eight tests pass.
+- a throwaway wrong fix that refuses every path below `.claude/worktrees/`: S9 fails at the record of the primary checkout in that folder.
