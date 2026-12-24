@@ -174,8 +174,8 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 - §3.2 visual verdict: server, design-armed only, the VISUAL_* codes (`content/const-07-design-chain-gates.md:2-3`); who judges is prompt (`content/const-11-design-chain-32.md:4`).
 - §5 hop cap: server, HOP_CAP_EXCEEDED; `fix_try` and `read` caps: prompt (`content/const-15-core-tail.md:3-6`).
 - §1 watermark: prompt (`content/const-01-core-head.md:26`); `lib/watermark-check.ts` is used only by tests and the eval harness.
-- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,18`); `tw_*` tools never write git (`CLAUDE.md:214`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
-- §7 external-reference policy: server via EXTERNAL_REFS_UNRESOLVED (file only); the audit itself is prompt (`content/const-15-core-tail.md:46`).
+- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,20`); `tw_*` tools never write git (`CLAUDE.md:214`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
+- §7 external-reference policy: server via EXTERNAL_REFS_UNRESOLVED (file only); the audit itself is prompt (`content/const-15-core-tail.md:47`).
 - `dispatch_pins` tiers: server at the tool boundary, DISPATCH_PIN_TIER_REJECTED, both modes.
 
 Third tier, CI and scripts:

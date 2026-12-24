@@ -34,7 +34,7 @@
 - 只改派工 prompt「你擁有的檔案」，加上這張票新建的檔案與它自己的測試檔。
 - 「不准碰」的檔案、以及 `docs/backlog.md`、執行計劃文件：一律不動。需要別條 lane 配合的地方寫進新發現（§4）並在信箱告訴整合者，**不要順手修**。
 - 共享生成物（由很多來源組成、改任何一個來源都會跟著變的檔案，例如 golden 檔與 context 預算測試；清單見補充規則）同時只能有一條 lane 修改。你不是那條 lane 而它們變紅 → 停下來回報，不要 re-baseline。
-- 測試檔歸 qa-engineer（憲法 §2；測試目錄見補充規則），跨所有 lane；例外照憲法 §2：bug 票上 qa-engineer 沒記下新測試時，由 sr-engineer 寫重現測試，sr-engineer 也可加較低層的測試，但永遠不改 qa-engineer 寫的測試。
+- 測試檔歸 qa-engineer（憲法 §2；測試目錄見補充規則），跨所有 lane；例外照憲法 §2：bug 票上 qa-engineer 沒記下新測試時，由 sr-engineer 寫重現測試，sr-engineer 也可加較低層的測試，但永遠不改 qa-engineer 寫的測試。另一個例外是票的 `Merge:` 行點名的那次 merge：測試檔裡的衝突由 sr-engineer 在 merge commit 裡解（憲法 §6）。
 
 ## 3. 執行與驗證
 
@@ -52,7 +52,7 @@
 - **qa 的全套測試必須在 commit 之後、工作區沒有未追蹤檔案時跑。** 有些檢查只看已追蹤的檔案，未 commit 的檔案會被靜默跳過，結果看起來全綠（實例見補充規則）。
 - **常駐測試不要釘死歷史 commit SHA**，除非斷言本質上就是在測一個歷史 diff（例如某條已收工 lane 自己的 scope-containment 檢查）——這種情況下，SHA 查找必須用 `git rev-parse --verify <sha>^{commit}` 之類的 guard 包住，SHA 不存在時要大聲跳過（`t.skip(...)` + 明顯的警告訊息），絕不能靜默通過。
 - **hop 用完（`HOP_CAP_EXCEEDED`）先 escalate**：寫信箱 `type: escalate`，不要自己開續作 feature。同 lane 接續只在**全部**條件成立、且人類在你這個 session 親手打字裁決時才允許：(a) `review_round` 還沒到上限（是 hop cap 先到）；(b) 剩餘工作有界、且由最後一次 code-reviewer 的 verdict 點名；(c) 人類在 lane session 裁決，裁決記進 fan-out 清單的 Decisions 表；(d) 新 `active_feature` 叫 `<feature>-r<n>-fix`，`scope_decision_why` 引用原 feature；(e) 不等 lease 到期 —— 第一次寫入帶 `lease_override: true`，`pending_notes[0]` 是 `lease-override: hop-cap continuation of <feature>`，由該人類見證；(f) 每個 feature 只能接續一次，第二次用完 → 回 pm 重切。改名後的 `-r<n>-fix` 系列不會被 feature roll-up 合併計算。
-- 不要 push、不要 merge、不要刪 worktree —— 那些是整合者的事。
+- 不要 push、不要 merge、不要刪 worktree —— 那些是整合者的事。唯一的例外：人類核准的票在 Context 有 `Merge:` 行時，sr-engineer 照憲法 §6 跑那一次 merge。
 
 ### 批次 lane
 
