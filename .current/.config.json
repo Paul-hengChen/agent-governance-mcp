@@ -1,5 +1,6 @@
 {
   "prAutoMerge": true,
+  "unattendedAfterMinutes": 30,
   "prHost": "github",
   "artifacts": "repo",
   "host": "claude-code",
