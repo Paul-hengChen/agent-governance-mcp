@@ -56,11 +56,11 @@ function between(text, start, end, label) {
 
 const TR = {
   readOnly:
-    "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them.",
+    "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, the constitution, the SOPs of the chain's roles, and the code; never the conversation that produced them.",
   freshSession: "When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
   mapEnd:
     "When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
-  opening: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
+  opening: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:",
   checks: [
     "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
     "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
@@ -69,20 +69,21 @@ const TR = {
     "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
     "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
     "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
+    "8. The chain's roles can carry out the ticket under the constitution and their SOPs (`<agc install>/content/skill-<role>.md`): each git operation it needs is granted to the role that would run it, the code compiles at every hand-off that the *Build gate* covers, the work divides into tasks within the `task_size` budget, and each file, tests included, has a role that may write it. A ticket that fails this check is a blocking challenge.",
   ],
   rounds: "There is no round limit: review round after round until you reply `close`.",
   roundsLine:
     "A challenge to a human ruling goes to the human, never to a debate with the workshop; once the human keeps the ruling, do not raise it again without new evidence. There is no round limit: review round after round until you reply `close`.",
 };
 
-test("S3: tw_switch_role and the ticket-reviewer prompt both hold the design read list then the fresh-session sentence, and exactly seven checks with checks 2, 5 and 6 reworded and 1, 3, 4 and 7 unchanged", async () => {
+test("S3: tw_switch_role and the ticket-reviewer prompt both hold the design read list then the fresh-session sentence, and exactly eight checks with checks 2, 5 and 6 reworded and 1, 3, 4 and 7 unchanged", async () => {
   const served = await servedSop();
   const prompt = composedPrompt();
   for (const [where, text] of [["tw_switch_role", served], ["composed prompt", prompt]]) {
     assert.ok(text.includes(`${TR.readOnly} ${TR.freshSession} ${TR.mapEnd}`), `${where}: the read list, the fresh-session sentence, the map sentence ending the line`);
     const checks = between(text, TR.opening, "## Blocking and closing", `${where} checks`);
     const numbered = checks.split("\n").filter((l) => /^\d+\. /.test(l));
-    assert.deepEqual(numbered, TR.checks, `${where}: exactly the seven checks, in order`);
+    assert.deepEqual(numbered, TR.checks, `${where}: exactly the eight checks, in order`);
   }
 });
 

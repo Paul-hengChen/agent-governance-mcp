@@ -58,11 +58,11 @@ const SOP_COPY = [
   "",
   "## What you read",
   "",
-  "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
+  "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, the constitution, the SOPs of the chain's roles, and the code; never the conversation that produced them. When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session. When the prompt or the `tw_switch_role` result carries an architecture map index, read the section that matches the question before you state how the project works.",
   "",
   "## Checks",
   "",
-  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
+  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
   "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
@@ -71,6 +71,7 @@ const SOP_COPY = [
   "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
   "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
   "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
+  "8. The chain's roles can carry out the ticket under the constitution and their SOPs (`<agc install>/content/skill-<role>.md`): each git operation it needs is granted to the role that would run it, the code compiles at every hand-off that the *Build gate* covers, the work divides into tasks within the `task_size` budget, and each file, tests included, has a role that may write it. A ticket that fails this check is a blocking challenge.",
   "",
   "## Blocking and closing",
   "",
@@ -110,9 +111,9 @@ const TEMPLATE_COPY = [
 ].join("\n");
 
 const S4 = {
-  readOnly: "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, and the code; never the conversation that produced them.",
+  readOnly: "Read only the source, the design source, the discussion record, the ticket files, the design file each ticket's `design` field names, the constitution, the SOPs of the chain's roles, and the code; never the conversation that produced them.",
   freshSession: "When started as a prompt in a session that already discussed or wrote these tickets, stop and ask the human for a fresh session.",
-  why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:",
+  why: "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:",
   checks: [
     "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
     "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
@@ -121,6 +122,7 @@ const S4 = {
     "5. The ticket checker passes: `node <agc install>/scripts/check-tickets.mjs <ticket files>`; when a wave table exists, the wave-table checker passes too: `node <agc install>/scripts/fanout.mjs waves <manifest> <wave-table file>`, on the manifest or trial manifest the workshop named in its dispatch; when it named none, ask for it, and never write one yourself.",
     "6. No item of any class Constitution §6 *Information hygiene* lists: an employer-internal URL or work-item link, a third-party client or project codename, a design-tool file key, a credential, or an absolute local path or username.",
     "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.",
+    "8. The chain's roles can carry out the ticket under the constitution and their SOPs (`<agc install>/content/skill-<role>.md`): each git operation it needs is granted to the role that would run it, the code compiles at every hand-off that the *Build gate* covers, the work divides into tasks within the `task_size` budget, and each file, tests included, has a role that may write it. A ticket that fails this check is a blocking challenge.",
   ],
   neverApprove: "you return challenges, never an approval, and the approval row stays the human's.",
   writesNothing:
@@ -142,6 +144,8 @@ const S5 = {
 const SW = {
   anchor:
     "Verification is one of: automated test, command, device-or-person; a ticket with any device-or-person scenario sets `needs device or person: yes`.",
+  rolesCheck:
+    "The work is ready only when the chain's roles can carry out every ticket under the constitution and their SOPs (`<agc install>/content/skill-<role>.md`): each git operation it needs is granted to the role that would run it, the code compiles at every hand-off that the *Build gate* covers, the work divides into tasks within the `task_size` budget, and each file, tests included, has a role that may write it.",
   dispatch:
     "Before asking for approval, in the full steps and the short form alike (there on the drafted ticket, before its one confirmation), dispatch the `ticket-reviewer` subagent once the checkers named below pass, naming in the dispatch the source, the design source, the discussion record, the ticket files, the design file, and the manifest or trial manifest the wave-table checker ran on; on a host without subagents, ask the human to start the `ticket-reviewer` prompt in a fresh session with the same list and paste its result back.",
   findings: "Fix a factual error it finds yourself and tell the human; a challenge to a ruling becomes the next question batch, never a defence.",
@@ -342,7 +346,7 @@ test("S3: templates/claude-code-agents/ticket-reviewer.md pins model opus, carri
   assert.match(sopFile(), /^---\nrecommended_model: opus\n---\n/, "SOP frontmatter recommends opus too");
 });
 
-test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks seven things, writes nothing, never approves, and asks for a fresh session", async () => {
+test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks eight things, writes nothing, never approves, and asks for a fresh session", async () => {
   assert.equal(sopFile(), SOP_COPY, "content/skill-ticket-reviewer.md is the spec's Copy byte for byte");
 
   const served = await servedSop();
@@ -352,7 +356,7 @@ test("S4: the served ticket-reviewer SOP reads only sources, asks why each ticke
     assert.ok(text.includes(S4.why), `${where}: asks of every ticket why it is cut this way`);
     const checks = between(text, S4.why, "## Blocking and closing", `${where} checks`);
     const numbered = checks.split("\n").filter((l) => /^\d+\. /.test(l));
-    assert.deepEqual(numbered, S4.checks.map(standInPlaceholder), `${where}: exactly the seven checks, in order`);
+    assert.deepEqual(numbered, S4.checks.map(standInPlaceholder), `${where}: exactly the eight checks, in order`);
     assert.ok(text.includes(S4.neverApprove), `${where}: returns challenges, never an approval`);
     assert.ok(text.includes(S4.writesNothing), `${where}: writes no file and calls no state-writing tool`);
   }
@@ -378,8 +382,8 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
   const text = composed("skill-spec-workshop.md", SW_DESCRIPTION);
   const s5 = between(text, "5. **Done condition**", "6. **End without filing**", "step 5");
   assert.ok(
-    s5.includes([SW.anchor, ...SW_NEW, SW.next].join(" ")),
-    "the four sentences sit after the verification sentence and directly before the design-tool conflict sentence, one space apart",
+    s5.includes(standInPlaceholder([SW.anchor, SW.rolesCheck, ...SW_NEW, SW.next].join(" "))),
+    "the check of what the chain's roles may do sits directly after the verification sentence, then the four sentences, directly before the design-tool conflict sentence, one space apart",
   );
   assert.ok(s5.trimEnd().endsWith(SW.pushback), "the accept-all sentence stays the closing sentence of step 5");
   assert.ok(SW.dispatch.includes("in the full steps and the short form alike"), "sanity: the dispatch sentence covers the short form");

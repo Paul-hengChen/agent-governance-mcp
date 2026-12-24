@@ -25,7 +25,7 @@ function mkWs() {
 }
 
 const TR_OPENING =
-  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check seven things:";
+  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:";
 const TR_CHECK7 =
   "7. Every claim the record or a ticket makes about what an artifact contains, who reads it, or what a process can or cannot do holds for a real instance: open an existing file of that kind, or the code that enforces the rule, and confirm the claim against it, not only against the rule text it cites. A claim a scenario or a ruling depends on that the instance contradicts, or that no instance or enforcing code can confirm, is a blocking challenge.";
 const TR_DESCRIPTION =
@@ -63,12 +63,12 @@ async function servedTexts() {
   return [["tw_switch_role", await servedSop()], ["composed prompt", composedPrompt()]];
 }
 
-test("S1: the served Checks list has seven items, the opening says seven, and item 7 confirms each claim about an artifact, its readers or a process against a real instance or the enforcing code, not only the cited rule text", async () => {
+test("S1: the served Checks list has eight items, the opening says eight, and item 7 confirms each claim about an artifact, its readers or a process against a real instance or the enforcing code, not only the cited rule text", async () => {
   for (const [where, text] of await servedTexts()) {
     const { opening, items } = checksOf(text, where);
-    assert.equal(opening, TR_OPENING, `${where}: the opening sentence says seven (tr.opening)`);
-    assert.equal(items.length, 7, `${where}: seven numbered checks, got ${items.length}`);
-    assert.deepEqual(items.map((l) => l.match(/^(\d+)\. /)[1]), ["1", "2", "3", "4", "5", "6", "7"], `${where}: numbered 1-7 in order`);
+    assert.equal(opening, TR_OPENING, `${where}: the opening sentence says eight (tr.opening)`);
+    assert.equal(items.length, 8, `${where}: eight numbered checks, got ${items.length}`);
+    assert.deepEqual(items.map((l) => l.match(/^(\d+)\. /)[1]), ["1", "2", "3", "4", "5", "6", "7", "8"], `${where}: numbered 1-8 in order`);
     const c7 = items[6];
     assert.equal(c7, TR_CHECK7, `${where}: item 7 is tr.check7 verbatim`);
     for (const part of [
