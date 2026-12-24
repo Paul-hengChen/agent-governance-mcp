@@ -11,7 +11,7 @@
 
 Test-file placement: the dispatch brief names the new file and authorizes its creation.
 
-The `Verification` lines of S1 and S2 in `docs/tickets/E701.md` still say `automated test`: the dispatch brief puts the ticket file out of bounds for this hop.
+The `Verification` lines of S1 and S2 in `docs/tickets/E701.md` name these two tests.
 
 ## Open Interface Details
 
