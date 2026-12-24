@@ -31,3 +31,11 @@ No boundary-input or permission tests: the change is text and takes no input. Th
 - `test/e622-ticket-reviewer-docs.test.mjs` S3: the served read list does not name the constitution yet, and there are seven checks.
 - `test/e516-spec-workshop-git-grant.test.mjs` S5: the cap in test/context-budget.test.mjs is 3936, the size after the texts are in; the SOP measures 3432 until then (this file is not edited).
 - AC21 of `test/context-budget.test.mjs` is green now: 3432 is below the new limit.
+
+## Suite after the commits
+
+At 8dd0ea4e, clean tree, `node scripts/test-lock.mjs -- npm test`: 5,339 tests, 5,330 passed, 9 failed, 0 skipped, exit 1. The nine failures are exactly the nine entries of the list; no other test is red.
+
+## Check that the tests can go green
+
+With Texts 1 to 4 of the spec applied in an `agc trial` scratch copy of 8dd0ea4e (made a git repository there, because some tests need one), the whole suite ran: 5,339 tests, 5,338 passed, 0 failed, 1 skipped, exit 0. The skipped test is the one named AC9 that needs an old commit, which the copy does not have; it passes in the lane. `check-scenario-tests` on its results, `check-agent-map`, `check-no-comments`, `check-tickets` on E705 and the command of S4 all exited 0. The copy is removed; no content change is in the tree.
