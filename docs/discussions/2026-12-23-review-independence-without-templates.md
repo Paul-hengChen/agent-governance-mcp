@@ -63,6 +63,7 @@ subagents, so one agent could build a change and then judge it. Line numbers are
 | Q6 | 2026-12-23 | Do `agc init` and `agc check` install the templates or warn that they are missing? | No, both stay as they are; with Q1 a missing template changes neither the independence nor the model. Only documents change: `README.md` says that a tool that cannot open subagents needs a new session for `code-reviewer`, and `docs/architecture.md` no longer says that other tools have no subagents and that the behaviour without templates is the same. | — |
 | Q7 | 2026-12-23 | In unattended mode, may an agent rule that a change passes without an independent review? | No. It joins the list of what stays with the human in `docs/unattended-mode.md`. | one more exception to Q1 of `docs/discussions/2026-12-22-unattended-mode.md` |
 | Q8 | 2026-12-24 | The human orders the review in the conversation that built the change. What does the agent do? | It gives its opinion in chat and writes no report, verdict or state. The human can open a new session, or merge the change without a PASS. | — (it carries out Q2; E393's rule that a builder never judges its own change stays) |
+| Q9 | 2026-12-24 | The approved ticket was checked again before its build, and six small points came up (*Checked again before the build*). Are they corrected in the ticket, the patch and this record? | Yes, all six. Only one changes a scenario: in S3 and in the row a later `stale_dispatch` notice is the same stop only in the conversation that stopped. | the last sentence of *After 15 minutes* under *Settled while cutting* |
 
 ## Settled while cutting
 
@@ -94,7 +95,8 @@ Nobody ruled on these; the approval covers them. Line numbers from here on are t
   After a usage limit the SOP still retries first (`content/coord-03-core-fallback.md:69`), and a batch lane keeps its
   own stop (`content/coord-03-core-fallback.md:39`).
 - **After 15 minutes** the waiting state is reported as a stale dispatch (`tools/handoff-parse.ts:457-475`), which sends
-  the coordinator to resume the role. Where the host can open no subagent, the row says that this is the same stop.
+  the coordinator to resume the role. Where the host can open no subagent, the row says that this is the same stop. (Q9:
+  only in the same conversation.)
 - **Adapter files that exist already.** `agc init` skips an `AGENTS.md` or `.antigravityrules` that exists, and
   `agc check` reports it as stale (run in a scratch repository), so a workspace set up earlier keeps the line that
   subagents are not available. One paragraph in `docs/install.md` says how to update the file; both ways it names were
@@ -113,7 +115,7 @@ Nobody ruled on these; the approval covers them. Line numbers from here on are t
 
 | ticket | what it does |
 |---|---|
-| E702 | the SOPs of the coordinator and of code-reviewer, the constitution's sentence, two adapters and four documents follow Q1–Q4 and Q6–Q8 |
+| E702 | the SOPs of the coordinator and of code-reviewer, the constitution's sentence, two adapters and four documents follow Q1–Q4 and Q6–Q9 |
 
 The change was tried on a scratch copy of `3047d103`, documents included. The allowed paths list every test file whose
 pins had to move; with them moved and the snapshots captured again, the whole suite passes. The `command` verification
@@ -125,9 +127,10 @@ five drafts. The ticket's text is draft 5 with the words "that does not inherit 
 reviewer's SOP; the whole suite passed on it, and no run was repeated for these words. How the agents behaved depends on
 the exact words, so they are kept beside this record, with the moved test pins, in
 `docs/discussions/2026-12-23-review-independence-without-templates.diff`. The patch is against `f708618b`, which has
-E700. Its texts for agents are the tried ones, word for word; only the size limits in `test/context-budget.test.mjs` were
-measured again. It leaves out the files under `test/fixtures/`, which are captured or copied again; with them the whole
-suite passes there too.
+E700. Its texts for agents are the tried ones, word for word, except for two phrases: "that does not inherit this
+conversation" in the reviewer's SOP, and "in this conversation" in the row (Q9). The size limits in
+`test/context-budget.test.mjs` were measured again. It leaves out the files under `test/fixtures/`, which are captured or
+copied again; with them the whole suite passes there too.
 
 | situation | text | result |
 |---|---|---|
@@ -145,6 +148,29 @@ suite passes there too.
 
 A text cannot force Q8, as the last row shows; every PASS written on such an order was marked as a self-review. No client
 other than Claude Code was tried.
+
+## Checked again before the build
+
+2026-12-24, on `main` @ `d67e90ed`, at the human's request; E700 and E701 are merged. The lines that the ticket cites
+still match, and the patch still applies. With the snapshots captured again the whole suite passes (5,320 tests), and
+only files in the allowed paths change. Six points were corrected (Q9):
+
+1. `README.md:155` calls `teamwork` the "coordinator for a single-session chain". The patch had left that row, and the
+   command of S6 passed with it. The patch now changes the row, and the command looks for the old words.
+2. The command of S6 also passed without the clause on the version stamp in `docs/install.md`. It now looks for it.
+3. The ticket did not say which role takes which part of the patch. qa-engineer does not read the implementation
+   (`content/skill-qa-engineer.md:12`), and sr-engineer does not change qa-engineer's tests
+   (`content/const-05-core-standards.md:5`). The ticket now says it, as E700 was built.
+4. Five messages of the moved pins still gave the reason or the number of an earlier ticket: four in
+   `test/context-budget.test.mjs`, one in `test/skill-manifest.test.mjs`.
+5. The row said that on a host without subagents a later `stale_dispatch` notice is the same stop, whoever reads it.
+   Read literally, a new session started with the `teamwork` prompt more than 15 minutes after the stop would stop again
+   and ask for yet another session. The row now says "in this conversation", and S3 says the same. ticket-reviewer gave
+   the served SOP to fresh readers (Sonnet), with a state 47 minutes old and a host without subagents: with the old
+   words a new session refused the review and asked for another one; with the new words two new sessions took the review
+   over, and the conversation that had built the change stopped again. These were reading exercises; no run in a client
+   was repeated for these words. One size limit moves from 20303 to 20308.
+6. The ticket's summary of the real runs left out the case that still fails: the last row of the table above.
 
 ## Wave table
 
@@ -164,9 +190,16 @@ scope. Number 14, on a review that the human orders in the building conversation
 and 4 replied `close`. The two points of round 4 were taken in the reviewer's own words, for which it asked no further
 round.
 
+2026-12-24, before the build, ticket-reviewer as a subagent again, 2 rounds, 7 challenges, all advice and all closed by
+changes. Round 1, on the approved ticket, replied `close` and raised four of the six points of Q9. The other two came
+from the workshop's own check. Round 2, on the corrected ticket, confirmed both and said that the one on
+`stale_dispatch` would have been blocking; it replied `close`. Its three wording points were taken in the reviewer's own
+words, for which it asked no further round.
+
 ## Approval
 
 | date | decided by | content | source |
 |---|---|---|---|
 | 2026-12-24 | human | Ticket file E702, the wave table (1 wave), the points under *Settled while cutting*, and the parts of E96, E101 and E393 that Q1, Q2 and Q4 replace. E702 starts after E700 | this spec-workshop session ("核准，開票") |
 | 2026-12-24 | human | The tried wording is kept beside this record as a patch, for whoever builds E702 | this spec-workshop session ("存，照你的建議另開文件 PR") |
+| 2026-12-24 | human | Q9: the six corrections in ticket E702, in the patch and in this record | this spec-workshop session ("Q9 照建議") |

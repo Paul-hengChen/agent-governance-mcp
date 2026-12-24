@@ -23,7 +23,7 @@ index 28488b85..7edbf1ef 100644
  - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
  - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
 diff --git a/README.md b/README.md
-index e4059c01..c4a72b1d 100644
+index e4059c01..d2938cda 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,8 +59,10 @@ Install is further down: [Install](#install).
@@ -39,6 +39,15 @@ index e4059c01..c4a72b1d 100644
  
  ## Five things that make it work
  
+@@ -152,7 +154,7 @@ prompt, so a session that never does pays nothing for them.
+ | `ticket-reviewer` | challenges those tickets before you approve; never approves |
+ | `integrator` | plans lanes and waves, answers lanes' questions, verifies and merges their work |
+ | `conductor` | runs the waves of an approved manifest, one fresh integrator per wave |
+-| `teamwork` | coordinator for a single-session chain |
++| `teamwork` | coordinator for a chain you start from one session |
+ | `teamwork-lite` | direct one-file work, no chain |
+ | `pm` | writes the spec and cuts a ticket into tasks |
+ | `architect` | optional: architecture |
 diff --git a/content/const-05-core-standards.md b/content/const-05-core-standards.md
 index 6c27bcb6..d1efa889 100644
 --- a/content/const-05-core-standards.md
@@ -70,7 +79,7 @@ index 71aeb0f6..7e275770 100644
  Role guide: after `tw_get_state`, call `tw_switch_role("<role>")` (for `reviewer-visual`: `tw_switch_role("code-reviewer")`) and follow the SOP it returns; where it has a core SOP section, that section wins over any role guide of your own.
  
 diff --git a/content/coord-03-core-fallback.md b/content/coord-03-core-fallback.md
-index e2273ef1..0f7e78f4 100644
+index e2273ef1..50c87817 100644
 --- a/content/coord-03-core-fallback.md
 +++ b/content/coord-03-core-fallback.md
 @@ -1,4 +1,4 @@
@@ -84,7 +93,7 @@ index e2273ef1..0f7e78f4 100644
  | **Feature-lease gate** — a write for a NEW `active_feature` was rejected `FEATURE_LEASE_HELD` (see *Feature lease* above) | — | surface the held lease (incumbent feature + status) and wait for PASS or lease expiry — never clobber; offer the separate-git-worktree route, with the Worktree bootstrap obligation above | human |
  | **Amend-Resume relay** — the PM amendment set the `resume_of` field to `code-reviewer`, with `next_role` naming that same role (routing, not a halt); a PM amendment that hands back to qa-engineer is the normal gated build entry, not this row. The same edge also carries a PM-sanctioned fresh dispatch of the judge alone (`code-reviewer`) on an evidence-only ticket — charter: Constitution §3.1 | In_Progress (routing write, `agent_id="code-reviewer"`) | set the identical `resume_of` field (`code-reviewer`) on the routing write — the server rejects the resume edge without it (legacy `resume_of:` pending_notes lines are inert) | code-reviewer |
 -| visual work complete but no independent judge context (`reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) and the coordinator has been building inline | Blocked | "awaiting an independent judge" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3) | human |
-+| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role("code-reviewer")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |
++| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role("code-reviewer")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role in this conversation is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |
  | **Batch-lane stop** — the lane is a batch lane (agc's `docs/lane-protocol.md` §3) and a row above would wait for the human, a role reports a stop condition, or a ticket with a `device-or-person` scenario reached PASS | Blocked (a PASS stays PASS) | stop the ticket per that section — ticket status, open question, dependents — and end the session without waiting; the batch summary carries it to the human | human |
  
  **Cut-approval gate writer obligation** (full mechanism and trust rule: Constitution §3.1): when the PM subagent ended its turn after presenting the draft, YOU are the sanctioned writer — after the human approves the cut in YOUR chat, write `tw_update_state(agent_id="pm", cut_approved: true, ...)` on the PM's still-current state tuple, then resume routing to build. Self-check before writing: confirm the approval text appears in YOUR OWN conversation turn — never write cut_approved from a subagent's summary or relayed claim that "the human approved"; that is not consent.
@@ -235,7 +244,7 @@ index 823cfd30..4e352666 100644
  - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
  - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
 diff --git a/test/context-budget.test.mjs b/test/context-budget.test.mjs
-index 4194ff30..bd0dbf83 100644
+index 4194ff30..8d029caf 100644
 --- a/test/context-budget.test.mjs
 +++ b/test/context-budget.test.mjs
 @@ -120,14 +120,14 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any
@@ -251,7 +260,7 @@ index 4194ff30..bd0dbf83 100644
    assert.ok(lean < raw, `lean (${lean}) must be < raw (${raw})`);
  
 -  assert.ok(lean <= 6241, `lean always-on (${lean} ~tok) must meet the <= 6241 target (E643 re-baseline: the const-15 section 6 Comment discipline bullet says code carries no comments, -36 ~tok, measured 6241 on a scratch copy with the ticket's S1 and S2 texts applied; was 6277, zero headroom)`);
-+  assert.ok(lean <= 6228, `lean always-on (${lean} ~tok) must meet the <= 6228 target (E643 re-baseline: the const-15 section 6 Comment discipline bullet says code carries no comments, -36 ~tok, measured 6241 on a scratch copy with the ticket's S1 and S2 texts applied; was 6277, zero headroom)`);
++  assert.ok(lean <= 6228, `lean always-on (${lean} ~tok) must meet the <= 6228 target (E702 re-baseline: the const-05 Builder ≠ judge bullet says only that the work stops, -13 ~tok, measured 6228 on a scratch copy with the ticket's texts applied; was 6241, zero headroom)`);
  });
  
  test("AC3: lite (stripped) constitution OMITS chain-only sections", () => {
@@ -265,7 +274,7 @@ index 4194ff30..bd0dbf83 100644
    const stripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
  
 -  assert.ok(stripped <= 9624, `stripped constitution (${stripped} ~tok) must be ≤ 9624 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 9624 on a scratch copy with the ticket's constitution text applied; was 9589, zero headroom)`);
-+  assert.ok(stripped <= 9611, `stripped constitution (${stripped} ~tok) must be ≤ 9611 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 9624 on a scratch copy with the ticket's constitution text applied; was 9589, zero headroom)`);
++  assert.ok(stripped <= 9611, `stripped constitution (${stripped} ~tok) must be ≤ 9611 (AC8 design-arm floor, E702 re-baseline: the const-05 Builder ≠ judge bullet says only that the work stops, -13 ~tok, measured 9611 on a scratch copy with the ticket's texts applied; was 9624, zero headroom)`);
    assert.ok(
      raw - stripped >= 240,
      `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
@@ -273,7 +282,7 @@ index 4194ff30..bd0dbf83 100644
  });
  
 -test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20082 ~tok)", () => {
-+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20303 ~tok)", () => {
++test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20308 ~tok)", () => {
    const skillCoord = readSkillFile("skill-coordinator.md");
    const body = skillCoord.startsWith("---")
      ? skillCoord.slice(skillCoord.indexOf("---", 3) + 3).trimStart()
@@ -282,7 +291,7 @@ index 4194ff30..bd0dbf83 100644
    const bundle = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)) + SEP + stripRationale(stripOriginTags(body)));
  
 -  assert.ok(bundle <= 20082, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20082 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 20082 on a scratch copy with the ticket's constitution text applied; was 20047, zero headroom)`);
-+  assert.ok(bundle <= 20303, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20303 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 20082 on a scratch copy with the ticket's constitution text applied; was 20047, zero headroom)`);
++  assert.ok(bundle <= 20308, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20308 (AC8 design-arm floor, E702 re-baseline: the coordinator's dispatch, fallback and missing-judge texts grow and the const-05 Builder ≠ judge bullet shrinks, +226 ~tok, measured 20308 on a scratch copy with the ticket's texts applied; was 20082, zero headroom)`);
  });
  
  test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -296,7 +305,7 @@ index 4194ff30..bd0dbf83 100644
    const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))));
  
 -  assert.ok(nonDesign <= 7935, `non-design constitution (${nonDesign} ~tok) must be ≤ 7935 (AC8 non-design floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +36 ~tok, measured 7935 on a scratch copy with the ticket's constitution text applied; was 7899, zero headroom)`);
-+  assert.ok(nonDesign <= 7921, `non-design constitution (${nonDesign} ~tok) must be ≤ 7921 (AC8 non-design floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +36 ~tok, measured 7935 on a scratch copy with the ticket's constitution text applied; was 7899, zero headroom)`);
++  assert.ok(nonDesign <= 7921, `non-design constitution (${nonDesign} ~tok) must be ≤ 7921 (AC8 non-design floor, E702 re-baseline: the const-05 Builder ≠ judge bullet says only that the work stops, -14 ~tok, measured 7921 on a scratch copy with the ticket's texts applied; was 7935, zero headroom)`);
    assert.ok(
      ratStripped - nonDesign >= 1657,
      `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
@@ -314,7 +323,7 @@ index 1f766145..7f10bfdf 100644
  const COMBOS = [
    { chain: false, design: false },
 diff --git a/test/e425-stop-ticket-batch.test.mjs b/test/e425-stop-ticket-batch.test.mjs
-index 229faad0..61fb33f1 100644
+index 229faad0..e62ffc7c 100644
 --- a/test/e425-stop-ticket-batch.test.mjs
 +++ b/test/e425-stop-ticket-batch.test.mjs
 @@ -51,7 +51,7 @@ const FROZEN = {
@@ -322,7 +331,7 @@ index 229faad0..61fb33f1 100644
      "| **Feature-lease gate** — a write for a NEW `active_feature` was rejected `FEATURE_LEASE_HELD` (see *Feature lease* above) | — | surface the held lease (incumbent feature + status) and wait for PASS or lease expiry — never clobber; offer the separate-git-worktree route, with the Worktree bootstrap obligation above | human |",
      "| **Amend-Resume relay** — the PM amendment set the `resume_of` field to `code-reviewer`, with `next_role` naming that same role (routing, not a halt); a PM amendment that hands back to qa-engineer is the normal gated build entry, not this row. The same edge also carries a PM-sanctioned fresh dispatch of the judge alone (`code-reviewer`) on an evidence-only ticket — charter: Constitution §3.1 | In_Progress (routing write, `agent_id=\"code-reviewer\"`) | set the identical `resume_of` field (`code-reviewer`) on the routing write — the server rejects the resume edge without it (legacy `resume_of:` pending_notes lines are inert) | code-reviewer |",
 -    "| visual work complete but no independent judge context (`reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) and the coordinator has been building inline | Blocked | \"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3) | human |"
-+    "| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |"
++    "| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role in this conversation is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |"
    ]
  };
  const C = FROZEN.COPY;
@@ -340,7 +349,7 @@ index d208be15..8bab4346 100644
  const tmpDirs = [];
  after(() => {
 diff --git a/test/e453-served-text-v5.test.mjs b/test/e453-served-text-v5.test.mjs
-index ab6f6130..5e99bae7 100644
+index ab6f6130..26e31e87 100644
 --- a/test/e453-served-text-v5.test.mjs
 +++ b/test/e453-served-text-v5.test.mjs
 @@ -53,8 +53,8 @@ const COPY = {
@@ -350,7 +359,7 @@ index ab6f6130..5e99bae7 100644
 -  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.",
 -  "coord03.row39_note": "\"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3)",
 +  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.",
-+  "coord03.row39_note": "leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order",
++  "coord03.row39_note": "leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role in this conversation is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order",
    "rat.builder_judge": "§3, generalized to every code-review verdict and every PASS, because the same collapse",
    "da.edge": "blocks the `pm:In_Progress → {architect,qa-engineer}:In_Progress` transition",
  };
@@ -377,18 +386,20 @@ index a747e9ac..7113ae40 100644
  
  test("S1/S18 (source hygiene): this file carries no raw U+0085, U+2028 or U+2029 character", () => {
 diff --git a/test/skill-manifest.test.mjs b/test/skill-manifest.test.mjs
-index 2e42dec1..60ed5176 100644
+index 2e42dec1..1188b1d3 100644
 --- a/test/skill-manifest.test.mjs
 +++ b/test/skill-manifest.test.mjs
-@@ -99,7 +99,7 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
+@@ -99,8 +99,8 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
    );
    assert.match(
      composed,
 -    /a role with no resolvable tier is a report to the human, not a silent omission/,
+-    "coord-02's no-resolvable-tier escape hatch must survive composition",
 +    /else the shipped default: `sonnet` for `pm`, `opus` for every other role/,
-     "coord-02's no-resolvable-tier escape hatch must survive composition",
++    "coord-02's shipped model for a role with no pin and no installed template must survive composition",
    );
  
+   assert.match(
 diff --git a/test/subagent-templates.test.mjs b/test/subagent-templates.test.mjs
 index 94a0d556..286d5ca1 100644
 --- a/test/subagent-templates.test.mjs
