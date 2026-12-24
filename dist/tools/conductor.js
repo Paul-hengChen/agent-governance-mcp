@@ -14,7 +14,7 @@ export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
-export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
@@ -65,6 +65,11 @@ export const CONDUCTOR_OUT = {
     refusedNotInPrimary: (key) => `${key} is not in the primary checkout`,
     refusedFetch: (branch, why) => `git fetch origin ${branch} failed: ${why}`,
     refusedLauncher: (reason) => `the lane launcher would refuse: ${reason}${LAUNCHER_FIX.get(reason) ?? ""}`,
+    notReady: (reason) => `not ready — ${reason}`,
+    ready: (record) => `ready — start the conductor prompt, then send ${record} as the next message`,
+    recordNotOnTarget: (key, branch) => `${key} is not on origin/${branch}; fix: merge the record into ${branch}`,
+    recordDiffers: (key, branch) => `origin/${branch} has another version of ${key}; fix: bring the checkout up to date with origin/${branch}, or merge the change into ${branch}`,
+    recordNotInPrimary: (key) => `${key} is not in the primary checkout; fix: name the copy of the record in the primary checkout`,
     targetGiven: (branch) => `target ${branch} (given)`,
     targetOriginDefault: (branch) => `target ${branch} (origin default branch)`,
     targetFallback: (why) => `target main (default ${DASH} origin default branch not found: ${why})`,
@@ -442,6 +447,56 @@ async function openWith(ctx, deps, target, lookup) {
     }
     save(paths, deps, { ...base, step: "integrator-open" });
     deps.out(CONDUCTOR_OUT.opened(wave, id));
+    return 0;
+}
+async function openWindowReasons(deps, state) {
+    if (state === undefined || !isOpenStep(state.step) || state.windowId === null)
+        return [];
+    try {
+        return (await deps.driver.exists(state.windowId)) ? [CONDUCTOR_OUT.refusedOpen(state.windowId)] : [];
+    }
+    catch (e) {
+        return [CONDUCTOR_OUT.refusedStart(state.windowId, errText(e))];
+    }
+}
+function inAnotherWorktree(ctx, git, file) {
+    const dir = path.dirname(realOr(file));
+    const r = git(["rev-parse", "--show-toplevel", "--git-common-dir"], dir);
+    if (r.status !== 0)
+        return false;
+    const [top = "", common = ""] = r.stdout.split("\n");
+    return realOr(path.resolve(dir, common)) === ctx.gitCommonDir && realOr(top) !== realOr(ctx.primary);
+}
+function recordReasons(ctx, deps, record, branch) {
+    const key = toPrimaryKey(ctx.primary, record);
+    if (insideKey(key) === undefined || inAnotherWorktree(ctx, deps.git, record))
+        return [CONDUCTOR_OUT.recordNotInPrimary(key)];
+    const text = readConductorFile(ctx.primary, key, deps.git, conductorRun(ctx.primary, branch));
+    if (text === undefined)
+        return [CONDUCTOR_OUT.recordNotOnTarget(key, branch)];
+    return text === readText(record) ? [] : [CONDUCTOR_OUT.recordDiffers(key, branch)];
+}
+function targetReasons(ctx, deps, target, state) {
+    const branch = openTargetBranch(ctx, deps, target, state);
+    const fetched = fetchOriginTarget(ctx.primary, deps.git, branch);
+    return fetched.ok ? recordReasons(ctx, deps, target.record, branch) : [CONDUCTOR_OUT.refusedFetch(branch, fetched.why)];
+}
+export async function conductorPrecheck(ctx, deps, target) {
+    const key = toPrimaryKey(ctx.primary, target.record);
+    const read = readConductorState(conductorPaths(ctx.gitCommonDir).state);
+    const state = read.ok ? read.state : undefined;
+    const reasons = read.ok ? await openWindowReasons(deps, state) : [read.error];
+    const hasOrigin = hostLookup(ctx, deps)(conductorRun(ctx.primary, preFetchTarget(target, state))).host !== "none";
+    if (!hasOrigin)
+        reasons.push(CONDUCTOR_OUT.refusedNoRemote(key));
+    reasons.push(...deps.launcherChecks(ctx.primary).map(CONDUCTOR_OUT.refusedLauncher));
+    if (hasOrigin)
+        reasons.push(...targetReasons(ctx, deps, target, state));
+    for (const reason of reasons)
+        deps.err(CONDUCTOR_OUT.notReady(reason));
+    if (reasons.length > 0)
+        return 1;
+    deps.out(CONDUCTOR_OUT.ready(key));
     return 0;
 }
 async function liveWindow(ctx, deps) {
@@ -867,7 +922,7 @@ export function parseConductorArgv(argv) {
     const allowed = UNATTENDED_FLAGS.get(cmd);
     if (allowed !== undefined)
         return parseUnattendedArgv(cmd, rest, allowed);
-    if (cmd !== "open" || rest.length === 0 || rest.length % 2 !== 0)
+    if ((cmd !== "open" && cmd !== "precheck") || rest.length === 0 || rest.length % 2 !== 0)
         return undefined;
     const flags = new Map();
     for (let i = 0; i < rest.length; i += 2) {
@@ -880,8 +935,10 @@ export function parseConductorArgv(argv) {
         const branch = flags.get("--target");
         if (flags.size !== (branch === undefined ? 1 : 2) || record === "" || branch === "" || branch?.startsWith("-"))
             return undefined;
-        return { cmd: "open", target: branch === undefined ? { record } : { record, branch } };
+        return { cmd, target: branch === undefined ? { record } : { record, branch } };
     }
+    if (cmd === "precheck")
+        return undefined;
     const manifest = flags.get("--manifest");
     const wave = flags.get("--wave");
     if (flags.size !== 2 || manifest === undefined || manifest === "" || wave === undefined || !WAVE_RE.test(wave))
@@ -896,7 +953,7 @@ export async function runConductorCli(argv, deps, cwd) {
         return 2;
     }
     let command = parsed;
-    if (command.cmd === "open") {
+    if (command.cmd === "open" || command.cmd === "precheck") {
         const t = command.target;
         if ("record" in t) {
             const abs = path.resolve(cwd, t.record);
@@ -908,7 +965,7 @@ export async function runConductorCli(argv, deps, cwd) {
                 deps.err(CONDUCTOR_USAGE);
                 return 2;
             }
-            command = { cmd: "open", target: { ...t, record: abs } };
+            command = { cmd: command.cmd, target: { ...t, record: abs } };
         }
         else {
             command = { cmd: "open", target: { manifest: path.resolve(cwd, t.manifest), wave: t.wave } };
@@ -922,6 +979,7 @@ export async function runConductorCli(argv, deps, cwd) {
     switch (command.cmd) {
         case "state": return conductorState(ctx, deps);
         case "open": return conductorOpen(ctx, deps, command.target);
+        case "precheck": return conductorPrecheck(ctx, deps, command.target);
         case "close": return conductorClose(ctx, deps);
         case "wake": return conductorWake(ctx, deps);
         case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });

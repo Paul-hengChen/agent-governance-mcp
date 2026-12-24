@@ -6,6 +6,9 @@
 
 This project is managed by agent-governance-mcp. Before acting:
 - Follow all rules in the constitution (MCP server: agent-governance-mcp).
+- To plan a change and cut it into tickets, start the `spec-workshop` prompt.
+- To run approved tickets, start the `conductor` prompt, then send the path of their discussion record as the next message.
+- For a small edit of one source file that needs no new test, start the `teamwork-lite` prompt.
 
 ## Execution Profile — Claude Code
 
