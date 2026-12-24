@@ -36,21 +36,6 @@ export function resolveWorkspacePath(args) {
         fs.existsSync(path.join(resolved, "tasks.md"));
     return { path: resolved, source, managed };
 }
-const constitutionDeliveredFor = new Set();
-const HOOK_MARKER_WINDOW_MS = 120_000;
-function hookMarkerFresh(ws) {
-    try {
-        const raw = fs.readFileSync(path.join(ws, ".current", ".agc-hook-marker.json"), "utf-8");
-        const parsed = JSON.parse(raw);
-        if (typeof parsed !== "object" || parsed === null)
-            return false;
-        const ts = parsed.ts;
-        return typeof ts === "number" && Date.now() - ts <= HOOK_MARKER_WINDOW_MS;
-    }
-    catch {
-        return false;
-    }
-}
 function formatZodError(err) {
     return err.issues
         .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
@@ -68,9 +53,7 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     const entry = PROMPT_REGISTRY.find((e) => e.name === name);
     if (!entry)
         throw new Error(`Prompt not found: ${name}`);
-    const omit = constitutionDeliveredFor.has(ws) || hookMarkerFresh(ws);
-    constitutionDeliveredFor.add(ws);
-    const result = buildPromptForRole(entry.skillFile, entry.description, ws, false, source, omit);
+    const result = buildPromptForRole(entry.skillFile, entry.description, ws, false, source);
     return appendSpecContext(result, ws, name);
 });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({

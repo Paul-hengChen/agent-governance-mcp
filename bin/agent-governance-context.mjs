@@ -206,11 +206,3 @@ process.stdout.write(
     },
   })
 );
-
-try {
-  fs.writeFileSync(
-    path.join(workspace, ".current", ".agc-hook-marker.json"),
-    JSON.stringify({ ts: Date.now(), pid: process.pid })
-  );
-} catch {
-}
