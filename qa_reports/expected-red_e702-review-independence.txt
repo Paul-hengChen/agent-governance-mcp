@@ -1,0 +1,48 @@
+# Expected-red manifest: feature e702-review-independence
+# Format: <relative test file path> | <exact test name>. Every entry turns green with the spec's blocks texts-1 and texts-2.
+
+# S1, S2, S3: the coordinator SOP has no general-purpose step, no shipped model and no no-independent-judge row; const-05 still names status=Blocked (T-E702-07 not built)
+test/e702-coordinator-sop.test.mjs | S1: a step whose role subagent is not registered goes to a new general-purpose subagent, never to a role switch in the same context
+test/e702-coordinator-sop.test.mjs | S2: a role with no pin and no installed template gets the model of its shipped template
+test/e702-coordinator-sop.test.mjs | S3: when no subagent takes the review of a change this conversation built, the work stops before the review and the state stays claimable
+
+# S4, S5: the reviewer SOP does not turn the builder away and the two adapters have the old dispatch line (T-E702-08 not built)
+test/e702-reviewer-and-adapters.test.mjs | S4: the reviewer's SOP turns away the conversation that built the change, also on the human's order
+test/e702-reviewer-and-adapters.test.mjs | S5: agc init in an empty repository writes adapters whose dispatch line keeps the review out of the building conversation
+
+# Goldens captured with the new const-05 bullet and coordinator texts; the served text is still the old one (T-E702-07 not built)
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=false) matches the current golden snapshot build-lite-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=false) matches the current golden snapshot build-lite-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=true) matches the current golden snapshot build-lite-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=true) matches the current golden snapshot build-lite-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) matches the current golden snapshot build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) matches the current golden snapshot build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) matches the current golden snapshot build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) matches the current golden snapshot build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (lite/default env) matches the current golden snapshot hook-lite.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches the current golden snapshot hook-full.txt
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+test/skill-manifest.test.mjs | t-golden-byte-identity (AC1/AC5): composeSkill("skill-coordinator.md", {taskTool:true}) === frozen golden monolith, byte-for-byte
+
+# Pins moved to the new const-05 bullet and the new coord-03 row (T-E702-07 not built)
+test/e393-builder-judge-core.test.mjs | AC-A1: builder ≠ judge rule is in const-05 §3 and in all four compositions
+test/e425-stop-ticket-batch.test.mjs | AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unchanged; step 6 ends with C-CO7
+test/e433-test-first-rules.test.mjs | AC2 (E435): constitution fragments — judge clause (a), test ownership (b), builder ≠ judge unchanged (c), Limits (d), ownership + disclosure (e), build gate (f), state update (g)
+test/e453-served-text-v5.test.mjs | AC23: served content names no qa verdict and no awaiting independent QA; Builder ≠ judge bullet, coord-03 row 39 note and rationale line are rewritten
+test/e453-served-text-v5.test.mjs | AC26: the content lines this feature changes cite no repo-only path and no bare ticket id
+
+# Pins moved to the new coord-02 texts: shipped default model, watermark line of the brief (T-E702-07 not built)
+test/skill-manifest.test.mjs | t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-report framing survive strip passes; retired enforcement wording does not
+test/subagent-templates.test.mjs | c17 AC1/AC2: skill-coordinator.md has a Dispatch Brief Template section referenced by prompt=
+
+# Size caps lowered to the size measured with the new const-05 bullet (T-E702-07 not built)
+test/context-budget.test.mjs | AC2: lean always-on bundle is below the raw baseline and within target (<= 6228 ~tok)
+test/context-budget.test.mjs | AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9611 ~tok)
+test/context-budget.test.mjs | AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7921 ~tok)
+
+# Not edited here: these two assert that the caps in test/context-budget.test.mjs equal the present size, so they follow the moved caps (T-E702-07 not built)
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size
+
+# test/fixtures/e606/expected-core.md is the new reviewer SOP; content/skill-code-reviewer.md is still the old one (T-E702-08 not built)
+test/e606-code-reviewer-core.test.mjs | E606 S1: content/skill-code-reviewer.md keeps only process — the kept parts with changes 9 and 10, the role guide checks sentence in place of the coverage sentence, the Performance line ending "regressions only.", the new step 6a, unchanged step numbers, none of the three removed blocks
