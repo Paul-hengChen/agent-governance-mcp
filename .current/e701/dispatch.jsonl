@@ -1,0 +1,12 @@
+{"ts":"2026-12-24T03:45:22.880Z","feature":"e701-deny-permission-prompts","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T03:51:44.027Z","feature":"e701-deny-permission-prompts","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T03:52:27.654Z","feature":"e701-deny-permission-prompts","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T03:52:50.324Z","feature":"e701-deny-permission-prompts","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T03:53:43.991Z","feature":"e701-deny-permission-prompts","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:00:50.679Z","feature":"e701-deny-permission-prompts","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:00:56.468Z","feature":"e701-deny-permission-prompts","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:01:53.659Z","feature":"e701-deny-permission-prompts","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:02:36.400Z","feature":"e701-deny-permission-prompts","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:03:11.903Z","feature":"e701-deny-permission-prompts","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:03:29.251Z","feature":"e701-deny-permission-prompts","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T04:07:35.263Z","feature":"e701-deny-permission-prompts","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
