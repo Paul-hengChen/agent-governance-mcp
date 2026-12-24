@@ -145,6 +145,7 @@ spec-workshop never rules on these questions. It returns that the question stays
 - what the config keeps closed: a refusal of the lane launcher about the host or the config, a cut with a schema change
   where `allowSchemaChange` is not `true`, and a cut with an armed design where `allowDesignArmed` is not `true`;
 - a lease override;
+- letting a change pass without an independent review;
 - a hop continuation;
 - which one counts, when a pull request of the human's goes against a reply that the human typed;
 - what a reply means that fits no open question.
