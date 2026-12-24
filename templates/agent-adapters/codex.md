@@ -8,6 +8,6 @@ This project is managed by agent-governance-mcp. Before acting:
 
 ## Execution Profile — Codex
 
-- Subagent dispatch: not available. Use `tw_switch_role` for same-context role switching.
+- Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
 - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
 - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
