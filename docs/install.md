@@ -379,7 +379,7 @@ agc eject --yes --purge-knowledge    # apply, including those
 
 ## SessionStart hook (Claude Code only — OPT-IN, not recommended as default)
 
-> **Not registered by default; most setups skip this section.** Governance context loads when you invoke a role prompt (`/teamwork` for the full coordinator, `teamwork-lite` for solo mode), so you pay the context cost only when you opt into a mode. The hook instead injects its context into *every* session in a managed workspace, including sessions that never touch governed state, and a later `/teamwork` then adds a second, contradictory mode declaration. Register it only if you want auto-arming and accept that cost, and register it in exactly ONE settings file (a global + project-local double registration injects the block twice per session).
+> **Not registered by default; most setups skip this section.** Governance context loads when you invoke a role prompt (`/teamwork` for the full coordinator, `teamwork-lite` for solo mode), so its cost comes only when you opt into a mode. Before that, a session in a workspace with `.current/` gets only the server's short introduction, over stdio: what agc is and which prompt fits which stage, with no rules and no mode declaration ([replace it or switch it off](config.md#override-files-in-current)). The hook instead injects its context into *every* session in a managed workspace, including sessions that never touch governed state, and a later `/teamwork` then adds a second, contradictory mode declaration. Register it only if you want auto-arming and accept that cost, and register it in exactly ONE settings file (a global + project-local double registration injects the block twice per session).
 
 What it injects, as Claude Code `additionalContext`:
 

@@ -8,6 +8,10 @@ How the three layers fit together, what gates a state write, and how the routing
 
 ```
 ┌── Layer 1: Prompts ────────────────────────────────────────┐
+│  Before any prompt: a client that connects over stdio in   │
+│  a workspace with .current/ is sent the introduction       │
+│  (content/server-introduction.md; it holds no rules)       │
+│                                                            │
 │  prompts/build.ts assembles per-session via composition:   │
 │    content/const-*.md (15 ordered fragments)               │
 │  + content/skill-<role>.md                                 │
