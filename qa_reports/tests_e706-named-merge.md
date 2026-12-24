@@ -38,6 +38,10 @@ No boundary-input or permission tests: the change is text and takes no input. Th
 - `test/e606-code-reviewer-core.test.mjs`, 1 test: the expected copy has the new step 3, `content/skill-code-reviewer.md` does not yet.
 - Green from the start: S3 and S6 (git and the ticket checker already behave so, and the texts rely on it), the four caps and the byte limit (the present texts are below the new limits).
 
+## Suite after the commits
+
+At 91fecd7b, clean tree, `node scripts/test-lock.mjs -- npm test`: 5,344 tests, 5,327 passed, 17 failed, 0 skipped, exit 1. The 17 failures are exactly the 17 entries of the list; no other test is red.
+
 ## Check that the tests can go green
 
 With Texts 1 to 5 of the spec applied in an `agc trial` scratch copy that holds these test files (made a git repository there, because some tests need one), the whole suite ran: 5,344 tests, 5,343 passed, 0 failed, 1 skipped, exit 0. The skipped test is the one named AC9 that needs an old commit, which the copy does not have. `check-tickets` on E706 and the command of S5 exited 0 there. The copy is removed; no content or document change is in the tree.
