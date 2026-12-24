@@ -95,6 +95,8 @@ tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
 tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
                           windows, usage-limit pauses (scripts/lane-launch.mjs)
 tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
+tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies
+                          (list, cap, answer and take-answers of scripts/conductor.mjs)
 tools/fanout-*.ts         fan-out manifest parse / render / ownership + cut checks
                           and the wave handoff section (scripts/fanout.mjs)
 tools/feature-rollup.ts   feature-level cost roll-up across lane worktrees (reporting only)

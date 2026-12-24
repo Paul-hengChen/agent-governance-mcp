@@ -37,4 +37,4 @@
 ## §7 中途修 base
 
 - 恢復通知點名要重建的建置產物就是 `dist/`：確認 HEAD 之後把它 commit 掉。
-- 本 repo 要對 merge-base 算的 scope 檢查：`node scripts/fanout.mjs check <清單> <lane> --base <ref>` 的 `--base` 傳 `origin/<目標分支>`（工具對它與 HEAD 的 merge-base 算），不傳派工 base sha。
+- 本 repo 要對 merge-base 算的 scope 檢查：`node scripts/fanout.mjs check <清單> <lane> --base <ref>` 的 `--base` 傳 `origin/<目標分支>`（工具對它與 HEAD 的 merge-base 算），不傳派工 base sha；整合者 merge 進 lane 的是 `integ/<feature>` 時，傳 `integ/<feature>`。
