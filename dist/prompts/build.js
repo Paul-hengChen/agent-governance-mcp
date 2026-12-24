@@ -32,6 +32,22 @@ function loadContent(filename, workspacePath) {
     }
     return fs.readFileSync(filePath, "utf-8");
 }
+const INTRODUCTION_FILE = "server-introduction.md";
+export function loadIntroduction(workspacePath) {
+    const stateDir = path.join(workspacePath, ".current");
+    if (!fs.existsSync(stateDir))
+        return undefined;
+    const override = path.join(stateDir, INTRODUCTION_FILE);
+    const filePath = fs.existsSync(override) ? override : path.join(CONTENT_DIR, INTRODUCTION_FILE);
+    let text;
+    try {
+        text = fs.readFileSync(filePath, "utf-8");
+    }
+    catch (err) {
+        throw new Error(`${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return text.trim() === "" ? undefined : fillInstallRoot(text);
+}
 export function composeConstitution(opts, workspacePath) {
     return CONSTITUTION_SEGMENTS
         .filter((s) => includeSegment(s.tag, opts))

@@ -18,6 +18,7 @@ import { TOOL_REGISTRY, PROMPT_REGISTRY } from "./tools/registry.js";
 import {
   appendSpecContext,
   buildPromptForRole,
+  loadIntroduction,
   normalizeWorkspacePath,
   type WorkspaceSource,
 } from "./prompts/build.js";
@@ -66,9 +67,20 @@ function formatZodError(err: z.ZodError): string {
     .join("; ");
 }
 
+function introductionOption(): { instructions?: string } {
+  if (process.argv.includes("--port")) return {};
+  try {
+    const instructions = loadIntroduction(resolveWorkspacePath(undefined).path);
+    return instructions === undefined ? {} : { instructions };
+  } catch (err: unknown) {
+    console.error(`agc introduction not sent: ${err instanceof Error ? err.message : String(err)}`);
+    return {};
+  }
+}
+
 const server = new Server(
   { name: "agent-governance-mcp", version: "6.0.1" },
-  { capabilities: { tools: {}, prompts: {} } }
+  { capabilities: { tools: {}, prompts: {} }, ...introductionOption() }
 );
 
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({

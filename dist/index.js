@@ -9,7 +9,7 @@ import { z } from "zod";
 import { cleanupStaleSessions } from "./guards/session.js";
 import { setActiveStorage } from "./tools/storage.js";
 import { TOOL_REGISTRY, PROMPT_REGISTRY } from "./tools/registry.js";
-import { appendSpecContext, buildPromptForRole, normalizeWorkspacePath, } from "./prompts/build.js";
+import { appendSpecContext, buildPromptForRole, loadIntroduction, normalizeWorkspacePath, } from "./prompts/build.js";
 export { normalizeWorkspacePath };
 export function looksLikePath(s) {
     return /[/\\]/.test(s) || s.startsWith(".") || s.startsWith("~");
@@ -41,7 +41,19 @@ function formatZodError(err) {
         .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
         .join("; ");
 }
-const server = new Server({ name: "agent-governance-mcp", version: "6.0.1" }, { capabilities: { tools: {}, prompts: {} } });
+function introductionOption() {
+    if (process.argv.includes("--port"))
+        return {};
+    try {
+        const instructions = loadIntroduction(resolveWorkspacePath(undefined).path);
+        return instructions === undefined ? {} : { instructions };
+    }
+    catch (err) {
+        console.error(`agc introduction not sent: ${err instanceof Error ? err.message : String(err)}`);
+        return {};
+    }
+}
+const server = new Server({ name: "agent-governance-mcp", version: "6.0.1" }, { capabilities: { tools: {}, prompts: {} }, ...introductionOption() });
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({
     prompts: PROMPT_REGISTRY.map((e) => ({
         name: e.name, description: e.description, arguments: e.arguments,
