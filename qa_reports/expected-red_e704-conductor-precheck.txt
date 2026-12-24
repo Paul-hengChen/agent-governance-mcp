@@ -1,0 +1,29 @@
+# precheck is not a command yet: the usage is printed and the exit code is 2, not 1
+test/e704-conductor-precheck.test.mjs | S1: one run of precheck names every unmet condition with its fix, so that a person repairs them all before the next try
+
+# precheck is not a command yet: exit 2 with the usage, not 0 with the ready line
+test/e704-conductor-precheck.test.mjs | S2: precheck says ready, with the record's path from the repository root, exactly where open would open a window
+
+# precheck is not a command yet: exit 2 with the usage, so the open window is not reported either
+test/e704-conductor-precheck.test.mjs | S3: precheck opens no window, types into none and leaves the conductor's state file and mailbox as they were, whatever it finds
+
+# precheck is not a command yet: exit 2 with the usage, no reason is printed
+test/e704-conductor-precheck.test.mjs | S4: without an origin, and with a fetch that fails, precheck gives that reason and the launcher's, and does not judge where the record is
+
+# precheck is not a command yet: the record in the primary checkout gets the usage, and the usage printed does not name precheck
+test/e704-conductor-precheck.test.mjs | S5: a record that stays in the primary checkout is not looked for on the target branch, and wrong arguments print the usage that names precheck and exit 2
+
+# precheck is not a command yet: exit 2 with the usage, the versions are not compared
+test/e704-conductor-precheck.test.mjs | S7: a record whose version in the checkout is not the one on the target branch is not ready, because the run reads the target branch
+
+# precheck is not a command yet: exit 2 with the usage, neither failed check is reported
+test/e704-conductor-precheck.test.mjs | S8: a state file that does not parse, and a window check that fails, are reported beside the launcher's reason and hide no other check
+
+# precheck is not a command yet: exit 2 with the usage, the place of the record is not judged
+test/e704-conductor-precheck.test.mjs | S9: a record in another worktree is reported as outside the primary checkout, because the run would not read that copy
+
+# existing tests, not edited: they compare the printed usage with USAGE of test/fixtures/e466/harness.mjs, which names precheck already; CONDUCTOR_USAGE does not
+test/e466-window-state.test.mjs | S3: open --manifest <m> --wave 2 opens one window, sends the integrator prompt line then 接手 <manifest>，開始第 2 波次 with the launcher's send method and records the window id; close sends /exit to that window only
+test/e488-conductor-target.test.mjs | E488 S3: open --record <record> --target nope on a remote without nope is refused with git fetch origin nope failed, opens no window, writes no state and exits 1; bad --target argv is a usage error
+test/e490-wave-done-host.test.mjs | E490 S3: wave-done --pr-confirmed takes the pull-request fact as met and still checks the handoff fact; without it an unverifiable state and a failing handoff reply naming only the handoff fact
+test/e699-answer.test.mjs | E699-S8: answer stores each kind of reply word for word, tells the open integrator without carrying the reply, and refuses what it cannot record
