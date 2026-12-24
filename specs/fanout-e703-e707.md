@@ -1,0 +1,85 @@
+# Fan-out: E703–E707（憲法送到每個 session；核准的票知道怎麼開工）
+base: 0b171033    integration branch: integ/e703-e707
+target: main
+mailbox: ../agent-governance-mcp-lanes/_mailbox
+**狀態：進行中，下一個要開的是第 1 波（E703）。**
+
+範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-24-constitution-delivery-and-ticket-start.md」，2026-12-24）。票面以 `docs/tickets/E703.md`–`E707.md` 與該討論紀錄的 Q1–Q11 為準、不重開。每一波一個 PR 合進 `main`。E708 有自己的討論紀錄與 fan-out，在本清單之後做；發版不在本清單。
+
+## 派工前核對（整合者，2026-12-24）
+
+- `main` = `origin/main` = `0b171033`（PR #485，CI 綠）；`git status` 乾淨；`git worktree list` 只有 primary；`../agent-governance-mcp-lanes/_mailbox` 是空的；沒有 `feat/*`、`integ/*` branch。`target` 取自 `agc-conductor.json` 的 `main`。
+- primary handoff 停在 `release-cd-v6.0.1`（PASS）；drift：任務清單比 handoff 多 6 個舊 release task（`T-REL4-02`、`T-E421-01`、`T-E421-02`、`T-RELCD8-01`..`03`），與前幾份清單相同，照規則只回報、不 sync。`.current/.config.json`：`artifacts` = `repo`、`cutApprovalAutoTier` = `{ "manifest": true, "allowSchemaChange": true }`、`prAutoMerge` = `true`、`prHost` = `github`、`unattendedAfterMinutes` = `30`；沒有 `knowledge`、`laneLaunchLimit`、`waveDoneAt`（預設 `merged`）。無人值守模式的四個條件都成立。
+- 已結案清單：`specs/fanout-e702.md` 的狀態行以 `狀態：已結案` 開頭，與本清單同一 commit 刪除；它的待人類決定項目還有發版時間、短流程沒有波次表的缺口、重啟還開著的 session 的 MCP server，帶進本清單的收尾回報。
+- 票檔：五張的 `status` 都是 `not started`、`needs device or person` 都是 `no`，`check-tickets` 5 檔 26 個情境 0 問題；清單外的相依只有 E702，`done` 且已在 `main`；允許路徑對不到已追蹤檔案的，只有各票要新建的 `test/e70x-*.test.mjs`。
+- 票的行號以 `06a878de` 為準；之後 E702 改過 `content/const-05-core-standards.md`、`content/skill-code-reviewer.md`、`test/context-budget.test.mjs`、compose golden 等檔案，前面的波次也會再移動行號：lane 以內容找位置，不照行號。
+
+### 讀者測試
+
+- 依據是討論紀錄 *Trial* 段：五張票照第二次審查的文字全部做在 `f6ce2c31` 的複本上，57 個檔案都在各自票的允許路徑內，全套 5322 個測試 0 失敗、1 個跳過。`f6ce2c31` 到 `0b171033` 只動了 `docs/agent-map.md`、`docs/backlog.md`、討論紀錄與票檔。整合者沒有重跑這次試改，也沒有追蹤中的 diff 可以重放。
+- 五張票的指令情境（E703 S6、E704 S6、E705 S4、E706 S5、E707 S3）整合者在 `0b171033` 上各跑一次，都是 exit 1（還沒做）。
+- 共用生成物（補充規則 §2）：`docs/agent-map.md` 第 1 波歸 e703、第 2 波歸 e704、第 3 波歸 e705、第 4 波歸 e706；`test/context-budget.test.mjs` 第 1、3、4 波依序歸 e703、e705、e706；`content/**` 第 3 波歸 e705、第 4 波歸 e706；compose golden 只歸 e706。同一波沒有兩條 lane 共用檔案。
+
+## Lanes
+
+| lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 | approval |
+|---|---|---|---|---|---|---|---|---|---|
+| e703 | E703 | feat/e703-constitution-every-session | ../agent-governance-mcp-lanes/e703 | `index.ts`、`prompts/build.ts`、`tools/role.ts`、`tools/registry.ts`、`bin/agent-governance-context.mjs`、`dist/**`、`docs/architecture.md`、`docs/config.md`、`docs/agent-map.md`、`CLAUDE.md`、`.gitignore`、`test/context-budget.test.mjs`、`test/prompt-state-footer.test.mjs`、`test/e137-render-sanitise.test.mjs`、`test/e703-*.test.mjs`、`specs/e703-*.md`、`.current/e703/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他票檔、`docs/discussions/**`、`specs/fanout-*.md`、`docs/backlog.md`、`CHANGELOG.md`、`.current/.config.json`、`package.json`、`.github/**`、其他 `test/**`、`content/**`、compose golden、`templates/**` | 做：E703——每個 prompt 與 `tw_switch_role` 都送出整份憲法，拿掉省略的機制與標記檔，工具宣告結果長度上限，四份文件跟著改（情境以 `docs/tickets/E703.md` 為準）。`docs/agent-map.md` 本波歸本 lane。不做：憲法有多長、SessionStart hook 注入什麼、subagent 樣板、擁有欄以外的檔案。 | 無 | 1 |  |
+| e704 | E704 | feat/e704-conductor-precheck | ../agent-governance-mcp-lanes/e704 | `tools/conductor.ts`、`dist/tools/conductor.*`、`docs/config.md`、`docs/agent-map.md`、`test/fixtures/e466/harness.mjs`、`test/e704-*.test.mjs`、`specs/e704-*.md`、`.current/e704/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他票檔、`docs/discussions/**`、`specs/fanout-*.md`、`docs/backlog.md`、`CHANGELOG.md`、`CLAUDE.md`、`.current/.config.json`、`package.json`、`.github/**`、其他 `test/**`、`content/**`、compose golden、`templates/**` | 做：E704——`conductor.mjs precheck` 一次列出每個不成立的開工條件，不開視窗（情境以 `docs/tickets/E704.md` 為準）。`docs/agent-map.md` 本波歸本 lane。不做：`--manifest` 的 precheck、SOP 的文字（E705）、擁有欄以外的檔案。 | 無 | 2 |  |
+| e707 | E707 | feat/e707-stage-prompts-in-project-file | ../agent-governance-mcp-lanes/e707 | `templates/agent-adapters/claude.md`、`CLAUDE.md`、`test/e707-*.test.mjs`、`specs/e707-*.md`、`.current/e707/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他票檔、`docs/discussions/**`、`specs/fanout-*.md`、`docs/backlog.md`、`docs/agent-map.md`、`CHANGELOG.md`、`.current/.config.json`、`package.json`、`.github/**`、其他 `test/**`、`content/**`、compose golden、`templates/agent-adapters/codex.md`、`templates/agent-adapters/antigravity.md` | 做：E707——`agc init` 寫進專案的區塊加三行，各點名一個階段的 prompt；本 repo 的 `CLAUDE.md` 同步（情境以 `docs/tickets/E707.md` 為準）。不做：另外兩個 adapter、`agc check` 的警告、擁有欄以外的檔案。 | 無 | 2 |  |
+| e705 | E705 | feat/e705-role-check-and-start | ../agent-governance-mcp-lanes/e705 | `content/skill-spec-workshop.md`、`content/skill-ticket-reviewer.md`、`docs/agent-map.md`、`test/context-budget.test.mjs`、`test/e481-ticket-reviewer.test.mjs`、`test/e559-premise-check.test.mjs`、`test/e622-ticket-reviewer-docs.test.mjs`、`docs/tickets/E481.md`、`docs/tickets/E559.md`、`docs/tickets/E622.md`、`test/e705-*.test.mjs`、`specs/e705-*.md`、`.current/e705/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他票檔（票的允許路徑列出的 `docs/tickets/E481.md`、`docs/tickets/E559.md`、`docs/tickets/E622.md` 除外）、`docs/discussions/**`、`specs/fanout-*.md`、`docs/backlog.md`、`CHANGELOG.md`、`.current/.config.json`、`package.json`、`.github/**`、其他 `test/**`、其他 `content/**`、compose golden、所有伺服器與 `agc` 程式碼、`dist/**` | 做：E705——spec-workshop 與 ticket-reviewer 檢查鏈上的角色做不做得了每張票，spec-workshop 核准後交出開工方式（情境以 `docs/tickets/E705.md` 為準）。`docs/agent-map.md` 本波歸本 lane；三張 done 票只改點名測試標題的 `Verification:` 行。不做：用腳本檢查票做不做得了、不經人類就開調節器、擁有欄以外的檔案。 | e703, e704 | 3 |  |
+| e706 | E706 | feat/e706-named-merge | ../agent-governance-mcp-lanes/e706 | `content/const-15-core-tail.md`、`content/skill-code-reviewer.md`、`docs/ticket-format.md`、`docs/lane-protocol.md`、`docs/agent-map.md`、`test/fixtures/compose-golden/**`、`test/context-budget.test.mjs`、`test/e556-fields-schema.test.mjs`、`test/fixtures/e606/expected-core.md`、`test/e706-*.test.mjs`、`specs/e706-*.md`、`.current/e706/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含其他票檔、`docs/discussions/**`、`specs/fanout-*.md`、`docs/backlog.md`、`CHANGELOG.md`、`.current/.config.json`、`package.json`、`.github/**`、其他 `test/**`、其他 `content/**`、`docs/lane-protocol-addendum.md`、`docs/unattended-mode.md`、所有伺服器與 `agc` 程式碼、`dist/**` | 做：E706——核准的票可以點名一次 merge，由 sr-engineer 在 lane 裡跑；原樣帶進來的內容不算角色自己的改動（情境以 `docs/tickets/E706.md` 為準）。`docs/agent-map.md` 本波歸本 lane。不做：`check-tickets` 檢查 `Merge:` 行、伺服器的 gate、整合者 merge 的 abort、擁有欄以外的檔案。 | e705 | 4 |  |
+
+## 所有權重劃（相對於 lane-protocol 預設與補充規則）
+
+- 沒有併 lane、沒有拆票：五張票各一條 lane，擁有欄 = 票的 allowed paths 加 lane bookkeeping（`specs/<lane>-*.md`、`.current/<lane>/**`、`qa_reports/`、`review_reports/`）；lane 自己的票檔是隱含 bookkeeping。
+- e705 另外擁有三張 done 票的票檔（E481、E559、E622），因為票的允許路徑列了它們：只改點名測試標題的 `Verification:` 行。
+
+### 交給 lane 的 PM（寫進 cut）
+
+- **走法**：v5 鏈。qa-engineer 先替每個 `automated test` 情境寫或改測試，寫 `qa_reports/expected-red_<feature>.txt`（沒有預期紅也寫明）；sr-engineer 實作，不改 qa 的測試；code-reviewer 裁判、跑票面的指令情境、寫 PASS、`tw_complete_task`。
+- E705、E706 的試改文字沒有留在 repo：pm 把確切的文字寫進 spec，qa-engineer 照它移動測試釘與 snapshot，sr-engineer 照它改 `content/` 與文件。
+- done 票點名的測試標題不改；例外只有 E705 票面點名的三個標題，三張 done 票的 `Verification:` 行在同一個改動裡跟著改。
+- `docs/agent-map.md` 的引用行號：每張票改正自己移動的每一條，不只是指令抽查的那幾條。
+- **approval 全部留空（manifest tier）**：cut 經整合者信箱預審 `close` 後，coordinator 照憲法 §3.1 manifest tier 寫 `cut_approved: true` 與 `pending_notes` 行 `cut-approved: manifest-tier (specs/fanout-e703-e707.md, Decisions <最新人類列的日期>)`。Gate Summary 不得有選項或 needs human ruling 項；有就停票。
+- cut 預審的信件 `type: proposal`，`re:` 一定要含 `cut`（例如 `re: cut e703`）；每一跳都在信箱回報進度。
+- 每個 AC 都要有實作 task，不只 qa task；每個 task 最多 5 個檔案、300 行。
+- 程式碼與測試都不寫註解（`check:no-comments` 會擋）；禁止 `git commit --amend`，只做後續 commit。
+- 要試改再丟棄，用 `node bin/agc-init.mjs trial`；不用 `git checkout --`。收工前 grep 證據檔有沒有絕對路徑。
+- 收工回報前跑 `node scripts/lane-status.mjs --lanes <lane>`，確認最後的 PASS 證據 `covers:` 行只列出每個已完成的 task id，後面不接說明文字。
+
+## 完成定義 → 票
+
+| 完成定義條目 | 由哪張票讓它成立 | 同一波？ |
+|---|---|---|
+| `docs/tickets/E703.md` 的 S1–S6（Q1、Q2） | e703 | ✓（第 1 波） |
+| `docs/tickets/E704.md` 的 S1–S7（Q4 的指令） | e704 | ✓（第 2 波） |
+| `docs/tickets/E707.md` 的 S1–S3（Q6） | e707 | ✓（第 2 波） |
+| `docs/tickets/E705.md` 的 S1–S4（Q3、Q4 的交接、Q10） | e705 | ✓（第 3 波） |
+| `docs/tickets/E706.md` 的 S1–S6（Q5、Q7–Q9） | e706 | ✓（第 4 波） |
+| 每波合併後 build 無差異、`npm audit --audit-level=high`、`check:agent-map`、`check:no-comments` exit 0、CI 綠 | 整合者（5b） | ✓（每波） |
+| done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | ✓（每波） |
+| 每波寫 `## 接手步驟`；最後一波結案，狀態行以「已結案」開頭 | 整合者（6） | ✓（每波） |
+
+Q11 是 E708，不屬於本清單。
+
+## 整合後（整合者自己的 commit／接線）
+
+- 每次 merge 後 `node scripts/merge-invariants.mjs`；合併後 `npm run build` 確認 `dist/` 無差異、`npm run check:agent-map` exit 0，並重啟 primary 的 MCP server（補充規則 §5），之後的 session 才拿得到新的文字。
+- 沒有拆出的接線票。
+
+## 合併順序
+
+1. 每一波：`integ/e703-e707` 自當時的 `main` 開 ← `--no-ff` 該波各 lane，擁有共用生成物的先合（第 1 波 e703；第 2 波 e704、e707；第 3 波 e705；第 4 波 e706），每次 merge-invariants → build、audit、`check:agent-map`、`check:bookkeeping`、記帳 commit → 逐條 `finish <lane> --shipped --base integ/e703-e707` → `fanout.mjs handoff --closing` → push、CI、PR、auto-merge → pull `main`、`git branch -d` → 回報調節器 wave-done。
+2. 第 2–4 波由調節器開的新整合者照 `接手` 執行，lane 自前一波合併後的 `main` 開。
+
+## Dispatch pins
+
+- e703、e704、e705、e706、e707：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+
+## Decisions
+
+| 日期 | 裁決者 | 內容 | 出處 |
+|---|---|---|---|
+| 2026-12-24 | 人類 | 核准票檔 E703–E707、波次表（4 波，在 E702 合併之後）、Q1–Q10 與 *Settled while cutting* 各點，含第二次審查的改動與 E707 改過的一行 | `docs/discussions/2026-12-24-constitution-delivery-and-ticket-start.md`（`## Approval`，spec-workshop 核准），commit `84822254` |
+| 2026-12-24 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（5 張票），核准的 3 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e702.md` | 本整合者 session |
