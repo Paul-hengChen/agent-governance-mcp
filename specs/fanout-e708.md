@@ -2,7 +2,7 @@
 base: c83b6ef4    integration branch: integ/e708
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中 2026-12-25。一波、一條 lane；下一個要開的是第 1 波。**
+**狀態：已結案 2026-12-25。一波：E708 經 `integ/e708` 合進 `main`，票是 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-24-agc-introduces-itself.md」，2026-12-25）。票面以 `docs/tickets/E708.md` 與該討論紀錄的 Q1 為準、不重開。一個 PR 合進 `main`。發版不在本清單。
 
@@ -65,6 +65,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e708：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ c83b6ef
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e708 @ 41e7413）
+- lane-status：primary（main ← integ/e708 @ 41e7413）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波：E708（lane merge `c6062d5d`）經 `integ/e708` 合進 `main`，`done`。清單只有這一張票，沒有停票，沒有新發現要開票。
+- lane 紀錄在 `.current/history/2026-12/e708/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 追加的情境：S9（啟動前工作目錄已被刪除）、S10（安裝目錄缺介紹檔時不送出錯誤文字）。
+- code-reviewer 的 optional 意見（不開票）：`README.md` 沒有寫明介紹只經 stdio 送出，它連過去的 `docs/config.md` 有寫；工作區的 `.current/server-introduction.md` 若是斷掉的 symlink，會被當成不存在，送出內建文字而 stderr 沒有訊息；缺選用套件 `better-sqlite3` 時，S3 的測試會失敗而不是跳過。
+- 沒有測試比對 `content/server-introduction.md` 與票面的文字；code-reviewer 逐 byte 比對過一次，相同。
+- 介紹只在 Claude Code 上試過（討論紀錄 *Trial*）；其他客戶端會不會把 `instructions` 放進 system prompt，沒有查。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版，含 E703–E708。本清單沒有待人工驗收的票，不會擋發版。
+- 要不要開下一波：本清單沒有下一波，結案。
+- 要不要補短流程的缺口（前幾份清單帶過來）：走短流程的票沒有波次表，所以每次 fan-out 都要人類另外核准清單。要補就另外開票。
+- 重啟還開著的 session 的 MCP server：重啟之後連上的 session 才拿得到介紹（補充規則 §5）。
+- 這次執行沒有把任何 pull request 當成人類的回答。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -74,3 +98,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-25 | 整合者 | 派工：清單經 PR #491 合進 `main`（merge `c83b6ef4`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、派工 prompt 點名的檔案都在或標明新建；完成定義每列有票；build 無差異；S8 的指令仍是 exit 1；信箱 e708 建好、監看 baseline 0）；`cap` 0／10；`lane-launch.mjs` 啟動 e708 | 本檔 |
 | 2026-12-25 | 整合者 | cut 預審：e708（T-E708-01..03，S1–S10，lane commit `967dbbee`）`close`；`check --cut` 0 out of bounds；追加情境 S9（啟動前工作目錄已被刪除）、S10（安裝目錄缺介紹檔時不送出錯誤文字）；`docs/agent-map.md` 要改正的引用清單與整合者查到的一致；不需要更新基準；略過 architect | e708 to-integrator#1 |
 | 2026-12-25 | 整合者 | lane 驗證：e708 @ `ea5f10ed`，CI run 51655195037 綠，`fanout check` 29 檔 0 out of bounds，T-E708-01..03 的 PASS 證據相符（第 1 輪通過，全套 5353/5353），票檔只動 `status:`、`Verification:` 行與 `## Added during build`，S8 的指令、`check:agent-map`、`check:no-comments` exit 0，build 無差異，實測有 `.current/` 的工作區收到介紹、空目錄沒有，沒有新發現 | e708 to-integrator#6 |
+| 2026-12-25 | 整合者 | 合併第 1 波並結案：整合 branch 自 `main` @ `c83b6ef4` 開，`--no-ff` 合併 e708 `c6062d5d`，沒有衝突，merge-invariants PASS；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets`、`check:bookkeeping`、S8 的指令 exit 0；整合層 CI run 51656097845 綠；`finish --shipped` 沒有配號、沒有新發現；沒有後續波次，清單結案 | 本整合者 session |
