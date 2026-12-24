@@ -1,4 +1,5 @@
 import type { HandoffState } from "../tools/handoff.js";
+export declare function loadIntroduction(workspacePath: string): string | undefined;
 export declare function composeConstitution(opts: {
     chain: boolean;
     design: boolean;
