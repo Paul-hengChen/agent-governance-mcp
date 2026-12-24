@@ -273,7 +273,7 @@ export const dump = (h) => `out:\n${h.out.join("\n")}\nerr:\n${h.err.join("\n")}
 
 export const CONDUCTOR_SLASH = "/mcp__agent-governance-mcp__conductor";
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
-export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions -n conductor`;
+export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}' -n conductor`;
 export const HANDOVER = {
   opened: (id) => `opened conductor — window ${id}; this conductor stops now`,
   prevClosed: (id) => `closed conductor — window ${id}`,
