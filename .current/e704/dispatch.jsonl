@@ -1,0 +1,2 @@
+{"ts":"2026-12-24T15:12:25.847Z","feature":"e704-conductor-precheck","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-24T15:16:27.130Z","feature":"e704-conductor-precheck","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
