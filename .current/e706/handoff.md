@@ -2,8 +2,9 @@
 schema_version: 18
 active_feature: "e706-named-merge"
 status: "In_Progress"
-last_updated: "2026-12-24T18:06:33.757Z"
-last_agent: "pm"
+last_updated: "2026-12-24T18:08:35.542Z"
+last_agent: "qa-engineer"
+cut_approved: true
 dispatch_pins:
   pm: "opus"
   architect: "opus"
@@ -11,12 +12,12 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "qa-engineer"
-dispatched_at: "2026-12-24T18:06:33.757Z"
+next_role: "sr-engineer"
+dispatched_at: "2026-12-24T18:08:35.542Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
-hop_count: 5
+hop_count: 6
 review_rounds_total: 1
 ---
 # Handoff State
@@ -25,9 +26,9 @@ review_rounds_total: 1
 - (none)
 
 ## Pending & Handoff Notes
-- pm: Text 3 of specs/e706-named-merge.md corrected in its fourth point (allowed paths) after review round 1; Texts 1, 2, 4 and 5, the pins and the scenarios are unchanged
-- New task T-E706-06 (sr-engineer, docs/ticket-format.md only); the cut has six rows and needs approval again
-- qa-engineer: no new test (S5 is a command scenario, no test reads docs/); record that in qa_reports/tests_e706-named-merge.md; qa_reports/expected-red_e706-named-merge.txt stays unchanged
+- qa-engineer: e706-named-merge round 2 — no new test needed, 0 red; no scenario changed, S5 is a command scenario and no test reads docs/ticket-format.md; report qa_reports/tests_e706-named-merge.md
+- qa_reports/expected-red_e706-named-merge.txt unchanged (17 entries, all green in a run of the listed files); full suite not run in this hop, code-reviewer runs it
+- sr-engineer: T-E706-06 only — the fourth point of Text 3 in docs/ticket-format.md
 - code-reviewer: the command of S5 exits 0 with the old point too; compare the section with Text 3 and try its two commands with a file renamed on each side
 
 ---
