@@ -310,8 +310,12 @@ line, so the author sees to five points:
 - One ticket names one commit. A second merge is a second ticket.
 - The ticket runs in a lane, never in the short form (one ticket without a wave table): the permission to merge
   holds only in a lane.
-- `allowed paths` covers every path that the merge changes, as `git diff --name-only <base>...<full commit id>`
-  lists them, and every path that the ticket's other work changes.
+- `allowed paths` covers every path that the merge changes and every path that the ticket's other work changes. For
+  the merge, run `git merge-tree --write-tree --name-only --no-messages <base> <full commit id>` (git 2.38 or later),
+  with the branch that the lane starts from as `<base>`. It prints a tree id and, below it, the paths in conflict, if
+  any; with a conflict it exits 1. Cover these paths and those that
+  `git diff --no-renames --name-only <base> <tree id>` lists. Neither list can hold a path that only the resolution
+  of a conflict brings, such as a new name for a file that collides with a directory.
 - The pull request is merged with a merge commit, never with a squash: a squash drops the merged commit from the
   history, and the next merge from the same source meets the same conflicts again.
 
