@@ -30,3 +30,37 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — the document gives the author a command that leaves out paths of the merge when a file was renamed; the wrong text stands in the spec, so pm corrects it there first. The tests are sound and need no change.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E706-01, T-E706-02, T-E706-03, T-E706-04, T-E706-05, T-E706-06
+
+### Summary
+The fourth point of *A ticket that merges* in docs/ticket-format.md now names two commands that together list the paths a merge changes; only that point, the spec and the test report changed since the first review. The whole feature was judged again.
+
+### AC Completeness
+S1 — implemented — content/const-15-core-tail.md:16
+S2 — implemented — content/const-15-core-tail.md:17
+S3 — implemented — test/e706-named-merge.test.mjs, S3
+S4 — implemented — content/skill-code-reviewer.md, step 3
+S5 — implemented — docs/ticket-format.md, section *A ticket that merges*; docs/lane-protocol.md:37,55; docs/agent-map.md:177-178
+S6 — implemented — test/e706-named-merge.test.mjs, S6
+
+### Correctness
+The required finding of the first review is resolved. Own trial, git 2.54: 400 random scratch repositories (files and directories renamed on either or both sides, edits, deletions, additions, binary files, a file against a directory). In 399 the two documented commands were compared with `git diff --no-renames --name-only <base>...HEAD` after the merge, 167 of them with conflicts, each merge resolved as git left it, to the lane's side and to the other side. The only path that neither command listed was `x~HEAD`, the new name git gives a file that collides with a directory, which the text names as its exception. The old command left out a path in 789 of the 1,197 comparisons. The remaining repository is the note below; its list was complete too.
+optional — docs/ticket-format.md, section *A ticket that merges*, fourth point — `git merge-tree` can exit 1 and print no path in conflict (a directory whose files were renamed to several places, a "directory rename split"). The list is still complete, and "if any" covers it; no change is needed.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — the corrected point holds in the trial, the six scenarios are met, and no finding blocks it. No coverage figure: no source code changed.
