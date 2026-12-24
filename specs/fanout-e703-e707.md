@@ -112,3 +112,4 @@ Q11 是 E708，不屬於本清單。
 | 2026-12-24 | 整合者 | 派工第 2 波：接手核對 `handoff --check` exit 0（3 項 MOVED，沒有 DIFF），找不到新的人類回答，`cap` 0／10；Stage 3 核對通過（`validate`、兩張票的 `check-tickets` 0 問題、`check:agent-map`、build 無差異、擁有欄的檔案都在或標明新建、信箱 e704 與 e707 建好、監看 baseline 0）；`lane-launch.mjs` 自 `main` @ `1098b2f1` 啟動 e704、e707 | 本整合者 session |
 | 2026-12-24 | 整合者 | cut 預審：e704（T-E704-01..03，S1–S9，lane commit `bcd12ff5`）`close`；`check --cut` 0 out of bounds；追加情境 S8（不能做的檢查不遮住其他原因）、S9（record 在 primary checkout 之外）；略過 architect | e704 to-integrator#1 |
 | 2026-12-24 | 整合者 | cut 預審：e707（T-E707-01、T-E707-02，S1–S3，lane commit `67484f62`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e707 to-integrator#2 |
+| 2026-12-24 | 整合者 | lane 驗證：e707 @ `ecd91b3f`，CI run 51618399656 綠，`fanout check` 14 檔 0 out of bounds，T-E707-01、T-E707-02 的 PASS 證據相符（第 1 輪通過，全套 5328/5328），票檔只動 `status:` 與 `Verification:` 行，S3 的指令、`check:agent-map`、`check:no-comments` exit 0，沒有新發現 | e707 to-integrator#5 |
