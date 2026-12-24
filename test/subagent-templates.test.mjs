@@ -172,7 +172,7 @@ test("c17 AC1/AC2: skill-coordinator.md has a Dispatch Brief Template section re
     'Known drift, ignore (do not reconcile): <ids from this session\'s `tw_detect_drift` vibe-drift list, or "none — drift clean">.',
     "Dispatch pins in effect: <current `dispatch_pins` map per `tw_get_state`, or \"none\">.",
     "Do NOT set `cut_approved` — you are Task-dispatched; the coordinator attests approval after the human approves in the coordinator's chat.",
-    "Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = the `dispatch_pins` entry above if it names your role, else your frontmatter default).",
+    "Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = <the `model` of this call>).",
   ]) {
     assert.ok(
       raw.includes(invariantLine),

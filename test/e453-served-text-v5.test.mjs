@@ -53,8 +53,8 @@ const COPY = {
   "reg.cut_approved": "to clear the CUT_APPROVAL_REQUIRED gate before routing to architect/qa-engineer.",
   "reg.external_refs": "blocks the pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry hop (EXTERNAL_REFS_UNRESOLVED).",
   "reg.dispatch_mode": "and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest).",
-  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.",
-  "coord03.row39_note": "\"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3)",
+  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.",
+  "coord03.row39_note": "leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role in this conversation is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order",
   "rat.builder_judge": "§3, generalized to every code-review verdict and every PASS, because the same collapse",
   "da.edge": "blocks the `pm:In_Progress → {architect,qa-engineer}:In_Progress` transition",
 };
@@ -259,7 +259,7 @@ test("AC23: served content names no qa verdict and no awaiting independent QA; B
     assert.ok(!t.includes("awaiting independent QA"), `${f}: no awaiting independent QA`);
   }
   assert.equal(lineStarting(served("const-05-core-standards.md"), "- **Builder ≠ judge (role-collapse guard)**"), COPY["c05.builder_judge"], "const-05 bullet is c05.builder_judge");
-  const row39 = cells(lineStarting(served("coord-03-core-fallback.md"), "| visual work complete but no independent judge context"));
+  const row39 = cells(lineStarting(served("coord-03-core-fallback.md"), "| no independent judge for the review"));
   assert.equal(row39[2], COPY["coord03.row39_note"], "coord-03 row 39 note is coord03.row39_note");
   assert.ok(lines(served("constitution-rationale.md")).includes(COPY["rat.builder_judge"]), "rationale line is rat.builder_judge");
 });
