@@ -49,3 +49,18 @@ With Texts 1 to 5 of the spec applied in an `agc trial` scratch copy that holds 
 ## Check that the assertions catch a missing point
 
 In the same kind of copy each clause of the two new lines of section 6 and of the new sentence of step 3 was taken out alone, and the scenario's test was run. S1, S2 and S4 were green before each removal. 57 of 58 changes turned the test red, among them a widened integrator grant, a third line that grants a merge, and an overridden sentence that no longer stands. The one that did not is "here and in steps 4 to 5d" (see above).
+
+## Second round: no new test
+
+The review asked for one correction: the point on the allowed paths in *A ticket that merges* of `docs/ticket-format.md` named a command that leaves out renamed files. The spec (at ce26a49e) corrects that point of Text 3. No scenario of `docs/tickets/E706.md` changed, and Texts 1, 2, 4 and 5 did not either.
+
+Checked scenario by scenario; no automated test is missing:
+
+- S1, S2, S3, S4, S6: each still has its one test, and the text or behaviour that it covers did not change. The review found the tests sound.
+- S5: the only scenario that the correction touches. It is a `command` scenario on documents, and no test here reads `docs/ticket-format.md`: the tests that name the file only compare the path in a role text. So it gets no test.
+
+The command of S5 does not show the correction: it looks for the words `allowed paths` only, so it exits 0 with the old point too. That is for code-reviewer to check by hand, as the spec says: compare the section with Text 3, and run its two commands in a scratch repository with a file renamed on each side.
+
+No test, pin, golden file or `Verification` line changed in this round. `qa_reports/expected-red_e706-named-merge.txt` stays as it is, with its 17 entries, as the record of the first round; no file for "no new test" is written beside it, because the feature has new tests and one of the two files is enough.
+
+Run at 4c7831bc: the six test files that the list names, with `test/context-budget.test.mjs` and `test/e556-fields-schema.test.mjs`: 93 tests, 93 passed, exit 0. So all 17 entries are green. The whole suite was not run in this round, because only this report changed; code-reviewer runs it.
