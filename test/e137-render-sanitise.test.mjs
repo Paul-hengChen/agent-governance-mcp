@@ -114,14 +114,13 @@ function runHook(ws, env = {}) {
 function renderBuild(ws) {
   return buildPromptForRole("skill-coordinator-lite.md", "e137", ws, false).messages[0].content.text;
 }
-function snapshotTree(dir, exclude = new Set()) {
+function snapshotTree(dir) {
   const files = {};
   const dirs = [];
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const abs = path.join(d, e.name);
       const rel = path.relative(dir, abs);
-      if (exclude.has(rel)) continue;
       if (e.isDirectory()) {
         dirs.push(rel);
         walk(abs);
@@ -312,7 +311,6 @@ test("hook: flat-only workspace renders state, .current/ byte-identical", async 
     fs.renameSync(lanePath, flatPath);
     fs.rmSync(path.dirname(lanePath), { recursive: true, force: true });
     const cur = path.join(ws, ".current");
-    const MARKER = ".agc-hook-marker.json";
     const before = snapshotTree(cur);
     assert.deepEqual(Object.keys(before.files), ["handoff.md"], "precondition: flat file only");
 
@@ -320,10 +318,10 @@ test("hook: flat-only workspace renders state, .current/ byte-identical", async 
     const { fenced } = extractStateBlock(ctx);
     assert.equal(JSON.parse(fenced.content).active_feature, "flat-only-feat", "flat state rendered (J2-NEW-1)");
 
-    const after = snapshotTree(cur, new Set([MARKER]));
+    const after = snapshotTree(cur);
     assert.deepEqual(after, before, "every pre-existing file byte-identical; no new file or dir (no migration, lock, or lane dir)");
     const created = fs.readdirSync(cur).filter((f) => !(f in before.files));
-    assert.deepEqual(created, [MARKER], "the ONLY new entry is the pre-declared hook marker");
+    assert.deepEqual(created, [], "the hook leaves no new entry in .current/");
   } finally {
     rm(ws);
   }
