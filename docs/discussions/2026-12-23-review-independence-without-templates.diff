@@ -1,0 +1,404 @@
+diff --git a/.antigravityrules b/.antigravityrules
+index a08c8bf9..35afa8e7 100644
+--- a/.antigravityrules
++++ b/.antigravityrules
+@@ -8,6 +8,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ 
+ ## Execution Profile — Antigravity
+ 
+-- Subagent dispatch: unverified — fall back to `tw_switch_role` for same-context role switching.
++- Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+ - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
+ - .antigravityrules layering: global .antigravityrules holds personal preferences only; this file holds project governance.
+diff --git a/AGENTS.md b/AGENTS.md
+index 28488b85..7edbf1ef 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -8,6 +8,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ 
+ ## Execution Profile — Codex
+ 
+-- Subagent dispatch: not available. Use `tw_switch_role` for same-context role switching.
++- Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+ - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
+ - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
+diff --git a/README.md b/README.md
+index e4059c01..c4a72b1d 100644
+--- a/README.md
++++ b/README.md
+@@ -59,8 +59,10 @@ Install is further down: [Install](#install).
+                            conductor                      PR merged → wave n+1, or done
+ ```
+ 
+-Outside a wave, the same chain runs in a single session: the `teamwork` prompt is a coordinator that dispatches
+-each role in turn (`architect` joins when a feature needs it).
++Outside a wave, you start the same chain from a single session: the `teamwork` prompt is a coordinator that
++dispatches each role in turn (`architect` joins when a feature needs it). A tool that cannot open subagents stops
++before the review: open a new session in the same directory and start the `code-reviewer` prompt there or, if the
++tool has no MCP prompts, ask it to call `tw_switch_role("code-reviewer")` and follow what it returns.
+ 
+ ## Five things that make it work
+ 
+diff --git a/content/const-05-core-standards.md b/content/const-05-core-standards.md
+index 6c27bcb6..d1efa889 100644
+--- a/content/const-05-core-standards.md
++++ b/content/const-05-core-standards.md
+@@ -18,5 +18,5 @@
+ - **`tw_complete_task` ownership**: ONLY the chain's judge, code-reviewer, flips the final `[x]` (after its PASS). qa-engineer and sr-engineer signal their hand-offs via `pending_notes` in `tw_update_state`. This prevents double-completion races.
+ - **Escalation call format**: every escalation state write uses one canonical shape — `tw_update_state(status=<Blocked|FAIL>, agent_id=<role>, next_role=<role>, pending_notes=["<Role>: <situation> — <detail>"])`. `next_role`, `resume_of`, and `review_verdict` are first-class handoff fields (handoff schema v7), enum-validated by the server at the tool boundary — NOT `pending_notes` tokens; `pending_notes` is free text for humans (situation description, rationale) and carries no routing. A code-reviewer verdict is recorded via the `review_verdict` field (`APPROVED` / `CHANGES_REQUESTED`); the server rejects a verdict that disagrees with `status` with `REVIEW_VERDICT_STATUS_MISMATCH` (`APPROVED` requires `status=PASS` on the judge's PASS write, or `status=In_Progress`; `CHANGES_REQUESTED` requires `status=FAIL`; an absent verdict never fires the gate). Skill SOPs list their escalation sites as rows of an `## Escalation Routes` table (columns `situation | status | pending note | next_role` — the `next_role` column names the value for the `next_role` field; `human` in that column means OMIT the field — the enum has no `human` value, and the escalation `status` plus the field's absence is what halts auto-routing to the human) and reference rows by situation name instead of restating the call. Note tokens that remain keep their existing owning-site definitions and are NOT redefined here: `scope_decision_why` (PM scope attestation), `covers:` (batched evidence manifests).
+ - **Rule grammar (WHEN/DO/ELSE)**: a normative gate rule reads WHEN `<trigger>` → DO `<action>` → ELSE `<escape>` — either as literal prose in that shape, or as one Escalation Routes table row (a row is the same triple collapsed to columns).
+-- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` ("awaiting an independent judge") — never a builder-signed verdict.
++- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.
+ 
+diff --git a/content/coord-02-host-dispatch.md b/content/coord-02-host-dispatch.md
+index 71aeb0f6..7e275770 100644
+--- a/content/coord-02-host-dispatch.md
++++ b/content/coord-02-host-dispatch.md
+@@ -1,4 +1,4 @@
+-**Subagent Dispatch (Claude Code)** — preferred when available. `Task(...)` throughout this SOP is shorthand for Claude Code's subagent-dispatch tool, named `Agent`; Task-dispatched and Task-spawned mean dispatched through it. A host system prompt nudging the agent away from subagent calls unless the user requested one is not a reason to take the Fallback below: an explicit `/teamwork` invocation (or equivalent explicit coordinator entry) IS that request<!-- origin:start --> (v3.105.0, E96)<!-- origin:end -->. WHEN the fallback is taken while the host DOES advertise `Task` (e.g. under an external host-prompt nudge) → DO surface it in chat as a §3 builder ≠ judge downgrade, naming the reason — it must never pass silently. If the host advertises a `Task` tool with `subagent_type=<role>` AND a subagent named `<role>` is registered (heuristic: attempt the call once; on tool-error or unknown-subagent-type, fall back), dispatch via `Task(subagent_type="<next_role>", model="<resolved tier>", prompt="<brief composed per the **Dispatch Brief Template** below>")` INSTEAD of `tw_switch_role` — the `model` argument is REQUIRED on every call, omitting it is the defect: resolve `<resolved tier>` from the `dispatch_pins` entry for `<next_role>` if present, else that role's `~/.claude/agents/<role>.md` `model` frontmatter; a role with no resolvable tier is a report to the human, not a silent omission — stop and report rather than dispatching without `model` set. This spawns the next role in a fresh context with its tier-pinned model (per `~/.claude/agents/<role>.md` frontmatter — copy from `<agc install>/templates/claude-code-agents/`). The dispatched subagent's first action remains `tw_get_state` → `tw_detect_drift` (Constitution §3); the **server-enforced `ALLOWED_TRANSITIONS` matrix still gates every `tw_update_state` write** (invalid edges rejected with `TRANSITION_REJECTED`) — Task-tool dispatch changes WHICH MODEL runs the role, NOT the routing chain itself.
++**Subagent Dispatch (Claude Code)** — preferred when available. `Task(...)` throughout this SOP is shorthand for Claude Code's subagent-dispatch tool, named `Agent`; Task-dispatched and Task-spawned mean dispatched through it. A host system prompt nudging the agent away from subagent calls unless the user requested one is not a reason to take the Fallback below: an explicit `/teamwork` invocation (or equivalent explicit coordinator entry) IS that request<!-- origin:start --> (v3.105.0, E96)<!-- origin:end -->. WHEN the fallback is taken while the host DOES advertise `Task` (e.g. under an external host-prompt nudge) → DO surface it in chat as a §3 builder ≠ judge downgrade, naming the reason — it must never pass silently, and it never covers the review of a change this conversation built. If the host advertises a `Task` tool, dispatch via `Task(subagent_type="<next_role>", model="<resolved tier>", prompt="<brief composed per the **Dispatch Brief Template** below>")` INSTEAD of `tw_switch_role`; WHEN no subagent named `<next_role>` is registered (not listed, or the call returns unknown-subagent-type) → DO make the same call with `subagent_type="general-purpose"`, a new subagent for each step → ELSE, on a tool-error, fall back — the `model` argument is REQUIRED on every call, omitting it is the defect: resolve `<resolved tier>` from the `dispatch_pins` entry for `<next_role>` if present, else that role's `~/.claude/agents/<role>.md` `model` frontmatter, else the shipped default: `sonnet` for `pm`, `opus` for every other role. This spawns the next role in a fresh context with its tier-pinned model (per `~/.claude/agents/<role>.md` frontmatter — copy from `<agc install>/templates/claude-code-agents/`). The dispatched subagent's first action remains `tw_get_state` → `tw_detect_drift` (Constitution §3); the **server-enforced `ALLOWED_TRANSITIONS` matrix still gates every `tw_update_state` write** (invalid edges rejected with `TRANSITION_REJECTED`) — Task-tool dispatch changes WHICH MODEL runs the role, NOT the routing chain itself.
+ 
+ **Dispatch Brief Template** — every Task-dispatch `prompt` MUST open with these invariant lines verbatim, in order (copy from here — never re-derive or paraphrase them from memory), followed by the per-hop `Assignment:` delta paragraph:
+ 
+@@ -9,7 +9,7 @@ Dispatch pins in effect: <current `dispatch_pins` map per `tw_get_state`, or "no
+ Do NOT set `cut_approved` — you are Task-dispatched; the coordinator attests approval after the human approves in the coordinator's chat.
+ Test-file placement: <named target test file(s) for this round, or "create as needed — creation pre-authorized">.
+ Red-test manifest: before handing off to sr-engineer, write `qa_reports/expected-red_<feature>.txt` (every test red at its commit) or `qa_reports/no-new-test_<feature>.txt` — delete-only and no-new-test tickets included.
+-Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = the `dispatch_pins` entry above if it names your role, else your frontmatter default).
++Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = <the `model` of this call>).
+ On your own `tw_update_state` write(s) this hop, set `dispatch_mechanism: "task"` and `dispatch_mechanism_tier` to the SAME `<tier>` as the Watermark line above — never a different value.
+ Role guide: after `tw_get_state`, call `tw_switch_role("<role>")` (for `reviewer-visual`: `tw_switch_role("code-reviewer")`) and follow the SOP it returns; where it has a core SOP section, that section wins over any role guide of your own.
+ 
+diff --git a/content/coord-03-core-fallback.md b/content/coord-03-core-fallback.md
+index e2273ef1..0f7e78f4 100644
+--- a/content/coord-03-core-fallback.md
++++ b/content/coord-03-core-fallback.md
+@@ -1,4 +1,4 @@
+-**Fallback (`tw_switch_role`)** — reserved for genuine tool unavailability<!-- origin:start --> (v3.105.0, E96)<!-- origin:end -->: the host advertises no subagent-dispatch tool, or the dispatch call returns a tool-error / unknown-subagent-type. Covers Cursor, Continue, Anti-Gravity, plain MCP clients, and Claude Code without the templates installed. Call `tw_switch_role(<next_role>)` and follow the returned SOP in the same context.
++**Fallback (`tw_switch_role`)** — reserved for genuine tool unavailability<!-- origin:start --> (v3.105.0, E96)<!-- origin:end -->: the host advertises no subagent-dispatch tool, or the dispatch call returns a tool-error / unknown-subagent-type for a general-purpose subagent too. When only the role's own subagent is missing (its template is not installed), a new general-purpose subagent takes the step, never one that already ran another role's step: it gets the workspace path, the role and the assignment, loads the role's SOP through `tw_switch_role`, and must not inherit this conversation. What talks with the human, the cut approval included, stays here. Under the fallback, the conversation that built a change never takes its review: see the *no independent judge* row below. Call `tw_switch_role(<next_role>)` and follow the returned SOP in the same context.
+ **Dispatch attestation (`switch_role`)**: on your own `tw_update_state` write(s) under that role, set `dispatch_mechanism: "switch_role"` and `dispatch_mechanism_tier` to the model tier you are actually running as, self-identified — never the `dispatch_pins` entry or `recommended_model` (expected values only); re-derive it fresh on every write. A differing pin IS the mismatch signal<!-- origin:start --> (E99)<!-- origin:end -->: never correct your tier to match it.
+ **Dispatch attestation (`inline`)**: WHEN you act under a role in-context WITHOUT a fresh `tw_switch_role` call this turn (initial session agent, the coordinator writing directly under a role, or a role continuing on context it already held from an earlier hop) → DO set `dispatch_mechanism: "inline"` and `dispatch_mechanism_tier` to your own actually-running tier, self-identified — never the `dispatch_pins` entry — fresh on every write, never corrected to match a differing pin.
+ 
+@@ -35,7 +35,7 @@ Stop conditions + routing escalations (WHEN/DO/ELSE collapsed to rows; Constitut
+ | **External-refs gate** — `next_role` is `architect` or `qa-engineer` but the `external_refs` ledger has a `state: "unresolved"` entry (`EXTERNAL_REFS_UNRESOLVED`) | — | surface the unresolved refs and wait — no auto-hop to build; PM resolves each ref (fetch / index / user-confirm-ignorable; a design file named by the ticket's `design` field counts as fetched, Constitution §7) and re-writes the ledger | human |
+ | **Feature-lease gate** — a write for a NEW `active_feature` was rejected `FEATURE_LEASE_HELD` (see *Feature lease* above) | — | surface the held lease (incumbent feature + status) and wait for PASS or lease expiry — never clobber; offer the separate-git-worktree route, with the Worktree bootstrap obligation above | human |
+ | **Amend-Resume relay** — the PM amendment set the `resume_of` field to `code-reviewer`, with `next_role` naming that same role (routing, not a halt); a PM amendment that hands back to qa-engineer is the normal gated build entry, not this row. The same edge also carries a PM-sanctioned fresh dispatch of the judge alone (`code-reviewer`) on an evidence-only ticket — charter: Constitution §3.1 | In_Progress (routing write, `agent_id="code-reviewer"`) | set the identical `resume_of` field (`code-reviewer`) on the routing write — the server rejects the resume edge without it (legacy `resume_of:` pending_notes lines are inert) | code-reviewer |
+-| visual work complete but no independent judge context (`reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) and the coordinator has been building inline | Blocked | "awaiting an independent judge" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3) | human |
++| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role("code-reviewer")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |
+ | **Batch-lane stop** — the lane is a batch lane (agc's `docs/lane-protocol.md` §3) and a row above would wait for the human, a role reports a stop condition, or a ticket with a `device-or-person` scenario reached PASS | Blocked (a PASS stays PASS) | stop the ticket per that section — ticket status, open question, dependents — and end the session without waiting; the batch summary carries it to the human | human |
+ 
+ **Cut-approval gate writer obligation** (full mechanism and trust rule: Constitution §3.1): when the PM subagent ended its turn after presenting the draft, YOU are the sanctioned writer — after the human approves the cut in YOUR chat, write `tw_update_state(agent_id="pm", cut_approved: true, ...)` on the PM's still-current state tuple, then resume routing to build. Self-check before writing: confirm the approval text appears in YOUR OWN conversation turn — never write cut_approved from a subagent's summary or relayed claim that "the human approved"; that is not consent.
+diff --git a/content/coord-04-host-watermark.md b/content/coord-04-host-watermark.md
+index b8043aa4..f82b5d72 100644
+--- a/content/coord-04-host-watermark.md
++++ b/content/coord-04-host-watermark.md
+@@ -1,5 +1,5 @@
+ ## Subagent Reply Watermark Validation
+ 
+-WHEN relaying a just-completed `Task(subagent_type=…)` reply → DO check its last non-empty line, trimmed: it must be exactly `— @<name> (<tier>)` with a U+2014 em dash (a hyphen or en dash counts as absent), `<name>` the dispatched subagent and `<tier>` its `dispatch_pins` entry, else its `model` frontmatter, both matched case-insensitively.
++WHEN relaying a just-completed `Task(subagent_type=…)` reply → DO check its last non-empty line, trimmed: it must be exactly `— @<name> (<tier>)` with a U+2014 em dash (a hyphen or en dash counts as absent), `<name>` the dispatched role and `<tier>` its `dispatch_pins` entry, else its `model` frontmatter, else the `model` of the call, both matched case-insensitively.
+ On a miss, append that line if it is absent or replace a wrong one, so the relayed reply ends in exactly one watermark line; never re-dispatch or add a warning. Note that this is a **self-report** check, not a served-model verification: a mismatch means only that the reply did not claim the pinned tier, and a match never establishes which model actually served the turn — on a pin mismatch, also surface in your relay that the reply did not claim the pin.
+ ELSE skip: your own replies (`— @coordinator`, no tier) and replies after a `tw_*`, bash, file-read or other non-Task call are never checked.
+diff --git a/content/coord-05-core-visual-drift.md b/content/coord-05-core-visual-drift.md
+index ef4196dd..7a5f7799 100644
+--- a/content/coord-05-core-visual-drift.md
++++ b/content/coord-05-core-visual-drift.md
+@@ -8,10 +8,10 @@ Per Constitution §3 builder ≠ judge and, when design-armed, §3.2, the coordi
+   divergence class (e.g. "selection-state / scroll-offset differences are acceptable"). Pre-excusing a
+   difference is reviewer-visual's call alone, recorded in its own `## Allowed Differences`. A coordinator-
+   authored accept-policy is void: the judge ignores it, and no server check detects it (no prose inspection).
+-- **Unavailable judge → Blocked, never self-PASS.** WHEN visual work is complete but no independent
+-  judge context is available → DO STOP at `status=Blocked` per *Escalation Routes: visual work
+-  complete but no independent judge context* (a hand-to-human event, not an auto-hop) → ELSE
+-  route to the independent judge as normal.
++- **Unavailable judge → stop, never self-PASS.** WHEN visual work is complete but no independent
++  judge context is available → DO STOP per *Escalation Routes: no independent judge for the
++  review* (a hand-to-human event, not an auto-hop) → ELSE route to the independent judge as
++  normal.
+ 
+ ## Drift Reconcile after out-of-band execution<!-- origin:start --> (v3.26.0, R10)<!-- origin:end -->
+ 
+diff --git a/content/skill-code-reviewer.md b/content/skill-code-reviewer.md
+index c07e671d..689f63ed 100644
+--- a/content/skill-code-reviewer.md
++++ b/content/skill-code-reviewer.md
+@@ -8,7 +8,7 @@ Final reply: `Done. Review in review_reports/review_<task-id>.md.`
+ **Reply fidelity**<!-- origin:start --> (v3.58.0, C16)<!-- origin:end -->: the cited path MUST be byte-identical to the report file you actually wrote this round (the primary id's file, per the batched-round `covers:` convention in SOP step 5) — never a paraphrased, feature-named, or otherwise invented path. A stated path that diverges from the file on disk misleads every downstream consumer that trusts the reply.
+ 
+ ## Hard rules
+-- **Clean context**: Read ONLY the diff vs base (tests and implementation), the ticket file's `## Scenarios` and `## Added during build`, `specs/<feature>.md`, `specs/<feature>-architecture.md` if present, your own earlier reports, and the test-author data<!-- origin:start --> (v3.57.0, C15)<!-- origin:end -->: `qa_reports/expected-red_<feature>.txt`, `qa_reports/no-new-test_<feature>.txt`, `qa_reports/tests_<feature>.md`; and, when step 6a applies, `design/<feature>.md`, the visual checks' records from your own suite run and the images `skill-reviewer-visual` has you read. Do NOT read sr-engineer's `pending_notes` commentary or prior implementation chatter — they bias the verdict. The whole point of this role is independence.
++- **Clean context**: Read ONLY the diff vs base (tests and implementation), the ticket file's `## Scenarios` and `## Added during build`, `specs/<feature>.md`, `specs/<feature>-architecture.md` if present, your own earlier reports, and the test-author data<!-- origin:start --> (v3.57.0, C15)<!-- origin:end -->: `qa_reports/expected-red_<feature>.txt`, `qa_reports/no-new-test_<feature>.txt`, `qa_reports/tests_<feature>.md`; and, when step 6a applies, `design/<feature>.md`, the visual checks' records from your own suite run and the images `skill-reviewer-visual` has you read. Do NOT read sr-engineer's `pending_notes` commentary or prior implementation chatter — they bias the verdict. The whole point of this role is independence. WHEN this conversation built or edited the change → DO STOP before step 2, also when the human orders the review here: an opinion in chat is fine, but write no report, verdict or state, and hand the review to a new subagent that does not inherit this conversation or, where the host can open none, ask for a new session in the same directory.
+ 
+ ## Artifact
+ Two files per round (`<task-id>` from `tasks.md`).
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 67d8d87e..cb45d3c9 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -151,7 +151,7 @@ lite mode (/teamwork-lite):
+   single-shot direct execution; server-read-only (no agent_id in the chain).
+ ```
+ 
+-Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent, or `tw_switch_role(<next_role>)` as the fallback). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
++Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent; on a host that cannot open one, `tw_switch_role(<next_role>)`, except that the review then waits for a new session). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
+ 
+ ---
+ 
+@@ -241,12 +241,12 @@ Two **independent** axes decide (a) who runs the coordinator and (b) whether eac
+             ┌────────────────┴─────────────────┐
+             │                                   │
+    ① Task dispatch (preferred)        ② tw_switch_role (fallback)
+-   host advertises Task tool          host has no Task tool
++   host can open subagents            host cannot open any
+             │                                   │
+    role spawned as subagent           role switched in same ctx
+    each tier-pinned model             no model switch
+    pm(sonnet) architect(opus)         one model runs the chain
+-   sr-engineer(opus) qa(opus)…
++   sr-engineer(opus) qa(opus)…        review: in a new session
+             │                                   │
+    ← this is "model-routing"          ← this is "single model"
+             │                                   │
+@@ -272,21 +272,16 @@ Both `/teamwork` and `@teamwork` then run the **same** coordinator SOP, the same
+ 
+ When the coordinator hands off to the next role it picks one of two mechanisms — auto-selected, not configured:
+ 
+-1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
+-2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the whole chain.
++1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). When that subagent is not registered, a new general-purpose subagent runs the role instead: it loads the same role SOP, on the model the shipped template names. This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
++2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the chain up to the review. The conversation that built the change never reviews it: the work stops at sr-engineer's hand-off, and the human opens a new session for `code-reviewer`.
+ 
+ Task dispatch changes which model runs the role, not the routing chain itself.
+ 
+ Because the axes are orthogonal, `/teamwork` **also** does model-routing when Task dispatch is available — the single-model path is specifically the `tw_switch_role` fallback, independent of how you started.
+ 
+-**Detection is runtime trial-and-fallback, not a hardcoded client list.** The coordinator attempts the Task dispatch once; on tool-error or unknown-subagent-type it falls back to `tw_switch_role`. So model-routing happens iff **both** hold:
++**Detection happens at run time, not from a list of clients.** The coordinator falls back to `tw_switch_role` only when the host has no subagent tool or the dispatch call returns a tool error. A role subagent that is not registered is not a reason to fall back: a general-purpose one takes the step. A client that adds a subagent mechanism later gets the first path without a code change here.
+ 
+-- the host advertises a `Task` tool — Claude Code does; Cursor / Continue / Anti-Gravity / plain MCP clients currently do not — **and**
+-- the `<role>` subagent is registered (templates copied to `~/.claude/agents/`).
+-
+-Miss either and the chain degrades gracefully to single-model `tw_switch_role`; behavior is otherwise identical. A client that later adds a subagent mechanism gets model-routing for free — no code change here.
+-
+-### Registering the role subagents (enables model-routing)
++### Registering the role subagents (optional)
+ 
+ ```bash
+ mkdir -p ~/.claude/agents
+diff --git a/docs/install.md b/docs/install.md
+index 0669f843..a9007268 100644
+--- a/docs/install.md
++++ b/docs/install.md
+@@ -469,6 +469,8 @@ rm -rf ~/.npm/_npx
+ 
+ [CHANGELOG.md](../CHANGELOG.md) records breaking changes per version.
+ 
++`agc init` never rewrites an `AGENTS.md` or `.antigravityrules` that already exists; `agc check` only reports it as stale. If you have not edited the file, delete it and run `agc init` again. Otherwise copy the changed lines from `codex.md` or `antigravity.md` under [templates/agent-adapters](../templates/agent-adapters), and set the version in the first line to the installed one, which `agc check` prints.
++
+ ### Upgrading to 6.0.0
+ 
+ From 6.0.0 some roles are served in two parts: agc's core SOP (its process, always served) and your own role guide, a standard Agent Skills `SKILL.md` named by the `roleGuides` key in `.current/.config.json` (see [`roleGuides`](config.md#roleguides--your-own-role-guide-on-top-of-agcs-core-sop-optional)). Today those are `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect`. For such a role a whole-file `.current/skill-<role>.md` override is no longer read. If you had one:
+diff --git a/docs/unattended-mode.md b/docs/unattended-mode.md
+index 794036ab..7dd98497 100644
+--- a/docs/unattended-mode.md
++++ b/docs/unattended-mode.md
+@@ -145,6 +145,7 @@ spec-workshop never rules on these questions. It returns that the question stays
+ - what the config keeps closed: a refusal of the lane launcher about the host or the config, a cut with a schema change
+   where `allowSchemaChange` is not `true`, and a cut with an armed design where `allowDesignArmed` is not `true`;
+ - a lease override;
++- letting a change pass without an independent review;
+ - a hop continuation;
+ - which one counts, when a pull request of the human's goes against a reply that the human typed;
+ - what a reply means that fits no open question.
+diff --git a/templates/agent-adapters/antigravity.md b/templates/agent-adapters/antigravity.md
+index 4648c90d..5ab0ae45 100644
+--- a/templates/agent-adapters/antigravity.md
++++ b/templates/agent-adapters/antigravity.md
+@@ -8,6 +8,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ 
+ ## Execution Profile — Antigravity
+ 
+-- Subagent dispatch: unverified — fall back to `tw_switch_role` for same-context role switching.
++- Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+ - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
+ - .antigravityrules layering: global .antigravityrules holds personal preferences only; this file holds project governance.
+diff --git a/templates/agent-adapters/codex.md b/templates/agent-adapters/codex.md
+index 823cfd30..4e352666 100644
+--- a/templates/agent-adapters/codex.md
++++ b/templates/agent-adapters/codex.md
+@@ -8,6 +8,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ 
+ ## Execution Profile — Codex
+ 
+-- Subagent dispatch: not available. Use `tw_switch_role` for same-context role switching.
++- Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+ - Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
+ - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
+diff --git a/test/context-budget.test.mjs b/test/context-budget.test.mjs
+index 4194ff30..bd0dbf83 100644
+--- a/test/context-budget.test.mjs
++++ b/test/context-budget.test.mjs
+@@ -120,14 +120,14 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any
+   }
+ });
+ 
+-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6241 ~tok)", () => {
++test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6228 ~tok)", () => {
+   const liteSkill = fs.readFileSync(path.join(ROOT, "content", "skill-coordinator-lite.md"), "utf-8");
+   const SEP = "\n\n---\n\n";
+   const raw = approxTokens(CONSTITUTION + SEP + liteSkill);
+   const lean = approxTokens(LEAN_CONSTITUTION + SEP + liteSkill);
+   assert.ok(lean < raw, `lean (${lean}) must be < raw (${raw})`);
+ 
+-  assert.ok(lean <= 6241, `lean always-on (${lean} ~tok) must meet the <= 6241 target (E643 re-baseline: the const-15 section 6 Comment discipline bullet says code carries no comments, -36 ~tok, measured 6241 on a scratch copy with the ticket's S1 and S2 texts applied; was 6277, zero headroom)`);
++  assert.ok(lean <= 6228, `lean always-on (${lean} ~tok) must meet the <= 6228 target (E643 re-baseline: the const-15 section 6 Comment discipline bullet says code carries no comments, -36 ~tok, measured 6241 on a scratch copy with the ticket's S1 and S2 texts applied; was 6277, zero headroom)`);
+ });
+ 
+ test("AC3: lite (stripped) constitution OMITS chain-only sections", () => {
+@@ -386,18 +386,18 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
+   assert.equal(ends, 2, "exactly two rationale:end markers");
+ });
+ 
+-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9624 ~tok)", () => {
++test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 9611 ~tok)", () => {
+   const raw = approxTokens(CONSTITUTION);
+   const stripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
+ 
+-  assert.ok(stripped <= 9624, `stripped constitution (${stripped} ~tok) must be ≤ 9624 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 9624 on a scratch copy with the ticket's constitution text applied; was 9589, zero headroom)`);
++  assert.ok(stripped <= 9611, `stripped constitution (${stripped} ~tok) must be ≤ 9611 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 9624 on a scratch copy with the ticket's constitution text applied; was 9589, zero headroom)`);
+   assert.ok(
+     raw - stripped >= 240,
+     `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
+   );
+ });
+ 
+-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20082 ~tok)", () => {
++test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 20303 ~tok)", () => {
+   const skillCoord = readSkillFile("skill-coordinator.md");
+   const body = skillCoord.startsWith("---")
+     ? skillCoord.slice(skillCoord.indexOf("---", 3) + 3).trimStart()
+@@ -405,7 +405,7 @@ test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/b
+   const SEP = "\n\n---\n\n";
+   const bundle = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)) + SEP + stripRationale(stripOriginTags(body)));
+ 
+-  assert.ok(bundle <= 20082, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20082 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 20082 on a scratch copy with the ticket's constitution text applied; was 20047, zero headroom)`);
++  assert.ok(bundle <= 20303, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 20303 (AC8 design-arm floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +35 ~tok, measured 20082 on a scratch copy with the ticket's constitution text applied; was 20047, zero headroom)`);
+ });
+ 
+ test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
+@@ -582,11 +582,11 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
+   assert.ok(!liteNonDesign.includes("3.2 Visual Verdict Authority"), "lite already strips §3.2 (inside chain-only)");
+ });
+ 
+-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7935 ~tok)", () => {
++test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 7921 ~tok)", () => {
+   const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
+   const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))));
+ 
+-  assert.ok(nonDesign <= 7935, `non-design constitution (${nonDesign} ~tok) must be ≤ 7935 (AC8 non-design floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +36 ~tok, measured 7935 on a scratch copy with the ticket's constitution text applied; was 7899, zero headroom)`);
++  assert.ok(nonDesign <= 7921, `non-design constitution (${nonDesign} ~tok) must be ≤ 7921 (AC8 non-design floor, E700 re-baseline: the const-08 manifest tier takes an agent ruling's row in unattended mode, +36 ~tok, measured 7935 on a scratch copy with the ticket's constitution text applied; was 7899, zero headroom)`);
+   assert.ok(
+     ratStripped - nonDesign >= 1657,
+     `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
+diff --git a/test/e393-builder-judge-core.test.mjs b/test/e393-builder-judge-core.test.mjs
+index 1f766145..7f10bfdf 100644
+--- a/test/e393-builder-judge-core.test.mjs
++++ b/test/e393-builder-judge-core.test.mjs
+@@ -12,7 +12,7 @@ const count = (hay, needle) => hay.split(needle).length - 1;
+ 
+ const ANCHOR = "**Builder ≠ judge (role-collapse guard)**:";
+ const BULLET =
+-  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.";
++  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.";
+ 
+ const COMBOS = [
+   { chain: false, design: false },
+diff --git a/test/e425-stop-ticket-batch.test.mjs b/test/e425-stop-ticket-batch.test.mjs
+index 229faad0..61fb33f1 100644
+--- a/test/e425-stop-ticket-batch.test.mjs
++++ b/test/e425-stop-ticket-batch.test.mjs
+@@ -51,7 +51,7 @@ const FROZEN = {
+     "| **External-refs gate** — `next_role` is `architect` or `qa-engineer` but the `external_refs` ledger has a `state: \"unresolved\"` entry (`EXTERNAL_REFS_UNRESOLVED`) | — | surface the unresolved refs and wait — no auto-hop to build; PM resolves each ref (fetch / index / user-confirm-ignorable; a design file named by the ticket's `design` field counts as fetched, Constitution §7) and re-writes the ledger | human |",
+     "| **Feature-lease gate** — a write for a NEW `active_feature` was rejected `FEATURE_LEASE_HELD` (see *Feature lease* above) | — | surface the held lease (incumbent feature + status) and wait for PASS or lease expiry — never clobber; offer the separate-git-worktree route, with the Worktree bootstrap obligation above | human |",
+     "| **Amend-Resume relay** — the PM amendment set the `resume_of` field to `code-reviewer`, with `next_role` naming that same role (routing, not a halt); a PM amendment that hands back to qa-engineer is the normal gated build entry, not this row. The same edge also carries a PM-sanctioned fresh dispatch of the judge alone (`code-reviewer`) on an evidence-only ticket — charter: Constitution §3.1 | In_Progress (routing write, `agent_id=\"code-reviewer\"`) | set the identical `resume_of` field (`code-reviewer`) on the routing write — the server rejects the resume edge without it (legacy `resume_of:` pending_notes lines are inert) | code-reviewer |",
+-    "| visual work complete but no independent judge context (`reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) and the coordinator has been building inline | Blocked | \"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3) | human |"
++    "| no independent judge for the review: this conversation built the change, and no subagent takes the review (the host can open none, the dispatch fails, or `reviewer-visual`/`code-reviewer` hit a rate/session/weekly limit) | — | leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order | human |"
+   ]
+ };
+ const C = FROZEN.COPY;
+diff --git a/test/e433-test-first-rules.test.mjs b/test/e433-test-first-rules.test.mjs
+index d208be15..8bab4346 100644
+--- a/test/e433-test-first-rules.test.mjs
++++ b/test/e433-test-first-rules.test.mjs
+@@ -53,7 +53,7 @@ const E556_HINT_AC =
+   "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. Features pinned below evidence schema v4 may instead record that section in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count; the heading may carry a prefix/suffix but must contain the canonical name, evidence schema v2). The server checks presence and per-scenario results only — the proofs' truthfulness stays with the judge.";
+ 
+ const BUILDER_NE_JUDGE =
+-  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.";
++  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.";
+ 
+ const tmpDirs = [];
+ after(() => {
+diff --git a/test/e453-served-text-v5.test.mjs b/test/e453-served-text-v5.test.mjs
+index ab6f6130..5e99bae7 100644
+--- a/test/e453-served-text-v5.test.mjs
++++ b/test/e453-served-text-v5.test.mjs
+@@ -53,8 +53,8 @@ const COPY = {
+   "reg.cut_approved": "to clear the CUT_APPROVAL_REQUIRED gate before routing to architect/qa-engineer.",
+   "reg.external_refs": "blocks the pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry hop (EXTERNAL_REFS_UNRESOLVED).",
+   "reg.dispatch_mode": "and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest).",
+-  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.",
+-  "coord03.row39_note": "\"awaiting an independent judge\" — the builder of a surface MUST NOT author its visual verdict or PASS (builder ≠ judge, §3)",
++  "c05.builder_judge": "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.",
++  "coord03.row39_note": "leave the state as it stands, never `Blocked`, so that a reviewer can still claim it; unless a usage limit is the cause (*Usage limit* below), ask the human for a new session in the same directory that starts the `code-reviewer` prompt or, in a client without MCP prompts, calls `tw_switch_role(\"code-reviewer\")` and follows the SOP it returns. Where the host can open no subagent, a later `stale_dispatch` notice for that role is this same stop, not a crash. The builder of a change MUST NOT author its verdict or PASS (builder ≠ judge, §3), not even on the human's order",
+   "rat.builder_judge": "§3, generalized to every code-review verdict and every PASS, because the same collapse",
+   "da.edge": "blocks the `pm:In_Progress → {architect,qa-engineer}:In_Progress` transition",
+ };
+@@ -259,7 +259,7 @@ test("AC23: served content names no qa verdict and no awaiting independent QA; B
+     assert.ok(!t.includes("awaiting independent QA"), `${f}: no awaiting independent QA`);
+   }
+   assert.equal(lineStarting(served("const-05-core-standards.md"), "- **Builder ≠ judge (role-collapse guard)**"), COPY["c05.builder_judge"], "const-05 bullet is c05.builder_judge");
+-  const row39 = cells(lineStarting(served("coord-03-core-fallback.md"), "| visual work complete but no independent judge context"));
++  const row39 = cells(lineStarting(served("coord-03-core-fallback.md"), "| no independent judge for the review"));
+   assert.equal(row39[2], COPY["coord03.row39_note"], "coord-03 row 39 note is coord03.row39_note");
+   assert.ok(lines(served("constitution-rationale.md")).includes(COPY["rat.builder_judge"]), "rationale line is rat.builder_judge");
+ });
+diff --git a/test/e556-fields-schema.test.mjs b/test/e556-fields-schema.test.mjs
+index a747e9ac..7113ae40 100644
+--- a/test/e556-fields-schema.test.mjs
++++ b/test/e556-fields-schema.test.mjs
+@@ -273,7 +273,7 @@ test("S18: the served code-reviewer text tells the judge to pass the fields, not
+     assert.ok(!SKILL.includes(old), `the skill file no longer says: ${old}`);
+   }
+   const size = Buffer.byteLength(SKILL, "utf-8");
+-  assert.ok(size <= 16466, `content/skill-code-reviewer.md is ${size} bytes, over the 16466 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
++  assert.ok(size <= 16811, `content/skill-code-reviewer.md is ${size} bytes, over the 16811 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
+ });
+ 
+ test("S1/S18 (source hygiene): this file carries no raw U+0085, U+2028 or U+2029 character", () => {
+diff --git a/test/skill-manifest.test.mjs b/test/skill-manifest.test.mjs
+index 2e42dec1..60ed5176 100644
+--- a/test/skill-manifest.test.mjs
++++ b/test/skill-manifest.test.mjs
+@@ -99,7 +99,7 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
+   );
+   assert.match(
+     composed,
+-    /a role with no resolvable tier is a report to the human, not a silent omission/,
++    /else the shipped default: `sonnet` for `pm`, `opus` for every other role/,
+     "coord-02's no-resolvable-tier escape hatch must survive composition",
+   );
+ 
+diff --git a/test/subagent-templates.test.mjs b/test/subagent-templates.test.mjs
+index 94a0d556..286d5ca1 100644
+--- a/test/subagent-templates.test.mjs
++++ b/test/subagent-templates.test.mjs
+@@ -172,7 +172,7 @@ test("c17 AC1/AC2: skill-coordinator.md has a Dispatch Brief Template section re
+     'Known drift, ignore (do not reconcile): <ids from this session\'s `tw_detect_drift` vibe-drift list, or "none — drift clean">.',
+     "Dispatch pins in effect: <current `dispatch_pins` map per `tw_get_state`, or \"none\">.",
+     "Do NOT set `cut_approved` — you are Task-dispatched; the coordinator attests approval after the human approves in the coordinator's chat.",
+-    "Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = the `dispatch_pins` entry above if it names your role, else your frontmatter default).",
++    "Watermark your reply per Constitution §1 (Task-spawned: `— @<role> (<tier>)`; `<tier>` = <the `model` of this call>).",
+   ]) {
+     assert.ok(
+       raw.includes(invariantLine),
