@@ -1,0 +1,32 @@
+# section 6 has no line on a merge that a ticket names yet
+test/e706-named-merge.test.mjs | S1: in every dispatch mode section 6 lets sr-engineer make the one merge that a human-approved ticket names, forbids every other merge, and undoes one that cannot be finished
+
+# section 6 does not say yet what counts as the role's own change in such a ticket
+test/e706-named-merge.test.mjs | S2: in every dispatch mode section 6 counts only what was resolved by hand and the lane's other commits as the role's own change, and lets sr-engineer resolve conflicts in test files
+
+# step 3 of the code-reviewer SOP does not name the remerge diff yet
+test/e706-named-merge.test.mjs | S4: for a ticket with a Merge: line the code-reviewer SOP reads the remerge diff and the lane's other commits instead of the diff against the base
+
+# the golden files hold the two new lines of section 6, content/const-15-core-tail.md does not yet
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=false) matches the current golden snapshot build-lite-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=false) matches the current golden snapshot build-lite-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=false, fullDetail=true) matches the current golden snapshot build-lite-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-coordinator-lite.md, design=true, fullDetail=true) matches the current golden snapshot build-lite-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=false) matches the current golden snapshot build-full-nondesign.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=false) matches the current golden snapshot build-full-design.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=false, fullDetail=true) matches the current golden snapshot build-full-nondesign-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: buildPromptForRole(skill-sr-engineer.md, design=true, fullDetail=true) matches the current golden snapshot build-full-design-fd.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (lite/default env) matches the current golden snapshot hook-lite.txt
+test/compose-equivalence.test.mjs | compose-equivalence: SessionStart hook (AGC_DEFAULT_SKILL=full) matches the current golden snapshot hook-full.txt
+
+# a capture of the present text still gives the golden files without the two new lines
+test/e573-capture-stand-in.test.mjs | S1: a capture on a scratch copy of the checkout leaves every committed golden byte-identical
+
+# the caps in test/context-budget.test.mjs are the sizes after the texts are in; the present texts are 453 ~tok smaller
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+
+# the cap of the coordinator bundle is its size after the texts are in; the present text is 453 ~tok smaller
+test/e517-coord-batch-stop-lease.test.mjs | E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size
+
+# test/fixtures/e606/expected-core.md has the new step 3, content/skill-code-reviewer.md does not yet
+test/e606-code-reviewer-core.test.mjs | E606 S1: content/skill-code-reviewer.md keeps only process — the kept parts with changes 9 and 10, the role guide checks sentence in place of the coverage sentence, the Performance line ending "regressions only.", the new step 6a, unchanged step numbers, none of the three removed blocks
