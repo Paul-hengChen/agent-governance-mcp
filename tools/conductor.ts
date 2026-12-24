@@ -537,9 +537,17 @@ async function openWindowReasons(deps: ConductorDeps, state: ConductorState | un
   }
 }
 
+function inAnotherWorktree(ctx: ConductorContext, git: GitRunner, file: string): boolean {
+  const dir = path.dirname(realOr(file));
+  const r = git(["rev-parse", "--show-toplevel", "--git-common-dir"], dir);
+  if (r.status !== 0) return false;
+  const [top = "", common = ""] = r.stdout.split("\n");
+  return realOr(path.resolve(dir, common)) === ctx.gitCommonDir && realOr(top) !== realOr(ctx.primary);
+}
+
 function recordReasons(ctx: ConductorContext, deps: ConductorDeps, record: string, branch: string): string[] {
   const key = toPrimaryKey(ctx.primary, record);
-  if (insideKey(key) === undefined) return [CONDUCTOR_OUT.recordNotInPrimary(key)];
+  if (insideKey(key) === undefined || inAnotherWorktree(ctx, deps.git, record)) return [CONDUCTOR_OUT.recordNotInPrimary(key)];
   const text = readConductorFile(ctx.primary, key, deps.git, conductorRun(ctx.primary, branch));
   if (text === undefined) return [CONDUCTOR_OUT.recordNotOnTarget(key, branch)];
   return text === readText(record) ? [] : [CONDUCTOR_OUT.recordDiffers(key, branch)];
