@@ -2,7 +2,7 @@
 base: a16ec365    integration branch: integ/e694-e700
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E694、E695、E696）與第 2 波（E697、E698、E699）經 `integ/e694-e700` 合進 `main`；下一波是第 3 波（E700），也是最後一波。**
+**狀態：已結案 2026-12-24。三個波次（E694–E696、E697–E699、E700）都經 `integ/e694-e700` 合進 `main`，七張票都 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-22-unattended-mode.md」，2026-12-23）。票面以 `docs/tickets/E694.md`–`E700.md` 與 `docs/discussions/2026-12-22-unattended-mode.md` 的 Q1–Q23 為準、不重開。每一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -60,7 +60,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | Q1、Q9 依代理裁決重開票、關已合併未驗收 lane 的視窗 | e698 | ✓（第 2 波） |
 | Q4、Q6、Q12、Q18 清單、計數、回覆 | e699 | ✓（第 2 波） |
 | Q1b、Q2、Q9、Q10、Q12、Q16、Q19–Q23 整合者與調節器的規則，把前六張票的零件接起來 | e700 | ✓（第 3 波） |
-| E700 S17 真實執行 | e700，人驗收（`device-or-person`） | ✓（第 3 波，等人） |
+| E700 S17 真實執行 | e700，人驗收（`device-or-person`） | ✓（第 3 波，人類 2026-12-24 驗收） |
 | 合併後 build 無差異、`npm audit --audit-level=high`、`check:agent-map`、`check:no-comments` exit 0、CI 綠 | 整合者（5b，每波） | ✓ |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c，每波） | ✓ |
 | 每波收尾寫 `## 接手步驟`；最後一波結案時狀態行以「已結案」開頭 | 整合者（6） | ✓ |
@@ -82,27 +82,20 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ 898d149
+- 目標分支：main @ 3047d10
 - 目標分支對 origin：一致
 - git status：乾淨
-- worktree：primary（main ← integ/e694-e700 @ d21172f）
-- lane-status：primary（main ← integ/e694-e700 @ d21172f）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+- worktree：primary（main ← integ/e694-e700 @ 99be07f）
+- lane-status：primary（main ← integ/e694-e700 @ 99be07f）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
 ### 已結案
-- 第 2 波：E697、E698、E699 經 `integ/e694-e700` 合進 `main`，三張都 `done`，沒有停票留下，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/e697/`、`e698/`、`e699/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀各 lane 的 merge（`24cca310`、`e06974c7`、`04c913ed`）。第 1 波（E694、E695、E696）在 `39a6eda1`、`d82cff4a`、`3435c3c0`。
-- 給 E700，驗證方式：人類裁決（Decisions 的 `裁決 E700` 列）——情境內容不改；讀 `docs/unattended-mode.md` 的部分（S2–S9、S11、S16、S19–S22）改用指令驗證，讀 SOP 的部分維持自動測試。啟動 lane 時把這一列放進給 lane 的提醒；PM 在切票時寫指令，cut 預審逐條核對。
-- 給 E700，`docs/unattended-mode.md`：標題已定，不要改名——`## An agent ruling` 下面是 `### What spec-workshop does`、`### The shape of a ruling`（內含 `#### A ruling that gives up a ticket`）、`### A changed or new ticket`、`### What stays with the human`、`### What ticket-reviewer checks`；E700 加自己的 `## ` 段。順手補三處（E697 的 review 意見）：人類的回覆放棄一張票但沒提到相依的票時，以「不加自己的裁決、點名缺口」為準；移除票的 `改後：` 寫什麼；它引用的 SOP 條目也要求寫 backlog，但這裡禁止寫進 checkout。
-- 給 E700，指令：`conductor.mjs list [--ticket <id>]`、`cap`、`answer (--ratify | --overturn <n> | --ticket <id> | --accept <id> [--scenarios <ids>] | --topic <topic>) --text <reply>`（`--ratify` 不帶 `--text`）、`take-answers`，都可加 `--manifest <manifest>`。`cap` 的 exit 是 0／1（到上限）／2（任何失敗）；其他三個讀不到清單為 2、拒絕為 1。`take-answers` 寫的 `出處` 整格是 `reply #<number>`，推翻一條裁決的兩列相同，可直接給 `lane-launch.mjs --resume-ruled <lane> <ticket> --source <出處>`。`answer --topic X` 存好的回覆，要等 `take-answers` 搬完 `list --ticket X` 才認得。
-- 給 E700，啟動器：設了 `unattendedAfterMinutes` 才接受 `代理` 裁決列；用過的裁決列會被拒，要寫新的一列或用 `--source` 指名另一列；開 lane 前會重讀清單並比對票檔與清單列，primary 缺目標分支上的改動時不開；沒有設這個鍵的 repo，退回後重開的 lane 也只有 lane report 能結束它。
-- 給 E700，文件：`docs/config.md`、`docs/agent-map.md` 仍寫 finish 紀錄就足夠；`docs/agent-map.md` 引用 `tools/lane-launch.ts`、`tools/ticket-file.ts`、`tools/conductor.ts`、`tools/fanout-manifest.ts`、`tools/config.ts` 的行號要對回，`docs/agent-map.md` 仍寫只檢查 `done` 票（E696 之後待人工驗收的票也檢查）；`CLAUDE.md` 要加 `tools/unattended.ts` 那行。
-- 給 E700，用字與流程：`test/e615-remove-releases.test.mjs` 的 S6 不准 `content/skill-*.md` 與 `content/coord-*.md` 出現 `releas`（released 也算），「Released dependents」寫進整合者 SOP 時要換字；沒有相依的 `human` lane 清掉 `approval` 之後，調節器不會回頭開它，要由整合者重跑啟動器；以 `no wave can open` 結束的 run 怎麼接續，SOP 還沒寫。
-- E700 的 S17 是 `device-or-person`：lane 做到 code-reviewer PASS 後停在待人工驗收，等人在拋棄式 repo 真的跑一次。
-- code-reviewer 的 recommended（不開票）：前一次啟動器開的 lane 還在跑時改了 `mailbox:`，程式正確但沒有測試；「開著的整合者屬於別份清單」時的 `answer` 沒有測試；finish 紀錄未追蹤、目標分支在 squash 前移動過、整合 branch 又有新 commit 時，相依的 lane 會一直等到整合 branch 被刪（本 repo 用 merge commit，不會遇到）。
-- `test/verify-release.test.mjs` 的 E326 AC-E326-7 在 e698 的一次本地全套紅過，單獨跑 3/3 綠，之後的全套與每次 CI 都綠；原因未證實，它不在負載敏感清單上，CI 紅了照一般紅燈處理。
-- 本波期間 `main` 多了 PR #472（只有文件）：E701，人類核准、排在 E694–E700 之後，相依 E698 與 E700，不在本清單。
+- 第 3 波：E700 經 `integ/e694-e700` 合進 `main`（lane merge `5a1dd1f4`），`done`；S17 由人類 2026-12-24 驗收（Decisions 的 `驗收 E700` 列）。本清單七張票都完成，沒有停票，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/e700/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。前兩波的收尾內容在 `abfea3dc` 的本檔。
+- 無人值守模式的規則在 `docs/unattended-mode.md`。本 repo 沒有設 `unattendedAfterMinutes`，所以模式沒有開。
+- code-reviewer 的意見（不開票）：`docs/unattended-mode.md:344-345` 寫 manifest tier 先核准新 cut、票才重開，實際套用的是重開後的 session；`content/coord-03-core-fallback.md` 的核准日期只看最新的 `人類` 列，憲法現在也收 `代理` 列，沒有 gate 讀這個日期；`docs/unattended-mode.md:191-193` 多了空行。
+- S17 演練的環境（本機的兩份複本與信箱）已由人類要求刪除；證據留在測試 repo `only-test` 的 `main` 與 PR #13、#14、#15。
 ### 待人類決定
-- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版。
-- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）；`tw_switch_role("spec-workshop")` 也要重啟後才能用。
-- 把 `templates/claude-code-agents/spec-workshop.md` 複製到自己的 agents 目錄，無人值守模式才派得出 spec-workshop subagent（E700 合併後才用得到）。
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版。本清單沒有待人工驗收的票，不會擋發版。
+- 要不要在本 repo 開無人值守模式：由人類在 `.current/.config.json` 設 `unattendedAfterMinutes`（分鐘）。
+- 重啟還開著的 session 的 MCP server，下一次 `tw_*` 呼叫才會跑合併後的程式（補充規則 §5）。
 ### 進行中的背景工作
 無
 
@@ -124,3 +117,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-23 | 整合者 | lane 驗證：e699 @ `724758ce`，CI run 51283341002 綠，`fanout check` 35 檔 0 out of bounds，T-E699-01..10 的 PASS 證據相符（第 1 輪通過），沒有新發現；`cap`、`state`、`list --ticket` 在本清單上實跑正常 | e699 to-integrator#5 |
 | 2026-12-23 | 整合者 | lane 驗證：e697 @ `7cd1d38c`，CI run 51283693269 綠，`fanout check` 42 檔 0 out of bounds，S3–S8 的指令在分支上重跑都 exit 0，T-E697-01..06 的 PASS 證據相符（第 1 輪通過），沒有新發現 | e697 to-integrator#3 |
 | 2026-12-23 | 整合者 | lane 驗證並合併第 2 波：e698 @ `f2399dd7`，CI run 51292156087 綠，`fanout check` 45 檔 0 out of bounds，T-E698-01..15 的 PASS 證據相符（第 1 輪因一行文字沒有出處與五處測試缺口退回，修正 cut 追加 S20–S24 後第 2 輪通過）；整合 branch 自 `898d149f`（含 PR #472，只有文件）開，依序 `--no-ff` 合併 e697 `24cca310`、e698 `e06974c7`、e699 `04c913ed`，沒有衝突，每次 merge-invariants PASS；build 無差異，audit、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets` exit 0；整合層 CI run 51293331096 綠；三條 `finish --shipped` 沒有配號、沒有新發現。e700 的範圍切線補上裁決的驗證方式 | e698 to-integrator#5、#7 |
+| 2026-12-23 | 整合者 | 派工第 3 波：接手核對 `handoff --check` 0 differ；`main` @ `3047d103` 的內容與 PR #473 已綠的 head `abfea3dc` 相同（CI run 51294578941）；`validate`、`waves`、`check-tickets`（E700，22 情境）、`check:agent-map` exit 0，build 無差異，票的允許路徑都在；信箱 e700 建好、監看 baseline 0，前兩波留給 E700 的提醒與 `裁決 E700` 寄進 `to-lane.md`；`lane-launch.mjs` 啟動 e700 | 本整合者 session |
+| 2026-12-23 | 整合者 | cut 預審：e700（T-E700-01..13，S1–S32，lane commit `2e99a4c7`）`close`；`check --cut` 0 out of bounds，原情境的 Given／When／Then 沒有改動，照 `裁決 E700` 把讀文件的部分改成指令（在現況上都是 exit 1），SOP 的部分拆成追加的 S23–S27；S28–S32 只補票面 Context 與派工提醒已定的事。`content/coord-03-core-fallback.md` 的稽核日期只看最新的 `人類` 列，不在允許路徑，列入收尾回報 | e700 to-integrator#1 |
+| 2026-12-23 | 整合者 | lane 驗證：e700 @ `fa3b2978`，CI run 51305855254 綠，`fanout check` 42 檔 0 out of bounds，T-E700-01..13 的 PASS 證據相符（第 1 輪通過），票面的指令在分支上重跑都 exit 0，沒有新發現；票停在 `stopped — awaiting manual verification`（S17），怎麼驗收等人類決定 | e700 to-integrator#5 |
+| 2026-12-24 | 人類 | 驗收 E700：S17 通過，票可以改成 `done`。無人值守的兩波真實執行在人類既有的測試 repo `only-test` 跑，不是本 repo 的複本，載入的是 E700 版 server；人類接受這個差別。整合者在該 repo 的 `main` 上核對：`代理` 裁決列與放寬後的票同在 commit `51802e9`；停下的票重開時同波另一條 lane 還在跑；PR #13 把整波與裁決帶進 `main`，第 2 波接著跑完（PR #14）；新的調節器 session 先列出那條裁決，回「全部追認」後 `main` 的清單有 `人類` 追認列（PR #15，CI 綠） | 本整合者 session |
+| 2026-12-24 | 整合者 | 驗證並合併第 3 波：e700 @ `0a6ea15c`，CI run 51496218347 綠，比上次驗證的 `fa3b2978` 只多票檔 status 一行，`fanout check` 42 檔 0 out of bounds；整合 branch 自 `main` @ `3047d103` 開，`--no-ff` 合併 `5a1dd1f4`，沒有衝突，merge-invariants PASS，合併後的樹與已綠的 lane 相同，所以沒有另跑一次 CI 就 finish；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets` exit 0；`finish --shipped` 沒有配號、沒有新發現 | e700 to-integrator#6 |
