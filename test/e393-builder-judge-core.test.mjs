@@ -12,7 +12,7 @@ const count = (hay, needle) => hay.split(needle).length - 1;
 
 const ANCHOR = "**Builder ≠ judge (role-collapse guard)**:";
 const BULLET =
-  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops at `status=Blocked` (\"awaiting an independent judge\") — never a builder-signed verdict.";
+  "- **Builder ≠ judge (role-collapse guard)**: the actor that built or edited a change MUST NOT author its code-review verdict (visual verdict included) or its PASS. With no independent judge context available, the work stops — never a builder-signed verdict.";
 
 const COMBOS = [
   { chain: false, design: false },

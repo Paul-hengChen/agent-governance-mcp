@@ -151,7 +151,7 @@ lite mode (/teamwork-lite):
   single-shot direct execution; server-read-only (no agent_id in the chain).
 ```
 
-Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent, or `tw_switch_role(<next_role>)` as the fallback). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
+Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent; on a host that cannot open one, `tw_switch_role(<next_role>)`, except that the review then waits for a new session). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
 
 ---
 
@@ -241,12 +241,12 @@ Two **independent** axes decide (a) who runs the coordinator and (b) whether eac
             ┌────────────────┴─────────────────┐
             │                                   │
    ① Task dispatch (preferred)        ② tw_switch_role (fallback)
-   host advertises Task tool          host has no Task tool
+   host can open subagents            host cannot open any
             │                                   │
    role spawned as subagent           role switched in same ctx
    each tier-pinned model             no model switch
    pm(sonnet) architect(opus)         one model runs the chain
-   sr-engineer(opus) qa(opus)…
+   sr-engineer(opus) qa(opus)…        review: in a new session
             │                                   │
    ← this is "model-routing"          ← this is "single model"
             │                                   │
@@ -272,21 +272,16 @@ Both `/teamwork` and `@teamwork` then run the **same** coordinator SOP, the same
 
 When the coordinator hands off to the next role it picks one of two mechanisms — auto-selected, not configured:
 
-1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
-2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the whole chain.
+1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). When that subagent is not registered, a new general-purpose subagent runs the role instead: it loads the same role SOP, on the model the shipped template names. This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
+2. **`tw_switch_role` fallback** — same context, **no model switch**; one model runs the chain up to the review. The conversation that built the change never reviews it: the work stops at sr-engineer's hand-off, and the human opens a new session for `code-reviewer`.
 
 Task dispatch changes which model runs the role, not the routing chain itself.
 
 Because the axes are orthogonal, `/teamwork` **also** does model-routing when Task dispatch is available — the single-model path is specifically the `tw_switch_role` fallback, independent of how you started.
 
-**Detection is runtime trial-and-fallback, not a hardcoded client list.** The coordinator attempts the Task dispatch once; on tool-error or unknown-subagent-type it falls back to `tw_switch_role`. So model-routing happens iff **both** hold:
+**Detection happens at run time, not from a list of clients.** The coordinator falls back to `tw_switch_role` only when the host has no subagent tool or the dispatch call returns a tool error. A role subagent that is not registered is not a reason to fall back: a general-purpose one takes the step. A client that adds a subagent mechanism later gets the first path without a code change here.
 
-- the host advertises a `Task` tool — Claude Code does; Cursor / Continue / Anti-Gravity / plain MCP clients currently do not — **and**
-- the `<role>` subagent is registered (templates copied to `~/.claude/agents/`).
-
-Miss either and the chain degrades gracefully to single-model `tw_switch_role`; behavior is otherwise identical. A client that later adds a subagent mechanism gets model-routing for free — no code change here.
-
-### Registering the role subagents (enables model-routing)
+### Registering the role subagents (optional)
 
 ```bash
 mkdir -p ~/.claude/agents

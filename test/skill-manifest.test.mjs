@@ -99,8 +99,8 @@ test("t-e91-e103-behavioural-pin: explicit-model dispatch obligation and self-re
   );
   assert.match(
     composed,
-    /a role with no resolvable tier is a report to the human, not a silent omission/,
-    "coord-02's no-resolvable-tier escape hatch must survive composition",
+    /else the shipped default: `sonnet` for `pm`, `opus` for every other role/,
+    "coord-02's shipped model for a role with no pin and no installed template must survive composition",
   );
 
   assert.match(

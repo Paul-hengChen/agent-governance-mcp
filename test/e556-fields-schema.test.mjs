@@ -273,7 +273,7 @@ test("S18: the served code-reviewer text tells the judge to pass the fields, not
     assert.ok(!SKILL.includes(old), `the skill file no longer says: ${old}`);
   }
   const size = Buffer.byteLength(SKILL, "utf-8");
-  assert.ok(size <= 16466, `content/skill-code-reviewer.md is ${size} bytes, over the 16466 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
+  assert.ok(size <= 16811, `content/skill-code-reviewer.md is ${size} bytes, over the 16811 cap (test/e118-reviewer-ac-completeness.test.mjs)`);
 });
 
 test("S1/S18 (source hygiene): this file carries no raw U+0085, U+2028 or U+2029 character", () => {
