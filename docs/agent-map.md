@@ -138,7 +138,7 @@ One entry per artifact: **writer**; **sections → readers**, each reader with i
   - `dispatch.jsonl`: one line per `dispatch_mechanism` write (`tools/handoff-orchestrator.ts:1141`, `tools/dispatch-log.ts:25`); no code reader.
   Instance: `.current/history/2026-12/e559/dispatch.jsonl`.
 - **`exemptions.json`** `.current/exemptions.json`, not a lane file (`tools/lane-paths.ts:11`). Writer: the human, the only exemption channel (`tools/exemptions.ts:28`, `content/const-05-core-standards.md:7`). Sections: per-gate exemption entries. Readers: `loadExemptions` (`tools/exemptions.ts:27-28`), shown by `tw_get_state` (`tools/handoff-parse.ts:390-398`); per-gate exemption metadata in `gates/registry.ts`. Deleted: never by agc. Mode: file. Instance: no tracked or history copy; the reading code `tools/exemptions.ts:27`.
-- **`.config.json`** `.current/.config.json`. Writers: `agc init` (`bin/agc-init.mjs:23,399`), then the human; keys in `docs/config.md:21`. Reader: `loadConfig` (`tools/config.ts:363`), e.g. `ticketDir` (`tools/config.ts:384`), `waveDoneAt` (`tools/config.ts:388`), `architectureMap` → the map index in the spec-workshop, ticket-reviewer and pm prompts (`tools/config.ts:406`, `prompts/build.ts:132`), `cutApprovalAutoTier` → launcher (`tools/lane-launch.ts:395`), `tokenBudgetPerFeature` → token brake (`content/coord-06-host-token.md:7`). Deleted: never; copied into a lane at `feature start` when ignored (`docs/install.md:265`). Instance: `.current/.config.json`.
+- **`.config.json`** `.current/.config.json`. Writers: `agc init` (`bin/agc-init.mjs:23,399`), then the human; keys in `docs/config.md:21`. Reader: `loadConfig` (`tools/config.ts:363`), e.g. `ticketDir` (`tools/config.ts:384`), `waveDoneAt` (`tools/config.ts:388`), `architectureMap` → the map index in the spec-workshop, ticket-reviewer and pm prompts (`tools/config.ts:406`, `prompts/build.ts:148`), `cutApprovalAutoTier` → launcher (`tools/lane-launch.ts:395`), `tokenBudgetPerFeature` → token brake (`content/coord-06-host-token.md:7`). Deleted: never; copied into a lane at `feature start` when ignored (`docs/install.md:265`). Instance: `.current/.config.json`.
 
 ## Role responsibilities
 
@@ -174,7 +174,7 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 - §3.2 visual verdict: server, design-armed only, the VISUAL_* codes (`content/const-07-design-chain-gates.md:2-3`); who judges is prompt (`content/const-11-design-chain-32.md:4`).
 - §5 hop cap: server, HOP_CAP_EXCEEDED; `fix_try` and `read` caps: prompt (`content/const-15-core-tail.md:3-6`).
 - §1 watermark: prompt (`content/const-01-core-head.md:26`); `lib/watermark-check.ts` is used only by tests and the eval harness.
-- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,20`); `tw_*` tools never write git (`CLAUDE.md:214`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
+- §6 git operations, information hygiene: prompt (`content/const-15-core-tail.md:12,20`); `tw_*` tools never write git (`CLAUDE.md:215`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
 - §7 external-reference policy: server via EXTERNAL_REFS_UNRESOLVED (file only); the audit itself is prompt (`content/const-15-core-tail.md:47`).
 - `dispatch_pins` tiers: server at the tool boundary, DISPATCH_PIN_TIER_REJECTED, both modes.
 
@@ -216,8 +216,8 @@ Invariants:
 - Only code-reviewer writes PASS and completes tasks: `tools/registry.ts:321`, `tools/tasks.ts:58`.
 - One active feature per workspace while its lease is held: `gates/feature-lease.ts:10`.
 - `hop_count` resets only on a new `active_feature`: `tools/transitions.ts:381`.
-- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:214`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:53`, `content/skill-ticket-reviewer.md:47`.
-- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:80-85`, `prompts/build.ts:382`) or `tw_switch_role` is called, which returns the constitution with the role's SOP (`tools/role.ts:44`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:221-233`.
+- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:215`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:53`, `content/skill-ticket-reviewer.md:47`.
+- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:92-97`, `prompts/build.ts:398`) or `tw_switch_role` is called, which returns the constitution with the role's SOP (`tools/role.ts:44`); before that, a session gets only the introduction (`content/server-introduction.md`), which holds no rules and declares no mode: the server sends it when a client connects over stdio, only in a workspace with `.current/` (`index.ts:70-84`, `prompts/build.ts:53-65`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:380-382`, `CLAUDE.md:222-236`.
 
 ## Rulings index
 

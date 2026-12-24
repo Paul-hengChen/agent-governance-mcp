@@ -139,6 +139,7 @@ content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§
 content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
 content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
 content/partial-*.md      shared prompt partials
+content/server-introduction.md  what agc is and which prompt fits which stage; sent on connect
 templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
 templates/claude-code-agents/ model-pinned Claude Code subagent templates
 templates/ticket.md       the ticket-file template
@@ -219,9 +220,11 @@ node --input-type=module -e "import { writeHandoffState, parseHandoff } from './
 ## Governance context loading
 
 Governance context is **invocation-scoped**: the `teamwork` prompt loads the full
-coordinator, the `teamwork-lite` prompt loads lite. You pay the context cost
-exactly when you opt into a mode, and only one mode declaration ever exists per
-session.
+coordinator, the `teamwork-lite` prompt loads lite. Its cost comes exactly when you
+opt into a mode, and only one mode declaration ever exists per session. Before that,
+a session gets only the introduction (`content/server-introduction.md`): what agc is
+and which prompt fits which stage, with no rules and no mode declaration. The server
+sends it when a client connects over stdio, only in a workspace with `.current/`.
 
 The SessionStart hook (`bin/agent-governance-context.mjs`) is **opt-in and not
 registered by default**. It injects the constitution and the coordinator-lite skill

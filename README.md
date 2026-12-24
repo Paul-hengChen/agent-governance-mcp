@@ -137,7 +137,9 @@ To start, invoke a prompt in that project:
 - `spec-workshop`, then `integrator` or `conductor` — the idea-to-merge flow above.
 
 In Claude Code the prompts appear as `/mcp__agent-governance-mcp__<name>`. Rules load only when you invoke a
-prompt, so a session that never does pays nothing for them.
+prompt. Before that, the server sends a session in a workspace with `.current/` only a short introduction: what
+agc is and which prompt fits which stage. In any other project it sends nothing. You can replace the introduction
+or switch it off: [docs/config.md](docs/config.md#override-files-in-current).
 
 - Other clients (Cursor, Windsurf, Cline, Continue, Zed, Claude Desktop, Gemini, Anti-Gravity): same `npx`
   command, different config file — see [docs/install.md](docs/install.md).
