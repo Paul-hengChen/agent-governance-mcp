@@ -1,5 +1,5 @@
 # Fan-out: E710–E717（發版前的文件檢查，README 寫出專案的強項）
-base: 92989e50    integration branch: integ/e710-e717
+base: 2e4db85a    integration branch: integ/e710-e717
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：進行中 2026-12-25。兩波、八條 lane；下一個要開的是第 1 波。**
@@ -96,3 +96,4 @@ R8 與 R12 在核准當天已完成；R9 與 R10 的缺陷不屬於本清單。
 |---|---|---|---|
 | 2026-12-25 | 人類 | 核准票檔 E710–E717、波次表（第 1 波 E710–E716；第 2 波 E717，相依 E711、E713、E715）、裁決 R1–R13、E716 的 README 文字與 *Settled while cutting* 各點；對模型與是否要看 pm 的 cut 沒有要求 | `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`（`## Approval`，spec-workshop 核准），commit `149ef835` |
 | 2026-12-25 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（8 張票），核准的 3 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e709.md` | 本整合者 session |
+| 2026-12-25 | 整合者 | 派工第 1 波：清單經 PR #497 合進 `main`（merge `2e4db85a`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，`check:agent-map` exit 0，七個信箱建好、監看 baseline 0）；唯讀驗證者把 E711–E716 的 patch 各自單獨套用後跑全套，沒有任何失敗來自 patch（每次 3 個失敗都是暫存複本的目錄名含大寫票號，小寫目錄名重跑通過），E710 沒有另外跑；`lane-launch.mjs` 啟動，一次三條 lane | 本整合者 session |
