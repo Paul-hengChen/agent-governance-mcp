@@ -3,7 +3,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, resolveTicketDir, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceConfig } from "./config.js";
+import {
+  loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, type LaunchWindowKind, type LaunchWindowOptions, type WaveDoneAt,
+  type WorkspaceConfig,
+} from "./config.js";
 import {
   AGENT_DECIDER, APPROVAL_COLUMN, FANOUT_CODES, WAVE_COLUMN, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt,
   resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, type DispatchableLane, type Manifest,
@@ -92,6 +95,7 @@ export const OUT = {
   pausedStopped: (lane: string) => `paused ${lane} — automatic continue stopped; re-run the launcher after the limit resets`,
   windowGone: (lane: string) => `window gone ${lane} — not finished; the next run resumes it`,
   waveDoneInvalid: (value: unknown) => `lane-launch: waveDoneAt ${JSON.stringify(value)} is neither "merged" nor "pr-open"; using "merged"`,
+  launchOptionUnusable: (name: string) => `lane-launch: ${name} in .current/.config.json cannot be used; it is left out`,
   depNotMerged: (dep: string, startRef: string) => `${dep}'s work has not merged into ${startRef}`,
   depNoTip: (dep: string, branch: string, startRef: string) =>
     `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
@@ -678,8 +682,26 @@ export function startRefFor(m: Manifest, wave: number): string {
 export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
-export function launchCommand(worktree: string, lane: string): string {
-  return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(JSON.stringify({ permissions: { denyInsteadOfPrompting: true } }))} -n ${lane}`;
+const DENY_EVERY_WINDOW = [
+  "Bash(git reset:*)",
+  "Bash(git clean:*)",
+  "Bash(git rebase:*)",
+  "Bash(git stash drop:*)",
+  "Bash(git stash clear:*)",
+  "Bash(git commit --amend:*)", "Bash(git commit * --amend*)",
+  "Bash(git push --force*)", "Bash(git push -f:*)", "Bash(git push * --force*)", "Bash(git push * -f)",
+  "Bash(git checkout -- *)",
+  "Bash(git checkout --force:*)", "Bash(git checkout -f:*)",
+];
+const DENY_PUSH_AND_PULL_REQUEST = [
+  "Bash(git push:*)", "Bash(gh pr create:*)", "Bash(gh pr merge:*)", "Bash(az repos pr create:*)", "Bash(az repos pr update:*)",
+];
+export function launchCommand(worktree: string, name: string, kind: LaunchWindowKind = "lane", options: LaunchWindowOptions = {}): string {
+  const deny = kind === "integrator" ? DENY_EVERY_WINDOW : [...DENY_EVERY_WINDOW, ...DENY_PUSH_AND_PULL_REQUEST];
+  const settings = JSON.stringify({ permissions: { denyInsteadOfPrompting: true, deny } });
+  const model = options.model === undefined ? "" : ` --model ${shellQuote(options.model)}`;
+  const effort = options.effort === undefined ? "" : ` --effort ${shellQuote(options.effort)}`;
+  return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(settings)}${model}${effort} -n ${name}`;
 }
 export function sessionOpenCommand(command: string): string {
   return `${command}; exit`;
@@ -1190,7 +1212,7 @@ class LaunchRun {
     purpose: SessionPurpose = {},
   ): Promise<void> {
     const { sessionTickets, relaunch, ruling, accepted, usedRulings = this.usedRulings(this.records[lane.lane]) } = purpose;
-    const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
+    const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane, "lane", this.config.launchOptions?.lane));
     this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
     this.records[lane.lane] = {
       status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
@@ -1358,6 +1380,7 @@ export async function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts: 
   const config = loadConfig(ctx.primary);
   const waveDone = resolveWaveDoneAt(ctx.primary);
   if (Object.hasOwn(waveDone, "rejected")) deps.err(OUT.waveDoneInvalid(waveDone.rejected));
+  for (const name of resolveLaunchOptions(ctx.primary).unusable) deps.err(OUT.launchOptionUnusable(name));
   const refusals = manifestRefusals(text, config);
   const m = parseManifest(text);
   if (refusals.length === 0) {

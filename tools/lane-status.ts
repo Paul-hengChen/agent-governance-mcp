@@ -863,7 +863,10 @@ export const LANE_STATUS_USAGE = [
   "  --base <ref>              commit-range base (default: main)",
   "  --repo <path>             repo/worktree to derive lanes from (default: cwd)",
   "  --json                    emit the computed object as JSON",
-  "  --watch                   stream one line per lane handoff-state change until the deadline",
+  "  --watch                   print a lane only when it becomes Blocked, when its state can no longer be",
+  "                            read or, with --mailbox-root, when it left the pm step with no cut in its",
+  "                            mailbox; at the deadline list every lane with the minutes since its last",
+  "                            state write",
   "                            (with --lanes: watch only the named lanes; exit 3 = re-arm)",
   "  --interval <s>            --watch poll interval in seconds (default: 30)",
   "  --deadline <min>          --watch deadline in minutes (default: 29)",
@@ -1028,6 +1031,9 @@ export interface LaneWatchState {
   readable: boolean;
   reason?: string;
   fields: [string, string][];
+  blocked?: boolean;
+  cutUnsent?: boolean;
+  lastUpdated?: string;
 }
 
 export interface LaneWatchIo {
@@ -1076,10 +1082,19 @@ export function watchFingerprint(stateLine: string): string {
   return createHash("sha256").update(stateLine, "utf8").digest("hex").slice(0, WATCH_FINGERPRINT_LENGTH);
 }
 
-export function diffWatchState(prev: LaneWatchState, next: LaneWatchState): string[] {
-  if (!prev.readable || !next.readable) return [];
-  const before = new Map(prev.fields);
-  return next.fields.filter(([k, v]) => before.get(k) !== v).map(([k]) => k);
+function watchCasesBegun(prev: LaneWatchState | null, next: LaneWatchState): string[] {
+  const begun: string[] = [];
+  if (next.blocked && !prev?.blocked) begun.push("blocked");
+  if (prev?.readable && !next.readable) begun.push("no longer readable");
+  if (next.cutUnsent && !prev?.cutUnsent) begun.push("cut not in the mailbox");
+  return begun;
+}
+
+function formatExpiryState(s: LaneWatchState | null, nowMs: number): string {
+  const line = formatWatchState(s);
+  const writtenMs = Date.parse(s?.lastUpdated ?? "");
+  if (Number.isNaN(writtenMs)) return line;
+  return `${line} — last state write ${Math.max(0, Math.floor((nowMs - writtenMs) / 60_000))} min ago`;
 }
 
 export function readLaneWatchState(
@@ -1111,6 +1126,7 @@ export function readLaneWatchState(
     review_round: state.review_round,
   };
   const fields = WATCH_STATE_KEYS.map((k): [string, string] => [k, watchValue(values[k])]);
+  let cutUnsent = false;
   if (mailboxRoot !== undefined) {
     const check = checkCutPrereview({
       workspacePath: info.workspacePath,
@@ -1120,8 +1136,10 @@ export function readLaneWatchState(
       mailboxRoot,
     });
     fields.push([WATCH_PREREVIEW_KEY, watchValue(check.state === "sent" ? check.text : check.state)]);
+    const leftPmStep = state.cut_approved === true || state.last_agent !== "pm";
+    cutUnsent = leftPmStep && (check.state === "missing" || check.state === "no-mailbox");
   }
-  return { ...base, readable: true, fields };
+  return { ...base, readable: true, fields, blocked: state.status === "Blocked", cutUnsent, lastUpdated: state.last_updated };
 }
 
 export function parseWatchBaseline(
@@ -1262,11 +1280,13 @@ async function watchLoop(
   const intervalMs = intervalSeconds * 1000;
   for (;;) {
     await io.sleep(Math.max(0, Math.min(intervalMs, deadlineAt - io.now())));
-    if (io.now() >= deadlineAt) {
+    const nowMs = io.now();
+    if (nowMs >= deadlineAt) {
+      for (const [key, s] of last) io.out(`[${key}] at expiry: ${formatExpiryState(s, nowMs)}`);
       io.out("expiring — re-arm");
       io.out(
         formatWatchRearmCommand(
-          [...last].map(([k, s]): [string, string] => [k, formatWatchState(s)]),
+          [...last].filter(([, s]) => named || s !== null).map(([k, s]): [string, string] => [k, formatWatchState(s)]),
           {
             ...(named && { lanes: keys }),
             intervalSeconds,
@@ -1286,25 +1306,11 @@ async function watchLoop(
     }
     const order = named ? keys : [...new Set([...last.keys(), ...tick.lanes.keys()])];
     for (const key of order) {
-      const had = last.has(key);
       const prev = last.get(key) ?? null;
       const next = named ? findNamedLane(tick.lanes, key) : (tick.lanes.get(key) ?? null);
-      if (next === null) {
-        if (had && prev !== null) io.out(`[${key}] gone`);
-        if (named) last.set(key, null);
-        else last.delete(key);
-        continue;
-      }
       last.set(key, next);
-      if (prev === null) {
-        io.out(`[${key}] appeared: ${formatWatchState(next)}`);
-        continue;
-      }
-      const before = formatWatchState(prev);
-      const after = formatWatchState(next);
-      if (before === after) continue;
-      const delta = diffWatchState(prev, next);
-      io.out(delta.length > 0 ? `[${key}] changed: ${after} — Δ ${delta.join(",")}` : `[${key}] changed: ${after}`);
+      if (next === null) continue;
+      for (const label of watchCasesBegun(prev, next)) io.out(`[${key}] ${label}: ${formatWatchState(next)}`);
     }
   }
 }

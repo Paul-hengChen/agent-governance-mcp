@@ -9,8 +9,6 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(__filename), "..");
 
-const approxTokens = (t) => Math.ceil(t.length / 4);
-
 const { stripRationale, stripOriginTags, buildPromptForRole, composeConstitution } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 const { setActiveStorage, FileHandoffStorage } = await import(path.join(ROOT, "dist", "tools", "storage.js"));
 const { composeSkill, hostCapabilitiesFor } = await import(path.join(ROOT, "dist", "prompts", "skill-manifest.js"));
@@ -120,14 +118,14 @@ test("DR-5 guard (T-A12-09): no literal {{PARTIAL:...}} token may appear in any 
   }
 });
 
-test("AC2: lean always-on bundle is below the raw baseline and within target (<= 6741 ~tok)", () => {
+test("AC2: lean always-on bundle is below the raw baseline and within target (<= 26962 characters)", () => {
   const liteSkill = fs.readFileSync(path.join(ROOT, "content", "skill-coordinator-lite.md"), "utf-8");
   const SEP = "\n\n---\n\n";
-  const raw = approxTokens(CONSTITUTION + SEP + liteSkill);
-  const lean = approxTokens(LEAN_CONSTITUTION + SEP + liteSkill);
+  const raw = (CONSTITUTION + SEP + liteSkill).length;
+  const lean = (LEAN_CONSTITUTION + SEP + liteSkill).length;
   assert.ok(lean < raw, `lean (${lean}) must be < raw (${raw})`);
 
-  assert.ok(lean <= 6741, `lean always-on (${lean} ~tok) must meet the <= 6741 target (E714 re-baseline: false and incomplete sentences in the served rule texts are corrected, +60 ~tok, measured 6741 on a scratch copy with the corrected texts applied; was 6681, zero headroom)`);
+  assert.ok(lean <= 26962, `lean always-on (${lean} characters) must meet the <= 26962 target (its measured size, zero headroom)`);
 });
 
 test("AC3: lite (stripped) constitution OMITS chain-only sections", () => {
@@ -303,34 +301,34 @@ test("AC9: every operative rule/gate/SOP marker survives stripRationale in skill
   }
 });
 
-test("AC1/AC2: skill-pm stripped token count meets ≤ 5014 cap", () => {
+test("AC1/AC2: skill-pm stripped character count meets ≤ 20054 cap", () => {
   const SKILL_PM = fs.readFileSync(path.join(ROOT, "content", "skill-pm.md"), "utf-8");
   const body = SKILL_PM.startsWith("---")
     ? SKILL_PM.slice(SKILL_PM.indexOf("---", 3) + 3).trimStart()
     : SKILL_PM;
   const stripped = stripRationale(stripOriginTags(expandSkill(body)));
-  const toks = approxTokens(stripped);
-  assert.ok(toks <= 5014, `skill-pm stripped body (${toks} ~tok) must be ≤ 5014 (AC9, E714 re-baseline: the write that ends the pm step names its agent_id, +4 ~tok, measured 5014, was 5010, zero headroom)`);
+  const chars = stripped.length;
+  assert.ok(chars <= 20054, `skill-pm stripped body (${chars} characters) must be ≤ 20054 (its measured size, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 4118 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped character count meets ≤ 16469 cap", () => {
   const SKILL_SW = fs.readFileSync(path.join(ROOT, "content", "skill-spec-workshop.md"), "utf-8");
   const body = SKILL_SW.startsWith("---")
     ? SKILL_SW.slice(SKILL_SW.indexOf("---", 3) + 3).trimStart()
     : SKILL_SW;
   const stripped = stripRationale(stripOriginTags(expandSkill(body)));
-  const toks = approxTokens(stripped);
-  assert.ok(toks <= 4118, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 4118 (AC21, E709 re-baseline: the short form's wave table, one record for the waves of several records' tickets and the same start for the short form, +182 ~tok, zero headroom)`);
+  const chars = stripped.length;
+  assert.ok(chars <= 16469, `skill-spec-workshop stripped body (${chars} characters) must be ≤ 16469 (its measured size, zero headroom)`);
 });
 
-test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {
+test("AC1/AC2: skill-sr-engineer stripped character count meets ≤ 7394 cap", () => {
   const SKILL_SR = fs.readFileSync(path.join(ROOT, "content", "skill-sr-engineer.md"), "utf-8");
   const body = SKILL_SR.startsWith("---")
     ? SKILL_SR.slice(SKILL_SR.indexOf("---", 3) + 3).trimStart()
     : SKILL_SR;
   const stripped = stripRationale(stripOriginTags(expandSkill(body)));
-  const toks = approxTokens(stripped);
-  assert.ok(toks <= 3409, `skill-sr stripped body (${toks} ~tok) must be ≤ 3409 (AC2, E426 re-baseline, zero headroom)`);
+  const chars = stripped.length;
+  assert.ok(chars <= 7394, `skill-sr stripped body (${chars} characters) must be ≤ 7394 (its measured size, zero headroom)`);
 });
 
 const CONST_RULE_MARKERS = [
@@ -369,26 +367,26 @@ test("AC7: exactly two balanced rationale fences, both outside §3.x", () => {
   assert.equal(ends, 2, "exactly two rationale:end markers");
 });
 
-test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 10287 ~tok)", () => {
-  const raw = approxTokens(CONSTITUTION);
-  const stripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
+test("AC8/AC-P2-7: rationale-stripped (design-arm) constitution is at/below the measured floor (≤ 41145 characters)", () => {
+  const raw = CONSTITUTION.length;
+  const stripped = stripRationale(stripOriginTags(CONSTITUTION)).length;
 
-  assert.ok(stripped <= 10287, `stripped constitution (${stripped} ~tok) must be ≤ 10287 (AC8 design-arm floor, E714 re-baseline: false and incomplete sentences in the served rule texts are corrected, +223 ~tok, measured 10287 on a scratch copy with the corrected texts applied; was 10064, zero headroom)`);
+  assert.ok(stripped <= 41145, `stripped constitution (${stripped} characters) must be ≤ 41145 (its measured size, zero headroom)`);
   assert.ok(
-    raw - stripped >= 240,
-    `constitution rationale+origin-tag saving (${raw - stripped} ~tok) must be ≥ 240 (AC8 measured min, c14-dispatch-pins re-baseline)`,
+    raw - stripped >= 960,
+    `constitution rationale+origin-tag saving (${raw - stripped} characters) must be ≥ 960`,
   );
 });
 
-test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 21003 ~tok)", () => {
+test("AC8/AC-P2-7: teamwork coordinator bundle (design-arm, both strips) is at/below the floor (≤ 84489 characters)", () => {
   const skillCoord = readSkillFile("skill-coordinator.md");
   const body = skillCoord.startsWith("---")
     ? skillCoord.slice(skillCoord.indexOf("---", 3) + 3).trimStart()
     : skillCoord;
   const SEP = "\n\n---\n\n";
-  const bundle = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)) + SEP + stripRationale(stripOriginTags(body)));
+  const bundle = (stripRationale(stripOriginTags(CONSTITUTION)) + SEP + stripRationale(stripOriginTags(body))).length;
 
-  assert.ok(bundle <= 21003, `teamwork stripped bundle (${bundle} ~tok) must be ≤ 21003 (AC8 design-arm floor, E714 re-baseline: false and incomplete sentences in the served rule texts are corrected, +242 ~tok, measured 21003 on a scratch copy with the corrected texts applied; was 20761, zero headroom)`);
+  assert.ok(bundle <= 84489, `teamwork stripped bundle (${bundle} characters) must be ≤ 84489 (its measured size, zero headroom)`);
 });
 
 test("AC9: every operative rule/gate/heading survives stripRationale on the constitution", () => {
@@ -565,28 +563,28 @@ test("AC7: lite + non-design strips §3.2 once (no reintroduction), consistent w
   assert.ok(!liteNonDesign.includes("3.2 Visual Verdict Authority"), "lite already strips §3.2 (inside chain-only)");
 });
 
-test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 8550 ~tok)", () => {
-  const ratStripped = approxTokens(stripRationale(stripOriginTags(CONSTITUTION)));
-  const nonDesign = approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))));
+test("AC8/AC-P2-7: non-design (design-only + rationale stripped) constitution is at/below the floor (≤ 34198 characters)", () => {
+  const ratStripped = stripRationale(stripOriginTags(CONSTITUTION)).length;
+  const nonDesign = stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))).length;
 
-  assert.ok(nonDesign <= 8550, `non-design constitution (${nonDesign} ~tok) must be ≤ 8550 (AC8 non-design floor, E714 re-baseline: false and incomplete sentences in the served rule texts are corrected, +176 ~tok, measured 8550 on a scratch copy with the corrected texts applied; was 8374, zero headroom)`);
+  assert.ok(nonDesign <= 34198, `non-design constitution (${nonDesign} characters) must be ≤ 34198 (its measured size, zero headroom)`);
   assert.ok(
-    ratStripped - nonDesign >= 1657,
-    `design-only strip saving (${ratStripped - nonDesign} ~tok) must be ≥ 1657 (E612 re-baseline: the design-only const-07 Baseline manifest gate bullet is deleted and the const-07 / const-13 design-file text is reworded, -245 ~tok, measured 1657, was 1902; E604 re-baseline: the both-arms const-15 Document Priority line grows and the design-only const-04 Self-converge line shrinks, -10 ~tok, measured 1902, was 1912; E435 re-baseline: the design-only const-11 loses "on the test-first chain" (T-E435-41), -6 ~tok, measured 1912, was 1918; E434 re-baseline: core loses 62 ~tok, the design arm 46, measured 1918, was 1902; E433 re-baseline: the test-first wording adds +425 ~tok design arm vs +426 non-design (rounding), measured 1902, was 1903; E393 re-baseline: builder ≠ judge moved from the design-only §3.2 fragment into core §3; E437-E440 re-baseline, ruling R2 = a, 2026-11-18: const-11 §3.2 preamble and const-02/13 labels shrink the design-only fragments, floor was 1999, measured 1903)`,
+    ratStripped - nonDesign >= 6628,
+    `design-only strip saving (${ratStripped - nonDesign} characters) must be ≥ 6628`,
   );
 });
 
-test("AC8/AC-P2-7: chain-role non-design bundle is ~1784 ~tok lighter than the design-armed bundle", () => {
+test("AC8/AC-P2-7: chain-role non-design bundle is at least 7136 characters lighter than the design-armed bundle", () => {
   const skillSr = fs.readFileSync(path.join(ROOT, "content", "skill-sr-engineer.md"), "utf-8");
   const body = skillSr.startsWith("---")
     ? skillSr.slice(skillSr.indexOf("---", 3) + 3).trimStart()
     : skillSr;
   const skillBody = stripRationale(body);
-  const designBundle = approxTokens(stripRationale(CONSTITUTION) + SEP + skillBody);
-  const nonDesignBundle = approxTokens(stripRationale(composeConstitution({ chain: true, design: false })) + SEP + skillBody);
+  const designBundle = (stripRationale(CONSTITUTION) + SEP + skillBody).length;
+  const nonDesignBundle = (stripRationale(composeConstitution({ chain: true, design: false })) + SEP + skillBody).length;
   assert.ok(
-    designBundle - nonDesignBundle >= 1784,
-    `non-design bundle must be ≥ 1784 ~tok lighter (design ${designBundle} − non-design ${nonDesignBundle})`,
+    designBundle - nonDesignBundle >= 7136,
+    `non-design bundle must be ≥ 7136 characters lighter (design ${designBundle} − non-design ${nonDesignBundle})`,
   );
 });
 

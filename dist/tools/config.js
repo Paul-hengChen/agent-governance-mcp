@@ -12,6 +12,8 @@ export const CUT_APPROVAL_AUTO_TIER_DEFAULTS = {
 };
 export const DEFAULT_WAVE_DONE_AT = "merged";
 const isWaveDoneAt = (v) => v === "merged" || v === "pr-open";
+const LAUNCH_WINDOW_KINDS = ["lane", "integrator", "conductor"];
+const LAUNCH_WINDOW_FIELDS = ["model", "effort"];
 const isPrHostSetting = (v) => v === "github" || v === "azure-devops" || v === "none";
 const NODE_MODULES_LINK_UNSAFE_RE = /[*?[\]\\\x00-\x1f\x7f]/;
 function normalizeNodeModulesLink(entry) {
@@ -80,6 +82,36 @@ export function parseSisterRepos(value) {
             repos.push(repo);
     }
     return repos.length > 0 ? repos : null;
+}
+function isPlainObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function parseLaunchOptions(value) {
+    if (!isPlainObject(value))
+        return { unusable: ["launchOptions"] };
+    const options = {};
+    const unusable = [];
+    for (const kind of LAUNCH_WINDOW_KINDS) {
+        if (!Object.hasOwn(value, kind))
+            continue;
+        const fields = value[kind];
+        if (!isPlainObject(fields)) {
+            unusable.push(`launchOptions.${kind}`);
+            continue;
+        }
+        const usable = {};
+        for (const field of LAUNCH_WINDOW_FIELDS) {
+            if (!Object.hasOwn(fields, field))
+                continue;
+            const setting = fields[field];
+            if (isNonEmptyString(setting))
+                usable[field] = setting;
+            else
+                unusable.push(`launchOptions.${kind}.${field}`);
+        }
+        options[kind] = usable;
+    }
+    return { options, unusable };
 }
 export const DEFAULT_TICKET_DIR = "docs/tickets";
 function isUsableTicketDir(value) {
@@ -277,6 +309,13 @@ function loadConfigEntry(workspacePath) {
         else
             waveDoneAtRejected = { value: payload.waveDoneAt };
     }
+    let launchOptionsUnusable;
+    if (Object.hasOwn(payload, "launchOptions")) {
+        const { options, unusable } = parseLaunchOptions(payload.launchOptions);
+        if (options !== undefined)
+            result.launchOptions = options;
+        launchOptionsUnusable = unusable;
+    }
     let architectureMapRejected;
     if (Object.hasOwn(payload, "architectureMap")) {
         if (isValidArchitectureMapPath(payload.architectureMap))
@@ -287,6 +326,8 @@ function loadConfigEntry(workspacePath) {
     const entry = { config: result, mtimeMs: currentMtime, error: null };
     if (waveDoneAtRejected !== undefined)
         entry.waveDoneAtRejected = waveDoneAtRejected;
+    if (launchOptionsUnusable !== undefined)
+        entry.launchOptionsUnusable = launchOptionsUnusable;
     if (architectureMapRejected !== undefined)
         entry.architectureMapRejected = architectureMapRejected;
     configCache.set(workspacePath, entry);
@@ -327,6 +368,10 @@ export function resolveWaveDoneAt(workspacePath) {
     const entry = loadConfigEntry(workspacePath);
     const waveDoneAt = entry.config.waveDoneAt ?? DEFAULT_WAVE_DONE_AT;
     return entry.waveDoneAtRejected === undefined ? { waveDoneAt } : { waveDoneAt, rejected: entry.waveDoneAtRejected.value };
+}
+export function resolveLaunchOptions(workspacePath) {
+    const entry = loadConfigEntry(workspacePath);
+    return { launchOptions: entry.config.launchOptions ?? {}, unusable: entry.launchOptionsUnusable ?? [] };
 }
 export function resolveArchitectureMap(workspacePath) {
     const entry = loadConfigEntry(workspacePath);

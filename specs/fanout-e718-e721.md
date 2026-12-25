@@ -1,8 +1,8 @@
 # Fan-out: E718–E721（專案審查後續第 1 批：視窗的模型與 git 限制、整合者的監看、審票的讀法、用量報告）
-base: 57a03fff    integration branch: integ/e718-e721
+base: 6272c845    integration branch: integ/e718-e721
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。一波、四條 lane，尚未派工。**
+**狀態：已結案 2026-12-26。一波、四條 lane：E718–E721 都經 `integ/e718-e721` 合進 `main`，票都是 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-25-review-followups-run-1.md」，2026-12-26）。票面以 `docs/tickets/E718.md`–`E721.md` 與該討論紀錄的 Q1–Q17 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -82,9 +82,45 @@ Q5、Q14、Q17 不需要情境（討論紀錄 *Tickets* 段與 Q17）。
 
 - e718、e719、e720、e721：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 6272c84
+- 目標分支對 origin：一致
+- git status：2 項：?? docs/discussions/2026-12-26-review-followups-run-2.md；?? docs/drafts/
+- worktree：primary（main ← integ/e718-e721 @ 1af07d2）
+- lane-status：primary（main ← integ/e718-e721 @ 1af07d2）release-cd-v6.1.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E718–E721 四條 lane 經 `integ/e718-e721` 合進 `main`，票都是 `done`，沒有停票，沒有新發現要開票。lane merge：e719 `c6a0055e`、e718 `e8e3be8a`、e721 `deefdd13`、e720 `6aa09de0`。
+- lane 紀錄在 `.current/history/2026-12/<lane>/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查：e718、e720、e721 第 1 輪通過；e719 第 1 輪因信箱監看的三個測試缺口退回，第 2 輪通過。追加情境 6 個：E718 S10、E719 S14–S18。
+- 沒有實測的地方：E718 的拒絕規則與變長的啟動命令沒有在真的終端機視窗試過；這台機器上 lane 的命令是 655 bytes（不帶模型與 effort），票面提到的 1,024 bytes 上限也沒有實測。下一次啟動器或調節器開窗時就會第一次用到。
+- code-reviewer 的 recommended 意見（不開票）：E721——`scripts/usage-report.mjs` 依字面比對目錄，`--workspace` 給符號連結路徑時會印 no session matched 並 exit 0，說明文件沒有提醒；用預設的目前目錄不受影響。
+- code-reviewer 的 optional 意見（不開票）：E721——`docs/install.md` 沒說 left out 的行數只算報告內的 session，exit 64 沒列出缺少選項值與 `--since` 晚於 `--until`，沒有測試會在把其他目錄 session 的壞行也算進去時變紅；E719——`tools/lane-status.ts` 移除了沒人用的匯出 `diffWatchState`，有扣住的 ack 時每次讀取都重讀 `to-lane.md`；E720——已移除的 qa 報告有一句過時。
+- 用新的用量報告量這一波（到收尾時）：四條 lane 56.1 百萬、整合者視窗 27.8 百萬、調節器 1.3 百萬 cache-read token。整合者視窗還是用舊的監看跑的，新監看的效果要到下一次 fan-out 才量得到。
+### 待人類決定
+- 各種視窗用哪個模型與 effort：`launchOptions` 還沒有寫進 `.current/.config.json`，沒有設就用 Claude Code 自己的預設。調節器從 `origin/main` 讀這個鍵，所以要先合進 `main` 才生效。
+- 重啟還開著的 session 的 MCP server，之後的 `tw_*` 呼叫與 prompt 才會用合併後的程式與 SOP。
+- 什麼時候發版：E718–E721 還沒發版。
+- 要不要開下一波：本清單沒有下一波，結案。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-26 | 人類 | 核准票檔 E718–E721、波次表（第 1 波 E718、E719、E720、E721，沒有相依）、裁決 Q1–Q17 與 *Settled while cutting* 各點 | `docs/discussions/2026-12-25-review-followups-run-1.md`（`## Approval`，spec-workshop 核准），commit `31231481` |
 | 2026-12-26 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（4 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單的全 `opus`、`approval` 欄留空走 manifest tier；`content/**` 依核准的波次表按檔案分給 e719 與 e720；同一 commit 刪除已結案的 `specs/fanout-e710-e717.md` | 本整合者 session |
+| 2026-12-26 | 整合者 | 派工第 1 波：清單經 PR #508 合進 `main`（merge `6272c845`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，四個信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，一次三條 lane；primary 裡另一個 session 的未追蹤討論紀錄（`docs/discussions/2026-12-26-review-followups-run-2.md`）不屬於本清單，不 commit | 本整合者 session |
+| 2026-12-26 | 整合者 | cut 預審：e721（T-E721-01..07，S1–S11，lane commit `23fbb90e`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e721 to-integrator#1 |
+| 2026-12-26 | 整合者 | cut 預審：e718（T-E718-01..08，S1–S10，lane commit `c1d4ca82`）`close`；`check --cut` 0 out of bounds；追加情境 S10（五個比對完整命令的測試檔更新基準，都在擁有欄內）；`launchCommand` 以視窗種類決定拒絕清單，預設是較嚴的 lane；略過 architect | e718 to-integrator#1 |
+| 2026-12-26 | 整合者 | cut 預審：e719（T-E719-01..08，S1–S14，lane commit `5499f770`）`close`；`check --cut` 0 out of bounds；追加情境 S14（不帶 `--lanes` 的監看在到期時把消失的 lane 列為 `gone`）；監看新訊息行的格式由 pm 訂在 spec，整合者同意；略過 architect | e719 to-integrator#1 |
+| 2026-12-26 | 整合者 | cut 預審：e720（T-E720-01、T-E720-02，S1–S2，lane commit `16b4df78`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e720 to-integrator#1 |
+| 2026-12-26 | 整合者 | lane 驗證：e721 @ `c74fffcf`，CI run 51832457862 綠，`fanout check` 21 檔 0 out of bounds，T-E721-01..07 的 PASS 證據相符（第 1 輪通過，全套 5407/5407），票檔只動 `status:` 與 `Verification:` 行，S9、S10 的指令 exit 0，整合者對這台機器的紀錄實跑腳本正常，沒有新發現；審查意見 1 則 recommended（`--workspace` 給符號連結路徑時印 no session matched）、3 則 optional，不開票 | e721 to-integrator#2 |
+| 2026-12-26 | 整合者 | lane 驗證：e718 @ `3e824fad`，CI run 51832779948 綠，`fanout check` 43 檔 0 out of bounds，T-E718-01..08 的 PASS 證據相符（第 1 輪通過，全套 5399/5399），票檔只動 `status:`、`Verification:` 行與追加的 S10，`docs/tickets/E701.md` 只動 S1 的 Verification 行，S7–S10 的指令、`check:agent-map`、`check:no-comments` exit 0，建置出的命令實測 lane 與 conductor 各 19 條、integrator 14 條拒絕規則，沒有新發現、沒有審查意見；拒絕規則與命令長度沒有在真的視窗試過 | e718 to-integrator#2 |
+| 2026-12-26 | 整合者 | lane 驗證：e719 @ `d5a0ce54`，CI run 51833237222 綠，`fanout check` 36 檔 0 out of bounds，T-E719-01..08 的 PASS 證據相符（第 1 輪因信箱監看的三個測試缺口退回，第 2 輪通過，全套 5413/5413），票檔只動 `status:`、`Verification:` 行與追加的 S14–S18，票面七段文字逐字寫入、兩個被引用的檔案行數不變，S11、S13 的指令、`check:agent-map`、`check:no-comments` exit 0，golden 重擷取無差異，沒有新發現；兩則 optional 意見不需處理 | e719 to-integrator#2 |
+| 2026-12-26 | 整合者 | lane 驗證：e720 @ `c00c6b2c`，CI run 51834423543 綠，`fanout check` 14 檔 0 out of bounds，T-E720-01、T-E720-02 的 PASS 證據相符（第 1 輪通過，全套 5399/5399），票檔只動 `status:` 與 S1 的 `Verification:` 行，第 16 行與票面逐字相同、檔案維持 47 行，S2 的指令 exit 0，沒有新發現；一則 optional 意見不需處理 | e720 to-integrator#2 |
+| 2026-12-26 | 整合者 | 合併第 1 波：e719 `c6a0055e`、e718 `e8e3be8a`、e721 `deefdd13`、e720 `6aa09de0`，沒有衝突，每次 merge-invariants PASS；e721 先於 e720 合併（e720 的 CI 還在跑，兩條沒有共用檔案）；合併後 build 與 golden 無差異，audit、`check:agent-map`、`check:no-comments`、`--cites`、`check:bookkeeping` exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-26 | 整合者 | 收尾第 1 波：整合層 CI run 51835122778 綠（`6aa09de0`）；四條 lane 依序 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：e718 8 task／hop 4、e719 8 task／hop 7／退回 1 次、e720 2 task／hop 4、e721 7 task／hop 4，都在上限內；清單結案 | 本整合者 session |

@@ -138,7 +138,7 @@ test("S12: open uses the launcher's command (the iTerm2 driver wraps it in the s
   assert.equal(await cli(C, env, ["open", "--manifest", env.manifest, "--wave", "2"], h), 0, dump(h));
   const { id, command } = h.driver.opens.at(-1);
   assert.equal(h.driver.opens.length, 1, "one window");
-  assert.equal(command, L.launchCommand(env.primary, "integrator"), "the launcher's command, unwrapped");
+  assert.equal(command, L.launchCommand(env.primary, "integrator", "integrator"), "the launcher's command, unwrapped");
   assert.ok(!command.includes("; exit"), "the conductor does not wrap the command itself (the driver does)");
   const writes = h.driver.win(id).writes;
   assert.deepEqual(writes, sent(INTEGRATOR_SLASH, INTEGRATOR_SLASH_NEW, takeoverLine(env.manifestKey, 2)), "old slash, new slash after Unknown command, then the take-over line");

@@ -36,7 +36,7 @@ How the file is read:
 - **Schema-versioned.** The file carries `schema_version`. An older file is upgraded and rewritten the first time the server reads it. See [docs/schema-versions.md](schema-versions.md).
 - **Re-read on change.** The server checks the file's modification time on every read, so an edit takes effect without a restart. A lane worktree reads its own copy: `agc feature start` copies a git-ignored `.current/.config.json` into the new lane once, so a later edit in the primary checkout does not reach a running lane. Change the lane's copy too.
 - **Never blocks the server.** A file that cannot be used (unreadable, not valid JSON, not a JSON object, or a `schema_version` newer than this server knows) is ignored as a whole and every default applies. In file mode every `tw_get_state` result then carries a `config_error` field that names the file and the problem; in HTTP mode `tw_get_state` does not report it.
-- **Most bad values are dropped silently.** Each key has its own rule for a usable value (listed in its section), and an unusable value usually reads as if the key were absent. The exceptions are in their sections: an invalid `taskPattern` makes the task tools fail, a bad `laneProtocolAddendum` path makes `fanout.mjs render` exit 2, and a bad `nodeModulesLinks` entry, `waveDoneAt` value, `architectureMap` path or `roleGuides` path is reported where it is read. Keys the server does not know are kept in the file and ignored.
+- **Most bad values are dropped silently.** Each key has its own rule for a usable value (listed in its section), and an unusable value usually reads as if the key were absent. The exceptions are in their sections: an invalid `taskPattern` makes the task tools fail, a bad `laneProtocolAddendum` path makes `fanout.mjs render` exit 2, and a bad `nodeModulesLinks` entry, `waveDoneAt` value, `launchOptions` value, `architectureMap` path or `roleGuides` path is reported where it is read. Keys the server does not know are kept in the file and ignored.
 - **Some tools read the file directly.** The `agc` commands, the two hooks and `fanout.mjs check --cut` read it as raw JSON (`agc feature` from the primary checkout). The lane launcher, the conductor and the other scripts that need it load it the way the server does, upgrade included. Each section names its readers.
 
 | Key | Type | Read by |
@@ -55,6 +55,7 @@ How the file is read:
 | `sisterRepos` | array of objects | the integrator, `fanout.mjs handoff --check` |
 | `ticketDir` | string (path) | the ticket checker, the server's AC-execution PASS check, the lane launcher, `fanout.mjs`, `scripts/batch-summary.mjs`, `scripts/check-scenario-tests.mjs`, the conductor, `agc init`, `agc feature`, and the roles that read or write ticket files |
 | `laneLaunchLimit` | positive integer | the lane launcher |
+| `launchOptions` | object | the lane launcher, the conductor |
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
 | `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`) |
@@ -389,12 +390,43 @@ Semantics:
 - **Who reads it.** Only the lane launcher, from the primary checkout's `.current/.config.json`.
 - **Known limitation: an abandoned lane releases its dependents.** `agc feature finish --abandoned` also leaves a finish record, and with `"knowledge": "local"` (or once the lane's branch is gone) the launcher takes that record as the depended-on lane being finished, although nothing merged. Before you run the launcher again after abandoning a lane, re-plan the lanes that depend on it.
 - **The windows refuse instead of asking.** The launcher opens each window in bypass permission mode with Claude Code's setting `permissions.denyInsteadOfPrompting`, and the conductor opens an integrator or a fresh conductor the same way. A command for which Claude Code would still show a Yes / No box is refused at once, and the agent is told why. The menu question tool is not offered, so a menu question becomes a question in text. The plan-mode tools are not offered either, and a question that an MCP server asks is cancelled. This needs Claude Code 2.1.319 or later. It is always on, with or without `unattendedAfterMinutes`, and no key switches it off.
+- **Every window refuses the git operations that no role may run**: `git reset`, `git clean`, `git rebase`, `git stash drop`, `git stash clear`, `git commit --amend`, a forced push, `git checkout -- <file>` and `git checkout --force`. A lane's window and a conductor's window also refuse `git push`, `gh pr create`, `gh pr merge`, `az repos pr create` and `az repos pr update`; the integrator's window does not, because the integrator pushes and opens the wave's pull request. The launcher and the conductor hand these rules over as Claude Code's setting `permissions.deny`. They hold in the window's subagents too, a refused command does not end the session, and no key switches them off.
+- **Limits of these rules.** A rule matches one spelling of a command: `git reset` is refused, `git -C . reset` is not. A commit whose message holds ` --amend` is refused although it amends nothing. Claude Code's documentation says that such rules are no security boundary: they stand behind the role's instructions and do not replace them.
 - **What can still wait.** Claude Code can still ask three things when a session starts: whether you trust a new folder, whether you approve the project's MCP servers and, until you have accepted it once, its warning about bypass permission mode. A window waits there until you answer; after two minutes the launcher or the conductor reports that the session did not start.
-- **A window that you open yourself**, the first conductor included, does not get the setting. To start it the same way, run this in the primary checkout, then invoke the `conductor` prompt. The first time, Claude Code shows its bypass warning here; accept it, and the later windows open without it:
+- **A window that you open yourself**, the first conductor included, gets neither the setting nor the rules above. To start it in the same mode with the setting, run this in the primary checkout, then invoke the `conductor` prompt. The first time, Claude Code shows its bypass warning here; accept it, and the later windows open without it:
 
   ```bash
   claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}'
   ```
+
+### `launchOptions` — model and effort per kind of window (optional)
+
+The lane launcher and the conductor open windows that run Claude Code. This key names the model and the effort that each kind of window starts with:
+
+```json
+{
+  "launchOptions": {
+    "lane": { "model": "sonnet", "effort": "high" },
+    "integrator": { "model": "opus", "effort": "high" },
+    "conductor": { "model": "sonnet" }
+  }
+}
+```
+
+| Kind | Window |
+|---|---|
+| `lane` | each lane session that the lane launcher opens: first start, relaunch or resume |
+| `integrator` | each integrator that the conductor opens |
+| `conductor` | the fresh conductor that a conductor opens after a wave |
+
+Semantics:
+
+- **Optional.** Each kind is an optional object with two optional fields. `model` goes to `claude --model` and `effort` to `claude --effort`, as written. An absent field adds no option, so Claude Code chooses as it does without the key: for example the model you last chose with `/model`.
+- **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when a field is not a string or is empty or only whitespace. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
+- **agc does not check that a model or an effort exists.** With an unknown model Claude Code starts and its first request fails; it ignores an unknown effort with a warning.
+- **Who reads it.** The lane launcher, once when it starts, from the primary checkout's `.current/.config.json`. The conductor, each time it opens a window, from the primary checkout under `"artifacts": "local"` and from `origin/<target>` otherwise, so without `"artifacts": "local"` a change counts for the conductor only once it is on the target branch.
+- **A window that you open yourself**, the first conductor included, does not read the key: type `--model` and `--effort` yourself. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
+- **Not for subagents.** The model of a subagent comes from its role's dispatch pin or its own definition, not from this key.
 
 ### `waveDoneAt` — when a wave counts as done (optional)
 
@@ -557,7 +589,7 @@ Semantics:
 
 ### The conductor — what it reads (no key of its own)
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` (with the same resolver as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to either key counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-and-effort-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
 
 To start a run, invoke the `conductor` prompt in the primary checkout, then send the path of your approved discussion record (the file spec-workshop wrote under `docs/discussions/`) as the next message. To ask what still stops a run before you start it, run `node <agc>/scripts/conductor.mjs precheck --record <record> [--target <branch>]` in the primary checkout, where `<agc>` is the folder agc is installed in. It runs the checks of `open --record` and looks where the record is: the version in your checkout must be the one on the target branch (`origin/<target>`), or, under `"knowledge": "local"`, the record must be in the primary checkout. It goes through every check and prints one `not ready — <reason>` line for each condition that is not met. It opens no window, starts no session and writes neither `agc-conductor.json` nor the mailbox; it only runs the `git fetch` that `open` also runs. It exits 0 when all conditions are met and exits 1 otherwise; wrong arguments, or a record that cannot be read, print the usage and exit 2.
 

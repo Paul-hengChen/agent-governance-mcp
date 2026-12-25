@@ -21,6 +21,7 @@ import {
   EXIT_LINE,
   BACKGROUND_ANSWER,
 } from "./fixtures/e443b/harness.mjs";
+import { LANE_SETTINGS } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
 
@@ -123,7 +124,7 @@ test("S2: the command the iTerm2 driver writes into a new session leaves no shel
   fs.writeFileSync(path.join(bin, "claude"), '#!/bin/sh\npwd -P > "$E468_MARK"\nprintf \'%s\\n\' "$@" >> "$E468_MARK"\n', { mode: 0o755 });
 
   const launch = L.launchCommand(wt, "lane-a");
-  assert.equal(launch, `cd ${L.shellQuote(wt)} && claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}' -n lane-a`, "launchCommand unchanged");
+  assert.equal(launch, `cd ${L.shellQuote(wt)} && claude --permission-mode bypassPermissions --settings '${LANE_SETTINGS}' -n lane-a`, "launchCommand returns a lane's command");
 
   const typeInto = (line) => {
     fs.rmSync(mark, { force: true });
@@ -143,7 +144,7 @@ test("S2: the command the iTerm2 driver writes into a new session leaves no shel
   assert.ok(fs.existsSync(mark), "Claude Code (stand-in) ran");
   const [cwd, ...args] = fs.readFileSync(mark, "utf8").trim().split("\n");
   assert.equal(cwd, wt, "it ran in the worktree");
-  assert.deepEqual(args, ["--permission-mode", "bypassPermissions", "--settings", '{"permissions":{"denyInsteadOfPrompting":true}}', "-n", "lane-a"]);
+  assert.deepEqual(args, ["--permission-mode", "bypassPermissions", "--settings", LANE_SETTINGS, "-n", "lane-a"]);
   assert.ok(!fs.existsSync(path.join(tmp, "PWNED")) && !fs.existsSync(path.join(wt, "PWNED")), "no command substitution ran");
 
   const calls = [];

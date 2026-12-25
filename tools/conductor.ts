@@ -4,8 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  loadConfig, resolveTicketDir, resolveWaveDoneAt, type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceConfig,
-  type WorkspaceKnowledgeMode,
+  loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, type LaunchWindowKind, type WaveDoneAt,
+  type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceConfig, type WorkspaceKnowledgeMode,
 } from "./config.js";
 import { isManifestClosed, parseManifest, resolveWorktree, type DispatchableLane } from "./fanout-manifest.js";
 import {
@@ -313,6 +313,16 @@ export function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run:
   return withRunConfig(primary, git, run, resolveWaveDoneAt);
 }
 
+export function resolveConductorLaunchOptions(primary: string, git: GitRunner, run: ConductorRun): { launchOptions: WindowLaunchOptions; unusable: string[] } {
+  return withRunConfig(primary, git, run, resolveLaunchOptions);
+}
+
+function conductorLaunchCommand(ctx: ConductorContext, deps: ConductorDeps, kind: LaunchWindowKind, target: string): string {
+  const { launchOptions, unusable } = resolveConductorLaunchOptions(ctx.primary, deps.git, conductorRun(ctx.primary, target));
+  for (const name of unusable) deps.err(LAUNCH_OUT.launchOptionUnusable(name));
+  return launchCommand(ctx.primary, kind, kind, launchOptions[kind]);
+}
+
 export function resolveConductorPrHost(primary: string, git: GitRunner, run: ConductorRun): PrHostResolution {
   const config: WorkspaceConfig = withRunConfig(primary, git, run, loadConfig);
   return resolvePrHost(primary, config, git);
@@ -514,7 +524,7 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
   const record = isRecord ? toPrimaryKey(ctx.primary, target.record) : state?.record ?? null;
   const manifest = isRecord ? null : toPrimaryKey(ctx.primary, target.manifest);
   const wave = isRecord ? 1 : target.wave;
-  const id = await deps.driver.open(launchCommand(ctx.primary, "integrator"));
+  const id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "integrator", branch));
   const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
   save(paths, deps, { ...base, step: "opening" });
   const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
@@ -797,7 +807,7 @@ async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: Condu
   };
   let id: string | undefined;
   try {
-    id = await deps.driver.open(launchCommand(ctx.primary, "conductor"));
+    id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "conductor", closed.target));
   } catch (e) {
     return fail(errText(e));
   }
