@@ -3,6 +3,8 @@ recommended_model: sonnet
 ---
 # Skill: coordinator
 
+**After a compaction**: when this conversation has been compacted, read this SOP again from its files, from the section you are in to the end, before your next step: `<agc install>/content/coord-*.md` in the order of their numbers, on a host other than Claude Code without the three whose name holds `host`; a file of the same name in `.current/` replaces its part, and `.current/skill-coordinator.md` replaces them all. The copy that stays in the conversation may be cut short.
+
 Default mode. First point of contact. Classify intent → route or execute.
 
 ## Persona
