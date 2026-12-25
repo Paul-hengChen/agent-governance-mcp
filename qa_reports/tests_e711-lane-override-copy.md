@@ -54,3 +54,9 @@ None of its own. The exact words that the tests ask for come from the ready test
 - AC22: the help on `eject` names only design/ and specs/
 - AC3, AC5: the note says "see docs/install.md" without "in agc's repository"
 
+## Checks
+
+- Full suite on the committed tests (`41880a0f`), `node scripts/test-lock.mjs -- npm test`: 5365 tests, 5357 pass, 8 fail, none skipped, exit code 1. The 8 are exactly the entries of the red-test list, as the spec predicted.
+- The run includes `npm run build`, `check:agent-map` and `check:no-comments`; all three pass. `npm audit --audit-level=high` finds nothing high or critical.
+- The suite runs headless.
+- `node scripts/check-tickets.mjs docs/tickets/E711.md`: 7 scenarios, 0 problems.
