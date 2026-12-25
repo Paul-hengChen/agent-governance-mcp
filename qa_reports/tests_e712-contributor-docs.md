@@ -41,3 +41,5 @@ None. The ticket gives the counts, the titles and the lists.
 ## Runs
 
 - The 139 test files that name a changed file, a fixture or a project skill: 1559 tests, 1555 passed, 4 failed. The four are the entries of the expected-red list.
+- Full suite at commit 90943533, `node scripts/test-lock.mjs -- npm test`: 5357 tests, 5353 passed, 4 failed, 0 skipped, exit code 1. The four are the entries of the expected-red list, and no other test is red.
+- The build, `check:agent-map`, `check:no-comments`, `check:md-tables` and `check:tickets` exit 0. `npm audit --audit-level=high` reports no high or critical finding (1 low, 7 moderate).
