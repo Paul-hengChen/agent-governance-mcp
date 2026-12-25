@@ -1,0 +1,2 @@
+# when .current/ can be searched but not listed, agc feature start copies no override file and no exemptions.json, and says nothing
+test/lane-override-copy.test.mjs | S8: a state folder that can be searched but not listed still gives the lane its override files and exemptions
