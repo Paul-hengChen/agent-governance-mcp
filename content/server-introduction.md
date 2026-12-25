@@ -9,7 +9,7 @@ Do not guess how agc works. Read the document that answers the question:
 The human starts a role by its prompt. When a request fits one of these stages, tell the human which prompt to start:
 
 - to plan a change and cut it into tickets: `spec-workshop`
-- to run approved tickets: `conductor`, then, as the next message, the path of their discussion record. The conductor needs Claude Code in iTerm2 on macOS; anywhere else: `integrator`, then, as the next message, `fan-out <record>`
+- to run approved tickets: `conductor`, then, as the next message, the path of their discussion record. The conductor needs Claude Code on macOS with iTerm2 installed; anywhere else: `integrator`, then, as the next message, `fan-out <record>`
 - to build one ticket or one feature with the whole role chain: `teamwork`
 - to edit one source file or a document, without new tests and without the chain: `teamwork-lite`
 

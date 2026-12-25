@@ -3,9 +3,9 @@
 > Companion to the constitution (`content/const-*.md`, composed per `prompts/constitution-manifest.ts`). This document is **non-normative**:
 > the constitution remains the single source of truth. Nothing here adds, relaxes, or
 > overrides a rule — it records the design intent and war-stories behind the rules that
-> are easiest to misread as arbitrary. References point **one-way**, from this doc to a
-> constitution section id (e.g. "see Constitution §3.2"); the constitution does not
-> reference back.
+> are easiest to misread as arbitrary. References point from this doc to a
+> constitution section id (e.g. "see Constitution §3.2"); the constitution points back
+> once, at the end of the §3.1 *Cut-Approval Gate* bullet, which names this file.
 >
 > Scope: §1, §3, §3.1, §3.2, §5, §6, §7.
 >
@@ -63,22 +63,22 @@ at the storage boundary, where no client prompt can route around them. The §3.1
 are that enforcement.
 
 **Visual evidence gate (v3.16.0).** The gate self-arms on `design/<active_feature>.md`
-with `## Mode` ≠ `no-design` — *not* on the presence of a `## Visual Baselines` section.
-This ordering is deliberate: arming on the baselines section would let an under-specified
+with `## Mode` ≠ `no-design` — *not only* on the presence of a `## Visual Baselines` section.
+This ordering is deliberate: arming on the baselines section alone would let an under-specified
 design file (no baselines) sail through as a silent non-UI pass — precisely retrospective
 B6 ("gate armed late"). So when armed but baselines are absent, PASS is *blocked* with
 `VISUAL_BASELINES_REQUIRED` and spec-workshop must add the section. When baselines
-are present, PASS additionally requires a `qa_reports/visual_<id>.md` evidence file per
-task. Non-UI workspaces (no design file, or `## Mode = no-design`) stay silent and
-pass-through — the gate is backwards-compatible by construction.
+are present, whatever the mode, PASS additionally requires a `qa_reports/visual_<id>.md` evidence
+file per task. Non-UI workspaces (no design file, or `## Mode = no-design` without that section) stay
+silent and pass-through — the gate is backwards-compatible by construction.
 
 **Report-schema gate (v3.26.0/v3.27.0).** Requiring an evidence file is not enough if the
 file can be empty or self-excusing. When the design declares
 `## Visual Structural Assertions`, PASS validates the report against
 `REQUIRED_VISUAL_SECTIONS` (Widget Shape Verification, Canonical State Verification,
-Structural Assertions, Region Diff, Allowed Differences, Verdict). A missing section, a
-failed/unverified structural row, or a non-PASS verdict returns
-`VISUAL_REPORT_INCOMPLETE`. This directly answers retrospective B4 ("no structural
+Structural Assertions, Region Diff, Allowed Differences, Verdict). A missing section, a failed or
+unverified canonical-state, structural or Region Diff row, an `accepted` surface not named under
+`## Allowed Differences`, or a non-PASS verdict returns `VISUAL_REPORT_INCOMPLETE`. This directly answers retrospective B4 ("no structural
 assertions": nothing checked is the focus bar present? is the group box present? is the
 primary button the accent color?). If the gate is armed but the design omits the
 assertions section entirely, PASS returns `VISUAL_ASSERTIONS_REQUIRED` — a hard error,
