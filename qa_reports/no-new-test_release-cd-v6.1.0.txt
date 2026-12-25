@@ -1,0 +1,10 @@
+# release-cd-v6.1.0 — no new test: evidence-only release gate, no code change; the human ruled that no new test is written. code-reviewer runs each proof: from specs/release-cd-v6.1.0.md at T-RELCD15-03.
+AC1 | no automated test — command scenario (backlog grep pipeline: the 43 ids, 45 rows); the judge runs the proof
+AC2 | no automated test — command scenario (checkPreMarks/applyDoneMarks one-liner for the 43 ids, version 6.1.0); the judge runs the proof
+AC3 | no automated test — command scenario (ancestry of the 43 merge tokens against HEAD and v6.0.1); the judge runs the proof
+AC4 | no automated test — command scenario (check-version, absence of the release/v6.1.0 branch and v6.1.0 tag, schema version values); the judge runs the proof
+AC5 | no automated test — command scenario (the existing full suite, npm test, plus the CI run lookup); the judge runs the proof
+AC6 | no automated test — command scenario (npm audit, live advisory data); the judge runs the proof
+AC7 | no automated test — command scenario (release.mjs start --bump minor --dry-run before the PASS; post-merge half manual); the judge runs the proof
+AC8 | no automated test — command scenario (checks on the coordinator-written CHANGELOG entry and the draft deletion); the judge runs the proof
+AC9 | no automated test — tw_get_state read-back after the judge's own PASS write; the judge runs the proof
