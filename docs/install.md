@@ -2,9 +2,9 @@
 
 > 90% of users only need [Claude Code (CLI)](#claude-code-cli). Skip to your client; ignore the rest.
 
-**Requirements**: Node.js 20+ (`node --version`) — enforced by `package.json` `engines`. Stdio mode has zero native deps. HTTP mode optionally pulls in `better-sqlite3` (needs Python + C++ toolchain on first install).
+**Requirements**: Node.js 20+ (`node --version`; npm only warns about an older one), npm 10.1+ (`npm --version`) and git. Stdio mode needs no native module. HTTP mode needs `better-sqlite3`, for which npm downloads a prebuilt binary (Python + C++ toolchain only where none exists for your platform).
 
-> ⏱️ First `npx` pull is **~30–60s**. Not a hang — subsequent runs are instant from the npx cache. If your hook `timeout` is < 60s, it appears broken on first install. This is the #1 install pitfall.
+> ⏱️ **Let the first download finish in a terminal, before your client starts the server.** `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init --help` downloads the release and then prints a help text. That takes about a minute, or longer on a slow connection, but Claude Code waits only 30 seconds for a server. A download that is cut off can leave a broken install; `npx clear-npx-cache` removes it, and the next run downloads again. Later starts take a few seconds and need the network too, because `npx` asks GitHub for the tag each time. If they take more than 30 seconds, give Claude Code a longer limit in milliseconds, for example `MCP_TIMEOUT=120000 claude`.
 
 ---
 
@@ -22,19 +22,22 @@
 | Gemini CLI / Code Assist | [↓ here](#gemini-cli--code-assist) |
 | Google Anti-Gravity | [↓ here](#google-anti-gravity) |
 
-All clients point at the same command: `npx -y github:Paul-hengChen/agent-governance-mcp#v6.0.1`.
+All clients point at the same command: `npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1`. `--allow-git=root` is for npm 12 and later, which refuse packages from GitHub without it (`EALLOWGIT`); older versions work with or without it. `--omit=optional` leaves out the packages that only [HTTP mode](http-mode.md) needs, 250 MB or more.
 
 ---
 
 ## Claude Code (CLI)
 
-Writes to `~/.claude.json`. Uses the CLI's own command:
+Writes to `~/.claude.json`. Uses the CLI's own command. The first line below only downloads the release; let it finish:
 
 ```bash
-claude mcp add -s user agent-governance-mcp -- npx -y github:Paul-hengChen/agent-governance-mcp#v6.0.1
+npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init --help
+claude mcp add -s user agent-governance-mcp -- npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1
 claude mcp list
 # agent-governance-mcp: ... - ✓ Connected
 ```
+
+If the list says `Not checked`, Claude Code has not been opened in this folder yet: start `claude` there once, accept the folder, then run the last command again.
 
 > ⚠️ Do **NOT** put `mcpServers` in `~/.claude/settings.json`. Claude Code CLI ignores that key (it's Claude Desktop's format).
 
@@ -53,27 +56,27 @@ Edit `claude_desktop_config.json`:
   "mcpServers": {
     "agent-governance-mcp": {
       "command": "npx",
-      "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
+      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
     }
   }
 }
 ```
 
-Restart Claude Desktop. Claude Desktop does **not** support the SessionStart hook — invoke roles via the prompt picker instead.
+Restart Claude Desktop. Claude Desktop does **not** support the SessionStart hook — invoke roles via the prompt picker instead. It does not start the server in your project's folder, so give the project's absolute path as the prompt's `workspace_path` argument.
 
 ---
 
 ## Cursor
 
-Edit `~/.cursor/mcp.json` (global) or `<project>/.cursor/mcp.json` (per-project). Same JSON block as Claude Desktop. Verify via Settings → Features → MCP (should show ✓).
+Edit `~/.cursor/mcp.json` (global) or `<project>/.cursor/mcp.json` (per-project). Same JSON block as Claude Desktop. Restart the app, then check the server under **Customize** in the sidebar. Cursor's documentation now calls it Grok Build; the files keep their names.
 
 ## Windsurf
 
-Edit `~/.codeium/windsurf/mcp_config.json`. Same JSON block.
+Windsurf is now called Devin Desktop. Click **Customize** in the agent sidebar, then **MCPs**, and open the config file under **This computer**: `~/.config/devin/mcp_config.json` on macOS and Linux, `%APPDATA%\devin\mcp_config.json` on Windows. Same JSON block.
 
 ## Cline (VS Code)
 
-Edit `cline_mcp_settings.json` (open via command palette → `Cline: Open MCP Settings`). Same JSON block.
+In the Cline panel click the **MCP Servers** icon, open the **Configure** tab and click **Configure MCP Servers**: that opens `cline_mcp_settings.json`. Same JSON block.
 
 ## Continue
 
@@ -85,6 +88,8 @@ mcpServers:
     command: npx
     args:
       - "-y"
+      - "--allow-git=root"
+      - "--omit=optional"
       - "github:Paul-hengChen/agent-governance-mcp#v6.0.1"
 ```
 
@@ -96,10 +101,8 @@ Edit `~/.config/zed/settings.json` (uses `context_servers`, not `mcpServers`):
 {
   "context_servers": {
     "agent-governance-mcp": {
-      "command": {
-        "path": "npx",
-        "args": ["-y", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
-      }
+      "command": "npx",
+      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
     }
   }
 }
@@ -111,13 +114,13 @@ Edit `~/.gemini/settings.json`. Same JSON block as Claude Desktop.
 
 ## Google Anti-Gravity
 
-Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y github:Paul-hengChen/agent-governance-mcp#v6.0.1`.
+Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1`.
 
 ---
 
 ## Mark the workspace
 
-The opt-in SessionStart hook (Claude Code) is a silent no-op unless the workspace contains **any of** `.current/`, `tasks.md`, or `TODO.md`, which keeps unrelated projects clean. `agc init` (below) creates `.current/.config.json` and `tasks.md`.
+The opt-in SessionStart hook (Claude Code) is a silent no-op unless the workspace contains **any of** `.current/`, `tasks.md`, or `TODO.md`, which keeps unrelated projects clean. `agc init` (below) creates `.current/.config.json` and `tasks.md`, adds the agc block to `CLAUDE.md` or `CLAUDE.local.md`, and creates `AGENTS.md` and `.antigravityrules` when they do not exist. If you had no `tasks.md`, `--artifacts=repo` (or a folder outside git) also gives you `.current/_primary/tasks.md`, the task list the tools write; the root `tasks.md` is then only an index, which they never write.
 
 ```bash
 mkdir -p .current
@@ -127,8 +130,12 @@ mkdir -p .current
 
 Or use the bundled scaffolder:
 ```bash
-npx -y --package=github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init
+npx -y --allow-git=root --omit=optional --package=github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init
 ```
+
+The rest of this guide writes `agc` for short. `npx` does not install that command: type the command above with other words in place of `init`, or define the short form in your shell's start file: `alias agc='npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc'`. Leave out the `# …` comments when you copy a command: zsh, the default shell on macOS, hands them to `agc`, and most commands then refuse to run.
+
+`agc init` also writes `"host": "claude-code"` into `.current/.config.json`, which gives the coordinator its Claude Code parts (subagent dispatch, the token budget check). If you use another client, set `host` to another name, for example `"cursor"`. A workspace marked by hand has no `host`: with Claude Code, run `agc init` or add the key yourself ([docs/config.md](config.md#host--the-agent-host-role-guides-are-composed-for-optional)).
 
 ### Keeping governance artifacts out of git: `agc init --artifacts=local|repo`
 
@@ -140,8 +147,8 @@ agc init --artifacts=local    # keep them out of git
 agc init --artifacts=repo     # track them like any other file
 ```
 
-- **`local` (the default)** adds `/.current/`, `/tasks.md`, `/qa_reports/`, `/review_reports/` to the repo's shared `.git/info/exclude` (`git rev-parse --git-common-dir`), never to the tracked `.gitignore` — teammates who don't use agc see no change. The flip side: the exclude does not travel with a clone, so each checkout runs `agc init` once. Going from `local` to `repo` later is a single `git add`; going the other way leaves the files in git history, which is why `local` is the default.
-- **`repo`** writes only the config key. It does not touch `.git/info/exclude` (and does not remove rules an earlier `local` run added — they have no effect on tracked files).
+- **`local` (the default)** adds `/.current/`, `/tasks.md`, `/qa_reports/`, `/review_reports/` to the repo's shared `.git/info/exclude` (`git rev-parse --git-common-dir`), never to the tracked `.gitignore` — teammates who don't use agc see no change. The flip side: the exclude does not travel with a clone, so each checkout runs `agc init` once. Going from `local` to `repo` later takes three steps: `agc init --artifacts=repo`, delete the four rules from `.git/info/exclude`, then `git add`; while the rules are there, git refuses to add the paths and ignores new files under them. Going the other way leaves the files in git history, which is why `local` is the default.
+- **`repo`** writes only the config key. It does not touch `.git/info/exclude`: rules an earlier `local` run added stay, and git ignores every untracked file under those paths until you delete them by hand (`agc check` reports them).
 - **Already-tracked paths.** An exclude rule does nothing for a file git already tracks. With an explicit `--artifacts=local` on such a repo, `agc init` still writes the rules and the key, then prints the tracked paths, the exact `git rm -r --cached …` command that would untrack them, and a note that history still contains the files. It never runs that command for you.
 - **Flag omitted on an already-tracked repo.** The `local` default is *not* applied: no exclude rules and no `"artifacts"` key are written; `agc init` lists the tracked paths and asks you to re-run with `--artifacts=local` or `--artifacts=repo`.
 - **Re-running** without the flag keeps whatever is already declared; pass the flag again to switch.
@@ -171,7 +178,7 @@ agc init --adapter=local     # the block goes in CLAUDE.local.md, kept out of gi
 
 - **`local`** writes the block to `CLAUDE.local.md` beside `CLAUDE.md` and adds `/CLAUDE.local.md` (in a subdirectory workspace, the prefixed rule, e.g. `/sub/CLAUDE.local.md`) to the repo's shared `.git/info/exclude`, never to the tracked `.gitignore`. Claude Code loads `CLAUDE.local.md` together with `CLAUDE.md`, so the block works the same there, and `CLAUDE.md` is left byte-for-byte as it was. Like the artifact rules, the exclude does not travel with a clone, so each checkout runs `agc init` once. Outside a git repository the file is still written and the exclude write is skipped with a one-line note. A workspace path segment unsafe for an exclude rule is refused as for `--artifacts=local` (exit 2, nothing written).
 - **`shared`** writes the block to `CLAUDE.md`. When a run newly adds the block to a `CLAUDE.md` that git tracks, `agc init` prints a one-line note suggesting `--adapter=local`. It runs no git command either way.
-- **Flag omitted (first-install default).** `local` is picked only on a first install into a team file: inside a git repository, `CLAUDE.md` tracked, artifacts mode `local`, and no agc block in `CLAUDE.md` yet. Every other case is `shared` — `CLAUDE.md` untracked or absent, outside a git repository, `--artifacts=repo`, artifact paths already tracked with no mode declared, or a `CLAUDE.md` that already holds the block (an existing install, whose block is updated in place). A re-run keeps the block in `CLAUDE.local.md` when it is already there and `CLAUDE.md` holds none: `local` is then picked in any artifacts mode, inside or outside a git repository, before the first-install conditions are tested. If that re-run's workspace path has a segment unsafe for an exclude rule, it is refused the same way (exit 2, nothing written): the message says `local` was picked because `CLAUDE.local.md` already holds the agc block, names the segment, and suggests renaming the directory or moving the block into `CLAUDE.md`. An explicit `--adapter` always wins.
+- **Flag omitted (first-install default).** `local` is picked on a first install into a team file (inside a git repository, `CLAUDE.md` tracked, artifacts mode `local`, and no agc block in `CLAUDE.md` yet), and with [`--knowledge=local`](#keeping-knowledge-files-out-of-git-too-agc-init---knowledgelocalrepo) when `CLAUDE.md` holds no agc block. Every other case is `shared` — `CLAUDE.md` untracked or absent, outside a git repository, `--artifacts=repo`, artifact paths already tracked with no mode declared, or a `CLAUDE.md` that already holds the block (an existing install, whose block is updated in place). A re-run keeps the block in `CLAUDE.local.md` when it is already there and `CLAUDE.md` holds none: `local` is then picked in any artifacts mode, inside or outside a git repository, before the first-install conditions are tested. If that re-run's workspace path has a segment unsafe for an exclude rule, it is refused the same way (exit 2, nothing written): the message says `local` was picked because `CLAUDE.local.md` already holds the agc block, names the segment, and suggests renaming the directory or moving the block into `CLAUDE.md`. An explicit `--adapter` always wins.
 - **Moving an existing block.** `agc init --adapter=local` over a `CLAUDE.md` that already holds the block writes the block to `CLAUDE.local.md` but never edits the shared `CLAUDE.md`. It prints a note asking you to delete the lines from `<!-- BEGIN agc-adapter -->` to `<!-- END agc-adapter -->` in `CLAUDE.md` by hand and commit that change. Until you do, Claude Code reads the block twice and `agc check` reports it in both files.
 - An invalid value (`--adapter=foo`, or `--adapter` with no value) exits 2 with a usage error and writes nothing. `--adapter local` (space form) works like `--adapter=local`.
 
@@ -192,12 +199,12 @@ agc init --knowledge=repo                      # back to tracking the knowledge 
 - **Needs local artifacts.** `--knowledge=local` with `--artifacts=repo` (or an already-declared `repo`) exits 2 and writes nothing: each lane's seed record lives in the git-ignored `.current/`.
 - **Adapter default.** With the mode on and no `--adapter`, the agc block goes in `CLAUDE.local.md` (kept out of git) unless `CLAUDE.md` already holds it, so init never creates an untracked `CLAUDE.md`. An explicit `--adapter` still wins.
 - **Already-tracked paths.** As for artifacts, an exclude rule does nothing for a tracked file: `agc init` prints the tracked knowledge paths, the exact `git rm -r --cached …` command that would untrack them, and a note that history still contains them. It never runs that command for you.
-- **`repo`** writes only the config key and leaves any rules an earlier `local` run added. **Re-running** without the flag keeps the declared value. An invalid value (`--knowledge=foo`) exits 2 with a usage error and writes nothing.
+- **`repo`** writes only the config key and leaves any rules an earlier `local` run added; delete them from `.git/info/exclude` by hand before you `git add` the files. **Re-running** without the flag keeps the declared value. An invalid value (`--knowledge=foo`) exits 2 with a usage error and writes nothing.
 - **Lanes.** `agc feature start`, `agc feature reseed` and `agc feature finish` (below) keep the lane flow working in this mode: a lane gets a snapshot of the knowledge files, and finish brings back what the lane created or changed.
 
 ### Recording the pull-request host: `agc init --pr-host=github|azure-devops|none`
 
-The conductor and the integrator need to know where this repository opens pull requests. Without the flag, `agc init` reads `git remote get-url origin`, prints the host it detected (`github` for `github.com`, `azure-devops` for an Azure DevOps host, `none` with no origin remote) and the command that records it, and writes nothing: re-running with the flag is the confirmation. The value is stored as `"prHost"` in `.current/.config.json` ([docs/config.md](config.md#prhost--pull-request-host-optional)).
+The conductor, the integrator, spec-workshop and the coordinator need to know where this repository opens pull requests. Without the flag, `agc init` reads `git remote get-url origin`, prints the host it detected (`github` for `github.com`, `azure-devops` for an Azure DevOps host, `none` with no origin remote) and the command that records it, and writes nothing: re-running with the flag is the confirmation. The value is stored as `"prHost"` in `.current/.config.json` ([docs/config.md](config.md#prhost--pull-request-host-optional)).
 
 ```bash
 agc init --pr-host=azure-devops   # record the host
@@ -210,17 +217,17 @@ agc pr-host                       # print the resolved host and where it came fr
 
 ### Recording whether a wave's pull request may merge on its own: `agc init --pr-auto-merge=true|false`
 
-The integrator needs to know whether it may arm auto-merge on a wave's pull request. `--pr-auto-merge` records the answer as the boolean `"prAutoMerge"` in `.current/.config.json` ([docs/config.md](config.md), section `prAutoMerge`); agc never writes the key on its own.
+The integrator, spec-workshop and the coordinator need to know whether they may arm auto-merge on a pull request they open. `--pr-auto-merge` records the answer as the boolean `"prAutoMerge"` in `.current/.config.json` ([docs/config.md](config.md), section `prAutoMerge`); agc never writes the key on its own.
 
 ```bash
-agc init --pr-auto-merge=false   # the integrator does not arm auto-merge
-agc init --pr-auto-merge=true    # the integrator arms auto-merge
+agc init --pr-auto-merge=false   # no role arms auto-merge
+agc init --pr-auto-merge=true    # they arm auto-merge
 ```
 
 - **Recording it.** The flag writes the key as JSON `true` or `false`, overwriting an earlier value, and prints `agc init — prAutoMerge <value> recorded`. `--pr-auto-merge true` (space form) works the same.
 - **An invalid value** (anything but `true` or `false`, or the flag with no value) exits 2 with a usage error and writes nothing.
 - **Flag omitted.** The key is left as it is and nothing about it is printed.
-- **What the integrator does with it.** The key counts only under `waveDoneAt` `"merged"` (the default): `true` arms auto-merge, `false` leaves the merge to the human, and with no key the integrator asks the human and prints the `agc init --pr-auto-merge=<true|false>` command that keeps the answer. Under `"pr-open"` it arms nothing.
+- **What the integrator does with it.** The key counts only under `waveDoneAt` `"merged"` (the default): `true` arms auto-merge, `false` leaves the merge to the human, and with no key the integrator asks the human and prints the `agc init --pr-auto-merge=<true|false>` command that keeps the answer. Under `"pr-open"` it arms nothing. spec-workshop and the coordinator arm auto-merge on the pull requests for their own documents, such as the discussion record and the backlog, unless the key is `false`.
 - **An unreadable config.** If `.current/.config.json` is not valid JSON, the key is not added, the file is left untouched and a warning says so.
 
 ### Checking an edited scratch copy: `agc trial`
@@ -262,7 +269,7 @@ agc feature start e73-agc-feature-lifecycle --base develop --path ~/lanes/e73
   - **`node_modules` links.** By default the lane's root `node_modules` is a **symlink** to the primary checkout's (no `npm install` needed in the lane). The primary checkout's `.current/.config.json` key `nodeModulesLinks` replaces that default with a list of directories to link (`"."` for the root; `[]` links nothing); see the `nodeModulesLinks` section of [docs/config.md](config.md). If the primary checkout has no `node_modules` at a listed location, the lane is still created, with a warning to run `npm install` in primary first.
   - **Shared `node_modules` warning:** never run `npm ci` / `npm install` inside the lane. `npm ci` deletes the directory first, which would delete primary's real `node_modules` through the link. For an independent install, `rm node_modules` in the lane (this removes only the link), then run `npm ci` there.
   - If the primary checkout has a `.env`, it is byte-copied into the lane (never over a `.env` the checkout already produced).
-  - **Workspace config.** If the primary checkout has `.current/.config.json`, it is byte-copied into the lane, but only when the lane has none after checkout and git ignores `.current/.config.json` in the lane (with local artifacts, `.current/` is excluded, so the checkout carries no config and every opt-in would otherwise fall back to its default). The copy is a snapshot: later edits in the primary checkout do not reach the lane.
+  - **Workspace config, override files and exemptions.** If the primary checkout has `.current/.config.json`, it is byte-copied into the lane, but only when the lane has none after checkout and git ignores `.current/.config.json` in the lane (with local artifacts, `.current/` is excluded, so the checkout carries no config and every opt-in would otherwise fall back to its default). `.current/exemptions.json` and your override files (your own versions of agc's texts, listed in [docs/config.md](config.md#override-files-in-current)) are copied under the same conditions; no other file of `.current/` is. The output names every copied file. The copies are a snapshot: later edits in the primary checkout do not reach the lane, so copy a changed file again by hand. A file that cannot be copied gives a warning, and the lane is still created.
   - If the primary checkout has a `CLAUDE.local.md` at the repo root (where `agc init --adapter=local` puts the agc block for a root workspace), it is byte-copied into the lane, but only when the lane has no file there and git ignores `CLAUDE.local.md` in the lane (the `/CLAUDE.local.md` exclude rule), so the lane's `git status` stays clean and `finish` can remove the worktree. When git does not ignore it, nothing is copied and one warning line says to run `agc init --adapter=local` in the primary checkout to add the rule. A subdirectory workspace's `CLAUDE.local.md` is not copied.
   - **With `"knowledge": "local"`** (see above): every untracked knowledge file of the primary checkout (`specs/`, `design/`, `research/`, the ticket directory, `docs/backlog.md`) is byte-copied into the lane, but only where the lane has no file after checkout and git ignores the lane path. A symlink is copied as its target's bytes; a dangling one is skipped with a warning; a tracked path is never copied (the checkout already has it). Each copied file's content hash is recorded in `.current/<lane>/knowledge-seed.json`. The lane holds a snapshot: later edits in the primary checkout do not reach it, except through `agc feature reseed`.
 - **Records for `finish`.** The fork point is written to `.current/<lane>/base-sha` in the lane (git-ignored by the rule above); if the write fails, a warning says `finish` will record `base_sha=unknown`. The primary checkout's `git status` is saved in the lane's own git directory, so `finish` can name paths a lane session wrote into the primary checkout by mistake.
@@ -277,7 +284,7 @@ Before any check, `finish` prints two warnings that never change the outcome: th
 
 #### `--shipped`
 
-For a lane whose branch is merged. Every refusal below runs before the first change, and a refused run changes nothing.
+For a lane whose branch is merged. The refusals in steps 1 to 4 come before the first change, and such a run changes nothing. Step 6 can still stop a run after the lane close; a re-run goes on from there.
 
 1. **Merge guard.** The branch must be an ancestor of `--base` (default `main`, which is not remembered from `start`: a lane started with a non-default `--base` must pass the same `--base` here). If it is not merged, the command fails with "merge it first, or use --abandoned" and touches nothing.
 2. **Primary checkout state.** Unless an earlier run already closed the lane and no pending tickets are left to number, the primary checkout must have `--base` checked out and no uncommitted change to the paths this run writes there (`tasks.md`, `.current/<lane>/`, its history directory, `docs/backlog.md` plus the pending file when findings are numbered, and the tracked reports and specs step 5 removes); otherwise it refuses. A re-run that still has reports or specs to remove makes this check too.
@@ -309,7 +316,7 @@ For a lane you are dropping. There is no merge guard, and the branch is **kept**
 
 A lane files new findings as `pending-ticket` blocks in `.current/<lane>/pending-tickets.md`, without ids. `finish` is the one step that numbers them, on both paths, before the worktree is removed:
 
-- **Only a committed file is numbered**: read from `--base` for `--shipped` (the merged lane branch), from the lane branch for `--abandoned`. Ids are allocated above the highest id in `docs/backlog.md`, the rows are appended there, and the numbered blocks move under `## Applied` in the pending file. Blocks already in the backlog are skipped, so a re-run is safe. A malformed block or an unresolvable `depends_on` in a committed file refuses the run before anything changes.
+- **Only a committed file is numbered**: read from `--base` for `--shipped` (the merged lane branch), from the lane branch for `--abandoned`. Ids are allocated above the highest id in `docs/backlog.md`, the rows are appended there, and the numbered blocks move under `## Applied` in the pending file. Blocks already in the backlog are skipped, so a re-run is safe. A malformed block or an unresolvable `depends_on` in a committed file refuses the run before anything changes. So does a `docs/backlog.md` that is missing on `--base` or holds no table whose header starts with `| id | desc | priority |`. `agc init` does not create that file; each row finish adds has six cells: `id`, `desc`, `priority`, `depends_on`, `est. files` and `design-link`.
 - **A file that exists only in the worktree** is not numbered. `finish` prints a warning listing its findings and keeps a copy at `.current/history/<YYYY-MM>/<lane>/pending-tickets.md` in the primary checkout (not committed), for a human to file. With `"artifacts": "local"`, `.current/` is excluded from git, so this is the path every lane takes.
 - **`target_repo: <repo>`** marks a finding that belongs to another repository: it gets no id here, is moved under `## Applied` with the others, and is listed on stderr for a human ruling.
 
@@ -365,7 +372,7 @@ agc eject --yes --purge-knowledge    # apply, including those
 | (i) machine state | `.current/` | Removed: deleted if untracked, else listed in the `git rm -r` line |
 | (ii-b) process evidence | `tasks.md`, `qa_reports/`, `review_reports/` | Removed, same per-path rule |
 | (ii-a) domain knowledge | `design/`, `specs/`, `docs/backlog.md` | KEPT by default. These are the project's own rationale, and `docs/backlog.md` may be its plan. With `--purge-knowledge`, the same per-path rule applies |
-| (iii) host traces | `CLAUDE.md` and `CLAUDE.local.md` adapter blocks, `AGENTS.md`, `.antigravityrules`, this workspace's artifact lines and `/CLAUDE.local.md` line in `.git/info/exclude` | `CLAUDE.md` / `CLAUDE.local.md`: only the `<!-- BEGIN/END agc-adapter -->` block is removed and all other content (such as your own notes in `CLAUDE.local.md`) is kept. Each file is deleted if the block was its only content. `AGENTS.md` / `.antigravityrules`: deleted only when the file equals the installed template (version stamp aside). Otherwise it is KEPT with an advisory to review it by hand. `.git/info/exclude`: only this workspace's artifact rules and its `/CLAUDE.local.md` rule (prefixed in a subdirectory workspace) are removed. The `/CLAUDE.local.md` rule is removed only when `CLAUDE.local.md` is deleted (it held only the block). While the file stays (your own notes beside the block, or a `CLAUDE.local.md` with no agc block, which eject leaves untouched), the rule stays too, so the notes never show as untracked for a `git add -A` to commit. The plan prints one line saying it is kept; remove it by hand from the shared `.git/info/exclude` when you no longer need it. Lane rules and unrelated lines stay. Outside a git repository this step is skipped with a note. With `"knowledge": "local"`, the knowledge exclude rules are kept, so untracked knowledge files never show up for a `git add -A`; remove them by hand from the shared `.git/info/exclude` when you no longer need them. |
+| (iii) host traces | `CLAUDE.md` and `CLAUDE.local.md` adapter blocks, `AGENTS.md`, `.antigravityrules`, this workspace's artifact lines and `/CLAUDE.local.md` line in `.git/info/exclude` | `CLAUDE.md` / `CLAUDE.local.md`: only the `<!-- BEGIN/END agc-adapter -->` block is removed and all other content (such as your own notes in `CLAUDE.local.md`) is kept. Each file is deleted if the block was its only content. `AGENTS.md` / `.antigravityrules`: deleted only when the file equals the installed template (version stamp aside). Otherwise it is KEPT with an advisory to review it by hand. `.git/info/exclude`: only this workspace's artifact rules and its `/CLAUDE.local.md` rule (prefixed in a subdirectory workspace) are removed. The `/CLAUDE.local.md` rule is removed only when `CLAUDE.local.md` is deleted (it held only the block). While the file stays (your own notes beside the block, or a `CLAUDE.local.md` with no agc block, which eject leaves untouched), the rule stays too, so the notes never show as untracked for a `git add -A` to commit. The plan prints one line saying it is kept; remove it by hand from the shared `.git/info/exclude` when you no longer need it. Lane rules and unrelated lines stay. Outside a git repository this step is skipped with a note. With `"knowledge": "local"`, every rule that `--knowledge=local` added is kept: the knowledge rules, so untracked knowledge files never show up for a `git add -A`, and the `/AGENTS.md` and `/.antigravityrules` rules, also when eject deletes those files, so git ignores a new file of that name too. Remove them by hand from the shared `.git/info/exclude` when you no longer need them. |
 
 **What `agc eject` cannot do.** Every run prints these four items, plus a fifth when it applies. Act on them yourself:
 
@@ -385,7 +392,7 @@ What it injects, as Claude Code `additionalContext`:
 
 - **The lite coordinator** by default: the constitution composed for lite mode plus the coordinator-lite SOP. With `AGC_DEFAULT_SKILL=full` in the hook's environment it injects the full coordinator instead (the complete constitution plus the coordinator SOP), which is several times larger. A workspace's `.current/` overrides of constitution fragments or skill files are used in place of the server's.
 - **The handoff state** of the current lane, parsed and rendered as a fenced data block (the same renderer the role prompts use), never the raw `handoff.md` file.
-- To see the size for your workspace, run the helper from it: `npx -y -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context | wc -c`.
+- To see the size for your workspace, run the helper from it: `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context | wc -c`.
 - If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or its aliases `TEAMWORK_SERVER_ROOT` and `SDD_SERVER_ROOT`, checked in that order) points the helper at another checkout.
 
 Edit `~/.claude/settings.json`:
@@ -397,7 +404,7 @@ Edit `~/.claude/settings.json`:
       "matcher": "",
       "hooks": [{
         "type": "command",
-        "command": "npx -y -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context",
+        "command": "npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context",
         "timeout": 60
       }]
     }]
@@ -405,7 +412,7 @@ Edit `~/.claude/settings.json`:
 }
 ```
 
-`timeout` is **seconds**. 60 leaves headroom for the first cold-start `npx` install; a value below 60 can make that install time out, the most common cause of a hook that does nothing.
+`timeout` is **seconds**. 60 is enough once `npx` has the package, but the first download can take longer, and a hook that runs out of time does nothing. So let that download finish in a terminal first: step 2 under [Verify](#verify) does it.
 
 Other clients (Claude Desktop, Cursor, …) don't have a SessionStart hook concept. For them, the constitution loads when you invoke a role prompt — that's expected.
 
@@ -420,7 +427,7 @@ claude mcp list
 
 # 2. SessionStart hook helper works (cd into a managed workspace first)
 cd <your-project-with-.current>
-npx -y -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context
+npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context
 # → JSON blob containing "additionalContext" with the constitution
 ```
 
@@ -451,7 +458,9 @@ All 11 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 - `/mcp__agent-governance-mcp__conductor` — opens a fresh integrator session for each wave of an approved manifest (prompt-only)
 - `/mcp__agent-governance-mcp__ticket-reviewer` — challenges spec-workshop's tickets before approval, in a fresh session (also a subagent template; never approves)
 
-Want shorter aliases like `/teamwork`? Create `~/.claude/commands/teamwork.md` (or per-project `.claude/commands/teamwork.md`) with one line invoking the namespaced command.
+Send your request as the next message, not on the prompt's own line: a first word that looks like a path is taken for the workspace path, and the prompt then loads the wrong project. After `conductor`, send the path of the approved discussion record; after `integrator`, send `fan-out <record>`.
+
+Want a shorter alias like `/teamwork`? A command file cannot start an MCP prompt, so let it load the role through the tools. Create `~/.claude/commands/teamwork.md` (or per-project `.claude/commands/teamwork.md`) with this line: "Call the agent-governance-mcp tools `tw_get_state`, then `tw_switch_role` with role `coordinator`, and follow the procedure it returns for this request: $ARGUMENTS". The other roles work the same way, except `teamwork-lite`, `integrator` and `conductor`: they need their full prompt names.
 
 In other clients: in-app prompt picker (Claude Desktop), `@`-mention (Cursor's MCP prompt menu), or your client's MCP-prompt invocation. Prompt names are stable across clients.
 
@@ -459,17 +468,19 @@ In other clients: in-app prompt picker (Claude Desktop), `@`-mention (Cursor's M
 
 ## Upgrade / pin a version
 
-Every command in this guide pins `#v6.0.1`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, replace `#v6.0.1` in the install command (and in the SessionStart hook command, if you registered it) with that tag, or with `#main` for the unreleased tip. Then clear the npx cache:
+Every command in this guide pins `#v6.0.1`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, put that tag, or `#main` for the unreleased tip, in place of `#v6.0.1` in your client's server entry (and in the SessionStart hook command and your `agc` alias, if you have them). In Claude Code remove the old entry first, because `claude mcp add` refuses a name that exists: `claude mcp remove -s user agent-governance-mcp`, then the `claude mcp add` command with the new tag. The npx cache can stay, because `npx` keeps each release in a folder of its own. Clear it only to repair a broken install or to free disk space:
 
 ```bash
 npx clear-npx-cache
-# or on older npm 9-:
+# or by hand, for npm's default cache folder on macOS and Linux:
 rm -rf ~/.npm/_npx
 ```
 
+Before you start Claude Code again, run `agc init` with the new tag once in each workspace: it downloads the release and updates the agc block in `CLAUDE.md` or `CLAUDE.local.md`. If you copied the subagent templates into `~/.claude/agents/`, copy them again.
+
 [CHANGELOG.md](../CHANGELOG.md) records breaking changes per version.
 
-`agc init` never rewrites an `AGENTS.md` or `.antigravityrules` that already exists; `agc check` only reports it as stale. If you have not edited the file, delete it and run `agc init` again. Otherwise copy the changed lines from `codex.md` or `antigravity.md` under [templates/agent-adapters](../templates/agent-adapters), and set the version in the first line to the installed one, which `agc check` prints.
+`agc init` never rewrites an `AGENTS.md` or `.antigravityrules` that already exists, so after an upgrade `agc check` reports it as stale and exits 1 until you update it. If you have not edited the file, delete it and run `agc init` again. Otherwise copy the changed lines from `codex.md` or `antigravity.md` under [templates/agent-adapters](../templates/agent-adapters), and set the version in the first line to the installed one, which `agc check` prints.
 
 ### Upgrading to 6.0.0
 
@@ -483,7 +494,7 @@ Notes for Claude Code:
 
 - **A subagent's own role guide wins.** If your subagent definition (`~/.claude/agents/<role>.md`) carries a role guide of its own, that guide takes precedence over the one `roleGuides` names. The core SOP still wins over both.
 - **No need to list it in `skills:`.** agc already serves the `roleGuides` skill, so the subagent's `skills:` list need not name it; listing it there loads it twice.
-- **Three costs when Claude Code loads the skill.** When `host` is `"claude-code"` and the path is `.claude/skills/<name>/SKILL.md`, agc tells the agent to invoke the skill instead of pasting its body. Then: the agent must actually invoke the skill, which the server does not check; whether the skill's `allowed-tools` applies when the agent invokes it is not stated by Claude Code's docs; and a personal `~/.claude/skills/` skill of the same name is the one loaded, not the file `roleGuides` names.
+- **Two costs when Claude Code loads the skill.** When `host` is `"claude-code"` and the path is `.claude/skills/<name>/SKILL.md`, agc tells the agent to invoke the skill instead of pasting its body. Then: the agent must actually invoke the skill, which the server does not check; and a personal `~/.claude/skills/` skill of the same name is the one loaded, not the file `roleGuides` names.
 
 **design-auditor is deleted.** 6.0.0 removes the `design-auditor` role: its prompt, its `tw_switch_role` role, its subagent template, and the `SOURCE_CREDIBILITY_UNVERIFIED`, `BASELINE_MANIFEST_MISSING` and `BASELINE_PROVENANCE_INCOMPLETE` gates. The design file is now written by `spec-workshop` with you, in the design format (`docs/design-format.md`), and the ticket's `design` field names it. If you installed the subagent template, delete your copy of `~/.claude/agents/design-auditor.md`; a `.current/skill-design-auditor.md` override is no longer read. A handoff a design-auditor wrote before 6.0.0 can still move on to pm.
 
@@ -508,8 +519,9 @@ supported: without the hook the brake does not run.
 See [docs/arming.md](arming.md#1-token-usage-sidecar-usagejsonl--tokenbudgetperfeature) for how to
 verify it is live.
 
-Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at your local
-checkout, or set `AGC_SERVER_ROOT` and reuse it in the path):
+Add to `~/.claude/settings.json` (the hook is not a package bin — point `command` at a local
+checkout, or set `AGC_SERVER_ROOT` and reuse it in the path; with an `npx` install, clone the
+repository at your tag first, the hook needs no `npm install` there):
 
 ```json
 {
