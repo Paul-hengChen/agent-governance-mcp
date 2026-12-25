@@ -250,12 +250,22 @@ test("AC22: top-level usage text lists eject", () => {
   assert.match(r.stderr, /\beject\b/, "usage must list the new 'eject' subcommand");
   assert.match(
     r.stderr,
-    /eject \[--yes\] \[--purge-knowledge\]\n\s+Print \(default\) or execute \(--yes\) the removal plan for agc's own\n\s+runtime artifacts, process evidence, and host traces\. --purge-knowledge\n\s+additionally offers to remove design\/ and specs\/ \(never by default\)\.\n\s+Never interactive\. See docs\/install\.md for the full disposition table\./,
+    /eject \[--yes\] \[--purge-knowledge\]\n\s+Print \(default\) or execute \(--yes\) the removal plan for agc's own\n\s+runtime artifacts, process evidence, and host traces\. --purge-knowledge\n\s+additionally offers to remove design\/, specs\/ and docs\/backlog\.md \(never\n\s+by default\)\. Never interactive\. See docs\/install\.md in agc's repository\./,
   );
 
   const r2 = runAgc(ws, ["notacommand"]);
   assert.equal(r2.status, 2);
   assert.match(r2.stderr, /\beject\b/, "bogus-subcommand usage must also list 'eject'");
+});
+
+test("E711 S7: the help names both cases that pick CLAUDE.local.md and says whose docs/install.md it means", () => {
+  const r = runAgc(mkTmp("agc-adapters-e711-s7-"), ["init", "--help"]);
+  assert.equal(r.status, 0, r.stderr);
+  const help = r.stdout.replace(/\s+/g, " ");
+  assert.match(help, /local is picked on a first install into a tracked CLAUDE\.md with local artifacts, or with --knowledge=local /);
+  const guides = help.match(/docs\/install\.md(?: in agc's repository)?/g) ?? [];
+  assert.notEqual(guides.length, 0, "the help names the install guide");
+  assert.deepEqual([...new Set(guides)], ["docs/install.md in agc's repository"]);
 });
 
 test("T-LABEL-FIX: agc init reports CLAUDE.md under Updated when file exists without an agc block", () => {

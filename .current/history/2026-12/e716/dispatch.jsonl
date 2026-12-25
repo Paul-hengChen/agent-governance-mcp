@@ -1,0 +1,15 @@
+{"ts":"2026-12-25T11:21:39.689Z","feature":"e716-readme-licence","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:29:25.992Z","feature":"e716-readme-licence","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:30:27.479Z","feature":"e716-readme-licence","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:30:46.743Z","feature":"e716-readme-licence","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:33:09.555Z","feature":"e716-readme-licence","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:34:42.828Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:35:00.915Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:39:02.380Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:39:45.425Z","feature":"e716-readme-licence","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:41:00.676Z","feature":"e716-readme-licence","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:45:25.521Z","feature":"e716-readme-licence","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:46:15.296Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:46:34.543Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:47:01.023Z","feature":"e716-readme-licence","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:50:54.756Z","feature":"e716-readme-licence","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

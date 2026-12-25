@@ -59,7 +59,8 @@ test("S1: Stage 1 step 6 tells the integrator to delete the other closed manifes
     ["content", stage1Step6(readSop())],
   ]) {
     assert.equal(count(step6, CLOSE_OLD), 1, `${where} Stage 1 step 6 holds integrator.stage1.step6.close-old exactly once`);
-    assert.ok(step6.includes(COPY_ANCHOR + " " + CLOSE_OLD + " " + BRANCH_NAMING), `${where}: the sentence sits right after "do not hand-invent a layout." and before "Branch naming", one space each side`);
+    assert.ok(step6.includes(CLOSE_OLD + " " + BRANCH_NAMING), `${where}: the sentence sits right before "Branch naming", one space between`);
+    assert.ok(step6.includes(COPY_ANCHOR) && step6.indexOf(COPY_ANCHOR) < step6.indexOf(CLOSE_OLD), `${where}: the sentence comes after "do not hand-invent a layout."`);
     const s = step6.slice(step6.indexOf(CLOSE_OLD), step6.indexOf(CLOSE_OLD) + CLOSE_OLD.length);
     assert.ok(s.includes("In the same commit that writes the new manifest"), `${where}: the deletion rides the new manifest's commit`);
     assert.ok(s.includes("delete every other `specs/fanout-*.md` on the target branch"), `${where}: every other manifest on the target branch is in scope, the new one is not`);

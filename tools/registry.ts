@@ -527,12 +527,12 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
         },
         blocking_reason: {
           type: "string",
-          description: "Required when status=Blocked/FAIL",
+          description: "Why the work stopped or was rejected, in one line. The role procedures ask for it on a FAIL or Blocked write; the server accepts the write without it.",
         },
         agent_id: {
           type: "string",
           description:
-            'Agent name. Validated against ALLOWED_TRANSITIONS. PASS reserved for "code-reviewer".',
+            'Agent name: pm, architect, sr-engineer, code-reviewer or qa-engineer. Needed on every write: without it, or with another name, the write is rejected AGENT_ID_REQUIRED (a PASS already by its argument check). Validated against ALLOWED_TRANSITIONS. PASS reserved for "code-reviewer".',
         },
         qa_review: {
           type: "string",
@@ -556,7 +556,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           required: ["passed", "total"],
           additionalProperties: false,
           description:
-            "Structured suite result for a PASS/FAIL write by the judge (code-reviewer): {passed, total, failed?, exit_code?, command?}, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. Attested, not verified. When the server records the judge report (agent_id code-reviewer, status PASS or FAIL, with qa_review or, in file mode, any of qa_suite_result.exit_code, qa_suite_result.failed, expected_red_diff, ac_execution_log), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when command is given; the failed and exit-code parts only when given — followed by the qa_review text (file mode: qa_reports/review_<id>.md; SQLite: each reports row's notes, where failed and exit_code are not recorded). Ignored on any other write. Not persisted to the handoff. Transient: applies to THIS write only. File mode, feature pinned at evidence schema 4: a code-reviewer PASS without exit_code and failed is rejected MISSING_EVIDENCE, and one whose run is not clean (exit_code 0 and failed 0) or whose failed differs from the expected_red_diff.red_off_manifest rows is rejected REVIEW_VERDICT_STATUS_MISMATCH; passed < total is allowed (skipped tests).",
+            "Structured suite result for a PASS/FAIL write by the judge (code-reviewer): {passed, total, failed?, exit_code?, command?}, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. Attested, not verified. When the server records the judge report (agent_id code-reviewer, status PASS or FAIL, with qa_review or, in file mode, any of qa_suite_result.exit_code, qa_suite_result.failed, expected_red_diff, ac_execution_log), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when command is given; the failed and exit-code parts only when given — followed by the qa_review text (file mode: qa_reports/review_<id>.md; SQLite: each reports row's notes, where failed and exit_code are not recorded). Ignored on any other write. Not persisted to the handoff. Transient: applies to THIS write only. File mode, feature pinned at evidence schema 4: a code-reviewer PASS without exit_code and failed is rejected MISSING_EVIDENCE, and one whose run is neither clean (exit_code 0 and failed 0) nor has failed ≥ 1 equal to the number of expected_red_diff.red_off_manifest rows is rejected REVIEW_VERDICT_STATUS_MISMATCH; with dispatch_mode bugfix any red_off_manifest row is rejected with the same code; passed < total is allowed (skipped tests).",
         },
         expected_red_diff: {
           oneOf: [
@@ -622,7 +622,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           type: "array",
           items: { type: "string" },
           description:
-            "Task id(s) under review — the target(s) the qa_review evidence auto-record stamps (file mode: qa_reports/review_<id>.md; SQLite: reports rows). Resolution: review_task_ids if non-empty, else completed_tasks; a qa_review-bearing PASS/FAIL write with both empty is rejected with QA_REVIEW_TARGET_REQUIRED — the server never falls back to \"every open task\". Transient: applies to THIS write only, never persisted (c9-protocol-fields convention). Required in practice on FAIL writes, where completed_tasks is legitimately empty.",
+            "Task id(s) under review — the target(s) the qa_review evidence auto-record stamps (file mode: qa_reports/review_<id>.md; SQLite: reports rows). Resolution: review_task_ids if non-empty, else completed_tasks; a code-reviewer PASS/FAIL write with qa_review (in file mode also one with qa_suite_result.exit_code or failed, expected_red_diff or ac_execution_log entries) and both empty is rejected with QA_REVIEW_TARGET_REQUIRED — the server never falls back to \"every open task\". Transient: applies to THIS write only, never persisted (c9-protocol-fields convention). Required in practice on FAIL writes, where completed_tasks is legitimately empty.",
         },
         prd_path: {
           type: "string",
@@ -633,7 +633,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           type: "string",
           enum: ["single-feature"],
           description:
-            'Scope attestation. PM sets "single-feature" on its pm:In_Progress write to record the scope decision that CUT_APPROVAL_REQUIRED also requires on a design-armed build entry, when the feature is appropriately scoped as-is (vs creating .current/feature-split.md for a multi-feature split).',
+            'Scope attestation. PM sets "single-feature" on its pm:In_Progress write to record the scope decision that CUT_APPROVAL_REQUIRED also requires on a design-armed build entry, when the feature is appropriately scoped as-is (a multi-feature split is recorded in .current/feature-split.md instead, by the coordinator, not by PM).',
         },
         scope_decision_why: {
           type: "string",
@@ -671,7 +671,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
             "qa-engineer",
           ],
           description:
-            "Single-hop routing directive: which role should act next. Advisory metadata only — enum-validated but NOT cross-checked against ALLOWED_TRANSITIONS. Transient: applies to THIS write only, never carried forward across writes that omit it. Replaces the legacy 'next_role: <role>' pending_notes line (handoff schema v7).",
+            "Single-hop routing directive: which role should act next. Advisory metadata only — enum-validated; a role that is not an allowed successor of the state just written adds a warning to the result and never rejects the write. Transient: applies to THIS write only, never carried forward across writes that omit it. Replaces the legacy 'next_role: <role>' pending_notes line (handoff schema v7).",
         },
         resume_of: {
           type: "string",
@@ -683,7 +683,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           type: "string",
           enum: ["APPROVED", "CHANGES_REQUESTED"],
           description:
-            "Code-reviewer verdict. Server-checked for consistency against status (REVIEW_VERDICT_STATUS_MISMATCH): APPROVED requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Optional even on code-reviewer writes — absence never fires the gate. Transient: applies to THIS write only. Replaces the legacy 'review: APPROVED|CHANGES_REQUESTED' pending_notes line (handoff schema v7).",
+            "Code-reviewer verdict. Server-checked for consistency against status (REVIEW_VERDICT_STATUS_MISMATCH): APPROVED requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Optional even on code-reviewer writes; with or without it, the same code also rejects a PASS that breaks the suite-run rule (see qa_suite_result) or the still_red rule (see expected_red_diff). Transient: applies to THIS write only. Replaces the legacy 'review: APPROVED|CHANGES_REQUESTED' pending_notes line (handoff schema v7).",
         },
         dispatch_pins: {
           type: "object",
@@ -696,18 +696,18 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
           },
           additionalProperties: false,
           description:
-            "Human model-tier pins per role (file-mode only). Object whose keys are the 7 role names (unknown keys rejected) and whose values are one of the four tier names \"opus\", \"sonnet\", \"haiku\", \"fable\" — a tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is NOT accepted. Any other value is rejected at the tool boundary (before any gate) with DISPATCH_PIN_TIER_REJECTED naming the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by tw_get_state as dispatch_pins_advisory, not rejected on read. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only. Replaces the legacy 'dispatch_pins: <role>=<model>' pending_notes convention (handoff schema v8).",
+            "Human model-tier pins per role (file-mode only). Object whose keys are the five role names pm, architect, sr-engineer, code-reviewer and qa-engineer (unknown keys rejected) and whose values are one of the four tier names \"opus\", \"sonnet\", \"haiku\", \"fable\" — a tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is NOT accepted. Any other value is rejected at the tool boundary (before any gate) with DISPATCH_PIN_TIER_REJECTED naming the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by tw_get_state as dispatch_pins_advisory, not rejected on read. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only. Replaces the legacy 'dispatch_pins: <role>=<model>' pending_notes convention (handoff schema v8).",
         },
         dispatch_mode: {
           type: "string",
           enum: ["feature", "bugfix"],
           description:
-            "Ticket dispatch-mode classification (file-mode only). PM sets \"bugfix\" at cut time to mark a repro-first bug-fix ticket: the server then BLOCKS the sr-engineer:In_Progress → code-reviewer:In_Progress fix-phase handoff with REPRO_MANIFEST_MISSING until qa_reports/expected-red_<feature>.txt records the failing reproduction test(s), and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest). Absence === \"feature\" (the default) — feature-mode chains are unaffected. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry; opt back into the full chain by explicitly setting \"feature\". Never gates a transition edge itself (handoff schema v11).",
+            "Ticket dispatch-mode classification (file-mode only). PM sets \"bugfix\" at cut time to mark a repro-first bug-fix ticket: the server then BLOCKS the sr-engineer:In_Progress → code-reviewer:In_Progress fix-phase handoff with REPRO_MANIFEST_MISSING until qa_reports/expected-red_<feature>.txt records the failing reproduction test(s), and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest). Absence === \"feature\" (the default): the sr-engineer → code-reviewer hand-off then needs no such file. In both modes the qa-engineer → sr-engineer hand-off is rejected with the same code until that file or qa_reports/no-new-test_<feature>.txt exists. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry; opt back into the full chain by explicitly setting \"feature\" (handoff schema v11).",
         },
         cut_approved_source: {
           type: "string",
           description:
-            "Cut-approval inheritance attestation (handoff schema v14, e114-cut-approval-inheritance). Client-settable: the writer's own honest claim that this workspace's cut_approved: true was NOT witnessed in this workspace's own conversation turn but inherited from a parent feature's human approval. Shape: inherited:<parent-feature> — malformed values (missing prefix, empty feature name) are dropped defensively at parse time, never rejected at the boundary. Does NOT satisfy CUT_APPROVAL_REQUIRED or any other gate by itself — recording-only (see spec Out of Scope). Feature-scoped: preserved across same-feature writes that omit it (the dispatch_mode scalar algorithm), dropped on active_feature change, NOT re-armed on PM re-entry. Absence === non-inherited (the safe direction).",
+            "Cut-approval inheritance attestation (handoff schema v14, e114-cut-approval-inheritance). Client-settable: the writer's own honest claim that this workspace's cut_approved: true was NOT witnessed in this workspace's own conversation turn but inherited from a parent feature's human approval. Shape: inherited:<parent-feature> — malformed values (missing prefix, empty feature name) are dropped defensively at parse time, never rejected at the boundary. Does NOT satisfy CUT_APPROVAL_REQUIRED or any other gate by itself — recording-only. Feature-scoped: preserved across same-feature writes that omit it (the dispatch_mode scalar algorithm), dropped on active_feature change, NOT re-armed on PM re-entry. Absence === non-inherited (the safe direction).",
         },
         dispatch_mechanism: {
           type: "string",
@@ -872,7 +872,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
     description:
       "Compare the handoff state with the task list. Returns JSON { driftDetected, details, " +
       "handoffLastTask, tasksCompleted, tasksIncomplete, fanoutAdvisory, " +
-      "evidenceBackedIds }; details has one line per finding, and fanoutAdvisory is null or a note " +
+      "evidenceBackedIds }; details lists the findings (tasks with the same finding share one line; for a larger group it gives only their number and the first and last id), and fanoutAdvisory is null or a note " +
       "that never sets driftDetected. State written by a newer server is reported as drift. Repairs " +
       "nothing (tw_sync copies handoff completions to the task list). Run it after tw_get_state.",
     inputSchema: {
@@ -913,7 +913,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
     description:
       "Return the constitution and the named role's SOP text for the agent to read. " +
       "CONTEXT LOADING ONLY — the server does NOT enforce a role swap or block other tools; " +
-      "the agent must voluntarily follow both. Coordinator calls this to route complex tasks.",
+      "the agent must voluntarily follow both. A subagent calls it to load its own role; the coordinator routes with it only when it can open no subagent.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -967,7 +967,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
     description:
       "Aggregate telemetry.jsonl (gate fires) + metrics.jsonl (per-feature outcomes) across every copy in the " +
       "workspace's .current/ tree (live lanes, closed history lanes, legacy flat; content-duplicate copies skipped, disclosed in caveats) " +
-      "into per-gate/per-error-code counts for the E6 rule-retirement retro (docs/gate-retro-procedure.md). " +
+      "into per-gate/per-error-code counts for the E6 rule-retirement retro (agc's docs/gate-retro-procedure.md). " +
       "Read-only; full GATE_REGISTRY coverage (fired + zero-fire). Counts prove GATE-BACKED rules only — " +
       "prose-behavioral rules (§5 read cap, §1 terse cap, dispatch_pins, token brake) are listed separately " +
       "with fires=null: zero fires here NEVER means a prose rule is dead (transcript sampling required).",
@@ -995,7 +995,7 @@ const PROMPT_WORKSPACE_ARG = {
 export const PROMPT_REGISTRY: PromptRegistryEntry[] = [
   {
     name: "sr-engineer",
-    description: "Load constitution, skill, state. Run first.",
+    description: "Sr-engineer role. Build the ticket until qa-engineer's tests pass; no verdict.",
     arguments: [PROMPT_WORKSPACE_ARG],
     skillFile: "skill-sr-engineer.md",
   },

@@ -48,7 +48,7 @@ test("AC4 [E418 re-pin]: coord-03 HOP_CAP_EXCEEDED row freezes dispatch, defers 
   assert.ok(row.startsWith("|"), "still a table row");
   assert.ok(row.includes("`HOP_CAP_EXCEEDED`"), "backtick-quoted (error-code-contract mapping)");
   assert.match(row, /same-lane continuation/);
-  assert.ok(row.includes("`docs/lane-protocol.md` §3"), "names the section that holds the conditions");
+  assert.ok(row.includes("`<agc install>/docs/lane-protocol.md` §3"), "names the section that holds the conditions");
   assert.match(row, /\| human \|$/, "next_role is human");
 });
 

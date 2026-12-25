@@ -81,7 +81,7 @@ const S_ADDED = "agc init — added /CLAUDE.local.md to the shared info/exclude"
 const S_REMOVAL_NOTICE =
   'agc init — note: CLAUDE.md still holds an agc adapter block; the block was also written to CLAUDE.local.md. agc init does not edit CLAUDE.md: delete the lines from "<!-- BEGIN agc-adapter -->" to "<!-- END agc-adapter -->" there by hand and commit that change.';
 const S_SUGGESTION =
-  "agc init — note: CLAUDE.md is tracked by git, so the agc adapter block just added to it shows in the team's diff — to keep the block out of git, use agc init --adapter=local (see docs/install.md)";
+  "agc init — note: CLAUDE.md is tracked by git, so the agc adapter block just added to it shows in the team's diff — to keep the block out of git, use agc init --adapter=local (see docs/install.md in agc's repository)";
 const S_NO_GIT =
   "agc init — note: not inside a git repository — skipped .git/info/exclude for CLAUDE.local.md";
 const S_DUP =

@@ -17,7 +17,7 @@ const C_C08K =
 const C_CO3K =
   " When `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), the backlog, ticket files and fan-out manifests are git-ignored: edit them in the primary checkout with no commit, branch or pull request, and a running lane sees a manifest edit only after `agc feature reseed`.";
 const C_IN_R4 =
-  " When `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), B fans out only after `agc feature finish --shipped` has run for every lane B needs, not merely after their merge: each lane starts from a snapshot of the primary checkout, and a lane's specs, design, research and ticket edits reach the primary checkout only through that finish. In that mode the manifest is git-ignored too: edit it in the primary checkout, uncommitted.";
+  " When `.current/.config.json` sets `\"knowledge\": \"local\"` (agc's `docs/config.md`), B fans out only after `agc feature finish --shipped` has run for every lane B needs, not merely after their merge: each lane starts from a snapshot of the primary checkout, and a lane's design, research and ticket edits, and its changes to specs it was started with, reach the primary checkout only through that finish; a spec the lane created directly under `specs/` is deleted with the worktree. In that mode the manifest is git-ignored too: edit it in the primary checkout, uncommitted.";
 
 const REPO_ONLY_PATH = /(^|[\s`(（])(test|dist|tools|gates|prompts|bin|content|schema|qa_reports|review_reports)\//;
 const BARE_TICKET_ID = /(^|[^A-Za-z0-9_-])E\d+[A-Za-z]?(?![A-Za-z0-9])/;

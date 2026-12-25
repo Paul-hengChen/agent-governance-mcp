@@ -30,8 +30,9 @@ The `gate` key is the code's producer in `gates/registry.ts`:
 
 **Success metrics.** At the judge's PASS write the server appends one JSON
 line per finished feature to `.current/<lane>/metrics.jsonl`
-(`tools/metrics.ts`): `feature`, `tickets`, `review_rounds`, `hops`,
-`one_pass` and `version` (the `package.json` version at that moment).
+(`tools/metrics.ts`): `ts` (when the line was written), `feature`, `tickets`,
+`review_rounds`, `hops`, `one_pass` and `version` (the `package.json` version at
+that moment). No line is written in a workspace without a root `tasks.md`.
 `version` is the `package.json` version at the moment of that PASS write —
 the version the work was built on, not a release it shipped in; it is `null`
 when `package.json` cannot be read. Lines
@@ -151,7 +152,13 @@ not to be corrected. `one_pass: true` means zero review rework.
 
 | date | code or rule retired | evidence | removal commit |
 |---|---|---|---|
+| 2026-11-19 | `STAMP_PROVENANCE_SUSPECT` | E419: the stamp-provenance gate was retired | `27e1f219` |
+| 2026-11-19 | `BOOKKEEPING_WRITE_INVALID_FEATURE_CHANGE` | E419: the bookkeeping-write attestation was retired | `ceb31357` |
+| 2026-11-24 | `QA_ROUND_EXCEEDED` | E435: the qa round cap was removed | `e7636c18` |
+| 2026-11-24 | `REVIEWER_COMPLETED_TASKS_REJECTED` | E435: replaced by `NON_JUDGE_COMPLETED_TASKS_REJECTED` | `7f6314c5` |
 | 2026-12-14 | `VISUAL_ROUND_EXCEEDED` | E591: the visual round counter was retired | `e60b2418` |
+| 2026-12-14 | `LEASE_OVERRIDE_AUDIT_MISSING` | E592: folded into `FEATURE_LEASE_HELD` | `ebd5b3b4` |
+| 2026-12-14 | `SCOPE_DECISION_REQUIRED` | E592: folded into `CUT_APPROVAL_REQUIRED` | `ebd5b3b4` |
 | 2026-12-19 | `SOURCE_CREDIBILITY_UNVERIFIED` | E612: deleted with design-auditor | `6e9ed712` |
 | 2026-12-19 | `BASELINE_MANIFEST_MISSING` | E612: deleted with design-auditor | `6e9ed712` |
 | 2026-12-19 | `BASELINE_PROVENANCE_INCOMPLETE` | E612: deleted with design-auditor | `6e9ed712` |

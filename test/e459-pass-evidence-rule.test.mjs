@@ -21,7 +21,7 @@ const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
 
 const HINT_MISSING_EVIDENCE =
-  "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.";
+  "Pass qa_review on this PASS write with the id in review_task_ids (or leave review_task_ids out: completed_tasks then names the ids), or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.";
 const MSG_MISSING_EVIDENCE_FILE = (ids, paths) =>
   `⛔ MISSING_EVIDENCE: ${ids.join(", ")}. The last server-recorded verdict for each listed id is not PASS (checked: ${paths.join(", ")}, plus any report whose covers: line names the id). ${HINT_MISSING_EVIDENCE}`;
 

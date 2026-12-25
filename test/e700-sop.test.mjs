@@ -189,7 +189,7 @@ test("S27: the conductor SOP says to read the rules file when conductor.mjs stat
   const reads = purpose.slice(purpose.indexOf("**Where it reads**")).split("\n")[0];
   says(reads, [
     "any other is read from `origin/<target>` after a fetch, never from the working tree",
-    `One exception, in unattended mode: \`list\`, \`cap\`, \`answer\` and \`take-answers\`, and for the config \`state\` and \`open\`, read the primary checkout (*Where the commands read* in \`${RULES_FILE}\`).`,
+    `Exceptions: the config keys \`artifacts\`, \`knowledge\` and, for \`open\`, \`cutApprovalAutoTier\` come from the primary checkout; the hand-over check and the close-finished run of \`wave-done\` use the manifest in this checkout; and in unattended mode \`list\`, \`cap\`, \`answer\` and \`take-answers\`, and for the config \`state\` and \`open\`, read the primary checkout (*Where the commands read* in \`${RULES_FILE}\`).`,
   ]);
 });
 

@@ -47,7 +47,7 @@ status: 'stopped — vendor''s firmware: late'
 | `allowed paths` | yes | A list of the repository paths (or glob patterns such as `src/export/*.ts`) this ticket may change. Paths are relative to the repository root. The list must not be empty. |
 | `needs device or person` | yes | `yes` or `no`; any other value, such as `Yes` or `maybe`, is refused. It is `yes` exactly when at least one scenario is verified by `device-or-person` (see below), so a reader can tell at a glance that the ticket cannot be finished by automation alone. |
 | `status` | yes | One of the status values below. |
-| `source` | no | Leave it out or empty, unless the ticket was cut from an issue-tracker item. Then it is a list of `<item number> rev <revision>` entries, for example `[1234 rev 7]`: the tracker's item number and the item's revision when the ticket was written. Write the number only, never a link. Leave it empty in a public repository. |
+| `source` | no | Leave it out or empty, unless the ticket was cut from an issue-tracker item. Then it is a list of `<item number> rev <revision>` entries, for example `[1234 rev 7]`: the tracker's item number and the item's revision when the ticket was written. Both are digits only; the checker refuses anything else, such as a hash or a date. Write the number only, never a link. Leave it empty in a public repository. |
 | `design` | no | Leave it out or empty when the work has no design source. When it has one, the path `design/<name>.md` of its design file (format: `docs/design-format.md`), relative to the repository root like `allowed paths`; `<name>` has no `/`. Write `ignored` when the human ruled the design source ignorable; the ticket is then handled as one with no design. The checker refuses any other value, a design file that does not exist, and a design file whose `## Visual Baselines` `baseline path` or `## Asset manifest` `exported file path` names a file that does not exist. |
 
 A required field written with no value counts as missing.
@@ -89,10 +89,11 @@ as an unknown field, so that every field in every ticket is one this document ex
 
 ## Scenarios
 
-Under `## Scenarios`, each scenario starts with a heading `### <scenario id> — <short title>`. The heading must
-hold ` — ` (a space, an em dash and a space) between the scenario id and the title; a heading without it is
-reported, because its title would be empty. The scenario id starts with a letter, then letters, digits or `-`
-(for example `S1`, `csv-header`), and is unique in the file.
+`## Scenarios` holds at least one scenario; one under `## Added during build` does not count. Each scenario
+starts with a heading `### <scenario id> — <short title>`. The heading must hold ` — ` (a space, an em dash and
+a space) between the scenario id and the title; a heading without it is reported, because its title would be
+empty. The scenario id starts with a letter, then letters, digits or `-` (for example `S1`, `csv-header`), and
+is unique in the file.
 
 The heading is followed by:
 

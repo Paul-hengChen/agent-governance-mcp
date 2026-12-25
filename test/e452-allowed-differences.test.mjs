@@ -16,7 +16,7 @@ const cleanup = [];
 after(() => { for (const d of cleanup) fs.rmSync(d, { recursive: true, force: true }); });
 
 const HINT_VISUAL_REPORT_INCOMPLETE =
-  "qa_reports/visual_<id>.md must contain Canonical State Verification, Structural Assertions, Region Diff (per-surface pass/accepted), Allowed Differences, and a Verdict that normalizes to exactly PASS — every row cleared (skill-reviewer-visual §Report schema; headings may carry prefixes/suffixes but must contain the canonical names, evidence schema v2). From evidence schema v3, every surface whose Region Diff result is accepted must also be named in the Allowed Differences section. Resolve the failed/unverified rows — do NOT pre-accept them (visual verdict is reviewer-visual-owned, Constitution §3.2).";
+  "qa_reports/visual_<id>.md must contain Widget Shape Verification, Canonical State Verification, Structural Assertions, Region Diff (per-surface pass/accepted), Allowed Differences, and a Verdict that normalizes to exactly PASS — every row cleared (skill-reviewer-visual §PASS sub-verdict; headings may carry prefixes/suffixes but must contain the canonical names, evidence schema v2). From evidence schema v3, every surface whose Region Diff result is accepted must also be named in the Allowed Differences section. Resolve the failed/unverified rows — do NOT pre-accept them (visual verdict is reviewer-visual-owned, Constitution §3.2).";
 const UNLISTED = (ids) => `accepted but not in ## Allowed Differences: ${ids.join("/")}`;
 
 const text = (r) => r?.content?.[0]?.text ?? "";

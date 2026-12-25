@@ -24,6 +24,7 @@ Users cannot check the installed CLI version without reading package.json.
 
 ## Acceptance Criteria
 - **AC1** — Given the CLI is installed, when `mycli --version` runs, then it prints the package.json version and exits 0.
+  proof: `mycli --version; echo "exit=$?"` prints the package.json version followed by `exit=0`.
 
 ## Copy / Strings
 | string id | exact text (quote verbatim) | source |

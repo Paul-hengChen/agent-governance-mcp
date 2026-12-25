@@ -88,9 +88,9 @@ function locateAcExecutionLog(workspacePath, taskIds, evidenceSchema) {
     }
     return { content: null, checkedPaths };
 }
-export const AC_TICKET_HINT = "Under ## AC Execution Log in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count), " +
-    "write one line per ticket scenario: \"- <scenario id> — <command or test> — <outcome or exit code> — pass\" " +
-    "(or \"— fail\"). Every scenario verified by a test or a command needs a line ending in \"— pass\"; " +
+export const AC_TICKET_HINT = "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } per ticket scenario; the server writes each as a line under ## AC Execution Log in the judge report. " +
+    "At evidence schema v4 the field is required; lines written by hand do not replace it. Below v4 the section may be written by hand instead, in a qa_reports/review_<id>.md for one of the PASS'd ids (covers: files count), " +
+    "one line per scenario: \"- <scenario id> — <command or test> — <outcome or exit code> — pass\" (or \"— fail\"). Every scenario verified by a test or a command needs the result pass; " +
     "device-or-person scenarios are listed for manual verification and never block. The server reads the record " +
     "and the ticket file only and runs nothing; whether each outcome is true stays with the judge.";
 const TICKET_LINE_RE = /^[^\S\n]*ticket[^\S\n]*:[^\S\n]*(.*)$/i;

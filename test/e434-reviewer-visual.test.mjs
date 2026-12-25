@@ -39,7 +39,7 @@ const COPY = {
   limitsExample: '(e.g. "the `review_round` cap")',
   rationalePixel:
     "The same philosophy applies to pixel iteration: a difference that shrinks on every try is progress; tries that stop shrinking it run into the `fix_try` cap.",
-  hintVisualEvidence: "Run the visual verdict (skill-reviewer-visual) and write the visual report before PASS.",
+  hintVisualEvidence: "Run the visual verdict (skill-reviewer-visual) and write the visual report before PASS (in the file name a lower-case letter is written as _ and its capital: T-01a is visual_T-01_A.md).",
 };
 
 const BASE_HINT_ASSERTIONS_REQUIRED =
@@ -448,19 +448,20 @@ test("AC10 (E591): GATE_REGISTRY — three visual hints renamed, every entry doc
     BASE_HINT_ASSERTIONS_REQUIRED
       .replace("qa-visual marks each row pass/fail. ", "reviewer-visual marks each row pass/fail. ")
       .replace("The design-auditor MUST emit it (skill-design-auditor §Artifact Schema) and PM copy it into the spec;",
-        "spec-workshop MUST write it in the design file (`docs/design-format.md`) and PM copy it into the spec;"),
+        "spec-workshop MUST write it in the design file (format: agc's `docs/design-format.md`) and PM copy it into the spec;"),
     "hint.assertions_required = base with the E434 substitution and the E612 writer",
   );
   assert.equal(
     live.VISUAL_REPORT_INCOMPLETE.hintStatic,
     BASE_HINT_REPORT_INCOMPLETE
-      .replace("(skill-qa-visual §Report schema;", "(skill-reviewer-visual §Report schema;")
+      .replace("must contain Canonical State Verification, ", "must contain Widget Shape Verification, Canonical State Verification, ")
+      .replace("(skill-qa-visual §Report schema;", "(skill-reviewer-visual §PASS sub-verdict;")
       .replace("(visual verdict is qa-visual-owned, ", "(visual verdict is reviewer-visual-owned, ")
       .replace(
         "evidence schema v2). Resolve",
         "evidence schema v2). From evidence schema v3, every surface whose Region Diff result is accepted must also be named in the Allowed Differences section. Resolve",
       ),
-    "hint.visual_report_incomplete = base with E434's two substitutions and E452's v3 sentence",
+    "hint.visual_report_incomplete = base with all six required sections, the SOP's heading, E434's owner and E452's v3 sentence",
   );
   for (const g of GATE_REGISTRY) {
     assert.equal(g.documentedInProse, true, `${g.errorCode} stays documentedInProse: true`);

@@ -37,7 +37,7 @@ export class ReleaseStop extends Error {
 
 export const STAGE_PATHS = Object.freeze({
   featureDirs: Object.freeze(("lib/ tools/ schema/ guards/ gates/ prompts/ bin/ transport/ scripts/ content/ templates/"
-    + " specs/ test/ qa_reports/ review_reports/ docs/ research/ multi-agent-scripts/ .github/").split(" ")),
+    + " specs/ test/ qa_reports/ review_reports/ docs/ research/ .github/").split(" ")),
   metadataPaths: Object.freeze(("tsconfig.json package.json package-lock.json index.ts CHANGELOG.md README.md CONTRIBUTING.md"
     + " dist/ .current/.config.json docs/backlog.md tasks.md .current/_primary/tasks.md CLAUDE.md AGENTS.md .antigravityrules").split(" ")),
 });

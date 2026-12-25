@@ -14,7 +14,7 @@ export const GATE_REGISTRY = [
         producer: "validateTransition",
         envelope: "transition-json",
         triggerEdge: "no edge prev->next in ALLOWED_TRANSITIONS; unknown status",
-        armCondition: "always (validateTransition step 4)",
+        armCondition: "always (the matrix, the last check of validateTransition)",
         clearingArtifact: "a legal edge in ALLOWED_TRANSITIONS",
         hintStatic: " in ALLOWED_TRANSITIONS; pick a next state from the allowed list in this rejection.",
         documentedInProse: true,
@@ -91,10 +91,10 @@ export const GATE_REGISTRY = [
         errorCode: "MISSING_EVIDENCE",
         producer: "orchestrator",
         envelope: "plain-text",
-        triggerEdge: "status=PASS with completed_tasks",
-        armCondition: "hasPassEvidenceInFile(completed_tasks).missing non-empty (file mode) / hasEvidence(completed_tasks).missing non-empty (SQLite)",
+        triggerEdge: "status=PASS with completed_tasks, or any code-reviewer PASS at evidence schema v4 (file mode)",
+        armCondition: "hasPassEvidenceInFile(completed_tasks).missing non-empty (file mode) / hasEvidence(completed_tasks).missing non-empty (SQLite), or a code-reviewer PASS at evidence schema v4 (file mode) whose qa_suite_result lacks exit_code or failed",
         clearingArtifact: "qa_review on the PASS write, or qa_reports/review_<id>.md (or a covers: report) ending with a server-recorded PASS verdict / a PASS reports row (SQLite)",
-        hintStatic: "Provide qa_review naming the id on this PASS write, or make the id's " +
+        hintStatic: "Pass qa_review on this PASS write with the id in review_task_ids (or leave review_task_ids out: completed_tasks then names the ids), or make the id's " +
             "qa_reports/review_<id>.md (or the report whose covers: line names it) end " +
             "with a server-recorded PASS verdict (file mode) / insert a PASS reports " +
             "row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS " +
@@ -123,7 +123,7 @@ export const GATE_REGISTRY = [
         armCondition: "agent_id === resolveJudgeReport().judge && status === PASS && hasCodeReviewEvidence(reviewScopeIds).missing non-empty; FileHandoffStorage only",
         clearingArtifact: "review_reports/review_<id>.md (or a covers: file) for every id in review scope",
         hintStatic: "Code-reviewer evidence missing: write review_reports/review_<task-id>.md " +
-            "for each reviewed id (or one report whose covers: line names them) " +
+            "for each reviewed id (in the file name a lower-case letter is written as _ and its capital: T-01a is review_T-01_A.md), or one .md report in review_reports/, under any name, whose covers: line names them, " +
             "before the code-reviewer PASS write.",
         documentedInProse: true,
     },
@@ -131,8 +131,8 @@ export const GATE_REGISTRY = [
         errorCode: "EXPECTED_RED_DIFF_MISSING",
         producer: "orchestrator",
         envelope: "plain-text",
-        triggerEdge: "status=PASS with completed_tasks, manifest present, ## Expected-Red Diff absent",
-        armCondition: "hasExpectedRedManifest().present (file-mode only)",
+        triggerEdge: "status=PASS with completed_tasks, manifest present, ## Expected-Red Diff absent; or any code-reviewer PASS at evidence schema v4 whose expected_red_diff does not match the manifest",
+        armCondition: "hasExpectedRedManifest().present, or at evidence schema v4 expected_red_diff.manifest_entries above 0 with no manifest (file-mode only)",
         clearingArtifact: "## Expected-Red Diff H2 in qa_reports/review_<id>.md (covers: files count)",
         hintStatic: "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS " +
             "with manifest_entries equal to its entry count (non-blank lines not starting with #) " +
@@ -163,7 +163,7 @@ export const GATE_REGISTRY = [
         triggerEdge: "PASS, armed, ## Visual Baselines absent",
         armCondition: "armCheck.required && !visualGate.present",
         clearingArtifact: "add ## Visual Baselines to design",
-        hintStatic: "Add the Visual Baselines section to the design file (`docs/design-format.md`; spec-workshop writes it) before retrying PASS.",
+        hintStatic: "Add the Visual Baselines section to the design file (format: agc's `docs/design-format.md`; spec-workshop writes it) before retrying PASS.",
         documentedInProse: true,
     },
     {
@@ -173,7 +173,7 @@ export const GATE_REGISTRY = [
         triggerEdge: "PASS, baselines present, visual_<id>.md absent",
         armCondition: "visualGate.present",
         clearingArtifact: "write qa_reports/visual_<id>.md",
-        hintStatic: "Run the visual verdict (skill-reviewer-visual) and write the visual report before PASS.",
+        hintStatic: "Run the visual verdict (skill-reviewer-visual) and write the visual report before PASS (in the file name a lower-case letter is written as _ and its capital: T-01a is visual_T-01_A.md).",
         documentedInProse: true,
     },
     {
@@ -195,7 +195,7 @@ export const GATE_REGISTRY = [
         armCondition: "armCheck.required && !designDeclaresStructuralAssertions",
         clearingArtifact: "add design section",
         hintStatic: "spec-workshop MUST write it in the design file " +
-            "(`docs/design-format.md`) and PM copy it into the spec; reviewer-visual marks each row pass/fail. " +
+            "(format: agc's `docs/design-format.md`) and PM copy it into the spec; reviewer-visual marks each row pass/fail. " +
             "Add the section before retrying PASS.",
         documentedInProse: true,
     },
@@ -206,10 +206,10 @@ export const GATE_REGISTRY = [
         triggerEdge: "PASS, armed, report fails schema/rows/verdict",
         armCondition: "validateVisualReports.ok === false",
         clearingArtifact: "clear failing rows",
-        hintStatic: "qa_reports/visual_<id>.md must contain Canonical State Verification, " +
+        hintStatic: "qa_reports/visual_<id>.md must contain Widget Shape Verification, Canonical State Verification, " +
             "Structural Assertions, Region Diff (per-surface pass/accepted), Allowed " +
             "Differences, and a Verdict that normalizes to exactly PASS — every row " +
-            "cleared (skill-reviewer-visual §Report schema; headings may carry " +
+            "cleared (skill-reviewer-visual §PASS sub-verdict; headings may carry " +
             "prefixes/suffixes but must contain the canonical names, evidence " +
             "schema v2). From evidence schema v3, every surface whose Region Diff " +
             "result is accepted must also be named in the Allowed Differences " +
@@ -250,14 +250,14 @@ export const GATE_REGISTRY = [
         errorCode: "REVIEW_VERDICT_STATUS_MISMATCH",
         producer: "orchestrator",
         envelope: "plain-text",
-        triggerEdge: "code-reviewer write with review_verdict disagreeing with status",
-        armCondition: "agent_id=code-reviewer && review_verdict present",
+        triggerEdge: "code-reviewer write with review_verdict disagreeing with status, or a code-reviewer PASS that breaks the suite-run or still_red rule (evidence schema v4, file mode)",
+        armCondition: "agent_id=code-reviewer && review_verdict present, or a code-reviewer PASS at evidence schema v4 (file mode)",
         clearingArtifact: "APPROVED↔{PASS, In_Progress} or CHANGES_REQUESTED↔FAIL",
         hintStatic: "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; " +
             "CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, " +
             "or omit review_verdict. Under evidence schema v4 a PASS also needs " +
             "expected_red_diff.still_red empty and a clean run (qa_suite_result exit_code 0 " +
-            "and failed 0) or failed equal to the rows in expected_red_diff.red_off_manifest; " +
+            "and failed 0) or failed ≥ 1 equal to the number of rows in expected_red_diff.red_off_manifest; " +
             "with dispatch_mode bugfix, no red_off_manifest rows.",
         documentedInProse: true,
     },
@@ -291,10 +291,10 @@ export const GATE_REGISTRY = [
         errorCode: "QA_REVIEW_TARGET_REQUIRED",
         producer: "orchestrator",
         envelope: "plain-text",
-        triggerEdge: "PASS/FAIL write by code-reviewer (the judge) carrying qa_review with review_task_ids and completed_tasks both empty",
-        armCondition: "qa_review present && agent_id=code-reviewer && status in {PASS, FAIL}",
+        triggerEdge: "PASS/FAIL write by code-reviewer (the judge) carrying qa_review, or in file mode another judge-report field, with review_task_ids and completed_tasks both empty",
+        armCondition: "(qa_review present, or in file mode qa_suite_result.exit_code or failed, expected_red_diff or ac_execution_log entries) && agent_id=code-reviewer && status in {PASS, FAIL}",
         clearingArtifact: "review_task_ids=[<task-id>, ...] naming the reviewed task(s) on the write (or completed_tasks on PASS)",
-        hintStatic: "A qa_review write must name the reviewed task(s) via review_task_ids " +
+        hintStatic: "A write with qa_review (in file mode also one with qa_suite_result.exit_code or failed, expected_red_diff or ac_execution_log entries) must name the reviewed task(s) via review_task_ids " +
             "(or completed_tasks on PASS) — it can no longer fall back to \"every " +
             "open task.\" Set review_task_ids=[<task-id>, ...] on the " +
             "tw_update_state call.",
@@ -304,8 +304,8 @@ export const GATE_REGISTRY = [
         errorCode: "AC_EXECUTION_LOG_MISSING",
         producer: "orchestrator",
         envelope: "plain-text",
-        triggerEdge: "status=PASS with completed_tasks, spec has >=1 proof: AC, ## AC Execution Log absent",
-        armCondition: "hasProofAnnotatedAC().armed (file-mode only)",
+        triggerEdge: "status=PASS with completed_tasks, spec has >=1 proof: AC, ## AC Execution Log absent; or spec cites a ticket file and the log lacks a passing entry for a scenario verified by a test or a command",
+        armCondition: "hasProofAnnotatedAC().armed, or the spec cites a ticket file (file-mode only)",
         clearingArtifact: "## AC Execution Log H2 in qa_reports/review_<id>.md (covers: files count)",
         hintStatic: "Pass ac_execution_log on the PASS: one entry { scenario_id, ran, outcome, result } " +
             "per proof:-annotated AC in specs/<feature>.md or per ticket scenario; the server " +
