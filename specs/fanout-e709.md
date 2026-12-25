@@ -2,7 +2,7 @@
 base: f923b5d7    integration branch: integ/e709
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中 2026-12-25。一波、一條 lane；下一個要開的是第 1 波。**
+**狀態：已結案 2026-12-25。一波：E709 經 `integ/e709` 合進 `main`，票是 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-25-short-form-waves.md」，2026-12-25）。票面以 `docs/tickets/E709.md` 與該討論紀錄的 Q1–Q5 為準、不重開。一個 PR 合進 `main`。發版不在本清單。
 
@@ -67,6 +67,28 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e709：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ f923b5d
+- 目標分支對 origin：一致
+- git status：乾淨
+- worktree：primary（main ← integ/e709 @ 6eda91c）
+- lane-status：primary（main ← integ/e709 @ 6eda91c）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，clean
+### 已結案
+- 第 1 波：E709（lane merge `40223c48`）經 `integ/e709` 合進 `main`，`done`。清單只有這一張票，沒有停票，沒有新發現要開票。
+- lane 紀錄在 `.current/history/2026-12/e709/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 前幾份清單帶過來的缺口（走短流程的票沒有波次表）由本票補上。
+- code-reviewer 的 optional 意見（不開票）：人類拒絕短流程的票時，角色只刪票檔，紀錄裡的波次表還留著、指到不存在的票，`fanout.mjs waves` 會拒絕這種紀錄；`README.md` 改到的那一行比前後的行長；`docs/agent-map.md` 說 `teamwork` 是短流程的替代走法，沒寫帶 `Merge:` 行的票是例外，它引用的段落有寫。
+- 沒有測試逐字比對另外三段 SOP 措辭（幾份紀錄一起執行、開始的方式、波次表以外的相依）；code-reviewer 用腳本比對過一次，相同。
+### 待人類決定
+- 什麼時候發版：6.0.1 之後合進 `main` 的票都還沒發版，含 E703–E709。本清單沒有待人工驗收的票，不會擋發版。
+- 要不要開下一波：本清單沒有下一波，結案。
+- 重啟還開著的 session 的 MCP server：重啟之後才會送出新的 spec-workshop SOP（補充規則 §5），前一份清單的介紹也一樣。
+- 這次執行沒有把任何 pull request 當成人類的回答。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -76,3 +98,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-25 | 整合者 | 派工：清單經 PR #494 合進 `main`（merge `f923b5d7`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、派工 prompt 點名的檔案都在或標明新建；完成定義每列有票；build 無差異；S5、S6 的指令仍是 exit 1；信箱 e709 建好、監看 baseline 0）；`cap` 0／10；`lane-launch.mjs` 啟動 e709 | 本檔 |
 | 2026-12-25 | 整合者 | cut 預審：e709（T-E709-01..04，S1–S6，lane commit `177de6f2`）`close`；`check --cut` 0 out of bounds；六段措辭與票面逐字相同；S2 現在的工具已符合，只有測試、沒有 sr task；`test/e516-spec-workshop-git-grant.test.mjs` 的 S5 列進預期紅燈清單、不改檔案；不需要更新基準；略過 architect | e709 to-integrator#2 |
 | 2026-12-25 | 整合者 | lane 驗證：e709 @ `49c8a170`，CI run 51724705122 綠，`fanout check` 22 檔 0 out of bounds，T-E709-01..04 的 PASS 證據相符（第 1 輪通過，全套 5357/5357），票檔只動 `status:`，S5、S6 的指令、`check:no-comments` exit 0，build 無差異，四份文件的改動與票面一致，沒有新發現 | e709 to-integrator#6 |
+| 2026-12-25 | 整合者 | 合併第 1 波並結案：整合 branch 自 `main` @ `f923b5d7` 開，`--no-ff` 合併 e709 `40223c48`，沒有衝突，merge-invariants PASS；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`agc check`、`check-tickets`、`check:bookkeeping`、S5、S6 的指令 exit 0；整合層 CI run 51725483759 綠；`finish --shipped` 沒有配號、沒有新發現；沒有後續波次，清單結案 | 本整合者 session |
