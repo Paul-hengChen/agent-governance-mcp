@@ -21,19 +21,20 @@ Cursor, Continue, Anti-Gravity, Gemini Code and others) a shared view of project
 state and one source of truth for governance rules, so work across IDEs and
 sessions does not drift. It assumes no particular project-management method.
 
-`index.ts` is wiring only (about 300 lines): it iterates `TOOL_REGISTRY` and
+`index.ts` is wiring only (about 230 lines): it iterates `TOOL_REGISTRY` and
 `PROMPT_REGISTRY` from `tools/registry.ts`, resolves the workspace path and picks a
 transport. The three layers of defense live elsewhere:
 
-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the
-   constitution from the fragments a dispatch mode needs (lite or chain,
-   design-armed or not), adds the role SOP and the live handoff state, then runs
-   the text transforms in `prompts/text-transforms.ts` (`stripOriginTags` always,
-   `stripRationale` unless `fullDetail`). `teamwork` serves the full coordinator
-   (`prompts/coordinator.ts` plus the `content/coord-*.md` fragments composed per
-   `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev lite mode
-   (`prompts/coordinator-lite.ts` plus `content/skill-coordinator-lite.md`); it is
-   server-read-only by design and has no `agent_id` in the routing chain. The other
+1. **Prompts** — `index.ts` serves every `PROMPT_REGISTRY` entry through
+   `buildPromptForRole()` in `prompts/build.ts`, which composes the constitution from
+   the fragments a dispatch mode needs (lite or chain, design-armed or not), adds the
+   role SOP, runs the text transforms in `prompts/text-transforms.ts` on both
+   (`stripOriginTags` always, `stripRationale` unless `fullDetail`), and adds the live
+   handoff state last (in SQLite mode, passages of an indexed PRD can follow it).
+   `teamwork` serves the full coordinator (the `content/coord-*.md`
+   fragments composed per `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev
+   lite mode (`content/skill-coordinator-lite.md`); it is server-read-only by design and
+   has no `agent_id` in the routing chain. The other
    nine prompts each load the matching `content/skill-<role>.md`. `integrator` and
    `conductor` are prompt-only (not `tw_switch_role` roles, not `agent_id` roles);
    `spec-workshop` and `ticket-reviewer` also load through `tw_switch_role` but are not
@@ -42,10 +43,12 @@ transport. The three layers of defense live elsewhere:
    read and write `.current/<lane>/handoff.md` and the task list, and in HTTP /
    SQLite mode the PRD-derived RAG chunks. `tw_update_state` and `tw_get_state`
    are implemented in `tools/handoff-orchestrator.ts`.
-3. **Guards + gates** — `guards/session.ts` (pre-flight check) and
-   `guards/file-lock.ts` (file lock, mtime freshness check), then the 15-step
-   `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Its predicates
-   live in `gates/`; each gate's metadata is declared once in `gates/registry.ts`.
+3. **Guards + gates** — a `tw_update_state` call passes the pre-flight check in
+   `guards/session.ts`, then the 15-step `UPDATE_STATE_GATE_PIPELINE` in
+   `tools/handoff-orchestrator.ts`, and then writes. In file mode the write takes the
+   file lock (`guards/file-lock.ts`) and makes the mtime freshness check
+   (`guards/session.ts`). The gate predicates live in `gates/`; each gate's metadata is
+   declared once in `gates/registry.ts`.
 
 All four persisted artifacts (`handoff.md`, `tasks.md`, the SQLite DB,
 `.config.json`) carry a `schema_version`; older files are migrated lazily on first
@@ -77,19 +80,19 @@ tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, 
 tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
                           HOP_CAP=14, SR_RETURN_CAP=2)
 tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
-tools/evidence-file.ts    file-mode QA evidence write/check + judge-report resolver
+tools/evidence-file.ts    judge-report resolver + parsers; gates/qa-review.ts writes and checks file-mode evidence
 tools/stale-notify.ts     stale in-flight dispatch advisory
 tools/telemetry.ts        gate-fire telemetry sidecar writer
-tools/metrics.ts          metrics record aggregation
+tools/metrics.ts          metrics record writer: one per feature and version, at the judge's PASS (file mode)
 tools/gate-stats.ts       tw_gate_stats — telemetry/metrics sidecar aggregation
-tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader
+tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader and writer
 tools/dispatch-log.ts     append-only per-hop dispatch-mechanism sidecar
 tools/rag.ts              PRD chunking + embeddings (SQLite mode)
-tools/rag-coalesce.ts     shared _indexingInFlight registry
+tools/rag-coalesce.ts     shared registry of the PRD indexing runs in flight
 tools/lane-paths.ts       sole owner of the lane-scoped .current/<lane>/ filenames
 tools/lane-registry.ts    read-only lane registry from `git worktree list`
 tools/lane-status.ts      integrator lane observability + roll-up (scripts/lane-status.mjs)
-tools/lane-migrate.ts     flat <-> lane-scoped .current/ layout migration runners
+tools/lane-migrate.ts     flat -> lane-scoped .current/ layout migration
 tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
                           (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
 tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
@@ -127,15 +130,15 @@ prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment
 prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
 prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
 prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
-prompts/coordinator.ts    coordinator role (prompt id "teamwork")
-prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
-prompts/<role>.ts         the other nine role prompts
+prompts/coordinator.ts, prompts/coordinator-lite.ts, prompts/<role>.ts
+                          build<Role>Prompt() wrappers the server does not call; the name,
+                          description and SOP of a served prompt are set in PROMPT_REGISTRY
 bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
 bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
 bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
 scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
 content/const-*.md        the constitution, 15 fragments composed by dispatch mode
-content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§7
+content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7
 content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
 content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
 content/partial-*.md      shared prompt partials
@@ -143,12 +146,14 @@ content/server-introduction.md  what agc is and which prompt fits which stage; s
 templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
 templates/claude-code-agents/ model-pinned Claude Code subagent templates
 templates/ticket.md       the ticket-file template
-specs/                    feature specs and design docs
+specs/                    fan-out manifests; a lane's specs until `agc feature finish` deletes them
 docs/                     user-facing docs (install, config, architecture, ...)
 docs/backlog.md           the backlog: open and done tickets
 docs/tickets/             one ticket file per ticket
+docs/discussions/         discussion records: rulings, wave and approval tables
 test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
 dist/                     compiled output (committed for npx remote usage)
+.claude/skills/           this repo's role guides (roleGuides in .current/.config.json) and its own skills
 ```
 
 ## Dev workflow when editing this repo
@@ -167,6 +172,12 @@ dist/                     compiled output (committed for npx remote usage)
   predicate in `gates/`, and insert the step into `UPDATE_STATE_GATE_PIPELINE` in
   `tools/handoff-orchestrator.ts`. Step order is asserted by
   `test/e35-pipeline-order.test.mjs`.
+- After a change in the tool, prompt or gate registry, in `ROLE_SKILL_MAP`
+  (`tools/role.ts`), in the pipeline steps or in the fragment lists
+  (`prompts/constitution-manifest.ts`, `prompts/skill-manifest.ts`), run
+  `npm run build`, then `npm run agent-map`. It rewrites the generated blocks of
+  `docs/agent-map.md`; `check:agent-map` (in `pretest` and CI) fails while one of them
+  is stale.
 - `agc check` (`node bin/agc-init.mjs check`) compares the `agc-version` stamps in
   `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
 - File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task

@@ -19,7 +19,9 @@ npm test        # builds first, then runs every test/*.test.mjs suite
 - **Adding a tool or prompt is ONE entry** in `tools/registry.ts` (`TOOL_REGISTRY` / `PROMPT_REGISTRY`). `index.ts` iterates those registries. Use the `defineTool()` helper: it takes `{ name, description, inputSchema, zodSchema, handler }` and wires argument validation for you; implement the handler in `tools/`.
   - `tools/registry.ts` must stay under `tools/`: `test/error-code-contract.test.mjs` globs that directory.
 - **Adding a gate**: declare it in `gates/registry.ts` (`GATE_REGISTRY`: error code, producer, envelope, trigger edge, arm condition, clearing artifact, static hint, documented-in-prose flag `documentedInProse`), implement the predicate under `gates/`, and add the step to `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Step order is asserted by `test/e35-pipeline-order.test.mjs`.
+- **Agent map**: after a change in the tool, prompt or gate registry, in `ROLE_SKILL_MAP` (`tools/role.ts`), in the pipeline steps or in the fragment lists (`prompts/constitution-manifest.ts`, `prompts/skill-manifest.ts`), run `npm run build`, then `npm run agent-map`. It rewrites the generated blocks of `docs/agent-map.md`; `check:agent-map` (in `pretest` and CI) fails while one of them is stale.
 - **Version parity**: `dist/` is committed. `scripts/check-version.mjs` (run by `prebuild`, or `npm run check:version`) checks that five places carry the same version: `package.json`, the `Server()` literal in `index.ts`, the `Server()` literal in `dist/index.js`, the root version in `package-lock.json`, and the latest `## [x.y.z]` heading in `CHANGELOG.md`. A matching git tag is checked too, but only as an advisory.
+- **No comments in code**: `npm run check:no-comments` fails on any comment in a source file or in a script under `test/`. `npm test` runs it before the suites, and CI runs it as a step of its own. A reason the code cannot show becomes a test that fails when the constraint breaks; failing that, it goes in the commit message (Constitution §6 *Comment discipline*).
 - **Adapter stamps**: `agc check` (`node bin/agc-init.mjs check`) must exit 0. It compares the `agc-version` stamps in `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
 - **Dependency audit**: `npm audit --audit-level=high` runs at the build gate, for every role that runs a build (Constitution §6). A HIGH/CRITICAL advisory blocks the build unless `docs/dependency-advisories.md` already carries a disposition for it. That file is the only sanctioned way past a finding, never an inline PR-description waiver.
 - **Line-number citations**: cite by symbol or anchor (function name, heading, gate id) rather than by line number wherever prose merely points at a concept. Line numbers drift as files change, and a stale one misleads more than it helps. A line-number citation stays acceptable only where a reviewer needs it to verify a specific claim; re-verify it the next time that paragraph is reviewed.
@@ -46,7 +48,7 @@ tools/                    # tool handlers and the code behind the scripts,
                           #     ticket allocation, launch
   fanout-*.ts             #   fan-out manifest, waves, wave handoff section
   comment-*.ts            #   added-comment scan (an `agc check` advisory)
-  evidence-*.ts           #   QA evidence write/check + archive-aware lookup
+  evidence-*.ts           #   judge-report resolver + parsers, archive-aware lookup
   rag*.ts                 #   PRD chunking + embeddings (SQLite mode)
   transitions.ts          #   ALLOWED_TRANSITIONS + round / hop / return caps
   everything else         #   one file per concern: config, conductor, drift,
@@ -54,7 +56,8 @@ tools/                    # tool handlers and the code behind the scripts,
                           #     stale-notify, telemetry, metrics, gate-stats,
                           #     usage-accounting, dispatch-log, feature-rollup,
                           #     hygiene-scan, join-precondition,
-                          #     merge-invariants, pr-host, ticket-file, trial
+                          #     merge-invariants, pr-host, ticket-file, trial,
+                          #     unattended
 gates/
   registry.ts             #   GATE_REGISTRY — one definition per gate
   pipeline.ts             #   runUpdateStatePipeline() step runner
@@ -69,15 +72,17 @@ guards/
 lib/                      # small shared helpers (render boundary, watermark
                           #   check, tsconfig source dirs)
 prompts/
-  build.ts                #   buildPromptForRole() — every role prompt calls this
+  build.ts                #   buildPromptForRole() — every served prompt goes through it
   text-transforms.ts      #   stripOriginTags / stripRationale
   constitution-manifest.ts#   ordered const-*.md segments + includeSegment()
   skill-manifest.ts       #   coordinator coord-*.md segments (host-tagged)
   partials-manifest.ts    #   shared prompt partials
   install-root.ts         #   the agc install named in served SOP text
-  coordinator.ts          #   prompt id "teamwork"
-  coordinator-lite.ts     #   prompt id "teamwork-lite"
-  <role>.ts               #   one file per other role prompt
+  role-guide.ts           #   composeRoleSop() — core SOP + the workspace's role guide
+  coordinator.ts, coordinator-lite.ts, <role>.ts
+                          #   build<Role>Prompt() wrappers the server does not
+                          #     call; the name, description and SOP of a served
+                          #     prompt are set in PROMPT_REGISTRY
 content/
   const-*.md              #   the constitution — 15 ordered fragments,
                           #     composed per dispatch mode (no single
@@ -86,19 +91,22 @@ content/
   coord-*.md              #   coordinator SOP fragments
   skill-*.md              #   per-role SOPs
   partial-*.md            #   shared prompt partials
+  server-introduction.md  #   what agc is; sent to a client on connect (stdio)
 bin/                      # agc-init.mjs (the `agc` CLI), SessionStart hook
                           #   helper, SubagentStop usage hook
-scripts/                  # version / ticket / bookkeeping checks,
-                          #   fan-out and lane scripts, golden capture,
-                          #   test lock
+scripts/                  # version / ticket / bookkeeping / agent-map / comment
+                          #   checks, fan-out, lane and conductor scripts,
+                          #   golden capture, test lock
 templates/
   agent-adapters/         #   CLAUDE.md / AGENTS.md / .antigravityrules stubs
   claude-code-agents/     #   model-pinned Claude Code subagent templates
   ticket.md               #   the ticket-file template
 test/                     # node --test suites + eval/ harness
 dist/                     # compiled JS (committed for npx remote usage)
-specs/                    # feature specs and design docs
-docs/                     # user-facing docs, backlog, tickets
+specs/                    # fan-out manifests; a lane's specs until
+                          #   `agc feature finish` deletes them
+docs/                     # user-facing docs, backlog, tickets, discussion records
+.claude/skills/           # this repo's role guides (roleGuides) and its own skills
 ```
 
 ---
@@ -129,9 +137,9 @@ removing the files, so the cleanup does not advertise which paths to fetch.
 
 ## Three layers, where each lives
 
-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP and live handoff state, then applies the text-transform passes. 11 prompts are registered in `PROMPT_REGISTRY`.
+1. **Prompts** — `index.ts` serves every `PROMPT_REGISTRY` entry through `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP, applies the text-transform passes to both, and adds the live handoff state last (in SQLite mode, passages of an indexed PRD can follow it). 11 prompts are registered in `PROMPT_REGISTRY`.
 2. **Tools** — 13 `tw_*` tools declared in `tools/registry.ts`. They read and write `.current/<lane>/handoff.md`, the task list, and (HTTP/SQLite mode) PRD-derived RAG chunks.
-3. **Guards + gates** — `guards/session.ts` (pre-flight check) and `guards/file-lock.ts` (O_EXCL lock + mtime freshness), then the 15-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`.
+3. **Guards + gates** — a `tw_update_state` call passes the pre-flight check in `guards/session.ts`, then the 15-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`, and then writes. In file mode the write takes the O_EXCL lock (`guards/file-lock.ts`) and makes the mtime freshness check (`guards/session.ts`).
 
 File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task writers in `tools/tasks-file.ts`) MUST:
 1. Acquire `withFileLock` on a sibling `.lock` path.
@@ -196,7 +204,7 @@ process.stdout.write(composeConstitution({ chain: false, design: false }));
 
 That is the composed text **before** the transform passes. What an agent really gets has also been through `stripOriginTags` (always) and `stripRationale` (unless `fullDetail`); to see the true final bundle, invoke the role prompt itself.
 
-`content/constitution-rationale.md` holds the non-normative "why" behind §1/§3.1/§3.2/§5/§7. Read it when a rule's intent isn't obvious from its text.
+`content/constitution-rationale.md` holds the non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7. Read it when a rule's intent isn't obvious from its text.
 
 ---
 
