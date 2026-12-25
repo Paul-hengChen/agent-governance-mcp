@@ -21,3 +21,22 @@ Expected-Red Diff: skipped (no manifest)
 - S5 — ticket command, with bash; the record gives no stricter one — exit 0 — pass
 - S6 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
 
+## 2026-12-25T11:50:54.725Z — PASS — by code-reviewer
+
+suite-result: 5357/5357 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test (tap and scenario-results reporters) test/*.test.mjs)
+
+Round 2: the finding of round 1 is closed. The added sentence at README.md:156 is true: in scratch repositories the exclude rules that --knowledge=local adds, and only these, stay after agc eject --yes. No other README sentence, no scenario and no Verification line changed; the ticket's new decision entry fits the ticket format. The six ticket commands, the five stricter ones, pretest, the scenario check, the audit, the table check and the fan-out check exit 0.
+
+## Expected-Red Diff
+
+Expected-Red Diff: skipped (no manifest)
+
+## AC Execution Log
+
+- S1 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
+- S2 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
+- S3 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
+- S4 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
+- S5 — ticket command, with bash; the record gives no stricter one — exit 0 — pass
+- S6 — ticket command and stricter command of the no-new-test record, with bash — both exit 0 — pass
+

@@ -30,3 +30,15 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — one paragraph promises that nothing is left behind, and the two commands it names leave rules that keep hiding the user's own files from git; one added sentence corrects it.
+
+## Round 2 — APPROVED — by code-reviewer
+
+Reviewed: commit 3a265014, which adds one line to README.md and one section to docs/tickets/E716.md. Every other line of the README and the whole licence file are the same as in round 1.
+
+- **Round 1 finding (README.md:154-155)**: closed. README.md:156 now says that the exclude rules `--knowledge=local` adds stay in `.git/info/exclude` until they are deleted by hand. Tried again in three scratch repositories: `agc init` without the flag adds five rules and `agc eject --yes` removes all five; with the flag, init adds seven more (six when the project already has an `AGENTS.md`), and exactly these are left after the eject. So the sentence covers every rule that stays and names none that goes.
+- **Approved text**: the lead and the two approved sentences are unchanged; the added sentence is the one correction of a wrong fact that the ticket allows.
+- **Ticket file**: the new section *Decisions made during the work* stands between the field block and *Scenarios*, with one entry in the form that docs/ticket-format.md:281 gives. Context, scenarios, `Verification:` lines and status line are unchanged.
+- **AC Completeness**: S1 to S6 — implemented; the six ticket commands and the five stricter ones exit 0.
+- Correctness, Quality, Architecture, Security, Performance: ok. The optional note of round 1 on the subagent templates stays a note.
+
+Verdict: APPROVED — the wrong promise is corrected and no finding blocks the change.
