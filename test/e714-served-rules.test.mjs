@@ -249,7 +249,8 @@ test("S10: the conductor opens another record after a finished run, and three co
   const primary = folder({ ".current/.config.json": JSON.stringify({ schema_version: 2, artifacts: "local", knowledge: "local", cutApprovalAutoTier: { manifest: true } }) });
   const run = conductorRun(primary, "main");
   assert.deepEqual([".current/.config.json", "specs/fanout-x.md"].map((key) => conductorReadSide(key, run)), ["primary", "primary"]);
-  assert.ok(!launcherRefusals(primary, { itermInstalled: () => true, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier));
+  const refusesTier = (dir) => launcherRefusals(dir, { itermInstalled: () => true, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier);
+  assert.deepEqual([refusesTier(primary), refusesTier(folder())], [false, true], "open reads cutApprovalAutoTier in the primary checkout");
 
   const text = served("conductor");
   says(text, "the recorded run is at step `done` and the human gave another record → `conductor.mjs open --record <discussion record>`", "Any other recorded run → continue from its step");
@@ -385,14 +386,14 @@ test("S15: a lane at the weekly limit wakes only on request, and an abandoned la
 
   const text = served("integrator");
   says(text, `\`${line.replace("t1", "<lane>")}\` only when re-run with \`${WAKE_WEEKLY_FLAG}\`, once the human says the limit has reset`);
-  says(text, "The same ruling settles every lane whose `相依` names it, before the lane launcher runs again", "set its tickets at `stopped — waiting on <id>` back to `not started`", "starts its dependents, although nothing merged");
+  says(text, "The same ruling settles every lane whose `相依` names it, before the lane launcher runs again", "set its tickets at `stopped — waiting on <id>` back to `not started`", "Or it waits for the lane that takes over the work", "Or it is abandoned too", "starts its dependents, although nothing merged");
 });
 
 test("S16: the integrator's CI check names a full sha and a run that exists, and the SOP points only to what its reader has", () => {
   const text = served("integrator");
-  const shas = [...text.matchAll(/gh run list --commit <([^>]+)>/g)].map((m) => m[1]);
+  const shas = [...text.matchAll(/gh run list --commit ([^`]+)`/g)].map((m) => m[1]);
   assert.ok(shas.length > 0);
-  for (const sha of shas) assert.match(sha, /full 40-character/);
+  for (const sha of shas) assert.match(sha, /^<full 40-character sha>/);
   says(text, "when a push to that branch starts no CI run, after its pull request is open");
   const pointer = text.indexOf("The recommended model named after this SOP");
   assert.ok(pointer >= 0 && text.indexOf("Recommended model for this role") > pointer, "the prompt names the model after the SOP");
@@ -402,5 +403,9 @@ test("S16: the integrator's CI check names a full sha and a run that exists, and
 test("S17: the introduction asks for iTerm2 to be installed, which is what the launcher checks", () => {
   const refusals = (installed) => hostRefusals({ primary: folder(), laneWorktrees: [] }, { itermInstalled: () => installed, host: NO_HOST_FILES });
   assert.deepEqual([true, false].map((installed) => refusals(installed).includes(LAUNCHER.refusedIterm)), [false, true]);
-  assert.match(sop("server-introduction.md"), /conductor needs Claude Code on macOS with iTerm2 installed/);
+
+  const { CLAUDE_PROJECT_DIR, ...env } = process.env;
+  const hello = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "e714", version: "0" } } };
+  const session = spawnSync(process.execPath, [path.join(ROOT, "dist", "index.js")], { cwd: folder({ ".current/.keep": "" }), env, input: `${JSON.stringify(hello)}\n`, encoding: "utf8", timeout: 30_000 });
+  assert.match(JSON.parse(session.stdout).result.instructions, /conductor needs Claude Code on macOS with iTerm2 installed/);
 });
