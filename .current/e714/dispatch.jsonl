@@ -1,2 +1,4 @@
 {"ts":"2026-12-25T09:59:00.130Z","feature":"e714-served-rules","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T10:14:03.645Z","feature":"e714-served-rules","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T10:14:55.139Z","feature":"e714-served-rules","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T10:15:19.710Z","feature":"e714-served-rules","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
