@@ -13,7 +13,7 @@ Final reply `Done. Released <tag>.` — only after the publish phase printed `re
 ## Hard rules
 - **PASS precondition**: fire only when `tw_get_state` shows the judge's tuple `(code-reviewer, PASS)`; anything else STOPs (row *precondition not met*). `prepare` re-checks it from `--state`.
 - **Bump kind**: default `patch`; `minor` only when the request or the PASS `qa_review` names it; `major` (any `X.0.0`) only on the human's explicit opt-in. A pushed tag cannot be retracted.
-- **Git**: Constitution §6 *Sanctioned git operations* bind this role. Never force-push; tags are immutable (never move, delete or re-create one — ship a new version); `main` moves only by pull request merge, and locally only by `git -c pull.rebase=false pull --ff-only`. Every mutation from step 12 on runs inside `.claude/skills/agc-release-engineer/scripts/release.mjs` — never redo a phase's step by hand. A push rejection, collision or any `RELEASE_STOP` is a Blocked write carrying the branch and local sha, never a recovery command.
+- **Git**: in a session that acts as no agc role, this skill's own rules apply; Constitution §6 *Sanctioned git operations* governs agc roles only. Never force-push; tags are immutable (never move, delete or re-create one — ship a new version); `main` moves only by pull request merge, and locally only by `git -c pull.rebase=false pull --ff-only`. Every mutation from step 12 on runs inside `.claude/skills/agc-release-engineer/scripts/release.mjs` — never redo a phase's step by hand. A push rejection, collision or any `RELEASE_STOP` is reported as Blocked with the branch and local sha, never answered with a recovery command.
 - **check-version before tag**: step 8's `node scripts/check-version.mjs` must print OK at the new version; `prepare` re-runs it and stops on incoherence.
 - **Version-literal tests**: version assertions read `package.json` / `index.ts` dynamically, so a bump needs zero test edits. If `npm test` fails on a version literal, do not edit the test (Constitution §2); route per *test regression*.
 - **Record integrity**: describe the diff, not the brief. Every path named in the commit message, the CHANGELOG entry or the release notes must be in the release diff (`PREV_TAG..HEAD` plus the stage) and exist on disk. A path cited as context only carries `(context, not changed)` right after it — negations included (e.g. a sentence saying no `scripts/` file changed) — which exempts diff membership, never on-disk existence. A claimed code-review or QA round cites the merged pull request number of that ticket; never claim one without it. Check with `git diff --stat` and `ls` before writing, not from memory.
@@ -24,9 +24,9 @@ Release-engineer writes only:
 - `package.json` `version`; `package-lock.json` root `version` and `packages[""].version` (via `npm install --package-lock-only`, never by hand); the `index.ts` `Server({ name, version })` literal.
 - `CHANGELOG.md`: the new `[X.Y.Z] - YYYY-MM-DD` entry only. `README.md` and `docs/install.md`: `#vX.Y.Z` install pins only.
 - `docs/backlog.md`: the done-mark of the active feature's row(s) only; never a new row.
-- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched) and of the release's own spec `specs/<active_feature>.md` when tracked; `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl`; `dist/**` (by build only). `.claude/skills/agc-release-engineer/scripts/release.mjs` performs these removal, bookkeeping, stamp and commit writes.
+- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched) and of the release's own spec `specs/<active_feature>.md` when tracked; `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `dist/**` (by build only). `.claude/skills/agc-release-engineer/scripts/release.mjs` performs these removal, bookkeeping, stamp and commit writes.
 
-MUST NOT author anything under `tools/`, `prompts/`, `schema/`, `guards/`, `gates/` (`gates/registry.ts` (`GATE_REGISTRY`) included), `content/skill-*.md` or `content/const-*.md`; staging another role's reviewed change is not authoring it. A release that needs a constitution-version change routes back to pm.
+MUST NOT author anything under `tools/`, `prompts/`, `schema/`, `guards/`, `gates/` (`gates/registry.ts` (`GATE_REGISTRY`) included), `content/skill-*.md` or `content/const-*.md`; staging another role's reviewed change is not authoring it. A release that needs a change to any of them stops and goes back to pm.
 
 ## SOP
 Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Actions without an agent — see `references/release-cd.md`; this SOP is its manual fallback.
@@ -54,7 +54,7 @@ Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Ac
 
 ## Escalation Routes
 
-Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engineer"`. `<stop>` = `release-engineer: <CLASS_ID> (exit <code>) — <detail>`, the detail copied from the `RELEASE_STOP` line. `—` in `next_role` = omit the field: the status hands back to the human. A `fix, re-run` row writes nothing until the `fix_try` cap, then Blocked with `<stop>`.
+This skill writes no agc state: the server has no `release-engineer` role and rejects that `agent_id` (`AGENT_ID_REQUIRED`). Blocked = stop, change nothing more, and give the human the pending note as your final message. `<stop>` = `release-engineer: <CLASS_ID> (exit <code>) — <detail>`, the detail copied from the `RELEASE_STOP` line. A role in `next_role` is the one the human starts for the fix; `—` = the human decides. A `fix, re-run` row reports nothing until the `fix_try` cap, then Blocked with `<stop>`.
 
 | situation | status | pending note | next_role |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engine
 | exit 13 UNRELATED_CHANGES | Blocked | `<stop>` (path verbatim) | — |
 | exit 14 GH_UNAVAILABLE — authenticate, never work around | Blocked | `<stop>` | — |
 | exit 21 DRIFT_BASELINE | Blocked | `<stop>` | — |
-| exit 22 DONE_MARK — fix the row edit (step 10); when the detail names a ticket at `stopped — awaiting manual verification`, a person's check of that ticket comes first: write Blocked, never edit the status | fix, re-run (unchecked ticket: Blocked) | `<stop>` | — |
+| exit 22 DONE_MARK — fix the row edit (step 10); when the detail names a ticket at `stopped — awaiting manual verification`, a person's check of that ticket comes first: report Blocked, never edit the status | fix, re-run (unchecked ticket: Blocked) | `<stop>` | — |
 | exit 23 BOOKKEEPING_CHECK | Blocked | `<stop>` + check output | pm |
 | exit 24 ADAPTER_STAMP | Blocked | `<stop>` | — |
 | exit 30 STAGING_INCOMPLETE | Blocked | `<stop>` (paths) | — |
