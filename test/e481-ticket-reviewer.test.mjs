@@ -155,7 +155,7 @@ const SW = {
   pushback:
     "Before asking for approval, if the human accepted every recommendation unchanged, say so once and ask them to confirm the rulings are theirs; a confirmation continues, and a changed answer is never required.",
   shortForm:
-    "## Short form\n\nFor a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file. The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.\n\n",
+    "## Short form\n\nFor a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write the ticket file with its scenarios and their verifications, and a wave table in the record, one row per ticket, run the checks of step 5, then ask for one confirmation, which approves both; when the human declines, delete the ticket file. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.\n\n",
 };
 const SW_NEW = [SW.dispatch, SW.findings, SW.close, SW.record];
 
