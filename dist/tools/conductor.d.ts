@@ -1,4 +1,4 @@
-import { type WaveDoneAt, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
+import { type WaveDoneAt, type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 import { type PrHostResolution } from "./pr-host.js";
@@ -158,6 +158,10 @@ export declare function listConductorDir(primary: string, dir: string, git: GitR
 export declare function resolveConductorWaveDoneAt(primary: string, git: GitRunner, run: ConductorRun): {
     waveDoneAt: WaveDoneAt;
     rejected?: unknown;
+};
+export declare function resolveConductorLaunchOptions(primary: string, git: GitRunner, run: ConductorRun): {
+    launchOptions: WindowLaunchOptions;
+    unusable: string[];
 };
 export declare function resolveConductorPrHost(primary: string, git: GitRunner, run: ConductorRun): PrHostResolution;
 export interface WaveDoneReport {
