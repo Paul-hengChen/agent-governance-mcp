@@ -100,3 +100,4 @@ R8 與 R12 在核准當天已完成；R9 與 R10 的缺陷不屬於本清單。
 | 2026-12-25 | 整合者 | cut 預審：e712（T-E712-01..06，S1–S12，lane commit `8f29f32f`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；刪檔 task 依 R13；略過 architect | e712 to-integrator#1 |
 | 2026-12-25 | 整合者 | cut 預審：e713（T-E713-01..07，S1–S17，lane commit `ccfe89f8`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；416 行的新測試檔分兩個 task 核對；略過 architect | e713 to-integrator#1 |
 | 2026-12-25 | 整合者 | cut 預審：e714（T-E714-01..13，S1–S17，lane commit `ce0bac7c`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；允許路徑外的 6 個測試檔只列進預期紅燈清單、不改檔案；略過 architect | e714 to-integrator#1 |
+| 2026-12-25 | 整合者 | cut 預審：e711（T-E711-01、T-E711-02，S1–S7，lane commit `009d0964`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；S4、S5 的三個測試改動前就成立，不列進預期紅燈清單；略過 architect | e711 to-integrator#1 |
