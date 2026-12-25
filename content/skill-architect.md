@@ -31,7 +31,7 @@ A prior rollout froze 4 baselines but the blueprint specified only ONE reach hoo
 4. **External-reference Sanity Gate**: compare the external references (URL, design file, ticket) that the spec or the ticket file names with the handoff's `external_refs` ledger. The design file named in the ticket's `design` field counts as fetched, and a design source that the ticket or the design file describes only by its class is not an external reference. WHEN a reference has no ledger entry → DO escalate per *Escalation Routes: external reference unclassified*. ELSE continue.
 5. Produce `specs/<feature>-architecture.md` per the Artifact Schema, then run every check your role guide lists on it; if it lists none, skip this.
 6. **Open Questions Gate**: WHEN `Open Questions` section is non-empty → DO escalate per *Escalation Routes: open questions*. STOP. Do NOT hand off to qa-engineer with unresolved design questions. ELSE continue.
-7. Otherwise: `tw_update_state(status=In_Progress, next_role="qa-engineer", pending_notes=["Architecture ready"])` — qa-engineer writes the scenario tests against your *Interface Contracts* before sr-engineer builds (`architect → sr-engineer` is not an edge).
+7. Otherwise: `tw_update_state(status=In_Progress, agent_id="architect", next_role="qa-engineer", pending_notes=["Architecture ready"])` — qa-engineer writes the scenario tests against your *Interface Contracts* before sr-engineer builds (`architect → sr-engineer` is not an edge).
 
 ## Escalation Routes
 

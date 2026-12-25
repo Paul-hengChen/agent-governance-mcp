@@ -3,7 +3,7 @@ recommended_model: opus
 ---
 # Skill: reviewer-visual
 
-code-reviewer's visual sub-skill, loaded by `skill-code-reviewer` step 6a only when `design/<feature>.md` declares `## Visual Baselines`; it runs inside the judge's review, after the full suite (step 6) and before the Expected-Red Diff (step 7). You write as code-reviewer (`agent_id="code-reviewer"`); there is no separate visual identity. Output is **`qa_reports/visual_<task-id>.md`** (sanitized task id; separate from `review_<task-id>.md`, which does NOT satisfy the gate) — itself a server-checked PASS gate (Constitution §3.1): absence triggers `VISUAL_EVIDENCE_MISSING`. Write one report per task id in the round: a `covers:` line batches review reports only and does not stand in for a visual report.
+code-reviewer's visual sub-skill, loaded by `skill-code-reviewer` step 6a only when `design/<feature>.md` declares `## Visual Baselines`; it runs inside the judge's review, after the full suite (step 6) and before the Expected-Red Diff (step 7). You write as code-reviewer (`agent_id="code-reviewer"`); there is no separate visual identity. Output is **`qa_reports/visual_<task-id>.md`** (the task id written as Constitution §3.1 says; separate from `review_<task-id>.md`, which does NOT satisfy the gate) — itself a server-checked PASS gate (Constitution §3.1): absence triggers `VISUAL_EVIDENCE_MISSING`. Write one report per task id in the round: a `covers:` line batches review reports only and does not stand in for a visual report.
 
 **Measure first, judge over threshold.** qa-engineer wrote a capture check and a diff check per baseline surface, and sr-engineer passed them before hand-off. Take each surface's metric from the diff check's record of your own full suite run (step 6; `qa_reports/tests_<feature>.md` `## Visual Checks` names where the record is): surface id, metric, threshold, `within` / `over`, actual image path. A surface `within` threshold is recorded `pass` with no image read. Only a surface `over` threshold has its `baseline path` image and its actual image read (Step B2). A capture or diff check that is red is not judged here: step 7 handles it, except a diff check red on a dimension mismatch, which takes the dimension row of the error table.
 
@@ -91,7 +91,7 @@ Every visual rejection is a code-reviewer `CHANGES_REQUESTED` (`status=FAIL`) an
 | Dimension/scale mismatch — `dimensionsMatch=false` (e.g. baseline exported @1× but impl captured @2×) | `VISUAL_PROVENANCE_MISSING` if recorded as the diff-metric | NOT an Allowed Difference; the surface MUST NOT be recorded `pass`/`accepted`. A baseline exported at the wrong scale is a design defect: record `dimension mismatch @Nx vs @Nx <surface>` in the visual report, as for a missing baseline. |
 | A surface missing `baseline:` or carrying a placeholder `diff-metric:` | `VISUAL_PROVENANCE_MISSING` | Record real provenance per the matrix, or take the material-drift route. |
 | A surface missing `pixel_gate_complete: true` (B1 LLM-fallback included) | `PIXEL_GATE_ATTESTATION_MISSING` | Attest once the comparison completes. |
-| Missing report section / failed or unverified row / non-PASS verdict at PASS | `VISUAL_REPORT_INCOMPLETE` | Complete the report per the PASS sub-verdict above. |
+| Missing report section / failed or unverified row / `accepted` surface not under `## Allowed Differences` / non-PASS verdict at PASS | `VISUAL_REPORT_INCOMPLETE` | Complete the report per the PASS sub-verdict above. |
 
 ### Example — minimal complete passing report (single surface, within threshold)
 
