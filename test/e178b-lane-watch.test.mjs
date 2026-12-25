@@ -150,26 +150,6 @@ test("AC1 baseline on start (E435: no qa_round key)", async () => {
   assert.equal(d.sleeps, 29 * 2, "29 min / 30 s ticks, then expiry");
 });
 
-test("AC2 transition line", async () => {
-  const world = mkWorld([["alpha", handoff("e901-alpha")], ["beta", handoff("e902-beta")]]);
-  const r = await runWatch(["--watch", "--deadline", "2"], world, {
-    onSleep(n, w) {
-      const alpha = w.lanes.get("alpha");
-      if (n === 1) alpha.handoff = { ...alpha.handoff, last_agent: "qa-engineer", status: "PASS" };
-      if (n === 2) alpha.handoff = { ...alpha.handoff, hop_count: 2, active_feature: "e903-gamma" };
-    },
-  });
-  const changed = r.out.filter((l) => l.includes(" changed: "));
-  const s1 = handoff("e901-alpha", { last_agent: "qa-engineer", status: "PASS" });
-  const s2 = { ...s1, hop_count: 2, active_feature: "e903-gamma" };
-  assert.deepEqual(changed, [
-    `[alpha] changed: ${stateLine(s1)} — Δ status,last_agent`,
-    `[alpha] changed: ${stateLine(s2)} — Δ feature,hop`,
-  ]);
-  assert.equal(r.out.filter((l) => l.startsWith("[beta]")).length, 1, "beta: baseline only");
-  assert.equal(r.code, WATCH_EXIT_EXPIRED);
-});
-
 test("AC2 non-watched field silent (E435: a stale qa_round is not watched)", async () => {
   const world = mkWorld([["alpha", handoff("e901-alpha")]]);
   const r = await runWatch(["--watch", "--deadline", "2"], world, {
@@ -181,6 +161,7 @@ test("AC2 non-watched field silent (E435: a stale qa_round is not watched)", asy
         pending_notes: [`note ${n}`],
         completed_tasks: Array.from({ length: n }, (_, i) => `T-${i}`),
         dispatched_at: `x${n}`,
+        cut_approved: true,
         qa_round: n,
       };
     },
@@ -189,7 +170,12 @@ test("AC2 non-watched field silent (E435: a stale qa_round is not watched)", asy
     "armed: watching 1 lane(s) — interval 30s, deadline 2 min",
     `[alpha] baseline: ${stateLine(handoff("e901-alpha"))}`,
   ]);
-  assert.equal(r.out.filter((l) => l.startsWith("[alpha]")).length, 1, `only the baseline:\n${r.out.join("\n")}`);
+  assert.equal(r.out.filter((l) => l.startsWith("[alpha]") && !l.startsWith("[alpha] at expiry: ")).length, 1, `only the baseline:\n${r.out.join("\n")}`);
+  assert.equal(
+    r.out.at(-1),
+    `node scripts/lane-status.mjs --watch --deadline 2 --baseline alpha=${fp(stateLine(handoff("e901-alpha")))}`,
+    "no unwatched field enters the state line or its fingerprint",
+  );
   assert.ok(r.sleeps >= 3, "several ticks actually ran");
 });
 
@@ -217,15 +203,11 @@ test("AC3 degrade honestly", async () => {
     },
   });
 
-  const events = r.out.filter((l) => !l.includes("baseline:") && !l.startsWith("armed:"));
+  const events = r.out.filter((l) => !l.includes("baseline:") && !l.startsWith("armed:") && !l.includes("] at expiry: "));
   assert.deepEqual(events.slice(0, -2), [
-    "[alpha] changed: unreadable (handoff unparseable: bad yaml at line 3)",
-    "[beta] gone",
-    "[gamma] changed: unreadable (handoff not found)",
-    "[delta] appeared: " + stateLine(handoff("e904-delta")),
-    `[alpha] changed: ${stateLine(handoff("e901-alpha", { status: "PASS" }))}`,
-    "[delta] changed: unreadable (frontmatter unparseable)",
-    "[gamma] changed: unreadable (handoff has no active_feature (missing or unparseable frontmatter))",
+    "[alpha] no longer readable: unreadable (handoff unparseable: bad yaml at line 3)",
+    "[gamma] no longer readable: unreadable (handoff not found)",
+    "[delta] no longer readable: unreadable (frontmatter unparseable)",
   ]);
   assert.ok(
     r.err.some((l) => /^lane-status: lane list unavailable this tick: lane list provider threw: git worktree list exploded \(keeping last states\)$/.test(l)),
@@ -405,9 +387,18 @@ test("AC6 argument rules", async () => {
     `[GAMMA] baseline: ${stateLine(handoff("e903-gamma"))}`,
     "[nope] gone",
   ]);
+  const usage = LANE_STATUS_USAGE.replace(/\s+/g, " ");
+  assert.ok(
+    usage.includes(
+      "--watch print a lane only when it becomes Blocked, when its state can no longer be read or, with --mailbox-root, when it left the pm step with no cut in its mailbox; at the deadline list every lane with the minutes since its last state write (with --lanes: watch only the named lanes; exit 3 = re-arm)",
+    ),
+    LANE_STATUS_USAGE,
+  );
   assert.equal(r.out.filter((l) => l === "[nope] gone").length, 1, "gone reported once");
   assert.equal(r.out.filter((l) => l.startsWith("[beta]")).length, 0, "beta is not watched");
-  assert.ok(r.out.includes(`[nope] appeared: ${stateLine(handoff("e909-nope"))}`), r.out.join("\n"));
+  const nopeAtExpiry = r.out.filter((l) => l.startsWith("[nope] at expiry: "));
+  assert.equal(nopeAtExpiry.length, 1, r.out.join("\n"));
+  assert.ok(nopeAtExpiry[0].startsWith(`[nope] at expiry: ${stateLine(handoff("e909-nope"))}`), "a named lane is found once it appears");
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
 });
 
@@ -512,8 +503,8 @@ test("AC9 script end to end", { timeout: 60000 }, async (t) => {
 
   resetSession();
   await writeHandoffState({ workspacePath: wt, activeFeature: "e905-ac9", status: "Blocked", blockingReason: "ac9 probe", completedTasks: [], pendingNotes: [], lastAgent: "pm" });
-  await waitFor(() => stdout.includes(`[${path.basename(wt)}] changed: `), "a changed: line for the worktree");
-  assert.match(stdout, new RegExp(`\\[${path.basename(wt)}\\] changed: feature=e905-ac9 status=Blocked .* — Δ status`));
+  await waitFor(() => stdout.includes(`[${path.basename(wt)}] blocked: `) && stdout.endsWith("\n"), "a blocked: line for the worktree");
+  assert.match(stdout, new RegExp(`^\\[${path.basename(wt)}\\] blocked: feature=e905-ac9 status=Blocked last_agent=pm .*$`, "m"));
   assert.equal(proc.exitCode, null, "still running: the wrapper awaits the async runner");
   proc.kill("SIGTERM");
   await new Promise((res) => proc.once("exit", res));
@@ -523,7 +514,7 @@ test("AC9 script end to end", { timeout: 60000 }, async (t) => {
   assert.match(bad.stderr, /^lane-status: --watch cannot be combined with --rollup, --all or --json/);
 });
 
-test("AC15 prereview transition", async (t) => {
+test("AC15 prereview state at the start and at expiry", async (t) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e178b-ac15-")));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const lanesDir = path.join(tmp, "lanes");
@@ -558,11 +549,10 @@ test("AC15 prereview transition", async (t) => {
     `[nospec] baseline: ${stateLine(handoff("e907-nospec"), "n/a")}`,
     `[nobox] baseline: ${stateLine(handoff("e908-nobox"), "no-mailbox")}`,
   ]);
-  const changed = r.out.filter((l) => l.includes(" changed: "));
-  assert.deepEqual(changed, [
-    `[cutlane] changed: ${stateLine(handoff("e906-cut"), "sent_(to-integrator#2)")} — Δ cut_prereview`,
-  ]);
-  const state = changed[0].split(" changed: ")[1].split(" — Δ")[0];
+  const atExpiry = r.out.filter((l) => l.startsWith("[cutlane] at expiry: "));
+  assert.equal(atExpiry.length, 1, r.out.join("\n"));
+  const state = atExpiry[0].split(" at expiry: ")[1].split(" — ")[0];
+  assert.equal(state, stateLine(handoff("e906-cut"), "sent_(to-integrator#2)"), "a proposal that arrives while the watch runs is in the last reading");
   for (const tok of state.split(" ")) assert.match(tok, /^[a-z_]+=\S+$/, `token ${tok}`);
   assert.equal(r.code, WATCH_EXIT_EXPIRED);
 
