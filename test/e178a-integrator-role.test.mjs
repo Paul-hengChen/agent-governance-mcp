@@ -105,7 +105,7 @@ test("AC2: manual steps replaced by references to shipped mechanisms; no restate
 });
 
 const FROZEN_FIRST_11_PROMPTS = [
-  { name: "sr-engineer", description: "Load constitution, skill, state. Run first.", skillFile: "skill-sr-engineer.md" },
+  { name: "sr-engineer", description: "Sr-engineer role. Build the ticket until qa-engineer's tests pass; no verdict.", skillFile: "skill-sr-engineer.md" },
   { name: "pm", description: "PM role. Write specs, break down tasks, sync state.", skillFile: "skill-pm.md" },
   { name: "qa-engineer", description: "QA role. Write each ticket scenario as a test before the build; no verdict.", skillFile: "skill-qa-engineer.md" },
   { name: "teamwork", description: "Agent Governance Coordinator. Route tasks or execute them.", skillFile: "skill-coordinator.md" },
