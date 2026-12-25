@@ -1,0 +1,12 @@
+# T-E721-01: scripts/usage-report.mjs does not exist yet, so the import of buildReport and PROMPT_NAMES fails
+test/e721-sessions.test.mjs | S1: a request on several lines is counted once, and only a request adds figures
+test/e721-sessions.test.mjs | S2: a request that two records hold is counted once in the total
+test/e721-sessions.test.mjs | S3: a session belongs to the report by its first directory, and is a lane inside the lanes root
+test/e721-sessions.test.mjs | S4: the kind of a session that is no lane is the first agc prompt a person started in it
+# T-E721-02: scripts/usage-report.mjs does not exist yet, so the import of buildReport fails
+test/e721-parts.test.mjs | S5: subagents are counted under their session by type and model, apart from its own requests
+test/e721-parts.test.mjs | S6: only a request at or after the start and before the end of the range counts
+test/e721-parts.test.mjs | S11: a request that compacts a conversation is a part of its own under its session
+# T-E721-03: scripts/usage-report.mjs does not exist yet, so node cannot start the command
+test/e721-command.test.mjs | S7: the text and the JSON form hold the same report, and no absolute path
+test/e721-command.test.mjs | S8: a record that cannot be read does not stop the report, and wrong arguments do
