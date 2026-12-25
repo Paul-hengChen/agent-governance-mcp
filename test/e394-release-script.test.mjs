@@ -1006,13 +1006,13 @@ test("L:E50 [E548] an existing archive/<feature>/ file is left as it is, and no 
 });
 
 test("L:E64 L:E71 L:E71a staging plan: feature dirs incl. gates/, existence pre-filter", () => {
-  const exists = (m) => m !== "multi-agent-scripts/" && m !== "dist/";
-  const plan = rel.planStage({ changed: ["gates/g.ts", "multi-agent-scripts/x.sh", "dist/a.js", "package.json", "docs/backlog.md", "random.txt"], exists });
+  const exists = (m) => m !== "research/" && m !== "dist/";
+  const plan = rel.planStage({ changed: ["gates/g.ts", "research/x.md", "dist/a.js", "package.json", "docs/backlog.md", "random.txt"], exists });
   assert.ok(plan.includes("gates/") && plan.includes("package.json") && plan.includes("docs/"));
-  assert.ok(!plan.includes("multi-agent-scripts/") && !plan.includes("dist/"), "a missing pathspec is never handed to git add");
+  assert.ok(!plan.includes("research/") && !plan.includes("dist/"), "a missing pathspec is never handed to git add");
   assert.ok(!plan.some((p) => p === "random.txt"));
   assert.ok(rel.STAGE_PATHS.featureDirs.includes("gates/"));
-  assert.equal(rel.STAGE_PATHS.featureDirs.length + rel.STAGE_PATHS.metadataPaths.length, 34);
+  assert.equal(rel.STAGE_PATHS.featureDirs.length + rel.STAGE_PATHS.metadataPaths.length, 33);
 });
 
 test("L:E125a STAGE_PATHS holds .current/_primary/tasks.md", () => {
