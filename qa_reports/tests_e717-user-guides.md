@@ -161,3 +161,8 @@ Claude file must name the guide, so the test cannot pass by the sentence being d
 - S12: the agc block of `CLAUDE.md` says `see docs/install.md` without naming the repository, so the match fails. The loop stops at
   the first adapter; a separate run of `agc init --adapter=local` in a scratch repository shows the same sentence in
   `CLAUDE.local.md`.
+
+## Full Suite
+
+`node scripts/test-lock.mjs -- npm test`, after the test commit and on a clean tree: 5398 tests, 5397 pass, 1 fail, 0 skipped,
+exit 1. The one red test is that of S12, the only entry of `qa_reports/expected-red_e717-user-guides.txt`.
