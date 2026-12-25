@@ -62,7 +62,7 @@ const SOP_COPY = [
   "",
   "## Checks",
   "",
-  "Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:",
+  "Read the record, the ticket files and the design file in full. Of every other file, open the cited lines and as much around them as your judgement needs: search for a name before you open a file, and never print a whole file, a whole diff or a whole log. Ask of every ticket why it is cut this way: its split, its paths and its verifications. Then check eight things:",
   "",
   "1. Every current-state fact in the record matches its cited source; open each `file:line` and re-run each command.",
   "2. Every ruling lands in a scenario or in the design file, every scenario traces to a source or a ruling, and every `## Visual Baselines` row of the design file traces to a ruling; every `baseline path` and every Asset manifest file the design file lists exists. Spot-check the design file's Copy / Strings, Visual Tokens and baseline rows against the design source; when you cannot reach the design source, compare them with the exported baseline images instead.",
