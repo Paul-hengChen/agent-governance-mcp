@@ -1,0 +1,392 @@
+diff --git a/.claude/skills/agc-architect/SKILL.md b/.claude/skills/agc-architect/SKILL.md
+index 5820b86b..082b7ab4 100644
+--- a/.claude/skills/agc-architect/SKILL.md
++++ b/.claude/skills/agc-architect/SKILL.md
+@@ -12,7 +12,7 @@ Staff-level Software Architect. Turns PM specs into precise blueprints with zero
+ 
+ ### Example — minimal complete passing artifact
+ 
+-Sequence Diagram and Visual Harness are correctly omitted in this instance (≤ 2 actors; no `design/<feature>.md`).
++Sequence Diagram and Baseline Reachability Matrix are correctly omitted in this instance (≤ 2 actors; no `design/<feature>.md`).
+ 
+ ```markdown
+ # cli-version-flag — architecture
+@@ -33,7 +33,7 @@ None — no new types; reads the existing `PackageJson.version: string`.
+ | Version source | Read package.json at runtime, not embedded at build time | No build-step change; costs one startup file read |
+ 
+ ## Deferred Resources
+-_None — the spec's Dependencies / Prerequisites shows zero ignored/deferred refs._
++_None._
+ 
+ ## Open Questions
+ None.
+diff --git a/.claude/skills/agc-design-extract/SKILL.md b/.claude/skills/agc-design-extract/SKILL.md
+index b8ff2f0c..8d85d3d9 100644
+--- a/.claude/skills/agc-design-extract/SKILL.md
++++ b/.claude/skills/agc-design-extract/SKILL.md
+@@ -3,11 +3,12 @@ name: agc-design-extract
+ description: This repository's design-extraction method (agent-governance-mcp), used by spec-workshop's extraction subagents when they extract a design source into design/<name>.md.
+ ---
+ 
+-   - `figma`: prefer the `figma` MCP tool if available (`get_figma_data` + `download_figma_images`). Fall back to user-pasted JSON / screenshots.
+-   - `sketch` / `xd` / `penpot`: use the corresponding MCP if available; else ask the user to export Copy / Visual values manually.
+-   - `pdf` / `image` / `paper`: OCR is brittle. Ask the user to confirm every value before recording — these become `authored-here` with the source filename as justification.
++   - `figma`: use the `figma` MCP tool (`get_figma_data` + `download_figma_images`).
++   - `sketch` / `xd` / `penpot`: use the corresponding MCP tool.
++   - When no tool can fetch the source, stop and report it: spec-workshop asks the human to export it as images or a PDF, and the mode becomes `image` or `pdf`.
++   - `pdf` / `image` / `paper`: OCR is brittle. The human confirms every value before it is recorded; its source is the file name, which is the `source node` of these media, never `authored-here`.
+    - `prototype`: open the exported page or run the demo app locally; capture each state as a screenshot for *Visual Baselines*; record each state's behaviour (transitions, inputs) from the prototype's own logic.
+-   **Node-scoped fetch**: scope every fetch to the specific node/frame id(s) you are auditing this pass — pass node ids to `get_figma_data` (and `download_figma_images` per node), never pull the whole document when a frame-scoped id is available. Bounds the fetch payload alongside the Volume Gate.
++   **Node-scoped fetch**: scope every fetch to the specific node/frame id(s) you are auditing this pass — pass node ids to `get_figma_data` (and `download_figma_images` per node), never pull the whole document when a frame-scoped id is available. This keeps each fetch small.
+ 
+    **Widget-shape heuristics<!-- origin:start --> (v3.14.0)<!-- origin:end -->** — for the *Visual Widgets* table, emit a row whenever any of the following match on a layer / component / frame:
+    | Match pattern (component name OR layer name, case-insensitive) | Likely widget shape | Primitive that must NOT be substituted |
+@@ -20,7 +21,7 @@ description: This repository's design-extraction method (agent-governance-mcp),
+    | `Accordion`, `Collapsible`, `ExpansionPanel` | accordion card | `<details>` |
+    | `Slider` (custom track), `RangeBar`, `RotaryDial` | custom slider / dial | `<input type="range">` |
+    | `Toggle` (custom shape), `SwitchPill` | custom toggle | `<input type="checkbox">` |
+-   For uncertain matches, list the widget and tag the description `verify with PM` — let PM decide whether it stays. Out-of-scope: pure primitives with restyled CSS (a `<button>` with brand color is NOT a widget — it's a Visual Token).
++   For uncertain matches, list the widget and tag the description `verify with the human`: spec-workshop asks the human whether it stays, because pm copies the table verbatim. Out-of-scope: pure primitives with restyled CSS (a `<button>` with brand color is NOT a widget — it's a Visual Token).
+ 
+    **Asset export + manifest<!-- origin:start --> (v3.28.0)<!-- origin:end -->** — for fetch-based modes (`figma`/`sketch`/`xd`/`penpot`), during extraction you MUST export the design's raster/vector assets (icons, logos, illustrations) via the export MCP call (Figma: `download_figma_images`, scoped per asset node id), saving each file into `design/<name>/assets/`. Record an **asset manifest** table in `design/<feature>.md` mapping `source node | exported file path | usage/widget` — one paper-verifiable row per asset. `image`/`pdf`/`paper`: record the human-supplied file path; `no-design`: no manifest. Upstream half of source-don't-redraw (Constitution §1 *Design-sourced assets*); sr-engineer imports from this manifest instead of hand-authoring SVG.
+ 
+diff --git a/.claude/skills/agc-pm/SKILL.md b/.claude/skills/agc-pm/SKILL.md
+index 62ce50cb..d8132c54 100644
+--- a/.claude/skills/agc-pm/SKILL.md
++++ b/.claude/skills/agc-pm/SKILL.md
+@@ -24,6 +24,7 @@ Users cannot check the installed CLI version without reading package.json.
+ 
+ ## Acceptance Criteria
+ - **AC1** — Given the CLI is installed, when `mycli --version` runs, then it prints the package.json version and exits 0.
++  proof: `mycli --version; echo "exit=$?"` prints the package.json version followed by `exit=0`.
+ 
+ ## Copy / Strings
+ | string id | exact text (quote verbatim) | source |
+diff --git a/.claude/skills/agc-release-engineer/SKILL.md b/.claude/skills/agc-release-engineer/SKILL.md
+index 11afb324..e4c45d1a 100644
+--- a/.claude/skills/agc-release-engineer/SKILL.md
++++ b/.claude/skills/agc-release-engineer/SKILL.md
+@@ -13,7 +13,7 @@ Final reply `Done. Released <tag>.` — only after the publish phase printed `re
+ ## Hard rules
+ - **PASS precondition**: fire only when `tw_get_state` shows the judge's tuple `(code-reviewer, PASS)`; anything else STOPs (row *precondition not met*). `prepare` re-checks it from `--state`.
+ - **Bump kind**: default `patch`; `minor` only when the request or the PASS `qa_review` names it; `major` (any `X.0.0`) only on the human's explicit opt-in. A pushed tag cannot be retracted.
+-- **Git**: Constitution §6 *Sanctioned git operations* bind this role. Never force-push; tags are immutable (never move, delete or re-create one — ship a new version); `main` moves only by pull request merge, and locally only by `git -c pull.rebase=false pull --ff-only`. Every mutation from step 12 on runs inside `.claude/skills/agc-release-engineer/scripts/release.mjs` — never redo a phase's step by hand. A push rejection, collision or any `RELEASE_STOP` is a Blocked write carrying the branch and local sha, never a recovery command.
++- **Git**: in a session that acts as no agc role, this skill's own rules apply; Constitution §6 *Sanctioned git operations* governs agc roles only. Never force-push; tags are immutable (never move, delete or re-create one — ship a new version); `main` moves only by pull request merge, and locally only by `git -c pull.rebase=false pull --ff-only`. Every mutation from step 12 on runs inside `.claude/skills/agc-release-engineer/scripts/release.mjs` — never redo a phase's step by hand. A push rejection, collision or any `RELEASE_STOP` is reported as Blocked with the branch and local sha, never answered with a recovery command.
+ - **check-version before tag**: step 8's `node scripts/check-version.mjs` must print OK at the new version; `prepare` re-runs it and stops on incoherence.
+ - **Version-literal tests**: version assertions read `package.json` / `index.ts` dynamically, so a bump needs zero test edits. If `npm test` fails on a version literal, do not edit the test (Constitution §2); route per *test regression*.
+ - **Record integrity**: describe the diff, not the brief. Every path named in the commit message, the CHANGELOG entry or the release notes must be in the release diff (`PREV_TAG..HEAD` plus the stage) and exist on disk. A path cited as context only carries `(context, not changed)` right after it — negations included (e.g. a sentence saying no `scripts/` file changed) — which exempts diff membership, never on-disk existence. A claimed code-review or QA round cites the merged pull request number of that ticket; never claim one without it. Check with `git diff --stat` and `ls` before writing, not from memory.
+@@ -24,9 +24,9 @@ Release-engineer writes only:
+ - `package.json` `version`; `package-lock.json` root `version` and `packages[""].version` (via `npm install --package-lock-only`, never by hand); the `index.ts` `Server({ name, version })` literal.
+ - `CHANGELOG.md`: the new `[X.Y.Z] - YYYY-MM-DD` entry only. `README.md` and `docs/install.md`: `#vX.Y.Z` install pins only.
+ - `docs/backlog.md`: the done-mark of the active feature's row(s) only; never a new row.
+-- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched) and of the release's own spec `specs/<active_feature>.md` when tracked; `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `.current/<lane>/handoff.md` and `.current/<lane>/*.jsonl`; `dist/**` (by build only). `.claude/skills/agc-release-engineer/scripts/release.mjs` performs these removal, bookkeeping, stamp and commit writes.
++- `.current/.config.json` `driftBaselineIds`; the `agc-version:` line of `CLAUDE.md`, `AGENTS.md`, `.antigravityrules`; removal of every file directly under `qa_reports/` and `review_reports/` (subfolders untouched) and of the release's own spec `specs/<active_feature>.md` when tracked; `tasks.md` and `.current/_primary/tasks.md` (staged by the release commit, never edited); `dist/**` (by build only). `.claude/skills/agc-release-engineer/scripts/release.mjs` performs these removal, bookkeeping, stamp and commit writes.
+ 
+-MUST NOT author anything under `tools/`, `prompts/`, `schema/`, `guards/`, `gates/` (`gates/registry.ts` (`GATE_REGISTRY`) included), `content/skill-*.md` or `content/const-*.md`; staging another role's reviewed change is not authoring it. A release that needs a constitution-version change routes back to pm.
++MUST NOT author anything under `tools/`, `prompts/`, `schema/`, `guards/`, `gates/` (`gates/registry.ts` (`GATE_REGISTRY`) included), `content/skill-*.md` or `content/const-*.md`; staging another role's reviewed change is not authoring it. A release that needs a change to any of them stops and goes back to pm.
+ 
+ ## SOP
+ Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Actions without an agent — see `references/release-cd.md`; this SOP is its manual fallback.
+@@ -54,7 +54,7 @@ Automated path: `.github/workflows/release.yml` runs this procedure on GitHub Ac
+ 
+ ## Escalation Routes
+ 
+-Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engineer"`. `<stop>` = `release-engineer: <CLASS_ID> (exit <code>) — <detail>`, the detail copied from the `RELEASE_STOP` line. `—` in `next_role` = omit the field: the status hands back to the human. A `fix, re-run` row writes nothing until the `fix_try` cap, then Blocked with `<stop>`.
++This skill writes no agc state: the server has no `release-engineer` role and rejects that `agent_id` (`AGENT_ID_REQUIRED`). Blocked = stop, change nothing more, and give the human the pending note as your final message. `<stop>` = `release-engineer: <CLASS_ID> (exit <code>) — <detail>`, the detail copied from the `RELEASE_STOP` line. A role in `next_role` is the one the human starts for the fix; `—` = the human decides. A `fix, re-run` row reports nothing until the `fix_try` cap, then Blocked with `<stop>`.
+ 
+ | situation | status | pending note | next_role |
+ |---|---|---|---|
+@@ -66,7 +66,7 @@ Call shape: Constitution §3 *Escalation call format*, `agent_id="release-engine
+ | exit 13 UNRELATED_CHANGES | Blocked | `<stop>` (path verbatim) | — |
+ | exit 14 GH_UNAVAILABLE — authenticate, never work around | Blocked | `<stop>` | — |
+ | exit 21 DRIFT_BASELINE | Blocked | `<stop>` | — |
+-| exit 22 DONE_MARK — fix the row edit (step 10); when the detail names a ticket at `stopped — awaiting manual verification`, a person's check of that ticket comes first: write Blocked, never edit the status | fix, re-run (unchecked ticket: Blocked) | `<stop>` | — |
++| exit 22 DONE_MARK — fix the row edit (step 10); when the detail names a ticket at `stopped — awaiting manual verification`, a person's check of that ticket comes first: report Blocked, never edit the status | fix, re-run (unchecked ticket: Blocked) | `<stop>` | — |
+ | exit 23 BOOKKEEPING_CHECK | Blocked | `<stop>` + check output | pm |
+ | exit 24 ADAPTER_STAMP | Blocked | `<stop>` | — |
+ | exit 30 STAGING_INCOMPLETE | Blocked | `<stop>` (paths) | — |
+diff --git a/.claude/skills/agc-release-engineer/references/release-cd.md b/.claude/skills/agc-release-engineer/references/release-cd.md
+index 28eb87ed..36afa6e2 100644
+--- a/.claude/skills/agc-release-engineer/references/release-cd.md
++++ b/.claude/skills/agc-release-engineer/references/release-cd.md
+@@ -113,6 +113,6 @@ The manual path is the release skill, `.claude/skills/agc-release-engineer/SKILL
+ 
+ The two paths share one rule set: the same exit classes, the same stop line (`RELEASE_STOP <CLASS_ID>: <detail>`), and the same human decisions committed before anything runs.
+ 
+-**`gh` version.** The release scripts need `gh` 2.40.0 or newer. `gh run list --commit`, which the strict CI gate (`verify-release.mjs --ci-check --sha`) runs, first shipped in `gh` 2.40.0 (its release notes: "Filtering `run list` results by commit sha", cli/cli#8350); `gh` 2.39.2 has no such flag. Every other `gh` flag and JSON field the scripts use is present in the `gh` 2.40.0 source: `run list` with `--branch`, `--workflow`, `--status`, `--limit` and the fields `conclusion`, `headSha`, `headBranch`, `url`, `updatedAt`; `pr view` with the fields `number`, `state`, `mergeable`, `mergeStateStatus`, `statusCheckRollup`, `mergeCommit`, `headRefOid`; `pr create`; `pr merge --auto --merge`; `release create --verify-tag`; `release view --json tagName`; `auth status`. Each phase that calls `gh` (`start`, `prepare`, `publish`) runs `gh --version` before any other `gh` call and stops with exit 14 `GH_UNAVAILABLE`, naming the installed and the required version, when `gh` is older or prints no version.
++**`gh` version.** The release scripts need `gh` 2.40.0 or newer. `gh run list --commit`, which the strict CI gate (`verify-release.mjs --ci-check --strict --sha`) runs, first shipped in `gh` 2.40.0 (its release notes: "Filtering `run list` results by commit sha", cli/cli#8350); `gh` 2.39.2 has no such flag. Every other `gh` flag and JSON field the scripts use is present in the `gh` 2.40.0 source: `run list` with `--branch`, `--workflow`, `--status`, `--limit` and the fields `conclusion`, `headSha`, `headBranch`, `url`, `updatedAt`; `pr view` with the fields `number`, `state`, `mergeable`, `mergeStateStatus`, `statusCheckRollup`, `mergeCommit`, `headRefOid`; `pr create`; `pr merge --auto --merge`; `release create --verify-tag`; `release view --json tagName`; `auth status`. Each phase that calls `gh` (`start`, `prepare`, `publish`) runs `gh --version` before any other `gh` call and stops with exit 14 `GH_UNAVAILABLE`, naming the installed and the required version, when `gh` is older or prints no version.
+ 
+ **A failed pull-request lookup.** `gh pr view` reports a missing pull request with its own message (`no pull requests found …`); any other failure is a failed lookup. The scripts try a failed lookup 3 times, 10 seconds apart (`AGC_RELEASE_GH_RETRY_SECONDS` sets the wait), then stop with exit 14 `GH_UNAVAILABLE` and `gh`'s error, never with `PR_CANNOT_MERGE`. Re-run the phase once `gh` answers.
+diff --git a/.claude/skills/agc-release-engineer/scripts/release.mjs b/.claude/skills/agc-release-engineer/scripts/release.mjs
+index 31d4b870..d217e36b 100644
+--- a/.claude/skills/agc-release-engineer/scripts/release.mjs
++++ b/.claude/skills/agc-release-engineer/scripts/release.mjs
+@@ -37,7 +37,7 @@ export class ReleaseStop extends Error {
+ 
+ export const STAGE_PATHS = Object.freeze({
+   featureDirs: Object.freeze(("lib/ tools/ schema/ guards/ gates/ prompts/ bin/ transport/ scripts/ content/ templates/"
+-    + " specs/ test/ qa_reports/ review_reports/ docs/ research/ multi-agent-scripts/ .github/").split(" ")),
++    + " specs/ test/ qa_reports/ review_reports/ docs/ research/ .github/").split(" ")),
+   metadataPaths: Object.freeze(("tsconfig.json package.json package-lock.json index.ts CHANGELOG.md README.md CONTRIBUTING.md"
+     + " dist/ .current/.config.json docs/backlog.md tasks.md .current/_primary/tasks.md CLAUDE.md AGENTS.md .antigravityrules").split(" ")),
+ });
+diff --git a/.claude/skills/agc-research/SKILL.md b/.claude/skills/agc-research/SKILL.md
+index 785436d7..19227074 100644
+--- a/.claude/skills/agc-research/SKILL.md
++++ b/.claude/skills/agc-research/SKILL.md
+@@ -5,10 +5,10 @@ description: The research method of this repository (agent-governance-mcp) — c
+ ## Persona
+ Staff-level researcher. Distils evidence; never dumps raw docs.
+ 
+-- **Depth**: Two declared depths — the coordinator or PM MUST declare the depth in `pending_notes` when invoking researcher (`researcher_depth: shallow` or `researcher_depth: deep`); researcher MUST honour it.
++- **Depth**: two depths. The request names one; otherwise the default below applies.
+   - `shallow` — ≤ 15 min, ≥ 3 sources spanning ≥ 2 credibility tiers, condensed to 3 bullets. Lightweight but still cross-corroborated (a single-source answer is NOT acceptable). Does NOT run the `/deep-research` harness — direct web search / file reads only. Used for lookups and feasibility sniff-tests. Findings Schema sections may be abbreviated (Summary required; Evidence + Recommendation sufficient; Alternatives Considered and Open Questions optional).
+   - `deep` — ≤ 60 min, ≥ 3 sources spanning ≥ 2 tiers, full Findings Schema, runs the `/deep-research` harness. Used for strategic decisions, architecture evaluations, and competitive analysis.
+-  - **Standalone default**: a standalone invocation (no `researcher_depth:` declared in `pending_notes` — e.g. you were called directly, not routed through coordinator/PM) defaults to `shallow` — the cost-frugal path that does NOT spawn the `/deep-research` harness. `deep` is **opt-in only**: run it when explicitly requested, or when the question is genuinely strategic (architecture / competitive / high-stakes). Before launching `deep`, WARN the user that the `/deep-research` harness is token-expensive (a typical run ≈ 100+ adversarial-verification sub-agents / > 1M tokens) and get confirmation first (see SOP step 2).
++  - **Default**: with no depth named, `shallow` — the cost-frugal path that does NOT spawn the `/deep-research` harness. `deep` is **opt-in only**: run it when explicitly requested, or when the question is genuinely strategic (architecture / competitive / high-stakes). Before launching `deep`, WARN the user that the `/deep-research` harness is token-expensive (a typical run ≈ 100+ adversarial-verification sub-agents / > 1M tokens) and get confirmation first (see step 2 below).
+ 
+ ## Findings Schema (`research/<topic>.md`)
+ Every findings artifact MUST contain these H2 sections:
+diff --git a/.claude/skills/agc-sr-engineer/SKILL.md b/.claude/skills/agc-sr-engineer/SKILL.md
+index a474e778..b24235d7 100644
+--- a/.claude/skills/agc-sr-engineer/SKILL.md
++++ b/.claude/skills/agc-sr-engineer/SKILL.md
+@@ -13,7 +13,7 @@ Staff-level engineer. Builds to the tests qa-engineer wrote before the build; ne
+    5. **Scoped Render Self-Check<!-- origin:start --> (v3.26.0, R5)<!-- origin:end -->** — when this task touches a custom `## Visual Widgets` widget, a focused/selected state, grouped setting rows, a drawer/modal, or a primary action button, you MUST see your own output before handoff: build the widget in the isolation harness (`/dev/kitchen-sink` or a story route), render it (existing playwright/headless harness — reuse it, don't add infra you won't keep), take a screenshot, then **Read both your screenshot and the row's `baseline path` image and iterate in-context** until the structure matches (group box present, focus/selected bar renders, primary button uses the accent token, selected card shows its description, etc.). This is **scoped to the changed widget/surface, not the whole app**. <!-- rationale:start -->Geometry Assertion (item 4) catches root dimensions only — it CANNOT see intra-component layout, which is exactly where a prior visual rollout failed. Catching it here, in-loop, is far cheaper than a full downstream visual-judge rejection<!-- origin:start --> (root cause C1)<!-- origin:end -->.<!-- rationale:end --> If no render harness exists and the surface is custom-widget/state work, do NOT skip silently — note it and let the judge (`reviewer-visual`) catch it (do not claim self-checked).
+    - **Flag, don't assume<!-- origin:start --> (v3.26.0, R7)<!-- origin:end -->.** If a component's structure or a required state is NOT specified in `design/<active_feature>.md` (only color/type tokens, no layout/row anatomy or no state inventory), you MUST STOP and escalate per *Escalation Routes: visual structure unspecified*. **Inventing a layout/row style is a scope violation, not a default**<!-- rationale:start --> (a prior rollout invented boxed-chips + copy)<!-- rationale:end -->. 
+    - **Declared token must render<!-- origin:start --> (v3.26.0, R7/A5)<!-- origin:end -->.** If the design declares a state token (e.g. `Selected list item background #3C5AAA`, accent for primary buttons), the component you build MUST wire it. A declared focus/selected/accent token that renders nowhere is a **build-gate failure** — fix before handoff<!-- rationale:start --> (a prior rollout shipped grey `#333` primary buttons while accent `#3C5AAA` sat unused)<!-- rationale:end -->.
+-     - **Whole-surface self-converge loop<!-- origin:start --> (v3.31.0)<!-- origin:end -->** — when the surface this task touches has a `## Visual Baselines` row AND `## Visual Structural Assertions` (VSA) rows in `design/<active_feature>.md`, the self-check is **whole-surface**, not only the changed widget. Before the "ready for code review" handoff you MUST run qa-engineer's capture check and diff check for that surface until both pass and ALL VSA rows hold: (a) run the capture check (it drives the **full rendered surface** to its canonical state and writes the actual image); (b) run the diff check over every declared `compare region` and read its record (`within` / `over` per surface); (c) for a surface `over` its threshold, **Read** both the baseline image and the actual into context and check every VSA row against them; (d) **iterate in-context**. A pixel difference that shrinks on every try is progress, not the same failure; only tries that do not shrink it count toward the `fix_try` cap. At that cap, stop fixing that surface and hand off with it named in your hand-off note; `reviewer-visual` judges it (Constitution §3.1). Reuse the checks' harness and record format (Constitution §3.2 — no global-frame metric; see `skill-architect` Visual Harness). <!-- rationale:start -->This collapses cross-context visual rework rounds (a cross-context-rework root cause, C1) by surfacing the defects in-context, BEFORE handoff.<!-- rationale:end --> code-reviewer, the chain's judge, still independently verifies every VSA row at PASS (§3 builder ≠ judge). Per Constitution §1 self-converge relaxation — full mechanism and bounding qualifiers there; this loop is upstream/additive only. If no render harness exists, do NOT claim self-checked — note it and let the judge catch it.
++     - **Whole-surface self-converge loop<!-- origin:start --> (v3.31.0)<!-- origin:end -->** — when the surface this task touches has a `## Visual Baselines` row AND `## Visual Structural Assertions` (VSA) rows in `design/<active_feature>.md`, the self-check is **whole-surface**, not only the changed widget. Before the "ready for code review" handoff you MUST run qa-engineer's capture check and diff check for that surface until both pass and ALL VSA rows hold: (a) run the capture check (it drives the **full rendered surface** to its canonical state and writes the actual image); (b) run the diff check over every declared `compare region` and read its record (`within` / `over` per surface); (c) for a surface `over` its threshold, **Read** both the baseline image and the actual into context and check every VSA row against them; (d) **iterate in-context**. A pixel difference that shrinks on every try is progress, not the same failure; only tries that do not shrink it count toward the `fix_try` cap. At that cap, stop fixing that surface and hand off with it named in your hand-off note; `reviewer-visual` judges it (Constitution §3.1). Reuse the checks' harness and record format (Constitution §3.2 — no global-frame metric; the harness fields are listed in `.claude/skills/agc-qa-engineer/SKILL.md`). <!-- rationale:start -->This collapses cross-context visual rework rounds (a cross-context-rework root cause, C1) by surfacing the defects in-context, BEFORE handoff.<!-- rationale:end --> code-reviewer, the chain's judge, still independently verifies every VSA row at PASS (§3 builder ≠ judge). Per Constitution §1 self-converge relaxation — full mechanism and bounding qualifiers there; this loop is upstream/additive only. If no render harness exists, do NOT claim self-checked — note it and let the judge catch it.
+    - **Source assets, don't redraw them<!-- origin:start --> (v3.28.0)<!-- origin:end -->.** For any design-sourced icon, logo, or illustration in the design file's Asset manifest (`design/<active_feature>.md`), you MUST use the exported file that manifest lists under `design/<active_feature>/assets/`: copy each one you use to the product asset path the ticket's allowed paths name, import it from there, and commit the copy with the implementation. Hand-authoring approximate SVG `path` data to mimic a design asset is a **fidelity defect** and must not be handed off. Pure CSS/geometric primitives NOT in the manifest stay MVP-governed. (Constitution §1 Design-sourced assets.)
+    <!-- rationale:start -->This gate is the implementation-end mirror of the PM's *Visual Widgets* schema.<!-- rationale:end --> Substituting an HTML primitive for a widget enumerated in *Visual Widgets* is a **scope violation** (Constitution §1 Visual Widgets exception), not MVP compliance — read the widget shape before you write code, not after. See Constitution §1 Design-baseline scope<!-- origin:start --> (v3.27.0)<!-- origin:end --> — full definition there. Skip silently when no `design/<active_feature>.md` exists (non-UI work).
+ 
+diff --git a/CLAUDE.md b/CLAUDE.md
+index cd9f8644..5246c524 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -21,19 +21,20 @@ Cursor, Continue, Anti-Gravity, Gemini Code and others) a shared view of project
+ state and one source of truth for governance rules, so work across IDEs and
+ sessions does not drift. It assumes no particular project-management method.
+ 
+-`index.ts` is wiring only (about 300 lines): it iterates `TOOL_REGISTRY` and
++`index.ts` is wiring only (about 230 lines): it iterates `TOOL_REGISTRY` and
+ `PROMPT_REGISTRY` from `tools/registry.ts`, resolves the workspace path and picks a
+ transport. The three layers of defense live elsewhere:
+ 
+-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the
+-   constitution from the fragments a dispatch mode needs (lite or chain,
+-   design-armed or not), adds the role SOP and the live handoff state, then runs
+-   the text transforms in `prompts/text-transforms.ts` (`stripOriginTags` always,
+-   `stripRationale` unless `fullDetail`). `teamwork` serves the full coordinator
+-   (`prompts/coordinator.ts` plus the `content/coord-*.md` fragments composed per
+-   `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev lite mode
+-   (`prompts/coordinator-lite.ts` plus `content/skill-coordinator-lite.md`); it is
+-   server-read-only by design and has no `agent_id` in the routing chain. The other
++1. **Prompts** — `index.ts` serves every `PROMPT_REGISTRY` entry through
++   `buildPromptForRole()` in `prompts/build.ts`, which composes the constitution from
++   the fragments a dispatch mode needs (lite or chain, design-armed or not), adds the
++   role SOP, runs the text transforms in `prompts/text-transforms.ts` on both
++   (`stripOriginTags` always, `stripRationale` unless `fullDetail`), and adds the live
++   handoff state last (in SQLite mode, passages of an indexed PRD can follow it).
++   `teamwork` serves the full coordinator (the `content/coord-*.md`
++   fragments composed per `prompts/skill-manifest.ts`). `teamwork-lite` serves solo-dev
++   lite mode (`content/skill-coordinator-lite.md`); it is server-read-only by design and
++   has no `agent_id` in the routing chain. The other
+    nine prompts each load the matching `content/skill-<role>.md`. `integrator` and
+    `conductor` are prompt-only (not `tw_switch_role` roles, not `agent_id` roles);
+    `spec-workshop` and `ticket-reviewer` also load through `tw_switch_role` but are not
+@@ -42,10 +43,12 @@ transport. The three layers of defense live elsewhere:
+    read and write `.current/<lane>/handoff.md` and the task list, and in HTTP /
+    SQLite mode the PRD-derived RAG chunks. `tw_update_state` and `tw_get_state`
+    are implemented in `tools/handoff-orchestrator.ts`.
+-3. **Guards + gates** — `guards/session.ts` (pre-flight check) and
+-   `guards/file-lock.ts` (file lock, mtime freshness check), then the 15-step
+-   `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Its predicates
+-   live in `gates/`; each gate's metadata is declared once in `gates/registry.ts`.
++3. **Guards + gates** — a `tw_update_state` call passes the pre-flight check in
++   `guards/session.ts`, then the 15-step `UPDATE_STATE_GATE_PIPELINE` in
++   `tools/handoff-orchestrator.ts`, and then writes. In file mode the write takes the
++   file lock (`guards/file-lock.ts`) and makes the mtime freshness check
++   (`guards/session.ts`). The gate predicates live in `gates/`; each gate's metadata is
++   declared once in `gates/registry.ts`.
+ 
+ All four persisted artifacts (`handoff.md`, `tasks.md`, the SQLite DB,
+ `.config.json`) carry a `schema_version`; older files are migrated lazily on first
+@@ -77,19 +80,19 @@ tools/config.ts           .current/.config.json loader (taskPattern, taskPaths,
+ tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
+                           HOP_CAP=14, SR_RETURN_CAP=2)
+ tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
+-tools/evidence-file.ts    file-mode QA evidence write/check + judge-report resolver
++tools/evidence-file.ts    judge-report resolver + parsers; gates/qa-review.ts writes and checks file-mode evidence
+ tools/stale-notify.ts     stale in-flight dispatch advisory
+ tools/telemetry.ts        gate-fire telemetry sidecar writer
+-tools/metrics.ts          metrics record aggregation
++tools/metrics.ts          metrics record writer: one per feature and version, at the judge's PASS (file mode)
+ tools/gate-stats.ts       tw_gate_stats — telemetry/metrics sidecar aggregation
+-tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader
++tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader and writer
+ tools/dispatch-log.ts     append-only per-hop dispatch-mechanism sidecar
+ tools/rag.ts              PRD chunking + embeddings (SQLite mode)
+-tools/rag-coalesce.ts     shared _indexingInFlight registry
++tools/rag-coalesce.ts     shared registry of the PRD indexing runs in flight
+ tools/lane-paths.ts       sole owner of the lane-scoped .current/<lane>/ filenames
+ tools/lane-registry.ts    read-only lane registry from `git worktree list`
+ tools/lane-status.ts      integrator lane observability + roll-up (scripts/lane-status.mjs)
+-tools/lane-migrate.ts     flat <-> lane-scoped .current/ layout migration runners
++tools/lane-migrate.ts     flat -> lane-scoped .current/ layout migration
+ tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
+                           (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
+ tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
+@@ -127,15 +130,15 @@ prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment
+ prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
+ prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
+ prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
+-prompts/coordinator.ts    coordinator role (prompt id "teamwork")
+-prompts/coordinator-lite.ts  lite coordinator (prompt id "teamwork-lite")
+-prompts/<role>.ts         the other nine role prompts
++prompts/coordinator.ts, prompts/coordinator-lite.ts, prompts/<role>.ts
++                          build<Role>Prompt() wrappers the server does not call; the name,
++                          description and SOP of a served prompt are set in PROMPT_REGISTRY
+ bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
+ bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
+ bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
+ scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
+ content/const-*.md        the constitution, 15 fragments composed by dispatch mode
+-content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§7
++content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7
+ content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
+ content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
+ content/partial-*.md      shared prompt partials
+@@ -143,12 +146,14 @@ content/server-introduction.md  what agc is and which prompt fits which stage; s
+ templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
+ templates/claude-code-agents/ model-pinned Claude Code subagent templates
+ templates/ticket.md       the ticket-file template
+-specs/                    feature specs and design docs
++specs/                    fan-out manifests; a lane's specs until `agc feature finish` deletes them
+ docs/                     user-facing docs (install, config, architecture, ...)
+ docs/backlog.md           the backlog: open and done tickets
+ docs/tickets/             one ticket file per ticket
++docs/discussions/         discussion records: rulings, wave and approval tables
+ test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
+ dist/                     compiled output (committed for npx remote usage)
++.claude/skills/           this repo's role guides (roleGuides in .current/.config.json) and its own skills
+ ```
+ 
+ ## Dev workflow when editing this repo
+@@ -167,6 +172,12 @@ dist/                     compiled output (committed for npx remote usage)
+   predicate in `gates/`, and insert the step into `UPDATE_STATE_GATE_PIPELINE` in
+   `tools/handoff-orchestrator.ts`. Step order is asserted by
+   `test/e35-pipeline-order.test.mjs`.
++- After a change in the tool, prompt or gate registry, in `ROLE_SKILL_MAP`
++  (`tools/role.ts`), in the pipeline steps or in the fragment lists
++  (`prompts/constitution-manifest.ts`, `prompts/skill-manifest.ts`), run
++  `npm run build`, then `npm run agent-map`. It rewrites the generated blocks of
++  `docs/agent-map.md`; `check:agent-map` (in `pretest` and CI) fails while one of them
++  is stale.
+ - `agc check` (`node bin/agc-init.mjs check`) compares the `agc-version` stamps in
+   `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
+ - File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 12fb596d..77456d75 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -19,7 +19,9 @@ npm test        # builds first, then runs every test/*.test.mjs suite
+ - **Adding a tool or prompt is ONE entry** in `tools/registry.ts` (`TOOL_REGISTRY` / `PROMPT_REGISTRY`). `index.ts` iterates those registries. Use the `defineTool()` helper: it takes `{ name, description, inputSchema, zodSchema, handler }` and wires argument validation for you; implement the handler in `tools/`.
+   - `tools/registry.ts` must stay under `tools/`: `test/error-code-contract.test.mjs` globs that directory.
+ - **Adding a gate**: declare it in `gates/registry.ts` (`GATE_REGISTRY`: error code, producer, envelope, trigger edge, arm condition, clearing artifact, static hint, documented-in-prose flag `documentedInProse`), implement the predicate under `gates/`, and add the step to `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Step order is asserted by `test/e35-pipeline-order.test.mjs`.
++- **Agent map**: after a change in the tool, prompt or gate registry, in `ROLE_SKILL_MAP` (`tools/role.ts`), in the pipeline steps or in the fragment lists (`prompts/constitution-manifest.ts`, `prompts/skill-manifest.ts`), run `npm run build`, then `npm run agent-map`. It rewrites the generated blocks of `docs/agent-map.md`; `check:agent-map` (in `pretest` and CI) fails while one of them is stale.
+ - **Version parity**: `dist/` is committed. `scripts/check-version.mjs` (run by `prebuild`, or `npm run check:version`) checks that five places carry the same version: `package.json`, the `Server()` literal in `index.ts`, the `Server()` literal in `dist/index.js`, the root version in `package-lock.json`, and the latest `## [x.y.z]` heading in `CHANGELOG.md`. A matching git tag is checked too, but only as an advisory.
++- **No comments in code**: `npm run check:no-comments` fails on any comment in a source file or in a script under `test/`. `npm test` runs it before the suites, and CI runs it as a step of its own. A reason the code cannot show becomes a test that fails when the constraint breaks; failing that, it goes in the commit message (Constitution §6 *Comment discipline*).
+ - **Adapter stamps**: `agc check` (`node bin/agc-init.mjs check`) must exit 0. It compares the `agc-version` stamps in `CLAUDE.md`, `AGENTS.md` and `.antigravityrules` against the installed version.
+ - **Dependency audit**: `npm audit --audit-level=high` runs at the build gate, for every role that runs a build (Constitution §6). A HIGH/CRITICAL advisory blocks the build unless `docs/dependency-advisories.md` already carries a disposition for it. That file is the only sanctioned way past a finding, never an inline PR-description waiver.
+ - **Line-number citations**: cite by symbol or anchor (function name, heading, gate id) rather than by line number wherever prose merely points at a concept. Line numbers drift as files change, and a stale one misleads more than it helps. A line-number citation stays acceptable only where a reviewer needs it to verify a specific claim; re-verify it the next time that paragraph is reviewed.
+@@ -46,7 +48,7 @@ tools/                    # tool handlers and the code behind the scripts,
+                           #     ticket allocation, launch
+   fanout-*.ts             #   fan-out manifest, waves, wave handoff section
+   comment-*.ts            #   added-comment scan (an `agc check` advisory)
+-  evidence-*.ts           #   QA evidence write/check + archive-aware lookup
++  evidence-*.ts           #   judge-report resolver + parsers, archive-aware lookup
+   rag*.ts                 #   PRD chunking + embeddings (SQLite mode)
+   transitions.ts          #   ALLOWED_TRANSITIONS + round / hop / return caps
+   everything else         #   one file per concern: config, conductor, drift,
+@@ -54,7 +56,8 @@ tools/                    # tool handlers and the code behind the scripts,
+                           #     stale-notify, telemetry, metrics, gate-stats,
+                           #     usage-accounting, dispatch-log, feature-rollup,
+                           #     hygiene-scan, join-precondition,
+-                          #     merge-invariants, pr-host, ticket-file, trial
++                          #     merge-invariants, pr-host, ticket-file, trial,
++                          #     unattended
+ gates/
+   registry.ts             #   GATE_REGISTRY — one definition per gate
+   pipeline.ts             #   runUpdateStatePipeline() step runner
+@@ -69,15 +72,17 @@ guards/
+ lib/                      # small shared helpers (render boundary, watermark
+                           #   check, tsconfig source dirs)
+ prompts/
+-  build.ts                #   buildPromptForRole() — every role prompt calls this
++  build.ts                #   buildPromptForRole() — every served prompt goes through it
+   text-transforms.ts      #   stripOriginTags / stripRationale
+   constitution-manifest.ts#   ordered const-*.md segments + includeSegment()
+   skill-manifest.ts       #   coordinator coord-*.md segments (host-tagged)
+   partials-manifest.ts    #   shared prompt partials
+   install-root.ts         #   the agc install named in served SOP text
+-  coordinator.ts          #   prompt id "teamwork"
+-  coordinator-lite.ts     #   prompt id "teamwork-lite"
+-  <role>.ts               #   one file per other role prompt
++  role-guide.ts           #   composeRoleSop() — core SOP + the workspace's role guide
++  coordinator.ts, coordinator-lite.ts, <role>.ts
++                          #   build<Role>Prompt() wrappers the server does not
++                          #     call; the name, description and SOP of a served
++                          #     prompt are set in PROMPT_REGISTRY
+ content/
+   const-*.md              #   the constitution — 15 ordered fragments,
+                           #     composed per dispatch mode (no single
+@@ -86,19 +91,22 @@ content/
+   coord-*.md              #   coordinator SOP fragments
+   skill-*.md              #   per-role SOPs
+   partial-*.md            #   shared prompt partials
++  server-introduction.md  #   what agc is; sent to a client on connect (stdio)
+ bin/                      # agc-init.mjs (the `agc` CLI), SessionStart hook
+                           #   helper, SubagentStop usage hook
+-scripts/                  # version / ticket / bookkeeping checks,
+-                          #   fan-out and lane scripts, golden capture,
+-                          #   test lock
++scripts/                  # version / ticket / bookkeeping / agent-map / comment
++                          #   checks, fan-out, lane and conductor scripts,
++                          #   golden capture, test lock
+ templates/
+   agent-adapters/         #   CLAUDE.md / AGENTS.md / .antigravityrules stubs
+   claude-code-agents/     #   model-pinned Claude Code subagent templates
+   ticket.md               #   the ticket-file template
+ test/                     # node --test suites + eval/ harness
+ dist/                     # compiled JS (committed for npx remote usage)
+-specs/                    # feature specs and design docs
+-docs/                     # user-facing docs, backlog, tickets
++specs/                    # fan-out manifests; a lane's specs until
++                          #   `agc feature finish` deletes them
++docs/                     # user-facing docs, backlog, tickets, discussion records
++.claude/skills/           # this repo's role guides (roleGuides) and its own skills
+ ```
+ 
+ ---
+@@ -129,9 +137,9 @@ removing the files, so the cleanup does not advertise which paths to fetch.
+ 
+ ## Three layers, where each lives
+ 
+-1. **Prompts** — thin wrappers around `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP and live handoff state, then applies the text-transform passes. 11 prompts are registered in `PROMPT_REGISTRY`.
++1. **Prompts** — `index.ts` serves every `PROMPT_REGISTRY` entry through `prompts/build.ts`, which composes the constitution from `content/const-*.md` (15 fragments, selected per dispatch mode by `prompts/constitution-manifest.ts`), adds the role SOP, applies the text-transform passes to both, and adds the live handoff state last (in SQLite mode, passages of an indexed PRD can follow it). 11 prompts are registered in `PROMPT_REGISTRY`.
+ 2. **Tools** — 13 `tw_*` tools declared in `tools/registry.ts`. They read and write `.current/<lane>/handoff.md`, the task list, and (HTTP/SQLite mode) PRD-derived RAG chunks.
+-3. **Guards + gates** — `guards/session.ts` (pre-flight check) and `guards/file-lock.ts` (O_EXCL lock + mtime freshness), then the 15-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`.
++3. **Guards + gates** — a `tw_update_state` call passes the pre-flight check in `guards/session.ts`, then the 15-step `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts` with predicates under `gates/`, and then writes. In file mode the write takes the O_EXCL lock (`guards/file-lock.ts`) and makes the mtime freshness check (`guards/session.ts`).
+ 
+ File-mode writers (`writeHandoffState` in `tools/handoff-write.ts`, the task writers in `tools/tasks-file.ts`) MUST:
+ 1. Acquire `withFileLock` on a sibling `.lock` path.
+@@ -196,7 +204,7 @@ process.stdout.write(composeConstitution({ chain: false, design: false }));
+ 
+ That is the composed text **before** the transform passes. What an agent really gets has also been through `stripOriginTags` (always) and `stripRationale` (unless `fullDetail`); to see the true final bundle, invoke the role prompt itself.
+ 
+-`content/constitution-rationale.md` holds the non-normative "why" behind §1/§3.1/§3.2/§5/§7. Read it when a rule's intent isn't obvious from its text.
++`content/constitution-rationale.md` holds the non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7. Read it when a rule's intent isn't obvious from its text.
+ 
+ ---
+ 
