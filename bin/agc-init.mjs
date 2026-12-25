@@ -29,9 +29,9 @@ const STR_USAGE =
   "          .git/info/exclude; --artifacts=repo tracks them. If any of them is\n" +
   "          already tracked, omitting the flag declares nothing — choose one.\n" +
   "          --adapter=local puts CLAUDE.md's agc block in CLAUDE.local.md\n" +
-  "          instead, kept out of git via .git/info/exclude. With no flag,\n" +
-  "          local is picked only on a first install into a tracked CLAUDE.md\n" +
-  "          with local artifacts — see docs/install.md.\n" +
+  "          instead, kept out of git via .git/info/exclude. With no flag, local is\n" +
+  "          picked on a first install into a tracked CLAUDE.md with local artifacts,\n" +
+  "          or with --knowledge=local (see docs/install.md in agc's repository).\n" +
   "          --knowledge=local (opt-in, needs local artifacts) also keeps specs/,\n" +
   "          design/, research/, the ticket directory and docs/backlog.md out\n" +
   "          of git; agc feature start then seeds each lane with them.\n" +
@@ -680,7 +680,7 @@ async function runInit(cwd, argv = []) {
       if (adapter === "shared" && result === "appended" && claudeTracked) {
         errBlocks.push(
           `agc init — note: CLAUDE.md is tracked by git, so the agc adapter block just added to it shows in ` +
-            `the team's diff — to keep the block out of git, use agc init --adapter=local (see docs/install.md)`
+            `the team's diff — to keep the block out of git, use agc init --adapter=local (see docs/install.md in agc's repository)`
         );
       }
       continue;
@@ -1149,8 +1149,10 @@ const STR_USAGE_FEATURE =
   "          (default <parent>/<repo>-lanes/<ticket-id>), node_modules\n" +
   "          symlinked to primary's (root, or the directories listed in\n" +
   "          .current/.config.json nodeModulesLinks), .env byte-copied.\n" +
-  "          Primary's .current/.config.json is copied in when the checkout\n" +
-  "          has none and git ignores it there (a snapshot: later edits in\n" +
+  "          Primary's .current/.config.json, its override files\n" +
+  "          (.current/*.md, see agc's docs/config.md) and\n" +
+  "          .current/exemptions.json are copied in when the checkout has\n" +
+  "          none and git ignores them there (a snapshot: later edits in\n" +
   "          primary do not reach the lane). An ignored CLAUDE.local.md is\n" +
   "          byte-copied the same way (agc init --adapter=local).\n" +
   "          With \"knowledge\": \"local\", also copies the primary checkout's\n" +
@@ -1567,6 +1569,60 @@ function linkLaneNodeModules(repoRoot, lanePath, loc, out, warn) {
   }
 }
 
+const LANE_SNAPSHOT_NOTE = "(a snapshot; later changes there do not reach this lane)";
+
+const OVERRIDES_WITHOUT_BUNDLED_FILE = ["skill-coordinator.md"];
+
+function overrideNames() {
+  const contentDir = fileURLToPath(new URL("../content/", import.meta.url));
+  const bundled = fs.readdirSync(contentDir).filter((name) => name.endsWith(".md"));
+  return [...bundled, ...OVERRIDES_WITHOUT_BUNDLED_FILE, "exemptions.json"].sort();
+}
+
+function copyStateFileIntoLane(repoRoot, lanePath, name) {
+  const from = path.join(repoRoot, ".current", name);
+  const to = path.join(lanePath, ".current", name);
+  if (!fs.existsSync(from) || lstatOrNull(to)) return {};
+  if (gitTry(lanePath, ["check-ignore", "-q", "--", `.current/${name}`]).status !== 0) return {};
+  try {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
+    return { copied: true };
+  } catch (err) {
+    if (err && err.code === "EEXIST") return {};
+    return { error: err && err.message ? err.message : String(err) };
+  }
+}
+
+function copyConfigAndOverridesIntoLane(repoRoot, lanePath, out, warn) {
+  const config = copyStateFileIntoLane(repoRoot, lanePath, ".config.json");
+  if (config.copied) {
+    out.push(`agc feature start — copied .current/.config.json from the primary checkout ${LANE_SNAPSHOT_NOTE}`);
+  }
+  if (config.error) {
+    warn.push(
+      `agc feature start — warning: could not copy .current/.config.json into the lane ` +
+        `(${config.error}) — the lane uses default settings until it is copied by hand`
+    );
+  }
+
+  const copied = [];
+  for (const name of overrideNames()) {
+    const result = copyStateFileIntoLane(repoRoot, lanePath, name);
+    if (result.copied) copied.push(`.current/${name}`);
+    if (result.error) {
+      warn.push(
+        `agc feature start — warning: could not copy .current/${name} into the lane (${result.error}) — ` +
+          `the lane ${name === "exemptions.json" ? "lists no exemptions" : "reads the text agc ships"} ` +
+          `until it is copied by hand`
+      );
+    }
+  }
+  if (copied.length > 0) {
+    out.push(`agc feature start — copied ${copied.join(", ")} from the primary checkout ${LANE_SNAPSHOT_NOTE}`);
+  }
+}
+
 function bootstrapLaneEnv(repoRoot, lanePath, nmLinks) {
   const out = [];
   const warn = [...nmLinks.warn];
@@ -1599,31 +1655,7 @@ function bootstrapLaneEnv(repoRoot, lanePath, nmLinks) {
     }
   }
 
-  const configRel = path.join(".current", ".config.json");
-  const primaryConfig = path.join(repoRoot, configRel);
-  const laneConfig = path.join(lanePath, configRel);
-  if (
-    fs.existsSync(primaryConfig) &&
-    !lstatOrNull(laneConfig) &&
-    gitTry(lanePath, ["check-ignore", "-q", "--", ".current/.config.json"]).status === 0
-  ) {
-    try {
-      fs.mkdirSync(path.dirname(laneConfig), { recursive: true });
-      fs.copyFileSync(primaryConfig, laneConfig, fs.constants.COPYFILE_EXCL);
-      out.push(
-        "agc feature start — copied .current/.config.json from the primary checkout " +
-          "(a snapshot; later changes there do not reach this lane)"
-      );
-    } catch (err) {
-      if (!err || err.code !== "EEXIST") {
-        warn.push(
-          `agc feature start — warning: could not copy .current/.config.json into the lane ` +
-            `(${err && err.message ? err.message : String(err)}) — the lane uses default settings ` +
-            `until it is copied by hand`
-        );
-      }
-    }
-  }
+  copyConfigAndOverridesIntoLane(repoRoot, lanePath, out, warn);
 
   const claudeLocalRel = "CLAUDE.local.md";
   const primaryClaudeLocal = path.join(repoRoot, claudeLocalRel);
@@ -3779,8 +3811,8 @@ const STR_USAGE_EJECT =
   "  eject [--yes] [--purge-knowledge]\n" +
   "          Print (default) or execute (--yes) the removal plan for agc's own\n" +
   "          runtime artifacts, process evidence, and host traces. --purge-knowledge\n" +
-  "          additionally offers to remove design/ and specs/ (never by default).\n" +
-  "          Never interactive. See docs/install.md for the full disposition table.\n";
+  "          additionally offers to remove design/, specs/ and docs/backlog.md (never\n" +
+  "          by default). Never interactive. See docs/install.md in agc's repository.\n";
 
 const KNOWLEDGE_RULES = ["/design/", "/specs/", `/${BACKLOG_REL}`];
 
