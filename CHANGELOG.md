@@ -6,7 +6,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## Versioning policy
 
-- **Install via tagged ref**: `npx -y github:Paul-hengChen/agent-governance-mcp#v<version>`.
+- **Install via tagged ref**: `npx -y --allow-git=root github:Paul-hengChen/agent-governance-mcp#v<version>`
+  (`docs/install.md` has the command for each client).
 - `main` is the development branch; pinning to a tag is the supported way to use this server.
 - **MAJOR** bumps signal breaking changes to the MCP tool surface, prompt schema, or
   handoff/state file format. Re-read this changelog before upgrading across a MAJOR.
