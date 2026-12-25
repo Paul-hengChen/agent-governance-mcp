@@ -1,5 +1,5 @@
 <!-- design-only:start -->
-Visual checks arm only when the workspace has a
+Visual checks arm when the workspace has a
 `design/<active_feature>.md` whose `## Mode` is ≠ `no-design` (the<!-- origin:start --> v3.16.0<!-- origin:end -->
 self-arming signal), and a visual rejection counts in `review_round` (§3.1). An armed workspace missing the `## Visual Baselines`
 section is blocked at PASS with `VISUAL_BASELINES_REQUIRED` rather than

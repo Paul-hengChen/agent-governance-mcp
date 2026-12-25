@@ -48,7 +48,7 @@ test("AC-E292-9 sop.premises sits in Stage 3 check 1, the rest of the line uncha
   const line = lineStarting(h2("## Stage 3"), "1. **Premises**");
   assert.ok(line.includes(COPY.premises));
   assert.ok(line.includes(' — "X is untracked" → `git ls-files X`; "use tool Y" → it exists at the dispatch base; every owned / forbidden path exists or is marked new.'));
-  assert.ok(line.startsWith("1. **Premises** (the §8b standing check applied to the prompt itself): "));
+  assert.ok(line.startsWith("1. **Premises**: "));
 });
 
 test("AC-E292-9 sop.render-layers sits in Stage 3 Render", () => {

@@ -42,7 +42,7 @@ const FROZEN = {
     "| last write is `status: PASS` | PASS (terminal) | terminal success — after surfacing, run the *Backlog Intake Loop* below for the NEXT ticket | human |",
     "| the `next_role` field is absent but `pending_notes` prose asks for a human decision (the enum has no `human` value — omitting the field IS the escalate-to-human signal) | — | relay the prior role's note | human |",
     "| the `next_role` field is absent with no escalation prose | — | surface as ambiguous — the prior role forgot or finished without nominating a successor | human |",
-    "| `hop_count` from `tw_get_state` ≥ the `hop` cap for the active feature, or a write was rejected with `HOP_CAP_EXCEEDED` (server-enforced) | — | surface the hop cap (`hop_count={n}`) — autonomous dispatch is frozen at PM until a human re-scopes into a new feature or overrides. The human's only shortcut is a same-lane continuation, allowed only under the conditions in agc's `docs/lane-protocol.md` §3 | human |",
+    "| `hop_count` from `tw_get_state` ≥ the `hop` cap for the active feature, or a write was rejected with `HOP_CAP_EXCEEDED` (server-enforced) | — | surface the hop cap (`hop_count={n}`) — autonomous dispatch is frozen at PM until a human re-scopes into a new feature or overrides. The human's only shortcut is a same-lane continuation, allowed only under the conditions in `<agc install>/docs/lane-protocol.md` §3 | human |",
     "| **Token budget brake** — `.current/.config.json` sets `tokenBudgetPerFeature` AND the feature's running total (§Token Budget Brake) ≥ 80% of it | — | `token budget: {running_total} / {tokenBudgetPerFeature} ({pct}%) — handing to human` | human |",
     "| **Crash detection** — a dispatched subagent call returns a tool-error or an empty/truncated reply, or is reported killed (session or usage-limit kill), BEFORE that role's own `tw_update_state` landed (handoff `agent_id`/`status` unchanged since dispatch) | — | run the Crash-Resume Protocol before any resume or re-dispatch (fresh-session counterpart: the next row) | (role being resumed) |",
     "| **Stale-dispatch detection** — `tw_get_state` returns a `stale_dispatch` advisory (`dispatched_at` over 15 min old with no later write; read from persisted state, so a fresh session sees it too) | — | run the Crash-Resume Protocol before any resume or re-dispatch | (role named by `stale_dispatch.role`) |",
@@ -174,7 +174,7 @@ test("AC3: coordinator Escalation Routes ends with the C-CO3 row, other rows unc
   assert.equal(rows[rows.length - 1], C["C-CO3"], "the last Escalation Routes row is C-CO3");
   assert.equal(rows.filter((r) => r.includes("Batch-lane stop")).length, 1, "exactly one Batch-lane stop row");
   assert.equal(cells(rows[rows.length - 1]).length, 4, "the row has 4 cells");
-  assert.deepEqual(rows.slice(0, -1), FROZEN.ESC_ROWS, "every other Escalation Routes row byte-unchanged");
+  assert.deepEqual(rows.slice(0, -1).map(standInInstall), FROZEN.ESC_ROWS.map(standInPlaceholder), "every other Escalation Routes row byte-unchanged");
   const step6 = ls.filter((l) => l.startsWith("6. **Multi-phase**"));
   assert.equal(step6.length, 1, "one step 6");
   assert.ok(step6[0].endsWith("surface the recommendation and wait." + C["C-CO7"]), "step 6 ends with C-CO7");

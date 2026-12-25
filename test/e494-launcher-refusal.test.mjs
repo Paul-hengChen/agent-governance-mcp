@@ -14,7 +14,7 @@ const { PROMPT_REGISTRY } = await import(path.join(ROOT, "dist", "tools", "regis
 const { buildPromptForRole } = await import(path.join(ROOT, "dist", "prompts", "build.js"));
 
 const REFUSAL =
-  "Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.";
+  "Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `人類`.";
 const OLD_SENTENCE = "A wave it refuses stays hand-started: render and hand out the prompts as above.";
 const WATCH_TAIL = "those waiting lanes finish. ";
 const LAUNCHER_ANCHOR = "**Lane launcher**:";

@@ -235,7 +235,7 @@ const INT = {
   lifecycleNew: "the lane launcher opens one session per lane, one per ticket of a multi-ticket batch lane (a wave it refuses:",
   pollOld: "and polls until each started lane has sent its final report (a lane report, or the report after a batch stop) or is paused.",
   pollNew:
-    "and polls until every ticket of each started lane has settled (`done` or `stopped — …`, a report arriving after the last one) — a multi-ticket lane gets a fresh session in the same worktree for each next ticket — or is paused.",
+    "and polls until every ticket of each started lane has settled (`done` or `stopped — …`, a report arriving after the last one) — a multi-ticket lane gets a fresh session in the same worktree for each next ticket — or is paused. It wakes a lane it printed as `paused <lane> — weekly limit, no automatic wake` only when re-run with `--wake-weekly`, once the human says the limit has reset.",
   fiveA:
     "A multi-ticket batch lane sends one report per ticket and its session ends without waiting: a report for a ticket that is not the lane's last is neither verified nor closed, and you verify the lane after its last ticket's report.",
 };

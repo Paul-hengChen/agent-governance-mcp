@@ -147,6 +147,20 @@ test("compose-equivalence: constitution-rationale.md is referenced back FROM the
   );
 });
 
+test("compose-equivalence: the head of constitution-rationale.md names the one constitution bullet that points back to it", () => {
+  const dir = path.join(ROOT, "content");
+  const holders = fs
+    .readdirSync(dir)
+    .filter((f) => /^const-\d\d-/.test(f))
+    .flatMap((f) => fs.readFileSync(path.join(dir, f), "utf-8").split("\n"))
+    .filter((l) => l.includes("constitution-rationale.md"))
+    .map((l) => /^\s*- \*\*([^*<]+)/.exec(l)?.[1].trim());
+  assert.equal(holders.length, 1, `one constitution line names the rationale file, found: ${JSON.stringify(holders)}`);
+  const head = fs.readFileSync(path.join(dir, "constitution-rationale.md"), "utf-8").split("\n---\n")[0].replace(/\n> ?/g, " ");
+  assert.ok(head.includes(`*${holders[0]}* bullet`), `the head names the ${holders[0]} bullet`);
+  assert.ok(!/one-way|does not reference back/.test(head), "the head does not say that the constitution never points back");
+});
+
 test("compose-equivalence: constitution-rationale.md's declared scope (§1, §3.1, §3.2, §5, §7) all have a live heading in the fragment set", () => {
   const fragmentFiles = fs.readdirSync(path.join(ROOT, "content")).filter((f) => /^const-\d\d-/.test(f));
   const allFragmentText = fragmentFiles

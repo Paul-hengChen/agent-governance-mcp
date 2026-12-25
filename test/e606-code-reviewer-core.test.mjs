@@ -40,7 +40,7 @@ const CLEAN_CONTEXT_INSERT =
   "`qa_reports/tests_<feature>.md`; and, when step 6a applies, `design/<feature>.md`, the visual checks' records from your own suite run and the images `skill-reviewer-visual` has you read. Do NOT read sr-engineer's";
 const ARTIFACT_LINES = [
   "## Artifact",
-  "Two files per round (`<task-id>` from `tasks.md`).",
+  "Two files per round (`<task-id>` from `tasks.md`, written in the file name as Constitution §3.1 says).",
   "- Review report `review_reports/review_<task-id>.md` — the schema below; append-only: later rounds append a `## Round N — <verdict> — by code-reviewer` section to the same file, never overwrite, and need not restate earlier open findings.",
   "- Judge report `qa_reports/review_<task-id>.md` — the server appends a section to it for each PASS / FAIL write, from the fields of that write (steps 7, 8); never by hand.",
   "",
@@ -69,7 +69,7 @@ const INTEGRATOR_SECTION = [
   "",
   "| row | state writes | output | scope |",
   "|---|---|---|---|",
-  "| Integrator merge review | none: steps 1, 2 and 6 to 9 do not apply; never call `tw_update_state`, `tw_complete_task` or `tw_rollback_task` | `review_reports/review_merge-<short-sha>.md` per the Review Report Schema, with `AC Completeness: SKIP — merge review` as its AC Completeness line and `APPROVED` or `CHANGES_REQUESTED` as its Verdict, left uncommitted for the integrator to commit; final reply `Done. Review in review_reports/review_merge-<short-sha>.md.` | only the conflict resolution of the merge commit the brief names, as `git show --remerge-diff <merge-sha>` shows it, judged per steps 4 to 5d on the hunks it changes; no suite run (the integration branch's CI run is the integration verdict) |",
+  "| Integrator merge review | none: steps 1, 2 and 6 to 9 do not apply; never call `tw_update_state`, `tw_complete_task` or `tw_rollback_task` | `review_reports/review_merge-<short-sha>.md` per the Review Report Schema, with `AC Completeness: SKIP — merge review` as its AC Completeness line and `APPROVED` or `CHANGES_REQUESTED` as its Verdict, left uncommitted for the integrator; final reply `Done. Review in review_reports/review_merge-<short-sha>.md.` | only the conflict resolution of the merge commit the brief names, as `git show --remerge-diff <merge-sha>` shows it, judged per steps 4 to 5d on the hunks it changes; no suite run (the integration branch's CI run is the integration verdict) |",
 ].join("\n");
 
 const CORE_HEADING = "## Core SOP (agc)";

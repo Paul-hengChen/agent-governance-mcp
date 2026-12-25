@@ -15,7 +15,7 @@ const { CONSTITUTION_SEGMENTS } = await import(path.join(ROOT, "dist", "prompts"
 
 const ROLE_GUIDE_LINE =
   "Role guide: after `tw_get_state`, call `tw_switch_role(\"<role>\")` (for `reviewer-visual`: `tw_switch_role(\"code-reviewer\")`) and follow the SOP it returns; where it has a core SOP section, that section wins over any role guide of your own.";
-const DP_LINE = "Workspace `.antigravityrules` / `CLAUDE.md` > Constitution > Skill (its core SOP, then its role guide) > Templates.";
+const DP_LINE = "Workspace `.antigravityrules` / `AGENTS.md` / `CLAUDE.md` / `CLAUDE.local.md` > Constitution > Skill (its core SOP, then its role guide) > Templates.";
 const DP_OLD_LINE = "Workspace `.antigravityrules` / `CLAUDE.md` > Constitution > Skill > Templates.";
 const DP_NEXT = "Higher-priority document wins on conflict.";
 const SELF_CONVERGE_LABEL = "Self-converge relaxation";

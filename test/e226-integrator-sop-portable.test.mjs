@@ -22,13 +22,13 @@ const between = (startMarker, endMarker) => {
 };
 
 const TOOL_CALLS =
-  "**Tool calls**: agc's tools are written `node <agc install>/scripts/<tool>.mjs`, where `<agc install>` is the directory agc is installed in — agc's generic `docs/lane-protocol.md` is there too; `agc …` is `node <agc install>/bin/agc-init.mjs …` when `agc` is not on PATH. When `.current/.config.json` sets `laneProtocolAddendum`, the addendum it names gives the repo's own call forms, its shared generated artifacts, and its build, CI-check and bookkeeping-check commands; without one, use the generic forms. **The repo's CI check** on a sha must prove that the CI run for that sha is green; record its run id. Without an addendum command, read that sha's run with `gh` directly: `gh run list --commit <sha>`, then `gh run view <run id>`.";
+  "**Tool calls**: agc's tools are written `node <agc install>/scripts/<tool>.mjs`, where `<agc install>` is the directory agc is installed in — agc's generic `docs/lane-protocol.md` is there too; `agc …` is `node <agc install>/bin/agc-init.mjs …` when `agc` is not on PATH. When `.current/.config.json` sets `laneProtocolAddendum`, the addendum it names gives the repo's own call forms, its shared generated artifacts, and its build, CI-check and bookkeeping-check commands; without one, use the generic forms. **The repo's CI check** on a sha must prove that the CI run for that sha is green; record its run id. Without an addendum command, read that sha's run with `gh` directly: `gh run list --commit <full 40-character sha>`, then `gh run view <run id>`.";
 const STAGE6_FINISH =
   "`agc feature finish <lane> --shipped --base integ/<feature>` (`agc` not on PATH: *Tool calls*).";
 const EVIDENCE_CMD =
   "`git show <branch>:<evidence path>` — verdict line and task id match; under `artifacts: \"local\"` the evidence paths are excluded from the branch, so read `<worktree>/<evidence path>` instead";
 const FINDINGS_CMD =
-  "`git show <branch>:.current/<lane>/pending-tickets.md`; no block below `## Applied`; any retired findings file the addendum names untouched; under `artifacts: \"local\"` read `<worktree>/.current/<lane>/pending-tickets.md` instead — it is never committed, so finish numbers none of it: hand-file each finding from the copy finish leaves under primary's `.current/history/<YYYY-MM>/<lane>/` (Stage 6 step 1)";
+  "`git show <branch>:.current/<lane>/pending-tickets.md`; no block below `## Applied`; any retired findings file the addendum names untouched; under `artifacts: \"local\"` read `<worktree>/.current/<lane>/pending-tickets.md` instead — it is never committed, so finish numbers none of it: hand-file each finding from the copy finish leaves under primary's `.current/history/<YYYY-MM>/<lane>/` (Stage 6 step 1); with `\"knowledge\": \"local\"` set too, finish does number them, into primary's untracked `docs/backlog.md`, so hand-file none";
 
 test("AC-E226-1: no repo-relative `node scripts/`; each called tool appears in the <agc install> form", () => {
   assert.equal(count(SOP, "node scripts/"), 0);
@@ -44,7 +44,7 @@ test("AC-E226-2: exactly one Tool calls paragraph, verbatim, between the Invocat
   assert.ok(inv >= 0, "Invocation paragraph present");
   assert.equal(paras[inv + 1], TOOL_CALLS, "Tool calls paragraph directly after Invocation, verbatim (sop.tool-calls)");
   assert.ok(paras[inv + 2].startsWith("## Governance state<!-- origin:start --> (D11)<!-- origin:end -->"), "Governance state heading directly after");
-  for (const f of ["node <agc install>/bin/agc-init.mjs", "laneProtocolAddendum", "use the generic forms", "gh run list --commit <sha>", "gh run view <run id>", "record its run id"]) {
+  for (const f of ["node <agc install>/bin/agc-init.mjs", "laneProtocolAddendum", "use the generic forms", "gh run list --commit <full 40-character sha>", "gh run view <run id>", "record its run id"]) {
     assert.ok(paras[inv + 1].includes(f), f);
   }
 });
