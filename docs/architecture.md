@@ -12,10 +12,11 @@ How the three layers fit together, what gates a state write, and how the routing
 │  a workspace with .current/ is sent the introduction       │
 │  (content/server-introduction.md; it holds no rules)       │
 │                                                            │
-│  prompts/build.ts assembles per-session via composition:   │
+│  prompts/build.ts composes the text anew on every call:    │
 │    content/const-*.md (15 ordered fragments)               │
 │  + content/skill-<role>.md                                 │
 │    (coordinator: content/coord-01..07-*.md fragments)      │
+│  + your role guide, when roleGuides names one              │
 │  + .current/<lane>/handoff.md state                        │
 │  (Fragment selection per dispatch mode via manifest)       │
 │                                                            │
@@ -37,48 +38,44 @@ How the three layers fit together, what gates a state write, and how the routing
 │  files is not stopped; tw_detect_drift reports it later.   │
 ├── Layer 3: Guards ─────────────────────────────────────────┤
 │  guards/session.ts    — pre-flight read snapshot           │
-│  guards/file-lock.ts  — O_EXCL cross-process lock          │
 │                       + mtime freshness check              │
-│                       + atomic tmp+rename publish          │
+│  guards/file-lock.ts  — O_EXCL cross-process lock          │
+│                       + stale-PID detection                │
+│  (atomic tmp+rename publish: tools/handoff-write.ts,       │
+│   tools/tasks-file.ts)                                     │
 │  gates/               — 12 gate predicate modules,         │
 │                         registry.ts and pipeline.ts:       │
 │                         the 15-step gate pipeline below    │
 └────────────────────────────────────────────────────────────┘
 ```
 
+`<lane>` comes from the checked-out branch: `feat/<id>` or `feat/<id>-…` gives the ticket id `<id>` in lower case, anything else gives `_primary` (`tools/lane-paths.ts`). A lane is a linked git worktree that `agc feature start` creates for a ticket, with its own state, so several tickets can be built at once; its rules are in [docs/lane-protocol.md](lane-protocol.md).
+
 ---
 
 ## Per-write pipeline
 
-Every `tw_update_state` call runs this **before** `.current/<lane>/handoff.md` (or the SQLite row) is touched. A rejection writes no state and returns text that starts with `⛔ <CODE>`, so the AI can self-correct or escalate. What follows the code depends on the gate's envelope (`GateEnvelope` in `gates/registry.ts`): a transition rejection carries a JSON object `{ error, attempted, allowed, hint }`; an orchestrator gate carries that gate's own JSON envelope; a plain-text gate carries a text message. The guards return `⛔ BLOCKED` (no `tw_get_state` yet) and `⛔ STATE DRIFT` (state changed since the read).
+Every `tw_update_state` call runs this **before** `.current/<lane>/handoff.md` (or the SQLite row) is touched. A rejection writes no state and returns text that starts with `⛔ <CODE>`, so the AI can self-correct or escalate. What follows the code depends on the gate's envelope (`GateEnvelope` in `gates/registry.ts`): a transition rejection carries a JSON object `{ error, attempted, allowed, hint }`; an orchestrator gate carries that gate's own JSON envelope; a plain-text gate carries a text message. The pre-flight check returns `⛔ BLOCKED` (no `tw_get_state` yet), and the freshness check in the storage write returns `⛔ STATE DRIFT` (state changed since the read).
 
-Three guard steps run first, then the **15-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE`, `tools/handoff-orchestrator.ts`; step bodies in `gates/`), then round accounting and the atomic publish. Each gate is one entry in the array — the order below is the execution order, and it is load-bearing (see `test/e35-pipeline-order.test.mjs`).
+One guard runs first (G1, the pre-flight check), then the **15-step gate pipeline** (`UPDATE_STATE_GATE_PIPELINE`, `tools/handoff-orchestrator.ts`; the drawing names the file of each step's predicate, and steps 6 and 7 check in the pipeline itself), then round accounting, then the storage write. In file mode the write takes the file lock, checks freshness and publishes atomically (`tools/handoff-write.ts`); in SQLite mode it checks the `SNAPSHOT_KEY` token and writes the row in a transaction (`tools/storage-sqlite.ts`). Each step is one entry in the array — the order below is the execution order, and it is load-bearing (see `test/e35-pipeline-order.test.mjs`).
 
 ```
 caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
                                           │
                                           ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│ GUARDS (pre-pipeline)                                           │
+│ GUARD (pre-pipeline)                                            │
 ├─────────────────────────────────────────────────────────────────┤
 │ G1 Pre-Flight Check (guards/session.ts)                         │
-│    hasReadState(workspace)? ─ no → ⛔ BLOCKED                    │
-├─────────────────────────────────────────────────────────────────┤
-│ G2 File Lock (guards/file-lock.ts)                              │
-│    O_EXCL .current/<lane>/.handoff.lock + stale-PID detection   │
-├─────────────────────────────────────────────────────────────────┤
-│ G3 Freshness Check                                              │
-│    file mode: current mtime == snapshot mtime?                  │
-│    SQLite mode: SNAPSHOT_KEY token unchanged?                   │
-│    drift → ⛔ STATE DRIFT (caller must re-read)                  │
+│    hasReadState(workspace)? ─ no → ⛔ BLOCKED                   │
 ╞═════════════════════════════════════════════════════════════════╡
 │ UPDATE_STATE_GATE_PIPELINE — 15 steps, in order                 │
 ├─────────────────────────────────────────────────────────────────┤
 │  1 TRANSITION_VALIDATION          (tools/transitions.ts)        │
 │      (prev_agent, prev_status) → (next_agent, next_status) must │
-│      be in ALLOWED_TRANSITIONS, or qualify for the same-agent   │
-│      In_Progress→In_Progress self-loop fast path. Also applies  │
-│      the cap overrides:                                         │
+│      be in ALLOWED_TRANSITIONS, or be a same-agent self-loop    │
+│      (In_Progress or Blocked) or the Amend-Resume edge. Also    │
+│      applies the cap overrides:                                 │
 │        review_round ≥ 4 (REVIEW_ROUND_CAP): matrix collapses    │
 │          to (pm,In_Progress)                                    │
 │        sr_return_count ≥ 2 (SR_RETURN_CAP): sr→qa return → pm   │
@@ -87,24 +84,29 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │  3 CUT_APPROVAL_REQUIRED          (gates/cut-approval.ts)       │
 │      + a scope decision when the design file is armed           │
 │  4 EXTERNAL_REFS_UNRESOLVED       (gates/external-refs.ts)      │
-│  5 REPRO_MANIFEST_MISSING                                       │
-│  6 REVIEW_VERDICT_STATUS_MISMATCH (gates/code-review.ts)        │
+│  5 REPRO_MANIFEST_MISSING         (gates/expected-red.ts)       │
+│  6 REVIEW_VERDICT_STATUS_MISMATCH                               │
 │  7 NON_JUDGE_COMPLETED_TASKS_REJECTED                           │
 │  8 QA_REVIEW_RECORD               (gates/qa-review.ts)          │
-│  9 QA_COMPLETION_EVIDENCE_MISSING (gates/evidence-schema.ts)    │
+│  9 QA_COMPLETION_EVIDENCE_MISSING (gates/qa-review.ts)          │
 │ 10 PASS_TASKS_INCOMPLETE          (gates/open-tasks.ts)         │
-│ 11 PASS_MISSING_EVIDENCE          — qa_reports/review_<id>.md   │
-│      must exist per completed task (file mode) or `reports` row │
+│ 11 PASS_MISSING_EVIDENCE          (gates/qa-review.ts)          │
+│      file mode: for each completed task, the last verdict in    │
+│      qa_reports/review_<id>.md, or in a report whose covers:    │
+│      line names it, must be PASS                                │
+│      SQLite mode: one PASS `reports` row per completed task     │
 │      Evidence schema v4 (file mode, code-reviewer PASS) adds    │
 │      field rules inside steps 6, 11, 13 and 14: qa_suite_result │
-│      exit_code + failed (11), a clean run or every failure in   │
-│      expected_red_diff.red_off_manifest (6), expected_red_diff  │
-│      counting the manifest (13), ac_execution_log when armed    │
+│      exit_code + failed (11); no still_red row in               │
+│      expected_red_diff, and a clean run or every failure in     │
+│      expected_red_diff.red_off_manifest, which must be empty    │
+│      when dispatch_mode is bugfix (6); expected_red_diff        │
+│      counting the manifest (13); ac_execution_log when armed    │
 │      (14). Step 8 writes the judge report from these fields.    │
 │ 12 PASS_VISUAL_SUBGATES           (gates/visual.ts)             │
 │ 13 PASS_EXPECTED_RED_DIFF         (gates/expected-red.ts)       │
 │ 14 PASS_AC_EXECUTION_LOG          (gates/ac-execution.ts)       │
-│ 15 MISSING_REVIEW_EVIDENCE                                      │
+│ 15 MISSING_REVIEW_EVIDENCE        (gates/code-review.ts)        │
 ╞═════════════════════════════════════════════════════════════════╡
 │ POST-PIPELINE                                                   │
 ├─────────────────────────────────────────────────────────────────┤
@@ -115,8 +117,16 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
 │      hop_count + 1 on every role change (feature change → 0)    │
 │      else → unchanged                                           │
 ├─────────────────────────────────────────────────────────────────┤
-│ P2 Atomic Write                                                 │
-│      tmp file + fs.renameSync → refreshSnapshotFor              │
+│ P2 Storage Write                                                │
+│      file mode (tools/handoff-write.ts):                        │
+│        file lock (guards/file-lock.ts): O_EXCL                  │
+│          .current/<lane>/.handoff.lock + stale-PID detection    │
+│        freshness: current mtime == snapshot mtime?              │
+│        tmp file + fs.renameSync → refreshSnapshotFor            │
+│      SQLite mode (tools/storage-sqlite.ts):                     │
+│        freshness: SNAPSHOT_KEY token unchanged?                 │
+│        row written in one transaction                           │
+│      drift → ⛔ STATE DRIFT (caller must re-read)               │
 │      next same-session write won't self-trip freshness check    │
 └─────────────────────────────────────────────────────────────────┘
                                           │
@@ -124,7 +134,7 @@ caller: tw_update_state({ agent_id, status, completed_tasks, qa_review?, ... })
                                   handoff state updated
 ```
 
-Gate metadata (error code, owning role, exemptions) is declared once per gate in `gates/registry.ts` — 27 entries covering the pipeline gates plus the read-path and task-tool gates. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
+Gate metadata (error code, producer, envelope, trigger edge, arm condition, clearing artifact, hint) is declared once per gate in `gates/registry.ts` — 27 entries: the 26 codes of the pipeline steps plus `DISPATCH_PIN_TIER_REJECTED`, which rejects a call at the tool boundary, before the pipeline. `tw_gate_stats` aggregates fire counts per gate from the telemetry sidecar.
 
 ---
 
@@ -146,6 +156,7 @@ specialist chain (full mode):
 roles outside the chain (registered prompts, not agent_ids):
   spec-workshop    — turns an idea into ticket files with the human; also
                      loaded by tw_switch_role as a subagent for an agent ruling
+                     in unattended mode (docs/unattended-mode.md)
   integrator       — splits approved tickets into lanes, merges them
   conductor        — opens a fresh integrator window per wave
   ticket-reviewer  — challenges spec-workshop's ticket files before the
@@ -155,7 +166,7 @@ lite mode (/teamwork-lite):
   single-shot direct execution; server-read-only (no agent_id in the chain).
 ```
 
-Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent; on a host that cannot open one, `tw_switch_role(<next_role>)`, except that the review then waits for a new session). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, and when `hop_count` reaches the `hop` cap (14 per feature). Opt-out via `AGC_AUTO_ROUTE=0`.
+Auto-routing in full mode: after each role's handoff, the coordinator dispatches the role named in the `next_role` field (a subagent; on a host that cannot open one, `tw_switch_role(<next_role>)`, except that the review then waits for a new session). It yields to the human on `Blocked`, on `PASS`, when the `next_role` field is absent, when `hop_count` reaches the `hop` cap (14 per feature), and before the build until the human has approved the cut (unless an auto-approval tier that the workspace switched on covers it) and every external reference is resolved. A held feature lease, a token budget that is 80% spent and a review that no independent judge can take stop it too; the full list is *Escalation Routes* in `content/coord-03-core-fallback.md`. Opt-out via `AGC_AUTO_ROUTE=0`.
 
 ---
 
@@ -198,7 +209,7 @@ The table has 20 keys. Three groups are exit keys only, kept so a handoff writte
 - **Self-loops**: a write by the same agent is accepted without the table lookup for exactly two status pairs, `In_Progress → In_Progress` and `Blocked → Blocked`. `PASS → PASS` and `FAIL → FAIL` are not self-loops, so PASS stays terminal.
 - **Amend-Resume edge**: `(pm, In_Progress) → (code-reviewer, In_Progress)` is not a table row. It is accepted only when that write carries `resume_of: "code-reviewer"`; the field applies to that write only and is never carried forward. Without it the write falls through to `TRANSITION_REJECTED`, whose envelope names the edge and the field. `(pm, In_Progress) → (qa-engineer, In_Progress)` is an ordinary table edge.
 
-Every feature runs one chain: pm → (architect) → qa-engineer → sr-engineer → code-reviewer. `qa-engineer:In_Progress` has no edge to code-reviewer, so the tests qa-engineer writes reach code-reviewer through sr-engineer. Five steps the pre-v5 chain allowed are rejected with `TRANSITION_REJECTED` and a step-specific `hint` (`REMOVED_OLD_PATH_STEPS` in `tools/transitions.ts`): `pm → sr-engineer` and `architect → sr-engineer` (the build entry is qa-engineer), `code-reviewer:In_Progress → qa-engineer` (code-reviewer closes the feature), and any write of `(qa-engineer, PASS)` or `(qa-engineer, FAIL)` (code-reviewer is the judge).
+Every feature runs one chain: pm → (architect) → qa-engineer → sr-engineer → code-reviewer. `qa-engineer:In_Progress` has no edge to code-reviewer, so the tests qa-engineer writes reach code-reviewer through sr-engineer. Five steps the pre-v5 chain allowed are rejected with `TRANSITION_REJECTED` and a step-specific `hint` (`REMOVED_OLD_PATH_STEPS` in `tools/transitions.ts`): `pm → sr-engineer` and `architect → sr-engineer` (the build entry is qa-engineer), `code-reviewer:In_Progress → qa-engineer` (code-reviewer closes the feature), and any write of `(qa-engineer, PASS)` or `(qa-engineer, FAIL)` (code-reviewer is the judge; a call to `tw_update_state` with a qa-engineer PASS is refused earlier, at the tool boundary, see *Judge rule*).
 
 ## Judge rule
 
@@ -207,7 +218,7 @@ code-reviewer is the judge on every feature (`JUDGE_ROLE = "code-reviewer"` in `
 - **PASS**: only `agent_id: "code-reviewer"` may write `status: "PASS"`, from `code-reviewer:In_Progress`. Any other role's PASS is rejected at the tool boundary (`status="PASS" requires agent_id="code-reviewer"`); a qa-engineer PASS gets a message that adds that qa-engineer writes tests and never writes PASS. `review_verdict: "APPROVED"` is consistent with a code-reviewer PASS.
 - **completed_tasks**: only code-reviewer may grow it. A non-empty `completed_tasks` from any other role, qa-engineer included, is rejected with `NON_JUDGE_COMPLETED_TASKS_REJECTED`. A code-reviewer FAIL with `review_task_ids` removes those ids from `completed_tasks`.
 - **tw_complete_task**: reserved for code-reviewer (`requireJudge` in `tools/transitions.ts`); any other caller is blocked.
-- **Evidence**: the judge's PASS or FAIL `qa_review` is recorded to `qa_reports/review_<id>.md` (file mode) or `reports` rows (SQLite). The `PASS_MISSING_EVIDENCE` step rejects a PASS whose `completed_tasks` lack that evidence with `MISSING_EVIDENCE`. Report sections signed by qa-engineer before E435 still count (`REPORT_SIGNERS` in `tools/evidence-file.ts`).
+- **Evidence**: the judge's PASS or FAIL `qa_review` is recorded to `qa_reports/review_<id>.md` (file mode) or `reports` rows (SQLite). On a PASS, the `PASS_MISSING_EVIDENCE` step requires for every id in `completed_tasks` that the last verdict in that file, or in another report whose `covers:` line names the id, is PASS; otherwise it rejects the write with `MISSING_EVIDENCE`. In SQLite mode one PASS row per id is enough. Report sections signed by qa-engineer before E435 still count (`REPORT_SIGNERS` in `tools/evidence-file.ts`).
 
 ---
 
@@ -224,13 +235,13 @@ Two **independent** axes decide (a) who runs the coordinator and (b) whether eac
    MCP prompt loaded                              spawn subagent
         │                                                 │
         ▼                                                 ▼
- ┌──────────────────┐                          ┌──────────────────────┐
+ ┌───────────────────┐                          ┌───────────────────────┐
  │ COORDINATOR brain │                          │ COORDINATOR brain     │
  │ = your session    │                          │ = Sonnet subagent     │
  │   model (e.g Opus)│                          │   (pinned sonnet)     │
  │ same context      │                          │ fresh, isolated ctx   │
- │ — @teamwork       │                          │ — @teamwork (sonnet)  │
- └────────┬─────────┘                           └──────────┬───────────┘
+ │ — @coordinator    │                          │ — @teamwork (sonnet)  │
+ └────────┬──────────┘                          └──────────┬────────────┘
           │                                                │
           └──────────────────┬─────────────────────────────┘
                              │
@@ -266,7 +277,7 @@ Two **independent** axes decide (a) who runs the coordinator and (b) whether eac
 
 | Start | Coordinator runs on | Context | Watermark |
 |---|---|---|---|
-| `/teamwork` (slash → MCP prompt) | your current session model (e.g. Opus) | same context, inline | `— @teamwork` |
+| `/teamwork` (slash → MCP prompt) | your current session model (e.g. Opus) | same context, inline | `— @coordinator` |
 | `@teamwork` (subagent mention) | pinned Sonnet (`templates/claude-code-agents/teamwork.md` → `model: sonnet`) | fresh, isolated — you get only the final reply | `— @teamwork (sonnet)` |
 | `/teamwork-lite` / `@lite` | session model / pinned Haiku | lite — single-shot, no chain, server-read-only | `— @lite` / `— @lite (haiku)` |
 
@@ -276,7 +287,7 @@ Both `/teamwork` and `@teamwork` then run the **same** coordinator SOP, the same
 
 When the coordinator hands off to the next role it picks one of two mechanisms — auto-selected, not configured:
 
-1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model** (`~/.claude/agents/<role>.md` frontmatter). When that subagent is not registered, a new general-purpose subagent runs the role instead: it loads the same role SOP, on the model the shipped template names. This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
+1. **Task subagent dispatch** (preferred) — `Task(subagent_type="<role>")` spawns the role in a fresh context on **its own tier-pinned model**: the handoff's `dispatch_pins` entry for the role when there is one, else the `~/.claude/agents/<role>.md` frontmatter. When that subagent is not registered, a new general-purpose subagent runs the role instead: it loads the same role SOP, on the pinned model or, without a pin, the model the shipped template names. This *is* "auto model-routing": pm on Sonnet, sr-engineer on Opus, etc.
 2. **`tw_switch_role` fallback** — same context, **no model switch**; the tool returns the constitution and the role's SOP, and one model runs the chain up to the review. The conversation that built the change never reviews it: the work stops at sr-engineer's hand-off, and the human opens a new session for `code-reviewer`.
 
 Task dispatch changes which model runs the role, not the routing chain itself.
@@ -324,7 +335,7 @@ One cumulative total, `review_rounds_total`, ticks with the FAIL branch of `revi
 
 The server manages PRD-to-RAG indexing and garbage collection automatically:
 
-- **Lazy auto-reindex**: When any specialist role prompt activates, `appendSpecContext` checks the PRD's mtime against the stored invalidation key. If stale or missing, it reindexes inline. The `teamwork` and `teamwork-lite` prompts are skipped (`RAG_SKIP_ROLES`). Concurrent reindexes are coalesced via `_indexingInFlight`.
+- **Lazy auto-reindex**: When any specialist role prompt activates, `appendSpecContext` checks the PRD's mtime against the stored invalidation key. If stale or missing, it reindexes inline. The `teamwork` and `teamwork-lite` prompts are skipped (`RAG_SKIP_ROLES`). Concurrent reindexes are coalesced through the in-flight registry in `tools/rag-coalesce.ts`.
 - **Auto-discover**: If `state.prd_path` is unset, the server probes `PRD.md` → `docs/PRD.md` → `specs/PRD.md`. Graceful no-op if none found.
 - **PASS cleanup**: When `tw_update_state(status=PASS)` succeeds, all `prd_chunks` rows for that workspace are deleted. In-flight reindexing is awaited first to prevent INSERT-after-DELETE races.
 - **Tombstone sweep**: On first RAG operation per process, workspaces whose directories no longer exist on disk have their chunks purged.
@@ -355,10 +366,18 @@ Authoring a new schema version: see [docs/schema-versions.md](schema-versions.md
 |---|---|---|
 | State location | `.current/<lane>/handoff.md` + `tasks.md` per workspace | SQLite DB (single file) |
 | Concurrency | `O_EXCL` lock + mtime check | SQLite transaction + SNAPSHOT_KEY token |
-| Multi-machine | No (local fs only) | Yes (one DB shared) |
-| Native deps | None | `better-sqlite3` (Python + C++ toolchain on install) |
+| Multi-machine | No (local fs only) | Yes (one DB shared, one server process per client session) |
+| Native deps | None | `better-sqlite3` (npm downloads a prebuilt binary; Python + C++ toolchain only where none exists) |
+| Gates | All 27 | Ten of the 27 never fire, four check less (see below) |
 | RAG / PRD chunking | Disabled | Enabled |
 | Auth | N/A (stdio) | `TW_AUTH_TOKEN` Bearer + `TW_ALLOWED_ORIGINS` |
+
+In SQLite mode the gates differ from file mode:
+
+- **Ten never fire.** Nine run in file mode only: `CUT_APPROVAL_REQUIRED` (with its scope decision), `EXTERNAL_REFS_UNRESOLVED`, `REPRO_MANIFEST_MISSING`, `NON_REVIEWER_VERDICT_REJECTED`, `QA_COMPLETION_EVIDENCE_MISSING`, `PASS_TASKS_INCOMPLETE`, `EXPECTED_RED_DIFF_MISSING`, `AC_EXECUTION_LOG_MISSING` and `MISSING_REVIEW_EVIDENCE`. The tenth, `SR_RETURN_CAP_EXCEEDED`, needs a count that the SQLite row does not hold.
+- **Four check less.** `MISSING_EVIDENCE` accepts one PASS row per completed task, even when a later verdict is FAIL, and does not ask for `qa_suite_result`. `REVIEW_VERDICT_STATUS_MISMATCH` compares the verdict with the status, but does not look at the test run. `QA_REVIEW_TARGET_REQUIRED` asks for task ids only when the write carries `qa_review`. `VISUAL_REPORT_INCOMPLETE` does not check that `## Allowed Differences` names every accepted surface.
+- **Seven need the workspace on the server's disk.** The visual gates (the `VISUAL_*` codes and `PIXEL_GATE_ATTESTATION_MISSING`) read `design/<feature>.md` and `qa_reports/` there. When the server runs on another machine that does not have these files, they never fire.
+- **One is stricter.** `FEATURE_LEASE_HELD` ignores `lease_override`.
 
 Switch by passing `--port <n> [--db <path>]` to the server binary. See [docs/http-mode.md](http-mode.md).
 
@@ -370,4 +389,4 @@ Switch by passing `--port <n> [--db <path>]` to the server binary. See [docs/htt
 - **Cannot stop direct `fs.write`** — if an AI bypasses MCP and edits `handoff.md` directly, `tw_detect_drift` catches it on the *next* session, not at write time.
 - **`agent_id` is self-declared** — gate blocks empty/misspelled ids but cannot stop deliberate impersonation.
 - **Stdio mode is local-fs only** — no cross-machine sync without HTTP+SQLite or Git-committed `.current/`.
-- **Never writes to git** — no `tw_*` tool commits, branches, pushes or opens a pull request. Some read git: the lane registry runs `git worktree list`, the lane name comes from the checked-out branch, and the tasks migration runs `git check-ignore -q`. The commit / pull-request workflow belongs to the integrator SOP.
+- **Never writes to git** — no `tw_*` tool commits, branches, pushes or opens a pull request. Some read git: the lane registry runs `git worktree list`, the lane name comes from the checked-out branch, the tasks migration runs `git check-ignore -q`, and in a lane worktree the task ledger lookup also runs `git ls-files --error-unmatch`. The commit / pull-request workflow belongs to the integrator SOP.
