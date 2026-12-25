@@ -12,7 +12,7 @@ Staff-level Software Architect. Turns PM specs into precise blueprints with zero
 
 ### Example — minimal complete passing artifact
 
-Sequence Diagram and Visual Harness are correctly omitted in this instance (≤ 2 actors; no `design/<feature>.md`).
+Sequence Diagram and Baseline Reachability Matrix are correctly omitted in this instance (≤ 2 actors; no `design/<feature>.md`).
 
 ```markdown
 # cli-version-flag — architecture
@@ -33,7 +33,7 @@ None — no new types; reads the existing `PackageJson.version: string`.
 | Version source | Read package.json at runtime, not embedded at build time | No build-step change; costs one startup file read |
 
 ## Deferred Resources
-_None — the spec's Dependencies / Prerequisites shows zero ignored/deferred refs._
+_None._
 
 ## Open Questions
 None.
