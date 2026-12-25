@@ -37,6 +37,7 @@ export interface WorkspaceConfig {
   laneLaunchLimit?: number;
   unattendedAfterMinutes?: number;
   waveDoneAt?: WaveDoneAt;
+  launchOptions?: WindowLaunchOptions;
   prHost?: PrHostSetting;
   prAutoMerge?: boolean;
   architectureMap?: string;
@@ -58,6 +59,12 @@ export type WorkspaceKnowledgeMode = "local" | "repo";
 export type WaveDoneAt = "merged" | "pr-open";
 export const DEFAULT_WAVE_DONE_AT: WaveDoneAt = "merged";
 const isWaveDoneAt = (v: unknown): v is WaveDoneAt => v === "merged" || v === "pr-open";
+
+const LAUNCH_WINDOW_KINDS = ["lane", "integrator", "conductor"] as const;
+const LAUNCH_WINDOW_FIELDS = ["model", "effort"] as const;
+export type LaunchWindowKind = (typeof LAUNCH_WINDOW_KINDS)[number];
+export interface LaunchWindowOptions { model?: string; effort?: string }
+export type WindowLaunchOptions = Partial<Record<LaunchWindowKind, LaunchWindowOptions>>;
 
 export type PrHostSetting = "github" | "azure-devops" | "none";
 const isPrHostSetting = (v: unknown): v is PrHostSetting => v === "github" || v === "azure-devops" || v === "none";
@@ -134,6 +141,33 @@ export function parseSisterRepos(value: unknown): SisterRepo[] | null {
   return repos.length > 0 ? repos : null;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseLaunchOptions(value: unknown): { options?: WindowLaunchOptions; unusable: string[] } {
+  if (!isPlainObject(value)) return { unusable: ["launchOptions"] };
+  const options: WindowLaunchOptions = {};
+  const unusable: string[] = [];
+  for (const kind of LAUNCH_WINDOW_KINDS) {
+    if (!Object.hasOwn(value, kind)) continue;
+    const fields = value[kind];
+    if (!isPlainObject(fields)) {
+      unusable.push(`launchOptions.${kind}`);
+      continue;
+    }
+    const usable: LaunchWindowOptions = {};
+    for (const field of LAUNCH_WINDOW_FIELDS) {
+      if (!Object.hasOwn(fields, field)) continue;
+      const setting = fields[field];
+      if (isNonEmptyString(setting)) usable[field] = setting;
+      else unusable.push(`launchOptions.${kind}.${field}`);
+    }
+    options[kind] = usable;
+  }
+  return { options, unusable };
+}
+
 export const DEFAULT_TICKET_DIR = "docs/tickets";
 
 function isUsableTicketDir(value: unknown): value is string {
@@ -163,6 +197,7 @@ interface ConfigCacheEntry {
   mtimeMs: number | null;
   error: string | null;
   waveDoneAtRejected?: { value: unknown };
+  launchOptionsUnusable?: string[];
   architectureMapRejected?: { value: unknown };
 }
 
@@ -338,6 +373,12 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
     if (isWaveDoneAt(payload.waveDoneAt)) result.waveDoneAt = payload.waveDoneAt;
     else waveDoneAtRejected = { value: payload.waveDoneAt };
   }
+  let launchOptionsUnusable: string[] | undefined;
+  if (Object.hasOwn(payload, "launchOptions")) {
+    const { options, unusable } = parseLaunchOptions(payload.launchOptions);
+    if (options !== undefined) result.launchOptions = options;
+    launchOptionsUnusable = unusable;
+  }
   let architectureMapRejected: { value: unknown } | undefined;
   if (Object.hasOwn(payload, "architectureMap")) {
     if (isValidArchitectureMapPath(payload.architectureMap)) result.architectureMap = payload.architectureMap;
@@ -345,6 +386,7 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   }
   const entry: ConfigCacheEntry = { config: result, mtimeMs: currentMtime, error: null };
   if (waveDoneAtRejected !== undefined) entry.waveDoneAtRejected = waveDoneAtRejected;
+  if (launchOptionsUnusable !== undefined) entry.launchOptionsUnusable = launchOptionsUnusable;
   if (architectureMapRejected !== undefined) entry.architectureMapRejected = architectureMapRejected;
   configCache.set(workspacePath, entry);
   return entry;
@@ -389,6 +431,11 @@ export function resolveWaveDoneAt(workspacePath: string): { waveDoneAt: WaveDone
   const entry = loadConfigEntry(workspacePath);
   const waveDoneAt = entry.config.waveDoneAt ?? DEFAULT_WAVE_DONE_AT;
   return entry.waveDoneAtRejected === undefined ? { waveDoneAt } : { waveDoneAt, rejected: entry.waveDoneAtRejected.value };
+}
+
+export function resolveLaunchOptions(workspacePath: string): { launchOptions: WindowLaunchOptions; unusable: string[] } {
+  const entry = loadConfigEntry(workspacePath);
+  return { launchOptions: entry.config.launchOptions ?? {}, unusable: entry.launchOptionsUnusable ?? [] };
 }
 
 export interface ArchitectureMapSection {

@@ -24,6 +24,7 @@ export interface WorkspaceConfig {
     laneLaunchLimit?: number;
     unattendedAfterMinutes?: number;
     waveDoneAt?: WaveDoneAt;
+    launchOptions?: WindowLaunchOptions;
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;
     architectureMap?: string;
@@ -40,6 +41,13 @@ export type WorkspaceArtifactsMode = "local" | "repo";
 export type WorkspaceKnowledgeMode = "local" | "repo";
 export type WaveDoneAt = "merged" | "pr-open";
 export declare const DEFAULT_WAVE_DONE_AT: WaveDoneAt;
+declare const LAUNCH_WINDOW_KINDS: readonly ["lane", "integrator", "conductor"];
+export type LaunchWindowKind = (typeof LAUNCH_WINDOW_KINDS)[number];
+export interface LaunchWindowOptions {
+    model?: string;
+    effort?: string;
+}
+export type WindowLaunchOptions = Partial<Record<LaunchWindowKind, LaunchWindowOptions>>;
 export type PrHostSetting = "github" | "azure-devops" | "none";
 export interface NodeModulesLinksParse {
     links: string[];
@@ -56,6 +64,10 @@ export declare function resolveTicketDir(workspacePath: string): string;
 export declare function resolveWaveDoneAt(workspacePath: string): {
     waveDoneAt: WaveDoneAt;
     rejected?: unknown;
+};
+export declare function resolveLaunchOptions(workspacePath: string): {
+    launchOptions: WindowLaunchOptions;
+    unusable: string[];
 };
 export interface ArchitectureMapSection {
     start: number;
@@ -79,4 +91,5 @@ export declare function resolveArchitectureMap(workspacePath: string): Architect
 export declare function findTasksFile(workspacePath: string): string | null;
 export declare function findLegacyTasksFile(workspacePath: string): string | null;
 export declare function resolveTaskRegex(workspacePath: string): RegExp;
+export {};
 //# sourceMappingURL=config.d.ts.map
