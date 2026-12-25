@@ -1573,17 +1573,10 @@ const LANE_SNAPSHOT_NOTE = "(a snapshot; later changes there do not reach this l
 
 const OVERRIDES_WITHOUT_BUNDLED_FILE = ["skill-coordinator.md"];
 
-function overrideNames(repoRoot) {
+function overrideNames() {
   const contentDir = fileURLToPath(new URL("../content/", import.meta.url));
-  let names;
-  try {
-    names = fs.readdirSync(path.join(repoRoot, ".current"));
-  } catch {
-    return [];
-  }
-  const isOverride = (name) =>
-    OVERRIDES_WITHOUT_BUNDLED_FILE.includes(name) || (name.endsWith(".md") && fs.existsSync(path.join(contentDir, name)));
-  return names.filter((name) => name === "exemptions.json" || isOverride(name)).sort();
+  const bundled = fs.existsSync(contentDir) ? fs.readdirSync(contentDir).filter((name) => name.endsWith(".md")) : [];
+  return [...bundled, ...OVERRIDES_WITHOUT_BUNDLED_FILE, "exemptions.json"].sort();
 }
 
 function copyStateFileIntoLane(repoRoot, lanePath, name) {
@@ -1614,7 +1607,7 @@ function copyConfigAndOverridesIntoLane(repoRoot, lanePath, out, warn) {
   }
 
   const copied = [];
-  for (const name of overrideNames(repoRoot)) {
+  for (const name of overrideNames()) {
     const result = copyStateFileIntoLane(repoRoot, lanePath, name);
     if (result.copied) copied.push(`.current/${name}`);
     if (result.error) {

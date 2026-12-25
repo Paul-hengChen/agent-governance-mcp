@@ -13,3 +13,5 @@
 {"ts":"2026-12-25T11:08:54.732Z","feature":"e711-lane-override-copy","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T11:10:48.658Z","feature":"e711-lane-override-copy","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T11:15:02.125Z","feature":"e711-lane-override-copy","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:15:39.707Z","feature":"e711-lane-override-copy","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:16:41.203Z","feature":"e711-lane-override-copy","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
