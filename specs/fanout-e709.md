@@ -1,5 +1,5 @@
 # Fan-out: E709（短流程的票也有波次表，核准一次就能執行）
-base: 83bce541    integration branch: integ/e709
+base: f923b5d7    integration branch: integ/e709
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：進行中 2026-12-25。一波、一條 lane；下一個要開的是第 1 波。**
@@ -73,3 +73,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-25 | 人類 | 核准票檔 E709、波次表（1 波，沒有相依）、裁決 Q1–Q5 與 *Settled while cutting* 各點；對模型與是否要看 pm 的 cut 沒有要求 | `docs/discussions/2026-12-25-short-form-waves.md`（`## Approval`，spec-workshop 核准），commit `0743f44c` |
 | 2026-12-25 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 全 `opus`、`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e708.md` | 本整合者 session |
+| 2026-12-25 | 整合者 | 派工：清單經 PR #494 合進 `main`（merge `f923b5d7`），`base:` 改為該 sha；Stage 3 核對 1–3 通過（票的允許路徑、派工 prompt 點名的檔案都在或標明新建；完成定義每列有票；build 無差異；S5、S6 的指令仍是 exit 1；信箱 e709 建好、監看 baseline 0）；`cap` 0／10；`lane-launch.mjs` 啟動 e709 | 本檔 |
