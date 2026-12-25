@@ -43,7 +43,7 @@ const HINT = {
   PIXEL_GATE_ATTESTATION_MISSING:
     "Each non-carry-forward surface in qa_reports/visual_<id>.md must carry '- pixel_gate_complete: true' in its ### <surface id> prose sub-section under ## Region Diff. Carry-forward surfaces are exempt.",
   REVIEW_VERDICT_STATUS_MISMATCH:
-    "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, or omit review_verdict. Under evidence schema v4 a PASS also needs expected_red_diff.still_red empty and a clean run (qa_suite_result exit_code 0 and failed 0) or failed equal to the rows in expected_red_diff.red_off_manifest; with dispatch_mode bugfix, no red_off_manifest rows.",
+    "A code-reviewer APPROVED verdict requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Align review_verdict with status, or omit review_verdict. Under evidence schema v4 a PASS also needs expected_red_diff.still_red empty and a clean run (qa_suite_result exit_code 0 and failed 0) or failed ≥ 1 equal to the number of rows in expected_red_diff.red_off_manifest; with dispatch_mode bugfix, no red_off_manifest rows.",
   NON_JUDGE_COMPLETED_TASKS_REJECTED:
     "completed_tasks on a write not stamped agent_id=code-reviewer is ledger pollution: only code-reviewer, the chain's judge, may grow completed_tasks (or complete tasks through tw_complete_task), backed by the QA_COMPLETION_EVIDENCE_MISSING evidence gate. Omit completed_tasks (or pass []) on this write.",
   NON_REVIEWER_VERDICT_REJECTED:
@@ -54,7 +54,7 @@ const HINT = {
     "A code-reviewer PASS must account for every open task in the feature's lane ledger: add each listed id to completed_tasks with its QA evidence (a covers: line counts), or void a dropped task with tw_void_task, then retry the PASS.",
 };
 const HINT_MISSING_REVIEW_EVIDENCE =
-  "Code-reviewer evidence missing: write review_reports/review_<task-id>.md for each reviewed id (or one report whose covers: line names them) before the code-reviewer PASS write.";
+  "Code-reviewer evidence missing: write review_reports/review_<task-id>.md for each reviewed id (in the file name a lower-case letter is written as _ and its capital: T-01a is review_T-01_A.md), or one .md report in review_reports/, under any name, whose covers: line names them, before the code-reviewer PASS write.";
 const MRE_TRIGGER_EDGE =
   "status=PASS write by code-reviewer (the judge), whatever the previous state, with review scope (review_task_ids if non-empty, else completed_tasks); file-mode only";
 const MRE_ARM_CONDITION =
@@ -233,7 +233,7 @@ test("AC19: the 13 live E458 (8) hints equal their Copy / Strings text verbatim"
 
 const E556_HINT = {
   MISSING_EVIDENCE:
-    "Provide qa_review naming the id on this PASS write, or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.",
+    "Pass qa_review on this PASS write with the id in review_task_ids (or leave review_task_ids out: completed_tasks then names the ids), or make the id's qa_reports/review_<id>.md (or the report whose covers: line names it) end with a server-recorded PASS verdict (file mode) / insert a PASS reports row (SQLite) before PASS. Under evidence schema v4 a code-reviewer PASS also needs qa_suite_result with exit_code and failed.",
   EXPECTED_RED_DIFF_MISSING:
     "qa_reports/expected-red_<feature>.txt is declared: pass expected_red_diff on the PASS with manifest_entries equal to its entry count (non-blank lines not starting with #) and every still-red or off-manifest red test listed; the server writes the ## Expected-Red Diff section. With no manifest, omit the field or pass \"skipped-no-manifest\". Features pinned below evidence schema v4 may instead record a ## Expected-Red Diff section in a qa_reports/review_<id>.md for the PASS'd ids (covers: files count).",
 };
