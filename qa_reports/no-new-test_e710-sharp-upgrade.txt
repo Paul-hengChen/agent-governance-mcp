@@ -1,0 +1,6 @@
+# e710-sharp-upgrade — no new test: the ticket verifies each scenario by a command (docs/tickets/E710.md) and test/** is outside the lane's allowed paths. At commit 11da4ed4 all five commands exit 1; after the build all five must exit 0.
+S1 | no automated test — command scenario (sharp version in package-lock.json, overrides entry in package.json, no libc field); the judge runs the ticket's command
+S2 | no automated test — command scenario (the 17 libheif ids in the sharp 0.35.6 row and the cross-spawn id, in docs/dependency-advisories.md); the judge runs the ticket's command
+S3 | no automated test — command scenario (the npx section and its two table rows, in docs/dependency-advisories.md); the judge runs the ticket's command
+S4 | no automated test — command scenario (the ip-address and zod texts in docs/dependency-advisories.md); the judge runs the ticket's command and reads the zod text for the seventh array
+S5 | no automated test — command scenario (allowScripts entry in package.json); the judge runs the ticket's command
