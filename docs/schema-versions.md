@@ -70,7 +70,7 @@ write; a feature in flight keeps the pin it was stamped with.
 | 1 | `qa_reports/*.md` evidence headings match exactly (anchored H2) |
 | 2 | headings match normalized-contains (also the default for an absent pin) |
 | 3 | v2, plus every `accepted` Region Diff surface must be named in `## Allowed Differences` |
-| 4 (current) | v3, plus, in file mode, a code-reviewer PASS must carry `qa_suite_result.exit_code` and `.failed` (`MISSING_EVIDENCE`), a clean run or every failure listed in `expected_red_diff.red_off_manifest` (`REVIEW_VERDICT_STATUS_MISMATCH`), an `expected_red_diff` whose `manifest_entries` equals the manifest's entry count when the manifest exists (`EXPECTED_RED_DIFF_MISSING`), and an `ac_execution_log` when the spec arms the AC Execution Log check (`AC_EXECUTION_LOG_MISSING`). The server writes the judge-report sections from those fields under every pin. |
+| 4 (current) | v3, plus, in file mode, a code-reviewer PASS must carry `qa_suite_result.exit_code` and `.failed` (`MISSING_EVIDENCE`), no row in `expected_red_diff.still_red` and either a clean run or every failure listed in `expected_red_diff.red_off_manifest`, which must be empty when `dispatch_mode` is `bugfix` (`REVIEW_VERDICT_STATUS_MISMATCH`), an `expected_red_diff` whose `manifest_entries` equals the manifest's entry count when the manifest exists (`EXPECTED_RED_DIFF_MISSING`), and an `ac_execution_log` when the spec arms the AC Execution Log check (`AC_EXECUTION_LOG_MISSING`). The server writes the judge-report sections from those fields under every pin. |
 
 ### Config version history
 
@@ -143,8 +143,10 @@ The SQLite `handoff_state` table holds only these columns: `workspace_path`,
 in place and not read; neither is written (each takes its default 0). Every other handoff field (for example `cut_approved`, `external_refs`,
 `next_role`, `dispatch_pins`, `dispatch_mode`, `evidence_schema`,
 `sr_return_count`, the cumulative totals) lives in the file-mode frontmatter
-only; the gates that use them either read the incoming write arguments or run
-in file mode only.
+only. The gates that use them either read the incoming write arguments or run
+in file mode only, with two exceptions: without `sr_return_count` the
+sr-return cap never fires, and without `evidence_schema` a visual report is
+checked by the rules of pin 2.
 
 A column can be added without a version bump: the storage constructor runs an
 idempotent `addColumnIfMissing` ALTER for each additive `DEFAULT` column before
@@ -204,16 +206,23 @@ it; no tool or CLI reads it.
 ### Option A: git-ignored lane path
 
 If `.current/<lane>/` is git-ignored in a workspace (for example a team repo
-that keeps `.current/` local-only), the forward migration is skipped:
-- no `.current/<lane>/tasks.md` is created;
+that keeps `.current/` local-only) and `.current/<lane>/tasks.md` does not exist,
+the forward migration is skipped:
+- the legacy file stays the ledger, and no `.current/<lane>/tasks.md` is split
+  off it;
 - no receipt is written;
-- the legacy file stays the ledger;
 - a one-line advisory gives the reason, exactly as the code prints it:
   `tasks ledger: <lanePath> is git-ignored in this workspace — lane-local migration skipped; <legacyPath> remains the tw_* ledger (E125a option A)`
 
-The check runs the read-only `git check-ignore -q` (no git writes). Whether a
-workspace uses lane-local ledgers or option A is transparent to the `tw_*`
-calls: both route through `resolveTasksLedgerPath`.
+In a lane worktree a legacy file counts only when git does not track it. When the
+worktree has no such file, the ledger is `.current/<lane>/tasks.md` although the
+path is ignored, and no advisory is printed; so the lane's rows never go into a
+tracked team file.
+
+The checks run the read-only `git check-ignore -q` and, in a lane worktree,
+`git ls-files --error-unmatch` (no git writes). Whether a workspace uses
+lane-local ledgers or option A is transparent to the `tw_*` calls: both route
+through `resolveTasksLedgerPath`.
 
 ## Authoring a v(N) → v(N+1) migration
 
@@ -316,8 +325,7 @@ older one is not reported, because the read upgrades it.
 QA fixtures live under `test/`:
 
 - `test/schema-versions.test.mjs` — runner unit tests. `_clearRegistryForTests`
-  resets the migration registry; these tests and several other suites that
-  register their own migrations call it (`grep -rl _clearRegistryForTests test/`).
+  resets the migration registry; only these tests call it.
 - `test/handoff-versioning.test.mjs`, `test/tasks-versioning.test.mjs`,
   `test/sqlite-versioning.test.mjs`, `test/config-versioning.test.mjs`
   — per-kind integration tests. All four import the compiled output from `dist/`,
