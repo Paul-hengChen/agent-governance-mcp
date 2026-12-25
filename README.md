@@ -38,9 +38,9 @@ Install is further down: [Install](#install).
                               │
                               ▼
                            integrator                     fan-out manifest: lanes, owned
- (a new manifest goes                                     files, waves; no file overlap
-  to the human)               │
-                              ▼
+ (goes to the human only                                  files, waves; no file overlap
+  when no approved wave       │
+  table covers it)            ▼
                            conductor                      opens a fresh integrator for wave n
                               │
             ┌─────────────────┴─────────────────┐
@@ -68,7 +68,7 @@ tool has no MCP prompts, ask it to call `tw_switch_role("code-reviewer")` and fo
 
 **(a) You decide at two points; anything unusual stops and waits for you.** Routine decisions happen only at the
 rulings and the one approval. An exception stops the work and goes to the human: a round cap or token-budget cap
-reached, an item marked as needing a human ruling, every new fan-out manifest, or opening an insertion lane in
+reached, an item marked as needing a human ruling, a fan-out manifest that no approved wave table covers, or opening an insertion lane in
 the middle of a wave and classifying whether it blocks that wave's pull request.
 
 **(b) Whoever builds a change never judges it.** `qa-engineer` writes the tests for every ticket scenario before

@@ -308,8 +308,8 @@ line, so the author sees to five points:
 
 - The commit is in the repository already: `git cat-file -e <full commit id>^{commit}` exits 0.
 - One ticket names one commit. A second merge is a second ticket.
-- The ticket runs in a lane, never in the short form (one ticket without a wave table): the permission to merge
-  holds only in a lane.
+- The ticket runs in a lane, because the permission to merge holds only there. Start it with the conductor or the
+  integrator, in the short form too, and not with `teamwork`, which does not always open a lane.
 - `allowed paths` covers every path that the merge changes and every path that the ticket's other work changes. For
   the merge, run `git merge-tree --write-tree --name-only --no-messages <base> <full commit id>` (git 2.38 or later),
   with the branch that the lane starts from as `<base>`. It prints a tree id and, below it, the paths in conflict, if
