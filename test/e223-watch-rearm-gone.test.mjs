@@ -109,8 +109,12 @@ test("AC1 gone key on start in the default set", async () => {
     `[beta] baseline: ${stateLine(b)}`,
     "[zeta] gone",
   ]);
-  assert.equal(r.out.filter((l) => l === "[zeta] gone").length, 1, "reported exactly once");
-  assert.equal(r.out[4], "expiring — re-arm", "[zeta] gone is the last start line");
+  assert.deepEqual(r.out.filter((l) => l.startsWith("[zeta]")), ["[zeta] gone"], "reported exactly once, at the start: a lane known only from --baseline is not watched");
+  assert.deepEqual(
+    r.out.slice(4).map((l) => l.split(" feature=")[0]),
+    ["[alpha] at expiry:", "[beta] at expiry:", "expiring — re-arm", r.out.at(-1)],
+    "[zeta] gone is the last start line; the lines at expiry name the watched lanes",
+  );
 });
 
 test("AC2 gone ordering", async () => {

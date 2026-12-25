@@ -45,13 +45,12 @@ test("E517 S1: the served coordinator SOP names the batch-stop exception — the
 
 const BUDGET = path.join("test", "context-budget.test.mjs");
 const TEAMWORK_TITLE = /^test\("AC8\/AC-P2-7: teamwork coordinator bundle/m;
-const approxTokens = (t) => Math.ceil(t.length / 4);
 const SEP = "\n\n---\n\n";
 const stripFrontmatter = (s) => (s.startsWith("---") ? s.slice(s.indexOf("---", 3) + 3).trimStart() : s);
 
 function measureTeamwork() {
   const body = stripFrontmatter(composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), (f) => read("content", f)));
-  return approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body)));
+  return (stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body))).length;
 }
 
 test("E517 S3: the coordinator bundle cap moves by the measured amount only — title cap = assertion cap = re-measured size", () => {
@@ -62,9 +61,9 @@ test("E517 S3: the coordinator bundle cap moves by the measured amount only — 
   const body = src.slice(m.index, next < 0 ? src.length : next);
   const asserted = [...body.matchAll(/assert\.ok\(bundle <= (\d+),/g)].map((x) => Number(x[1]));
   assert.equal(asserted.length, 1, "one `bundle <= N` cap assertion");
-  const titleCap = /≤\s*(\d+)\s*~tok/.exec(body.split("\n")[0]);
-  assert.ok(titleCap, "the test title names its cap as `≤ N ~tok`");
+  const titleCap = /≤\s*(\d+)\s*characters/.exec(body.split("\n")[0]);
+  assert.ok(titleCap, "the test title names its cap as `≤ N characters`");
   assert.equal(Number(titleCap[1]), asserted[0], "the title and the assertion name the same cap");
   const measured = measureTeamwork();
-  assert.equal(asserted[0], measured, `the cap is the re-measured size (${measured} ~tok), zero headroom`);
+  assert.equal(asserted[0], measured, `the cap is the re-measured size (${measured} characters), zero headroom`);
 });

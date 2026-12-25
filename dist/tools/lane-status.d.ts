@@ -172,6 +172,9 @@ export interface LaneWatchState {
     readable: boolean;
     reason?: string;
     fields: [string, string][];
+    blocked?: boolean;
+    cutUnsent?: boolean;
+    lastUpdated?: string;
 }
 export interface LaneWatchIo {
     out: (line: string) => void;
@@ -186,7 +189,6 @@ export interface LaneWatchOptions {
 }
 export declare function formatWatchState(s: LaneWatchState | null): string;
 export declare function watchFingerprint(stateLine: string): string;
-export declare function diffWatchState(prev: LaneWatchState, next: LaneWatchState): string[];
 export declare function readLaneWatchState(key: string, info: LaneInfo, readHandoff: (workspacePath: string) => HandoffState | null, mailboxRoot?: string): LaneWatchState;
 export declare function parseWatchBaseline(value: string | undefined, keys: readonly string[], opts?: {
     unknownIsGone?: boolean;
