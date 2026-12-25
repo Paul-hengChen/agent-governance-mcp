@@ -12,7 +12,8 @@ The keys themselves are described in [docs/config.md](config.md), one section pe
 ## 1. Token-usage sidecar (`usage.jsonl` + `tokenBudgetPerFeature`)
 
 Durable per-dispatch token accounting feeding the coordinator's opt-in Token Budget Brake.
-**Double opt-in**, both steps required:
+**Double opt-in**, both steps required, in a workspace whose `.current/.config.json` has
+`"host": "claude-code"` (`agc init` writes it):
 
 1. **Wire the hook** (Claude Code only): register `bin/agent-governance-usage-hook.mjs` as a
    `SubagentStop` hook with no matcher in `~/.claude/settings.json`. The exact JSON block is in
@@ -57,6 +58,7 @@ disappears from the report. An absent key is an empty baseline.
 change, not design-armed) auto-approve: the PM / coordinator sets `cut_approved: true` without
 halting for the human and records `cut-approved: auto-tier` in `pending_notes`. With
 `"manifest": true`, a fan-out lane cut inside a human-approved manifest row can auto-approve too.
+The conductor and the lane launcher refuse to start a wave without it.
 Absent key = every cut halts for human approval (the default, and the last checkpoint you should
 remove). Advisory: the server surfaces the key but never enforces the threshold itself.
 

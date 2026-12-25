@@ -847,7 +847,7 @@ waits for data (see its row).
 | E714 | **DONE — not yet released (lane e714, merge `035fd034`; plan `specs/fanout-e710-e717.md` wave 1).** **The constitution, the coordinator and the role SOPs state the rules as the server applies them (R1).** Ticket `docs/tickets/E714.md`; record `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`. Wave 1. | P2 | — | ~41 | — |
 | E715 | **DONE — not yet released (lane e715, merge `99923cd8`; plan `specs/fanout-e710-e717.md` wave 1).** **The process and architecture documents say what the server and the tools do (R1).** Ticket `docs/tickets/E715.md`; record `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`. Wave 1. | P2 | — | ~6 | — |
 | E716 | **DONE — not yet released (lane e716, merge `7c07c01c`; plan `specs/fanout-e710-e717.md` wave 1).** **The README shows what makes agc strong and installs with npm 12; the repository carries its licence (R3, R4, R5, R10, R11).** Ticket `docs/tickets/E716.md`; record `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`. Wave 1. | P1 | — | ~2 | — |
-| E717 | **The user guides say what the released version does, and the agent map cites the right lines (R1, R7, R10, R11, R13).** Ticket `docs/tickets/E717.md`; record `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`. Wave 2. | P2 | E711, E713, E715 | ~10 | — |
+| E717 | **DONE — not yet released (lane e717, merge `8da76313`; plan `specs/fanout-e710-e717.md` wave 2).** **The user guides say what the released version does, and the agent map cites the right lines (R1, R7, R10, R11, R13).** Ticket `docs/tickets/E717.md`; record `docs/discussions/2026-12-25-doc-check-and-readme-highlights.md`. Wave 2. | P2 | E711, E713, E715 | ~10 | — |
 
 ---
 
