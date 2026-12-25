@@ -59,10 +59,10 @@ export async function reconcileTasks(workspacePath: string): Promise<string> {
 
   const base = synced.length
     ? `Reconciled ${synced.length} task(s) to the handoff ledger: ${synced.join(", ")}.`
-    : "Nothing to reconcile (tasks.md already matches handoff.completed_tasks).";
+    : "Nothing reconciled: no task was newly ticked in tasks.md.";
   const message = refusedVibeDrift.length
-    ? `${base} REFUSED to promote ${refusedVibeDrift.length} tasks.md-only completion(s) (vibe drift) — ` +
-      `route to qa-engineer for evidence-backed PASS or tw_rollback_task: ${refusedVibeDrift.join(", ")}.`
+    ? `${base} REFUSED to promote ${refusedVibeDrift.length} tasks.md-only completion(s): ${refusedVibeDrift.join(", ")}. ` +
+      `A task that passed in an earlier feature needs nothing (in file mode tw_detect_drift shows no drift for it, unless its judge report is gone); any other is vibe drift and needs a code-reviewer PASS with evidence, or tw_rollback_task.`
     : base;
 
   return JSON.stringify({ ok: true, synced, refusedVibeDrift, message } satisfies ReconcileReport);

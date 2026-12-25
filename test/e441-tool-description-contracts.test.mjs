@@ -40,7 +40,7 @@ const EXPECTED = {
   tw_detect_drift:
     "Compare the handoff state with the task list. Returns JSON { driftDetected, details, " +
     "handoffLastTask, tasksCompleted, tasksIncomplete, fanoutAdvisory, " +
-    "evidenceBackedIds }; details has one line per finding, and fanoutAdvisory is null or a note " +
+    "evidenceBackedIds }; details lists the findings (tasks with the same finding share one line; for a larger group it gives only their number and the first and last id), and fanoutAdvisory is null or a note " +
     "that never sets driftDetected. State written by a newer server is reported as drift. Repairs " +
     "nothing (tw_sync copies handoff completions to the task list). Run it after tw_get_state.",
 };

@@ -121,16 +121,18 @@ setInterval(() => cleanupStaleSessions(60 * 60 * 1000), 30 * 60 * 1000).unref();
                 throw new Error(`Invalid --port value: ${port}. Must be 1–65535.`);
             }
             const dbPath = dbRaw ?? path.join(process.cwd(), "agc.db");
-            let SqliteHandoffStorage;
+            let sqliteStorage;
             try {
-                ({ SqliteHandoffStorage } = await import("./tools/storage-sqlite.js"));
+                sqliteStorage = new (await import("./tools/storage-sqlite.js")).SqliteHandoffStorage(dbPath);
             }
             catch (err) {
-                throw new Error("HTTP mode requires better-sqlite3 but it is not installed. " +
-                    "Reinstall with `npm install better-sqlite3` (needs Python + C++ toolchain on first build). " +
-                    `Underlying error: ${err instanceof Error ? err.message : String(err)}`);
+                if (!(err instanceof Error && err.message.includes("better-sqlite3")))
+                    throw err;
+                throw new Error("HTTP mode needs better-sqlite3, and this install of agc cannot load it. " +
+                    "With npx: run `npx clear-npx-cache`, then start HTTP mode again with the whole command of agc's `docs/http-mode.md` and without `--omit=optional`. " +
+                    "In a checkout: run `npm install`, or `npm rebuild better-sqlite3` if the package is already there. " +
+                    `Underlying error: ${err.message}`);
             }
-            const sqliteStorage = new SqliteHandoffStorage(dbPath);
             setActiveStorage(sqliteStorage);
             const authToken = process.env.TW_AUTH_TOKEN?.trim() || undefined;
             const allowedOrigins = process.env.TW_ALLOWED_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];

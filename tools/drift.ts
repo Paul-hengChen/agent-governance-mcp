@@ -27,8 +27,8 @@ function buildEvidenceBackedLine(ids: string[]): string {
     `that is what this check establishes, not an independent re-verification that the work is correct. ` +
     `completed_tasks is feature-scoped: it carries forward across same-feature writes and empties on an ` +
     `active_feature change (E150). ` +
-    `Do NOT run tw_sync to "fix" this: tw_sync would carry the previous feature's completion marks into the new ` +
-    `feature's ledger. Verify via the cited qa_reports evidence instead.`
+    `Running tw_sync changes nothing for these tasks: it never writes handoff state and only lists them as ` +
+    `refused. Verify via the cited qa_reports evidence instead.`
   );
 }
 

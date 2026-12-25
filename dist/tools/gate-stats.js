@@ -6,21 +6,21 @@ export const PROSE_BEHAVIORAL_RULES = [
     {
         rule: "§1 terse cap (default chat replies ≤ 15 words)",
         category: "prose-behavioral",
-        where: "content/const-01-core-head.md",
+        where: "agc's content/const-01-core-head.md",
         fires: null,
         adjudication: TRANSCRIPT_SAMPLING,
     },
     {
         rule: "§5 read cap (max 3 file reads per target, anti-loop)",
         category: "prose-behavioral",
-        where: "content/const-01-core-head.md caps table + const-15-core-tail.md",
+        where: "agc's content/const-01-core-head.md caps table + agc's content/const-15-core-tail.md",
         fires: null,
         adjudication: TRANSCRIPT_SAMPLING,
     },
     {
         rule: "dispatch_pins honoring (roles run on the human-pinned model tier)",
         category: "prose-behavioral",
-        where: "advisory handoff field, no gate (tools/registry.ts dispatch_pins; gates/registry.ts has no code for it)",
+        where: "advisory handoff field, no gate (dispatch_pins in agc's tools/registry.ts; DISPATCH_PIN_TIER_REJECTED checks only the tier names)",
         fires: null,
         adjudication: "Transcript sampling (watermark model-tier suffix vs pinned tier); " +
             "this tool carries NO signal for this rule.",
@@ -28,7 +28,7 @@ export const PROSE_BEHAVIORAL_RULES = [
     {
         rule: "coordinator token-budget brake (prose-side spend discipline)",
         category: "prose-behavioral",
-        where: "skill-coordinator.md §Token Budget Brake",
+        where: "agc's content/coord-06-host-token.md §Token Budget Brake",
         fires: null,
         adjudication: "Read usage.jsonl (D2 sidecar, lane-scoped like the two above — a SEPARATE stream this tool " +
             "does not aggregate) plus transcript sampling; the gate-backed half of " +
@@ -200,7 +200,7 @@ export function computeGateStats(workspacePath) {
         ? null
         : round2(perFeature.reduce((sum, f) => sum + f[field], 0) / featureCount);
     const caveats = [
-        "Zero fires ≠ dead rule: a gate-backed zero can mean the gate deters perfectly or its edge was never exercised in the window (e.g. the visual family without a design-armed feature). Categorize per docs/gate-retro-procedure.md step 5; retirement is always a human decision via an ordinary ticket.",
+        "Zero fires ≠ dead rule: a gate-backed zero can mean the gate deters perfectly or its edge was never exercised in the window (e.g. the visual family without a design-armed feature). Categorize per agc's docs/gate-retro-procedure.md step 5; retirement is always a human decision via an ordinary ticket.",
         "Rejection-only counts: successful writes are not recorded, so these are raw fire counts with no denominator — never firing *rates*.",
         "Lifetime aggregation: counts span every copy of each sidecar in this workspace's .current/ tree (live lanes, closed .current/history/ lanes, and a not-yet-migrated flat file), not a retro window. Window the sidecars externally (or truncate per the retention caveat) when adjudicating 'zero fires across the last N shipped features'. Sibling worktrees' .current/ trees are NOT read.",
         "Unregistered codes mean the sidecar and today's GATE_REGISTRY disagree (gate added/removed mid-window) — investigate rather than count.",

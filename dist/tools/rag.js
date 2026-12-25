@@ -90,6 +90,9 @@ export async function embedText(text, model = DEFAULT_EMBEDDING_MODEL) {
         return null;
     }
 }
+const EMBEDDING_UNAVAILABLE = "tw_index_prd cannot load its embedding model. The first run downloads the model and needs the network; if that is not the cause, this install of agc lacks @xenova/transformers or a part of it. " +
+    "With npx: run `npx clear-npx-cache`, then start HTTP mode again with the whole command of agc's `docs/http-mode.md` and without `--omit=optional`. " +
+    "In a checkout: run `npm install`.";
 export async function buildPrdChunks(prdPath, model = DEFAULT_EMBEDDING_MODEL) {
     if (!fs.existsSync(prdPath))
         return { error: `PRD not found: ${prdPath}` };
@@ -100,7 +103,7 @@ export async function buildPrdChunks(prdPath, model = DEFAULT_EMBEDDING_MODEL) {
     for (let i = 0; i < raws.length; i++) {
         const embedding = await embedText(raws[i].text, model);
         if (!embedding)
-            return { error: "@xenova/transformers not available — install it with: npm install @xenova/transformers" };
+            return { error: EMBEDDING_UNAVAILABLE };
         chunks.push({
             chunk_id: `c${String(i).padStart(3, "0")}`,
             section: raws[i].section,
