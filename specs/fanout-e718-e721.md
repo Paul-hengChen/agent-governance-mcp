@@ -1,8 +1,8 @@
 # Fan-out: E718–E721（專案審查後續第 1 批：視窗的模型與 git 限制、整合者的監看、審票的讀法、用量報告）
-base: 57a03fff    integration branch: integ/e718-e721
+base: 6272c845    integration branch: integ/e718-e721
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中。一波、四條 lane，尚未派工。**
+**狀態：進行中。一波、四條 lane，已派工。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-25-review-followups-run-1.md」，2026-12-26）。票面以 `docs/tickets/E718.md`–`E721.md` 與該討論紀錄的 Q1–Q17 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -88,3 +88,4 @@ Q5、Q14、Q17 不需要情境（討論紀錄 *Tickets* 段與 Q17）。
 |---|---|---|---|
 | 2026-12-26 | 人類 | 核准票檔 E718–E721、波次表（第 1 波 E718、E719、E720、E721，沒有相依）、裁決 Q1–Q17 與 *Settled while cutting* 各點 | `docs/discussions/2026-12-25-review-followups-run-1.md`（`## Approval`，spec-workshop 核准），commit `31231481` |
 | 2026-12-26 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（4 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單的全 `opus`、`approval` 欄留空走 manifest tier；`content/**` 依核准的波次表按檔案分給 e719 與 e720；同一 commit 刪除已結案的 `specs/fanout-e710-e717.md` | 本整合者 session |
+| 2026-12-26 | 整合者 | 派工第 1 波：清單經 PR #508 合進 `main`（merge `6272c845`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，四個信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，一次三條 lane；primary 裡另一個 session 的未追蹤討論紀錄（`docs/discussions/2026-12-26-review-followups-run-2.md`）不屬於本清單，不 commit | 本整合者 session |
