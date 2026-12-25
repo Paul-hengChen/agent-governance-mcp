@@ -1,4 +1,0 @@
-# T-E720-01: content/skill-ticket-reviewer.md does not hold the two sentences on how much of a file to open yet, so the served SOP lacks them
-test/e720-reviewer-reading.test.mjs | S1: The served SOP tells the reviewer how much of a file to open
-# T-E720-01: SOP_COPY, the byte-for-byte copy of the SOP, already holds the two sentences and the SOP does not yet
-test/e481-ticket-reviewer.test.mjs | S4: the served ticket-reviewer SOP reads only sources, asks why each ticket is cut so, checks eight things, writes nothing, never approves, and asks for a fresh session
