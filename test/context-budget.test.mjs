@@ -313,14 +313,14 @@ test("AC1/AC2: skill-pm stripped token count meets ≤ 5010 cap", () => {
   assert.ok(toks <= 5010, `skill-pm stripped body (${toks} ~tok) must be ≤ 5010 (AC9, E615 re-baseline, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 3936 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped token count meets ≤ 4118 cap", () => {
   const SKILL_SW = fs.readFileSync(path.join(ROOT, "content", "skill-spec-workshop.md"), "utf-8");
   const body = SKILL_SW.startsWith("---")
     ? SKILL_SW.slice(SKILL_SW.indexOf("---", 3) + 3).trimStart()
     : SKILL_SW;
   const stripped = stripRationale(stripOriginTags(expandSkill(body)));
   const toks = approxTokens(stripped);
-  assert.ok(toks <= 3936, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 3936 (AC21, E705 re-baseline: the check that the chain's roles can carry out every ticket and the section Start of the run, +504 ~tok, zero headroom)`);
+  assert.ok(toks <= 4118, `skill-spec-workshop stripped body (${toks} ~tok) must be ≤ 4118 (AC21, E709 re-baseline: the short form's wave table, one record for the waves of several records' tickets and the same start for the short form, +182 ~tok, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped token count meets ≤ 3409 cap", () => {

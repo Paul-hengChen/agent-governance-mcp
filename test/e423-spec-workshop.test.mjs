@@ -152,7 +152,7 @@ test("AC6: composed prompt carries all seven SOP step units (six steps + the sho
   for (const a of anchors) assert.ok(SW_BUNDLE.includes(a), `composed prompt missing: ${a}`);
   const stepsSection = SOP.slice(SOP.indexOf("## Steps"), SOP.indexOf("## Short form"));
   assert.equal((stepsSection.match(/^\d\. \*\*/gm) || []).length, 6, "exactly six numbered steps under ## Steps");
-  assert.ok(SW_BUNDLE.includes("The short form writes no wave table."));
+  assert.ok(SW_BUNDLE.includes("a wave table in the record, one row per ticket"));
 });
 
 test("AC7: SOP carries the no-handoff prohibition verbatim, no call instruction, and the not-subagent line with its one exception", () => {
@@ -174,7 +174,7 @@ test("AC8: entry condition — three entry kinds, several items, named items onl
   assert.ok(step1.includes("Work that fits one or two files and is not a tracker item goes to the ordinary coordinator intake"));
 });
 
-test("AC9: outputs — rulings table, dated/replacing rulings, ticket format, wave table, approval row, short form no wave", () => {
+test("AC9: outputs — rulings table, dated/replacing rulings, ticket format, wave table, approval row, short form with a wave table", () => {
   const out = SOP.slice(SOP.indexOf("## Outputs"), SOP.indexOf("## Governance state"));
   assert.ok(out.includes("## Rulings"));
   assert.ok(out.includes("| # | date | question | ruling | replaces |"));
@@ -187,7 +187,7 @@ test("AC9: outputs — rulings table, dated/replacing rulings, ticket format, wa
   assert.ok(out.includes("| date | decided by | content | source |"));
   assert.ok(out.includes("`decided by` = `human`"));
   assert.ok(/Write each ruling to the record the moment it is made, with its date; a ruling that replaces an earlier one names the one it replaces/.test(SOP));
-  assert.ok(SOP.includes("The short form writes no wave table."));
+  assert.ok(SOP.includes("a wave table in the record, one row per ticket"));
 });
 
 test("AC10: done condition (one verification, device-or-person flag, conflict rulings) and the no-filing ends", () => {

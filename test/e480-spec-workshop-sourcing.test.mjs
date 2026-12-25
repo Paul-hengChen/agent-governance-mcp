@@ -49,7 +49,7 @@ const COPY = {
   shortWas:
     "For a small, clear tracker item: read it, check the code, write its scenarios and their verifications, ask for one confirmation, then write the ticket file.",
   short:
-    "For a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write its scenarios and their verifications, ask for one confirmation, then write the ticket file.",
+    "For a small, clear tracker item: read it, check the code, find the tests that compare any output it changes as step 2 requires, write the ticket file with its scenarios and their verifications, and a wave table in the record, one row per ticket, run the checks of step 5, then ask for one confirmation, which approves both; when the human declines, delete the ticket file.",
 };
 
 const BASE = {
@@ -59,7 +59,7 @@ const BASE = {
   prototypeEnd: "A `needs prototype` question still open when the run ends makes the run end `not ready to cut`.",
   pushback:
     "Before asking for approval, if the human accepted every recommendation unchanged, say so once and ask them to confirm the rulings are theirs; a confirmation continues, and a changed answer is never required.",
-  shortRest: "The short form writes no wave table. Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.",
+  shortRest: "Anything unclear, an item that needs a split, or an item with any design source goes back to the full steps.",
 };
 
 const NEW_SENTENCES = [COPY.s2Callers, COPY.s2Run, COPY.s1Source, COPY.s1Scope, COPY.s5Checkers, COPY.short];

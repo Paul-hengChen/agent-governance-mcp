@@ -1,0 +1,19 @@
+# the served SOP still says "The short form writes no wave table." and asks for the confirmation before the ticket file exists
+test/e709-short-form-waves.test.mjs | S1 — The short form writes a wave table, and one confirmation approves both
+
+# the entry check of the SOP does not name approved tickets of several records
+test/e709-short-form-waves.test.mjs | S3 — Approved tickets of several records get one record for their waves
+
+# the bullet on the short form gives it no check and only the teamwork prompt; the bullet on precheck does not say what precheck leaves out
+test/e709-short-form-waves.test.mjs | S4 — A ticket of the short form starts like any other
+
+# moved pins: they hold the new sentence of the short form, the SOP still holds the old one
+test/e423-spec-workshop.test.mjs | AC6: composed prompt carries all seven SOP step units (six steps + the short form)
+test/e423-spec-workshop.test.mjs | AC9: outputs — rulings table, dated/replacing rulings, ticket format, wave table, approval row, short form with a wave table
+test/e480-spec-workshop-sourcing.test.mjs | S3: served short form also requires finding the tests that compare a changed output, as step 2 does
+test/e480-spec-workshop-sourcing.test.mjs | E480 structure: the SOP keeps exactly six numbered steps, served in order, and the raw file carries every new sentence once
+test/e480-spec-workshop-sourcing.test.mjs | E480 served-text scan: the new sentences, as served, name no repository-only path, no bare ticket id and no URL
+test/e481-ticket-reviewer.test.mjs | S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line
+
+# not edited: it demands that the size limit equals the size of the SOP; the limit is 4118 already, the SOP still 3936
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
