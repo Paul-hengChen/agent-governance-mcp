@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
+
+export const EXIT_OK = 0;
+export const EXIT_ERROR = 1;
+export const EXIT_USAGE = 64;
 
 export const PROMPT_NAMES = [
   "teamwork",
@@ -19,8 +25,24 @@ const UNKNOWN = "unknown";
 const NO_FIGURES = { requests: 0, input: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 };
 const RECORD_SUFFIX = ".jsonl";
 const SUBAGENT_RE = /^agent-.*\.jsonl$/;
+const OPTION_NAME_RE = /^--?[A-Za-z-]+$/;
 const COMMAND_RE = /<command-name>\/([^<]*)<\/command-name>/g;
 
+const VALUE_OPTIONS = {
+  "--workspace": "workspace",
+  "--lanes-root": "lanesRoot",
+  "--projects-dir": "projectsDir",
+  "--since": "since",
+  "--until": "until",
+};
+const COLUMNS = ["part", "model", "count", "requests", "input", "cache write", "cache write 1h", "cache read", "output"];
+
+const USAGE = [
+  "Usage: node <agc install>/scripts/usage-report.mjs [--workspace <dir>] [--lanes-root <dir>] [--projects-dir <dir>]",
+  "                                                   [--since <time>] [--until <time>] [--json]",
+].join("\n");
+
+class UsageError extends Error {}
 class ProjectsDirError extends Error {}
 
 const isObject = (value) => value !== null && typeof value === "object";
@@ -331,4 +353,112 @@ export async function buildReport({ workspace, projectsDir, lanesRoot, since, un
     ...sumUp(sessions),
     leftOut,
   };
+}
+
+function parseArgs(argv) {
+  const options = { json: false };
+  for (let i = 0; i < argv.length; i++) {
+    const name = argv[i];
+    if (name === "--json") {
+      options.json = true;
+      continue;
+    }
+    if (!Object.hasOwn(VALUE_OPTIONS, name)) throw new UsageError(OPTION_NAME_RE.test(name) ? `unknown option: ${name}` : "unknown argument");
+    const value = argv[++i];
+    if (!value || value.startsWith("--")) throw new UsageError(`${name} requires a value`);
+    options[VALUE_OPTIONS[name]] = value;
+  }
+  for (const name of ["since", "until"]) {
+    if (Number.isNaN(timeOf(options[name]))) throw new UsageError(`--${name} is a time that cannot be read`);
+  }
+  if (options.since && options.until && timeOf(options.since) > timeOf(options.until)) {
+    throw new UsageError("--since is later than --until");
+  }
+  return options;
+}
+
+function cellsOf(part, row) {
+  return [part, row.model, row.count ?? "-", ...Object.keys(NO_FIGURES).map((name) => row[name])].map(String);
+}
+
+function tableOf(rows) {
+  const lines = [COLUMNS, ...rows];
+  const widths = COLUMNS.map((_, i) => Math.max(...lines.map((cells) => cells[i].length)));
+  return lines.map((cells) => `  ${cells.map((cell, i) => (i < 2 ? cell.padEnd(widths[i]) : cell.padStart(widths[i]))).join("  ")}`);
+}
+
+function sessionLines(session) {
+  return [
+    "",
+    `${session.kind}  ${session.name}  ${session.id}  ${session.first ?? "-"} to ${session.last ?? "-"}`,
+    `  first context ${session.firstContext ?? "-"}, largest context ${session.largestContext ?? "-"}`,
+    ...tableOf([
+      ...session.main.map((row) => cellsOf("main", row)),
+      ...session.subagents.map((row) => cellsOf(row.type, row)),
+      ...session.calls.map((row) => cellsOf(`call:${row.source}`, row)),
+    ]),
+  ];
+}
+
+function totalLines({ totals, total }) {
+  return [
+    "",
+    "totals",
+    ...tableOf([
+      ...totals.map((row) => cellsOf(`${row.kind} ${row.part}`, row)),
+      cellsOf("everything", { model: "-", ...total }),
+    ]),
+  ];
+}
+
+export function formatReport(report) {
+  return [
+    `usage report of ${report.workspace}, in tokens`,
+    `since: ${report.since ?? "-"}, until: ${report.until ?? "-"}`,
+    ...(report.sessions.length === 0 ? ["", "no session matched"] : [...report.sessions.flatMap(sessionLines), ...totalLines(report)]),
+    "",
+    `left out: ${report.leftOut.files} files, ${report.leftOut.lines} lines`,
+  ].join("\n");
+}
+
+const defaultIo = {
+  out: (text) => process.stdout.write(`${text}\n`),
+  err: (text) => process.stderr.write(`${text}\n`),
+};
+
+export async function main(argv = process.argv.slice(2), io = defaultIo) {
+  try {
+    const { json, workspace, lanesRoot, projectsDir, since, until } = parseArgs(argv);
+    const report = await buildReport({
+      workspace: path.resolve(workspace ?? "."),
+      lanesRoot: lanesRoot && path.resolve(lanesRoot),
+      projectsDir: path.resolve(projectsDir ?? path.join(os.homedir(), ".claude", "projects")),
+      since,
+      until,
+    });
+    io.out(json ? JSON.stringify(report, null, 2) : formatReport(report));
+    return EXIT_OK;
+  } catch (err) {
+    if (err instanceof UsageError) {
+      io.err(`usage-report: ${err.message}\n${USAGE}`);
+      return EXIT_USAGE;
+    }
+    io.err(`usage-report: ${err instanceof ProjectsDirError ? err.message : "the report could not be built"}`);
+    return EXIT_ERROR;
+  }
+}
+
+function invokedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
+  main().then((code) => {
+    process.exitCode = code;
+  });
 }
