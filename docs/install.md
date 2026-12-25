@@ -4,7 +4,7 @@
 
 **Requirements**: Node.js 20+ (`node --version`; npm only warns about an older one), npm 10.1+ (`npm --version`) and git. Stdio mode needs no native module. HTTP mode needs `better-sqlite3`, for which npm downloads a prebuilt binary (Python + C++ toolchain only where none exists for your platform).
 
-> ⏱️ **Let the first download finish in a terminal, before your client starts the server.** `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init --help` downloads the release and then prints a help text. That takes about a minute, or longer on a slow connection, but Claude Code waits only 30 seconds for a server. A download that is cut off can leave a broken install; `npx clear-npx-cache` removes it, and the next run downloads again. Later starts take a few seconds and need the network too, because `npx` asks GitHub for the tag each time. If they take more than 30 seconds, give Claude Code a longer limit in milliseconds, for example `MCP_TIMEOUT=120000 claude`.
+> ⏱️ **Let the first download finish in a terminal, before your client starts the server.** `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agc init --help` downloads the release and then prints a help text. That takes about a minute, or longer on a slow connection, but Claude Code waits only 30 seconds for a server. A download that is cut off can leave a broken install; `npx clear-npx-cache` removes it, and the next run downloads again. Later starts take a few seconds and need the network too, because `npx` asks GitHub for the tag each time. If they take more than 30 seconds, give Claude Code a longer limit in milliseconds, for example `MCP_TIMEOUT=120000 claude`.
 
 ---
 
@@ -22,7 +22,7 @@
 | Gemini CLI / Code Assist | [↓ here](#gemini-cli--code-assist) |
 | Google Anti-Gravity | [↓ here](#google-anti-gravity) |
 
-All clients point at the same command: `npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1`. `--allow-git=root` is for npm 12 and later, which refuse packages from GitHub without it (`EALLOWGIT`); older versions work with or without it. `--omit=optional` leaves out the packages that only [HTTP mode](http-mode.md) needs, 250 MB or more.
+All clients point at the same command: `npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.1.0`. `--allow-git=root` is for npm 12 and later, which refuse packages from GitHub without it (`EALLOWGIT`); older versions work with or without it. `--omit=optional` leaves out the packages that only [HTTP mode](http-mode.md) needs, 250 MB or more.
 
 ---
 
@@ -31,8 +31,8 @@ All clients point at the same command: `npx -y --allow-git=root --omit=optional 
 Writes to `~/.claude.json`. Uses the CLI's own command. The first line below only downloads the release; let it finish:
 
 ```bash
-npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init --help
-claude mcp add -s user agent-governance-mcp -- npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1
+npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agc init --help
+claude mcp add -s user agent-governance-mcp -- npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.1.0
 claude mcp list
 # agent-governance-mcp: ... - ✓ Connected
 ```
@@ -56,7 +56,7 @@ Edit `claude_desktop_config.json`:
   "mcpServers": {
     "agent-governance-mcp": {
       "command": "npx",
-      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
+      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.1.0"]
     }
   }
 }
@@ -90,7 +90,7 @@ mcpServers:
       - "-y"
       - "--allow-git=root"
       - "--omit=optional"
-      - "github:Paul-hengChen/agent-governance-mcp#v6.0.1"
+      - "github:Paul-hengChen/agent-governance-mcp#v6.1.0"
 ```
 
 ## Zed
@@ -102,7 +102,7 @@ Edit `~/.config/zed/settings.json` (uses `context_servers`, not `mcpServers`):
   "context_servers": {
     "agent-governance-mcp": {
       "command": "npx",
-      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.0.1"]
+      "args": ["-y", "--allow-git=root", "--omit=optional", "github:Paul-hengChen/agent-governance-mcp#v6.1.0"]
     }
   }
 }
@@ -114,7 +114,7 @@ Edit `~/.gemini/settings.json`. Same JSON block as Claude Desktop.
 
 ## Google Anti-Gravity
 
-Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1`.
+Open the in-app MCP Server settings UI → add entry: command `npx`, args `-y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.1.0`.
 
 ---
 
@@ -130,10 +130,10 @@ mkdir -p .current
 
 Or use the bundled scaffolder:
 ```bash
-npx -y --allow-git=root --omit=optional --package=github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init
+npx -y --allow-git=root --omit=optional --package=github:Paul-hengChen/agent-governance-mcp#v6.1.0 agc init
 ```
 
-The rest of this guide writes `agc` for short. `npx` does not install that command: type the command above with other words in place of `init`, or define the short form in your shell's start file: `alias agc='npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc'`. Leave out the `# …` comments when you copy a command: zsh, the default shell on macOS, hands them to `agc`, and most commands then refuse to run.
+The rest of this guide writes `agc` for short. `npx` does not install that command: type the command above with other words in place of `init`, or define the short form in your shell's start file: `alias agc='npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agc'`. Leave out the `# …` comments when you copy a command: zsh, the default shell on macOS, hands them to `agc`, and most commands then refuse to run.
 
 `agc init` also writes `"host": "claude-code"` into `.current/.config.json`, which gives the coordinator its Claude Code parts (subagent dispatch, the token budget check). If you use another client, set `host` to another name, for example `"cursor"`. A workspace marked by hand has no `host`: with Claude Code, run `agc init` or add the key yourself ([docs/config.md](config.md#host--the-agent-host-role-guides-are-composed-for-optional)).
 
@@ -392,7 +392,7 @@ What it injects, as Claude Code `additionalContext`:
 
 - **The lite coordinator** by default: the constitution composed for lite mode plus the coordinator-lite SOP. With `AGC_DEFAULT_SKILL=full` in the hook's environment it injects the full coordinator instead (the complete constitution plus the coordinator SOP), which is several times larger. A workspace's `.current/` overrides of constitution fragments or skill files are used in place of the server's.
 - **The handoff state** of the current lane, parsed and rendered as a fenced data block (the same renderer the role prompts use), never the raw `handoff.md` file.
-- To see the size for your workspace, run the helper from it: `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context | wc -c`.
+- To see the size for your workspace, run the helper from it: `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agent-governance-context | wc -c`.
 - If the helper cannot load its own files (for example a moved checkout), it injects a short "hook misconfigured" hint naming `AGC_SERVER_ROOT` instead. `AGC_SERVER_ROOT` (or its aliases `TEAMWORK_SERVER_ROOT` and `SDD_SERVER_ROOT`, checked in that order) points the helper at another checkout.
 
 Edit `~/.claude/settings.json`:
@@ -404,7 +404,7 @@ Edit `~/.claude/settings.json`:
       "matcher": "",
       "hooks": [{
         "type": "command",
-        "command": "npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context",
+        "command": "npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agent-governance-context",
         "timeout": 60
       }]
     }]
@@ -427,7 +427,7 @@ claude mcp list
 
 # 2. SessionStart hook helper works (cd into a managed workspace first)
 cd <your-project-with-.current>
-npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agent-governance-context
+npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agent-governance-context
 # → JSON blob containing "additionalContext" with the constitution
 ```
 
@@ -468,7 +468,7 @@ In other clients: in-app prompt picker (Claude Desktop), `@`-mention (Cursor's M
 
 ## Upgrade / pin a version
 
-Every command in this guide pins `#v6.0.1`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, put that tag, or `#main` for the unreleased tip, in place of `#v6.0.1` in your client's server entry (and in the SessionStart hook command and your `agc` alias, if you have them). In Claude Code remove the old entry first, because `claude mcp add` refuses a name that exists: `claude mcp remove -s user agent-governance-mcp`, then the `claude mcp add` command with the new tag. The npx cache can stay, because `npx` keeps each release in a folder of its own. Clear it only to repair a broken install or to free disk space:
+Every command in this guide pins `#v6.1.0`, the release this guide describes. The repository's Releases page (and `git ls-remote --tags` on the repository) lists every tag; the newest release is the current one. To move to another release, put that tag, or `#main` for the unreleased tip, in place of `#v6.1.0` in your client's server entry (and in the SessionStart hook command and your `agc` alias, if you have them). In Claude Code remove the old entry first, because `claude mcp add` refuses a name that exists: `claude mcp remove -s user agent-governance-mcp`, then the `claude mcp add` command with the new tag. The npx cache can stay, because `npx` keeps each release in a folder of its own. Clear it only to repair a broken install or to free disk space:
 
 ```bash
 npx clear-npx-cache

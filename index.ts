@@ -79,7 +79,7 @@ function introductionOption(): { instructions?: string } {
 }
 
 const server = new Server(
-  { name: "agent-governance-mcp", version: "6.0.1" },
+  { name: "agent-governance-mcp", version: "6.1.0" },
   { capabilities: { tools: {}, prompts: {} }, ...introductionOption() }
 );
 

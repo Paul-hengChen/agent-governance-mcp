@@ -53,7 +53,7 @@ function introductionOption() {
         return {};
     }
 }
-const server = new Server({ name: "agent-governance-mcp", version: "6.0.1" }, { capabilities: { tools: {}, prompts: {} }, ...introductionOption() });
+const server = new Server({ name: "agent-governance-mcp", version: "6.1.0" }, { capabilities: { tools: {}, prompts: {} }, ...introductionOption() });
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({
     prompts: PROMPT_REGISTRY.map((e) => ({
         name: e.name, description: e.description, arguments: e.arguments,

@@ -185,13 +185,13 @@ The full pipeline, state machine and gate list: [docs/architecture.md](docs/arch
 Register the server in Claude Code:
 
 ```bash
-claude mcp add -s user agent-governance-mcp -- npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.0.1
+claude mcp add -s user agent-governance-mcp -- npx -y --allow-git=root --omit=optional github:Paul-hengChen/agent-governance-mcp#v6.1.0
 ```
 
 Then mark your project as managed. Run this in the project:
 
 ```bash
-npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.0.1 agc init
+npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#v6.1.0 agc init
 ```
 
 npm 12 and later refuse packages from GitHub without `--allow-git=root`. `--omit=optional` leaves out two packages

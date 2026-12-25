@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-25
+
 MINOR release. It ships 43 backlog tickets landed on `main` since v6.0.1. Release gate
 `specs/release-cd-v6.1.0.md`. Semver: MINOR, because it adds unattended mode, which stays off until
 you turn it on, with its config key, its conductor commands and a subagent template, and it removes
