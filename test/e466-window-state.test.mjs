@@ -23,7 +23,7 @@ test("S3: open --manifest <m> --wave 2 opens one window, sends the integrator pr
 
   assert.equal(h.driver.opens.length, opensBefore + 1, "exactly one window opened");
   const opened = h.driver.opens.at(-1);
-  assert.equal(opened.command, L.launchCommand(env.primary, "integrator"), "the launcher's launch command for primary, named integrator");
+  assert.equal(opened.command, L.launchCommand(env.primary, "integrator", "integrator"), "the launcher's launch command for primary, named integrator");
   const win = h.driver.win(opened.id);
 
   assert.deepEqual(win.writes, sent(INTEGRATOR_SLASH, takeoverLine(env.manifestKey, 2)), "slash line then take-over line, each via sendText");

@@ -3,7 +3,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { manifestText } from "../e443b/harness.mjs";
+import * as launcher from "../e443b/harness.mjs";
+
+const { manifestText } = launcher;
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const FIX = path.join(ROOT, "test", "fixtures", "e466");
@@ -54,6 +56,7 @@ export function gitOk(args, cwd) {
 const TMP = fs.realpathSync(os.tmpdir());
 const made = [];
 export function cleanup() {
+  launcher.cleanup();
   for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 }
 
@@ -273,7 +276,66 @@ export const dump = (h) => `out:\n${h.out.join("\n")}\nerr:\n${h.err.join("\n")}
 
 export const CONDUCTOR_SLASH = "/mcp__agent-governance-mcp__conductor";
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
-export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}' -n conductor`;
+export const RULES_EVERY_WINDOW = [
+  "Bash(git reset:*)",
+  "Bash(git clean:*)",
+  "Bash(git rebase:*)",
+  "Bash(git stash drop:*)",
+  "Bash(git stash clear:*)",
+  "Bash(git commit --amend:*)",
+  "Bash(git commit * --amend*)",
+  "Bash(git push --force*)",
+  "Bash(git push -f:*)",
+  "Bash(git push * --force*)",
+  "Bash(git push * -f)",
+  "Bash(git checkout -- *)",
+  "Bash(git checkout --force:*)",
+  "Bash(git checkout -f:*)",
+];
+export const RULES_PUSH_AND_PULL_REQUEST = [
+  "Bash(git push:*)",
+  "Bash(gh pr create:*)",
+  "Bash(gh pr merge:*)",
+  "Bash(az repos pr create:*)",
+  "Bash(az repos pr update:*)",
+];
+export const LANE_SETTINGS = JSON.stringify({
+  permissions: { denyInsteadOfPrompting: true, deny: [...RULES_EVERY_WINDOW, ...RULES_PUSH_AND_PULL_REQUEST] },
+});
+export const conductorCommand = (primary) => `cd '${primary}' && claude --permission-mode bypassPermissions --settings '${LANE_SETTINGS}' -n conductor`;
+
+export function claudeArgs(command, dir) {
+  const prefix = `cd '${dir}' && claude `;
+  if (!command.startsWith(prefix)) throw new Error(`Claude Code does not start in ${dir}: ${command}`);
+  return [...command.slice(prefix.length).matchAll(/'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2]);
+}
+
+export async function openLane(config) {
+  const L = await launcher.loadLaunch();
+  const env = launcher.makeEnv({ lanes: [{ lane: "t1", tickets: ["T1"], wave: 1, deps: [] }], config });
+  const h = launcher.makeDeps(env, { onPoll: () => launcher.laneReport(env, "t1") });
+  const { code } = await launcher.runCore(L, env, h.deps);
+  if (code !== 0 || h.driver.opens.length !== 1) throw new Error(`the launcher opened no single lane\n${dump(h)}`);
+  const { command } = h.driver.opens[0];
+  const dir = env.worktree("t1");
+  return { command, dir, args: claudeArgs(command, dir), err: h.err };
+}
+
+export async function openIntegratorThenConductor(config) {
+  const C = await loadConductor();
+  const env = makeEnv({ config });
+  const opened = makeDeps();
+  const opening = await cli(C, env, ["open", "--manifest", env.manifest, "--wave", "1"], opened);
+  sendWaveDone(env, { wave: 1, pr: 42 });
+  const handover = makeDeps({ driver: opened.driver });
+  const closing = await cli(C, env, ["wave-done"], handover);
+  const commands = opened.driver.opens.map((o) => o.command);
+  if (opening !== 0 || closing !== 0 || commands.length !== 2) {
+    throw new Error(`the conductor did not open an integrator, then a conductor\n${dump(opened)}\n${dump(handover)}`);
+  }
+  const [integrator, conductor] = commands.map((command) => ({ command, dir: env.primary, args: claudeArgs(command, env.primary) }));
+  return { integrator: { ...integrator, err: opened.err }, conductor: { ...conductor, err: handover.err } };
+}
 export const HANDOVER = {
   opened: (id) => `opened conductor — window ${id}; this conductor stops now`,
   prevClosed: (id) => `closed conductor — window ${id}`,

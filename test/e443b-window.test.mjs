@@ -21,13 +21,14 @@ import {
   WAKE,
   SIG,
 } from "./fixtures/e443b/harness.mjs";
+import { LANE_SETTINGS } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
 
 const lane = (id, ticket, wave = 1) => ({ lane: id, tickets: [ticket], wave, deps: [] });
 const REFUSED = (reason) => `lane-launch: refused — ${reason}`;
 const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
-const launchCmd = (wt, id) => `cd ${quote(wt)} && claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}' -n ${id}`;
+const launchCmd = (wt, id) => `cd ${quote(wt)} && claude --permission-mode bypassPermissions --settings '${LANE_SETTINGS}' -n ${id}`;
 
 async function batchPrompt(env, id, base) {
   const { parseManifest, renderPrompt } = await loadManifestTools();

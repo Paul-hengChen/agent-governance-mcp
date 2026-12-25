@@ -1,4 +1,4 @@
-import { type WaveDoneAt, type WorkspaceConfig } from "./config.js";
+import { type LaunchWindowKind, type LaunchWindowOptions, type WaveDoneAt, type WorkspaceConfig } from "./config.js";
 import { type DispatchableLane, type Manifest } from "./fanout-manifest.js";
 import { type LaneAncestryResult } from "./join-precondition.js";
 export declare const DEFAULT_LANE_LAUNCH_LIMIT = 3;
@@ -75,6 +75,7 @@ export declare const OUT: {
     pausedStopped: (lane: string) => string;
     windowGone: (lane: string) => string;
     waveDoneInvalid: (value: unknown) => string;
+    launchOptionUnusable: (name: string) => string;
     depNotMerged: (dep: string, startRef: string) => string;
     depNoTip: (dep: string, branch: string, startRef: string) => string;
     closed: (lane: string, id: string) => string;
@@ -317,7 +318,7 @@ export interface HeldLaneFacts {
 export declare function heldLanes(facts: HeldLaneFacts): Map<string, string[]>;
 export declare function startRefFor(m: Manifest, wave: number): string;
 export declare function shellQuote(s: string): string;
-export declare function launchCommand(worktree: string, lane: string): string;
+export declare function launchCommand(worktree: string, name: string, kind?: LaunchWindowKind, options?: LaunchWindowOptions): string;
 export declare function sessionOpenCommand(command: string): string;
 export declare function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts?: LaunchOptions): Promise<number>;
 export declare function signalLines(contents: string): string[];

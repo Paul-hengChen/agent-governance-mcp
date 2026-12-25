@@ -1,0 +1,18 @@
+# e718-launch-options: tests that are red until the build of T-E718-04..06; nested tests are written as <parent> > <test>
+# launchOptions is not read and launchCommand takes no model or effort yet
+test/e718-launch-options.test.mjs | E718 S1: a lane, an integrator and a fresh conductor each start with the model and the effort that launchOptions names for that kind of window, and with no option it does not name
+test/e718-launch-options.test.mjs | E718 S3: a launchOptions value that cannot be used is left out and named on standard error by its place in the file, every usable value still counts, every window opens, and an undefined kind or field is not named
+test/e718-launch-options.test.mjs | E718 S4: a shell hands the model, the effort and the settings to Claude Code as one unchanged argument each, with the name after -n, in a worktree whose path has spaces
+test/e718-launch-options.test.mjs | E718 S6: the conductor takes the integrator's model from the config on origin/<target>, and from the primary checkout's config under artifacts local
+# the settings of a window hold no permissions.deny yet
+test/e718-deny-rules.test.mjs | E718 S5: a lane, an integrator and a fresh conductor each refuse the git operations that no role may run, and a lane and a conductor also refuse a push and the commands that open or merge a pull request
+test/e701-launch-setting.test.mjs | E701 S2: a shell hands the setting to Claude Code as one argument, with the name after -n, in a worktree whose path has spaces, quotes and a $(…)
+# re-baselined: the test expects a lane's command with the deny rules
+test/e443b-window.test.mjs | A2-15: a new lane gets one agc feature start and its session opens in the new worktree; an existing worktree is reused
+test/e443b-window.test.mjs | A2-15: a new lane gets one agc feature start and its session opens in the new worktree; an existing worktree is reused > new lane
+test/e443b-window.test.mjs | A2-15: a new lane gets one agc feature start and its session opens in the new worktree; an existing worktree is reused > existing worktree: creation skipped
+test/e443b-window.test.mjs | A2-15: a new lane gets one agc feature start and its session opens in the new worktree; an existing worktree is reused > the real runner's argv and the launch command's quoting
+test/e443b-window.test.mjs | A2-16: the CLI starts with no prompt; the slash line, then the render --batch output in one write text, each followed by an empty write text
+test/e468-close-window.test.mjs | S2: the command the iTerm2 driver writes into a new session leaves no shell after Claude Code exits
+# not edited; red through conductorCommand of test/fixtures/e466/harness.mjs, which expects the conductor's deny rules
+test/e515-handover.test.mjs | S1: a met wave-done with a later unfinished wave closes the integrator, saves wave-closed, opens one conductor window (fields saved before any line is sent), starts the conductor prompt with 接手調節 <manifest>，第 <n> 波次已關閉, prints opened conductor and exits 0 — no close-finished, no integrator; a run at wave-closed opens no conductor window
