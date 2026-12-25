@@ -3,3 +3,5 @@
 {"ts":"2026-12-25T11:30:27.479Z","feature":"e716-readme-licence","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T11:30:46.743Z","feature":"e716-readme-licence","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T11:33:09.555Z","feature":"e716-readme-licence","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:34:42.828Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T11:35:00.915Z","feature":"e716-readme-licence","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
