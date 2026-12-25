@@ -11,8 +11,8 @@ const BARE_TICKET_RE = /\bE\d{2,4}[a-z]?\b/;
 
 const RELAUNCH = read("test", "fixtures", "e466", "integrator-relaunch.expected.md").replace(/\n$/, "");
 const OLD_SENTENCE = "Re-run it at two moments: after each `波次`'s pull request has merged and local `main` is pulled (Stage 6 step 5), to start the next `波次`; and after a usage limit resets, to wake the paused lanes.";
-const BEFORE = "or is paused. ";
-const AFTER = " Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `human`.";
+const BEFORE = "once the human says the limit has reset. ";
+const AFTER = " Without a conductor, a wave it refuses stays hand-started: render and hand out the prompts as above. Under a conductor, a refusal stops you: send its reasons and their fixes to the conductor's mailbox as one `type: question`, change no wave the human approved, never propose or start hand-started lanes, and re-run the launcher once the human answers; hand-start a wave only when the human says so in this session, with a Decisions row decided by `人類`.";
 
 function section(lines, name) {
   const at = lines.findIndex((l) => l.startsWith(`## ${name}`));
