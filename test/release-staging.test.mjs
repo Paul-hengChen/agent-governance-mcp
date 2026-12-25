@@ -23,7 +23,7 @@ const fnSrc = (name) => {
   return RELEASE_SRC.slice(i, RELEASE_SRC.indexOf("\n}\n", i) + 3);
 };
 
-const FEATURE_DIRS = ["lib/", "tools/", "schema/", "guards/", "gates/", "prompts/", "bin/", "scripts/", "content/", "templates/", "specs/", "test/", "qa_reports/", "review_reports/", "docs/", "research/", "multi-agent-scripts/", ".github/", "transport/"];
+const FEATURE_DIRS = ["lib/", "tools/", "schema/", "guards/", "gates/", "prompts/", "bin/", "scripts/", "content/", "templates/", "specs/", "test/", "qa_reports/", "review_reports/", "docs/", "research/", ".github/", "transport/"];
 
 const NON_SOURCE_DIRS = [
   "dist/",
@@ -551,7 +551,7 @@ test("AC-B5.5: every repo source directory appears in FEATURE_DIRS or metadata l
     missing,
     [],
     `Source directories from tsconfig.json missing from FEATURE_DIRS: ${missing.join(", ")}. ` +
-    `Add them to FEATURE_DIRS in this test and to the git add enumeration in content/skill-release-engineer.md.`,
+    `Add them to FEATURE_DIRS in this test and to STAGE_PATHS in .claude/skills/agc-release-engineer/scripts/release.mjs.`,
   );
 
   const knownDirs = ["tools/", "guards/", "prompts/", "schema/", "transport/", "lib/"];
@@ -589,7 +589,7 @@ test("Partition (E66, T-E66-02): every top-level repo directory is classified in
     [],
     `every top-level tracked repo directory must be classified in FEATURE_DIRS or NON_SOURCE_DIRS; ` +
     `uncovered: ${JSON.stringify(uncovered)} — classify it in test/release-staging.test.mjs and, if it is ` +
-    `feature source, add it to the three SOP enumeration sites in content/skill-release-engineer.md`,
+    `feature source, add it to STAGE_PATHS in .claude/skills/agc-release-engineer/scripts/release.mjs`,
   );
 });
 
@@ -733,11 +733,11 @@ const which = (bin) => {
   }
 };
 
-test("E71(a): STAGE_PATHS holds exactly 34 paths (19 directories + 15 metadata), set-equal to FEATURE_DIRS/METADATA_PATHS/E65_METADATA_PATHS/E94_METADATA_PATHS/E198B_METADATA_PATHS (AC-S6)", () => {
+test("E71(a): STAGE_PATHS holds exactly 33 paths (18 directories + 15 metadata), set-equal to FEATURE_DIRS/METADATA_PATHS/E65_METADATA_PATHS/E94_METADATA_PATHS/E198B_METADATA_PATHS (AC-S6)", () => {
   const sp = REL.STAGE_PATHS;
   const expected = [...FEATURE_DIRS, ...METADATA_PATHS, ...E65_METADATA_PATHS, ...E94_METADATA_PATHS, ...E198B_METADATA_PATHS];
-  assert.equal(expected.length, 34, "sanity: the five lists total 34");
-  assert.equal(sp.featureDirs.length, 19, "19 directories");
+  assert.equal(expected.length, 33, "sanity: the five lists total 33");
+  assert.equal(sp.featureDirs.length, 18, "18 directories");
   assert.equal(sp.metadataPaths.length, 15, "15 metadata paths");
   assert.deepEqual([...sp.featureDirs, ...sp.metadataPaths].sort(), [...expected].sort());
 });
@@ -748,7 +748,7 @@ test("E71(a): the existence pre-filter stages exactly the existing paths, and th
   assert.deepEqual(REL.planStage({ changed, exists: (m) => present.has(m) }), ["lib/", "tools/", "docs/", "index.ts", "package.json"].sort((x, y) => {
     const order = [...REL.STAGE_PATHS.featureDirs, ...REL.STAGE_PATHS.metadataPaths];
     return order.indexOf(x) - order.indexOf(y);
-  }), "exactly the 5 existing paths, in STAGE_PATHS order, none of the 29 missing ones");
+  }), "exactly the 5 existing paths, in STAGE_PATHS order, none of the 28 missing ones");
   assert.deepEqual(REL.planStage({ changed: ["schema/x.ts"], exists: () => false }), [], "a changed path whose member is absent is not planned");
   assert.ok(RELEASE_SRC.includes('["add", "--update", "--", ...plan]'), "git add takes the plan as one argv array");
   assert.ok(RELEASE_SRC.includes('["add", "--", ...paths]'), "git add takes the named untracked paths as one argv array");

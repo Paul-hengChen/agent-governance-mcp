@@ -1,0 +1,11 @@
+# S11: the release script still lists multi-agent-scripts/, so it has 34 paths, 19 of them folders; the test asks for 33 and 18
+test/release-staging.test.mjs | E71(a): STAGE_PATHS holds exactly 33 paths (18 directories + 15 metadata), set-equal to FEATURE_DIRS/METADATA_PATHS/E65_METADATA_PATHS/E94_METADATA_PATHS/E198B_METADATA_PATHS (AC-S6)
+
+# S12: multi-agent-scripts/ is still tracked, and the test's list of staged folders no longer holds it; green only when its deletion is staged
+test/release-staging.test.mjs | Partition (E66, T-E66-02): every top-level repo directory is classified in exactly one of FEATURE_DIRS / NON_SOURCE_DIRS
+
+# moved with S11: it compares the script's list of folders with the same list of the test file, and the script still has multi-agent-scripts/
+test/release-staging.test.mjs | AC1: the staging list lives in .claude/skills/agc-release-engineer/scripts/release.mjs STAGE_PATHS — every required directory and metadata path, set-equal to this file's lists (AC-S6)
+
+# moved with S11: it counts the script's list, which still has 34 paths; the test asks for 33
+test/e394-release-script.test.mjs | L:E64 L:E71 L:E71a staging plan: feature dirs incl. gates/, existence pre-filter
