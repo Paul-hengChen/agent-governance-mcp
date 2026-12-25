@@ -137,3 +137,33 @@ test("S6: a file that cannot be copied is named in a warning, and the lane is st
   assert.ok(fs.existsSync(path.join(lane, "README.md")), "the lane exists");
   assert.equal(fs.readFileSync(inLane("exemptions.json"), "utf-8"), EXEMPTIONS, "the other files are still copied");
 });
+
+test("S8: a state folder that can be searched but not listed still gives the lane its override files and exemptions", (t) => {
+  if (typeof process.getuid === "function" && process.getuid() === 0) {
+    t.skip("runs as root, which can list a folder of any mode, so the case cannot be set up");
+    return;
+  }
+  const repo = makeRepo({ exclude: ["/.current/"], state: { [FRAGMENT]: OVERRIDE, "exemptions.json": EXEMPTIONS } });
+  const stateDir = path.join(repo, ".current");
+  fs.chmodSync(stateDir, 0o311);
+  t.after(() => fs.chmodSync(stateDir, 0o755));
+  assert.throws(() => fs.readdirSync(stateDir), { code: "EACCES" }, "the folder cannot be listed");
+  assert.ok(composeConstitution({ chain: true, design: false }, repo).includes(OVERRIDE), "the primary checkout is served the override");
+  assert.equal(loadExemptions(repo)?.count, 1, "the primary checkout lists the exemption");
+
+  const { res, lane, inLane } = start(repo);
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(fs.existsSync(inLane(FRAGMENT)), `the lane has no .current/${FRAGMENT}; stdout: ${res.stdout} stderr: ${res.stderr}`);
+  assert.equal(fs.readFileSync(inLane(FRAGMENT), "utf-8"), OVERRIDE);
+  assert.ok(composeConstitution({ chain: true, design: false }, lane).includes(OVERRIDE), "the lane is served the override");
+  assert.equal(loadExemptions(lane)?.count, 1, "the lane lists the exemption");
+});
+
+test("S9: a .current that is a plain file does not stop the start of a lane", () => {
+  const repo = makeRepo({ exclude: ["/.current"] });
+  writeFile(path.join(repo, ".current"), "not a folder\n");
+  const { res, lane } = start(repo);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(fs.readFileSync(path.join(lane, "README.md"), "utf-8"), "x\n", "the lane is checked out");
+  assert.equal(git(lane, ["rev-parse", "--is-inside-work-tree"]).trim(), "true", "the lane is a worktree");
+});
