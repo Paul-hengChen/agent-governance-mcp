@@ -2,7 +2,7 @@
 schema_version: 18
 active_feature: "e713-served-texts"
 status: "In_Progress"
-last_updated: "2026-12-25T10:20:50.923Z"
+last_updated: "2026-12-25T10:21:23.660Z"
 last_agent: "qa-engineer"
 cut_approved: true
 dispatch_pins:
@@ -13,7 +13,7 @@ dispatch_pins:
   qa-engineer: "opus"
 evidence_schema: 4
 next_role: "sr-engineer"
-dispatched_at: "2026-12-25T10:20:50.923Z"
+dispatched_at: "2026-12-25T10:21:23.660Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
@@ -28,7 +28,7 @@ review_rounds_total: 0
 ## Pending & Handoff Notes
 - qa-engineer: e713-served-texts tests ready — 29 red; report qa_reports/tests_e713-served-texts.md. Full suite: 5370 tests, 29 fail, exactly the entries of qa_reports/expected-red_e713-served-texts.txt.
 - Six ready tests were made stricter (S1, S4, S7, S8, S13, S14; reasons in the report). They were not tried against the ready implementation patch, which qa-engineer does not read. If one stays red after the patch, compare the text with the ticket scenario first.
-- The Verification lines of docs/tickets/E713.md still say 'automated test': the brief kept the ticket file out of this hop. The names are in the report's map.
+- The Verification lines of S1–S8 and S10–S14 in docs/tickets/E713.md now name their tests; check-tickets reports 0 problems.
 - S9, S15, S16, S17 have no test: run their commands from the ticket.
 
 ---

@@ -68,4 +68,4 @@ The 16 moved pins compare a whole text; their reasons are in `qa_reports/expecte
 - The suite runs headless. S13 and S14 copy `dist/` and `content/` to a temporary folder and start node there; they need no network.
 - `npm run build` and `npm run check:no-comments` pass; `npm audit --audit-level=high` finds nothing high or critical.
 - Full suite on the committed tests: 5370 tests, 5341 pass, 29 fail, none skipped. The 29 are exactly the entries of the red-test list. The tests that need git, which the scratch run before this one could not judge, are green.
-- The `Verification:` lines of the ticket are not updated to name the tests: the dispatch brief kept the ticket file out of this hop. The map above holds the names.
+- The `Verification:` lines of S1–S8 and S10–S14 in the ticket name the tests of the map above. S9, S15, S16 and S17 keep their commands.
