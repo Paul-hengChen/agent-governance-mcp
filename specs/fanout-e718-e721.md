@@ -92,3 +92,5 @@ Q5、Q14、Q17 不需要情境（討論紀錄 *Tickets* 段與 Q17）。
 | 2026-12-26 | 整合者 | cut 預審：e721（T-E721-01..07，S1–S11，lane commit `23fbb90e`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e721 to-integrator#1 |
 | 2026-12-26 | 整合者 | cut 預審：e718（T-E718-01..08，S1–S10，lane commit `c1d4ca82`）`close`；`check --cut` 0 out of bounds；追加情境 S10（五個比對完整命令的測試檔更新基準，都在擁有欄內）；`launchCommand` 以視窗種類決定拒絕清單，預設是較嚴的 lane；略過 architect | e718 to-integrator#1 |
 | 2026-12-26 | 整合者 | cut 預審：e719（T-E719-01..08，S1–S14，lane commit `5499f770`）`close`；`check --cut` 0 out of bounds；追加情境 S14（不帶 `--lanes` 的監看在到期時把消失的 lane 列為 `gone`）；監看新訊息行的格式由 pm 訂在 spec，整合者同意；略過 architect | e719 to-integrator#1 |
+| 2026-12-26 | 整合者 | cut 預審：e720（T-E720-01、T-E720-02，S1–S2，lane commit `16b4df78`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e720 to-integrator#1 |
+| 2026-12-26 | 整合者 | lane 驗證：e721 @ `c74fffcf`，CI run 51832457862 綠，`fanout check` 21 檔 0 out of bounds，T-E721-01..07 的 PASS 證據相符（第 1 輪通過，全套 5407/5407），票檔只動 `status:` 與 `Verification:` 行，S9、S10 的指令 exit 0，整合者對這台機器的紀錄實跑腳本正常，沒有新發現；審查意見 1 則 recommended（`--workspace` 給符號連結路徑時印 no session matched）、3 則 optional，不開票 | e721 to-integrator#2 |
