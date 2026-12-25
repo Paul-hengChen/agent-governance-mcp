@@ -538,3 +538,69 @@ repository at your tag first, the hook needs no `npm install` there):
 ```
 
 Best-effort by contract: the hook always exits 0 and never blocks or alters the dispatch's result.
+
+---
+
+## Usage report (Claude Code only)
+
+After a run, this script shows where the tokens went. It adds up the requests of every window and every subagent that worked on a
+workspace and in its lanes: the coordinator of each lane, the integrator, the conductor, `spec-workshop` and the rest.
+
+```text
+node <agc install>/scripts/usage-report.mjs [--workspace <dir>] [--lanes-root <dir>] [--projects-dir <dir>]
+                                             [--since <time>] [--until <time>] [--json]
+```
+
+| option | meaning | default |
+|---|---|---|
+| `--workspace <dir>` | the primary checkout | the current directory |
+| `--lanes-root <dir>` | the directory that holds the lane worktrees | `<name of the workspace's folder>-lanes` beside the workspace, where `agc feature start` puts them |
+| `--projects-dir <dir>` | where Claude Code keeps its session records | `.claude/projects` in your home directory |
+| `--since <time>` | count only requests at or after this time, for example `2026-12-25T03:00:00Z` | no start |
+| `--until <time>` | count only requests before this time | no end |
+| `--json` | print one JSON object instead of text | text |
+
+**Which sessions it reads.** The script reads Claude Code's session records on the machine that ran the sessions, so it reports only
+that machine's sessions, and only for as long as Claude Code keeps their records (its setting `cleanupPeriodDays`). A session belongs
+to the report when it started in the workspace, in a folder inside it, or inside the lanes root. The worktree of a lane may be gone
+already. The script changes nothing, and it prints no text of a conversation, no price and no absolute path.
+
+**What the report holds.**
+
+- **Each session**, in the order of their first request: its kind, its name, the first eight characters of its id, and the times of
+  its first and last request. The kind is `lane` for a session inside the lanes root; otherwise it is the first agc prompt that was
+  started in it, for example `integrator`, or `other`. A lane is named by its folder, any other session by its directory relative to
+  the workspace (`.` is the workspace itself).
+- **The session's own requests**, for each model: the number of requests, and the input, cache-write, cache-read and output tokens.
+  The part of the cache write that is kept for one hour is also shown by itself. The first context and the largest context say how
+  many input, cache-read and cache-write tokens the first request and the largest request had together.
+- **Its subagents**, for each type and model: how many there were, and the same figures. A subagent whose type is not recorded is
+  listed as `unknown`.
+- **The requests that compact a conversation**, listed as `call:compact`. Claude Code makes them itself, outside the conversation, so
+  they are a part of their own and are not in the session's own figures.
+- **The totals** for each kind, part and model, and one total of everything.
+- **What was left out**: the number of files that could not be read, over the whole projects directory, and the number of lines that
+  are no JSON.
+
+**The JSON form** (`--json`) has these fields:
+
+| field | content |
+|---|---|
+| `workspace` | the name of the workspace's folder |
+| `since`, `until` | the time range; `null` for an option that was not given |
+| `sessions` | one entry for each session: `kind`, `name`, `id`, `first`, `last`, `firstContext`, `largestContext` (both `null` when the session itself made no counted request), and the lists `main`, `subagents` and `calls` |
+| `main` | one row for each model: `model` and the figures |
+| `subagents` | one row for each type and model: `type`, `model`, `count` (the number of subagents) and the figures |
+| `calls` | one row for each source and model: `source` (`compact`), `model` and the figures |
+| `totals` | one row for each `kind`, `part` and `model`, with `count` and the figures; `part` is `main`, a subagent type or `call:compact`; `count` is the number of subagents, or of sessions for `main` and `call:compact` |
+| `total` | the figures of everything |
+| `leftOut` | `files` and `lines` that were left out |
+
+The figures are `requests`, `input`, `cacheWrite`, `cacheWrite1h` (the part of `cacheWrite` that is kept for one hour), `cacheRead`
+and `output`.
+
+**Exit codes.** 0 with the report, also when no session matched; 1 when the projects directory does not exist or cannot be read; 64
+for a wrong option or a time that cannot be read.
+
+**How it differs from the usage hook above.** The usage hook feeds the Token Budget Brake during a run and sees subagents only. The
+report is read after a run and sees every session. It needs no setup, and neither one uses the other's figures.
