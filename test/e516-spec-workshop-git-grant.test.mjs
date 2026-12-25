@@ -142,7 +142,6 @@ test("S4: The served SOP stays safe for other workspaces — the spec-workshop p
   assert.ok(!/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+){1,}\b/.test(bulletLines[0]), "the new bullet holds no SCREAMING_SNAKE code");
 });
 
-const approxTokens = (t) => Math.ceil(t.length / 4);
 const SEP = "\n\n---\n\n";
 const stripFrontmatter = (s) => (s.startsWith("---") ? s.slice(s.indexOf("---", 3) + 3).trimStart() : s);
 const readContent = (f) => read("content", f);
@@ -152,19 +151,19 @@ const CAPS = [
     label: "AC2 lean always-on",
     title: /^test\("AC2: lean always-on bundle/m,
     variable: "lean",
-    measure: () => approxTokens(composeConstitution({ chain: false, design: true }).replace(/\n{3,}/g, "\n\n") + SEP + readContent("skill-coordinator-lite.md")),
+    measure: () => (composeConstitution({ chain: false, design: true }).replace(/\n{3,}/g, "\n\n") + SEP + readContent("skill-coordinator-lite.md")).length,
   },
   {
     label: "AC21 spec-workshop",
     title: /^test\("AC21 \(spec-workshop\)/m,
-    variable: "toks",
-    measure: () => approxTokens(stripRationale(stripOriginTags(expandPartials(stripFrontmatter(readContent("skill-spec-workshop.md")), readContent)))),
+    variable: "chars",
+    measure: () => stripRationale(stripOriginTags(expandPartials(stripFrontmatter(readContent("skill-spec-workshop.md")), readContent))).length,
   },
   {
     label: "AC8 design-arm constitution",
     title: /^test\("AC8\/AC-P2-7: rationale-stripped \(design-arm\) constitution/m,
     variable: "stripped",
-    measure: () => approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true })))),
+    measure: () => stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))).length,
   },
   {
     label: "AC8 teamwork bundle",
@@ -172,14 +171,14 @@ const CAPS = [
     variable: "bundle",
     measure: () => {
       const body = stripFrontmatter(composeSkill("skill-coordinator.md", hostCapabilitiesFor("claude-code"), readContent));
-      return approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body)));
+      return (stripRationale(stripOriginTags(composeConstitution({ chain: true, design: true }))) + SEP + stripRationale(stripOriginTags(body))).length;
     },
   },
   {
     label: "AC8 non-design constitution",
     title: /^test\("AC8\/AC-P2-7: non-design \(design-only \+ rationale stripped\) constitution/m,
     variable: "nonDesign",
-    measure: () => approxTokens(stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false })))),
+    measure: () => stripRationale(stripOriginTags(composeConstitution({ chain: true, design: false }))).length,
   },
 ];
 
@@ -206,7 +205,7 @@ test("S5: The context caps move by the measured amount only — the five caps th
   const budget = read("test", "context-budget.test.mjs");
   for (const cap of CAPS) {
     const measured = cap.measure();
-    assert.equal(capOf(budget, cap), measured, `${cap.label}: the cap is the re-measured size (${measured} ~tok), zero headroom`);
+    assert.equal(capOf(budget, cap), measured, `${cap.label}: the cap is the re-measured size (${measured} characters), zero headroom`);
   }
   let out;
   try {
