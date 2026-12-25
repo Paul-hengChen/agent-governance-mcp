@@ -153,6 +153,7 @@ templates pin one per role, and a feature can pin a tier per role in its state.
 
 **Try it without leaving a trace.** `agc init --knowledge=local` keeps every file agc writes out of git. `agc eject`
 prints what it would take out of the project again and, with `--yes`, does it.
+The exclude rules that `--knowledge=local` adds stay in `.git/info/exclude` until you delete them by hand.
 
 ## How the server enforces it
 
