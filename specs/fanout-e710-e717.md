@@ -99,3 +99,4 @@ R8 與 R12 在核准當天已完成；R9 與 R10 的缺陷不屬於本清單。
 | 2026-12-25 | 整合者 | 派工第 1 波：清單經 PR #497 合進 `main`（merge `2e4db85a`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，`check:agent-map` exit 0，七個信箱建好、監看 baseline 0）；唯讀驗證者把 E711–E716 的 patch 各自單獨套用後跑全套，沒有任何失敗來自 patch（每次 3 個失敗都是暫存複本的目錄名含大寫票號，小寫目錄名重跑通過），E710 沒有另外跑；`lane-launch.mjs` 啟動，一次三條 lane | 本整合者 session |
 | 2026-12-25 | 整合者 | cut 預審：e712（T-E712-01..06，S1–S12，lane commit `8f29f32f`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；刪檔 task 依 R13；略過 architect | e712 to-integrator#1 |
 | 2026-12-25 | 整合者 | cut 預審：e713（T-E713-01..07，S1–S17，lane commit `ccfe89f8`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；416 行的新測試檔分兩個 task 核對；略過 architect | e713 to-integrator#1 |
+| 2026-12-25 | 整合者 | cut 預審：e714（T-E714-01..13，S1–S17，lane commit `ce0bac7c`）`close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；允許路徑外的 6 個測試檔只列進預期紅燈清單、不改檔案；略過 architect | e714 to-integrator#1 |
