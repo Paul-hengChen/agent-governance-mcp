@@ -240,8 +240,8 @@ export const UPDATE_STATE_GATE_PIPELINE = [
                     !hasScopeDecision(parsed.workspace_path, prevState);
                 if (cutMissing || scopeMissing) {
                     const scopeClause = "Scope decision missing (design/<feature>.md declares mode != no-design): " +
-                        "either create .current/feature-split.md documenting the multi-feature split, " +
-                        "or set scope_decision: single-feature (with scope_decision_why) on the pm:In_Progress write.";
+                        "pm sets scope_decision: single-feature (with scope_decision_why) on its pm:In_Progress write; if the work is " +
+                        "more than one feature, pm stops and the coordinator, not pm, records the split in .current/feature-split.md.";
                     const hint = cutMissing
                         ? gate("CUT_APPROVAL_REQUIRED").hintStatic + (scopeMissing ? " " + scopeClause : "")
                         : scopeClause;
