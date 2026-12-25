@@ -2,7 +2,7 @@
 base: 2e4db85a    integration branch: integ/e710-e717
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中 2026-12-25。兩波、八條 lane；下一個要開的是第 1 波。**
+**狀態：進行中 2026-12-25。兩波、八條 lane；第 1 波（E710–E716）已結束，下一個要開的是第 2 波（E717）。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-25-doc-check-and-readme-highlights.md」，2026-12-25）。票面以 `docs/tickets/E710.md`–`E717.md` 與該討論紀錄的 R1–R13 為準、不重開。每一波一個 PR 合進 `main`。6.1.0 的發版（R9）與 R10 的三個缺陷不在本清單。
 
@@ -90,6 +90,31 @@ R8 與 R12 在核准當天已完成；R9 與 R10 的缺陷不屬於本清單。
 
 - e710、e711、e712、e713、e714、e715、e716、e717：`pm=opus`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 2e4db85
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e710-e717 @ f91f938）
+- lane-status：primary（main ← integ/e710-e717 @ f91f938）release-cd-v6.0.1／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E710–E716 七條 lane 經 `integ/e710-e717` 合進 `main`，票都是 `done`。lane merge：e713 `8a09472f`、e714 `035fd034`、e710 `63df1412`、e711 `36f56e93`、e712 `292e1f12`、e715 `99923cd8`、e716 `7c07c01c`。沒有停票，沒有新發現要開票。lane 紀錄在 `.current/history/2026-12/<lane>/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 和核准的 patch 不同的地方只有三處：E711 的 `overrideNames` 不再列出 `.current/`，改為逐一嘗試檔名（追加情境 S8、S9）；E714 的測試收得更緊，文字相同；E716 的 README 在「Try it without leaving a trace」一段多一句，因為原段落的事實有誤。
+- 給 E717：這一波改了很多檔案的行號，包含 `CLAUDE.md`、`docs/lane-protocol.md` 與指南引用的程式，行號以合併後的 `main` 為準；`docs/install.md` 的 eject 表沒提 `--knowledge=local` 加的 `/AGENTS.md`、`/.antigravityrules` 規則也會留下；README 已連到 `docs/http-mode.md` 與 `docs/install.md`，對應的內容由 E717 補齊。
+- 第 2 波開始前，primary 要先跑 `npm ci`：lock 檔換成 `sharp` 0.35.6，lane 連到 primary 的 `node_modules`。
+- code-reviewer 的 recommended 意見（不開票）：E714——`content/const-07-design-chain-gates.md` 第 3 行沒說只有設計模式不是 `no-design`、也不是空的時候，server 才驗證視覺報告的章節與列；E711——agc 安裝的 `content/` 存在但不能列出時，`agc feature start` 在 branch 與 worktree 建好之後才失敗，再跑一次會被擋；E710——公告紀錄說 stdio 的安裝指令不裝選用套件，要等 E717 也合併才完全成立。
+- code-reviewer 的 optional 意見（不開票）：`gates/registry.ts` 的檔名提示只講小寫字母；`docs/agent-map.md` 的註解規則少了「由文件產生器讀取」這個條件；`content/const-06-chain-31-head.md` 的 in file mode 比 server 寬一點；S16 的 `docs/` branch 不觸發 CI、S10 的 `wave-done` 兩部分沒有測試；`docs/gate-retro-procedure.md` 的表少說一個改名的錯誤碼；`docs/architecture.md` 講 `lease_override` 的一句沒提稽核句；`allowScripts` 涵蓋 `better-sqlite3` 之後的所有版本；`.current/` 連搜尋都不行或覆寫檔是失效連結時沒有警告；README 的「pin one per role」沒說 `integrator` 與 `conductor` 沒有範本。
+### 待人類決定
+- 什麼時候發 6.1.0：6.0.1 之後合進 `main` 的票都還沒發版。整合者建議等第 2 波（E717）合併後再發，因為 README 與公告紀錄提到的安裝說明由 E717 補齊。本清單沒有待人工驗收的票，不會擋發版。
+- README 比核准的文字多一句：``The exclude rules that `--knowledge=local` adds stay in `.git/info/exclude` until you delete them by hand.`` 不滿意寫法可以在發版前改。
+- README 有兩個核准的說法這次沒有重新量測：第一次下載約一分鐘、省 250 MB 以上（討論紀錄量到 306 MB 對 52 MB）。
+- 重啟還開著的 session 的 MCP server，之後的 `tw_*` 呼叫才會跑合併後的程式與憲法。
+- 本清單的第 2 波（E717）已核准，由調節器接著開，不必另外決定。
+- 這次執行沒有把任何 pull request 當成人類的回答。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -112,3 +137,4 @@ R8 與 R12 在核准當天已完成；R9 與 R10 的缺陷不屬於本清單。
 | 2026-12-25 | 整合者 | lane 驗證：e711 @ `1957de09`，CI run 51778479051 綠，`fanout check` 15 檔 0 out of bounds，T-E711-01、02 的 PASS 證據相符（第 1 輪退回、第 2 輪通過，全套 5367/5367），`bin/agc-init.mjs` 和核准的 patch 只差 `overrideNames`：不再列出 primary 的 `.current/`，改為逐一嘗試檔名，訊息文字相同；追加 S8、S9（延伸 S1、S6）；票檔只動 `status:`、`Verification:` 行、`## Decisions made during the work` 與 `## Added during build`；`check:agent-map`、`check:no-comments` exit 0，build 無差異，沒有新發現 | e711 to-integrator#3 |
 | 2026-12-25 | 整合者 | e716 第 1 輪審查退回：README「Try it without leaving a trace」一段的事實有誤，`agc init --knowledge=local` 再 `agc eject --yes` 之後，`.git/info/exclude` 還留七條規則（出處：`docs/install.md` 的 eject 表；整合者在空的 repo 實測相同）。依 E716 Context「unless a fact in it is wrong」同意在該段加一句 ``The exclude rules that `--knowledge=local` adds stay in `.git/info/exclude` until you delete them by hand.``，標題與其他句子不動；已在整合者視窗告知人類，收尾報告再列一次 | e716 to-integrator#4、#5 |
 | 2026-12-25 | 整合者 | lane 驗證：e716 @ `ad8f6162`，CI run 51780686765 綠，`fanout check` 在 lane 的 worktree 跑是 12 檔 0 out of bounds（在 primary 跑會把 `LICENSE` 列為越界：primary 還沒追蹤這個沒有副檔名的檔，是誤報），T-E716-01、02 的 PASS 證據相符（第 1 輪退回、第 2 輪通過，全套 5357/5357），`README.md` 和核准的 patch 只差同意加的一句，`LICENSE` 逐字相同，票檔只動 `status:` 與 `## Decisions made during the work`，S1–S6 的指令、`check:agent-map`、`check:no-comments` exit 0，build 無差異，沒有新發現。給 E717 參考：`docs/install.md` 的 eject 表沒提 `--knowledge=local` 加的 `/AGENTS.md`、`/.antigravityrules` 規則也會留下 | e716 to-integrator#8 |
+| 2026-12-25 | 整合者 | 合併第 1 波：整合 branch 自 `main` @ `2e4db85a` 開，`--no-ff` 依序合併 e713 `8a09472f`、e714 `035fd034`、e710 `63df1412`、e711 `36f56e93`、e712 `292e1f12`、e715 `99923cd8`、e716 `7c07c01c`，沒有衝突，每次 merge-invariants 都通過；build 無差異，audit（沒有 high）、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check-md-tables`、`check-transitions-sync`、`check-tickets` 與七張票的指令情境 exit 0；整合層 CI run 51781425498 綠；`finish --shipped` 沒有配號、沒有新發現 | 本整合者 session |
