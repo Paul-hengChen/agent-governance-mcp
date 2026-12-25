@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, resolveTicketDir, resolveWaveDoneAt } from "./config.js";
+import { loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
 import { AGENT_DECIDER, APPROVAL_COLUMN, FANOUT_CODES, WAVE_COLUMN, lanesSectionsWithoutWave, lookupTicketFiles, parseManifest, renderPrompt, resolveMailboxHeader, resolveWorktree, ticketIds, validateManifest, } from "./fanout-manifest.js";
 import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry } from "./join-precondition.js";
@@ -81,6 +81,7 @@ export const OUT = {
     pausedStopped: (lane) => `paused ${lane} — automatic continue stopped; re-run the launcher after the limit resets`,
     windowGone: (lane) => `window gone ${lane} — not finished; the next run resumes it`,
     waveDoneInvalid: (value) => `lane-launch: waveDoneAt ${JSON.stringify(value)} is neither "merged" nor "pr-open"; using "merged"`,
+    launchOptionUnusable: (name) => `lane-launch: ${name} in .current/.config.json cannot be used; it is left out`,
     depNotMerged: (dep, startRef) => `${dep}'s work has not merged into ${startRef}`,
     depNoTip: (dep, branch, startRef) => `branch ${branch} is gone and the launcher recorded no tip for ${dep}, so it cannot tell whether ${dep}'s work has merged into ${startRef}`,
     closed: (lane, id) => `closed ${lane} — window ${id}`,
@@ -643,8 +644,26 @@ export function startRefFor(m, wave) {
 export function shellQuote(s) {
     return `'${s.replace(/'/g, "'\\''")}'`;
 }
-export function launchCommand(worktree, lane) {
-    return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(JSON.stringify({ permissions: { denyInsteadOfPrompting: true } }))} -n ${lane}`;
+const DENY_EVERY_WINDOW = [
+    "Bash(git reset:*)",
+    "Bash(git clean:*)",
+    "Bash(git rebase:*)",
+    "Bash(git stash drop:*)",
+    "Bash(git stash clear:*)",
+    "Bash(git commit --amend:*)", "Bash(git commit * --amend*)",
+    "Bash(git push --force*)", "Bash(git push -f:*)", "Bash(git push * --force*)", "Bash(git push * -f)",
+    "Bash(git checkout -- *)",
+    "Bash(git checkout --force:*)", "Bash(git checkout -f:*)",
+];
+const DENY_PUSH_AND_PULL_REQUEST = [
+    "Bash(git push:*)", "Bash(gh pr create:*)", "Bash(gh pr merge:*)", "Bash(az repos pr create:*)", "Bash(az repos pr update:*)",
+];
+export function launchCommand(worktree, name, kind = "lane", options = {}) {
+    const deny = kind === "integrator" ? DENY_EVERY_WINDOW : [...DENY_EVERY_WINDOW, ...DENY_PUSH_AND_PULL_REQUEST];
+    const settings = JSON.stringify({ permissions: { denyInsteadOfPrompting: true, deny } });
+    const model = options.model === undefined ? "" : ` --model ${shellQuote(options.model)}`;
+    const effort = options.effort === undefined ? "" : ` --effort ${shellQuote(options.effort)}`;
+    return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(settings)}${model}${effort} -n ${name}`;
 }
 export function sessionOpenCommand(command) {
     return `${command}; exit`;
@@ -1182,7 +1201,7 @@ class LaunchRun {
     }
     async session(lane, wave, baseSha, worktree, prompt, line, purpose = {}) {
         const { sessionTickets, relaunch, ruling, accepted, usedRulings = this.usedRulings(this.records[lane.lane]) } = purpose;
-        const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane));
+        const windowId = await this.deps.driver.open(launchCommand(worktree, lane.lane, "lane", this.config.launchOptions?.lane));
         this.mailboxOf.set(lane.lane, this.copyFor(lane).mailboxRoot);
         this.records[lane.lane] = {
             status: "running", wave, windowId, baseSha, signals: zeroSignals(), reportFloor: this.probe(lane).reportCount,
@@ -1366,6 +1385,8 @@ export async function runLaneLaunch(ctx, deps, opts = {}) {
     const waveDone = resolveWaveDoneAt(ctx.primary);
     if (Object.hasOwn(waveDone, "rejected"))
         deps.err(OUT.waveDoneInvalid(waveDone.rejected));
+    for (const name of resolveLaunchOptions(ctx.primary).unusable)
+        deps.err(OUT.launchOptionUnusable(name));
     const refusals = manifestRefusals(text, config);
     const m = parseManifest(text);
     if (refusals.length === 0) {
