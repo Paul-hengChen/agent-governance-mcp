@@ -12,6 +12,9 @@ export const EXIT_REFUSED = 4;
 export const EXIT_USAGE = 64;
 export const MESSAGE_TYPES = ["question", "proposal", "reply", "report", "escalate", "ack", "close", "reopen"];
 const CORRUPT_LOCK_GRACE_MS = 10_000;
+const TO_INTEGRATOR_FILE = "to-integrator.md";
+const TO_LANE_FILE = "to-lane.md";
+const EMPTY_MAILBOX = { count: 0, messages: [] };
 const MSG_LINE_RE = /^--- msg(?:[ \t].*)?$/;
 const LANE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -267,13 +270,34 @@ function releaseWatchLock(lockPath) {
   }
 }
 
-function readCount(file, fallback) {
+function readMailbox(file, lastRead) {
   try {
-    return { count: countMessages(fs.readFileSync(file, "utf-8")), error: null };
+    const text = fs.readFileSync(file, "utf-8");
+    return { count: countMessages(text), messages: parseMessageHeaders(text), error: null };
   } catch (err) {
-    if (err && err.code === "ENOENT") return { count: 0, error: null };
-    return { count: fallback, error: err && err.message ? err.message : String(err) };
+    if (err && err.code === "ENOENT") return { ...EMPTY_MAILBOX, error: null };
+    return { ...lastRead, error: err && err.message ? err.message : String(err) };
   }
+}
+
+const headerValue = (message, name) => (message[name] ?? "").trim();
+
+function answersProposal(ack, laneMessages) {
+  const isProposal = (m) => headerValue(m, "type") === "proposal";
+  const re = headerValue(ack, "re");
+  const numbered = /^to-lane#(\d+)$/.exec(re === "" ? "" : normalizeRe(re, TO_INTEGRATOR_FILE));
+  if (numbered) {
+    const answered = laneMessages.filter((m) => Number.parseInt(headerValue(m, "seq"), 10) === Number(numbered[1]));
+    return answered.length === 0 || answered.some(isProposal);
+  }
+  return laneMessages.some((m) => isProposal(m) && re.includes(headerValue(m, "re")));
+}
+
+function allHeld(file, newMessages) {
+  if (path.basename(file) !== TO_INTEGRATOR_FILE) return false;
+  if (!newMessages.every((m) => headerValue(m, "type") === "ack")) return false;
+  const lane = readMailbox(path.join(path.dirname(file), TO_LANE_FILE), EMPTY_MAILBOX);
+  return lane.error === null && !newMessages.some((m) => answersProposal(m, lane.messages));
 }
 
 async function runWatch(args, io) {
@@ -317,12 +341,12 @@ async function runWatch(args, io) {
   try {
     const entries = [];
     for (const [key, file] of keysByFile) {
-      const { count, error } = readCount(file, 0);
+      const { count, messages, error } = readMailbox(file, EMPTY_MAILBOX);
       if (error) io.err(`mailbox-watch: cannot read ${file}: ${error} (treating as 0)`);
       const hasBaseline = baselines.has(key);
       const baseline = hasBaseline ? baselines.get(key) : count;
       if (!hasBaseline && !single) io.err(`mailbox-watch: no baseline for "${key}" — arming at its current count ${count}`);
-      entries.push({ key, file, baseline, lastRead: count });
+      entries.push({ key, file, baseline, count, messages });
       io.out(single ? `armed: baseline ${baseline}, current ${count}` : `[${key}] armed: baseline ${baseline}, current ${count}`);
     }
 
@@ -335,20 +359,30 @@ async function runWatch(args, io) {
         await io.sleep(wait);
       }
       if (io.now() >= deadlineAt) {
+        for (const e of entries) {
+          if (e.count <= e.baseline) continue;
+          io.out(single ? `held: count ${e.count} (baseline ${e.baseline}) — ${e.file}` : `held: ${e.key} count ${e.count} (was ${e.baseline}) — ${e.file}`);
+        }
         io.out("expiring — re-arm");
         io.out(
           formatRearmCommand(
-            entries.map((e) => ({ file: e.file, key: e.key, lastRead: e.lastRead })),
+            entries.map((e) => ({ file: e.file, key: e.key, lastRead: e.count })),
             { deadlineMinutes: args.deadlineMinutes, intervalSeconds: args.intervalSeconds },
           ),
         );
         return EXIT_EXPIRED;
       }
+      for (const e of first ? [] : entries) {
+        const { count, messages, error } = readMailbox(e.file, { count: e.count, messages: e.messages });
+        if (error) io.err(`mailbox-watch: cannot read ${e.file}: ${error} (keeping last count ${e.count})`);
+        e.count = count;
+        e.messages = messages;
+      }
+      const reports = entries.some((e) => e.count > e.baseline && !allHeld(e.file, e.messages.slice(e.baseline)));
       for (const e of entries) {
-        const { count, error } = first ? { count: e.lastRead, error: null } : readCount(e.file, e.lastRead);
-        if (error) io.err(`mailbox-watch: cannot read ${e.file}: ${error} (keeping last count ${e.lastRead})`);
-        e.lastRead = count;
+        const { count } = e;
         if (count > e.baseline) {
+          if (!reports) continue;
           if (single) {
             io.out(`new message: count ${count} (baseline ${e.baseline}) — ${e.file}`);
             return EXIT_NEW_MESSAGE;
