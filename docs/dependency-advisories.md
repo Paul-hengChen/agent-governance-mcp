@@ -10,7 +10,8 @@ re-review trigger has not fired. A note in a pull request or commit
 description is never a waiver.
 
 Keep every id written out in full.
-Advisory pages are at `https://github.com/advisories/<id>`.
+Advisory pages are at `https://github.com/advisories/<id>`; those of libheif
+are at `https://github.com/strukturag/libheif/security/advisories/<id>`.
 
 ## How to use this record
 
@@ -42,7 +43,7 @@ Checked with `npm ls --all` against `package-lock.json`:
 | `js-yaml` | `dependencies` `^4.3.2` | `4.3.2` | direct |
 | `zod` | `dependencies` `^4.6.6` | `4.6.7` | direct; deduped under the SDK, `zod-to-json-schema` and the dev-only `@anthropic-ai/sdk` |
 | `@xenova/transformers` | `optionalDependencies` `^2.17.2` | `2.17.2` | direct (optional) |
-| `sharp` | `overrides` `^0.35.5` | `0.35.5` | `@xenova/transformers` |
+| `sharp` | `overrides` `^0.35.6` | `0.35.6` | `@xenova/transformers` |
 | `protobufjs` | `overrides` `^7.5.8` | `7.6.4` | `@xenova/transformers` → `onnxruntime-web@1.14.0` → `onnx-proto@4.0.4` |
 | `qs` | `overrides` `^6.15.2` | `6.15.2` | SDK → `express@5.2.1` (and its `body-parser`) |
 | `fast-uri` | — | `3.1.7` | SDK → `ajv@8.20.0` |
@@ -62,9 +63,10 @@ and `types.js` (`tools/registry.ts`). It imports no `client/*` module and no
 `transport/http.ts` builds its server with `node:http` `createServer`.
 
 The RAG path (`tools/rag.ts`) loads `@xenova/transformers` with a dynamic
-`import()` (`tools/rag.ts:113`) only in SQLite mode: `tw_index_prd`
-(`tools/rag.ts:168`) and `tw_clear_prd_chunks` (`tools/rag.ts:228`) refuse
-outside it, and the only other `embedText` caller is `tools/storage-sqlite.ts:834`.
+`import()` (`loadXenova()`) only in SQLite mode: `tw_index_prd`
+(`handleIndexPrd()`) and `tw_clear_prd_chunks` (`handleClearPrdChunks()`) refuse
+outside it, and the only other caller of `embedText()` is `queryPrdSpec()` in
+`tools/storage-sqlite.ts`.
 Stdio mode, the default, never loads it. The pipeline embeds text only; it
 never decodes an image.
 
@@ -115,8 +117,9 @@ never decodes an image.
 |---|---|---|
 | `GHSA-mwp4-54f8-5fhr` (`Address4` reads leading-zero octets as decimal; resolvers read them as octal) | `<=10.3.0` | `10.5.0` |
 
-- **Reachability**: only the HTTP-mode rate limiter's client-IP parsing in the
-  SDK. Stdio mode has no rate limiter.
+- **Reachability**: unreachable. Inside the SDK only the OAuth handlers under
+  `server/auth/handlers/` import `express-rate-limit`; this project imports none
+  of them, and its HTTP mode (`transport/http.ts`) has no rate limiter.
 - **Decision**: upgrade to `10.5.0`, lockfile only; inside
   `express-rate-limit`'s declared `^10.2.0`.
 - **Re-review trigger**: `express-rate-limit` lowering its range below
@@ -132,6 +135,7 @@ never decodes an image.
 | `GHSA-f88m-g3jw-g9cj` (inherited libvips CVEs) | `<0.35.0` | `0.35.0` |
 | `GHSA-rgj7-g3m4-5g8c` (inherited libheif `GHSA-g89c-p67h-r497` and `GHSA-2jg2-4ch7-h545`) | `<0.35.4` | `0.35.4` |
 | `GHSA-wq5f-xc86-pv6w` (inherited librsvg use-after-free; can lead to code execution on glibc Linux) | `<0.35.5` | `0.35.5` |
+| libheif's own high advisories, for which sharp published none: `GHSA-2g6j-vhr6-6wrj`, `GHSA-48p4-gj45-w9v6`, `GHSA-6fqc-p7r8-2g36`, `GHSA-73j7-gvm9-x8q6`, `GHSA-74mj-m37q-h3q9`, `GHSA-7qm8-hj35-269r`, `GHSA-9rpf-2x22-78m9`, `GHSA-fcmw-5764-7rq8`, `GHSA-fpr5-xpfr-vcq3`, `GHSA-h4h8-qgvc-m7r2`, `GHSA-hhg3-fxg7-3gxw`, `GHSA-hpg4-g2gc-pq42`, `GHSA-jx54-6rm6-2cgj`, `GHSA-pfcm-ffqg-84hx`, `GHSA-q7mw-2fmm-5q94`, `GHSA-rcqc-842v-m26h`, `GHSA-xwcv-cp39-m2w4` | `<0.35.6` (bundles libheif 1.23.5 or older) | `0.35.6` (bundles libheif 1.23.7) |
 
 - **Reachability**: `sharp` is a transitive dependency of the optional
   `@xenova/transformers`, loaded only in SQLite mode (see *Current dependency
@@ -141,19 +145,21 @@ never decodes an image.
   every one of these bugs lies. This is context, not the decision: an upgrade
   is cheaper than arguing reachability for each new advisory.
 - **Decision**: upgrade through `package.json` `overrides`:
-  `"sharp": "^0.35.5"`. This project never declares `sharp` directly; the
+  `"sharp": "^0.35.6"`. This project never declares `sharp` directly; the
   override lifts it above `@xenova/transformers`' own `^0.32.0`.
-  - **Platform risk**: `^0.35.5` is outside `@xenova/transformers`' declared
+  - **Platform risk**: `^0.35.6` is outside `@xenova/transformers`' declared
     range, and sharp `0.35` dropped some platform builds. `sharp` and its
     `@img/*` prebuilt binaries are `optional: true` in the lockfile and
     `@xenova/transformers` is an optional dependency, so on a dropped platform
     `npm install` still succeeds and RAG reports itself unavailable through the
-    dynamic-import guard at `tools/rag.ts:113`. `node scripts/smoke-rag.mjs`
+    dynamic-import guard in `loadXenova()` (`tools/rag.ts`). `node scripts/smoke-rag.mjs`
     checks the RAG path on the machine it runs on.
-- **Re-review trigger**: a new advisory against `>=0.35.5` in sharp itself or
-  in any native library bundled in its prebuilt libvips (libvips, libheif,
-  librsvg, or any other library listed in `sharp.versions`); RAG or SQLite
-  mode gaining any image input (attention-dependent); `@xenova/transformers`
+- **Re-review trigger**: a new advisory against `>=0.35.6` in sharp itself, or
+  one that covers the bundled version of any library listed in
+  `sharp.versions` (libvips, libheif, librsvg or any other;
+  attention-dependent, because `npm audit` lists only sharp's own advisories);
+  RAG or SQLite mode gaining any image input (attention-dependent);
+  `@xenova/transformers`
   publishing a release that pins `sharp` itself (the override may then be
   dropped or must be re-checked); or a user or CI reporting a missing sharp
   binary on a platform.
@@ -205,9 +211,10 @@ never decodes an image.
 - **Reachability**: reachable. `tools/registry.ts` validates every tool call's
   arguments with zod, and the SDK runs every inbound JSON-RPC message through
   the same root copy, with uncapped `z.array` schemas (for example
-  `clientInfo.icons` on `initialize`). This project's own three arrays
-  (`completed_tasks`, `pending_notes`, `review_task_ids`) carry `.max()` caps,
-  which is not relied on.
+  `clientInfo.icons` on `initialize`). This project's own arrays
+  (`completed_tasks`, `pending_notes`, `review_task_ids`, `external_refs`,
+  `ac_execution_log` and the two lists in `expected_red_diff`) carry `.max()`
+  caps, which is not relied on.
 - **Decision**: upgrade. `package.json` declares `^4.6.6` (the first fixed
   version), because npm ignores a dependency's lockfile: for a consumer
   installing this package the declared range is the only constraint. The
@@ -240,22 +247,50 @@ never decodes an image.
 | id | vulnerable | fixed in |
 |---|---|---|
 | `GHSA-ghv9-86vm-4v8m` (critical) | `>=7.0.0 <7.1.0` | `7.1.0` |
+| `GHSA-w3gc-668g-rf8f` (high; a command that is not a plain program name or path) | `>=7.0.0 <7.1.1` | `7.1.1` |
 
 - **Reachability**: unreachable. Inside the SDK only `client/stdio.js` imports
-  cross-spawn; this project imports no client module. The bug also needs
+  cross-spawn; this project imports no client module. Both bugs also need
   Windows and a batch-file target.
 - **Decision**: upgrade to `7.1.2`, lockfile only; inside the SDK's declared
   `^7.0.5`. No `package.json` change, no override.
-- **Re-review trigger**: the SDK lowering its range below `7.1.0`, or a new
-  cross-spawn advisory against `>=7.1.0`; or this project importing an SDK
+- **Re-review trigger**: the SDK lowering its range below `7.1.2`, or a new
+  cross-spawn advisory against `>=7.1.2`; or this project importing an SDK
   client module such as `client/stdio.js` (attention-dependent). A move to
   cross-spawn `8.x` does not carry this entry over.
+
+## What a person gets who installs agc through `npx`
+
+npm applies the `overrides` of the project it installs for, never those of a
+dependency. So the `sharp` and `protobufjs` rows above hold for a checkout of
+this repository, not for a person who starts agc with `npx github:…`. Measured
+on 2026-12-25 with v6.0.1:
+
+| install | `sharp` | `protobufjs` | `npm audit --audit-level=high` |
+|---|---|---|---|
+| `npx`, complete | `0.32.6` | `6.11.6` | 6 high: these two and the four packages that bring them in |
+| `npx --omit=optional` | not installed | not installed | the same 6, although they are not there; none when it also gets `--omit=optional` |
+
+- **Reachability**: both come with `@xenova/transformers`, an optional
+  dependency. Only `tools/rag.ts` loads it, and only HTTP mode uses that file's
+  index. Stdio mode never loads it.
+- **Decision**: a known limit of HTTP mode. The install commands for stdio mode
+  leave the optional packages out (`--omit=optional`). HTTP mode needs them
+  until `@xenova/transformers` is replaced, see *Rejected options*. The ids of
+  the `protobufjs` findings are left out on purpose, for the reason given under
+  *Below the HIGH gate*.
+- **Re-review trigger**: `@xenova/transformers` replaced or removed; stdio mode
+  loading an optional package (attention-dependent).
 
 ## Rejected options
 
 - **Replacing `@xenova/transformers` with `@huggingface/transformers`**: its
   release checked at decision time still depended on `sharp: ^0.34.5`, inside
   the vulnerable range, so the swap bought nothing and changed the API.
+  Checked again on 2026-12-25: release 4.3.2 depends on `sharp: ^0.35.4`, which
+  resolves to the fixed `0.35.6`, so the first reason no longer holds. The swap
+  still changes the API that the RAG code uses and is left to a change of its
+  own.
 - **`npm audit fix --force`**: proposes a semver-major downgrade of
   `@xenova/transformers` to `1.4.2`, which predates API the RAG code uses.
 - **Plain `npm audit fix`**: moves packages across the SDK and `hono` stack
@@ -270,12 +305,12 @@ low. They are recorded, not decided: nothing at this severity blocks a build.
 
 | package | severity | reached through | recorded advisory ids | further findings in `npm audit` |
 |---|---|---|---|---|
-| `hono` | moderate, low | SDK | `GHSA-8j4g-w8fx-2239`, `GHSA-f23p-vx2j-j53r`, `GHSA-79qm-7rj5-m7r9`, `GHSA-54fx-42gc-7vw4` | 10 more |
+| `hono` | moderate, low | SDK | `GHSA-8j4g-w8fx-2239`, `GHSA-f23p-vx2j-j53r`, `GHSA-79qm-7rj5-m7r9`, `GHSA-54fx-42gc-7vw4` | 11 more |
 | `@hono/node-server` | moderate | SDK | `GHSA-frvp-7c67-39w9` | 2 more |
 | `fast-uri` | moderate, low | SDK → `ajv` | none | 5 |
 | `ip-address` | moderate | SDK → `express-rate-limit` | none | 5 |
 | `qs` | moderate | SDK → `express` | `GHSA-x5fp-wj9c-mxmx`, `GHSA-4mjr-xmp4-gh2g` | 1 more |
-| `protobufjs` | moderate | `@xenova/transformers` → `onnxruntime-web` → `onnx-proto` | `GHSA-j3f2-48v5-ccww` | none |
+| `protobufjs` | moderate, low | `@xenova/transformers` → `onnxruntime-web` → `onnx-proto` | `GHSA-j3f2-48v5-ccww` | 2 more |
 | `esbuild` | low | dev dependency `tsx` | `GHSA-g7r4-m6w7-qqqr` | none |
 
 The "further findings" column counts advisories by package only. Their ids are
