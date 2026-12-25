@@ -18,6 +18,7 @@ export const PROMPT_NAMES = [
 const UNKNOWN = "unknown";
 const NO_FIGURES = { requests: 0, input: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 };
 const RECORD_SUFFIX = ".jsonl";
+const SUBAGENT_RE = /^agent-.*\.jsonl$/;
 const COMMAND_RE = /<command-name>\/([^<]*)<\/command-name>/g;
 
 class ProjectsDirError extends Error {}
@@ -137,13 +138,64 @@ async function readRecord(file, leftOut) {
   return { requests, prompt };
 }
 
-function makeCounter() {
+function subagentType(file, leftOut) {
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    if (err.code !== "ENOENT") leftOut.files++;
+    return UNKNOWN;
+  }
+  try {
+    return textOr(JSON.parse(text)?.agentType, UNKNOWN);
+  } catch {
+    leftOut.files++;
+    return UNKNOWN;
+  }
+}
+
+async function readSubagents(directory, leftOut) {
+  const subagents = [];
+  for (const name of listNames(directory, leftOut).filter((entry) => SUBAGENT_RE.test(entry))) {
+    const { requests } = await readRecord(path.join(directory, name), leftOut);
+    const meta = `${name.slice(0, -RECORD_SUFFIX.length)}.meta.json`;
+    subagents.push({ type: subagentType(path.join(directory, meta), leftOut), requests });
+  }
+  return subagents;
+}
+
+async function readCalls(file, leftOut) {
+  const lines = new Map();
+  const answers = [];
+  try {
+    for await (const { uuid, parentUuid, timestamp, attachment } of objectsOf(file, leftOut)) {
+      if (typeof uuid === "string") lines.set(uuid, { parentUuid, model: attachment?.sent?.model });
+      const came = attachment?.came;
+      if (isObject(came?.usage)) answers.push({ parentUuid, timestamp, source: textOr(attachment.source, UNKNOWN), came });
+    }
+  } catch (err) {
+    if (err.code !== "ENOENT") leftOut.files++;
+    return [];
+  }
+  return answers.map(({ parentUuid, timestamp, source, came }) => {
+    const sent = lines.get(lines.get(parentUuid)?.parentUuid);
+    return { source, ...requestOf(came.requestId, textOr(sent?.model, UNKNOWN), timestamp, came.usage) };
+  });
+}
+
+function makeCounter(since, until) {
   const seen = new Set();
+  const inRange = (time) => {
+    if (since === null && until === null) return true;
+    return time !== null && (since === null || time >= since) && (until === null || time < until);
+  };
   return (requests) =>
-    requests.filter(({ id }) => {
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
+    requests.filter(({ id, time }) => {
+      if (typeof id === "string") {
+        if (seen.has(id)) return false;
+        seen.add(id);
+      }
+      return inRange(time);
     });
 }
 
@@ -159,9 +211,23 @@ function addToRow(rows, labels, figures, count) {
   addFigures(row, figures);
 }
 
-function mainRows(requests) {
+function modelRows(requests) {
   const rows = new Map();
   for (const { model, figures } of requests) addToRow(rows, { model }, figures);
+  return [...rows.values()];
+}
+
+function subagentRows(subagents) {
+  const rows = new Map();
+  for (const { type, requests } of subagents) {
+    for (const { model, ...figures } of modelRows(requests)) addToRow(rows, { type, model }, figures, 1);
+  }
+  return [...rows.values()];
+}
+
+function callRows(calls) {
+  const rows = new Map();
+  for (const { source, model, figures } of calls) addToRow(rows, { source, model }, figures);
   return [...rows.values()];
 }
 
@@ -200,8 +266,10 @@ function compareSessions(a, b) {
 function sumUp(sessions) {
   const rows = new Map();
   const total = { ...NO_FIGURES };
-  for (const { kind, main } of sessions) {
+  for (const { kind, main, subagents, calls } of sessions) {
     for (const { model, ...figures } of main) addToRow(rows, { kind, part: "main", model }, figures, 1);
+    for (const { type, model, count, ...figures } of subagents) addToRow(rows, { kind, part: type, model }, figures, count);
+    for (const { source, model, ...figures } of calls) addToRow(rows, { kind, part: `call:${source}`, model }, figures, 1);
   }
   for (const row of rows.values()) addFigures(total, row);
   const totals = [...rows.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind < b.kind ? -1 : 1));
@@ -223,10 +291,13 @@ function sessionRecords(projectsDir, leftOut) {
   });
 }
 
-export async function buildReport({ workspace, projectsDir, lanesRoot }) {
+const timeOf = (value) => (value === undefined ? null : Date.parse(value));
+
+export async function buildReport({ workspace, projectsDir, lanesRoot, since, until }) {
   const lanes = lanesRoot ?? path.join(path.dirname(workspace), `${path.basename(workspace)}-lanes`);
   const leftOut = { files: 0, lines: 0 };
-  const countOnce = makeCounter();
+  const range = { since: timeOf(since), until: timeOf(until) };
+  const countOnce = makeCounter(range.since, range.until);
   const sessions = [];
   for (const { folder, id } of sessionRecords(projectsDir, leftOut)) {
     const file = path.join(folder, `${id}${RECORD_SUFFIX}`);
@@ -235,23 +306,27 @@ export async function buildReport({ workspace, projectsDir, lanesRoot }) {
     if (place === null) continue;
     const record = await readRecord(file, leftOut);
     const main = countOnce(record.requests);
-    if (main.length === 0) continue;
+    const parts = path.join(folder, id, "subagents");
+    const subagents = (await readSubagents(parts, leftOut)).map(({ type, requests }) => ({ type, requests: countOnce(requests) }));
+    const calls = countOnce(await readCalls(path.join(parts, "model-calls", "calls.jsonl.record"), leftOut));
+    const counted = [...main, ...subagents.flatMap(({ requests }) => requests), ...calls];
+    if (counted.length === 0) continue;
     sessions.push({
       kind: place.lane ? "lane" : (record.prompt ?? "other"),
       name: place.name,
       id: id.slice(0, 8),
-      ...spanOf(main),
+      ...spanOf(counted),
       ...contextsOf(main),
-      main: mainRows(main),
-      subagents: [],
-      calls: [],
+      main: modelRows(main),
+      subagents: subagentRows(subagents),
+      calls: callRows(calls),
     });
   }
   sessions.sort(compareSessions);
   return {
     workspace: path.basename(workspace),
-    since: null,
-    until: null,
+    since: isoOf(range.since),
+    until: isoOf(range.until),
     sessions,
     ...sumUp(sessions),
     leftOut,
