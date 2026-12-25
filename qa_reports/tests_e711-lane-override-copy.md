@@ -70,5 +70,6 @@ The eight tests that were red before the build are green now and are off the red
 
 - First pass, full suite on `41880a0f`: 5365 tests, 5357 pass, 8 fail, none skipped, exit code 1. The 8 were exactly the entries of the red-test list at that time.
 - Second pass, the three test files of this ticket: 65 tests, 64 pass, 1 fail (S8), none skipped.
+- Second pass, full suite on the clean tree at `ad1b33ad`, `node scripts/test-lock.mjs -- npm test`: 5367 tests, 5366 pass, 1 fail, none skipped, exit code 1. The one is S8, the only entry of the red-test list. The run includes the build, `check:agent-map` and `check:no-comments`.
 - `node scripts/check-tickets.mjs docs/tickets/E711.md`: 9 scenarios, 0 problems. `npm run check:no-comments` passes.
 - No temp folder of `test/lane-override-copy.test.mjs` is left after a run.
