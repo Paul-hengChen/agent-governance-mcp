@@ -10,3 +10,6 @@
 {"ts":"2026-12-25T18:35:41.895Z","feature":"e719-integrator-window","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T18:38:10.768Z","feature":"e719-integrator-window","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-25T18:42:04.464Z","feature":"e719-integrator-window","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T18:42:47.982Z","feature":"e719-integrator-window","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T18:43:59.859Z","feature":"e719-integrator-window","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-25T18:50:06.973Z","feature":"e719-integrator-window","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

@@ -86,3 +86,5 @@ Each one-line fault below was put into a scratch copy of `scripts/mailbox-watch.
 | the `re:` of an ack is not normalized | S17 |
 | a reset reports the held acks of the other files | S18 |
 | no reset line while acks are held | S18 |
+
+Full suite on the commit that adds S15 to S18: 5413 of 5413 passed, exit code 0.
