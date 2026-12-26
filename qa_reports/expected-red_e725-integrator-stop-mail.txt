@@ -1,0 +1,2 @@
+# red because content/skill-integrator.md has no bullet yet for a stop that waits for the human with no question to put
+test/e725-integrator-stop-mail.test.mjs | S1: the integrator's Output tells it to mail the conductor every stop where it waits for the human, and its rule for a question is unchanged

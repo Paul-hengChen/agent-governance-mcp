@@ -204,13 +204,18 @@ The human's answer counts at any time until the manifest holds the row of the ru
 comes in one of three ways: in the conductor's window, in the integrator's window, or as a pull request to `<target>`
 that settles the question in the ticket file.
 
+The mail of a question whose timer you start has the subject `question timed` (`--re "question timed"`). The mail of a
+question that stays with the human keeps the subject `question`. The conductor's script reads the subject to tell the
+human until when an answer still counts.
+
 Besides running lanes, merging waits only while a timer, a ruling or a simulated acceptance is under way. It never waits
 for a question that stays with the human. Such a question holds up its own ticket and the tickets that depend on it,
 nothing else. A wave in which no lane can merge is closed with its bookkeeping alone.
 
 A step where the SOP stops and reports, such as a red check, is asked as a question in the same way. Nothing is asked
 when only a command that the SOP or Constitution §6 forbids would get past the step: a diverged target branch, a pull
-request whose checks never start, a refused auto-merge. There, only notify the human and wait.
+request whose checks never start, a refused auto-merge. There, only notify the human and wait. That notice is mailed to
+the conductor too, as *Output* in the integrator SOP says.
 
 While anything waits for the human, the two-hour idle stop does not apply, and both watches go on: the human answers in
 the conductor's window, and without a watch nobody would read the mail that brings the answer.
@@ -420,6 +425,9 @@ A question is left to the human when only the human can answer it, when `cap` sh
 of ticket-reviewer is not `close`. Then write an `整合者` row `留給人類 <ticket or topic>：<question>；原因：<why>` and commit it as
 *Committing a ruling* says. The ticket stays stopped with its `## Open question`, and unrelated work goes on. A question
 that belongs to no ticket stops only the step it blocks.
+
+When a question that is left to the human was mailed with the subject `question timed`, mail it once more, with the
+subject `question`.
 
 The items of the manifest's `### 待人類決定` are only listed and never given to an agent. So a question that blocks something
 is never written there.
