@@ -6,10 +6,11 @@ import { type PrHostResolution } from "./pr-host.js";
 import { type UnattendedCommand } from "./unattended.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
+export declare const CONDUCTOR_START_FILE = "agc-conductor-start.json";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
@@ -27,6 +28,7 @@ export interface ConductorState {
     conductorWindowId: string | null;
     previousConductorWindowId: string | null;
     conductorReminderDue: boolean;
+    startedBy?: string;
     updatedAt: string;
 }
 export type ConductorWindowFields = Pick<ConductorState, "conductorWindowId" | "previousConductorWindowId" | "conductorReminderDue">;
@@ -75,6 +77,23 @@ export declare const CONDUCTOR_OUT: {
     recordNotOnTarget: (key: string, branch: string) => string;
     recordDiffers: (key: string, branch: string) => string;
     recordNotInPrimary: (key: string) => string;
+    startBadPath: string;
+    startBadLabel: string;
+    startNotRepo: string;
+    started: (id: string, record: string) => string;
+    runUnderWay: (record: string, wave: number, step: string) => string;
+    earlierStart: (id: string | undefined, record: string) => string;
+    endedRecord: (record: string) => string;
+    runBeforeNotClosed: (manifest: string) => string;
+    laneStillWaits: (manifest: string, lane: string, tickets: string[]) => string;
+    notFastForwarded: (branch: string, why: string) => string;
+    recordNotInCheckout: (record: string, branch: string) => string;
+    noApproval: (record: string) => string;
+    noTicketFile: (id: string, ticketDir: string) => string;
+    allTicketsDone: (record: string) => string;
+    conductorWindow: (id: string, why: string) => string;
+    conductorWindowNotOpened: (why: string) => string;
+    startNoteGone: string;
     targetGiven: (branch: string) => string;
     targetOriginDefault: (branch: string) => string;
     targetFallback: (why: string) => string;
@@ -111,6 +130,7 @@ export interface ConductorDeps {
 }
 export interface ConductorPaths {
     state: string;
+    startNote: string;
     mailboxDir: string;
     toLane: string;
     toIntegrator: string;
@@ -123,13 +143,14 @@ export declare function resolveConductorContext(cwd: string, git: GitRunner): Co
     error: string;
 };
 export declare function conductorPaths(gitCommonDir: string): ConductorPaths;
-export declare function readConductorState(file: string): {
+type StateRead = {
     ok: true;
     state: ConductorState | undefined;
 } | {
     ok: false;
     error: string;
 };
+export declare function readConductorState(file: string): StateRead;
 export declare function writeConductorState(file: string, state: ConductorState): void;
 export declare function ensureConductorMailbox(paths: ConductorPaths): void;
 export declare function toPrimaryKey(primary: string, p: string): string;
@@ -209,6 +230,11 @@ export type OpenTarget = RecordTarget | {
 };
 export declare function conductorOpen(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget): Promise<number>;
 export declare function conductorPrecheck(ctx: ConductorContext, deps: ConductorDeps, target: RecordTarget): Promise<number>;
+export interface StartRequest {
+    record: string;
+    by?: string;
+}
+export declare function conductorStart(ctx: ConductorContext, deps: ConductorDeps, request: StartRequest): Promise<number>;
 export declare function conductorClose(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorWake(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
 export declare function conductorState(ctx: ConductorContext, deps: ConductorDeps): number;
@@ -238,6 +264,9 @@ export type ConductorCommand = {
 } | {
     cmd: "precheck";
     target: RecordTarget;
+} | {
+    cmd: "start";
+    request: StartRequest;
 } | {
     cmd: "unattended";
     command: UnattendedCommand;

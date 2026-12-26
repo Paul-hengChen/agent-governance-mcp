@@ -10,13 +10,13 @@ const PRIMARY_MARK = "<primary>";
 const HOME_MARK = "~";
 export const EVENTS_OUT = {
     notWritten: (why) => `conductor: event not written — ${why}`,
-    runStarted: (record, target) => `run started — record ${record}, target ${target}`,
+    runStarted: (record, target, by) => `run started — record ${record}, target ${target}${by === undefined ? "" : `, by ${by}`}`,
     waveClosed: (wave, manifest, prs) => `wave ${wave} closed — ${manifest}, pull request ${prs.map((pr) => `#${pr}`).join(", ")}`,
     alive: (step, wave) => `conductor alive — step ${step}, wave ${wave}`,
 };
 export const formatUtcSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-export function runStartedEvent(record, target) {
-    return { type: "run-started", kind: "progress", text: EVENTS_OUT.runStarted(record, target), record, target };
+export function runStartedEvent(record, target, start) {
+    return { type: "run-started", kind: "progress", text: EVENTS_OUT.runStarted(record, target, start?.by), record, target, ...start };
 }
 const isMissing = (e) => e?.code === "ENOENT";
 const errorLine = (e) => (e instanceof Error ? e.message : String(e)).trim().split(/\r?\n/)[0];
@@ -31,7 +31,7 @@ function spellings(dir) {
     catch { }
     return [...new Set([plain, real])].filter((p) => p !== path.parse(p).root).sort((a, b) => b.length - a.length);
 }
-function pathMarker(primary) {
+export function pathMarker(primary) {
     const marks = [[primary, PRIMARY_MARK], [os.homedir(), HOME_MARK]].flatMap(([dir, mark]) => spellings(dir).map((spelling) => ({
         found: new RegExp(`${spelling.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![A-Za-z0-9_-])`, "g"), mark,
     })));

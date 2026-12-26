@@ -3,14 +3,17 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withFileLock } from "../guards/file-lock.js";
 import {
   loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, type LaunchWindowKind, type WaveDoneAt,
   type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceConfig, type WorkspaceKnowledgeMode,
 } from "./config.js";
 import {
-  EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent, type ConductorEvent, type ConductorEventLog, type RefusedCommand,
+  EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, runStartedEvent, type ConductorEvent, type ConductorEventLog,
+  type RefusedCommand,
 } from "./conductor-events.js";
-import { isManifestClosed, parseManifest, resolveWorktree, type DispatchableLane } from "./fanout-manifest.js";
+import { isManifestClosed, parseManifest, resolveWorktree, splitRow, type DispatchableLane } from "./fanout-manifest.js";
+import { parseWaveTable } from "./fanout-waves.js";
 import {
   OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes,
   hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState,
@@ -19,15 +22,17 @@ import {
 } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
+import { parseTicketFile } from "./ticket-file.js";
 import { UNATTENDED_OUT, runUnattended, splitScenarioIds, type ReplyRequest, type UnattendedCommand } from "./unattended.js";
 
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
+export const CONDUCTOR_START_FILE = "agc-conductor-start.json";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
 export const CONDUCTOR_USAGE =
-  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record: string): string => `fan-out ${record}`;
 export const takeoverLine = (manifest: string, n: number): string => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest: string, n: number): string => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
@@ -47,10 +52,12 @@ export interface ConductorState {
   conductorWindowId: string | null;
   previousConductorWindowId: string | null;
   conductorReminderDue: boolean;
+  startedBy?: string;
   updatedAt: string;
 }
 
 export type ConductorWindowFields = Pick<ConductorState, "conductorWindowId" | "previousConductorWindowId" | "conductorReminderDue">;
+type RunOrigin = ConductorWindowFields & Pick<ConductorState, "startedBy">;
 
 const DASH = "—";
 
@@ -112,6 +119,26 @@ export const CONDUCTOR_OUT = {
     `origin/${branch} has another version of ${key}; fix: bring the checkout up to date with origin/${branch}, or merge the change into ${branch}`,
   recordNotInPrimary: (key: string) =>
     `${key} is not in the primary checkout; fix: name the copy of the record in the primary checkout`,
+  startBadPath: 'conductor: start takes a record path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
+  startBadLabel: 'conductor: start takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+  startNotRepo: "this directory is not inside a git repository",
+  started: (id: string, record: string) => `started conductor — window ${id}, record ${record}`,
+  runUnderWay: (record: string, wave: number, step: string) => `a run is under way — record ${record}, wave ${wave}, step ${step}`,
+  earlierStart: (id: string | undefined, record: string) =>
+    `an earlier start is not finished — ${id === undefined ? "" : `conductor window ${id}, `}record ${record}`,
+  endedRecord: (record: string) => `${record} is the record of the run that ended last; a conductor does not open it a second time`,
+  runBeforeNotClosed: (manifest: string) => `the run before is not closed — ${manifest}; something there still waits for the human`,
+  laneStillWaits: (manifest: string, lane: string, tickets: string[]) =>
+    `a lane of the run before still waits — ${manifest}, lane ${lane}: ${tickets.join("; ")}`,
+  notFastForwarded: (branch: string, why: string) => `the checkout cannot be fast-forwarded to origin/${branch}: ${why}`,
+  recordNotInCheckout: (record: string, branch: string) =>
+    `${record} is not in this checkout; fix: bring the checkout up to date with origin/${branch}, or merge the record into ${branch}`,
+  noApproval: (record: string) => `${record} holds no approval row decided by human`,
+  noTicketFile: (id: string, ticketDir: string) => `ticket ${id} has no file in ${ticketDir}`,
+  allTicketsDone: (record: string) => `every ticket of ${record} is done`,
+  conductorWindow: (id: string, why: string) => `conductor window ${id}: ${why}`,
+  conductorWindowNotOpened: (why: string) => `conductor window not opened: ${why}`,
+  startNoteGone: "the note of this start is gone",
   targetGiven: (branch: string) => `target ${branch} (given)`,
   targetOriginDefault: (branch: string) => `target ${branch} (origin default branch)`,
   targetFallback: (why: string) => `target main (default ${DASH} origin default branch not found: ${why})`,
@@ -152,7 +179,7 @@ export interface ConductorDeps {
   events?: ConductorEventLog;
 }
 
-export interface ConductorPaths { state: string; mailboxDir: string; toLane: string; toIntegrator: string }
+export interface ConductorPaths { state: string; startNote: string; mailboxDir: string; toLane: string; toIntegrator: string }
 export interface ConductorContext { primary: string; gitCommonDir: string }
 
 const realOr = (p: string): string => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
@@ -175,6 +202,7 @@ export function conductorPaths(gitCommonDir: string): ConductorPaths {
   const mailboxDir = path.join(gitCommonDir, CONDUCTOR_MAILBOX_DIR);
   return {
     state: path.join(gitCommonDir, CONDUCTOR_STATE_FILE),
+    startNote: path.join(gitCommonDir, CONDUCTOR_START_FILE),
     mailboxDir,
     toLane: path.join(mailboxDir, "to-lane.md"),
     toIntegrator: path.join(mailboxDir, "to-integrator.md"),
@@ -190,7 +218,8 @@ function isStoredState(v: unknown): v is StoredState {
     (v.target === undefined || (typeof v.target === "string" && v.target !== "")) &&
     (v.conductorWindowId === undefined || strOrNull(v.conductorWindowId)) &&
     (v.previousConductorWindowId === undefined || strOrNull(v.previousConductorWindowId)) &&
-    (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean");
+    (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean") &&
+    (v.startedBy === undefined || typeof v.startedBy === "string");
 }
 
 function conductorWindowFields(state: Partial<ConductorWindowFields> | undefined): ConductorWindowFields {
@@ -201,7 +230,9 @@ function conductorWindowFields(state: Partial<ConductorWindowFields> | undefined
   };
 }
 
-export function readConductorState(file: string): { ok: true; state: ConductorState | undefined } | { ok: false; error: string } {
+type StateRead = { ok: true; state: ConductorState | undefined } | { ok: false; error: string };
+
+export function readConductorState(file: string): StateRead {
   if (!fs.existsSync(file)) return { ok: true, state: undefined };
   const bad = { ok: false as const, error: `the conductor state ${file} does not parse; move it aside` };
   let raw: unknown;
@@ -209,10 +240,16 @@ export function readConductorState(file: string): { ok: true; state: ConductorSt
   return isStoredState(raw) ? { ok: true, state: { ...raw, target: raw.target ?? DEFAULT_TARGET, ...conductorWindowFields(raw) } } : bad;
 }
 
-export function writeConductorState(file: string, state: ConductorState): void {
+const jsonText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+function writeJsonFile(file: string, value: unknown): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);
+  fs.writeFileSync(tmp, jsonText(value));
   fs.renameSync(tmp, file);
+}
+
+export function writeConductorState(file: string, state: ConductorState): void {
+  writeJsonFile(file, state);
 }
 
 export function ensureConductorMailbox(paths: ConductorPaths): void {
@@ -225,6 +262,34 @@ export function toPrimaryKey(primary: string, p: string): string {
 }
 
 const readText = (file: string): string => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
+const isFile = (file: string): boolean => { try { return fs.statSync(file).isFile(); } catch { return false; } };
+
+interface StartNote { record: string; target: string; by?: string; startedAt: string; windowId?: string }
+
+function isStartNote(v: unknown): v is StartNote {
+  return isObj(v) && typeof v.record === "string" && typeof v.target === "string" && typeof v.startedAt === "string" &&
+    (v.by === undefined || typeof v.by === "string") && (v.windowId === undefined || typeof v.windowId === "string");
+}
+
+function parseStartNote(text: string): StartNote | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isStartNote(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const withStartNoteLock = <T>(paths: ConductorPaths, act: () => T): Promise<T> => withFileLock(`${paths.startNote}.lock`, act);
+
+async function settleStartNote<J, T>(paths: ConductorPaths, judge: (note: StartNote | undefined) => Promise<J>, settle: (judged: J) => T): Promise<T> {
+  for (;;) {
+    const seen = readText(paths.startNote);
+    const judged = await judge(parseStartNote(seen));
+    const settled = await withStartNoteLock(paths, () => (readText(paths.startNote) === seen ? { value: settle(judged) } : undefined));
+    if (settled !== undefined) return settled.value;
+  }
+}
 
 export const DEFAULT_TARGET = "main";
 const CONFIG_KEY = ".current/.config.json";
@@ -514,6 +579,11 @@ function beginsRun(state: ConductorState | undefined, record: string): boolean {
   return state === undefined || state.step === "done" || state.record !== record;
 }
 
+async function takenStart(deps: ConductorDeps, note: StartNote | undefined, record: string): Promise<StartNote | undefined> {
+  if (note?.windowId === undefined || note.record !== record) return undefined;
+  return (await deps.driver.exists(note.windowId).catch(() => true)) ? note : undefined;
+}
+
 async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, lookup: HostLookup): Promise<number> {
   const l = load(ctx, deps);
   if (!l.ok) return 1;
@@ -554,16 +624,29 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
   const manifest = isRecord ? null : toPrimaryKey(ctx.primary, target.manifest);
   const wave = isRecord ? 1 : target.wave;
   const id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "integrator", branch));
-  const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
-  save(paths, deps, { ...base, step: "opening" });
-  if (isRecord && record !== null && beginsRun(state, record)) await deps.events?.begin(runStartedEvent(record, branch));
+  const run = { record, manifest, wave, windowId: id, reportFloor, target: branch };
+  const saveOpening = (origin: RunOrigin): RunOrigin => {
+    save(paths, deps, { ...run, ...origin, step: "opening" });
+    return origin;
+  };
+  let origin: RunOrigin;
+  if (isRecord && record !== null && beginsRun(state, record)) {
+    origin = await settleStartNote(paths, (note) => takenStart(deps, note, record), (start) => {
+      const saved = saveOpening({ ...conductorWindowFields({ conductorWindowId: start?.windowId }), startedBy: start?.by });
+      fs.rmSync(paths.startNote, { force: true });
+      return saved;
+    });
+    if (origin.conductorWindowId === null) await deps.events?.begin(runStartedEvent(record, branch));
+  } else {
+    origin = saveOpening({ ...conductorWindowFields(state), startedBy: state?.startedBy });
+  }
   const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
   const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
   if (!started.ok) {
     deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStart(id, started.why)));
     return 1;
   }
-  save(paths, deps, { ...base, step: "integrator-open" });
+  save(paths, deps, { ...run, ...origin, step: "integrator-open" });
   const opened = CONDUCTOR_OUT.opened(wave, id);
   deps.out(opened);
   await deps.events?.add({ type: "integrator-opened", kind: "progress", text: opened, wave, window: id, ...(manifest === null ? {} : { manifest }) });
@@ -614,6 +697,194 @@ export async function conductorPrecheck(ctx: ConductorContext, deps: ConductorDe
   if (reasons.length > 0) return 1;
   deps.out(CONDUCTOR_OUT.ready(key));
   return 0;
+}
+
+const START_NOTE_LIFE_MS = 5 * 60_000;
+
+function runUnderWay(read: StateRead): string | undefined {
+  if (!read.ok) return read.error;
+  const { state } = read;
+  return state === undefined || state.step === "done" ? undefined : CONDUCTOR_OUT.runUnderWay(orDash(state.record), state.wave, state.step);
+}
+
+async function earlierStart(deps: ConductorDeps, note: StartNote | undefined): Promise<string | undefined> {
+  if (note === undefined) return undefined;
+  const { record, windowId } = note;
+  if (windowId === undefined) {
+    const age = Math.abs(deps.now().getTime() - Date.parse(note.startedAt));
+    return age < START_NOTE_LIFE_MS ? CONDUCTOR_OUT.earlierStart(undefined, record) : undefined;
+  }
+  try {
+    return (await deps.driver.exists(windowId)) ? CONDUCTOR_OUT.earlierStart(windowId, record) : undefined;
+  } catch (e) {
+    return CONDUCTOR_OUT.conductorWindow(windowId, errText(e));
+  }
+}
+
+function conductorTicketDir(primary: string, git: GitRunner, run: ConductorRun): string {
+  return withRunConfig(primary, git, run, (workspace) => path.relative(workspace, resolveTicketDir(workspace)));
+}
+
+function goneFromOrigin(primary: string, git: GitRunner, branch: string): boolean {
+  return git(["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`], primary).status === 2;
+}
+
+function runBeforeReasons(ctx: ConductorContext, deps: ConductorDeps, ended: ConductorState, start: ConductorRun, fetched: boolean): string[] {
+  const { manifest, target } = ended;
+  if (manifest === null) return [];
+  let run = start;
+  if (conductorReadSide(manifest, start) === "target") {
+    if (target === start.target && !fetched) return [];
+    if (target !== start.target) {
+      const own = fetchOriginTarget(ctx.primary, deps.git, target);
+      if (!own.ok) return goneFromOrigin(ctx.primary, deps.git, target) ? [] : [CONDUCTOR_OUT.refusedFetch(target, own.why)];
+      run = { ...start, target };
+    }
+  }
+  const text = readConductorFile(ctx.primary, manifest, deps.git, run);
+  if (text === undefined) return [];
+  const ticketDir = conductorTicketDir(ctx.primary, deps.git, run);
+  const waiting = parseManifest(text).dispatchable.flatMap((lane) => {
+    const tickets = laneStoppedTickets(ctx.primary, lane, ticketDir).map((t) => CONDUCTOR_OUT.whyStopped(t.id, t.status));
+    return tickets.length === 0 ? [] : [CONDUCTOR_OUT.laneStillWaits(manifest, lane.lane, tickets)];
+  });
+  return [...(isManifestClosed(text) ? [] : [CONDUCTOR_OUT.runBeforeNotClosed(manifest)]), ...waiting];
+}
+
+async function startConditions(ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, record: string, target: string): Promise<string[]> {
+  const read = readConductorState(paths.state);
+  const ended = read.ok && read.state?.step === "done" ? read.state : undefined;
+  const reasons = [runUnderWay(read), await earlierStart(deps, parseStartNote(readText(paths.startNote)))].filter((r) => r !== undefined);
+  if (ended?.record === record) reasons.push(CONDUCTOR_OUT.endedRecord(record));
+  const fetched = fetchOriginTarget(ctx.primary, deps.git, target);
+  if (!fetched.ok) reasons.push(CONDUCTOR_OUT.refusedFetch(target, fetched.why));
+  const run = conductorRun(ctx.primary, target);
+  if (deps.prHost(ctx.primary, run).host === "none") reasons.push(CONDUCTOR_OUT.refusedNoRemote(record));
+  reasons.push(...deps.launcherChecks(ctx.primary).map(CONDUCTOR_OUT.refusedLauncher));
+  if (ended !== undefined) reasons.push(...runBeforeReasons(ctx, deps, ended, run, fetched.ok));
+  return reasons;
+}
+
+function fastForwardReasons(primary: string, git: GitRunner, target: string): string[] {
+  if (git(["symbolic-ref", "-q", "HEAD"], primary).stdout.trim() !== `refs/heads/${target}`) return [];
+  const merge = ["merge", "-q", "--ff-only", "--no-autostash", `refs/remotes/origin/${target}`];
+  const r = git(["-c", "advice.diverging=false", ...merge], primary);
+  return r.status === 0 ? [] : [CONDUCTOR_OUT.notFastForwarded(target, gitWhy(r.stderr, r.status))];
+}
+
+const APPROVAL_HEADER = "date | decided by | content | source";
+
+function approvedByHuman(text: string): boolean {
+  let header: string | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.startsWith("|")) {
+      header = undefined;
+      continue;
+    }
+    const cells = splitRow(line);
+    if (header === undefined) header = cells.join(" | ");
+    else if (header === APPROVAL_HEADER && cells[1] === "human") return true;
+  }
+  return false;
+}
+
+function ticketStatuses(primary: string, ticketDir: string, git: GitRunner, run: ConductorRun): Map<string, string> {
+  const statuses = new Map<string, string>();
+  for (const name of listConductorDir(primary, ticketDir, git, run)) {
+    if (!name.endsWith(".md") || name.toLowerCase() === "readme.md") continue;
+    const { id, status } = parseTicketFile(readConductorFile(primary, `${ticketDir}/${name}`, git, run) ?? "").fields;
+    if (typeof id === "string") statuses.set(id, typeof status === "string" ? status : "");
+  }
+  return statuses;
+}
+
+function startRecordReasons(ctx: ConductorContext, deps: ConductorDeps, record: string, target: string): string[] {
+  const file = path.join(ctx.primary, record);
+  if (!isFile(file)) return [CONDUCTOR_OUT.recordNotInCheckout(record, target)];
+  const misplaced = recordReasons(ctx, deps, file, target);
+  if (misplaced.length > 0) return misplaced;
+  const text = readText(file);
+  const table = parseWaveTable(text, record);
+  const reasons = table.ok ? [] : table.errors.map((e) => e.message);
+  if (!approvedByHuman(text)) reasons.push(CONDUCTOR_OUT.noApproval(record));
+  if (!table.ok) return reasons;
+  const run = conductorRun(ctx.primary, target);
+  const ticketDir = conductorTicketDir(ctx.primary, deps.git, run);
+  const statuses = ticketStatuses(ctx.primary, ticketDir, deps.git, run);
+  const ids = table.rows.map((row) => row.ticket);
+  reasons.push(...ids.filter((id) => !statuses.has(id)).map((id) => CONDUCTOR_OUT.noTicketFile(id, ticketDir)));
+  if (ids.every((id) => statuses.get(id) === "done")) reasons.push(CONDUCTOR_OUT.allTicketsDone(record));
+  return reasons;
+}
+
+async function openStart(deps: ConductorDeps, paths: ConductorPaths, note: StartNote, command: string, reasons: string[]): Promise<string | undefined> {
+  const isMine = (): boolean => readText(paths.startNote) === jsonText(note);
+  const nameWindow = (id: string): string | undefined => {
+    const overtaken = runUnderWay(readConductorState(paths.state));
+    if (overtaken !== undefined || !isMine()) return overtaken ?? CONDUCTOR_OUT.conductorWindow(id, CONDUCTOR_OUT.startNoteGone);
+    writeJsonFile(paths.startNote, { ...note, windowId: id });
+    return undefined;
+  };
+  let opened: OpenedConductor | undefined;
+  try {
+    opened = await openConductorWindow(deps, () => command, note.record);
+    const { id, why } = opened;
+    if (id === undefined) reasons.push(CONDUCTOR_OUT.conductorWindowNotOpened(why));
+    else if (why !== undefined) reasons.push(CONDUCTOR_OUT.conductorWindow(id, why));
+    else {
+      const refused = await withStartNoteLock(paths, () => nameWindow(id));
+      if (refused === undefined) return id;
+      reasons.push(refused);
+    }
+  } catch (e) {
+    reasons.push(errText(e));
+  }
+  try {
+    const id = opened?.id;
+    if (id !== undefined && (await closeWindow(deps.driver, deps.clock, id)) !== "closed") reasons.push(CONDUCTOR_OUT.conductorNotClosed(id));
+  } finally {
+    await withStartNoteLock(paths, () => { if (isMine()) fs.rmSync(paths.startNote, { force: true }); });
+  }
+  return undefined;
+}
+
+export interface StartRequest { record: string; by?: string }
+
+async function startWith(ctx: ConductorContext, deps: ConductorDeps, { record, by }: StartRequest, reasons: string[]): Promise<void> {
+  const { branch: target, line } = resolveOriginDefault(ctx.primary, deps.git);
+  deps.out(line);
+  const paths = conductorPaths(ctx.gitCommonDir);
+  reasons.push(...(await startConditions(ctx, deps, paths, record, target)));
+  if (reasons.length === 0) reasons.push(...fastForwardReasons(ctx.primary, deps.git, target));
+  if (reasons.length === 0) reasons.push(...startRecordReasons(ctx, deps, record, target));
+  if (reasons.length > 0) return;
+  const events = openConductorEvents(ctx, deps);
+  const command = conductorLaunchCommand(ctx, deps, "conductor", target);
+  const note: StartNote = { record, target, by, startedAt: deps.now().toISOString() };
+  const refused = await settleStartNote(paths, (earlier) => earlierStart(deps, earlier), (reason) => {
+    const found = reason ?? runUnderWay(readConductorState(paths.state));
+    if (found === undefined) writeJsonFile(paths.startNote, note);
+    return found;
+  });
+  if (refused !== undefined) {
+    reasons.push(refused);
+    return;
+  }
+  const id = await openStart(deps, paths, note, command, reasons);
+  if (id === undefined) return;
+  deps.out(CONDUCTOR_OUT.started(id, record));
+  await events?.begin(runStartedEvent(record, target, { window: id, by }));
+}
+
+export async function conductorStart(ctx: ConductorContext, deps: ConductorDeps, request: StartRequest): Promise<number> {
+  const reasons: string[] = [];
+  try {
+    await startWith(ctx, deps, request, reasons);
+  } catch (e) {
+    reasons.push(errText(e));
+  }
+  for (const reason of reasons) deps.err(CONDUCTOR_OUT.notReady(reason.trim().replace(/\s*[\r\n]+\s*/g, " ")));
+  return reasons.length === 0 ? 0 : 1;
 }
 
 async function liveWindow(ctx: ConductorContext, deps: ConductorDeps): Promise<{ paths: ConductorPaths; state: ConductorState; id: string } | undefined> {
@@ -843,6 +1114,25 @@ function planAfterWave(primary: string, git: GitRunner, run: ConductorRun, manif
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e)) || "the window call failed";
 
+type OpenedConductor = { id: string; why?: string } | { id?: undefined; why: string };
+
+async function openConductorWindow(deps: ConductorDeps, command: () => string, prompt: string, onOpen?: (id: string) => void): Promise<OpenedConductor> {
+  let id: string | undefined;
+  try {
+    id = await deps.driver.open(command());
+  } catch (e) {
+    return { why: errText(e) };
+  }
+  if (typeof id !== "string" || id === "") return { why: "the window driver returned no window" };
+  onOpen?.(id);
+  try {
+    const started = await startSession(deps.driver, deps.clock, id, prompt, "conductor");
+    return started.ok ? { id } : { id, why: started.why };
+  } catch (e) {
+    return { id, why: errText(e) };
+  }
+}
+
 async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, closed: ConductorState, manifest: string, n: number): Promise<number> {
   const { version: _v, updatedAt: _u, ...rest } = closed;
   const earlier = closed.conductorWindowId;
@@ -854,24 +1144,16 @@ async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: Condu
     await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
     return 1;
   };
-  let id: string | undefined;
-  try {
-    id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "conductor", closed.target));
-  } catch (e) {
-    return fail(errText(e));
-  }
-  if (typeof id !== "string" || id === "") return fail("the window driver returned no window");
-  save(paths, deps, { ...moved, conductorWindowId: id });
-  let why: string | undefined;
-  try {
-    const started = await startSession(deps.driver, deps.clock, id, conductorTakeoverLine(manifest, n), "conductor");
-    if (!started.ok) why = `conductor window ${id}: ${started.why}`;
-  } catch (e) {
-    why = `conductor window ${id}: ${errText(e)}`;
-  }
+  const { id, why } = await openConductorWindow(
+    deps,
+    () => conductorLaunchCommand(ctx, deps, "conductor", closed.target),
+    conductorTakeoverLine(manifest, n),
+    (window) => save(paths, deps, { ...moved, conductorWindowId: window }),
+  );
+  if (id === undefined) return fail(why);
   if (why !== undefined) {
     try { await closeWindow(deps.driver, deps.clock, id); } catch {}
-    return fail(why);
+    return fail(CONDUCTOR_OUT.conductorWindow(id, why));
   }
   const opened = CONDUCTOR_OUT.conductorOpened(id);
   deps.out(opened);
@@ -989,12 +1271,14 @@ async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, c
 
 export type ConductorCommand =
   | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done"; prConfirmed?: true } | { cmd: "check" }
-  | { cmd: "open"; target: OpenTarget } | { cmd: "precheck"; target: RecordTarget } | { cmd: "unattended"; command: UnattendedCommand; manifest?: string };
+  | { cmd: "open"; target: OpenTarget } | { cmd: "precheck"; target: RecordTarget } | { cmd: "start"; request: StartRequest }
+  | { cmd: "unattended"; command: UnattendedCommand; manifest?: string };
 
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
 
 const OPEN_FLAGS = new Set(["--record", "--target", "--manifest", "--wave"]);
+const START_FLAGS = new Set(["--record", "--by"]);
 
 const REPLY_FLAGS = ["--ratify", "--overturn", "--ticket", "--accept", "--topic"] as const;
 const UNATTENDED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -1042,6 +1326,16 @@ function parseUnattendedArgv(cmd: string, rest: string[], allowed: readonly stri
   return reply === undefined ? undefined : wrap({ cmd: "answer", reply });
 }
 
+function flagValues(rest: string[], allowed: ReadonlySet<string>): Map<string, string> | undefined {
+  if (rest.length === 0 || rest.length % 2 !== 0) return undefined;
+  const flags = new Map<string, string>();
+  for (let i = 0; i < rest.length; i += 2) {
+    if (!allowed.has(rest[i]) || flags.has(rest[i])) return undefined;
+    flags.set(rest[i], rest[i + 1]);
+  }
+  return flags;
+}
+
 export function parseConductorArgv(argv: string[]): ConductorCommand | undefined {
   const [cmd, ...rest] = argv;
   if (cmd === undefined) return undefined;
@@ -1049,13 +1343,11 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
   if (BARE.has(cmd)) return rest.length === 0 ? ({ cmd } as ConductorCommand) : undefined;
   const allowed = UNATTENDED_FLAGS.get(cmd);
   if (allowed !== undefined) return parseUnattendedArgv(cmd, rest, allowed);
-  if ((cmd !== "open" && cmd !== "precheck") || rest.length === 0 || rest.length % 2 !== 0) return undefined;
-  const flags = new Map<string, string>();
-  for (let i = 0; i < rest.length; i += 2) {
-    if (!OPEN_FLAGS.has(rest[i]) || flags.has(rest[i])) return undefined;
-    flags.set(rest[i], rest[i + 1]);
-  }
+  if (cmd !== "open" && cmd !== "precheck" && cmd !== "start") return undefined;
+  const flags = flagValues(rest, cmd === "start" ? START_FLAGS : OPEN_FLAGS);
+  if (flags === undefined) return undefined;
   const record = flags.get("--record");
+  if (cmd === "start") return record === undefined ? undefined : { cmd, request: { record, by: flags.get("--by") } };
   if (record !== undefined) {
     const branch = flags.get("--target");
     if (flags.size !== (branch === undefined ? 1 : 2) || record === "" || branch === "" || branch?.startsWith("-")) return undefined;
@@ -1072,7 +1364,7 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
 const REFUSED_COMMANDS: readonly RefusedCommand[] = ["state", "open", "close", "wake", "wave-done", "check"];
 const writesRefusal = (cmd: string): cmd is RefusedCommand => (REFUSED_COMMANDS as readonly string[]).includes(cmd);
 
-async function runCommand(command: ConductorCommand, ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
+async function runCommand(command: Exclude<ConductorCommand, { cmd: "start" }>, ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
   switch (command.cmd) {
     case "state": return conductorState(ctx, deps);
     case "open": return conductorOpen(ctx, deps, command.target);
@@ -1085,12 +1377,36 @@ async function runCommand(command: ConductorCommand, ctx: ConductorContext, deps
   }
 }
 
+const isStartPath = (p: string): boolean =>
+  /^[\p{L}\p{M}\p{Nd}._/-]{1,240}$/u.test(p) && !/^[-/]/.test(p) && !p.split("/").some((part) => part === "." || part === "..");
+const isStartLabel = (label: string): boolean => /^[\p{L}\p{M}\p{Nd}._@:-]{1,64}$/u.test(label);
+
+async function runStart(request: StartRequest, deps: ConductorDeps, cwd: string): Promise<number> {
+  const wrong = (line: string): number => {
+    deps.err(line);
+    return 2;
+  };
+  if (!isStartPath(request.record)) return wrong(CONDUCTOR_OUT.startBadPath);
+  if (request.by !== undefined && !isStartLabel(request.by)) return wrong(CONDUCTOR_OUT.startBadLabel);
+  const ctx = resolveConductorContext(cwd, deps.git);
+  if ("error" in ctx) {
+    deps.err(CONDUCTOR_OUT.notReady(CONDUCTOR_OUT.startNotRepo));
+    return 1;
+  }
+  const record = toPrimaryKey(ctx.primary, path.resolve(cwd, request.record));
+  if (!isStartPath(record)) return wrong(CONDUCTOR_OUT.startBadPath);
+  const mark = pathMarker(ctx.primary);
+  const marked = { ...deps, out: (line: string) => deps.out(mark(line)), err: (line: string) => deps.err(mark(line)) };
+  return conductorStart(ctx, marked, { ...request, record });
+}
+
 export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number> {
   const parsed = parseConductorArgv(argv);
   if (parsed === undefined) {
     deps.err(CONDUCTOR_USAGE);
     return 2;
   }
+  if (parsed.cmd === "start") return runStart(parsed.request, deps, cwd);
   let command = parsed;
   if (command.cmd === "open" || command.cmd === "precheck") {
     const t = command.target;

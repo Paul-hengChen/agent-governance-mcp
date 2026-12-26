@@ -11,7 +11,8 @@ const EVENTS_VERSION = 1;
 const PRIMARY_MARK = "<primary>";
 const HOME_MARK = "~";
 
-export type RunStarted = { type: "run-started"; kind: "progress"; text: string; record: string; target: string };
+export interface RunStart { window: string; by?: string }
+export type RunStarted = { type: "run-started"; kind: "progress"; text: string; record: string; target: string } & Partial<RunStart>;
 
 export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
 
@@ -38,7 +39,8 @@ export interface ConductorEventLog {
 
 export const EVENTS_OUT = {
   notWritten: (why: string): string => `conductor: event not written — ${why}`,
-  runStarted: (record: string, target: string): string => `run started — record ${record}, target ${target}`,
+  runStarted: (record: string, target: string, by?: string): string =>
+    `run started — record ${record}, target ${target}${by === undefined ? "" : `, by ${by}`}`,
   waveClosed: (wave: number, manifest: string, prs: number[]): string =>
     `wave ${wave} closed — ${manifest}, pull request ${prs.map((pr) => `#${pr}`).join(", ")}`,
   alive: (step: string, wave: number): string => `conductor alive — step ${step}, wave ${wave}`,
@@ -46,8 +48,8 @@ export const EVENTS_OUT = {
 
 export const formatUtcSecond = (d: Date): string => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
-export function runStartedEvent(record: string, target: string): RunStarted {
-  return { type: "run-started", kind: "progress", text: EVENTS_OUT.runStarted(record, target), record, target };
+export function runStartedEvent(record: string, target: string, start?: RunStart): RunStarted {
+  return { type: "run-started", kind: "progress", text: EVENTS_OUT.runStarted(record, target, start?.by), record, target, ...start };
 }
 
 const isMissing = (e: unknown): boolean => (e as NodeJS.ErrnoException | null)?.code === "ENOENT";
@@ -62,7 +64,7 @@ function spellings(dir: string): string[] {
   return [...new Set([plain, real])].filter((p) => p !== path.parse(p).root).sort((a, b) => b.length - a.length);
 }
 
-function pathMarker(primary: string): (text: string) => string {
+export function pathMarker(primary: string): (text: string) => string {
   const marks = [[primary, PRIMARY_MARK], [os.homedir(), HOME_MARK]].flatMap(([dir, mark]) => spellings(dir).map((spelling) => ({
     found: new RegExp(`${spelling.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![A-Za-z0-9_-])`, "g"), mark,
   })));
