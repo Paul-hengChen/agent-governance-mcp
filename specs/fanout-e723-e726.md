@@ -67,7 +67,27 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | `docs/bridge-contract.md` 的啟動部分與第一次啟動前的清單（Q13） | e726 | 第 2 波 |
 | 合併後 build 無差異、`npm audit --audit-level=high`、`check:agent-map`、`check:no-comments`、票的指令情境 exit 0、CI 綠 | 整合者（5b） | 每一波 |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | 每一波 |
-| `## 接手步驟
+| `## 接手步驟`；第 2 波之後結案，狀態行以「已結案」開頭 | 整合者（6） | 每一波 |
+
+B11、Q16 不需要情境（先用哪個聊天程式；切票方式）。
+
+## 整合後（整合者自己的 commit／接線）
+
+- 每次 merge 後 `node scripts/merge-invariants.mjs`；全部合併後 build 確認 `dist/` 無差異、`npm run agent-map` 無差異，並重啟 primary 的 MCP server（補充規則 §5）。
+- e723 若停票而 e724 要合併：`docs/install.md` 會點名一個還不存在的檔；e725 的主旨字在 e723 合併之前沒有作用，不會壞。記在收尾回報。
+- 沒有拆出的接線票。`conductorEvents` 不在本 repo 打開（*Settled while cutting* 31），由人類決定，列進待人類決定。
+- pm 用 `sonnet` 的三件事（cut 一次就 `close` 的比例、pm 追加的情境數、pm 佔 lane token 的比例，issue #509）：每波收尾用 `scripts/usage-report.mjs` 與 Decisions 的預審列寫進接手步驟。這是第一次在沒有現成 patch 的票上量。
+
+## 合併順序
+
+1. 第 1 波：`integ/e723-e726` 自當時的 `main` 開 ← `--no-ff` 依序 e723、e724、e725，每次 merge-invariants → build、audit、`check:agent-map`、`check:bookkeeping`、記帳 commit → 逐條 `finish <lane> --shipped --base integ/e723-e726` → `fanout.mjs handoff --closing` → push、CI、PR、auto-merge → pull `main`、`git branch -d` → 回報調節器 wave-done。
+2. 第 2 波（e726）由調節器開的新整合者照 `接手` 執行，lane 自第 1 波合併後的 `main` 開，收尾步驟相同並結案。
+
+## Dispatch pins
+
+- e723、e724、e725、e726：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+
+## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
 - 目標分支：main @ 9405564
