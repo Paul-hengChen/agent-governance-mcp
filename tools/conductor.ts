@@ -7,6 +7,9 @@ import {
   loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, type LaunchWindowKind, type WaveDoneAt,
   type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceConfig, type WorkspaceKnowledgeMode,
 } from "./config.js";
+import {
+  EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent, type ConductorEvent, type ConductorEventLog, type RefusedCommand,
+} from "./conductor-events.js";
 import { isManifestClosed, parseManifest, resolveWorktree, type DispatchableLane } from "./fanout-manifest.js";
 import {
   OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes,
@@ -146,6 +149,7 @@ export interface ConductorDeps {
   out: (line: string) => void;
   err: (line: string) => void;
   now: () => Date;
+  events?: ConductorEventLog;
 }
 
 export interface ConductorPaths { state: string; mailboxDir: string; toLane: string; toIntegrator: string }
@@ -353,15 +357,38 @@ export function findWaveDoneReport(messages: MailboxMessage[], floor: number): {
   return undefined;
 }
 
+function questionMails(messages: MailboxMessage[], floor: number): { msg: MailboxMessage; place: number }[] {
+  return messages.map((msg, i) => ({ msg, place: i + 1 }))
+    .filter(({ msg, place }) => place > floor && msg.headers.type?.trim() === "question");
+}
+
 export function findQuestions(messages: MailboxMessage[], floor: number): { seq: string; question: string }[] {
-  const out: { seq: string; question: string }[] = [];
-  for (let i = Math.max(0, floor); i < messages.length; i++) {
-    const msg = messages[i];
-    if (msg.headers.type?.trim() !== "question") continue;
+  return questionMails(messages, floor).map(({ msg, place }) => {
     const question = msg.body.replace(/\s+/g, " ").trim();
-    out.push({ seq: msg.headers.seq?.trim() ?? String(i + 1), question: question === "" ? DASH : question });
-  }
-  return out;
+    return { seq: msg.headers.seq?.trim() ?? String(place), question: question === "" ? DASH : question };
+  });
+}
+
+const MAIL_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function questionDeadline(time: string, minutes: number): string | undefined {
+  const deadline = new Date(MAIL_TIME_RE.test(time) ? Date.parse(time) + minutes * 60_000 : NaN);
+  return Number.isNaN(deadline.getTime()) ? undefined : formatUtcSecond(deadline);
+}
+
+function questionEvents(messages: MailboxMessage[], floor: number, window: string, minutes: number | undefined): ConductorEvent[] {
+  return questionMails(messages, floor).map(({ msg, place }) => {
+    const seq = msg.headers.seq?.trim() ?? "";
+    const asked = {
+      type: "question" as const,
+      text: msg.body.trim() === "" ? "" : msg.body.replace(/^\s*\n/, "").replace(/\n\s*$/, ""),
+      mail: /^\d{1,15}$/.test(seq) ? Number(seq) : place,
+      window,
+    };
+    if (minutes === undefined || !(msg.headers.re ?? "").split(/\s+/).includes("timed")) return { ...asked, kind: "human-only" };
+    const deadline = questionDeadline(msg.headers.time?.trim() ?? "", minutes);
+    return { ...asked, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
+  });
 }
 
 export function hasWaveDoneReport(messages: MailboxMessage[], floor: number): boolean {
@@ -395,8 +422,6 @@ export function finishRecordNames(primary: string, git: GitRunner, run: Conducto
   }
   return names;
 }
-
-const formatUtcSecond = (d: Date): string => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 export function appendConductorReply(file: string, input: { re: string; body: string; time: Date }): void {
   const existing = readText(file);
@@ -485,6 +510,10 @@ function mergesWaitForAPerson(primary: string): string[] {
   ];
 }
 
+function beginsRun(state: ConductorState | undefined, record: string): boolean {
+  return state === undefined || state.step === "done" || state.record !== record;
+}
+
 async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: OpenTarget, lookup: HostLookup): Promise<number> {
   const l = load(ctx, deps);
   if (!l.ok) return 1;
@@ -527,6 +556,7 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
   const id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "integrator", branch));
   const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
   save(paths, deps, { ...base, step: "opening" });
+  if (isRecord && record !== null && beginsRun(state, record)) await deps.events?.begin(runStartedEvent(record, branch));
   const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
   const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
   if (!started.ok) {
@@ -534,7 +564,9 @@ async function openWith(ctx: ConductorContext, deps: ConductorDeps, target: Open
     return 1;
   }
   save(paths, deps, { ...base, step: "integrator-open" });
-  deps.out(CONDUCTOR_OUT.opened(wave, id));
+  const opened = CONDUCTOR_OUT.opened(wave, id);
+  deps.out(opened);
+  await deps.events?.add({ type: "integrator-opened", kind: "progress", text: opened, wave, window: id, ...(manifest === null ? {} : { manifest }) });
   return 0;
 }
 
@@ -599,11 +631,17 @@ async function liveWindow(ctx: ConductorContext, deps: ConductorDeps): Promise<{
   return { paths: l.paths, state: l.state, id };
 }
 
+function windowNotClosed(text: string, window: string, of: "integrator" | "conductor"): ConductorEvent {
+  return { type: "window-not-closed", kind: "problem", text, window, of };
+}
+
 export async function conductorClose(ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
   const w = await liveWindow(ctx, deps);
   if (w === undefined) return 1;
   if ((await closeWindow(deps.driver, deps.clock, w.id)) !== "closed") {
-    deps.err(CONDUCTOR_OUT.notClosed(w.id));
+    const notClosed = CONDUCTOR_OUT.notClosed(w.id);
+    deps.err(notClosed);
+    await deps.events?.add(windowNotClosed(notClosed, w.id, "integrator"));
     return 1;
   }
   const { version: _v, updatedAt: _u, ...rest } = w.state;
@@ -707,7 +745,9 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
       const pr = judgePr(ctx, deps, lookup, run, number, resolved.waveDoneAt);
       if ("unverifiable" in pr) {
         unverifiable = true;
-        deps.err(CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable));
+        const text = CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable);
+        deps.err(text);
+        await deps.events?.add({ type: "pr-unverifiable", kind: "problem", text, pr: number });
       } else if (!pr.met) {
         facts.push(pr.fact);
       }
@@ -718,13 +758,17 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
     if (unverifiable) return 1;
     if (state.windowId !== null) {
       if ((await closeWindow(deps.driver, deps.clock, state.windowId)) !== "closed") {
-        deps.err(CONDUCTOR_OUT.notClosed(state.windowId));
+        const notClosed = CONDUCTOR_OUT.notClosed(state.windowId);
+        deps.err(notClosed);
+        await deps.events?.add(windowNotClosed(notClosed, state.windowId, "integrator"));
         return 1;
       }
       deps.out(CONDUCTOR_OUT.closed(state.windowId));
     }
     const { version: _v, updatedAt: _u, ...rest } = state;
     const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
+    const { prs } = parsed;
+    await deps.events?.add({ type: "wave-closed", kind: "progress", text: EVENTS_OUT.waveClosed(n, manifest, prs), wave: n, manifest, prs });
     firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n, launch);
     if (firstPlan.open !== undefined) return handOver(ctx, deps, paths, closed, manifest, n);
   } else {
@@ -746,7 +790,10 @@ export async function conductorWaveDone(ctx: ConductorContext, deps: ConductorDe
   const cur = after.ok && after.state ? after.state : state;
   const { version: _v, updatedAt: _u, ...rest } = cur;
   save(paths, deps, { ...rest, manifest, step: "done" });
-  deps.out(plan.waiting.length > 0 ? CONDUCTOR_OUT.noWaveOpen(manifest, plan.waiting) : CONDUCTOR_OUT.allDone(manifest));
+  const { waiting } = plan;
+  const ended = waiting.length > 0 ? CONDUCTOR_OUT.noWaveOpen(manifest, waiting) : CONDUCTOR_OUT.allDone(manifest);
+  deps.out(ended);
+  await deps.events?.add({ type: "run-ended", kind: waiting.length > 0 ? "human-only" : "progress", text: ended, manifest, waiting });
   return 0;
 }
 
@@ -800,9 +847,11 @@ async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: Condu
   const { version: _v, updatedAt: _u, ...rest } = closed;
   const earlier = closed.conductorWindowId;
   const moved = { ...rest, previousConductorWindowId: earlier, conductorReminderDue: earlier === null };
-  const fail = (why: string): number => {
+  const fail = async (why: string): Promise<number> => {
     save(paths, deps, { ...moved, conductorWindowId: null });
-    deps.err(CONDUCTOR_OUT.conductorNotOpened(why));
+    const text = CONDUCTOR_OUT.conductorNotOpened(why);
+    deps.err(text);
+    await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
     return 1;
   };
   let id: string | undefined;
@@ -824,7 +873,9 @@ async function handOver(ctx: ConductorContext, deps: ConductorDeps, paths: Condu
     try { await closeWindow(deps.driver, deps.clock, id); } catch {}
     return fail(why);
   }
-  deps.out(CONDUCTOR_OUT.conductorOpened(id));
+  const opened = CONDUCTOR_OUT.conductorOpened(id);
+  deps.out(opened);
+  await deps.events?.add({ type: "conductor-opened", kind: "progress", text: opened, window: id });
   return 0;
 }
 
@@ -834,12 +885,16 @@ async function settlePreviousConductor(deps: ConductorDeps, paths: ConductorPath
   const { version: _v, updatedAt: _u, ...rest } = r.state;
   const prev = r.state.previousConductorWindowId;
   if (prev !== null) {
-    if ((await closeWindow(deps.driver, deps.clock, prev)) === "closed") deps.out(CONDUCTOR_OUT.conductorClosed(prev));
-    else deps.err(CONDUCTOR_OUT.conductorNotClosed(prev));
+    const closed = (await closeWindow(deps.driver, deps.clock, prev)) === "closed";
+    const notClosed = CONDUCTOR_OUT.conductorNotClosed(prev);
+    if (closed) deps.out(CONDUCTOR_OUT.conductorClosed(prev));
+    else deps.err(notClosed);
     save(paths, deps, { ...rest, previousConductorWindowId: null });
+    if (!closed) await deps.events?.add(windowNotClosed(notClosed, prev, "conductor"));
   } else if (r.state.conductorReminderDue) {
     deps.out(CONDUCTOR_OUT.conductorReminder);
     save(paths, deps, { ...rest, conductorReminderDue: false });
+    await deps.events?.add({ type: "close-window-by-hand", kind: "human-only", text: CONDUCTOR_OUT.conductorReminder });
   }
 }
 
@@ -856,6 +911,8 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
   const l = load(ctx, deps);
   if (!l.ok) return 1;
   const { paths, state } = l;
+  const { step, wave } = state ?? { step: "none", wave: 0 };
+  await deps.events?.add({ type: "alive", kind: "alive", text: EVENTS_OUT.alive(step, wave), step, wave });
   if (state === undefined || !isOpenStep(state.step) || state.windowId === null) {
     deps.out(stateLine(state, paths));
     return 0;
@@ -867,18 +924,22 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
   }
   if (alive) {
     deps.out(CONDUCTOR_OUT.ok(state.wave, state.windowId));
-    for (const q of findQuestions(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
+    const messages = parseMailboxMessages(readText(paths.toLane));
+    for (const q of findQuestions(messages, state.reportFloor)) {
       deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));
     }
+    await deps.events?.add(...questionEvents(messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
     return 0;
   }
   if (hasWaveDoneReport(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
     deps.out(stateLine(state, paths));
     return 0;
   }
-  deps.err(CONDUCTOR_OUT.gone(state.wave, state.manifest ?? state.record ?? DASH, state.windowId));
+  const gone = CONDUCTOR_OUT.gone(state.wave, state.manifest ?? state.record ?? DASH, state.windowId);
+  deps.err(gone);
   const { version: _v, updatedAt: _u, ...rest } = state;
   save(paths, deps, { ...rest, step: "integrator-gone" });
+  await deps.events?.add({ type: "integrator-gone", kind: "problem", text: gone, wave: state.wave, window: state.windowId });
   return 1;
 }
 
@@ -903,7 +964,8 @@ async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, c
     refuse(UNATTENDED_OUT.refusedUnreadable(named));
     return 2;
   }
-  return runUnattended({
+  const printed: string[] = [];
+  const code = await runUnattended({
     ...ctx,
     mailboxDir: paths.mailboxDir,
     manifestKey,
@@ -911,10 +973,18 @@ async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, c
     recordNames,
     integratorOpen: () => integratorOpen(deps, state, manifestKey),
     mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
-    out: deps.out,
+    out: (line) => {
+      deps.out(line);
+      printed.push(line);
+    },
     refuse,
     now: deps.now,
   }, command);
+  if (command.cmd === "list" && command.ticket === undefined && printed.length > 0) {
+    const kind = printed[0] === UNATTENDED_OUT.empty(manifestKey) ? "progress" : "human-only";
+    await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey });
+  }
+  return code;
 }
 
 export type ConductorCommand =
@@ -999,6 +1069,22 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
   return Number.isSafeInteger(n) ? { cmd: "open", target: { manifest, wave: n } } : undefined;
 }
 
+const REFUSED_COMMANDS: readonly RefusedCommand[] = ["state", "open", "close", "wake", "wave-done", "check"];
+const writesRefusal = (cmd: string): cmd is RefusedCommand => (REFUSED_COMMANDS as readonly string[]).includes(cmd);
+
+async function runCommand(command: ConductorCommand, ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
+  switch (command.cmd) {
+    case "state": return conductorState(ctx, deps);
+    case "open": return conductorOpen(ctx, deps, command.target);
+    case "precheck": return conductorPrecheck(ctx, deps, command.target);
+    case "close": return conductorClose(ctx, deps);
+    case "wake": return conductorWake(ctx, deps);
+    case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
+    case "check": return conductorCheck(ctx, deps);
+    case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
+  }
+}
+
 export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number> {
   const parsed = parseConductorArgv(argv);
   if (parsed === undefined) {
@@ -1027,16 +1113,18 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
     deps.err(CONDUCTOR_OUT.refused(ctx.error));
     return command.cmd === "unattended" && command.command.cmd === "cap" ? 2 : 1;
   }
-  switch (command.cmd) {
-    case "state": return conductorState(ctx, deps);
-    case "open": return conductorOpen(ctx, deps, command.target);
-    case "precheck": return conductorPrecheck(ctx, deps, command.target);
-    case "close": return conductorClose(ctx, deps);
-    case "wake": return conductorWake(ctx, deps);
-    case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
-    case "check": return conductorCheck(ctx, deps);
-    case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
+  const events = openConductorEvents(ctx, deps);
+  if (events === undefined) return runCommand(command, ctx, deps);
+  const refusals: string[] = [];
+  const err = (line: string): void => {
+    deps.err(line);
+    if (line.startsWith(CONDUCTOR_OUT.refused(""))) refusals.push(line);
+  };
+  const code = await runCommand(command, ctx, { ...deps, events, err });
+  if (refusals.length > 0 && writesRefusal(command.cmd)) {
+    await events.add({ type: "refused", kind: "problem", text: refusals.join("\n"), command: command.cmd });
   }
+  return code;
 }
 
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");

@@ -27,6 +27,7 @@ export interface WorkspaceConfig {
     launchOptions?: WindowLaunchOptions;
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;
+    conductorEvents?: boolean;
     architectureMap?: string;
     roleGuides?: Record<string, string>;
 }

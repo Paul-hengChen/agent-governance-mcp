@@ -1,8 +1,8 @@
 # Fan-out: E723–E726（程式可以啟動已核准的執行，調節器的通知寫進事件檔）
-base: 24cda757    integration branch: integ/e723-e726
+base: a5c55fa7    integration branch: integ/e723-e726
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E723、E724、E725）待派工；第 2 波（E726）等第 1 波的 PR 合併。**
+**狀態：第 1 波（E723、E724、E725）已完成 2026-12-27；下一波是第 2 波（E726），等第 1 波的 PR 合併後開始。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-27-start-command-and-conductor-events.md」，2026-12-27）。票面以 `docs/tickets/E723.md`–`E726.md` 與該討論紀錄的 B1–B12、Q1–Q16、*Settled while cutting* 1–39 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -47,7 +47,7 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 - **e723**：事件檔的寫入點以票面的表為準（十四種 `type`）。架構地圖的行號在程式定稿之後才改，放在最後一個 build task；S15 的 `--cites` 在 commit 之後跑。S11 的並行測試要自己在暫存目錄造 repo，不得讀寫這台機器的 `.git/agc-conductor*`。
 - **e724**：`docs/install.md` 點名的 `docs/bridge-contract.md` 由同一波的 e723 新建，本 lane 的 branch 上還沒有這個檔，只寫路徑、不建檔。S5 在 commit 之後跑。
 - **e725**：新的那一條用票面的逐字文字，緊接在提問那一條之後；提問那一條一個位元組都不動。S3 在 commit 之後跑。
-- **e726**：`test/fixtures/e466/harness.mjs` 是測試檔，歸 qa-engineer，新的用法行寫進預期紅燈清單。所有測試用替身視窗，不得真的開 iTerm2 視窗。票面行號以 `06eb4875` 為準，E723 合併後以當時的行為準。架構地圖的行號放在最後一個 build task。
+- **e726**：`test/fixtures/e466/harness.mjs` 是測試檔，歸 qa-engineer，新的用法行寫進預期紅燈清單。所有測試用替身視窗，不得真的開 iTerm2 視窗。票面行號以 `06eb4875` 為準，E723 合併後以當時的行為準。架構地圖的行號放在最後一個 build task。E723 已合併的介面：`openConductorEvents`、`ConductorEventLog.begin`／`.add`、`runStartedEvent`；`beginsRun`（`tools/conductor.ts`）與路徑標記函式 `pathMarker`（`tools/conductor-events.ts`）還沒有匯出，要用時由本 lane 處理。改 `docs/config.md` 的調節器段落時，說誰讀 `unattendedAfterMinutes` 的句子補上 `check`（`conductorEvents` 打開時它也讀這個鍵；e723 的審查意見）。
 - **approval 全部留空（manifest tier）**：cut 經整合者信箱預審 `close` 後，coordinator 照憲法 §3.1 manifest tier 寫 `cut_approved: true` 與 `pending_notes` 行 `cut-approved: manifest-tier (specs/fanout-e723-e726.md, Decisions <核准該 cut 的那一列的日期>)`。Gate Summary 不得有選項或 needs human ruling 項；有就停票。
 - cut 預審的信件 `type: proposal`，`re:` 一定要含 `cut`（例如 `re: cut e723`）。不必每一跳都寄進度信：只在有問題、cut、停票與收工回報時寫信。
 - 程式碼與測試都不寫註解（`check:no-comments` 會擋）；禁止 `git commit --amend`，只做後續 commit。
@@ -87,9 +87,46 @@ B11、Q16 不需要情境（先用哪個聊天程式；切票方式）。
 
 - e723、e724、e725、e726：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ a5c55fa
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e723-e726 @ 7294fa1）
+- lane-status：primary（main ← integ/e723-e726 @ 7294fa1）release-cd-v6.2.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E723、E724、E725 三條 lane 經 `integ/e723-e726` 合併，票都是 `done`，沒有停票，沒有新發現要開票。lane merge：e723 `27b85d1a`、e724 `15dda2f6`、e725 `e51ac807`；整合層 CI run 52001421508 綠。
+- lane 紀錄在 `.current/history/2026-12/<lane>/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查：e723、e725 第 1 輪通過；e724 第 1 輪因一個驗不出錯的測試斷言退回（程式沒有缺陷），第 2 輪通過。追加情境 1 個：E724 S6（調節器的程式載不進來時印一行、exit 1）。
+- 在整合 branch 上，E724 S5 與 E725 S3 的指令是 exit 1：它們要求架構地圖沒有改動，而同一波的 e723 改了它。四個檔案受保護的行都和 `main` 相同，`--cites` exit 0；兩條 lane 各自的 branch 上都是 exit 0。
+- 沒有實測的地方：`conductorEvents` 沒有在真的執行裡打開過，事件檔只在測試的暫存 repo 裡寫過；`question timed` 的信要等整合者與調節器用合併後的文字與程式才會第一次出現。
+- code-reviewer 的 recommended 意見（不開票）：E723——`text` 以外欄位的路徑標記沒有測試（程式正確）；`docs/config.md` 說誰讀 `unattendedAfterMinutes` 的句子少了 `check`，已寫進 e726 的 PM 事項。
+- code-reviewer 的 optional 意見（不開票）：E723——`docs/bridge-contract.md` 說可以用 pull request 回答，那只在無人值守模式才成立；`check`、`close`、`wake` 現在也會把舊版設定檔升級。E724——沒有測試前後帶空白的引數；`bin/agc-init.mjs` 的行覆蓋率沒有量。E725——「until when an answer still counts」比前文寬鬆，是票面原文。另外 `test/e428-tracker-mirror.test.mjs` 自帶的舊句子和 `docs/ticket-format.md` 不再一致，它不讀該檔，仍是綠的。
+- 第 2 波 e726 的票面行號以 `06eb4875` 為準；E723 已經移動 `tools/conductor.ts` 的行，以合併後的為準。
+- issue #509 要量的三件事（pm 用 `sonnet`、票沒有現成 patch）：三個 cut 都第一次預審就 `close`；pm 追加情境 1 個；pm 用 5.7 百萬 cache-read token，佔三條 lane 55.3 百萬的 10.2%。
+- 用量（`scripts/usage-report.mjs`，三條 lane 收工後）：三條 lane 55.3 百萬、整合者視窗 13.7 百萬、調節器 2.3 百萬 cache-read token。
+### 待人類決定
+- 重啟還開著的 session 的 MCP server，之後的 `tw_*` 呼叫與 prompt 才會用合併後的程式與 SOP；新開的視窗不用。
+- 要不要在本 repo 打開 `conductorEvents`：票不打開它（*Settled while cutting* 31）。
+- 什麼時候發版：E723–E725 還沒發版。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
 |---|---|---|---|
 | 2026-12-27 | 人類 | 核准票檔 E723–E726、波次表（第 1 波 E723、E724、E725，沒有相依；第 2 波 E726，相依 E723、E724）、裁決 B1–B12 與 Q1–Q16、*Settled while cutting* 的 39 點 | `docs/discussions/2026-12-27-start-command-and-conductor-events.md`（`## Approval`，spec-workshop 核准），commit `dd9d1c9b` |
 | 2026-12-27 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（4 張票），核准的 2 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單（pm=`sonnet`，依 2026-12-26 紀錄的 Q1；其餘 `opus`），`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e722.md` | 本整合者 session |
+| 2026-12-27 | 整合者 | 派工第 1 波：清單經 PR #519 合進 `main`（merge `a5c55fa7`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，三個信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，三條 lane 同時跑 | 本整合者 session |
+| 2026-12-27 | 整合者 | cut 預審：e725（T-E725-01..03，S1–S3，lane commit `bc305f08`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e725 to-integrator#1 |
+| 2026-12-27 | 整合者 | cut 預審：e724（T-E724-01..03，S1–S6，預審時尚未 commit）第一次就 `close`；`check --cut` 0 out of bounds；追加情境 S6（調節器程式載不進來時印一行並 exit 1，票的 Context 已定、S1–S5 沒有驗）；不需要更新基準；略過 architect | e724 to-integrator#1 |
+| 2026-12-27 | 整合者 | cut 預審：e723（T-E723-01..12，S1–S16，lane commit `1a168920`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；要過 architect（三個程式模組、新的對外資料格式，E726 會再擴充），藍圖的 Open Questions 另作第二次預審 | e723 to-integrator#1 |
+| 2026-12-27 | 整合者 | 藍圖預審：e723（lane commit `6444f059`）`close`，沒有 Open Questions；`conductorEvents` 用 `loadConfig` 讀，和票指定的 `unattendedAfterMinutes` 讀法相同，所以 `check`、`close`、`wake` 也會把舊版設定檔升到目前的 schema 版本（`docs/config.md` 已寫明的調節器行為）；事件檔用現有的 `withFileLock`，等不到鎖時走 `event not written` | e723 to-integrator#2 |
+| 2026-12-27 | 整合者 | lane 驗證：e725 @ `3d07bab2`，CI run 51997446835 綠，`fanout check` 15 檔 0 out of bounds，T-E725-01..03 的 PASS 證據相符（第 1 輪通過，全套 5436/5436），票檔只動 `status:`，新的那一條與票面逐字相同、提問那一條沒有動，S2、S3 的指令 exit 0，沒有新發現；一則 optional 意見（「until when an answer still counts」比前文寬鬆，是票面原文）不開票 | e725 to-integrator#2 |
+| 2026-12-27 | 整合者 | lane 驗證：e724 @ `f9548693`，CI run 51999561066 綠，`fanout check` 15 檔 0 out of bounds，T-E724-01..03 的 PASS 證據相符（第 1 輪因 S1 一個驗不出錯的測試斷言退回，第 2 輪通過，全套 5439/5439），票檔只動 `status:`、`## Decisions made during the work` 與追加的 S6，S4、S5 的指令 exit 0，沒有新發現；三則 optional 意見不開票；`docs/install.md` 點名的 `docs/bridge-contract.md` 等 e723 合併才存在 | e724 to-integrator#2 |
+| 2026-12-27 | 整合者 | lane 驗證：e723 @ `b12ef8b1`，CI run 52000678754 綠，`fanout check` 45 檔 0 out of bounds，T-E723-01..12 的 PASS 證據相符（第 1 輪通過，全套 5447/5447），票檔只動 `status:`，S12–S15 的指令、`check:no-comments`、`check:md-tables` exit 0，build 與 `npm run agent-map` 無差異，沒有新發現；審查意見不開票：兩則 recommended（`text` 以外欄位的路徑標記沒有測試；`docs/config.md` 說誰讀 `unattendedAfterMinutes` 的句子少了 `check`）、兩則 optional | e723 to-integrator#3 |
+| 2026-12-27 | 整合者 | 合併第 1 波：依序 e723 `27b85d1a`、e724 `15dda2f6`、e725 `e51ac807`，沒有衝突，每次 merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:md-tables`、`--cites` exit 0；票的指令情境 exit 0，只有 E724 S5 與 E725 S3 因同一波的 e723 改了架構地圖而是 exit 1，受保護的行另外核對都沒有改動；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-27 | 整合者 | 收尾第 1 波：整合層 CI run 52001421508 綠（`e51ac807`）；三條 lane 依序 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：e723 12 task／hop 5、e724 3 task／hop 7／退回 1 次、e725 3 task／hop 4，都在上限內；第 2 波（e726）由調節器開的新整合者接手，清單不結案 | 本整合者 session |

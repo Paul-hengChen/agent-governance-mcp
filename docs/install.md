@@ -418,6 +418,23 @@ Other clients (Claude Desktop, Cursor, …) don't have a SessionStart hook conce
 
 ---
 
+## Running the conductor's script: `agc conductor`
+
+`agc conductor` runs the conductor's script (`scripts/conductor.mjs` of the agc install) with the arguments that follow it, so a person or a program can call the script without knowing the folder agc is installed in.
+
+```bash
+agc conductor precheck --record <record>    # what still stops a run of this discussion record
+```
+
+- **Arguments, output and exit code.** The arguments are passed on unchanged and `agc conductor` reads none itself: with no argument, or with an unknown one, the script prints its own usage line. What the script prints arrives as it is, and the exit code is the script's.
+- **Where to run it.** Run it in the primary checkout, not in a lane's worktree. The script works on the repository of the folder it is called in.
+- **Which version.** The version you call has to be the version registered in your host, because the sessions the script opens get their texts from the registered server. A program does not see the `agc` alias of your shell, so it names the version itself, with the tag of the registered server entry as `<tag>`: `npx -y --allow-git=root --omit=optional -p github:Paul-hengChen/agent-governance-mcp#<tag> agc conductor precheck --record <record>`.
+- **When the script cannot be loaded**, `agc conductor` prints one line that starts with `agc conductor: ` on stderr and exits 1.
+
+What a program that starts runs can rely on is written down in `docs/bridge-contract.md`.
+
+---
+
 ## Verify
 
 ```bash
