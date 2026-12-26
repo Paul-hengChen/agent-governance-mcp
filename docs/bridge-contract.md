@@ -1,8 +1,136 @@
 # The contract with a program outside agc
 
-This document is for the author of a program that is not part of agc and follows a run of the conductor from
-outside, for example to pass its notices on to a chat program. It says what agc promises to such a program. agc knows
-no chat program and does not care what the program does with what it reads.
+This document is for the author of a program that is not part of agc and starts a run of the conductor or follows it
+from outside, for example for a chat program: it takes the human's word to start a run and passes the run's notices
+on. It says what agc promises to such a program. agc knows no chat program and does not care what the program does
+with what it reads.
+
+## Starting a run
+
+```bash
+agc conductor start --record <record> [--by <label>]
+```
+
+The command starts the run of one approved discussion record. It makes the checks of a start by hand and three checks
+of the record, opens one conductor window, waits until the session in it is up and types the record's path into it.
+From there the conductor does what it does when a person starts it. It opens the run itself; `start` opens no
+integrator.
+
+- **Where to run it.** In the primary checkout of the clone that holds the runs, not in a lane's worktree. How a
+  program calls `agc`, and in which version, is in
+  [docs/install.md](install.md#running-the-conductors-script-agc-conductor).
+- **`--record`** is the path of the record from the root of the repository, 1 to 240 characters: letters, marks and
+  digits of any script, `.`, `_`, `-` and `/`. It does not start with `-` or `/` and has no part `.` or `..`. Pass it
+  as one argument and never through a shell.
+- **`--by`** is a label for the person who gave the word, 1 to 64 characters: letters, marks and digits of any script,
+  `.`, `_`, `-`, `@` and `:`. agc keeps it only in files that git never tracks (the note of the start, the run's state
+  file and the event file) and types it into no window.
+- **The target branch** is the origin's default branch. There is no option for another one: a run to another branch is
+  started by hand.
+
+### Who may start
+
+agc checks nobody. Your program decides who may start a run, for example with a list of its own. The label proves
+nothing; agc decides nothing by it. The approval row that `start` looks for is text in a file: it stops a wrong file,
+not a forged one. The gate is the target branch: `start` takes only a record that is there in the same version, so what
+guards that branch guards the start.
+
+A start by this command is made on the human's word and counts as the human's start. So call it only when a person has
+named this record and asked for its run. An approval of a record does not start its run.
+
+### What comes back
+
+| Result | Exit code | Lines |
+|---|---|---|
+| started | 0 | on standard output the target branch, `target <branch> (…)`, then `started conductor — window <id>, record <record>` |
+| not ready | 1 | on standard error one line `not ready — <reason>` for each reason; nothing is left open |
+| wrong command line | 2 | one line on standard error: the usage, or what form a path or a label must have; nothing is fetched, opened or written |
+
+- **The answer can take about two minutes**, because `start` waits for the session. Do not stop the command before it
+  answers: a start that was cut off can leave its window open, and it keeps the next one refused for five minutes.
+- **`started` means that the conductor's session is up and that the path was sent to it.** It does not mean that the
+  run has opened. With the event file on, an `integrator-opened` line shows that; a `refused` line shows that the
+  conductor's own `open` was refused.
+- **When a start opened no run**, its conductor's window is still there and keeps the next `start` refused. A person
+  looks into it and closes it. Close the window of a start that opened no run before that record is started by hand:
+  otherwise the run takes that window for its conductor's window and carries the label of that start.
+- **Read the exit code, not the number of lines.** Standard error can also hold a line that does not start with
+  `not ready — `: a value of `launchOptions` that cannot be used, or an event that was not written. Neither changes
+  the result.
+- **No line holds a path of the machine.** The path of the primary checkout is written `<primary>` and the path of the
+  home directory `~`. A wrong path is not repeated.
+
+### What `start` does to the checkout
+
+`start` runs `git fetch` for the branches it reads. When it has found nothing against the start so far and the checkout
+is on the target branch, it moves that branch to `origin/<branch>` by fast-forward: it writes no merge commit, rewrites
+nothing and discards nothing. When git refuses, nothing is changed. It never moves another branch: with another branch
+checked out it moves nothing. A fast-forward that was made stays, also when a later check stops the start.
+
+### The reasons for "not ready"
+
+Pass a reason on to the human unchanged. `start` goes through the reasons of the first table and prints every one it
+finds.
+
+| Reason | What a person does about it |
+|---|---|
+| `this directory is not inside a git repository` | call the command in the primary checkout; nothing else was checked |
+| `the conductor state <file> does not parse; move it aside` | move that file aside |
+| `a run is under way — record <record>, wave <n>, step <step>` | wait until that run has ended. A run that was given up stays under way and keeps `start` refused until a person starts the next run by hand or moves the state file aside (`agc-conductor.json` in the directory that `git rev-parse --git-common-dir` prints) |
+| `an earlier start is not finished — conductor window <id>, record <record>` | wait until that conductor has opened its run; when it opened none, close its window. The line names no window while that start still waits for its session; such a start counts for five minutes |
+| `<record> is the record of the run that ended last; a conductor does not open it a second time` | put the tickets that are left into another approved record |
+| `no origin remote (prHost none): …` | start the run with the `integrator` prompt, as the line says |
+| `the lane launcher would refuse: <why>` | meet the condition; all of them are in [docs/config.md](config.md#the-conductor--what-it-reads) |
+| `git fetch origin <branch> failed: <why>` | see to it that the computer reaches origin and is signed in there |
+| `the run before is not closed — <manifest>; something there still waits for the human` | settle it: answer the question, ratify or overturn the ruling, or do the check that the run's conductor or integrator asks for. The reason goes once the manifest reads as closed on the branch of that run |
+| `a lane of the run before still waits — <manifest>, lane <lane>: <id> <status>` | do the human's check that the ticket waits for, so that the lane can be merged, or abandon the lane. Both remove its worktree, and the reason goes with it |
+
+The two reasons about the run before stop only `start`: a person can start the next run by hand while something of the
+run before still waits.
+
+When none of these is found, `start` brings the checkout up to date and then looks at the record. It reads the record
+and its tickets on the target branch, or in the primary checkout under `"knowledge": "local"`.
+
+| Reason | What a person does about it |
+|---|---|
+| `the checkout cannot be fast-forwarded to origin/<branch>: <git's first line>` | look at the checkout: it holds a commit or an edit of its own |
+| `<record> is not in this checkout; fix: …` | merge the record into the target branch; with another branch checked out, switch to the target branch |
+| `<record> is not on origin/<branch>; fix: …`, or `origin/<branch> has another version of <record>; fix: …` | merge the record, or the change to it, into the target branch |
+| `<record> is not in the primary checkout; fix: …` | name the copy of the record in the primary checkout, not the one in another worktree |
+| a line about the wave table, which names the record and, for a wrong row, its line number | give the record one wave table that can be read |
+| `<record> holds no approval row decided by human` | approve the record in spec-workshop, or name the right record |
+| `ticket <id> has no file in <ticket directory>` | merge the ticket's file into the target branch, or name the right record |
+| `every ticket of <record> is done` | nothing: there is nothing left to run |
+
+The last ones come from the window. `start` has then closed the window, and the next `start` is free to try again.
+
+| Reason | What a person does about it |
+|---|---|
+| `conductor window <id>: <why>` | the session did not start, or its window could not be read: open Claude Code once in the primary checkout and see what it asks |
+| `conductor window not opened: <why>` | see whether iTerm2 runs and may be controlled (see [Before the first start](#before-the-first-start)) |
+| `not closed conductor — window <id>; close it by hand` | close that window: `start` could not |
+
+## Before the first start
+
+The computer and the clone need this before the first start:
+
+- **Trust in the folder**: run `claude` once in the primary checkout and choose "Yes, I trust this folder".
+- **The bypass warning accepted once**: run `claude --permission-mode bypassPermissions` once and accept it.
+- **agc registered in the host** under the name `agent-governance-mcp`, in the version that `agc conductor` calls.
+- **iTerm2** in `/Applications` or `~/Applications`: every window opens there.
+- **The pull-request tool signed in**: `gh` for GitHub, `az` for Azure DevOps.
+- **The config keys**: `cutApprovalAutoTier.manifest` `true`, without which no run starts, and `conductorEvents` `true`, without which there is no event file.
+- **A clone of its own for the runs**: a run switches the branches of its primary checkout, `start` moves the checkout forward, and a clone holds one run at a time. In a clone where a person works too, the two get in each other's way.
+- **A computer that stays awake**, with a user signed in: the windows are those of that user.
+- **The permission that macOS asks for** the first time one program controls another, here for iTerm2: call `start` once while somebody is at the computer and can allow it.
+
+agc does not check the last two.
+
+Two things stay by hand:
+
+- **The answers to questions.** The human answers in one of three ways: in the conductor's window, in the integrator's
+  window, or by a pull request to the target branch. No command takes an answer from your program.
+- **The last conductor's window of a run**, which stays open when the run has ended. A person closes it.
 
 ## The event file
 
@@ -59,7 +187,7 @@ repository.
 
 | Type | Kind | Written when | Its own fields |
 |---|---|---|---|
-| `run-started` | `progress` | a run begins: the checks have passed and the first integrator's window is open | `record`; `target`, the branch the run merges into |
+| `run-started` | `progress` | a run begins: `start` has passed, or, for a run that a person starts, the checks have passed and the first integrator's window is open | `record`; `target`, the branch the run merges into; after a `start` also `window`, the conductor's window, and `by`, the label, when one was given |
 | `integrator-opened` | `progress` | an integrator's session has started | `wave`, `window`, and `manifest` once the run has one |
 | `wave-closed` | `progress` | a wave is done and its integrator's window is closed | `wave`, `manifest`, `prs` (array of numbers: the wave's pull requests) |
 | `conductor-opened` | `progress` | a fresh conductor has taken over | `window` |
@@ -83,12 +211,17 @@ repository.
 
 ### When the file starts over
 
-The first `conductor.mjs open --record <record>` of a run starts a new file. The file that is there is renamed
-`agc-conductor-events.prev.jsonl` first, in place of an earlier file of that name. So there are never more than two
-files, and agc deletes neither.
+A run starts a new file: with the `start` that passed or, when a person starts the run, with its first
+`conductor.mjs open --record <record>`. The file that is there is renamed `agc-conductor-events.prev.jsonl` first, in
+place of an earlier file of that name. So there are never more than two files, and agc deletes neither.
 
-An `open --record` of the same record while its run is not over goes on in the same file, and so does every
-`open --manifest`.
+After a `start` the conductor's `open --record` goes on in the file that the start began, with no second
+`run-started`. An `open --record` of the same record while its run is not over goes on in the same file too, and so does
+every `open --manifest`. When a start opened no run and a person closes its window and starts a run by hand, that run
+starts a file of its own, and the earlier file holds what the start wrote.
+
+A `start` that is not ready writes no line, not even a `refused` one, and renames nothing: your program has its answer
+already.
 
 A file can start with another line than `run-started`: in a clone where no run was recorded yet, and when the key was
 switched on during a run.
@@ -110,7 +243,7 @@ A line that agc could not write is lost and leaves no gap in `seq`; the command 
 While a conductor watches a run, it runs `check` at every question and at least every 29 minutes, and each `check`
 writes an `alive` line. So a run is silent when, between its `run-started` and its `run-ended`, no new line comes for
 longer than that. We suggest 45 minutes without a new line as the limit. The limit is the reader's to set; agc has
-none.
+none. After a `start`, a `run-started` that no `integrator-opened` follows is a start that opened no run.
 
 Silence can mean that the conductor's session has ended, that the computer sleeps, or that a usage limit holds every
 session. `alive` lines do not show that the integrator or a lane still works: the conductor can live while one of them
@@ -123,8 +256,9 @@ is stuck.
   `integrator-gone` line can be written although the conductor tries again by itself; an `integrator-opened` line for
   the same wave then follows.
 - **A `list` line names its manifest, and that is not always the manifest of the run that begins.** A conductor runs
-  its list as soon as it starts, before it opens anything. At the start of a run that is the list of the run before,
-  and its line still goes to the file of that run.
+  its list as soon as it starts, before it opens anything. At the start of a run that is the list of the run before.
+  When a person started the run, its line still goes to the file of the run before; after a `start` it goes to the new
+  file, behind `run-started`.
 - **`run-ended` is not always the last line of a run.** A run that ended with `no wave can open` (kind `human-only`)
   can go on once the human has settled what a lane waits for. It then goes on in the same file: `integrator-opened`,
   `wave-closed` and a second `run-ended` follow, without a second `run-started`.

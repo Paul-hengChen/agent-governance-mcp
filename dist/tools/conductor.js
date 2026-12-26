@@ -3,19 +3,23 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withFileLock } from "../guards/file-lock.js";
 import { loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
-import { EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent, } from "./conductor-events.js";
-import { isManifestClosed, parseManifest, resolveWorktree } from "./fanout-manifest.js";
+import { EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, runStartedEvent, } from "./conductor-events.js";
+import { isManifestClosed, parseManifest, resolveWorktree, splitRow } from "./fanout-manifest.js";
+import { parseWaveTable } from "./fanout-waves.js";
 import { OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes, hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost } from "./pr-host.js";
+import { parseTicketFile } from "./ticket-file.js";
 import { UNATTENDED_OUT, runUnattended, splitScenarioIds } from "./unattended.js";
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
+export const CONDUCTOR_START_FILE = "agc-conductor-start.json";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
-export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
@@ -71,6 +75,23 @@ export const CONDUCTOR_OUT = {
     recordNotOnTarget: (key, branch) => `${key} is not on origin/${branch}; fix: merge the record into ${branch}`,
     recordDiffers: (key, branch) => `origin/${branch} has another version of ${key}; fix: bring the checkout up to date with origin/${branch}, or merge the change into ${branch}`,
     recordNotInPrimary: (key) => `${key} is not in the primary checkout; fix: name the copy of the record in the primary checkout`,
+    startBadPath: 'conductor: start takes a record path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
+    startBadLabel: 'conductor: start takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+    startNotRepo: "this directory is not inside a git repository",
+    started: (id, record) => `started conductor — window ${id}, record ${record}`,
+    runUnderWay: (record, wave, step) => `a run is under way — record ${record}, wave ${wave}, step ${step}`,
+    earlierStart: (id, record) => `an earlier start is not finished — ${id === undefined ? "" : `conductor window ${id}, `}record ${record}`,
+    endedRecord: (record) => `${record} is the record of the run that ended last; a conductor does not open it a second time`,
+    runBeforeNotClosed: (manifest) => `the run before is not closed — ${manifest}; something there still waits for the human`,
+    laneStillWaits: (manifest, lane, tickets) => `a lane of the run before still waits — ${manifest}, lane ${lane}: ${tickets.join("; ")}`,
+    notFastForwarded: (branch, why) => `the checkout cannot be fast-forwarded to origin/${branch}: ${why}`,
+    recordNotInCheckout: (record, branch) => `${record} is not in this checkout; fix: bring the checkout up to date with origin/${branch}, or merge the record into ${branch}`,
+    noApproval: (record) => `${record} holds no approval row decided by human`,
+    noTicketFile: (id, ticketDir) => `ticket ${id} has no file in ${ticketDir}`,
+    allTicketsDone: (record) => `every ticket of ${record} is done`,
+    conductorWindow: (id, why) => `conductor window ${id}: ${why}`,
+    conductorWindowNotOpened: (why) => `conductor window not opened: ${why}`,
+    startNoteGone: "the note of this start is gone",
     targetGiven: (branch) => `target ${branch} (given)`,
     targetOriginDefault: (branch) => `target ${branch} (origin default branch)`,
     targetFallback: (why) => `target main (default ${DASH} origin default branch not found: ${why})`,
@@ -112,6 +133,7 @@ export function conductorPaths(gitCommonDir) {
     const mailboxDir = path.join(gitCommonDir, CONDUCTOR_MAILBOX_DIR);
     return {
         state: path.join(gitCommonDir, CONDUCTOR_STATE_FILE),
+        startNote: path.join(gitCommonDir, CONDUCTOR_START_FILE),
         mailboxDir,
         toLane: path.join(mailboxDir, "to-lane.md"),
         toIntegrator: path.join(mailboxDir, "to-integrator.md"),
@@ -124,7 +146,8 @@ function isStoredState(v) {
         (v.target === undefined || (typeof v.target === "string" && v.target !== "")) &&
         (v.conductorWindowId === undefined || strOrNull(v.conductorWindowId)) &&
         (v.previousConductorWindowId === undefined || strOrNull(v.previousConductorWindowId)) &&
-        (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean");
+        (v.conductorReminderDue === undefined || typeof v.conductorReminderDue === "boolean") &&
+        (v.startedBy === undefined || typeof v.startedBy === "string");
 }
 function conductorWindowFields(state) {
     return {
@@ -146,10 +169,14 @@ export function readConductorState(file) {
     }
     return isStoredState(raw) ? { ok: true, state: { ...raw, target: raw.target ?? DEFAULT_TARGET, ...conductorWindowFields(raw) } } : bad;
 }
-export function writeConductorState(file, state) {
+const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
+function writeJsonFile(file, value) {
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);
+    fs.writeFileSync(tmp, jsonText(value));
     fs.renameSync(tmp, file);
+}
+export function writeConductorState(file, state) {
+    writeJsonFile(file, state);
 }
 export function ensureConductorMailbox(paths) {
     fs.mkdirSync(paths.mailboxDir, { recursive: true });
@@ -165,6 +192,35 @@ const readText = (file) => { try {
 catch {
     return "";
 } };
+const isFile = (file) => { try {
+    return fs.statSync(file).isFile();
+}
+catch {
+    return false;
+} };
+function isStartNote(v) {
+    return isObj(v) && typeof v.record === "string" && typeof v.target === "string" && typeof v.startedAt === "string" &&
+        (v.by === undefined || typeof v.by === "string") && (v.windowId === undefined || typeof v.windowId === "string");
+}
+function parseStartNote(text) {
+    try {
+        const parsed = JSON.parse(text);
+        return isStartNote(parsed) ? parsed : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}
+const withStartNoteLock = (paths, act) => withFileLock(`${paths.startNote}.lock`, act);
+async function settleStartNote(paths, judge, settle) {
+    for (;;) {
+        const seen = readText(paths.startNote);
+        const judged = await judge(parseStartNote(seen));
+        const settled = await withStartNoteLock(paths, () => (readText(paths.startNote) === seen ? { value: settle(judged) } : undefined));
+        if (settled !== undefined)
+            return settled.value;
+    }
+}
 export const DEFAULT_TARGET = "main";
 const CONFIG_KEY = ".current/.config.json";
 export function conductorRun(primary, target) {
@@ -426,6 +482,11 @@ function mergesWaitForAPerson(primary) {
 function beginsRun(state, record) {
     return state === undefined || state.step === "done" || state.record !== record;
 }
+async function takenStart(deps, note, record) {
+    if (note?.windowId === undefined || note.record !== record)
+        return undefined;
+    return (await deps.driver.exists(note.windowId).catch(() => true)) ? note : undefined;
+}
 async function openWith(ctx, deps, target, lookup) {
     const l = load(ctx, deps);
     if (!l.ok)
@@ -468,17 +529,31 @@ async function openWith(ctx, deps, target, lookup) {
     const manifest = isRecord ? null : toPrimaryKey(ctx.primary, target.manifest);
     const wave = isRecord ? 1 : target.wave;
     const id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "integrator", branch));
-    const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
-    save(paths, deps, { ...base, step: "opening" });
-    if (isRecord && record !== null && beginsRun(state, record))
-        await deps.events?.begin(runStartedEvent(record, branch));
+    const run = { record, manifest, wave, windowId: id, reportFloor, target: branch };
+    const saveOpening = (origin) => {
+        save(paths, deps, { ...run, ...origin, step: "opening" });
+        return origin;
+    };
+    let origin;
+    if (isRecord && record !== null && beginsRun(state, record)) {
+        origin = await settleStartNote(paths, (note) => takenStart(deps, note, record), (start) => {
+            const saved = saveOpening({ ...conductorWindowFields({ conductorWindowId: start?.windowId }), startedBy: start?.by });
+            fs.rmSync(paths.startNote, { force: true });
+            return saved;
+        });
+        if (origin.conductorWindowId === null)
+            await deps.events?.begin(runStartedEvent(record, branch));
+    }
+    else {
+        origin = saveOpening({ ...conductorWindowFields(state), startedBy: state?.startedBy });
+    }
     const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
     const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
     if (!started.ok) {
         deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.refusedStart(id, started.why)));
         return 1;
     }
-    save(paths, deps, { ...base, step: "integrator-open" });
+    save(paths, deps, { ...run, ...origin, step: "integrator-open" });
     const opened = CONDUCTOR_OUT.opened(wave, id);
     deps.out(opened);
     await deps.events?.add({ type: "integrator-opened", kind: "progress", text: opened, wave, window: id, ...(manifest === null ? {} : { manifest }) });
@@ -533,6 +608,213 @@ export async function conductorPrecheck(ctx, deps, target) {
         return 1;
     deps.out(CONDUCTOR_OUT.ready(key));
     return 0;
+}
+const START_NOTE_LIFE_MS = 5 * 60_000;
+function runUnderWay(read) {
+    if (!read.ok)
+        return read.error;
+    const { state } = read;
+    return state === undefined || state.step === "done" ? undefined : CONDUCTOR_OUT.runUnderWay(orDash(state.record), state.wave, state.step);
+}
+async function earlierStart(deps, note) {
+    if (note === undefined)
+        return undefined;
+    const { record, windowId } = note;
+    if (windowId === undefined) {
+        const age = Math.abs(deps.now().getTime() - Date.parse(note.startedAt));
+        return age < START_NOTE_LIFE_MS ? CONDUCTOR_OUT.earlierStart(undefined, record) : undefined;
+    }
+    try {
+        return (await deps.driver.exists(windowId)) ? CONDUCTOR_OUT.earlierStart(windowId, record) : undefined;
+    }
+    catch (e) {
+        return CONDUCTOR_OUT.conductorWindow(windowId, errText(e));
+    }
+}
+function conductorTicketDir(primary, git, run) {
+    return withRunConfig(primary, git, run, (workspace) => path.relative(workspace, resolveTicketDir(workspace)));
+}
+function goneFromOrigin(primary, git, branch) {
+    return git(["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`], primary).status === 2;
+}
+function runBeforeReasons(ctx, deps, ended, start, fetched) {
+    const { manifest, target } = ended;
+    if (manifest === null)
+        return [];
+    let run = start;
+    if (conductorReadSide(manifest, start) === "target") {
+        if (target === start.target && !fetched)
+            return [];
+        if (target !== start.target) {
+            const own = fetchOriginTarget(ctx.primary, deps.git, target);
+            if (!own.ok)
+                return goneFromOrigin(ctx.primary, deps.git, target) ? [] : [CONDUCTOR_OUT.refusedFetch(target, own.why)];
+            run = { ...start, target };
+        }
+    }
+    const text = readConductorFile(ctx.primary, manifest, deps.git, run);
+    if (text === undefined)
+        return [];
+    const ticketDir = conductorTicketDir(ctx.primary, deps.git, run);
+    const waiting = parseManifest(text).dispatchable.flatMap((lane) => {
+        const tickets = laneStoppedTickets(ctx.primary, lane, ticketDir).map((t) => CONDUCTOR_OUT.whyStopped(t.id, t.status));
+        return tickets.length === 0 ? [] : [CONDUCTOR_OUT.laneStillWaits(manifest, lane.lane, tickets)];
+    });
+    return [...(isManifestClosed(text) ? [] : [CONDUCTOR_OUT.runBeforeNotClosed(manifest)]), ...waiting];
+}
+async function startConditions(ctx, deps, paths, record, target) {
+    const read = readConductorState(paths.state);
+    const ended = read.ok && read.state?.step === "done" ? read.state : undefined;
+    const reasons = [runUnderWay(read), await earlierStart(deps, parseStartNote(readText(paths.startNote)))].filter((r) => r !== undefined);
+    if (ended?.record === record)
+        reasons.push(CONDUCTOR_OUT.endedRecord(record));
+    const fetched = fetchOriginTarget(ctx.primary, deps.git, target);
+    if (!fetched.ok)
+        reasons.push(CONDUCTOR_OUT.refusedFetch(target, fetched.why));
+    const run = conductorRun(ctx.primary, target);
+    if (deps.prHost(ctx.primary, run).host === "none")
+        reasons.push(CONDUCTOR_OUT.refusedNoRemote(record));
+    reasons.push(...deps.launcherChecks(ctx.primary).map(CONDUCTOR_OUT.refusedLauncher));
+    if (ended !== undefined)
+        reasons.push(...runBeforeReasons(ctx, deps, ended, run, fetched.ok));
+    return reasons;
+}
+function fastForwardReasons(primary, git, target) {
+    if (git(["symbolic-ref", "-q", "HEAD"], primary).stdout.trim() !== `refs/heads/${target}`)
+        return [];
+    const merge = ["merge", "-q", "--ff-only", "--no-autostash", `refs/remotes/origin/${target}`];
+    const r = git(["-c", "advice.diverging=false", ...merge], primary);
+    return r.status === 0 ? [] : [CONDUCTOR_OUT.notFastForwarded(target, gitWhy(r.stderr, r.status))];
+}
+const APPROVAL_HEADER = "date | decided by | content | source";
+function approvedByHuman(text) {
+    let header;
+    for (const line of text.split(/\r?\n/)) {
+        if (!line.startsWith("|")) {
+            header = undefined;
+            continue;
+        }
+        const cells = splitRow(line);
+        if (header === undefined)
+            header = cells.join(" | ");
+        else if (header === APPROVAL_HEADER && cells[1] === "human")
+            return true;
+    }
+    return false;
+}
+function ticketStatuses(primary, ticketDir, git, run) {
+    const statuses = new Map();
+    for (const name of listConductorDir(primary, ticketDir, git, run)) {
+        if (!name.endsWith(".md") || name.toLowerCase() === "readme.md")
+            continue;
+        const { id, status } = parseTicketFile(readConductorFile(primary, `${ticketDir}/${name}`, git, run) ?? "").fields;
+        if (typeof id === "string")
+            statuses.set(id, typeof status === "string" ? status : "");
+    }
+    return statuses;
+}
+function startRecordReasons(ctx, deps, record, target) {
+    const file = path.join(ctx.primary, record);
+    if (!isFile(file))
+        return [CONDUCTOR_OUT.recordNotInCheckout(record, target)];
+    const misplaced = recordReasons(ctx, deps, file, target);
+    if (misplaced.length > 0)
+        return misplaced;
+    const text = readText(file);
+    const table = parseWaveTable(text, record);
+    const reasons = table.ok ? [] : table.errors.map((e) => e.message);
+    if (!approvedByHuman(text))
+        reasons.push(CONDUCTOR_OUT.noApproval(record));
+    if (!table.ok)
+        return reasons;
+    const run = conductorRun(ctx.primary, target);
+    const ticketDir = conductorTicketDir(ctx.primary, deps.git, run);
+    const statuses = ticketStatuses(ctx.primary, ticketDir, deps.git, run);
+    const ids = table.rows.map((row) => row.ticket);
+    reasons.push(...ids.filter((id) => !statuses.has(id)).map((id) => CONDUCTOR_OUT.noTicketFile(id, ticketDir)));
+    if (ids.every((id) => statuses.get(id) === "done"))
+        reasons.push(CONDUCTOR_OUT.allTicketsDone(record));
+    return reasons;
+}
+async function openStart(deps, paths, note, command, reasons) {
+    const isMine = () => readText(paths.startNote) === jsonText(note);
+    const nameWindow = (id) => {
+        const overtaken = runUnderWay(readConductorState(paths.state));
+        if (overtaken !== undefined || !isMine())
+            return overtaken ?? CONDUCTOR_OUT.conductorWindow(id, CONDUCTOR_OUT.startNoteGone);
+        writeJsonFile(paths.startNote, { ...note, windowId: id });
+        return undefined;
+    };
+    let opened;
+    try {
+        opened = await openConductorWindow(deps, () => command, note.record);
+        const { id, why } = opened;
+        if (id === undefined)
+            reasons.push(CONDUCTOR_OUT.conductorWindowNotOpened(why));
+        else if (why !== undefined)
+            reasons.push(CONDUCTOR_OUT.conductorWindow(id, why));
+        else {
+            const refused = await withStartNoteLock(paths, () => nameWindow(id));
+            if (refused === undefined)
+                return id;
+            reasons.push(refused);
+        }
+    }
+    catch (e) {
+        reasons.push(errText(e));
+    }
+    try {
+        const id = opened?.id;
+        if (id !== undefined && (await closeWindow(deps.driver, deps.clock, id)) !== "closed")
+            reasons.push(CONDUCTOR_OUT.conductorNotClosed(id));
+    }
+    finally {
+        await withStartNoteLock(paths, () => { if (isMine())
+            fs.rmSync(paths.startNote, { force: true }); });
+    }
+    return undefined;
+}
+async function startWith(ctx, deps, { record, by }, reasons) {
+    const { branch: target, line } = resolveOriginDefault(ctx.primary, deps.git);
+    deps.out(line);
+    const paths = conductorPaths(ctx.gitCommonDir);
+    reasons.push(...(await startConditions(ctx, deps, paths, record, target)));
+    if (reasons.length === 0)
+        reasons.push(...fastForwardReasons(ctx.primary, deps.git, target));
+    if (reasons.length === 0)
+        reasons.push(...startRecordReasons(ctx, deps, record, target));
+    if (reasons.length > 0)
+        return;
+    const events = openConductorEvents(ctx, deps);
+    const command = conductorLaunchCommand(ctx, deps, "conductor", target);
+    const note = { record, target, by, startedAt: deps.now().toISOString() };
+    const refused = await settleStartNote(paths, (earlier) => earlierStart(deps, earlier), (reason) => {
+        const found = reason ?? runUnderWay(readConductorState(paths.state));
+        if (found === undefined)
+            writeJsonFile(paths.startNote, note);
+        return found;
+    });
+    if (refused !== undefined) {
+        reasons.push(refused);
+        return;
+    }
+    const id = await openStart(deps, paths, note, command, reasons);
+    if (id === undefined)
+        return;
+    deps.out(CONDUCTOR_OUT.started(id, record));
+    await events?.begin(runStartedEvent(record, target, { window: id, by }));
+}
+export async function conductorStart(ctx, deps, request) {
+    const reasons = [];
+    try {
+        await startWith(ctx, deps, request, reasons);
+    }
+    catch (e) {
+        reasons.push(errText(e));
+    }
+    for (const reason of reasons)
+        deps.err(CONDUCTOR_OUT.notReady(reason.trim().replace(/\s*[\r\n]+\s*/g, " ")));
+    return reasons.length === 0 ? 0 : 1;
 }
 async function liveWindow(ctx, deps) {
     const l = load(ctx, deps);
@@ -768,6 +1050,25 @@ function planAfterWave(primary, git, run, manifest, n, launch) {
     return { closedManifest: false, skipped, open, waiting };
 }
 const errText = (e) => (e instanceof Error ? e.message : String(e)) || "the window call failed";
+async function openConductorWindow(deps, command, prompt, onOpen) {
+    let id;
+    try {
+        id = await deps.driver.open(command());
+    }
+    catch (e) {
+        return { why: errText(e) };
+    }
+    if (typeof id !== "string" || id === "")
+        return { why: "the window driver returned no window" };
+    onOpen?.(id);
+    try {
+        const started = await startSession(deps.driver, deps.clock, id, prompt, "conductor");
+        return started.ok ? { id } : { id, why: started.why };
+    }
+    catch (e) {
+        return { id, why: errText(e) };
+    }
+}
 async function handOver(ctx, deps, paths, closed, manifest, n) {
     const { version: _v, updatedAt: _u, ...rest } = closed;
     const earlier = closed.conductorWindowId;
@@ -779,31 +1080,15 @@ async function handOver(ctx, deps, paths, closed, manifest, n) {
         await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
         return 1;
     };
-    let id;
-    try {
-        id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "conductor", closed.target));
-    }
-    catch (e) {
-        return fail(errText(e));
-    }
-    if (typeof id !== "string" || id === "")
-        return fail("the window driver returned no window");
-    save(paths, deps, { ...moved, conductorWindowId: id });
-    let why;
-    try {
-        const started = await startSession(deps.driver, deps.clock, id, conductorTakeoverLine(manifest, n), "conductor");
-        if (!started.ok)
-            why = `conductor window ${id}: ${started.why}`;
-    }
-    catch (e) {
-        why = `conductor window ${id}: ${errText(e)}`;
-    }
+    const { id, why } = await openConductorWindow(deps, () => conductorLaunchCommand(ctx, deps, "conductor", closed.target), conductorTakeoverLine(manifest, n), (window) => save(paths, deps, { ...moved, conductorWindowId: window }));
+    if (id === undefined)
+        return fail(why);
     if (why !== undefined) {
         try {
             await closeWindow(deps.driver, deps.clock, id);
         }
         catch { }
-        return fail(why);
+        return fail(CONDUCTOR_OUT.conductorWindow(id, why));
     }
     const opened = CONDUCTOR_OUT.conductorOpened(id);
     deps.out(opened);
@@ -932,6 +1217,7 @@ async function conductorUnattended(ctx, deps, command, manifest) {
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
 const OPEN_FLAGS = new Set(["--record", "--target", "--manifest", "--wave"]);
+const START_FLAGS = new Set(["--record", "--by"]);
 const REPLY_FLAGS = ["--ratify", "--overturn", "--ticket", "--accept", "--topic"];
 const UNATTENDED_FLAGS = new Map([
     ["list", ["--ticket"]], ["cap", []], ["answer", [...REPLY_FLAGS, "--scenarios", "--text"]], ["take-answers", []],
@@ -984,6 +1270,17 @@ function parseUnattendedArgv(cmd, rest, allowed) {
     const reply = parseReply(flags);
     return reply === undefined ? undefined : wrap({ cmd: "answer", reply });
 }
+function flagValues(rest, allowed) {
+    if (rest.length === 0 || rest.length % 2 !== 0)
+        return undefined;
+    const flags = new Map();
+    for (let i = 0; i < rest.length; i += 2) {
+        if (!allowed.has(rest[i]) || flags.has(rest[i]))
+            return undefined;
+        flags.set(rest[i], rest[i + 1]);
+    }
+    return flags;
+}
 export function parseConductorArgv(argv) {
     const [cmd, ...rest] = argv;
     if (cmd === undefined)
@@ -995,15 +1292,14 @@ export function parseConductorArgv(argv) {
     const allowed = UNATTENDED_FLAGS.get(cmd);
     if (allowed !== undefined)
         return parseUnattendedArgv(cmd, rest, allowed);
-    if ((cmd !== "open" && cmd !== "precheck") || rest.length === 0 || rest.length % 2 !== 0)
+    if (cmd !== "open" && cmd !== "precheck" && cmd !== "start")
         return undefined;
-    const flags = new Map();
-    for (let i = 0; i < rest.length; i += 2) {
-        if (!OPEN_FLAGS.has(rest[i]) || flags.has(rest[i]))
-            return undefined;
-        flags.set(rest[i], rest[i + 1]);
-    }
+    const flags = flagValues(rest, cmd === "start" ? START_FLAGS : OPEN_FLAGS);
+    if (flags === undefined)
+        return undefined;
     const record = flags.get("--record");
+    if (cmd === "start")
+        return record === undefined ? undefined : { cmd, request: { record, by: flags.get("--by") } };
     if (record !== undefined) {
         const branch = flags.get("--target");
         if (flags.size !== (branch === undefined ? 1 : 2) || record === "" || branch === "" || branch?.startsWith("-"))
@@ -1033,12 +1329,37 @@ async function runCommand(command, ctx, deps) {
         case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
     }
 }
+const isStartPath = (p) => /^[\p{L}\p{M}\p{Nd}._/-]{1,240}$/u.test(p) && !/^[-/]/.test(p) && !p.split("/").some((part) => part === "." || part === "..");
+const isStartLabel = (label) => /^[\p{L}\p{M}\p{Nd}._@:-]{1,64}$/u.test(label);
+async function runStart(request, deps, cwd) {
+    const wrong = (line) => {
+        deps.err(line);
+        return 2;
+    };
+    if (!isStartPath(request.record))
+        return wrong(CONDUCTOR_OUT.startBadPath);
+    if (request.by !== undefined && !isStartLabel(request.by))
+        return wrong(CONDUCTOR_OUT.startBadLabel);
+    const ctx = resolveConductorContext(cwd, deps.git);
+    if ("error" in ctx) {
+        deps.err(CONDUCTOR_OUT.notReady(CONDUCTOR_OUT.startNotRepo));
+        return 1;
+    }
+    const record = toPrimaryKey(ctx.primary, path.resolve(cwd, request.record));
+    if (!isStartPath(record))
+        return wrong(CONDUCTOR_OUT.startBadPath);
+    const mark = pathMarker(ctx.primary);
+    const marked = { ...deps, out: (line) => deps.out(mark(line)), err: (line) => deps.err(mark(line)) };
+    return conductorStart(ctx, marked, { ...request, record });
+}
 export async function runConductorCli(argv, deps, cwd) {
     const parsed = parseConductorArgv(argv);
     if (parsed === undefined) {
         deps.err(CONDUCTOR_USAGE);
         return 2;
     }
+    if (parsed.cmd === "start")
+        return runStart(parsed.request, deps, cwd);
     let command = parsed;
     if (command.cmd === "open" || command.cmd === "precheck") {
         const t = command.target;
