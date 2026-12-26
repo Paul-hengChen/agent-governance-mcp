@@ -1,4 +1,5 @@
 import { type WaveDoneAt, type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceKnowledgeMode } from "./config.js";
+import { type ConductorEventLog } from "./conductor-events.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 import { type PrHostResolution } from "./pr-host.js";
@@ -106,6 +107,7 @@ export interface ConductorDeps {
     out: (line: string) => void;
     err: (line: string) => void;
     now: () => Date;
+    events?: ConductorEventLog;
 }
 export interface ConductorPaths {
     state: string;

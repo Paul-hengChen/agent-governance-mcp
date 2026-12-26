@@ -317,6 +317,10 @@ function loadConfigEntry(workspacePath) {
     if (typeof prAutoMerge === "boolean") {
         result.prAutoMerge = prAutoMerge;
     }
+    const conductorEvents = migration.payload.conductorEvents;
+    if (typeof conductorEvents === "boolean") {
+        result.conductorEvents = conductorEvents;
+    }
     const roleGuides = parseRoleGuides(migration.payload.roleGuides);
     if (roleGuides !== null) {
         result.roleGuides = roleGuides;

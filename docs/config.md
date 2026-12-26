@@ -60,6 +60,7 @@ How the file is read:
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
 | `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`) |
 | `unattendedAfterMinutes` | positive integer | the lane launcher, the conductor, the integrator |
+| `conductorEvents` | boolean | the conductor |
 | `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm`, `spec-workshop` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
@@ -241,7 +242,7 @@ Semantics:
 - **Default `local`, at `agc init` time only.** `agc init` without the flag records `"local"` on a workspace where no artifact path is tracked yet. **Exception:** if any artifact path is already tracked, the run without the flag records nothing and asks you to choose, because `local` exclude rules would have no effect on files git already tracks.
 - **Absence is not `local`.** Nothing fills in a value. Only the exact strings `"local"` and `"repo"` count; anything else (absent, misspelled, not a string) reads as undeclared and is never an error.
 - **Advisory drift check.** `agc check` compares the declared value with the repository (`local`: exclude rules present and nothing tracked; `repo`: no artifact exclude rule present) and prints one line per mismatch. It never changes the exit code.
-- **Who reads it.** `agc init`, `agc check` and `agc eject`, in the folder they run in; the conductor, to decide where it reads the config from (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)); and the integrator, which under `"local"` reads a lane's reports in the lane's worktree, because they are not on its branch.
+- **Who reads it.** `agc init`, `agc check` and `agc eject`, in the folder they run in; the conductor, to decide where it reads the config from (see [The conductor](#the-conductor--what-it-reads)); and the integrator, which under `"local"` reads a lane's reports in the lane's worktree, because they are not on its branch.
 
 `agc check` also runs an information-hygiene scan and an added-comment scan. Neither has a config key; the hygiene scan's keyword list is named by the `AGC_HYGIENE_KEYWORDS` environment variable (see [Environment variables](#environment-variables)). Both are described in [docs/install.md](install.md#keeping-governance-artifacts-out-of-git-agc-init---artifactslocalrepo).
 
@@ -462,7 +463,7 @@ Semantics:
 - **A conductor waits for the merge under `"pr-open"` too.** Before it closes a wave, the conductor also runs `fanout.mjs handoff --check` on the manifest, and that check passes only once the wave has merged into the target branch. So with a conductor the next wave opens after the merge under both values, and until then `conductor.mjs wave-done` answers with a line that names this check. This is a known limit; without a conductor the setting works as described here.
 - **A deleted branch under `"pr-open"`.** Once `agc feature finish --shipped` has deleted the depended-on lane's branch, the launcher checks the branch tip it recorded while the branch existed; a finish record alone does not count. A lane the launcher never saw (started by hand) has no recorded tip, so its dependents keep waiting: start them by hand once the work has merged.
 - **Dependencies under `"merged"`.** The next wave starts only after the previous wave's pull request has merged, so a deleted branch with a finish record counts as merged once the depended-on lane's work has also landed in the ref the dependent lane starts from. Work that is still only on the integration branch does not count: the launcher lists the lane as waiting until the wave's pull request has merged.
-- **Who reads it.** The lane launcher, from the primary checkout's `.current/.config.json`, and the conductor, from the primary checkout only under `"artifacts": "local"` and from `origin/<target>` otherwise (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)). The integrator also acts on it: it arms auto-merge only under `"merged"`, and under `"pr-open"` it reports wave-done once the pull request is open.
+- **Who reads it.** The lane launcher, from the primary checkout's `.current/.config.json`, and the conductor, from the primary checkout only under `"artifacts": "local"` and from `origin/<target>` otherwise (see [The conductor](#the-conductor--what-it-reads)). The integrator also acts on it: it arms auto-merge only under `"merged"`, and under `"pr-open"` it reports wave-done once the pull request is open.
 
 ### `prHost` — pull-request host (optional)
 
@@ -492,7 +493,7 @@ With no key (or a value that is not usable), the host is resolved at run time fr
 Semantics:
 
 - **Optional.** `"github"`, `"azure-devops"` or `"none"`. Any other value is dropped silently and the host comes from origin; it is never an error.
-- **The key always wins.** When the key is set, the origin remote is not read. The conductor sees the key only where it reads the config (see [The conductor](#the-conductor--what-it-reads-no-key-of-its-own)). With no key, the conductor and the integrator resolve the host from origin by the table above, through the same function, so the two always agree.
+- **The key always wins.** When the key is set, the origin remote is not read. The conductor sees the key only where it reads the config (see [The conductor](#the-conductor--what-it-reads)). With no key, the conductor and the integrator resolve the host from origin by the table above, through the same function, so the two always agree.
 - **Recording it.** `agc init --pr-host=github|azure-devops|none` writes the key (overwriting an earlier value) and prints `agc init — prHost <value> recorded`. An invalid value exits 2 and writes nothing. Running `agc init` again without the flag keeps a key already set and prints no host line.
 - **`agc pr-host`** prints the resolved host and where it came from (the config key, or the origin host when the key is not set) and changes nothing. The integrator runs it before opening a pull request.
 - **spec-workshop** reads the key (else the origin URL) before opening the pull request for its discussion record: it runs `gh pr create` only when the host is `github`, and otherwise asks the human to open or merge the pull request.
@@ -543,6 +544,30 @@ Semantics:
 - **What it needs.** It works only under a conductor, with `prAutoMerge` `true` and `waveDoneAt` `merged` (the default). When one of them is missing, every question waits for the human. `conductor.mjs open` prints a line when the key is set and `prAutoMerge` or `waveDoneAt` does not fit.
 - **The two subagents.** Copy the templates `spec-workshop` and `ticket-reviewer` from agc's `templates/claude-code-agents/` into the directory where Claude Code looks for subagents, for example `~/.claude/agents/`.
 - **Who reads it.** The lane launcher, the conductor and the integrator, from the primary checkout's `.current/.config.json`. With the key set, the launcher also resumes a stopped ticket on an agent ruling, a `代理` row of the manifest's Decisions table, and `conductor.mjs state` prints the value.
+
+### `conductorEvents` — the conductor's event file (optional)
+
+Makes the conductor's script write each of its notices as one line of a file, so that a program outside agc can read them and, for example, pass them on to a chat program. The script writes the lines; agc itself sends nothing, and no session is told to send anything.
+
+```json
+{
+  "conductorEvents": true
+}
+```
+
+| Value | The conductor's script |
+|---|---|
+| `true` | writes its notices to the event file |
+| absent, or any other value | writes no line, and creates and renames no event file |
+
+Semantics:
+
+- **Optional.** Only `true` switches it on. Any other value (`false`, `1`, the string `"true"`) leaves it off; it is never an error. `agc init` never writes the key.
+- **Where the file is.** `agc-conductor-events.jsonl` in the directory `git rev-parse --git-common-dir` prints, beside the conductor's own state, so git never tracks it. A new run starts a new file and keeps the file of the run before it as `agc-conductor-events.prev.jsonl`.
+- **The text can leave your machine.** The whole text of every question of the integrator, and every list the conductor shows you, is written to the file, so a program that reads it can send that text off the machine. The path of the primary checkout is written `<primary>` and your home directory `~`; agc looks for nothing else in a text.
+- **A line that cannot be written stops nothing.** The command prints `conductor: event not written — <why>` on standard error, and does and prints everything else as it does without the key.
+- **Who reads it.** Only the conductor's script, at each command, from the primary checkout's `.current/.config.json`, also when `artifacts` is not `"local"`.
+- **The format** of the file, when each line is written and how a program reads it are in [docs/bridge-contract.md](bridge-contract.md).
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
@@ -598,9 +623,9 @@ Semantics:
 - **Loaded by Claude Code.** When [`host`](#host--the-agent-host-role-guides-are-composed-for-optional) is `"claude-code"` and the path is exactly `.claude/skills/<name>/SKILL.md`, agc does not paste the body: the role guide block gives the folder line and an instruction to invoke the skill (its front matter `name`, else `<name>`) with the Skill tool before the core step it belongs to, and Claude Code handles the skill's own fields. Two costs: the agent must actually invoke it (the server does not check); and a personal `~/.claude/skills/` skill of the same name is loaded instead of the file `roleGuides` names. The skill's `allowed-tools` applies when the agent invokes it, as it does when you do. In every other case the body is pasted.
 - **Host-run fields get no warning.** agc reads only `name` (for the Skill tool instruction), `compatibility` and `metadata.recommended_model`, and never checks `name` or `description` against the Agent Skills format. Fields the host runs, such as `allowed-tools`, `hooks` or `model`, get no warning. When the body is pasted, none of them takes effect (agc serves text only). When Claude Code loads the skill, Claude Code handles them.
 
-### The conductor — what it reads (no key of its own)
+### The conductor — what it reads
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). Every command reads [`conductorEvents`](#conductorevents--the-conductors-event-file-optional), from the primary checkout too. It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. With `conductorEvents` `true` it also writes the event file `agc-conductor-events.jsonl` there.
 
 To start a run, invoke the `conductor` prompt in the primary checkout, then send the path of your approved discussion record (the file spec-workshop wrote under `docs/discussions/`) as the next message. To ask what still stops a run before you start it, run `node <agc>/scripts/conductor.mjs precheck --record <record> [--target <branch>]` in the primary checkout, where `<agc>` is the folder agc is installed in. It runs the checks of `open --record` and looks where the record is: the version in your checkout must be the one on the target branch (`origin/<target>`), or, under `"knowledge": "local"`, the record must be in the primary checkout. It goes through every check and prints one `not ready — <reason>` line for each condition that is not met. It opens no window, starts no session and writes neither `agc-conductor.json` nor the mailbox; it only runs the `git fetch` that `open` also runs. It exits 0 when all conditions are met and exits 1 otherwise; wrong arguments, or a record that cannot be read, print the usage and exit 2.
 

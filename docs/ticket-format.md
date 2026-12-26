@@ -194,7 +194,8 @@ mirror; nothing is mirrored unless a person asks for it.
 - Before work starts and again before acceptance, a source item's current revision is compared with the
   recorded one; a change is reported to a person, never copied into the ticket file.
 - Writing to a source item (its state, stop reason and pull-request number) is off unless the tracker map
-  turns it on. A stop's open question is never posted by a tool: it is drafted for a person to post or not.
+  turns it on. A stop's open question is never posted to a tracker item by a tool: it is drafted for a person
+  to post or not.
 - Without a mirror request nothing is written to a tracker. Reading an item and comparing its revision stay
   allowed.
 

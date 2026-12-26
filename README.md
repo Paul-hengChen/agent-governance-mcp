@@ -275,6 +275,7 @@ Each role's procedure is plain Markdown under `content/`.
 - [docs/architecture.md](docs/architecture.md) — the gate pipeline and state machine
 - [docs/ticket-format.md](docs/ticket-format.md) — the ticket file format
 - [docs/config.md](docs/config.md) — workspace configuration
+- [docs/bridge-contract.md](docs/bridge-contract.md) — the contract with a program outside agc that follows a run
 - [CHANGELOG.md](CHANGELOG.md) — what changed in each version
 - [CONTRIBUTING.md](CONTRIBUTING.md) — working on this server
 

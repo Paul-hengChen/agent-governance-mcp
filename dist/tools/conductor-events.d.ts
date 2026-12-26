@@ -1,0 +1,102 @@
+import type { ConductorContext, ConductorDeps } from "./conductor.js";
+export declare const CONDUCTOR_EVENTS_FILE = "agc-conductor-events.jsonl";
+export declare const CONDUCTOR_EVENTS_PREV_FILE = "agc-conductor-events.prev.jsonl";
+export type RunStarted = {
+    type: "run-started";
+    kind: "progress";
+    text: string;
+    record: string;
+    target: string;
+};
+export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
+export type ConductorEvent = RunStarted | {
+    type: "integrator-opened";
+    kind: "progress";
+    text: string;
+    wave: number;
+    window: string;
+    manifest?: string;
+} | {
+    type: "wave-closed";
+    kind: "progress";
+    text: string;
+    wave: number;
+    manifest: string;
+    prs: number[];
+} | {
+    type: "conductor-opened";
+    kind: "progress";
+    text: string;
+    window: string;
+} | {
+    type: "run-ended";
+    kind: "progress" | "human-only";
+    text: string;
+    manifest: string;
+    waiting: {
+        lane: string;
+        why: string[];
+    }[];
+} | {
+    type: "question";
+    kind: "timed-question" | "human-only";
+    text: string;
+    mail: number;
+    window: string;
+    deadline?: string;
+} | {
+    type: "list";
+    kind: "human-only" | "progress";
+    text: string;
+    manifest: string;
+} | {
+    type: "close-window-by-hand";
+    kind: "human-only";
+    text: string;
+} | {
+    type: "integrator-gone";
+    kind: "problem";
+    text: string;
+    wave: number;
+    window: string;
+} | {
+    type: "window-not-closed";
+    kind: "problem";
+    text: string;
+    window: string;
+    of: "integrator" | "conductor";
+} | {
+    type: "conductor-not-opened";
+    kind: "problem";
+    text: string;
+} | {
+    type: "pr-unverifiable";
+    kind: "problem";
+    text: string;
+    pr: number;
+} | {
+    type: "refused";
+    kind: "problem";
+    text: string;
+    command: RefusedCommand;
+} | {
+    type: "alive";
+    kind: "alive";
+    text: string;
+    step: string;
+    wave: number;
+};
+export interface ConductorEventLog {
+    begin(first: RunStarted): Promise<void>;
+    add(...events: ConductorEvent[]): Promise<void>;
+}
+export declare const EVENTS_OUT: {
+    notWritten: (why: string) => string;
+    runStarted: (record: string, target: string) => string;
+    waveClosed: (wave: number, manifest: string, prs: number[]) => string;
+    alive: (step: string, wave: number) => string;
+};
+export declare const formatUtcSecond: (d: Date) => string;
+export declare function runStartedEvent(record: string, target: string): RunStarted;
+export declare function openConductorEvents(ctx: ConductorContext, deps: Pick<ConductorDeps, "now" | "err">): ConductorEventLog | undefined;
+//# sourceMappingURL=conductor-events.d.ts.map
