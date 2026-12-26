@@ -1,6 +1,6 @@
 {
   "name": "agent-governance-mcp",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "MCP server that gives AI coding agents across IDEs and sessions one constitution, role SOPs and shared project state — and rejects invalid state writes on the server side.",
   "type": "module",
   "main": "dist/index.js",
