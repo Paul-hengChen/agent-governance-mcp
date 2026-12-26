@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
-import { EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent } from "./conductor-events.js";
+import { EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent, } from "./conductor-events.js";
 import { isManifestClosed, parseManifest, resolveWorktree } from "./fanout-manifest.js";
 import { OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes, hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
@@ -288,16 +288,35 @@ export function findWaveDoneReport(messages, floor) {
     }
     return undefined;
 }
+function questionMails(messages, floor) {
+    return messages.map((msg, i) => ({ msg, place: i + 1 }))
+        .filter(({ msg, place }) => place > floor && msg.headers.type?.trim() === "question");
+}
 export function findQuestions(messages, floor) {
-    const out = [];
-    for (let i = Math.max(0, floor); i < messages.length; i++) {
-        const msg = messages[i];
-        if (msg.headers.type?.trim() !== "question")
-            continue;
+    return questionMails(messages, floor).map(({ msg, place }) => {
         const question = msg.body.replace(/\s+/g, " ").trim();
-        out.push({ seq: msg.headers.seq?.trim() ?? String(i + 1), question: question === "" ? DASH : question });
-    }
-    return out;
+        return { seq: msg.headers.seq?.trim() ?? String(place), question: question === "" ? DASH : question };
+    });
+}
+const MAIL_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+function questionDeadline(time, minutes) {
+    const deadline = new Date(MAIL_TIME_RE.test(time) ? Date.parse(time) + minutes * 60_000 : NaN);
+    return Number.isNaN(deadline.getTime()) ? undefined : formatUtcSecond(deadline);
+}
+function questionEvents(messages, floor, window, minutes) {
+    return questionMails(messages, floor).map(({ msg, place }) => {
+        const seq = msg.headers.seq?.trim() ?? "";
+        const asked = {
+            type: "question",
+            text: msg.body.trim() === "" ? "" : msg.body.replace(/^\s*\n/, "").replace(/\n\s*$/, ""),
+            mail: /^\d{1,15}$/.test(seq) ? Number(seq) : place,
+            window,
+        };
+        if (minutes === undefined || !(msg.headers.re ?? "").split(/\s+/).includes("timed"))
+            return { ...asked, kind: "human-only" };
+        const deadline = questionDeadline(msg.headers.time?.trim() ?? "", minutes);
+        return { ...asked, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
+    });
 }
 export function hasWaveDoneReport(messages, floor) {
     return findWaveDoneReport(messages, floor) !== undefined;
@@ -530,12 +549,17 @@ async function liveWindow(ctx, deps) {
     }
     return { paths: l.paths, state: l.state, id };
 }
+function windowNotClosed(text, window, of) {
+    return { type: "window-not-closed", kind: "problem", text, window, of };
+}
 export async function conductorClose(ctx, deps) {
     const w = await liveWindow(ctx, deps);
     if (w === undefined)
         return 1;
     if ((await closeWindow(deps.driver, deps.clock, w.id)) !== "closed") {
-        deps.err(CONDUCTOR_OUT.notClosed(w.id));
+        const notClosed = CONDUCTOR_OUT.notClosed(w.id);
+        deps.err(notClosed);
+        await deps.events?.add(windowNotClosed(notClosed, w.id, "integrator"));
         return 1;
     }
     const { version: _v, updatedAt: _u, ...rest } = w.state;
@@ -644,7 +668,9 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
             const pr = judgePr(ctx, deps, lookup, run, number, resolved.waveDoneAt);
             if ("unverifiable" in pr) {
                 unverifiable = true;
-                deps.err(CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable));
+                const text = CONDUCTOR_OUT.prUnverifiable(number, pr.unverifiable);
+                deps.err(text);
+                await deps.events?.add({ type: "pr-unverifiable", kind: "problem", text, pr: number });
             }
             else if (!pr.met) {
                 facts.push(pr.fact);
@@ -659,7 +685,9 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
             return 1;
         if (state.windowId !== null) {
             if ((await closeWindow(deps.driver, deps.clock, state.windowId)) !== "closed") {
-                deps.err(CONDUCTOR_OUT.notClosed(state.windowId));
+                const notClosed = CONDUCTOR_OUT.notClosed(state.windowId);
+                deps.err(notClosed);
+                await deps.events?.add(windowNotClosed(notClosed, state.windowId, "integrator"));
                 return 1;
             }
             deps.out(CONDUCTOR_OUT.closed(state.windowId));
@@ -744,9 +772,11 @@ async function handOver(ctx, deps, paths, closed, manifest, n) {
     const { version: _v, updatedAt: _u, ...rest } = closed;
     const earlier = closed.conductorWindowId;
     const moved = { ...rest, previousConductorWindowId: earlier, conductorReminderDue: earlier === null };
-    const fail = (why) => {
+    const fail = async (why) => {
         save(paths, deps, { ...moved, conductorWindowId: null });
-        deps.err(CONDUCTOR_OUT.conductorNotOpened(why));
+        const text = CONDUCTOR_OUT.conductorNotOpened(why);
+        deps.err(text);
+        await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
         return 1;
     };
     let id;
@@ -787,11 +817,15 @@ async function settlePreviousConductor(deps, paths) {
     const { version: _v, updatedAt: _u, ...rest } = r.state;
     const prev = r.state.previousConductorWindowId;
     if (prev !== null) {
-        if ((await closeWindow(deps.driver, deps.clock, prev)) === "closed")
+        const closed = (await closeWindow(deps.driver, deps.clock, prev)) === "closed";
+        const notClosed = CONDUCTOR_OUT.conductorNotClosed(prev);
+        if (closed)
             deps.out(CONDUCTOR_OUT.conductorClosed(prev));
         else
-            deps.err(CONDUCTOR_OUT.conductorNotClosed(prev));
+            deps.err(notClosed);
         save(paths, deps, { ...rest, previousConductorWindowId: null });
+        if (!closed)
+            await deps.events?.add(windowNotClosed(notClosed, prev, "conductor"));
     }
     else if (r.state.conductorReminderDue) {
         deps.out(CONDUCTOR_OUT.conductorReminder);
@@ -814,6 +848,8 @@ export async function conductorCheck(ctx, deps) {
     if (!l.ok)
         return 1;
     const { paths, state } = l;
+    const { step, wave } = state ?? { step: "none", wave: 0 };
+    await deps.events?.add({ type: "alive", kind: "alive", text: EVENTS_OUT.alive(step, wave), step, wave });
     if (state === undefined || !isOpenStep(state.step) || state.windowId === null) {
         deps.out(stateLine(state, paths));
         return 0;
@@ -825,18 +861,22 @@ export async function conductorCheck(ctx, deps) {
     }
     if (alive) {
         deps.out(CONDUCTOR_OUT.ok(state.wave, state.windowId));
-        for (const q of findQuestions(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
+        const messages = parseMailboxMessages(readText(paths.toLane));
+        for (const q of findQuestions(messages, state.reportFloor)) {
             deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));
         }
+        await deps.events?.add(...questionEvents(messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
         return 0;
     }
     if (hasWaveDoneReport(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
         deps.out(stateLine(state, paths));
         return 0;
     }
-    deps.err(CONDUCTOR_OUT.gone(state.wave, state.manifest ?? state.record ?? DASH, state.windowId));
+    const gone = CONDUCTOR_OUT.gone(state.wave, state.manifest ?? state.record ?? DASH, state.windowId);
+    deps.err(gone);
     const { version: _v, updatedAt: _u, ...rest } = state;
     save(paths, deps, { ...rest, step: "integrator-gone" });
+    await deps.events?.add({ type: "integrator-gone", kind: "problem", text: gone, wave: state.wave, window: state.windowId });
     return 1;
 }
 async function integratorOpen(deps, state, manifestKey) {
@@ -867,7 +907,8 @@ async function conductorUnattended(ctx, deps, command, manifest) {
         refuse(UNATTENDED_OUT.refusedUnreadable(named));
         return 2;
     }
-    return runUnattended({
+    const printed = [];
+    const code = await runUnattended({
         ...ctx,
         mailboxDir: paths.mailboxDir,
         manifestKey,
@@ -875,10 +916,18 @@ async function conductorUnattended(ctx, deps, command, manifest) {
         recordNames,
         integratorOpen: () => integratorOpen(deps, state, manifestKey),
         mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
-        out: deps.out,
+        out: (line) => {
+            deps.out(line);
+            printed.push(line);
+        },
         refuse,
         now: deps.now,
     }, command);
+    if (command.cmd === "list" && command.ticket === undefined && printed.length > 0) {
+        const kind = printed[0] === UNATTENDED_OUT.empty(manifestKey) ? "progress" : "human-only";
+        await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey });
+    }
+    return code;
 }
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
@@ -970,6 +1019,8 @@ export function parseConductorArgv(argv) {
     const n = Number(wave);
     return Number.isSafeInteger(n) ? { cmd: "open", target: { manifest, wave: n } } : undefined;
 }
+const REFUSED_COMMANDS = ["state", "open", "close", "wake", "wave-done", "check"];
+const writesRefusal = (cmd) => REFUSED_COMMANDS.includes(cmd);
 async function runCommand(command, ctx, deps) {
     switch (command.cmd) {
         case "state": return conductorState(ctx, deps);
@@ -1013,7 +1064,19 @@ export async function runConductorCli(argv, deps, cwd) {
         return command.cmd === "unattended" && command.command.cmd === "cap" ? 2 : 1;
     }
     const events = openConductorEvents(ctx, deps);
-    return runCommand(command, ctx, events === undefined ? deps : { ...deps, events });
+    if (events === undefined)
+        return runCommand(command, ctx, deps);
+    const refusals = [];
+    const err = (line) => {
+        deps.err(line);
+        if (line.startsWith(CONDUCTOR_OUT.refused("")))
+            refusals.push(line);
+    };
+    const code = await runCommand(command, ctx, { ...deps, events, err });
+    if (refusals.length > 0 && writesRefusal(command.cmd)) {
+        await events.add({ type: "refused", kind: "problem", text: refusals.join("\n"), command: command.cmd });
+    }
+    return code;
 }
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const AZ_STATE = new Map([["completed", "MERGED"], ["active", "OPEN"], ["abandoned", "CLOSED"]]);
