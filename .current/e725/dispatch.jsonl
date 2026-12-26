@@ -4,3 +4,5 @@
 {"ts":"2026-12-26T19:04:32.763Z","feature":"e725-integrator-stop-mail","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:05:41.129Z","feature":"e725-integrator-stop-mail","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:09:19.023Z","feature":"e725-integrator-stop-mail","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:09:52.225Z","feature":"e725-integrator-stop-mail","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:10:48.785Z","feature":"e725-integrator-stop-mail","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
