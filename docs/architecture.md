@@ -138,6 +138,26 @@ Gate metadata (error code, producer, envelope, trigger edge, arm condition, clea
 
 ---
 
+## What the server does with the fields of `tw_update_state`
+
+The tool's schema tells a caller how to fill a field: who writes it, its shape and limits, and which code rejects a wrong value. What the server does with a field afterwards, where it is kept and what it replaced:
+
+- **`qa_suite_result`** — `{passed, total, failed?, exit_code?, command?}`, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. When the server records the judge report (`agent_id` code-reviewer, `status` PASS or FAIL, with `qa_review` or, in file mode, any of `qa_suite_result.exit_code`, `qa_suite_result.failed`, `expected_red_diff`, `ac_execution_log`), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when `command` is given; the failed and exit-code parts only when given — followed by the `qa_review` text (file mode: `qa_reports/review_<id>.md`; SQLite: each `reports` row's notes, where `failed` and `exit_code` are not recorded).
+- **`expected_red_diff`** — `"skipped-no-manifest"`, or `{manifest_entries, still_red: [{test, disposition}], red_off_manifest: [{test, disposition}]}`; test ≤ 500, disposition ≤ 200 characters, each list ≤ 200 rows. File mode: the server writes it as the `## Expected-Red Diff` section of each id's judge report, after the `qa_review` text.
+- **`ac_execution_log`** — one `{scenario_id, ran, outcome, result}` per entry; `result` is pass, fail or manual; scenario_id ≤ 64, ran ≤ 300, outcome ≤ 200 characters; ≤ 200 entries. File mode: the server writes each entry as `- <scenario_id> — <ran> — <outcome> — <result>` under `## AC Execution Log` in each id's judge report, after the `qa_review` text, and the per-scenario check reads that section.
+- **`review_task_ids`** — the target(s) the `qa_review` evidence auto-record stamps (file mode: `qa_reports/review_<id>.md`; SQLite: `reports` rows). The server never falls back to "every open task". Never persisted.
+- **`external_refs`** — `state` is one of fetched, indexed, user-confirmed-ignorable, unresolved. Feature-scoped: dropped on `active_feature` change.
+- **`next_role`** — enum-validated metadata, never carried forward across writes that omit it. Replaces the legacy `next_role: <role>` line in `pending_notes` (handoff schema v7).
+- **`resume_of`** — replaces the legacy `resume_of: <role>` line in `pending_notes` (handoff schema v7).
+- **`review_verdict`** — replaces the legacy `review: APPROVED|CHANGES_REQUESTED` line in `pending_notes` (handoff schema v7).
+- **`dispatch_pins`** — unknown keys are rejected; the four tier names are `opus`, `sonnet`, `haiku`, `fable`. A tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is not accepted. A value outside the four is rejected at the tool boundary (before any gate), and the rejection names the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by `tw_get_state` as `dispatch_pins_advisory`, not rejected on read. Not re-armed on PM re-entry. The map itself gates no transition and is persisted in file mode only. Replaces the legacy `dispatch_pins: <role>=<model>` convention in `pending_notes` (handoff schema v8).
+- **`dispatch_mode`** — handoff schema v11.
+- **`cut_approved_source`** — handoff schema v14. Client-settable. A malformed value (missing prefix, empty feature name) is dropped at parse time, never rejected at the boundary. Feature-scoped like `dispatch_mode`: dropped on `active_feature` change, not re-armed on PM re-entry. Absence means non-inherited, the safe direction.
+- **`dispatch_mechanism`**, **`dispatch_mechanism_tier`** — handoff schema v15. Never carried forward. The tier is not validated against a model vocabulary; beside `dispatch_mechanism` it makes a pin-vs-actual mismatch against `dispatch_pins` visible in the record.
+- **`lease_override`** — the trust mechanics of `cut_approved` (Constitution §3.1), but usable on any edge, not build-entry-pinned. The rejection of an override without its note names the missing note in its hint. Never persisted, never carried forward: a later write omitting it is evaluated by the normal lease predicate. Ignored in SQLite/HTTP mode.
+
+---
+
 ## Routing chain
 
 ```
@@ -380,6 +400,112 @@ In SQLite mode the gates differ from file mode:
 - **One is stricter.** `FEATURE_LEASE_HELD` ignores `lease_override`.
 
 Switch by passing `--port <n> [--db <path>]` to the server binary. See [docs/http-mode.md](http-mode.md).
+
+---
+
+## Source layout
+
+What each source file does. `CLAUDE.md` keeps one line for each directory.
+
+```
+index.ts                  MCP server entry: iterates the registries, resolves the
+                          workspace path, picks stdio or HTTP transport
+tools/registry.ts         TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS HERE
+tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 15-step
+                          UPDATE_STATE_GATE_PIPELINE (the write path)
+tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
+tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
+tools/handoff-write.ts    handoff serialize + atomic publish (writeHandoffState)
+tools/handoff-types.ts    HandoffState shape
+tools/tasks.ts            thin delegator — routes task ops through getActiveStorage()
+tools/tasks-file.ts       file-based task operations (markdown checkbox parsing)
+tools/tasks-lane-migrate.ts  root tasks.md -> lane-local .current/<lane>/tasks.md migration
+tools/sync.ts             tw_sync — ledger -> task list reconcile
+tools/drift.ts            tw_detect_drift: handoff vs tasks comparison + drift compression
+tools/evidence-lookup.ts  archive-aware QA-evidence lookup for drift.ts
+tools/role.ts             tw_switch_role — returns the constitution and the role's SOP
+tools/skill-frontmatter.ts  parses recommended_model out of role SOP frontmatter
+tools/storage.ts          HandoffStorage interface + getActiveStorage()/setActiveStorage()
+tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)
+tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, ...)
+tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
+                          HOP_CAP=14, SR_RETURN_CAP=2)
+tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
+tools/evidence-file.ts    judge-report resolver + parsers; gates/qa-review.ts writes and checks file-mode evidence
+tools/stale-notify.ts     stale in-flight dispatch advisory
+tools/telemetry.ts        gate-fire telemetry sidecar writer
+tools/metrics.ts          metrics record writer: one per feature and version, at the judge's PASS (file mode)
+tools/gate-stats.ts       tw_gate_stats — telemetry/metrics sidecar aggregation
+tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader and writer
+tools/dispatch-log.ts     append-only per-hop dispatch-mechanism sidecar
+tools/rag.ts              PRD chunking + embeddings (SQLite mode)
+tools/rag-coalesce.ts     shared registry of the PRD indexing runs in flight
+tools/lane-paths.ts       sole owner of the lane-scoped .current/<lane>/ filenames
+tools/lane-registry.ts    read-only lane registry from `git worktree list`
+tools/lane-status.ts      integrator lane observability + roll-up (scripts/lane-status.mjs)
+tools/lane-migrate.ts     flat -> lane-scoped .current/ layout migration
+tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
+                          (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
+tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
+                          windows, usage-limit pauses (scripts/lane-launch.mjs)
+tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
+tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies
+                          (list, cap, answer and take-answers of scripts/conductor.mjs)
+tools/fanout-*.ts         fan-out manifest parse / render / ownership + cut checks
+                          and the wave handoff section (scripts/fanout.mjs)
+tools/feature-rollup.ts   feature-level cost roll-up across lane worktrees (reporting only)
+tools/join-precondition.ts  join-ticket build-entry self-check (not a pipeline gate)
+tools/merge-invariants.ts post-merge ledger/sidecar preservation check (scripts/merge-invariants.mjs)
+tools/ticket-file.ts      ticket-file parser + checker core (scripts/check-tickets.mjs)
+tools/pr-host.ts          pull-request host resolver (agc pr-host)
+tools/trial.ts            agc trial core: scratch copy of a commit, edits, run, remove
+tools/hygiene-scan.ts     information-hygiene scan, an advisory of `agc check`
+tools/comment-*.ts        scan for added comments, an advisory of `agc check`: scanner,
+                          per-language lexers, shared types
+gates/registry.ts         GATE_REGISTRY — one GateDefinition per gate (error code, producer, trigger edge, hint, ...)
+gates/pipeline.ts         runUpdateStatePipeline() step runner
+gates/*.ts                one module per gate predicate
+schema/versions.ts        schema_version constants + migration registries
+schema/migrations-*.ts    handoff / tasks / sqlite / config migration runners
+guards/session.ts         per-(process, workspace) snapshot of "agent read state"
+guards/file-lock.ts       cross-process O_EXCL lock with stale-PID detection
+transport/http.ts         Streamable HTTP transport + auth / origin guard
+lib/                      small shared helpers: render-boundary.ts (renderDataBlock(),
+                          the one labelled, fenced path for reported data into prompt
+                          text), watermark-check.ts, tsconfig-source-dirs.ts
+prompts/build.ts          buildPromptForRole() — composeConstitution() + role SOP + state
+prompts/role-guide.ts     composeRoleSop() — the role SOP part both render paths serve;
+                          core SOP + roleGuides role guide for registered roles
+prompts/text-transforms.ts  stripOriginTags / stripRationale passes
+prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment()
+prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
+prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
+prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
+prompts/coordinator.ts, prompts/coordinator-lite.ts, prompts/<role>.ts
+                          build<Role>Prompt() wrappers the server does not call; the name,
+                          description and SOP of a served prompt are set in PROMPT_REGISTRY
+bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
+bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
+bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
+scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
+content/const-*.md        the constitution, 15 fragments composed by dispatch mode
+content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7
+content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
+content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
+content/partial-*.md      shared prompt partials
+content/server-introduction.md  what agc is and which prompt fits which stage; sent on connect
+templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
+templates/claude-code-agents/ model-pinned Claude Code subagent templates
+templates/ticket.md       the ticket-file template
+specs/                    fan-out manifests; a lane's specs until `agc feature finish` deletes them
+docs/                     user-facing docs (install, config, architecture, ...)
+docs/backlog.md           the backlog: open and done tickets
+docs/tickets/             one ticket file per ticket
+docs/discussions/         discussion records: rulings, wave and approval tables
+test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
+dist/                     compiled output (committed for npx remote usage)
+.claude/skills/           this repo's role guides (roleGuides in .current/.config.json) and its own skills
+```
 
 ---
 

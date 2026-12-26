@@ -42,10 +42,14 @@ export type WorkspaceKnowledgeMode = "local" | "repo";
 export type WaveDoneAt = "merged" | "pr-open";
 export declare const DEFAULT_WAVE_DONE_AT: WaveDoneAt;
 declare const LAUNCH_WINDOW_KINDS: readonly ["lane", "integrator", "conductor"];
+declare const LAUNCH_SETTINGS_KEYS: readonly ["disableClaudeAiConnectors", "enableArtifact", "autoMemoryEnabled", "disableBundledSkills"];
 export type LaunchWindowKind = (typeof LAUNCH_WINDOW_KINDS)[number];
+export type LaunchSettingsKey = (typeof LAUNCH_SETTINGS_KEYS)[number];
+export type LaunchSettings = Partial<Record<LaunchSettingsKey, boolean>>;
 export interface LaunchWindowOptions {
     model?: string;
     effort?: string;
+    settings?: LaunchSettings;
 }
 export type WindowLaunchOptions = Partial<Record<LaunchWindowKind, LaunchWindowOptions>>;
 export type PrHostSetting = "github" | "azure-devops" | "none";

@@ -14,6 +14,9 @@ export const DEFAULT_WAVE_DONE_AT = "merged";
 const isWaveDoneAt = (v) => v === "merged" || v === "pr-open";
 const LAUNCH_WINDOW_KINDS = ["lane", "integrator", "conductor"];
 const LAUNCH_WINDOW_FIELDS = ["model", "effort"];
+const LAUNCH_SETTINGS_KEYS = ["disableClaudeAiConnectors", "enableArtifact", "autoMemoryEnabled", "disableBundledSkills"];
+const NAMEABLE_SETTINGS_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+const isLaunchSettingsKey = (key) => LAUNCH_SETTINGS_KEYS.includes(key);
 const isPrHostSetting = (v) => v === "github" || v === "azure-devops" || v === "none";
 const NODE_MODULES_LINK_UNSAFE_RE = /[*?[\]\\\x00-\x1f\x7f]/;
 function normalizeNodeModulesLink(entry) {
@@ -108,6 +111,23 @@ function parseLaunchOptions(value) {
                 usable[field] = setting;
             else
                 unusable.push(`launchOptions.${kind}.${field}`);
+        }
+        if (Object.hasOwn(fields, "settings")) {
+            const settings = fields.settings;
+            if (!isPlainObject(settings))
+                unusable.push(`launchOptions.${kind}.settings`);
+            else {
+                const kept = {};
+                const leftOut = new Set();
+                for (const [key, setting] of Object.entries(settings)) {
+                    if (isLaunchSettingsKey(key) && typeof setting === "boolean")
+                        kept[key] = setting;
+                    else
+                        leftOut.add(NAMEABLE_SETTINGS_KEY.test(key) ? `launchOptions.${kind}.settings.${key}` : `a key of launchOptions.${kind}.settings`);
+                }
+                unusable.push(...leftOut);
+                usable.settings = kept;
+            }
         }
         options[kind] = usable;
     }

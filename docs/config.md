@@ -399,14 +399,14 @@ Semantics:
   claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}'
   ```
 
-### `launchOptions` — model and effort per kind of window (optional)
+### `launchOptions` — model, effort and settings per kind of window (optional)
 
-The lane launcher and the conductor open windows that run Claude Code. This key names the model and the effort that each kind of window starts with:
+The lane launcher and the conductor open windows that run Claude Code. This key names the model, the effort and the Claude Code settings that each kind of window starts with:
 
 ```json
 {
   "launchOptions": {
-    "lane": { "model": "sonnet", "effort": "high" },
+    "lane": { "model": "sonnet", "effort": "high", "settings": { "autoMemoryEnabled": false } },
     "integrator": { "model": "opus", "effort": "high" },
     "conductor": { "model": "sonnet" }
   }
@@ -421,11 +421,22 @@ The lane launcher and the conductor open windows that run Claude Code. This key 
 
 Semantics:
 
-- **Optional.** Each kind is an optional object with two optional fields. `model` goes to `claude --model` and `effort` to `claude --effort`, as written. An absent field adds no option, so Claude Code chooses as it does without the key: for example the model you last chose with `/model`.
-- **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when a field is not a string or is empty or only whitespace. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
+- **Optional.** Each kind is an optional object with three optional fields. `model` goes to `claude --model` and `effort` to `claude --effort`, as written. An absent field adds no option, so Claude Code chooses as it does without the key: for example the model you last chose with `/model`.
+- **`settings`** leaves out what a window of that kind never uses. It takes four settings of Claude Code, each `true` or `false`; agc adds the ones you name, as written, to the settings it hands the window with `claude --settings`, beside the `permissions` it sets itself (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)). The subagents of the window start with them too. agc names none of them by default; in the example a lane starts without Claude Code's own memory.
+
+  | Key | The window starts without |
+  |---|---|
+  | `"disableClaudeAiConnectors": true` | the connectors of your Claude account |
+  | `"enableArtifact": false` | Claude Code's artifact tools |
+  | `"autoMemoryEnabled": false` | Claude Code's own memory |
+  | `"disableBundledSkills": true` | the skills that come with Claude Code |
+
+  What a key does exactly is in Claude Code's own documentation of its settings; a key that your version of Claude Code does not know is ignored by it. Find out first what the roles in your windows use: a lane that reads a design through a connector of your account needs that connector, and a window without Claude Code's memory sees nothing of what Claude Code was told to remember for the project.
+- **Only these four, and only `true` or `false`.** When one value among the settings has the wrong type, Claude Code uses none of them, so the window would start without the `permissions` of agc too. In a trial with Claude Code 2.1.358 a run with `-p` said nothing about it, and a window started on Claude Code's own request to fix the settings, in place of the message that was typed into it. agc therefore hands over only what it has checked: any other key, `permissions` among them, and any other value is left out and named on standard error. The four change only the window that starts with them. `syncClaudeAiSkills` and `syncClaudeAiPlugins` are not among them for that reason: a window that starts with one of them changes what Claude Code keeps in step with your account for every window on the machine, and a window you open yourself afterwards can start without the plugins of your account until they are fetched again.
+- **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when `model` or `effort` is not a string or is empty or only whitespace, `launchOptions.<kind>.settings` when `settings` is not an object, `launchOptions.<kind>.settings.<key>` when a key is not one of the four or its value is not `true` or `false`. A key that holds anything but letters, digits, `_` and `-`, or more than 64 characters, is named `a key of launchOptions.<kind>.settings`. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
 - **agc does not check that a model or an effort exists.** With an unknown model Claude Code starts and its first request fails; it ignores an unknown effort with a warning.
 - **Who reads it.** The lane launcher, once when it starts, from the primary checkout's `.current/.config.json`. The conductor, each time it opens a window, from the primary checkout under `"artifacts": "local"` and from `origin/<target>` otherwise, so without `"artifacts": "local"` a change counts for the conductor only once it is on the target branch.
-- **A window that you open yourself**, the first conductor included, does not read the key: type `--model` and `--effort` yourself. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
+- **A window that you open yourself**, the first conductor included, does not read the key: type `--model` and `--effort` yourself, and put the settings keys into the `--settings` you type. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
 - **Not for subagents.** The model of a subagent comes from its role's dispatch pin or its own definition, not from this key.
 
 ### `waveDoneAt` — when a wave counts as done (optional)
@@ -589,7 +600,7 @@ Semantics:
 
 ### The conductor — what it reads (no key of its own)
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-and-effort-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
 
 To start a run, invoke the `conductor` prompt in the primary checkout, then send the path of your approved discussion record (the file spec-workshop wrote under `docs/discussions/`) as the next message. To ask what still stops a run before you start it, run `node <agc>/scripts/conductor.mjs precheck --record <record> [--target <branch>]` in the primary checkout, where `<agc>` is the folder agc is installed in. It runs the checks of `open --record` and looks where the record is: the version in your checkout must be the one on the target branch (`origin/<target>`), or, under `"knowledge": "local"`, the record must be in the primary checkout. It goes through every check and prints one `not ready — <reason>` line for each condition that is not met. It opens no window, starts no session and writes neither `agc-conductor.json` nor the mailbox; it only runs the `git fetch` that `open` also runs. It exits 0 when all conditions are met and exits 1 otherwise; wrong arguments, or a record that cannot be read, print the usage and exit 2.
 
