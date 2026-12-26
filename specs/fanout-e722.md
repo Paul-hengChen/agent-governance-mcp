@@ -2,7 +2,7 @@
 base: 2b127363    integration branch: integ/e722
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：進行中 2026-12-26。一波、一條 lane：E722。**
+**狀態：已結案 2026-12-26。一波、一條 lane：E722 經 `integ/e722` 合進 `main`，票是 `done`；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-26-review-followups-run-2.md」，2026-12-26）。票面以 `docs/tickets/E722.md` 與該討論紀錄的 Q1–Q18 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -79,6 +79,30 @@ Q2、Q3、Q4、Q7、Q10、Q13、Q14 不採納，不需要情境；Q8 的第一�
 
 - e722：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 2b12736
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e722 @ 7a219ae）
+- lane-status：primary（main ← integ/e722 @ 7a219ae）release-cd-v6.1.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E722 一條 lane 經 `integ/e722` 合進 `main`，票是 `done`，沒有停票，沒有新發現要開票。lane merge：e722 `e9664384`。
+- lane 紀錄在 `.current/history/2026-12/e722/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。兩份 patch 已照 S17 刪除，留在加入討論紀錄的 commit `1d396425`。
+- 審查：第 1 輪因視窗設定的兩個測試缺口退回（實作沒有缺陷），第 2 輪通過。追加情境 1 個：S18（設定鍵名 64 字元的上限）。
+- 沒有實測的地方：三種視窗的 `settings` 還沒有在真的視窗用過，本波的視窗是用合併前的程式開的；下一次啟動器或調節器開窗時第一次用到。`docs/config.md` 裡 Claude Code 自身行為的敘述來自討論紀錄的試跑，code-reviewer 沒有另行查證。
+- code-reviewer 的 optional 意見（不開票）：`test/e722-launch-settings.test.mjs` 的 S11 測試只讀含 `launchOptions` 的 stderr 行；S18 對同一個分支比對整個 stderr。
+- Q1 要量的三件事（issue #509，pm 第一次用 `sonnet`）：cut 第一次預審就 `close`；pm 追加情境 0 個（S18 是審查後由測試作者追加）；pm 用 1.7 百萬 cache-read token，佔 lane 22.9 百萬的 7.4%。只有一條 lane，而且票附現成 patch。
+- 用量（`scripts/usage-report.mjs`，lane 收工時）：lane 22.9 百萬、整合者視窗 5.7 百萬、調節器 1.1 百萬 cache-read token。
+### 待人類決定
+- 重啟還開著的 session 的 MCP server，之後的 `tw_*` 呼叫與 prompt 才會用合併後的程式與較短的欄位說明。
+- 什麼時候發版：E718–E722 還沒發版。
+- 要不要開下一波：本清單沒有下一波，結案。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -88,3 +112,5 @@ Q2、Q3、Q4、Q7、Q10、Q13、Q14 不採納，不需要情境；Q8 的第一�
 | 2026-12-26 | 整合者 | 派工第 1 波：清單經 PR #513 合進 `main`（merge `2b127363`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
 | 2026-12-26 | 整合者 | cut 預審：e722（T-E722-01..07，S1–S17，lane commit `1b184ba9`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect；T-E722-07 的刪除行數超過 300 行是 S17 要求刪的 patch 檔 | e722 to-integrator#1 |
 | 2026-12-26 | 整合者 | lane 驗證：e722 @ `fc43417a`，CI run 51913099447 綠，`fanout check` 42 檔 0 out of bounds，T-E722-01..07 的 PASS 證據相符（第 1 輪因視窗設定的兩個測試缺口退回，第 2 輪通過，全套 5435/5435），票檔只動 `status:` 行與追加的 S18，build 與 `npm run agent-map` 無差異，S4、S5、S8、S14、S15、S17 的指令、audit、`check:agent-map`、`check:no-comments` exit 0，`E722.diff` 可以從 lane 的樹完整反向套用（文字沒有改動），沒有新發現；一則 optional 意見不開票 | e722 to-integrator#2 |
+| 2026-12-26 | 整合者 | 合併第 1 波：e722 `e9664384`，沒有衝突，merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:agent-map`、`check:no-comments`、`check:bookkeeping` 與票的六個指令情境 exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-26 | 整合者 | 收尾第 1 波：整合層 CI run 51913635645 綠（`e9664384`）；e722 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：e722 7 task／hop 7／退回 1 次，在上限內；清單結案 | 本整合者 session |
