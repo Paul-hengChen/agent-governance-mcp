@@ -15,3 +15,5 @@
 {"ts":"2026-12-26T21:44:36.350Z","feature":"e726-conductor-start","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T21:45:09.989Z","feature":"e726-conductor-start","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T21:46:06.095Z","feature":"e726-conductor-start","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T21:46:33.994Z","feature":"e726-conductor-start","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T21:54:14.584Z","feature":"e726-conductor-start","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
