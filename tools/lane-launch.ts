@@ -698,7 +698,7 @@ const DENY_PUSH_AND_PULL_REQUEST = [
 ];
 export function launchCommand(worktree: string, name: string, kind: LaunchWindowKind = "lane", options: LaunchWindowOptions = {}): string {
   const deny = kind === "integrator" ? DENY_EVERY_WINDOW : [...DENY_EVERY_WINDOW, ...DENY_PUSH_AND_PULL_REQUEST];
-  const settings = JSON.stringify({ permissions: { denyInsteadOfPrompting: true, deny } });
+  const settings = JSON.stringify({ ...options.settings, permissions: { denyInsteadOfPrompting: true, deny } });
   const model = options.model === undefined ? "" : ` --model ${shellQuote(options.model)}`;
   const effort = options.effort === undefined ? "" : ` --effort ${shellQuote(options.effort)}`;
   return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(settings)}${model}${effort} -n ${name}`;
