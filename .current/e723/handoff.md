@@ -2,7 +2,7 @@
 schema_version: 18
 active_feature: "e723-conductor-events"
 status: "In_Progress"
-last_updated: "2026-12-26T19:25:17.645Z"
+last_updated: "2026-12-26T19:30:55.994Z"
 last_agent: "qa-engineer"
 cut_approved: true
 dispatch_pins:
@@ -12,6 +12,8 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
+next_role: "sr-engineer"
+dispatched_at: "2026-12-26T19:30:55.994Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
@@ -24,7 +26,10 @@ review_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- checkpoint: completed test/e723-conductor-events.test.mjs, test/e723-events-concurrency.test.mjs, qa_reports/tests_e723-conductor-events.md, qa_reports/expected-red_e723-conductor-events.txt; awaiting regression
+- qa-engineer: e723-conductor-events tests ready — 12 red; report qa_reports/tests_e723-conductor-events.md
+- T-E723-01..04 delivered: S1-S10 and S16 in test/e723-conductor-events.test.mjs, S11 in test/e723-events-concurrency.test.mjs; red list qa_reports/expected-red_e723-conductor-events.txt; full suite 5447 tests, 5435 passed, 12 failed = the red list
+- S12-S15 have no test: the judge runs the ticket's commands (S15 after the commit)
+- Test files were created on the dispatch brief's pre-authorization; the tests were met once by a throwaway stand-in in a scratch copy outside the repository, deleted, none of it handed over
 - cut-approved: manifest-tier (specs/fanout-e723-e726.md, Decisions 2026-12-27)
 
 ---

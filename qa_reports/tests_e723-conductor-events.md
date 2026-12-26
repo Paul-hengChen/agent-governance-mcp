@@ -63,6 +63,9 @@ another record does not begin one (S16), a finished run goes on (S16), other std
 S16), any truthy value switches the file on (S1), refused unattended commands write a line (S7). The copy was deleted; none
 of it is handed over.
 
+Full suite on the committed tests with a clean tree: 5447 tests, 5435 passed, 12 failed; the 12 are exactly the entries of
+`qa_reports/expected-red_e723-conductor-events.txt`. The build has no error and no `dist/` file changed.
+
 ## CI Runnability
 
 Headless. S1 to S10 and S16 use the stand-in windows of `test/fixtures/e466/harness.mjs`; no test opens a real window. The
