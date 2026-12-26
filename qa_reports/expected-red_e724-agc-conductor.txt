@@ -1,0 +1,6 @@
+# agc has no conductor subcommand yet: it answers with its own usage and exits 2
+test/e724-agc-conductor.test.mjs | S1: agc conductor prints what the conductor's script prints for the same arguments and exits with its code
+test/e724-agc-conductor.test.mjs | S2: agc conductor reads no argument itself, so the script's own usage answers an empty or unknown command line
+test/e724-agc-conductor.test.mjs | S6: agc conductor prints one line and exits 1 when the conductor's code cannot be loaded
+# the usage of agc has no conductor entry yet
+test/e724-agc-conductor.test.mjs | S3: the usage of agc has one conductor entry, and an unknown subcommand still exits 2
