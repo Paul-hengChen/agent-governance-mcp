@@ -1,0 +1,15 @@
+# the key conductorEvents is not read yet, so no command writes an event file
+test/e723-conductor-events.test.mjs | S1: without conductorEvents true no command writes, creates or renames an event file, and every command prints and exits as before
+test/e723-conductor-events.test.mjs | S3: every check writes a sign of life, and a question's whole text is written once, however often check prints it
+test/e723-conductor-events.test.mjs | S4: a mail whose subject holds timed is a question with a deadline of its time plus unattendedAfterMinutes, and every other question is the human's only
+test/e723-conductor-events.test.mjs | S5: the waves of a run, its hand-over and its end are written in the order they happen, and a run that ends while lanes wait is the human's
+test/e723-conductor-events.test.mjs | S6: each thing that goes wrong is one problem line that holds the line the command printed
+test/e723-conductor-events.test.mjs | S7: a refused state, open, close, wake, wave-done or check is one problem line, and precheck and the unattended commands write none
+test/e723-conductor-events.test.mjs | S8: the whole list that the script printed is one line, the human's when something waits and progress when nothing does
+test/e723-conductor-events.test.mjs | S9: every text has the primary checkout's path as <primary> and the home directory as ~
+test/e723-events-concurrency.test.mjs | S11: commands that write at the same moment never tear a line and never repeat a seq
+# a run that begins does not rename the earlier event file yet
+test/e723-conductor-events.test.mjs | S2: a run that begins moves the earlier event file to the one kept name and starts a new file with run-started and integrator-opened
+test/e723-conductor-events.test.mjs | S16: only an open --record that begins a run starts a new event file; a second one of the same run, and open --manifest, go on in the same file
+# nothing is written, so nothing reports that a line could not be written
+test/e723-conductor-events.test.mjs | S10: an event that cannot be written is a stderr line and changes no command's output, exit code or effect

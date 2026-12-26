@@ -2,3 +2,5 @@
 {"ts":"2026-12-26T19:04:52.151Z","feature":"e723-conductor-events","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-26T19:05:53.229Z","feature":"e723-conductor-events","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-26T19:14:04.298Z","feature":"e723-conductor-events","agent_id":"architect","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:15:34.140Z","feature":"e723-conductor-events","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:25:17.647Z","feature":"e723-conductor-events","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
