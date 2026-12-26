@@ -83,8 +83,6 @@ async function composeSkillText(skillFile) {
   }
 }
 
-const MODEL_TIER_LABEL = { opus: "high", sonnet: "medium", haiku: "low" };
-
 async function parseSkill(rawText) {
   try {
     const mod = await import(
@@ -95,7 +93,7 @@ async function parseSkill(rawText) {
     const m = rawText.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
     if (!m) return { frontmatter: {}, body: rawText };
     const fm = {};
-    const modelMatch = m[1].match(/^\s*recommended_model\s*:\s*(opus|sonnet|haiku)\s*$/m);
+    const modelMatch = m[1].match(/^\s*recommended_model\s*:\s*(opus|sonnet|haiku|fable)\s*$/m);
     if (modelMatch) fm.recommended_model = modelMatch[1];
     return { frontmatter: fm, body: rawText.slice(m[0].length) };
   }
@@ -173,7 +171,7 @@ function renderStateBlock() {
 const stateBlock = renderStateBlock();
 
 const modelHintLine = frontmatter.recommended_model
-  ? `Recommended model: ${frontmatter.recommended_model} (tier ${MODEL_TIER_LABEL[frontmatter.recommended_model]})`
+  ? `Recommended model for this role: ${frontmatter.recommended_model}.`
   : null;
 
 const headerLines = [
