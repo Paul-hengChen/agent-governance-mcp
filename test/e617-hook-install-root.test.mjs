@@ -54,9 +54,9 @@ test("E617 S1: the full-mode hook injects no <agc install> and names this checko
 });
 
 const CLAUDE_LINE =
-  "- Watermark: required on every reply, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.";
+  "- Watermark: required on every reply once you act in an agc role, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.";
 const CODEX_ANTIGRAVITY_LINE =
-  "- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.";
+  "- Watermark: required once you act in an agc role. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.";
 const TEMPLATES = [
   ["claude.md", CLAUDE_LINE],
   ["codex.md", CODEX_ANTIGRAVITY_LINE],
