@@ -1,5 +1,5 @@
 # Fan-out: E722（專案審查後續第 2 批：lane 的每次請求帶得更少——工具說明、專案檔、視窗設定）
-base: f603cf73    integration branch: integ/e722
+base: 2b127363    integration branch: integ/e722
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：進行中 2026-12-26。一波、一條 lane：E722。**
@@ -85,3 +85,6 @@ Q2、Q3、Q4、Q7、Q10、Q13、Q14 不採納，不需要情境；Q8 的第一�
 |---|---|---|---|
 | 2026-12-26 | 人類 | 核准票檔 E722、波次表（第 1 波 E722，沒有相依）與其下的 dispatch pins（pm 改 `sonnet`）、裁決 Q1–Q18 與 *Open questions* 列出的各點 | `docs/discussions/2026-12-26-review-followups-run-2.md`（`## Approval`，spec-workshop 核准），commit `1d396425` |
 | 2026-12-26 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 照核准的波次表（pm=`sonnet`，其餘 `opus`），`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e718-e721.md` | 本整合者 session |
+| 2026-12-26 | 整合者 | 派工第 1 波：清單經 PR #513 合進 `main`（merge `2b127363`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，build 無差異，信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
+| 2026-12-26 | 整合者 | cut 預審：e722（T-E722-01..07，S1–S17，lane commit `1b184ba9`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect；T-E722-07 的刪除行數超過 300 行是 S17 要求刪的 patch 檔 | e722 to-integrator#1 |
+| 2026-12-26 | 整合者 | lane 驗證：e722 @ `fc43417a`，CI run 51913099447 綠，`fanout check` 42 檔 0 out of bounds，T-E722-01..07 的 PASS 證據相符（第 1 輪因視窗設定的兩個測試缺口退回，第 2 輪通過，全套 5435/5435），票檔只動 `status:` 行與追加的 S18，build 與 `npm run agent-map` 無差異，S4、S5、S8、S14、S15、S17 的指令、audit、`check:agent-map`、`check:no-comments` exit 0，`E722.diff` 可以從 lane 的樹完整反向套用（文字沒有改動），沒有新發現；一則 optional 意見不開票 | e722 to-integrator#2 |
