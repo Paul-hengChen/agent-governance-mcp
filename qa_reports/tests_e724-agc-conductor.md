@@ -55,6 +55,8 @@ Runs of the four tests in scratch copies made by `agc trial`:
 
 The code as built needs no change: sr-engineer only confirms that there is nothing to build.
 
+Full suite at `a0a5df54`, no untracked files: exit 0, 5439 tests, 5439 pass, 0 fail, 0 skipped.
+
 ## CI Runnability
 
 Headless; the repositories and the scratch install are temporary folders, removed after the run. The child processes get no
