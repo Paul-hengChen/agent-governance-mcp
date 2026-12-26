@@ -91,7 +91,7 @@ test("E722 S7: the SessionStart hook names the recommended model in the sentence
   for (const model of ["opus", "sonnet", "haiku", "fable"]) {
     const context = runHook((workspace) => {
       fs.writeFileSync(path.join(workspace, ".current", "skill-coordinator-lite.md"), `---\nrecommended_model: ${model}\n---\n# Skill: coordinator-lite\n\nA workspace's own SOP.\n`);
-    });
+    }, { AGC_DEFAULT_SKILL: "lite" });
     assert.deepEqual(hintLines(context), [`Recommended model for this role: ${model}.`], `an SOP of the workspace that recommends ${model}`);
   }
 });

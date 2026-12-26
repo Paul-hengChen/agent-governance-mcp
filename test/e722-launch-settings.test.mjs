@@ -45,13 +45,13 @@ test("E722 S9: a lane, an integrator and a fresh conductor each start with the s
   assertSettings(windows, { lane: FOUR_KEYS, integrator, conductor: {} }, "settings for two kinds");
   assert.equal(argAfter(windows.lane, "--model", "lane"), "sonnet", "the model of the same kind still counts");
   assert.equal(argAfter(windows.conductor, "--effort", "conductor"), "high", "the effort of a kind without settings still counts");
-  for (const kind of KINDS) assert.deepEqual(optionLines(windows[kind].err), [], `${kind}: usable settings are not reported`);
+  for (const kind of KINDS) assert.deepEqual(windows[kind].err, [], `${kind}: nothing is written to standard error`);
 });
 
 test("E722 S10: a kind without settings, and one whose settings are empty, start with the rules agc sets itself and nothing else", async () => {
   const windows = await openAll({ launchOptions: { lane: { model: "sonnet" }, integrator: { settings: {} } } });
   assertSettings(windows, { lane: {}, integrator: {}, conductor: {} }, "no settings");
-  for (const kind of KINDS) assert.deepEqual(optionLines(windows[kind].err), [], `${kind}: nothing is reported`);
+  for (const kind of KINDS) assert.deepEqual(windows[kind].err, [], `${kind}: nothing is written to standard error`);
 });
 
 test("E722 S11: a key that is not one of the four, permissions among them, is left out and named on standard error, the four still count, and the window refuses what it refused before", async () => {
@@ -107,5 +107,21 @@ test("E722 S13: a value of one of the four keys that is not true or false is lef
     for (const kind of KINDS) {
       assert.deepEqual(optionLines(windows[kind].err), [unusableLine("launchOptions.lane.settings.autoMemoryEnabled")], `${label}: opening the ${kind} names the value once and nothing else`);
     }
+  }
+});
+
+test("E722 S18: a left-out key of 64 characters is named with its text, and one of 65 characters without it", async () => {
+  const longestNamed = "Az09_-".padEnd(64, "k");
+  const tooLong = "Az09_-".padEnd(65, "k");
+  const asked = { [longestNamed]: true, [tooLong]: true, enableArtifact: false };
+  const kept = { enableArtifact: false };
+  const windows = await openAll({ launchOptions: { lane: { settings: asked }, integrator: { settings: asked }, conductor: { settings: asked } } });
+  assertSettings(windows, { lane: kept, integrator: kept, conductor: kept }, "long keys asked for");
+  const named = KINDS.flatMap((kind) => [
+    unusableLine(`launchOptions.${kind}.settings.${longestNamed}`),
+    unusableLine(`a key of launchOptions.${kind}.settings`),
+  ]);
+  for (const kind of KINDS) {
+    assert.deepEqual(windows[kind].err, named, `opening the ${kind} writes a key of 64 allowed characters to standard error, never one of 65, and nothing else`);
   }
 });
