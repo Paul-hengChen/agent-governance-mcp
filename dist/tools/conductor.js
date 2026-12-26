@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
+import { EVENTS_OUT, formatUtcSecond, openConductorEvents, runStartedEvent } from "./conductor-events.js";
 import { isManifestClosed, parseManifest, resolveWorktree } from "./fanout-manifest.js";
 import { OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes, hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
@@ -326,7 +327,6 @@ export function finishRecordNames(primary, git, run) {
     }
     return names;
 }
-const formatUtcSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 export function appendConductorReply(file, input) {
     const existing = readText(file);
     let max = 0;
@@ -404,6 +404,9 @@ function mergesWaitForAPerson(primary) {
         ...(resolveWaveDoneAt(primary).waveDoneAt === "pr-open" ? ["waveDoneAt is pr-open"] : []),
     ];
 }
+function beginsRun(state, record) {
+    return state === undefined || state.step === "done" || state.record !== record;
+}
 async function openWith(ctx, deps, target, lookup) {
     const l = load(ctx, deps);
     if (!l.ok)
@@ -448,6 +451,8 @@ async function openWith(ctx, deps, target, lookup) {
     const id = await deps.driver.open(conductorLaunchCommand(ctx, deps, "integrator", branch));
     const base = { record, manifest, wave, windowId: id, reportFloor, target: branch, ...conductorWindowFields(state) };
     save(paths, deps, { ...base, step: "opening" });
+    if (isRecord && record !== null && beginsRun(state, record))
+        await deps.events?.begin(runStartedEvent(record, branch));
     const line = manifest === null ? fanoutLine(record ?? "") : takeoverLine(manifest, wave);
     const started = await startSession(deps.driver, deps.clock, id, line, "integrator");
     if (!started.ok) {
@@ -455,7 +460,9 @@ async function openWith(ctx, deps, target, lookup) {
         return 1;
     }
     save(paths, deps, { ...base, step: "integrator-open" });
-    deps.out(CONDUCTOR_OUT.opened(wave, id));
+    const opened = CONDUCTOR_OUT.opened(wave, id);
+    deps.out(opened);
+    await deps.events?.add({ type: "integrator-opened", kind: "progress", text: opened, wave, window: id, ...(manifest === null ? {} : { manifest }) });
     return 0;
 }
 async function openWindowReasons(deps, state) {
@@ -659,6 +666,8 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
         }
         const { version: _v, updatedAt: _u, ...rest } = state;
         const closed = save(paths, deps, { ...rest, manifest, step: "wave-closed" });
+        const { prs } = parsed;
+        await deps.events?.add({ type: "wave-closed", kind: "progress", text: EVENTS_OUT.waveClosed(n, manifest, prs), wave: n, manifest, prs });
         firstPlan = planAfterWave(ctx.primary, deps.git, run, manifest, n, launch);
         if (firstPlan.open !== undefined)
             return handOver(ctx, deps, paths, closed, manifest, n);
@@ -687,7 +696,10 @@ export async function conductorWaveDone(ctx, deps, options = {}) {
     const cur = after.ok && after.state ? after.state : state;
     const { version: _v, updatedAt: _u, ...rest } = cur;
     save(paths, deps, { ...rest, manifest, step: "done" });
-    deps.out(plan.waiting.length > 0 ? CONDUCTOR_OUT.noWaveOpen(manifest, plan.waiting) : CONDUCTOR_OUT.allDone(manifest));
+    const { waiting } = plan;
+    const ended = waiting.length > 0 ? CONDUCTOR_OUT.noWaveOpen(manifest, waiting) : CONDUCTOR_OUT.allDone(manifest);
+    deps.out(ended);
+    await deps.events?.add({ type: "run-ended", kind: waiting.length > 0 ? "human-only" : "progress", text: ended, manifest, waiting });
     return 0;
 }
 function planAfterWave(primary, git, run, manifest, n, launch) {
@@ -763,7 +775,9 @@ async function handOver(ctx, deps, paths, closed, manifest, n) {
         catch { }
         return fail(why);
     }
-    deps.out(CONDUCTOR_OUT.conductorOpened(id));
+    const opened = CONDUCTOR_OUT.conductorOpened(id);
+    deps.out(opened);
+    await deps.events?.add({ type: "conductor-opened", kind: "progress", text: opened, window: id });
     return 0;
 }
 async function settlePreviousConductor(deps, paths) {
@@ -782,6 +796,7 @@ async function settlePreviousConductor(deps, paths) {
     else if (r.state.conductorReminderDue) {
         deps.out(CONDUCTOR_OUT.conductorReminder);
         save(paths, deps, { ...rest, conductorReminderDue: false });
+        await deps.events?.add({ type: "close-window-by-hand", kind: "human-only", text: CONDUCTOR_OUT.conductorReminder });
     }
 }
 async function probeWindow(deps, id) {
@@ -955,6 +970,18 @@ export function parseConductorArgv(argv) {
     const n = Number(wave);
     return Number.isSafeInteger(n) ? { cmd: "open", target: { manifest, wave: n } } : undefined;
 }
+async function runCommand(command, ctx, deps) {
+    switch (command.cmd) {
+        case "state": return conductorState(ctx, deps);
+        case "open": return conductorOpen(ctx, deps, command.target);
+        case "precheck": return conductorPrecheck(ctx, deps, command.target);
+        case "close": return conductorClose(ctx, deps);
+        case "wake": return conductorWake(ctx, deps);
+        case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
+        case "check": return conductorCheck(ctx, deps);
+        case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
+    }
+}
 export async function runConductorCli(argv, deps, cwd) {
     const parsed = parseConductorArgv(argv);
     if (parsed === undefined) {
@@ -985,16 +1012,8 @@ export async function runConductorCli(argv, deps, cwd) {
         deps.err(CONDUCTOR_OUT.refused(ctx.error));
         return command.cmd === "unattended" && command.command.cmd === "cap" ? 2 : 1;
     }
-    switch (command.cmd) {
-        case "state": return conductorState(ctx, deps);
-        case "open": return conductorOpen(ctx, deps, command.target);
-        case "precheck": return conductorPrecheck(ctx, deps, command.target);
-        case "close": return conductorClose(ctx, deps);
-        case "wake": return conductorWake(ctx, deps);
-        case "wave-done": return conductorWaveDone(ctx, deps, { prConfirmed: command.prConfirmed === true });
-        case "check": return conductorCheck(ctx, deps);
-        case "unattended": return conductorUnattended(ctx, deps, command.command, command.manifest);
-    }
+    const events = openConductorEvents(ctx, deps);
+    return runCommand(command, ctx, events === undefined ? deps : { ...deps, events });
 }
 const INSTALL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const AZ_STATE = new Map([["completed", "MERGED"], ["active", "OPEN"], ["abandoned", "CLOSED"]]);
