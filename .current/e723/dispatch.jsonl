@@ -8,3 +8,5 @@
 {"ts":"2026-12-26T19:31:29.594Z","feature":"e723-conductor-events","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:40:20.563Z","feature":"e723-conductor-events","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:46:23.863Z","feature":"e723-conductor-events","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:47:07.470Z","feature":"e723-conductor-events","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:53:04.302Z","feature":"e723-conductor-events","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
