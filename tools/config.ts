@@ -62,8 +62,13 @@ const isWaveDoneAt = (v: unknown): v is WaveDoneAt => v === "merged" || v === "p
 
 const LAUNCH_WINDOW_KINDS = ["lane", "integrator", "conductor"] as const;
 const LAUNCH_WINDOW_FIELDS = ["model", "effort"] as const;
+const LAUNCH_SETTINGS_KEYS = ["disableClaudeAiConnectors", "enableArtifact", "autoMemoryEnabled", "disableBundledSkills"] as const;
+const NAMEABLE_SETTINGS_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 export type LaunchWindowKind = (typeof LAUNCH_WINDOW_KINDS)[number];
-export interface LaunchWindowOptions { model?: string; effort?: string }
+export type LaunchSettingsKey = (typeof LAUNCH_SETTINGS_KEYS)[number];
+export type LaunchSettings = Partial<Record<LaunchSettingsKey, boolean>>;
+const isLaunchSettingsKey = (key: string): key is LaunchSettingsKey => (LAUNCH_SETTINGS_KEYS as readonly string[]).includes(key);
+export interface LaunchWindowOptions { model?: string; effort?: string; settings?: LaunchSettings }
 export type WindowLaunchOptions = Partial<Record<LaunchWindowKind, LaunchWindowOptions>>;
 
 export type PrHostSetting = "github" | "azure-devops" | "none";
@@ -162,6 +167,20 @@ function parseLaunchOptions(value: unknown): { options?: WindowLaunchOptions; un
       const setting = fields[field];
       if (isNonEmptyString(setting)) usable[field] = setting;
       else unusable.push(`launchOptions.${kind}.${field}`);
+    }
+    if (Object.hasOwn(fields, "settings")) {
+      const settings = fields.settings;
+      if (!isPlainObject(settings)) unusable.push(`launchOptions.${kind}.settings`);
+      else {
+        const kept: LaunchSettings = {};
+        const leftOut = new Set<string>();
+        for (const [key, setting] of Object.entries(settings)) {
+          if (isLaunchSettingsKey(key) && typeof setting === "boolean") kept[key] = setting;
+          else leftOut.add(NAMEABLE_SETTINGS_KEY.test(key) ? `launchOptions.${kind}.settings.${key}` : `a key of launchOptions.${kind}.settings`);
+        }
+        unusable.push(...leftOut);
+        usable.settings = kept;
+      }
     }
     options[kind] = usable;
   }
