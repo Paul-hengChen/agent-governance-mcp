@@ -75,8 +75,9 @@ test("S1: agc conductor prints what the conductor's script prints for the same a
     assert.ok(r.err.includes(path.join(cwd, record)), `${what}: the record is looked for in the calling folder\n${dump(r)}`);
   }
 
-  const empty = ["precheck", "--record", ""];
-  assert.deepEqual(agc(dir, ["conductor", ...empty]), script(dir, empty), "an empty argument is not dropped");
+  const withEmpty = script(dir, ["state", ""]);
+  assert.notDeepEqual(withEmpty, script(dir, ["state"]), "the script answers `state \"\"` and `state` differently, so a dropped argument shows");
+  assert.deepEqual(agc(dir, ["conductor", "state", ""]), withEmpty, "an empty argument is not dropped");
 });
 
 test("S2: agc conductor reads no argument itself, so the script's own usage answers an empty or unknown command line", () => {
