@@ -18,7 +18,9 @@ committed change.
 
 - The usage entry and the load error are asserted word for word, as the *Copy / Strings* table of the spec gives them.
 - S1 also passes a record name with spaces, quotes and shell characters, a name of 5000 characters and an empty argument,
-  and calls from a subdirectory: "unchanged" and "in the folder it was called in" are in the ticket's Context.
+  and calls from a subdirectory: "unchanged" and "in the folder it was called in" are in the ticket's Context. The empty
+  argument is `state ""`: the script answers it with its usage line and exit 2, and `state` with exit 0. The test also
+  checks that these two answers differ, so a dropped argument always shows.
 - S2 and S1 compare with the output of `scripts/conductor.mjs` itself, not with a copy of its usage line, because another
   ticket adds a command to that line.
 - S3 reads the usage from stderr, where `agc` prints it today, and allows entries after the conductor entry.
@@ -36,6 +38,22 @@ The four tests were run once against a throwaway scratch copy with a minimal `co
 they can be met as written. The copy was deleted.
 
 Full suite after the commit of the tests: 5439 tests, 5435 pass, 4 fail, 0 skipped; the four failures are the four tests above.
+
+## Fix after code review round 1
+
+The review found that the S1 check "an empty argument is not dropped" could not fail: it used `precheck --record ""`, which
+the script answers like `precheck --record`. The check now uses `state ""`. The test name is unchanged, so its entry in
+`qa_reports/expected-red_e724-agc-conductor.txt` and the ticket's verification line stay as they are.
+
+Runs of the four tests in scratch copies made by `agc trial`:
+
+| test file | `agc conductor` in the copy | result |
+|---|---|---|
+| fixed (`05220571`) | as built | 4 pass |
+| fixed (`05220571`) | drops empty arguments (`process.argv.slice(3).filter(Boolean)`) | 3 pass, S1 fails with "an empty argument is not dropped" |
+| before the fix (`4836f1b5`) | drops empty arguments | 4 pass, which is the defect |
+
+The code as built needs no change: sr-engineer only confirms that there is nothing to build.
 
 ## CI Runnability
 
