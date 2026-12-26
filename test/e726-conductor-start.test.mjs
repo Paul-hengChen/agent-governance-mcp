@@ -41,6 +41,20 @@ function watchGit(calls, answer) {
   };
 }
 
+const atGitCall = (n, act) => {
+  let calls = 0;
+  return watchGit([], () => { if (calls++ === n) act(); });
+};
+
+async function lastGitCallBeforeNote(C) {
+  const env = makeStartEnv();
+  const noteThere = [];
+  assertStarted(await start(C, env, { patch: watchGit([], () => { noteThere.push(fs.existsSync(env.notePath)); }) }), env.recordKey, "a rehearsal");
+  const last = noteThere.lastIndexOf(false);
+  assert.ok(last >= 0, "a start calls git before it writes its note");
+  return last;
+}
+
 function assertStarted(h, record, what) {
   assert.equal(h.code, 0, `${what}: exit 0\n${dump(h)}`);
   assert.deepEqual(h.err, [], `${what}: nothing on stderr\n${dump(h)}`);
@@ -58,6 +72,7 @@ function assertNotReady(h, expected, what, { windows = 0 } = {}) {
 
 function assertNothingStarted(h, what, windows = 0) {
   assert.deepEqual(h.err.filter((l) => !l.startsWith(NOT_READY)), [], `${what}: only reasons on stderr\n${dump(h)}`);
+  assert.deepEqual([...h.out, ...h.err].filter((l) => /[\r\n]/.test(l)), [], `${what}: no printed line has a line break in it`);
   assert.deepEqual(h.out.filter((l) => l.includes("started conductor")), [], `${what}: no started line\n${dump(h)}`);
   assert.equal(h.driver.opens.length, windows, `${what}: no window is opened\n${dump(h)}`);
 }
@@ -285,20 +300,46 @@ test("S5: a second start is refused while the first one's conductor window exist
   assertStarted(winner, during.recordKey, "the start that was first");
   assertNotReady(waited.result, [START.earlierStart(undefined, during.recordKey)], "a start while another one waits for its session", { windows: 1 });
 
-  const rehearsal = makeStartEnv();
-  const noteThere = [];
-  assertStarted(await start(C, rehearsal, { patch: watchGit([], () => { noteThere.push(fs.existsSync(rehearsal.notePath)); }) }), rehearsal.recordKey, "a rehearsal");
-  const lastBefore = noteThere.lastIndexOf(false);
-  assert.ok(lastBefore >= 0, "a start calls git before it writes its note");
+  const lastBefore = await lastGitCallBeforeNote(C);
   const race = makeStartEnv();
   const late = makeDeps().driver;
   openWindow(late, "200");
-  let calls = 0;
   let overtaking;
-  const loser = await start(C, race, { driver: late, patch: watchGit([], () => { if (calls++ === lastBefore) overtaking = startInAnotherProcess(race); }) });
+  const loser = await start(C, race, { driver: late, patch: atGitCall(lastBefore, () => { overtaking = startInAnotherProcess(race); }) });
   assert.deepEqual([overtaking?.code, overtaking?.out.at(-1)], [0, START.started("200", race.recordKey)], `the other process starts the run\n${JSON.stringify(overtaking)}`);
   assertNotReady(loser, [START.earlierStart("200", race.recordKey)], "a start that finds another one's note only when it writes its own");
   assert.equal(readNote(race).windowId, "200", "the note is that of the start that opened its window");
+});
+
+test("S27: a run that is recorded after the checks and before the start writes its note refuses the start, which then opens no window", async () => {
+  const C = await loadConductor();
+  const env = makeStartEnv();
+  let recorded;
+  const record = () => {
+    recordRun(env, { record: env.otherKey, manifest: null, wave: 1, step: "opening" });
+    recorded = bytesOf(env.statePath);
+  };
+  const h = await start(C, env, { patch: atGitCall(await lastGitCallBeforeNote(C), record) });
+  assert.notEqual(recorded, undefined, "a run is recorded while the start is under way");
+  assertNotReady(h, [START.underWay(env.otherKey, 1, "opening")], "a run that the checks did not see yet");
+  assert.ok(!fs.existsSync(env.notePath), "no note is left");
+  assert.equal(bytesOf(env.statePath), recorded, "the run stays as it was");
+});
+
+test("S28: a second start is refused while nobody can tell whether the first one's conductor window still exists", async () => {
+  const C = await loadConductor();
+  const env = makeStartEnv();
+  const first = await start(C, env, { by: "U123" });
+  const { driver } = first;
+  const id = assertStarted(first, env.recordKey, "the first start");
+  const note = bytesOf(env.notePath);
+  const why = "iTerm2 did not answer in time";
+  driver.exists = async () => { throw new Error(why); };
+  for (const record of [env.recordKey, env.otherKey]) {
+    assertNotReady(await start(C, env, { record, driver }), [START.window(id, why)], `a second start for ${record}`, { windows: 1 });
+    assert.equal(bytesOf(env.notePath), note, "the first start's note stays");
+  }
+  assert.equal(driver.win(id).exists, true, "the first start's window stays open");
 });
 
 test("S10: a start whose session does not come up, or that a run overtook while it waited, closes its window and reports not ready, and leaves no note behind", async () => {
@@ -342,6 +383,10 @@ test("S20: a start whose window cannot be opened reports not ready and leaves no
   const files = conductorFiles(env);
   const drivers = {
     "a driver that throws": [() => { throw new Error("iTerm2 is not running"); }, /iTerm2 is not running/],
+    "a driver whose error has several lines, as that of osascript has": [
+      () => { throw new Error("Command failed: osascript -e tell application \"iTerm2\"\n36:41: execution error: Not authorized to send Apple events. (-1743)\n"); },
+      /Not authorized to send Apple events/,
+    ],
     "a driver that returns nothing": [async () => undefined, /window/],
     "a driver that returns an empty id": [async () => "", /window/],
   };
@@ -400,6 +445,9 @@ test("S6: start fetches, then refuses while the manifest of the run before is no
   const why = "fatal: the connection was reset";
   const broken = watchGit([], (args) => (args[0] === "fetch" && args.some((a) => a.includes(side)) ? { status: 128, stdout: "", stderr: `${why}\nmore\n` } : undefined));
   assertNotReady(await start(C, elsewhere, { patch: broken }), [FETCH_FAILED(side, why)], "the other branch is on origin and cannot be fetched");
+  const lost = watchGit([], (args) => (["fetch", "ls-remote"].includes(args[0]) && args.some((a) => a.includes(side)) ? { status: 128, stdout: "", stderr: `${why}\n` } : undefined));
+  assertNotReady(await start(C, elsewhere, { patch: lost }), [FETCH_FAILED(side, why)], "origin is lost before the other branch is fetched, so nobody can tell whether it still has that branch");
+  assert.ok(!fs.existsSync(elsewhere.notePath), "no note");
   fromAnotherClone(elsewhere, close, { from: side });
   assertStarted(await start(C, elsewhere), elsewhere.recordKey, "the manifest is closed on the other branch");
 
@@ -539,6 +587,16 @@ function assertNotForwarded(env, h, before, what) {
   assertUntouched(env, h, before, what);
 }
 
+function checkoutWithAnEdit() {
+  const env = makeStartEnv({ branch: "trunk" });
+  fs.appendFileSync(path.join(env.primary, "src/keep.ts"), "export const mine = 1;\n");
+  fromAnotherClone(env, (clone) => {
+    addNewRecord(clone);
+    fs.appendFileSync(path.join(clone, "src/keep.ts"), "export const theirs = 1;\n");
+  });
+  return env;
+}
+
 test("S8: on the target branch start fast-forwards the checkout before it looks for the record, refuses when git cannot fast-forward, and moves nothing on another branch", async () => {
   const C = await loadConductor();
 
@@ -557,12 +615,7 @@ test("S8: on the target branch start fast-forwards the checkout before it looks 
   const own = [headOf(ahead.primary), ""];
   assertNotForwarded(ahead, await start(C, ahead, { record: NEW_RECORD }), own, "a commit that the target branch does not have");
 
-  const edited = makeStartEnv({ branch: "trunk" });
-  fs.appendFileSync(path.join(edited.primary, "src/keep.ts"), "export const mine = 1;\n");
-  fromAnotherClone(edited, (clone) => {
-    addNewRecord(clone);
-    fs.appendFileSync(path.join(clone, "src/keep.ts"), "export const theirs = 1;\n");
-  });
+  const edited = checkoutWithAnEdit();
   const mine = [headOf(edited.primary), changesOf(edited)];
   assertNotForwarded(edited, await start(C, edited, { record: NEW_RECORD }), mine, "a file with an edit that is not committed");
   assert.match(fs.readFileSync(path.join(edited.primary, "src/keep.ts"), "utf8"), /mine/, "the edit is not discarded");
@@ -577,6 +630,18 @@ test("S8: on the target branch start fast-forwards the checkout before it looks 
   assertUntouched(beside, refused, there, "the checkout is on another branch");
   assertStarted(await start(C, beside), beside.recordKey, "a record that the other branch holds as well");
   assert.deepEqual([headOf(beside.primary), headOf(beside.primary, "refs/heads/trunk")], [there[0], trunk], "neither the other branch nor the target branch moves");
+});
+
+test("S25: with git's merge.autoStash on, a start that git refuses to fast-forward changes nothing in the checkout and leaves no stash behind", async () => {
+  const C = await loadConductor();
+  const env = checkoutWithAnEdit();
+  gitOk(["config", "merge.autoStash", "true"], env.primary);
+  const file = path.join(env.primary, "src/keep.ts");
+  const mine = bytesOf(file);
+  const before = [headOf(env.primary), changesOf(env)];
+  assertNotForwarded(env, await start(C, env, { record: NEW_RECORD }), before, "an edit that git could set aside");
+  assert.equal(bytesOf(file), mine, "the edit is as it was, with no conflict in it");
+  assert.equal(gitOk(["stash", "list"], env.primary), "", "no stash is left behind");
 });
 
 test("S9: start takes only a path of letters, digits, dot, underscore, hyphen and slash and a label of that kind, and answers anything else with one line and exit 2 before it does anything", async () => {
@@ -680,21 +745,41 @@ test("S24: start is refused with precheck's sentence for each condition of a han
   assertStarted(await start(C, changed, { patch: realHost }), changed.recordKey, "the target branch names a host since the last fetch");
 });
 
+async function startWithHome(C, env, options) {
+  const saved = process.env.HOME;
+  process.env.HOME = env.dir;
+  try {
+    const h = await start(C, env, options);
+    for (const line of [...h.out, ...h.err]) assert.ok(!line.includes(env.dir), `a line holds a path of the machine: ${line}`);
+    return h;
+  } finally {
+    if (saved === undefined) delete process.env.HOME;
+    else process.env.HOME = saved;
+  }
+}
+
+test("S26: an error that start does not expect is one not-ready line with its paths marked and exit 1, and no exception leaves the command", async () => {
+  const C = await loadConductor();
+  const env = makeStartEnv();
+  const fail = () => { throw new Error(`EACCES: permission denied, open '${env.primary}/.current/x', see ${env.dir}/log`); };
+  const failing = {
+    "the launcher's checks": (deps) => { deps.launcherChecks = fail; },
+    "the look for a pull-request host": (deps) => { deps.prHost = fail; },
+    "git": watchGit([], (args) => (args[0] === "fetch" ? fail() : undefined)),
+  };
+  for (const [what, patch] of Object.entries(failing)) {
+    const h = await startWithHome(C, env, { patch });
+    assert.deepEqual([h.code, h.reasons.length], [1, 1], `${what}: one line and exit 1\n${dump(h)}`);
+    assert.ok(h.reasons[0].includes("EACCES: permission denied, open '<primary>/.current/x', see ~/log"), `${what}: the line says why\n${dump(h)}`);
+    assertNothingStarted(h, what);
+    assert.ok(!fs.existsSync(env.notePath), `${what}: no note`);
+  }
+  assertStarted(await start(C, env), env.recordKey, "a start right after them");
+});
+
 test("S12: every line start prints has the primary checkout's path as <primary> and the home directory as ~", async () => {
   const C = await loadConductor();
-
-  async function startAtHome(env, options) {
-    const saved = process.env.HOME;
-    process.env.HOME = env.dir;
-    try {
-      const h = await start(C, env, options);
-      for (const line of [...h.out, ...h.err]) assert.ok(!line.includes(env.dir), `a line holds a path of the machine: ${line}`);
-      return h;
-    } finally {
-      if (saved === undefined) delete process.env.HOME;
-      else process.env.HOME = saved;
-    }
-  }
+  const startAtHome = (env, options) => startWithHome(C, env, options);
 
   const broken = makeStartEnv();
   fs.writeFileSync(broken.statePath, "not json\n");

@@ -10,9 +10,9 @@ A run starts only when a person opens a window in the primary checkout, invokes 
 ## Acceptance Criteria
 Ticket: docs/tickets/E726.md
 
-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24
+S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28
 
-The ticket is the contract. Every scenario carries its own verification line. This cut appends S20, S21 and S22 under `## Added during build`; qa-engineer appended S23 and S24 there.
+The ticket is the contract. Every scenario carries its own verification line. This cut appends S20, S21 and S22 under `## Added during build`; qa-engineer appended S23 to S28 there, S25 to S28 after the first review.
 
 | scenario | tests by | built by |
 |---|---|---|
@@ -40,6 +40,10 @@ The ticket is the contract. Every scenario carries its own verification line. Th
 | S22 | T-E726-05 | T-E726-10 |
 | S23 | T-E726-03 | T-E726-09, T-E726-11 |
 | S24 | T-E726-05 | T-E726-09 |
+| S25 | T-E726-05 | T-E726-10 |
+| S26 | T-E726-05 | T-E726-09 |
+| S27 | T-E726-03 | T-E726-11 |
+| S28 | T-E726-03 | T-E726-09 |
 
 ## Copy / Strings
 Sentences that `precheck` already prints are reused and do not change.

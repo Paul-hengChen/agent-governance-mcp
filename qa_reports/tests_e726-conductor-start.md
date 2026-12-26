@@ -27,17 +27,43 @@ pre-authorizes them.
 | S22 | `test/e726-conductor-start.test.mjs` | S22: start is refused, with precheck's sentence, for a record that is not on the target branch, differs from it or lies in another worktree |
 | S23 | `test/e726-conductor-start.test.mjs` | S23: a start that was stopped half-way keeps the next one refused for five minutes and no longer |
 | S24 | `test/e726-conductor-start.test.mjs` | S24: start is refused with precheck's sentence for each condition of a hand start that is not met, all of them at once, and reads the pull-request host only after its fetch |
+| S25 | `test/e726-conductor-start.test.mjs` | S25: with git's merge.autoStash on, a start that git refuses to fast-forward changes nothing in the checkout and leaves no stash behind |
+| S26 | `test/e726-conductor-start.test.mjs` | S26: an error that start does not expect is one not-ready line with its paths marked and exit 1, and no exception leaves the command |
+| S27 | `test/e726-conductor-start.test.mjs` | S27: a run that is recorded after the checks and before the start writes its note refuses the start, which then opens no window |
+| S28 | `test/e726-conductor-start.test.mjs` | S28: a second start is refused while nobody can tell whether the first one's conductor window still exists |
 
 No test, the judge runs the ticket's command: S13, S14, S15 and S16 (documents). S16 needs the committed change.
 
 S23 and S24 are new under `## Added during build`: rows of the ticket's table of reasons that no scenario checked (the five
 minutes of a note without a window; the pull-request host and the launcher's conditions, all reasons at once, and the
-host's setting read after the fetch). The spec's list of scenarios ends at S22 and does not name them. The
-`Verification:` lines of the ticket already name the files and titles.
+host's setting read after the fetch). The `Verification:` lines of the ticket already name the files and titles.
 
 The fixture: `test/fixtures/e466/harness.mjs` holds the new usage line and the helpers that both files share (a repository
 with a record that can be started, a second clone that moves origin, a recorded run, a start, a hook that runs while a
 start waits for its session). No helper that was there changed.
+
+## After the first review
+
+The review found six decided cases that no test held (`review_reports/review_T-E726-01.md`, *Correctness*). No existing
+scenario and no existing test title changed.
+
+| finding | where it is tested now | broken variant that turns it red, and only it |
+|---|---|---|
+| an error of several lines prints several lines | S20, one more driver; every refused start of the file is now checked for a line break in a printed line | the lines of a reason are not joined |
+| origin fails with 128 for the fetch of the other branch and for `git ls-remote` | S6, one more case | every failure of `git ls-remote` is taken for a deleted branch |
+| `merge.autoStash` is on | S25, new | the merge runs without `--no-autostash` |
+| an error of something other than the window driver | S26, new | the last catch throws the error on |
+| a run is recorded between the checks and the note | S27, new | no second look at the state file when the note is claimed |
+| the earlier start's window cannot be asked | S28, new | that failure is taken for a window that is gone |
+
+**Never red:** S25, S26, S27 and S28 are new and were green on their first run, and so were the added cases of S6 and S20: the
+build already does what they ask. `qa_reports/expected-red_e726-conductor-start.txt` lists tests that are red at their commit,
+so it gets no entry for them and keeps its 25 entries of the first pass, all of them green now.
+
+Each variant was made in a scratch copy of the working tree outside the repository, one at a time, by changing the one named
+place in the copy's compiled script; both test files of the ticket then ran there. The unchanged copy was green (24 tests).
+The copies were removed. To break the code, the named lines of `tools/conductor.ts` were read after the tests were written and
+green, and before that the tables of reasons in `docs/bridge-contract.md`; nothing else that the ticket added was read.
 
 ## Open Interface Details
 
@@ -59,6 +85,9 @@ Decided here, because a test needs one answer:
 - **After a refused fast-forward** the tests want one line for it and leave open whether the record's reasons follow.
 - **When the fetch of the target branch fails** the manifest of the run before is not judged: that copy can be old.
 - **An error of the window driver** keeps its message in the one `not ready — …` line, with its paths marked (S12, S20).
+- **A window that cannot be asked** (S28) is told as `conductor window <id>: <the driver's error>`, the form that `precheck` uses for
+  the integrator's window and that `docs/bridge-contract.md` lists.
+- **An unexpected error** (S26): the line must hold the error's text with its paths marked; words around it are not pinned.
 
 Seen, and not pinned:
 
@@ -71,6 +100,8 @@ Seen, and not pinned:
   is held during a git call would keep that process waiting for ten seconds and turn the test red.
 
 ## Red Reasons
+
+Of the first pass; after the first review no test of the ticket is red.
 
 - S9 and the five existing tests of the manifest: the script's usage line does not name `start` yet.
 - S3: an `open --record` that begins a run still records window 77 of the run before.
