@@ -4,3 +4,6 @@
 {"ts":"2026-12-26T20:33:43.582Z","feature":"e726-conductor-start","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T20:47:55.417Z","feature":"e726-conductor-start","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T20:51:44.447Z","feature":"e726-conductor-start","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T20:52:34.873Z","feature":"e726-conductor-start","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T21:06:55.718Z","feature":"e726-conductor-start","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T21:10:40.246Z","feature":"e726-conductor-start","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
