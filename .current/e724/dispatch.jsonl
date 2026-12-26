@@ -4,3 +4,5 @@
 {"ts":"2026-12-26T19:04:50.193Z","feature":"e724-agc-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:06:28.029Z","feature":"e724-agc-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-26T19:13:25.094Z","feature":"e724-agc-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:13:55.199Z","feature":"e724-agc-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-26T19:15:11.410Z","feature":"e724-agc-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
