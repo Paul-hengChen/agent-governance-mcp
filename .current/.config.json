@@ -18,6 +18,35 @@
     "pm": ".claude/skills/agc-pm/SKILL.md",
     "architect": ".claude/skills/agc-architect/SKILL.md"
   },
+  "launchOptions": {
+    "lane": {
+      "model": "sonnet",
+      "effort": "high",
+      "settings": {
+        "disableClaudeAiConnectors": true,
+        "enableArtifact": false,
+        "disableBundledSkills": true
+      }
+    },
+    "integrator": {
+      "model": "opus",
+      "effort": "high",
+      "settings": {
+        "disableClaudeAiConnectors": true,
+        "enableArtifact": false,
+        "disableBundledSkills": true
+      }
+    },
+    "conductor": {
+      "model": "sonnet",
+      "effort": "high",
+      "settings": {
+        "disableClaudeAiConnectors": true,
+        "enableArtifact": false,
+        "disableBundledSkills": true
+      }
+    }
+  },
   "driftBaselineIds": [
     "T-E137-01",
     "T-E137-02",

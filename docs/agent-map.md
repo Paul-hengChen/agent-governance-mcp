@@ -221,8 +221,9 @@ Invariants:
 
 ## Rulings index
 
-A feature spec keeps being produced; only its Acceptance Criteria section is a ticket pointer plus scenario ids; the plan to stop producing it is paused — docs/discussions/2026-12-09-stop-producing-artifacts.md R99
-Stopping `tasks.md` and `tw_sync` is paused; the ledger stays — docs/discussions/2026-12-09-stop-producing-artifacts.md R91
+A feature spec keeps being produced; only its Acceptance Criteria section is a ticket pointer plus scenario ids — docs/discussions/2026-12-09-stop-producing-artifacts.md R99
+`tasks.md` and `tw_sync` stay, and so does the ledger — docs/discussions/2026-12-09-stop-producing-artifacts.md R91
+The plan to stop producing the feature spec and `tasks.md` is abandoned, not paused: both keep being produced — docs/discussions/2026-12-14-abandon-e553-e555.md R1
 Reports `qa_reports/` and `review_reports/` are deleted at `agc feature finish --shipped` — docs/discussions/2026-12-08-delete-evidence-reports.md R4
 The specs a lane added are deleted at `agc feature finish --shipped` and `--abandoned`; fan-out manifests and specs merged in from the target are excluded — docs/discussions/2026-12-11-delete-specs-at-finish.md R18
 `--abandoned` deletes the lane's reports and specs on the kept branch instead of moving them to `abandoned/` — docs/discussions/2026-12-11-delete-specs-at-finish.md R11
@@ -297,3 +298,9 @@ After a compaction the integrator and the coordinator read their SOP again from 
 `test/context-budget.test.mjs` states its caps in characters, each upper cap the measured size; it keeps no conversion to tokens (Q15; E719) — docs/discussions/2026-12-25-review-followups-run-1.md Q13
 ticket-reviewer reads the record, the tickets and the design file whole, and of every other file the cited lines and what its judgement needs; it still has no round limit (Q1; E720) — docs/discussions/2026-12-25-review-followups-run-1.md Q4
 The tokens of a run are added up after it from Claude Code's session records by `scripts/usage-report.mjs`, main sessions and subagents alike; no hook is added, and the usage hook still records subagents only (E721) — docs/discussions/2026-12-25-review-followups-run-1.md Q6
+A ticket that has a ticket file still takes the pm step and gets its feature spec; whether the step is dropped is left to a later discussion — docs/discussions/2026-12-26-review-followups-run-2.md Q1
+A field description of `tw_update_state` says who writes the field, its shape and limits and which code rejects a wrong value; what the server does with the value is in `docs/architecture.md` (E722) — docs/discussions/2026-12-26-review-followups-run-2.md Q5
+`## Layout` of this repository's `CLAUDE.md` lists directories and where a tool and a gate are added; the list of source files is *Source layout* of `docs/architecture.md` (E722) — docs/discussions/2026-12-26-review-followups-run-2.md Q6
+The adapter block asks for the role watermark once the session acts in an agc role, and for none without one (E722) — docs/discussions/2026-12-26-review-followups-run-2.md Q9
+The SessionStart hook names the recommended model in the sentence of the role prompts, with no tier label (E722) — docs/discussions/2026-12-26-review-followups-run-2.md Q11
+`launchOptions` takes a third field for each kind of window, `settings`: four settings of Claude Code, each `true` or `false`, which agc checks and hands to the window beside its own `permissions`. agc names none of them by default and takes no other key: one value of the wrong type makes Claude Code drop the whole object, and the two keys of the account sync change what every window on the machine shares (E722) — docs/discussions/2026-12-26-review-followups-run-2.md Q15

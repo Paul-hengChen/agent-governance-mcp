@@ -1,0 +1,618 @@
+diff --git a/.antigravityrules b/.antigravityrules
+index c337060b..2808eb38 100644
+--- a/.antigravityrules
++++ b/.antigravityrules
+@@ -9,5 +9,5 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Antigravity
+ 
+ - Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+-- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required once you act in an agc role. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - .antigravityrules layering: global .antigravityrules holds personal preferences only; this file holds project governance.
+diff --git a/AGENTS.md b/AGENTS.md
+index a0aed497..86cda118 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -9,5 +9,5 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Codex
+ 
+ - Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+-- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required once you act in an agc role. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 948a8bd6..abfabac6 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -57,105 +57,30 @@ read. `docs/schema-versions.md` explains how to ship a new version.
+ ## Layout
+ 
+ ```
+-index.ts                  MCP server entry: iterates the registries, resolves the
+-                          workspace path, picks stdio or HTTP transport
+-tools/registry.ts         TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS HERE
+-tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 15-step
+-                          UPDATE_STATE_GATE_PIPELINE (the write path)
+-tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
+-tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
+-tools/handoff-write.ts    handoff serialize + atomic publish (writeHandoffState)
+-tools/handoff-types.ts    HandoffState shape
+-tools/tasks.ts            thin delegator — routes task ops through getActiveStorage()
+-tools/tasks-file.ts       file-based task operations (markdown checkbox parsing)
+-tools/tasks-lane-migrate.ts  root tasks.md -> lane-local .current/<lane>/tasks.md migration
+-tools/sync.ts             tw_sync — ledger -> task list reconcile
+-tools/drift.ts            tw_detect_drift: handoff vs tasks comparison + drift compression
+-tools/evidence-lookup.ts  archive-aware QA-evidence lookup for drift.ts
+-tools/role.ts             tw_switch_role — returns the constitution and the role's SOP
+-tools/skill-frontmatter.ts  parses recommended_model out of role SOP frontmatter
+-tools/storage.ts          HandoffStorage interface + getActiveStorage()/setActiveStorage()
+-tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)
+-tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, ...)
+-tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
+-                          HOP_CAP=14, SR_RETURN_CAP=2)
+-tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
+-tools/evidence-file.ts    judge-report resolver + parsers; gates/qa-review.ts writes and checks file-mode evidence
+-tools/stale-notify.ts     stale in-flight dispatch advisory
+-tools/telemetry.ts        gate-fire telemetry sidecar writer
+-tools/metrics.ts          metrics record writer: one per feature and version, at the judge's PASS (file mode)
+-tools/gate-stats.ts       tw_gate_stats — telemetry/metrics sidecar aggregation
+-tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader and writer
+-tools/dispatch-log.ts     append-only per-hop dispatch-mechanism sidecar
+-tools/rag.ts              PRD chunking + embeddings (SQLite mode)
+-tools/rag-coalesce.ts     shared registry of the PRD indexing runs in flight
+-tools/lane-paths.ts       sole owner of the lane-scoped .current/<lane>/ filenames
+-tools/lane-registry.ts    read-only lane registry from `git worktree list`
+-tools/lane-status.ts      integrator lane observability + roll-up (scripts/lane-status.mjs)
+-tools/lane-migrate.ts     flat -> lane-scoped .current/ layout migration
+-tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
+-                          (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
+-tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
+-                          windows, usage-limit pauses (scripts/lane-launch.mjs)
+-tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
+-tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies
+-                          (list, cap, answer and take-answers of scripts/conductor.mjs)
+-tools/fanout-*.ts         fan-out manifest parse / render / ownership + cut checks
+-                          and the wave handoff section (scripts/fanout.mjs)
+-tools/feature-rollup.ts   feature-level cost roll-up across lane worktrees (reporting only)
+-tools/join-precondition.ts  join-ticket build-entry self-check (not a pipeline gate)
+-tools/merge-invariants.ts post-merge ledger/sidecar preservation check (scripts/merge-invariants.mjs)
+-tools/ticket-file.ts      ticket-file parser + checker core (scripts/check-tickets.mjs)
+-tools/pr-host.ts          pull-request host resolver (agc pr-host)
+-tools/trial.ts            agc trial core: scratch copy of a commit, edits, run, remove
+-tools/hygiene-scan.ts     information-hygiene scan, an advisory of `agc check`
+-tools/comment-*.ts        scan for added comments, an advisory of `agc check`: scanner,
+-                          per-language lexers, shared types
+-gates/registry.ts         GATE_REGISTRY — one GateDefinition per gate (error code, producer, trigger edge, hint, ...)
+-gates/pipeline.ts         runUpdateStatePipeline() step runner
+-gates/*.ts                one module per gate predicate
+-schema/versions.ts        schema_version constants + migration registries
+-schema/migrations-*.ts    handoff / tasks / sqlite / config migration runners
+-guards/session.ts         per-(process, workspace) snapshot of "agent read state"
+-guards/file-lock.ts       cross-process O_EXCL lock with stale-PID detection
+-transport/http.ts         Streamable HTTP transport + auth / origin guard
+-lib/                      small shared helpers: render-boundary.ts (renderDataBlock(),
+-                          the one labelled, fenced path for reported data into prompt
+-                          text), watermark-check.ts, tsconfig-source-dirs.ts
+-prompts/build.ts          buildPromptForRole() — composeConstitution() + role SOP + state
+-prompts/role-guide.ts     composeRoleSop() — the role SOP part both render paths serve;
+-                          core SOP + roleGuides role guide for registered roles
+-prompts/text-transforms.ts  stripOriginTags / stripRationale passes
+-prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment()
+-prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
+-prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
+-prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
+-prompts/coordinator.ts, prompts/coordinator-lite.ts, prompts/<role>.ts
+-                          build<Role>Prompt() wrappers the server does not call; the name,
+-                          description and SOP of a served prompt are set in PROMPT_REGISTRY
+-bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
+-bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
+-bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
+-scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
+-content/const-*.md        the constitution, 15 fragments composed by dispatch mode
+-content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7
+-content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
+-content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
+-content/partial-*.md      shared prompt partials
+-content/server-introduction.md  what agc is and which prompt fits which stage; sent on connect
+-templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
+-templates/claude-code-agents/ model-pinned Claude Code subagent templates
+-templates/ticket.md       the ticket-file template
+-specs/                    fan-out manifests; a lane's specs until `agc feature finish` deletes them
+-docs/                     user-facing docs (install, config, architecture, ...)
+-docs/backlog.md           the backlog: open and done tickets
+-docs/tickets/             one ticket file per ticket
+-docs/discussions/         discussion records: rulings, wave and approval tables
+-test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
+-dist/                     compiled output (committed for npx remote usage)
+-.claude/skills/           this repo's role guides (roleGuides in .current/.config.json) and its own skills
++index.ts            MCP server entry: iterates the registries, resolves the workspace path, picks stdio or HTTP
++tools/              the tw_* tools and what they stand on: handoff, tasks, storage, config, lanes, fan-out, reports
++tools/registry.ts   TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS AND PROMPTS HERE
++gates/              one module per gate predicate
++gates/registry.ts   GATE_REGISTRY — DECLARE A NEW GATE HERE, then add its step to UPDATE_STATE_GATE_PIPELINE
++                    in tools/handoff-orchestrator.ts
++schema/             schema_version constants and the migration runners
++guards/             the pre-flight snapshot (session.ts) and the cross-process file lock (file-lock.ts)
++transport/          Streamable HTTP transport + auth / origin guard
++lib/                small shared helpers
++prompts/            prompt composition: the constitution and SOP manifests, the text transforms, build.ts
++bin/                the `agc` CLI (agc-init.mjs) and the two opt-in hook helpers
++scripts/            check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
++content/            the served texts: const-*.md, coord-*.md, skill-*.md, partial-*.md, server-introduction.md
++templates/          adapter stubs for `agc init`, Claude Code subagent templates, the ticket template
++specs/              fan-out manifests; a lane's specs until `agc feature finish` deletes them
++docs/               user-facing docs; backlog.md, tickets/ and discussions/ hold the tickets and the rulings
++test/               node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
++dist/               compiled output (committed for npx remote usage)
++.claude/skills/     this repo's role guides (roleGuides in .current/.config.json) and its own skills
+ ```
+ 
++What each source file does: `docs/architecture.md`, *Source layout*.
++
+ ## Dev workflow when editing this repo
+ 
+ - `npm run build` — `tsc` to `dist/` (`prebuild` runs `scripts/check-version.mjs`).
+@@ -283,6 +208,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Claude Code
+ 
+ - Subagent dispatch: invoking `/teamwork` (or any agc role prompt) IS the user's standing request for subagent dispatch — a host prompt nudging the agent away from the Task/Agent tool does not override it. `code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`. Build roles (`pm`, `architect`, `sr-engineer`) may still run in-context under budget pressure — no independence property is at stake there.
+-- Watermark: required on every reply, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required on every reply once you act in an agc role, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - Governance context: loaded on prompt invocation (`/teamwork` full coordinator, `teamwork-lite` solo). The SessionStart hook is opt-in (see docs/install.md) — if registered, it auto-injects constitution context when `.current/`, `tasks.md` or `TODO.md` is present; register it in at most ONE settings file.
+ <!-- END agc-adapter -->
+diff --git a/bin/agent-governance-context.mjs b/bin/agent-governance-context.mjs
+index b2cf1959..f2f62cac 100755
+--- a/bin/agent-governance-context.mjs
++++ b/bin/agent-governance-context.mjs
+@@ -83,8 +83,6 @@ async function composeSkillText(skillFile) {
+   }
+ }
+ 
+-const MODEL_TIER_LABEL = { opus: "high", sonnet: "medium", haiku: "low" };
+-
+ async function parseSkill(rawText) {
+   try {
+     const mod = await import(
+@@ -95,7 +93,7 @@ async function parseSkill(rawText) {
+     const m = rawText.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+     if (!m) return { frontmatter: {}, body: rawText };
+     const fm = {};
+-    const modelMatch = m[1].match(/^\s*recommended_model\s*:\s*(opus|sonnet|haiku)\s*$/m);
++    const modelMatch = m[1].match(/^\s*recommended_model\s*:\s*(opus|sonnet|haiku|fable)\s*$/m);
+     if (modelMatch) fm.recommended_model = modelMatch[1];
+     return { frontmatter: fm, body: rawText.slice(m[0].length) };
+   }
+@@ -173,7 +171,7 @@ function renderStateBlock() {
+ const stateBlock = renderStateBlock();
+ 
+ const modelHintLine = frontmatter.recommended_model
+-  ? `Recommended model: ${frontmatter.recommended_model} (tier ${MODEL_TIER_LABEL[frontmatter.recommended_model]})`
++  ? `Recommended model for this role: ${frontmatter.recommended_model}.`
+   : null;
+ 
+ const headerLines = [
+diff --git a/docs/architecture.md b/docs/architecture.md
+index e9f14e92..f87ec5ea 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -138,6 +138,26 @@ Gate metadata (error code, producer, envelope, trigger edge, arm condition, clea
+ 
+ ---
+ 
++## What the server does with the fields of `tw_update_state`
++
++The tool's schema tells a caller how to fill a field: who writes it, its shape and limits, and which code rejects a wrong value. What the server does with a field afterwards, where it is kept and what it replaced:
++
++- **`qa_suite_result`** — `{passed, total, failed?, exit_code?, command?}`, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. When the server records the judge report (`agent_id` code-reviewer, `status` PASS or FAIL, with `qa_review` or, in file mode, any of `qa_suite_result.exit_code`, `qa_suite_result.failed`, `expected_red_diff`, `ac_execution_log`), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when `command` is given; the failed and exit-code parts only when given — followed by the `qa_review` text (file mode: `qa_reports/review_<id>.md`; SQLite: each `reports` row's notes, where `failed` and `exit_code` are not recorded).
++- **`expected_red_diff`** — `"skipped-no-manifest"`, or `{manifest_entries, still_red: [{test, disposition}], red_off_manifest: [{test, disposition}]}`; test ≤ 500, disposition ≤ 200 characters, each list ≤ 200 rows. File mode: the server writes it as the `## Expected-Red Diff` section of each id's judge report, after the `qa_review` text.
++- **`ac_execution_log`** — one `{scenario_id, ran, outcome, result}` per entry; `result` is pass, fail or manual; scenario_id ≤ 64, ran ≤ 300, outcome ≤ 200 characters; ≤ 200 entries. File mode: the server writes each entry as `- <scenario_id> — <ran> — <outcome> — <result>` under `## AC Execution Log` in each id's judge report, after the `qa_review` text, and the per-scenario check reads that section.
++- **`review_task_ids`** — the target(s) the `qa_review` evidence auto-record stamps (file mode: `qa_reports/review_<id>.md`; SQLite: `reports` rows). The server never falls back to "every open task". Never persisted.
++- **`external_refs`** — `state` is one of fetched, indexed, user-confirmed-ignorable, unresolved. Feature-scoped: dropped on `active_feature` change.
++- **`next_role`** — enum-validated metadata, never carried forward across writes that omit it. Replaces the legacy `next_role: <role>` line in `pending_notes` (handoff schema v7).
++- **`resume_of`** — replaces the legacy `resume_of: <role>` line in `pending_notes` (handoff schema v7).
++- **`review_verdict`** — replaces the legacy `review: APPROVED|CHANGES_REQUESTED` line in `pending_notes` (handoff schema v7).
++- **`dispatch_pins`** — unknown keys are rejected; the four tier names are `opus`, `sonnet`, `haiku`, `fable`. A tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is not accepted. A value outside the four is rejected at the tool boundary (before any gate), and the rejection names the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by `tw_get_state` as `dispatch_pins_advisory`, not rejected on read. Not re-armed on PM re-entry. The map itself gates no transition and is persisted in file mode only. Replaces the legacy `dispatch_pins: <role>=<model>` convention in `pending_notes` (handoff schema v8).
++- **`dispatch_mode`** — handoff schema v11.
++- **`cut_approved_source`** — handoff schema v14. Client-settable. A malformed value (missing prefix, empty feature name) is dropped at parse time, never rejected at the boundary. Feature-scoped like `dispatch_mode`: dropped on `active_feature` change, not re-armed on PM re-entry. Absence means non-inherited, the safe direction.
++- **`dispatch_mechanism`**, **`dispatch_mechanism_tier`** — handoff schema v15. Never carried forward. The tier is not validated against a model vocabulary; beside `dispatch_mechanism` it makes a pin-vs-actual mismatch against `dispatch_pins` visible in the record.
++- **`lease_override`** — the trust mechanics of `cut_approved` (Constitution §3.1), but usable on any edge, not build-entry-pinned. The rejection of an override without its note names the missing note in its hint. Never persisted, never carried forward: a later write omitting it is evaluated by the normal lease predicate. Ignored in SQLite/HTTP mode.
++
++---
++
+ ## Routing chain
+ 
+ ```
+@@ -383,6 +403,112 @@ Switch by passing `--port <n> [--db <path>]` to the server binary. See [docs/htt
+ 
+ ---
+ 
++## Source layout
++
++What each source file does. `CLAUDE.md` keeps one line for each directory.
++
++```
++index.ts                  MCP server entry: iterates the registries, resolves the
++                          workspace path, picks stdio or HTTP transport
++tools/registry.ts         TOOL_REGISTRY + PROMPT_REGISTRY — ADD NEW TOOLS HERE
++tools/handoff-orchestrator.ts  tw_update_state / tw_get_state + the 15-step
++                          UPDATE_STATE_GATE_PIPELINE (the write path)
++tools/handoff.ts          barrel: re-exports handoff types, parsing and writing
++tools/handoff-parse.ts    handoff YAML/markdown parsing (uses js-yaml)
++tools/handoff-write.ts    handoff serialize + atomic publish (writeHandoffState)
++tools/handoff-types.ts    HandoffState shape
++tools/tasks.ts            thin delegator — routes task ops through getActiveStorage()
++tools/tasks-file.ts       file-based task operations (markdown checkbox parsing)
++tools/tasks-lane-migrate.ts  root tasks.md -> lane-local .current/<lane>/tasks.md migration
++tools/sync.ts             tw_sync — ledger -> task list reconcile
++tools/drift.ts            tw_detect_drift: handoff vs tasks comparison + drift compression
++tools/evidence-lookup.ts  archive-aware QA-evidence lookup for drift.ts
++tools/role.ts             tw_switch_role — returns the constitution and the role's SOP
++tools/skill-frontmatter.ts  parses recommended_model out of role SOP frontmatter
++tools/storage.ts          HandoffStorage interface + getActiveStorage()/setActiveStorage()
++tools/storage-sqlite.ts   SQLite implementation of HandoffStorage (HTTP mode)
++tools/config.ts           .current/.config.json loader (taskPattern, taskPaths, ...)
++tools/transitions.ts      ALLOWED_TRANSITIONS + caps (REVIEW_ROUND_CAP=4,
++                          HOP_CAP=14, SR_RETURN_CAP=2)
++tools/exemptions.ts       loads .current/exemptions.json, the build-gate exemption manifest
++tools/evidence-file.ts    judge-report resolver + parsers; gates/qa-review.ts writes and checks file-mode evidence
++tools/stale-notify.ts     stale in-flight dispatch advisory
++tools/telemetry.ts        gate-fire telemetry sidecar writer
++tools/metrics.ts          metrics record writer: one per feature and version, at the judge's PASS (file mode)
++tools/gate-stats.ts       tw_gate_stats — telemetry/metrics sidecar aggregation
++tools/usage-accounting.ts .current/<lane>/usage.jsonl token sidecar reader and writer
++tools/dispatch-log.ts     append-only per-hop dispatch-mechanism sidecar
++tools/rag.ts              PRD chunking + embeddings (SQLite mode)
++tools/rag-coalesce.ts     shared registry of the PRD indexing runs in flight
++tools/lane-paths.ts       sole owner of the lane-scoped .current/<lane>/ filenames
++tools/lane-registry.ts    read-only lane registry from `git worktree list`
++tools/lane-status.ts      integrator lane observability + roll-up (scripts/lane-status.mjs)
++tools/lane-migrate.ts     flat -> lane-scoped .current/ layout migration
++tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
++                          (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
++tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
++                          windows, usage-limit pauses (scripts/lane-launch.mjs)
++tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
++tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies
++                          (list, cap, answer and take-answers of scripts/conductor.mjs)
++tools/fanout-*.ts         fan-out manifest parse / render / ownership + cut checks
++                          and the wave handoff section (scripts/fanout.mjs)
++tools/feature-rollup.ts   feature-level cost roll-up across lane worktrees (reporting only)
++tools/join-precondition.ts  join-ticket build-entry self-check (not a pipeline gate)
++tools/merge-invariants.ts post-merge ledger/sidecar preservation check (scripts/merge-invariants.mjs)
++tools/ticket-file.ts      ticket-file parser + checker core (scripts/check-tickets.mjs)
++tools/pr-host.ts          pull-request host resolver (agc pr-host)
++tools/trial.ts            agc trial core: scratch copy of a commit, edits, run, remove
++tools/hygiene-scan.ts     information-hygiene scan, an advisory of `agc check`
++tools/comment-*.ts        scan for added comments, an advisory of `agc check`: scanner,
++                          per-language lexers, shared types
++gates/registry.ts         GATE_REGISTRY — one GateDefinition per gate (error code, producer, trigger edge, hint, ...)
++gates/pipeline.ts         runUpdateStatePipeline() step runner
++gates/*.ts                one module per gate predicate
++schema/versions.ts        schema_version constants + migration registries
++schema/migrations-*.ts    handoff / tasks / sqlite / config migration runners
++guards/session.ts         per-(process, workspace) snapshot of "agent read state"
++guards/file-lock.ts       cross-process O_EXCL lock with stale-PID detection
++transport/http.ts         Streamable HTTP transport + auth / origin guard
++lib/                      small shared helpers: render-boundary.ts (renderDataBlock(),
++                          the one labelled, fenced path for reported data into prompt
++                          text), watermark-check.ts, tsconfig-source-dirs.ts
++prompts/build.ts          buildPromptForRole() — composeConstitution() + role SOP + state
++prompts/role-guide.ts     composeRoleSop() — the role SOP part both render paths serve;
++                          core SOP + roleGuides role guide for registered roles
++prompts/text-transforms.ts  stripOriginTags / stripRationale passes
++prompts/constitution-manifest.ts  ordered CONSTITUTION_SEGMENTS + includeSegment()
++prompts/skill-manifest.ts ordered coordinator SOP segments (coord-*.md), host-tagged
++prompts/partials-manifest.ts  shared prompt partials (content/partial-*.md)
++prompts/install-root.ts   the agc install serving the prompts, filled into SOP text
++prompts/coordinator.ts, prompts/coordinator-lite.ts, prompts/<role>.ts
++                          build<Role>Prompt() wrappers the server does not call; the name,
++                          description and SOP of a served prompt are set in PROMPT_REGISTRY
++bin/agc-init.mjs          the `agc` CLI (init, check, pr-host, trial, feature start/finish, ...)
++bin/agent-governance-context.mjs  opt-in SessionStart hook helper (emits additionalContext)
++bin/agent-governance-usage-hook.mjs  opt-in SubagentStop token-usage sidecar hook
++scripts/                  check, fan-out, lane and capture scripts (see CONTRIBUTING.md)
++content/const-*.md        the constitution, 15 fragments composed by dispatch mode
++content/constitution-rationale.md  non-normative "why" behind §1/§3.1/§3.2/§5/§6/§7
++content/coord-*.md        coordinator SOP fragments (there is NO skill-coordinator.md)
++content/skill-*.md        role SOPs, one file per role, plus the reviewer-visual sub-skill
++content/partial-*.md      shared prompt partials
++content/server-introduction.md  what agc is and which prompt fits which stage; sent on connect
++templates/agent-adapters/     CLAUDE.md / AGENTS.md / .antigravityrules stubs for `agc init`
++templates/claude-code-agents/ model-pinned Claude Code subagent templates
++templates/ticket.md       the ticket-file template
++specs/                    fan-out manifests; a lane's specs until `agc feature finish` deletes them
++docs/                     user-facing docs (install, config, architecture, ...)
++docs/backlog.md           the backlog: open and done tickets
++docs/tickets/             one ticket file per ticket
++docs/discussions/         discussion records: rulings, wave and approval tables
++test/                     node --test suites (test/*.test.mjs); test/eval/ = behavioural eval harness
++dist/                     compiled output (committed for npx remote usage)
++.claude/skills/           this repo's role guides (roleGuides in .current/.config.json) and its own skills
++```
++
++---
++
+ ## What this server does NOT do
+ 
+ - **Cannot force AI to obey the constitution** — only injects it into context. AI can still hallucinate. Gates stop *state writes*, not bad reasoning.
+diff --git a/docs/config.md b/docs/config.md
+index 8bbdf1bf..47c0d9ef 100644
+--- a/docs/config.md
++++ b/docs/config.md
+@@ -399,14 +399,14 @@ Semantics:
+   claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}'
+   ```
+ 
+-### `launchOptions` — model and effort per kind of window (optional)
++### `launchOptions` — model, effort and settings per kind of window (optional)
+ 
+-The lane launcher and the conductor open windows that run Claude Code. This key names the model and the effort that each kind of window starts with:
++The lane launcher and the conductor open windows that run Claude Code. This key names the model, the effort and the Claude Code settings that each kind of window starts with:
+ 
+ ```json
+ {
+   "launchOptions": {
+-    "lane": { "model": "sonnet", "effort": "high" },
++    "lane": { "model": "sonnet", "effort": "high", "settings": { "autoMemoryEnabled": false } },
+     "integrator": { "model": "opus", "effort": "high" },
+     "conductor": { "model": "sonnet" }
+   }
+@@ -421,11 +421,22 @@ The lane launcher and the conductor open windows that run Claude Code. This key
+ 
+ Semantics:
+ 
+-- **Optional.** Each kind is an optional object with two optional fields. `model` goes to `claude --model` and `effort` to `claude --effort`, as written. An absent field adds no option, so Claude Code chooses as it does without the key: for example the model you last chose with `/model`.
+-- **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when a field is not a string or is empty or only whitespace. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
++- **Optional.** Each kind is an optional object with three optional fields. `model` goes to `claude --model` and `effort` to `claude --effort`, as written. An absent field adds no option, so Claude Code chooses as it does without the key: for example the model you last chose with `/model`.
++- **`settings`** leaves out what a window of that kind never uses. It takes four settings of Claude Code, each `true` or `false`; agc adds the ones you name, as written, to the settings it hands the window with `claude --settings`, beside the `permissions` it sets itself (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)). The subagents of the window start with them too. agc names none of them by default; in the example a lane starts without Claude Code's own memory.
++
++  | Key | The window starts without |
++  |---|---|
++  | `"disableClaudeAiConnectors": true` | the connectors of your Claude account |
++  | `"enableArtifact": false` | Claude Code's artifact tools |
++  | `"autoMemoryEnabled": false` | Claude Code's own memory |
++  | `"disableBundledSkills": true` | the skills that come with Claude Code |
++
++  What a key does exactly is in Claude Code's own documentation of its settings; a key that your version of Claude Code does not know is ignored by it. Find out first what the roles in your windows use: a lane that reads a design through a connector of your account needs that connector, and a window without Claude Code's memory sees nothing of what Claude Code was told to remember for the project.
++- **Only these four, and only `true` or `false`.** When one value among the settings has the wrong type, Claude Code uses none of them, so the window would start without the `permissions` of agc too. In a trial with Claude Code 2.1.358 a run with `-p` said nothing about it, and a window started on Claude Code's own request to fix the settings, in place of the message that was typed into it. agc therefore hands over only what it has checked: any other key, `permissions` among them, and any other value is left out and named on standard error. The four change only the window that starts with them. `syncClaudeAiSkills` and `syncClaudeAiPlugins` are not among them for that reason: a window that starts with one of them changes what Claude Code keeps in step with your account for every window on the machine, and a window you open yourself afterwards can start without the plugins of your account until they are fetched again.
++- **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when `model` or `effort` is not a string or is empty or only whitespace, `launchOptions.<kind>.settings` when `settings` is not an object, `launchOptions.<kind>.settings.<key>` when a key is not one of the four or its value is not `true` or `false`. A key that holds anything but letters, digits, `_` and `-`, or more than 64 characters, is named `a key of launchOptions.<kind>.settings`. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
+ - **agc does not check that a model or an effort exists.** With an unknown model Claude Code starts and its first request fails; it ignores an unknown effort with a warning.
+ - **Who reads it.** The lane launcher, once when it starts, from the primary checkout's `.current/.config.json`. The conductor, each time it opens a window, from the primary checkout under `"artifacts": "local"` and from `origin/<target>` otherwise, so without `"artifacts": "local"` a change counts for the conductor only once it is on the target branch.
+-- **A window that you open yourself**, the first conductor included, does not read the key: type `--model` and `--effort` yourself. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
++- **A window that you open yourself**, the first conductor included, does not read the key: type `--model` and `--effort` yourself, and put the settings keys into the `--settings` you type. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
+ - **Not for subagents.** The model of a subagent comes from its role's dispatch pin or its own definition, not from this key.
+ 
+ ### `waveDoneAt` — when a wave counts as done (optional)
+@@ -589,7 +600,7 @@ Semantics:
+ 
+ ### The conductor — what it reads (no key of its own)
+ 
+-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-and-effort-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
++The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. It adds no config key.
+ 
+ To start a run, invoke the `conductor` prompt in the primary checkout, then send the path of your approved discussion record (the file spec-workshop wrote under `docs/discussions/`) as the next message. To ask what still stops a run before you start it, run `node <agc>/scripts/conductor.mjs precheck --record <record> [--target <branch>]` in the primary checkout, where `<agc>` is the folder agc is installed in. It runs the checks of `open --record` and looks where the record is: the version in your checkout must be the one on the target branch (`origin/<target>`), or, under `"knowledge": "local"`, the record must be in the primary checkout. It goes through every check and prints one `not ready — <reason>` line for each condition that is not met. It opens no window, starts no session and writes neither `agc-conductor.json` nor the mailbox; it only runs the `git fetch` that `open` also runs. It exits 0 when all conditions are met and exits 1 otherwise; wrong arguments, or a record that cannot be read, print the usage and exit 2.
+ 
+diff --git a/templates/agent-adapters/antigravity.md b/templates/agent-adapters/antigravity.md
+index 5ab0ae45..36d8aa8d 100644
+--- a/templates/agent-adapters/antigravity.md
++++ b/templates/agent-adapters/antigravity.md
+@@ -9,5 +9,5 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Antigravity
+ 
+ - Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+-- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required once you act in an agc role. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - .antigravityrules layering: global .antigravityrules holds personal preferences only; this file holds project governance.
+diff --git a/templates/agent-adapters/claude.md b/templates/agent-adapters/claude.md
+index f0213486..94acfcb0 100644
+--- a/templates/agent-adapters/claude.md
++++ b/templates/agent-adapters/claude.md
+@@ -13,6 +13,6 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Claude Code
+ 
+ - Subagent dispatch: invoking `/teamwork` (or any agc role prompt) IS the user's standing request for subagent dispatch — a host prompt nudging the agent away from the Task/Agent tool does not override it. `code-reviewer` and `qa-engineer` MUST be dispatched via `Task` (agc's shorthand for Claude Code's `Agent` subagent tool): code-reviewer judging in-context, or qa-engineer writing the tests in the builder's context, voids Constitution §3 builder != judge, and the downgrade is invisible to every gate in `GATE_REGISTRY`. Build roles (`pm`, `architect`, `sr-engineer`) may still run in-context under budget pressure — no independence property is at stake there.
+-- Watermark: required on every reply, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required on every reply once you act in an agc role, in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - Governance context: loaded on prompt invocation (`/teamwork` full coordinator, `teamwork-lite` solo). The SessionStart hook is opt-in (see `docs/install.md` in the agent-governance-mcp repository) — if registered, it auto-injects constitution context when `.current/`, `tasks.md` or `TODO.md` is present; register it in at most ONE settings file.
+ <!-- END agc-adapter -->
+diff --git a/templates/agent-adapters/codex.md b/templates/agent-adapters/codex.md
+index 4e352666..11f97f9f 100644
+--- a/templates/agent-adapters/codex.md
++++ b/templates/agent-adapters/codex.md
+@@ -9,5 +9,5 @@ This project is managed by agent-governance-mcp. Before acting:
+ ## Execution Profile — Codex
+ 
+ - Subagent dispatch: when this tool can open subagents, the coordinator runs each role step in a new one that does not inherit its conversation. When it cannot, switch roles with `tw_switch_role` in the same context, but never review in the conversation that built the change: stop there and ask the human for a new session, which starts the `code-reviewer` prompt or, without MCP prompts, calls `tw_switch_role("code-reviewer")`.
+-- Watermark: required. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier.
++- Watermark: required once you act in an agc role. End every chat response with a role watermark in the format of Constitution §1's watermark table: `— @<role> (<tier>)` only when a parent dispatch pinned your model, otherwise `— @<role>` with no tier. With no agc role, write none.
+ - AGENTS.md layering: global AGENTS.md (~/.codex/AGENTS.md) holds personal preferences only; this file holds project governance.
+diff --git a/tools/config.ts b/tools/config.ts
+index aa11d6ff..4ba36002 100644
+--- a/tools/config.ts
++++ b/tools/config.ts
+@@ -62,8 +62,13 @@ const isWaveDoneAt = (v: unknown): v is WaveDoneAt => v === "merged" || v === "p
+ 
+ const LAUNCH_WINDOW_KINDS = ["lane", "integrator", "conductor"] as const;
+ const LAUNCH_WINDOW_FIELDS = ["model", "effort"] as const;
++const LAUNCH_SETTINGS_KEYS = ["disableClaudeAiConnectors", "enableArtifact", "autoMemoryEnabled", "disableBundledSkills"] as const;
++const NAMEABLE_SETTINGS_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+ export type LaunchWindowKind = (typeof LAUNCH_WINDOW_KINDS)[number];
+-export interface LaunchWindowOptions { model?: string; effort?: string }
++export type LaunchSettingsKey = (typeof LAUNCH_SETTINGS_KEYS)[number];
++export type LaunchSettings = Partial<Record<LaunchSettingsKey, boolean>>;
++const isLaunchSettingsKey = (key: string): key is LaunchSettingsKey => (LAUNCH_SETTINGS_KEYS as readonly string[]).includes(key);
++export interface LaunchWindowOptions { model?: string; effort?: string; settings?: LaunchSettings }
+ export type WindowLaunchOptions = Partial<Record<LaunchWindowKind, LaunchWindowOptions>>;
+ 
+ export type PrHostSetting = "github" | "azure-devops" | "none";
+@@ -163,6 +168,20 @@ function parseLaunchOptions(value: unknown): { options?: WindowLaunchOptions; un
+       if (isNonEmptyString(setting)) usable[field] = setting;
+       else unusable.push(`launchOptions.${kind}.${field}`);
+     }
++    if (Object.hasOwn(fields, "settings")) {
++      const settings = fields.settings;
++      if (!isPlainObject(settings)) unusable.push(`launchOptions.${kind}.settings`);
++      else {
++        const kept: LaunchSettings = {};
++        const leftOut = new Set<string>();
++        for (const [key, setting] of Object.entries(settings)) {
++          if (isLaunchSettingsKey(key) && typeof setting === "boolean") kept[key] = setting;
++          else leftOut.add(NAMEABLE_SETTINGS_KEY.test(key) ? `launchOptions.${kind}.settings.${key}` : `a key of launchOptions.${kind}.settings`);
++        }
++        unusable.push(...leftOut);
++        usable.settings = kept;
++      }
++    }
+     options[kind] = usable;
+   }
+   return { options, unusable };
+diff --git a/tools/lane-launch.ts b/tools/lane-launch.ts
+index 8dd75d99..71daf265 100644
+--- a/tools/lane-launch.ts
++++ b/tools/lane-launch.ts
+@@ -698,7 +698,7 @@ const DENY_PUSH_AND_PULL_REQUEST = [
+ ];
+ export function launchCommand(worktree: string, name: string, kind: LaunchWindowKind = "lane", options: LaunchWindowOptions = {}): string {
+   const deny = kind === "integrator" ? DENY_EVERY_WINDOW : [...DENY_EVERY_WINDOW, ...DENY_PUSH_AND_PULL_REQUEST];
+-  const settings = JSON.stringify({ permissions: { denyInsteadOfPrompting: true, deny } });
++  const settings = JSON.stringify({ ...options.settings, permissions: { denyInsteadOfPrompting: true, deny } });
+   const model = options.model === undefined ? "" : ` --model ${shellQuote(options.model)}`;
+   const effort = options.effort === undefined ? "" : ` --effort ${shellQuote(options.effort)}`;
+   return `cd ${shellQuote(worktree)} && claude --permission-mode bypassPermissions --settings ${shellQuote(settings)}${model}${effort} -n ${name}`;
+diff --git a/tools/registry.ts b/tools/registry.ts
+index f3a1d6c0..de99da39 100644
+--- a/tools/registry.ts
++++ b/tools/registry.ts
+@@ -556,7 +556,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+           required: ["passed", "total"],
+           additionalProperties: false,
+           description:
+-            "Structured suite result for a PASS/FAIL write by the judge (code-reviewer): {passed, total, failed?, exit_code?, command?}, integers with 0 ≤ passed ≤ total, total ≥ 1, failed ≥ 0, exit_code 0-255. Attested, not verified. When the server records the judge report (agent_id code-reviewer, status PASS or FAIL, with qa_review or, in file mode, any of qa_suite_result.exit_code, qa_suite_result.failed, expected_red_diff, ac_execution_log), it writes one fixed line at the head of the new section — `suite-result: <passed>/<total> passed, <failed> failed, exit code <exit_code> (server-recorded from qa_suite_result)`, or `…; command: <command>)` when command is given; the failed and exit-code parts only when given — followed by the qa_review text (file mode: qa_reports/review_<id>.md; SQLite: each reports row's notes, where failed and exit_code are not recorded). Ignored on any other write. Not persisted to the handoff. Transient: applies to THIS write only. File mode, feature pinned at evidence schema 4: a code-reviewer PASS without exit_code and failed is rejected MISSING_EVIDENCE, and one whose run is neither clean (exit_code 0 and failed 0) nor has failed ≥ 1 equal to the number of expected_red_diff.red_off_manifest rows is rejected REVIEW_VERDICT_STATUS_MISMATCH; with dispatch_mode bugfix any red_off_manifest row is rejected with the same code; passed < total is allowed (skipped tests).",
++            "Structured suite result for a PASS/FAIL write by the judge (code-reviewer); ignored on any other write. Attested, not verified. Recorded by the server at the head of the judge report. Not persisted to the handoff. Transient: applies to THIS write only. File mode, feature pinned at evidence schema 4: a code-reviewer PASS without exit_code and failed is rejected MISSING_EVIDENCE, and one whose run is neither clean (exit_code 0 and failed 0) nor has failed ≥ 1 equal to the number of expected_red_diff.red_off_manifest rows is rejected REVIEW_VERDICT_STATUS_MISMATCH; with dispatch_mode bugfix any red_off_manifest row is rejected with the same code; passed < total is allowed (skipped tests).",
+         },
+         expected_red_diff: {
+           oneOf: [
+@@ -599,7 +599,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+             },
+           ],
+           description:
+-            'Judge-report field expected_red_diff (code-reviewer PASS/FAIL): the suite\'s reds diffed against qa_reports/expected-red_<feature>.txt — "skipped-no-manifest" with no manifest, else {manifest_entries, still_red: [{test, disposition}], red_off_manifest: [{test, disposition}]}, exceptions only (a manifest test now green is not listed). Every string one line; test ≤ 500, disposition ≤ 200 characters, each list ≤ 200 rows. File mode: the server writes it as the ## Expected-Red Diff section of each id\'s judge report, after the qa_review text. Feature pinned at evidence schema 4: a code-reviewer PASS is rejected EXPECTED_RED_DIFF_MISSING while the manifest exists and the field is missing, "skipped-no-manifest", or its manifest_entries differs from the manifest\'s entry count (or is above 0 with no manifest), and REVIEW_VERDICT_STATUS_MISMATCH while still_red is non-empty. SQLite: shape-checked only. Transient: this write only.',
++            "Judge-report field expected_red_diff (code-reviewer PASS/FAIL): the suite's reds diffed against qa_reports/expected-red_<feature>.txt — \"skipped-no-manifest\" with no manifest, else exceptions only (a manifest test now green is not listed). Every string one line. Feature pinned at evidence schema 4: a code-reviewer PASS is rejected EXPECTED_RED_DIFF_MISSING while the manifest exists and the field is missing, \"skipped-no-manifest\", or its manifest_entries differs from the manifest's entry count (or is above 0 with no manifest), and REVIEW_VERDICT_STATUS_MISMATCH while still_red is non-empty. SQLite: shape-checked only. Transient: this write only.",
+         },
+         ac_execution_log: {
+           type: "array",
+@@ -616,13 +616,13 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+             additionalProperties: false,
+           },
+           description:
+-            "Judge-report field ac_execution_log (code-reviewer PASS/FAIL): one {scenario_id, ran, outcome, result} per ticket scenario (or per proof: AC with no ticket file); result is pass, fail or manual. Every string one line; scenario_id ≤ 64, ran ≤ 300, outcome ≤ 200 characters; ≤ 200 entries. File mode: the server writes each entry as `- <scenario_id> — <ran> — <outcome> — <result>` under ## AC Execution Log in each id's judge report, after the qa_review text, and the per-scenario check reads that section. Feature pinned at evidence schema 4: a code-reviewer PASS whose spec arms the AC Execution Log check (a proof: line or a Ticket: line) is rejected AC_EXECUTION_LOG_MISSING without it (an empty list counts as missing). SQLite: shape-checked only. Transient: this write only.",
++            "Judge-report field ac_execution_log (code-reviewer PASS/FAIL): one entry per ticket scenario (or per proof: AC with no ticket file). Every string one line. Feature pinned at evidence schema 4: a code-reviewer PASS whose spec arms the AC Execution Log check (a proof: line or a Ticket: line) is rejected AC_EXECUTION_LOG_MISSING without it (an empty list counts as missing). SQLite: shape-checked only. Transient: this write only.",
+         },
+         review_task_ids: {
+           type: "array",
+           items: { type: "string" },
+           description:
+-            "Task id(s) under review — the target(s) the qa_review evidence auto-record stamps (file mode: qa_reports/review_<id>.md; SQLite: reports rows). Resolution: review_task_ids if non-empty, else completed_tasks; a code-reviewer PASS/FAIL write with qa_review (in file mode also one with qa_suite_result.exit_code or failed, expected_red_diff or ac_execution_log entries) and both empty is rejected with QA_REVIEW_TARGET_REQUIRED — the server never falls back to \"every open task\". Transient: applies to THIS write only, never persisted (c9-protocol-fields convention). Required in practice on FAIL writes, where completed_tasks is legitimately empty.",
++            "Task id(s) under review: the judge report is recorded for these ids, or for completed_tasks when this is empty. A code-reviewer PASS/FAIL write with qa_review (in file mode also one with qa_suite_result.exit_code or failed, expected_red_diff or ac_execution_log entries) and both empty is rejected with QA_REVIEW_TARGET_REQUIRED. Required in practice on FAIL writes, where completed_tasks is legitimately empty. Transient: applies to THIS write only.",
+         },
+         prd_path: {
+           type: "string",
+@@ -659,7 +659,7 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+             required: ["ref", "state"],
+           },
+           description:
+-            "External-reference ledger (file-mode only). Array of {ref, state} entries; state ∈ {fetched, indexed, user-confirmed-ignorable, unresolved}. PM populates this during the Resource Audit Gate — one entry per external artifact the spec references. Passing it REPLACES the array wholesale (not merged). Any entry left unresolved blocks the pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry hop (EXTERNAL_REFS_UNRESOLVED). Absence/empty = zero external refs found = non-blocking. Feature-scoped: preserved across same-feature writes, dropped on active_feature change.",
++            "External-reference ledger (file-mode only). PM populates this during the Resource Audit Gate — one {ref, state} entry per external artifact the spec references. Passing it REPLACES the array wholesale (not merged). Any entry left unresolved blocks the pm:In_Progress → {architect,qa-engineer}:In_Progress build-entry hop (EXTERNAL_REFS_UNRESOLVED). Absence/empty = zero external refs found = non-blocking. Preserved across same-feature writes that omit it.",
+         },
+         next_role: {
+           type: "string",
+@@ -671,19 +671,19 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+             "qa-engineer",
+           ],
+           description:
+-            "Single-hop routing directive: which role should act next. Advisory metadata only — enum-validated; a role that is not an allowed successor of the state just written adds a warning to the result and never rejects the write. Transient: applies to THIS write only, never carried forward across writes that omit it. Replaces the legacy 'next_role: <role>' pending_notes line (handoff schema v7).",
++            "Single-hop routing directive: which role should act next. Advisory: a role that is not an allowed successor of the state just written adds a warning to the result and never rejects the write. Transient: applies to THIS write only.",
+         },
+         resume_of: {
+           type: "string",
+           enum: ["code-reviewer"],
+           description:
+-            "Amend-Resume declaration: a PM mid-chain amendment resumes a stranded code-reviewer. The pm:In_Progress → code-reviewer:In_Progress resume edge is accepted ONLY when this field is \"code-reviewer\"; pm:In_Progress → qa-engineer:In_Progress is an ordinary edge and needs no resume_of. Transient: applies to THIS write only. Replaces the legacy 'resume_of: <role>' pending_notes line (handoff schema v7).",
++            'Amend-Resume declaration: a PM mid-chain amendment resumes a stranded code-reviewer. The pm:In_Progress → code-reviewer:In_Progress resume edge is accepted ONLY when this field is "code-reviewer"; pm:In_Progress → qa-engineer:In_Progress is an ordinary edge and needs no resume_of. Transient: applies to THIS write only.',
+         },
+         review_verdict: {
+           type: "string",
+           enum: ["APPROVED", "CHANGES_REQUESTED"],
+           description:
+-            "Code-reviewer verdict. Server-checked for consistency against status (REVIEW_VERDICT_STATUS_MISMATCH): APPROVED requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Optional even on code-reviewer writes; with or without it, the same code also rejects a PASS that breaks the suite-run rule (see qa_suite_result) or the still_red rule (see expected_red_diff). Transient: applies to THIS write only. Replaces the legacy 'review: APPROVED|CHANGES_REQUESTED' pending_notes line (handoff schema v7).",
++            "Code-reviewer verdict. Server-checked for consistency against status (REVIEW_VERDICT_STATUS_MISMATCH): APPROVED requires status=PASS or In_Progress; CHANGES_REQUESTED requires status=FAIL. Optional even on code-reviewer writes; with or without it, the same code also rejects a PASS that breaks the suite-run rule (see qa_suite_result) or the still_red rule (see expected_red_diff). Transient: applies to THIS write only.",
+         },
+         dispatch_pins: {
+           type: "object",
+@@ -696,34 +696,34 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+           },
+           additionalProperties: false,
+           description:
+-            "Human model-tier pins per role (file-mode only). Object whose keys are the five role names pm, architect, sr-engineer, code-reviewer and qa-engineer (unknown keys rejected) and whose values are one of the four tier names \"opus\", \"sonnet\", \"haiku\", \"fable\" — a tier name always resolves to the latest model of that tier; a fully-qualified or dated model id is NOT accepted. Any other value is rejected at the tool boundary (before any gate) with DISPATCH_PIN_TIER_REJECTED naming the role and the received value; an on-disk pin outside the four (written before this rule or by hand) is reported by tw_get_state as dispatch_pins_advisory, not rejected on read. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only. Replaces the legacy 'dispatch_pins: <role>=<model>' pending_notes convention (handoff schema v8).",
++            "Human model-tier pins per role (file-mode only). Keys: the five role names pm, architect, sr-engineer, code-reviewer and qa-engineer. Values: one of the four tier names, never a model id; any other value is rejected with DISPATCH_PIN_TIER_REJECTED. Passing it REPLACES the map wholesale (not merged) — read the existing pins first and include every still-wanted entry. Preserved across same-feature writes that omit it, dropped on active_feature change. The value enum is enforced at the tool boundary in file and SQLite mode alike (DISPATCH_PIN_TIER_REJECTED); the map itself gates no transition and is persisted in file mode only.",
+         },
+         dispatch_mode: {
+           type: "string",
+           enum: ["feature", "bugfix"],
+           description:
+-            "Ticket dispatch-mode classification (file-mode only). PM sets \"bugfix\" at cut time to mark a repro-first bug-fix ticket: the server then BLOCKS the sr-engineer:In_Progress → code-reviewer:In_Progress fix-phase handoff with REPRO_MANIFEST_MISSING until qa_reports/expected-red_<feature>.txt records the failing reproduction test(s), and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest). Absence === \"feature\" (the default): the sr-engineer → code-reviewer hand-off then needs no such file. In both modes the qa-engineer → sr-engineer hand-off is rejected with the same code until that file or qa_reports/no-new-test_<feature>.txt exists. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry; opt back into the full chain by explicitly setting \"feature\" (handoff schema v11).",
++            "Ticket dispatch-mode classification (file-mode only). PM sets \"bugfix\" at cut time to mark a repro-first bug-fix ticket: the server then BLOCKS the sr-engineer:In_Progress → code-reviewer:In_Progress fix-phase handoff with REPRO_MANIFEST_MISSING until qa_reports/expected-red_<feature>.txt records the failing reproduction test(s), and code-reviewer's Expected-Red Diff becomes load-bearing for PASS (every manifest entry green, no red off the manifest). Absence === \"feature\" (the default): the sr-engineer → code-reviewer hand-off then needs no such file. In both modes the qa-engineer → sr-engineer hand-off is rejected with the same code until that file or qa_reports/no-new-test_<feature>.txt exists. Feature-scoped: preserved across same-feature writes that omit it, dropped on active_feature change, NOT re-armed on PM re-entry; opt back into the full chain by explicitly setting \"feature\".",
+         },
+         cut_approved_source: {
+           type: "string",
+           description:
+-            "Cut-approval inheritance attestation (handoff schema v14, e114-cut-approval-inheritance). Client-settable: the writer's own honest claim that this workspace's cut_approved: true was NOT witnessed in this workspace's own conversation turn but inherited from a parent feature's human approval. Shape: inherited:<parent-feature> — malformed values (missing prefix, empty feature name) are dropped defensively at parse time, never rejected at the boundary. Does NOT satisfy CUT_APPROVAL_REQUIRED or any other gate by itself — recording-only. Feature-scoped: preserved across same-feature writes that omit it (the dispatch_mode scalar algorithm), dropped on active_feature change, NOT re-armed on PM re-entry. Absence === non-inherited (the safe direction).",
++            "Cut-approval inheritance attestation: the writer's own honest claim that this workspace's cut_approved: true was NOT witnessed in this workspace's own conversation turn but inherited from a parent feature's human approval. Shape: inherited:<parent-feature>; a malformed value is dropped, never rejected. Recording-only: it does NOT satisfy CUT_APPROVAL_REQUIRED or any other gate. Preserved across same-feature writes that omit it.",
+         },
+         dispatch_mechanism: {
+           type: "string",
+           enum: ["task", "switch_role", "inline"],
+           description:
+-            "Per-hop dispatch-mechanism self-attestation (handoff schema v15, file-mode only): which mechanism carried THIS hop — \"task\" (Task-spawned subagent), \"switch_role\" (in-context tw_switch_role), or \"inline\". Attested, not verified. Transient: applies to THIS write only, never carried forward. Recording-only — gates nothing.",
++            'Per-hop dispatch-mechanism self-attestation (file-mode only): which mechanism carried THIS hop — "task" (Task-spawned subagent), "switch_role" (in-context tw_switch_role), or "inline". Attested, not verified. Recording-only — gates nothing. Transient: applies to THIS write only.',
+         },
+         dispatch_mechanism_tier: {
+           type: "string",
+           description:
+-            "Self-reported model tier for THIS hop (handoff schema v15, file-mode only; free text ≤40 chars, e.g. \"fable\", \"opus\" — not validated against a model vocabulary). Companion to dispatch_mechanism; makes a pin-vs-actual mismatch against dispatch_pins visible in the record. Transient: applies to THIS write only. Recording-only — gates nothing.",
++            'Self-reported model tier for THIS hop (file-mode only; free text ≤40 chars, e.g. "fable", "opus" — not validated). Recorded beside dispatch_mechanism, so that a difference from dispatch_pins shows. Recording-only — gates nothing. Transient: applies to THIS write only.',
+         },
+         lease_override: {
+           type: "boolean",
+           description:
+-            "Human-attested FEATURE_LEASE_HELD bypass (file-mode only, e10-lease-override). Set true ONLY by the context that directly witnessed the human's chat-turn attestation that the incumbent lease is dead (same-context dispatch: the acting role; Task-subagent dispatch: the coordinator — the cut_approved §3.1 trust mechanics, but usable on ANY edge, not build-entry-pinned). The write MUST also carry pending_notes[0] matching /^lease-override:/ with a human-readable reason; without it the override is ignored and the write gets the ordinary FEATURE_LEASE_HELD rejection, whose hint names the missing note. Transient: applies to THIS write only, never persisted, never carried forward — a later write omitting it is evaluated by the normal lease predicate. Ignored in SQLite/HTTP mode.",
++            "Human-attested FEATURE_LEASE_HELD bypass, on any edge (file-mode only). Set true ONLY by the context that directly witnessed the human's chat-turn attestation that the incumbent lease is dead (same-context dispatch: the acting role; Task-subagent dispatch: the coordinator). The write MUST also carry pending_notes[0] matching /^lease-override:/ with a human-readable reason; without it the override is ignored and the write gets the ordinary FEATURE_LEASE_HELD rejection. Transient: applies to THIS write only.",
+         },
+       },
+       required: ["workspace_path", "active_feature", "status"],
+diff --git a/docs/agent-map.md b/docs/agent-map.md
+index c6b272cd..f2d0df7e 100644
+--- a/docs/agent-map.md
++++ b/docs/agent-map.md
+@@ -116,3 +116,3 @@ One entry per artifact: **writer**; **sections → readers**, each reader with i
+ - **Discussion record** `docs/discussions/<date>-<topic>.md`. Writer: spec-workshop only (`content/skill-spec-workshop.md:31`). Sections: current state; `## Rulings` (`| # | date | question | ruling | replaces |`); wave table; ticket-review line; approval table (`content/skill-spec-workshop.md:31-36`). Readers: ticket-reviewer, every fact and ruling (`content/skill-ticket-reviewer.md:12`, `content/skill-ticket-reviewer.md:18-19`); integrator, the wave table at fan-out (`content/skill-integrator.md:79`); this map's Rulings index. Checked by: `fanout.mjs waves` on the wave table (`tools/fanout-waves.ts:83`); `npm run check:agent-map` on each cited ruling id (`scripts/check-agent-map.mjs:110,129`). Deleted: never. Instance: `docs/discussions/2026-12-10-agent-architecture-map.md`.
+-- **Ticket file** `docs/tickets/<id>.md` (directory = `ticketDir`, `tools/config.ts:426`). Writer: spec-workshop (`content/skill-spec-workshop.md:32`); for an agent ruling the integrator copies in the file that the spec-workshop subagent wrote (`docs/unattended-mode.md`). The ticket's own lane changes five parts of it and nothing else: the `status:` line, the `Verification:` lines, `## Open question`, `## Decisions made during the work` and `## Added during build` (`docs/lane-protocol.md:50`). The integrator sets `status` to `stopped — waiting on <id>` and, once `<id>` is resolved, back to `not started` (`docs/lane-protocol.md:71`), and to `done` for a ticket that was merged before a person checked it (`docs/lane-protocol.md:70`). Sections (`docs/ticket-format.md:8-10`): field block, `status` values `docs/ticket-format.md:49`, `docs/ticket-format.md:277-279` → lane launcher (`tools/lane-launch.ts:439-441`), batch summary (`scripts/batch-summary.mjs:8-9`); `## Context` → ticket-reviewer (`content/skill-ticket-reviewer.md:12`); `## Scenarios` + `## Added during build` → architect (`content/skill-architect.md:29`), qa-engineer (`content/skill-qa-engineer.md:28`), sr-engineer (`content/skill-sr-engineer.md:17`), code-reviewer (`content/skill-code-reviewer.md:11`); `## Open question` → integrator and human at a stop (`docs/lane-protocol.md:68`). Checked by: `check-tickets.mjs` (`tools/ticket-file.ts`); the PASS ticket-acceptance check through the spec's `Ticket:` line (`gates/ac-execution.ts:186,244`). Deleted: never. Instance: `docs/tickets/E560.md`.
++- **Ticket file** `docs/tickets/<id>.md` (directory = `ticketDir`, `tools/config.ts:445`). Writer: spec-workshop (`content/skill-spec-workshop.md:32`); for an agent ruling the integrator copies in the file that the spec-workshop subagent wrote (`docs/unattended-mode.md`). The ticket's own lane changes five parts of it and nothing else: the `status:` line, the `Verification:` lines, `## Open question`, `## Decisions made during the work` and `## Added during build` (`docs/lane-protocol.md:50`). The integrator sets `status` to `stopped — waiting on <id>` and, once `<id>` is resolved, back to `not started` (`docs/lane-protocol.md:71`), and to `done` for a ticket that was merged before a person checked it (`docs/lane-protocol.md:70`). Sections (`docs/ticket-format.md:8-10`): field block, `status` values `docs/ticket-format.md:49`, `docs/ticket-format.md:277-279` → lane launcher (`tools/lane-launch.ts:439-441`), batch summary (`scripts/batch-summary.mjs:8-9`); `## Context` → ticket-reviewer (`content/skill-ticket-reviewer.md:12`); `## Scenarios` + `## Added during build` → architect (`content/skill-architect.md:29`), qa-engineer (`content/skill-qa-engineer.md:28`), sr-engineer (`content/skill-sr-engineer.md:17`), code-reviewer (`content/skill-code-reviewer.md:11`); `## Open question` → integrator and human at a stop (`docs/lane-protocol.md:68`). Checked by: `check-tickets.mjs` (`tools/ticket-file.ts`); the PASS ticket-acceptance check through the spec's `Ticket:` line (`gates/ac-execution.ts:186,244`). Deleted: never. Instance: `docs/tickets/E560.md`.
+ - **Wave table and fan-out manifest**. Wave table `| wave | ticket | depends on |` in the record, writer spec-workshop, in the short form too (`content/skill-spec-workshop.md:27`, `content/skill-spec-workshop.md:36`). Manifest `specs/fanout-<feature>.md`, writer integrator Stage 1; at Stage 2 the human approves it only when no approved wave table covers it (`content/skill-integrator.md:79`, `content/skill-integrator.md:81-83`). Manifest sections: `base:` / `target:` / `mailbox:` header and the status line; `## Lanes` (lane, 票, branch, worktree, 擁有, 禁止, 範圍切線, 相依, 波次, approval); `## Dispatch pins`, which `validate` requires (`tools/fanout-manifest.ts:736-750`); `## Decisions`; `## 外部依賴` when the wave depends on a sister repo (`content/skill-integrator.md:79`); `## 接手步驟`, the handoff that a take-over reads (`content/skill-integrator.md:201,265`). Readers: `fanout.mjs validate` / `render` (`tools/fanout-manifest.ts:728-730`); lane launcher, 波次 + 相依 + a `人類` Decisions row (`tools/lane-launch.ts:393-402`); conductor (`tools/conductor.ts:274`); a lane's `check --cut` (`tools/fanout-manifest.ts:2403`); manifest-tier cut approval (`content/const-08-chain-31-mid.md:3`). Checked by: `fanout.mjs waves` compares the two (`tools/fanout-waves.ts:207-225`). Deleted: by the integrator at Stage 1 of the next fan-out, in the commit that writes the new manifest, once its status line reads `狀態：已結案` (`content/skill-integrator.md:79`; closed test `isManifestClosed`, `tools/fanout-manifest.ts:1013-1020`); a manifest whose status line names a next wave is kept; with `"knowledge": "local"` it is deleted from the primary checkout's `specs/`. Closed by its status line at Stage 6 (`content/skill-integrator.md:193`). Instance: `git show beb8be3a:specs/fanout-agent-architecture-map.md`.
+@@ -140,3 +140,3 @@ One entry per artifact: **writer**; **sections → readers**, each reader with i
+ - **`exemptions.json`** `.current/exemptions.json`, not a lane file (`tools/lane-paths.ts:11`). Writer: the human, the only exemption channel (`tools/exemptions.ts:28`, `content/const-05-core-standards.md:7`). Sections: one entry per exempted path: `path`, `reason`, `expires_when` (`tools/exemptions.ts:6-10`). Readers: `loadExemptions` (`tools/exemptions.ts:27-28`), shown by `tw_get_state` (`tools/handoff-parse.ts:390-398`). Deleted: never by agc. Mode: file. Instance: no tracked or history copy; the reading code `tools/exemptions.ts:27`.
+-- **`.config.json`** `.current/.config.json`. Writers: `agc init` (`bin/agc-init.mjs:23,399`), then the human; keys in `docs/config.md:22`. Reader: `loadConfig` (`tools/config.ts:405`), e.g. `ticketDir` (`tools/config.ts:426`), `waveDoneAt` (`tools/config.ts:430`), `architectureMap` → the map index in the spec-workshop, ticket-reviewer and pm prompts (`tools/config.ts:453`, `prompts/build.ts:148`), `cutApprovalAutoTier` → launcher (`tools/lane-launch.ts:399`), `tokenBudgetPerFeature` → token brake (`content/coord-06-host-token.md:7`). Deleted: never; copied into a lane at `feature start` when ignored, like the override files and `exemptions.json` (`docs/install.md:272`). Instance: `.current/.config.json`.
++- **`.config.json`** `.current/.config.json`. Writers: `agc init` (`bin/agc-init.mjs:23,399`), then the human; keys in `docs/config.md:22`. Reader: `loadConfig` (`tools/config.ts:424`), e.g. `ticketDir` (`tools/config.ts:445`), `waveDoneAt` (`tools/config.ts:449`), `architectureMap` → the map index in the spec-workshop, ticket-reviewer and pm prompts (`tools/config.ts:472`, `prompts/build.ts:148`), `cutApprovalAutoTier` → launcher (`tools/lane-launch.ts:399`), `tokenBudgetPerFeature` → token brake (`content/coord-06-host-token.md:7`). Deleted: never; copied into a lane at `feature start` when ignored, like the override files and `exemptions.json` (`docs/install.md:272`). Instance: `.current/.config.json`.
+ 
+@@ -176,3 +176,3 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
+ - §1 watermark: prompt (`content/const-01-core-head.md:26`); `lib/watermark-check.ts` is used only by tests and the eval harness.
+-- §6 git operations: prompt (`content/const-15-core-tail.md:12`); behind it, Claude Code deny rules in every window that the lane launcher (lanes) or the conductor (integrator, fresh conductor) opens, set by `launchCommand` in `tools/lane-launch.ts`: each refuses the git operations forbidden to every role, a lane and a conductor also a push and opening or merging a pull request; they match one spelling of a command and are no security boundary, and a window opened by hand has none. `tw_*` tools never write git (`CLAUDE.md:226`). Information hygiene: prompt (`content/const-15-core-tail.md:20`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
++- §6 git operations: prompt (`content/const-15-core-tail.md:12`); behind it, Claude Code deny rules in every window that the lane launcher (lanes) or the conductor (integrator, fresh conductor) opens, set by `launchCommand` in `tools/lane-launch.ts`: each refuses the git operations forbidden to every role, a lane and a conductor also a push and opening or merging a pull request; they match one spelling of a command and are no security boundary, and a window opened by hand has none. `tw_*` tools never write git (`CLAUDE.md:151`). Information hygiene: prompt (`content/const-15-core-tail.md:20`); hygiene is an `agc check` advisory (`tools/hygiene-scan.ts`).
+ - §7 external-reference policy: server via EXTERNAL_REFS_UNRESOLVED (file only); the audit itself is prompt (`content/const-15-core-tail.md:47`).
+@@ -218,4 +218,4 @@ Invariants:
+ - `hop_count` resets only on a new `active_feature`: `tools/transitions.ts:381`.
+-- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:226`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:53`, `content/skill-ticket-reviewer.md:47`.
+-- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:92-97`, `prompts/build.ts:398`) or `tw_switch_role` is called, which returns the constitution with the role's SOP (`tools/role.ts:44`); before that, a session gets only the introduction (`content/server-introduction.md`), which holds no rules and declares no mode: the server sends it when a client connects over stdio, only in a workspace with `.current/` (`index.ts:70-84`, `prompts/build.ts:53-65`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:387-389`, `CLAUDE.md:233-247`.
++- No tool writes git; integrator, spec-workshop, conductor and ticket-reviewer never write handoff state: `CLAUDE.md:151`, `content/skill-integrator.md:68`, `content/skill-spec-workshop.md:46`, `content/skill-conductor.md:53`, `content/skill-ticket-reviewer.md:47`.
++- Governance context loads when an agc prompt is invoked (`teamwork`, `teamwork-lite` or a role prompt, `index.ts:92-97`, `prompts/build.ts:398`) or `tw_switch_role` is called, which returns the constitution with the role's SOP (`tools/role.ts:44`); before that, a session gets only the introduction (`content/server-introduction.md`), which holds no rules and declares no mode: the server sends it when a client connects over stdio, only in a workspace with `.current/` (`index.ts:70-84`, `prompts/build.ts:53-65`); the SessionStart hook is opt-in and not registered by default: `docs/install.md:387-389`, `CLAUDE.md:158-172`.
+ 
