@@ -4197,6 +4197,23 @@ async function runTrialCommand(cwd, argv) {
   }
 }
 
+const STR_USAGE_CONDUCTOR =
+  "  conductor        run the conductor's script with the arguments that follow, passed on unchanged\n";
+
+async function runConductorCommand(cwd, argv) {
+  let conductor;
+  try {
+    conductor = await import(new URL("../dist/tools/conductor.js", import.meta.url).href);
+  } catch (err) {
+    const why = err && err.message ? err.message : String(err);
+    throw new FeatureError(
+      `agc conductor: cannot load dist/tools/conductor.js from the agc install ` +
+        `(${why.split("\n")[0]}) — run \`npm run build\``
+    );
+  }
+  return conductor.runConductorCli(argv, conductor.createConductorHostDeps(), cwd);
+}
+
 const sub = process.argv[2];
 switch (sub) {
   case "init":
@@ -4229,6 +4246,18 @@ switch (sub) {
       }
     );
     break;
+  case "conductor":
+    runConductorCommand(process.cwd(), process.argv.slice(3)).then(
+      (code) => {
+        process.exitCode = code;
+      },
+      (err) => {
+        const msg = err && err.message ? err.message : String(err);
+        process.stderr.write(err instanceof FeatureError ? `${msg}\n` : `agc conductor: ${msg}\n`);
+        process.exit(err instanceof FeatureError ? err.exitCode : 1);
+      }
+    );
+    break;
   case "check":
     runCheck(process.cwd()).catch((err) => {
       process.stderr.write(`agc check: ${err && err.message ? err.message : String(err)}\n`);
@@ -4252,6 +4281,6 @@ switch (sub) {
     }
     break;
   default:
-    process.stderr.write(STR_USAGE + STR_USAGE_FEATURE + STR_USAGE_EJECT);
+    process.stderr.write(STR_USAGE + STR_USAGE_FEATURE + STR_USAGE_EJECT + STR_USAGE_CONDUCTOR);
     process.exit(sub === undefined ? 1 : 2);
 }
