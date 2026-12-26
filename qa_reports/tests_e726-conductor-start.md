@@ -89,6 +89,10 @@ table (S7), the window named before the session is up (S10), a label kept from a
 `run-started` (S11), the config read before the form of the path is checked (S9), the host read before the fetch (S24). The
 copy was deleted; none of it is handed over.
 
+Full suite on the committed tests with a clean tree: 5472 tests, 5447 passed, 25 failed; the 25 are exactly the entries of
+`qa_reports/expected-red_e726-conductor-start.txt`: the 20 new tests and the 5 existing ones that the new usage line turns
+red. The build has no error and no `dist/` file changed.
+
 ## CI Runnability
 
 Headless. Every window is a stand-in and every repository is a temporary folder that is removed after the run. The second
