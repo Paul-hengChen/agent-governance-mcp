@@ -35,6 +35,8 @@ committed change.
 The four tests were run once against a throwaway scratch copy with a minimal `conductor` subcommand: all four were green, so
 they can be met as written. The copy was deleted.
 
+Full suite after the commit of the tests: 5439 tests, 5435 pass, 4 fail, 0 skipped; the four failures are the four tests above.
+
 ## CI Runnability
 
 Headless; the repositories and the scratch install are temporary folders, removed after the run. The child processes get no
