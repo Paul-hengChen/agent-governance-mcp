@@ -2,8 +2,8 @@
 schema_version: 18
 active_feature: "e723-conductor-events"
 status: "In_Progress"
-last_updated: "2026-12-26T19:30:55.994Z"
-last_agent: "qa-engineer"
+last_updated: "2026-12-26T19:46:23.860Z"
+last_agent: "sr-engineer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,12 +12,12 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "sr-engineer"
-dispatched_at: "2026-12-26T19:30:55.994Z"
+next_role: "code-reviewer"
+dispatched_at: "2026-12-26T19:46:23.860Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 0
-hop_count: 3
+hop_count: 4
 review_rounds_total: 0
 ---
 # Handoff State
@@ -26,10 +26,10 @@ review_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- qa-engineer: e723-conductor-events tests ready — 12 red; report qa_reports/tests_e723-conductor-events.md
-- T-E723-01..04 delivered: S1-S10 and S16 in test/e723-conductor-events.test.mjs, S11 in test/e723-events-concurrency.test.mjs; red list qa_reports/expected-red_e723-conductor-events.txt; full suite 5447 tests, 5435 passed, 12 failed = the red list
-- S12-S15 have no test: the judge runs the ticket's commands (S15 after the commit)
-- Test files were created on the dispatch brief's pre-authorization; the tests were met once by a throwaway stand-in in a scratch copy outside the repository, deleted, none of it handed over
+- sr-engineer: T-E723-05, T-E723-06, T-E723-07, T-E723-08, T-E723-09, T-E723-10, T-E723-11, T-E723-12 ready for code review
+- Checks on the committed change: build 0 errors; npm audit --audit-level=high exit 0 (7 findings below high); check:no-comments, check:agent-map exit 0; npm run agent-map leaves the map unchanged; full suite 5447 tests, 5447 passed, 0 failed (all 12 of the red list are green); the ticket's commands of S12, S13, S14, S15 exit 0; fanout.mjs check e723: 0 files out of bounds
+- No test was edited and no file outside the lane's owned set was changed; the build changed only the dist files of config, conductor and conductor-events
+- Observation, no action in this lane: test/e428-tracker-mirror.test.mjs holds its own copy of the old tracker sentence (lines 77 and 283). It does not read docs/ticket-format.md, so it stays green, but its copy no longer matches the document
 - cut-approved: manifest-tier (specs/fanout-e723-e726.md, Decisions 2026-12-27)
 
 ---
