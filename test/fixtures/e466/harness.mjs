@@ -38,7 +38,7 @@ export const OUT = {
     `conductor: manifest ${manifest} record ${record} wave ${wave} window ${window} step ${step} mailbox ${mailbox}`,
   replyUnmet: (n, facts) => `Wave ${n} is not done yet: ${facts.join("; ")}. Fix it and send the wave-done report again.`,
 };
-export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export const USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
 
 export const loadConductor = () => import(path.join(ROOT, "dist", "tools", "conductor.js"));
 export const loadLaunch = () => import(path.join(ROOT, "dist", "tools", "lane-launch.js"));
@@ -549,3 +549,129 @@ export const LIST = {
   noTable: (m) => `${m} has no readable ## Decisions table`,
   noTicket: (m, id) => `no lane and no ruling row of ${m} names ${id}`,
 };
+
+export const NOT_READY = "not ready — ";
+export const START_NOTE_FILE = "agc-conductor-start.json";
+export const START_RECORD = "docs/discussions/2026-12-27-start-fixture.md";
+export const OTHER_RECORD = "docs/discussions/2026-12-27-other-fixture.md";
+export const START = {
+  started: (id, record) => `started conductor — window ${id}, record ${record}`,
+  badPath: 'conductor: start takes a record path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
+  badLabel: 'conductor: start takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+  notRepo: "this directory is not inside a git repository",
+  underWay: (record, wave, step) => `a run is under way — record ${record}, wave ${wave}, step ${step}`,
+  earlierStart: (id, record) => `an earlier start is not finished — ${id === undefined ? "" : `conductor window ${id}, `}record ${record}`,
+  sameRecord: (record) => `${record} is the record of the run that ended last; a conductor does not open it a second time`,
+  notClosed: (manifest) => `the run before is not closed — ${manifest}; something there still waits for the human`,
+  laneWaits: (manifest, lane, ...tickets) => `a lane of the run before still waits — ${manifest}, lane ${lane}: ${tickets.join("; ")}`,
+  noFastForward: (branch) => `the checkout cannot be fast-forwarded to origin/${branch}: `,
+  notInCheckout: (record, branch) =>
+    `${record} is not in this checkout; fix: bring the checkout up to date with origin/${branch}, or merge the record into ${branch}`,
+  noApproval: (record) => `${record} holds no approval row decided by human`,
+  noTicketFile: (id, dir = "docs/tickets") => `ticket ${id} has no file in ${dir}`,
+  allDone: (record) => `every ticket of ${record} is done`,
+  window: (id, why) => `conductor window ${id}: ${why}`,
+};
+
+export function startRecordText({ rows = [["1", "T1", "—"]], approvals = ["human"] } = {}) {
+  const table = (header, lines) => [header, ...lines].map((cells) => `| ${cells.join(" | ")} |`)
+    .toSpliced(1, 0, `|${header.map(() => "---").join("|")}|`);
+  return [
+    "# Discussion: start fixture",
+    "",
+    "## Rulings",
+    "",
+    ...table(["ruling", "decided by", "content"], [["R1", "human", "Ruled by a person, which approves no ticket"]]),
+    "",
+    ...(rows === null ? [] : ["## Waves", "", ...table(["wave", "ticket", "depends on"], rows), ""]),
+    ...(approvals === null ? [] : [
+      "## Approval", "", ...table(["date", "decided by", "content", "source"], approvals.map((by) => ["2026-12-27", by, "The tickets and the wave table", "a reply"])), "",
+    ]),
+  ].join("\n");
+}
+
+export function writeIn(checkout, key, text) {
+  const file = path.join(checkout, key);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+export function commitAll(checkout, message, ...pushed) {
+  gitOk(["add", "-A"], checkout);
+  gitOk(["commit", "-q", "-m", message], checkout);
+  if (pushed.length > 0) gitOk(["push", "-q", "origin", ...pushed], checkout);
+}
+
+export const withStatus = (manifest, status) =>
+  manifest.replace(/^\*\*狀態：.*\n/m, "").replace(/^mailbox: .*$/m, (line) => `${line}\n**狀態：${status}**`);
+export const CLOSED = "已結案 2026-12-27，每一波都已合併。";
+export const NOT_CLOSED = "第 2 波已完成 2026-12-27；一張票還等人類。";
+
+export function makeStartEnv({ config = {}, waves = 2, branch = "main", lanes, status = NOT_CLOSED } = {}) {
+  const env = makeEnv({ config, waves });
+  const origin = path.join(env.dir, "origin.git");
+  if (lanes !== undefined) fs.writeFileSync(env.manifest, manifestText({ base: gitOk(["rev-parse", "HEAD~1"], env.primary), lanes }));
+  fs.writeFileSync(env.manifest, withStatus(fs.readFileSync(env.manifest, "utf8"), status));
+  const record = writeIn(env.primary, START_RECORD, startRecordText());
+  writeIn(env.primary, OTHER_RECORD, startRecordText());
+  writeTicketFile(env.primary, { id: "T1", status: "not started" });
+  if (branch !== "main") gitOk(["branch", "-m", "main", branch], env.primary);
+  commitAll(env.primary, "a record that can be started", branch);
+  gitOk(["--git-dir", origin, "symbolic-ref", "HEAD", `refs/heads/${branch}`], env.dir);
+  if (branch !== "main") gitOk(["push", "-q", "origin", "--delete", "main"], env.primary);
+  return {
+    ...env, origin, branch, record, recordKey: START_RECORD, otherKey: OTHER_RECORD, runRecordKey: RECORD_REL,
+    notePath: path.join(env.gitCommonDir, START_NOTE_FILE),
+  };
+}
+
+export function fromAnotherClone(env, change, { from = env.branch, to = from } = {}) {
+  const clone = fs.mkdtempSync(path.join(env.dir, "clone-"));
+  gitOk(["clone", "-q", "--branch", from, env.origin, clone], env.dir);
+  gitOk(["config", "user.email", "qa@example.invalid"], clone);
+  gitOk(["config", "user.name", "qa"], clone);
+  gitOk(["config", "commit.gpgsign", "false"], clone);
+  change(clone);
+  commitAll(clone, `origin/${to} moves`, `HEAD:refs/heads/${to}`);
+  return gitOk(["rev-parse", "HEAD"], clone);
+}
+
+export function setManifestStatus(checkout, key, status) {
+  const file = path.join(checkout, key);
+  fs.writeFileSync(file, withStatus(fs.readFileSync(file, "utf8"), status));
+}
+
+export function recordRun(env, fields = {}) {
+  const run = {
+    version: 1, record: env.runRecordKey, manifest: env.manifestKey, wave: 2, windowId: null, step: "done", reportFloor: 0, target: env.branch,
+    conductorWindowId: null, previousConductorWindowId: null, conductorReminderDue: false, updatedAt: "2026-11-27T10:30:00.000Z", ...fields,
+  };
+  fs.writeFileSync(env.statePath, `${JSON.stringify(run, null, 2)}\n`);
+}
+
+export async function command(C, env, argv, { driver, cwd = env.primary, patch } = {}) {
+  const h = makeDeps({ driver });
+  patch?.(h.deps);
+  const code = await C.runConductorCli(argv, h.deps, cwd);
+  return { ...h, code, reasons: h.err.filter((l) => l.startsWith(NOT_READY)).map((l) => l.slice(NOT_READY.length)) };
+}
+
+export const start = (C, env, { record = env.recordKey, by, args, ...options } = {}) =>
+  command(C, env, ["start", ...(args ?? ["--record", record, ...(by === undefined ? [] : ["--by", by])])], options);
+
+export function whileItWaits(driver, act) {
+  const contents = driver.contents;
+  const waited = { times: 0 };
+  driver.contents = async (id) => {
+    driver.contents = contents;
+    waited.times++;
+    try {
+      waited.result = await act(id);
+    } catch (e) {
+      waited.error = e;
+    }
+    return contents.call(driver, id);
+  };
+  return waited;
+}
