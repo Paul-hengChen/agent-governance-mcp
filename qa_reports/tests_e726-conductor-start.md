@@ -65,6 +65,9 @@ place in the copy's compiled script; both test files of the ticket then ran ther
 The copies were removed. To break the code, the named lines of `tools/conductor.ts` were read after the tests were written and
 green, and before that the tables of reasons in `docs/bridge-contract.md`; nothing else that the ticket added was read.
 
+Full suite on the committed tests with a clean tree: 5476 tests, 5476 passed, none failed or skipped, exit 0; four more
+than in the first pass, the four new scenarios. The build changed no `dist/` file.
+
 ## Open Interface Details
 
 Decided here, because a test needs one answer:
