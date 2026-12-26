@@ -1,0 +1,2 @@
+{"ts":"2026-12-26T19:01:29.832Z","feature":"e723-conductor-events","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-26T19:04:52.151Z","feature":"e723-conductor-events","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
