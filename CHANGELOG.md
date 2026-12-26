@@ -17,6 +17,128 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 5 backlog tickets landed on `main` since v6.1.0. Release gate
+`specs/release-cd-v6.2.0.md`. Semver: MINOR, because it adds the config key `launchOptions` and a
+script that reports token usage, and it removes no tool, prompt, role, parameter or gate. No handoff
+or other schema version changes, so nothing is migrated. Two things change without any setting: the
+windows that the lane launcher or the conductor opens refuse a list of git operations, and the
+integrator's two watches report less. Read *Upgrading* at the end of this entry.
+
+### Added — model, effort and settings for the windows that agc opens (E718, E722)
+
+- The new key `launchOptions` in `.current/.config.json` names what each kind of window starts
+  with: `lane` for a lane session that the lane launcher opens, `integrator` and `conductor` for the
+  windows that a conductor opens. Each kind takes three optional fields (`docs/config.md`).
+- `model` goes to `claude --model` and `effort` to `claude --effort`, as written. Without a field
+  the window starts as before, for example on the model you last chose with `/model`. agc does not
+  check that a model or an effort exists.
+- `settings` leaves out of a window what its roles never use. It takes four settings of Claude
+  Code, each `true` or `false`: `disableClaudeAiConnectors`, `enableArtifact`, `autoMemoryEnabled`
+  and `disableBundledSkills`. With them a window starts without the connectors of your Claude
+  account, without the artifact tools, without Claude Code's own memory or without the skills that
+  come with Claude Code. agc names none of them by default.
+- agc hands over only these four keys and only `true` or `false`, and names every other key or
+  value on standard error. The reason: when one value among the settings has the wrong type, Claude
+  Code uses none of them, and the window would start without the rules that agc sets.
+- A value of the key that cannot be used is left out and named on standard error by its place in
+  the file; the window still opens.
+- The lane launcher reads the key from the primary checkout. The conductor reads it from the target
+  branch on `origin`, or from the primary checkout under `"artifacts": "local"`.
+
+### Added — a report of where the tokens went (E721)
+
+- `scripts/usage-report.mjs` adds up, after a run, the requests of every window and every subagent
+  that worked on a workspace and in its lanes: the coordinator of each lane, the integrator, the
+  conductor, `spec-workshop` and the rest. It reads the session records that Claude Code keeps on
+  the machine that ran the sessions, so it needs no setup and works with Claude Code only.
+- For each session and each model it prints the number of requests and the input, cache-write,
+  cache-read and output tokens, the same for the session's subagents by type, then the totals.
+  `--since` and `--until` limit the time; `--json` prints one JSON object.
+- It prints tokens only: no price, no text of a conversation and no absolute path. It changes
+  nothing. The usage hook and the token brake stay as they are and use none of its figures
+  (`docs/install.md`, *Usage report*).
+
+### Changed — the windows refuse the git operations that no role may run (E718)
+
+- Every window that the lane launcher or the conductor opens refuses `git reset`, `git clean`,
+  `git rebase`, `git stash drop`, `git stash clear`, `git commit --amend`, a forced push,
+  `git checkout -- <file>` and `git checkout --force`. A lane's window and a conductor's window also
+  refuse `git push` and the commands that open or merge a pull request (`gh pr create`,
+  `gh pr merge`, `az repos pr create`, `az repos pr update`). The integrator's window does not,
+  because the integrator pushes and opens the pull request of a wave.
+- agc hands these rules over as Claude Code's setting `permissions.deny`. They hold in the
+  subagents of the window too, a refused command does not end the session, and no key switches them
+  off. Before, only the role's instructions kept an agent from these commands.
+- A rule matches one spelling of a command: `git reset` is refused, `git -C . reset` is not. A
+  commit whose message holds ` --amend` is refused although it amends nothing. The rules stand
+  behind the role's instructions and do not replace them (`docs/config.md`).
+
+### Changed — the integrator is woken only for what it must act on (E719)
+
+- The status watch (`lane-status.mjs --watch`) prints a lane in three cases only: its `status` has
+  become `Blocked`; its state could be read and no longer can; or, with `--mailbox-root`, it has
+  left the pm step while its cut never reached the mailbox. Every other step of a lane's chain is
+  silent. When the watch expires, it lists each lane's state and the minutes since its last state
+  write.
+- The mailbox watch (`scripts/mailbox-watch.mjs`) holds back an acknowledgement in the integrator's
+  mailbox that answers no proposal of the integrator. It reports such mail with the next message of
+  another type, or when it expires, so none is lost.
+- The integrator and the coordinator read their procedure again from its file after a compaction,
+  from the stage they are in to the end, because the copy that stays in the conversation may be cut
+  short (`content/skill-integrator.md`, `content/coord-01-core-head.md`).
+- A lane that pauses for a base fix in the middle of a wave names, in its acknowledgement, the
+  message it answers (`docs/lane-protocol.md`).
+
+### Changed — less text in every request (E720, E722)
+
+- The field descriptions of `tw_update_state` are shorter. The tool's definition, as the server
+  sends it, is about a fifth smaller: at most 13,431 characters. No name, type, limit or check
+  changed. What the server does with each field afterwards is now in `docs/architecture.md`.
+- ticket-reviewer reads the record, the ticket files and the design file in full. Of every other
+  file it opens the cited lines and what its judgement needs around them, and never prints a whole
+  file, diff or log (`content/skill-ticket-reviewer.md`). What it checks did not change.
+- The agc block that `agc init` writes asks for a role watermark once the session acts in an agc
+  role, and for none before that (`templates/agent-adapters/claude.md`). Before, it asked for one on
+  every reply, also in a session that had no role to name.
+
+### Fixed
+
+- The SessionStart hook names the recommended model in the words of the role prompts,
+  `Recommended model for this role: <name>.`. Before, it printed `tier undefined` for `fable`
+  (`bin/agent-governance-context.mjs`, E722).
+
+### Internal
+
+- This repository's `CLAUDE.md` lists its directories; the list of source files moved to
+  `docs/architecture.md`, *Source layout* (E722).
+- The context budget test states its caps in characters, each the size that was measured, and no
+  longer converts to tokens (`test/context-budget.test.mjs`, E719).
+
+### Upgrading
+
+- If you use the lane launcher or the conductor, their windows now refuse the git operations listed
+  above, with or without `launchOptions`. A text of your own that has a lane push, or has any window
+  run one of the refused commands, no longer works there: the command is refused and the agent is
+  told so. A window that you open yourself, the first conductor included, gets none of these rules.
+- To name the model, the effort or the settings of these windows, set `launchOptions`
+  (`docs/config.md`). Where git tracks `.current/.config.json`, the conductor reads the key from the
+  target branch, so the change must be merged before the run. A window that you open yourself does
+  not read the key: type `--model` and `--effort` yourself.
+- Before you set `settings`, find out what the roles in your windows use. A lane that reads a design
+  through a connector of your account needs that connector, and a window without Claude Code's
+  memory sees nothing of what Claude Code was told to remember for the project.
+- If a script of yours reads what `lane-status.mjs --watch` prints: it no longer prints a line for
+  every change of a lane's state, only the three cases above and one line for each lane when it
+  expires.
+- Run `agc init` again in each project: it refreshes the agc block in `CLAUDE.md`, whose watermark
+  line changed. It never changes an existing `AGENTS.md` or `.antigravityrules`. If you did not edit
+  the file, delete it and run `agc init` again; otherwise copy the watermark line from
+  `templates/agent-adapters/codex.md` or `templates/agent-adapters/antigravity.md` and set the
+  version in the first line (`docs/install.md`, *Upgrade / pin a version*).
+- If you keep changed copies of agc's texts in `.current/`, compare them with this version, because
+  a copy keeps the old text. Changed are the coordinator part coord-01 and the guides for the
+  integrator and ticket-reviewer.
+
 ## [6.1.0] - 2026-12-25
 
 MINOR release. It ships 43 backlog tickets landed on `main` since v6.0.1. Release gate
