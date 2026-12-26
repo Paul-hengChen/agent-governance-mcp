@@ -60,3 +60,49 @@ optional — tools/conductor.ts:793-796 — one git process for each ticket file
 
 ## Verdict
 CHANGES_REQUESTED — the command and its documents do what the ticket says, but six decided cases can break without a test turning red, four of them so that a start passes or a window opens that must not.
+
+## Round 2 — APPROVED — by code-reviewer
+
+### Summary
+Since round 1 only tests, the ticket's `## Added during build`, the spec's list of scenarios and the test report changed (commits `b1967acd`, `ea949a0b`, `602f764d`); no source, build output or document of the command changed. The whole diff against `94055644` was judged again.
+
+### AC Completeness
+S1 to S24 — implemented — as in round 1, the code is the same; S20 and S6 now hold the two cases that were missing
+S25 — implemented — tools/conductor.ts:768-773
+S26 — implemented — tools/conductor.ts:883-886
+S27 — implemented — tools/conductor.ts:864-868
+S28 — implemented — tools/conductor.ts:717-721
+
+### Correctness
+The six `required` findings of round 1 are closed. Each broken variant was built again in a scratch copy outside the worktree; the unchanged copy was green, and each variant turned exactly one test red:
+
+| finding of round 1 | variant | test that turns red |
+|---|---|---|
+| an error of several lines | the lines of a reason are not joined | S20 |
+| `git ls-remote` with 128 | every failure counts as a deleted branch | S6 |
+| `merge.autoStash` | the merge runs without `--no-autostash` | S25 |
+| an unexpected error | the last catch throws on | S26 |
+| a run recorded before the note | no second look at the state file | S27 |
+| an earlier window that cannot be asked | the failure counts as "gone" | S28 |
+
+No line that stood in the ticket before was changed or removed, and no test title of round 1 changed. The assertions of S5, S8 and S12 are the same; their shared parts moved into helpers. S25 to S28 extend what the ticket or existing code decides, and each has its verification and `Added:` line. The test author read the named lines of the code only after the tests were written and green, and says so; the assertions follow the scenarios, not the code.
+
+Thirteen more variants were tried; eleven turn a test red, the other two are these:
+
+recommended — tools/conductor.ts:824 — no test has a run recorded while the start waits for its session and the note still there, as after an `open --manifest` by hand. The code refuses the start and closes its window; without that look the start would be reported as started. The ticket describes only the `open --record` that removes the note, which S10 holds.
+recommended — tools/conductor.ts:584 — no test has an `open --record` that cannot ask whether the start's window exists. The code takes the window as there. The ticket does not say which way this goes, and the integrator's window was opened through the same driver a moment before.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — the six cases are each held by a test that fails when the case breaks, all 28 scenarios are met, and no finding blocks.
