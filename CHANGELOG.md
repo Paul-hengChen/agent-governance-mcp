@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-26
+
 MINOR release. It ships 5 backlog tickets landed on `main` since v6.1.0. Release gate
 `specs/release-cd-v6.2.0.md`. Semver: MINOR, because it adds the config key `launchOptions` and a
 script that reports token usage, and it removes no tool, prompt, role, parameter or gate. No handoff
