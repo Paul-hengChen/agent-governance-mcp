@@ -87,3 +87,4 @@
 {"ts":"2026-12-19T19:49:05.823Z","feature":"release-cd-v6.0.0","tickets":0,"review_rounds":1,"hops":6,"one_pass":false,"version":"5.3.0"}
 {"ts":"2026-12-21T06:41:47.840Z","feature":"release-cd-v6.0.1","tickets":0,"review_rounds":0,"hops":4,"one_pass":true,"version":"6.0.0"}
 {"ts":"2026-12-25T13:52:50.811Z","feature":"release-cd-v6.1.0","tickets":0,"review_rounds":0,"hops":4,"one_pass":true,"version":"6.0.1"}
+{"ts":"2026-12-26T08:13:18.335Z","feature":"release-cd-v6.2.0","tickets":0,"review_rounds":0,"hops":4,"one_pass":true,"version":"6.1.0"}
