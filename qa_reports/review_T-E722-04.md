@@ -34,3 +34,36 @@ Full suite green, six command scenarios exit 0, no implementation defect found. 
 - S16 — test/e617-hook-install-root.test.mjs — E617 S3 — passed in the full suite — pass
 - S17 — the command of the ticket's S17 — exit 0 — pass
 
+## 2026-12-26T07:03:59.613Z — PASS — by code-reviewer
+
+suite-result: 5435/5435 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test (tap and scenario-results reporters) test/*.test.mjs)
+
+Round 2: APPROVED. The three findings of round 1 are closed: the length limit of a settings key has scenario S18 and a test that fails with the limit removed, set to 63 or set to 65; the tests of S9 and S10 compare the whole of standard error and fail when one more line is written; the test of S7 passes with AGC_DEFAULT_SKILL=full exported. No source, template, dist or content file changed since round 1. All 18 scenarios are implemented and held by a test or a command. One optional note on the S11 test, in review_reports/review_T-E722-01.md. pretest, check-scenario-tests, tsc --noEmit and npm audit --audit-level=high exit 0.
+
+## Expected-Red Diff
+
+- manifest entries: 9
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — test/e722-served-texts.test.mjs — E722 S1, in the full suite — ok; 13431 characters as served — pass
+- S2 — test/e722-served-texts.test.mjs — E722 S2, in the full suite — ok — pass
+- S3 — test/e722-served-texts.test.mjs — E722 S3, in the full suite — ok — pass
+- S4 — the command of the ticket's verification line, as written, in bash and zsh — exit 0 — pass
+- S5 — the command of the ticket's verification line, as written, in bash and zsh — exit 0; the moved list is identical to the base — pass
+- S6 — test/e722-served-texts.test.mjs — E722 S6, in the full suite — ok — pass
+- S7 — test/e722-served-texts.test.mjs — E722 S7, in the full suite and once with AGC_DEFAULT_SKILL=full exported — ok both times — pass
+- S8 — the command of the ticket's verification line, as written, in bash and zsh — exit 0 — pass
+- S9 — test/e722-launch-settings.test.mjs — E722 S9, in the full suite — ok; fails in a scratch copy that writes one more line to standard error — pass
+- S10 — test/e722-launch-settings.test.mjs — E722 S10, in the full suite — ok; fails in a scratch copy that writes one more line to standard error — pass
+- S11 — test/e722-launch-settings.test.mjs — E722 S11, in the full suite — ok; fails in scratch copies that keep any key or let the caller's permissions win — pass
+- S12 — test/e722-launch-settings.test.mjs — E722 S12, in the full suite — ok — pass
+- S13 — test/e722-launch-settings.test.mjs — E722 S13, in the full suite — ok; fails in a scratch copy that keeps any value — pass
+- S14 — the command of the ticket's verification line, as written, in bash and zsh — exit 0 — pass
+- S15 — the command of the ticket's verification line, as written, in bash and zsh — exit 0 — pass
+- S16 — test/e617-hook-install-root.test.mjs — E617 S3, in the full suite — ok — pass
+- S17 — the command of the ticket's verification line, as written, in bash and zsh — exit 0; prints the path of the record — pass
+- S18 — test/e722-launch-settings.test.mjs — E722 S18, in the full suite — ok; fails in scratch copies with the limit removed, 63 or 65 — pass
+

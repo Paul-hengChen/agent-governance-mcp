@@ -47,3 +47,39 @@ ok
 CHANGES_REQUESTED — the implementation meets S1 to S17, but one behaviour that the ticket decides has no test and two tests would pass on a result that their scenarios rule out.
 
 Notes: sr-engineer and this review ran on the same model tier, so shared blind spots are possible. Line coverage of the whole suite was not measured; the lines added to `tools/config.ts` and `tools/lane-launch.ts` are run by the tests of S9 to S13.
+
+## Round 2 — APPROVED — by code-reviewer
+
+### Summary
+Since round 1 only two test files, the ticket (S18 under *Added during build*) and the test author's report changed; no source, template, `dist/` or `content/` file did. The whole diff against the base was read again.
+
+### Findings of round 1
+- Length limit of a settings key: closed. S18 is in the ticket with its `Added:` and verification lines, and `test/e722-launch-settings.test.mjs:113` tests both sides of the limit. In a scratch copy of the build the test fails with the limit removed, set to 63 and set to 65.
+- S9 and S10 on standard error: closed. `test/e722-launch-settings.test.mjs:48` and `:54` compare the whole of it with the empty list. With one more line written by the launcher or by the conductor, in a scratch copy, both fail.
+- S7 and the shell's `AGC_DEFAULT_SKILL`: closed. With `AGC_DEFAULT_SKILL=full` exported, all tests of `test/e722-served-texts.test.mjs` pass.
+
+### AC Completeness
+S1 to S17 — implemented — at the places round 1 lists; checked again: 13,431 characters as served, 14 of 26 descriptions of `tw_update_state` changed and nothing else in the schemas of the 13 tools, the moved file list identical to the base, `CLAUDE.md` unchanged outside `## Layout` and the watermark line.
+S18 — implemented — tools/config.ts:66, tools/config.ts:179
+
+### Correctness
+optional — test/e722-launch-settings.test.mjs:80 — the S11 test reads only the lines of standard error that hold `launchOptions`, so the text of a key with a space or an escape sequence on some other line would pass it. S18 compares the whole of standard error for a key that takes the same branch of the parser, so the behaviour is held.
+
+Eight more changes to the built parser and command builder were tried in scratch copies (any key kept, any value kept, keys not named, keys named with their text, `permissions` of the caller first, and others); each makes at least one test of S9 to S18 fail.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — S1 to S18 are implemented and held by a test or a command, and every finding of round 1 is closed.
+
+Notes: sr-engineer and this review ran on the same model tier, so shared blind spots are possible. Line coverage was measured with a part of the suite only (the launcher, conductor and config tests): 81 % of `config.js`, 76 % of `lane-launch.js`, 87 % of `registry.js` under `dist/tools/`; every line this change adds to the first two is run.
