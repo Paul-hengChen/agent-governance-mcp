@@ -55,3 +55,37 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — the driver needs no change that this review found, but typing a text literally and the fallbacks of the shell and the home directory can break without a red test.
+
+## Round 2 — APPROVED — by code-reviewer
+
+### Summary
+Since round 1 the scenarios S32, S33 and S34 and their three tests were added; the driver, its built files and the tests of round 1 are unchanged. Both required findings of round 1 are closed. Of 21 wrong variants of the built driver tried in this round 19 turned a test red; the other two are the two recommended findings below. The citation check of `docs/agent-map.md` still names lines 184 and 185 alone, and line 174 is moved by the same workflow step; the integrator corrects all three after the merge, within the same pull request, and this lane may not edit that file, so they are no finding here.
+
+### AC Completeness
+S1 to S31 — implemented — as in round 1, the driver is unchanged
+S32 — implemented — tools/window-tmux.ts:77
+S33 — implemented — tools/window-tmux.ts:36-38, tools/window-tmux.ts:67
+S34 — implemented — tools/window-tmux.ts:36-38, tools/window-tmux.ts:52, tools/window-tmux.ts:66
+
+### Correctness
+Closed: a text that is the name of a tmux key. Without `-l` for every text, for `Enter` alone, and with `0x41` sent as a key code, S32 is red and no other test.
+Closed: the last shell and the missing home directory. Each fallback taken out, an empty value of the account kept, the driver's own `SHELL` or `HOME` taken, a `HOME` added to the call, and an account that cannot be read not caught: S33 or S34 is red each time.
+recommended — test/e727-tmux-driver.test.mjs:331 — still open from round 1: no refused id has something before `agc-`; without the `^` of the form every test stays green.
+recommended — tools/window-tmux.ts:42 — still open from round 1: without the check of exit status 1 every test stays green. tmux itself gives no such case.
+optional — tools/window-tmux.ts:69 — still open from round 1: a home directory or a `SHELL` whose name ends with `;` cuts the tmux command there.
+optional — test/e727-tmux-driver.test.mjs:345 — still open from round 1: the case of a tmux that cannot be found accepts any error; the code `ENOENT` would say which.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — every scenario is implemented and has a test that fails when its outcome is wrong, and no required finding is open.
