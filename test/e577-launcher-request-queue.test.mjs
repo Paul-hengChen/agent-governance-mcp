@@ -331,6 +331,7 @@ function seamTrigger(deps, k, fire) {
     isPidAlive: sync(deps.isPidAlive),
     ancestry: sync(deps.ancestry),
     featureStart: sync(deps.featureStart),
+    windowFacts: sync(deps.windowFacts),
     itermInstalled: sync(deps.itermInstalled),
     clock: { now: sync(() => deps.clock.now()), sleep: async_((ms) => deps.clock.sleep(ms)) },
     driver: {

@@ -278,22 +278,135 @@ export class FakeClock {
   }
 }
 
+export const MAC_WITH_ITERM2 = { system: "darwin", iterm2: true, tmux: false, setting: "" };
+export const MAC_WITH_NEITHER = { system: "darwin", iterm2: false, tmux: false, setting: "" };
+export const ITERM_WINDOW = "7341";
+
+const shellQuote = (word) => `'${String(word).replaceAll("'", "'\\''")}'`;
+
+function findProgram(name) {
+  const found = (process.env.PATH ?? "").split(path.delimiter).map((dir) => path.join(dir, name)).find((file) => fs.existsSync(file));
+  if (found === undefined) throw new Error(`${name} is not on the PATH of this test`);
+  return found;
+}
+
+const STAND_IN_TMUX = `
+if [ "$1" = -V ]; then echo 'tmux 3.4'; exit "$VERSION_EXIT"; fi
+action=; id=; previous=; leaves=
+for word in "$@"; do
+  case "$word" in
+    new-session|capture-pane|copy-mode|has-session|kill-session) if [ -z "$action" ]; then action=$word; fi ;;
+    =agc-*) id=\${word#=}; id=\${id%:} ;;
+    /exit) leaves=yes ;;
+  esac
+  if [ "$previous" = -s ]; then id=$word; fi
+  previous=$word
+done
+state="$STATE-$id"
+case "$action" in
+  new-session) echo open > "$state" ;;
+  capture-pane) echo "$SCREEN" ;;
+  copy-mode) if [ -n "$leaves" ]; then echo gone > "$state"; fi ;;
+  has-session) now=; if [ -f "$state" ]; then read -r now < "$state"; fi; if [ "$now" != open ]; then echo "can't find session: $id" >&2; exit 1; fi ;;
+  kill-session) echo gone > "$state" ;;
+esac
+`;
+
+const STAND_IN_OSASCRIPT = `
+state="$STATE-${ITERM_WINDOW}"
+case "$*" in
+  *'create window'*) echo open > "$state"; echo ${ITERM_WINDOW} ;;
+  *'return contents'*) echo "$SCREEN" ;;
+  *'return (exists'*) now=; if [ -f "$state" ]; then read -r now < "$state"; fi; if [ "$now" = open ]; then echo true; else echo false; fi ;;
+  *'to close'*) echo gone > "$state" ;;
+  *'write text'*' /exit '*) echo gone > "$state" ;;
+esac
+`;
+
+const WINDOW_ACTIONS = {
+  tmux: [["new-session", "open"], ["capture-pane", "read"], ["send-keys", "type"], ["has-session", "exists"], ["kill-session", "close"]],
+  osascript: [
+    ["create window", "open"], ["return contents", "read"], ["return (exists", "exists"], ["to close", "close"], ["write text", "type"],
+  ],
+};
+
+export function standInPrograms(parent, { tmux, osascript = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(parent, "programs-"));
+  const bin = path.join(dir, "bin");
+  fs.mkdirSync(bin);
+  const logOf = (name) => path.join(dir, `${name}.calls`);
+  const put = (name, ...lines) => fs.writeFileSync(path.join(bin, name), ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
+  const standIn = (name, body, versionExit = 0) => put(
+    name,
+    `for word in "$@"; do printf '%s\\037' "$word"; done >> ${shellQuote(logOf(name))}`,
+    `printf '\\036' >> ${shellQuote(logOf(name))}`,
+    `STATE=${shellQuote(path.join(dir, `${name}.window`))}`,
+    `SCREEN=${shellQuote(READY_LINE)}`,
+    `VERSION_EXIT=${versionExit}`,
+    body,
+  );
+  put("git", `exec ${shellQuote(findProgram("git"))} "$@"`);
+  if (tmux !== undefined) standIn("tmux", STAND_IN_TMUX, tmux);
+  if (osascript) standIn("osascript", STAND_IN_OSASCRIPT);
+  const calls = (name) => (fs.existsSync(logOf(name)) ? fs.readFileSync(logOf(name), "utf8") : "")
+    .split("\u001e").slice(0, -1).map((call) => call.split("\u001f").slice(0, -1));
+  const actions = (name) => [...new Set(calls(name).map((args) => WINDOW_ACTIONS[name].find(([word]) => args.join(" ").includes(word))?.[1]))]
+    .filter((action) => action !== undefined).sort();
+  return { bin, calls, actions };
+}
+
+export function makeHome(parent, { iterm2 = false, trusts, gitConfig = "" } = {}) {
+  const home = fs.mkdtempSync(path.join(parent, "home-"));
+  if (iterm2) fs.mkdirSync(path.join(home, "Applications", "iTerm.app"), { recursive: true });
+  if (trusts !== undefined) writeJson(path.join(home, ".claude.json"), { projects: { [trusts]: { hasTrustDialogAccepted: true } } });
+  fs.writeFileSync(path.join(home, ".gitconfig"), gitConfig);
+  return home;
+}
+
+export const machineEnv = ({ programs, home }) => ({
+  PATH: programs.bin, HOME: home, USERPROFILE: home, TMPDIR: TMP, GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"), GIT_CONFIG_NOSYSTEM: "1",
+});
+
+export async function onMachine({ programs, home, system = process.platform, cwd }, act) {
+  const env = machineEnv({ programs, home });
+  const saved = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const from = process.cwd();
+  Object.assign(process.env, env);
+  Object.defineProperty(process, "platform", { ...platform, value: system });
+  if (cwd !== undefined) process.chdir(cwd);
+  try {
+    return await act();
+  } finally {
+    process.chdir(from);
+    Object.defineProperty(process, "platform", platform);
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
 export const alivePids = new Set();
 let nextPid = 700001;
 
-export function makeDeps(env, { onPoll, maxPolls, iterm = true, driver, featureStartFails } = {}) {
+export function makeDeps(env, { onPoll, maxPolls, facts = MAC_WITH_ITERM2, driver, featureStartFails } = {}) {
   const timeline = [];
   const drv = driver ?? new FakeDriver(timeline);
   if (driver) drv.timeline = timeline;
   const clock = new FakeClock({ onPoll, maxPolls, timeline });
   const out = [];
   const err = [];
-  const calls = { iterm: 0, featureStart: [], ancestry: [] };
+  const calls = { windowFacts: [], featureStart: [], ancestry: [] };
   const deps = {
     driver: drv,
+    windowFacts: (primary) => {
+      calls.windowFacts.push(primary);
+      return facts;
+    },
     itermInstalled: () => {
-      calls.iterm++;
-      return iterm;
+      calls.windowFacts.push(undefined);
+      return facts.iterm2;
     },
     host: env.host,
     featureStart: (req) => {

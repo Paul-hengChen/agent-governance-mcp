@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   loadConductor, loadLaunch, makeEnv, makeDeps, cleanup, cli, dump, git, gitOk, readState,
-  FakeDriver, USAGE, RECORD_REL,
+  FakeDriver, USAGE, RECORD_REL, MAC_WITH_ITERM2,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -38,6 +38,7 @@ function standInHost(env, userSettings) {
   if (userSettings !== undefined) fs.writeFileSync(userSettingsFile, JSON.stringify(userSettings));
   const managedDir = path.join(env.dir, "managed");
   return {
+    windowFacts: () => MAC_WITH_ITERM2,
     itermInstalled: () => true,
     host: {
       claudeJson,
