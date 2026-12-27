@@ -1,5 +1,5 @@
 # Fan-out: E727–E728（執行的視窗除了 iTerm2，也能開在 tmux，macOS 與 Linux 都可以）
-base: a4c91b16    integration branch: integ/e727-e728
+base: d59b2b77    integration branch: integ/e727-e728
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：第 1 波（E727）派工中；第 2 波（E728）等第 1 波的 PR 合併後開。**
@@ -77,3 +77,7 @@ B1、B2、Q2、Q4 不需要情境（範圍、第二個 repo、留給之後的討
 |---|---|---|---|
 | 2026-12-27 | 人類 | 核准票檔 E727、E728、波次表（第 1 波 E727，沒有相依；第 2 波 E728，相依 E727）、裁決 Q2–Q9 與 *Settled while cutting* 的 27 點 | `docs/discussions/2026-12-27-tmux-window-driver.md`（`## Approval`，spec-workshop 核准），commit `22845ba0` |
 | 2026-12-28 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（2 張票），核准的 1 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；核准時說的「開跑等人類」由人類用調節器開跑這份紀錄解除；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e730.md` | 本整合者 session |
+| 2026-12-28 | 整合者 | 派工第 1 波：清單經 PR #531 合進 `main`（merge `d59b2b77`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
+| 2026-12-28 | 整合者 | cut 預審：e727（T-E727-01..06，S1–S25，lane commit `9d696782`）第一次就 `close`；`check --cut` 0 out of bounds；追加情境五個 S21–S25（每次呼叫的 socket、旗標、時限與十個變數；沒有 `SHELL` 時的 shell；其他失敗一律是錯誤；`contents` 只含可見畫面；每個新 server 都有 Ctrl+Z 綁定），都是票的 Context 已定、原情境沒有驗的行為；不需要更新基準；略過 architect | e727 to-integrator#1 |
+| 2026-12-28 | 整合者 | e727 的 `Install tmux` 步驟讓 `docs/agent-map.md` 三處引用 `.github/workflows/ci.yml` 的行號往後移 3 行；地圖不在 E727 的允許路徑內，內容也不變，所以由整合者 merge e727 之後在 `integ/e727-e728` 上改這三個行號，同一個 PR 進 `main`；票不停、範圍不變 | e727 to-integrator#2 |
+| 2026-12-28 | 整合者 | lane 驗證：e727 @ `1a78105e`，CI run 52149064229 綠（Ubuntu 上真的 tmux；先推的 `2e9c67f6` run 52144305743 也綠），`fanout check` 28 檔 0 out of bounds，T-E727-01..06 的 PASS 證據相符（第 1 輪因兩個已定的行為沒有測試退回，driver 沒有缺陷；第 2 輪通過，全套 5505/5505），票檔只動 lane 可以改的部分、追加 S21–S34，S14–S16 的指令、`check:no-comments`、`check:md-tables` exit 0，沒有新發現；兩則 recommended、兩則 optional 意見不開票，列在接手步驟 | e727 to-integrator#3 |
