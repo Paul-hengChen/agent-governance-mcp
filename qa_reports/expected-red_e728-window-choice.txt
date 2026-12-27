@@ -1,3 +1,5 @@
+# the tests that were red at the test author's first hand-off (commit 7e051046), before the build, each with its reason of that time;
+# the build turned them green, and the removal of the old stand-in member after the build (T-E728-10) adds no red test
 # the host check still asks the old member and prints the old iTerm2 sentence
 test/e443b-window.test.mjs | a Mac with neither iTerm2 nor tmux
 # red only for its case above

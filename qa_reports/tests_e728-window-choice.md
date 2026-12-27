@@ -37,6 +37,8 @@ S12 is green before the build, as the spec says: each driver already refuses an 
 
 ## Red Reasons
 
+As of the first hand-off, before the build.
+
 - `test/e443b-window.test.mjs` — a Mac with neither iTerm2 nor tmux: the host check still asks the old member and prints the old iTerm2 sentence.
 - `test/e443b-window.test.mjs` — A2-18: no trust entry, no iTerm2, autoContinueAtUsageLimit in project/local settings, or fallbackModel anywhere refuses, naming the cause: red only for its case above.
 - `test/e466-rotation.test.mjs` — S12: open uses the launcher's command (the iTerm2 driver wraps it in the session command, so the window ends with Claude Code) and starts the integrator with the launcher's start routine for prompt integrator — an Unknown command on the old slash form falls back to the new one: the conductor's host part always holds the iTerm2 driver, so nothing goes to the stand-in for tmux.
@@ -58,7 +60,8 @@ Suite: 5517 tests, 5501 passed, 16 failed, all 16 on the red list (one is a nest
 
 ## Notes
 
-- Stand-ins: `windowFacts` stands beside `itermInstalled` in `test/fixtures/e443b/harness.mjs`, `test/e493-launcher-precheck.test.mjs`, `test/e577-launcher-request-queue.test.mjs`, `test/e704-conductor-precheck.test.mjs` and `test/e714-served-rules.test.mjs` (its S9 test). These five places hold the old member; the last test task removes it there. `test/e443b-scheduling.test.mjs`, `test/e550-relaunch-after-sendback.test.mjs` and `test/e552-resume-ruled-ticket.test.mjs` read the shared counter `calls.windowFacts` already and need nothing more.
+- Stand-ins, first pass: `windowFacts` stood beside the old member `itermInstalled` in `test/fixtures/e443b/harness.mjs`, `test/e493-launcher-precheck.test.mjs`, `test/e577-launcher-request-queue.test.mjs`, `test/e704-conductor-precheck.test.mjs` and `test/e714-served-rules.test.mjs` (its S10 test), so that no test failed for its stand-in alone before the build.
+- Stand-ins, after the build (T-E728-10): the old member is gone from these five files, and with it the entry it added to the shared counter `calls.windowFacts`, which now holds only the checkouts the facts were asked for. `test/e443b-scheduling.test.mjs`, `test/e550-relaunch-after-sendback.test.mjs` and `test/e552-resume-ruled-ticket.test.mjs` read that counter and needed no change. No title and no assertion changed, and no test was added.
 - The introduction test has a new title. `docs/tickets/E714.md`, scenario S17, names the old one until the build changes that line; until then the CI check of named tests fails for that ticket.
 - No test opens a window: the programs `tmux` and `osascript` are stand-ins in a temporary `PATH` that holds nothing else but git.
 - The new tests were run against a throwaway build in a scratch copy, since removed: all green there, and red again for each of nine wrong variants of it.

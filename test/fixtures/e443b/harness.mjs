@@ -404,10 +404,6 @@ export function makeDeps(env, { onPoll, maxPolls, facts = MAC_WITH_ITERM2, drive
       calls.windowFacts.push(primary);
       return facts;
     },
-    itermInstalled: () => {
-      calls.windowFacts.push(undefined);
-      return facts.iterm2;
-    },
     host: env.host,
     featureStart: (req) => {
       calls.featureStart.push(req);

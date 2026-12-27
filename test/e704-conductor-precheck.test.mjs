@@ -39,7 +39,6 @@ function standInHost(env, userSettings) {
   const managedDir = path.join(env.dir, "managed");
   return {
     windowFacts: () => MAC_WITH_ITERM2,
-    itermInstalled: () => true,
     host: {
       claudeJson,
       userSettings: userSettingsFile,

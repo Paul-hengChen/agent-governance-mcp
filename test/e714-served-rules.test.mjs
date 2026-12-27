@@ -249,7 +249,7 @@ test("S10: the conductor opens another record after a finished run, and three co
   const primary = folder({ ".current/.config.json": JSON.stringify({ schema_version: 2, artifacts: "local", knowledge: "local", cutApprovalAutoTier: { manifest: true } }) });
   const run = conductorRun(primary, "main");
   assert.deepEqual([".current/.config.json", "specs/fanout-x.md"].map((key) => conductorReadSide(key, run)), ["primary", "primary"]);
-  const refusesTier = (dir) => launcherRefusals(dir, { windowFacts: () => launching.MAC_WITH_ITERM2, itermInstalled: () => true, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier);
+  const refusesTier = (dir) => launcherRefusals(dir, { windowFacts: () => launching.MAC_WITH_ITERM2, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier);
   assert.deepEqual([refusesTier(primary), refusesTier(folder())], [false, true], "open reads cutApprovalAutoTier in the primary checkout");
 
   const text = served("conductor");
