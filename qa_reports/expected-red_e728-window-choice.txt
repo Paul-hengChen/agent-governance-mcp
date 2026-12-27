@@ -1,0 +1,34 @@
+# the tests that were red at the test author's first hand-off (commit 7e051046), before the build, each with its reason of that time;
+# the build turned them green, and the removal of the old stand-in member after the build (T-E728-10) adds no red test
+# the host check still asks the old member and prints the old iTerm2 sentence
+test/e443b-window.test.mjs | a Mac with neither iTerm2 nor tmux
+# red only for its case above
+test/e443b-window.test.mjs | A2-18: no trust entry, no iTerm2, autoContinueAtUsageLimit in project/local settings, or fallbackModel anywhere refuses, naming the cause
+# the conductor's host part always holds the iTerm2 driver, so nothing goes to the stand-in for tmux
+test/e466-rotation.test.mjs | S12: open uses the launcher's command (the iTerm2 driver wraps it in the session command, so the window ends with Claude Code) and starts the integrator with the launcher's start routine for prompt integrator — an Unknown command on the old slash form falls back to the new one
+# the conductor still prints the old iTerm2 reason and its old fix
+test/e493-launcher-precheck.test.mjs | E493 S2: with a passing tier and a stand-in user settings file setting fallbackModel, open --record prints one out.refused-launcher line naming that file and ending with the launcher's own fix, and opens no window
+# hostRefusals does not read windowFacts yet, and the introduction still has the old sentence
+test/e714-served-rules.test.mjs | S17: the introduction names iTerm2 on a Mac or tmux, which is what the launcher checks
+# the launcher exports no chooseWindowDriver yet
+test/e728-window-choice.test.mjs | S1: a Mac with iTerm2 and no switch opens iTerm2 windows, with tmux installed and without
+# the launcher exports no chooseWindowDriver yet
+test/e728-window-choice.test.mjs | S2: without iTerm2 and without a switch the windows are tmux windows where tmux is installed, and otherwise macOS and Linux each refuse with their own sentence
+# the launcher exports no chooseWindowDriver yet
+test/e728-window-choice.test.mjs | S3: the switch decides before the machine, refuses for a program that is not installed and for any other value, and counts as not set when it is empty or white space
+# the launcher exports no chooseWindowDriver yet
+test/e728-window-choice.test.mjs | S4: a system that is neither macOS nor Linux is refused, whatever the switch and the installed programs are
+# nothing reads agc.windowDriver from git's config yet
+test/e728-window-choice.test.mjs | S5: the switch is read from git's config of the clone, by the launcher from outside the repository and by precheck in every worktree, and from no config key and no environment variable
+# the first host reason is still the old iTerm2 sentence
+test/e728-window-choice.test.mjs | S6: the launcher prints the refusal of the choice before the other reasons of the host check, exits 1, opens no window and starts no lane
+# the managed settings path is the one of macOS on every system
+test/e728-window-choice.test.mjs | S9: the host check reads the managed settings of Claude Code under /etc/claude-code on Linux and under /Library on macOS, and the person's files under the home directory
+# nothing asks tmux for its version yet
+test/e728-window-choice.test.mjs | S18: a tmux that exits 1 for tmux -V counts as not installed, and one that exits 0 as installed, for the launcher and for precheck
+# nothing reads agc.windowDriver from git's config yet
+test/e728-window-choice.test.mjs | S19: a switch in the user's global git config counts, the clone's own value comes before it, and white space around the value is dropped
+# both host parts always hold the iTerm2 driver
+test/e728-window-drivers.test.mjs | S7: the launcher and the conductor each hold the driver of the chosen kind, and when the choice refuses every action on a window is rejected with its sentence
+# launcherRefusals does not read windowFacts yet and has no fix for the new reasons
+test/e728-window-drivers.test.mjs | S8: precheck, open --record and start each name what the lane launcher would refuse, followed by the fix of that reason where it has one, and open no window

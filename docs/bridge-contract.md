@@ -107,7 +107,7 @@ The last ones come from the window. `start` has then closed the window, and the 
 | Reason | What a person does about it |
 |---|---|
 | `conductor window <id>: <why>` | the session did not start, or its window could not be read: open Claude Code once in the primary checkout and see what it asks |
-| `conductor window not opened: <why>` | see whether iTerm2 runs and may be controlled (see [Before the first start](#before-the-first-start)) |
+| `conductor window not opened: <why>` | with iTerm2, see whether it runs and may be controlled; with tmux, see whether the calling program can run `tmux` (see [Before the first start](#before-the-first-start)) |
 | `not closed conductor — window <id>; close it by hand` | close that window: `start` could not |
 
 ## Before the first start
@@ -117,14 +117,16 @@ The computer and the clone need this before the first start:
 - **Trust in the folder**: run `claude` once in the primary checkout and choose "Yes, I trust this folder".
 - **The bypass warning accepted once**: run `claude --permission-mode bypassPermissions` once and accept it.
 - **agc registered in the host** under the name `agent-governance-mcp`, in the version that `agc conductor` calls.
-- **iTerm2** in `/Applications` or `~/Applications`: every window opens there.
+- **iTerm2 or tmux**: every window opens there. iTerm2 is in `/Applications` or `~/Applications`; `tmux` must be on the `PATH` of the calling program. Which of the two a clone uses, and how to look at a tmux window: [docs/config.md](config.md#the-windows--iterm2-or-tmux).
 - **The pull-request tool signed in**: `gh` for GitHub, `az` for Azure DevOps.
 - **The config keys**: `cutApprovalAutoTier.manifest` `true`, without which no run starts, and `conductorEvents` `true`, without which there is no event file.
 - **A clone of its own for the runs**: a run switches the branches of its primary checkout, `start` moves the checkout forward, and a clone holds one run at a time. In a clone where a person works too, the two get in each other's way.
-- **A computer that stays awake**, with a user signed in: the windows are those of that user.
-- **The permission that macOS asks for** the first time one program controls another, here for iTerm2: call `start` once while somebody is at the computer and can allow it.
+- **A user that is not root**: Claude Code refuses to run without permission prompts for root, and every window runs that way.
+- **With tmux, logins that come from files or from the shell's start files**: a tmux window does not get the calling program's environment, so a token that is set only there is missing in it.
+- **A computer that stays awake.** With iTerm2 a user must be signed in at the screen: the windows are those of that user. tmux windows need no screen; a Mac with nobody signed in at the screen was not tried.
+- **The permission that macOS asks for** the first time one program controls another, here for iTerm2: call `start` once while somebody is at the computer and can allow it. With tmux, macOS does not ask for it.
 
-agc does not check the last two.
+agc does not check the last four.
 
 Two things stay by hand:
 

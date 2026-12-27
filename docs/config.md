@@ -635,7 +635,7 @@ A program outside agc, for example one that takes the word from a chat program, 
 
 - **A pull-request host.** There is none when the repository has no `origin` remote or when [`prHost`](#prhost--pull-request-host-optional) is `"none"`. Then start the run with the `integrator` prompt and send `fan-out <record>` instead.
 - **The manifest tier.** [`cutApprovalAutoTier.manifest`](#cutapprovalautotier--cut-approval-auto-tier-threshold-opt-in) is `true` in the primary checkout.
-- **A Mac with iTerm2** in `/Applications` or `~/Applications`. The new windows open there, whatever terminal you work in yourself. On Linux and Windows the conductor and the lane launcher always refuse, and the reason they print is that iTerm2 is not installed. There, start the `integrator` prompt and send `fan-out <record>`: it gives you one prompt per lane, and you open the sessions and paste the prompts yourself.
+- **A program that opens the windows**: iTerm2 on a Mac, in `/Applications` or `~/Applications`, or tmux on a Mac or on Linux. The new windows open there, whatever terminal you work in yourself (see [The windows — iTerm2 or tmux](#the-windows--iterm2-or-tmux)). Where neither is there, the conductor and the lane launcher refuse and name what is missing. Then start the `integrator` prompt and send `fan-out <record>`: it gives you one prompt per lane, and you open the sessions and paste the prompts yourself.
 - **Trust in the primary checkout.** It has an entry of its own in `~/.claude.json`: run `claude` once in that folder and choose "Yes, I trust this folder".
 - **No `autoContinueAtUsageLimit`** in the primary checkout's `.claude/settings.json` or `.claude/settings.local.json`, whatever its value: in a project file, this Claude Code setting can only turn off the automatic continue after a usage limit.
 - **No `fallbackModel`** in any Claude Code settings file (user, project, local or managed): a lane never changes the model of its role.
@@ -643,6 +643,38 @@ A program outside agc, for example one that takes the word from a chat program, 
 The lane launcher checks every one of these conditions but the first, and also reads the two project settings files of the lane worktrees. Three more things that a new window needs are not checked: `claude` on the `PATH`, the server registered under the name `agent-governance-mcp`, and the bypass warning accepted once (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
 
 With an `unknown` host the run starts, but the conductor cannot read the state of a pull request, so it asks you to confirm it.
+
+### The windows — iTerm2 or tmux
+
+The lane launcher and the conductor open every window of a run (the conductor's, the integrators' and the lanes') in one program, iTerm2 or tmux. Which one, agc decides for each clone:
+
+- **By the machine.** A Mac with iTerm2 opens iTerm2 windows, also when tmux is installed. A Mac without iTerm2, and Linux, open tmux windows. `tmux` counts as installed when `tmux -V` runs and exits 0. A Mac with neither program and a Linux machine without tmux refuse. So does every other system, Windows included, whatever is installed there.
+- **By your switch, which comes before the machine.** It is the key `agc.windowDriver` in git's own config: `tmux` or `iterm2`, in lower case. When the program it names is not installed, or when it has another value, agc refuses and names the reason.
+
+```bash
+git config agc.windowDriver tmux       # tmux windows
+git config agc.windowDriver iterm2     # iTerm2 windows
+git config --unset agc.windowDriver    # the machine decides again
+```
+
+Run these in the clone. Git's config is never tracked, and the primary checkout and every worktree of the clone read the same value. A value in your global git config counts for each of your clones, and a clone's own value comes before it. No key of `.current/.config.json` and no environment variable sets it. Do not change the switch while a run is under way: agc cannot read or close a window of the other kind.
+
+What to know about tmux windows:
+
+- **Where they are.** Each window is a session of a tmux server of agc's own, which does not read your tmux config. The `<id>` in the commands below is the window id in agc's lines, for example `agc-3f9c12ab`.
+
+  | to | run |
+  |---|---|
+  | list the windows | `tmux -L agc ls` |
+  | look at a window and type into it | `tmux -L agc attach -t <id>`; leave it with `Ctrl+B`, then `d` |
+  | close a window by hand | `tmux -L agc kill-session -t <id>` |
+
+- **When your shell sets `TMUX_TMPDIR`**, put `env -u TMUX_TMPDIR` before these commands: agc's server keeps its socket in tmux's own directory under `/tmp`.
+- **Size.** A window takes the size of the terminal that attaches to it, and keeps it. Use a terminal of 80 columns or more, because agc reads lines of the screen.
+- **Ctrl+Z does nothing** in a window that you attached to with the command above. Claude Code would suspend itself there, and the window would be lost. With `tmux -CC` the key is not held back: do not press it there.
+- **Environment.** A window is a login shell. It gets ten variables of the command that started agc's tmux server, and no other: `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE` and `SSH_AUTH_SOCK`. So `claude` has to be on the `PATH` of that shell, and a login or a token has to come from a file or from the shell's start files.
+- **Not as root.** Claude Code refuses to run without permission prompts for root, and every window runs that way.
+- **Linux.** The managed settings file of Claude Code that agc checks is `/etc/claude-code/managed-settings.json` there. On Linux the tmux windows were tested with a stand-in program only: no real run has been made there yet.
 
 ---
 

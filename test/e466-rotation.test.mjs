@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import {
   loadConductor, loadLaunch, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, sendWaveDone, messages,
-  FakeDriver, FakeClock, INTEGRATOR_SLASH, INTEGRATOR_SLASH_NEW, EXIT, OUT, takeoverLine, HANDOVER, handOver,
+  FakeDriver, FakeClock, gitOk, standInPrograms, makeHome, onMachine, INTEGRATOR_SLASH, INTEGRATOR_SLASH_NEW, EXIT, OUT, takeoverLine, HANDOVER, handOver,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -164,9 +164,17 @@ test("S12: open uses the launcher's command (the iTerm2 driver wraps it in the s
   });
   assert.equal(await iterm.open(command), "7");
   assert.deepEqual(typed[0], [L.sessionOpenCommand(command)], "the iTerm2 driver opens the window with the session command");
-  const host = C.createConductorHostDeps();
-  assert.equal(String(host.driver.open), String(L.createItermDriver().open), "the conductor's host driver is the launcher's iTerm2 driver");
-  assert.equal(typeof host.driver.close, "function", "with the forced close action");
+  for (const [setting, used, unused] of [["iterm2", "osascript", "tmux"], ["tmux", "tmux", "osascript"]]) {
+    gitOk(["config", "agc.windowDriver", setting], env.primary);
+    const programs = standInPrograms(env.dir, { tmux: 0, osascript: true });
+    const machine = { programs, home: makeHome(env.dir, { iterm2: true }), system: "darwin", cwd: env.primary };
+    await onMachine(machine, async () => {
+      const { driver } = C.createConductorHostDeps();
+      await driver.close(await driver.open(command));
+    });
+    assert.deepEqual([programs.actions(used), programs.actions(unused)], [["close", "open"], []], `the conductor's host driver is the one of the choice: ${setting}`);
+    assert.ok(programs.calls(used).some((args) => args.some((arg) => arg.includes(command))), `${setting}: the window opens with the launcher's command`);
+  }
 
   for (const [knobs, why] of [
     [{ slashUnknown: "always" }, `Unknown command after ${L.RESEND_BOUND} resends`],

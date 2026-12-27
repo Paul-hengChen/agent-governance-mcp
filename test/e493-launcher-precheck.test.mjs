@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   ROOT, loadConductor, loadLaunch, makeEnv, makeDeps, cleanup, cli, sent, dump, readState, gitOk,
-  INTEGRATOR_SLASH, OUT, fanoutLine, RECORD_REL,
+  INTEGRATOR_SLASH, OUT, fanoutLine, RECORD_REL, MAC_WITH_ITERM2, MAC_WITH_NEITHER,
 } from "./fixtures/e466/harness.mjs";
 
 after(() => cleanup());
@@ -12,8 +12,8 @@ after(() => cleanup());
 const LAUNCHER_PREFIX = "refused — the lane launcher would refuse: ";
 const TIER_REASON = "cutApprovalAutoTier.manifest is not true in .current/.config.json";
 const TIER_FIX = '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it';
-const ITERM_REASON = "iTerm2 is not installed; only iTerm2 is supported";
-const ITERM_FIX = "; fix: install iTerm2 — the launcher opens lane windows only there";
+const NEITHER_REASON = "neither iTerm2 nor tmux is installed; the windows open in one of them";
+const NEITHER_FIX = "; fix: install iTerm2 or tmux";
 const FALLBACK_FIX = "remove it (a lane never switches its role's model)";
 const S1_LINE = "refused — the lane launcher would refuse: cutApprovalAutoTier.manifest is not true in .current/.config.json; fix: the human sets \"cutApprovalAutoTier\": { \"manifest\": true } in .current/.config.json — the conductor never sets it";
 const SOP_PRECHECK = "Before any window opens, `open` runs the lane launcher's config and host checks and refuses with each reason; pass them on to the human and stop.";
@@ -24,7 +24,7 @@ const TIER_ON = { cutApprovalAutoTier: { manifest: true } };
 
 const launcherLines = (h) => [...h.out, ...h.err].filter((l) => l.includes(LAUNCHER_PREFIX));
 
-function standInHost(env, { iterm = true, trust = true, userSettings } = {}) {
+function standInHost(env, { facts = MAC_WITH_ITERM2, trust = true, userSettings } = {}) {
   const home = path.join(env.dir, "home");
   fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
   const claudeJson = path.join(home, ".claude.json");
@@ -34,7 +34,7 @@ function standInHost(env, { iterm = true, trust = true, userSettings } = {}) {
   if (userSettings !== undefined) fs.writeFileSync(userSettingsFile, JSON.stringify(userSettings, null, 2) + "\n");
   const managedDir = path.join(env.dir, "managed");
   return {
-    itermInstalled: () => iterm,
+    windowFacts: () => facts,
     host: {
       claudeJson,
       userSettings: userSettingsFile,
@@ -109,15 +109,14 @@ test("E493 S2: with a passing tier and a stand-in user settings file setting fal
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { fallbackModel: "x" }, "the conductor never changes a settings file (R15)");
 
   const e2 = makeEnv({ config: TIER_ON });
-  const host2 = standInHost(e2, { iterm: false, trust: false, userSettings: { fallbackModel: "x" } });
+  const host2 = standInHost(e2, { facts: MAC_WITH_NEITHER, trust: false, userSettings: { fallbackModel: "x" } });
   const h2 = depsWithChecks(C, host2);
   assert.equal(await cli(C, e2, ["open", "--record", e2.record], h2), 1, dump(h2));
   assert.deepEqual(launcherLines(h2), [
-    `conductor: ${LAUNCHER_PREFIX}${ITERM_REASON}${ITERM_FIX}`,
+    `conductor: ${LAUNCHER_PREFIX}${NEITHER_REASON}${NEITHER_FIX}`,
     `conductor: ${LAUNCHER_PREFIX}${L.OUT.refusedTrust}`,
     `conductor: ${LAUNCHER_PREFIX}${L.OUT.refusedFallback(host2.host.userSettings)}`,
   ], `one line per reason, in order\n${dump(h2)}`);
-  assert.equal(L.OUT.refusedIterm, ITERM_REASON, "the iTerm2 reason is the launcher's own text");
   assertNothingOpened(e2, h2, "S2 several reasons");
 
   const e3 = makeEnv();

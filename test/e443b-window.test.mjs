@@ -20,6 +20,7 @@ import {
   SLASH,
   WAKE,
   SIG,
+  MAC_WITH_NEITHER,
 } from "./fixtures/e443b/harness.mjs";
 import { LANE_SETTINGS } from "./fixtures/e466/harness.mjs";
 
@@ -282,11 +283,11 @@ test("A2-18: no trust entry, no iTerm2, autoContinueAtUsageLimit in project/loca
     'the primary checkout has no trust entry of its own in ~/.claude.json; run claude once in the primary checkout and choose "Yes, I trust this folder"',
   );
 
-  const refuses = async (name, { trust = true, iterm = true, setup = () => {} }, expected) => {
+  const refuses = async (name, { trust = true, facts, setup = () => {} }, expected) => {
     await t.test(name, async () => {
       const env = makeEnv({ lanes: [lane("t1", "T1")], trust });
       const line = setup(env) ?? expected;
-      const h = makeDeps(env, { iterm });
+      const h = makeDeps(env, { facts });
       const r = await runCore(L, env, h.deps);
       assert.equal(r.code, 1, [...h.out, ...h.err].join("\n"));
       assert.ok(h.err.includes(typeof line === "string" ? line : expected), h.err.join("\n"));
@@ -302,7 +303,11 @@ test("A2-18: no trust entry, no iTerm2, autoContinueAtUsageLimit in project/loca
     { trust: false, setup: (env) => writeJson(env.host.claudeJson, { projects: { [env.dir]: { hasTrustDialogAccepted: true } } }) },
     TRUST,
   );
-  await refuses("no iTerm2", { iterm: false }, REFUSED("iTerm2 is not installed; only iTerm2 is supported"));
+  await refuses(
+    "a Mac with neither iTerm2 nor tmux",
+    { facts: MAC_WITH_NEITHER },
+    REFUSED("neither iTerm2 nor tmux is installed; the windows open in one of them"),
+  );
   await refuses("autoContinueAtUsageLimit in the primary's project settings", {
     setup: (env) => {
       const f = path.join(env.primary, ".claude", "settings.json");

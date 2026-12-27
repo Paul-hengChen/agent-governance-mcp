@@ -164,7 +164,7 @@ export interface ConductorRun {
 }
 export type ConductorReadSide = "primary" | "target";
 export declare function conductorRun(primary: string, target: string): ConductorRun;
-export declare function launcherRefusals(primary: string, host: Pick<LaunchDeps, "itermInstalled" | "host">): string[];
+export declare function launcherRefusals(primary: string, host: Pick<LaunchDeps, "windowFacts" | "host">): string[];
 export declare function fetchOriginTarget(primary: string, git: GitRunner, branch: string): {
     ok: true;
 } | {

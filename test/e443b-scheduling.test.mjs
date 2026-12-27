@@ -10,6 +10,7 @@ import {
   runCore,
   runCli,
   spawnCli,
+  MAC_WITH_NEITHER,
   cleanup,
   laneStatus,
   laneReport,
@@ -221,7 +222,7 @@ test("A2-6: no launcher run, a refusal included, changes the manifest's bytes", 
   };
   await check("a run that starts and finishes a lane", () => {}, 0);
   await check("a manifest-phase refusal (tier off)", (env) => writeConfig(env.primary, { cutApprovalAutoTier: { manifest: false } }), 1);
-  await check("a host-phase refusal (no iTerm2)", () => ({ iterm: false }), 1);
+  await check("a host-phase refusal (no iTerm2)", () => ({ facts: MAC_WITH_NEITHER }), 1);
   await check(
     "a refusal because another run holds the lock",
     (env) => {
@@ -246,7 +247,7 @@ test("A2-11: no 人類 Decisions row, or cutApprovalAutoTier.manifest not true, 
     assert.equal(r.code, 1);
     assert.ok(h.err.includes(REFUSED("the manifest has no 人類 Decisions row")), h.err.join("\n"));
     assertNothingStarted(env, h);
-    assert.equal(h.calls.iterm, 0, "manifest refusals come before any host probe");
+    assert.equal(h.calls.windowFacts.length, 0, "manifest refusals come before any host probe");
     assert.ok(!fs.existsSync(env.statePath), "no launch state written");
   });
   for (const [name, cfg] of [

@@ -398,7 +398,7 @@ test("resume argv: --resume-ruled with fewer than two values, a value starting w
     assert.equal(r.code, 2, `${label}: exit 2`);
     assert.ok(h.err.includes(USAGE), `${label}: usage line\n${h.err.join("\n")}`);
     assert.equal(f.driver.opens.length, 1, `${label}: no window`);
-    assert.equal(h.calls.iterm, 0, `${label}: no seam called`);
+    assert.equal(h.calls.windowFacts.length, 0, `${label}: no seam called`);
     assert.equal(h.calls.featureStart.length, 0, `${label}: no feature start`);
   }
   for (const argv of [[m, "--resume-ruled", LANE, "T1", "--wake-weekly"], [m, "--wake-weekly", "--resume-ruled", LANE, "T1"]]) {
